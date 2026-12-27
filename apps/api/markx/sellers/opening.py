@@ -22,7 +22,7 @@ from __future__ import annotations
 import uuid
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from typing import Any
 
 from sqlalchemy import ColumnElement, case, exists, func, literal, or_, select, true, update
@@ -108,8 +108,13 @@ def hours_of(db: Session, seller_ids: Iterable[uuid.UUID]) -> dict[uuid.UUID, Ho
     }
 
 
-def longest_wait(db: Session) -> timedelta:
-    return timedelta(days=settings_store.get_int(db, "orders.longest_wait_days"))
+def longest_wait(db: Session) -> tuple[timedelta, int]:
+    """How long an order may wait for its shop to open, and the minutes to answer it: what
+    `Hours.takes_orders_from` needs."""
+    return (
+        timedelta(days=settings_store.get_int(db, "orders.longest_wait_days")),
+        settings_store.get_int(db, "orders.response_window_minutes"),
+    )
 
 
 @dataclass(frozen=True, slots=True)
@@ -131,7 +136,7 @@ class Opening:
 
 
 def opening(
-    hours: Hours, rest: Mapping[date, RestDay], now: datetime, wait: timedelta
+    hours: Hours, rest: Mapping[date, RestDay], now: datetime, wait: tuple[timedelta, int]
 ) -> Opening | None:
     """None for a shop of which nothing is to be said: it has not said its hours, and neither
     is it away nor does a day of rest keep it closed."""
@@ -146,7 +151,7 @@ def opening(
             day += timedelta(days=1)
     if not hours.own and not away and keeps is None:
         return None
-    until = hours.takes_orders_from(now, wait)
+    until = hours.takes_orders_from(now, *wait)
     return Opening(
         state="open" if closes is not None else "away" if away else "closed",
         closes_at=closes,
@@ -219,7 +224,7 @@ def _store(db: Session, seller: Seller) -> Store:
 
 def _set_orders_from(db: Session, seller: Seller, now: datetime) -> None:
     db.flush()
-    until = hours_of(db, [seller.id])[seller.id].takes_orders_from(now, longest_wait(db))
+    until = hours_of(db, [seller.id])[seller.id].takes_orders_from(now, *longest_wait(db))
     if seller.orders_from != until:
         seller.orders_from = until
         db.flush()
@@ -393,10 +398,32 @@ def send_away(db: Session, now: datetime) -> int:
 def _after_unanswered(db: Session, seller_id: uuid.UUID, in_a_row: int, now: datetime) -> bool:
     seller = db.get(Seller, seller_id)
     assert seller is not None
+    if not _nobody_answered(db, seller, in_a_row):
+        return False
+    # Read again with the shop held: somebody may have answered, or come back, just now.
+    seller = _locked(db, seller)
+    if (
+        seller.away_since is not None
+        or seller.status != SellerStatus.ACTIVE
+        or not _nobody_answered(db, seller, in_a_row)
+    ):
+        return False
+    seller.away_since, seller.back_on, seller.away_by = now, None, BY_MARKX
+    _set_orders_from(db, seller, now)
+    record_by(
+        db, Actor.system(), "seller.away", "seller", seller.id,
+        after={**_absence(seller), "unanswered": in_a_row},
+    )  # fmt: skip
+    _tell(db, seller, AWAY_BY_MARKX, count=in_a_row)
+    return True
+
+
+def _nobody_answered(db: Session, seller: Seller, in_a_row: int) -> bool:
+    """Whether the last orders of this shop, so many of them, all passed without an answer."""
     last = db.scalars(
         select(SellerOrder.status)
         .where(
-            SellerOrder.seller_id == seller_id,
+            SellerOrder.seller_id == seller.id,
             # What its buyer cancelled before an answer says nothing.
             or_(
                 SellerOrder.status.in_((SellerOrderStatus.EXPIRED, SellerOrderStatus.DECLINED)),
@@ -408,19 +435,7 @@ def _after_unanswered(db: Session, seller_id: uuid.UUID, in_a_row: int, now: dat
         .order_by(SellerOrder.created_at.desc(), SellerOrder.id.desc())
         .limit(in_a_row)
     ).all()
-    if len(last) < in_a_row or any(status != SellerOrderStatus.EXPIRED for status in last):
-        return False
-    seller = _locked(db, seller)
-    if seller.away_since is not None or seller.status != SellerStatus.ACTIVE:
-        return False
-    seller.away_since, seller.back_on, seller.away_by = now, None, BY_MARKX
-    _set_orders_from(db, seller, now)
-    record_by(
-        db, Actor.system(), "seller.away", "seller", seller.id,
-        after={**_absence(seller), "unanswered": in_a_row},
-    )  # fmt: skip
-    _tell(db, seller, AWAY_BY_MARKX, count=in_a_row)
-    return True
+    return len(last) == in_a_row and all(status == SellerOrderStatus.EXPIRED for status in last)
 
 
 def refresh(db: Session, now: datetime) -> int:
@@ -435,7 +450,7 @@ def refresh(db: Session, now: datetime) -> int:
     now_is = dict(db.execute(select(Seller.id, Seller.orders_from).where(Seller.id.in_(ids))).all())
     for seller_id, hours in sorted(hours_of(db, ids).items()):
         back = hours.back_on is not None and hours.back_on <= today and by_day
-        if not back and hours.takes_orders_from(now, wait) == now_is[seller_id]:
+        if not back and hours.takes_orders_from(now, *wait) == now_is[seller_id]:
             continue
         seller = db.scalar(
             select(Seller)
@@ -447,7 +462,8 @@ def refresh(db: Session, now: datetime) -> int:
             continue  # somebody is at it; the next run finds it
         if seller.back_on is not None and seller.back_on <= today and by_day:
             come_back(db, Actor.system(), seller, now=now)
-            _tell(db, seller, BACK)
+            if seller.bill_paused_at is None:  # else it takes no orders yet (D-116)
+                _tell(db, seller, BACK)
         else:
             _set_orders_from(db, seller, now)
         changed += 1
@@ -458,14 +474,16 @@ def of_shop(db: Session, seller: Seller, now: datetime) -> dict[str, Any]:
     """Everything the shop's own page of its hours shows."""
     store = _store(db, seller)
     ((begins, ends),) = _everyday(db)[0]
+    # On the day of its return it takes orders from midnight on; the job writes it down later.
+    away = hours_of(db, [seller.id])[seller.id].is_away(now)
     return {
         "week": store.week_hours,
         "said": store.hours_said_at is not None,
         "usual": {"open": _clock(begins), "close": _clock(ends)},
         "opening": openings(db, [seller.id], now)[seller.id],
-        "away_since": seller.away_since,
-        "away_by": seller.away_by,
-        "back_on": seller.back_on,
+        "away_since": seller.away_since if away else None,
+        "away_by": seller.away_by if away else None,
+        "back_on": seller.back_on if away else None,
         "came_back": seller.away_since is None
         and seller.returned_at is not None
         and bool(
@@ -473,7 +491,7 @@ def of_shop(db: Session, seller: Seller, now: datetime) -> dict[str, Any]:
                 select(
                     exists().where(
                         Offer.seller_id == seller.id,
-                        Offer.status == OfferStatus.ACTIVE,
+                        Offer.status.in_((OfferStatus.ACTIVE, OfferStatus.STALE)),
                         Offer.price_confirmed_at < seller.returned_at,
                     )
                 )
@@ -504,6 +522,8 @@ def say_rest_day(
     if day < _today(now):
         raise ValidationFailed("rest_day_is_over", "Choose today or a day that is still to come.")
     assert actor.user_id is not None
+    before = db.get(RestDay, day)
+    counted = before is not None and before.is_active
     db.execute(
         insert(RestDay)
         .values(
@@ -522,19 +542,28 @@ def say_rest_day(
         db, actor, "rest_day.set", "rest_day", day.isoformat(),
         after={"name_en": name_en, "name_am": name_am, "is_active": is_active},
     )  # fmt: skip
-    _longer_time(db)
+    if is_active and not counted:
+        _longer_time(db, day)
     refresh(db, now)
     row = db.get(RestDay, day, populate_existing=True)
     assert row is not None
     return row
 
 
-def _longer_time(db: Session) -> None:
+def _longer_time(db: Session, day: date) -> None:
+    """Whoever's time to answer runs over this new day of rest gets again, after its old end, what
+    it would have had on it. Any other order keeps the time that its buyer was told, whatever its
+    shop has changed since; and its absence does not count, as nowhere for an order it has."""
+    begins = datetime.combine(day, time(0), ADDIS_ABABA)
     window = settings_store.get_int(db, "orders.response_window_minutes")
     waiting = list(
         db.scalars(
             select(SellerOrder)
-            .where(SellerOrder.status == SellerOrderStatus.PLACED)
+            .where(
+                SellerOrder.status == SellerOrderStatus.PLACED,
+                SellerOrder.response_deadline > begins,
+                SellerOrder.created_at < begins + timedelta(days=1),
+            )
             .order_by(SellerOrder.id)
             .with_for_update(key_share=True)
             .execution_options(populate_existing=True)
@@ -543,8 +572,13 @@ def _longer_time(db: Session) -> None:
     hours = hours_of(db, {part.seller_id for part in waiting})
     for part in waiting:
         if part.status == SellerOrderStatus.PLACED:
-            until = hours[part.seller_id].answer_by(part.created_at, window)
-            if until > part.response_deadline:
+            shop = replace(hours[part.seller_id], away_since=None, back_on=None)
+            start = max(begins, part.created_at)
+            end = min(begins + timedelta(days=1), part.response_deadline)
+            as_before = replace(shop, rest=frozenset(shop.rest) - {day})
+            lost = min(window, as_before.open_minutes(start, end))
+            if lost > 0 and day not in shop.works:
+                until = shop.answer_by(part.response_deadline, lost)
                 part.response_deadline = until
                 # The pieces are held for as long (D-037).
                 db.execute(

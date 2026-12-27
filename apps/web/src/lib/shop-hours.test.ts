@@ -27,6 +27,8 @@ describe("what is said of a shop's hours", () => {
   it("says from when an order can be placed again, and for a shop that is away its day", () => {
     const [far] = say({ takes_orders: false, opens_at: "2027-01-09T05:30:00Z", orders_from: "2027-01-06T05:30:00Z" });
     expect(far).toBe("Closed now. It opens on Saturday, 9 January at 8:30. You can order again on Wednesday, 6 January at 8:30.");
+    const [open] = say({ state: "open", takes_orders: false, orders_from: "2027-01-06T05:30:00Z" });
+    expect(open).toBe("Open now, but it closes for long before it could answer. You can order again on Wednesday, 6 January at 8:30.");
     expect(say({ state: "away", takes_orders: false, back_on: "2027-01-09" })[0]).toBe("This shop is away. It is back on Saturday, 9 January, and you can order then.");
     expect(say({ state: "away", takes_orders: false })[0]).toBe("This shop takes no orders at the moment.");
   });

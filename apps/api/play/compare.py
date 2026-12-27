@@ -345,7 +345,7 @@ class Compare:
         middle = statistics.median(minutes) if minutes else None
         got = seen["median_minutes_to_confirm"]
         close = (got is None) == (middle is None) and (
-            middle is None or abs(float(got) - middle) <= 1
+            middle is None or abs(float(got) - middle) <= 0.51
         )
         self._same(f"performance: {shop.name}, minutes to answer", got if not close else 0, middle if not close else 0)  # fmt: skip
 

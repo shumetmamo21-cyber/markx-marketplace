@@ -150,7 +150,7 @@ class Hours:
 
     # -- the time that counts -------------------------------------------------------------------
 
-    def answer_by(self, placed_at: datetime, minutes: int) -> datetime:
+    def answer_by(self, placed_at: datetime, minutes: float) -> datetime:
         """After so many minutes in which the shop is open. Returns UTC."""
         if placed_at.tzinfo is None:
             raise ValueError("placed_at must carry a time zone")
@@ -205,19 +205,48 @@ class Hours:
             moment = midnight
         return moment
 
-    def takes_orders_from(self, now: datetime, longest_wait: timedelta) -> datetime | None:
+    def takes_orders_from(
+        self, now: datetime, longest_wait: timedelta, minutes: int
+    ) -> datetime | None:
         """None: an order can be placed now. Else from when: no order waits longer than
-        `longest_wait` for the shop to open, and while it is away none is taken. A moment far
-        ahead when nobody knows it."""
+        `longest_wait` for the shop to open, also not when it closes before the `minutes` to
+        answer are over; and while it is away none is taken. A moment far ahead when nobody
+        knows it."""
         if self.is_away(now):
             back = self._back()
             if back is None:
                 return NOBODY_KNOWS
-            return self.takes_orders_from(back, longest_wait) or back
+            return self.takes_orders_from(back, longest_wait, minutes) or back
         opens = self.opens_at(now)
         if opens is None:
             return NOBODY_KNOWS
-        return None if opens - now <= longest_wait else opens - longest_wait
+        first = None if opens - now <= longest_wait else opens - longest_wait
+        moment = first or now
+        for _ in range(LOOK_AHEAD):
+            after = self._too_long_closed(moment, longest_wait, minutes)
+            if after is None:
+                return None if moment == now else moment
+            moment = after - longest_wait
+        # Open for so little in a week that no answer fits between two such times.
+        return first
+
+    def _too_long_closed(
+        self, placed: datetime, longest_wait: timedelta, minutes: int
+    ) -> datetime | None:
+        """When it opens after the first time closed for longer than `longest_wait` that comes
+        before the end of the time to answer."""
+        remaining, since = timedelta(minutes=minutes), placed
+        for ahead in range(LOOK_AHEAD):
+            for begins, ends in self.spans(_day(placed) + ahead * DAY):
+                if ends <= placed:
+                    continue
+                if begins - since > longest_wait:
+                    return begins
+                remaining -= ends - max(begins, placed)
+                if remaining <= timedelta(0):
+                    return None
+                since = ends
+        return None
 
 
 NOBODY_KNOWS = datetime(9999, 1, 1, tzinfo=UTC)

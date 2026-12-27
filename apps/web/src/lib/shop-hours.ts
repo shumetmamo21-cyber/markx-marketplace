@@ -24,7 +24,12 @@ export function sayWhen(iso: string, lang: Locale, t: OpeningWords, now: Date = 
 /** What a buyer reads of a shop's hours before ordering, and on the order's own page while it
  * waits (D-171). `good`: it is open. */
 export function openingWords(opening: Opening, lang: Locale, t: OpeningWords, now: Date = new Date()): { good: boolean; words: string } {
-  if (opening.state === "open") return { good: true, words: t.open };
+  if (opening.state === "open") {
+    if (opening.takes_orders) return { good: true, words: t.open };
+    // Its next hours are too far away for an answer (D-171).
+    const again = opening.orders_from ? fill(t.ordersFrom, { when: sayWhen(opening.orders_from, lang, t, now) }) : "";
+    return { good: false, words: [t.openNotNow, again].filter(Boolean).join(" ") };
+  }
   if (opening.state === "away") {
     return { good: false, words: opening.back_on ? fill(t.awayUntil, { day: formatDayName(opening.back_on, lang) }) : t.awayNoDay };
   }

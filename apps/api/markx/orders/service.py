@@ -361,7 +361,7 @@ def _refuse_while_it_takes_no_orders(db: Session, offer_id: uuid.UUID) -> None:
     seller_id = db.scalar(select(Offer.seller_id).where(Offer.id == offer_id))
     assert seller_id is not None
     until = opening.hours_of(db, [seller_id])[seller_id].takes_orders_from(
-        _now(), opening.longest_wait(db)
+        _now(), *opening.longest_wait(db)
     )
     if until is not None:
         raise Conflict(
@@ -554,7 +554,7 @@ def load_lines(db: Session, cart_id: uuid.UUID, *, lock: bool = False) -> list[L
     shown = visibility.shown_ids(db, {product.id for *_, product, _inv in rows})
     now, wait = _now(), opening.longest_wait(db)
     takes_orders = {
-        seller_id: hours.takes_orders_from(now, wait) is None
+        seller_id: hours.takes_orders_from(now, *wait) is None
         for seller_id, hours in opening.hours_of(db, {seller.id for _, seller, *_ in rows}).items()
     }
     lines = []

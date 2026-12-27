@@ -28,6 +28,7 @@ const TEMPLATES = [
   "order.ended_by_staff", "order.ended_by_staff_for_seller",
   "seller.prices_ending", "seller.prices_hidden", "seller.prices_hidden_and_ending",
   "request.added", "request.not_yet",
+  "seller.away_unanswered", "seller.back_open",
   "rules.buyers", "rules.privacy", "staff.order", "staff.orders_at_night",
 ];
 
@@ -45,6 +46,16 @@ describe("notifications", () => {
     const shop = describeNotification(en, "am", { template: "order.placed_for_seller", params: { seller_id: "x", seller_order_id: "s-1", order_code: "MX-ABC123" } });
     expect(shop.href).toBe("/am/seller/x/orders/s-1");
     expect(describeNotification(en, "en", { template: "review.seller_replied", params: {} }).href).toBe("/en/reviews");
+  });
+  it("say of an order that was sent to a closed shop when it opens, and why a shop is away (D-171)", () => {
+    const params = { order_id: "o-1", order_code: "MX-ABC123", opens_at: "2031-01-06T05:30:00+00:00" };
+    expect(describeNotification(en, "en", { template: "order.placed", params: { ...params, one_shop: true } }).text).toBe("Order MX-ABC123 is placed. The shop is closed now. It opens on Monday, 6 January at 8:30 and answers then.");
+    expect(describeNotification(en, "en", { template: "order.placed", params: { ...params, one_shop: false } }).text).toContain("Not every shop is open now");
+    expect(describeNotification(am, "am", { template: "order.placed", params: { ...params, one_shop: true } }).text).toContain("ጥዋት 2:30");
+    const away = describeNotification(en, "en", { template: "seller.away_unanswered", params: { seller_id: "x", count: 3 } });
+    expect(away.text).toContain("Your last 3 orders");
+    expect(away.href).toBe("/en/seller/x/hours");
+    expect(describeNotification(am, "am", { template: "seller.back_open", params: { seller_id: "x" } }).href).toBe("/am/seller/x/hours");
   });
   it("count a shop's hidden products and lead to where one press confirms them (D-139)", () => {
     const params = { seller_id: "x", reminder_id: "r-1", hidden: 2, soon: 3, first_day: "2027-03-15", limit_days: 14 };

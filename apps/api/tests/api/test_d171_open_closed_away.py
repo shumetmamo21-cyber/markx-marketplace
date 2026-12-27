@@ -20,6 +20,7 @@ from markx.offers.models import Offer
 from markx.orders import desk
 from markx.orders import service as orders
 from markx.orders.models import SellerOrder
+from markx.search.models import SearchDocument
 from markx.sellers import opening
 from markx.sellers.hours import ADDIS_ABABA
 from markx.sellers.models import Seller
@@ -29,7 +30,13 @@ from tests import telegram_play as tg
 from tests.api.test_d166_news_reach_whoever_has_no_telegram import _set
 from tests.bazaar import A_PHONE, Bazaar, stock
 from tests.conftest import ApiClient, error_code
-from tests.factories import add_to_cart, checkout, make_seller
+from tests.factories import (
+    add_to_cart,
+    checkout,
+    make_offer,
+    make_product,
+    make_seller,
+)  # fmt: skip
 from tests.standins.smtp import SmtpStandIn
 
 ALL_DAY = {"open": "00:00", "close": "24:00"}
@@ -48,6 +55,11 @@ def _today() -> date:
 
 def _day(ahead: int) -> str:
     return (_today() + timedelta(days=ahead)).isoformat()
+
+
+def _by_day() -> datetime:
+    """Noon today: the welcome comes from eight in the morning on."""
+    return datetime.combine(_today(), time(12), ADDIS_ABABA).astimezone(UTC)
 
 
 def _midnight(ahead: int) -> datetime:
@@ -277,9 +289,14 @@ def test_a_shop_goes_away_and_comes_back_by_itself(bazaar: Bazaar, db: DbSession
     db.execute(update(Seller).where(Seller.id == bazaar.a_id).values(back_on=_today()))
     db.commit()
     assert _alpha(bazaar)["takes_orders"] is True  # also before the worker came
-    assert opening.refresh(db, datetime.now(UTC)) == 1
+    page = bazaar.a.get(f"/seller/{bazaar.a_id}/hours").json()
+    assert (page["away_since"], page["back_on"]) == (None, None)
+    # Before eight nobody is woken for it.
+    opening.refresh(db, _by_day().replace(hour=3))
+    assert db.scalar(select(Seller.away_since).where(Seller.id == bazaar.a_id)) is not None
+    assert opening.refresh(db, _by_day()) == 1
     db.commit()
-    assert opening.refresh(db, datetime.now(UTC)) == 0
+    assert opening.refresh(db, _by_day()) == 0
     told = db.scalars(select(Notification).where(Notification.template == "seller.back_open")).all()
     assert [one.params["shop_name"] for one in told] == ["Alpha"]
     seller = db.get(Seller, bazaar.a_id, populate_existing=True)
@@ -483,3 +500,107 @@ def test_the_telegram_message_brings_it_back(bazaar: Bazaar, db: DbSession) -> N
     tg.press(OWNER_TG, f"w:{shop}:now")
     assert _alpha(bazaar)["takes_orders"] is True
     assert db.execute(text("select count(*) from sellers where away_since is not null")).scalar() == 0  # fmt: skip
+
+
+# -- what the review of D-171 found -----------------------------------------------------------------
+
+
+def test_a_day_of_rest_gives_back_only_what_it_takes(bazaar: Bazaar, db: DbSession) -> None:
+    """Whoever waits at a shop that MarkX has as away, or that has changed its hours since, keeps
+    the time that they were told; only a day of rest within that time makes it longer."""
+    for shop, shop_id in ((bazaar.a, bazaar.a_id), (bazaar.b, bazaar.b_id)):
+        _say(shop, shop_id, [ALL_DAY] * 7)
+    buyer, address = bazaar.buyer()
+    add_to_cart(buyer, bazaar.a128["id"])
+    _order(buyer, address)
+    db.rollback()
+    told = db.scalars(select(SellerOrder.response_deadline)).one()
+    db.execute(update(Seller).values(away_since=datetime.now(UTC), away_by="markx"))
+    db.commit()
+    _say(bazaar.a, bazaar.a_id, _week(*range(6)))
+    names = {"name_en": "Christmas", "name_am": "ገና"}
+    assert bazaar.staff.put(f"/admin/rest-days/{_day(10)}", json=names).status_code == 200
+    db.rollback()
+    assert db.scalars(select(SellerOrder.response_deadline)).one() == told
+    _say(bazaar.a, bazaar.a_id, [ALL_DAY] * 7)
+    for _ in range(2):  # corrected, it is still the same day
+        assert bazaar.staff.put(f"/admin/rest-days/{_day(0)}", json=names).status_code == 200
+        db.rollback()
+        longer = db.scalars(select(SellerOrder.response_deadline)).one()
+        assert abs(longer - _midnight(1) - timedelta(minutes=30)) < timedelta(seconds=1)
+
+
+def test_goods_stay_when_their_shop_comes_back_with_old_prices(
+    bazaar: Bazaar, db: DbSession
+) -> None:
+    limit = settings_store.get_int(db, "offers.stale_after_days")
+    noon = _by_day()
+    db.execute(update(Offer).values(price_confirmed_at=noon - timedelta(days=limit + 4)))
+    db.commit()
+    # Warned before it went away, and by the clock over for days.
+    reminders.send_price_reminders(db, noon - timedelta(days=6))
+    db.execute(
+        update(Seller)
+        .where(Seller.id == bazaar.a_id)
+        .values(away_since=noon - timedelta(days=5), back_on=_today(), away_by="shop")
+    )
+    assert opening.refresh(db, noon) == 1
+    db.commit()
+
+    def there() -> set[str]:
+        db.expire_all()
+        return set(db.scalars(select(Offer.status).where(Offer.seller_id == bazaar.a_id)))
+
+    offers.mark_stale_offers(db, now=noon + timedelta(minutes=1))
+    db.commit()
+    assert there() == {"active"}
+    assert bazaar.a.get(f"/seller/{bazaar.a_id}/hours").json()["came_back"] is True
+    # It is told anew, and has the rest of the day; then the old rule holds again.
+    assert reminders.send_price_reminders(db, noon + timedelta(minutes=2)) >= 1
+    offers.mark_stale_offers(db, now=noon + timedelta(hours=2))
+    db.commit()
+    assert there() == {"active"}
+    offers.mark_stale_offers(db, now=noon + timedelta(days=1))
+    db.commit()
+    assert there() == {"stale"}
+    # One press still brings all of it back.
+    assert bazaar.a.get(f"/seller/{bazaar.a_id}/hours").json()["came_back"] is True
+
+
+def test_a_shop_that_takes_no_orders_for_its_bill_is_not_told_that_it_does(
+    bazaar: Bazaar, db: DbSession
+) -> None:
+    db.execute(
+        update(Seller)
+        .where(Seller.id == bazaar.a_id)
+        .values(
+            away_since=_by_day() - timedelta(days=5), back_on=_today(), away_by="shop",
+            bill_paused_at=_by_day(),
+        )
+    )  # fmt: skip
+    assert opening.refresh(db, _by_day()) == 1
+    assert db.scalar(select(Notification.id).where(Notification.template == "seller.back_open")) is None  # fmt: skip
+
+
+def test_every_list_puts_it_behind_and_no_choice_hides_it(bazaar: Bazaar, db: DbSession) -> None:
+    assert bazaar.b.post(f"/seller/{bazaar.b_id}/offers/{bazaar.b128['id']}/pause").status_code == 200  # fmt: skip
+    assert _away(bazaar, 5).status_code == 200
+    outbox.drain(limit=None)
+    for choice in ({}, {"condition": "new"}, {"min_level": 1}, {"max_price": 5_000_000, "min_level": 1}):  # fmt: skip
+        found = ApiClient().get("/search", params={"q": "samsung", **choice}).json()
+        (card,), (facts,) = found["results"], found["on_cards"]
+        assert (card["in_stock"], card["min_price_santim"]) == (False, 1_850_000), choice
+        assert (facts["takes_orders"], facts["price_santim"]) == (False, 1_850_000), choice
+    # A second one that can be ordered stands before it, however often the first was sold.
+    second = make_product(bazaar.staff, bazaar.catalog, name_en="Galaxy Beside", model="SM-X1", variants=[{"attribute_values": {"storage": "128gb", "colour": "black"}}])  # fmt: skip
+    make_offer(bazaar.b, bazaar.b_id, second["variants"][0]["id"], price_santim=9_000_000)
+    outbox.drain(limit=None)
+    db.execute(
+        update(SearchDocument)
+        .where(SearchDocument.product_id == bazaar.product["id"])
+        .values(popularity=50, freshest_price_at=datetime.now(UTC) + timedelta(hours=1))
+    )
+    db.commit()
+    for order in ({}, {"sort": "freshness"}, {"sort": "price"}, {"sort": "newest"}):
+        found = ApiClient().get("/search", params=order).json()["results"]
+        assert [one["slug"] for one in found] == [second["slug"], bazaar.product["slug"]], order

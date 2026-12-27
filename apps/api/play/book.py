@@ -300,8 +300,16 @@ class Book:
         moment = moment or self.now()
         if self.is_away(shop, moment):
             return False
-        opens = self.opens(shop, moment)
-        return opens is not None and opens - moment <= LONGEST_WAIT
+        # No order waits longer than three days for its shop to open, also not between two of the
+        # minutes in which it can be answered.
+        left = ANSWER_WITHIN
+        while left > timedelta(0):
+            opens = self.opens(shop, moment)
+            if opens is None or opens - moment > LONGEST_WAIT:
+                return False
+            left -= MINUTE
+            moment = opens + MINUTE
+        return True
 
     def answer_by(self, shop: Shop, placed: datetime) -> datetime:
         """Thirty minutes of the shop's own hours after the order, counted one by one."""

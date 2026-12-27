@@ -1,7 +1,7 @@
 import type { components } from "./api/schema";
 import { firstWords } from "./link-card";
 
-type Offer = { price_santim: number; in_stock: boolean };
+type Offer = { price_santim: number; in_stock: boolean; takes_orders?: boolean };
 type Facts = {
   name: string;
   description?: string;
@@ -19,7 +19,7 @@ const birr = (santim: number) => (santim / 100).toFixed(2);
 export function productFacts({ name, description: text, brand, url, pictures, offers, rating }: Facts): Record<string, unknown> | null {
   if (!pictures.length) return null;
   const description = firstWords(text);
-  const here = offers.filter((offer) => offer.in_stock);
+  const here = offers.filter((offer) => offer.in_stock && offer.takes_orders !== false);
   const prices = (here.length ? here : offers).map((offer) => offer.price_santim);
   return {
     "@context": "https://schema.org",

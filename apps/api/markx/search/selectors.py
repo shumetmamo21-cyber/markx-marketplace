@@ -297,11 +297,12 @@ def _cards(
     db: Session,
     docs: list[SearchDocument],
     language: str,
-    prices: dict[uuid.UUID, int | None] | None = None,
+    prices: dict[uuid.UUID, tuple[int | None, bool]] | None = None,
 ) -> list[dict[str, Any]]:
     """The product card used everywhere (D.9): name, "from" price, sellers,
     best seller level, freshness. `prices`: the lowest price of the offers
-    the buyer asked for (`_asked_of_an_offer`), in place of the lowest of all."""
+    the buyer asked for (`_asked_of_an_offer`), in place of the lowest of all, and
+    whether one of them can be ordered now."""
     if not docs:
         return []
     ids = [doc.product_id for doc in docs]
@@ -328,11 +329,13 @@ def _cards(
             or names.get(doc.product_id, {}).get(other, ""),
             "brand": brands.get(doc.brand_id) if doc.brand_id else None,
             "category_path": doc.category_path,
-            "min_price_santim": doc.min_price_santim if prices is None else prices[doc.product_id],
+            "min_price_santim": doc.min_price_santim
+            if prices is None
+            else prices[doc.product_id][0],
             "offer_count": doc.offer_count,
             "seller_count": doc.seller_count,
             "best_seller_level": doc.best_seller_level,
-            "in_stock": doc.in_stock if prices is None else prices[doc.product_id] is not None,
+            "in_stock": doc.in_stock if prices is None else prices[doc.product_id][1],
             "price_is_fresh": doc.freshest_price_at is not None
             and doc.freshest_price_at >= sink_before,
             "thumb_url": thumbs.get(doc.product_id),
@@ -637,13 +640,19 @@ def search(
             _offered(
                 db,
                 ProductVariant.product_id.label("product_id"),
-                func.min(Offer.price_santim).label("price"),
+                # Of what can be ordered now; where nothing can, of what a shop has that is away
+                # (D-171).
+                func.coalesce(
+                    func.min(case((_can_be_ordered(), Offer.price_santim))),
+                    func.min(Offer.price_santim),
+                ).label("price"),
+                func.bool_or(_can_be_ordered()).label("in_stock"),
             )
-            .where(_can_be_ordered(), *wanted)
+            .where(_is_there(), *wanted)
             .group_by(ProductVariant.product_id)
             .subquery("asked_for")
         )
-        lowest, in_stock = asked_for.c.price, asked_for.c.price.is_not(None)
+        lowest, in_stock = asked_for.c.price, func.coalesce(asked_for.c.in_stock, false())
         statement = statement.join(
             asked_for,
             asked_for.c.product_id == SearchDocument.product_id,
@@ -717,8 +726,8 @@ def search(
             (fits.desc(), around.desc(), how_well.desc(), exactly.desc(), in_stock.desc())
             if normalized
             else (
-                SearchDocument.popularity.desc(),
                 in_stock.desc(),
+                SearchDocument.popularity.desc(),
                 SearchDocument.seller_count.desc(),
             )
         ),
@@ -738,7 +747,12 @@ def search(
             *relevance,
         )
     elif sort == "freshness":
-        order = (*first, SearchDocument.freshest_price_at.desc().nulls_last(), *relevance)
+        order = (
+            *first,
+            in_stock.desc(),
+            SearchDocument.freshest_price_at.desc().nulls_last(),
+            *relevance,
+        )
     elif sort == "total":
         # Total cost to the door (C-03): never changed by a paid placement.
         order = (*first, delivered.c.total.asc().nulls_last(), *relevance)
@@ -753,7 +767,7 @@ def search(
         order = relevance
     found = (
         db.execute(
-            statement.add_columns(lowest.label("lowest"))
+            statement.add_columns(lowest.label("lowest"), in_stock.label("can_be_ordered"))
             .order_by(*order, SearchDocument.product_id)
             .limit(limit)
             .offset(offset)
@@ -762,7 +776,9 @@ def search(
         else []
     )
     docs: list[SearchDocument] = [row[0] for row in found]
-    prices = {row[0].product_id: row.lowest for row in found} if wanted else None
+    prices = (
+        {row[0].product_id: (row.lowest, row.can_be_ordered) for row in found} if wanted else None
+    )
     totals: dict[uuid.UUID, dict[str, Any]] = {}
     if delivered is not None and docs:
         totals = {

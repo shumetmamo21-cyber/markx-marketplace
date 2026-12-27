@@ -25,7 +25,7 @@ MarkX is a marketplace in Ethiopia. Shops show their products and prices here, a
 # What happens when you order
 
 - One order can hold goods of several shops. Each shop is responsible for its own part.
-- The shop keeps the goods for you and has 30 minutes to answer. Only the time between 8 in the morning and 8 in the evening counts.
+- The shop keeps the goods for you and has 30 minutes to answer. Only the time in which the shop is open counts; you see before you order whether it is open, and when it answers.
 - When the shop accepts, that part of the order is confirmed.
 - When the shop declines, it says why. When it does not answer, its part ends. In both cases you owe nothing.
 - An accepted order that is not sent or handed over within 14 days ends by itself. For goods made to order the 14 days count from the day on which they should be ready.

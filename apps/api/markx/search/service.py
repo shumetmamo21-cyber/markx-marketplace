@@ -171,7 +171,7 @@ def rebuild_document(
     ordered = [(o, s) for o, s in there if s.orders_from is None or s.orders_from <= now]
     in_stock = ordered or there
 
-    facets: dict[str, set[str]] = {"condition": {o.condition for o, _ in in_stock}}
+    facets: dict[str, set[str]] = {"condition": {o.condition for o, _ in there}}
     for code, value in product.specs.items():
         facets.setdefault(code, set()).update(_facet_values(value))
     for variant in variants:

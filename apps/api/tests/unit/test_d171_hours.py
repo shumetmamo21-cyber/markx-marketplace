@@ -22,6 +22,7 @@ CHRISTMAS = date(2027, 1, 7)  # a Thursday
 GONE, BACK = datetime(2027, 2, 3, 10, 15, tzinfo=ADDIS_ABABA), date(2027, 2, 10)
 SHOP = Hours(read_week(WEEK), own=True, rest={CHRISTMAS}, away_since=GONE, back_on=BACK)
 THREE_DAYS = timedelta(days=3)
+WINDOW = 30
 
 
 def at(day: str, clock: str) -> datetime:
@@ -67,7 +68,7 @@ def test_a_shop_that_said_nothing_is_open_as_before() -> None:
 def test_when_it_opens_and_from_when_an_order_can_be_placed() -> None:
     sunday = at("2027-01-10", "10:00")
     assert SHOP.opens_at(sunday) == at("2027-01-11", "08:30")
-    assert SHOP.takes_orders_from(sunday, THREE_DAYS) is None
+    assert SHOP.takes_orders_from(sunday, THREE_DAYS, WINDOW) is None
     # At noon it has a break.
     assert SHOP.opens_at(at("2027-01-11", "12:45")) == at("2027-01-11", "13:30")
     assert SHOP.closes_at(at("2027-01-11", "09:00")) == at("2027-01-11", "12:30")
@@ -75,18 +76,18 @@ def test_when_it_opens_and_from_when_an_order_can_be_placed() -> None:
     away = at("2027-02-05", "09:00")
     assert SHOP.is_away(away)
     assert SHOP.opens_at(away) == at("2027-02-10", "08:30")
-    assert SHOP.takes_orders_from(away, THREE_DAYS) == at("2027-02-10", "00:00")
+    assert SHOP.takes_orders_from(away, THREE_DAYS, WINDOW) == at("2027-02-10", "00:00")
     assert not SHOP.is_away(at("2027-02-10", "00:00"))
     assert SHOP.is_open(at("2027-02-03", "10:14"))
     assert not SHOP.is_open(at("2027-02-03", "10:15"))
     # Without a day nobody knows.
     unknown = Hours(read_week(WEEK), away_since=GONE)
     assert unknown.opens_at(away) is None
-    assert unknown.takes_orders_from(away, THREE_DAYS) == NOBODY_KNOWS
+    assert unknown.takes_orders_from(away, THREE_DAYS, WINDOW) == NOBODY_KNOWS
     # A shop that is open on Saturday alone takes orders three days before.
     saturday = Hours(read_week([None] * 5 + [{"open": "09:00", "close": "13:00"}, None]), own=True)
-    assert saturday.takes_orders_from(at("2027-01-11", "09:00"), THREE_DAYS) == at("2027-01-13", "09:00")  # fmt: skip
-    assert saturday.takes_orders_from(at("2027-01-13", "09:00"), THREE_DAYS) is None
+    assert saturday.takes_orders_from(at("2027-01-11", "09:00"), THREE_DAYS, WINDOW) == at("2027-01-13", "09:00")  # fmt: skip
+    assert saturday.takes_orders_from(at("2027-01-13", "09:00"), THREE_DAYS, WINDOW) is None
 
 
 def test_a_day_of_rest_closes_it_unless_it_says_that_it_is_open() -> None:
@@ -122,3 +123,32 @@ def test_hours_that_cannot_be_are_refused_and_named(day: dict[str, str], code: s
 def test_a_week_has_seven_days() -> None:
     with pytest.raises(NotHours):
         read_week([WEEKDAY])
+
+
+def test_no_order_waits_longer_also_when_the_shop_closes_before_it_could_answer() -> None:
+    """A Friday evening, a weekend at home and a day of rest: fifteen minutes are left today, and
+    the next ones come after more than three days."""
+    rest = Hours(read_week([{"open": "08:00", "close": "20:00"}] * 5 + [None] * 2), own=True, rest={date(2027, 1, 11)})  # fmt: skip
+    friday = at("2027-01-08", "19:45")
+    assert rest.answer_by(friday, WINDOW) == at("2027-01-12", "08:15")
+    assert rest.takes_orders_from(friday, THREE_DAYS, WINDOW) == at("2027-01-09", "08:00")
+    assert rest.takes_orders_from(at("2027-01-08", "19:30"), THREE_DAYS, WINDOW) is None
+    # The same by minutes: of every order that is taken no wait is longer.
+    chance = random.Random(1711)  # noqa: S311
+    for shop in (rest, SHOP):
+        for _ in range(300):
+            placed = datetime(2027, 1, 1, tzinfo=UTC) + timedelta(minutes=chance.randrange(30 * 1440))  # fmt: skip
+            waits, longest, answered, moment = 0, 0, 0, placed
+            while answered < WINDOW:
+                answered += shop.is_open(moment)
+                waits = 0 if shop.is_open(moment) else waits + 1
+                longest, moment = max(longest, waits), moment + timedelta(minutes=1)
+            free = shop.takes_orders_from(placed, THREE_DAYS, WINDOW)
+            assert (free is None) == (longest <= 3 * 1440), placed
+            assert free is None or shop.takes_orders_from(free, THREE_DAYS, WINDOW) is None
+
+
+def test_a_shop_that_is_open_for_a_moment_in_the_week_still_sells() -> None:
+    short = Hours(read_week([{"open": "09:00", "close": "09:10"}, *[None] * 6]), own=True)
+    assert short.takes_orders_from(at("2027-01-11", "09:05"), THREE_DAYS, WINDOW) is None
+    assert short.takes_orders_from(at("2027-01-12", "09:00"), THREE_DAYS, WINDOW) == at("2027-01-15", "09:00")  # fmt: skip

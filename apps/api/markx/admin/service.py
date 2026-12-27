@@ -556,11 +556,12 @@ def dashboard(db: Session, *, now: datetime, days: int) -> dict[str, Any]:
         ),
     )
     answer_minutes = [
-        (confirmed - created).total_seconds() / 60
-        for created, confirmed in db.execute(
-            select(SellerOrder.created_at, SellerOrder.confirmed_at).where(
-                in_period, SellerOrder.confirmed_at.is_not(None)
-            )
+        # Of the time in which the shop was open (D-171); before that was written, by the clock.
+        (confirmed - created).total_seconds() / 60 if counted is None else counted
+        for created, confirmed, counted in db.execute(
+            select(
+                SellerOrder.created_at, SellerOrder.confirmed_at, SellerOrder.answer_minutes
+            ).where(in_period, SellerOrder.confirmed_at.is_not(None))
         ).all()
         if confirmed is not None
     ]

@@ -131,8 +131,11 @@ def still_true(db: Session, template: str, params: dict[str, Any], now: datetime
         return _bill_still(db, template, params)
     if template in ABSENCE:
         shop = db.get(Seller, _uuid(params.get("seller_id")), populate_existing=True)
-        away = shop is not None and shop.away_by == "markx"
-        return shop is not None and away == (template == "seller.away_unanswered")
+        if shop is None:
+            return False
+        if template == "seller.away_unanswered":
+            return shop.away_by == "markx"
+        return shop.away_since is None
     part_id = _uuid(params.get("seller_order_id"))
     statuses = _WHILE.get(template) or _WHILE_IN_TELEGRAM.get(template)
     if part_id is None:

@@ -5,6 +5,7 @@ import { useState } from "react";
 import { useActing } from "@/lib/acting";
 import { browserApi, errorCode } from "@/lib/api/browser";
 import type { components } from "@/lib/api/schema";
+import { detailsOf } from "@/lib/email-sign-in";
 import { apiErrorText, type Messages } from "@/lib/i18n";
 import { BUTTON, BUTTON_QUIET, FIELD } from "@/lib/ui";
 
@@ -15,11 +16,12 @@ type Hours = components["schemas"]["DayHours"];
 type Day = { open: boolean; from: string; to: string; pause: boolean; pauseFrom: string; pauseTo: string };
 
 const read = (day: Hours | null, usual: Hours): Day => ({
-  open: Boolean(day), from: day?.open ?? usual.open, to: day?.close ?? usual.close,
+  open: Boolean(day), from: day?.open ?? usual.open, to: (day?.close ?? usual.close) === "24:00" ? "00:00" : (day?.close ?? usual.close),
   pause: Boolean(day?.break_from), pauseFrom: day?.break_from ?? "12:30", pauseTo: day?.break_to ?? "13:30",
 });
+// Midnight at the end of a day is 24:00.
 const write = (day: Day): Hours | null => day.open
-  ? { open: day.from, close: day.to, break_from: day.pause ? day.pauseFrom : null, break_to: day.pause ? day.pauseTo : null }
+  ? { open: day.from, close: day.to === "00:00" ? "24:00" : day.to, break_from: day.pause ? day.pauseFrom : null, break_to: day.pause ? day.pauseTo : null }
   : null;
 
 /** From when to when a shop is open on each day of the week, with a break if it has one (D-171).
@@ -28,7 +30,7 @@ export function HoursForm({ sellerId, week, usual, names, waits, t }: { sellerId
   const h = t.hours;
   const { busy, act } = useActing();
   const [days, setDays] = useState(() => week.map((day) => read(day, usual)));
-  const [said, setSaid] = useState<{ code: string } | "saved" | null>(null);
+  const [said, setSaid] = useState<{ code: string; day?: string } | "saved" | null>(null);
   const change = (at: number, now: Partial<Day>) => {
     setSaid(null);
     setDays(days.map((day, index) => (index === at ? { ...day, ...now } : day)));
@@ -36,13 +38,14 @@ export function HoursForm({ sellerId, week, usual, names, waits, t }: { sellerId
   const save = () => act(async () => {
     setSaid(null);
     const { error } = await browserApi.PUT("/api/v1/seller/{seller_id}/hours", { params: { path: { seller_id: sellerId } }, body: { week: days.map(write) } });
-    setSaid(error ? { code: errorCode(error) } : "saved");
+    const wrong = detailsOf(error).day;
+    setSaid(error ? { code: errorCode(error), day: typeof wrong === "number" ? names[wrong] : undefined } : "saved");
     return !error;
   });
   const time = (at: number, name: "from" | "to" | "pauseFrom" | "pauseTo", label: string) => (
     <label className="min-w-0 flex-1 basis-32 space-y-1">
       <span className="block text-sm">{label}</span>
-      <input type="time" required value={days[at]![name] === "24:00" ? "23:59" : days[at]![name]} onChange={(event) => change(at, { [name]: event.target.value })} className={FIELD} />
+      <input type="time" required value={days[at]![name]} onChange={(event) => change(at, { [name]: event.target.value })} className={FIELD} />
     </label>
   );
   return (
@@ -93,7 +96,7 @@ export function HoursForm({ sellerId, week, usual, names, waits, t }: { sellerId
       <p className="text-sm text-slate">{h.clockHint}</p>
       <button type="submit" disabled={busy} className={`${BUTTON} w-full sm:w-auto`}>{h.save}</button>
       {said === "saved" ? <DoneLine words={waits ? `${h.saved} ${h.savedWaiting}` : h.saved} /> : null}
-      {said && said !== "saved" ? <ProblemNotice code={said.code} text={apiErrorText(t, said.code)} retry="submit" busy={busy} /> : null}
+      {said && said !== "saved" ? <ProblemNotice code={said.code} text={said.day ? `${said.day}: ${apiErrorText(t, said.code)}` : apiErrorText(t, said.code)} retry="submit" busy={busy} /> : null}
     </form>
   );
 }

@@ -1,16 +1,18 @@
 import { accountHref } from "./account-parts";
 import { formatDate } from "./format";
 import { fill, type Locale, type Messages } from "./i18n";
+import { sayWhen } from "./shop-hours";
 
 type Notification = { template: string; params: Record<string, unknown> };
 
 /** A notification in the reader's language: its template's words with the
  * order code filled in, and the page it leads to. A template the app has no
  * words for gets a generic line, never the code. */
-export function describeNotification(t: Pick<Messages, "notifications">, lang: Locale, n: Notification): { text: string; href: string | null } {
+export function describeNotification(t: Pick<Messages, "notifications" | "opening">, lang: Locale, n: Notification): { text: string; href: string | null } {
   const words: Record<string, string> = t.notifications;
   const code = typeof n.params.order_code === "string" ? n.params.order_code : "";
-  const text = fill(words[n.template.replace(/\./g, "_")] ?? t.notifications.unknown, { code, days: answerDays(n.params), count: typeof n.params.count === "number" ? n.params.count : 0, ...priceFigures(n.params, lang), ...askedWords(n.params), ...rulesDay(n.params, lang) });
+  const opens = whenItOpens(n, lang, t);
+  const text = fill(words[(opens?.template ?? n.template).replace(/\./g, "_")] ?? t.notifications.unknown, { code, when: opens?.when ?? "", days: answerDays(n.params), count: typeof n.params.count === "number" ? n.params.count : 0, ...priceFigures(n.params, lang), ...askedWords(n.params), ...rulesDay(n.params, lang) });
   const p = n.params;
   if (typeof p.seller_id === "string" && typeof p.seller_order_id === "string") return { text, href: `/${lang}/seller/${p.seller_id}/orders/${p.seller_order_id}` };
   // MarkX's monthly fee bill (D-116) opens the bill itself.
@@ -24,6 +26,8 @@ export function describeNotification(t: Pick<Messages, "notifications">, lang: L
   if (n.template === "staff.news" || n.template === "staff.waiting") return { text, href: `/${lang}/admin` };
   // What happens with the orders, for the super administrator (D-165).
   if (n.template === "staff.order" || n.template === "staff.orders_at_night") return { text, href: `/${lang}/admin/orders${code ? `?code=${code}` : ""}` };
+  // Away because orders passed, and back (D-171): the page with the press for each.
+  if ((n.template === "seller.away_unanswered" || n.template === "seller.back_open") && typeof p.seller_id === "string") return { text, href: `/${lang}/seller/${p.seller_id}/hours` };
   if (n.template === "seller.payment_details_changed" && typeof p.seller_id === "string") return { text, href: `/${lang}/seller/${p.seller_id}/buyers-pay` };
   // Prices nobody confirmed (D-139): where one press confirms them.
   if (n.template.startsWith("seller.prices_") && typeof p.seller_id === "string") return { text, href: `/${lang}/seller/${p.seller_id}/offers` };
@@ -40,6 +44,12 @@ export function describeNotification(t: Pick<Messages, "notifications">, lang: L
   return { text, href: null };
 }
 
+/** An order that was sent while its shop was closed says so, and when it opens (D-171). */
+function whenItOpens(n: Notification, lang: Locale, t: Pick<Messages, "opening">): { template: string; when: string } | null {
+  if (n.template !== "order.placed" || typeof n.params.opens_at !== "string") return null;
+  return { template: n.params.one_shop === false ? "order.placed_not_all_open" : "order.placed_closed", when: sayWhen(n.params.opens_at, lang, t.opening) };
+}
+
 /** For how many days staff may be answered who ended an order (D-135). A message written
  * before D-145 does not say: it was seven. */
 const answerDays = (p: Record<string, unknown>) => (typeof p.days === "number" ? p.days : 7);
@@ -51,7 +61,7 @@ function priceFigures(p: Record<string, unknown>, lang: Locale): Record<string, 
 }
 
 /** The same words for the top of the Seller centre. */
-export function pricesText(t: Pick<Messages, "notifications">, lang: Locale, prices: { hidden: number; soon: number; first_day: string | null; limit_days: number }): string {
+export function pricesText(t: Pick<Messages, "notifications" | "opening">, lang: Locale, prices: { hidden: number; soon: number; first_day: string | null; limit_days: number }): string {
   const template = prices.hidden ? (prices.soon ? "seller.prices_hidden_and_ending" : "seller.prices_hidden") : "seller.prices_ending";
   return describeNotification(t, lang, { template, params: { ...prices } }).text;
 }

@@ -21,6 +21,11 @@ describe("a product's facts", () => {
     for (const key of ["offers", "aggregateRating", "brand", "description"]) expect(bare).not.toHaveProperty(key);
     expect(productFacts({ ...base, pictures: [], offers: [] })).toBeNull();
   });
+  it("name no price as in stock that only a shop has that is away (D-171)", () => {
+    const facts = (...away: boolean[]) => productFacts({ ...base, offers: away.map((one, at) => ({ price_santim: 100 * (at + 1), in_stock: true, takes_orders: !one })) });
+    expect(facts(true, false)).toMatchObject({ offers: { lowPrice: "2.00", offerCount: 1, availability: "https://schema.org/InStock" } });
+    expect(facts(true)).toMatchObject({ offers: { availability: "https://schema.org/OutOfStock" } });
+  });
   it("cannot end the script they stand in, whatever a shop writes", () => {
     const facts = productFacts({ ...base, name: "</script><script>alert(1)</script>", offers: [] })!;
     expect(asScript(facts)).not.toContain("<");

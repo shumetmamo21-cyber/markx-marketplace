@@ -377,11 +377,15 @@ with session_scope() as db:
   await shop.setInputFiles('input[type=file]', brown);
   await shop.getByRole('button', { name: s.logoUpload }).tap();
   await until(async () => (await call('GET', `/api/v1/seller/${id}/store`)).body.logo_url !== null, 'the shop\'s picture');
-  await shop.locator('input[name=working_hours]').fill('ሰኞ–ቅዳሜ፣ ከ2:30 እስከ 12:00');
-  await shop.locator('form', { has: shop.locator('input[name=working_hours]') }).locator('button[type=submit]').tap();
-  await until(async () => (await call('GET', `/api/v1/seller/${id}/store`)).body.working_hours !== '', 'the working hours');
   await shop.goto(base, { waitUntil: 'networkidle' });
-  expect((await steps())[1].includes(f.isDone), 'the shop\'s picture and hours are not ticked');
+  expect((await steps())[1].includes(f.isDone) && !(await steps())[2].includes(f.isDone), 'the shop\'s picture is not ticked, or its hours are without being said');
+  // Its hours are a step of their own (D-171): those it began with are right, and it says so.
+  await box.getByRole('link', { name: f.hours }).tap();
+  await shop.waitForURL(`${base}/hours`);
+  await shop.getByRole('button', { name: am.hours.save }).tap();
+  await until(async () => (await call('GET', `/api/v1/seller/${id}/hours`)).body.said, 'the opening hours');
+  await shop.goto(base, { waitUntil: 'networkidle' });
+  expect((await steps())[2].includes(f.isDone), 'the opening hours are not ticked');
   await shot(shop, 'first-steps-half-am');
   await box.getByRole('link', { name: f.sign }).tap();
   await shop.waitForURL(`${base}/store#share-store`);

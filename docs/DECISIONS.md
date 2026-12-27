@@ -16144,8 +16144,8 @@ values, P-171-1 to P-171-5.
   all day; the minutes to answer in its "Performance" are those in which it was open (`seller_orders.answer_minutes`).
 - **An order that waits keeps the time that its buyer was told,** also when the shop changes its hours. Only a day of rest that
   is entered later makes it longer.
-- **No order waits longer than three days** for a shop to open (P-171-2). Then none is taken, and the page says from when it is
-  possible again.
+- **No order waits longer than three days** for a shop to open (P-171-2), also not when the shop closes before the time to answer
+  is over. Then none is taken, and the page says from when it is possible again.
 
 ### 2. "We are away"
 
@@ -16155,7 +16155,8 @@ values, P-171-1 to P-171-5.
   They stand behind goods that can be ordered now, on the product's page and in every list.
 - **Nobody warns it about old prices,** and none of its goods goes off sale for them.
 - **It comes back by itself on that day,** or before with one press, and confirms its prices with one press. The message about it
-  comes at eight in the morning.
+  comes at eight in the morning. What it was told about old prices before it left counts no more: it is told anew first, and
+  nothing goes off sale on that day.
 
 ### 3. What a buyer reads
 
@@ -16166,8 +16167,8 @@ clock. A shop that is away shows the day on which it is back.
 ### 4. Days of rest for everybody
 
 In "Settings" the super administrator enters a day with its name in both languages, and takes it back when it was a mistake
-(`rest_days`). On it no shop's time runs, unless that shop says that it is open. Orders that already wait get the longer time at once.
-None is entered.
+(`rest_days`). On it no shop's time runs, unless that shop says that it is open. An order whose time to answer runs over that day gets the lost time anew, at once; no
+other is touched. None is entered.
 
 ### 5. Orders that pass without an answer
 
@@ -16192,6 +16193,7 @@ cancelled does not count, and once it is back it has three again.
 | `tests/conftest.py` | The shops of the older tests are like those that sold before: without hours. As for the free months (D-117) a marker, `new_shops_have_hours`, runs a test with what MarkX ships |
 | `test_d147_one_sitting.py` | The opening hours are a step of their own; words alone tick nothing any more |
 | `test_worker.py`, `test_d123_browsing.py`, `test_d142…`, `test_protection.py` | Two jobs, two fields of a card, three numbers of the guide and two tables more |
+| `e2e/one-sitting.mjs`, `e2e/seller-dashboard.mjs` | The hours are said on their own page, and read on the shop's page day by day |
 | `guide.test.ts`, `menu.test.ts`, `add-to-cart.test.ts`, `product-results.test.ts` | The new sentences of the guide and Help, the new page, one more refusal, one field |
 
 None checks less than before.
@@ -16205,6 +16207,7 @@ time by itself, minute by minute. Pictures: `docs/design/screenshots/open-closed
 
 ### 9. What remains
 
+- The drafts of the rules for buyers and shops (`rules/drafts/`) say what holds now; the lawyer reads them as before.
 - **UNKNOWN:** whether shops keep to the hours that they say.
 - A shop from before that has said no hours still loses an order on a day on which it rests, as before. The guide and the page of its
   hours say so.

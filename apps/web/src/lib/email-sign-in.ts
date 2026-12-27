@@ -31,7 +31,7 @@ export function emailProblem(t: Texts, error: unknown): string {
   return apiErrorText(t, code);
 }
 
-function detailsOf(error: unknown): Record<string, unknown> {
+export function detailsOf(error: unknown): Record<string, unknown> {
   if (!error || typeof error !== "object" || !("error" in error)) return {};
   const details = (error as { error?: { details?: unknown } }).error?.details;
   return details && typeof details === "object" ? (details as Record<string, unknown>) : {};
