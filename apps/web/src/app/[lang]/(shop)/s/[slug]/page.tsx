@@ -3,10 +3,12 @@ import { notFound } from "next/navigation";
 
 import { EmptyState } from "@/components/EmptyState";
 import { Icon } from "@/components/Icon";
+import { OpeningLine } from "@/components/OpeningLine";
 import { PageLink } from "@/components/PageLink";
 import { ProductCard } from "@/components/ProductCard";
 import { ReportForm } from "@/components/ReportForm";
 import { RatingSummary, ReviewItem } from "@/components/Reviews";
+import { WeekTable } from "@/components/WeekTable";
 import { found } from "@/lib/api/found";
 import { serverApi } from "@/lib/api/server";
 import { one } from "@/lib/browse";
@@ -59,7 +61,8 @@ export default async function StorePage({ params, searchParams }: PageProps<"/[l
   const origin = publicOrigin(process.env);
   const checks = Object.entries(s.checks).filter(([, done]) => done).map(([key]) => key);
   const facts = [
-    [t.store.hours, s.working_hours],
+    // Its own words stand here until it has said its hours itself (D-171).
+    [t.store.hours, s.hours_said ? "" : s.working_hours],
     [t.store.areas, s.areas_served.join(", ")],
     [t.store.returns, s.return_policy],
   ].filter(([, value]) => value);
@@ -88,6 +91,7 @@ export default async function StorePage({ params, searchParams }: PageProps<"/[l
             </p>
           </div>
         </div>
+        <OpeningLine opening={s.opening} lang={lang} t={t.opening} />
         {s.description ? <p className="max-w-prose break-words">{s.description}</p> : null}
         <div className="flex flex-wrap items-center gap-x-4 text-sm">
           <span className="inline-flex items-center gap-1 wrap-anywhere"><Icon d={PIN} className="h-5 w-5 text-highland" />{s.shop_address}</span>
@@ -114,6 +118,7 @@ export default async function StorePage({ params, searchParams }: PageProps<"/[l
               <ProductCard
                 card={{ slug: offer.product_slug, name: offer.product_name, thumb_url: offer.thumb_url, min_price_santim: offer.price_santim, price_is_fresh: offer.price_is_fresh }}
                 facts={{
+                  takes_orders: offer.takes_orders, orders_from: offer.opening?.orders_from ?? null,
                   price_santim: offer.in_stock ? offer.price_santim : null, prices_differ: false, price_is_fresh: offer.price_is_fresh, variant_id: offer.variant_id,
                   store_slug: offer.store_slug, store_name: offer.store_name, store_level: offer.seller_verification_level, other_shops: 0,
                   is_digital: false, door_hours: null, rating_average: offer.rating_average, rating_count: offer.rating_count,
@@ -159,6 +164,13 @@ export default async function StorePage({ params, searchParams }: PageProps<"/[l
           </div>
         ) : null}
       </section>
+
+      {s.week_hours ? (
+        <section aria-labelledby="week" className={`space-y-2 p-4 text-sm ${CARD} md:max-w-md`}>
+          <h2 id="week" className="text-base font-bold">{t.hours.title}</h2>
+          <WeekTable week={s.week_hours} lang={lang} t={t.hours} />
+        </section>
+      ) : null}
 
       {facts.length ? (
         <dl className="grid gap-3 md:grid-cols-3">

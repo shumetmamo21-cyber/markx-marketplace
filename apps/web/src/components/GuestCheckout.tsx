@@ -163,7 +163,7 @@ function PlacedBefore({ lang, empty, t, children }: { lang: Locale; empty: React
 // page says while nothing is in the cart.
 export function GuestCheckout({ lang, t, zones, terms, intro, empty, siteKey, lite = false }: {
   lang: Locale;
-  t: ErrorTexts & Pick<Messages, "guest" | "checkout" | "cart" | "steps" | "place" | "keep"> & { digital: DigitalWords<"guest"> };
+  t: ErrorTexts & Pick<Messages, "guest" | "checkout" | "cart" | "steps" | "opening" | "place" | "keep"> & { digital: DigitalWords<"guest"> };
   zones: ZoneChoice[];
   terms: Terms;
   intro: ReactNode;

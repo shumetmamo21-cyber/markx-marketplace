@@ -176,7 +176,7 @@ class StoreUpdateIn(ApiModel):
 class FirstStepOut(ApiModel):
     """One of the first steps of a shop that was just approved (D-147)."""
 
-    key: Literal["product", "shop", "telegram", "sign"]
+    key: Literal["product", "shop", "hours", "telegram", "sign"]
     done: bool
 
 

@@ -13,7 +13,7 @@
 * **Days of rest for everybody** (`say_rest_day`), which the super administrator enters. A shop may
   say that it is open all the same (`say_open_on_rest_day`).
 
-`core/hours.py` holds the arithmetic. Whether an order can be placed is asked of it at the
+`sellers/hours.py` holds the arithmetic. Whether an order can be placed is asked of it at the
 checkout; `sellers.orders_from` says the same for lists and the search, a few minutes later at most.
 """
 
@@ -25,7 +25,7 @@ from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import ColumnElement, case, func, literal, or_, select, true, update
+from sqlalchemy import ColumnElement, case, exists, func, literal, or_, select, true, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
@@ -33,7 +33,10 @@ from markx.accounts.permissions import SELLER_PERMISSIONS, SellerCapability
 from markx.audit.service import Actor, record_by
 from markx.core import settings_store
 from markx.core.errors import Conflict, NotFound, ValidationFailed
-from markx.core.hours import (
+from markx.notifications import service as notifications
+from markx.offers.models import InventoryReservation, Offer, OfferStatus, ReservationStatus
+from markx.orders.models import Order, OrderItem, SellerOrder, SellerOrderStatus
+from markx.sellers.hours import (
     ADDIS_ABABA,
     NOBODY_KNOWS,
     Hours,
@@ -42,9 +45,6 @@ from markx.core.hours import (
     everyday,
     read_week,
 )
-from markx.notifications import service as notifications
-from markx.offers.models import InventoryReservation, ReservationStatus
-from markx.orders.models import Order, OrderItem, SellerOrder, SellerOrderStatus
 from markx.sellers.models import RestDay, Seller, SellerMember, SellerStatus, ShopRestDay, Store
 
 BY_SHOP, BY_MARKX = "shop", "markx"
@@ -462,6 +462,19 @@ def of_shop(db: Session, seller: Seller, now: datetime) -> dict[str, Any]:
         "away_since": seller.away_since,
         "away_by": seller.away_by,
         "back_on": seller.back_on,
+        "came_back": seller.away_since is None
+        and seller.returned_at is not None
+        and bool(
+            db.scalar(
+                select(
+                    exists().where(
+                        Offer.seller_id == seller.id,
+                        Offer.status == OfferStatus.ACTIVE,
+                        Offer.price_confirmed_at < seller.returned_at,
+                    )
+                )
+            )
+        ),
         "back_at_latest": _today(now)
         + timedelta(days=settings_store.get_int(db, "sellers.away_at_most_days")),
         "waiting": [

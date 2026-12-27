@@ -52,7 +52,6 @@ from markx.core.botcheck import GUEST_CHECKOUT_ACTION, get_bot_check
 from markx.core.codes import new_order_code
 from markx.core.errors import Conflict, NotFound, PermissionDenied, ValidationFailed
 from markx.core.ethiopic import other_language
-from markx.core.hours import NOBODY_KNOWS
 from markx.core.ids import uuid7
 from markx.core.money import Money
 from markx.core.phone import InvalidPhoneNumber, normalize_phone
@@ -129,6 +128,7 @@ from markx.payments.models import (
     RuleScope,
 )
 from markx.sellers import opening
+from markx.sellers.hours import NOBODY_KNOWS
 from markx.sellers.models import Seller, SellerMember, SellerStatus, Store
 from markx.trust import conflict
 from markx.trust.models import CaseDecision, CaseStatus, DisputeCase, DisputeMessage

@@ -17,8 +17,8 @@ const ONE: Record<Locale, [RegExp, string][]> = {
 };
 const say = (lang: Locale, words: string, values: Record<string, string | number>) => ONE[lang].reduce((text, [many, one]) => text.replace(many, one), fill(words, values));
 
-/** The hours in which the time to answer counts; null when it is the whole day
- * (`orders/deadlines.py`: a span that is none counts as all day). */
+/** The hours that a new shop begins with; null when they are the whole day
+ * (`sellers/hours.py`: a span that is none counts as all day). */
 const clock = (rules: Rules, lang: Locale) => rules.business_open_hour < rules.business_close_hour && rules.business_close_hour - rules.business_open_hour < 24
   ? { open: formatClock(rules.business_open_hour, lang), close: formatClock(rules.business_close_hour, lang) } : null;
 
@@ -42,7 +42,8 @@ export function guideSteps(t: Texts, lang: Locale, rules: Rules): GuideStep[] {
       say(lang, hours ? g.answer1 : g.answer1always, { minutes: rules.response_window_minutes, ...hours }),
       // There is no reminder when it would come before the order does.
       rules.response_reminder_minutes < rules.response_window_minutes ? say(lang, g.answerReminder, { reminder: rules.response_reminder_minutes }) : null,
-      g.answer2, g.answer3, g.answer4, g.answer5, rules.emails_are_sent ? g.answer5email : null, g.answer5made,
+      g.answerHours, say(lang, g.answerAway, { days: rules.away_days_at_most }),
+      g.answer2, g.answer3, g.answer4, rules.away_after_unanswered ? say(lang, g.answerPass, { orders: rules.away_after_unanswered }) : null, g.answer5, rules.emails_are_sent ? g.answer5email : null, g.answer5made,
     ]],
     ["pack", g.packTitle, [g.pack1, g.pack2, g.pack3, say(lang, g.pack4, { days: rules.fulfilment_days })]],
     ["code", g.codeTitle, [g.code1, g.code2, fill(g.code3, { attempts: rules.handover_attempts })]],
@@ -77,9 +78,9 @@ export function helpAnswers(t: Texts, lang: Locale, rules: Rules | undefined): G
   }
   answers.push(["pay", h.payTitle, [h.payText]], ["code", h.codeTitle, [h.codeText]]);
   if (rules) {
-    const hours = clock(rules, lang);
     answers.push(
-      ["no-answer", h.noAnswerTitle, [say(lang, hours ? h.noAnswerClock : h.noAnswerAlways, { minutes: rules.response_window_minutes, ...hours }), h.noAnswerText]],
+      ["no-answer", h.noAnswerTitle, [say(lang, h.noAnswerClock, { minutes: rules.response_window_minutes }), h.noAnswerText]],
+      ["hours", h.hoursTitle, [say(lang, h.hoursText, { days: rules.longest_wait_days })]],
       ["cancel", h.cancelTitle, [say(lang, h.cancelText, { count: rules.cancellations_before_pause, hours: rules.cancellation_pause_hours })]],
       ["problem", h.problemTitle, [say(lang, h.problemText, { hours: rules.problem_window_hours })]],
       ["received", h.receivedTitle, [say(lang, h.receivedText, { days: rules.received_answer_days })]],

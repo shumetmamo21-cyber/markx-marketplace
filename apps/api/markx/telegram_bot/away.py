@@ -16,8 +16,8 @@ from markx.audit.service import Actor
 from markx.core import settings_store
 from markx.core.errors import AppError, Conflict
 from markx.core.ethiopian import day_in_words
-from markx.core.hours import ADDIS_ABABA
 from markx.sellers import opening
+from markx.sellers.hours import ADDIS_ABABA
 from markx.sellers.models import Seller, Store
 from markx.telegram_bot import keyboards as kb
 from markx.telegram_bot.texts import error_text, say

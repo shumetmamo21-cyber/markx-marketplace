@@ -1,6 +1,6 @@
 // Formatting that every screen shares (blueprint I.3, I.7). Money arrives
 // from the API in whole santim and is never computed here.
-import { addisParts, ethiopianClockText, ethiopianDateText, toEthiopian } from "./ethiopian";
+import { WEEKDAYS_AM, addisParts, ethiopianClockText, ethiopianDateText, toEthiopian } from "./ethiopian";
 import type { Locale } from "./i18n";
 
 export { formatPrice } from "./price";
@@ -89,6 +89,36 @@ export function addisDay(now: Date = new Date()): string {
 /** An average rating from the API (1 to 5, two places) to one place, "4.5". */
 export function formatRating(average: number): string {
   return (Math.round(average * 10) / 10).toFixed(1);
+}
+
+/** The time of a moment in Addis Ababa: "8:30"; in Amharic on the Ethiopian clock, "ጥዋት 2:30". */
+export function formatClockTime(iso: string, locale: Locale): string {
+  const { hour, minute } = addisParts(iso);
+  return locale === "am" ? ethiopianClockText(hour, minute) : `${hour}:${String(minute).padStart(2, "0")}`;
+}
+
+/** A calendar day (YYYY-MM-DD) with its weekday and without the year: "Tuesday, 5 January"; in
+ * Amharic the Ethiopian day with the Gregorian one, "ማክሰኞ፣ 27 ታኅሣሥ (5/1)". */
+export function formatDayName(day: string, locale: Locale): string {
+  const match = ISO_DAY.exec(day);
+  if (!match) return day;
+  const [year, month, date] = [Number(match[1]), Number(match[2]), Number(match[3])];
+  const noon = new Date(Date.UTC(year, month - 1, date, 12));
+  if (locale !== "am") return new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long" }).format(noon).replace(/^(\w+) /, "$1, ");
+  const words = ethiopianDateText(toEthiopian(year, month, date)).split(" ").slice(0, 2).join(" ");
+  return `${WEEKDAYS_AM[(noon.getUTCDay() + 6) % 7]}፣ ${words} (${date}/${month})`;
+}
+
+/** The names of the week's days, Monday first. */
+export function weekdayNames(locale: Locale): string[] {
+  if (locale === "am") return [...WEEKDAYS_AM];
+  return ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+}
+
+/** A clock time as the API stores it ("08:30") in words: "8:30", "ጥዋት 2:30"; "24:00" is midnight. */
+export function formatHour(clock: string, locale: Locale): string {
+  const [hour, minute] = clock.split(":").map(Number) as [number, number];
+  return locale === "am" ? ethiopianClockText(hour % 24, minute) : `${hour}:${String(minute).padStart(2, "0")}`;
 }
 
 /** A whole hour of a rule, "8:00" or "20:00"; in Amharic on the Ethiopian clock, without

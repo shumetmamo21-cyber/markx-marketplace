@@ -83,6 +83,8 @@ class ShopHoursOut(ApiModel):
     # "markx": because orders passed without an answer.
     away_by: Literal["shop", "markx"] | None
     back_on: date | None
+    # It is back, and has not confirmed its prices since: one press does.
+    came_back: bool
     # The last day that may be chosen for coming back.
     back_at_latest: date
     # Orders that wait for an answer: they come before going away.

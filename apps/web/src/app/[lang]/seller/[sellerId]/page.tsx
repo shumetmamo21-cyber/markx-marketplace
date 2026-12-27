@@ -7,6 +7,7 @@ import { Note } from "@/components/Note";
 import { NotLoaded } from "@/components/NotLoaded";
 import { OwedBills } from "@/components/OwedBills";
 import { PageLink } from "@/components/PageLink";
+import { BackButton } from "@/components/seller/AwayForms";
 import { FirstSteps } from "@/components/seller/FirstSteps";
 import { NotAllowed } from "@/components/seller/NotAllowed";
 import { PricesBox } from "@/components/seller/PricesBox";
@@ -18,7 +19,7 @@ import { ProblemsLine, QuickActions, SellerSummary } from "@/components/seller/S
 import { accountHref } from "@/lib/account-parts";
 import { allowed, found, tried } from "@/lib/api/found";
 import { serverApi } from "@/lib/api/server";
-import { formatDate, formatDateTime, formatDay } from "@/lib/format";
+import { formatDate, formatDateTime, formatDay, formatDayName } from "@/lib/format";
 import { fill, isLocale, type Messages } from "@/lib/i18n";
 import { CHECK, NEXT } from "@/lib/icons";
 import { codeLabel } from "@/lib/labels";
@@ -111,9 +112,18 @@ export default async function SellerOverview({ params }: PageProps<"/[lang]/sell
         <FirstSteps
           sellerId={sellerId}
           steps={steps.data}
-          links={{ product: `${base}/listings/new`, shop: `${base}/store`, telegram: `${accountHref(lang, "security")}#telegram`, sign: `${base}/store#share-store` }}
+          links={{ product: `${base}/listings/new`, shop: `${base}/store`, hours: `${base}/hours`, telegram: `${accountHref(lang, "security")}#telegram`, sign: `${base}/store#share-store` }}
           t={{ firstSteps: t.firstSteps, apiErrors: t.apiErrors }}
         />
+      ) : null}
+
+      {/* Away: buyers cannot order, so it stands above the work (D-171). */}
+      {active && summary.data?.opening?.state === "away" ? (
+        <Note tone="problem" strong as="section" aria-labelledby="away" className="space-y-3">
+          <h2 id="away" className={HEADING}>{t.hours.awayTitle}</h2>
+          <p>{summary.data.away_by === "markx" || !summary.data.opening.back_on ? t.hours.awayByMarkxNow : fill(t.hours.awayNow, { day: formatDayName(summary.data.opening.back_on, lang) })}</p>
+          {shop.capabilities.includes("edit_store") ? <BackButton sellerId={sellerId} t={{ hours: t.hours, apiErrors: t.apiErrors }} /> : null}
+        </Note>
       ) : null}
 
       {/* Before products disappear, and while they are hidden: the words of the message, and its button (D-139). */}

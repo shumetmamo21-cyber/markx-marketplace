@@ -12,6 +12,7 @@ function problemText(t: CartWords, problem: string): string {
   if (problem === "buyer_note_required") return t.cart.problem_note;
   if (problem === "cart_mixes_digital") return t.digital.cartMixed;
   if (problem === "out_of_stock" || problem === "not_enough_stock") return t.cart.problem_out_of_stock;
+  if (problem === "shop_takes_no_orders") return t.cart.problem_no_orders;
   if (problem.endsWith("_not_available")) return t.cart.problem_unavailable;
   return t.cart.problemGeneric;
 }

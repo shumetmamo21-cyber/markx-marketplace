@@ -1,8 +1,8 @@
 """What a shop that was just approved does first (D-147).
 
-Four steps, each on a page that exists for it: a first product with a photo; the shop's
-picture, address and working hours; Telegram, so that no order is missed; and the shop's
-sign with its QR code (S-10). Nobody ticks them: each is asked of what is there. The box
+Five steps, each on a page that exists for it: a first product with a photo; the shop's
+picture and address; its opening hours (D-171); Telegram, so that no order is missed; and the
+shop's sign with its QR code (S-10). Nobody ticks them: each is asked of what is there. The box
 goes when all are done, or when the shop closes it.
 """
 
@@ -23,7 +23,7 @@ from markx.offers.models import Offer
 from markx.sellers import selectors
 from markx.sellers.models import Seller, SellerMember, SellerRole, SellerStatus, Store
 
-StepKey = Literal["product", "shop", "telegram", "sign"]
+StepKey = Literal["product", "shop", "hours", "telegram", "sign"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -79,11 +79,10 @@ def left(db: Session, seller: Seller, store: Store) -> list[Step]:
         Step("product", _has_a_product_with_a_photo(db, seller)),
         Step(
             "shop",
-            store.logo_key is not None
-            and bool(seller.shop_address.strip())
-            # Said by the shop itself; those it began with are not its own yet (D-171).
-            and store.hours_said_at is not None,
+            store.logo_key is not None and bool(seller.shop_address.strip()),
         ),
+        # Said by the shop itself; those it began with are not its own yet (D-171).
+        Step("hours", store.hours_said_at is not None),
     ]
     if linking_available():
         steps.append(Step("telegram", _hears_of_orders(db, seller)))

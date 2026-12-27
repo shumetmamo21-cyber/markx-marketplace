@@ -28,6 +28,9 @@ const DAY_PARTS = [
   { from: 18, words: "በምሽት" }, // evening: 12:00 to 5:59 (6:00 pm to 11:59 pm)
 ] as const;
 
+/** The days of the week, Monday first (D-171). */
+export const WEEKDAYS_AM = ["ሰኞ", "ማክሰኞ", "ረቡዕ", "ሐሙስ", "ዓርብ", "ቅዳሜ", "እሁድ"];
+
 export type EthiopianDate = { year: number; month: number; day: number };
 
 function julianDay(year: number, month: number, day: number): number {

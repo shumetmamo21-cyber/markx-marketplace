@@ -347,6 +347,7 @@ READ_FOR_FIGURES = frozenset(
         "kept_orders",
         "kept_order_news",
         "reports",
+        "rest_days",
         "restricted_terms",
         "reviews",
         "scheduled_jobs",
@@ -365,6 +366,7 @@ READ_FOR_FIGURES = frozenset(
         "sellers",
         "settings",
         "shipments",
+        "shop_rest_days",
         "staff_events",  # which shop or order, and when: nothing about a person (D-146)
         "staff_notice_events",
         "staff_notices",

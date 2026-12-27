@@ -20,6 +20,7 @@ import { DigitalBuyerSteps } from "./DigitalSteps";
 import { DoneLine } from "./DoneLine";
 import { Icon } from "./Icon";
 import { Note } from "./Note";
+import { OpeningLine } from "./OpeningLine";
 import { PageLink } from "./PageLink";
 import { ProductThumb } from "./ProductThumb";
 import { ProblemNotice } from "./Resilience";
@@ -36,7 +37,7 @@ const noteIn = (form: HTMLFormElement) => cleanNote(String(new FormData(form).ge
 // shop's items stand on a card of their own; what they come to and the way on
 // stay at the bottom of a phone's screen (`.buy-bar`), and beside the cards on
 // a wide one (D-124). `empty`: what the page says while nothing is in it.
-export function CartView({ lang, t, conditions, digital, empty, lite = false }: { lang: Locale; t: Messages["cart"]; conditions: Messages["condition"]; digital: Messages["digital"]; empty: ReactNode; lite?: boolean }) {
+export function CartView({ lang, t, conditions, digital, opening, empty, lite = false }: { lang: Locale; t: Messages["cart"]; conditions: Messages["condition"]; digital: Messages["digital"]; opening: Messages["opening"]; empty: ReactNode; lite?: boolean }) {
   const [cart, setCart] = useState<Cart | null>(null);
   // The code of a failed read ("" while none): the cart cannot be shown.
   const [failed, setFailed] = useState("");
@@ -247,6 +248,7 @@ export function CartView({ lang, t, conditions, digital, empty, lite = false }: 
                   {fill(t.from, { store: group.store_name })}
                 </PageLink>
               </h2>
+              <OpeningLine opening={group.opening} lang={lang} t={opening} className="pt-3" />
               <ul>{group.items.map(row)}</ul>
             </section>
           ))}

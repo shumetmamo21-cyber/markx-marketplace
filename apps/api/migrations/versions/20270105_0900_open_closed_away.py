@@ -102,6 +102,13 @@ def upgrade() -> None:
         ),
         sa.PrimaryKeyConstraint("seller_id", "day", name=op.f("pk_shop_rest_days")),
     )  # fmt: skip
+    # When a shop is there says nothing about a person, so the figures may read it; tables that hold
+    # something about people are granted column by column.
+    op.execute(
+        "grant select (away_since, back_on, away_by, returned_at, orders_from) on sellers "
+        "to markx_readonly"
+    )
+    op.execute("grant select (answer_minutes) on seller_orders to markx_readonly")
 
 
 def downgrade() -> None:

@@ -71,12 +71,36 @@ _MONTHS = (
     "Meskerem", "Tikimt", "Hidar", "Tahsas", "Tir", "Yekatit", "Megabit", "Miyazya", "Ginbot",
     "Sene", "Hamle", "Nehase", "Pagume",
 )  # fmt: skip
+_WEEKDAYS = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
+_PARTS_OF_THE_DAY = (
+    "(time) at night", "(time) in the morning", "(time) in the afternoon", "(time) in the evening",
+)  # fmt: skip
+
+
+def _calendar() -> dict[str, str]:
+    """The words of `core/ethiopian.py` with their English."""
+    from markx.core import ethiopian
+
+    return {
+        **dict(zip(ethiopian.MONTHS_AM, (f"{one} (a month)" for one in _MONTHS), strict=True)),
+        **dict(zip((words for _, words in ethiopian.DAY_PARTS), _PARTS_OF_THE_DAY, strict=True)),
+        **dict(
+            zip(
+                ethiopian.WEEKDAYS_AM,
+                (f"{one} (a day of the week)" for one in _WEEKDAYS),
+                strict=True,
+            )
+        ),
+    }
+
+
+_CALENDAR = _calendar()
 # In the web app's own code: the English of a file's texts, one after the other.
 WEB_WORDS: dict[str, tuple[str, ...]] = {
     "src/lib/ethiopian.ts": (
         *(f"{month} (a month)" for month in _MONTHS),
-        "(time) at night", "(time) in the morning", "(time) in the afternoon",
-        "(time) in the evening",
+        *_PARTS_OF_THE_DAY,
+        *(f"{day} (a day of the week)" for day in _WEEKDAYS),
     ),
     "src/lib/price.ts": ("ETB {digits}",),
 }  # fmt: skip
@@ -363,7 +387,7 @@ def _of_module(relative: str) -> list[Found]:
         elif relative == "markx/core/ethiopian.py":
             holder = module.up[node]
             assert isinstance(holder, ast.Tuple)
-            english = f"{_MONTHS[holder.elts.index(node)]} (a month)"
+            english = _CALENDAR[str(node.value) if isinstance(node, ast.Constant) else ""]
         else:
             other = _said(_english_of(module, node))
             if other is None:

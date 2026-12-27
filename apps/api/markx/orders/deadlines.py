@@ -3,14 +3,14 @@ Pure, no database.
 
 The response window counts business hours only, in Addis Ababa time: an order
 placed at night is due some minutes after the shops open, not at 3 a.m. A shop's own hours, its
-days of rest and its absence are in `core/hours.py` (D-171), and so is the arithmetic.
+days of rest and its absence are in `sellers/hours.py` (D-171), and so is the arithmetic.
 """
 
 from __future__ import annotations
 
 from datetime import datetime
 
-from markx.core.hours import ADDIS_ABABA, Hours, everyday
+from markx.sellers.hours import ADDIS_ABABA, Hours, everyday
 
 __all__ = ["ADDIS_ABABA", "response_deadline"]
 

@@ -372,7 +372,7 @@ class Store(UUIDPrimaryKey, Timestamps, Base):
     return_policy: Mapped[str] = mapped_column(Text, nullable=False, server_default="")
     working_hours: Mapped[str] = mapped_column(Text, nullable=False, server_default="")
     # From when to when it is open (D-171): seven days, Monday first, each {open, close} with a
-    # {break_from, break_to} if it has one, or null when it is closed (`core/hours.py`). Null: it
+    # {break_from, break_to} if it has one, or null when it is closed (`sellers/hours.py`). Null: it
     # has said nothing, and the hours of "Settings" count; its own words above stand on its page.
     week_hours: Mapped[list[dict[str, str] | None] | None] = mapped_column(JSONB(none_as_null=True))
     # When the shop said them itself; empty for those that a new shop begins with.

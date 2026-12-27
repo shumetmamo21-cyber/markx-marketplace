@@ -20,7 +20,7 @@ const RULES: Rules = {
   level_to_be_seen: 2, guests_may_order: true, guests_may_collect: false, guest_order_at_most_santim: 11_300, guest_open_orders: 114, fee_rate_bps: 250, fee_cap_santim: 11_500,
   bill_due_days: 116, bill_pause_after_days: 117, free_months: 118, free_months_last_day: "2027-03-31", telegram_sign_in_minutes: 119, telegram_removal_days: 120,
   telegram_removal_wait_days: 121, emails_are_sent: true, digital_answer_days: 122, digital_look_again_days: 123, made_to_order_days_at_most: 124,
-  document_link_minutes: 125, export_days_at_most: 126, telegram_proof_minutes: 127, wrong_checks_days: 128,
+  document_link_minutes: 125, export_days_at_most: 126, longest_wait_days: 129, away_days_at_most: 130, away_after_unanswered: 131, telegram_proof_minutes: 127, wrong_checks_days: 128,
 };
 const LANGS = [["en", en as Messages], ["am", am as Messages]] as const;
 const said = (parts: { lines: string[] }[]) => parts.flatMap((part) => part.lines).join("\n");
@@ -43,7 +43,8 @@ describe("the guide for shops", () => {
     const text = guide();
     for (const sentence of [
       "you can add up to 112.",
-      "You have 103 minutes to answer. Only the time from 7:00 to 21:00 counts, every day of the week.",
+      "You have 103 minutes to answer. Only your own opening hours count. A new shop begins with Monday to Saturday from 7:00 to 21:00.",
+      "at most 130 days ahead", "After 131 orders in a row without an answer",
       "MarkX reminds you once, 102 minutes before the end.",
       "do not send or hand over within 104 days is cancelled",
       "After 105 wrong codes",
@@ -61,7 +62,7 @@ describe("the guide for shops", () => {
     expect(text).not.toContain("single person");
     const amharic = said(guideSteps(am as Messages, "am", RULES));
     for (const sentence of [
-      "ለመመለስ 103 ደቂቃ አለዎት። የሚቆጠረው ከጥዋት 1:00 እስከ ምሽት 3:00 ያለው ጊዜ ብቻ ነው", "ከማለቁ 102 ደቂቃ በፊት", "በ104 ቀናት ውስጥ ያልላኩት", "ከ105 የተሳሳቱ", "ከደረሰ 101 ሰዓታት በኋላ",
+      "ለመመለስ 103 ደቂቃ አለዎት። የሚቆጠረው የእርስዎ የሥራ ሰዓት ብቻ ነው። አዲስ ሱቅ ከሰኞ እስከ ቅዳሜ ከጥዋት 1:00 እስከ ምሽት 3:00 ይጀምራል", "ቢበዛ ከ130 ቀናት በኋላ", "131 ትዕዛዞች በተከታታይ", "ከማለቁ 102 ደቂቃ በፊት", "በ104 ቀናት ውስጥ ያልላኩት", "ከ105 የተሳሳቱ", "ከደረሰ 101 ሰዓታት በኋላ",
       "ለ111 ቀናት ማንም", "ከ110 ቀናት በኋላ", "ከ13 ቀናት በፊት፣ እንደገናም ከ12 ቀናት በፊት", "በ107 ሰዓታት ውስጥ", "ከዕቃው ዋጋ 2.5% ይወስዳል፣ ለአንድ ትዕዛዝ ከ115 ብር", "በመጀመሪያዎቹ 118 ወራት",
       "ለመክፈል 116 ቀናት አለዎት። ያልተከፈለ ሂሳብ ከዚያ 117 ቀናት በኋላ", "እስከ 112 ማከል",
     ]) expect(amharic).toContain(sentence);
@@ -82,9 +83,9 @@ describe("the guide for shops", () => {
     expect(guide()).not.toContain("invited");
     expect(guide({ sellers_by_invitation: true })).toContain("For now only a shop that MarkX has invited can apply.");
     for (const [business_open_hour, business_close_hour] of [[20, 8], [8, 8], [0, 24]] as const) {
-      expect(guide({ business_open_hour, business_close_hour })).toContain("You have 103 minutes to answer, by day and by night.");
-      expect(help({ business_open_hour, business_close_hour })).toContain("A shop has 103 minutes to answer.");
+      expect(guide({ business_open_hour, business_close_hour })).toContain("A new shop begins with day and night from Monday to Saturday.");
     }
+    expect(guide({ away_after_unanswered: 0 })).not.toContain("in a row");
     expect(guide({ response_reminder_minutes: 103 })).not.toContain("reminds you");
     expect(guide({ price_sinks_after_days: 111 })).not.toContain("stands lower");
     expect(guide({ price_warning_days: [1] })).toContain("You are told 1 day before.");
@@ -96,13 +97,13 @@ describe("Help", () => {
   it("answers what people ask, each number from its own rule", () => {
     for (const [lang, t] of LANGS) {
       const ids = helpAnswers(t, lang, RULES).map((answer) => answer.id);
-      expect(ids).toEqual(["order", "guest", "lost-order", "pay", "code", "no-answer", "cancel", "problem", "received", "digital", "sign-in", "telegram", "lost-telegram", "data", "sell"]);
+      expect(ids).toEqual(["order", "guest", "lost-order", "pay", "code", "no-answer", "hours", "cancel", "problem", "received", "digital", "sign-in", "telegram", "lost-telegram", "data", "sell"]);
     }
     const text = help();
     for (const sentence of [
       "The shop brings the order to your door and you pay there.",
       "At most ETB 113 for one order, and at most 114 orders open at a time.",
-      "A shop has 103 minutes to answer, counted from 7:00 to 21:00.",
+      "A shop has 103 minutes to answer, counted only while it is open.", "No order waits longer than 129 days for a shop to open",
       "Whoever cancels 108 orders within 109 hours",
       "within 101 hours of receiving it",
       "on the page of the order, within 106 days.",
@@ -112,7 +113,7 @@ describe("Help", () => {
       "you have to wait 121 days first",
     ]) expect(text).toContain(sentence);
     const amharic = said(helpAnswers(am as Messages, "am", RULES));
-    for (const sentence of ["ቢበዛ 113 ብር", "ቢበዛ 114 ክፍት", "103 ደቂቃ አለው፤ የሚቆጠረው ከጥዋት 1:00 እስከ ምሽት 3:00", "በ109 ሰዓታት ውስጥ 108 ትዕዛዞችን", "በ101 ሰዓታት", "በ106 ቀናት", "በ107 ሰዓታት", "በ119 ደቂቃ", "ለ120 ቀናት", "መጀመሪያ 121 ቀናት"]) expect(amharic).toContain(sentence);
+    for (const sentence of ["ቢበዛ 113 ብር", "ቢበዛ 114 ክፍት", "103 ደቂቃ አለው፤ የሚቆጠረው ክፍት ሲሆን ብቻ ነው", "ከ129 ቀናት በላይ አይጠብቅም", "በ109 ሰዓታት ውስጥ 108 ትዕዛዞችን", "በ101 ሰዓታት", "በ106 ቀናት", "በ107 ሰዓታት", "በ119 ደቂቃ", "ለ120 ቀናት", "መጀመሪያ 121 ቀናት"]) expect(amharic).toContain(sentence);
   });
 
   it("leaves out what is not so now", () => {
@@ -160,7 +161,7 @@ describe("both", () => {
   "guide.productNext": ["listings.another"],
     "guide.open1": ["menu.becomeSeller"], "guide.open4": ["seller.navPayout", "seller.submit"], "guide.product1": ["seller.navListings", "listings.new"],
     "guide.product3": ["listings.publish"], "guide.product5": ["seller.navAddOffer"], "guide.price1": ["seller.navOffers", "seller.save"], "guide.price2": ["product.outOfStock"],
-    "guide.price4": ["seller.pause", "seller.resume"], "guide.answer2": ["seller.confirm"], "guide.answer3": ["seller.decline"], "guide.pack1": ["seller.markReady", "seller.dispatch", "riderLink.send"],
+    "guide.price4": ["seller.pause", "seller.resume"], "guide.answer2": ["seller.confirm"], "guide.answerHours": ["hours.menu"], "guide.answerAway": ["hours.awayGo", "hours.back"], "guide.answer3": ["seller.decline"], "guide.pack1": ["seller.markReady", "seller.dispatch", "riderLink.send"],
     "guide.pack3": ["seller.deliveryFailed", "seller.returned"], "guide.code2": ["seller.handover"], "guide.pay2": ["seller.recordPayment"], "guide.pay3": ["orders.received"],
     "guide.confirm3": ["seller.checkIn"], "guide.digital2": ["digitalPay.navLabel"], "guide.digital3": ["digitalPay.havePaid"], "guide.digital4": ["digital.release", "digitalPay.sayNotReceived"],
     "guide.digital5": ["digitalPay.sayNotReceived"], "guide.fee4": ["seller.navBills"],

@@ -3,6 +3,7 @@ import { productAddress } from "@/lib/browse";
 import { formatCount, formatPrice, formatRating } from "@/lib/format";
 import { around, fill, type Locale, type Messages } from "@/lib/i18n";
 import { CHECK, SHOP, STAR } from "@/lib/icons";
+import { sayWhen } from "@/lib/shop-hours";
 import { CARD } from "@/lib/ui";
 import { langOf } from "@/lib/words-lang";
 
@@ -63,7 +64,10 @@ export function ProductCard({ card, facts, lang, t, lite = false, door, zone, ea
         ) : (
           <span className="text-sm font-semibold text-clay">{t.card.outOfStock}</span>
         )}
-        {price && !(facts ?? card).price_is_fresh ? <span className="text-xs text-slate">{t.card.stale}</span> : null}
+        {/* The shop is away, or closed for longer than an order may wait (D-171). */}
+        {price && facts?.takes_orders === false ? (
+          <span className="text-xs font-semibold text-clay">{facts.orders_from ? fill(t.opening.cardAgain, { when: sayWhen(facts.orders_from, lang, t.opening) }) : t.opening.cardAway}</span>
+        ) : price && !(facts ?? card).price_is_fresh ? <span className="text-xs text-slate">{t.card.stale}</span> : null}
         {door ? (
           <span className="text-xs">
             <span className="block font-semibold">{fill(t.card.toDoor, { price: formatPrice(door.total_santim, lang) })}</span>

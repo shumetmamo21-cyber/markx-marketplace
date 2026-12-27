@@ -15,6 +15,7 @@ import { BUTTON, BUTTON_QUIET, CARD, CHOICE, HEADING } from "@/lib/ui";
 import { AmountLine, WithAmount } from "./AmountLine";
 import { MadeToOrderLine } from "./MadeToOrder";
 import { Note } from "./Note";
+import { OpeningLine } from "./OpeningLine";
 import { OrderNotice } from "./OrderNotice";
 import { PageLink } from "./PageLink";
 import { ProductThumb } from "./ProductThumb";
@@ -30,7 +31,7 @@ type Schemas = components["schemas"];
 type Cart = Schemas["CartOut"];
 type Group = Cart["groups"][number];
 type Quote = Schemas["QuoteOut"];
-export type CheckoutText = Pick<Messages, "checkout" | "steps"> & CartWords;
+export type CheckoutText = Pick<Messages, "checkout" | "steps" | "opening"> & CartWords;
 
 /** The page: the steps, and beside them (`side`) the total so far, then the
  * review. On a phone the one stands under the other. */
@@ -281,6 +282,7 @@ export function ReviewStep({ id, title, review: { quote, changed }, to, payment,
       {quote.groups.map((group) => (
         <div key={group.store_slug} className="space-y-1 border-t border-line pt-3">
           <p className="font-semibold">{group.store_name}</p>
+          <OpeningLine opening={group.opening} lang={lang} t={t.opening} />
           <ul className="text-sm">
             {group.items.map((item) => (
               <li key={item.offer_id} className="wrap-anywhere">

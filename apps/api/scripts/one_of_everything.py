@@ -94,6 +94,8 @@ ROWS: dict[str, dict[str, Any]] = {
     "rule_acceptances": {
         "how": "applied", "seller_id": A_PARENT, "kind": "shops", "version": 1,
     },
+    # Kept away by MarkX; one that the shop said has a day (D-171).
+    "rest_days": {"day": "2027-01-07", "name_en": "Christmas", "name_am": "ገና"},
     "rule_texts": {"kind": "shops", "version": 1},
     "search_synonyms": {"term_normalized": "one", "expansion_normalized": "ሁለት"},
     "search_words": {

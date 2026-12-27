@@ -1,8 +1,10 @@
 import { notFound } from "next/navigation";
 
+import { RestDays } from "@/components/admin/RestDays";
 import { SettingForm } from "@/components/admin/StaffActions";
 import { found } from "@/lib/api/found";
 import { serverApi } from "@/lib/api/server";
+import { addisDay } from "@/lib/format";
 import { fill, isLocale } from "@/lib/i18n";
 import { getMessages } from "@/lib/messages";
 
@@ -14,7 +16,7 @@ export default async function SettingsPage({ params }: PageProps<"/[lang]/admin/
   if (!isLocale(lang)) notFound();
   const t = await getMessages(lang);
   const api = await serverApi();
-  const { data, response } = await api.GET("/api/v1/admin/settings", {});
+  const [{ data, response }, rest] = await Promise.all([api.GET("/api/v1/admin/settings", {}), api.GET("/api/v1/admin/rest-days", {})]);
   const a = t.admin;
   if (response.status === 403) return <p role="alert" className="font-semibold text-clay">{a.notAllowed}</p>;
   const text = { admin: a, apiErrors: t.apiErrors };
@@ -24,6 +26,8 @@ export default async function SettingsPage({ params }: PageProps<"/[lang]/admin/
     <div className="space-y-4">
       <h1 className="text-2xl font-extrabold">{a.settingsTitle}</h1>
       <p className="text-slate">{a.settingsLead}</p>
+      {/* Only for the super administrator (D-171); the API refuses it to anybody else. */}
+      {rest.data ? <RestDays days={rest.data} first={addisDay()} lang={lang} words={t.restDays} t={{ admin: { done: a.done }, apiErrors: t.apiErrors }} /> : null}
       <ul className="space-y-3">
         {rows.map((setting) => (
           <li key={setting.key} className="space-y-2 rounded-card border border-line bg-white p-4">

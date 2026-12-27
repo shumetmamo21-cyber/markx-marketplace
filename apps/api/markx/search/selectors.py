@@ -45,7 +45,6 @@ from markx.catalog.models import (
 from markx.core import settings_store
 from markx.core.errors import NotFound, ValidationFailed
 from markx.core.ethiopic import detect_script, normalize_text, other_language
-from markx.core.hours import NOBODY_KNOWS
 from markx.delivery.models import DeliveryMode, DeliveryRate, DeliveryZone
 from markx.images.selectors import first_thumbnails
 from markx.offers.models import Inventory, Offer, OfferStatus
@@ -53,6 +52,7 @@ from markx.reviews.selectors import card_ratings
 from markx.search import matching
 from markx.search.models import SearchDocument, SearchQuery
 from markx.sellers import opening
+from markx.sellers.hours import NOBODY_KNOWS
 from markx.sellers.models import Seller, SellerStatus, Store
 from markx.trust.models import RatingSummary
 

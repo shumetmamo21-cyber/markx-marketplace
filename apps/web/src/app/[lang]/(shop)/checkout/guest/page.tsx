@@ -46,7 +46,7 @@ export default async function GuestCheckoutPage({ params }: PageProps<"/[lang]/c
       <NeedsScript words={t.cart.needsScript} />
       <GuestCheckout
         lang={lang}
-        t={{ guest: t.guest, checkout: t.checkout, cart: t.cart, apiErrors: { ...checkoutErrors(t), ...keepErrors(t) }, digital: digitalWords("guest", t.digital), steps: t.steps, place: t.place, keep: t.keep }}
+        t={{ guest: t.guest, checkout: t.checkout, cart: t.cart, apiErrors: { ...checkoutErrors(t), ...keepErrors(t) }, digital: digitalWords("guest", t.digital), steps: t.steps, opening: t.opening, place: t.place, keep: t.keep }}
         zones={areasToChoose(zones)}
         terms={terms}
         lite={lite}

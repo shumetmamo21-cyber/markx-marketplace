@@ -7,7 +7,7 @@ from datetime import UTC, date, datetime, timedelta
 
 import pytest
 
-from markx.core.hours import (
+from markx.sellers.hours import (
     ADDIS_ABABA,
     NOBODY_KNOWS,
     Hours,

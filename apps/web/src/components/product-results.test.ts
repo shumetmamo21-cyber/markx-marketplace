@@ -16,7 +16,7 @@ import { ProductResults } from "./ProductResults";
 
 const t = en as unknown as Messages;
 const card: Card = { product_id: "p1", slug: "tecno", name: "Tecno", brand: null, category_path: "/phones/", thumb_url: "/t.webp", min_price_santim: 980000, price_is_fresh: true, in_stock: true, offer_count: 3, seller_count: 3, best_seller_level: 2 };
-const facts: CardFacts = { product_id: "p1", price_santim: 980000, prices_differ: true, price_is_fresh: true, store_slug: "a", store_name: "Shop A", store_level: 2, other_shops: 2, variant_id: "v2", is_digital: false, door_hours: 48, rating_average: 4.5, rating_count: 4 };
+const facts: CardFacts = { product_id: "p1", price_santim: 980000, prices_differ: true, price_is_fresh: true, takes_orders: true, store_slug: "a", store_name: "Shop A", store_level: 2, other_shops: 2, variant_id: "v2", is_digital: false, door_hours: 48, rating_average: 4.5, rating_count: 4 };
 const door: DeliveredToZone = { product_id: "p1", total_santim: 1185000, fastest_hours: 24 };
 const zones = [{ code: "bole", name_en: "Bole", name_am: "ቦሌ" }] as ComponentProps<typeof ProductResults>["zones"];
 const categories = [{ id: "c1", slug: "phones", name: "Phones", is_active: true, children: [] }] as unknown as ComponentProps<typeof ProductResults>["categories"];
