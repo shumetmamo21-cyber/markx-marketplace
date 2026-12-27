@@ -14,6 +14,7 @@ from play.book import Shop
 from play.calendar import Plan, begin_all
 from play.clock import at, day_of
 from play.compare import Compare, lines_of
+from play.hours import ComeAndGo, says_its_hours
 from play.market import bring_goods, comes_new, open_market, opens_today
 from play.news import Told
 from play.people import refused
@@ -38,6 +39,8 @@ class Play:
         for number in [n for n in range(30) if n % 4 == 3]:
             opens_today(self.market, number)
         shops = self.market.book.shops
+        for shop in shops:
+            says_its_hours(self.market, shop, int(shop.name.split()[1]) - 1)
         bring_goods(self.market, shops, shops, plan.products)
         # A photo is made ready by the worker, and a product with one is shown.
         self.world.work()
@@ -74,10 +77,14 @@ class Play:
             forgets = at_ in (4, 10)
             if (number + at_) % 5 == 0 and (not forgets or number > 17):
                 moment = at(day, "09:00") + timedelta(minutes=at_ * 7, seconds=80)
-                stage.at_moment(moment, partial(self.acts.confirms_prices, shop))
+                stage.at_moment(moment, partial(self._looks_at_the_prices, shop))
         stage.at_moment(at(day, "20:01"), self._prices_that_end)
         if day.weekday() == 0:
             stage.at_moment(at(day, "20:02"), self._weekly_reports)
+
+    def _looks_at_the_prices(self, shop: Shop) -> None:
+        if shop.away_since is None:
+            self.acts.confirms_prices(shop)
 
     def _reviews_that_wait(self) -> None:
         for one in self.book.reviews:
@@ -96,7 +103,7 @@ class Play:
             ends = {day_of(g.confirmed_at + 14 * DAY) for g in goods if g.confirmed_at}
             for end in ends:
                 kind = {end - 3 * DAY: "ending", end - DAY: "ending", end: "hidden"}.get(today)
-                if kind and not shop.paused:
+                if kind and not shop.paused and shop.away_since is None:
                     self._tell_today(shop, f"seller.prices_{kind}")
 
     def _weekly_reports(self) -> None:
@@ -143,6 +150,8 @@ class Play:
     def play(self) -> None:
         begun = begin_all(self.stage, self.plan)
         self._trouble()
+        self.come_and_go = ComeAndGo(self.stage)
+        self.come_and_go.write_into_the_calendar(self.plan.first_day, self.plan.last_day)
         self._say(f"{begun} stories are written into the calendar")
         day, number = self.plan.first_day, 0
         while day <= self.plan.last_day:
@@ -323,6 +332,7 @@ class Play:
             "Told by Telegram "
             f"{len(self.world.telegram.heard)} times and by email {len(self.world.mail.heard)} times;"
             f" on the page only: {dict(self.told.excused)}.",
+            f"Hours: {'; '.join(self.come_and_go.said)}.",
             "Ways: " + "; ".join(f"{way} {n}" for way, n in sorted(self.book.ways.items())),
         ]
         if self.compare.differs:

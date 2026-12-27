@@ -39,6 +39,8 @@ class Stage:
         self._last_pass = self.world.clock.now()
         self.busy: dict[str, Order] = {}
         self.taken: set[str] = set()
+        # Shops with which nobody begins anything now (`hours.ComeAndGo`).
+        self.resting: set[str] = set()
         self.now_playing = ""
         # What each day of the calendar brings by itself: `at_moment(when, what)`.
         self.after_pass: list[Callable[[], None]] = []
@@ -146,7 +148,9 @@ class Stage:
 
     def before_the_answer_is_due(self, part: Part) -> datetime:
         now = self.world.clock.now()
-        latest = part.answer_until - timedelta(minutes=2)
+        # Of an order from two shops each has a time of its own (D-171): before the first ends.
+        waits = [one.answer_until for one in part.order.parts if one.status == "placed"]
+        latest = min(waits, default=part.answer_until) - timedelta(minutes=2)
         moment = latest - timedelta(minutes=self.chance.randint(0, 24))
         return max(now + timedelta(seconds=30), min(moment, latest))
 
@@ -212,10 +216,11 @@ class Stage:
 
     def _goods(self, what: str, *, shop_has: str | None, pays_fee: bool, free: int | None) -> list[Good]:  # fmt: skip
         now = self.world.clock.now()
+        shut = self.resting | {s.name for s in self.book.shops if not self.book.takes_orders(s)}
 
         def fits(good: Good) -> bool:
             shop = good.shop
-            if not self.book.on_sale(good) or good.price > AT_MOST - 100_000:
+            if shop.name in shut or not self.book.on_sale(good) or good.price > AT_MOST - 100_000:
                 return False
             if shop_has == "telegram" and not shop.owner.telegram_works:
                 return False

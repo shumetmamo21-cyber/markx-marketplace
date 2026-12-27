@@ -52,6 +52,8 @@ AWAY_BY_MARKX = "seller.away_unanswered"
 BACK = "seller.back_open"
 TEMPLATES = frozenset({AWAY_BY_MARKX, BACK})
 
+WELCOME_FROM = 8
+
 Week = Sequence[Mapping[str, Any] | None]
 
 
@@ -427,10 +429,12 @@ def refresh(db: Session, now: datetime) -> int:
     changed."""
     changed = 0
     today, wait = _today(now), longest_wait(db)
+    # Orders are taken from midnight on; the welcome does not wake anybody.
+    by_day = now.astimezone(ADDIS_ABABA).hour >= WELCOME_FROM
     ids = db.scalars(select(Seller.id).where(Seller.status == SellerStatus.ACTIVE)).all()
     now_is = dict(db.execute(select(Seller.id, Seller.orders_from).where(Seller.id.in_(ids))).all())
     for seller_id, hours in sorted(hours_of(db, ids).items()):
-        back = hours.back_on is not None and hours.back_on <= today
+        back = hours.back_on is not None and hours.back_on <= today and by_day
         if not back and hours.takes_orders_from(now, wait) == now_is[seller_id]:
             continue
         seller = db.scalar(
@@ -441,7 +445,7 @@ def refresh(db: Session, now: datetime) -> int:
         )
         if seller is None:
             continue  # somebody is at it; the next run finds it
-        if seller.back_on is not None and seller.back_on <= today:
+        if seller.back_on is not None and seller.back_on <= today and by_day:
             come_back(db, Actor.system(), seller, now=now)
             _tell(db, seller, BACK)
         else:

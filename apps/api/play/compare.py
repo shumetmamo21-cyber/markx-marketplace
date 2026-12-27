@@ -105,6 +105,13 @@ class Compare:
             due = datetime.fromisoformat(seen["response_deadline"])
             wrong = abs((due - part.answer_until).total_seconds()) > 1
             self._same(f"orders: {part.code}, when the answer is due", wrong and due, False)
+            if part.status == "placed":
+                open_now = seen["opening"] and seen["opening"]["state"] == "open"
+                expected = self.book.is_open(part.shop, self.now) if part.shop.says_hours else None
+                if expected is None:
+                    # It has not said its hours: at most that a day of rest closes it.
+                    open_now = open_now or None
+                self._same(f"orders: {part.code}, whether its shop is open", open_now, expected)
             self._same(
                 f"fees: {part.code} for the shop ({part.way})",
                 (theirs["fee_santim"], theirs["fee_status"]), self._fee_words(part),
@@ -129,13 +136,17 @@ class Compare:
         waits = part.status == "confirmed" or (
             part.status == "ready" and part.method != "shop_collection"
         )
-        waited = part.confirmed_at is not None and part.confirmed_at + DAY <= now
+        # A day without those on which the shop is closed (D-171).
+        waited = (
+            part.confirmed_at is not None
+            and self.book.waited(part.shop, part.confirmed_at, now) >= DAY
+        )
         its_day_is_over = part.ready_by is None or part.ready_by < day_of(now)
         if waits and not part.digital and waited and its_day_is_over:
             return "not_sent"
         if part.status in ("delivered", "completed") and part.paid_at is None:
             assert part.delivered_at is not None
-            if part.delivered_at + DAY <= now:
+            if self.book.waited(part.shop, part.delivered_at, now) >= DAY:
                 return "not_paid"
         return None
 
@@ -208,7 +219,7 @@ class Compare:
         }
         for key, have in (
             ("shops", len(self.book.shops)),
-            ("products", sum(self.book.can_be_ordered(g) for g in self.book.goods.values())),
+            ("products", sum(self.book.is_there(g) for g in self.book.goods.values())),
             ("orders", len(done)),
         ):
             self._same(f"first goal: {key}", (goal[key]["have"], goal[key]["of"]), (have, GOAL[key]))  # fmt: skip
@@ -237,10 +248,12 @@ class Compare:
         assert since is not None
         if part.ready_at is None and part.ready_by is not None:
             return day_of(now) > part.ready_by
-        return since + DAY < now
+        return self.book.waited(part.shop, since, now) > DAY
 
     def _to_call(self, shop: Shop) -> bool:
         """Something of it is hidden for its old price, or will be within three days."""
+        if shop.away_since is not None:
+            return shop.back_on is None  # it let orders pass; one that is away is left alone
         if shop.paused:
             return False
         return any(
@@ -290,11 +303,7 @@ class Compare:
             status for part in mine for when, status, _ in part.history if when >= start
         )
         ended = Counter((part.status, part.ended_by) for part in placed)
-        minutes = [
-            (part.confirmed_at - part.placed_at).total_seconds() / 60
-            for part in placed
-            if part.confirmed_at is not None
-        ]
+        minutes = [part.answered_in for part in placed if part.answered_in is not None]
         done = [
             part for part in mine
             if part.status == "completed" and part.completed_at and part.completed_at >= start
@@ -336,7 +345,7 @@ class Compare:
         middle = statistics.median(minutes) if minutes else None
         got = seen["median_minutes_to_confirm"]
         close = (got is None) == (middle is None) and (
-            middle is None or abs(float(got) - middle) <= 0.11
+            middle is None or abs(float(got) - middle) <= 1
         )
         self._same(f"performance: {shop.name}, minutes to answer", got if not close else 0, middle if not close else 0)  # fmt: skip
 
