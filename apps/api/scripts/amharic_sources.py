@@ -71,12 +71,26 @@ _MONTHS = (
     "Meskerem", "Tikimt", "Hidar", "Tahsas", "Tir", "Yekatit", "Megabit", "Miyazya", "Ginbot",
     "Sene", "Hamle", "Nehase", "Pagume",
 )  # fmt: skip
+_WEEKDAYS = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
+_PARTS_OF_THE_DAY = (
+    "(time) at night", "(time) in the morning", "(time) in the afternoon", "(time) in the evening",
+)  # fmt: skip
+
+
+# What each list of words in `core/ethiopian.py` says, in its order.
+_CALENDAR = {
+    "MONTHS_AM": tuple(f"{one} (a month)" for one in _MONTHS),
+    "DAY_PARTS": _PARTS_OF_THE_DAY,
+    "WEEKDAYS_AM": tuple(f"{one} (a day of the week)" for one in _WEEKDAYS),
+}
+
+
 # In the web app's own code: the English of a file's texts, one after the other.
 WEB_WORDS: dict[str, tuple[str, ...]] = {
     "src/lib/ethiopian.ts": (
         *(f"{month} (a month)" for month in _MONTHS),
-        "(time) at night", "(time) in the morning", "(time) in the afternoon",
-        "(time) in the evening",
+        *_PARTS_OF_THE_DAY,
+        *(f"{day} (a day of the week)" for day in _WEEKDAYS),
     ),
     "src/lib/price.ts": ("ETB {digits}",),
 }  # fmt: skip
@@ -363,7 +377,15 @@ def _of_module(relative: str) -> list[Found]:
         elif relative == "markx/core/ethiopian.py":
             holder = module.up[node]
             assert isinstance(holder, ast.Tuple)
-            english = f"{_MONTHS[holder.elts.index(node)]} (a month)"
+            assert isinstance(holder, ast.Tuple)
+            one: ast.expr = node
+            if not isinstance(module.up[holder], ast.Assign):  # beside the hour it begins at
+                one, holder = holder, module.up[holder]
+            named = module.up[holder]
+            assert isinstance(holder, ast.Tuple)
+            assert isinstance(named, ast.Assign)
+            assert isinstance(named.targets[0], ast.Name)
+            english = _CALENDAR[named.targets[0].id][holder.elts.index(one)]
         else:
             other = _said(_english_of(module, node))
             if other is None:

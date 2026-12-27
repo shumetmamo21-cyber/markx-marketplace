@@ -62,6 +62,7 @@ from markx.orders.models import (
     SellerOrderStatus,
 )
 from markx.search.requests import waits_for_a_call
+from markx.sellers import opening
 from markx.sellers.models import Seller, SellerMember, Store
 from markx.sellers.selectors import waits_for_review
 from markx.teams.service import of_someone_who_can_join
@@ -243,6 +244,9 @@ def _shops_to_call(db: Session, now: datetime, _user: uuid.UUID) -> Waits:
     return Waits(count, since)
 
 
+_TO_SEND = (SellerOrderStatus.CONFIRMED, SellerOrderStatus.READY)
+
+
 def _dispatch(db: Session, now: datetime, user_id: uuid.UUID) -> Waits:
     """A partner courier's parcels, which staff send, and those that a shop's own rider
     brings late, which staff chase (J.9). The others wait for their shop. What is made to order
@@ -253,7 +257,23 @@ def _dispatch(db: Session, now: datetime, user_id: uuid.UUID) -> Waits:
             and_(SellerOrder.ready_at.is_(None), SellerOrder.ready_by.is_not(None)),
             SellerOrder.ready_by < now.astimezone(ADDIS_ABABA).date(),
         ),
-        else_=since + func.make_interval(0, 0, 0, 0, Shipment.promised_hours) < now,
+        # Without the days on which the shop was closed (D-171).
+        else_=or_(
+            false(),
+            *[
+                and_(
+                    Shipment.promised_hours == hours,
+                    since < opening.hours_ago(db, now, hours, SellerOrder.seller_id),
+                )
+                for hours in db.scalars(
+                    select(Shipment.promised_hours)
+                    .join(SellerOrder, SellerOrder.id == Shipment.seller_order_id)
+                    .where(SellerOrder.status.in_(_TO_SEND), Shipment.promised_hours.is_not(None))
+                    .distinct()
+                )
+                if hours is not None
+            ],
+        ),
     )
     own = _mine(user_id, SellerOrder.seller_id, Order.buyer_user_id)
     return _waits(
@@ -263,7 +283,7 @@ def _dispatch(db: Session, now: datetime, user_id: uuid.UUID) -> Waits:
         .join(Order, Order.id == SellerOrder.order_id)
         .join(Shipment, Shipment.seller_order_id == SellerOrder.id)
         .where(
-            SellerOrder.status.in_((SellerOrderStatus.CONFIRMED, SellerOrderStatus.READY)),
+            SellerOrder.status.in_(_TO_SEND),
             Shipment.status.in_((ShipmentStatus.PENDING, ShipmentStatus.READY)),
             Shipment.mode != DeliveryMode.SHOP_COLLECTION,
             or_(Shipment.mode == DeliveryMode.PARTNER_COURIER, late),

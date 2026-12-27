@@ -52,7 +52,7 @@ from markx.orders.models import (
 from markx.orders.status import AWAITING_HANDOVER, OPEN, contact_visible, derive_order_status
 from markx.payments.fees import seller_order_fee
 from markx.payments.models import CommissionRule, FeeCharge, PaymentIntent
-from markx.sellers import buyer_payments
+from markx.sellers import buyer_payments, opening
 from markx.sellers.models import Seller, Store
 from markx.trust.models import CaseStatus, DisputeCase, DisputeMessage
 
@@ -99,6 +99,8 @@ def cart_view(
     thumbs = first_thumbnails(db, sorted({line.product.id for line in lines}))
     min_level = service._min_level(db)
     rates = active_rates_for_zone(db, zone.id) if zone is not None else {}
+
+    openings = opening.openings(db, {line.seller.id for line in lines})
 
     groups, items_total, has_changes, orderable = [], Money.zero(), False, bool(lines)
     # Digital items (D-115) are ordered on their own; a cart that mixes them
@@ -158,6 +160,7 @@ def cart_view(
                 "store_name": store.name,
                 "seller_verification_level": seller.verification_level,
                 "items_total_santim": group_total.amount,
+                "opening": openings[seller.id],
                 "delivery_options": [
                     {
                         "method": option.method.value,
@@ -193,6 +196,7 @@ def quote_out(db: Session, quote: service.Quote, language: str, *, guest: bool) 
     products = [line.product for line in quote.lines]
     names = _names(db, {product.id for product in products}, language)
     labels = catalog_selectors.variant_labels(db, products, language)
+    openings = opening.openings(db, {group.seller.id for group in quote.groups})
     return {
         "items_total_santim": quote.items_total.amount,
         "delivery_total_santim": quote.delivery_total.amount,
@@ -209,6 +213,7 @@ def quote_out(db: Session, quote: service.Quote, language: str, *, guest: bool) 
                 "seller_legal_name": group.seller.legal_name,
                 "shop_address": group.seller.shop_address,
                 "return_policy": group.store.return_policy,
+                "opening": openings[group.seller.id],
                 "delivery_method": group.delivery.method.value,
                 "delivery_fee_santim": group.delivery.fee.amount,
                 "promised_hours": group.delivery.promised_hours,
@@ -523,6 +528,9 @@ def _buyer_order_out(
         else {}
     )
     asked, talks = _asked_and_said(db, [part for part, _, _ in rows])
+    openings = opening.openings(
+        db, {seller.id for part, seller, _ in rows if part.status == SellerOrderStatus.PLACED}, now
+    )
     seller_orders = []
     for seller_order, seller, store in rows:
         shipment, intent = shipments[seller_order.id], intents[seller_order.id]
@@ -538,6 +546,7 @@ def _buyer_order_out(
                 "delivery_fee_santim": seller_order.delivery_fee_santim,
                 "total_santim": seller_order.total_santim,
                 "response_deadline": seller_order.response_deadline,
+                "opening": openings.get(seller.id),
                 "confirmed_at": seller_order.confirmed_at,
                 "ready_by": seller_order.ready_by,
                 "closed_reason": seller_order.closed_reason,

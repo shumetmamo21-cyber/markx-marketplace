@@ -23,11 +23,11 @@ from __future__ import annotations
 
 import re
 from collections.abc import Mapping
-from datetime import date
+from datetime import date, datetime
 from typing import Any
 
 from markx.core.codes import is_order_code
-from markx.core.ethiopian import amharic_date
+from markx.core.ethiopian import amharic_date, moment_in_words
 from markx.notifications import staff_texts
 
 # The parameters a text may use. Nothing else is ever filled in.
@@ -208,6 +208,21 @@ TELEGRAM_TEXTS: dict[str, dict[str, str]] = {
     "seller.documents_requested": {
         "en": "MarkX: your shop's application needs something more. Press the button below: the page says what.",
         "am": "ማርክኤክስ፦ ለሱቅዎ ማመልከቻ ተጨማሪ ነገር ያስፈልጋል። ከታች ያለውን ቁልፍ ይጫኑ፦ ገጹ ምን እንደሆነ ይናገራል።",
+    },
+    # A shop that is away (D-171).
+    "seller.away_unanswered": {
+        "en": "MarkX: your last {count} orders passed without an answer, so MarkX has your shop as "
+        "away now. Buyers see your goods and cannot order them. Are you there? One press on the "
+        "button below, and they can order again at once.",
+        "am": "ማርክኤክስ፦ የመጨረሻዎቹ {count} ትዕዛዞችዎ ያለ መልስ አልፈዋል፤ ስለዚህ ማርክኤክስ አሁን ሱቅዎ እንደሌለ መዝግቧል። ገዢዎች "
+        "ዕቃዎችዎን ያያሉ፣ ማዘዝ ግን አይችሉም። አሉ? ከታች ያለውን ቁልፍ አንድ ጊዜ ሲጫኑ ወዲያውኑ እንደገና ማዘዝ ይችላሉ።",
+    },
+    "seller.back_open": {
+        "en": "MarkX: welcome back. Your shop takes orders again. Are your prices and stock still "
+        "right? One press on the button below confirms all of them. If a price has changed, open "
+        "your products and correct it first.",
+        "am": "ማርክኤክስ፦ እንኳን ደህና ተመለሱ። ሱቅዎ እንደገና ትዕዛዝ ይቀበላል። ዋጋዎችዎና ክምችትዎ አሁንም ትክክል ናቸው? ከታች ያለውን "
+        "ቁልፍ አንድ ጊዜ ሲጫኑ ሁሉም ይረጋገጣሉ። ዋጋው የተቀየረ ካለ መጀመሪያ ምርቶችዎን ከፍተው ያስተካክሉት።",
     },
     # A shop's prices that nobody confirmed (D-139): counts and a day only.
     "seller.prices_ending": {
@@ -575,6 +590,8 @@ TELEGRAM_PLACEHOLDERS: dict[str, str] = {
     "soon": "soon",
     "limit": "limit_days",
     "day": "first_day",
+    # How many orders passed (D-171).
+    "count": "count",
 }
 
 
@@ -653,7 +670,8 @@ _NOT_ONE_PLAIN_LINE = re.compile(r"[\x00-\x1f\x7f-\x9f\u2028\u2029]")
 # public name, on the first line, read when the message is sent (`offers/reminders.py`)
 # and never in an SMS.
 SHOP_PARAM = "shop_name"
-SHOP_TEMPLATES_PREFIX = "seller.prices_"
+# Also a message about a shop that is away, or back (D-171).
+SHOP_TEMPLATES_PREFIX = ("seller.prices_", "seller.away_", "seller.back_")
 SHOP_LINE: dict[str, str] = {"en": "Shop: {shop}", "am": "ሱቅ፦ {shop}"}
 MAX_SHOP_TEXT = 200
 
@@ -722,6 +740,29 @@ RIDER_LINK_WORDS: dict[str, str] = {
 _RIDER_LINK = re.compile(r"https?://[^/?#\s]+/am/rider#[0-9a-f]{64}")
 
 
+# D-171: whoever orders from a shop that is closed hears when it answers.
+CLOSED_NOW: dict[str, tuple[str, str]] = {
+    "en": (
+        "The shop is closed now. It opens on {when} and answers then.",
+        "Not every shop is open now. The last of them opens on {when} and answers then.",
+    ),
+    "am": (
+        "ሱቁ አሁን ዝግ ነው። {when} ይከፈታል፤ ያኔ ይመልሳል።",
+        "ሁሉም ሱቆች አሁን ክፍት አይደሉም። የመጨረሻው {when} ይከፈታል፤ ያኔ ይመልሳል።",
+    ),
+}
+
+
+def _closed_now(params: Mapping[str, Any], lang: str) -> str:
+    try:
+        opens = datetime.fromisoformat(str(params["opens_at"]))
+    except ValueError:
+        raise UnsafeText("the shop's opening needs a real moment") from None
+    one, several = CLOSED_NOW[lang]
+    words = one if params.get("one_shop") else several
+    return words.replace("{when}", moment_in_words(opens, lang))
+
+
 def words_for_the_rider(store: str, code: str) -> str:
     return "\n".join(
         RIDER_LINK_WORDS[lang].replace("{code}", code).replace("{store}", store)
@@ -784,6 +825,8 @@ def render_telegram(template: str, params: Mapping[str, Any], language: str) -> 
         ):
             raise UnsafeText(f"text for {template!r} needs one short line for the shop's name")
         words = SHOP_LINE[lang].replace("{shop}", shop) + "\n" + words
+    if template == "order.placed" and params.get("opens_at") is not None:
+        words += "\n" + _closed_now(params, lang)
     names = params.get(PRODUCTS_PARAM)
     if names is not None:
         if not template.startswith("order.") or not params.get("seller_order_id"):

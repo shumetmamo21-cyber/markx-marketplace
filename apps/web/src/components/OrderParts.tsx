@@ -15,6 +15,7 @@ import { FoldTitle } from "./Fold";
 import { Icon } from "./Icon";
 import { MadeToOrderLine } from "./MadeToOrder";
 import { Note } from "./Note";
+import { OpeningLine } from "./OpeningLine";
 import { ProductThumb } from "./ProductThumb";
 import { StatusBadge } from "./StatusBadge";
 import { Steps } from "./Steps";
@@ -46,6 +47,7 @@ export function OrderPart({ part, reasons, lang, t, first, children }: { part: P
         </h2>
         <StatusBadge status={part.status} delivery={part.delivery_method} t={t} />
       </div>
+      {part.status === "placed" ? <OpeningLine opening={part.opening} lang={lang} t={t.opening} /> : null}
       {reason ? <p className="whitespace-pre-line break-words text-sm">{reason}</p> : null}
       {failed ? <p className="text-sm font-semibold">{t.orders.failedNext}</p> : null}
       {first}

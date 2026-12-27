@@ -273,6 +273,9 @@ def _seller(staff: Browser, phone: str, tin: str, legal: str, trade: str, slug: 
         "POST", f"/admin/sellers/{seller_id}/approve",
         json={"verification_level": 2, "shop_visited": True, "payout_account_name_matches": True},
     )  # fmt: skip
+    # Day and night (D-171), so that no journey depends on the hour or the weekday it runs on.
+    week = [{"open": "00:00", "close": "24:00"}] * 7
+    seller.call("PUT", f"/seller/{seller_id}/hours", json={"week": week})
     return seller, seller_id
 
 

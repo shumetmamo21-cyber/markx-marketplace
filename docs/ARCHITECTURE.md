@@ -376,6 +376,12 @@ Blueprint G.5 to G.7. All in `markx/orders/`.
   the `founders_new_account_days` marker (the shipped 30 days) or sets the
   days itself.
 
+**The time to answer** (D-171) is `sellers/hours.py` (pure: a week, days of
+rest, an absence) and `sellers/opening.py` (what a shop says, and what a buyer
+is told). `sellers.orders_from` repeats for lists and the search whether a shop
+takes orders; the worker's `sellers.hours` keeps it true every five minutes, and
+`sellers.send_away` has a shop as away that let several orders in a row pass.
+
 ## File storage
 
 Blueprint F.6; D-020, D-062, D-090. `markx/core/storage.py`. Two stores,

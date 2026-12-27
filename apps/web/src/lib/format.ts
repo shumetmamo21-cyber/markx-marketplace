@@ -1,8 +1,10 @@
 // Formatting that every screen shares (blueprint I.3, I.7). Money arrives
 // from the API in whole santim and is never computed here.
-import { addisParts, ethiopianClockText, ethiopianDateText, toEthiopian } from "./ethiopian";
+import { WEEKDAYS_AM, addisParts, ethiopianClockText, ethiopianDateText, toEthiopian } from "./ethiopian";
+import { addisDay } from "./day-words";
 import type { Locale } from "./i18n";
 
+export { addisDay, formatClockTime, formatDayName } from "./day-words";
 export { formatPrice } from "./price";
 
 /** How many: "1,234" in both languages, like the prices. */
@@ -81,14 +83,21 @@ export function formatShare(share: number): string {
   return `${Math.round(Math.min(Math.max(share, 0), 1) * 100)}%`;
 }
 
-/** The calendar day in Addis Ababa as YYYY-MM-DD, for date fields. */
-export function addisDay(now: Date = new Date()): string {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Addis_Ababa", year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
-}
-
 /** An average rating from the API (1 to 5, two places) to one place, "4.5". */
 export function formatRating(average: number): string {
   return (Math.round(average * 10) / 10).toFixed(1);
+}
+
+/** The names of the week's days, Monday first. */
+export function weekdayNames(locale: Locale): string[] {
+  if (locale === "am") return [...WEEKDAYS_AM];
+  return ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+}
+
+/** A clock time as the API stores it ("08:30") in words: "8:30", "ጥዋት 2:30"; "24:00" is midnight. */
+export function formatHour(clock: string, locale: Locale): string {
+  const [hour, minute] = clock.split(":").map(Number) as [number, number];
+  return locale === "am" ? ethiopianClockText(hour % 24, minute) : `${hour}:${String(minute).padStart(2, "0")}`;
 }
 
 /** A whole hour of a rule, "8:00" or "20:00"; in Amharic on the Ethiopian clock, without

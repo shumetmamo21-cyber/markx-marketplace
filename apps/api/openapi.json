@@ -578,6 +578,16 @@
             "title": "Offers Shop Collection",
             "type": "boolean"
           },
+          "opening": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OpeningOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "price_confirmed_at": {
             "format": "date-time",
             "title": "Price Confirmed At",
@@ -606,6 +616,11 @@
           "store_slug": {
             "title": "Store Slug",
             "type": "string"
+          },
+          "takes_orders": {
+            "default": true,
+            "title": "Takes Orders",
+            "type": "boolean"
           },
           "total_santim": {
             "title": "Total Santim",
@@ -1759,6 +1774,21 @@
         "title": "AwaitingApprovalOut",
         "type": "object"
       },
+      "AwayIn": {
+        "additionalProperties": false,
+        "properties": {
+          "back_on": {
+            "format": "date",
+            "title": "Back On",
+            "type": "string"
+          }
+        },
+        "required": [
+          "back_on"
+        ],
+        "title": "AwayIn",
+        "type": "object"
+      },
       "BillDetailOut": {
         "additionalProperties": false,
         "properties": {
@@ -2910,6 +2940,16 @@
             "title": "Items Total Santim",
             "type": "integer"
           },
+          "opening": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OpeningOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "paid_at": {
             "anyOf": [
               {
@@ -3123,6 +3163,18 @@
             "title": "Is Digital",
             "type": "boolean"
           },
+          "orders_from": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Orders From"
+          },
           "other_shops": {
             "title": "Other Shops",
             "type": "integer"
@@ -3191,6 +3243,11 @@
               }
             ],
             "title": "Store Slug"
+          },
+          "takes_orders": {
+            "default": true,
+            "title": "Takes Orders",
+            "type": "boolean"
           },
           "variant_id": {
             "anyOf": [
@@ -3265,6 +3322,16 @@
           "items_total_santim": {
             "title": "Items Total Santim",
             "type": "integer"
+          },
+          "opening": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OpeningOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "seller_verification_level": {
             "title": "Seller Verification Level",
@@ -4309,6 +4376,52 @@
           "created_at"
         ],
         "title": "DataRequestOut",
+        "type": "object"
+      },
+      "DayHours": {
+        "additionalProperties": false,
+        "description": "From when to when on one day, Addis Ababa time, with a break if there is one.",
+        "properties": {
+          "break_from": {
+            "anyOf": [
+              {
+                "pattern": "^(([01]\\d|2[0-3]):[0-5]\\d|24:00)$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Break From"
+          },
+          "break_to": {
+            "anyOf": [
+              {
+                "pattern": "^(([01]\\d|2[0-3]):[0-5]\\d|24:00)$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Break To"
+          },
+          "close": {
+            "pattern": "^(([01]\\d|2[0-3]):[0-5]\\d|24:00)$",
+            "title": "Close",
+            "type": "string"
+          },
+          "open": {
+            "pattern": "^(([01]\\d|2[0-3]):[0-5]\\d|24:00)$",
+            "title": "Open",
+            "type": "string"
+          }
+        },
+        "required": [
+          "open",
+          "close"
+        ],
+        "title": "DayHours",
         "type": "object"
       },
       "DecideReceivedIn": {
@@ -5922,6 +6035,7 @@
             "enum": [
               "product",
               "shop",
+              "hours",
               "telegram",
               "sign"
             ],
@@ -6349,6 +6463,15 @@
         "additionalProperties": false,
         "description": "What the Help page and the guide for shops show that staff may change (D-118,\nD-142): the numbers of MarkX's rules, each from where the rule itself reads it.",
         "properties": {
+          "away_after_unanswered": {
+            "description": "Orders in a row without an answer after which a shop is away. 0: never.",
+            "title": "Away After Unanswered",
+            "type": "integer"
+          },
+          "away_days_at_most": {
+            "title": "Away Days At Most",
+            "type": "integer"
+          },
           "bill_due_days": {
             "title": "Bill Due Days",
             "type": "integer"
@@ -6481,6 +6604,11 @@
             "title": "Level To Be Seen",
             "type": "integer"
           },
+          "longest_wait_days": {
+            "description": "Days an order may wait for its shop to open.",
+            "title": "Longest Wait Days",
+            "type": "integer"
+          },
           "made_to_order_days_at_most": {
             "title": "Made To Order Days At Most",
             "type": "integer"
@@ -6565,6 +6693,9 @@
           "business_close_hour",
           "fulfilment_days",
           "handover_attempts",
+          "longest_wait_days",
+          "away_days_at_most",
+          "away_after_unanswered",
           "received_answer_days",
           "digital_silence_hours",
           "cancellations_before_pause",
@@ -8914,6 +9045,107 @@
         "title": "OpenProblemOut",
         "type": "object"
       },
+      "OpeningOut": {
+        "additionalProperties": false,
+        "description": "Whether a shop is open now, and what that means for an order. Null in its place for a shop\nthat has not said its hours.",
+        "properties": {
+          "back_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Back On"
+          },
+          "closes_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closes At"
+          },
+          "opens_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Opens At"
+          },
+          "orders_from": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Orders From"
+          },
+          "rest_day_am": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rest Day Am"
+          },
+          "rest_day_en": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rest Day En"
+          },
+          "state": {
+            "enum": [
+              "open",
+              "closed",
+              "away"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "takes_orders": {
+            "title": "Takes Orders",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "state",
+          "closes_at",
+          "opens_at",
+          "back_on",
+          "takes_orders",
+          "orders_from",
+          "rest_day_en",
+          "rest_day_am"
+        ],
+        "title": "OpeningOut",
+        "type": "object"
+      },
       "OpsStatusOut": {
         "description": "Open alerts (critical first), every scheduled job, the outbox messages\nthat are not done, by topic and status, what this server is set to\ndo that staff must always see (D-111): `bot_check_off` while the \"are\nyou a person\" check is switched off; and the news of orders by email, null\nwhile this server sends no email (D-166).",
         "properties": {
@@ -10124,6 +10356,16 @@
             "title": "Offers Shop Collection",
             "type": "boolean"
           },
+          "opening": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OpeningOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "price_confirmed_at": {
             "format": "date-time",
             "title": "Price Confirmed At",
@@ -10171,6 +10413,11 @@
           "store_slug": {
             "title": "Store Slug",
             "type": "string"
+          },
+          "takes_orders": {
+            "default": true,
+            "title": "Takes Orders",
+            "type": "boolean"
           },
           "thumb_url": {
             "anyOf": [
@@ -11308,6 +11555,11 @@
             "title": "Figures Days",
             "type": "integer"
           },
+          "hours_said": {
+            "default": false,
+            "title": "Hours Said",
+            "type": "boolean"
+          },
           "logo_url": {
             "anyOf": [
               {
@@ -11338,6 +11590,16 @@
           "name": {
             "title": "Name",
             "type": "string"
+          },
+          "opening": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OpeningOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "return_policy": {
             "title": "Return Policy",
@@ -11392,6 +11654,29 @@
             "title": "Verification Level",
             "type": "integer"
           },
+          "week_hours": {
+            "anyOf": [
+              {
+                "items": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/DayHours"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "maxItems": 7,
+                "minItems": 7,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Week Hours"
+          },
           "working_hours": {
             "title": "Working Hours",
             "type": "string"
@@ -11443,6 +11728,16 @@
           "items_total_santim": {
             "title": "Items Total Santim",
             "type": "integer"
+          },
+          "opening": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OpeningOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "promised_hours": {
             "anyOf": [
@@ -11759,6 +12054,16 @@
             "title": "Offers Shop Collection",
             "type": "boolean"
           },
+          "opening": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OpeningOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "price_confirmed_at": {
             "format": "date-time",
             "title": "Price Confirmed At",
@@ -11783,6 +12088,11 @@
           "store_slug": {
             "title": "Store Slug",
             "type": "string"
+          },
+          "takes_orders": {
+            "default": true,
+            "title": "Takes Orders",
+            "type": "boolean"
           },
           "total_santim": {
             "title": "Total Santim",
@@ -12971,6 +13281,59 @@
           "note"
         ],
         "title": "ResolveReportIn",
+        "type": "object"
+      },
+      "RestDayIn": {
+        "additionalProperties": false,
+        "properties": {
+          "is_active": {
+            "default": true,
+            "title": "Is Active",
+            "type": "boolean"
+          },
+          "name_am": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Name Am",
+            "type": "string"
+          },
+          "name_en": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Name En",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name_en",
+          "name_am"
+        ],
+        "title": "RestDayIn",
+        "type": "object"
+      },
+      "RestDayOut": {
+        "additionalProperties": false,
+        "properties": {
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "name_am": {
+            "title": "Name Am",
+            "type": "string"
+          },
+          "name_en": {
+            "title": "Name En",
+            "type": "string"
+          }
+        },
+        "required": [
+          "day",
+          "name_en",
+          "name_am"
+        ],
+        "title": "RestDayOut",
         "type": "object"
       },
       "RestrictedTermIn": {
@@ -15897,9 +16260,213 @@
         "title": "ShopBillsOut",
         "type": "object"
       },
+      "ShopHoursIn": {
+        "additionalProperties": false,
+        "properties": {
+          "week": {
+            "items": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/DayHours"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "maxItems": 7,
+            "minItems": 7,
+            "title": "Week",
+            "type": "array"
+          }
+        },
+        "required": [
+          "week"
+        ],
+        "title": "ShopHoursIn",
+        "type": "object"
+      },
+      "ShopHoursOut": {
+        "additionalProperties": false,
+        "properties": {
+          "away_by": {
+            "anyOf": [
+              {
+                "enum": [
+                  "shop",
+                  "markx"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Away By"
+          },
+          "away_since": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Away Since"
+          },
+          "back_at_latest": {
+            "format": "date",
+            "title": "Back At Latest",
+            "type": "string"
+          },
+          "back_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Back On"
+          },
+          "came_back": {
+            "title": "Came Back",
+            "type": "boolean"
+          },
+          "opening": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OpeningOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "rest_days": {
+            "items": {
+              "$ref": "#/components/schemas/ShopRestDayOut"
+            },
+            "title": "Rest Days",
+            "type": "array"
+          },
+          "said": {
+            "title": "Said",
+            "type": "boolean"
+          },
+          "usual": {
+            "$ref": "#/components/schemas/DayHours"
+          },
+          "waiting": {
+            "items": {
+              "$ref": "#/components/schemas/WaitingOrderOut"
+            },
+            "title": "Waiting",
+            "type": "array"
+          },
+          "week": {
+            "anyOf": [
+              {
+                "items": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/DayHours"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "maxItems": 7,
+                "minItems": 7,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Week"
+          }
+        },
+        "required": [
+          "week",
+          "said",
+          "usual",
+          "opening",
+          "away_since",
+          "away_by",
+          "back_on",
+          "came_back",
+          "back_at_latest",
+          "waiting",
+          "rest_days"
+        ],
+        "title": "ShopHoursOut",
+        "type": "object"
+      },
+      "ShopRestDayIn": {
+        "additionalProperties": false,
+        "properties": {
+          "is_open": {
+            "title": "Is Open",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "is_open"
+        ],
+        "title": "ShopRestDayIn",
+        "type": "object"
+      },
+      "ShopRestDayOut": {
+        "additionalProperties": false,
+        "properties": {
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "is_open": {
+            "title": "Is Open",
+            "type": "boolean"
+          },
+          "name_am": {
+            "title": "Name Am",
+            "type": "string"
+          },
+          "name_en": {
+            "title": "Name En",
+            "type": "string"
+          }
+        },
+        "required": [
+          "day",
+          "name_en",
+          "name_am",
+          "is_open"
+        ],
+        "title": "ShopRestDayOut",
+        "type": "object"
+      },
       "ShopToCallOut": {
         "additionalProperties": false,
         "properties": {
+          "away_since": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Away Since"
+          },
           "contact_phone": {
             "title": "Contact Phone",
             "type": "string"
@@ -17684,6 +18251,21 @@
       "SummaryOut": {
         "description": "Null for a part this member's role may not see (C.3).",
         "properties": {
+          "away_by": {
+            "anyOf": [
+              {
+                "enum": [
+                  "shop",
+                  "markx"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Away By"
+          },
           "fees": {
             "anyOf": [
               {
@@ -17698,6 +18280,16 @@
             "format": "date",
             "title": "Month",
             "type": "string"
+          },
+          "opening": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OpeningOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "orders": {
             "anyOf": [
@@ -19033,6 +19625,26 @@
           "reason"
         ],
         "title": "VerificationLevelIn",
+        "type": "object"
+      },
+      "WaitingOrderOut": {
+        "additionalProperties": false,
+        "properties": {
+          "order_code": {
+            "title": "Order Code",
+            "type": "string"
+          },
+          "seller_order_id": {
+            "format": "uuid",
+            "title": "Seller Order Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "seller_order_id",
+          "order_code"
+        ],
+        "title": "WaitingOrderOut",
         "type": "object"
       },
       "WaitingOut": {
@@ -24177,6 +24789,90 @@
         "summary": "Resolve Report",
         "tags": [
           "admin: reports"
+        ]
+      }
+    },
+    "/api/v1/admin/rest-days": {
+      "get": {
+        "description": "The days of rest to come.",
+        "operationId": "read_rest_days_api_v1_admin_rest_days_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/RestDayOut"
+                  },
+                  "title": "Response Read Rest Days Api V1 Admin Rest Days Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Read Rest Days",
+        "tags": [
+          "admin: operations"
+        ]
+      }
+    },
+    "/api/v1/admin/rest-days/{day}": {
+      "put": {
+        "description": "Enter a day of rest, correct its name, or take it back (`is_active` false). No shop's time\nruns on it, unless that shop says that it is open.",
+        "operationId": "say_rest_day_api_v1_admin_rest_days__day__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "day",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "Day",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RestDayIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/RestDayOut"
+                  },
+                  "title": "Response Say Rest Day Api V1 Admin Rest Days  Day  Put",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Say Rest Day",
+        "tags": [
+          "admin: operations"
         ]
       }
     },
@@ -32806,6 +33502,104 @@
         ]
       }
     },
+    "/api/v1/seller/{seller_id}/away": {
+      "put": {
+        "description": "\"We are away\", until a day. Refused while orders wait for an answer\n(`orders_wait_for_answer`).",
+        "operationId": "go_away_api_v1_seller__seller_id__away_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "seller_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Seller Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AwayIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShopHoursOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Go Away",
+        "tags": [
+          "seller"
+        ]
+      }
+    },
+    "/api/v1/seller/{seller_id}/back": {
+      "post": {
+        "description": "\"We are back\": orders are taken again at once.",
+        "operationId": "come_back_api_v1_seller__seller_id__back_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "seller_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Seller Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShopHoursOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Come Back",
+        "tags": [
+          "seller"
+        ]
+      }
+    },
     "/api/v1/seller/{seller_id}/bills": {
       "get": {
         "description": "The shop's bills once sent, newest first, with where to pay MarkX and,\nfor a founding shop, when its free months end.",
@@ -33494,6 +34288,102 @@
           }
         },
         "summary": "Note First Step",
+        "tags": [
+          "seller"
+        ]
+      }
+    },
+    "/api/v1/seller/{seller_id}/hours": {
+      "get": {
+        "description": "When the shop is open, whether it is away, and the days of rest to come (D-171).",
+        "operationId": "read_hours_api_v1_seller__seller_id__hours_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "seller_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Seller Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShopHoursOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Hours",
+        "tags": [
+          "seller"
+        ]
+      },
+      "put": {
+        "description": "The shop's hours for each day of the week. The time to answer an order runs only in them;\nan order that waits already keeps its time.",
+        "operationId": "say_hours_api_v1_seller__seller_id__hours_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "seller_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Seller Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShopHoursIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShopHoursOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Say Hours",
         "tags": [
           "seller"
         ]
@@ -37111,6 +38001,70 @@
         "summary": "Add Seller Photo",
         "tags": [
           "seller: pictures"
+        ]
+      }
+    },
+    "/api/v1/seller/{seller_id}/rest-days/{day}": {
+      "put": {
+        "description": "Whether the shop is open on a day of rest for everybody.",
+        "operationId": "open_on_rest_day_api_v1_seller__seller_id__rest_days__day__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "day",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "Day",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "seller_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Seller Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShopRestDayIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShopHoursOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Open On Rest Day",
+        "tags": [
+          "seller"
         ]
       }
     },

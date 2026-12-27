@@ -9,6 +9,7 @@ from pydantic import Field, StringConstraints
 from markx.core.schemas import ApiModel, IdempotencyKey, PhoneText, ShortText
 from markx.offers.schemas import RankedOfferOut
 from markx.orders.models import MAX_QUANTITY_PER_LINE, NOTE_MAX_CHARS
+from markx.sellers.opening_schemas import OpeningOut
 
 # "digital" (D-115): released on MarkX when the shop records the payment.
 DeliveryMethod = Literal["seller_rider", "partner_courier", "shop_collection", "digital"]
@@ -134,6 +135,8 @@ class CartGroupOut(ApiModel):
     items_total_santim: int
     # Null until a delivery zone is given.
     delivery_options: list[DeliveryOptionOut] | None
+    # When the shop answers, if it has said its hours (D-171).
+    opening: OpeningOut | None = None
     items: list[CartItemOut]
 
 
@@ -312,6 +315,7 @@ class QuoteGroupOut(ApiModel):
     seller_legal_name: str
     shop_address: str
     return_policy: str
+    opening: OpeningOut | None = None
     delivery_method: str
     delivery_fee_santim: int
     promised_hours: int | None
@@ -560,6 +564,8 @@ class BuyerSellerOrderOut(ApiModel):
     delivery_fee_santim: int
     total_santim: int
     response_deadline: datetime
+    # While it waits for an answer: whether the shop is open, and when it is (D-171).
+    opening: OpeningOut | None = None
     confirmed_at: datetime | None
     # The day the shop said an item made to order will be ready (D-114).
     ready_by: date | None = None

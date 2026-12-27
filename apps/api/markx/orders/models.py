@@ -260,6 +260,7 @@ class SellerOrder(UUIDPrimaryKey, Timestamps, Base):
         CheckConstraint("items_total_santim > 0", name="items_total_positive"),
         CheckConstraint("delivery_fee_santim >= 0", name="delivery_fee_non_negative"),
         CheckConstraint("commission_santim >= 0", name="commission_non_negative"),
+        CheckConstraint("answer_minutes >= 0", name="answer_minutes_not_negative"),
         CheckConstraint(
             "total_santim = items_total_santim + delivery_fee_santim", name="total_adds_up"
         ),
@@ -305,6 +306,9 @@ class SellerOrder(UUIDPrimaryKey, Timestamps, Base):
     closed_reason: Mapped[str | None] = mapped_column(Text)
     # When an item made to order will be ready, as the shop promised (D-114).
     ready_by: Mapped[date | None] = mapped_column(Date)
+    # How many minutes of its own open time the shop needed to accept (D-171). Empty for one that
+    # was accepted before; then the clock counts, as before.
+    answer_minutes: Mapped[int | None] = mapped_column(Integer)
 
 
 class OrderItem(UUIDPrimaryKey, Base):

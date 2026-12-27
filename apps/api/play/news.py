@@ -16,6 +16,7 @@ from datetime import datetime, timedelta
 from play.book import News
 from play.clock import ADDIS, at, day_of
 from play.compare import Compare
+from play.hours import closed_when_ordered
 from play.outside import Heard
 from play.people import Person
 
@@ -44,7 +45,8 @@ ALSO_BY_EMAIL = frozenset(
         "order.decided_not_delivered", "order.ended_by_staff",
     }
 )  # fmt: skip
-COUNTED = ("order.", "dispute.", "kept.", "bill.", "seller.weekly", "seller.prices")
+COUNTED = ("order.", "dispute.", "kept.", "bill.", "seller.weekly", "seller.prices",
+           "seller.away", "seller.back")  # fmt: skip
 # What the founder hears of each order until the first goal is reached, and what goes on after it.
 STAFF_LINES = {
     "came": ("አዲስ ትዕዛዝ፦", "A new order:"),
@@ -126,9 +128,13 @@ class Told:
             if not heard.kind.startswith(COUNTED):
                 continue
             code = _code(heard)
-            if heard.by == "email" and heard.kind.startswith(("order.", "dispute.", "kept.")):
+            if heard.by == "email" and heard.kind.startswith(
+                ("order.", "dispute.", "kept.", "bill.", "seller.away", "seller.back")
+            ):
                 self.order_emails.append((heard.at, heard.kind == "order.placed_for_seller"))
             fits = [n for n in waiting[person.name, heard.kind, code] if not n.got and n.at <= heard.at]  # fmt: skip
+            if heard.kind == "order.placed":
+                self._says_when_it_answers(person, heard, code)
             if heard.kind == "seller.weekly_report":
                 self._weekly(person, heard)
             if not fits:
@@ -138,6 +144,15 @@ class Told:
                 continue
             fits[0].got.append(heard.by)
         self.open = [one for one in self.open if not one.got and not self._settled(one)]
+
+    def _says_when_it_answers(self, person: Person, heard: Heard, code: str) -> None:
+        """Whoever ordered while the shop was closed reads that it is, and when it opens (D-171)."""
+        order = next(one for one in self.book.orders if one.code == code)
+        closed = any(closed_when_ordered(self.stage, p.shop, order.placed_at) for p in order.parts)
+        said = any(
+            words in heard.text for words in ("closed now", "is open now", "ዝግ ነው", "ክፍት አይደሉም")
+        )
+        self.compare._same(f"news: {person.name} reads whether {code} waits", said, closed)
 
     def ends(self) -> None:
         """At the very end nothing waits any more, but what happened in the last hour or two."""
@@ -208,7 +223,10 @@ class Told:
         person = news.to
         telegram = person.telegram_works
         email = person.email_works and (
-            news.kind in ALSO_BY_EMAIL or news.kind.startswith(("kept.", "bill.", "seller.prices"))
+            news.kind in ALSO_BY_EMAIL
+            or news.kind.startswith(
+                ("kept.", "bill.", "seller.prices", "seller.away", "seller.back")
+            )
         )
         return telegram, email
 
@@ -226,7 +244,9 @@ class Told:
         )
         if open_at is None:
             return "wait"
-        if telegram and email and not next(there for when, there, _ in self.world.passed if when > news.at):  # fmt: skip
+        # Whom the bot cannot reach because they blocked it: MarkX hears that only from Telegram.
+        tries = telegram or news.to.telegram in self.world.telegram.refuse
+        if tries and email and not next(there for when, there, _ in self.world.passed if when > news.at):  # fmt: skip
             # Whoever has both hears by email once six tries with Telegram have come to nothing.
             open_at = max(open_at, news.at + SIX_TRIES)
         over = news.was_true_until()

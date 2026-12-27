@@ -7,6 +7,7 @@ from typing import Annotated, Literal
 from pydantic import Field, StringConstraints
 
 from markx.core.schemas import ApiModel, LongText, PhoneText, ShortText
+from markx.sellers.opening_schemas import OpeningOut, WeekHours
 from markx.teams.schemas import OwnName, TeamInvitationOut
 
 StoreSlug = Annotated[str, StringConstraints(pattern=r"^[a-z0-9]+(-[a-z0-9]+)*$", min_length=3, max_length=60)]  # fmt: skip
@@ -175,7 +176,7 @@ class StoreUpdateIn(ApiModel):
 class FirstStepOut(ApiModel):
     """One of the first steps of a shop that was just approved (D-147)."""
 
-    key: Literal["product", "shop", "telegram", "sign"]
+    key: Literal["product", "shop", "hours", "telegram", "sign"]
     done: bool
 
 
@@ -280,6 +281,11 @@ class PublicStoreOut(ApiModel):
     checks: dict[str, bool]
     member_since: datetime
     completed_orders: int
+    # When it is open (D-171): the days, Monday first, and how it is now. Its own words above stand
+    # on the page until it has said its hours itself (`hours_said`).
+    week_hours: WeekHours | None = None
+    hours_said: bool = False
+    opening: OpeningOut | None = None
     # The store's track record over the last `figures_days` days, from the
     # same figures as its performance page (blueprint D.4, I.5; D-080):
     # shares from 0 to 1, or null with nothing to count yet.

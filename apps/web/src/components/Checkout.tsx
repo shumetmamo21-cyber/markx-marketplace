@@ -36,7 +36,7 @@ const PAYMENTS: Payment[] = ["cash", "telebirr", "bank_transfer", "ethqr"];
 // paid to the shop before release, so never in cash, and the review step shows
 // the digital order notice the API sends. `empty`: what the page says while
 // nothing is in the cart.
-export function Checkout({ lang, t, addresses: initial, zones, empty, lite = false }: { lang: Locale; t: ErrorTexts & Pick<Messages, "checkout" | "cart" | "steps" | "place"> & { digital: DigitalWords<"buyer"> }; addresses: Address[]; zones: ZoneChoice[]; empty: ReactNode; lite?: boolean }) {
+export function Checkout({ lang, t, addresses: initial, zones, empty, lite = false }: { lang: Locale; t: ErrorTexts & Pick<Messages, "checkout" | "cart" | "steps" | "opening" | "place"> & { digital: DigitalWords<"buyer"> }; addresses: Address[]; zones: ZoneChoice[]; empty: ReactNode; lite?: boolean }) {
   const c = t.checkout;
   const d = t.digital;
   const router = useRouter();

@@ -134,7 +134,6 @@ export function StoreForm({ sellerId, store, fixed, t }: { sellerId: string; sto
             name: text(form, "name"),
             ...(!fixed && text(form, "slug") !== store.slug ? { slug: text(form, "slug") } : {}),
             description: text(form, "description"),
-            working_hours: text(form, "working_hours"),
             areas_served: text(form, "areas_served").split("\n").map((line) => line.trim()).filter(Boolean),
             return_policy: text(form, "return_policy"),
             telegram_channel: text(form, "telegram_channel"),
@@ -153,7 +152,6 @@ export function StoreForm({ sellerId, store, fixed, t }: { sellerId: string; sto
         <Field label={s.storeLink} hint={s.storeSlugHint}><input name="slug" required minLength={3} maxLength={60} pattern="[a-z0-9]+(-[a-z0-9]+)*" defaultValue={store.slug} className={FIELD} /></Field>
       )}
       <Field label={s.storeDescription}><textarea name="description" maxLength={5000} rows={4} defaultValue={store.description} className={AREA} /></Field>
-      <Field label={s.storeHours}><input name="working_hours" maxLength={300} defaultValue={store.working_hours} className={FIELD} /></Field>
       <Field label={s.storeAreas}><textarea name="areas_served" rows={3} defaultValue={store.areas_served.join("\n")} className={AREA} /></Field>
       <Field label={s.storeReturns}><textarea name="return_policy" maxLength={5000} rows={3} defaultValue={store.return_policy} className={AREA} /></Field>
       <Field label={s.storeTelegram}><input name="telegram_channel" pattern="@[A-Za-z0-9_]{5,32}" defaultValue={store.telegram_channel ?? ""} className={FIELD} /></Field>

@@ -9,6 +9,7 @@ from pydantic import AfterValidator, Field, StringConstraints, model_validator
 from markx.core.schemas import ApiModel
 from markx.offers.digital import LINK_MAX_CHARS
 from markx.offers.service import MADE_TO_ORDER_MAX_DAYS, MAX_PRICE_SANTIM, MAX_STOCK
+from markx.sellers.opening_schemas import OpeningOut
 
 # A digital item (D-115): how it reaches the buyer.
 DigitalKind = Literal["file", "key", "link"]
@@ -150,6 +151,10 @@ class PublicOfferOut(ApiModel):
     delivers_by_partner_courier: bool
     offers_shop_collection: bool
     price_confirmed_at: datetime
+    # When the shop answers, if it has said its hours; and whether it takes orders now: not while
+    # it is away (D-171).
+    opening: OpeningOut | None = None
+    takes_orders: bool = True
 
 
 class RankedOfferOut(PublicOfferOut):
@@ -419,6 +424,8 @@ class ShopToCallOut(ApiModel):
     hidden_from: date | None
     # The last day on which MarkX wrote to the shop about it.
     told_on: date | None
+    # Since when MarkX has it as away, because orders passed without an answer (D-171).
+    away_since: datetime | None = None
 
 
 class ShopsToCallOut(ApiModel):

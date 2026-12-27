@@ -208,13 +208,20 @@ let browser;
   // 7. Store settings, seen on the public page.
   await owner.goto(`${BASE}${base}/store`);
   await owner.getByLabel('About the shop').fill('Demo shop made by the seller dashboard journey.');
-  await owner.getByLabel('Opening hours').fill('Mon to Sat, 8:30 to 19:00');
   await owner.getByLabel('Areas you deliver to, one per line').fill('Merkato\nPiassa');
   await owner.getByRole('button', { name: 'Save', exact: true }).click();
   expect((await answer(owner)).ok, 'the store settings were refused');
+  // Its hours, on a page of their own (D-171): Monday, and the same until Friday.
+  await owner.goto(`${BASE}${base}/hours`);
+  const monday = owner.locator('fieldset[data-day="0"]');
+  await monday.getByLabel('From', { exact: true }).fill('08:30');
+  await monday.getByLabel('To', { exact: true }).fill('19:00');
+  await owner.getByRole('button', { name: 'The same as Monday from Tuesday to Friday' }).click();
+  await owner.getByRole('button', { name: 'Save the hours' }).click();
+  await owner.getByText('Saved. Buyers see these hours from now on.').waitFor();
   await owner.goto(`${BASE}/en/s/${SLUG}`);
   const page = await owner.locator('main').innerText();
-  expect(page.includes('Mon to Sat, 8:30 to 19:00') && page.includes('Merkato, Piassa'), 'the public page does not show the new settings');
+  expect(page.split('8:30 to 19:00').length === 6 && /Sunday\s+Closed/.test(page) && page.includes('Merkato, Piassa'), 'the public page does not show the new settings');
   console.log('7 store settings saved and shown on the public shop page');
   // The shop's own logo (S-03, D-106), on the public page.
   await owner.goto(`${BASE}${base}/store`);

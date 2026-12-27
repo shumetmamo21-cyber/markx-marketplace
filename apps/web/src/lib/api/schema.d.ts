@@ -1634,6 +1634,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/rest-days": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Rest Days
+         * @description The days of rest to come.
+         */
+        get: operations["read_rest_days_api_v1_admin_rest_days_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/rest-days/{day}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Say Rest Day
+         * @description Enter a day of rest, correct its name, or take it back (`is_active` false). No shop's time
+         *     runs on it, unless that shop says that it is open.
+         */
+        put: operations["say_rest_day_api_v1_admin_rest_days__day__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/reviews": {
         parameters: {
             query?: never;
@@ -5012,6 +5053,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/seller/{seller_id}/away": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Go Away
+         * @description "We are away", until a day. Refused while orders wait for an answer
+         *     (`orders_wait_for_answer`).
+         */
+        put: operations["go_away_api_v1_seller__seller_id__away_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/seller/{seller_id}/back": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Come Back
+         * @description "We are back": orders are taken again at once.
+         */
+        post: operations["come_back_api_v1_seller__seller_id__back_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/seller/{seller_id}/bills": {
         parameters: {
             query?: never;
@@ -5200,6 +5282,31 @@ export interface paths {
          * @description The shop took its sign with the QR code, or closed the box.
          */
         post: operations["note_first_step_api_v1_seller__seller_id__first_steps_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/seller/{seller_id}/hours": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Hours
+         * @description When the shop is open, whether it is away, and the days of rest to come (D-171).
+         */
+        get: operations["read_hours_api_v1_seller__seller_id__hours_get"];
+        /**
+         * Say Hours
+         * @description The shop's hours for each day of the week. The time to answer an order runs only in them;
+         *     an order that waits already keeps its time.
+         */
+        put: operations["say_hours_api_v1_seller__seller_id__hours_put"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -6128,6 +6235,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/seller/{seller_id}/rest-days/{day}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Open On Rest Day
+         * @description Whether the shop is open on a day of rest for everybody.
+         */
+        put: operations["open_on_rest_day_api_v1_seller__seller_id__rest_days__day__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/seller/{seller_id}/reviews": {
         parameters: {
             query?: never;
@@ -6718,6 +6845,7 @@ export interface components {
             made_to_order_days?: number | null;
             /** Offers Shop Collection */
             offers_shop_collection: boolean;
+            opening?: components["schemas"]["OpeningOut"] | null;
             /**
              * Price Confirmed At
              * Format: date-time
@@ -6735,6 +6863,11 @@ export interface components {
             store_name: string;
             /** Store Slug */
             store_slug: string;
+            /**
+             * Takes Orders
+             * @default true
+             */
+            takes_orders: boolean;
             /** Total Santim */
             total_santim: number;
             /**
@@ -7162,6 +7295,14 @@ export interface components {
              */
             user_id: string;
         };
+        /** AwayIn */
+        AwayIn: {
+            /**
+             * Back On
+             * Format: date
+             */
+            back_on: string;
+        };
         /** BillDetailOut */
         BillDetailOut: {
             bill: components["schemas"]["BillOut"];
@@ -7520,6 +7661,7 @@ export interface components {
             items: components["schemas"]["OrderItemOut"][];
             /** Items Total Santim */
             items_total_santim: number;
+            opening?: components["schemas"]["OpeningOut"] | null;
             /** Paid At */
             paid_at: string | null;
             /** Paid Method */
@@ -7574,6 +7716,8 @@ export interface components {
             door_hours: number | null;
             /** Is Digital */
             is_digital: boolean;
+            /** Orders From */
+            orders_from?: string | null;
             /** Other Shops */
             other_shops: number;
             /** Price Is Fresh */
@@ -7597,6 +7741,11 @@ export interface components {
             store_name: string | null;
             /** Store Slug */
             store_slug: string | null;
+            /**
+             * Takes Orders
+             * @default true
+             */
+            takes_orders: boolean;
             /** Variant Id */
             variant_id: string | null;
         };
@@ -7616,6 +7765,7 @@ export interface components {
             items: components["schemas"]["CartItemOut"][];
             /** Items Total Santim */
             items_total_santim: number;
+            opening?: components["schemas"]["OpeningOut"] | null;
             /** Seller Verification Level */
             seller_verification_level: number;
             /** Store Name */
@@ -8005,6 +8155,20 @@ export interface components {
             resolved_at?: string | null;
             /** Status */
             status: string;
+        };
+        /**
+         * DayHours
+         * @description From when to when on one day, Addis Ababa time, with a break if there is one.
+         */
+        DayHours: {
+            /** Break From */
+            break_from?: string | null;
+            /** Break To */
+            break_to?: string | null;
+            /** Close */
+            close: string;
+            /** Open */
+            open: string;
         };
         /** DecideReceivedIn */
         DecideReceivedIn: {
@@ -8677,7 +8841,7 @@ export interface components {
              * Key
              * @enum {string}
              */
-            key: "product" | "shop" | "telegram" | "sign";
+            key: "product" | "shop" | "hours" | "telegram" | "sign";
         };
         /** FunnelOut */
         FunnelOut: {
@@ -8858,6 +9022,13 @@ export interface components {
          *     D-142): the numbers of MarkX's rules, each from where the rule itself reads it.
          */
         HelpOut: {
+            /**
+             * Away After Unanswered
+             * @description Orders in a row without an answer after which a shop is away. 0: never.
+             */
+            away_after_unanswered: number;
+            /** Away Days At Most */
+            away_days_at_most: number;
             /** Bill Due Days */
             bill_due_days: number;
             /** Bill Pause After Days */
@@ -8927,6 +9098,11 @@ export interface components {
             individuals_may_sell: boolean;
             /** Level To Be Seen */
             level_to_be_seen: number;
+            /**
+             * Longest Wait Days
+             * @description Days an order may wait for its shop to open.
+             */
+            longest_wait_days: number;
             /** Made To Order Days At Most */
             made_to_order_days_at_most: number;
             /** Photos At Most */
@@ -9872,6 +10048,32 @@ export interface components {
             store_slug: string;
         };
         /**
+         * OpeningOut
+         * @description Whether a shop is open now, and what that means for an order. Null in its place for a shop
+         *     that has not said its hours.
+         */
+        OpeningOut: {
+            /** Back On */
+            back_on: string | null;
+            /** Closes At */
+            closes_at: string | null;
+            /** Opens At */
+            opens_at: string | null;
+            /** Orders From */
+            orders_from: string | null;
+            /** Rest Day Am */
+            rest_day_am: string | null;
+            /** Rest Day En */
+            rest_day_en: string | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "open" | "closed" | "away";
+            /** Takes Orders */
+            takes_orders: boolean;
+        };
+        /**
          * OpsStatusOut
          * @description Open alerts (critical first), every scheduled job, the outbox messages
          *     that are not done, by topic and status, what this server is set to
@@ -10339,6 +10541,7 @@ export interface components {
             made_to_order_days?: number | null;
             /** Offers Shop Collection */
             offers_shop_collection: boolean;
+            opening?: components["schemas"]["OpeningOut"] | null;
             /**
              * Price Confirmed At
              * Format: date-time
@@ -10362,6 +10565,11 @@ export interface components {
             store_name: string;
             /** Store Slug */
             store_slug: string;
+            /**
+             * Takes Orders
+             * @default true
+             */
+            takes_orders: boolean;
             /** Thumb Url */
             thumb_url: string | null;
             /** Variant Attributes */
@@ -10782,6 +10990,11 @@ export interface components {
             description: string;
             /** Figures Days */
             figures_days: number;
+            /**
+             * Hours Said
+             * @default false
+             */
+            hours_said: boolean;
             /** Logo Url */
             logo_url: string | null;
             /** Median Minutes To Confirm */
@@ -10793,6 +11006,7 @@ export interface components {
             member_since: string;
             /** Name */
             name: string;
+            opening?: components["schemas"]["OpeningOut"] | null;
             /** Return Policy */
             return_policy: string;
             /** Seller Kind */
@@ -10809,6 +11023,8 @@ export interface components {
             telegram_channel: string | null;
             /** Verification Level */
             verification_level: number;
+            /** Week Hours */
+            week_hours?: (components["schemas"]["DayHours"] | null)[] | null;
             /** Working Hours */
             working_hours: string;
         };
@@ -10822,6 +11038,7 @@ export interface components {
             items: components["schemas"]["QuoteItemOut"][];
             /** Items Total Santim */
             items_total_santim: number;
+            opening?: components["schemas"]["OpeningOut"] | null;
             /** Promised Hours */
             promised_hours: number | null;
             /** Return Policy */
@@ -10926,6 +11143,7 @@ export interface components {
             made_to_order_days?: number | null;
             /** Offers Shop Collection */
             offers_shop_collection: boolean;
+            opening?: components["schemas"]["OpeningOut"] | null;
             /**
              * Price Confirmed At
              * Format: date-time
@@ -10941,6 +11159,11 @@ export interface components {
             store_name: string;
             /** Store Slug */
             store_slug: string;
+            /**
+             * Takes Orders
+             * @default true
+             */
+            takes_orders: boolean;
             /** Total Santim */
             total_santim: number;
             /**
@@ -11451,6 +11674,30 @@ export interface components {
              * @enum {string}
              */
             outcome: "actioned" | "dismissed";
+        };
+        /** RestDayIn */
+        RestDayIn: {
+            /**
+             * Is Active
+             * @default true
+             */
+            is_active: boolean;
+            /** Name Am */
+            name_am: string;
+            /** Name En */
+            name_en: string;
+        };
+        /** RestDayOut */
+        RestDayOut: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Name Am */
+            name_am: string;
+            /** Name En */
+            name_en: string;
         };
         /** RestrictedTermIn */
         RestrictedTermIn: {
@@ -12498,8 +12745,60 @@ export interface components {
             /** Payment Details */
             payment_details: string | null;
         };
+        /** ShopHoursIn */
+        ShopHoursIn: {
+            /** Week */
+            week: (components["schemas"]["DayHours"] | null)[];
+        };
+        /** ShopHoursOut */
+        ShopHoursOut: {
+            /** Away By */
+            away_by: ("shop" | "markx") | null;
+            /** Away Since */
+            away_since: string | null;
+            /**
+             * Back At Latest
+             * Format: date
+             */
+            back_at_latest: string;
+            /** Back On */
+            back_on: string | null;
+            /** Came Back */
+            came_back: boolean;
+            opening: components["schemas"]["OpeningOut"] | null;
+            /** Rest Days */
+            rest_days: components["schemas"]["ShopRestDayOut"][];
+            /** Said */
+            said: boolean;
+            usual: components["schemas"]["DayHours"];
+            /** Waiting */
+            waiting: components["schemas"]["WaitingOrderOut"][];
+            /** Week */
+            week: (components["schemas"]["DayHours"] | null)[] | null;
+        };
+        /** ShopRestDayIn */
+        ShopRestDayIn: {
+            /** Is Open */
+            is_open: boolean;
+        };
+        /** ShopRestDayOut */
+        ShopRestDayOut: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Is Open */
+            is_open: boolean;
+            /** Name Am */
+            name_am: string;
+            /** Name En */
+            name_en: string;
+        };
         /** ShopToCallOut */
         ShopToCallOut: {
+            /** Away Since */
+            away_since?: string | null;
             /** Contact Phone */
             contact_phone: string;
             /** First Day */
@@ -13130,12 +13429,15 @@ export interface components {
          * @description Null for a part this member's role may not see (C.3).
          */
         SummaryOut: {
+            /** Away By */
+            away_by?: ("shop" | "markx") | null;
             fees: components["schemas"]["SummaryFeesOut"] | null;
             /**
              * Month
              * Format: date
              */
             month: string;
+            opening?: components["schemas"]["OpeningOut"] | null;
             orders: components["schemas"]["SummaryOrdersOut"] | null;
             /** Orders Paused Since */
             orders_paused_since: string | null;
@@ -13693,6 +13995,16 @@ export interface components {
              * @default false
              */
             shop_visited: boolean;
+        };
+        /** WaitingOrderOut */
+        WaitingOrderOut: {
+            /** Order Code */
+            order_code: string;
+            /**
+             * Seller Order Id
+             * Format: uuid
+             */
+            seller_order_id: string;
         };
         /**
          * WaitingOut
@@ -16782,6 +17094,61 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StaffReportOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_rest_days_api_v1_admin_rest_days_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RestDayOut"][];
+                };
+            };
+        };
+    };
+    say_rest_day_api_v1_admin_rest_days__day__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                day: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RestDayIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RestDayOut"][];
                 };
             };
             /** @description Validation Error */
@@ -22387,6 +22754,72 @@ export interface operations {
             };
         };
     };
+    go_away_api_v1_seller__seller_id__away_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                seller_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AwayIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShopHoursOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    come_back_api_v1_seller__seller_id__back_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                seller_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShopHoursOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     my_bills_api_v1_seller__seller_id__bills_get: {
         parameters: {
             query?: never;
@@ -22800,6 +23233,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FirstStepOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_hours_api_v1_seller__seller_id__hours_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                seller_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShopHoursOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    say_hours_api_v1_seller__seller_id__hours_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                seller_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShopHoursIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShopHoursOut"];
                 };
             };
             /** @description Validation Error */
@@ -24721,6 +25220,42 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ImageOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    open_on_rest_day_api_v1_seller__seller_id__rest_days__day__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                day: string;
+                seller_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShopRestDayIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShopHoursOut"];
                 };
             };
             /** @description Validation Error */

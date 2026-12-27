@@ -17,7 +17,7 @@ export function addToCartLabels(t: Messages, add: string = t.product.addToCart):
     adding: t.product.adding,
     added: t.product.added,
     failed: t.product.addFailed,
-    refused: { cart_mixes_digital: t.apiErrors.cart_mixes_digital, cart_full: t.product.cartFull },
+    refused: { cart_mixes_digital: t.apiErrors.cart_mixes_digital, cart_full: t.product.cartFull, shop_takes_no_orders: t.apiErrors.shop_takes_no_orders },
     cart: t.nav.cart,
   };
 }

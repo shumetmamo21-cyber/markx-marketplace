@@ -10,7 +10,7 @@ describe.each([["en", en], ["am", am]] as const)("the words of an \"Add to cart\
   it("say why, where trying again would not help", () => {
     const labels = addToCartLabels(t);
     expect(labels.add).toBe(t.product.addToCart);
-    for (const code of ["cart_mixes_digital", "cart_full"]) {
+    for (const code of ["cart_mixes_digital", "cart_full", "shop_takes_no_orders"]) {
       expect(labels.refused[code], code).toBeTruthy();
       expect(labels.refused[code], code).not.toBe(labels.failed);
     }

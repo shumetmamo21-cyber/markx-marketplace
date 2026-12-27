@@ -92,7 +92,7 @@ from markx.offers.models import (
 from markx.ops import staff_events
 from markx.ops.models import StaffEventKind
 from markx.orders import paying, received, stalled
-from markx.orders.deadlines import ADDIS_ABABA, response_deadline
+from markx.orders.deadlines import ADDIS_ABABA
 from markx.orders.models import (
     MAX_QUANTITY_PER_LINE,
     NOTE_MAX_CHARS,
@@ -127,6 +127,8 @@ from markx.payments.models import (
     PaymentIntent,
     RuleScope,
 )
+from markx.sellers import opening
+from markx.sellers.hours import NOBODY_KNOWS
 from markx.sellers.models import Seller, SellerMember, SellerStatus, Store
 from markx.trust import conflict
 from markx.trust.models import CaseDecision, CaseStatus, DisputeCase, DisputeMessage
@@ -329,6 +331,8 @@ def set_cart_item(
             "Order the items in your cart first, or empty it.",
         )
     in_cart = set(db.scalars(select(CartItem.offer_id).where(CartItem.cart_id == cart.id)))
+    if offer_id not in in_cart:
+        _refuse_while_it_takes_no_orders(db, offer_id)
     if offer_id not in in_cart and len(in_cart) >= MAX_CART_LINES:
         raise Conflict("cart_full", f"A cart holds up to {MAX_CART_LINES} different items.")
     changes: dict[str, Any] = {
@@ -349,6 +353,22 @@ def set_cart_item(
         )
         .on_conflict_do_update(index_elements=[CartItem.cart_id, CartItem.offer_id], set_=changes)
     )
+
+
+def _refuse_while_it_takes_no_orders(db: Session, offer_id: uuid.UUID) -> None:
+    """The shop is away, or closed for longer than an order may wait (D-171): said before
+    something of it comes into the cart. What is there stays, and the cart says it."""
+    seller_id = db.scalar(select(Offer.seller_id).where(Offer.id == offer_id))
+    assert seller_id is not None
+    until = opening.hours_of(db, [seller_id])[seller_id].takes_orders_from(
+        _now(), *opening.longest_wait(db)
+    )
+    if until is not None:
+        raise Conflict(
+            "shop_takes_no_orders",
+            "This shop takes no orders at the moment. Its page says when it does again.",
+            details={"orders_from": None if until == NOBODY_KNOWS else until.isoformat()},
+        )
 
 
 def remove_cart_item(db: Session, cart: Cart, offer_id: uuid.UUID) -> None:
@@ -482,6 +502,8 @@ class Line:
     available: int
     # Buyers may see the product: approved, with a ready photo (D-113).
     shown: bool
+    # Its shop is not away, nor closed for longer than an order may wait (D-171).
+    takes_orders: bool = True
 
     @property
     def price(self) -> Money:
@@ -530,6 +552,11 @@ def load_lines(db: Session, cart_id: uuid.UUID, *, lock: bool = False) -> list[L
     ).all()
     by_offer = {offer.id: (offer, seller, store, variant, product, inv) for offer, seller, store, variant, product, inv in rows}  # fmt: skip
     shown = visibility.shown_ids(db, {product.id for *_, product, _inv in rows})
+    now, wait = _now(), opening.longest_wait(db)
+    takes_orders = {
+        seller_id: hours.takes_orders_from(now, *wait) is None
+        for seller_id, hours in opening.hours_of(db, {seller.id for _, seller, *_ in rows}).items()
+    }
     lines = []
     for item in items:
         offer, seller, store, variant, product, inventory = by_offer[item.offer_id]
@@ -537,7 +564,7 @@ def load_lines(db: Session, cart_id: uuid.UUID, *, lock: bool = False) -> list[L
             Line(
                 item=item, offer=offer, seller=seller, store=store, variant=variant,
                 product=product, available=max(inventory.on_hand - inventory.reserved, 0),
-                shown=product.id in shown,
+                shown=product.id in shown, takes_orders=takes_orders[seller.id],
             )
         )  # fmt: skip
     return lines
@@ -556,6 +583,8 @@ def line_problem(line: Line, min_level: int) -> str | None:
         return "seller_not_available"
     if not line.shown or not line.variant.is_active:
         return "product_not_available"
+    if not line.takes_orders:
+        return "shop_takes_no_orders"
     return None
 
 
@@ -1495,11 +1524,22 @@ def place_order(
             "order_code": order.code,
             # The page that opens from a Telegram or SMS message without sign-in (D.14).
             "tracking_path": issue_tracking_link(order, now=now).path,
+            **_when_it_is_answered(db, quote, now),
         },
     )  # fmt: skip
     clear_cart(db, cart)
     db.flush()
     return order, False
+
+
+def _when_it_is_answered(db: Session, quote: Quote, now: datetime) -> dict[str, Any]:
+    """For the message of an order at a shop that is closed now (D-171): when it opens. Nothing
+    about a shop that has not said its hours, as on the pages."""
+    said = opening.openings(db, [group.seller.id for group in quote.groups], now).values()
+    opens = [one.opens_at for one in said if one is not None and one.opens_at is not None]
+    if not opens:
+        return {}
+    return {"opens_at": max(opens).isoformat(), "one_shop": len(quote.groups) == 1}
 
 
 def _refuse_changed_quote(quote: Quote, expected_total_santim: int) -> None:
@@ -1581,12 +1621,9 @@ def _write_order(
                 details={"offer_id": str(line.offer.id), "requested": line.item.quantity},
             )
 
-    deadline = response_deadline(
-        now,
-        window_minutes=settings_store.get_int(db, "orders.response_window_minutes"),
-        open_hour=settings_store.get_int(db, "orders.business_open_hour"),
-        close_hour=settings_store.get_int(db, "orders.business_close_hour"),
-    )
+    # The time to answer runs only while the shop is open (D-171).
+    window = settings_store.get_int(db, "orders.response_window_minutes")
+    hours = opening.hours_of(db, [group.seller.id for group in quote.groups])
     order = Order(
         id=uuid7(),
         code=_new_code(db),
@@ -1626,7 +1663,7 @@ def _write_order(
             items_total_santim=group.items_total.amount,
             delivery_fee_santim=group.delivery.fee.amount,
             total_santim=group.total.amount,
-            response_deadline=deadline,
+            response_deadline=hours[group.seller.id].answer_by(now, window),
         )
         db.add(seller_order)
         db.flush()
@@ -1681,7 +1718,7 @@ def _write_order(
                     offer_id=line.offer.id,
                     order_item_id=item_ids[line.offer.id],
                     quantity=line.item.quantity,
-                    expires_at=deadline,
+                    expires_at=seller_order.response_deadline,
                 )
             )
         db.add(
@@ -1932,6 +1969,9 @@ def _move(
     seller_order.status = to.value
     if to == SellerOrderStatus.CONFIRMED:
         seller_order.confirmed_at = now
+        hours = opening.hours_of(db, [seller_order.seller_id])[seller_order.seller_id]
+        placed_at = seller_order.created_at
+        seller_order.answer_minutes = max(round(hours.counted_minutes(placed_at, now)), 0)
     if to in CLOSED_WITH_REASON:
         seller_order.closed_reason = reason
     db.add(
@@ -2319,9 +2359,12 @@ def remind_approaching_deadline(db: Session, *, now: datetime | None = None) -> 
         )
     )
     reminded = 0
+    hours = opening.hours_of(db, {seller_order.seller_id for seller_order in due})
     for seller_order in due:
         if seller_order.status != SellerOrderStatus.PLACED:
             continue  # answered between the read and the lock
+        if not hours[seller_order.seller_id].is_open(now):
+            continue  # nobody is there to read it (D-171): when it opens
         inserted = db.execute(
             insert(SellerOrderReminder)
             .values(

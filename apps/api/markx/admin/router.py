@@ -2,6 +2,7 @@
 
 `/admin/audit-log`               the audit-log viewer (AD-17)        read_audit_log
 `/admin/settings`                switches and risk limits (AD-06, AD-13)
+`/admin/rest-days`               days of rest for everybody (D-171)   manage_staff_and_settings
 `/admin/staff`                   staff accounts and roles (AD-06)    manage_staff_and_settings
 `/admin/dispatch-board`          parts waiting for a rider (AD-05)   intervene_in_orders
 `/admin/today`                   what waits, and the first goal (D-148)  any staff
@@ -14,7 +15,7 @@ from __future__ import annotations
 
 import uuid
 from dataclasses import asdict
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Path, Query, Request
@@ -60,6 +61,8 @@ from markx.core.errors import PermissionDenied
 from markx.core.http import Db
 from markx.core.schemas import Ok
 from markx.ops import waiting
+from markx.sellers import opening
+from markx.sellers.opening_schemas import RestDayIn, RestDayOut
 from markx.teams import staff_keys
 from markx.teams.schemas import (
     AuthenticatorLinkOut,
@@ -145,6 +148,31 @@ def change_setting(
     return SettingOut.model_validate(
         service.change_setting(db, staff.actor(request), _role(staff), key, body.value)
     )
+
+
+# -- days of rest for everybody (D-171) ----------------------------------------------------------
+
+
+@router.get("/rest-days", response_model=list[RestDayOut])
+def read_rest_days(_staff: StaffManager, db: Db) -> list[RestDayOut]:
+    """The days of rest to come."""
+    return [
+        RestDayOut(day=one.day, name_en=one.name_en, name_am=one.name_am)
+        for one, _ in opening.coming_rest_days(db, datetime.now(UTC))
+    ]
+
+
+@router.put("/rest-days/{day}", response_model=list[RestDayOut])
+def say_rest_day(
+    day: date, body: RestDayIn, staff: StaffManager, request: Request, db: Db
+) -> list[RestDayOut]:
+    """Enter a day of rest, correct its name, or take it back (`is_active` false). No shop's time
+    runs on it, unless that shop says that it is open."""
+    opening.say_rest_day(
+        db, staff.actor(request), day,
+        name_en=body.name_en, name_am=body.name_am, is_active=body.is_active,
+    )  # fmt: skip
+    return read_rest_days(staff, db)
 
 
 @router.get("/staff", response_model=list[StaffAccountOut])

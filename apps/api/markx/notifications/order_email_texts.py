@@ -179,11 +179,42 @@ BILL_SUBJECTS: dict[str, dict[str, str]] = {
 }
 BILLS = frozenset(BILL_SUBJECTS)
 
+# A shop that is away because orders passed without an answer, and one that is back (D-171): for
+# a shop that only an address reaches too. Their words in Telegram speak of its buttons.
+ABSENCE_SUBJECTS: dict[str, dict[str, str]] = {
+    "seller.away_unanswered": {
+        "en": "Your shop is away: orders passed without an answer",
+        "am": "ሱቅዎ እንደሌለ ተመዝግቧል፦ ትዕዛዞች ያለ መልስ አልፈዋል",
+    },
+    "seller.back_open": {
+        "en": "Your shop takes orders again",
+        "am": "ሱቅዎ እንደገና ትዕዛዝ ይቀበላል",
+    },
+}
+ABSENCE_WORDS: dict[str, dict[str, str]] = {
+    "seller.away_unanswered": {
+        "en": "Your last {count} orders passed without an answer, so MarkX has your shop as away "
+        "now. Buyers see your goods and cannot order them. Are you there? Open the page and press "
+        "“We are back”: they can order again at once.",
+        "am": "የመጨረሻዎቹ {count} ትዕዛዞችዎ ያለ መልስ አልፈዋል፤ ስለዚህ ማርክኤክስ አሁን ሱቅዎ እንደሌለ መዝግቧል። ገዢዎች ዕቃዎችዎን "
+        "ያያሉ፣ ማዘዝ ግን አይችሉም። አሉ? ገጹን ከፍተው «ተመልሰናል»ን ይጫኑ፦ ወዲያውኑ እንደገና ማዘዝ ይችላሉ።",
+    },
+    "seller.back_open": {
+        "en": "Welcome back. Your shop takes orders again. Are your prices and stock still right? "
+        "Open the page and confirm them with one press.",
+        "am": "እንኳን ደህና ተመለሱ። ሱቅዎ እንደገና ትዕዛዝ ይቀበላል። ዋጋዎችዎና ክምችትዎ አሁንም ትክክል ናቸው? ገጹን ከፍተው በአንድ "
+        "መንካት ያረጋግጧቸው።",
+    },
+}
+ABSENCE = frozenset(ABSENCE_SUBJECTS)
+BY_EMAIL = TEMPLATES | BILLS | ABSENCE
+
 # Their words in Telegram speak of the buttons under the message there.
 _NOT_TELEGRAMS_WORDS = frozenset({NEW_ORDER, "order.approaching_response_deadline"})
 # How a message begins that has no header above it.
 _BEGINS = {"en": "MarkX: ", "am": "ማርክኤክስ፦ "}
 OPEN_ORDER = {"en": "Open the order", "am": "ትዕዛዙን ክፈት"}
+OPEN_HOURS = {"en": "Open the page of your shop", "am": "የሱቅዎን ገጽ ክፈት"}
 OPEN_BILL = {"en": "Open the bill", "am": "የሂሳብ መጠየቂያውን ክፈት"}
 WHY_BY_EMAIL = {
     "en": "MarkX could not tell you this in Telegram, so it came by email.",
@@ -198,11 +229,17 @@ CONNECT = {
 def subject(template: str, code: str, language: str) -> str:
     if template in BILLS:
         return BILL_SUBJECTS[template][language]
+    if template in ABSENCE:
+        return ABSENCE_SUBJECTS[template][language]
     return SUBJECTS[template][language].replace("{code}", code)
 
 
 def lines(template: str, params: Mapping[str, Any], language: str) -> tuple[str, ...]:
     """What the message in Telegram says, a paragraph for each of its lines."""
+    if template in ABSENCE:
+        shop = texts.SHOP_LINE[language].replace("{shop}", str(params[texts.SHOP_PARAM]))
+        words = ABSENCE_WORDS[template][language]
+        return (shop, words.replace("{count}", str(int(params.get("count") or 0))))
     said = (
         texts.render(template, params, language)
         if template in _NOT_TELEGRAMS_WORDS

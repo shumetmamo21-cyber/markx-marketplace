@@ -1,5 +1,5 @@
 import type { Messages } from "@/lib/i18n";
-import { BOX, CHART, HOME, LEAVE, MONEY, PAPER, PEOPLE, PERSON, RECEIPT, SEARCH, SHIELD, SHOP, SLIDERS, STAR, TAG, WALLET } from "@/lib/icons";
+import { BOX, CHART, CLOCK, HOME, LEAVE, MONEY, PAPER, PEOPLE, PERSON, RECEIPT, SEARCH, SHIELD, SHOP, SLIDERS, STAR, TAG, WALLET } from "@/lib/icons";
 
 /** `icon`: one of the site's own icons (`lib/icons.ts`, D-124). */
 export type MenuItem = { href: string; label: string; icon: string; primary: boolean };
@@ -13,7 +13,7 @@ export function sellerMenu(
   lang: string,
   sellerId: string,
   membership: { capabilities: readonly string[]; store_slug: string | null; status?: string },
-  t: Pick<Messages, "seller" | "digitalPay">,
+  t: Pick<Messages, "seller" | "digitalPay" | "hours">,
 ): MenuItem[] {
   const can = new Set(membership.capabilities);
   const s = t.seller;
@@ -32,6 +32,8 @@ export function sellerMenu(
     // MarkX's monthly fee bills (D-116): the owner and finance.
     ["see_statements", "/bills", s.navBills, MONEY, false],
     ["edit_store", "/store", s.navStoreSettings, SLIDERS, false],
+    // From when to when it is open, and "We are away" (D-171).
+    ["edit_store", "/hours", t.hours.menu, CLOCK, false],
     ["manage_staff", "/team", s.navTeam, PERSON, false],
     ["change_legal_details", "/documents", s.navDocuments, PAPER, false],
     ["change_legal_details", "/legal", s.navLegal, SHIELD, false],

@@ -23,10 +23,17 @@ class HelpOut(ApiModel):
     response_window_minutes: int
     response_reminder_minutes: int
     # Whole hours in Addis Ababa between which those minutes count.
+    # D-171: the hours that count for a shop that has not said its own, and those a new one
+    # begins with.
     business_open_hour: int
     business_close_hour: int
     fulfilment_days: int = Field(description="Days after which an accepted order ends by itself.")
     handover_attempts: int = Field(description="Wrong codes after which the code is locked.")
+    longest_wait_days: int = Field(description="Days an order may wait for its shop to open.")
+    away_days_at_most: int
+    away_after_unanswered: int = Field(
+        description="Orders in a row without an answer after which a shop is away. 0: never."
+    )
     received_answer_days: int = Field(description='Days to answer "Did you get this order?".')
     digital_silence_hours: int
     cancellations_before_pause: int

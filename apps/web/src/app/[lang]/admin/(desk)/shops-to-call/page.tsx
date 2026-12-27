@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 
 import { EmptyState } from "@/components/EmptyState";
 import { serverApi } from "@/lib/api/server";
-import { formatDate } from "@/lib/format";
+import { formatDate, formatDay } from "@/lib/format";
 import { fill, isLocale } from "@/lib/i18n";
 import { getMessages } from "@/lib/messages";
 import { staffTitled } from "@/lib/title";
@@ -28,8 +28,9 @@ export default async function ShopsToCallPage({ params }: PageProps<"/[lang]/adm
       {data.shops.length === 0 ? <EmptyState title={fill(a.toCallNone, { soon: data.soon_days })} /> : (
         <ul className="space-y-3" data-shops-to-call="">
           {data.shops.map((shop) => (
-            <li key={shop.seller_id} className={`${CARD} space-y-1 p-4`}>
+            <li key={`${shop.seller_id}${shop.away_since ?? ""}`} className={`${CARD} space-y-1 p-4`}>
               <h2 className={`${HEADING} wrap-anywhere`}>{shop.store_name}</h2>
+              {shop.away_since ? <p className="font-semibold text-clay">{fill(a.toCallAway, { date: formatDay(shop.away_since, lang) })}</p> : null}
               {shop.hidden && shop.hidden_from ? <p className="font-semibold text-clay">{fill(a.toCallHidden, { count: shop.hidden, date: formatDate(shop.hidden_from, lang) })}</p> : null}
               {shop.soon && shop.first_day ? <p className="font-semibold">{fill(a.toCallSoon, { count: shop.soon, date: formatDate(shop.first_day, lang) })}</p> : null}
               <p className="flex flex-wrap items-center gap-x-4">

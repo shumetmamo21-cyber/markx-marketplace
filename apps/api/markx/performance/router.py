@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import uuid
 from datetime import UTC, date, datetime, timedelta
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel
@@ -21,6 +21,7 @@ from markx.accounts.deps import SellerContext, require_seller
 from markx.accounts.permissions import SellerCapability
 from markx.core.http import Db
 from markx.performance import service
+from markx.sellers.opening_schemas import OpeningOut
 
 router = APIRouter(prefix="/seller/{seller_id}", tags=["seller: performance"])
 AnyMember = Annotated[SellerContext, Depends(require_seller())]
@@ -135,6 +136,10 @@ class SummaryOut(BaseModel):
     fees: SummaryFeesOut | None
     # Also null while there is nothing to confirm.
     prices: SummaryPricesOut | None
+    # For every member: whether the shop is open, and whether it is away (D-171). Null for a shop
+    # that has not said its hours; `away_by` "markx" when orders passed without an answer.
+    opening: OpeningOut | None = None
+    away_by: Literal["shop", "markx"] | None = None
 
 
 @router.get("/performance", response_model=PerformanceOut)

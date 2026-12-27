@@ -41,7 +41,7 @@ MarkX refuses a product whose words stand on its list of such things. Staff take
 
 # Orders
 
-- You have 30 minutes to answer an order. Only the time between 8 in the morning and 8 in the evening counts, on all days of the week.
+- You have 30 minutes to answer an order. Only the time in which your shop is open counts, by the hours that you set in the Seller centre. Until you set them it is the time between 8 in the morning and 8 in the evening, on all days of the week. When you say that you are away, buyers cannot order from you until the day you are back.
 - When you accept, you see the buyer's name, phone number and place, and the buyer sees yours. When you decline, say why. Without an answer the order ends.
 - An order that you accepted and did not send or hand over within 14 days ends by itself. For goods made to order the days count from the day you named.
 - MarkX sets the delivery fee for each area. The buyer pays it to you, with the goods.

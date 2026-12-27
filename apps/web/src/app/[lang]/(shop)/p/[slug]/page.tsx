@@ -6,6 +6,7 @@ import { DigitalBuyerSteps } from "@/components/DigitalSteps";
 import { Gallery } from "@/components/Gallery";
 import { Icon } from "@/components/Icon";
 import { PageForm } from "@/components/PageForm";
+import { OpeningLine } from "@/components/OpeningLine";
 import { PageLink } from "@/components/PageLink";
 import { PriceHistoryChart } from "@/components/PriceHistoryChart";
 import { ReportForm } from "@/components/ReportForm";
@@ -72,6 +73,11 @@ function OfferShop({ offer, lang, t }: OfferProps) {
   );
 }
 
+/** When the shop answers, before anybody orders (D-171). */
+function OfferOpening({ offer, lang, t }: OfferProps) {
+  return <OpeningLine opening={offer.opening} lang={lang} t={t.opening} className="pb-1" />;
+}
+
 /** On what terms: the same facts for every offer. */
 function OfferTerms({ offer, lang, t }: OfferProps) {
   // A digital item (D-115): nothing is delivered, so no warranty line.
@@ -109,6 +115,8 @@ function DeliveryFacts({ offer, area, lang, t }: OfferProps & { area: string }) 
 
 function Buy({ offer, lang, t, bar = false }: OfferProps & { bar?: boolean }) {
   if (!offer.in_stock) return <p className="font-semibold text-clay">{t.product.outOfStock}</p>;
+  // The line above it says why, and from when (D-171).
+  if (offer.takes_orders === false) return <p className="font-semibold text-clay">{t.opening.notNow}</p>;
   return (
     // Each offer has a button of its own: what was said of one ("Added to your
     // cart") is not said of the next one looked at.
@@ -318,11 +326,12 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
             <>
               <div>
                 <OfferShop offer={best} lang={lang} t={t} />
+                <OfferOpening offer={best} lang={lang} t={t} />
                 <OfferTerms offer={best} lang={lang} t={t} />
               </div>
               <Buy offer={best} lang={lang} t={t} bar />
               {allDigital ? <DigitalBuyerSteps t={t.digital} />
-                : best.in_stock ? <Delivery best={best} zones={areas} zone={zone} area={area} path={path} variantId={variant?.id} lang={lang} t={t} />
+                : best.in_stock && best.takes_orders !== false ? <Delivery best={best} zones={areas} zone={zone} area={area} path={path} variantId={variant?.id} lang={lang} t={t} />
                 : null}
             </>
           ) : null}
@@ -343,6 +352,7 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
                       {offer === best ? <p className={BADGE}>{t.product.best}</p> : null}
                     </div>
                   </div>
+                  <OfferOpening offer={offer} lang={lang} t={t} />
                   <OfferTerms offer={offer} lang={lang} t={t} />
                   {area && offer.in_stock && !offer.digital_delivery ? <div className="text-sm"><DeliveryFacts offer={offer} area={area} lang={lang} t={t} /></div> : null}
                   {offer === best ? <p className="text-sm text-slate">{t.product.bestHere}</p> : <div className="max-w-xs"><Buy offer={offer} lang={lang} t={t} /></div>}

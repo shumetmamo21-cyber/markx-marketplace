@@ -26,6 +26,7 @@ TEXTS: dict[str, dict[str, str]] = {
         "/price REF AMOUNT – a new price in birr, for example /price 4F2A9C 12500\n"
         "/stock REF COUNT – how many you have, for example /stock 4F2A9C 3\n"
         "/checkin – all your prices and stock are still right\n"
+        "/away – we are away until a day that you choose, or we are back\n"
         "/help – this list",
         "am": "የማርክኤክስ የሻጭ ቦት። ትዕዛዞች፦\n"
         "/orders – እርስዎን የሚጠብቁ ትዕዛዞች፣ በ«ተቀበል»፣ «አትቀበል»፣ «ዝግጁ» እና «ተልኳል» ቁልፎች\n"
@@ -33,6 +34,7 @@ TEXTS: dict[str, dict[str, str]] = {
         "/price መለያ ዋጋ – አዲስ ዋጋ በብር፣ ለምሳሌ /price 4F2A9C 12500\n"
         "/stock መለያ ብዛት – ያለዎት ብዛት፣ ለምሳሌ /stock 4F2A9C 3\n"
         "/checkin – ዋጋዎችዎና ብዛቶችዎ ሁሉ አሁንም ትክክል ናቸው\n"
+        "/away – እስከመረጡት ቀን ድረስ የለንም፣ ወይም ተመልሰናል\n"
         "/help – ይህ ዝርዝር",
     },
     "not_a_seller": {
@@ -81,6 +83,40 @@ TEXTS: dict[str, dict[str, str]] = {
     "btn_kept_stop": {"en": "Tell me nothing more of it", "am": "ስለእሱ ከእንግዲህ አትንገሩኝ"},
     "btn_kept_again": {"en": "Tell me again", "am": "እንደገና ንገሩኝ"},
     "btn_kept_all": {"en": "My orders without an account", "am": "ያለ መለያ ያዘዝኳቸው"},
+    # -- "We are away" (D-171) ---------------------------------------------------------
+    "away_which": {"en": "Which shop is away?", "am": "የትኛው ሱቅ ነው የማይኖረው?"},
+    "away_until_when": {
+        "en": "{shop}: on which day are you back? Until then buyers see your goods with that day, "
+        "and cannot order them. Orders that you have accepted go on.",
+        "am": "{shop}፦ በየትኛው ቀን ይመለሳሉ? እስከዚያ ድረስ ገዢዎች ዕቃዎችዎን ከዚያ ቀን ጋር ያያሉ፣ ማዘዝ ግን አይችሉም። የተቀበሏቸው "
+        "ትዕዛዞች ይቀጥላሉ።",
+    },
+    "away_other_day": {
+        "en": "Choose another day, or press “We are back”.",
+        "am": "ሌላ ቀን ይምረጡ፣ ወይም «ተመልሰናል»ን ይጫኑ።",
+    },
+    "away_orders_first": {
+        "en": "{count} order(s) still wait for your answer. Answer them first, then say that you are "
+        "away.",
+        "am": "{count} ትዕዛዝ(ዞች) አሁንም መልስዎን ይጠብቃሉ። መጀመሪያ ይመልሱላቸው፣ ከዚያ እንደማይኖሩ ይናገሩ።",
+    },
+    "away_now": {
+        "en": "✅ {shop} is away. It is back on {day}, by itself. Are you back earlier? One press "
+        "is enough.",
+        "am": "✅ {shop} የለም። {day} በራሱ ይመለሳል። ቀደም ብለው ከተመለሱ አንድ ጊዜ መጫን ይበቃል።",
+    },
+    "away_by_markx": {
+        "en": "{shop} is away, because orders passed without an answer. Buyers can order again as "
+        "soon as you press “We are back”.",
+        "am": "ትዕዛዞች ያለ መልስ ስላለፉ {shop} እንደሌለ ተመዝግቧል። «ተመልሰናል»ን እንደተጫኑ ገዢዎች እንደገና ማዘዝ ይችላሉ።",
+    },
+    "away_is_back": {
+        "en": "✅ {shop} is back. Buyers can order again. Are your prices and stock still right?",
+        "am": "✅ {shop} ተመልሷል። ገዢዎች እንደገና ማዘዝ ይችላሉ። ዋጋዎችዎና ክምችትዎ አሁንም ትክክል ናቸው?",
+    },
+    "btn_away_again": {"en": "All answered: we are away", "am": "ሁሉም ተመልሷል፦ አንኖርም"},
+    "btn_we_are_back": {"en": "✅ We are back", "am": "✅ ተመልሰናል"},
+    "btn_hours": {"en": "Opening hours and other days", "am": "የሥራ ሰዓትና ሌሎች ቀናት"},
     # -- the order inbox (S-07) --------------------------------------------------------
     "inbox_title": {
         "en": "Orders waiting for you:",
@@ -256,6 +292,10 @@ TEXTS: dict[str, dict[str, str]] = {
     "err_collection_order": {
         "en": "The buyer collects order {code} at the shop: enter their handover code in MarkX.",
         "am": "ገዢው ትዕዛዝ {code}ን ከሱቁ ይወስዳሉ፤ የማስረከቢያ ኮዳቸውን በማርክኤክስ ያስገቡ።",
+    },
+    "err_away_day_out_of_range": {
+        "en": "That day is too near or too far. Choose another one.",
+        "am": "ያ ቀን በጣም ቅርብ ወይም በጣም ሩቅ ነው። ሌላ ይምረጡ።",
     },
     "err_price_invalid": {"en": "Enter a price above zero.", "am": "ከዜሮ በላይ ዋጋ ያስገቡ።"},
     "err_stock_invalid": {

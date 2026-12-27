@@ -37,7 +37,7 @@ export default async function CheckoutPage({ params }: PageProps<"/[lang]/checko
       <NeedsScript words={t.cart.needsScript} />
       <Checkout
         lang={lang}
-        t={{ checkout: t.checkout, cart: t.cart, apiErrors: checkoutErrors(t), digital: digitalWords("buyer", t.digital), steps: t.steps, place: t.place }}
+        t={{ checkout: t.checkout, cart: t.cart, apiErrors: checkoutErrors(t), digital: digitalWords("buyer", t.digital), steps: t.steps, opening: t.opening, place: t.place }}
         addresses={found(addresses)}
         zones={areasToChoose(found(zones))}
         lite={lite}

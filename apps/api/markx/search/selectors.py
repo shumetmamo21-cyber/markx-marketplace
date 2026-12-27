@@ -51,6 +51,8 @@ from markx.offers.models import Inventory, Offer, OfferStatus
 from markx.reviews.selectors import card_ratings
 from markx.search import matching
 from markx.search.models import SearchDocument, SearchQuery
+from markx.sellers import opening
+from markx.sellers.hours import NOBODY_KNOWS
 from markx.sellers.models import Seller, SellerStatus, Store
 from markx.trust.models import RatingSummary
 
@@ -144,7 +146,12 @@ def _offered(db: Session, *columns: Any) -> Select[Any]:
 
 
 def _can_be_ordered() -> Any:
-    """In stock, or needing none: made to order (D-114) or digital (D-115)."""
+    """In stock, or needing none: made to order (D-114) or digital (D-115); and its shop takes
+    orders now (D-171)."""
+    return and_(_is_there(), opening.takes_orders())
+
+
+def _is_there() -> Any:
     return or_(
         Inventory.on_hand - Inventory.reserved > 0,
         Offer.made_to_order_days.is_not(None),
@@ -290,11 +297,12 @@ def _cards(
     db: Session,
     docs: list[SearchDocument],
     language: str,
-    prices: dict[uuid.UUID, int | None] | None = None,
+    prices: dict[uuid.UUID, tuple[int | None, bool]] | None = None,
 ) -> list[dict[str, Any]]:
     """The product card used everywhere (D.9): name, "from" price, sellers,
     best seller level, freshness. `prices`: the lowest price of the offers
-    the buyer asked for (`_asked_of_an_offer`), in place of the lowest of all."""
+    the buyer asked for (`_asked_of_an_offer`), in place of the lowest of all, and
+    whether one of them can be ordered now."""
     if not docs:
         return []
     ids = [doc.product_id for doc in docs]
@@ -321,11 +329,13 @@ def _cards(
             or names.get(doc.product_id, {}).get(other, ""),
             "brand": brands.get(doc.brand_id) if doc.brand_id else None,
             "category_path": doc.category_path,
-            "min_price_santim": doc.min_price_santim if prices is None else prices[doc.product_id],
+            "min_price_santim": doc.min_price_santim
+            if prices is None
+            else prices[doc.product_id][0],
             "offer_count": doc.offer_count,
             "seller_count": doc.seller_count,
             "best_seller_level": doc.best_seller_level,
-            "in_stock": doc.in_stock if prices is None else prices[doc.product_id] is not None,
+            "in_stock": doc.in_stock if prices is None else prices[doc.product_id][1],
             "price_is_fresh": doc.freshest_price_at is not None
             and doc.freshest_price_at >= sink_before,
             "thumb_url": thumbs.get(doc.product_id),
@@ -373,11 +383,14 @@ def card_facts(
     of_these = ProductVariant.product_id.in_(product_ids)
     one_each = distinct_on(ProductVariant.product_id)
     price = case((_can_be_ordered(), Offer.price_santim))
-    # What a card says of its one offer.
+    # What a card says of its one offer. Of a shop that is away also its price, and when it takes
+    # orders again (D-171).
     offer_facts = (
         ProductVariant.product_id,
         Offer.variant_id,
-        price.label("price"),
+        case((_is_there(), Offer.price_santim)).label("price"),
+        opening.takes_orders().label("takes_orders"),
+        Seller.orders_from,
         (Offer.price_confirmed_at >= _sink_before(db)).label("fresh"),
         Offer.digital_delivery.is_not(None).label("digital"),
         Store.slug,
@@ -463,6 +476,10 @@ def card_facts(
                     and sold.lowest == offer.price < sold.highest
                 ),
                 "price_is_fresh": bool(offer and offer.price is not None and offer.fresh),
+                "takes_orders": bool(offer is None or offer.price is None or offer.takes_orders),
+                "orders_from": offer.orders_from
+                if offer and not offer.takes_orders and offer.orders_from < NOBODY_KNOWS
+                else None,
                 "store_slug": offer.slug if offer else None,
                 "store_name": offer.name if offer else None,
                 "store_level": offer.level if offer else 0,
@@ -623,13 +640,19 @@ def search(
             _offered(
                 db,
                 ProductVariant.product_id.label("product_id"),
-                func.min(Offer.price_santim).label("price"),
+                # Of what can be ordered now; where nothing can, of what a shop has that is away
+                # (D-171).
+                func.coalesce(
+                    func.min(case((_can_be_ordered(), Offer.price_santim))),
+                    func.min(Offer.price_santim),
+                ).label("price"),
+                func.bool_or(_can_be_ordered()).label("in_stock"),
             )
-            .where(_can_be_ordered(), *wanted)
+            .where(_is_there(), *wanted)
             .group_by(ProductVariant.product_id)
             .subquery("asked_for")
         )
-        lowest, in_stock = asked_for.c.price, asked_for.c.price.is_not(None)
+        lowest, in_stock = asked_for.c.price, func.coalesce(asked_for.c.in_stock, false())
         statement = statement.join(
             asked_for,
             asked_for.c.product_id == SearchDocument.product_id,
@@ -703,8 +726,8 @@ def search(
             (fits.desc(), around.desc(), how_well.desc(), exactly.desc(), in_stock.desc())
             if normalized
             else (
-                SearchDocument.popularity.desc(),
                 in_stock.desc(),
+                SearchDocument.popularity.desc(),
                 SearchDocument.seller_count.desc(),
             )
         ),
@@ -724,7 +747,12 @@ def search(
             *relevance,
         )
     elif sort == "freshness":
-        order = (*first, SearchDocument.freshest_price_at.desc().nulls_last(), *relevance)
+        order = (
+            *first,
+            in_stock.desc(),
+            SearchDocument.freshest_price_at.desc().nulls_last(),
+            *relevance,
+        )
     elif sort == "total":
         # Total cost to the door (C-03): never changed by a paid placement.
         order = (*first, delivered.c.total.asc().nulls_last(), *relevance)
@@ -739,7 +767,7 @@ def search(
         order = relevance
     found = (
         db.execute(
-            statement.add_columns(lowest.label("lowest"))
+            statement.add_columns(lowest.label("lowest"), in_stock.label("can_be_ordered"))
             .order_by(*order, SearchDocument.product_id)
             .limit(limit)
             .offset(offset)
@@ -748,7 +776,9 @@ def search(
         else []
     )
     docs: list[SearchDocument] = [row[0] for row in found]
-    prices = {row[0].product_id: row.lowest for row in found} if wanted else None
+    prices = (
+        {row[0].product_id: (row.lowest, row.can_be_ordered) for row in found} if wanted else None
+    )
     totals: dict[uuid.UUID, dict[str, Any]] = {}
     if delivered is not None and docs:
         totals = {

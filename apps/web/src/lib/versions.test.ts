@@ -20,6 +20,12 @@ describe("the version a product's page shows", () => {
     expect(versionShown(versions, offers(["64", true], ["128", true]), "")?.id).toBe("64");
   });
 
+  it("passes over one that only a shop has that is away (D-171)", () => {
+    const some = [{ variant_id: "64", in_stock: true, takes_orders: false }, { variant_id: "128", in_stock: true, takes_orders: true }];
+    expect(versionShown(versions, some, "")?.id).toBe("128");
+    expect(versionShown(versions, some.slice(0, 1), "")?.id).toBe("64");
+  });
+
   it("is the first of all when nobody can sell any", () => {
     expect(versionShown(versions, [], "")?.id).toBe("64");
     expect(versionShown(versions, offers(["256", false]), "")?.id).toBe("64");

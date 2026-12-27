@@ -81,6 +81,7 @@ SELLER_CENTRE = {
     "/seller/[sellerId]/performance": "seller.performanceTitle",
     "/seller/[sellerId]/team": "seller.teamTitle",
     "/seller/[sellerId]/store": "seller.storeTitle",
+    "/seller/[sellerId]/hours": "hours.title",
     "/seller/[sellerId]/legal": "seller.legalTitle",
     "/seller/[sellerId]/documents": "seller.documentsTitle",
     "/seller/[sellerId]/payout": "seller.payoutTitle",

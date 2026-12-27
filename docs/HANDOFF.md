@@ -98,6 +98,24 @@ the checks actually printed.
 
 ---
 
+# Part A.000000000000000000000000000000000000000000000000000000000000000000000000000000000000000 — Open, closed, away (27 December 2026, D-171)
+
+Part 3 of the founder's request of the evening of 26 December 2026. Branch `claude/fervent-feynman-bmfby2-part3`, from `main` at
+`a4bfa47`. **Nothing deployed.** Details: `docs/DECISIONS.md`, D-171.
+
+**For the founder, in plain words:**
+
+1. **A day of rest:** staff area, "Settings", at the top "Days of rest for everybody": choose the day, write its name in English and
+   in Amharic, press "Enter the day". "Take it back" undoes it. None is entered now; Christmas is on 7 January.
+2. **"Shops to call"** shows first the shops that let three orders in a row pass. They sell nothing until they press "We are back".
+3. **What needs you:** the values P-171-1 to P-171-5. Shops that sell already must say their hours themselves; until then
+   everything is for them as before.
+
+**For the next engineer:** whether a shop is open, when it answers and whether an order can be placed is asked of
+`sellers/opening.py`, never worked out anew. In SQL `opening.takes_orders()` says it for lists, a few minutes late at most; the checkout
+asks the hours themselves. A new rule that counts time against a shop uses `opening.hours_ago` or `Hours.counted_minutes`. A test
+with a shop that has hours carries the marker `new_shops_have_hours`, or says them.
+
 # Part A.00000000000000000000000000000000000000000000000000000000000000000000000000000000000000 — A whole month, played from beginning to end (27 December 2026, D-170)
 
 Part 2 of the founder's request of the evening of 26 December 2026. Branch `claude/fervent-feynman-bmfby2-part2`, from `main` at

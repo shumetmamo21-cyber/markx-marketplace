@@ -33,6 +33,7 @@ from markx.performance import service as performance
 from markx.reviews import service as reviews
 from markx.rules import telling
 from markx.search import service as search
+from markx.sellers import opening
 from markx.sellers import service as sellers
 from markx.worker.models import ScheduledJob
 
@@ -67,6 +68,10 @@ JOBS: tuple[Job, ...] = (
         timedelta(minutes=1),
         lambda db, now: orders.expire_unanswered_orders(db, now=now),
     ),
+    # A shop that let several in a row pass is away until it says that it is back (D-171).
+    Job("sellers.send_away", timedelta(minutes=1), opening.send_away),
+    # Shops that are back today, and those that close for longer than an order may wait (D-171).
+    Job("sellers.hours", timedelta(minutes=5), opening.refresh),
     # The once-only reminder before the deadline (D-092), after the expiry so
     # an order that has just expired is never reminded.
     Job(

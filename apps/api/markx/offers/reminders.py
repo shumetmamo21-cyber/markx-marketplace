@@ -35,7 +35,7 @@ from dataclasses import dataclass
 from datetime import UTC, date, datetime, time, timedelta
 from typing import Any
 
-from sqlalchemy import Row, and_, case, exists, func, or_, select, text, true, update
+from sqlalchemy import Row, and_, case, exists, func, or_, select, text, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
@@ -51,6 +51,7 @@ from markx.notifications import service as notifications
 from markx.notifications.models import EmailPurpose, EmailStatus, Notification, Outbox
 from markx.offers.models import Inventory, Offer, OfferStatus, PriceReminder, PriceReminderOffer
 from markx.orders.deadlines import ADDIS_ABABA
+from markx.sellers import opening
 from markx.sellers.models import Seller, SellerMember, SellerRole, SellerStatus, Store
 
 logger = logging.getLogger("markx.offers.reminders")
@@ -162,6 +163,13 @@ def _on_sale() -> Any:
 def _trades() -> Any:
     """PROVISIONAL (P-139-3): a shop paused for an unpaid bill (D-116) sells nothing
     now. What was hidden meanwhile is said on the day it sells again."""
+    return and_(
+        _is_open_for_trade(),
+        Seller.away_since.is_(None),  # D-171: nobody warns a shop that is away
+    )
+
+
+def _is_open_for_trade() -> Any:
     return and_(Seller.status == SellerStatus.ACTIVE, Seller.bill_paused_at.is_(None))
 
 
@@ -175,7 +183,7 @@ def can_be_ordered(db: Session, product_id: uuid.UUID) -> bool:
             .join(Seller, Seller.id == Offer.seller_id)
             .outerjoin(Inventory, Inventory.offer_id == Offer.id)
             .where(Product.id == product_id, Offer.status == OfferStatus.ACTIVE)
-            .where(_on_sale(), _trades())
+            .where(_on_sale(), _is_open_for_trade(), opening.takes_orders())
             .limit(1)
         )
         is not None
@@ -199,6 +207,19 @@ def _warned(now: datetime, limit: int) -> Any:
         PriceReminderOffer.price_confirmed_at == Offer.price_confirmed_at,
         PriceReminderOffer.limit_days == limit,
         PriceReminderOffer.first_told_on < today(now),
+        _not_away_since(
+            func.timezone("Africa/Addis_Ababa", Seller.returned_at)
+            >= PriceReminderOffer.first_told_on + 1
+        ),
+    )
+
+
+def _not_away_since(before: Any) -> Any:
+    """What a shop was told, or what waited, before it was away counts no more (D-171): it comes
+    back, and hears of its prices anew. `before`: that `Seller.returned_at` is later than it."""
+    # Of this offer's shop: tied to the offer and to what it was told, wherever it stands.
+    return ~(
+        exists().where(Seller.id == Offer.seller_id, before).correlate(Offer, PriceReminderOffer)
     )
 
 
@@ -207,7 +228,7 @@ def may_be_hidden(now: datetime, limit: int) -> Any:
     shop was warned before today, or nobody has to be, or it has waited long enough
     since the job first found it due (`note_unwarned`)."""
     if not warn_days(limit):
-        return true()
+        return _shop_is_there()
     sells = (
         exists()
         .where(
@@ -221,9 +242,20 @@ def may_be_hidden(now: datetime, limit: int) -> Any:
         .correlate(Offer)
     )
     waited = and_(
-        Offer.due_unwarned_at >= Offer.price_confirmed_at, Offer.due_unwarned_at < now - WAIT
+        Offer.due_unwarned_at >= Offer.price_confirmed_at,
+        Offer.due_unwarned_at < now - WAIT,
+        _not_away_since(Seller.returned_at > Offer.due_unwarned_at),
     )
-    return or_(waited, _warned(now, limit), ~sells)
+    return and_(_shop_is_there(), or_(waited, _warned(now, limit), ~sells))
+
+
+def _shop_is_there() -> Any:
+    """On `Offer`: while its shop is away (D-171) its goods stay to be seen, with old prices too."""
+    return ~(
+        exists()
+        .where(Seller.id == Offer.seller_id, Seller.away_since.is_not(None))
+        .correlate(Offer)
+    )
 
 
 def note_unwarned(db: Session, now: datetime, cutoff: datetime) -> None:
@@ -233,7 +265,12 @@ def note_unwarned(db: Session, now: datetime, cutoff: datetime) -> None:
     locked) is not waited for; the next run notes it."""
     begins = and_(
         Offer.price_confirmed_at < cutoff,
-        or_(Offer.due_unwarned_at.is_(None), Offer.due_unwarned_at < Offer.price_confirmed_at),
+        _shop_is_there(),
+        or_(
+            Offer.due_unwarned_at.is_(None),
+            Offer.due_unwarned_at < Offer.price_confirmed_at,
+            ~_not_away_since(Seller.returned_at > Offer.due_unwarned_at),
+        ),
     )
     ends = and_(Offer.price_confirmed_at >= cutoff, Offer.due_unwarned_at.is_not(None))
     for change, since in ((begins, now), (ends, None)):
@@ -330,7 +367,13 @@ def _untold(now: datetime, limit: int) -> Any:
         PriceReminderOffer.offer_id == Offer.id,
         PriceReminderOffer.price_confirmed_at == Offer.price_confirmed_at,
         PriceReminderOffer.days_before <= stage,
-        or_(PriceReminderOffer.days_before == 0, PriceReminderOffer.limit_days == limit),
+        or_(
+            PriceReminderOffer.days_before == 0,
+            and_(
+                PriceReminderOffer.limit_days == limit,
+                _not_away_since(Seller.returned_at > PriceReminderOffer.updated_at),
+            ),
+        ),
     )
 
 
@@ -424,6 +467,8 @@ def _tell(db: Session, seller_id: uuid.UUID, now: datetime, limit: int) -> int:
 def _note(db: Session, reminder: PriceReminder, now: datetime, limit: int) -> None:
     """What this message told the shop about each of its products."""
     stage, _ = _untold(now, limit)
+    returned = db.scalar(select(Seller.returned_at).where(Seller.id == reminder.seller_id))
+    returned_on = today(returned) if returned is not None else date.min
     counted = db.execute(
         _reachable(now, limit, Offer.id, Offer.price_confirmed_at, stage.label("stage"))
         .where(Offer.seller_id == reminder.seller_id)
@@ -441,6 +486,7 @@ def _note(db: Session, reminder: PriceReminder, now: datetime, limit: int) -> No
         same = and_(
             PriceReminderOffer.price_confirmed_at == note.excluded.price_confirmed_at,
             PriceReminderOffer.limit_days == note.excluded.limit_days,
+            PriceReminderOffer.first_told_on >= returned_on,
         )
         db.execute(
             note.on_conflict_do_update(
@@ -695,6 +741,37 @@ def shops_to_call(db: Session, now: datetime) -> dict[str, Any]:
                 "told_on": row.told_on,
             }
         )  # fmt: skip
+    # First those that let orders pass without an answer: they sell nothing until they are back
+    # (D-171).
+    away = db.execute(
+        select(
+            Seller.id.label("seller_id"), Seller.away_since, Seller.contact_phone,
+            Store.name.label("store_name"), User.name.label("owner_name"),
+            User.telegram_id.is_not(None).label("on_telegram"),
+        )
+        .join(Store, Store.seller_id == Seller.id)
+        .outerjoin(SellerMember, and_(SellerMember.seller_id == Seller.id, owner))
+        .outerjoin(User, User.id == SellerMember.user_id)
+        .where(*_let_orders_pass())
+        .order_by(Seller.away_since, Seller.id)
+        .limit(SHOPS_SHOWN)
+    ).all()  # fmt: skip
+    shops = [
+        {
+            "seller_id": row.seller_id,
+            "store_name": row.store_name,
+            "contact_phone": row.contact_phone,
+            "owner_name": row.owner_name,
+            "owner_on_telegram": bool(row.on_telegram),
+            "hidden": 0,
+            "soon": 0,
+            "first_day": None,
+            "hidden_from": None,
+            "told_on": today(row.away_since),
+            "away_since": row.away_since,
+        }
+        for row in away
+    ] + shops
     return {
         "limit_days": limit, "soon_days": max(warn_days(limit), default=0),
         "more": len(rows) > SHOPS_SHOWN, "shops": shops,
@@ -704,8 +781,16 @@ def shops_to_call(db: Session, now: datetime) -> dict[str, Any]:
 SHOPS_SHOWN = 100
 
 
+def _let_orders_pass() -> tuple[Any, ...]:
+    return (Seller.status == SellerStatus.ACTIVE, Seller.away_by == "markx")
+
+
 def how_many_to_call(db: Session, now: datetime) -> tuple[int, datetime | None]:
     """The shops on that list, and since when the first has something hidden (D-146)."""
     figures = _figures(now, _limit(db)).subquery()
     count, since = db.execute(select(func.count(), func.min(figures.c.since))).one()
-    return int(count), since
+    away, first = db.execute(
+        select(func.count(), func.min(Seller.away_since)).where(*_let_orders_pass())
+    ).one()
+    oldest = min((one for one in (since, first) if one is not None), default=None)
+    return int(count) + int(away), oldest

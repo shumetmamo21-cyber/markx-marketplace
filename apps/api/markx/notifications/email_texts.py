@@ -674,11 +674,16 @@ def order_email(
     """News of an order (D-166), in the language of the person's account alone: it is about
     something of theirs, in the language in which they read MarkX. `connect`: they may connect
     Telegram, and then hear of it there. Also of MarkX's bill to a shop (D-170)."""
-    bill = template in order_email_texts.BILLS
     words = _Words(
         subject=order_email_texts.subject(template, str(params.get("order_code")), language),
         before=order_email_texts.lines(template, params, language),
-        button=(order_email_texts.OPEN_BILL if bill else order_email_texts.OPEN_ORDER)[language],
+        button=(
+            order_email_texts.OPEN_BILL
+            if template in order_email_texts.BILLS
+            else order_email_texts.OPEN_HOURS
+            if template in order_email_texts.ABSENCE
+            else order_email_texts.OPEN_ORDER
+        )[language],
         after=(
             " ".join(
                 [order_email_texts.WHY_BY_EMAIL[language]]

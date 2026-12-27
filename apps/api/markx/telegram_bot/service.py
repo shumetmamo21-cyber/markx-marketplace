@@ -62,7 +62,7 @@ from markx.offers.service import MAX_PRICE_SANTIM, MAX_STOCK
 from markx.orders import service as orders
 from markx.orders.models import Order, OrderItem, SellerOrder, SellerOrderStatus
 from markx.sellers.models import Seller, SellerMember, SellerStatus
-from markx.telegram_bot import kept, products, rider_link
+from markx.telegram_bot import away, kept, products, rider_link
 from markx.telegram_bot import keyboards as kb
 from markx.telegram_bot.texts import DECLINE_REASONS, error_text, say
 
@@ -89,7 +89,7 @@ INBOX_STATUSES = (
     SellerOrderStatus.DELIVERY_FAILED,
 )
 _COMMAND = re.compile(r"/([a-z]{2,16})(?:@[A-Za-z0-9_]{5,32})?(?:[ \t]+(.{1,200}))?[ \t]*")
-COMMANDS = frozenset({"help", "orders", "offers", "price", "stock", "checkin"})
+COMMANDS = frozenset({"help", "orders", "offers", "price", "stock", "checkin", "away"})
 _REF = r"([0-9A-Fa-f]{6})"
 _PRICE_ARGS = re.compile(_REF + r"[ \t]+([0-9]{1,9})(?:\.([0-9]{1,2}))?")
 _STOCK_ARGS = re.compile(_REF + r"[ \t]+([0-9]{1,9})")
@@ -245,6 +245,8 @@ def _message(db: Session, message: dict[str, Any], *, replay: bool) -> dict[str,
         return _stock(db, press, args, replay=replay)
     if command == "checkin":
         return _checkin(db, press, replay=replay)
+    if command == "away":
+        return _away(db, press)
     # An order without an account that is kept in the same Telegram is one press away; the two
     # stay apart (D-167).
     apart = [[kept.show_button(press.language)]] if keeping.kept_here(db, sender_id) else []
@@ -282,6 +284,14 @@ def _callback(db: Session, callback: dict[str, Any], *, replay: bool) -> dict[st
         return _inbox(db, press)
     if match.group("word") == "checkin":
         return _checkin(db, press, replay=replay)
+    if match.group("word") == "away":
+        return _away(db, press)
+    if match.group("shop") is not None:
+        text, buttons = away.pressed(
+            db, user.id, uuid.UUID(match.group("shop")), match.group("when"), press.language,
+            replay=replay,
+        )  # fmt: skip
+        return _reply(press, text, buttons)
     if match.group("rid") is not None:
         reason = int(match.group("reason"))
         if reason >= len(DECLINE_REASONS):
@@ -643,6 +653,17 @@ def _stock(db: Session, press: Press, args: str, *, replay: bool) -> dict[str, A
             available=row["available"],
         ),
     )
+
+
+def _away(db: Session, press: Press) -> dict[str, Any]:
+    """ "We are away" (D-171): for which shop, and until which day."""
+    assert press.user is not None
+    stores = [
+        store
+        for store in _stores(db, press.user, SellerCapability.EDIT_STORE)
+        if store.status == SellerStatus.ACTIVE
+    ]
+    return _reply(press, *away.which_shop(db, stores, press.language, _now()))
 
 
 def _checkin(db: Session, press: Press, *, replay: bool) -> dict[str, Any]:

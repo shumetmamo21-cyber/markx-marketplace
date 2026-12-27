@@ -13,7 +13,7 @@ day from 1900 to 2100. The month names are those of the same data (CLDR).
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime, timedelta, timezone
 
 # Meskerem 1 of year 0 (Amete Mihret) as a proleptic Gregorian ordinal: with
 # it, the last year of every four-year cycle is the leap year (year % 4 == 3).
@@ -44,3 +44,44 @@ def amharic_date(day: date) -> str:
     """The day, the month's name and the year: "7 ኅዳር 2019"."""
     found = to_ethiopian(day)
     return f"{found.day} {MONTHS_AM[found.month - 1]} {found.year}"
+
+
+# The parts of the day and the hour each begins at, as the website writes them
+# (`apps/web/src/lib/ethiopian.ts`).
+DAY_PARTS = ((0, "በሌሊት"), (6, "ጥዋት"), (12, "ከሰዓት"), (18, "በምሽት"))
+WEEKDAYS_AM = ("ሰኞ", "ማክሰኞ", "ረቡዕ", "ሐሙስ", "ዓርብ", "ቅዳሜ", "እሁድ")
+
+
+def amharic_clock(hour: int, minute: int) -> str:
+    """The Ethiopian clock: "ጥዋት 2:30" for half past eight in the morning."""
+    words = next(words for begins, words in reversed(DAY_PARTS) if hour >= begins)
+    return f"{words} {(hour + 6) % 12 or 12}:{minute:02}"
+
+
+_WEEKDAYS = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
+_MONTHS = (
+    "January", "February", "March", "April", "May", "June", "July", "August", "September",
+    "October", "November", "December",
+)  # fmt: skip
+_ADDIS_ABABA = timezone(timedelta(hours=3))
+
+
+def day_in_words(day: date, language: str) -> str:
+    """With its weekday, for a message that somebody may read later: "Monday, 28 December",
+    "ሰኞ፣ 19 ታኅሣሥ (28/12)"."""
+    if language == "en":
+        return f"{_WEEKDAYS[day.weekday()]}, {day.day} {_MONTHS[day.month - 1]}"
+    found = to_ethiopian(day)
+    month = MONTHS_AM[found.month - 1]
+    return f"{WEEKDAYS_AM[day.weekday()]}፣ {found.day} {month} ({day.day}/{day.month})"
+
+
+def moment_in_words(moment: datetime, language: str) -> str:
+    """The day and the time in Addis Ababa: "Monday, 28 December at 8:30", and in Amharic on the
+    Ethiopian clock."""
+    local = moment.astimezone(_ADDIS_ABABA)
+    if local.hour == local.minute == 0:  # when a day begins, only the day is said
+        return day_in_words(local.date(), language)
+    if language == "en":
+        return f"{day_in_words(local.date(), language)} at {local.hour}:{local.minute:02}"
+    return f"{day_in_words(local.date(), language)} {amharic_clock(local.hour, local.minute)}"

@@ -15,10 +15,12 @@ from __future__ import annotations
 
 import re
 import uuid
+from datetime import date
 from typing import Any
 
 from markx.core.codes import is_order_code
 from markx.core.config import get_config
+from markx.core.ethiopian import day_in_words
 from markx.notifications import staff_texts
 from markx.telegram_bot.texts import DECLINE_REASONS, lang_of, say
 
@@ -28,7 +30,9 @@ from markx.telegram_bot.texts import DECLINE_REASONS, lang_of, say
 CALLBACK = re.compile(
     r"(?P<verb>o|a|d|r|x|y):(?P<id>[0-9a-f]{32})"
     r"|dr:(?P<reason>[0-9]):(?P<rid>[0-9a-f]{32})"
-    r"|(?P<word>inbox|checkin)"
+    # w: a shop goes away, or is back (D-171): to choose, on which day, or now.
+    r"|w:(?P<shop>[0-9a-f]{32})(?::(?P<when>[0-9]{8}|now))?"
+    r"|(?P<word>inbox|checkin|away)"
 )
 MAX_CALLBACK_BYTES = 64
 # The lists that the staff's morning message leads to one by one: the most urgent.
@@ -79,6 +83,29 @@ def inbox_button(language: str) -> dict[str, str]:
 
 def checkin_button(language: str) -> dict[str, str]:
     return _button("btn_checkin", language, "checkin")
+
+
+def away_shop(seller_id: uuid.UUID, name: str) -> dict[str, str]:
+    return {"text": name[:60], "callback_data": f"w:{seller_id.hex}"}
+
+
+def away_again(language: str, seller_id: uuid.UUID) -> dict[str, str]:
+    return _button("btn_away_again", language, f"w:{seller_id.hex}")
+
+
+def away_day(seller_id: uuid.UUID, day: date, language: str) -> dict[str, str]:
+    return {
+        "text": day_in_words(day, lang_of(language)),
+        "callback_data": f"w:{seller_id.hex}:{day:%Y%m%d}",
+    }
+
+
+def back_button(language: str, seller_id: uuid.UUID) -> dict[str, str]:
+    return _button("btn_we_are_back", language, f"w:{seller_id.hex}:now")
+
+
+def hours_link(language: str, seller_id: uuid.UUID) -> dict[str, str]:
+    return _link("btn_hours", language, f"seller/{seller_id}/hours")
 
 
 def seller_order_link(
@@ -171,6 +198,16 @@ def for_notification(template: str, params: dict[str, Any], language: str) -> di
         return markup([[checkin_button(language)]])
     if template.startswith("seller.prices_") and seller_id is not None:
         # D-139: one press keeps every product, or brings it back.
+        return markup(
+            [
+                [_button("btn_checkin_prices", language, "checkin")],
+                [_link("btn_offers", language, f"seller/{seller_id}/offers")],
+            ]
+        )
+    if template == "seller.away_unanswered" and seller_id is not None:
+        # D-171: back with one press.
+        return markup([[back_button(language, seller_id)], [hours_link(language, seller_id)]])
+    if template == "seller.back_open" and seller_id is not None:
         return markup(
             [
                 [_button("btn_checkin_prices", language, "checkin")],

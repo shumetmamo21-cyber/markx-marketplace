@@ -13,7 +13,7 @@
 /** Meskerem 1 of year 0 (Amete Mihret) as a Julian day number. With it,
  * every fourth year of a cycle is the leap year (year % 4 === 3). */
 const EPOCH = 1_723_856;
-const ADDIS_OFFSET_MS = 3 * 3_600_000; // UTC+3 all year: Ethiopia has no summer time
+export const ADDIS_OFFSET_MS = 3 * 3_600_000; // UTC+3 all year: Ethiopia has no summer time
 
 export const ETHIOPIAN_MONTHS = [
   "መስከረም", "ጥቅምት", "ኅዳር", "ታኅሣሥ", "ጥር", "የካቲት", "መጋቢት",
@@ -27,6 +27,9 @@ const DAY_PARTS = [
   { from: 12, words: "ከሰዓት" }, // afternoon: 6:00 to 11:59 (noon to 5:59 pm)
   { from: 18, words: "በምሽት" }, // evening: 12:00 to 5:59 (6:00 pm to 11:59 pm)
 ] as const;
+
+/** The days of the week, Monday first (D-171). */
+export const WEEKDAYS_AM = ["ሰኞ", "ማክሰኞ", "ረቡዕ", "ሐሙስ", "ዓርብ", "ቅዳሜ", "እሁድ"];
 
 export type EthiopianDate = { year: number; month: number; day: number };
 

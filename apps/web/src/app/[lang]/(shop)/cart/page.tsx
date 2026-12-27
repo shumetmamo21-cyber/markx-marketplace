@@ -28,6 +28,7 @@ export default async function CartPage({ params }: PageProps<"/[lang]/cart">) {
         t={t.cart}
         conditions={t.condition}
         digital={t.digital}
+        opening={t.opening}
         lite={lite}
         empty={
           <EmptyState title={t.cart.empty} lead={t.cart.emptyLead}>

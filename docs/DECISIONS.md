@@ -16122,3 +16122,93 @@ gone. Pictures: `docs/design/screenshots/whole-month.md`.
   play as it is now, with 16 a day, does not. What finds no room stands on the person's page in MarkX, and "Operations" says so.
 - **UNKNOWN:** how people really move about the site, and so how many of them the live server carries; and how it is behind one
   address when all the lines are slow, for the crowd here has a fast one.
+
+## D-171 Open, closed, away (the founder's request of the evening of 26 December 2026, part 3)
+
+**Asked for by the founder on 26 December 2026** as part 3 of four. For MarkX every shop was open from 8:00 to 20:00 on all seven
+days: an order on a Sunday was lost after thirty minutes and counted against a shop that rested. Branch
+`claude/fervent-feynman-bmfby2-part3`, from `main` at `a4bfa47`. **Builds on** D-037, D-092, D-116, D-139, D-147, D-165, D-166 and
+D-170. One migration (`0063`, which only adds). **Nothing deployed; no account, no paid resource, no money.** Five PROVISIONAL
+values, P-171-1 to P-171-5.
+
+### 1. A shop's hours
+
+- **For each day of the week** from when to when, with a break if it has one, or closed: Seller centre, "Hours and away"
+  (`/seller/{id}/hours`), and a step of its own in "Your first steps". A shop that is approved begins with the hours of
+  "Settings" from Monday to Saturday (P-171-1); the step is done once it has said its hours itself. Its own words stand on its page
+  until then.
+- **For a shop that was selling before nothing changes** until it says its hours: the hours of "Settings" on all seven days, and no
+  line about it on the pages.
+- **The time to answer runs only while the shop is open** (`sellers/hours.py`, pure arithmetic), and so does what MarkX counts
+  against it: the reminder comes while it is open; "Needs somebody" and the dispatch board leave out the days on which it was closed
+  all day; the minutes to answer in its "Performance" are those in which it was open (`seller_orders.answer_minutes`).
+- **An order that waits keeps the time that its buyer was told,** also when the shop changes its hours. Only a day of rest that
+  is entered later makes it longer.
+- **No order waits longer than three days** for a shop to open (P-171-2), also not when the shop closes before the time to answer
+  is over. Then none is taken, and the page says from when it is possible again. (Only a shop that is
+  open for less than the time to answer in a whole week is measured by its next opening alone: else it could never sell.)
+
+### 2. "We are away"
+
+- **One press, until a day,** at most 30 days ahead (P-171-3), on the website and in the bot (`/away`). While orders wait for an
+  answer it is refused and they are named; what was accepted goes on, and still counts.
+- **Its goods can be seen, with that day,** and not ordered: not from the product's page, the cart, the checkout or "Order again".
+  They stand behind goods that can be ordered now, on the product's page and in every list.
+- **Nobody warns it about old prices,** and none of its goods goes off sale for them.
+- **It comes back by itself on that day,** or before with one press, and confirms its prices with one press. The message about it
+  comes at eight in the morning. What it was told about old prices before it left counts no more: it is told anew first, and
+  nothing goes off sale on that day.
+
+### 3. What a buyer reads
+
+"Open now", or "Closed now. It opens tomorrow at 8:30 and answers then": on the product's page, the shop's page, in the cart, at the
+checkout, on the page of the order while it waits, and in the message that the order was sent; in Amharic with the Ethiopian day and
+clock. A shop that is away shows the day on which it is back.
+
+### 4. Days of rest for everybody
+
+In "Settings" the super administrator enters a day with its name in both languages, and takes it back when it was a mistake
+(`rest_days`). On it no shop's time runs, unless that shop says that it is open. An order whose time to answer runs over that day gets the lost time anew, at once; no
+other is touched. None is entered.
+
+### 5. Orders that pass without an answer
+
+After three in a row MarkX has the shop as away, without a day (P-171-4). It is told why, in Telegram or by email, and one press
+brings it back; it stands first in "Shops to call" with that reason. An answer in between begins the count anew, an order that its buyer
+cancelled does not count, and once it is back it has three again.
+
+### 6. PROVISIONAL values, five
+
+| Id | Value | Why |
+| --- | --- | --- |
+| P-171-1 | A new shop begins with Monday to Saturday in the hours of "Settings", closed on Sunday (`sellers.new_shop_open_on_sunday`) | The founder's words |
+| P-171-2 | An order waits at most three days for a shop to open (`orders.longest_wait_days`) | The founder's words |
+| P-171-3 | A shop may be away until at most 30 days ahead (`sellers.away_at_most_days`) | The founder's words |
+| P-171-4 | Three orders in a row without an answer, and MarkX has the shop as away (`sellers.away_after_unanswered`; 0 switches it off) | The founder's words |
+| P-171-5 | Who may change the hours and go away: the owner and managers, as for the shop's page | They answer for the shop |
+
+### 7. The existing tests that were changed
+
+| Where | What changed |
+| --- | --- |
+| `tests/conftest.py` | The shops of the older tests are like those that sold before: without hours. As for the free months (D-117) a marker, `new_shops_have_hours`, runs a test with what MarkX ships |
+| `test_d147_one_sitting.py` | The opening hours are a step of their own; words alone tick nothing any more |
+| `test_worker.py`, `test_d123_browsing.py`, `test_d142…`, `test_protection.py` | Two jobs, two fields of a card, three numbers of the guide and two tables more |
+| `e2e/one-sitting.mjs`, `e2e/seller-dashboard.mjs` | The hours are said on their own page, and read on the shop's page day by day |
+| `guide.test.ts`, `menu.test.ts`, `add-to-cart.test.ts`, `product-results.test.ts` | The new sentences of the guide and Help, the new page, one more refusal, one field |
+
+None checks less than before.
+
+### 8. New tests
+
+`tests/unit/test_d171_hours.py` lays the arithmetic beside a second one that counts minutes; `tests/api/test_d171_open_closed_away.py`,
+`lib/shop-hours.test.ts` and the journey `e2e/open-closed-away.mjs` hold the rest. **The play of D-170** has six kinds of weeks,
+two shops that go away, one that lets three orders pass, and a day of rest (`play/hours.py`), and its book counts the
+time by itself, minute by minute. Pictures: `docs/design/screenshots/open-closed-away.md`.
+
+### 9. What remains
+
+- The drafts of the rules for buyers and shops (`rules/drafts/`) say what holds now; the lawyer reads them as before.
+- **UNKNOWN:** whether shops keep to the hours that they say.
+- A shop from before that has said no hours still loses an order on a day on which it rests, as before. The guide and the page of its
+  hours say so.
