@@ -134,7 +134,7 @@ try {
   await shop.waitForURL((url) => url.pathname === '/en/account');
   const seller = (await caller(shop)('GET', '/api/v1/me')).body.sellers.find((one) => one.store_slug === STORE).seller_id;
   await shop.goto(`${BASE}/en/seller/${seller}`, { waitUntil: 'networkidle' });
-  await main(shop).getByRole('link', { name: q.waitOne }).tap();
+  await main(shop).getByRole('link', { name: new RegExp(`${q.waitOne}|\\d+ ${q.waitCount.split('{count} ')[1]}`) }).tap();
   await shop.waitForURL(`${BASE}/en/seller/${seller}/questions`);
   const card = () => main(shop).locator('[data-question]').filter({ hasText: QUESTION });
   await card().waitFor();
