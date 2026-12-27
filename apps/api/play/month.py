@@ -32,6 +32,7 @@ class Play:
         self.began = time.perf_counter()
         # Which prices the shops know to have ended.
         self.said_gone: set[tuple[str, datetime]] = set()
+        self.told_gone: set[tuple[str, date]] = set()
         self.world = World()
         self.market = open_market(self.world, plan.first_day, plan.last_day, plan.seed, plan.buyers)
         self._say(f"the market is there: {len(self.market.book.shops)} shops")
@@ -49,6 +50,7 @@ class Play:
         self.world.work()
         self.stage = Stage(self.market, Random(plan.seed))  # noqa: S311 (a play, not a secret)
         self.book, self.acts = self.stage.book, self.stage.acts
+        self.stage.after_pass.append(self._a_piece_comes_back)
         for number in range(plan.buyers):
             if number % 4 == 0:
                 self._newcomer(number)
@@ -98,27 +100,39 @@ class Play:
                 one["shown"] = True
 
     def _prices_that_end(self) -> None:
-        """Three days before, one day before, and when it has happened, the shop is told. A piece
-        that comes back on the shelf after the price of its product had ended is news of its own:
-        now a buyer could have ordered it."""
+        """Three days before, one day before, and when it has happened, the shop is told."""
         today = self.world.clock.today()
         for shop in self.book.shops:
             goods = [g for g in shop.goods if not g.counted or g.free > 0]
             ends = {day_of(g.confirmed_at + 14 * DAY) for g in goods if g.confirmed_at}
-            gone = {
-                (g.offer_id, g.confirmed_at)
-                for g in goods
-                if g.confirmed_at and day_of(g.confirmed_at + 14 * DAY) <= today
-            }
-            if shop.paused or shop.away_since is not None:
-                continue
-            if gone - self.said_gone and today not in ends:
-                self._tell_today(shop, "seller.prices_hidden")
-            self.said_gone |= gone
             for end in ends:
                 kind = {end - 3 * DAY: "ending", end - DAY: "ending", end: "hidden"}.get(today)
-                if kind:
+                if kind and not shop.paused and shop.away_since is None:
                     self._tell_today(shop, f"seller.prices_{kind}")
+
+    def _a_piece_comes_back(self) -> None:
+        """After each pass by day. A piece that comes back on the shelf after the price of its
+        product has ended is news of its own: now a buyer could have ordered it. A shop is told
+        once a day of its prices, from eight in the morning until eight in the evening."""
+        now = self.world.clock.now()
+        today = day_of(now)
+        if not at(today, "08:00") <= now < at(today, "20:00"):
+            return
+        for shop in self.book.shops:
+            if shop.paused or shop.away_since is not None or (shop.id, today) in self.told_gone:
+                continue
+            gone = {
+                (g.offer_id, g.confirmed_at): day_of(g.confirmed_at + 14 * DAY)
+                for g in shop.goods
+                if g.confirmed_at and self.book.is_stale(g) and (not g.counted or g.free > 0)
+            }
+            if not gone.keys() - self.said_gone:
+                continue
+            self.said_gone |= gone.keys()
+            self.told_gone.add((shop.id, today))
+            # Of those that end today the shop hears as of every price that ends.
+            if today not in gone.values():
+                self._tell_today(shop, "seller.prices_hidden")
 
     def _weekly_reports(self) -> None:
         monday = self.world.clock.today()

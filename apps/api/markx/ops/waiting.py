@@ -61,6 +61,7 @@ from markx.orders.models import (
     SellerOrder,
     SellerOrderStatus,
 )
+from markx.questions.models import ProductQuestion
 from markx.search.requests import waits_for_a_call
 from markx.sellers import opening
 from markx.sellers.models import Seller, SellerMember, Store
@@ -230,6 +231,11 @@ def _reports(db: Session, _now: datetime, user_id: uuid.UUID) -> Waits:
         about(ReportTarget.OFFER, Offer, _mine(user_id, Offer.seller_id)),
         about(ReportTarget.STORE, Store, _mine(user_id, Store.seller_id)),
         about(ReportTarget.REVIEW, Review, _mine(user_id, Review.seller_id, Review.buyer_user_id)),
+        about(
+            ReportTarget.QUESTION,
+            ProductQuestion,
+            _mine(user_id, ProductQuestion.seller_id, ProductQuestion.asker_user_id),
+        ),
         about(ReportTarget.PRODUCT, Product, _mine(user_id, shop)),
     )
     return _waits(db, _simple(Report.created_at, Report.status == ReportStatus.OPEN, own=own))

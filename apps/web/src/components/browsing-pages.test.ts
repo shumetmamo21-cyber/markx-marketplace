@@ -10,6 +10,7 @@ import en from "../../messages/en.json";
 vi.mock("server-only", () => ({}));
 vi.mock("next/navigation", async (original) => ({ ...(await original<object>()), useRouter: () => ({}) }));
 vi.mock("@/lib/lite-server", () => ({ isLite: async () => false }));
+vi.mock("@/lib/session", () => ({ getSignedIn: async () => null }));
 vi.mock("./AddToCart", () => ({ AddToCart: ({ offerId, price }: { offerId: string; price?: string }) => createElement("i", null, `BUY ${offerId}${price ? ` BAR ${price}` : ""}`) }));
 /** The API's answers by address: a function refuses with a 404 and its code,
  * and what is not here failed. */

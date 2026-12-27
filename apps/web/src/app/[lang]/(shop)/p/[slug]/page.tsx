@@ -10,6 +10,7 @@ import { OpeningLine } from "@/components/OpeningLine";
 import { PageLink } from "@/components/PageLink";
 import { PriceHistoryChart } from "@/components/PriceHistoryChart";
 import { ReportForm } from "@/components/ReportForm";
+import { Questions, QUESTIONS_SHOWN } from "@/components/Questions";
 import { RatingSummary, ReviewItem } from "@/components/Reviews";
 import { addToCartLabels } from "@/lib/add-to-cart";
 import { found } from "@/lib/api/found";
@@ -24,6 +25,7 @@ import { isLite } from "@/lib/lite-server";
 import { getMessages } from "@/lib/messages";
 import { asScript, productFacts } from "@/lib/product-facts";
 import { reportTexts } from "@/lib/report";
+import { getSignedIn } from "@/lib/session";
 import { publicOrigin } from "@/lib/share";
 import { ifAnswered } from "@/lib/title";
 import { BADGE, BUTTON_QUIET, CARD, CHIP, CHIP_CHOSEN, FIELD, HEADING, LINK } from "@/lib/ui";
@@ -191,13 +193,23 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
     const history = await api.GET("/api/v1/catalog/products/{slug}/price-history", { params: { path: { slug: product.slug }, query: { variant_id: variant?.id } } });
     return { offers, variant, history };
   };
-  const [{ offers, variant, history }, zones, reviews, pictures] = await Promise.all([
+  // What was asked about it, and what whoever reads this asked (D-172).
+  const questions = async () => {
+    const signedIn = await getSignedIn();
+    const [standing, mine] = await Promise.all([
+      api.GET("/api/v1/catalog/products/{slug}/questions", { params: { path: { slug: product.slug }, query: { limit: one(raw.questions) === "50" ? 50 : QUESTIONS_SHOWN } } }),
+      signedIn ? api.GET("/api/v1/me/questions", { params: { query: { product: product.slug } } }) : null,
+    ]);
+    return { signedIn: signedIn !== null, standing: standing.data ?? [], mine: mine?.data ?? [] };
+  };
+  const [{ offers, variant, history }, zones, reviews, pictures, asked] = await Promise.all([
     offered(),
     api.GET("/api/v1/delivery/zones", {}),
     api.GET("/api/v1/catalog/products/{slug}/reviews", {
       params: { path: { slug: product.slug }, query: { lang, limit: REVIEWS_PER_PAGE, before: /^[0-9a-f-]{36}$/.test(before) ? before : undefined } },
     }),
     api.GET("/api/v1/catalog/products/{slug}/images", { params: { path: { slug: product.slug } } }),
+    questions(),
   ]);
   const zone = offers.zone_code ?? "";
   const catalogue = (pictures.data?.catalogue ?? []).flatMap((p, index) => p.main_url && p.thumb_url
@@ -421,6 +433,8 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
           )}
         </section>
       ) : null}
+
+      <Questions product={product.slug} path={path} offers={[...ranked, ...offers.offers]} {...asked} lang={lang} t={t} />
 
       <section aria-labelledby="reviews" className="space-y-3">
         <h2 id="reviews" className={HEADING}>{t.reviews.title}</h2>

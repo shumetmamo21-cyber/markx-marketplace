@@ -60,7 +60,9 @@ def report_queue(
     staff: ReportHandler,
     db: Db,
     status: Annotated[str, Query(pattern="^(open|actioned|dismissed)$")] = "open",
-    target_type: Annotated[str | None, Query(pattern="^(product|offer|store|review)$")] = None,
+    target_type: Annotated[
+        str | None, Query(pattern="^(product|offer|store|review|question)$")
+    ] = None,
     before: uuid.UUID | None = None,
     limit: Annotated[int, Query(ge=1, le=100)] = 50,
 ) -> list[StaffReportOut]:

@@ -86,5 +86,28 @@ def without_reach(words: str) -> str:
     return words if hidden == plain else " ".join(hidden.split())
 
 
+# An address on the web without anything before it: shop.example.et/phones. The endings are those
+# that people here write; a version ("3.0") and an abbreviation ("e.g.") have none of them.
+_SITE = re.compile(
+    r"(?<![\w@.-])(?:[\w-]{2,63}\.)+(?:com|net|org|et|io|me|co|app|shop|store|info|biz|link|xyz|site"
+    r"|online|website|page|ly|gg|tv|ru|cn|uk|ke|ae|eu|us)\b(?![\w-])",
+    re.IGNORECASE,
+)
+# The name of an account in a messenger, said as one: "telegram: abebe_shop".
+_ACCOUNT = re.compile(
+    r"(?:\b(?:telegram|tele\s?gram|tg|whats\s?app|imo|viber|instagram|facebook|tik\s?tok)\b"
+    r"|ቴሌ\s?ግራ[ምሙሜማ]\w*|ዋትስ\s?አፕ\w*|ፌስ\s?ቡክ\w*|ኢንስታ\s?ግራ[ምሙሜማ]\w*|ቲክ\s?ቶክ\w*)"
+    r"\s*(?:is|name|user\s?name|account|id|ነው|ስ[ምሙሜማ]\w*|አካውንት\w*)?\s*[:=፦፡]\s*\S",
+    re.IGNORECASE,
+)
+
+
+def leads_elsewhere(words: str) -> bool:
+    """For words that everybody reads (D-172): a number, an address, a website, or somebody's name
+    in a messenger. Stricter than `says_how_to_reach`, whose words staff read first."""
+    plain = _plain(words)
+    return bool(says_how_to_reach(words) or _SITE.search(plain) or _ACCOUNT.search(plain))
+
+
 def says_how_to_reach(words: str) -> bool:
     return without_reach(words) != words

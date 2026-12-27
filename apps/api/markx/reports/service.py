@@ -27,6 +27,7 @@ from markx.catalog.models import Product, ProductVariant
 from markx.core.errors import Conflict, NotFound
 from markx.notifications import service as notifications
 from markx.offers.models import Offer, OfferStatus
+from markx.questions.models import ProductQuestion
 from markx.sellers.models import Seller, SellerStatus, Store
 from markx.trust import conflict
 from markx.trust.models import Report, ReportStatus, ReportTarget, Review, ReviewStatus
@@ -65,6 +66,15 @@ def _visible(db: Session, target_type: ReportTarget, target_id: uuid.UUID) -> bo
                 .select_from(Store)
                 .join(Seller, Seller.id == Store.seller_id)
                 .where(Store.id == target_id, Seller.status == SellerStatus.ACTIVE)
+            )
+        )
+    if target_type == ReportTarget.QUESTION:
+        # One that is only for whoever asked is on no page; the two who read it report it too.
+        return bool(
+            db.scalar(
+                select(ProductQuestion.id).where(
+                    ProductQuestion.id == target_id, ProductQuestion.taken_down_at.is_(None)
+                )
             )
         )
     status = db.scalar(select(Review.moderation_status).where(Review.id == target_id))
@@ -123,6 +133,8 @@ def _target_seller(
         return db.scalar(select(Offer.seller_id).where(Offer.id == target_id))
     if target_type == ReportTarget.STORE:
         return db.scalar(select(Store.seller_id).where(Store.id == target_id))
+    if target_type == ReportTarget.QUESTION:
+        return db.scalar(select(ProductQuestion.seller_id).where(ProductQuestion.id == target_id))
     if target_type == ReportTarget.REVIEW:
         return db.scalar(select(Review.seller_id).where(Review.id == target_id))
     return db.scalar(
@@ -135,7 +147,12 @@ def _target_seller(
 def _target_author(
     db: Session, target_type: ReportTarget, target_id: uuid.UUID
 ) -> uuid.UUID | None:
-    """Who wrote a reported review (D-098); nobody for anything else."""
+    """Who wrote a reported review (D-098) or asked a reported question (D-172); nobody for
+    anything else."""
+    if target_type == ReportTarget.QUESTION:
+        return db.scalar(
+            select(ProductQuestion.asker_user_id).where(ProductQuestion.id == target_id)
+        )
     if target_type == ReportTarget.REVIEW:
         return db.scalar(select(Review.buyer_user_id).where(Review.id == target_id))
     return None
@@ -231,6 +248,17 @@ def _labels(db: Session, reports: list[Report]) -> dict[tuple[str, uuid.UUID], d
                 label["product_slug"], label["store_slug"] = offer_row
         elif report.target_type == ReportTarget.STORE:
             label["store_slug"] = db.scalar(select(Store.slug).where(Store.id == report.target_id))
+        elif report.target_type == ReportTarget.QUESTION:
+            asked = db.execute(
+                select(Product.slug, Store.slug, ProductQuestion.body, ProductQuestion.answer)
+                .select_from(ProductQuestion)
+                .join(Product, Product.id == ProductQuestion.product_id)
+                .join(Store, Store.seller_id == ProductQuestion.seller_id)
+                .where(ProductQuestion.id == report.target_id)
+            ).first()
+            if asked is not None:
+                label["product_slug"], label["store_slug"] = asked[0], asked[1]
+                label["excerpt"] = "\n".join(one for one in asked[2:] if one)
         else:
             review_row = db.execute(
                 select(Product.slug, Store.slug, Review.body)

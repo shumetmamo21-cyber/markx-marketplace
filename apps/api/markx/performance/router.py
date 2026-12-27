@@ -140,6 +140,8 @@ class SummaryOut(BaseModel):
     # that has not said its hours; `away_by` "markx" when orders passed without an answer.
     opening: OpeningOut | None = None
     away_by: Literal["shop", "markx"] | None = None
+    # Questions of buyers that wait for an answer (D-172); null for a role that answers none.
+    questions_waiting: int | None = None
 
 
 @router.get("/performance", response_model=PerformanceOut)

@@ -105,6 +105,8 @@ class World:
             IN_THE_DATABASE,
             # The play's own `now()` comes before PostgreSQL's.
             f"alter database {DATABASE} set search_path to public, pg_catalog",
+            # It is thrown away: no write waits for the disk.
+            f"alter database {DATABASE} set synchronous_commit to off",
         )
         from alembic import command
         from alembic.config import Config
@@ -136,7 +138,12 @@ class World:
         # work and change nothing that the book holds: the hourly look over the whole search, which
         # finds nothing to do while every change is taken over at once, and the watch over the server.
         seldom = {"search.rebuild_all": timedelta(days=10), "ops.watch": timedelta(hours=2)}
-        self.jobs = tuple(replace(job, every=seldom.get(job.name, job.every)) for job in JOBS)
+        # Each a second sooner: the worker passes on the full minute, and a job must not miss its
+        # turn because the last one began some millionths of a second later.
+        self.jobs = tuple(
+            replace(job, every=seldom.get(job.name, job.every) - timedelta(seconds=1))
+            for job in JOBS
+        )
         # When the worker passed, and whether Telegram and the mail server took anything then.
         self.passed: list[tuple[datetime, bool, bool]] = []
         self.trouble: list[str] = []

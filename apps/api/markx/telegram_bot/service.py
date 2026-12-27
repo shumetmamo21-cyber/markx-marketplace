@@ -62,7 +62,7 @@ from markx.offers.service import MAX_PRICE_SANTIM, MAX_STOCK
 from markx.orders import service as orders
 from markx.orders.models import Order, OrderItem, SellerOrder, SellerOrderStatus
 from markx.sellers.models import Seller, SellerMember, SellerStatus
-from markx.telegram_bot import away, kept, products, rider_link
+from markx.telegram_bot import away, kept, products, questions, rider_link
 from markx.telegram_bot import keyboards as kb
 from markx.telegram_bot.texts import DECLINE_REASONS, error_text, say
 
@@ -201,7 +201,31 @@ def _sender_and_chat(message: Any, sender: Any) -> tuple[int, int] | None:
     return sender_id, chat_id
 
 
+def _reply_to_a_question(
+    db: Session, message: dict[str, Any], *, replay: bool
+) -> dict[str, Any] | None:
+    """The answer of a shop to a question (D-172): it replies to the message that brought it."""
+    text, about = message.get("text"), message.get("reply_to_message")
+    who = _sender_and_chat(message, message.get("from"))
+    if not isinstance(about, dict) or not isinstance(text, str) or who is None:
+        return None
+    message_id = _int(about.get("message_id"), 2**31 - 1)
+    if message_id is None or not text.strip() or text.startswith("/"):
+        return None
+    sender_id, chat_id = who
+    user = _person(db, sender_id)
+    found = questions.replied_to(db, user, message_id) if user is not None else None
+    if user is None or found is None or (not replay and _throttled(sender_id)):
+        return None
+    press = Press(user=user, sender_id=sender_id, chat_id=chat_id)
+    words, buttons = questions.answered(db, user, *found, text, press.language, replay=replay)
+    return _reply(press, words, buttons)
+
+
 def _message(db: Session, message: dict[str, Any], *, replay: bool) -> dict[str, Any] | None:
+    answer = _reply_to_a_question(db, message, replay=replay)
+    if answer is not None:
+        return answer
     text = message.get("text")
     if not isinstance(text, str) or len(text) > 300:
         return None

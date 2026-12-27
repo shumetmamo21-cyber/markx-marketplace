@@ -92,7 +92,9 @@
     "contactLead": "Reach MarkX support here:",
     "contactNone": "MarkX's support contact is not published yet.",
     "lostOrderTitle": "I lost my order",
-    "lostOrderText": "Did you order without an account? MarkX finds the order again where you kept it: in your Telegram, or with your email address."
+    "lostOrderText": "Did you order without an account? MarkX finds the order again where you kept it: in your Telegram, or with your email address.",
+    "askTitle": "Asking a shop before you buy",
+    "askText": "On the page of a product press “Ask the shop”, choose the shop and write your question. The shop sees the question, and neither your name nor your number. You hear of the answer as you hear of your orders. Question and answer then stand on that page for everybody, without your name; choose “Only I read the answer” if you do not want that. Phone numbers, websites and names in a messenger are not taken: the shop's number appears after it has accepted your order. You can ask {count} questions a day. After {days} days MarkX no longer knows who asked."
   },
   "search": {
     "label": "Search products",
@@ -992,7 +994,16 @@
     "hours_closed_all_week": "A shop is open on one day at least. To close for some days, press “We are away”.",
     "hours_seven_days": "The week needs all seven days.",
     "rest_day_is_over": "Choose today or a day that is still to come.",
-    "rest_day_not_found": "There is no such day of rest."
+    "rest_day_not_found": "There is no such day of rest.",
+    "question_leads_elsewhere": "Please write no phone number, no website and no name in a messenger: questions and answers stay on MarkX. The shop's number appears after it has accepted your order.",
+    "question_waits": "This shop has not answered your last question about it yet. You can ask again after its answer.",
+    "question_limit_product": "You asked much about this product today. Please come back tomorrow.",
+    "question_limit_person": "You asked many questions today. Please come back tomorrow.",
+    "question_limit_shop": "This shop got many questions today. Please come back tomorrow, or ask another shop.",
+    "question_shop_not_found": "This shop does not sell the product any more. Open the page again.",
+    "own_store_question": "This is your own shop: you cannot ask it.",
+    "question_not_found": "This question is not there any more.",
+    "question_answered": "This question already has an answer."
   },
   "seller": {
     "title": "Seller centre",
@@ -2008,7 +2019,8 @@
     "wordsByStaff": "staff",
     "wordsIsOff": "switched off",
     "wordsNew": "new",
-    "synonymsLead": "One word that also searches another, in one direction only."
+    "synonymsLead": "One word that also searches another, in one direction only.",
+    "navQuestions": "Questions to shops"
   },
   "labels": {
     "staffRole": {
@@ -2085,7 +2097,8 @@
       "product": "A product",
       "offer": "A listing",
       "store": "A shop",
-      "review": "A review"
+      "review": "A review",
+      "question": "A question"
     },
     "reportReason": {
       "counterfeit": "Counterfeit",
@@ -2209,7 +2222,8 @@
     "reason": "What is wrong?",
     "note": "Anything else MarkX should know (optional)",
     "send": "Send report",
-    "thanks": "Thank you. MarkX will look at it."
+    "thanks": "Thank you. MarkX will look at it.",
+    "question": "Report this question"
   },
   "pictures": {
     "title": "Pictures",
@@ -2454,7 +2468,10 @@
     "rules_privacy": "MarkX has published version {version} of its privacy notice: which data it keeps about you, and why. It holds from {day}. Tap to read it. There is nothing you need to do.",
     "order_delivery_failed_by_rider": "The rider says that the delivery of order {code} did not succeed. Did you get this order? Please say yes or no.",
     "staff_order": "News of order {code}: see the orders desk.",
-    "staff_orders_at_night": "What happened with orders since the evening: see the orders desk."
+    "staff_orders_at_night": "What happened with orders since the evening: see the orders desk.",
+    "question_asked_for_seller": "A buyer asks your shop something. Open “Questions” to answer.",
+    "question_answered": "A shop answered your question.",
+    "question_waits": "A shop has not answered your question yet. The product's page shows the other shops that have it."
   },
   "catalogue": {
     "nameAm": "Name in Amharic",
@@ -3168,7 +3185,12 @@
     "neverLink": "The whole list",
     "moreTitle": "More help",
     "more": "Short answers to more questions are on the Help page.",
-    "link": "How it works, step by step"
+    "link": "How it works, step by step",
+    "askTitle": "Answer the questions of buyers",
+    "askWhat": "Buyers can ask you about a product before they order. You hear of it as you hear of an order. In Telegram you answer by replying to that message; on the website under “Questions”.",
+    "askWho": "You see neither a name nor a number. Your answer goes to the buyer and stands on the product's page for everybody, unless the buyer wanted to read it alone. So one good answer helps many.",
+    "askNot": "Write no phone number, no website and no name in a messenger: such an answer is not taken. The buyer sees your number after you have accepted their order. You can correct an answer under “Questions”.",
+    "askWaits": "When a question waits for longer than {hours} hours, days on which you are closed not counted, MarkX tells the buyer how many other shops have the product, and calls you."
   },
   "staffMenu": {
     "today": "Today",
@@ -3838,5 +3860,60 @@
     "nameAm": "Name in Amharic",
     "add": "Enter the day",
     "remove": "Take it back"
+  },
+  "questions": {
+    "title": "Questions and answers",
+    "lead": "Ask a shop before you buy. It answers here, and sees neither your name nor your number. You see the shop's number after it has accepted your order.",
+    "ask": "Ask the shop",
+    "shop": "Which shop?",
+    "label": "Your question",
+    "hint": "At most 300 signs. No phone number, no website and no name in a messenger.",
+    "onlyForMe": "Only I read the answer",
+    "onlyForMeHint": "Otherwise your question and the answer stand on this page for everybody, without your name.",
+    "send": "Send the question",
+    "signIn": "Sign in and send",
+    "signInHint": "You sign in first and come back here. Your words stay.",
+    "back": "You are signed in. Your words are still here: read them once more and send them.",
+    "sent": "Sent. You hear of the answer in the same way as of your orders, and it stands here.",
+    "none": "Nobody has asked about this product yet.",
+    "mine": "Your questions",
+    "waits": "The shop has not answered yet.",
+    "down": "MarkX took this question down.",
+    "private": "Only you see this.",
+    "answerOf": "{store}",
+    "asked": "Asked {ago}",
+    "more": "More questions",
+    "shopTitle": "Questions",
+    "shopLead": "Buyers ask before they order. Your answer goes to the buyer, and stands on the product's page for everybody unless they chose “only for me”. You see neither a name nor a number; they see your number after you accept their order.",
+    "shopWaiting": "Waiting for your answer",
+    "shopWaitingNone": "No question waits for you.",
+    "shopAnswered": "Answered",
+    "shopAnsweredNone": "You have not answered a question yet.",
+    "shopPrivate": "Only the buyer reads your answer.",
+    "shopPublic": "Your answer stands on the product's page.",
+    "answer": "Your answer",
+    "answerHint": "At most 600 signs. No phone number, no website and no name in a messenger.",
+    "answerSend": "Send the answer",
+    "answerChange": "Correct the answer",
+    "answerSent": "Sent. The buyer hears of it.",
+    "answerSaved": "Saved.",
+    "tile": "Questions",
+    "tileFirst": "The first waits since {date}.",
+    "tileNone": "None waits.",
+    "waitCount": "{count} questions of buyers wait for your answer",
+    "waitOne": "A buyer's question waits for your answer",
+    "older": "Older answers",
+    "staffTitle": "Questions to shops",
+    "staffLead": "What buyers asked shops, and what those answered. Nobody sees who asked. Take down what offends, what is an advertisement or what leads people away from MarkX.",
+    "staffWaiting": "Without an answer",
+    "staffAnswered": "Answered",
+    "staffDown": "Taken down",
+    "staffNone": "There is none.",
+    "staffShop": "To {store}, about {product}",
+    "takeDown": "Take it down",
+    "takeDownReason": "Why? Only staff read this.",
+    "putBack": "Put it back",
+    "takenDown": "Taken down on {date}: {reason}",
+    "toCall": "{count} questions wait for an answer, the first since {date}."
   }
 }

@@ -701,6 +701,22 @@
         "title": "AlternativeOut",
         "type": "object"
       },
+      "AnswerIn": {
+        "additionalProperties": false,
+        "properties": {
+          "answer": {
+            "maxLength": 600,
+            "minLength": 1,
+            "title": "Answer",
+            "type": "string"
+          }
+        },
+        "required": [
+          "answer"
+        ],
+        "title": "AnswerIn",
+        "type": "object"
+      },
       "ApplicationIn": {
         "additionalProperties": false,
         "properties": {
@@ -951,6 +967,42 @@
           "is_active"
         ],
         "title": "AreaOut",
+        "type": "object"
+      },
+      "AskIn": {
+        "additionalProperties": false,
+        "description": "One question about this product to one shop that sells it (D-172).",
+        "properties": {
+          "idempotency_key": {
+            "maxLength": 64,
+            "minLength": 8,
+            "title": "Idempotency Key",
+            "type": "string"
+          },
+          "only_for_me": {
+            "default": false,
+            "title": "Only For Me",
+            "type": "boolean"
+          },
+          "question": {
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Question",
+            "type": "string"
+          },
+          "store_slug": {
+            "maxLength": 60,
+            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+            "title": "Store Slug",
+            "type": "string"
+          }
+        },
+        "required": [
+          "store_slug",
+          "question",
+          "idempotency_key"
+        ],
+        "title": "AskIn",
         "type": "object"
       },
       "AskedAnswerIn": {
@@ -6638,6 +6690,19 @@
             "title": "Problem Window Hours",
             "type": "integer"
           },
+          "question_asker_days": {
+            "title": "Question Asker Days",
+            "type": "integer"
+          },
+          "question_waits_hours": {
+            "description": "Hours, of the days on which the shop is open, after which it is called.",
+            "title": "Question Waits Hours",
+            "type": "integer"
+          },
+          "questions_a_day": {
+            "title": "Questions A Day",
+            "type": "integer"
+          },
           "received_answer_days": {
             "description": "Days to answer \"Did you get this order?\".",
             "title": "Received Answer Days",
@@ -6695,6 +6760,9 @@
           "handover_attempts",
           "longest_wait_days",
           "away_days_at_most",
+          "questions_a_day",
+          "question_asker_days",
+          "question_waits_hours",
           "away_after_unanswered",
           "received_answer_days",
           "digital_silence_hours",
@@ -8382,6 +8450,77 @@
           "created_at"
         ],
         "title": "MovementOut",
+        "type": "object"
+      },
+      "MyQuestionOut": {
+        "additionalProperties": false,
+        "properties": {
+          "answer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answer"
+          },
+          "answered_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answered At"
+          },
+          "asked_at": {
+            "format": "date-time",
+            "title": "Asked At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "only_for_me": {
+            "title": "Only For Me",
+            "type": "boolean"
+          },
+          "question": {
+            "title": "Question",
+            "type": "string"
+          },
+          "store_name": {
+            "title": "Store Name",
+            "type": "string"
+          },
+          "store_slug": {
+            "title": "Store Slug",
+            "type": "string"
+          },
+          "taken_down": {
+            "title": "Taken Down",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "question",
+          "answer",
+          "asked_at",
+          "answered_at",
+          "store_name",
+          "store_slug",
+          "only_for_me",
+          "taken_down"
+        ],
+        "title": "MyQuestionOut",
         "type": "object"
       },
       "MyReviewOut": {
@@ -11707,6 +11846,68 @@
         "title": "PublicStoreOut",
         "type": "object"
       },
+      "QuestionOut": {
+        "additionalProperties": false,
+        "description": "A question and its answer, without a name.",
+        "properties": {
+          "answer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answer"
+          },
+          "answered_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answered At"
+          },
+          "asked_at": {
+            "format": "date-time",
+            "title": "Asked At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "question": {
+            "title": "Question",
+            "type": "string"
+          },
+          "store_name": {
+            "title": "Store Name",
+            "type": "string"
+          },
+          "store_slug": {
+            "title": "Store Slug",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "question",
+          "answer",
+          "asked_at",
+          "answered_at",
+          "store_name",
+          "store_slug"
+        ],
+        "title": "QuestionOut",
+        "type": "object"
+      },
       "QuoteGroupOut": {
         "additionalProperties": false,
         "properties": {
@@ -13219,7 +13420,8 @@
           "product",
           "offer",
           "store",
-          "review"
+          "review",
+          "question"
         ],
         "title": "ReportTarget",
         "type": "string"
@@ -16408,6 +16610,103 @@
         "title": "ShopHoursOut",
         "type": "object"
       },
+      "ShopQuestionOut": {
+        "additionalProperties": false,
+        "description": "What the shop sees of a question: never who asked.",
+        "properties": {
+          "answer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answer"
+          },
+          "answered_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answered At"
+          },
+          "asked_at": {
+            "format": "date-time",
+            "title": "Asked At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "only_for_me": {
+            "title": "Only For Me",
+            "type": "boolean"
+          },
+          "product_name": {
+            "title": "Product Name",
+            "type": "string"
+          },
+          "product_slug": {
+            "title": "Product Slug",
+            "type": "string"
+          },
+          "question": {
+            "title": "Question",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "question",
+          "answer",
+          "asked_at",
+          "answered_at",
+          "only_for_me",
+          "product_name",
+          "product_slug"
+        ],
+        "title": "ShopQuestionOut",
+        "type": "object"
+      },
+      "ShopQuestionsOut": {
+        "additionalProperties": false,
+        "properties": {
+          "answered": {
+            "items": {
+              "$ref": "#/components/schemas/ShopQuestionOut"
+            },
+            "title": "Answered",
+            "type": "array"
+          },
+          "waiting": {
+            "items": {
+              "$ref": "#/components/schemas/ShopQuestionOut"
+            },
+            "title": "Waiting",
+            "type": "array"
+          },
+          "waiting_count": {
+            "title": "Waiting Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "waiting",
+          "waiting_count",
+          "answered"
+        ],
+        "title": "ShopQuestionsOut",
+        "type": "object"
+      },
       "ShopRestDayIn": {
         "additionalProperties": false,
         "properties": {
@@ -16513,6 +16812,23 @@
           "owner_on_telegram": {
             "title": "Owner On Telegram",
             "type": "boolean"
+          },
+          "questions": {
+            "default": 0,
+            "title": "Questions",
+            "type": "integer"
+          },
+          "questions_since": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Questions Since"
           },
           "seller_id": {
             "format": "uuid",
@@ -17412,6 +17728,107 @@
           "shown_to_buyers"
         ],
         "title": "StaffProductRow",
+        "type": "object"
+      },
+      "StaffQuestionOut": {
+        "additionalProperties": false,
+        "properties": {
+          "answer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answer"
+          },
+          "answered_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answered At"
+          },
+          "asked_at": {
+            "format": "date-time",
+            "title": "Asked At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "only_for_me": {
+            "title": "Only For Me",
+            "type": "boolean"
+          },
+          "product_name": {
+            "title": "Product Name",
+            "type": "string"
+          },
+          "product_slug": {
+            "title": "Product Slug",
+            "type": "string"
+          },
+          "question": {
+            "title": "Question",
+            "type": "string"
+          },
+          "store_name": {
+            "title": "Store Name",
+            "type": "string"
+          },
+          "store_slug": {
+            "title": "Store Slug",
+            "type": "string"
+          },
+          "taken_down_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Taken Down At"
+          },
+          "taken_down_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Taken Down Reason"
+          }
+        },
+        "required": [
+          "id",
+          "question",
+          "answer",
+          "asked_at",
+          "answered_at",
+          "store_name",
+          "store_slug",
+          "only_for_me",
+          "product_name",
+          "product_slug",
+          "taken_down_at",
+          "taken_down_reason"
+        ],
+        "title": "StaffQuestionOut",
         "type": "object"
       },
       "StaffReportOut": {
@@ -18323,6 +18740,17 @@
               }
             ]
           },
+          "questions_waiting": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Questions Waiting"
+          },
           "sales": {
             "anyOf": [
               {
@@ -18482,6 +18910,22 @@
           "created_at"
         ],
         "title": "SynonymOut",
+        "type": "object"
+      },
+      "TakeDownIn": {
+        "additionalProperties": false,
+        "properties": {
+          "reason": {
+            "maxLength": 500,
+            "minLength": 3,
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "title": "TakeDownIn",
         "type": "object"
       },
       "TeamInvitationAcceptIn": {
@@ -24639,6 +25083,196 @@
         ]
       }
     },
+    "/api/v1/admin/questions": {
+      "get": {
+        "description": "The newest questions first; page with `before` = the last id. Never who asked.",
+        "operationId": "questions_for_staff_api_v1_admin_questions_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "which",
+            "required": false,
+            "schema": {
+              "default": "answered",
+              "enum": [
+                "waiting",
+                "answered",
+                "taken_down"
+              ],
+              "title": "Which",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "before",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Before"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "lang",
+            "required": false,
+            "schema": {
+              "default": "am",
+              "pattern": "^(am|en)$",
+              "title": "Lang",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/StaffQuestionOut"
+                  },
+                  "title": "Response Questions For Staff Api V1 Admin Questions Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Questions For Staff",
+        "tags": [
+          "admin: questions"
+        ]
+      }
+    },
+    "/api/v1/admin/questions/{question_id}/put-back": {
+      "post": {
+        "operationId": "put_question_back_api_v1_admin_questions__question_id__put_back_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "question_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Question Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffQuestionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Put Question Back",
+        "tags": [
+          "admin: questions"
+        ]
+      }
+    },
+    "/api/v1/admin/questions/{question_id}/take-down": {
+      "post": {
+        "description": "Question and answer go from every page; the reason is written down.",
+        "operationId": "take_question_down_api_v1_admin_questions__question_id__take_down_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "question_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Question Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TakeDownIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffQuestionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Take Question Down",
+        "tags": [
+          "admin: questions"
+        ]
+      }
+    },
     "/api/v1/admin/reports": {
       "get": {
         "description": "Open reports oldest first (page with `before` = the last id: the next\nones after it); closed ones newest first (AD-16).",
@@ -24662,7 +25296,7 @@
             "schema": {
               "anyOf": [
                 {
-                  "pattern": "^(product|offer|store|review)$",
+                  "pattern": "^(product|offer|store|review|question)$",
                   "type": "string"
                 },
                 {
@@ -28718,6 +29352,124 @@
         ]
       }
     },
+    "/api/v1/catalog/products/{slug}/questions": {
+      "get": {
+        "description": "Questions about a product that a shop answered, the newest answer first, without a name.\nWhat is only for whoever asked is not among them.",
+        "operationId": "product_questions_api_v1_catalog_products__slug__questions_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "slug",
+            "required": true,
+            "schema": {
+              "maxLength": 120,
+              "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+              "title": "Slug",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 10,
+              "maximum": 50,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/QuestionOut"
+                  },
+                  "title": "Response Product Questions Api V1 Catalog Products  Slug  Questions Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Product Questions",
+        "tags": [
+          "catalog"
+        ]
+      },
+      "post": {
+        "description": "Ask one shop that sells it. The shop never sees who asks. A phone number, a website or a\nname in a messenger is not taken (`question_leads_elsewhere`), nor what is never sold here\n(`restricted_goods`). Answers with everything this person asked about the product.",
+        "operationId": "ask_the_shop_api_v1_catalog_products__slug__questions_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "slug",
+            "required": true,
+            "schema": {
+              "maxLength": 120,
+              "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+              "title": "Slug",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AskIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/MyQuestionOut"
+                  },
+                  "title": "Response Ask The Shop Api V1 Catalog Products  Slug  Questions Post",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Ask The Shop",
+        "tags": [
+          "catalog"
+        ]
+      }
+    },
     "/api/v1/catalog/products/{slug}/reviews": {
       "get": {
         "description": "Published reviews, newest first; page with `before` set to the last id.\nThe summary is the product's rating totals.",
@@ -31549,6 +32301,55 @@
         "summary": "Change Password",
         "tags": [
           "me"
+        ]
+      }
+    },
+    "/api/v1/me/questions": {
+      "get": {
+        "description": "What this person asked about this product, the newest first, also what waits.",
+        "operationId": "my_questions_api_v1_me_questions_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "product",
+            "required": true,
+            "schema": {
+              "maxLength": 120,
+              "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+              "title": "Product",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/MyQuestionOut"
+                  },
+                  "title": "Response My Questions Api V1 Me Questions Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "My Questions",
+        "tags": [
+          "questions"
         ]
       }
     },
@@ -38001,6 +38802,165 @@
         "summary": "Add Seller Photo",
         "tags": [
           "seller: pictures"
+        ]
+      }
+    },
+    "/api/v1/seller/{seller_id}/questions": {
+      "get": {
+        "description": "What waits for the shop's answer, the longest first, and what it has answered; page the\nlatter with `before` = the last id.",
+        "operationId": "shop_questions_api_v1_seller__seller_id__questions_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "seller_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Seller Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "before",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Before"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 50,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "lang",
+            "required": false,
+            "schema": {
+              "default": "am",
+              "pattern": "^(am|en)$",
+              "title": "Lang",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShopQuestionsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Shop Questions",
+        "tags": [
+          "seller: questions"
+        ]
+      }
+    },
+    "/api/v1/seller/{seller_id}/questions/{question_id}/answer": {
+      "post": {
+        "description": "Answer it, or correct the answer. The buyer is told of the first one.",
+        "operationId": "answer_question_api_v1_seller__seller_id__questions__question_id__answer_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "question_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Question Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "seller_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Seller Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "lang",
+            "required": false,
+            "schema": {
+              "default": "am",
+              "pattern": "^(am|en)$",
+              "title": "Lang",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnswerIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShopQuestionsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Answer Question",
+        "tags": [
+          "seller: questions"
         ]
       }
     },

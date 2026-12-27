@@ -23,6 +23,7 @@ What it says is in `order_email_texts`. No log and no error names an address.
 from __future__ import annotations
 
 import logging
+import re
 import uuid
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -50,7 +51,15 @@ from markx.notifications.models import (
     NotificationDelivery,
     Outbox,
 )
-from markx.notifications.order_email_texts import ABSENCE, BILLS, BY_EMAIL, NEW_ORDER, TOPIC
+from markx.notifications.order_email_texts import (
+    ABSENCE,
+    BILLS,
+    BY_EMAIL,
+    NEW_ORDER,
+    QUESTIONS,
+    TOPIC,
+)
+from markx.notifications.question_texts import ASKED
 from markx.orders import received
 from markx.orders.models import (
     KeptChannel,
@@ -73,6 +82,8 @@ GIVE_UP = timedelta(hours=24)
 # somebody of a shop of one order, but for the new order itself and its reminder.
 BUYER_A_DAY = 15
 SHOP_AN_ORDER_A_DAY = 5
+# PROVISIONAL (P-172-6): questions that somebody of a shop gets by email in 24 hours.
+SHOP_QUESTIONS_A_DAY = 10
 PROVIDER = "smtp"
 
 
@@ -118,6 +129,9 @@ _WHILE_IN_TELEGRAM: dict[str, frozenset[str]] = {
 _TIME_TO_ANSWER = (NEW_ORDER, "order.approaching_response_deadline")
 
 
+_SLUG = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*")
+
+
 def _uuid(value: Any) -> uuid.UUID | None:
     try:
         return uuid.UUID(str(value))
@@ -136,6 +150,10 @@ def still_true(db: Session, template: str, params: dict[str, Any], now: datetime
         if template == "seller.away_unanswered":
             return shop.away_by == "markx"
         return shop.away_since is None
+    if template in QUESTIONS:
+        from markx.questions import news
+
+        return news.still_true(db, template, params)
     part_id = _uuid(params.get("seller_order_id"))
     statuses = _WHILE.get(template) or _WHILE_IN_TELEGRAM.get(template)
     if part_id is None:
@@ -198,6 +216,8 @@ def _has_had_enough(db: Session, notification: Notification, now: datetime) -> b
     if notification.template in _TIME_TO_ANSWER or notification.template in BILLS | ABSENCE:
         return False
     params: dict[str, Any] = notification.params or {}
+    if notification.template == ASKED:
+        return _questions_today(db, notification, now) >= SHOP_QUESTIONS_A_DAY
     to_shop = "seller_id" in params
     of, of_a_shop = NotificationDelivery, Notification.params.has_key("seller_id")
     share = (
@@ -221,6 +241,25 @@ def _has_had_enough(db: Session, notification: Notification, now: datetime) -> b
     return int(had or 0) >= (SHOP_AN_ORDER_A_DAY if to_shop else BUYER_A_DAY)
 
 
+def _questions_today(db: Session, notification: Notification, now: datetime) -> int:
+    of = NotificationDelivery
+    return int(
+        db.scalar(
+            select(func.count())
+            .select_from(of)
+            .join(Notification, Notification.id == of.notification_id)
+            .where(
+                Notification.user_id == notification.user_id,
+                of.template == ASKED,
+                of.channel == CHANNEL.value,
+                of.status.in_((DeliveryStatus.ACCEPTED.value, DeliveryStatus.UNKNOWN.value)),
+                of.updated_at > now - email.TOTAL_WINDOW,
+            )
+        )
+        or 0
+    )
+
+
 # -- sending it ------------------------------------------------------------------------------
 
 
@@ -230,6 +269,13 @@ def _link(params: dict[str, Any], language: str) -> str:
     if "bill_id" in params:
         shop, bill = uuid.UUID(str(params["seller_id"])), uuid.UUID(str(params["bill_id"]))
         return f"{origin}/seller/{shop}/bills/{bill}"
+    if "question_id" in params and "seller_id" in params:
+        return f"{origin}/seller/{uuid.UUID(str(params['seller_id']))}/questions"
+    if "question_id" in params:
+        slug = str(params["product_slug"])
+        if not _SLUG.fullmatch(slug):
+            raise texts.UnsafeText("the product of a question needs a plain address")
+        return f"{origin}/p/{slug}#questions"
     if "seller_id" in params and "seller_order_id" not in params:
         return f"{origin}/seller/{uuid.UUID(str(params['seller_id']))}/hours"  # away (D-171)
     if "seller_id" in params:
@@ -246,6 +292,10 @@ def _message(db: Session, notification: Notification, user: User) -> email.Outgo
     names = delivery._product_names(db, notification, user)
     if names:
         params[texts.PRODUCTS_PARAM] = names  # as in Telegram (F-26)
+    about_question = delivery.question_words(db, notification, user)
+    if about_question is None:
+        raise texts.UnsafeText("the question is gone")
+    params |= about_question
     language = "en" if user.language == "en" else "am"
     assert user.email is not None
     return email_texts.order_email(
@@ -324,6 +374,7 @@ def handle(db: Session, row: Outbox) -> None:
         record = email.reserve(
             side, purpose=EmailPurpose.ORDER, address=message.to, user_id=user.id, now=now,
             first=notification.template == NEW_ORDER,
+            last=notification.template in QUESTIONS,
         )  # fmt: skip
         if not isinstance(record, email.NoRoom):
             record_id = record.id

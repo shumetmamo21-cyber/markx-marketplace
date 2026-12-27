@@ -47,6 +47,10 @@ from markx.orders.router import admin_router as orders_admin_router
 from markx.orders.router import router as orders_router
 from markx.orders.router import seller_router as orders_seller_router
 from markx.performance.router import router as performance_router
+from markx.questions.router import admin_router as questions_admin_router
+from markx.questions.router import buyer_router as questions_buyer_router
+from markx.questions.router import public_router as questions_public_router
+from markx.questions.router import seller_router as questions_seller_router
 from markx.reports.router import admin_router as reports_admin_router
 from markx.reports.router import router as reports_router
 from markx.reviews.router import admin_router as reviews_admin_router
@@ -169,6 +173,10 @@ def create_app() -> FastAPI:
     api.include_router(reviews_buyer_router)
     api.include_router(reviews_seller_router)
     api.include_router(reviews_admin_router)
+    api.include_router(questions_public_router)
+    api.include_router(questions_buyer_router)
+    api.include_router(questions_seller_router)
+    api.include_router(questions_admin_router)
     api.include_router(reports_router)
     api.include_router(reports_admin_router)
     api.include_router(exports_router)

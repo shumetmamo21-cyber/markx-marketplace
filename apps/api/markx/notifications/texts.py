@@ -28,7 +28,7 @@ from typing import Any
 
 from markx.core.codes import is_order_code
 from markx.core.ethiopian import amharic_date, moment_in_words
-from markx.notifications import staff_texts
+from markx.notifications import question_texts, staff_texts
 
 # The parameters a text may use. Nothing else is ever filled in.
 ALLOWED_PLACEHOLDERS = frozenset({"code"})
@@ -794,6 +794,12 @@ def render_telegram(template: str, params: Mapping[str, Any], language: str) -> 
             return staff_texts.render(template, params, lang)
         except staff_texts.Unsafe as exc:
             raise UnsafeText(str(exc)) from None
+    if template in question_texts.TEMPLATES:  # a question to a shop (D-172)
+        try:
+            said = question_texts.lines(template, params, lang, by_email=False)
+        except question_texts.Missing:
+            raise UnsafeText(f"text for {template!r} needs its question") from None
+        return {"en": "MarkX: ", "am": "ማርክኤክስ፦ "}[lang] + "\n".join(said)
     words = (TELEGRAM_TEXTS.get(template) or ORDER_TEXTS.get(template) or GENERIC_TEXT)[lang]
     for name, days in _days_of_the_rules().items():
         words = words.replace("{" + name + "}", str(days))

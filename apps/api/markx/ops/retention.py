@@ -54,6 +54,9 @@ LIVE. They are settings, so changing them needs no code.
 * `staff_key_setups`: a new authenticator or staff password on its way (D-151, D-158). Nothing is
   deleted; the daily job takes the encrypted key off one that nobody finished in time.
 
+* `product_questions` (D-172): who asked is taken off after `questions.asker_kept_days` (90,
+  PROVISIONAL P-172-5), also out of that person's own messages. The words, and the answer, stay.
+
 * `email_messages`: the delivery record of each email (D-122), kept
   `EMAIL_MESSAGES_KEPT` (30 days, PROVISIONAL P-122-12): long enough to see
   why an email did not arrive. Never the text, the link or the address.
@@ -140,6 +143,7 @@ from markx.notifications.models import (
     NotificationDelivery,
     SmsMessage,
 )
+from markx.questions import service as questions
 from markx.search import requests as product_requests
 from markx.search.models import SearchQuery
 from markx.teams import service as team_invitations
@@ -311,6 +315,8 @@ def prune(db: DbSession, now: datetime) -> int:
     )
     # D-167: where a buyer without an account kept an order that ended long ago.
     kept_orders = kept.forget(db, now)
+    # D-172: who asked a shop a question.
+    askers = questions.forget_askers(db, now)
     total = (
         searches + counters + updates + links + sign_ins + init_data + known + invitations
         + emails + email_links + team_links + codes + sessions + sms + deliveries + messages
@@ -323,6 +329,7 @@ def prune(db: DbSession, now: datetime) -> int:
         or codes_given_up
         or request_numbers
         or kept_orders
+        or askers
     ):
         record_by(
             db, Actor.system(), "retention.prune", "retention", now.date().isoformat(),
@@ -340,6 +347,7 @@ def prune(db: DbSession, now: datetime) -> int:
                 "telegram_codes_given_up": codes_given_up,
                 "request_numbers_taken_off": request_numbers,
                 "kept_orders_forgotten": kept_orders,
+                "question_askers_forgotten": askers,
                 "otp_challenges": codes, "sessions": sessions, "sms_messages": sms,
                 "notification_deliveries": deliveries, "notifications_read": messages,
             },

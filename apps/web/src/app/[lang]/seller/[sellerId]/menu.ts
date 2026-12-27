@@ -1,5 +1,5 @@
 import type { Messages } from "@/lib/i18n";
-import { BOX, CHART, CLOCK, HOME, LEAVE, MONEY, PAPER, PEOPLE, PERSON, RECEIPT, SEARCH, SHIELD, SHOP, SLIDERS, STAR, TAG, WALLET } from "@/lib/icons";
+import { BOX, CHART, CLOCK, HELP, HOME, LEAVE, MONEY, PAPER, PEOPLE, PERSON, RECEIPT, SEARCH, SHIELD, SHOP, SLIDERS, STAR, TAG, WALLET } from "@/lib/icons";
 
 /** `icon`: one of the site's own icons (`lib/icons.ts`, D-124). */
 export type MenuItem = { href: string; label: string; icon: string; primary: boolean };
@@ -13,7 +13,7 @@ export function sellerMenu(
   lang: string,
   sellerId: string,
   membership: { capabilities: readonly string[]; store_slug: string | null; status?: string },
-  t: Pick<Messages, "seller" | "digitalPay" | "hours">,
+  t: Pick<Messages, "seller" | "digitalPay" | "hours" | "questions">,
 ): MenuItem[] {
   const can = new Set(membership.capabilities);
   const s = t.seller;
@@ -21,6 +21,8 @@ export function sellerMenu(
   const items: [string | null, string, string, string, boolean][] = [
     [null, "", s.navHome, HOME, true],
     ["handle_orders", "/orders", s.navOrders, RECEIPT, true],
+    // What buyers ask before they order (D-172).
+    ["handle_orders", "/questions", t.questions.shopTitle, HELP, false],
     ["manage_offers", "/offers", s.navOffers, TAG, true],
     // A shop's own listings of anything legal (D-114).
     ["manage_offers", "/listings", s.navListings, BOX, false],

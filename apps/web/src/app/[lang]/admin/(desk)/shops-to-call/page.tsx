@@ -31,6 +31,7 @@ export default async function ShopsToCallPage({ params }: PageProps<"/[lang]/adm
             <li key={`${shop.seller_id}${shop.away_since ?? ""}`} className={`${CARD} space-y-1 p-4`}>
               <h2 className={`${HEADING} wrap-anywhere`}>{shop.store_name}</h2>
               {shop.away_since ? <p className="font-semibold text-clay">{fill(a.toCallAway, { date: formatDay(shop.away_since, lang) })}</p> : null}
+              {shop.questions && shop.questions_since ? <p className="font-semibold text-clay">{fill(t.questions.toCall, { count: shop.questions, date: formatDay(shop.questions_since, lang) })}</p> : null}
               {shop.hidden && shop.hidden_from ? <p className="font-semibold text-clay">{fill(a.toCallHidden, { count: shop.hidden, date: formatDate(shop.hidden_from, lang) })}</p> : null}
               {shop.soon && shop.first_day ? <p className="font-semibold">{fill(a.toCallSoon, { count: shop.soon, date: formatDate(shop.first_day, lang) })}</p> : null}
               <p className="flex flex-wrap items-center gap-x-4">

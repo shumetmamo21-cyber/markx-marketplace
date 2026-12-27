@@ -1592,6 +1592,63 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/questions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Questions For Staff
+         * @description The newest questions first; page with `before` = the last id. Never who asked.
+         */
+        get: operations["questions_for_staff_api_v1_admin_questions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/questions/{question_id}/put-back": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Put Question Back */
+        post: operations["put_question_back_api_v1_admin_questions__question_id__put_back_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/questions/{question_id}/take-down": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Take Question Down
+         * @description Question and answer go from every page; the reason is written down.
+         */
+        post: operations["take_question_down_api_v1_admin_questions__question_id__take_down_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/reports": {
         parameters: {
             query?: never;
@@ -3167,6 +3224,33 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/catalog/products/{slug}/questions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Product Questions
+         * @description Questions about a product that a shop answered, the newest answer first, without a name.
+         *     What is only for whoever asked is not among them.
+         */
+        get: operations["product_questions_api_v1_catalog_products__slug__questions_get"];
+        put?: never;
+        /**
+         * Ask The Shop
+         * @description Ask one shop that sells it. The shop never sees who asks. A phone number, a website or a
+         *     name in a messenger is not taken (`question_leads_elsewhere`), nor what is never sold here
+         *     (`restricted_goods`). Answers with everything this person asked about the product.
+         */
+        post: operations["ask_the_shop_api_v1_catalog_products__slug__questions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/catalog/products/{slug}/reviews": {
         parameters: {
             query?: never;
@@ -4250,6 +4334,26 @@ export interface paths {
          *     Every other session of the account ends.
          */
         post: operations["change_password_api_v1_me_password_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/questions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My Questions
+         * @description What this person asked about this product, the newest first, also what waits.
+         */
+        get: operations["my_questions_api_v1_me_questions_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -6235,6 +6339,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/seller/{seller_id}/questions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Shop Questions
+         * @description What waits for the shop's answer, the longest first, and what it has answered; page the
+         *     latter with `before` = the last id.
+         */
+        get: operations["shop_questions_api_v1_seller__seller_id__questions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/seller/{seller_id}/questions/{question_id}/answer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Answer Question
+         * @description Answer it, or correct the answer. The buyer is told of the first one.
+         */
+        post: operations["answer_question_api_v1_seller__seller_id__questions__question_id__answer_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/seller/{seller_id}/rest-days/{day}": {
         parameters: {
             query?: never;
@@ -6894,6 +7039,11 @@ export interface components {
             /** Quantity */
             quantity: number;
         };
+        /** AnswerIn */
+        AnswerIn: {
+            /** Answer */
+            answer: string;
+        };
         /** ApplicationIn */
         ApplicationIn: {
             /** Contact Phone */
@@ -6981,6 +7131,23 @@ export interface components {
              * Format: uuid
              */
             zone_id: string;
+        };
+        /**
+         * AskIn
+         * @description One question about this product to one shop that sells it (D-172).
+         */
+        AskIn: {
+            /** Idempotency Key */
+            idempotency_key: string;
+            /**
+             * Only For Me
+             * @default false
+             */
+            only_for_me: boolean;
+            /** Question */
+            question: string;
+            /** Store Slug */
+            store_slug: string;
         };
         /** AskedAnswerIn */
         AskedAnswerIn: {
@@ -9121,6 +9288,15 @@ export interface components {
              * @description Hours after receiving an order in which a signed-in buyer may report a problem from the order page (setting `orders.problem_window_hours`).
              */
             problem_window_hours: number;
+            /** Question Asker Days */
+            question_asker_days: number;
+            /**
+             * Question Waits Hours
+             * @description Hours, of the days on which the shop is open, after which it is called.
+             */
+            question_waits_hours: number;
+            /** Questions A Day */
+            questions_a_day: number;
             /**
              * Received Answer Days
              * @description Days to answer "Did you get this order?".
@@ -9738,6 +9914,33 @@ export interface components {
             reason: string;
             /** Reserved After */
             reserved_after: number;
+        };
+        /** MyQuestionOut */
+        MyQuestionOut: {
+            /** Answer */
+            answer: string | null;
+            /** Answered At */
+            answered_at: string | null;
+            /**
+             * Asked At
+             * Format: date-time
+             */
+            asked_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Only For Me */
+            only_for_me: boolean;
+            /** Question */
+            question: string;
+            /** Store Name */
+            store_name: string;
+            /** Store Slug */
+            store_slug: string;
+            /** Taken Down */
+            taken_down: boolean;
         };
         /**
          * MyReviewOut
@@ -11028,6 +11231,32 @@ export interface components {
             /** Working Hours */
             working_hours: string;
         };
+        /**
+         * QuestionOut
+         * @description A question and its answer, without a name.
+         */
+        QuestionOut: {
+            /** Answer */
+            answer: string | null;
+            /** Answered At */
+            answered_at: string | null;
+            /**
+             * Asked At
+             * Format: date-time
+             */
+            asked_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Question */
+            question: string;
+            /** Store Name */
+            store_name: string;
+            /** Store Slug */
+            store_slug: string;
+        };
         /** QuoteGroupOut */
         QuoteGroupOut: {
             /** Delivery Fee Santim */
@@ -11644,7 +11873,7 @@ export interface components {
          * ReportTarget
          * @enum {string}
          */
-        ReportTarget: "product" | "offer" | "store" | "review";
+        ReportTarget: "product" | "offer" | "store" | "review" | "question";
         /** ResolveProblemIn */
         ResolveProblemIn: {
             /**
@@ -12776,6 +13005,43 @@ export interface components {
             /** Week */
             week: (components["schemas"]["DayHours"] | null)[] | null;
         };
+        /**
+         * ShopQuestionOut
+         * @description What the shop sees of a question: never who asked.
+         */
+        ShopQuestionOut: {
+            /** Answer */
+            answer: string | null;
+            /** Answered At */
+            answered_at: string | null;
+            /**
+             * Asked At
+             * Format: date-time
+             */
+            asked_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Only For Me */
+            only_for_me: boolean;
+            /** Product Name */
+            product_name: string;
+            /** Product Slug */
+            product_slug: string;
+            /** Question */
+            question: string;
+        };
+        /** ShopQuestionsOut */
+        ShopQuestionsOut: {
+            /** Answered */
+            answered: components["schemas"]["ShopQuestionOut"][];
+            /** Waiting */
+            waiting: components["schemas"]["ShopQuestionOut"][];
+            /** Waiting Count */
+            waiting_count: number;
+        };
         /** ShopRestDayIn */
         ShopRestDayIn: {
             /** Is Open */
@@ -12811,6 +13077,13 @@ export interface components {
             owner_name: string | null;
             /** Owner On Telegram */
             owner_on_telegram: boolean;
+            /**
+             * Questions
+             * @default 0
+             */
+            questions: number;
+            /** Questions Since */
+            questions_since?: string | null;
             /**
              * Seller Id
              * Format: uuid
@@ -13165,6 +13438,39 @@ export interface components {
             /** Status */
             status: string;
         };
+        /** StaffQuestionOut */
+        StaffQuestionOut: {
+            /** Answer */
+            answer: string | null;
+            /** Answered At */
+            answered_at: string | null;
+            /**
+             * Asked At
+             * Format: date-time
+             */
+            asked_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Only For Me */
+            only_for_me: boolean;
+            /** Product Name */
+            product_name: string;
+            /** Product Slug */
+            product_slug: string;
+            /** Question */
+            question: string;
+            /** Store Name */
+            store_name: string;
+            /** Store Slug */
+            store_slug: string;
+            /** Taken Down At */
+            taken_down_at: string | null;
+            /** Taken Down Reason */
+            taken_down_reason: string | null;
+        };
         /** StaffReportOut */
         StaffReportOut: {
             /**
@@ -13442,6 +13748,8 @@ export interface components {
             /** Orders Paused Since */
             orders_paused_since: string | null;
             prices: components["schemas"]["SummaryPricesOut"] | null;
+            /** Questions Waiting */
+            questions_waiting?: number | null;
             sales: components["schemas"]["SummarySalesOut"] | null;
         };
         /**
@@ -13506,6 +13814,11 @@ export interface components {
             term: string;
             /** Term Normalized */
             term_normalized: string;
+        };
+        /** TakeDownIn */
+        TakeDownIn: {
+            /** Reason */
+            reason: string;
         };
         /**
          * TeamInvitationAcceptIn
@@ -17038,6 +17351,106 @@ export interface operations {
             };
         };
     };
+    questions_for_staff_api_v1_admin_questions_get: {
+        parameters: {
+            query?: {
+                which?: "waiting" | "answered" | "taken_down";
+                before?: string | null;
+                limit?: number;
+                lang?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffQuestionOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    put_question_back_api_v1_admin_questions__question_id__put_back_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                question_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffQuestionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    take_question_down_api_v1_admin_questions__question_id__take_down_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                question_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TakeDownIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffQuestionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     report_queue_api_v1_admin_reports_get: {
         parameters: {
             query?: {
@@ -19705,6 +20118,74 @@ export interface operations {
             };
         };
     };
+    product_questions_api_v1_catalog_products__slug__questions_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuestionOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ask_the_shop_api_v1_catalog_products__slug__questions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AskIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyQuestionOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     product_reviews_api_v1_catalog_products__slug__reviews_get: {
         parameters: {
             query?: {
@@ -21480,6 +21961,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MeOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    my_questions_api_v1_me_questions_get: {
+        parameters: {
+            query: {
+                product: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyQuestionOut"][];
                 };
             };
             /** @description Validation Error */
@@ -25220,6 +25732,79 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ImageOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    shop_questions_api_v1_seller__seller_id__questions_get: {
+        parameters: {
+            query?: {
+                before?: string | null;
+                limit?: number;
+                lang?: string;
+            };
+            header?: never;
+            path: {
+                seller_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShopQuestionsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    answer_question_api_v1_seller__seller_id__questions__question_id__answer_post: {
+        parameters: {
+            query?: {
+                lang?: string;
+            };
+            header?: never;
+            path: {
+                question_id: string;
+                seller_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AnswerIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShopQuestionsOut"];
                 };
             };
             /** @description Validation Error */

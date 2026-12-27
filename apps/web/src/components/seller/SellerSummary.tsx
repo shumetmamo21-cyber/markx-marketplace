@@ -47,6 +47,16 @@ export function ProblemsLine({ orders, base, t }: { orders: Summary["orders"] | 
   );
 }
 
+/** Questions of buyers that wait for an answer (D-172), and the way to them. */
+export function QuestionsLine({ waiting, base, t }: { waiting: number | null | undefined; base: string; t: Pick<Messages, "questions"> }) {
+  if (!waiting) return null;
+  return (
+    <PageLink href={`${base}/questions`} className="flex min-h-12 items-center rounded-card border border-highland bg-white px-4 py-2 font-bold text-highland hover:underline">
+      {waiting > 1 ? fill(t.questions.waitCount, { count: waiting }) : t.questions.waitOne}
+    </PageLink>
+  );
+}
+
 /** The shop now (the founder, D-124): the orders that wait for an answer and
  * those to prepare, this month's sales, and MarkX's fees and bills, each the
  * way to its own screen. The API leaves out what this member's role may not

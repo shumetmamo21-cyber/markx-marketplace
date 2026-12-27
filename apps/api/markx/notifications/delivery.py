@@ -75,7 +75,7 @@ from markx.core.db import session_scope
 from markx.core.errors import RateLimited
 from markx.core.ids import uuid7
 from markx.images.selectors import first_main_pictures
-from markx.notifications import order_email_texts, sms, texts
+from markx.notifications import order_email_texts, question_texts, sms, texts
 from markx.notifications import service as notifications
 from markx.notifications.models import (
     FINAL_DELIVERY_STATUSES,
@@ -118,6 +118,7 @@ SHOP_NEWS: dict[str, SellerCapability] = {
     WEEKLY_REPORT: SellerCapability.SEE_PERFORMANCE,
     **dict.fromkeys(order_email_texts.BILLS, SellerCapability.SEE_STATEMENTS),
     **dict.fromkeys(order_email_texts.ABSENCE, SellerCapability.HANDLE_ORDERS),
+    question_texts.ASKED: SellerCapability.HANDLE_ORDERS,  # D-172
 }
 
 # Fewer than the outbox's own eight, so a delivery always ends with its own
@@ -413,7 +414,7 @@ def _still_true(db: Session, notification: Notification, before: NotificationDel
     from markx.notifications.order_email import still_true
 
     if before.attempts < MAX_DELIVERY_ATTEMPTS or not (
-        notification.template.startswith(("order.", "bill."))
+        notification.template.startswith(("order.", "bill.", "question."))
         or notification.template in order_email_texts.ABSENCE
     ):
         return True
@@ -489,6 +490,17 @@ def _product_names(db: Session, notification: Notification, user: User) -> str:
     except ValueError:
         return ""
     return products.for_notification(db, seller_id, seller_order_id, user.language)
+
+
+def question_words(db: Session, notification: Notification, user: User) -> dict[str, Any] | None:
+    """What a message about a question says (D-172), read now and stored nowhere: the shop, the
+    product and the words. Nothing for any other message; None when there is nothing left to
+    say."""
+    if notification.template not in question_texts.TEMPLATES:
+        return {}
+    from markx.questions import news
+
+    return news.words(db, notification.template, dict(notification.params or {}), user)
 
 
 def _digital_keys(db: Session, notification: Notification, user: User) -> list[str]:
@@ -616,6 +628,11 @@ def _telegram(
             db, row.topic, dict(row.payload), run_after=_now() + staff_news.TRY_AGAIN_EVERY
         )
         return
+    about_question = question_words(db, notification, user)
+    if about_question is None:
+        _record(notification, channel, status=DeliveryStatus.SKIPPED, reason=Reason.NO_LONGER_TRUE)
+        return
+    params |= about_question
     provider = str(getattr(sender, "provider", "unknown"))
     # An earlier attempt left `sending`: it was interrupted and may have gone
     # out. Telegram is at-least-once (D-034), so it is sent again, and the

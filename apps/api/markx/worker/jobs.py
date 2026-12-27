@@ -30,6 +30,7 @@ from markx.ops import retention, staff_news
 from markx.ops import service as ops
 from markx.orders import service as orders
 from markx.performance import service as performance
+from markx.questions import service as questions
 from markx.reviews import service as reviews
 from markx.rules import telling
 from markx.search import service as search
@@ -103,6 +104,8 @@ JOBS: tuple[Job, ...] = (
     # Before a product is hidden, and when it was, its shop is told (D-139). Often, so
     # that it is told soon after eight in the morning; at most once a day.
     Job("offers.price_reminders", timedelta(minutes=10), reminders.send_price_reminders),
+    # Whoever asked a shop and waits longer than a day of its own days is told, once (D-172).
+    Job("questions.tell_who_waits", timedelta(minutes=10), questions.tell_who_waits),
     # What came in for MarkX's staff, at once by day, and each morning what waits (D-146).
     Job("staff.tell_at_once", timedelta(minutes=1), staff_news.tell_at_once),
     # Every order, for the super administrator, until the first goal is reached (D-165).
@@ -150,19 +153,33 @@ def retry_delay(failures: int) -> timedelta:
     return min(RETRY_BASE * (1 << min(max(failures - 1, 0), 30)), RETRY_MAX)
 
 
-def _run_if_due(job: Job, now: datetime) -> JobOutcome | None:
-    # A job seen for the first time is due at once. Its row is created in a
-    # short transaction of its own, and only when it is missing: an insert,
-    # even one that does nothing on conflict, waits for a worker that is
-    # running the job, and a second worker must skip it instead.
+def _due(jobs: Sequence[Job], now: datetime) -> set[str]:
+    """Which of these jobs may be due, asked once for all of them: the worker comes by every few
+    seconds, and most jobs are not. Whether one really is, `_run_if_due` asks with its row held.
+
+    A job seen for the first time is due at once. Its row is created here, and only when it is
+    missing: an insert, even one that does nothing on conflict, waits for a worker that is
+    running the job, and a second worker must skip it instead."""
+    names = [job.name for job in jobs]
     with session_scope() as db:
-        known = db.scalar(select(ScheduledJob.name).where(ScheduledJob.name == job.name))
-        if known is None:
+        known = dict(
             db.execute(
-                insert(ScheduledJob)
-                .values(name=job.name, next_run_at=now)
-                .on_conflict_do_nothing(index_elements=[ScheduledJob.name])
-            )
+                select(ScheduledJob.name, ScheduledJob.next_run_at).where(
+                    ScheduledJob.name.in_(names)
+                )
+            ).all()
+        )
+        for name in names:
+            if name not in known:
+                db.execute(
+                    insert(ScheduledJob)
+                    .values(name=name, next_run_at=now)
+                    .on_conflict_do_nothing(index_elements=[ScheduledJob.name])
+                )
+    return {name for name in names if name not in known or known[name] <= now}
+
+
+def _run_if_due(job: Job, now: datetime) -> JobOutcome | None:
     with session_scope() as db:
         row = db.scalar(
             select(ScheduledJob)
@@ -203,7 +220,15 @@ def run_due_jobs(now: datetime | None = None, jobs: Sequence[Job] = JOBS) -> lis
     that another worker holds, is left out."""
     now = now or datetime.now(UTC)
     outcomes: list[JobOutcome] = []
+    try:
+        due = _due(jobs, now)
+    except Exception:
+        # The database went away, say: each job says so itself.
+        logger.exception("could not ask which scheduled jobs are due")
+        due = {job.name for job in jobs}
     for job in jobs:
+        if job.name not in due:
+            continue
         try:
             outcome = _run_if_due(job, now)
         except Exception as exc:

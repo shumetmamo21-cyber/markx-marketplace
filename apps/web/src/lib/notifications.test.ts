@@ -28,7 +28,7 @@ const TEMPLATES = [
   "order.ended_by_staff", "order.ended_by_staff_for_seller",
   "seller.prices_ending", "seller.prices_hidden", "seller.prices_hidden_and_ending",
   "request.added", "request.not_yet",
-  "seller.away_unanswered", "seller.back_open",
+  "seller.away_unanswered", "seller.back_open", "question.asked_for_seller", "question.answered", "question.waits",
   "rules.buyers", "rules.privacy", "staff.order", "staff.orders_at_night",
 ];
 
