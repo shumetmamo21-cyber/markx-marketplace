@@ -244,7 +244,9 @@ class News:
 
 class Book:
     def __init__(self, now: Callable[[], datetime]) -> None:
-        self.now = now
+        self._now = now
+        # While the book does what the worker did: when that pass began.
+        self._then: datetime | None = None
         self.shops: list[Shop] = []
         self.goods: dict[str, Good] = {}
         self.orders: list[Order] = []
@@ -255,6 +257,9 @@ class Book:
         self.bills: dict[tuple[str, date], dict[str, Any]] = {}
         # Whoever is told of an order: the story waits for it.
         self.goal_told: list[tuple[datetime, str, str]] = []
+
+    def now(self) -> datetime:
+        return self._then or self._now()
 
     # -- telling --------------------------------------------------------------------------------
 
@@ -437,11 +442,9 @@ class Book:
 
     # -- what time does by itself ---------------------------------------------------------------
 
-    def time_passes(self, worked: bool) -> None:
-        """What the worker had to do in the pass that has just ended."""
-        if not worked:
-            return
-        now = self.now()
+    def time_passes(self, now: datetime) -> None:
+        """What the worker had to do in the pass that began then."""
+        self._then = now
         for part in self.parts:
             if part.status == "placed" and part.answer_until <= now:
                 self.expired(part)
@@ -458,6 +461,7 @@ class Book:
                 self.never_sent(part)
             elif part.status == "out_for_delivery" and self._too_long_on_the_road(part, now):
                 self.asked_on_the_road(part)
+        self._then = None
 
     def _too_late(self, part: Part, now: datetime) -> bool:
         assert part.confirmed_at is not None

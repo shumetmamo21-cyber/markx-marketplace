@@ -1,7 +1,8 @@
 """Who meets whom, and when: the stories of `ways.py` are played here, side by side, by the clock.
 
-A story says until when it waits. Between two of them the worker makes its passes, every five
-minutes by day and every quarter of an hour at night, and the book does what time does by itself.
+A story says until when it waits. Messages go out after everything that somebody does; the worker's
+jobs run every ten minutes by day and every half hour at night, and with them the book does what time
+does by itself.
 """
 
 from __future__ import annotations
@@ -41,6 +42,8 @@ class Stage:
         self.now_playing = ""
         # What each day of the calendar brings by itself: `at_moment(when, what)`.
         self.after_pass: list[Callable[[], None]] = []
+        # After the month, when few people come, the worker is looked at less often.
+        self.calm = False
 
     # -- the clock ------------------------------------------------------------------------------
 
@@ -53,7 +56,7 @@ class Stage:
     def _next_pass(self) -> datetime:
         local = self._last_pass.astimezone(ADDIS)
         by_day = 7 <= local.hour < 22
-        step = 5 if by_day else 15
+        step = (30 if by_day else 60) if self.calm else 10 if by_day else 30
         whole = local.replace(second=0, microsecond=0)
         return whole + timedelta(minutes=step - whole.minute % step)
 
@@ -66,8 +69,9 @@ class Stage:
         self.world.clock.move_to(moment)
 
     def pass_(self) -> None:
-        worked = self.world.work()
-        self.book.time_passes(worked)
+        began = self.world.work()
+        if began is not None:
+            self.book.time_passes(began)
         for one in self.after_pass:
             one()
 
@@ -89,6 +93,7 @@ class Stage:
                 raise
             else:
                 heapq.heappush(self._waiting, (until, next(self._count), name, story))
+            self.world.deliver()
             for part in self.book.parts[before:]:
                 part.way = name
                 if part.order.buyer is not None:
@@ -105,8 +110,8 @@ class Stage:
     def _off_the_marks(self, moment: datetime) -> datetime:
         """Never in the same breath as a pass of the worker."""
         local = moment.astimezone(ADDIS).replace(microsecond=0)
-        local = local.replace(second=0) - timedelta(minutes=local.minute % 5)
-        return local + timedelta(seconds=self.chance.randint(60, 230))
+        local = local.replace(second=0) - timedelta(minutes=local.minute % 10)
+        return local + timedelta(seconds=self.chance.randint(60, 530))
 
     def _awake(self, moment: datetime) -> datetime:
         """People act between eight in the morning and nine in the evening."""
@@ -147,14 +152,14 @@ class Stage:
 
     def after_the_window(self, part: Part) -> datetime:
         assert part.delivered_at is not None
-        return self._off_the_marks(part.delivered_at + REPORT_WITHIN + timedelta(minutes=40))
+        return self._off_the_marks(part.delivered_at + REPORT_WITHIN + timedelta(minutes=80))
 
     def after_fourteen_days(self, part: Part) -> datetime:
         if part.ready_by is not None:
             return at(part.ready_by + SEND_WITHIN + timedelta(days=1), "09:12")
         assert part.confirmed_at is not None
         return self._off_the_marks(
-            self._awake(part.confirmed_at + SEND_WITHIN + timedelta(minutes=40))
+            self._awake(part.confirmed_at + SEND_WITHIN + timedelta(minutes=80))
         )
 
     def on_the_ready_day(self, part: Part) -> datetime:
@@ -187,7 +192,7 @@ class Stage:
         last = self.busy.get(buyer.name)
         return last is None or not last.open
 
-    def buyer(self, value: int, *, digital: bool = False) -> Person:
+    def buyer(self, value: int, *, signed_in: bool = True) -> Person:
         """Somebody without an open order, so that none of MarkX's limits for new buyers is
         reached; those have tests of their own."""
         free = [
@@ -198,6 +203,8 @@ class Stage:
         assert free, "nobody is free to order"
         one = self.chance.choice(free)
         self.taken.add(one.name)
+        if signed_in:
+            one.browser.get("/me")  # else they fill the cart first, and sign in at the checkout
         return one
 
     def _goods(self, what: str, *, shop_has: str | None, pays_fee: bool, free: int | None) -> list[Good]:  # fmt: skip
@@ -289,7 +296,7 @@ class Stage:
             if more:
                 wishes.append((self.chance.choice(more), 1))
         value = sum(one.price * pieces for one, pieces in wishes)
-        buyer = self.buyer(value, digital=good.digital)
+        buyer = self.buyer(value, signed_in=self.sometimes(2))
         return self.acts.order(buyer, wishes, how, pays=self.a_method())
 
     def _pieces(self, good: Good) -> int:

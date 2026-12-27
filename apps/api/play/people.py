@@ -12,6 +12,7 @@ import itertools
 import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from datetime import datetime, timedelta
 from typing import Any
 from urllib.parse import parse_qs, urlsplit
 
@@ -252,12 +253,16 @@ class Staff(Person):
 
     secret: str = ""
     role: str = ""
+    came_at: datetime | None = None
 
     def comes_back(self) -> None:
         self.comes_to_work()
 
     def comes_to_work(self) -> None:
         """In with Telegram, then the password and the code of the authenticator (D-101)."""
+        if self.came_at and self.world.clock.now() - self.came_at < timedelta(minutes=2):
+            return  # just now, and one code of the authenticator is good for once
+        self.came_at = self.world.clock.now()
         self.browser.http.cookies.clear()
         self.comes_by_telegram()
         self.steps_up()

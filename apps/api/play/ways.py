@@ -111,7 +111,8 @@ def _ends_well(s: Stage, part: Part) -> Story:
         yield s.after_the_window(part)
     else:
         yield s.later(hours=(1, 30))
-        s.acts.is_happy(part)
+        if part.status == "delivered":  # of two shops the second may be done by now
+            s.acts.is_happy(part)
     if part.order.buyer is not None and s.sometimes(2):
         yield s.later(hours=(1, 20))
         s.acts.rates(part, s.stars(), s.stars())
@@ -180,7 +181,7 @@ def _rider_twice(s: Stage) -> Story:
     yield s.later(minutes=(20, 90))
     s.acts.rider_could_not(part, rider, token)
     yield s.later(minutes=(60, 180))
-    s.acts.sends_same_rider(part)
+    s.acts.sends_same_rider(part, rider)
     yield s.later(minutes=(10, 40))
     s.acts.rider_hands_over(part, rider, s.acts.link_for_rider(part, rider))
     yield s.later(minutes=(5, 40))
@@ -404,22 +405,22 @@ def _fee_back(s: Stage) -> Story:
     s.acts.takes_fee_back(part)
 
 
-@way("they write to each other about it", days=5)
+@way("staff ask both what happened, both answer, staff say delivered", days=7)
 def _they_talk(s: Stage) -> Story:
     part = _one(s.order("brought"))
-    yield from _accepted(s, part)
-    yield s.later(minutes=(5, 20))
-    s.acts.writes(part, "buyer")
-    yield s.later(minutes=(5, 20))
-    s.acts.writes(part, "shop")
-    yield s.later(minutes=(40, 200))
-    s.acts.packs(part)
-    yield s.later(minutes=(10, 60))
-    s.acts.staff_send(part, s.rider()) if part.method == "partner_courier" else s.acts.sends(part)
-    yield s.later(minutes=(30, 120))
-    s.acts.types_code(part)
+    yield from _on_its_way(s, part)
+    yield s.later(minutes=(60, 200))
+    s.acts.could_not_deliver(part)
+    yield s.later(minutes=(20, 100))
+    s.acts.says_whether_it_came(part, True)
+    for who in ("staff", "buyer", "shop"):
+        yield s.later(minutes=(12, 60))
+        s.acts.writes(part, who)
+    yield s.next_day("9:40")
+    s.acts.decides_delivered(part, True)
+    yield s.after_the_window(part)
+    yield s.later(minutes=(20, 200))
     s.acts.writes_payment(part)
-    yield from _ends_well(s, part)
 
 
 @way("staff send it with a rider of theirs", days=5)
@@ -906,12 +907,12 @@ def _both_send(s: Stage) -> Story:
 def _yes_and_cancel(s: Stage) -> Story:
     part = _one(s.order("brought", method="seller_rider"))
     yield s.later(minutes=(2, 9))
+    s.acts._may_know_each_other(part)
     s.at_once(lambda: s.acts._shop(part, "confirm"), lambda: s.acts._buyer(part, "cancel"))
     seen = s.acts.page(part)
     # Whoever was first, the buyer may cancel until it is packed: so it ends as cancelled.
     assert seen["status"] == "cancelled", seen["status"]
     if any(event["to_status"] == "confirmed" for event in seen["events"]):
-        s.acts._may_know_each_other(part)
         s.acts.book.confirmed(part)
     s.acts.book.cancelled(part)
     s.acts.looks(part)

@@ -307,6 +307,17 @@ def _buyer(market: Market, number: int) -> None:
     market.buyers.append(person)
 
 
+def comes_new(market: Market, number: int) -> None:
+    """Somebody whose account is new when the play begins."""
+    _buyer(market, number)
+    person = market.buyers[-1]
+    if person.email:
+        market.world.work()
+        person.confirms_email()
+        if person.telegram:
+            person.connects_telegram()
+
+
 def place_of(market: Market, person: Person) -> dict[str, Any]:
     number = person.phone[-5:]
     return {

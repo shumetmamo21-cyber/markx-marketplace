@@ -41,7 +41,9 @@ gone out. `order_email` sends it.
 
 A delivery that certainly did not go out and may succeed later
 (a refused connection, a 5xx, a 429) raises `DeliveryRetry`, so the outbox row
-is retried after its growing delay; after `MAX_DELIVERY_ATTEMPTS` the
+is retried after its growing delay. After `MAX_DELIVERY_ATTEMPTS` the news goes by
+email where that is a way; to somebody whom only Telegram reaches it is tried on, every
+ten minutes for a day, while it is still true (D-170). Otherwise the
 delivery is `failed` and the row completes. **The price reminders (D-139) and what
 MarkX's staff are told (D-146) are the exception:** one repeated is a nuisance, and the
 Seller centre and the staff area say the same all the time, so they are at-most-once like
@@ -102,10 +104,18 @@ from markx.telegram_bot import keyboards, products
 logger = logging.getLogger("markx.notifications.delivery")
 
 WEEKLY_REPORT = "seller.weekly_report"
+# What a member of a shop hears of it, and what they must be allowed to see for it. A bill also
+# goes to a shop that is closed: it is to be paid all the same (D-131).
+SHOP_NEWS: dict[str, SellerCapability] = {
+    WEEKLY_REPORT: SellerCapability.SEE_PERFORMANCE,
+    **dict.fromkeys(order_email_texts.BILLS, SellerCapability.SEE_STATEMENTS),
+}
 
 # Fewer than the outbox's own eight, so a delivery always ends with its own
 # explicit status before the outbox would give the row up.
 MAX_DELIVERY_ATTEMPTS = 6
+# PROVISIONAL (P-170-1): how long somebody whom only Telegram reaches is tried on.
+TRY_ON_FOR = timedelta(hours=24)
 
 # The rate-limit buckets of notification SMS, never shared with sign-in codes
 # (`sms:daily`, D-089), so neither can use up the other's budget.
@@ -315,9 +325,10 @@ def recipient_may_receive(db: Session, notification: Notification, user: User) -
             role, SellerCapability.HANDLE_ORDERS
         ):
             return Reason.NOT_AUTHORIZED
-    elif notification.template == WEEKLY_REPORT and "seller_id" in params:
+    elif notification.template in SHOP_NEWS and "seller_id" in params:
         # The weekly message (S-26, D-102): only to a member who may still see
         # the store's performance, of a store that is not closed, when sent.
+        # A bill (D-116): only to one who may still see the statements.
         try:
             seller_id = uuid.UUID(str(params["seller_id"]))
         except ValueError:
@@ -334,9 +345,9 @@ def recipient_may_receive(db: Session, notification: Notification, user: User) -
         if found is None:
             return Reason.NOT_AUTHORIZED
         role, store_status = found
-        if store_status == SellerStatus.CLOSED or not seller_can(
-            role, SellerCapability.SEE_PERFORMANCE
-        ):
+        if (
+            store_status == SellerStatus.CLOSED and notification.template == WEEKLY_REPORT
+        ) or not seller_can(role, SHOP_NEWS[notification.template]):
             return Reason.NOT_AUTHORIZED
     elif notification.template in reminders.TEMPLATES:
         # D-139: only to a member who may still confirm the shop's prices.
@@ -362,14 +373,59 @@ def recipient_may_receive(db: Session, notification: Notification, user: User) -
 def _by_email_instead(side: Session, notification: Notification, user: User) -> None:
     """The same news by email, asked for in the transaction that writes down that Telegram did
     not take it (D-166). The email asks all its own questions again when it is sent."""
-    if (
-        notification.template in order_email_texts.TEMPLATES
-        and user.email_confirmed_at is not None
-        and get_config().email_on
-    ):
+    if _goes_by_email(notification, user):
         notifications.enqueue(
             side, order_email_texts.TOPIC, {"notification_id": str(notification.id), "deferred": 0}
         )
+
+
+def _goes_by_email(notification: Notification, user: User) -> bool:
+    return (
+        notification.template in order_email_texts.TEMPLATES | order_email_texts.BILLS
+        and user.email_confirmed_at is not None
+        and get_config().email_on
+    )
+
+
+def _only_telegram(notification: Notification, user: User, perhaps_sent: bool) -> bool:
+    """Whether to go on trying although the first tries are used up: this news reaches the person
+    in no other way, it certainly has not gone out, and it is less than a day old."""
+    return (
+        not perhaps_sent
+        and not _goes_by_email(notification, user)
+        and _now() - notification.created_at < TRY_ON_FOR
+    )
+
+
+def _still_true(db: Session, notification: Notification, before: NotificationDelivery) -> bool:
+    """Asked only of what is late: the first tries follow at once, and go out as they are."""
+    from markx.notifications.order_email import still_true
+
+    if before.attempts < MAX_DELIVERY_ATTEMPTS or not notification.template.startswith(
+        ("order.", "bill.")
+    ):
+        return True
+    return still_true(db, notification.template, dict(notification.params or {}), _now())
+
+
+def _telegram_is_away(db: Session, before: NotificationDelivery) -> bool:
+    """While Telegram is away for long, one message at a time finds out whether it is back, and the
+    others wait for it: each try may keep the worker for seconds."""
+    if before.attempts < MAX_DELIVERY_ATTEMPTS:
+        return False
+    last = db.execute(
+        select(NotificationDelivery.reason, NotificationDelivery.updated_at)
+        .where(
+            NotificationDelivery.channel == DeliveryChannel.TELEGRAM.value,
+            NotificationDelivery.status.in_(
+                (DeliveryStatus.ACCEPTED.value, DeliveryStatus.RETRYING.value)
+            ),
+            NotificationDelivery.updated_at > _now() - staff_news.TRY_AGAIN_EVERY,
+        )
+        .order_by(NotificationDelivery.updated_at.desc())
+        .limit(1)
+    ).first()
+    return last is not None and last.reason in RETRYABLE_PUSH_ERRORS
 
 
 def _without_telegram(notification: Notification, user: User) -> None:
@@ -516,6 +572,16 @@ def _telegram(
         _log(notification, channel, DeliveryStatus.UNAVAILABLE.value, Reason.TELEGRAM_UNAVAILABLE)
         return
     assert user.telegram_id is not None
+    if existing is not None and not _still_true(db, notification, existing):
+        _record(
+            notification, channel, status=DeliveryStatus.SKIPPED, reason=Reason.NO_LONGER_TRUE
+        )
+        return
+    if existing is not None and _telegram_is_away(db, existing):
+        notifications.enqueue(
+            db, row.topic, dict(row.payload), run_after=_now() + staff_news.TRY_AGAIN_EVERY
+        )
+        return
     provider = str(getattr(sender, "provider", "unknown"))
     # An earlier attempt left `sending`: it was interrupted and may have gone
     # out. Telegram is at-least-once (D-034), so it is sent again, and the
@@ -561,10 +627,11 @@ def _telegram(
                 reason=perhaps or exc.code.value,
             )  # fmt: skip
             raise DeliveryRetry(f"telegram:{exc.code.value}") from exc
-        if again and about is staff_news:
+        if again and (about is not None or _only_telegram(notification, user, ambiguous)):
             # An outage of a few minutes must not cost MarkX's staff their one message of
-            # the day (D-146): on with it in a row of its own, which begins when this one
-            # ends, until `to_send` says that its day is over.
+            # the day (D-146), nor one of half a day somebody who has nothing but Telegram
+            # the news of an order (D-170): on with it in a row of its own, which begins when
+            # this one ends, until `to_send` or `_still_true` says that it is over.
             _record(notification, channel, status=DeliveryStatus.RETRYING, reason=exc.code.value)
             notifications.enqueue(
                 db, row.topic, dict(row.payload), run_after=_now() + staff_news.TRY_AGAIN_EVERY

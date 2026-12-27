@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from typing import Any
 from urllib.parse import parse_qsl, urlsplit
+from uuid import uuid4
 
 from play.book import Book, Good, Line, Order, Part, Shop
 from play.clock import day_of
@@ -231,6 +232,9 @@ class Acts:
     def keeps_in_telegram(self, order: Order) -> None:
         guest = order.guest
         assert guest is not None
+        if self.world.telegram.away:
+            self.keeps_by_email(order)
+            return
         guest.telegram = 5_000_000 + int(guest.phone[-5:])
         link = self.on_the_link(order, "")
         kept = self._keep_state(order)
@@ -285,15 +289,21 @@ class Acts:
 
     def by_bot(self, part: Part) -> bool:
         """Whoever has Telegram answers there, most of the time."""
-        return part.shop.owner.telegram_works and int(part.id[-1], 16) % 4 != 0
+        return (
+            part.shop.owner.telegram_works
+            and not self.world.telegram.away
+            and int(part.id[-1], 16) % 4 != 0
+        )
 
     def accepts(self, part: Part, *, ready_by: date | None = None, again: bool = False) -> None:
-        if ready_by is None and self.by_bot(part) and not part.digital or again:
+        self._may_know_each_other(part)
+        if (ready_by is None and not part.digital and self.by_bot(part)) or (
+            again and not self.world.telegram.away
+        ):
             self._bot(part, "a", again=again)
         else:
             body = {"ready_by": ready_by.isoformat()} if ready_by else None
             self._same(part, self._shop(part, "confirm", body), "confirmed")
-        self._may_know_each_other(part)
         self.book.confirmed(part, ready_by=ready_by)
         self.looks(part)
 
@@ -343,8 +353,11 @@ class Acts:
         self.book.sent(part)
         self.looks(part)
 
-    def sends_same_rider(self, part: Part) -> None:
-        self._bot(part, "y")
+    def sends_same_rider(self, part: Part, rider: Rider) -> None:
+        if self.world.telegram.away:
+            self._shop(part, "dispatch", self._named(part, rider))
+        else:
+            self._bot(part, "y")
         self.book.sent(part)
         self.looks(part)
 
@@ -438,7 +451,7 @@ class Acts:
         self.rider_looks(part, rider, token)
         rider.browser.post(
             "/rider/handed-over",
-            {"token": token, "code": self.code_of(part), "press": secrets.token_urlsafe(18)},
+            {"token": token, "code": self.code_of(part), "press": str(uuid4())},
         )
         self.book.handed_over(part, "rider")
         self.looks(part)
@@ -553,11 +566,19 @@ class Acts:
     def rates(self, part: Part, product: int, shop: int) -> None:
         buyer = part.order.buyer
         assert buyer is not None
+        now = self.world.clock.now()
         for line in part.lines:
+            # The fourth of one buyer about one shop in thirty days waits for staff.
+            before = [
+                one for one in self.book.reviews
+                if one["by"] == buyer.name and one["shop"] is part.shop
+                and one["at"] > now - timedelta(days=30)
+            ]  # fmt: skip
             seen = buyer.browser.post(
                 f"/me/orders/{part.order.id}/items/{line.item_id}/review",
                 {"product_rating": product, "seller_rating": shop, "body": ""},
             )
+            assert (seen["status"] == "published") == (len(before) < 3), (seen, len(before))
             self.book.reviews.append(
                 {
                     "id": seen["id"], "good": line.good, "shop": part.shop, "product": product,
@@ -665,7 +686,7 @@ class Acts:
         good.on_hand = on_hand
 
     def confirms_prices(self, shop: Shop) -> None:
-        if shop.owner.telegram_works and int(shop.tin) % 2:
+        if shop.owner.telegram_works and not self.world.telegram.away and int(shop.tin) % 2:
             shop.owner.says(text="/checkin")
         else:
             shop.owner.browser.post(f"/seller/{shop.id}/offers/check-in")

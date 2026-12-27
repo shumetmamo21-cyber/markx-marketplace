@@ -15,7 +15,7 @@ from typing import Any
 from urllib.error import URLError
 
 import pytest
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
 
 from markx.accounts import service as accounts
@@ -673,16 +673,32 @@ def test_a_telegram_outage_is_retried_then_given_up_with_an_explicit_status(
             attempt,
         )
         now += timedelta(hours=2)
+    # The first tries are used up. This person has nothing but Telegram, so it is tried on for a
+    # day (D-170): every ten minutes, in a row of its own.
+    assert _drain(now).done == 1
+    assert _deliveries(db)[(ORDER_ALERT, "telegram")] == (
+        "retrying",
+        "provider_unavailable",
+        delivery.MAX_DELIVERY_ATTEMPTS,
+    )
+    db.execute(
+        text("update notifications set created_at = created_at - interval '24 hours'")
+    )
+    db.execute(
+        text("update notification_deliveries set updated_at = updated_at - interval '11 minutes'")
+    )
+    db.commit()
+    now += timedelta(hours=2)
     assert _drain(now).done == 1
     assert _deliveries(db)[(ORDER_ALERT, "telegram")] == (
         "failed",
         "provider_unavailable",
-        delivery.MAX_DELIVERY_ATTEMPTS,
+        delivery.MAX_DELIVERY_ATTEMPTS + 1,
     )
-    assert Down.calls == delivery.MAX_DELIVERY_ATTEMPTS
+    assert Down.calls == delivery.MAX_DELIVERY_ATTEMPTS + 1
     db.rollback()
-    # The outbox row ends `done`, not given up: the delivery says what happened.
-    assert db.scalar(select(Outbox.status)) == "done"
+    # The outbox rows end `done`, not given up: the delivery says what happened.
+    assert set(db.scalars(select(Outbox.status))) == {"done"}
     # Nothing more is ever tried for it.
     assert _drain(now + timedelta(days=1)).handled == 0
 

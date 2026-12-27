@@ -9,7 +9,7 @@ from __future__ import annotations
 import os
 import subprocess
 import tempfile
-import threading
+from dataclasses import replace
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -117,6 +117,7 @@ class World:
         from sqlalchemy import create_engine
 
         from markx import registry  # noqa: F401
+        from markx.worker.jobs import JOBS
         from play.clock import Clock
         from play.outside import Mail, Telegram
 
@@ -131,10 +132,17 @@ class World:
         self.mail = Mail(self.smtp, self.clock.now)
         self._listen()
         self.passes = 0
+        # All of MarkX's jobs. Only the hourly look over the whole search, which finds nothing to do
+        # while every change is taken over at once, comes once a day here: it is most of the work.
+        self.jobs = tuple(
+            replace(job, every=timedelta(days=1)) if job.name == "search.rebuild_all" else job
+            for job in JOBS
+        )
+        # When the worker passed, and whether Telegram and the mail server took anything then.
+        self.passed: list[tuple[datetime, bool, bool]] = []
         self.trouble: list[str] = []
         # The worker stands still until then.
         self.still_until: datetime | None = None
-        self.one_pass = threading.Lock()
 
     def _listen(self) -> None:
         """Telegram's place, and which news each message is: MarkX's own name for it goes along
@@ -171,26 +179,42 @@ class World:
 
     # -- the worker ----------------------------------------------------------------------------
 
-    def work(self) -> bool:
-        """One pass of the worker, which the play lets run until nothing is due. False while it
-        stands still."""
+    def _stands_still(self, now: datetime) -> bool:
+        if self.still_until is not None and now >= self.still_until:
+            self.still_until = None
+        return self.still_until is not None
+
+    def deliver(self) -> None:
+        """The messages that wait, and what they lead to. In life the worker comes back every few
+        seconds, so here they go out after everything that somebody does."""
+        from markx.worker import outbox
+
+        now = self.clock.now()
+        if self._stands_still(now):
+            return
+        self.passed.append((now, not self.telegram.away, not self.mail.away))
+        while True:
+            report = outbox.drain(self.clock.now(), limit=None)
+            if report.failed:
+                self.trouble.append(f"{report.failed} messages given up at {now}")
+            if not report.done:
+                break
+        self.mail.fetch()
+
+    def work(self) -> datetime | None:
+        """A whole pass, with the jobs: when it began, or None while the worker stands still."""
         from markx.worker import runner
 
         now = self.clock.now()
-        if self.still_until is not None:
-            if now < self.still_until:
-                return False
-            self.still_until = None
-        with self.one_pass:
-            report = runner.run_once(outbox_limit=None)
+        if self._stands_still(now):
+            return None
+        report = runner.run_once(outbox_limit=0, jobs=self.jobs)
         self.passes += 1
         self.trouble += [f"{o.name}: {o.error}" for o in report.jobs if not o.ok]
         if report.drain_error:
             self.trouble.append(report.drain_error)
-        if report.outbox.failed:
-            self.trouble.append(f"{report.outbox.failed} messages given up at {now}")
-        self.mail.fetch()
-        return True
+        self.deliver()
+        return now
 
     def stand_still(self, span: timedelta) -> None:
         self.still_until = self.clock.now() + span

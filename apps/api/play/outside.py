@@ -88,13 +88,16 @@ class Mail:
         self.server = server
         self.heard: list[Heard] = []
         self.kinds: dict[tuple[str, str], list[str]] = {}
+        self.away = False
         self._read = 0
         self._now = now
 
     def go_away(self) -> None:
+        self.away = True
         self.server.answers["CONNECT"] = "421 4.3.2 not now"
 
     def come_back(self) -> None:
+        self.away = False
         self.server.answers.pop("CONNECT", None)
 
     def writes(self, message: Any, kind: str) -> Any:

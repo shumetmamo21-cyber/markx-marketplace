@@ -187,7 +187,8 @@ def create_anonymous_cart(db: Session) -> tuple[Cart, str]:
 def merge_anonymous_cart(db: Session, user_id: uuid.UUID, token: str) -> None:
     """A visitor filled a cart and then signed in: the lines move to their own
     cart, and the anonymous cart is gone. For a line in both, the larger
-    quantity is kept."""
+    quantity is kept. What they wrote for an item made to order comes along,
+    and the newer words win (D-170)."""
     anonymous = cart_for_token(db, token)
     if anonymous is None:
         return
@@ -204,12 +205,14 @@ def merge_anonymous_cart(db: Session, user_id: uuid.UUID, token: str) -> None:
         if mine is not None:
             mine.quantity = max(mine.quantity, item.quantity)
             mine.price_seen_santim = item.price_seen_santim
+            mine.note = item.note or mine.note
         elif len(existing) < MAX_CART_LINES:
             moved = CartItem(
                 cart_id=own.id,
                 offer_id=item.offer_id,
                 quantity=item.quantity,
                 price_seen_santim=item.price_seen_santim,
+                note=item.note,
             )
             db.add(moved)
             existing[item.offer_id] = moved
@@ -2974,6 +2977,8 @@ def ask_about_the_road(db: Session, *, now: datetime | None = None) -> int:
                         event.seller_order_id == SellerOrder.id,
                         event.to_status == SellerOrderStatus.OUT_FOR_DELIVERY,
                     )
+                    # This part's own, and not the last one that went out of all (D-170).
+                    .correlate(SellerOrder)
                     .scalar_subquery(),
                 ),
                 # A "yes" that waits for staff is not asked again.
