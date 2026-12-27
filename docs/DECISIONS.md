@@ -16210,7 +16210,8 @@ time by itself, minute by minute. Pictures: `docs/design/screenshots/open-closed
 
 With the hours the whole month came to 25 minutes on GitHub, its limit. The worker asked twice for each job whether it was due; now it
 asks once for all of them, in life too, and the play's own database, which is thrown away, waits for no disk. The month takes
-18 minutes here.
+18 minutes here. The play also became more exact in what comes by chance: a job that misses its minute by a millionth of a second, a
+code for signing in that equals one for the door, a piece that comes back on the shelf late in the evening.
 
 ### 10. What remains
 

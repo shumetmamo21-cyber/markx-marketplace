@@ -157,6 +157,10 @@ def many(db: Session, copies: int) -> None:
         return f"md5({of}::text || :n || '{what}')::uuid"
 
     first = "slug !~ '-copy-[0-9]+$'"
+    # The filling is not what is measured. The database knows nothing yet of tables that were just
+    # filled, and may choose a way that takes longer than the site's own limit for one statement.
+    db.execute(text("set local statement_timeout = 0"))
+    db.execute(text("set local enable_nestloop = off"))
     for number in range(1, copies):
         for statement in (
             f"insert into products (id, category_id, brand_id, slug, status) select {key('id')},"
