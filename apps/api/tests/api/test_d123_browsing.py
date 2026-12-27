@@ -972,6 +972,7 @@ def test_a_row_has_at_most_twelve_products_and_an_empty_shop_has_three_empty_row
     assert [len(found[row]) for row in ("popular", "newest", "best_prices")] == [12, 12, 12]
 
 
+@pytest.mark.usefixtures("frozen_minute")
 def test_the_home_page_is_one_request_of_the_searching_limit(shelf: Shelf, db: DbSession) -> None:
     """Many phones share one network address: the home page counts once, as
     its one search did before, and is refused like any search past the limit."""

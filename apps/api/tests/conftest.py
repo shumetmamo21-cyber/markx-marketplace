@@ -12,6 +12,7 @@ import subprocess
 import tempfile
 import time
 from collections.abc import Iterator
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -503,6 +504,22 @@ def client() -> ApiClient:
 def make_client() -> Any:
     """A factory, for tests that need several independent visitors."""
     return ApiClient
+
+
+@pytest.fixture
+def frozen_minute(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Hold the rate-limit clock still, so a test never straddles the edge of
+    a one-minute window."""
+    from markx.core import ratelimit
+
+    moment = datetime(2026, 11, 17, 10, 30, 15, tzinfo=UTC)
+
+    class Frozen(datetime):
+        @classmethod
+        def now(cls, tz: Any = None) -> Frozen:  # type: ignore[override]
+            return cls.fromtimestamp(moment.timestamp(), tz)
+
+    monkeypatch.setattr(ratelimit, "datetime", Frozen)
 
 
 def error_code(response: Any) -> str:
