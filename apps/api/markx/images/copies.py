@@ -34,6 +34,7 @@ from __future__ import annotations
 import uuid
 from collections.abc import Iterable
 from datetime import UTC, datetime, timedelta
+from functools import cache
 
 from sqlalchemy import ColumnElement, Text, and_, cast, exists, func, or_, select, update
 from sqlalchemy.orm import Session, aliased
@@ -83,6 +84,7 @@ def _is_suspended(shop: type[Seller]) -> ColumnElement[bool]:
     return or_(shop.status == SellerStatus.SUSPENDED.value, shop.suspended_at.is_not(None))
 
 
+@cache  # built once, as in `catalog/visibility.py` (D-170)
 def taken_down_with_its_listing() -> ColumnElement[bool]:
     """A condition on `ProductImage`: staff have taken down the listing whose
     photo it is, or have suspended its shop."""

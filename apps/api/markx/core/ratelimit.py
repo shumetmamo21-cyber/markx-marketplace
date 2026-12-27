@@ -10,7 +10,7 @@ from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import text
 
-from markx.core.db import get_engine
+from markx.core.db import get_side_engine
 from markx.core.errors import RateLimited
 
 _HIT = text(
@@ -44,7 +44,7 @@ def hit(bucket: str, limit: int, window: timedelta, *, now: datetime | None = No
     """Count one event. Raises RateLimited once the limit is passed."""
     now = now or datetime.now(UTC)
     window_start = _window_start(now, window)
-    with get_engine().begin() as connection:
+    with get_side_engine().begin() as connection:
         count = connection.execute(
             _HIT, {"bucket": bucket, "window_start": window_start}
         ).scalar_one()
@@ -67,7 +67,7 @@ def seconds_left(window: timedelta, *, now: datetime | None = None) -> int:
 
 def current(bucket: str, window: timedelta, *, now: datetime | None = None) -> int:
     now = now or datetime.now(UTC)
-    with get_engine().connect() as connection:
+    with get_side_engine().connect() as connection:
         count = connection.execute(
             _PEEK, {"bucket": bucket, "window_start": _window_start(now, window)}
         ).scalar_one_or_none()

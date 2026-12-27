@@ -75,6 +75,8 @@ apps/
       registry.py           imports every model for Alembic and tests
     migrations/versions/    forward-only Alembic migrations
     openapi.json            the API description, checked exactly (D-061)
+    play/                   a market played for a month, and its own book (D-170);
+                            `play/crowd` lets many people in at once
     tests/
       unit/                 pure logic, no database
       db/                   rules the database enforces by itself, and
@@ -614,7 +616,9 @@ Statuses: `sending`, `retrying`, `accepted`, `failed`, `unknown`, `skipped`,
 short transactions of their own. An interrupted attempt is therefore visible:
 Telegram sends again (at-least-once), SMS becomes `unknown` and is never
 resent (at-most-once). A certain, passing failure raises `DeliveryRetry` and
-the outbox row is retried; after six attempts the delivery is `failed`.
+the outbox row is retried; after six attempts the news goes by email, or, to a
+person whom only Telegram reaches, is tried on for a day while it is true
+(D-170), and then the delivery is `failed`.
 Exactly-once delivery is not possible with these providers and is not
 claimed (D-092).
 
@@ -721,6 +725,10 @@ storage, pictures on the site's own domain, a malformed encryption key,
 unset trusted proxies or debug logging, and the refusal names each setting
 without printing any value (D-084 to D-091). Every setting, and which
 service reads it, is listed in `docs/DEPLOYMENT.md`.
+
+The web app keeps what is the same for everybody for five seconds;
+`MARKX_SAME_FOR_ALL_SECONDS` changes that, and 0 turns it off (D-170, the
+browser journeys run so).
 
 Feature switches and limits live in the `settings` table with defaults in code
 (`markx/core/settings_store.py`).

@@ -103,7 +103,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     services: &api-services
-      postgres:
+      postgres: &play-postgres
         # BK-17: a pinned PostgreSQL 17 release, the production image's own.
         image: postgres:17.12@sha256:b60e90042aa6b8dbecd58e224b3e36114dbf8ad754465264c2476ad58a86e45c
         env:
@@ -182,7 +182,7 @@ jobs:
           uv run ruff format --config pyproject.toml --check ../../infra/production
       - name: Strict type checks
         run: |
-          uv run mypy markx
+          uv run mypy markx play
           # Cloud Shell and the server have Python 3.12.
           uv run mypy --python-version 3.12 ../../infra/production/google_visit.py
           uv run mypy --python-version 3.12 ../../infra/production/google_visit_server.py
@@ -601,6 +601,32 @@ jobs:
       - name: Rehearse a deployment
         run: sudo -E infra/production/rehearsal/rehearse.sh
 
+  # D-170: shops, buyers, riders and staff use MarkX over its own calls, by a clock that is moved,
+  # and a book of the play's own is laid beside MarkX at the end of each day. One week with every
+  # change of the code; the whole month whenever main changes, and by hand.
+  play:
+    name: A market, played (${{ github.event_name == 'pull_request' && 'one week' || 'the whole month' }})
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    services:
+      postgres: *play-postgres
+    defaults:
+      run:
+        working-directory: apps/api
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.13"
+          enable-cache: true
+          cache-dependency-glob: apps/api/uv.lock
+      - name: Install the locked dependencies
+        run: uv sync --locked
+      - name: The play, and its book
+        run: uv run python -m play --${{ github.event_name == 'pull_request' && 'week' || 'month' }}
+
   # D-097: one result for the whole run. It passes when every job that had
   # to run passed: all of them for a code change; "What changed" and the
   # security job for a documents-only change, whose skipped heavy jobs count
@@ -611,7 +637,7 @@ jobs:
   result:
     name: CI result
     if: always()
-    needs: [changes, api, api-tests, api-tests-guard, web, security, containers, production-rehearsal]
+    needs: [changes, api, api-tests, api-tests-guard, web, security, containers, production-rehearsal, play]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -626,13 +652,14 @@ jobs:
           WEB: ${{ needs.web.result }}
           CONTAINERS: ${{ needs.containers.result }}
           REHEARSAL: ${{ needs.production-rehearsal.result }}
+          PLAY: ${{ needs.play.result }}
         run: |
           echo "code changed: ${CODE:-unknown}"
-          echo "changes=$CHANGES security=$SECURITY api=$API api-tests=$API_TESTS api-tests-guard=$API_TESTS_GUARD web=$WEB containers=$CONTAINERS production-rehearsal=$REHEARSAL"
+          echo "changes=$CHANGES security=$SECURITY api=$API api-tests=$API_TESTS api-tests-guard=$API_TESTS_GUARD web=$WEB containers=$CONTAINERS production-rehearsal=$REHEARSAL play=$PLAY"
           ok=true
           [[ "$CHANGES" == success ]] || ok=false
           [[ "$SECURITY" == success ]] || ok=false
-          for result in "$API" "$API_TESTS" "$API_TESTS_GUARD" "$WEB" "$CONTAINERS" "$REHEARSAL"; do
+          for result in "$API" "$API_TESTS" "$API_TESTS_GUARD" "$WEB" "$CONTAINERS" "$REHEARSAL" "$PLAY"; do
             if [[ "$CODE" == false ]]; then
               [[ "$result" == skipped || "$result" == success ]] || ok=false
             else

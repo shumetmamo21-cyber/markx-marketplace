@@ -222,6 +222,23 @@ def _format_number(value: Any) -> str:
     return str(value)
 
 
+def _display(attributes: dict[str, dict[str, Any]], code: str, value: Any) -> str:
+    """One detail of a product in words, by the attributes of its category (`attributes_out`)."""
+    attribute = attributes.get(code)
+    if attribute is None:
+        return str(value)
+    if attribute["data_type"] == AttributeType.OPTION:
+        return next((o["label"] for o in attribute["options"] if o["code"] == value), str(value))
+    if attribute["data_type"] == AttributeType.NUMBER:
+        unit = f" {attribute['unit']}" if attribute["unit"] else ""
+        return f"{_format_number(value)}{unit}"
+    return str(value)
+
+
+def _variant_label(attributes: dict[str, dict[str, Any]], values: dict[str, Any]) -> str:
+    return " · ".join(_display(attributes, code, values[code]) for code in sorted(values))
+
+
 def product_out(
     db: Session, product: Product, language: str, *, for_staff: bool = False
 ) -> dict[str, Any]:
@@ -241,19 +258,6 @@ def product_out(
 
     rules = service.attribute_rules(db, category)
     attributes = {a["code"]: a for a in attributes_out(db, rules, language)}
-
-    def display(code: str, value: Any) -> str:
-        attribute = attributes.get(code)
-        if attribute is None:
-            return str(value)
-        if attribute["data_type"] == AttributeType.OPTION:
-            return next(
-                (o["label"] for o in attribute["options"] if o["code"] == value), str(value)
-            )
-        if attribute["data_type"] == AttributeType.NUMBER:
-            unit = f" {attribute['unit']}" if attribute["unit"] else ""
-            return f"{_format_number(value)}{unit}"
-        return str(value)
 
     variants = list(
         db.scalars(
@@ -283,7 +287,7 @@ def product_out(
                 "code": code,
                 "name": attributes[code]["name"] if code in attributes else code,
                 "value": value,
-                "display": display(code, value),
+                "display": _display(attributes, code, value),
             }
             for code, value in sorted(product.specs.items())
         ],
@@ -291,9 +295,7 @@ def product_out(
             {
                 "id": v.id,
                 "attribute_values": v.attribute_values,
-                "label": " · ".join(
-                    display(code, v.attribute_values[code]) for code in sorted(v.attribute_values)
-                ),
+                "label": _variant_label(attributes, v.attribute_values),
                 "model_code": v.model_code,
                 "is_active": v.is_active,
             }
@@ -330,11 +332,24 @@ def product_out(
 
 def variant_labels(db: Session, products: Iterable[Product], language: str) -> dict[uuid.UUID, str]:
     """Each variant's label ("Black · 128 GB"), exactly as the product page
-    shows it, for screens that list variants of several products."""
+    shows it, for screens that list variants of several products. Asked for all of them
+    together, and what a category's details are called once for each category (D-170): most
+    products have one version without a label."""
+    category_of = {product.id: product.category_id for product in products}
     labels: dict[uuid.UUID, str] = {}
-    for product in {product.id: product for product in products}.values():
-        for variant in product_out(db, product, language)["variants"]:
-            labels[variant["id"]] = str(variant["label"])
+    attributes: dict[uuid.UUID, dict[str, dict[str, Any]]] = {}
+    for variant in db.scalars(
+        select(ProductVariant).where(ProductVariant.product_id.in_(category_of))
+    ):
+        category_id = category_of[variant.product_id]
+        if variant.attribute_values and category_id not in attributes:
+            category = db.get(Category, category_id)
+            assert category is not None
+            rules = service.attribute_rules(db, category)
+            attributes[category_id] = {a["code"]: a for a in attributes_out(db, rules, language)}
+        labels[variant.id] = _variant_label(
+            attributes.get(category_id, {}), variant.attribute_values
+        )
     return labels
 
 

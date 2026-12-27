@@ -5,9 +5,20 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 /** What the API says when asked who is there. */
 let answer: { data?: object; response: { status: number } } = { response: { status: 401 } };
-vi.mock("./api/server", () => ({ serverApi: async () => ({ GET: async () => answer }) }));
+let asked: string[] = [];
+vi.mock("./api/server", () => ({
+  serverApi: async () => ({
+    GET: async (path: string) => {
+      asked.push(path);
+      return answer;
+    },
+  }),
+}));
+/** The cookies that the visitor's browser sent. */
+let jar = new Set(["markx_session"]);
+vi.mock("next/headers", () => ({ cookies: async () => jar }));
 
-import { getMe, getSignedIn } from "./session";
+import { getCartCount, getMe, getSignedIn } from "./session";
 
 // D-124: only the API's own "nobody" sends someone away to sign in. While it
 // could not answer, a signed-in person was sent there too, to sign in for
@@ -27,6 +38,20 @@ describe("who is signed in", () => {
     answer = { data: { id: "me" }, response: { status: 200 } };
     expect(await getSignedIn()).toEqual({ id: "me" });
     expect(await getMe()).toEqual({ id: "me" });
+  });
+
+  it("is nobody, without a question to the API, where the browser sent no cookie of a session (D-170)", async () => {
+    answer = { data: { id: "me", items: 3 }, response: { status: 200 } };
+    asked = [];
+    jar = new Set(["markx_language"]);
+    expect([await getSignedIn(), await getMe(), await getCartCount()]).toEqual([null, null, 0]);
+    expect(asked).toEqual([]);
+    // Somebody without an account has a cart all the same.
+    jar = new Set(["markx_cart"]);
+    expect([await getMe(), await getCartCount()]).toEqual([null, 3]);
+    jar = new Set(["markx_session"]);
+    expect(await getCartCount()).toBe(3);
+    expect(asked).toEqual(["/api/v1/cart/count", "/api/v1/cart/count"]);
   });
 
   it("is asked in this way by every page and frame that sends a visitor to sign in", () => {

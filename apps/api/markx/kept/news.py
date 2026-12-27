@@ -25,7 +25,7 @@ from markx.kept import service as keeping
 from markx.kept import texts as kept_texts
 from markx.notifications import email, order_email
 from markx.notifications import service as notifications
-from markx.notifications.delivery import Reason
+from markx.notifications.delivery import Reason, telegram_is_away
 from markx.notifications.models import EmailPurpose, EmailRecord, EmailStatus, Outbox
 from markx.notifications.push import (
     RETRYABLE_PUSH_ERRORS,
@@ -45,8 +45,10 @@ from markx.telegram_bot import kept as bot
 
 logger = logging.getLogger("markx.kept.news")
 
-# After so many tries Telegram is given up, and the same news goes by email where one is kept.
+# After so many tries the same news goes by email where one is kept. Where none is, Telegram is
+# tried on until a day has passed, or the news is no longer true (D-170, as P-170-1).
 TELEGRAM_TRIES = 5
+TRY_ON_EVERY = timedelta(minutes=10)
 WAITS = tuple(timedelta(seconds=30 * 2**n) for n in range(TELEGRAM_TRIES))
 
 
@@ -136,10 +138,16 @@ def _again(db: Session, row: Outbox, news: KeptOrderNews, when: datetime, **more
 # -- Telegram --------------------------------------------------------------------------------------
 
 
+def _kept_by_email(db: Session, order: Order) -> KeptOrder | None:
+    there = keeping.of(db, order, KeptChannel.EMAIL)
+    open_ = there is not None and there.stopped_at is None and there.forgotten_at is None
+    return there if open_ else None
+
+
 def _by_email_instead(db: Session, news: KeptOrderNews, order: Order) -> None:
     """Telegram certainly did not take it: by email, where the order is kept there too."""
-    there = keeping.of(db, order, KeptChannel.EMAIL)
-    if there is not None and there.stopped_at is None and there.forgotten_at is None:
+    there = _kept_by_email(db, order)
+    if there is not None:
         keeping.tell(db, there, news.template, news.seller_order_id, datetime.now(UTC))
 
 
@@ -154,6 +162,13 @@ def handle_telegram(db: Session, row: Outbox) -> None:
         _by_email_instead(db, news, order)
         return
     assert kept.telegram_id is not None
+    if (
+        news.attempts >= TELEGRAM_TRIES
+        and not _kept_by_email(db, order)
+        and telegram_is_away(db)
+        and _again(db, row, news, datetime.now(UTC) + TRY_ON_EVERY)
+    ):
+        return
     with session_scope() as side:
         tries = _claim(side, news, kept)
     if tries is None:
@@ -168,10 +183,11 @@ def handle_telegram(db: Session, row: Outbox) -> None:
         if exc.status is PushStatus.UNKNOWN:
             _note(news.id, KeptNewsStatus.UNKNOWN, exc.code.value)  # never a second one
             return
+        wait = WAITS[tries - 1] if tries < TELEGRAM_TRIES else TRY_ON_EVERY
         if (
             exc.code in RETRYABLE_PUSH_ERRORS
-            and tries < TELEGRAM_TRIES
-            and _again(db, row, news, datetime.now(UTC) + WAITS[tries - 1])
+            and (tries < TELEGRAM_TRIES or not _kept_by_email(db, order))
+            and _again(db, row, news, datetime.now(UTC) + wait)
         ):
             _note(news.id, KeptNewsStatus.PENDING, exc.code.value)
             return

@@ -400,6 +400,8 @@ def test_the_bot_api_adapter_sends_only_the_order_code() -> None:
         (TimeoutError(), PushErrorCode.TIMEOUT, PushStatus.UNKNOWN),
         (ConnectionRefusedError(), PushErrorCode.CONNECTION_FAILED, PushStatus.FAILED),
         (URLError(ConnectionResetError()), PushErrorCode.CONNECTION_FAILED, PushStatus.FAILED),
+        # Nobody took the call in time: nothing was handed over (D-170).
+        (URLError(TimeoutError()), PushErrorCode.CONNECTION_FAILED, PushStatus.FAILED),
         # Broken after the message was handed over: it may have gone out (D-166).
         (ConnectionResetError(), PushErrorCode.CONNECTION_LOST, PushStatus.UNKNOWN),
         (OSError(113, "no route"), PushErrorCode.CONNECTION_LOST, PushStatus.UNKNOWN),
@@ -663,6 +665,9 @@ def test_a_telegram_outage_is_retried_then_given_up_with_an_explicit_status(
             raise PushSendError(PushErrorCode.PROVIDER_UNAVAILABLE)
 
     monkeypatch.setattr(outbox, "get_push_sender", Down)
+    # Since D-170 somebody who has only Telegram is tried on for a day (`test_d170_*`). Here that
+    # day is over.
+    monkeypatch.setattr(delivery, "TRY_ON_FOR", timedelta(0))
     now = datetime.now(UTC)
     for attempt in range(1, delivery.MAX_DELIVERY_ATTEMPTS):
         report = _drain(now)

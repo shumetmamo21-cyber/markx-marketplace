@@ -17,7 +17,18 @@ from dataclasses import dataclass
 from datetime import date, datetime
 from typing import Any
 
-from sqlalchemy import ColumnElement, exists, false, func, literal, or_, select, union_all
+from sqlalchemy import (
+    ColumnElement,
+    and_,
+    case,
+    exists,
+    false,
+    func,
+    literal,
+    or_,
+    select,
+    union_all,
+)
 from sqlalchemy.orm import Session, aliased
 
 from markx.accounts.data_requests import OPEN as DATA_REQUEST_OPEN
@@ -234,9 +245,16 @@ def _shops_to_call(db: Session, now: datetime, _user: uuid.UUID) -> Waits:
 
 def _dispatch(db: Session, now: datetime, user_id: uuid.UUID) -> Waits:
     """A partner courier's parcels, which staff send, and those that a shop's own rider
-    brings late, which staff chase (J.9). The others wait for their shop."""
+    brings late, which staff chase (J.9). The others wait for their shop. What is made to order
+    and not packed yet is not late before the day that its shop has named is over (D-170)."""
     since = func.coalesce(SellerOrder.ready_at, SellerOrder.confirmed_at)
-    late = since + func.make_interval(0, 0, 0, 0, Shipment.promised_hours) < now
+    late = case(
+        (
+            and_(SellerOrder.ready_at.is_(None), SellerOrder.ready_by.is_not(None)),
+            SellerOrder.ready_by < now.astimezone(ADDIS_ABABA).date(),
+        ),
+        else_=since + func.make_interval(0, 0, 0, 0, Shipment.promised_hours) < now,
+    )
     own = _mine(user_id, SellerOrder.seller_id, Order.buyer_user_id)
     return _waits(
         db,

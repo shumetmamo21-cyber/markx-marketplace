@@ -60,7 +60,8 @@ server {
     # the next location allows everybody behind one carrier address (D-133).
     # The browser's own secret decides what it learns (D-101).
     location = /api/v1/auth/telegram/sign-in/check {
-        limit_req zone=markx_requests burst=80 nodelay;
+        limit_req zone=markx_requests burst=160 nodelay;
+        limit_req zone=markx_waits burst=80 nodelay;
         include /etc/nginx/snippets/proxy-api.conf;
     }
 
@@ -120,29 +121,32 @@ server {
     # the path, as for every page.
     location ^~ /api/v1/track/ {
         error_log /dev/stderr crit;
-        limit_req zone=markx_requests burst=80 nodelay;
+        limit_req zone=markx_requests burst=160 nodelay;
         include /etc/nginx/snippets/proxy-api.conf;
     }
     location ~ ^/(am|en)/track/ {
         error_log /dev/stderr crit;
-        limit_req zone=markx_requests burst=80 nodelay;
+        limit_req zone=markx_requests burst=160 nodelay;
         include /etc/nginx/snippets/proxy-web.conf;
     }
 
     # Every other API call: JSON of at most 1 MB (http block).
     location /api/ {
-        limit_req zone=markx_requests burst=80 nodelay;
+        limit_req zone=markx_requests burst=160 nodelay;
         include /etc/nginx/snippets/proxy-api.conf;
     }
 
     # The web app's own files carry their own long cache headers.
     location /_next/static/ {
+        proxy_cache markx_site_files;
+        proxy_cache_valid 200 30d;
+        proxy_cache_lock on;
         include /etc/nginx/snippets/proxy-web.conf;
     }
 
     # Pages.
     location / {
-        limit_req zone=markx_requests burst=80 nodelay;
+        limit_req zone=markx_requests burst=160 nodelay;
         include /etc/nginx/snippets/proxy-web.conf;
     }
 }

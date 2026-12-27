@@ -31,6 +31,7 @@ dev = [
     "pip-audit",
     "boto3-stubs[s3]>=1.44.5",
     "certbot>=5.10.0",
+    "time-machine>=3.6.0",
 ]
 
 [tool.pytest.ini_options]
@@ -65,6 +66,11 @@ python_version = "3.13"
 strict = true
 plugins = ["pydantic.mypy"]
 exclude = ["migrations/versions/"]
+
+# The play (D-170) borrows the tests' stand-in for a mail server; the tests are not typed.
+[[tool.mypy.overrides]]
+module = ["tests.*"]
+ignore_errors = true
 
 [[tool.mypy.overrides]]
 module = ["pyotp.*"]

@@ -103,6 +103,30 @@ if [[ -n "${MARKX_BUILD_CA:-}" ]]; then
   MARKX_COMPOSE_OVERRIDE+=":$here/compose.build-ca.yaml"
   compose_files+=(-f "$here/compose.build-ca.yaml")
 fi
+# D-170: `rehearse.sh --crowd` deploys the same stack, held to the live server's memory and
+# processor, and lets many people in at the same moment (crowd.sh). Nothing else is checked then.
+crowd=""
+if [[ "${1:-}" == --crowd ]]; then
+  crowd=1
+  # While it is built and deployed it may use both processors; the crowd then finds it as the
+  # live server is (like_e2_small.py), or with so many for good when MARKX_CROWD_CPUS says so.
+  crowd_like="${MARKX_CROWD_CPUS:+for good}"
+  export MARKX_CROWD_CPUS="${MARKX_CROWD_CPUS:-2}"
+  if [[ "$(docker info --format '{{.CgroupDriver}}')" == systemd ]]; then
+    export MARKX_CROWD_CGROUP=markxcrowd.slice
+    crowd_group=/sys/fs/cgroup/markxcrowd.slice
+    systemctl set-property --runtime markxcrowd.slice "CPUQuota=$(awk "BEGIN{print $MARKX_CROWD_CPUS * 100}")%"
+    systemctl start markxcrowd.slice
+  else
+    export MARKX_CROWD_CGROUP=/markxcrowd
+    crowd_group=/sys/fs/cgroup/cpu/markxcrowd
+    mkdir -p /sys/fs/cgroup/cpu/markxcrowd
+    echo 100000 > /sys/fs/cgroup/cpu/markxcrowd/cpu.cfs_period_us
+    awk "BEGIN{printf \"%d\", $MARKX_CROWD_CPUS * 100000}" > /sys/fs/cgroup/cpu/markxcrowd/cpu.cfs_quota_us
+  fi
+  MARKX_COMPOSE_OVERRIDE+=":$here/compose.crowd.yaml"
+  compose_files+=(-f "$here/compose.crowd.yaml")
+fi
 export MARKX_DEPLOY_REHEARSAL=1
 export MARKX_DEPENDENCY_SERVICES="postgres minio"
 # D-145: nginx's settings come from a copy, which the checks below change.
@@ -131,6 +155,10 @@ refuse() { # description, command... (must fail)
 
 cleanup() {
   local status=$?
+  if [[ -n "$crowd" && -n "${MARKX_CROWD_STAY:-}" ]]; then
+    echo "the stack stays up (MARKX_CROWD_STAY); its settings are in $work"
+    return
+  fi
   if [[ $status -ne 0 || $failed -ne 0 ]]; then
     echo "---- container states and the last log lines, for the failure above"
     compose ps -a 2>/dev/null || true
@@ -188,6 +216,16 @@ MARKX_API_WORKERS=1
 MARKX_IMAGE_PREFIX=$prefix
 MARKX_TLS_RENEWAL=none
 EOF
+if [[ -n "$crowd" ]]; then
+  # The live server's own limits (launch.sh, P-111-4).
+  grep -oE 'MARKX_(POSTGRES|API|WORKER|WEB|PROXY|BACKUP|MIGRATE)_MEMORY [0-9]+m' "$prod/launch.sh" \
+    | tr ' ' '=' >> "$MARKX_COMPOSE_ENV"
+  # No service may have more than all of them together.
+  for s in POSTGRES API WORKER WEB PROXY BACKUP; do
+    most=1.0; case $s in WORKER | PROXY | BACKUP) most=0.5 ;; esac
+    echo "MARKX_${s}_CPUS=$(awk "BEGIN{print ($most < $MARKX_CROWD_CPUS) ? $most : $MARKX_CROWD_CPUS}")"
+  done >> "$MARKX_COMPOSE_ENV"
+fi
 cat > "$config/api.env" <<EOF
 MARKX_DATABASE_URL=postgresql+psycopg://markx_app:$app_pw@postgres:5432/markx
 MARKX_MIGRATION_DATABASE_URL=postgresql+psycopg://markx_migrator@postgres:5432/markx
@@ -336,6 +374,11 @@ else
 fi
 check "the deploy log holds none of this run's secrets" leaks_none "$work/deploy.txt"
 check "the release is recorded" grep -q " deploy rehearsal-1$" "$config/releases.log"
+
+if [[ -n "$crowd" ]]; then
+  # shellcheck source=infra/production/rehearsal/crowd.sh
+  source "$here/crowd.sh"
+fi
 
 # -- 4. isolation -----------------------------------------------------------------
 
@@ -505,7 +548,9 @@ done
 psql_markx() { compose exec -T postgres psql -U postgres -d markx -tAc "$1"; }
 psql_markx "delete from rate_limit_counters where bucket like 'search:%'" >/dev/null
 https -o /dev/null -H 'X-Forwarded-For: 6.6.6.6' "$url/api/v1/search?q=rehearsal&lang=en"
-https -o /dev/null -H 'X-Forwarded-For: 6.6.6.6' "$url/en"
+# The search page asks for each visitor; the home page's rows are the same for everybody and
+# may come from the last five seconds (D-170).
+https -o /dev/null -H 'X-Forwarded-For: 6.6.6.6' "$url/en/search?q=rehearsal"
 buckets="$(psql_markx "select bucket || '=' || sum(count) from rate_limit_counters where bucket like 'search:ip:%' group by bucket order by bucket")"
 subnet_prefix="172.30.10."
 if [[ -n "$buckets" ]] && ! grep -q '6.6.6.6' <<<"$buckets" && ! grep -q "$subnet_prefix" <<<"$buckets" \

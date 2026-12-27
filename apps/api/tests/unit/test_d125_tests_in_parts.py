@@ -584,7 +584,7 @@ def test_the_guard_asks_pytest_itself_and_runs_even_after_a_part_failed() -> Non
 RESULTS = {
     "CODE": "true", "CHANGES": "success", "SECURITY": "success", "API": "success",
     "API_TESTS": "success", "API_TESTS_GUARD": "success", "WEB": "success",
-    "CONTAINERS": "success", "REHEARSAL": "success",
+    "CONTAINERS": "success", "REHEARSAL": "success", "PLAY": "success",
 }  # fmt: skip
 DOCUMENTS_ONLY = dict.fromkeys(RESULTS, "skipped") | {
     "CODE": "false", "CHANGES": "success", "SECURITY": "success",
@@ -595,7 +595,7 @@ def _ci_result(results: dict[str, str]) -> int:
     """The last job's own script from ci.yml, run with these results."""
     result = _jobs()["result"]
     assert result["if"] == "always()"
-    assert {"changes", "api", "api-tests", "api-tests-guard"} <= set(result["needs"])
+    assert {"changes", "api", "api-tests", "api-tests-guard", "play"} <= set(result["needs"])
     (step,) = result["steps"]
     for name, value in step["env"].items():
         assert name in RESULTS, name
@@ -612,7 +612,7 @@ def test_ci_result_passes_when_every_job_passed_and_for_documents_only() -> None
     assert _ci_result(DOCUMENTS_ONLY) == 0
 
 
-@pytest.mark.parametrize("job", ["API_TESTS", "API_TESTS_GUARD", "API"])
+@pytest.mark.parametrize("job", ["API_TESTS", "API_TESTS_GUARD", "API", "PLAY"])
 @pytest.mark.parametrize("ended", ["failure", "cancelled", "skipped", ""])
 def test_ci_result_fails_when_a_part_failed_was_stopped_or_was_skipped(
     job: str, ended: str

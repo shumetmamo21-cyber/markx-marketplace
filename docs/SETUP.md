@@ -55,6 +55,7 @@ uv run alembic upgrade head  # creates the tables
 
 ```bash
 uv run pytest                # every test, against the real database
+uv run python -m play --week # a market, played for a week, and its book (D-170); --month for all of it
 uv run ruff check .          # lint
 uv run ruff format --check . # formatting
 uv run mypy markx            # type checks, strict

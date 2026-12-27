@@ -1,0 +1,506 @@
+"""The play's own book. It never asks MarkX for a sum, and never uses one of MarkX's.
+
+What is written here comes from what people did: who ordered what at which price, who said yes, who
+handed over what. The rules are written down again in their simplest form: the 3%, at most 1,500
+birr for a shop's part of an order, nothing in a shop's free months, and what is held, sold and back
+on the shelf.
+"""
+
+from __future__ import annotations
+
+from collections import Counter
+from collections.abc import Callable, Iterable
+from dataclasses import dataclass, field
+from datetime import date, datetime, time, timedelta
+from typing import TYPE_CHECKING, Any
+
+from play.clock import ADDIS, day_of
+
+if TYPE_CHECKING:
+    from play.people import Person
+
+# The founder's rules, once more in words of the play's own.
+FEE_PER_CENT = 3
+FEE_AT_MOST = 150_000  # 1,500 birr in cents
+ANSWER_WITHIN = timedelta(minutes=30)
+REMIND_BEFORE = timedelta(minutes=10)
+OPENS, CLOSES = 8, 20
+NOT_YET = datetime(2000, 1, 1, tzinfo=ADDIS)
+REPORT_WITHIN = timedelta(hours=72)
+SEND_WITHIN = timedelta(days=14)
+STALE_AFTER = timedelta(days=14)
+
+OVER = {
+    "declined", "expired", "cancelled", "returned", "completed", "refunded",
+}  # fmt: skip
+
+
+def answer_by(placed: datetime) -> datetime:
+    """Thirty minutes of the shops' hours after the order, counted minute by minute."""
+    moment = placed.astimezone(ADDIS)
+    left = ANSWER_WITHIN
+    while True:
+        day = moment.date()
+        opens = datetime.combine(day, time(OPENS), ADDIS)
+        closes = datetime.combine(day, time(CLOSES), ADDIS)
+        moment = max(moment, opens)
+        if moment < closes:
+            if moment + left <= closes:
+                return moment + left
+            left -= closes - moment
+        moment = datetime.combine(day + timedelta(days=1), time(OPENS), ADDIS)
+
+
+def three_per_cent(cents: int) -> int:
+    """Of one line, to the nearest cent; half a cent goes up."""
+    whole, rest = divmod(cents * FEE_PER_CENT, 100)
+    return whole + (1 if rest >= 50 else 0)
+
+
+@dataclass
+class Good:
+    """One product as one shop sells it."""
+
+    offer_id: str
+    product_id: str
+    variant_id: str
+    slug: str
+    name: str
+    shop: Shop
+    price: int
+    on_hand: int
+    kind: str = "stock"  # or "made", "file", "key", "link"
+    held: int = 0
+    active: bool = True
+    confirmed_at: datetime | None = None
+    methods: tuple[str, ...] = ()
+    days: int = 0  # made to order: how many the shop needs
+
+    @property
+    def free(self) -> int:
+        return self.on_hand - self.held
+
+    @property
+    def counted(self) -> bool:
+        return self.kind == "stock"
+
+    @property
+    def digital(self) -> bool:
+        return self.kind in ("file", "key", "link")
+
+
+@dataclass
+class Shop:
+    name: str
+    slug: str
+    id: str
+    owner: Person
+    people: list[Person]  # who hears of its orders
+    approved_at: datetime
+    free_until: datetime | None
+    legal_name: str
+    tin: str
+    phone: str
+    kind: str = ""
+    goods: list[Good] = field(default_factory=list)
+    paused: bool = False
+    pays: str = "on time"
+    forgets_prices: bool = False
+
+    def is_free_at(self, moment: datetime) -> bool:
+        return self.free_until is not None and moment < self.free_until
+
+
+@dataclass
+class Line:
+    good: Good
+    pieces: int
+    price: int
+    note: str | None = None
+    item_id: str = ""
+
+    @property
+    def total(self) -> int:
+        return self.price * self.pieces
+
+
+@dataclass
+class Part:
+    """What one shop has of an order."""
+
+    id: str
+    order: Order
+    shop: Shop
+    lines: list[Line]
+    method: str
+    delivery: int
+    status: str = "placed"
+    placed_at: datetime = NOT_YET
+    confirmed_at: datetime | None = None
+    ready_by: date | None = None
+    ready_at: datetime | None = None
+    sent_at: datetime | None = None
+    delivered_at: datetime | None = None
+    completed_at: datetime | None = None
+    ended_by: str = ""
+    paid_at: datetime | None = None
+    paid_method: str | None = None
+    fee: int | None = None
+    fee_at: datetime | None = None
+    fee_free: bool = False
+    fee_back_at: datetime | None = None
+    history: list[tuple[datetime, str, str]] = field(default_factory=list)
+    # "Did you get it?": what the buyer said, and what staff decided.
+    asked: str | None = None
+    asked_at: datetime | None = None
+    says: str | None = None
+    decided: str | None = None
+    problem: bool = False
+    reminded: bool = False
+    # "I have paid" for something digital that the shop has not written down yet.
+    says_paid: bool = False
+    report_waits: bool = False
+    way: str = ""
+    # The story of this part does with it what the jobs would do; the book leaves it alone.
+    failed_reason: str | None = None
+
+    @property
+    def code(self) -> str:
+        return self.order.code
+
+    @property
+    def items(self) -> int:
+        return sum(line.total for line in self.lines)
+
+    @property
+    def total(self) -> int:
+        return self.items + self.delivery
+
+    @property
+    def digital(self) -> bool:
+        return self.method == "digital"
+
+    @property
+    def buyer(self) -> Person | None:
+        return self.order.buyer
+
+    @property
+    def answer_until(self) -> datetime:
+        return answer_by(self.placed_at)
+
+    def since(self) -> datetime:
+        return self.history[-1][0]
+
+    def times(self, status: str) -> int:
+        return sum(1 for _, one, _ in self.history if one == status)
+
+
+@dataclass
+class Order:
+    id: str
+    code: str
+    buyer: Person | None
+    placed_at: datetime
+    parts: list[Part] = field(default_factory=list)
+    guest: Person | None = None
+    track: str = ""
+    # Where a guest keeps the order: "telegram" or "email", and since when.
+    kept: dict[str, datetime] = field(default_factory=dict)
+
+    @property
+    def total(self) -> int:
+        return sum(part.total for part in self.parts)
+
+    @property
+    def open(self) -> bool:
+        return any(part.status not in OVER for part in self.parts)
+
+
+@dataclass
+class News:
+    """One thing that one person is to be told, once."""
+
+    to: Person
+    kind: str
+    code: str
+    at: datetime
+    part: Part | None
+    # Of use only while the part stands like this; empty: it stays true.
+    only_while: frozenset[str] = frozenset()
+    until: datetime | None = None
+    got: list[str] = field(default_factory=list)
+
+    def was_true_until(self) -> datetime | None:
+        """When it stopped being true, if it did."""
+        ends = [self.until] if self.until is not None else []
+        if self.only_while and self.part is not None:
+            standing = self.part.history[0][1]
+            for when, status, _ in self.part.history:
+                if when > self.at and standing in self.only_while and status not in self.only_while:
+                    ends.append(when)
+                    break
+                standing = status
+        return min(ends) if ends else None
+
+
+class Book:
+    def __init__(self, now: Callable[[], datetime]) -> None:
+        self._now = now
+        # While the book does what the worker did: when that pass began.
+        self._then: datetime | None = None
+        self.shops: list[Shop] = []
+        self.goods: dict[str, Good] = {}
+        self.orders: list[Order] = []
+        self.parts: list[Part] = []
+        self.news: list[News] = []
+        self.reviews: list[dict[str, Any]] = []
+        self.ways: Counter[str] = Counter()
+        self.bills: dict[tuple[str, date], dict[str, Any]] = {}
+        # Whoever is told of an order: the story waits for it.
+        self.goal_told: list[tuple[datetime, str, str]] = []
+
+    def now(self) -> datetime:
+        return self._then or self._now()
+
+    # -- telling --------------------------------------------------------------------------------
+
+    def tell(
+        self, people: Iterable[Person], kind: str, part: Part | None, *, code: str = "",
+        only_while: Iterable[str] = (), until: datetime | None = None,
+    ) -> None:  # fmt: skip
+        for one in people:
+            self.news.append(
+                News(
+                    one, kind, code or (part.code if part else ""), self.now(), part,
+                    frozenset(only_while), until,
+                )
+            )  # fmt: skip
+
+    def over(self, part: Part, *kinds: str) -> None:
+        """Somebody did what this news asked for: whoever has not heard it needs it no more."""
+        for one in self.news:
+            if one.part is part and one.kind in kinds and one.until is None:
+                one.until = self.now()
+
+    def tell_buyer(self, part: Part, kind: str, *only_while: str) -> None:
+        if part.order.buyer is not None:
+            self.tell([part.order.buyer], kind, part, only_while=only_while)
+        elif part.order.kept and part.order.guest is not None and kind in GUESTS_HEAR:
+            self.tell([part.order.guest], kind, part, only_while=only_while)
+
+    def tell_shop(self, part: Part, kind: str, *only_while: str, until: datetime | None = None) -> None:  # fmt: skip
+        self.tell(part.shop.people, kind, part, only_while=only_while, until=until)
+
+    # -- orders ---------------------------------------------------------------------------------
+
+    def placed(self, order: Order) -> None:
+        self.orders.append(order)
+        for part in order.parts:
+            part.placed_at = order.placed_at
+            part.history.append((order.placed_at, "placed", "buyer"))
+            self.parts.append(part)
+            for line in part.lines:
+                if line.good.counted:
+                    line.good.held += line.pieces
+                    assert line.good.held <= line.good.on_hand, line.good.name
+            self.tell_shop(part, "order.placed_for_seller", "placed", until=part.answer_until)
+        if order.buyer is not None:
+            # Of use while at least one shop has not answered; with one shop that is its part.
+            self.tell([order.buyer], "order.placed", order.parts[0], only_while=["placed"])
+
+    def _back_on_the_shelf(self, part: Part) -> None:
+        for line in part.lines:
+            if line.good.counted:
+                line.good.held -= line.pieces
+
+    def _gone(self, part: Part) -> None:
+        for line in part.lines:
+            if line.good.counted:
+                line.good.held -= line.pieces
+                line.good.on_hand -= line.pieces
+
+    def moved(self, part: Part, status: str, by: str) -> None:
+        now = self.now()
+        part.status = status
+        part.history.append((now, status, by))
+        if status == "confirmed":
+            part.confirmed_at = now
+        elif status == "ready":
+            part.ready_at = now
+        elif status == "out_for_delivery":
+            part.sent_at = now
+        elif status == "delivered":
+            part.delivered_at = now
+        elif status == "completed":
+            part.completed_at = now
+            self._gone(part)
+            self._charge(part, now)
+        elif status in OVER:
+            part.ended_by = by
+            if status != "refunded":
+                self._back_on_the_shelf(part)
+
+    def _charge(self, part: Part, now: datetime) -> None:
+        part.fee_free = part.shop.is_free_at(now)
+        together = sum(three_per_cent(line.total) for line in part.lines)
+        part.fee = 0 if part.fee_free else min(together, FEE_AT_MOST)
+        part.fee_at = now
+
+    # What people and time did, each with who is told of it.
+
+    def confirmed(self, part: Part, *, ready_by: date | None = None) -> None:
+        self.moved(part, "confirmed", "seller")
+        part.ready_by = ready_by
+        if part.digital:
+            self.tell_buyer(part, "order.digital_confirmed", "confirmed")
+        else:
+            self.tell_buyer(part, "order.seller_confirmed", "confirmed", "ready")
+
+    def declined(self, part: Part) -> None:
+        self.moved(part, "declined", "seller")
+        self.tell_buyer(part, "order.seller_declined", "declined")
+        self._others_have_it(part)
+
+    def expired(self, part: Part) -> None:
+        self.moved(part, "expired", "system")
+        self.tell_buyer(part, "order.seller_did_not_answer", "expired")
+        self._others_have_it(part)
+        self.tell_shop(part, "order.expired_unanswered")
+
+    def _others_have_it(self, part: Part) -> None:
+        """The same thing in another shop, for each line."""
+        if part.order.buyer is None:
+            return
+        for line in part.lines:
+            others = [
+                good
+                for good in self.goods.values()
+                if good.variant_id == line.good.variant_id
+                and good.shop is not part.shop
+                and self.can_be_ordered(good)
+            ]
+            if others:
+                self.tell_buyer(part, "order.next_best_offer", "declined", "expired")
+
+    def cancelled(self, part: Part) -> None:
+        self.moved(part, "cancelled", "buyer")
+        self.tell_shop(part, "order.cancelled_by_buyer", "cancelled")
+
+    def packed(self, part: Part) -> None:
+        self.moved(part, "ready", "seller")
+        if part.method == "shop_collection":
+            self.tell_buyer(part, "order.ready_for_collection", "ready")
+        else:
+            self.tell_buyer(part, "order.ready", "ready")
+
+    def sent(self, part: Part, by: str = "seller") -> None:
+        self.moved(part, "out_for_delivery", by)
+        if part.says != "yes" or part.decided:
+            part.asked = None
+        self.tell_buyer(part, "order.out_for_delivery", "out_for_delivery")
+
+    def handed_over(self, part: Part, by: str = "seller") -> None:
+        self.moved(part, "delivered", by)
+        self.tell_buyer(part, "order.delivered")
+        if by == "rider":
+            self.tell_shop(part, "order.rider_handed_over_for_seller", "delivered")
+
+    def failed(self, part: Part, by: str = "seller") -> None:
+        self.moved(part, "delivery_failed", by)
+        self._ask(part, "failed")
+        kind = "order.delivery_failed_by_rider" if by == "rider" else "order.delivery_failed"
+        self.tell_buyer(part, kind, "delivery_failed")
+        if by == "rider":
+            self.tell_shop(part, "order.rider_did_not_deliver_for_seller", "delivery_failed")
+
+    def _ask(self, part: Part, why: str) -> None:
+        if part.says == "yes" and part.decided is None:
+            return  # staff look at it already
+        if part.asked is None or why == "on_the_road":
+            part.says = part.decided = None
+        part.asked, part.asked_at = why, self.now()
+
+    def returned(self, part: Part) -> None:
+        self.moved(part, "returned", "seller")
+        self._ask(part, "returned")
+        self.tell_buyer(part, "order.returned", "returned")
+
+    def completed(self, part: Part, by: str) -> None:
+        self.moved(part, "completed", by)
+        self.tell_buyer(part, "order.completed")
+        self.tell_shop(part, "order.completed_for_seller")
+
+    def never_sent(self, part: Part) -> None:
+        self.moved(part, "cancelled", "system")
+        self._ask(part, "not_marked")
+        self.tell_buyer(part, "order.cancelled_not_fulfilled", "cancelled")
+        self.tell_shop(part, "order.cancelled_not_fulfilled_for_seller")
+
+    def asked_on_the_road(self, part: Part) -> None:
+        self._ask(part, "on_the_road")
+        self.tell_buyer(part, "order.did_you_get_it", "out_for_delivery")
+
+    def paid(self, part: Part, method: str) -> None:
+        part.paid_at, part.paid_method = self.now(), method
+        if part.digital:
+            self.tell_buyer(part, "order.digital_released")
+        else:
+            self.tell_buyer(part, "order.payment_recorded")
+
+    # -- what time does by itself ---------------------------------------------------------------
+
+    def time_passes(self, now: datetime) -> None:
+        """What the worker had to do in the pass that began then."""
+        self._then = now
+        for part in self.parts:
+            if part.status == "placed" and part.answer_until <= now:
+                self.expired(part)
+            elif part.status == "placed" and part.answer_until - REMIND_BEFORE <= now:
+                if not part.reminded:
+                    part.reminded = True
+                    self.tell_shop(
+                        part, "order.approaching_response_deadline", "placed",
+                        until=part.answer_until,
+                    )  # fmt: skip
+            elif part.status == "delivered" and part.delivered_at + REPORT_WITHIN <= now:  # type: ignore[operator]
+                self.completed(part, "system")
+            elif part.status in ("confirmed", "ready") and self._too_late(part, now):
+                self.never_sent(part)
+            elif part.status == "out_for_delivery" and self._too_long_on_the_road(part, now):
+                self.asked_on_the_road(part)
+        self._then = None
+
+    def _too_late(self, part: Part, now: datetime) -> bool:
+        assert part.confirmed_at is not None
+        if part.paid_at is not None or part.says_paid:
+            return False
+        if part.ready_by is not None:
+            return day_of(now) > part.ready_by + SEND_WITHIN
+        return part.confirmed_at + SEND_WITHIN <= now
+
+    def _too_long_on_the_road(self, part: Part, now: datetime) -> bool:
+        """Forty-eight hours, which is longer than any promise of the play."""
+        assert part.sent_at is not None
+        return part.asked is None and part.sent_at + timedelta(hours=48) <= now
+
+    # -- what buyers can order ------------------------------------------------------------------
+
+    def can_be_ordered(self, good: Good) -> bool:
+        return self.on_sale(good) and (not good.counted or good.free > 0)
+
+    def on_sale(self, good: Good) -> bool:
+        return good.active and not good.shop.paused and not self.is_stale(good)
+
+    def is_stale(self, good: Good) -> bool:
+        assert good.confirmed_at is not None
+        return good.confirmed_at + STALE_AFTER <= self.now()
+
+
+# What a guest hears of an order that is kept: what happens on its way to the door.
+GUESTS_HEAR = {
+    "order.seller_confirmed", "order.seller_declined", "order.seller_did_not_answer",
+    "order.ready_for_collection", "order.out_for_delivery", "order.delivery_failed",
+    "order.delivery_failed_by_rider", "order.returned", "order.did_you_get_it",
+    "order.cancelled_not_fulfilled", "order.talk", "order.decided_delivered",
+    "order.decided_not_delivered",
+}  # fmt: skip

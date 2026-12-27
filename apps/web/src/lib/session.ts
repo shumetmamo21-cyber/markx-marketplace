@@ -1,5 +1,6 @@
 import "server-only";
 
+import { cookies } from "next/headers";
 import { cache } from "react";
 
 import { found } from "./api/found";
@@ -12,8 +13,18 @@ export type Me = components["schemas"]["MeOut"];
 /** Asked once for a page: its frame, its title and its screen all want to know. */
 const askMe = cache(async () => (await serverApi()).GET("/api/v1/me", {}));
 
+// The cookies that make a visitor somebody (`accounts/deps.py`, `orders/router.py`). Without them
+// nobody is signed in and no cart is there, and the API need not be asked for that (D-170).
+const SESSION_COOKIE = "markx_session";
+const CART_COOKIE = "markx_cart";
+const hasCookie = async (...names: string[]) => {
+  const jar = await cookies();
+  return names.some((name) => jar.has(name));
+};
+
 /** The signed-in person, or null. The API decides; this only asks. */
 export async function getMe(): Promise<Me | null> {
+  if (!(await hasCookie(SESSION_COOKIE))) return null;
   const { data, response } = await askMe();
   return response.status === 401 || !data ? null : data;
 }
@@ -23,6 +34,7 @@ export async function getMe(): Promise<Me | null> {
  * page and "Try again" (D-100), and never sends a signed-in person away to
  * sign in once more. */
 export async function getSignedIn(): Promise<Me | null> {
+  if (!(await hasCookie(SESSION_COOKIE))) return null;
   const answer = await askMe();
   return answer.response.status === 401 ? null : found(answer);
 }
@@ -86,6 +98,7 @@ export async function getGuestCheckoutTerms(): Promise<GuestCheckoutTerms> {
  * an answer the header simply shows no number: no page waits for it or fails
  * over it. */
 export async function getCartCount(): Promise<number> {
+  if (!(await hasCookie(SESSION_COOKIE, CART_COOKIE))) return 0;
   const api = await serverApi();
   try {
     const { data } = await api.GET("/api/v1/cart/count", {});

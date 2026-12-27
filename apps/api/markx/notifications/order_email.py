@@ -33,6 +33,7 @@ from sqlalchemy import exists, func, or_, select
 from sqlalchemy.orm import Session
 
 from markx.accounts.models import User, UserStatus
+from markx.billing.models import BillStatus, SellerBill
 from markx.core import settings_store
 from markx.core.config import get_config
 from markx.core.db import session_scope
@@ -49,7 +50,7 @@ from markx.notifications.models import (
     NotificationDelivery,
     Outbox,
 )
-from markx.notifications.order_email_texts import NEW_ORDER, TEMPLATES, TOPIC
+from markx.notifications.order_email_texts import BILLS, NEW_ORDER, TEMPLATES, TOPIC
 from markx.orders import received
 from markx.orders.models import (
     KeptChannel,
@@ -60,6 +61,7 @@ from markx.orders.models import (
     SellerOrder,
     SellerOrderStatus,
 )
+from markx.orders.status import AWAITING_HANDOVER
 
 logger = logging.getLogger("markx.notifications.order_email")
 
@@ -103,6 +105,15 @@ _WHILE: dict[str, frozenset[str]] = {
     "order.problem_seller_replied": frozenset({_S.DISPUTED}),
     "order.problem_buyer_added": frozenset({_S.DISPUTED}),
 }
+# The same for news that only Telegram brings, and may bring late (D-170). What is not named here
+# has happened once and for all, and stays true.
+_WHILE_IN_TELEGRAM: dict[str, frozenset[str]] = {
+    "order.ready": frozenset({_S.READY}),
+    "order.handover_code_reissued": AWAITING_HANDOVER,
+    "order.next_best_offer": frozenset({_S.DECLINED, _S.EXPIRED}),
+    # A digital order stays confirmed while its buyer waits for help.
+    "order.problem_reported": frozenset({_S.DISPUTED, _S.CONFIRMED}),
+}
 _TIME_TO_ANSWER = (NEW_ORDER, "order.approaching_response_deadline")
 
 
@@ -114,9 +125,11 @@ def _uuid(value: Any) -> uuid.UUID | None:
 
 
 def still_true(db: Session, template: str, params: dict[str, Any], now: datetime) -> bool:
-    """Whether the news of this order still says how it stands."""
+    """Whether the news of this order, or of this bill, still says how it stands."""
+    if template in BILLS:
+        return _bill_still(db, template, params)
     part_id = _uuid(params.get("seller_order_id"))
-    statuses = _WHILE.get(template)
+    statuses = _WHILE.get(template) or _WHILE_IN_TELEGRAM.get(template)
     if part_id is None:
         # The order as a whole, just placed: of use while no shop has answered.
         order_id = _uuid(params.get("order_id"))
@@ -150,6 +163,15 @@ def still_true(db: Session, template: str, params: dict[str, Any], now: datetime
     return True
 
 
+def _bill_still(db: Session, template: str, params: dict[str, Any]) -> bool:
+    """A bill that is paid is not asked for any more (D-170)."""
+    bill_id = _uuid(params.get("bill_id"))
+    bill = db.get(SellerBill, bill_id, populate_existing=True) if bill_id is not None else None
+    if bill is None:
+        return False
+    return (bill.status == BillStatus.PAID) == (template == "bill.paid")
+
+
 def _nobody_answered(db: Session, notification: Notification) -> bool:
     """A new order, or the reminder, that never reached a shop which then never answered."""
     params: dict[str, Any] = notification.params or {}
@@ -165,7 +187,7 @@ def _nobody_answered(db: Session, notification: Notification) -> bool:
 def _has_had_enough(db: Session, notification: Notification, now: datetime) -> bool:
     """Whether a person has had their share of 24 hours: a buyer of all their orders, somebody
     of a shop of this one order. A new order, and the reminder of it, have no such end."""
-    if notification.template in _TIME_TO_ANSWER:
+    if notification.template in _TIME_TO_ANSWER or notification.template in BILLS:
         return False
     params: dict[str, Any] = notification.params or {}
     to_shop = "seller_id" in params
@@ -197,6 +219,9 @@ def _has_had_enough(db: Session, notification: Notification, now: datetime) -> b
 def _link(params: dict[str, Any], language: str) -> str:
     """The order's own page, which asks whoever is not signed in to sign in first."""
     origin = f"{get_config().public_origin}/{language}"
+    if "bill_id" in params:
+        shop, bill = uuid.UUID(str(params["seller_id"])), uuid.UUID(str(params["bill_id"]))
+        return f"{origin}/seller/{shop}/bills/{bill}"
     if "seller_id" in params:
         seller, part = (
             uuid.UUID(str(params["seller_id"])),
@@ -229,7 +254,7 @@ def handle(db: Session, row: Outbox) -> None:
     """The worker's handler for `email.order_news`: one notification, at most one email."""
     notification = db.get(Notification, uuid.UUID(str(row.payload["notification_id"])))
     user = db.get(User, notification.user_id) if notification is not None else None
-    if notification is None or user is None or notification.template not in TEMPLATES:
+    if notification is None or user is None or notification.template not in TEMPLATES | BILLS:
         return  # the account and its messages were deleted
     before = delivery._current(notification.id, CHANNEL)
     if before is not None and before.status in FINAL_DELIVERY_STATUSES:

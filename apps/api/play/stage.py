@@ -1,0 +1,346 @@
+"""Who meets whom, and when: the stories of `ways.py` are played here, side by side, by the clock.
+
+A story says until when it waits. Messages go out after everything that somebody does; the worker's
+jobs run every ten minutes by day and every half hour at night, and with them the book does what time
+does by itself.
+"""
+
+from __future__ import annotations
+
+import heapq
+import itertools
+import secrets
+import threading
+from collections.abc import Callable, Sequence
+from datetime import datetime, timedelta
+from random import Random
+from typing import Any
+
+from play.acts import FEES, Acts, Rider
+from play.book import OVER, REPORT_WITHIN, SEND_WITHIN, Book, Good, Order, Part, Shop
+from play.clock import ADDIS, at
+from play.market import Market
+from play.people import Person, Refused
+from play.ways import Way
+
+BRINGS = ("seller_rider", "partner_courier")
+# A new account, and one without a number that is confirmed, orders for so much at most (D-108).
+AT_MOST = 5_000_000
+NEW_FOR = timedelta(days=30)
+
+
+class Stage:
+    def __init__(self, market: Market, chance: Random) -> None:
+        self.market, self.chance = market, chance
+        self.world, self.book = market.world, market.book
+        self.acts = Acts(market)
+        self._waiting: list[tuple[datetime, int, str, Any]] = []
+        self._count = itertools.count()
+        self._last_pass = self.world.clock.now()
+        self.busy: dict[str, Order] = {}
+        self.taken: set[str] = set()
+        self.now_playing = ""
+        # What each day of the calendar brings by itself: `at_moment(when, what)`.
+        self.after_pass: list[Callable[[], None]] = []
+        # After the month, when few people come, the worker is looked at less often.
+        self.calm = False
+
+    # -- the clock ------------------------------------------------------------------------------
+
+    def begin(self, way: Way, when: datetime) -> None:
+        heapq.heappush(self._waiting, (when, next(self._count), way.name, way.play(self)))
+
+    def at_moment(self, when: datetime, what: Callable[[], None]) -> None:
+        heapq.heappush(self._waiting, (when, next(self._count), "", what))
+
+    def _next_pass(self) -> datetime:
+        local = self._last_pass.astimezone(ADDIS)
+        by_day = 7 <= local.hour < 22
+        step = (30 if by_day else 60) if self.calm else 10 if by_day else 30
+        whole = local.replace(second=0, microsecond=0)
+        return whole + timedelta(minutes=step - whole.minute % step)
+
+    def run_to(self, moment: datetime) -> None:
+        """The clock moves on, and the worker with it."""
+        while (due := self._next_pass()) <= moment:
+            self.world.clock.move_to(due)
+            self._last_pass = due
+            self.pass_()
+        self.world.clock.move_to(moment)
+
+    def pass_(self) -> None:
+        began = self.world.work()
+        if began is not None:
+            self.book.time_passes(began)
+        for one in self.after_pass:
+            one()
+
+    def play_to(self, end: datetime) -> None:
+        while self._waiting and self._waiting[0][0] <= end:
+            when, _, name, story = heapq.heappop(self._waiting)
+            self.run_to(when)
+            if callable(story):
+                story()
+                continue
+            self.now_playing = name
+            before = len(self.book.parts)
+            try:
+                until = next(story)
+            except StopIteration:
+                self.book.ways[name] += 1
+            except Exception as trouble:
+                trouble.add_note(f"in the way: {name}, at {when.astimezone(ADDIS)}")
+                raise
+            else:
+                # Of an order from two shops the second part may have waited long enough already.
+                until = max(until, self.world.clock.now() + timedelta(seconds=5))
+                heapq.heappush(self._waiting, (until, next(self._count), name, story))
+            self.world.deliver()
+            for part in self.book.parts[before:]:
+                part.way = name
+                if part.order.buyer is not None:
+                    self.busy[part.order.buyer.name] = part.order
+                    self.taken.discard(part.order.buyer.name)
+        self.run_to(end)
+
+    @property
+    def unfinished(self) -> list[str]:
+        return [name for _, _, name, story in self._waiting if not callable(story)]
+
+    # -- waiting --------------------------------------------------------------------------------
+
+    def _off_the_marks(self, moment: datetime) -> datetime:
+        """Never in the same breath as a pass of the worker."""
+        local = moment.astimezone(ADDIS).replace(microsecond=0)
+        local = local.replace(second=0) - timedelta(minutes=local.minute % 10)
+        return local + timedelta(seconds=self.chance.randint(60, 530))
+
+    def _awake(self, moment: datetime) -> datetime:
+        """People act between eight in the morning and nine in the evening."""
+        local = moment.astimezone(ADDIS)
+        if local.hour < 8:
+            return at(local.date(), "08:10") + timedelta(minutes=self.chance.randint(0, 100))
+        if local.hour >= 21:
+            return at(local.date() + timedelta(days=1), "08:10") + timedelta(
+                minutes=self.chance.randint(0, 100)
+            )
+        return local
+
+    def later(
+        self, *, minutes: tuple[int, int] | None = None, hours: tuple[int, int] | None = None
+    ) -> datetime:
+        now = self.world.clock.now()
+        low, high = minutes or tuple(60 * one for one in hours or (1, 2))
+        moment = now + timedelta(minutes=self.chance.randint(low, high))
+        if minutes is not None and high < 10:
+            return moment + timedelta(seconds=7)  # at once, whatever the worker does
+        return max(self._off_the_marks(self._awake(moment)), now + timedelta(seconds=5))
+
+    def next_day(self, clock: str) -> datetime:
+        tomorrow = self.world.clock.today() + timedelta(days=1)
+        hour, minute = clock.split(":")
+        return self._off_the_marks(
+            at(tomorrow, f"{int(hour):02d}:{minute}")
+            + timedelta(minutes=self.chance.randint(0, 240))
+        )
+
+    def before_the_answer_is_due(self, part: Part) -> datetime:
+        now = self.world.clock.now()
+        latest = part.answer_until - timedelta(minutes=2)
+        moment = latest - timedelta(minutes=self.chance.randint(0, 24))
+        return max(now + timedelta(seconds=30), min(moment, latest))
+
+    def when_the_answer_was_due(self, part: Part) -> datetime:
+        return part.answer_until + timedelta(minutes=self.chance.randint(16, 40))
+
+    def after_the_window(self, part: Part) -> datetime:
+        assert part.delivered_at is not None
+        return self._off_the_marks(part.delivered_at + REPORT_WITHIN + timedelta(minutes=80))
+
+    def after_fourteen_days(self, part: Part) -> datetime:
+        if part.ready_by is not None:
+            return at(part.ready_by + SEND_WITHIN + timedelta(days=1), "09:12")
+        assert part.confirmed_at is not None
+        return self._off_the_marks(
+            self._awake(part.confirmed_at + SEND_WITHIN + timedelta(minutes=80))
+        )
+
+    def on_the_ready_day(self, part: Part) -> datetime:
+        assert part.ready_by is not None
+        return self._off_the_marks(at(part.ready_by, "09:30"))
+
+    # -- chance ---------------------------------------------------------------------------------
+
+    def sometimes(self, one_in: int) -> bool:
+        return self.chance.randrange(one_in) == 0
+
+    def stars(self) -> int:
+        return self.chance.choice((3, 4, 4, 5, 5, 5))
+
+    def a_method(self) -> str:
+        return self.chance.choice(("cash", "cash", "telebirr", "bank_transfer", "ethqr"))
+
+    def a_key(self) -> str:
+        return secrets.token_urlsafe(18)
+
+    def rider(self) -> Rider:
+        return self.chance.choice(self.acts.riders)
+
+    def fee_of(self, method: str) -> int:
+        return FEES[method]
+
+    # -- who and what ---------------------------------------------------------------------------
+
+    def is_free(self, buyer: Person) -> bool:
+        last = self.busy.get(buyer.name)
+        return last is None or not last.open
+
+    def buyer(self, value: int, *, signed_in: bool = True) -> Person:
+        """Somebody without an open order, so that none of MarkX's limits for new buyers is
+        reached; those have tests of their own."""
+        free = [
+            one
+            for one in self.market.buyers
+            if self.is_free(one) and one.name not in self.taken and value <= AT_MOST
+        ]
+        assert free, "nobody is free to order"
+        one = self.chance.choice(free)
+        self.taken.add(one.name)
+        if signed_in:
+            one.browser.get("/me")  # else they fill the cart first, and sign in at the checkout
+        return one
+
+    def _goods(self, what: str, *, shop_has: str | None, pays_fee: bool, free: int | None) -> list[Good]:  # fmt: skip
+        now = self.world.clock.now()
+
+        def fits(good: Good) -> bool:
+            shop = good.shop
+            if not self.book.on_sale(good) or good.price > AT_MOST - 100_000:
+                return False
+            if shop_has == "telegram" and not shop.owner.telegram_works:
+                return False
+            if pays_fee and shop.is_free_at(now + timedelta(days=8)):
+                return False
+            if free is not None:
+                return good.counted and good.free == free
+            if what in ("file", "key", "link"):
+                return good.kind == what
+            if what == "digital":
+                return good.digital
+            if what == "made":
+                return good.kind == "made"
+            return good.counted and good.free > 0
+
+        return [good for good in self.book.goods.values() if fits(good)]
+
+    def method_of(self, good: Good, method: str | None = None) -> str:
+        if method is not None:
+            return method
+        brings = [one for one in good.methods if one in BRINGS]
+        return brings[0] if brings else good.methods[0]
+
+    def good(
+        self, what: str, *, method: str | None = None, shop_has: str | None = None,
+        pays_fee: bool = False, free: int | None = None,
+    ) -> Good:  # fmt: skip
+        fits = self._goods(what, shop_has=shop_has, pays_fee=pays_fee, free=free)
+        if what in ("brought", "two shops") and method is None:
+            fits = [one for one in fits if set(one.methods) & set(BRINGS)]
+        if what == "collected":
+            fits = [one for one in fits if "shop_collection" in one.methods]
+        if method is not None:
+            fits = [one for one in fits if method in one.methods]
+        assert fits, (what, method, shop_has, pays_fee, free)
+        # First a shop, then one of its goods: so that small shops sell too.
+        shops = sorted({one.shop.name for one in fits})
+        shop = self.chance.choice(shops)
+        return self.chance.choice([one for one in fits if one.shop.name == shop])
+
+    def order(
+        self, what: str, *, method: str | None = None, shop_has: str | None = None,
+        pays_fee: bool = False,
+    ) -> Order:  # fmt: skip
+        """Somebody orders something of this kind."""
+        good = self.good(
+            {"any": "brought", "made and shelf": "made"}.get(what, what), method=method,
+            shop_has=shop_has, pays_fee=pays_fee,
+        )  # fmt: skip
+        wishes = [(good, self._pieces(good))]
+        if what == "collected":
+            method = "shop_collection"
+        how = {good.shop.slug: self.method_of(good, method)}
+        if what in ("two shops", "made and shelf"):
+            others = [
+                one
+                for one in self._goods("brought", shop_has=None, pays_fee=False, free=None)
+                if (one.shop is good.shop) == (what == "made and shelf")
+                and set(one.methods) & set(BRINGS)
+                and one.price < AT_MOST // 3
+            ]
+            assert others, (what, good.shop.name)
+            other = self.chance.choice(others)
+            wishes.append((other, 1))
+            how.setdefault(other.shop.slug, self.method_of(other))
+            if wishes[0][0].price > AT_MOST // 3:
+                cheap = [
+                    one for one in good.shop.goods
+                    if one.price <= AT_MOST // 3 and one.kind == good.kind
+                    and self.book.can_be_ordered(one)
+                ]  # fmt: skip
+                assert cheap, good.shop.name
+                wishes[0] = (self.chance.choice(cheap), 1)
+        elif self.sometimes(4) and good.counted:
+            # Two different things from one shop.
+            more = [
+                one for one in good.shop.goods
+                if one is not good and one.counted and one.free > 0 and self.book.on_sale(one)
+                and one.price * 1 + good.price * wishes[0][1] < AT_MOST - 100_000
+            ]  # fmt: skip
+            if more:
+                wishes.append((self.chance.choice(more), 1))
+        value = sum(one.price * pieces for one, pieces in wishes)
+        buyer = self.buyer(value, signed_in=self.sometimes(2))
+        return self.acts.order(buyer, wishes, how, pays=self.a_method())
+
+    def _pieces(self, good: Good) -> int:
+        if not good.counted:
+            return 1
+        most = min(good.free, 3, max(1, (AT_MOST - 100_000) // good.price))
+        return self.chance.randint(1, max(1, most))
+
+    def guest_order(self) -> Order:
+        good = self.good("brought")
+        guest = self.acts.guest()
+        return self.acts.guest_orders(guest, [(good, self._pieces(good))], self.method_of(good))
+
+    def at_once(self, *acts: Callable[[], Any]) -> list[Any]:
+        """At the same moment, each from a phone of its own. A refusal is an answer too."""
+        ready = threading.Barrier(len(acts))
+        out: list[Any] = [None] * len(acts)
+
+        def go(number: int, act: Callable[[], Any]) -> None:
+            ready.wait()
+            try:
+                out[number] = act()
+            except Refused as no:
+                out[number] = no
+            except BaseException as trouble:
+                out[number] = trouble
+
+        threads = [
+            threading.Thread(target=go, args=(number, act)) for number, act in enumerate(acts)
+        ]
+        for one in threads:
+            one.start()
+        for one in threads:
+            one.join()
+        for one in out:
+            if isinstance(one, BaseException) and not isinstance(one, Refused):
+                raise one
+        return out
+
+
+def open_parts(book: Book, shop: Shop | None = None) -> Sequence[Part]:
+    return [
+        one for one in book.parts if one.status not in OVER and (shop is None or one.shop is shop)
+    ]

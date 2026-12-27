@@ -1,0 +1,472 @@
+"""The book and MarkX side by side, at the end of each day and at the very end.
+
+Each function reads what a person reads on a page, or a file they download, and says every number
+in which the two differ. Nothing here repairs either of them.
+"""
+
+from __future__ import annotations
+
+import csv
+import io
+import re
+import statistics
+from collections import Counter
+from collections.abc import Iterable, Iterator
+from datetime import date, datetime, timedelta
+from typing import Any
+
+from play.book import OVER, Part, Shop
+from play.clock import ADDIS, at, day_of
+from play.stage import Stage
+
+HOUR, DAY = timedelta(hours=1), timedelta(days=1)
+ORDER_CODE = re.compile(r"MX-[0-9A-Z]{6}")
+GOAL = {"shops": 30, "products": 500, "orders": 50}
+
+
+class Compare:
+    def __init__(self, stage: Stage) -> None:
+        self.stage, self.book, self.market = stage, stage.book, stage.market
+        self.acts = stage.acts
+        self.differs: list[str] = []
+        self.checked: Counter[str] = Counter()
+        # Up to which day the two were laid side by side.
+        self.compared = day_of(stage.world.clock.now())
+
+    def _same(self, what: str, markx: Any, book: Any) -> None:
+        self.checked[what.split(":")[0]] += 1
+        if isinstance(markx, dict) and isinstance(book, dict):
+            keys = [key for key in markx.keys() | book.keys() if markx.get(key) != book.get(key)]
+            markx, book = ({key: one.get(key) for key in keys} for one in (markx, book))
+        if markx != book:
+            self.differs.append(f"{day_of(self.now)} {what}: MarkX says {markx}, the book {book}")
+
+    @property
+    def now(self) -> datetime:
+        return self.stage.world.clock.now()
+
+    def day(self, *, everything: bool = False) -> None:
+        """At the end of a day. `everything`: also what did not change today."""
+        since = datetime.min.replace(tzinfo=ADDIS) if everything else at(self.compared, "00:00")
+        self.pieces()
+        self.orders(since)
+        self.desk(since)
+        self.today()
+        for shop in self.book.shops:
+            self.shop(shop, (7, 30) if everything else (7,))
+        self.exports(day_of(since) if not everything else self.first_day(), day_of(self.now))
+        self.ratings(since)
+        self.leaks()
+        self.compared = day_of(self.now)
+
+    def first_day(self) -> date:
+        return day_of(min(one.placed_at for one in self.book.orders))
+
+    # -- the shelves ----------------------------------------------------------------------------
+
+    def pieces(self) -> None:
+        for shop in self.book.shops:
+            seen: dict[str, Any] = {}
+            after: str | None = None
+            while True:
+                more: dict[str, Any] = {"after": after} if after else {}
+                page = shop.owner.browser.get(f"/seller/{shop.id}/offers", limit=50, **more)
+                seen |= {one["id"]: one for one in page}
+                if len(page) < 50:
+                    break
+                after = page[-1]["id"]
+            self._same(f"goods: how many {shop.name} has", len(seen), len(shop.goods))
+            for good in shop.goods:
+                one = seen[good.offer_id]
+                self._same(f"pieces: {good.name} in {shop.name}",
+                           (one["on_hand"], one["reserved"]), (good.on_hand, good.held))  # fmt: skip
+                self._same(f"prices: {good.name} in {shop.name}", one["price_santim"], good.price)
+                self._same(
+                    f"on sale: {good.name} in {shop.name}", one["status"],
+                    "stale" if self.book.is_stale(good) else "active",
+                )  # fmt: skip
+
+    # -- what each buyer pays and each shop gets --------------------------------------------------
+
+    def _changed(self, since: datetime) -> list[Part]:
+        return [part for part in self.book.parts if part.history[-1][0] >= since]
+
+    def orders(self, since: datetime) -> None:
+        for part in self._changed(since):
+            seen = self.acts.page(part)
+            theirs = part.shop.owner.browser.get(f"/seller/{part.shop.id}/orders/{part.id}")
+            for who, page in (("the buyer", seen), ("the shop", theirs)):
+                self._same(
+                    f"orders: {part.code} for {who} ({part.way})",
+                    (page["status"], page["items_total_santim"], page["delivery_fee_santim"],
+                     page["total_santim"], page["paid_method"]),
+                    (part.status, part.items, part.delivery, part.total, part.paid_method),
+                )  # fmt: skip
+            due = datetime.fromisoformat(seen["response_deadline"])
+            wrong = abs((due - part.answer_until).total_seconds()) > 1
+            self._same(f"orders: {part.code}, when the answer is due", wrong and due, False)
+            self._same(
+                f"fees: {part.code} for the shop ({part.way})",
+                (theirs["fee_santim"], theirs["fee_status"]), self._fee_words(part),
+            )  # fmt: skip
+
+    def _fee_words(self, part: Part) -> tuple[int | None, str]:
+        if part.fee is None:
+            return None, "none" if part.status in OVER else "estimate"
+        return part.fee, "reversed" if part.fee_back_at else "charged"
+
+    # -- the desk of MarkX's staff ----------------------------------------------------------------
+
+    def reason(self, part: Part) -> str | None:
+        """Why somebody has to look at it, the most urgent first."""
+        now = self.now
+        if part.status == "placed" and part.answer_until - timedelta(minutes=10) <= now:
+            return "unanswered"
+        if part.status == "delivery_failed":
+            return "failed"
+        if part.status == "out_for_delivery" and part.since() + 48 * HOUR <= now:
+            return "on_the_road"
+        waits = part.status == "confirmed" or (
+            part.status == "ready" and part.method != "shop_collection"
+        )
+        waited = part.confirmed_at is not None and part.confirmed_at + DAY <= now
+        its_day_is_over = part.ready_by is None or part.ready_by < day_of(now)
+        if waits and not part.digital and waited and its_day_is_over:
+            return "not_sent"
+        if part.status in ("delivered", "completed") and part.paid_at is None:
+            assert part.delivered_at is not None
+            if part.delivered_at + DAY <= now:
+                return "not_paid"
+        return None
+
+    def desk(self, since: datetime) -> None:
+        staff = self.market.helper.browser
+        needs = staff.get("/admin/orders", show="needs")
+        mine = {(part.code, part.shop.name): why for part in self.book.parts if (why := self.reason(part))}  # fmt: skip
+        theirs = {(one["order_code"], one["store_name"]): one["reason"] for one in needs["orders"]}
+        self._same("orders desk: how many need somebody", needs["need_somebody"], len(mine))
+        if not needs["more"]:
+            for key in sorted(mine.keys() | theirs.keys()):
+                self._same(f"orders desk: {key}", theirs.get(key), mine.get(key))
+        road = staff.get("/admin/orders", show="on_the_way", limit=100)
+        self._same(
+            "orders desk: on the way", {one["order_code"] for one in road["orders"]},
+            {part.code for part in self.book.parts if part.status == "out_for_delivery"},
+        )  # fmt: skip
+        seen: dict[str, Any] = {}
+        before: str | None = None
+        while True:
+            more: dict[str, Any] = {"before": before} if before else {}
+            page = staff.get("/admin/orders", show="all", limit=100, **more)
+            seen |= {one["seller_order_id"]: one for one in page["orders"]}
+            if not page["more"] or page["orders"][-1]["placed_at"] < since.isoformat():
+                break
+            before = page["orders"][-1]["seller_order_id"]
+        for part in self.book.parts:
+            if part.placed_at < since:
+                continue
+            one = seen.get(part.id)
+            self._same(
+                f"orders desk: the line of {part.code}",
+                one and (one["status"], one["total_santim"], one["pieces"], one["delivery_method"]),
+                (part.status, part.total, sum(line.pieces for line in part.lines), part.method),
+            )  # fmt: skip
+
+    def today(self) -> None:
+        """The first page of the staff area, and the three numbers of the first goal."""
+        page = self.market.founder.browser.get("/admin/today")
+        waiting = {one["key"]: one["count"] for one in page["waiting"]}
+        parts = self.book.parts
+        now = self.now
+        mine = {
+            "problems": sum(
+                part.status == "disputed" or part.report_waits
+                or (part.says == "yes" and part.decided is None
+                    and part.status in ("delivery_failed", "returned", "cancelled", "out_for_delivery"))
+                for part in parts
+            ),
+            "orders": sum(self.reason(part) is not None for part in parts),
+            "dispatch": sum(self._staff_send(part, now) for part in parts),
+            "shops_to_call": sum(self._to_call(shop) for shop in self.book.shops),
+            "bills": sum(bill["status"] == "draft" for bill in self.book.bills.values()),
+            "reviews": sum(not one["shown"] for one in self.book.reviews),
+        }  # fmt: skip
+        for key, count in mine.items():
+            self._same(f"today: {key}", waiting.get(key, 0), count)
+        others = {key: n for key, n in waiting.items() if key not in mine and key != "alerts"}
+        self._same("today: nothing else waits", others, {})
+        for alert in self.market.founder.browser.get("/admin/ops/status")["open_alerts"]:
+            right = alert["key"] == "orders.stalled_on_the_road" and all(
+                self._long_on_the_road(code) for code in ORDER_CODE.findall(alert["summary"])
+            )
+            self._same(f"alerts: {alert['key']} ({alert['summary']})", right, True)
+        goal = page["goal"]
+        done = {
+            part.order.id
+            for part in parts
+            if part.status in ("delivered", "completed") and part.paid_at is not None
+        }
+        for key, have in (
+            ("shops", len(self.book.shops)),
+            ("products", sum(self.book.can_be_ordered(g) for g in self.book.goods.values())),
+            ("orders", len(done)),
+        ):
+            self._same(f"first goal: {key}", (goal[key]["have"], goal[key]["of"]), (have, GOAL[key]))  # fmt: skip
+
+    def _long_on_the_road(self, code: str) -> bool:
+        """The one thing that "Operations" may warn of in the play: a parcel is out for more than
+        a day. Nothing else in MarkX stands still, also while Telegram is away."""
+        return any(
+            status == "out_for_delivery" and self.now - when > DAY
+            for part in self.book.parts
+            if part.code == code
+            for when, status, _ in part.history
+        )
+
+    def _staff_send(self, part: Part, now: datetime) -> bool:
+        """What a partner's rider takes is sent by staff; what a shop's own rider brings, only when
+        it is late: a day after it was packed, or accepted. What is made to order is not late
+        before the day that the shop has named."""
+        if part.status not in ("confirmed", "ready"):
+            return False
+        if part.method == "partner_courier":
+            return True
+        if part.method != "seller_rider":
+            return False
+        since = part.ready_at or part.confirmed_at
+        assert since is not None
+        if part.ready_at is None and part.ready_by is not None:
+            return day_of(now) > part.ready_by
+        return since + DAY < now
+
+    def _to_call(self, shop: Shop) -> bool:
+        """Something of it is hidden for its old price, or will be within three days."""
+        if shop.paused:
+            return False
+        return any(
+            good.confirmed_at is not None
+            and day_of(good.confirmed_at + 14 * DAY) <= day_of(self.now) + 3 * DAY
+            and (not good.counted or good.free > 0)
+            for good in shop.goods
+        )
+
+    # -- each shop --------------------------------------------------------------------------------
+
+    def shop(self, shop: Shop, periods: tuple[int, ...]) -> None:
+        now = self.now
+        mine = [part for part in self.book.parts if part.shop is shop]
+        for days in periods:
+            self.performance(shop, mine, now - timedelta(days=days), days)
+        page = shop.owner.browser.get(f"/seller/{shop.id}/summary")
+        month = now.astimezone(ADDIS).replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+        sold = [part for part in mine if part.completed_at and part.completed_at >= month]
+        fees = [part for part in mine if part.fee_at and part.fee_at >= month and not part.fee_back_at]  # fmt: skip
+        to_pay = [
+            bill for (name, _), bill in self.book.bills.items()
+            if name == shop.name and bill["status"] == "sent" and bill["total"] > 0
+        ]  # fmt: skip
+        self._same(
+            f"seller centre: {shop.name}",
+            {
+                "sales": page["sales"], "month": page["fees"]["month_santim"],
+                "new": page["orders"]["new"], "to_prepare": page["orders"]["to_prepare"],
+                "bills": (page["fees"]["bills_to_pay"], page["fees"]["to_pay_santim"]),
+                "paused": page["orders_paused_since"] is not None,
+            },
+            {
+                "sales": {"completed": len(sold), "value_santim": sum(part.items for part in sold)},
+                "month": sum(part.fee or 0 for part in fees),
+                "new": sum(part.status == "placed" for part in mine),
+                "to_prepare": sum(part.status == "confirmed" for part in mine),
+                "bills": (len(to_pay), sum(bill["total"] for bill in to_pay)),
+                "paused": shop.paused,
+            },
+        )  # fmt: skip
+
+    def performance(self, shop: Shop, mine: list[Part], start: datetime, days: int) -> None:
+        seen = shop.owner.browser.get(f"/seller/{shop.id}/performance", days=days)
+        placed = [part for part in mine if part.placed_at >= start]
+        moves = Counter(
+            status for part in mine for when, status, _ in part.history if when >= start
+        )
+        ended = Counter((part.status, part.ended_by) for part in placed)
+        minutes = [
+            (part.confirmed_at - part.placed_at).total_seconds() / 60
+            for part in placed
+            if part.confirmed_at is not None
+        ]
+        done = [
+            part for part in mine
+            if part.status == "completed" and part.completed_at and part.completed_at >= start
+        ]  # fmt: skip
+        shown = [one for one in self.book.reviews if one["shop"] is shop and one["shown"]]
+        lately = [one["seller"] for one in shown if one["at"] >= start]
+        # One buyer counts once in a shop's rating, with the newest (P-134-2).
+        rated = list({one["by"]: one["seller"] for one in shown}.values())
+        stale = [good for good in shop.goods if self.book.is_stale(good)]
+        live = [good for good in shop.goods if good not in stale]
+        tries = moves["delivered"] + moves["delivery_failed"]
+        book = {
+            "orders_received": len(placed),
+            "orders_confirmed": len(minutes),
+            "orders_declined": ended["declined", "seller"],
+            "orders_unanswered": ended["expired", "system"],
+            "orders_cancelled_by_buyer": ended["cancelled", "buyer"],
+            "orders_cancelled_unfulfilled": ended["cancelled", "system"],
+            "confirmation_share": _share(len(minutes), len(placed)),
+            "delivered": moves["delivered"],
+            "delivery_failed": moves["delivery_failed"],
+            "delivery_success_share": _share(moves["delivered"], tries),
+            "completed": moves["completed"],
+            "completed_value_santim": sum(part.items for part in done),
+            "problems_reported": moves["disputed"],
+            "refunded": moves["refunded"],
+            "new_reviews": len(lately),
+            "new_reviews_average": _mean(lately),
+            "rating_count": len(rated),
+            "rating_average": _mean(rated),
+            "active_offers": len(live),
+            "prices_to_confirm": len(stale) + sum(
+                good.confirmed_at is not None and good.confirmed_at < self.now - 3 * DAY
+                for good in live
+            ),
+            "low_stock_offers": sum(good.counted and good.free <= 2 for good in live),
+        }  # fmt: skip
+        self._same(f"performance: {shop.name}, {days} days", {key: seen[key] for key in book}, book)
+        middle = statistics.median(minutes) if minutes else None
+        got = seen["median_minutes_to_confirm"]
+        close = (got is None) == (middle is None) and (
+            middle is None or abs(float(got) - middle) <= 0.11
+        )
+        self._same(f"performance: {shop.name}, minutes to answer", got if not close else 0, middle if not close else 0)  # fmt: skip
+
+    def ratings(self, since: datetime) -> None:
+        """What everybody reads below a product: its stars, of all that are shown."""
+        for good in {
+            id(r["good"]): r["good"] for r in self.book.reviews if r["at"] >= since
+        }.values():
+            page = self.market.founder.browser.get(f"/catalog/products/{good.slug}/reviews")
+            stars = [r["product"] for r in self.book.reviews if r["good"] is good and r["shown"]]
+            self._same(
+                f"ratings: {good.name}", (page["summary"]["count"], page["summary"]["average"]),
+                (len(stars), _mean(stars)),
+            )  # fmt: skip
+
+    # -- the files for the accountant -------------------------------------------------------------
+
+    def _file(self, kind: str, first: date, last: date) -> list[dict[str, str]]:
+        answer = self.market.founder.browser.do(
+            "GET", f"/admin/exports/{kind}", params={"first_day": first, "last_day": last}
+        )
+        return list(csv.DictReader(io.StringIO(answer.content.decode("utf-8-sig"))))
+
+    def exports(self, first: date, last: date) -> None:
+        start, end = at(first, "00:00"), at(last + DAY, "00:00")
+
+        def inside(moment: datetime | None) -> bool:
+            return moment is not None and start <= moment < end
+
+        parts = self.book.parts
+        rows = self._file("seller-orders", first, last)
+        self._same_lines(
+            "exports: seller-orders",
+            [
+                (r["order_code"], r["store"], r["status"], r["items_total_etb"], r["delivery_fee_etb"],
+                 r["total_etb"], r["fee_etb"], r["paid_method"], r["fee_owed_etb"])
+                for r in rows
+            ],
+            [
+                (p.code, p.shop.slug, p.status, _birr(p.items), _birr(p.delivery), _birr(p.total),
+                 "" if p.fee is None else _birr(p.fee), p.paid_method or "",
+                 "" if p.fee is None else _birr(0 if p.fee_back_at else p.fee))
+                for p in parts if inside(p.placed_at)
+            ],
+        )  # fmt: skip
+        charged = [p for p in parts if p.fee is not None and inside(p.fee_at)]
+        self._same_lines(
+            "exports: fees",
+            [
+                (r["order_code"], r["store"], r["seller_legal_name"], r["item_value_etb"],
+                 r["fee_santim"], r["cap_applied"], r["fee_owed_santim"])
+                for r in self._file("fees", first, last)
+            ],
+            [
+                (p.code, p.shop.slug, p.shop.legal_name, _birr(p.items), str(p.fee),
+                 "yes" if self._capped(p) else "no", str(0 if p.fee_back_at else p.fee))
+                for p in charged
+            ],
+        )  # fmt: skip
+        # What each shop owes MarkX: fees, less those taken back, less the bills it paid.
+        owes: Counter[str] = Counter()
+        new: Counter[str] = Counter()
+        known: set[str] = set()
+        for p in parts:
+            if p.fee and p.fee_at and p.fee_at < end:
+                known.add(p.shop.slug)
+                owes[p.shop.slug] += p.fee
+                new[p.shop.slug] += p.fee if inside(p.fee_at) else 0
+                if p.fee_back_at and p.fee_back_at < end:
+                    owes[p.shop.slug] -= p.fee
+        for (name, _), bill in self.book.bills.items():
+            if bill.get("paid_at") and bill["paid_at"] < end:
+                slug = next(shop.slug for shop in self.book.shops if shop.name == name)
+                owes[slug] -= bill["total"]
+        self._same_lines(
+            "exports: seller-balances",
+            [
+                (r["store"], r["charged_in_period_etb"], r["balance_at_end_santim"])
+                for r in self._file("seller-balances", first, last)
+            ],
+            [(slug, _birr(new[slug]), str(owes[slug])) for slug in known],
+        )  # fmt: skip
+        both: Counter[str] = Counter()
+        fees = 0
+        for r in self._file("ledger", first, last):
+            both[r["direction"]] += int(r["amount_santim"])
+            if r["kind"] == "commission_charge" and r["direction"] == "debit":
+                fees += int(r["amount_santim"])
+        self._same("exports: ledger, both sides", both["debit"], both["credit"])
+        paid = sum(
+            bill["total"] for bill in self.book.bills.values() if inside(bill.get("paid_at"))
+        )
+        back = sum(p.fee or 0 for p in parts if inside(p.fee_back_at))
+        self._same(
+            "exports: ledger, all of it",
+            both["debit"],
+            sum(p.fee or 0 for p in charged) + back + paid,
+        )
+
+    def _capped(self, part: Part) -> bool:
+        return not part.fee_free and part.items * 3 // 100 > 150_000
+
+    def _same_lines(self, what: str, markx: Iterable[Any], book: Iterable[Any]) -> None:
+        self.checked[what.split(":")[0]] += 1
+        theirs, mine = Counter(markx), Counter(book)
+        for line in (theirs - mine).elements():
+            self.differs.append(f"{day_of(self.now)} {what}: only MarkX has {line}")
+        for line in (mine - theirs).elements():
+            self.differs.append(f"{day_of(self.now)} {what}: only the book has {line}")
+
+    def leaks(self) -> None:
+        self.checked["guard"] = self.market.guard.read
+        for one in self.market.guard.leaks:
+            self.differs.append(f"{day_of(self.now)} guard: {one}")
+        self.market.guard.leaks.clear()
+
+
+def _share(part: int, whole: int) -> float | None:
+    return round(part / whole, 4) if whole else None
+
+
+def _mean(stars: list[int]) -> float | None:
+    return round(sum(stars) / len(stars), 2) if stars else None
+
+
+def _birr(cents: int) -> str:
+    return f"{cents // 100}.{cents % 100:02d}"
+
+
+def lines_of(differs: list[str], at_most: int = 60) -> Iterator[str]:
+    yield from differs[:at_most]
+    if len(differs) > at_most:
+        yield f"... and {len(differs) - at_most} more"

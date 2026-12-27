@@ -13,7 +13,7 @@ from __future__ import annotations
 import statistics
 import uuid
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime, time, timedelta
 from typing import Any
 
 from sqlalchemy import Select, and_, func, select
@@ -41,6 +41,7 @@ from markx.delivery.models import DeliveryMode, DeliveryZone, Shipment, Shipment
 from markx.notifications import service as notifications
 from markx.offers.models import Offer, OfferStatus
 from markx.orders import paying, received
+from markx.orders.deadlines import ADDIS_ABABA
 from markx.orders.models import Cart, CartItem, Order, SellerOrder, SellerOrderStatus
 from markx.payments.models import FeeCharge
 from markx.search.models import SearchQuery
@@ -462,6 +463,9 @@ def dispatch_board(db: Session, *, now: datetime, limit: int) -> list[dict[str, 
     for seller_order, shipment, code, store, zone in rows:
         since = seller_order.ready_at or seller_order.confirmed_at or seller_order.created_at
         due = since + timedelta(hours=shipment.promised_hours) if shipment.promised_hours else None
+        if seller_order.ready_by is not None and seller_order.ready_at is None:
+            # Made to order: until the day that its shop has named is over (D-114, D-170).
+            due = datetime.combine(seller_order.ready_by + timedelta(days=1), time.min, ADDIS_ABABA)
         out.append(
             {
                 "seller_order_id": seller_order.id,

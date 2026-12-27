@@ -43,11 +43,12 @@ from markx.core.storage import (
     get_private_storage,
     get_public_storage,
 )
-from markx.notifications import email
+from markx.notifications import delivery, email
 from markx.notifications.models import (
     DeliveryChannel,
     DeliveryStatus,
     EmailRecord,
+    Notification,
     NotificationDelivery,
     Outbox,
     SmsMessage,
@@ -919,10 +920,12 @@ def stale_notification_deliveries(db: Session, now: datetime) -> list[Finding]:
     """Deliveries left half-done (D-092): `sending` or `retrying` for longer
     than `notifications.stale_alert_minutes`. A worker died mid-send, or the
     outbox is not draining. An email that waits its turn is neither: the mail
-    server makes it wait up to two hours, and has an alert of its own (D-166)."""
+    server makes it wait up to two hours, and has an alert of its own (D-166). Nor is news for
+    Telegram that is tried on for a day and waits its turn (D-170); that one ends by itself."""
     minutes = settings_store.get_int(db, "notifications.stale_alert_minutes")
     rows = db.execute(
         select(NotificationDelivery.channel, NotificationDelivery.status, func.count())
+        .join(Notification, Notification.id == NotificationDelivery.notification_id)
         .where(
             NotificationDelivery.status.in_(
                 (DeliveryStatus.SENDING.value, DeliveryStatus.RETRYING.value)
@@ -931,6 +934,12 @@ def stale_notification_deliveries(db: Session, now: datetime) -> list[Finding]:
             or_(
                 NotificationDelivery.channel != DeliveryChannel.EMAIL.value,
                 NotificationDelivery.status == DeliveryStatus.SENDING.value,
+            ),
+            or_(
+                NotificationDelivery.channel != DeliveryChannel.TELEGRAM.value,
+                NotificationDelivery.status == DeliveryStatus.SENDING.value,
+                NotificationDelivery.attempts < delivery.MAX_DELIVERY_ATTEMPTS,
+                Notification.created_at < now - delivery.TRY_ON_FOR - timedelta(minutes=minutes),
             ),
         )
         .group_by(NotificationDelivery.channel, NotificationDelivery.status)

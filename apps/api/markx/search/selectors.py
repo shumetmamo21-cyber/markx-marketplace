@@ -262,6 +262,30 @@ def _public_documents() -> Select[Any]:
     )
 
 
+def _names(db: Session, docs: list[SearchDocument], language: str) -> list[dict[str, Any]]:
+    """What the search box shows while somebody types, and no more: it asks after every few
+    letters (D-170)."""
+    ids = [doc.product_id for doc in docs]
+    slugs: dict[uuid.UUID, str] = {}
+    names: dict[uuid.UUID, dict[str, str]] = {}
+    for product_id, slug, lang, name in db.execute(
+        select(Product.id, Product.slug, ProductTranslation.language, ProductTranslation.name)
+        .join(ProductTranslation, ProductTranslation.product_id == Product.id, isouter=True)
+        .where(Product.id.in_(ids))
+    ):
+        slugs[product_id] = slug
+        names.setdefault(product_id, {})[lang] = name or ""
+    other = "en" if language == "am" else "am"
+    return [
+        {
+            "product_id": one,
+            "slug": slugs[one],
+            "name": names[one].get(language) or names[one].get(other, ""),
+        }
+        for one in ids
+    ]
+
+
 def _cards(
     db: Session,
     docs: list[SearchDocument],
@@ -763,7 +787,7 @@ def search(
             )
         )
         db.flush()
-    results = _cards(db, docs, language, prices)
+    results = _names(db, docs, language) if names_only else _cards(db, docs, language, prices)
     # What was chosen speaks of the results; "did you mean" is about words only.
     facts = [] if names_only else card_facts(
         db, results, condition=condition, min_level=min_level, zone_id=zone_id,

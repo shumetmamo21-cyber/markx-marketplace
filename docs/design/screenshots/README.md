@@ -44,3 +44,4 @@ The names say what a picture shows:
 - [News of an order by email](news-by-email.md): 3 pages, and every email
 - [A buyer without an account keeps the order](keep-order.md): 6 pages, every email, and what the bot says
 - [A buyer finds it, in any words](find-it.md): 7 pages
+- [MarkX's bill by email](whole-month.md): 4 emails

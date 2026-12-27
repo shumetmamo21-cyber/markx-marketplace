@@ -52,6 +52,9 @@ jobs:
       # to the same buckets the API serves them from (D-090), and they share
       # the development folder with the API container (compose.ci.yaml).
       MARKX_ENV: local
+      # A journey looks right after a change; people get what is the same for
+      # everybody from the last five seconds (D-170).
+      MARKX_SAME_FOR_ALL_SECONDS: "0"
       MARKX_FILE_STORAGE_PROVIDER: minio
       MARKX_STORAGE_ENDPOINT_URL: http://127.0.0.1:9000
       MARKX_STORAGE_ACCESS_KEY_ID: markx-dev-only

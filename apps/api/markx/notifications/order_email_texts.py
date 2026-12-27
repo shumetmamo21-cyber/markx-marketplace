@@ -157,11 +157,34 @@ SUBJECTS: dict[str, dict[str, str]] = {
 }
 TEMPLATES = frozenset(SUBJECTS)
 
+# MarkX's bill to a shop (D-116) goes the same way (D-170, PROVISIONAL P-170-2): a shop that no
+# message in Telegram reaches would find its new orders paused without a word before it.
+BILL_SUBJECTS: dict[str, dict[str, str]] = {
+    "bill.sent": {
+        "en": "Your MarkX bill for the month is ready",
+        "am": "የወሩ የማርክኤክስ የሂሳብ መጠየቂያዎ ዝግጁ ነው",
+    },
+    "bill.overdue": {
+        "en": "Your MarkX bill is due today",
+        "am": "የማርክኤክስ የሂሳብ መጠየቂያዎ የመክፈያ ቀን ዛሬ ነው",
+    },
+    "bill.paused": {
+        "en": "Your shop's new orders are paused: a bill is unpaid",
+        "am": "የሱቅዎ አዳዲስ ትዕዛዞች ቆመዋል፦ ያልተከፈለ የሂሳብ መጠየቂያ አለ",
+    },
+    "bill.paid": {
+        "en": "Your payment to MarkX is recorded",
+        "am": "ለማርክኤክስ የከፈሉት ተመዝግቧል",
+    },
+}
+BILLS = frozenset(BILL_SUBJECTS)
+
 # Their words in Telegram speak of the buttons under the message there.
 _NOT_TELEGRAMS_WORDS = frozenset({NEW_ORDER, "order.approaching_response_deadline"})
 # How a message begins that has no header above it.
 _BEGINS = {"en": "MarkX: ", "am": "ማርክኤክስ፦ "}
 OPEN_ORDER = {"en": "Open the order", "am": "ትዕዛዙን ክፈት"}
+OPEN_BILL = {"en": "Open the bill", "am": "የሂሳብ መጠየቂያውን ክፈት"}
 WHY_BY_EMAIL = {
     "en": "MarkX could not tell you this in Telegram, so it came by email.",
     "am": "ማርክኤክስ ይህን በቴሌግራም ሊነግርዎ ስላልቻለ በኢሜይል ልኮታል።",
@@ -173,6 +196,8 @@ CONNECT = {
 
 
 def subject(template: str, code: str, language: str) -> str:
+    if template in BILLS:
+        return BILL_SUBJECTS[template][language]
     return SUBJECTS[template][language].replace("{code}", code)
 
 
