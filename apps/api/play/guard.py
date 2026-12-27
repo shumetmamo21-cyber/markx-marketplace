@@ -23,7 +23,7 @@ class Guard:
     def __init__(self) -> None:
         # What it is, and the people it may reach.
         self._belongs: dict[str, tuple[str, set[str]]] = {}
-        self.leaks: list[str] = []
+        self.leaks: list[tuple[str, str, str]] = []  # who, what of whose, in which words
         self.read = 0
 
     def belongs(self, secret: str, what: str, to: Iterable[str]) -> None:
@@ -32,6 +32,8 @@ class Guard:
         for one in {secret, _digits(secret)} - {""}:
             _, people = self._belongs.setdefault(one, (what, set()))
             people.update(to)
+            # Two orders may have the same six digits. Whose it is becomes known after it was read.
+            self.leaks = [leak for leak in self.leaks if leak[1] != one or leak[0] not in people]
 
     def now_also(self, secret: str, to: Iterable[str]) -> None:
         for one in {secret, _digits(secret)} & self._belongs.keys():
@@ -43,7 +45,7 @@ class Guard:
             for one in _parts(text) & self._belongs.keys():
                 what, people = self._belongs[one]
                 if who not in people:
-                    self.leaks.append(f"{who} got {what} ({one}) in {where}")
+                    self.leaks.append((who, one, f"{who} got {what} ({one}) in {where}"))
 
 
 def _parts(text: str) -> set[str]:

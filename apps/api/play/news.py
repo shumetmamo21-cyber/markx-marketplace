@@ -244,7 +244,9 @@ class Told:
         )
         if open_at is None:
             return "wait"
-        if telegram and email and not next(there for when, there, _ in self.world.passed if when > news.at):  # fmt: skip
+        # Whom the bot cannot reach because they blocked it: MarkX hears that only from Telegram.
+        tries = telegram or news.to.telegram in self.world.telegram.refuse
+        if tries and email and not next(there for when, there, _ in self.world.passed if when > news.at):  # fmt: skip
             # Whoever has both hears by email once six tries with Telegram have come to nothing.
             open_at = max(open_at, news.at + SIX_TRIES)
         over = news.was_true_until()

@@ -12,7 +12,7 @@ export function OpeningLine({ opening, lang, t, className = "" }: { opening?: Op
   return (
     <p className={`flex items-start gap-1 text-sm font-semibold ${good ? "text-highland" : "text-clay"} ${className}`} data-opening={opening.state}>
       <Icon d={CLOCK} className="mt-0.5 h-4 w-4 shrink-0" />
-      <span>{words}</span>
+      <span className="min-w-0 break-words">{words}</span>
     </p>
   );
 }

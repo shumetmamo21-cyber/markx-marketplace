@@ -10,7 +10,7 @@ export function WeekTable({ week, lang, t }: { week: (components["schemas"]["Day
       {week.map((day, at) => (
         <div key={names[at]} className="flex flex-wrap gap-x-4 py-1">
           <dt className="w-24 text-slate">{names[at]}</dt>
-          <dd className="font-semibold">
+          <dd className="min-w-0 break-words font-semibold">
             {!day ? t.closedDay : day.break_from && day.break_to
               ? fill(t.weekBreak, { from: formatHour(day.open, lang), breakFrom: formatHour(day.break_from, lang), breakTo: formatHour(day.break_to, lang), to: formatHour(day.close, lang) })
               : fill(t.week, { from: formatHour(day.open, lang), to: formatHour(day.close, lang) })}

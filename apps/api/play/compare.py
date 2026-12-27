@@ -458,7 +458,7 @@ class Compare:
 
     def leaks(self) -> None:
         self.checked["guard"] = self.market.guard.read
-        for one in self.market.guard.leaks:
+        for _, _, one in self.market.guard.leaks:
             self.differs.append(f"{day_of(self.now)} guard: {one}")
         self.market.guard.leaks.clear()
 

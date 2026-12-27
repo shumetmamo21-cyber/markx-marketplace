@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import time
 from collections.abc import Callable
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from functools import partial
 from random import Random
 from typing import Any
@@ -30,6 +30,8 @@ class Play:
     def __init__(self, plan: Plan, say: Callable[[str], None]) -> None:
         self.plan, self.say = plan, say
         self.began = time.perf_counter()
+        # Which prices the shops know to have ended.
+        self.said_gone: set[tuple[str, datetime]] = set()
         self.world = World()
         self.market = open_market(self.world, plan.first_day, plan.last_day, plan.seed, plan.buyers)
         self._say(f"the market is there: {len(self.market.book.shops)} shops")
@@ -96,14 +98,26 @@ class Play:
                 one["shown"] = True
 
     def _prices_that_end(self) -> None:
-        """Three days before, one day before, and when it has happened, the shop is told."""
+        """Three days before, one day before, and when it has happened, the shop is told. A piece
+        that comes back on the shelf after the price of its product had ended is news of its own:
+        now a buyer could have ordered it."""
         today = self.world.clock.today()
         for shop in self.book.shops:
             goods = [g for g in shop.goods if not g.counted or g.free > 0]
             ends = {day_of(g.confirmed_at + 14 * DAY) for g in goods if g.confirmed_at}
+            gone = {
+                (g.offer_id, g.confirmed_at)
+                for g in goods
+                if g.confirmed_at and day_of(g.confirmed_at + 14 * DAY) <= today
+            }
+            if shop.paused or shop.away_since is not None:
+                continue
+            if gone - self.said_gone and today not in ends:
+                self._tell_today(shop, "seller.prices_hidden")
+            self.said_gone |= gone
             for end in ends:
                 kind = {end - 3 * DAY: "ending", end - DAY: "ending", end: "hidden"}.get(today)
-                if kind and not shop.paused and shop.away_since is None:
+                if kind:
                     self._tell_today(shop, f"seller.prices_{kind}")
 
     def _weekly_reports(self) -> None:

@@ -823,19 +823,20 @@ try {
   await plainContext.close();
   console.log('8 without any script: a search, the panel and its choices work, every photo has its link, and an address that never was says so');
 
-  // 9. The narrowest phone, and a wide screen. The shop says when it is open,
-  // so that its page shows what a shop has written; put back at the end.
-  const hours = 'Mon to Sat, 8:30 to 19:00';
-  const said = (await asShop('GET', `/api/v1/seller/${sellerId}/store`)).body.working_hours;
-  const opens = async (working_hours) => {
-    const saved = await asShop('PATCH', `/api/v1/seller/${sellerId}/store`, { working_hours });
-    expect(saved.status === 200, `the shop's opening hours: ${saved.status} ${JSON.stringify(saved.body)}`);
+  // 9. The narrowest phone, and a wide screen. The shop writes about itself,
+  // so that its page shows what a shop has written; put back at the end. Its hours stand
+  // there day by day since D-171.
+  const about = 'Phones and what belongs to them, sold and repaired. Mon to Sat, 8:30 to 19:00.';
+  const said = (await asShop('GET', `/api/v1/seller/${sellerId}/store`)).body.description;
+  const writes = async (description) => {
+    const saved = await asShop('PATCH', `/api/v1/seller/${sellerId}/store`, { description });
+    expect(saved.status === 200, `what the shop writes: ${saved.status} ${JSON.stringify(saved.body)}`);
   };
-  await opens(hours);
+  await writes(about);
   const endOnly = endListing;
   endListing = async () => {
     await endOnly();
-    await opens(said);
+    await writes(said);
   };
   const narrow = await (await browser.newContext({ viewport: { width: 320, height: 640 }, hasTouch: true, isMobile: true })).newPage();
   watch(narrow, 'narrow');
@@ -843,7 +844,10 @@ try {
     for (const path of ['', '/search?q=phone', `/c/${tree[0].slug}`, `/p/${slug}`, '/categories', '/cart', '/s/merkato-mobile']) {
       await narrow.goto(`${BASE}/${lang}${path}`);
       await fits(narrow, `/${lang}${path} at 320 px`);
-      if (path.startsWith('/s/')) await narrow.getByText(hours).waitFor();
+      if (path.startsWith('/s/')) {
+        await narrow.getByText(about).waitFor();
+        expect(await narrow.locator('main dt').count() === 7, `/${lang}${path}: its hours are missing`);
+      }
       if (/^\/[ps]\//.test(path)) await fitsLongWords(narrow, `/${lang}${path} at 320 px`);
     }
   }
