@@ -273,7 +273,7 @@ services:
       resources:
         limits:
           memory: ${MARKX_WEB_MEMORY:-512m}
-          cpus: ${MARKX_WEB_CPUS:-0.5}
+          cpus: ${MARKX_WEB_CPUS:-1.0}
           pids: ${MARKX_WEB_PIDS:-128}
 
   proxy:

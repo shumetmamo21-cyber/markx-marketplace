@@ -215,7 +215,11 @@ if [[ -n "$crowd" ]]; then
   # The live server's own limits (launch.sh, P-111-4).
   grep -oE 'MARKX_(POSTGRES|API|WORKER|WEB|PROXY|BACKUP|MIGRATE)_MEMORY [0-9]+m' "$prod/launch.sh" \
     | tr ' ' '=' >> "$MARKX_COMPOSE_ENV"
-  sed -i "s/^MARKX_API_WORKERS=.*/MARKX_API_WORKERS=${MARKX_CROWD_API_WORKERS:-1}/" "$MARKX_COMPOSE_ENV"
+  # No service may have more than all of them together.
+  for s in POSTGRES API WORKER WEB PROXY BACKUP; do
+    most=1.0; case $s in WORKER | PROXY | BACKUP) most=0.5 ;; esac
+    echo "MARKX_${s}_CPUS=$(awk "BEGIN{print ($most < $MARKX_CROWD_CPUS) ? $most : $MARKX_CROWD_CPUS}")"
+  done >> "$MARKX_COMPOSE_ENV"
 fi
 cat > "$config/api.env" <<EOF
 MARKX_DATABASE_URL=postgresql+psycopg://markx_app:$app_pw@postgres:5432/markx

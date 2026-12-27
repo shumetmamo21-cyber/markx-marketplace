@@ -12,6 +12,7 @@ from dataclasses import dataclass
 from datetime import date
 from typing import Any, Literal
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from markx.core.errors import NotFound, ValidationFailed
@@ -413,7 +414,7 @@ _SPECS: tuple[SettingSpec, ...] = (
     # Search (blueprint H.2: "throttles on search"; D-059)
     SettingSpec(
         "search.requests_per_ip_per_minute",
-        120,
+        600,  # PROVISIONAL (P-170-3): fifty phones behind one address, twelve each a minute
         "int",
         "Searches one network address may run per minute; more are refused for the rest "
         "of the minute (blueprint H.2, D-059).",
@@ -422,7 +423,7 @@ _SPECS: tuple[SettingSpec, ...] = (
     ),
     SettingSpec(
         "search.suggestions_per_ip_per_minute",
-        300,
+        1_500,  # PROVISIONAL (P-170-3): the same fifty, thirty each
         "int",
         "Name suggestions one network address may ask for per minute, as a buyer types "
         "(blueprint H.2, D-059).",
@@ -1153,15 +1154,30 @@ def _coerce_day(spec: SettingSpec, value: Any) -> str:
     return day.isoformat()
 
 
+_KEPT = "markx_settings"
+
+
+def _stored(db: Session) -> dict[str, Any]:
+    """Every value that staff have set, read once for a transaction and not once for each setting
+    (D-170): a search asks for eight of them, and what is not set was looked for each time."""
+    kept = db.info.get(_KEPT)
+    if kept is None or kept[0] is not db.get_transaction():
+        rows = db.execute(select(Setting.key, Setting.value)).all()
+        kept = (db.get_transaction(), {row.key: row.value for row in rows})
+        db.info[_KEPT] = kept
+    values: dict[str, Any] = kept[1]
+    return values
+
+
 def get_setting(db: Session, key: str) -> bool | int | str:
     spec = SETTINGS.get(key)
     if spec is None:
         raise KeyError(f"unknown setting {key!r}")
-    row = db.get(Setting, key)
-    if row is None:
+    stored = _stored(db)
+    if key not in stored:
         return spec.default
     try:
-        return _coerce(spec, row.value)
+        return _coerce(spec, stored[key])
     except ValidationFailed:
         # A hand-edited bad value must not take the site down; fall back.
         return spec.default
@@ -1208,6 +1224,7 @@ def set_setting(db: Session, key: str, value: Any) -> tuple[Any, Any]:
     else:
         row.value = new_value
     db.flush()
+    db.info.pop(_KEPT, None)
     return before, new_value
 
 

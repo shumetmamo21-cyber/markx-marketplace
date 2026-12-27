@@ -163,38 +163,49 @@ class Person:
 
     # -- somebody who looks around --------------------------------------------------------------
 
-    def every_page(self) -> tuple[str, ...]:
-        return ("/api/v1/cart/count",)
-
     def looks_around(self) -> None:
         lang, seed = self.language, self.crowd.seed
         self.reads(0, 8)  # they do not all come in the same second
         while not self.crowd.over.is_set():
-            self.page("home", f"/{lang}", *self.every_page())
+            self.page("home", f"/{lang}")
             if not self.reads(3, 9):
                 return
             good = self.chance.choice(seed["products"])
-            self.page("category", f"/{lang}/c/{good['category']}", *self.every_page())
+            self.page("category", f"/{lang}/c/{good['category']}")
             if not self.reads(3, 9):
                 return
             typed = self.chance.choice(seed["searches"])
             self._types(typed)
-            self.page("search", f"/{lang}/search?q={quote(typed)}", *self.every_page())
+            self.page("search", f"/{lang}/search?q={quote(typed)}")
             for _ in range(self.chance.randint(1, 3)):
                 if not self.reads(3, 9):
                     return
                 good = self.chance.choice(seed["products"])
-                self.page("product", f"/{lang}/p/{good['slug']}", *self.every_page())
+                self.page("product", f"/{lang}/p/{good['slug']}")
             if not self.reads(3, 9):
                 return
-            self.page("shop", f"/{lang}/s/{good['shop']}", *self.every_page())
+            self.page("shop", f"/{lang}/s/{good['shop']}")
             if not self.reads(3, 9):
                 return
 
     def _types(self, words: str) -> None:
         """What a search box asks for while somebody types: after every few letters."""
         for end in range(2, len(words), 3):
-            self.ask("GET", f"/api/v1/search/suggestions?q={quote(words[:end])}&lang={self.language}", **JSON)  # fmt: skip
+            if not self.reads(0.4, 1.2):
+                return
+            began = time.monotonic()
+            status, _ = self.ask("GET", f"/api/v1/search/suggest?q={quote(words[:end])}&lang={self.language}", **JSON)  # fmt: skip
+            with self.crowd.seen.lock:
+                self.crowd.seen.pages.append(
+                    Page(
+                        self.number,
+                        "press: letters",
+                        began - self.crowd.began,
+                        time.monotonic() - began,
+                        1,
+                        {str(status): 1},
+                    )
+                )
 
     # -- somebody who orders ----------------------------------------------------------------------
 
@@ -215,16 +226,16 @@ class Person:
         scarce = self.chance.random() < 0.35
         goods = seed["products"][: seed["scarce"]] if scarce else seed["products"][seed["scarce"] :]
         good = self.chance.choice([one for one in goods if one["price"] < 9_000_000])
-        self.page("product", f"/{lang}/p/{good['slug']}", *self.every_page())
+        self.page("product", f"/{lang}/p/{good['slug']}")
         if not self.reads(3, 8):
             return
         pieces = 1 if scarce else self.chance.randint(1, 2)
         if not self._says_yes("cart", "PUT", f"/api/v1/cart/items/{good['offer']}", {"quantity": pieces}):  # fmt: skip
             return
-        self.page("cart", f"/{lang}/cart", *self.every_page())
+        self.page("cart", f"/{lang}/cart", f"/api/v1/cart?lang={lang}")
         if not self.reads(3, 8):
             return
-        self.page("checkout", f"/{lang}/checkout", *self.every_page())
+        self.page("checkout", f"/{lang}/checkout")
         choices = {
             "address_id": address,
             "deliveries": [{"store_slug": good["shop"], "method": "seller_rider"}],
@@ -254,7 +265,7 @@ class Person:
         if placed is None:
             self.ask("DELETE", "/api/v1/cart", {})
         else:
-            self.page("order", f"/{lang}/orders/{placed['id']}", *self.every_page())
+            self.page("order", f"/{lang}/orders/{placed['id']}")
 
     def _says_yes(self, kind: str, method: str, path: str, body: Any) -> Any:
         """A press, timed like a page. None: MarkX said no, in words of its own."""

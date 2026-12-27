@@ -25,6 +25,7 @@ seconds later. The database refuses an approval without one
 from __future__ import annotations
 
 import uuid
+from functools import cache
 from typing import Any
 
 from sqlalchemy import ColumnElement, and_, exists, func, or_, select
@@ -57,6 +58,12 @@ def has_ready_photo(product_id: Any = Product.id) -> ColumnElement[bool]:
     )
 
 
+# The conditions below are the same for everybody and never change, and to build one takes longer
+# than to ask the database with it. So each is built once (D-170). They have tables of their own
+# under other names, so one may stand in any question, also twice.
+
+
+@cache
 def listing_may_show() -> ColumnElement[bool]:
     """A shop's own listing may show while its shop trades and staff have not
     taken it down; every other product always may. A condition on `Product`."""
@@ -73,6 +80,7 @@ def listing_may_show() -> ColumnElement[bool]:
     return or_(Product.owner_seller_id.is_(None), and_(trades, ~taken_down))
 
 
+@cache
 def off_sale_for_old_prices() -> ColumnElement[bool]:
     """Nobody can order it now, because its shops did not confirm their prices (D-029,
     D-139). A link that is sent shows no photo of it and no list for search engines names
@@ -90,6 +98,7 @@ def off_sale_for_old_prices() -> ColumnElement[bool]:
     return and_(offered(OfferStatus.STALE), ~offered(OfferStatus.ACTIVE))
 
 
+@cache
 def shown_to_buyers() -> ColumnElement[bool]:
     """The SQL condition for "a buyer may see this product" (on `Product`)."""
     return and_(
@@ -99,6 +108,7 @@ def shown_to_buyers() -> ColumnElement[bool]:
     )
 
 
+@cache
 def on_a_card() -> ColumnElement[bool]:
     """A link to it that somebody sends shows its photo, and the list of public pages
     names it (D-141, D-144). A condition on `Product`."""
