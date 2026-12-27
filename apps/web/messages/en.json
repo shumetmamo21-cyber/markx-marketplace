@@ -3763,10 +3763,11 @@
     "copy": "Copy the link",
     "copied": "Link copied.",
     "yours": "Whoever has the link can see the order and cancel it: give it to nobody.",
-    "first": "The link in the first email stops working at once. This page, a link that you copied or shared, and the one in your Telegram go on working. If the goods are packed already, the order gets a new code.",
+    "first": "The link in the first email stops working at once. This page, a link that you copied or shared from it, and the one in your Telegram go on working. If the goods are packed already, the order gets a new code.",
     "emailToBoth": "The link of this order goes to {address}, and its news too where Telegram does not take them. Look in the spam folder too.",
-    "corrected": "Corrected. The link in the first email does not work any more. This page, a link that you copied or shared, and the one in your Telegram go on working.",
-    "newCode": "Your order has a new code for the door. It stands on this page; the old one is not good any more."
+    "corrected": "Corrected. The link in the first email does not work any more. This page, a link that you copied or shared from it, and the one in your Telegram go on working.",
+    "newCode": "Your order has a new code for the door. It stands on the page of the order; the old one is not good any more.",
+    "telegramByEmail": "This order is also kept in a Telegram that somebody opened from the email. If you correct the address, it ends there too. Was that you? Press “In my Telegram” here, and it stays."
   },
   "lostOrder": {
     "title": "I lost my order",
@@ -3789,7 +3790,7 @@
     "ended": "Done. MarkX writes nothing more about this order to your address. The link of the order still works.",
     "undo": "Write to me again",
     "again": "MarkX writes to you again about this order.",
-    "notMine": "Done, and sorry. Somebody typed your address, perhaps by mistake. The link in this email does not work any more. MarkX sends you nothing more about this order, and for a while nothing about others either, whoever types your address.",
+    "notMine": "Done, and sorry. Somebody typed your address, perhaps by mistake. The link of that order does not work any more. MarkX sends you nothing more about this order, and for a while nothing about others either, whoever types your address.",
     "none": "This page is opened from an email about an order.",
     "stopAsk": "Shall MarkX write nothing more about this order to your address?",
     "stop": "No more emails",

@@ -741,7 +741,10 @@ def track_order(
     is (C-07, D-108); never on a signed-in buyer's."""
     order = service.open_tracking_link(db, order_id, expires=expires, signature=signature)
     response.headers["Cache-Control"] = "no-store"
-    return OrderOut.model_validate(selectors.tracking_view(db, order, lang))
+    page = OrderOut.model_validate(selectors.tracking_view(db, order, lang))
+    # What was read may be newer than the look at the link, and then hold the new code (D-174).
+    service.refuse_an_ended_link(db, order_id, signature)
+    return page
 
 
 def _guests_order(db: Session, order_id: uuid.UUID, expires: int, signature: str) -> Order:

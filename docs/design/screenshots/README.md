@@ -47,4 +47,4 @@ The names say what a picture shows:
 - [MarkX's bill by email](whole-month.md): 4 emails
 - [Open, closed, away](open-closed-away.md): 15 pages, 3 emails, and what the bot says
 - [Ask the shop before buying](ask-the-shop.md): 7 pages, 3 emails, and what the bot says
-- [A wrong address on an order without an account](wrong-address.md): 4 pages
+- [A wrong address on an order without an account](wrong-address.md): 4 pages, and what the bot says

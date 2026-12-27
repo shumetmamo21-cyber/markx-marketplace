@@ -2271,6 +2271,7 @@ def cancel_by_guest(
     )
     if seller_order is None:
         raise NotFound("order_not_found", "That order was not found.")
+    refuse_an_ended_link(db, order_id, signature)  # it may have ended while this call waited
     if seller_order.status not in GUEST_MAY_CANCEL_FROM:
         raise refused
     _refuse_if_paid(seller_order, "order_paid_contact_support")
@@ -3690,12 +3691,27 @@ def _signature_holds(db: Session, order_id: uuid.UUID, expires: int, signature: 
         return constant_time_equal(signature, _tracking_signature(order_id, expires))
     if not constant_time_equal(signature, _mail_signature(order_id, expires, version)):
         return False
-    now_is = db.scalar(
+    return _mail_version_now(db, order_id) == version
+
+
+def _mail_version_now(db: Session, order_id: uuid.UUID) -> int | None:
+    return db.scalar(
         select(KeptOrder.link_version).where(
             KeptOrder.order_id == order_id, KeptOrder.channel == KeptChannel.EMAIL.value
         )
     )
-    return now_is == version
+
+
+def _link_invalid() -> NotFound:
+    return NotFound("tracking_link_invalid", "This link is not valid any more.")
+
+
+def refuse_an_ended_link(db: Session, order_id: uuid.UUID, signature: str) -> None:
+    """Once more, after a wait or right before an answer goes out: whoever ends the links holds
+    every part of the order (D-174), so while one is held here, none can end."""
+    version = mail_version(signature)
+    if version is not None and _mail_version_now(db, order_id) != version:
+        raise _link_invalid()
 
 
 def issue_tracking_link(
@@ -3722,13 +3738,12 @@ def open_tracking_link(
 ) -> Order:
     """The order behind a tracking link, or "not found" for a link that is
     forged, expired, ended (D-174) or for an order that does not exist: one answer for all."""
-    invalid = NotFound("tracking_link_invalid", "This link is not valid any more.")
     moment = int((now or _now()).timestamp())
     if not _signature_holds(db, order_id, expires, signature):
-        raise invalid
+        raise _link_invalid()
     if expires < moment or expires > moment + TRACKING_LINK_SECONDS:
-        raise invalid
+        raise _link_invalid()
     order = db.get(Order, order_id)
     if order is None:
-        raise invalid
+        raise _link_invalid()
     return order

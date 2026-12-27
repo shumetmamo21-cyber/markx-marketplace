@@ -225,21 +225,35 @@ class Acts:
             **({"json": body or {}} if act else {}),
         )  # fmt: skip
 
+    def _address_is_taken(self, order: Order, address: str, language: str) -> bool:
+        """Not while the mail server is away and MarkX knows it: the page says so, and the guest has
+        the link."""
+        try:
+            self.on_the_link(order, "/keep/email", {"email": address, "language": language})
+        except Refused as no:
+            lately = self.world.clock.now() - timedelta(hours=3)
+            letters = [there for when, _, there in self.world.passed if when > lately]
+            if no.code == "email_unavailable_now" and (self.world.mail.away or not all(letters)):
+                return False
+            raise
+        return True
+
     def keeps_by_email(self, order: Order) -> None:
         guest = order.guest
         assert guest is not None
         guest.email = f"guest{guest.phone[-5:]}@people.example"
         self.guard.belongs(guest.email, f"the address of {guest.name}", [guest.name])
-        self.on_the_link(order, "/keep/email", {"email": guest.email, "language": guest.language})
+        if not self._address_is_taken(order, guest.email, guest.language):
+            return
         guest.email_works = True
         self.book.tell([guest], "kept.link", order.parts[0])
         order.kept["email"] = self.world.clock.now()
 
-    def types_a_wrong_address(self, order: Order) -> None:
+    def types_a_wrong_address(self, order: Order) -> bool:
         """Somebody else has this mailbox, and gets the link and the news of the order (D-174)."""
         guest = order.guest
         assert guest is not None
-        order.stranger = stranger = self.guest()
+        stranger = self.guest()
         stranger.language, stranger.email = (
             guest.language,
             f"wrong{guest.phone[-5:]}@people.example",
@@ -247,12 +261,13 @@ class Acts:
         self.guard.belongs(
             stranger.email, f"the address of {stranger.name}", [stranger.name, guest.name]
         )
-        self.on_the_link(
-            order, "/keep/email", {"email": stranger.email, "language": guest.language}
-        )
+        if not self._address_is_taken(order, stranger.email, guest.language):
+            return False
+        order.stranger = stranger
         stranger.email_works = order.astray = True
         self.book.tell([stranger], "kept.link", order.parts[0])
         order.kept["email"] = self.world.clock.now()
+        return True
 
     def opens_the_letter(self, order: Order) -> tuple[Callable[[], Any], Callable[[], Any]] | None:
         """What the wrong mailbox's owner can do with the last letter: open the order, and say "This
@@ -284,8 +299,10 @@ class Acts:
         assert self.code_of(order.parts[0]) != old, "the code is still the old one"
 
     def corrects_address(self, order: Order) -> None:
+        """Also while no email goes out: the first link ends now, and the email comes later."""
         self.book.address_was_wrong(order)
         self.keeps_by_email(order)
+        assert "email" in order.kept, "the address was not corrected"
 
     def keeps_in_telegram(self, order: Order) -> None:
         guest = order.guest

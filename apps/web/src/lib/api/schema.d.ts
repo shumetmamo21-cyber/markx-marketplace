@@ -9531,16 +9531,22 @@ export interface components {
              */
             in_telegram: boolean;
             /**
-             * New Code
-             * @description A link that went to a wrong address has ended, and the code for the door is a new one since.
-             * @default false
+             * New Codes
+             * @description A link that went to a wrong address has ended: so often has a code for the door that this order shows now become a new one. 0: it is the first one.
+             * @default 0
              */
-            new_code: boolean;
+            new_codes: number;
             /**
              * Open
              * @description Something can still happen with the order: it can be kept.
              */
             open: boolean;
+            /**
+             * Telegram By Email
+             * @description News of the order go to a Telegram that came from the link in an email: it ends with that link. The guest can still choose one that stays.
+             * @default false
+             */
+            telegram_by_email: boolean;
             /**
              * Telegram Link
              * @description Opens MarkX's bot, where “Start” keeps the order in that Telegram. Works for an hour. Null where this server has no bot.

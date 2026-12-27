@@ -244,10 +244,15 @@ class KeepOut(ApiModel):
     email_can_change: bool = Field(
         default=False, description="The address may still be corrected: once for each order."
     )
-    new_code: bool = Field(
+    new_codes: int = Field(
+        default=0,
+        description="A link that went to a wrong address has ended: so often has a code for the door "
+        "that this order shows now become a new one. 0: it is the first one.",
+    )
+    telegram_by_email: bool = Field(
         default=False,
-        description="A link that went to a wrong address has ended, and the code for the door is a new "
-        "one since.",
+        description="News of the order go to a Telegram that came from the link in an email: it ends "
+        "with that link. The guest can still choose one that stays.",
     )
 
 

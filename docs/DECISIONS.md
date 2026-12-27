@@ -16312,13 +16312,16 @@ of all five parts, which comes after this one.)
   When the guest corrects the address, or somebody presses "This is not mine", the next version begins, and every link in the emails before
   it opens nothing from that moment on: not the page, and none of what the page can do.
 - **Every other link of the guest goes on:** the page that is open, the link that was copied or shared, and the one in Telegram.
-- A Telegram in which the order was kept from the page behind such a link belongs to it, and ends with it.
+- A Telegram in which the order was kept from the page behind such a link belongs to it, and ends with it. The guest's own page says that
+  there is one, and offers a Telegram that stays. One that was chosen on the guest's own page is changed only from there.
+- **What is under way at that moment is refused too:** a call that waited is asked for its link once more before it does anything.
+- The address can be corrected also while MarkX can send no email: the first link ends then, and the email comes later.
 - "No more emails" ends no link: whoever presses it says that they do not want the emails, not that the order is somebody else's.
 
 ### 2. The code for the door
 
 A part that waits to be handed over gets a new code when a link ends. The page of the order shows it, and says that it is a new one;
-whoever keeps the order in Telegram is told. The shop and the rider need nothing: they type what the buyer tells them. Wrong tries that were
+whoever keeps the order in Telegram is told. A page that stood open shows the new code as soon as it is looked at again. The shop and the rider need nothing: they type what the buyer tells them. Wrong tries that were
 counted stay counted. The audit log says that it happened, and not where the emails went.
 
 ### 3. What the page says
@@ -16338,7 +16341,7 @@ and order again. The page behind "This is not mine" says that the link in the em
 
 | Where | What changed |
 | --- | --- |
-| `tests/api/test_d167_a_guest_keeps_the_order.py` | Two tests that compare the whole answer have its new field `new_code` |
+| `tests/api/test_d167_a_guest_keeps_the_order.py` | Two tests that compare the whole answer have its two new fields |
 
 None checks less than before.
 
@@ -16351,4 +16354,5 @@ left with a link that opens nothing. Pictures: `docs/design/screenshots/wrong-ad
 ### 7. What remains
 
 - **UNKNOWN:** how often an address is typed wrongly.
-- A page that stood open shows the new code after it is loaded again; the page on which the address was corrected shows it at once.
+- **An email that went out before this version is on the server** has a link of the kind that the guest has too, which cannot end alone. Such
+  links end by themselves 60 days after the order.

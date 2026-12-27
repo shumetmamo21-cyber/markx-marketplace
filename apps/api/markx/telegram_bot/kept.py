@@ -73,11 +73,14 @@ def start(
     more, because it did not get the answer: the same answer, and nothing changes."""
     if payload == keeping.SHOW_KEPT:
         return listing(db, telegram_id, language)
-    done = (
-        keeping.kept_already(db, payload, telegram_id)
-        if replay
-        else keeping.keep_in_telegram(db, payload, telegram_id)
-    )
+    try:
+        done = (
+            keeping.kept_already(db, payload, telegram_id)
+            if replay
+            else keeping.keep_in_telegram(db, payload, telegram_id)
+        )
+    except keeping.KeptElsewhere:
+        return _message(telegram_id, say("kept_elsewhere", language), None)
     if done is None:
         return _message(telegram_id, say("kept_too_old", language), None)
     kept, order = done

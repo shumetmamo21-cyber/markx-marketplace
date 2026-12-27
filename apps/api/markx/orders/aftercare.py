@@ -89,7 +89,9 @@ def guests_part(
     ratelimit.hit(f"guest-order:{order.id}", GUEST_ACTS_PER_HOUR, timedelta(hours=1))
     if order.buyer_user_id is not None:
         raise NotFound("order_not_found", "That order was not found.")
-    return order, _part(db, order, seller_order_id)
+    part = _part(db, order, seller_order_id)
+    service.refuse_an_ended_link(db, order_id, signature)  # it may have ended meanwhile (D-174)
+    return order, part
 
 
 def say_whether_received(

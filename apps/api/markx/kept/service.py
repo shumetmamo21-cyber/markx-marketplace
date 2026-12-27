@@ -166,20 +166,20 @@ def _end_the_links(
             tell(db, here, NEW_CODE, part.id, now)
 
 
-def _has_a_new_code(db: Session, order: Order) -> bool:
+def _new_codes(db: Session, order: Order) -> int:
+    """How often a code for the door that can be seen now has become another one."""
     from markx.orders.status import AWAITING_HANDOVER
 
-    return bool(
+    return int(
         db.scalar(
-            select(
-                exists().where(
-                    SellerOrder.order_id == order.id,
-                    SellerOrder.status.in_([one.value for one in AWAITING_HANDOVER]),
-                    Shipment.seller_order_id == SellerOrder.id,
-                    Shipment.code_version > 1,
-                )
+            select(func.coalesce(func.sum(Shipment.code_version - 1), 0))
+            .join(SellerOrder, SellerOrder.id == Shipment.seller_order_id)
+            .where(
+                SellerOrder.order_id == order.id,
+                SellerOrder.status.in_([one.value for one in AWAITING_HANDOVER]),
             )
         )
+        or 0
     )
 
 
@@ -187,12 +187,16 @@ def _has_ended(db: Session, kept: KeptOrder) -> bool:
     """A Telegram that came from a link in an email which has ended since."""
     if kept.by_mail_version is None:
         return False
-    version = db.scalar(
+    return _version_now(db, kept.order_id) != kept.by_mail_version
+
+
+def _version_now(db: Session, order_id: uuid.UUID) -> int | None:
+    """Read anew, whatever this session has seen of the row before."""
+    return db.scalar(
         select(KeptOrder.link_version).where(
-            KeptOrder.order_id == kept.order_id, KeptOrder.channel == KeptChannel.EMAIL.value
+            KeptOrder.order_id == order_id, KeptOrder.channel == KeptChannel.EMAIL.value
         )
     )
-    return version != kept.by_mail_version
 
 
 def _part_is_open() -> exists:  # type: ignore[valid-type]
@@ -225,7 +229,9 @@ class State:
     email_to: str | None
     email_can_change: bool
     # The link in an email has ended, and the code for the door is another one since (D-174).
-    new_code: bool = False
+    new_codes: int = 0
+    # On the guest's own page: a Telegram that came from a link in an email, and ends with it.
+    telegram_by_email: bool = False
 
 
 def of(db: Session, order: Order, channel: KeptChannel) -> KeptOrder | None:
@@ -265,12 +271,16 @@ def state(
     here, there = of(db, order, KeptChannel.TELEGRAM), of(db, order, KeptChannel.EMAIL)
     going = is_open(db, order, now)
     by_email = going and email_offered(db)
+    in_telegram = here is not None and _heard(here) and not _has_ended(db, here)
+    # The guest's own page says so, and offers a Telegram that stays (D-174).
+    not_from_here = by_mail is None and here is not None and here.by_mail_version is not None
     return State(
         open=going,
         telegram_link=_bot(telegram_token(order, now, by_mail))
         if going and telegram_offered()
         else None,
-        in_telegram=_heard(here) and here is not None and not _has_ended(db, here),
+        in_telegram=in_telegram and not not_from_here,
+        telegram_by_email=in_telegram and not_from_here,
         email_offered=by_email,
         email_to=masked(there.email)
         if by_email and there is not None and there.email and _heard(there)
@@ -280,7 +290,7 @@ def state(
         and by_mail is None
         and there is not None
         and there.corrected_at is None,
-        new_code=there is not None and there.link_version > 0 and _has_a_new_code(db, order),
+        new_codes=_new_codes(db, order) if there is not None and there.link_version > 0 else 0,
     )
 
 
@@ -322,11 +332,22 @@ def _order_of(db: Session, payload: str, now: datetime) -> tuple[Order, int | No
     if order is None or order.buyer_user_id is not None or now >= link_ends(order):
         return None
     by_mail = int.from_bytes(raw[20:], "big") if len(raw) > 20 else None
-    if by_mail is not None:
-        there = of(db, order, KeptChannel.EMAIL)
-        if there is None or there.link_version != by_mail:
-            return None  # the link that led there has ended
+    if by_mail is not None and _version_now(db, order.id) != by_mail:
+        return None  # the link that led there has ended
     return order, by_mail
+
+
+class KeptElsewhere(Exception):
+    """The order is kept in the guest's own Telegram already, and somebody who came from a link in
+    an email pressed "Start" in another one (D-174)."""
+
+
+def _is_the_guests_own(here: KeptOrder | None, by_mail: int | None) -> bool:
+    """A Telegram in which the order was kept from the guest's own page is moved and changed from
+    there alone, also while it hears nothing."""
+    if by_mail is None or here is None or here.telegram_id is None:
+        return False
+    return here.by_mail_version is None
 
 
 def keep_in_telegram(
@@ -335,19 +356,18 @@ def keep_in_telegram(
     """ "Start" with the page's token: the order is kept in the Telegram account that pressed it.
     None: the token is not one, or too old. It looks up no MarkX account."""
     now = now or _now()
-    found = _order_of(db, payload, now)
-    if found is None:
+    if (found := _order_of(db, payload, now)) is None:
         return None
     order, by_mail = found
-    here = of(db, order, KeptChannel.TELEGRAM)
-    if (
-        by_mail is not None
-        and here is not None
-        and _heard(here)
-        and here.by_mail_version is None
-        and here.telegram_id != telegram_id
-    ):
-        return None  # the guest's own Telegram is not taken away by whoever got the email
+    _, rows = _hold(db, order.id)
+    if _order_of(db, payload, now) is None:
+        return None  # the link that led there ended while this call waited
+    here = rows.get(KeptChannel.TELEGRAM)
+    if _is_the_guests_own(here, by_mail):
+        assert here is not None
+        if here.telegram_id != telegram_id:
+            raise KeptElsewhere
+        by_mail = None  # it is theirs, and stays so
     kept = _keep(
         db, order, KeptChannel.TELEGRAM, order.language, now,
         telegram_id=telegram_id, by_mail_version=by_mail,
@@ -357,10 +377,15 @@ def keep_in_telegram(
 
 def kept_already(db: Session, payload: str, telegram_id: int) -> tuple[KeptOrder, Order] | None:
     found = _order_of(db, payload, _now())
-    kept = of(db, found[0], KeptChannel.TELEGRAM) if found is not None else None
-    if found is None or kept is None or kept.telegram_id != telegram_id:
+    if found is None:
         return None
-    return kept, found[0]
+    order, by_mail = found
+    kept = of(db, order, KeptChannel.TELEGRAM)
+    if kept is None or kept.telegram_id != telegram_id:
+        if _is_the_guests_own(kept, by_mail):
+            raise KeptElsewhere
+        return None
+    return kept, order
 
 
 def _keep(
@@ -490,6 +515,8 @@ def keep_by_email(
     address = passwords.parse_email(raw_email)
     parts, rows = _hold(db, order.id)
     there = rows.get(KeptChannel.EMAIL)
+    if by_mail is not None and (there is None or there.link_version != by_mail):
+        raise NotFound("tracking_link_invalid", "This link is not valid any more.")
     if there is not None and there.email == address and _heard(there):
         return  # it goes there already; a second press sends nothing
     another = there is not None and there.email != address
@@ -504,7 +531,9 @@ def keep_by_email(
         )
     _count_browser(order)
     email_links.count_for_a_guest(db, "keep", address, ip)
-    email_links.refuse_while_none_goes_out(db, EmailPurpose.ORDER, now)
+    if not another:
+        email_links.refuse_while_none_goes_out(db, EmailPurpose.ORDER, now)
+    # Else the link that the wrong address got ends now, whenever the next email goes out.
     kept = _keep(
         db, order, KeptChannel.EMAIL, language, now,
         email=address, email_ref=inbox_ref(address),

@@ -772,7 +772,10 @@ def _guest_wrong_address(s: Stage) -> Story:
     order = s.guest_order()
     part = _one(order)
     yield s.later(minutes=(1, 2))
-    s.acts.types_a_wrong_address(order)
+    if not s.acts.types_a_wrong_address(order):
+        yield from _at_the_door(s, part)
+        yield from _ends_well(s, part)
+        return
     yield from _packed(s, part)
     yield s.later(minutes=(12, 30))
     old = s.acts.code_of(part)

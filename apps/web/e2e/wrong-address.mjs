@@ -8,7 +8,8 @@
 //    the code for the door.
 // 2. The guest corrects the address on the page that is open. That page says what is true then and shows a
 //    new code; the first link opens nothing any more, and the one that was copied goes on.
-// 3. Another order: "This is not mine" ends the link too, and the guest's page has a new code.
+// 3. Another order: "This is not mine" ends the link too, and the guest's page, which stood open, has a new
+//    code as soon as it is looked at again.
 //
 // English and Amharic, axe, 320 pixels, letters twice as large. Names and addresses are made up.
 import { randomBytes, randomInt } from 'node:crypto';
@@ -19,7 +20,18 @@ import { playMailServer } from './mail.mjs';
 import { accessible, BASE, caller, expect, findOffers, fits, letters, main, nothingElseWentWrong, PHONE, SHOPS, signIn, watch } from './phone.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
+const API = process.env.MARKX_API_ORIGIN || 'http://127.0.0.1:8000';
+const SECRET = process.env.MARKX_TELEGRAM_WEBHOOK_SECRET;
+expect(SECRET, 'set MARKX_TELEGRAM_WEBHOOK_SECRET to the test-only value the API was started with');
 const shots = process.argv[2];
+let updateId = randomInt(1_000_000_000);
+/** Somebody in Telegram presses "Start" with this. */
+async function starts(telegram, payload, lang) {
+  const from = { id: telegram, is_bot: false, first_name: 'Journey', language_code: lang };
+  const answer = await fetch(`${API}/api/v1/telegram/webhook`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Telegram-Bot-Api-Secret-Token': SECRET }, body: JSON.stringify({ update_id: ++updateId, message: { message_id: 1, date: Math.floor(Date.now() / 1000), from, chat: { id: telegram, type: 'private' }, text: `/start ${payload}` } }) });
+  expect(answer.status === 200, `the webhook answered ${answer.status}`);
+  return (await answer.json()).text;
+}
 const LANGS = ['am', 'en'];
 const words = Object.fromEntries(LANGS.map((lang) => [lang, JSON.parse(readFileSync(new URL(`../messages/${lang}.json`, import.meta.url), 'utf8'))]));
 const button = (part, name) => part.getByRole('button', { name, exact: true });
@@ -111,8 +123,21 @@ try {
     expect(/^\d{6}$/.test(seen), 'the first link shows no code, so there is nothing to protect');
     expect(await button(region(stranger), k.correct).count() === 0, 'whoever got the email can send the order elsewhere');
 
-    // 2. The guest corrects it, on the page that is open.
+    // They keep it in a Telegram too, from there. The guest reads of it, and that it would end.
+    const toTheBot = async (page) => new URL(await region(page).getByRole('link', { name: k.telegram }).getAttribute('href')).searchParams.get('start');
+    const theirs = randomInt(810_000_000, 819_000_000), start = await toTheBot(stranger);
+    expect((await starts(theirs, start, lang)).includes('MX-'), 'the bot does not keep it');
+
+    // 2. The guest corrects it, on the page that is open. The same address once more changes nothing.
     await guest.goto(own, { waitUntil: 'networkidle' });
+    await button(region(guest), k.correct).tap();
+    await region(guest).locator('input[name=email]').fill(`wrong.${run}@example.com`);
+    await button(region(guest), k.send).tap();
+    await region(guest).locator('form').waitFor({ state: 'detached' });
+    await region(guest).getByText(k.telegramByEmail).waitFor();
+    expect(await region(guest).getByText(k.corrected).count() === 0, 'the page says "Corrected" where nothing was');
+    await stranger.reload({ waitUntil: 'networkidle' });
+    expect(await codeOn(stranger) === seen, 'the link ended with the same address');
     await button(region(guest), k.correct).tap();
     await region(guest).getByText(k.first).waitFor();
     await checked(guest, `correcting the address (${lang})`);
@@ -121,6 +146,8 @@ try {
     await button(region(guest), k.send).tap();
     await region(guest).getByText(k.corrected).waitFor();
     await region(guest).getByText(k.newCode).waitFor();
+    expect(await region(guest).getByText(k.telegramByEmail).count() === 0, 'the Telegram from the email did not end');
+    expect(!(await starts(theirs, start, lang)).includes('MX-'), 'the bot keeps it with a link that has ended');
     await guest.waitForFunction((old) => !document.querySelector('main').innerText.includes(old), seen);
     const now = await codeOn(guest);
     expect(/^\d{6}$/.test(now) && now !== seen, `the page shows the code ${now}`);
@@ -143,6 +170,12 @@ try {
     const another = await orderOf(lang);
     await stranger.goto(another.first, { waitUntil: 'networkidle' });
     const old = await codeOn(stranger);
+    await another.guest.goto(another.own, { waitUntil: 'networkidle' });
+    expect(await codeOn(another.guest) === old, 'the two pages show two codes');
+    // This guest keeps it in a Telegram of their own, which nobody takes away from the email's page.
+    expect((await starts(randomInt(820_000_000, 829_000_000), await toTheBot(another.guest), lang)).includes('MX-'), 'the bot does not keep it');
+    const refused = await starts(theirs, await toTheBot(stranger), lang);
+    expect(!refused.includes('MX-') && refused.includes(lang === 'en' ? 'another Telegram' : 'በሌላ ቴሌግራም'), `the bot: ${refused}`);
     await stranger.goto('about:blank');
     await stranger.goto(another.notMine);
     await button(main(stranger), words[lang].orderEmails.notMineButton).tap();
@@ -151,7 +184,10 @@ try {
     await shot(stranger, 'not-mine', lang);
     await stranger.goto(another.first, { waitUntil: 'networkidle' });
     expect(await codeOn(stranger) === '', 'after "This is not mine" the link still opens the order');
-    await another.guest.goto(another.own, { waitUntil: 'networkidle' });
+    // The guest's page stood open, and is looked at again: it shows the new code, not only that there is one.
+    await another.guest.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await region(another.guest).getByText(k.newCode).waitFor();
+    await another.guest.waitForFunction((was) => !document.querySelector('main').innerText.includes(was), old);
     const fresh = await codeOn(another.guest);
     expect(/^\d{6}$/.test(fresh) && fresh !== old, 'after "This is not mine" the code is the old one');
     await region(another.guest).getByText(k.newCode).waitFor();

@@ -2039,6 +2039,7 @@
   "keep.share": ["/track/[id]"],
   "keep.shareText": ["/track/[id]"],
   "keep.telegram": ["/track/[id]"],
+  "keep.telegramByEmail": ["/track/[id]"],
   "keep.telegramHow": ["/track/[id]"],
   "keep.title": ["/track/[id]"],
   "keep.yours": ["/track/[id]"],

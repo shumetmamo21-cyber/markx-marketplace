@@ -7283,15 +7283,21 @@
             "title": "In Telegram",
             "type": "boolean"
           },
-          "new_code": {
-            "default": false,
-            "description": "A link that went to a wrong address has ended, and the code for the door is a new one since.",
-            "title": "New Code",
-            "type": "boolean"
+          "new_codes": {
+            "default": 0,
+            "description": "A link that went to a wrong address has ended: so often has a code for the door that this order shows now become a new one. 0: it is the first one.",
+            "title": "New Codes",
+            "type": "integer"
           },
           "open": {
             "description": "Something can still happen with the order: it can be kept.",
             "title": "Open",
+            "type": "boolean"
+          },
+          "telegram_by_email": {
+            "default": false,
+            "description": "News of the order go to a Telegram that came from the link in an email: it ends with that link. The guest can still choose one that stays.",
+            "title": "Telegram By Email",
             "type": "boolean"
           },
           "telegram_link": {
