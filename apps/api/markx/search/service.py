@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import Iterable, Sequence
+from datetime import UTC, datetime
 from itertools import batched
 from typing import Any
 
@@ -164,7 +165,11 @@ def rebuild_document(
     ).all()
     # Made to order (D-114) can always be ordered: the shop makes it. So can
     # a digital item (D-115): nothing is on a shelf.
-    in_stock = [(o, s) for o, inv, s in live if o.unstocked or inv.on_hand - inv.reserved > 0]
+    there = [(o, s) for o, inv, s in live if o.unstocked or inv.on_hand - inv.reserved > 0]
+    # Goods of a shop that is away can be seen, with their price, and stand behind (D-171).
+    now = datetime.now(UTC)
+    ordered = [(o, s) for o, s in there if s.orders_from is None or s.orders_from <= now]
+    in_stock = ordered or there
 
     facets: dict[str, set[str]] = {"condition": {o.condition for o, _ in in_stock}}
     for code, value in product.specs.items():
@@ -194,7 +199,7 @@ def rebuild_document(
         "min_price_santim": min((o.price_santim for o, _ in in_stock), default=None),
         "offer_count": len(live),
         "seller_count": len({s.id for _, _, s in live}),
-        "in_stock": bool(in_stock),
+        "in_stock": bool(ordered),
         "best_seller_level": max((s.verification_level for _, _, s in live), default=0),
         "freshest_price_at": max((o.price_confirmed_at for o, _, _ in live), default=None),
         "popularity": int(popularity or 0),
@@ -409,7 +414,7 @@ _OFFER_COLUMNS = (
 )  # fmt: skip
 _PRODUCT_COLUMNS = ("status", "category_id", "brand_id", "model", "specs", "merged_into_id")
 _VARIANT_COLUMNS = ("is_active", "attribute_values", "model_code", "product_id")
-_SELLER_COLUMNS = ("status", "verification_level", "bill_paused_at")
+_SELLER_COLUMNS = ("status", "verification_level", "bill_paused_at", "orders_from")
 # A picture becoming ready or removed can show or hide its product (D-113).
 _IMAGE_COLUMNS = ("status", "kind", "product_id", "public_copies_removed_at")
 

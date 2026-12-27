@@ -41,7 +41,9 @@ from markx.offers.models import (
     OfferStatus,
 )
 from markx.reviews.selectors import card_ratings
+from markx.sellers import opening
 from markx.sellers.models import Seller, SellerStatus, Store
+from markx.sellers.opening import Opening
 from markx.trust.models import Report, ReportStatus, ReportTarget
 
 # Buyers see whether an offer is in stock, not a competitor-readable count.
@@ -258,7 +260,9 @@ def _live_offers() -> Any:
     )
 
 
-def _public_row(offer: Offer, inventory: Inventory, seller: Seller, store: Store) -> dict[str, Any]:
+def _public_row(
+    offer: Offer, inventory: Inventory, seller: Seller, store: Store, hours: Opening | None
+) -> dict[str, Any]:
     available = max(inventory.on_hand - inventory.reserved, 0)
     # Made to order (D-114): nothing is on the shelf, and it can always be
     # ordered; the shop makes it in `made_to_order_days` days. A digital item
@@ -284,6 +288,9 @@ def _public_row(offer: Offer, inventory: Inventory, seller: Seller, store: Store
         "delivers_by_partner_courier": offer.delivers_by_partner_courier,
         "offers_shop_collection": offer.offers_shop_collection,
         "price_confirmed_at": offer.price_confirmed_at,
+        # When it answers, and whether it takes orders at all now (D-171).
+        "opening": hours,
+        "takes_orders": hours is None or hours.takes_orders,
     }
 
 
@@ -292,7 +299,8 @@ def product_offers(
 ) -> dict[str, Any]:
     """Every live offer for a product, ranked (blueprint D.7, C-04).
 
-    Order: in stock before out of stock; a recently confirmed price before one
+    Order: what can be ordered now before what is out of stock or whose shop is away (D-171);
+    a recently confirmed price before one
     that has sunk; when the buyer's zone is known, offers that deliver there
     before collection-only ones; then the lowest total cost (price plus the
     cheapest delivery to the zone); then the higher seller level; then the
@@ -335,10 +343,13 @@ def product_offers(
     if variant_id is not None:
         query = query.where(Offer.variant_id == variant_id)
     sink_before = _sink_before(db)
+    rows = db.execute(query).all()
+    openings = opening.openings(db, {seller.id for _, _, seller, _ in rows})
 
     ranked: list[tuple[tuple[Any, ...], dict[str, Any]]] = []
-    for offer, inventory, seller, store in db.execute(query).all():
-        row = _public_row(offer, inventory, seller, store)
+    for offer, inventory, seller, store in rows:
+        row = _public_row(offer, inventory, seller, store, openings[seller.id])
+        can_be_ordered = row["in_stock"] and row["takes_orders"]
         options = [
             rates[method]
             for method, offered in (
@@ -355,6 +366,7 @@ def product_offers(
         sunk = offer.price_confirmed_at < sink_before
         row["price_is_fresh"] = not sunk
         key = (
+            not can_be_ordered,
             not row["in_stock"],
             sunk,
             zone is not None and cheapest is None,
@@ -369,7 +381,9 @@ def product_offers(
     # The best offer of each version, and why: every version is bought by itself.
     versions: set[uuid.UUID] = set()
     for row in offers:
-        row["is_default"] = row["in_stock"] and row["variant_id"] not in versions
+        row["is_default"] = (
+            row["in_stock"] and row["takes_orders"] and row["variant_id"] not in versions
+        )
         row["default_reason"] = None
         if row["is_default"]:
             row["default_reason"] = (
@@ -377,7 +391,9 @@ def product_offers(
                 else "lowest_price"
             )  # fmt: skip
         versions.add(row["variant_id"])
-    in_stock_prices = [row["price_santim"] for row in offers if row["in_stock"]]
+    in_stock_prices = [
+        row["price_santim"] for row in offers if row["in_stock"] and row["takes_orders"]
+    ] or [row["price_santim"] for row in offers if row["in_stock"]]
     return {
         "product_slug": product.slug,
         "zone_code": zone.code if zone else None,
@@ -407,7 +423,7 @@ def next_best_offer(
         # The product was withdrawn, or the buyer's zone closed: nothing to suggest.
         return None
     for offer in ranked["offers"]:
-        if offer["in_stock"] and offer["store_slug"] != excluded:
+        if offer["in_stock"] and offer["takes_orders"] and offer["store_slug"] != excluded:
             return dict(offer, product_slug=ranked["product_slug"])
     return None
 
@@ -437,9 +453,10 @@ def store_price_list(
     thumbs = first_thumbnails(db, sorted(product_ids))
     ratings = card_ratings(db, sorted(product_ids))
     sink_before = _sink_before(db)
+    openings = opening.openings(db, {seller.id for _, _, seller, *_ in rows})
     out = []
     for offer, inventory, seller, store, variant, product in rows:
-        row = _public_row(offer, inventory, seller, store)
+        row = _public_row(offer, inventory, seller, store, openings[seller.id])
         row["product_slug"] = product.slug
         row["product_name"] = names.get(product.id, "")
         row["thumb_url"] = thumbs.get(product.id)

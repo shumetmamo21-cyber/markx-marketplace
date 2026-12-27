@@ -134,6 +134,10 @@ def pytest_configure(config: pytest.Config) -> None:
         "founders_telegram_choice: run with MarkX asking before a Telegram sign-in makes a new "
         "account, as MarkX ships (F-35, the founder's decision of 10 December 2026; D-120)",
     )
+    config.addinivalue_line(
+        "markers",
+        "new_shops_have_hours: a shop that is approved begins with hours, as MarkX ships (D-171)",
+    )
 
 
 @pytest.fixture(autouse=True)
@@ -154,6 +158,20 @@ def _new_account_days_as_the_older_tests_were_written(
         connection.execute(
             text("insert into settings (key, value) values ('risk.new_account_days', '0')")
         )
+
+
+@pytest.fixture(autouse=True)
+def _shops_without_hours_as_the_older_tests_were_written(
+    request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """D-171: a shop that is approved begins with hours, and is closed on Sunday. The tests
+    written before it order at any hour of any day, to test other rules. Their shops are like
+    those that were selling before D-171: they have said no hours, and the rules of before hold
+    for them. Every test of the hours runs with those that a new shop begins with (the
+    `new_shops_have_hours` marker)."""
+    if request.node.get_closest_marker("new_shops_have_hours"):
+        return
+    monkeypatch.setattr("markx.sellers.opening.begin", lambda *_: None)
 
 
 @pytest.fixture(autouse=True)

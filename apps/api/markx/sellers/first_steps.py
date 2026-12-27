@@ -81,7 +81,8 @@ def left(db: Session, seller: Seller, store: Store) -> list[Step]:
             "shop",
             store.logo_key is not None
             and bool(seller.shop_address.strip())
-            and bool(store.working_hours.strip()),
+            # Said by the shop itself; those it began with are not its own yet (D-171).
+            and store.hours_said_at is not None,
         ),
     ]
     if linking_available():

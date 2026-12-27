@@ -52,8 +52,12 @@ class CardFactsOut(ApiModel):
     shop offers names none; one nobody has rated has no average."""
 
     product_id: uuid.UUID
-    # Null when nobody can order it now.
+    # Null when it is sold out everywhere.
     price_santim: int | None
+    # False while the shop whose price it is takes no orders, because it is away; and from when it
+    # does again, if somebody knows (D-171).
+    takes_orders: bool = True
+    orders_from: datetime | None = None
     # It costs more in another version or shop, and less in none: the price is
     # a "from".
     prices_differ: bool

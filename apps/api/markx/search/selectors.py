@@ -45,12 +45,14 @@ from markx.catalog.models import (
 from markx.core import settings_store
 from markx.core.errors import NotFound, ValidationFailed
 from markx.core.ethiopic import detect_script, normalize_text, other_language
+from markx.core.hours import NOBODY_KNOWS
 from markx.delivery.models import DeliveryMode, DeliveryRate, DeliveryZone
 from markx.images.selectors import first_thumbnails
 from markx.offers.models import Inventory, Offer, OfferStatus
 from markx.reviews.selectors import card_ratings
 from markx.search import matching
 from markx.search.models import SearchDocument, SearchQuery
+from markx.sellers import opening
 from markx.sellers.models import Seller, SellerStatus, Store
 from markx.trust.models import RatingSummary
 
@@ -144,7 +146,12 @@ def _offered(db: Session, *columns: Any) -> Select[Any]:
 
 
 def _can_be_ordered() -> Any:
-    """In stock, or needing none: made to order (D-114) or digital (D-115)."""
+    """In stock, or needing none: made to order (D-114) or digital (D-115); and its shop takes
+    orders now (D-171)."""
+    return and_(_is_there(), opening.takes_orders())
+
+
+def _is_there() -> Any:
     return or_(
         Inventory.on_hand - Inventory.reserved > 0,
         Offer.made_to_order_days.is_not(None),
@@ -373,11 +380,14 @@ def card_facts(
     of_these = ProductVariant.product_id.in_(product_ids)
     one_each = distinct_on(ProductVariant.product_id)
     price = case((_can_be_ordered(), Offer.price_santim))
-    # What a card says of its one offer.
+    # What a card says of its one offer. Of a shop that is away also its price, and when it takes
+    # orders again (D-171).
     offer_facts = (
         ProductVariant.product_id,
         Offer.variant_id,
-        price.label("price"),
+        case((_is_there(), Offer.price_santim)).label("price"),
+        opening.takes_orders().label("takes_orders"),
+        Seller.orders_from,
         (Offer.price_confirmed_at >= _sink_before(db)).label("fresh"),
         Offer.digital_delivery.is_not(None).label("digital"),
         Store.slug,
@@ -463,6 +473,10 @@ def card_facts(
                     and sold.lowest == offer.price < sold.highest
                 ),
                 "price_is_fresh": bool(offer and offer.price is not None and offer.fresh),
+                "takes_orders": bool(offer is None or offer.price is None or offer.takes_orders),
+                "orders_from": offer.orders_from
+                if offer and not offer.takes_orders and offer.orders_from < NOBODY_KNOWS
+                else None,
                 "store_slug": offer.slug if offer else None,
                 "store_name": offer.name if offer else None,
                 "store_level": offer.level if offer else 0,

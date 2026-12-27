@@ -59,7 +59,7 @@ from markx.ops import staff_events
 from markx.ops.models import StaffEventKind
 from markx.orders.models import SellerOrder, SellerOrderStatus
 from markx.rules import service as rules
-from markx.sellers import names
+from markx.sellers import names, opening
 from markx.sellers.logos import LOGO_MAX_BYTES, LOGO_SIDE, kept_logo_file, logo_file
 from markx.sellers.models import (
     DocumentType,
@@ -1020,6 +1020,7 @@ def approve_application(
         days=settings_store.get_int(db, "sellers.recheck_after_days")
     )
     db.flush()
+    opening.begin(db, seller)
     # D-117 (F-34): approved during the founding period, the shop's sales
     # completed in its first free months cost nothing.
     free = founding.start_free_months(db, seller, now, by_user_id=actor.user_id)

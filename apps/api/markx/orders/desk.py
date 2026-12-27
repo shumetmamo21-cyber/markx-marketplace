@@ -32,6 +32,7 @@ from markx.orders.deadlines import ADDIS_ABABA
 from markx.orders.models import Order, OrderItem, SellerOrder, SellerOrderStatus
 from markx.orders.received import waiting_for_staff
 from markx.orders.stalled import entered_current_status, stalled_on_the_road
+from markx.sellers import opening
 from markx.sellers.models import Seller, SellerStatus, Store
 
 Show = Literal["needs", "on_the_way", "all"]
@@ -48,8 +49,13 @@ def _conditions(db: Session, now: datetime) -> dict[str, ColumnElement[bool]]:
 
     S = SellerOrderStatus
     nearly = now + timedelta(minutes=setting("orders.response_reminder_minutes"))
-    unsent = now - timedelta(hours=setting("orders.not_sent_after_hours"))
-    unpaid = now - timedelta(hours=setting("orders.not_paid_after_hours"))
+    # Without the days on which the shop was closed (D-171).
+    unsent = opening.hours_ago(
+        db, now, setting("orders.not_sent_after_hours"), SellerOrder.seller_id
+    )
+    unpaid = opening.hours_ago(
+        db, now, setting("orders.not_paid_after_hours"), SellerOrder.seller_id
+    )
     today = now.astimezone(ADDIS_ABABA).date()
     collected = Shipment.mode == DeliveryMode.SHOP_COLLECTION
     return {

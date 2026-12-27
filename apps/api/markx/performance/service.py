@@ -43,6 +43,7 @@ from markx.orders.models import (
 )
 from markx.performance.models import SellerWeeklyReport
 from markx.reviews.selectors import summary as rating_summary
+from markx.sellers import opening
 from markx.sellers.models import Seller, SellerMember, SellerStatus
 from markx.trust.models import CaseStatus, DisputeCase, DisputeMessage, Review, ReviewStatus
 
@@ -63,7 +64,12 @@ def figures(db: Session, seller_id: uuid.UUID, start: datetime, end: datetime) -
     """The store's numbers for [start, end)."""
     placed = list(
         db.execute(
-            select(SellerOrder.status, SellerOrder.created_at, SellerOrder.confirmed_at).where(
+            select(
+                SellerOrder.status,
+                SellerOrder.created_at,
+                SellerOrder.confirmed_at,
+                SellerOrder.answer_minutes,
+            ).where(
                 SellerOrder.seller_id == seller_id,
                 SellerOrder.created_at >= start,
                 SellerOrder.created_at < end,
@@ -87,8 +93,13 @@ def figures(db: Session, seller_id: uuid.UUID, start: datetime, end: datetime) -
             .group_by(OrderStatusEvent.actor_type)
         ).all()
     )
-    answered = [(c - p).total_seconds() / 60 for _, p, c in placed if c is not None]
-    outcome = {s: sum(1 for status, _, _ in placed if status == s) for s in SellerOrderStatus}
+    # Only the time in which the shop was open (D-171); the clock for one of before.
+    answered = [
+        (c - p).total_seconds() / 60 if open_time is None else open_time
+        for _, p, c, open_time in placed
+        if c is not None
+    ]
+    outcome = {s: sum(1 for status, *_ in placed if status == s) for s in SellerOrderStatus}
     moves = dict(
         db.execute(
             select(OrderStatusEvent.to_status, func.count())
@@ -192,6 +203,8 @@ def summary(db: Session, seller: Seller, role: str, now: datetime) -> dict[str, 
     out: dict[str, Any] = {
         "month": month,
         "orders_paused_since": seller.bill_paused_at,
+        "opening": opening.openings(db, [seller.id], now)[seller.id],
+        "away_by": seller.away_by,
         "orders": None,
         "sales": None,
         "fees": None,

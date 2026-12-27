@@ -107,6 +107,40 @@ _SPECS: tuple[SettingSpec, ...] = (
         10_000,
         65_000_000,
     ),
+    # Hours and absence (D-171).
+    SettingSpec(
+        "sellers.new_shop_open_on_sunday",
+        False,
+        "bool",
+        "PROVISIONAL (P-171-1): whether a new shop begins with Sunday as an open day. Off: it begins "
+        "with Monday to Saturday in the hours below, and changes them itself.",
+    ),
+    SettingSpec(
+        "orders.longest_wait_days",
+        3,
+        "int",
+        "PROVISIONAL (P-171-2): days an order may wait for its shop to open. When the shop stays "
+        "closed for longer, no order is taken, and the page says from when it is possible again.",
+        1,
+        14,
+    ),
+    SettingSpec(
+        "sellers.away_at_most_days",
+        30,
+        "int",
+        "PROVISIONAL (P-171-3): how many days ahead a shop may say that it is away.",
+        1,
+        90,
+    ),
+    SettingSpec(
+        "sellers.away_after_unanswered",
+        3,
+        "int",
+        "PROVISIONAL (P-171-4): after so many orders in a row without an answer MarkX says for the "
+        "shop that it is away, until it comes back with one press. 0 switches this off.",
+        0,
+        20,
+    ),
     # Offers
     SettingSpec(
         "offers.sink_after_days",

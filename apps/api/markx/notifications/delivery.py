@@ -117,6 +117,7 @@ WEEKLY_REPORT = "seller.weekly_report"
 SHOP_NEWS: dict[str, SellerCapability] = {
     WEEKLY_REPORT: SellerCapability.SEE_PERFORMANCE,
     **dict.fromkeys(order_email_texts.BILLS, SellerCapability.SEE_STATEMENTS),
+    **dict.fromkeys(order_email_texts.ABSENCE, SellerCapability.HANDLE_ORDERS),
 }
 
 # Fewer than the outbox's own eight, so a delivery always ends with its own
@@ -389,7 +390,7 @@ def _by_email_instead(side: Session, notification: Notification, user: User) -> 
 
 def _goes_by_email(notification: Notification, user: User) -> bool:
     return (
-        notification.template in order_email_texts.TEMPLATES | order_email_texts.BILLS
+        notification.template in order_email_texts.BY_EMAIL
         and user.email_confirmed_at is not None
         and get_config().email_on
     )
@@ -411,8 +412,9 @@ def _still_true(db: Session, notification: Notification, before: NotificationDel
     """Asked only of what is late: the first tries follow at once, and go out as they are."""
     from markx.notifications.order_email import still_true
 
-    if before.attempts < MAX_DELIVERY_ATTEMPTS or not notification.template.startswith(
-        ("order.", "bill.")
+    if before.attempts < MAX_DELIVERY_ATTEMPTS or not (
+        notification.template.startswith(("order.", "bill."))
+        or notification.template in order_email_texts.ABSENCE
     ):
         return True
     return still_true(db, notification.template, dict(notification.params or {}), _now())

@@ -43,9 +43,15 @@ from markx.core.schemas import Ok
 from markx.core.storage import public_url
 from markx.performance import service as performance
 from markx.rules import service as rules
-from markx.sellers import buyer_payments, first_steps, history, selectors, service
+from markx.sellers import buyer_payments, first_steps, history, opening, selectors, service
 from markx.sellers.logos import logo_file
 from markx.sellers.models import BuyerPaymentAccount, DocumentType, Seller, Store
+from markx.sellers.opening_schemas import (
+    AwayIn,
+    ShopHoursIn,
+    ShopHoursOut,
+    ShopRestDayIn,
+)
 from markx.sellers.schemas import (
     ApplicationIn,
     ApproveIn,
@@ -361,6 +367,51 @@ def _store_out(store: Store) -> StoreOut:
     )  # fmt: skip
 
 
+def _hours_out(db: Db, context: SellerContext) -> ShopHoursOut:
+    return ShopHoursOut.model_validate(opening.of_shop(db, context.seller, datetime.now(UTC)))
+
+
+@router.get("/{seller_id}/hours", response_model=ShopHoursOut)
+def read_hours(context: StoreEditor, db: Db) -> ShopHoursOut:
+    """When the shop is open, whether it is away, and the days of rest to come (D-171)."""
+    return _hours_out(db, context)
+
+
+@router.put("/{seller_id}/hours", response_model=ShopHoursOut)
+def say_hours(body: ShopHoursIn, context: StoreEditor, request: Request, db: Db) -> ShopHoursOut:
+    """The shop's hours for each day of the week. The time to answer an order runs only in them;
+    an order that waits already keeps its time."""
+    week = [day.model_dump() if day is not None else None for day in body.week]
+    opening.say_week(db, context.principal.actor(request), context.seller, week)
+    return _hours_out(db, context)
+
+
+@router.put("/{seller_id}/away", response_model=ShopHoursOut)
+def go_away(body: AwayIn, context: StoreEditor, request: Request, db: Db) -> ShopHoursOut:
+    """ "We are away", until a day. Refused while orders wait for an answer
+    (`orders_wait_for_answer`)."""
+    opening.go_away(db, context.principal.actor(request), context.seller, body.back_on)
+    return _hours_out(db, context)
+
+
+@router.post("/{seller_id}/back", response_model=ShopHoursOut)
+def come_back(context: StoreEditor, request: Request, db: Db) -> ShopHoursOut:
+    """ "We are back": orders are taken again at once."""
+    opening.come_back(db, context.principal.actor(request), context.seller)
+    return _hours_out(db, context)
+
+
+@router.put("/{seller_id}/rest-days/{day}", response_model=ShopHoursOut)
+def open_on_rest_day(
+    day: date, body: ShopRestDayIn, context: StoreEditor, request: Request, db: Db
+) -> ShopHoursOut:
+    """Whether the shop is open on a day of rest for everybody."""
+    opening.say_open_on_rest_day(
+        db, context.principal.actor(request), context.seller, day, is_open=body.is_open
+    )
+    return _hours_out(db, context)
+
+
 @router.get("/{seller_id}/first-steps", response_model=list[FirstStepOut])
 def read_first_steps(context: StoreEditor, db: Db) -> list[FirstStepOut]:
     """What a shop that was just approved still has to do (D-147), each step done or not;
@@ -614,6 +665,9 @@ def _public_store_out(db: Db, seller: Seller, store: Store) -> PublicStoreOut:
         member_since=seller.verified_at or seller.created_at,
         completed_orders=selectors.completed_order_count(db, seller.id),
         figures_days=PUBLIC_FIGURES_DAYS,
+        week_hours=store.week_hours,
+        hours_said=store.hours_said_at is not None,
+        opening=opening.openings(db, [seller.id], now)[seller.id],
         confirmation_share=record["confirmation_share"],
         median_minutes_to_confirm=record["median_minutes_to_confirm"],
         delivery_success_share=record["delivery_success_share"],

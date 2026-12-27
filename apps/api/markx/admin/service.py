@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import statistics
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime, time, timedelta
 from typing import Any
 
@@ -45,6 +45,7 @@ from markx.orders.deadlines import ADDIS_ABABA
 from markx.orders.models import Cart, CartItem, Order, SellerOrder, SellerOrderStatus
 from markx.payments.models import FeeCharge
 from markx.search.models import SearchQuery
+from markx.sellers import opening
 from markx.sellers.models import Seller, SellerStatus, Store
 from markx.teams import service as team_invitations
 from markx.teams import staff_keys
@@ -460,12 +461,17 @@ def dispatch_board(db: Session, *, now: datetime, limit: int) -> list[dict[str, 
         .limit(limit)
     ).all()
     out = []
+    shops = opening.hours_of(db, {seller_order.seller_id for seller_order, *_ in rows})
     for seller_order, shipment, code, store, zone in rows:
         since = seller_order.ready_at or seller_order.confirmed_at or seller_order.created_at
         due = since + timedelta(hours=shipment.promised_hours) if shipment.promised_hours else None
+        # Without the days on which the shop was closed; its absence is none (D-171).
+        hours = replace(shops[seller_order.seller_id], away_since=None, back_on=None)
+        late = due is not None and since < hours.ago(now, shipment.promised_hours or 0)
         if seller_order.ready_by is not None and seller_order.ready_at is None:
             # Made to order: until the day that its shop has named is over (D-114, D-170).
             due = datetime.combine(seller_order.ready_by + timedelta(days=1), time.min, ADDIS_ABABA)
+            late = due < now
         out.append(
             {
                 "seller_order_id": seller_order.id,
@@ -476,7 +482,7 @@ def dispatch_board(db: Session, *, now: datetime, limit: int) -> list[dict[str, 
                 "status": seller_order.status,
                 "waiting_since": since,
                 "promised_by": due,
-                "late": due is not None and due < now,
+                "late": late,
             }
         )
     return out

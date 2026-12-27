@@ -50,7 +50,7 @@ from markx.notifications.models import (
     NotificationDelivery,
     Outbox,
 )
-from markx.notifications.order_email_texts import BILLS, NEW_ORDER, TEMPLATES, TOPIC
+from markx.notifications.order_email_texts import ABSENCE, BILLS, BY_EMAIL, NEW_ORDER, TOPIC
 from markx.orders import received
 from markx.orders.models import (
     KeptChannel,
@@ -62,6 +62,7 @@ from markx.orders.models import (
     SellerOrderStatus,
 )
 from markx.orders.status import AWAITING_HANDOVER
+from markx.sellers.models import Seller
 
 logger = logging.getLogger("markx.notifications.order_email")
 
@@ -128,6 +129,10 @@ def still_true(db: Session, template: str, params: dict[str, Any], now: datetime
     """Whether the news of this order, or of this bill, still says how it stands."""
     if template in BILLS:
         return _bill_still(db, template, params)
+    if template in ABSENCE:
+        shop = db.get(Seller, _uuid(params.get("seller_id")), populate_existing=True)
+        away = shop is not None and shop.away_by == "markx"
+        return shop is not None and away == (template == "seller.away_unanswered")
     part_id = _uuid(params.get("seller_order_id"))
     statuses = _WHILE.get(template) or _WHILE_IN_TELEGRAM.get(template)
     if part_id is None:
@@ -187,7 +192,7 @@ def _nobody_answered(db: Session, notification: Notification) -> bool:
 def _has_had_enough(db: Session, notification: Notification, now: datetime) -> bool:
     """Whether a person has had their share of 24 hours: a buyer of all their orders, somebody
     of a shop of this one order. A new order, and the reminder of it, have no such end."""
-    if notification.template in _TIME_TO_ANSWER or notification.template in BILLS:
+    if notification.template in _TIME_TO_ANSWER or notification.template in BILLS | ABSENCE:
         return False
     params: dict[str, Any] = notification.params or {}
     to_shop = "seller_id" in params
@@ -222,6 +227,8 @@ def _link(params: dict[str, Any], language: str) -> str:
     if "bill_id" in params:
         shop, bill = uuid.UUID(str(params["seller_id"])), uuid.UUID(str(params["bill_id"]))
         return f"{origin}/seller/{shop}/bills/{bill}"
+    if "seller_id" in params and "seller_order_id" not in params:
+        return f"{origin}/seller/{uuid.UUID(str(params['seller_id']))}/hours"  # away (D-171)
     if "seller_id" in params:
         seller, part = (
             uuid.UUID(str(params["seller_id"])),
@@ -254,7 +261,7 @@ def handle(db: Session, row: Outbox) -> None:
     """The worker's handler for `email.order_news`: one notification, at most one email."""
     notification = db.get(Notification, uuid.UUID(str(row.payload["notification_id"])))
     user = db.get(User, notification.user_id) if notification is not None else None
-    if notification is None or user is None or notification.template not in TEMPLATES | BILLS:
+    if notification is None or user is None or notification.template not in BY_EMAIL:
         return  # the account and its messages were deleted
     before = delivery._current(notification.id, CHANNEL)
     if before is not None and before.status in FINAL_DELIVERY_STATUSES:
