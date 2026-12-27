@@ -19,6 +19,7 @@ from markx.ops import models as ops_models
 from markx.orders import models as orders_models
 from markx.payments import models as payments_models
 from markx.performance import models as performance_models
+from markx.questions import models as questions_models
 from markx.rules import models as rules_models
 from markx.search import models as search_models
 from markx.sellers import models as sellers_models
@@ -42,6 +43,7 @@ __all__ = [
     "orders_models",
     "payments_models",
     "performance_models",
+    "questions_models",
     "rules_models",
     "search_models",
     "sellers_models",

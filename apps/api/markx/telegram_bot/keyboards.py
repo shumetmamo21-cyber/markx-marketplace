@@ -21,7 +21,7 @@ from typing import Any
 from markx.core.codes import is_order_code
 from markx.core.config import get_config
 from markx.core.ethiopian import day_in_words
-from markx.notifications import staff_texts
+from markx.notifications import question_texts, staff_texts
 from markx.telegram_bot.texts import DECLINE_REASONS, lang_of, say
 
 # o: open one order, a: accept, d: decline (choose a reason), dr: decline with
@@ -106,6 +106,10 @@ def back_button(language: str, seller_id: uuid.UUID) -> dict[str, str]:
 
 def hours_link(language: str, seller_id: uuid.UUID) -> dict[str, str]:
     return _link("btn_hours", language, f"seller/{seller_id}/hours")
+
+
+def questions_link(language: str, seller_id: uuid.UUID) -> dict[str, str]:
+    return _link("btn_questions", language, f"seller/{seller_id}/questions")
 
 
 def seller_order_link(
@@ -204,6 +208,13 @@ def for_notification(template: str, params: dict[str, Any], language: str) -> di
                 [_link("btn_offers", language, f"seller/{seller_id}/offers")],
             ]
         )
+    if template == question_texts.ASKED and seller_id is not None:
+        return markup([[questions_link(language, seller_id)]])
+    if template in question_texts.TEMPLATES and _SLUG.fullmatch(
+        str(params.get("product_slug") or "")
+    ):
+        # The product's page, with the question and what other shops ask for it (D-172).
+        return markup([[_link("btn_open", language, f"p/{params['product_slug']}#questions")]])
     if template == "seller.away_unanswered" and seller_id is not None:
         # D-171: back with one press.
         return markup([[back_button(language, seller_id)], [hours_link(language, seller_id)]])

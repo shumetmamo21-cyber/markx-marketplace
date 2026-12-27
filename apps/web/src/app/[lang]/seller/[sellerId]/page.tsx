@@ -15,7 +15,7 @@ import { ApplicationBoxes } from "@/components/seller/ApplicationBoxes";
 import { OwnPaper } from "@/components/seller/OwnPaper";
 import { CloseShopForm } from "@/components/seller/ApplicationForms";
 import { Mark } from "@/components/StatusBadge";
-import { ProblemsLine, QuickActions, SellerSummary } from "@/components/seller/SellerSummary";
+import { ProblemsLine, QuestionsLine, QuickActions, SellerSummary } from "@/components/seller/SellerSummary";
 import { accountHref } from "@/lib/account-parts";
 import { allowed, found, tried } from "@/lib/api/found";
 import { serverApi } from "@/lib/api/server";
@@ -212,6 +212,7 @@ export default async function SellerOverview({ params }: PageProps<"/[lang]/sell
       {applying ? null : (
         <>
           <ProblemsLine orders={summary.data?.orders} base={base} t={t} />
+          <QuestionsLine waiting={summary.data?.questions_waiting} base={base} t={t} />
           {summary.data ? <SellerSummary summary={summary.data} base={base} lang={lang} t={t} /> : <NotLoaded t={t} />}
           <QuickActions can={(capability) => shop.capabilities.includes(capability)} active={active} base={base} t={t} />
         </>

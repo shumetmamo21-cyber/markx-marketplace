@@ -34,6 +34,8 @@ export function adminGroups(lang: string, capabilities: readonly string[], t: Pi
       // What a search did not find, and somebody asked for (D-140).
       [["handle_cases", "curate_catalogue"], "asked-for", a.navAsked, HELP],
       ["moderate_reviews", "reviews", a.navReviews, STAR],
+      // What buyers asked shops, and the answers (D-172).
+      ["moderate_reviews", "questions", a.navQuestions, HELP],
       ["moderate_reviews", "reports", a.navReports, SHIELD],
       ["curate_catalogue", "setup", a.navSetup, PENCIL],
     ]],

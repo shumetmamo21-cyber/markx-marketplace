@@ -42,6 +42,7 @@ from markx.orders.models import (
     SellerOrderStatus,
 )
 from markx.performance.models import SellerWeeklyReport
+from markx.questions import service as questions
 from markx.reviews.selectors import summary as rating_summary
 from markx.sellers import opening
 from markx.sellers.models import Seller, SellerMember, SellerStatus
@@ -205,6 +206,7 @@ def summary(db: Session, seller: Seller, role: str, now: datetime) -> dict[str, 
         "orders_paused_since": seller.bill_paused_at,
         "opening": opening.openings(db, [seller.id], now)[seller.id],
         "away_by": seller.away_by,
+        "questions_waiting": None,
         "orders": None,
         "sales": None,
         "fees": None,
@@ -215,6 +217,7 @@ def summary(db: Session, seller: Seller, role: str, now: datetime) -> dict[str, 
         prices = reminders.where_it_stands(db, seller.id, now)
         out["prices"] = prices.params() if prices.template is not None else None
     if seller_can(role, SellerCapability.HANDLE_ORDERS):
+        out["questions_waiting"] = questions.waiting_count(db, seller.id)
         waiting = dict(
             db.execute(
                 select(SellerOrder.status, func.count())

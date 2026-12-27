@@ -116,6 +116,48 @@ _SPECS: tuple[SettingSpec, ...] = (
         "with Monday to Saturday in the hours below, and changes them itself.",
     ),
     SettingSpec(
+        "questions.per_person_a_day",
+        10,
+        "int",
+        "PROVISIONAL (P-172-1): how many questions one person may ask shops in 24 hours.",
+        1,
+        100,
+    ),
+    SettingSpec(
+        "questions.per_product_a_day",
+        3,
+        "int",
+        "PROVISIONAL (P-172-2): how many of them may be about one product.",
+        1,
+        20,
+    ),
+    SettingSpec(
+        "questions.per_shop_a_day",
+        40,
+        "int",
+        "PROVISIONAL (P-172-3): how many questions one shop gets in 24 hours. Then the page asks "
+        "people to come back tomorrow.",
+        1,
+        1000,
+    ),
+    SettingSpec(
+        "questions.waits_after_hours",
+        24,
+        "int",
+        'PROVISIONAL (P-172-4): after how many hours without an answer a shop stands in "Shops to '
+        'call" and the buyer is told. Days on which the shop is closed do not count.',
+        1,
+        240,
+    ),
+    SettingSpec(
+        "questions.asker_kept_days",
+        90,
+        "int",
+        "PROVISIONAL (P-172-5): how long MarkX knows who asked a question. The words stay.",
+        7,
+        3650,
+    ),
+    SettingSpec(
         "orders.longest_wait_days",
         3,
         "int",

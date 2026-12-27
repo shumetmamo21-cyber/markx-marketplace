@@ -27,6 +27,9 @@ PATIENCE = timedelta(minutes=75)
 SIX_TRIES = timedelta(minutes=30)
 # The shares of a day (`email.daily_order_news`, and what of it is left for new orders alone).
 ORDER_EMAILS, OTHER_ORDER_EMAILS = 120, 72
+# Once so many have gone out, none about a question does (D-172).
+QUESTION_EMAILS = 36
+QUESTION = re.compile(r"Q\d+(?=:)")
 # The news of an order that goes by email where Telegram does not reach somebody (D-166). The rest
 # stands on the page of the order.
 ALSO_BY_EMAIL = frozenset(
@@ -46,7 +49,7 @@ ALSO_BY_EMAIL = frozenset(
     }
 )  # fmt: skip
 COUNTED = ("order.", "dispute.", "kept.", "bill.", "seller.weekly", "seller.prices",
-           "seller.away", "seller.back")  # fmt: skip
+           "seller.away", "seller.back", "question.")  # fmt: skip
 # What the founder hears of each order until the first goal is reached, and what goes on after it.
 STAFF_LINES = {
     "came": ("አዲስ ትዕዛዝ፦", "A new order:"),
@@ -129,7 +132,7 @@ class Told:
                 continue
             code = _code(heard)
             if heard.by == "email" and heard.kind.startswith(
-                ("order.", "dispute.", "kept.", "bill.", "seller.away", "seller.back")
+                ("order.", "dispute.", "kept.", "bill.", "seller.away", "seller.back", "question.")
             ):
                 self.order_emails.append((heard.at, heard.kind == "order.placed_for_seller"))
             fits = [n for n in waiting[person.name, heard.kind, code] if not n.got and n.at <= heard.at]  # fmt: skip
@@ -164,7 +167,9 @@ class Told:
         self.compare.differs.append(f"{day_of(self.compare.now)} news: {what}")
 
     def _language(self, person: Person, heard: Heard) -> None:
-        if heard.kind.startswith(("order.", "dispute.", "staff.", "seller.", "bill.", "kept.")):
+        if heard.kind.startswith(
+            ("order.", "dispute.", "staff.", "seller.", "bill.", "kept.", "question.")
+        ):
             # Some emails are in both languages: the person's own comes first.
             first = heard.text.split("\n")[0].split(" / ")[0]
             amharic = bool(AMHARIC.search(first.split("“")[0].split("«")[0]))
@@ -225,7 +230,7 @@ class Told:
         email = person.email_works and (
             news.kind in ALSO_BY_EMAIL
             or news.kind.startswith(
-                ("kept.", "bill.", "seller.prices", "seller.away", "seller.back")
+                ("kept.", "bill.", "seller.prices", "seller.away", "seller.back", "question.")
             )
         )
         return telegram, email
@@ -263,6 +268,8 @@ class Told:
     def _no_email_left(self, news: News, tried: datetime) -> bool:
         """Whether the 24 hours before one of the moments when it was to go out had their share."""
         limit = ORDER_EMAILS if news.kind == "order.placed_for_seller" else OTHER_ORDER_EMAILS
+        if news.kind.startswith("question."):
+            limit = QUESTION_EMAILS
         went = sorted(when for when, _ in self.order_emails)
         moments = [tried, *(when for when in went if tried <= when <= tried + PATIENCE)]
         return any(
@@ -316,6 +323,9 @@ class Told:
 
 
 def _code(heard: Heard) -> str:
+    if heard.kind.startswith("question."):
+        asked = QUESTION.search(heard.text)
+        return asked.group() if asked else ""
     code = CODE.search(heard.text)
     if code and heard.kind.startswith(("order.", "dispute.", "kept.")):
         return code.group()

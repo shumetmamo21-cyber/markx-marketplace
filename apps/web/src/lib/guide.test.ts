@@ -20,7 +20,7 @@ const RULES: Rules = {
   level_to_be_seen: 2, guests_may_order: true, guests_may_collect: false, guest_order_at_most_santim: 11_300, guest_open_orders: 114, fee_rate_bps: 250, fee_cap_santim: 11_500,
   bill_due_days: 116, bill_pause_after_days: 117, free_months: 118, free_months_last_day: "2027-03-31", telegram_sign_in_minutes: 119, telegram_removal_days: 120,
   telegram_removal_wait_days: 121, emails_are_sent: true, digital_answer_days: 122, digital_look_again_days: 123, made_to_order_days_at_most: 124,
-  document_link_minutes: 125, export_days_at_most: 126, longest_wait_days: 129, away_days_at_most: 130, away_after_unanswered: 131, telegram_proof_minutes: 127, wrong_checks_days: 128,
+  document_link_minutes: 125, export_days_at_most: 126, longest_wait_days: 129, away_days_at_most: 130, away_after_unanswered: 131, questions_a_day: 132, question_asker_days: 133, question_waits_hours: 134, telegram_proof_minutes: 127, wrong_checks_days: 128,
 };
 const LANGS = [["en", en as Messages], ["am", am as Messages]] as const;
 const said = (parts: { lines: string[] }[]) => parts.flatMap((part) => part.lines).join("\n");
@@ -31,7 +31,7 @@ describe("the guide for shops", () => {
   it("has the founder's steps, each with sentences and a picture in both languages", () => {
     for (const [lang, t] of LANGS) {
       const steps = guideSteps(t, lang, RULES);
-      expect(steps.map((step) => step.id)).toEqual(["open", "product", "price", "answer", "pack", "code", "pay", "confirm", "digital", "fee", "never"]);
+      expect(steps.map((step) => step.id)).toEqual(["open", "product", "price", "answer", "questions", "pack", "code", "pay", "confirm", "digital", "fee", "never"]);
       for (const step of steps) {
         expect(step.lines.length, step.id).toBeGreaterThan(1);
         expect(existsSync(new URL(`../../public/guide/${step.id}-${lang}.webp`, import.meta.url)), `${step.id}-${lang}`).toBe(true);
@@ -44,7 +44,7 @@ describe("the guide for shops", () => {
     for (const sentence of [
       "you can add up to 112.",
       "You have 103 minutes to answer. Only your own opening hours count. A new shop begins with Monday to Saturday from 7:00 to 21:00.",
-      "at most 130 days ahead", "After 131 orders in a row without an answer",
+      "waits for longer than 134 hours", "at most 130 days ahead", "After 131 orders in a row without an answer",
       "MarkX reminds you once, 102 minutes before the end.",
       "do not send or hand over within 104 days is cancelled",
       "After 105 wrong codes",
@@ -62,7 +62,7 @@ describe("the guide for shops", () => {
     expect(text).not.toContain("single person");
     const amharic = said(guideSteps(am as Messages, "am", RULES));
     for (const sentence of [
-      "ለመመለስ 103 ደቂቃ አለዎት። የሚቆጠረው የእርስዎ የሥራ ሰዓት ብቻ ነው። አዲስ ሱቅ ከሰኞ እስከ ቅዳሜ ከጥዋት 1:00 እስከ ምሽት 3:00 ይጀምራል", "ቢበዛ ከ130 ቀናት በኋላ", "131 ትዕዛዞች በተከታታይ", "ከማለቁ 102 ደቂቃ በፊት", "በ104 ቀናት ውስጥ ያልላኩት", "ከ105 የተሳሳቱ", "ከደረሰ 101 ሰዓታት በኋላ",
+      "ለመመለስ 103 ደቂቃ አለዎት። የሚቆጠረው የእርስዎ የሥራ ሰዓት ብቻ ነው። አዲስ ሱቅ ከሰኞ እስከ ቅዳሜ ከጥዋት 1:00 እስከ ምሽት 3:00 ይጀምራል", "ቢበዛ ከ130 ቀናት በኋላ", "131 ትዕዛዞች በተከታታይ", "ከ134 ሰዓታት በላይ", "ከማለቁ 102 ደቂቃ በፊት", "በ104 ቀናት ውስጥ ያልላኩት", "ከ105 የተሳሳቱ", "ከደረሰ 101 ሰዓታት በኋላ",
       "ለ111 ቀናት ማንም", "ከ110 ቀናት በኋላ", "ከ13 ቀናት በፊት፣ እንደገናም ከ12 ቀናት በፊት", "በ107 ሰዓታት ውስጥ", "ከዕቃው ዋጋ 2.5% ይወስዳል፣ ለአንድ ትዕዛዝ ከ115 ብር", "በመጀመሪያዎቹ 118 ወራት",
       "ለመክፈል 116 ቀናት አለዎት። ያልተከፈለ ሂሳብ ከዚያ 117 ቀናት በኋላ", "እስከ 112 ማከል",
     ]) expect(amharic).toContain(sentence);
@@ -97,13 +97,14 @@ describe("Help", () => {
   it("answers what people ask, each number from its own rule", () => {
     for (const [lang, t] of LANGS) {
       const ids = helpAnswers(t, lang, RULES).map((answer) => answer.id);
-      expect(ids).toEqual(["order", "guest", "lost-order", "pay", "code", "no-answer", "hours", "cancel", "problem", "received", "digital", "sign-in", "telegram", "lost-telegram", "data", "sell"]);
+      expect(ids).toEqual(["order", "guest", "lost-order", "pay", "code", "no-answer", "hours", "ask", "cancel", "problem", "received", "digital", "sign-in", "telegram", "lost-telegram", "data", "sell"]);
     }
     const text = help();
     for (const sentence of [
       "The shop brings the order to your door and you pay there.",
       "At most ETB 113 for one order, and at most 114 orders open at a time.",
       "A shop has 103 minutes to answer, counted only while it is open.", "No order waits longer than 129 days for a shop to open",
+      "You can ask 132 questions a day. After 133 days MarkX no longer knows who asked.",
       "Whoever cancels 108 orders within 109 hours",
       "within 101 hours of receiving it",
       "on the page of the order, within 106 days.",
@@ -113,7 +114,7 @@ describe("Help", () => {
       "you have to wait 121 days first",
     ]) expect(text).toContain(sentence);
     const amharic = said(helpAnswers(am as Messages, "am", RULES));
-    for (const sentence of ["ቢበዛ 113 ብር", "ቢበዛ 114 ክፍት", "103 ደቂቃ አለው፤ የሚቆጠረው ክፍት ሲሆን ብቻ ነው", "ከ129 ቀናት በላይ አይጠብቅም", "በ109 ሰዓታት ውስጥ 108 ትዕዛዞችን", "በ101 ሰዓታት", "በ106 ቀናት", "በ107 ሰዓታት", "በ119 ደቂቃ", "ለ120 ቀናት", "መጀመሪያ 121 ቀናት"]) expect(amharic).toContain(sentence);
+    for (const sentence of ["ቢበዛ 113 ብር", "ቢበዛ 114 ክፍት", "103 ደቂቃ አለው፤ የሚቆጠረው ክፍት ሲሆን ብቻ ነው", "ከ129 ቀናት በላይ አይጠብቅም", "በቀን 132 ጥያቄዎች", "ከ133 ቀናት በኋላ", "በ109 ሰዓታት ውስጥ 108 ትዕዛዞችን", "በ101 ሰዓታት", "በ106 ቀናት", "በ107 ሰዓታት", "በ119 ደቂቃ", "ለ120 ቀናት", "መጀመሪያ 121 ቀናት"]) expect(amharic).toContain(sentence);
   });
 
   it("leaves out what is not so now", () => {
@@ -156,6 +157,7 @@ describe("both", () => {
 
   // Where each button or menu that a sentence names stands, in the order of the sentence.
   const NAMED: Record<string, string[]> = {
+  "guide.askWhat": ["questions.shopTitle"], "guide.askNot": ["questions.shopTitle"], "help.askText": ["questions.ask", "questions.onlyForMe"],
   "guide.openSteps": ["firstSteps.title"],
   "guide.productPhotos": ["listings.photoMakeFirst", "listings.photoOut"],
   "guide.productNext": ["listings.another"],

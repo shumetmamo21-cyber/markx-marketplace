@@ -26,6 +26,7 @@ class ReportTarget(StrEnum):
     OFFER = "offer"
     STORE = "store"
     REVIEW = "review"
+    QUESTION = "question"
 
 
 class ProblemType(StrEnum):

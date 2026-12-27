@@ -12,6 +12,7 @@ MarkX keeps the data that this text speaks of. The shop from which you order get
 - **Problems, reviews and reports:** what you write and the photos you add. MarkX takes the place and the camera out of every photo.
 - **Payments:** which way you paid, and the reference number you type for a digital product. MarkX never sees your bank account or your telebirr account.
 - **What you searched for,** and what you asked MarkX to find, with the phone number you left for it.
+- **Questions to a shop:** what you asked about a product, and the answer. The words stay on the product's page, without your name, unless you chose “Only I read the answer”.
 - **Signing in and what you do:** when, from which network address, and with which kind of browser. MarkX also writes down important steps, such as a new account, a new password or the download of a digital product, mostly with the network address. It is there to protect your account and to stop misuse.
 - **Messages:** the messages that MarkX sent you, and whether they went out.
 - **The rules you were shown:** which version of the terms and of this notice stood there when you made your account, and when. It is there to prove what was agreed.
@@ -30,6 +31,7 @@ MarkX keeps the data that this text speaks of. The shop from which you order get
 - **The rider of the shop,** when it sends your order with one: a link shows the rider your name, your phone numbers, the place, also on the map, the note for the rider and the photo of your gate, and what is to be paid. It works for this one delivery, for at most 72 hours, and shows nothing about you once the delivery has ended.
 - **You** see the shop's phone number after it accepts, and for a digital product the whole number of the account into which you pay. Everybody can see the shop's name and address.
 - **Everybody** can read your review. Your name does not stand there.
+- **A shop that you ask** about a product sees the question, and neither your name nor your number.
 - **MarkX's staff** see what their work needs. When they help with a delivery, they can see the photo of your gate and the place too. The documents of a shop are open only to the staff who check shops. Whoever opens an order or a document is written down.
 - **Whoever has the link to an order** can follow it. A signed-in buyer's link shows no name, number or place. A guest's link also shows the code for the door, and can cancel the order: keep it to yourself. If you choose Telegram or email, the messages there hold this link.
 
@@ -58,6 +60,7 @@ MarkX does not sell your data, shows no advertising of others, and uses no servi
 - Steps of signing in with Telegram, and records of emails: 30 days.
 - The list of where you are signed in: 90 days after each ends. Records of emails with news of an order, and of sent Telegram messages: 90 days. When a guest keeps an order, that a message was sent stays with the order, without the number or address.
 - The phone number you left when you asked for a product: 90 days after the answer.
+- That it was you who asked a shop a question: 90 days. The question and the answer stay without you.
 - The Telegram number and the email address where a guest keeps an order: 30 days after the order has ended; when it never ends, 30 days after its link stops working.
 - That somebody said "This is not mine" at an address: 30 days, in a form that cannot be read back.
 - What was searched for: 180 days.

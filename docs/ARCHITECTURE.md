@@ -382,6 +382,11 @@ is told). `sellers.orders_from` repeats for lists and the search whether a shop
 takes orders; the worker's `sellers.hours` keeps it true every five minutes, and
 `sellers.send_away` has a shop as away that let several orders in a row pass.
 
+**Questions to a shop** (D-172) are `markx/questions`: one table, asked on a
+product's page, answered in the Seller centre or by a reply in the bot. Messages
+about them go the way of news of orders (`notifications/delivery.py`,
+`order_email.py`), after them in the day's share of emails.
+
 ## File storage
 
 Blueprint F.6; D-020, D-062, D-090. `markx/core/storage.py`. Two stores,

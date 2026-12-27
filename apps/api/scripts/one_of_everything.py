@@ -96,6 +96,12 @@ ROWS: dict[str, dict[str, Any]] = {
     },
     # Kept away by MarkX; one that the shop said has a day (D-171).
     "rest_days": {"day": "2027-01-07", "name_en": "Christmas", "name_am": "ገና"},
+    # Answered, and taken down by staff (D-172).
+    "product_questions": {
+        "body": "ሳጥኑ ተዘግቷል? Is the box closed?", "answer": "አዎ። Yes.", "answered_at": LATER,
+        "asker_user_id": A_PARENT, "idempotency_key": "example-question", "taken_down_at": LATER,
+        "taken_down_by_user_id": A_PARENT, "taken_down_reason": "Example",
+    },
     "rule_texts": {"kind": "shops", "version": 1},
     "search_synonyms": {"term_normalized": "one", "expansion_normalized": "ሁለት"},
     "search_words": {

@@ -543,6 +543,11 @@ jobs:
       - name: Open, closed, away
         working-directory: apps/web
         run: node e2e/open-closed-away.mjs "$RUNNER_TEMP/shots"
+      # D-172: somebody asks a shop before buying, signs in on the way, and reads the answer; the
+      # shop sees no name and no number; staff take a question down and put it back.
+      - name: Ask the shop before buying
+        working-directory: apps/web
+        run: node e2e/ask-the-shop.mjs "$RUNNER_TEMP/shots"
       # D-141: what a chat reads when somebody sends a link, the icon, and the lists
       # for search engines.
       - name: What a link that is sent shows

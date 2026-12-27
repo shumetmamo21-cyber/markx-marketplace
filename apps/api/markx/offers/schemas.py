@@ -426,6 +426,9 @@ class ShopToCallOut(ApiModel):
     told_on: date | None
     # Since when MarkX has it as away, because orders passed without an answer (D-171).
     away_since: datetime | None = None
+    # How many questions of buyers wait too long for its answer, and since when the first (D-172).
+    questions: int = 0
+    questions_since: datetime | None = None
 
 
 class ShopsToCallOut(ApiModel):

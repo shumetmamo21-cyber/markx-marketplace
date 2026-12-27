@@ -16219,3 +16219,82 @@ code for signing in that equals one for the door, a piece that comes back on the
 - **UNKNOWN:** whether shops keep to the hours that they say.
 - A shop from before that has said no hours still loses an order on a day on which it rests, as before. The guide and the page of its
   hours say so.
+
+## D-172 Ask the shop before buying (the founder's request of the evening of 26 December 2026, part 4)
+
+**Decided by the founder on 26 December 2026:** a buyer asks through MarkX, and the shop's number appears after the order was accepted,
+as before. This takes the place of the contact link in section D.17 of the blueprint (Part One, section 3.1, row 19). Branch `claude/fervent-feynman-bmfby2-part4`,
+from `main` at `2b6a779`. **Builds on** D-139, D-140, D-166, D-170 and D-171. One migration (`0064`, which only adds). **Nothing
+deployed; no account, no paid resource, no money.** Seven PROVISIONAL values, P-172-1 to P-172-7.
+
+### 1. Asking
+
+- **"Ask the shop" stands on the page of a product.** One question of at most 300 signs, to one shop that sells it. Whoever is not
+  signed in writes first, signs in, and comes back to the same place: the words wait in that tab, for half an hour.
+- A shop that is away or closed can be asked too; the form says when it answers. Nobody asks a shop they work for.
+- **Not taken, in a question or in an answer:** a phone number, an address, a website, somebody's name in a messenger
+  (`core/public_words.py`), and what is never sold on MarkX. The page and the bot say why. What people ask about
+  goods passes: sizes, prices, "1080p@60Hz", "Does Telegram work on it?".
+
+### 2. The shop hears of it, and answers
+
+- As of an order: in Telegram, where it answers by replying to that message; by email when Telegram does not reach it; and in the Seller
+  centre under "Questions". It sees the words and the product, never a name or a number.
+- It may correct its answer on the website. The buyer is told of the first one.
+- An email about a question goes out only while less than 30 of 100 of the emails for news of orders are used (P-172-6): orders come
+  first.
+
+### 3. The answer
+
+The buyer hears of it in the same ways. Question and answer then stand on the product's page for everybody, without a name, unless the
+buyer chose "Only I read the answer". What a message says is read when it goes out and stands in no table of messages.
+
+### 4. A question that waits
+
+After more than 24 hours of days on which the shop is open (P-172-4) the shop stands in "Shops to call", and the buyer is told once, by day,
+with how many other shops have the product now. While a shop is away for days that it said, nothing counts, nor what lay before it
+came back.
+
+### 5. Staff, and who asked
+
+- "Report" stands under every question. Staff who handle reviews and reports read all of them on the page "Questions to shops", take one down with
+  a reason, and put it back. Never who asked.
+- **Who asked is forgotten after 90 days** (P-172-5) by the daily clean-up. The messages that the person got about the question go too, and
+  that they reported it. The words stay.
+- A shop that is suspended answers nobody.
+- The draft of the privacy notice, the guide for shops and Help say how it works.
+
+### 6. PROVISIONAL values, seven
+
+| Id | Value | Why |
+| --- | --- | --- |
+| P-172-1 | One person asks at most 10 questions in 24 hours | Enough to compare, too few to be a nuisance |
+| P-172-2 | At most 3 of them about one product, and one at a time to one shop about it | The answer comes first |
+| P-172-3 | One shop gets at most 40 questions in 24 hours | A person can answer so many |
+| P-172-4 | A question waits too long after 24 hours, without the days on which the shop is closed | The founder's words |
+| P-172-5 | Who asked is known for 90 days | The founder's words |
+| P-172-6 | No email about a question once 30 of 100 of the emails for orders are used; 10 a day for one person of a shop, and 10 for one buyer, apart from those about orders | News of orders comes first |
+| P-172-7 | Whoever answers the shop's orders answers its questions, and may correct an answer | They hear of both |
+
+The first five are in "Settings".
+
+### 7. The existing tests that were changed
+
+| Where | What changed |
+| --- | --- |
+| `test_worker.py`, `test_protection.py`, `test_d142…`, `menu.test.ts` (two), `staff-next.ts`, `guide.test.ts`, `notifications.test.ts` | One job, one table, three numbers, two pages, one step, one answer and three messages more |
+| `browsing-pages.test.ts` | The page of a product asks who reads it |
+| `e2e/selling-guide.mjs` | One step more, with its picture |
+
+None checks less than before.
+
+### 8. New tests
+
+`tests/api/test_d172_ask_the_shop.py`, `tests/unit/test_d172_words_that_lead_elsewhere.py`, `lib/asked-words.test.ts` and the journey
+`e2e/ask-the-shop.mjs`. **The play of D-170** has questions and answers with a page of its own in the book (`play/questions.py`).
+Pictures: `docs/design/screenshots/ask-the-shop.md`.
+
+### 9. What remains
+
+- **UNKNOWN:** how many questions shops will get, and whether 24 hours are the right time.
+- Whoever asked a shop that is suspended or closed afterwards is not told that no answer will come.

@@ -30,6 +30,7 @@ from markx.ops import retention, staff_news
 from markx.ops import service as ops
 from markx.orders import service as orders
 from markx.performance import service as performance
+from markx.questions import service as questions
 from markx.reviews import service as reviews
 from markx.rules import telling
 from markx.search import service as search
@@ -103,6 +104,8 @@ JOBS: tuple[Job, ...] = (
     # Before a product is hidden, and when it was, its shop is told (D-139). Often, so
     # that it is told soon after eight in the morning; at most once a day.
     Job("offers.price_reminders", timedelta(minutes=10), reminders.send_price_reminders),
+    # Whoever asked a shop and waits longer than a day of its own days is told, once (D-172).
+    Job("questions.tell_who_waits", timedelta(minutes=10), questions.tell_who_waits),
     # What came in for MarkX's staff, at once by day, and each morning what waits (D-146).
     Job("staff.tell_at_once", timedelta(minutes=1), staff_news.tell_at_once),
     # Every order, for the super administrator, until the first goal is reached (D-165).

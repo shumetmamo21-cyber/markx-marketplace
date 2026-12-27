@@ -72,10 +72,14 @@ export const RULE_DRAFT_KEY = "markx_rule_draft";
 /** And what was typed while a shop applies (`lib/typed-kept.ts`, D-156). */
 export const TYPED_KEY = "markx_typed";
 
+/** And a question to a shop, in this tab alone (`lib/asked-words.ts`, D-172). */
+export const ASKED_KEY = "markx_asked";
+
 /** Somebody has signed out: nothing they typed stays on the phone (D-147). */
 export function forgetDrafts(): void {
   try {
     for (const key of [DRAFT_KEY, RULE_DRAFT_KEY, TYPED_KEY]) localStorage.removeItem(key);
+    sessionStorage.removeItem(ASKED_KEY);
   } catch {
     // no storage, so nothing was kept
   }

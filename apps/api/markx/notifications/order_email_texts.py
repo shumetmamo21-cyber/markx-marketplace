@@ -15,7 +15,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
-from markx.notifications import texts
+from markx.notifications import question_texts, texts
 
 TOPIC = "email.order_news"
 
@@ -207,7 +207,9 @@ ABSENCE_WORDS: dict[str, dict[str, str]] = {
     },
 }
 ABSENCE = frozenset(ABSENCE_SUBJECTS)
-BY_EMAIL = TEMPLATES | BILLS | ABSENCE
+# Questions to a shop, and what becomes of them (D-172).
+QUESTIONS = question_texts.TEMPLATES
+BY_EMAIL = TEMPLATES | BILLS | ABSENCE | QUESTIONS
 
 # Their words in Telegram speak of the buttons under the message there.
 _NOT_TELEGRAMS_WORDS = frozenset({NEW_ORDER, "order.approaching_response_deadline"})
@@ -231,6 +233,8 @@ def subject(template: str, code: str, language: str) -> str:
         return BILL_SUBJECTS[template][language]
     if template in ABSENCE:
         return ABSENCE_SUBJECTS[template][language]
+    if template in QUESTIONS:
+        return question_texts.SUBJECTS[template][language]
     return SUBJECTS[template][language].replace("{code}", code)
 
 
@@ -240,6 +244,11 @@ def lines(template: str, params: Mapping[str, Any], language: str) -> tuple[str,
         shop = texts.SHOP_LINE[language].replace("{shop}", str(params[texts.SHOP_PARAM]))
         words = ABSENCE_WORDS[template][language]
         return (shop, words.replace("{count}", str(int(params.get("count") or 0))))
+    if template in QUESTIONS:
+        try:
+            return question_texts.lines(template, params, language, by_email=True)
+        except question_texts.Missing:
+            raise texts.UnsafeText("the question is gone") from None
     said = (
         texts.render(template, params, language)
         if template in _NOT_TELEGRAMS_WORDS

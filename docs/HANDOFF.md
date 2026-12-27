@@ -98,6 +98,24 @@ the checks actually printed.
 
 ---
 
+# Part A.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000 — Ask the shop before buying (27 December 2026, D-172)
+
+Part 4 of the founder's request of the evening of 26 December 2026. Branch `claude/fervent-feynman-bmfby2-part4`, from `main` at
+`2b6a779`. **Nothing deployed.** Details: `docs/DECISIONS.md`, D-172.
+
+**For the founder, in plain words:**
+
+1. **"Questions to shops"** in the staff area shows what buyers asked and what shops answered. "Take it down" removes both from every
+   page; "Put it back" undoes it.
+2. **"Shops to call"** also shows shops that let a question wait for more than a day.
+3. **What needs you:** the values P-172-1 to P-172-7; five of them are in "Settings". And the copy of the blueprint in your Claude
+   Project: section 3.1 has a new row 19, and D.17 a note.
+
+**For the next engineer:** words that everybody reads go through `questions/service.checked`. Who asked is in
+`product_questions.asker_user_id`, in that person's own messages and in a report of their own; `questions/service.forget_askers` takes
+all three away. No answer of the API and no log names them, and the audit log must never do so. A reply in the bot finds its question by the
+number of the message that Telegram gave (`notification_deliveries.provider_message_id`).
+
 # Part A.000000000000000000000000000000000000000000000000000000000000000000000000000000000000000 — Open, closed, away (27 December 2026, D-171)
 
 Part 3 of the founder's request of the evening of 26 December 2026. Branch `claude/fervent-feynman-bmfby2-part3`, from `main` at

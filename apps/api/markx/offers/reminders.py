@@ -35,7 +35,7 @@ from dataclasses import dataclass
 from datetime import UTC, date, datetime, time, timedelta
 from typing import Any
 
-from sqlalchemy import Row, and_, case, exists, func, or_, select, text, update
+from sqlalchemy import Row, Select, and_, case, exists, func, or_, select, text, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
@@ -175,18 +175,20 @@ def _is_open_for_trade() -> Any:
 
 def can_be_ordered(db: Session, product_id: uuid.UUID) -> bool:
     """Whether some shop sells this product at this moment."""
+    return db.scalar(sells_now(product_id, Offer.id).limit(1)) is not None
+
+
+def sells_now(product_id: uuid.UUID, *columns: Any) -> Select[Any]:
+    """The offers of this product that a buyer can order at this moment."""
     return (
-        db.scalar(
-            select(Offer.id)
-            .join(ProductVariant, ProductVariant.id == Offer.variant_id)
-            .join(Product, Product.id == ProductVariant.product_id)
-            .join(Seller, Seller.id == Offer.seller_id)
-            .outerjoin(Inventory, Inventory.offer_id == Offer.id)
-            .where(Product.id == product_id, Offer.status == OfferStatus.ACTIVE)
-            .where(_on_sale(), _is_open_for_trade(), opening.takes_orders())
-            .limit(1)
-        )
-        is not None
+        select(*columns)
+        .select_from(Offer)
+        .join(ProductVariant, ProductVariant.id == Offer.variant_id)
+        .join(Product, Product.id == ProductVariant.product_id)
+        .join(Seller, Seller.id == Offer.seller_id)
+        .outerjoin(Inventory, Inventory.offer_id == Offer.id)
+        .where(Product.id == product_id, Offer.status == OfferStatus.ACTIVE)
+        .where(_on_sale(), _is_open_for_trade(), opening.takes_orders())
     )
 
 
@@ -772,10 +774,64 @@ def shops_to_call(db: Session, now: datetime) -> dict[str, Any]:
         }
         for row in away
     ] + shops
+    _add_questions(db, shops, now)
     return {
         "limit_days": limit, "soon_days": max(warn_days(limit), default=0),
         "more": len(rows) > SHOPS_SHOWN, "shops": shops,
     }  # fmt: skip
+
+
+def _questions(db: Session, now: datetime) -> Any:
+    """Each shop with questions that wait too long: how many, and since when (D-172)."""
+    from markx.questions import service as questions
+    from markx.questions.models import ProductQuestion
+
+    return (
+        select(
+            Seller.id.label("seller_id"),
+            func.count().label("count"),
+            func.min(ProductQuestion.created_at).label("since"),
+        )
+        .join(ProductQuestion, ProductQuestion.seller_id == Seller.id)
+        .where(questions.waits_too_long(db, now))
+        .group_by(Seller.id)
+    ).subquery()
+
+
+def _add_questions(db: Session, shops: list[dict[str, Any]], now: datetime) -> None:
+    """One line for a shop, whatever it is called about."""
+    waits = _questions(db, now)
+    owner = (SellerMember.role == SellerRole.OWNER) & SellerMember.is_active
+    here = {shop["seller_id"]: shop for shop in reversed(shops)}
+    for row in db.execute(
+        select(
+            waits, Seller.contact_phone, Store.name.label("store_name"),
+            User.name.label("owner_name"), User.telegram_id.is_not(None).label("on_telegram"),
+        )
+        .join(Seller, Seller.id == waits.c.seller_id)
+        .join(Store, Store.seller_id == Seller.id)
+        .outerjoin(SellerMember, and_(SellerMember.seller_id == Seller.id, owner))
+        .outerjoin(User, User.id == SellerMember.user_id)
+        .order_by(waits.c.since, Seller.id)
+        .limit(SHOPS_SHOWN)
+    ):  # fmt: skip
+        shop = here.get(row.seller_id)
+        if shop is None:
+            shop = {
+                "seller_id": row.seller_id,
+                "store_name": row.store_name,
+                "contact_phone": row.contact_phone,
+                "owner_name": row.owner_name,
+                "owner_on_telegram": bool(row.on_telegram),
+                "hidden": 0,
+                "soon": 0,
+                "first_day": None,
+                "hidden_from": None,
+                # MarkX wrote when somebody asked.
+                "told_on": today(row.since),
+            }
+            shops.append(shop)
+        shop |= {"questions": row.count, "questions_since": row.since}
 
 
 SHOPS_SHOWN = 100
@@ -786,11 +842,21 @@ def _let_orders_pass() -> tuple[Any, ...]:
 
 
 def how_many_to_call(db: Session, now: datetime) -> tuple[int, datetime | None]:
-    """The shops on that list, and since when the first has something hidden (D-146)."""
-    figures = _figures(now, _limit(db)).subquery()
+    """The shops on that list, and since when the first waits for the call (D-146)."""
+    figures, waits = _figures(now, _limit(db)).subquery(), _questions(db, now)
     count, since = db.execute(select(func.count(), func.min(figures.c.since))).one()
     away, first = db.execute(
         select(func.count(), func.min(Seller.away_since)).where(*_let_orders_pass())
     ).one()
-    oldest = min((one for one in (since, first) if one is not None), default=None)
-    return int(count) + int(away), oldest
+    # A shop that is called about both stands on the list once.
+    more, asked = db.execute(
+        select(
+            func.count().filter(
+                waits.c.seller_id.not_in(select(figures.c.seller_id)),
+                waits.c.seller_id.not_in(select(Seller.id).where(*_let_orders_pass())),
+            ),
+            func.min(waits.c.since),
+        ).select_from(waits)
+    ).one()
+    oldest = min((one for one in (since, first, asked) if one is not None), default=None)
+    return int(count) + int(away) + int(more), oldest

@@ -118,3 +118,11 @@ def refuse_conflict(
         )  # fmt: skip
     code, message = _ERRORS[reason]
     raise PermissionDenied(code, message)
+
+
+def refuse_own_question(actor: Actor, asker_user_id: uuid.UUID | None) -> None:
+    """The same for a question that this member of staff asked a shop (D-172). Not written down, as
+    every other refusal is: the audit log forgets nothing, and who asked is to be forgotten."""
+    if asker_user_id is not None and asker_user_id == actor.user_id:
+        code, message = _ERRORS[OWN_SUBMISSION]
+        raise PermissionDenied(code, message)

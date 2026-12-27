@@ -581,6 +581,9 @@ def counted(db: DbSession, now: datetime) -> Counted:
     )
 
 
+# PROVISIONAL (P-172-6): once so much of that part is used, no email about a question goes out any
+# more: news of orders comes first (D-172).
+QUESTIONS_UNTIL = 0.3
 # PROVISIONAL (P-166-2): once so much of the part for news of orders is used, what is left of
 # it is only for a shop's new orders.
 OTHER_ORDER_NEWS_UNTIL = 0.6
@@ -623,9 +626,12 @@ def parts(db: DbSession) -> Parts:
     )
 
 
-def has_room(db: DbSession, purpose: EmailPurpose, now: datetime, *, first: bool = False) -> bool:
+def has_room(
+    db: DbSession, purpose: EmailPurpose, now: datetime, *, first: bool = False, last: bool = False
+) -> bool:
     """Whether one more email for `purpose` fits its part of the last 24 hours (`parts`).
-    `first`: a shop's new order, which comes before all other news of orders."""
+    `first`: a shop's new order, which comes before all other news of orders. `last`: a question
+    to a shop, which comes after all of it."""
     used, part = counted(db, now), parts(db)
     if used.total >= part.total:
         return False
@@ -634,6 +640,8 @@ def has_room(db: DbSession, purpose: EmailPurpose, now: datetime, *, first: bool
     if purpose is EmailPurpose.NOTICE:
         return used.notices < part.notices
     if purpose is EmailPurpose.ORDER:
+        if last:
+            return used.orders < min(math.ceil(part.orders * QUESTIONS_UNTIL), part.orders)
         return used.orders < (part.orders if first else part.other_order_news)
     return True
 
@@ -699,12 +707,13 @@ def reserve(
     now: datetime,
     known_browser: bool = False,
     first: bool = False,
+    last: bool = False,
 ) -> EmailRecord | NoRoom:
     """Take one place in the total: a `pending` record, added to the session.
     The caller commits before it sends. The advisory lock makes two workers
     wait for each other here, so they never take the last place twice."""
     db.execute(select(func.pg_advisory_xact_lock(_TOTAL_LOCK, 0)))
-    if not has_room(db, purpose, now, first=first):
+    if not has_room(db, purpose, now, first=first, last=last):
         return NoRoom.TOTAL
     if user_id is not None and not (
         _notices_have_room(db, user_id, now)

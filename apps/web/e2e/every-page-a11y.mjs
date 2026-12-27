@@ -176,7 +176,7 @@ async function checkColours(page, label) {
   const base = `/seller/${sellerId}`;
   await sweep(shop, 'shop', [
     '/seller', base, `${base}/orders`, `${base}/offers`, `${base}/offers/new`, `${base}/offers/propose`,
-    `${base}/offers/propose?category=phones`, `${base}/photos/${productId}`, `${base}/customers`, `${base}/reviews`,
+    `${base}/offers/propose?category=phones`, `${base}/photos/${productId}`, `${base}/customers`, `${base}/reviews`, `${base}/questions`, `${base}/hours`,
     `${base}/performance`, `${base}/store`, `${base}/team`, `${base}/documents`, `${base}/legal`, `${base}/buyers-pay`, `${base}/payout`,
     ...(shopOrders.length ? [`${base}/orders/${shopOrders[0].id}`] : []),
     `${base}/listings`, `${base}/listings/new`, ...(listings.length ? [`${base}/listings/${listings[0].product_id}`] : []),
@@ -199,7 +199,7 @@ async function checkColours(page, label) {
     '/admin', '/admin/more', '/admin/problems', '/admin/orders', '/admin/dispatch', '/admin/dashboard', '/admin/sellers',
     '/admin/invitations', '/admin/catalog', '/admin/products', '/admin/products?missing_photo=1', '/admin/products/new',
     '/admin/products/new?category=phones', '/admin/setup', '/admin/listings', '/admin/listings?product=xiaomi-redmi-13c',
-    '/admin/pictures', '/admin/pictures?product=xiaomi-redmi-13c', '/admin/reviews', '/admin/reports', '/admin/search',
+    '/admin/pictures', '/admin/pictures?product=xiaomi-redmi-13c', '/admin/reviews', '/admin/questions', '/admin/reports', '/admin/search',
     '/admin/audit', '/admin/exports', '/admin/ops', '/admin/delivery', '/admin/settings', '/admin/staff', '/admin/my-sign-in',
     // D-119: the account recovery tool.
     '/admin/accounts', '/admin/before-customers', '/admin/rules', '/admin/rules/privacy', '/admin/rules/privacy/print', '/admin/amharic', '/admin/amharic?chapter=2', '/admin/amharic/corrections', '/admin/amharic/corrections?state=taken', '/admin/data-requests', '/admin/data-requests?status=closed', '/admin/without-sale', '/admin/shops-to-call', '/admin/asked-for', '/admin/asked-for?status=to_call', '/admin/asked-for?status=answered',

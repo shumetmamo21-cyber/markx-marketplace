@@ -124,6 +124,7 @@ Each row names the places in Part Two it replaces and the decision behind it. Nu
 | 16 | Messages | Telegram first, SMS for codes, email later and optional (D.16) | Telegram for order alerts, with a test bot today. Email is on, through a Gmail mailbox until the domain exists, under 400 a day. SMS is off | The founder, 20 November and 22 December; D-102, D-122 |
 | 17 | The budget | Under US$500 to start, with hosting paid from AWS credits (A.7, section M) | Not run again. What MarkX costs each month today is not known to the architect (question 43) | Open |
 | 18 | How MarkX is built | A private repository; the AI agent not yet chosen (M.5, O question 5, section Q) | The repository is public, so that its checks are free; `main` has no branch protection, by decision. Claude Code builds; the founder's Claude Project is the architect. While there are no real customers, work may merge without a separate review; with them, security-critical work gets an independent one | The founder, 19 to 25 November; W-1, W-8, W-10, AU-1, AU-5; D-095 |
+| 19 | How a buyer reaches a shop | Through a tracked Telegram or phone link (D.17) | A buyer asks through MarkX, on the page of the product, and everybody reads the answer there. The shop's number appears after it has accepted the order | The founder, 26 December; D-172 |
 
 ### 3.2 What still stands
 
@@ -1237,6 +1238,8 @@ Where the sources disagreed on a stage, the choice and its reason are in Appendi
 - **Phase.** Release 1. Price-drop and back-in-stock alerts in Release 2. WhatsApp Later.
 
 ### D.17 Customer support
+
+> **Edition 3.0 note (27 December 2026).** A buyer asks a shop through MarkX, not through a link (Part One, section 3.1, row 19).
 
 - **Purpose.** Resolve problems quickly and visibly, with one person able to carry the load.
 - **Users.** Customers, sellers and support staff.

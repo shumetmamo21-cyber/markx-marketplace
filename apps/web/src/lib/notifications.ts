@@ -28,6 +28,9 @@ export function describeNotification(t: Pick<Messages, "notifications" | "openin
   if (n.template === "staff.order" || n.template === "staff.orders_at_night") return { text, href: `/${lang}/admin/orders${code ? `?code=${code}` : ""}` };
   // Away because orders passed, and back (D-171): the page with the press for each.
   if ((n.template === "seller.away_unanswered" || n.template === "seller.back_open") && typeof p.seller_id === "string") return { text, href: `/${lang}/seller/${p.seller_id}/hours` };
+  // A question to a shop, and what became of it (D-172).
+  if (n.template === "question.asked_for_seller" && typeof p.seller_id === "string") return { text, href: `/${lang}/seller/${p.seller_id}/questions` };
+  if (n.template.startsWith("question.")) return { text, href: typeof p.product_slug === "string" ? `/${lang}/p/${p.product_slug}#questions` : null };
   if (n.template === "seller.payment_details_changed" && typeof p.seller_id === "string") return { text, href: `/${lang}/seller/${p.seller_id}/buyers-pay` };
   // Prices nobody confirmed (D-139): where one press confirms them.
   if (n.template.startsWith("seller.prices_") && typeof p.seller_id === "string") return { text, href: `/${lang}/seller/${p.seller_id}/offers` };
