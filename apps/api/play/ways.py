@@ -41,7 +41,7 @@ from datetime import datetime, timedelta
 from typing import TYPE_CHECKING
 
 from play.book import Order, Part
-from play.people import Refused
+from play.people import Refused, refused
 
 if TYPE_CHECKING:
     from play.stage import Stage
@@ -874,11 +874,10 @@ def _price_changes(s: Stage) -> Story:
     fee = s.fee_of(method)
     yield s.later(minutes=(1, 3))
     s.acts.new_price(good, old + 1_050)
-    try:
-        s.acts.order(buyer, [(good, 1)], method, cart=False, quoted=old + fee)
-        raise AssertionError("an order was taken at a price that is over")
-    except Refused as no:
-        assert no.code in ("price_changed", "cart_has_problems", "total_changed"), no
+    refused(
+        lambda: s.acts.order(buyer, [(good, 1)], method, cart=False, quoted=old + fee),
+        "price_changed",
+    )
     buyer.browser.post("/cart/accept-changes")
     part = _one(s.acts.order(buyer, [(good, 1)], method, cart=False))
     yield from _at_the_door(s, part)

@@ -67,6 +67,11 @@ strict = true
 plugins = ["pydantic.mypy"]
 exclude = ["migrations/versions/"]
 
+# The play (D-170) borrows the tests' stand-in for a mail server; the tests are not typed.
+[[tool.mypy.overrides]]
+module = ["tests.*"]
+ignore_errors = true
+
 [[tool.mypy.overrides]]
 module = ["pyotp.*"]
 ignore_missing_imports = true

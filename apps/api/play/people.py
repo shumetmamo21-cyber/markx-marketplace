@@ -49,6 +49,17 @@ class Refused(Exception):
         self.status, self.code, self.details = status, code, details or {}
 
 
+def refused(act: Callable[[], Any], *codes: str) -> None:
+    """MarkX must say no to this, in one of these words of its own."""
+    try:
+        act()
+    except Refused as no:
+        if no.code in codes:
+            return
+        raise
+    raise AssertionError(f"MarkX took what it must refuse: {codes}")
+
+
 class Browser:
     """As the web app calls: its header on every request, and the CSRF cookie sent back."""
 
@@ -190,7 +201,7 @@ class Person:
     # -- coming in -----------------------------------------------------------------------------
 
     def comes_by_telegram(self) -> None:
-        """"Sign in with Telegram", and a new account."""
+        """ "Sign in with Telegram", and a new account."""
         link = self.browser.post("/auth/telegram/sign-in", {"language": self.language})["link"]
         self.says(text=f"/start {_start_of(link)}")
         state = self.browser.post("/auth/telegram/sign-in/code", {"code": self._shares_number()})

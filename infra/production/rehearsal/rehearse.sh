@@ -103,6 +103,25 @@ if [[ -n "${MARKX_BUILD_CA:-}" ]]; then
   MARKX_COMPOSE_OVERRIDE+=":$here/compose.build-ca.yaml"
   compose_files+=(-f "$here/compose.build-ca.yaml")
 fi
+# D-170: `rehearse.sh --crowd` deploys the same stack, held to the live server's memory and
+# processor, and lets many people in at the same moment (crowd.sh). Nothing else is checked then.
+crowd=""
+if [[ "${1:-}" == --crowd ]]; then
+  crowd=1
+  export MARKX_CROWD_CPUS="${MARKX_CROWD_CPUS:-2}"
+  if [[ "$(docker info --format '{{.CgroupDriver}}')" == systemd ]]; then
+    export MARKX_CROWD_CGROUP=markxcrowd.slice
+    systemctl set-property --runtime markxcrowd.slice "CPUQuota=$(awk "BEGIN{print $MARKX_CROWD_CPUS * 100}")%"
+    systemctl start markxcrowd.slice
+  else
+    export MARKX_CROWD_CGROUP=/markxcrowd
+    mkdir -p /sys/fs/cgroup/cpu/markxcrowd
+    echo 100000 > /sys/fs/cgroup/cpu/markxcrowd/cpu.cfs_period_us
+    awk "BEGIN{printf \"%d\", $MARKX_CROWD_CPUS * 100000}" > /sys/fs/cgroup/cpu/markxcrowd/cpu.cfs_quota_us
+  fi
+  MARKX_COMPOSE_OVERRIDE+=":$here/compose.crowd.yaml"
+  compose_files+=(-f "$here/compose.crowd.yaml")
+fi
 export MARKX_DEPLOY_REHEARSAL=1
 export MARKX_DEPENDENCY_SERVICES="postgres minio"
 # D-145: nginx's settings come from a copy, which the checks below change.
@@ -188,6 +207,12 @@ MARKX_API_WORKERS=1
 MARKX_IMAGE_PREFIX=$prefix
 MARKX_TLS_RENEWAL=none
 EOF
+if [[ -n "$crowd" ]]; then
+  # The live server's own limits (launch.sh, P-111-4).
+  grep -oE 'MARKX_(POSTGRES|API|WORKER|WEB|PROXY|BACKUP|MIGRATE)_MEMORY [0-9]+m' "$prod/launch.sh" \
+    | tr ' ' '=' >> "$MARKX_COMPOSE_ENV"
+  sed -i "s/^MARKX_API_WORKERS=.*/MARKX_API_WORKERS=${MARKX_CROWD_API_WORKERS:-1}/" "$MARKX_COMPOSE_ENV"
+fi
 cat > "$config/api.env" <<EOF
 MARKX_DATABASE_URL=postgresql+psycopg://markx_app:$app_pw@postgres:5432/markx
 MARKX_MIGRATION_DATABASE_URL=postgresql+psycopg://markx_migrator@postgres:5432/markx
@@ -336,6 +361,11 @@ else
 fi
 check "the deploy log holds none of this run's secrets" leaks_none "$work/deploy.txt"
 check "the release is recorded" grep -q " deploy rehearsal-1$" "$config/releases.log"
+
+if [[ -n "$crowd" ]]; then
+  # shellcheck source=infra/production/rehearsal/crowd.sh
+  source "$here/crowd.sh"
+fi
 
 # -- 4. isolation -----------------------------------------------------------------
 

@@ -465,9 +465,7 @@ def dispatch_board(db: Session, *, now: datetime, limit: int) -> list[dict[str, 
         due = since + timedelta(hours=shipment.promised_hours) if shipment.promised_hours else None
         if seller_order.ready_by is not None and seller_order.ready_at is None:
             # Made to order: until the day that its shop has named is over (D-114, D-170).
-            due = datetime.combine(
-                seller_order.ready_by + timedelta(days=1), time.min, ADDIS_ABABA
-            )
+            due = datetime.combine(seller_order.ready_by + timedelta(days=1), time.min, ADDIS_ABABA)
         out.append(
             {
                 "seller_order_id": seller_order.id,

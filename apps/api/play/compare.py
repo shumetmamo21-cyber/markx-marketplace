@@ -53,6 +53,7 @@ class Compare:
         for shop in self.book.shops:
             self.shop(shop, (7, 30) if everything else (7,))
         self.exports(day_of(since) if not everything else self.first_day(), day_of(self.now))
+        self.ratings(since)
         self.leaks()
         self.compared = day_of(self.now)
 
@@ -64,9 +65,9 @@ class Compare:
     def pieces(self) -> None:
         for shop in self.book.shops:
             seen: dict[str, Any] = {}
-            after = None
+            after: str | None = None
             while True:
-                more = {"after": after} if after else {}
+                more: dict[str, Any] = {"after": after} if after else {}
                 page = shop.owner.browser.get(f"/seller/{shop.id}/offers", limit=50, **more)
                 seen |= {one["id"]: one for one in page}
                 if len(page) < 50:
@@ -126,9 +127,10 @@ class Compare:
         waits = part.status == "confirmed" or (
             part.status == "ready" and part.method != "shop_collection"
         )
-        if waits and not part.digital and part.confirmed_at and part.confirmed_at + DAY <= now:
-            if part.ready_by is None or part.ready_by < day_of(now):
-                return "not_sent"
+        waited = part.confirmed_at is not None and part.confirmed_at + DAY <= now
+        its_day_is_over = part.ready_by is None or part.ready_by < day_of(now)
+        if waits and not part.digital and waited and its_day_is_over:
+            return "not_sent"
         if part.status in ("delivered", "completed") and part.paid_at is None:
             assert part.delivered_at is not None
             if part.delivered_at + DAY <= now:
@@ -150,9 +152,9 @@ class Compare:
             {part.code for part in self.book.parts if part.status == "out_for_delivery"},
         )  # fmt: skip
         seen: dict[str, Any] = {}
-        before = None
+        before: str | None = None
         while True:
-            more = {"before": before} if before else {}
+            more: dict[str, Any] = {"before": before} if before else {}
             page = staff.get("/admin/orders", show="all", limit=100, **more)
             seen |= {one["seller_order_id"]: one for one in page["orders"]}
             if not page["more"] or page["orders"][-1]["placed_at"] < since.isoformat():
@@ -282,6 +284,8 @@ class Compare:
         ]  # fmt: skip
         shown = [one for one in self.book.reviews if one["shop"] is shop and one["shown"]]
         lately = [one["seller"] for one in shown if one["at"] >= start]
+        # One buyer counts once in a shop's rating, with the newest (P-134-2).
+        rated = list({one["by"]: one["seller"] for one in shown}.values())
         stale = [good for good in shop.goods if self.book.is_stale(good)]
         live = [good for good in shop.goods if good not in stale]
         tries = moves["delivered"] + moves["delivery_failed"]
@@ -302,8 +306,8 @@ class Compare:
             "refunded": moves["refunded"],
             "new_reviews": len(lately),
             "new_reviews_average": _mean(lately),
-            "rating_count": len(shown),
-            "rating_average": _mean([one["seller"] for one in shown]),
+            "rating_count": len(rated),
+            "rating_average": _mean(rated),
             "active_offers": len(live),
             "prices_to_confirm": len(stale) + sum(
                 good.confirmed_at is not None and good.confirmed_at < self.now - 3 * DAY
@@ -311,15 +315,25 @@ class Compare:
             ),
             "low_stock_offers": sum(good.counted and good.free <= 2 for good in live),
         }  # fmt: skip
-        self._same(
-            f"performance: {shop.name}, {days} days", {key: seen[key] for key in book}, book
-        )
+        self._same(f"performance: {shop.name}, {days} days", {key: seen[key] for key in book}, book)
         middle = statistics.median(minutes) if minutes else None
         got = seen["median_minutes_to_confirm"]
         close = (got is None) == (middle is None) and (
             middle is None or abs(float(got) - middle) <= 0.11
         )
         self._same(f"performance: {shop.name}, minutes to answer", got if not close else 0, middle if not close else 0)  # fmt: skip
+
+    def ratings(self, since: datetime) -> None:
+        """What everybody reads below a product: its stars, of all that are shown."""
+        for good in {
+            id(r["good"]): r["good"] for r in self.book.reviews if r["at"] >= since
+        }.values():
+            page = self.market.founder.browser.get(f"/catalog/products/{good.slug}/reviews")
+            stars = [r["product"] for r in self.book.reviews if r["good"] is good and r["shown"]]
+            self._same(
+                f"ratings: {good.name}", (page["summary"]["count"], page["summary"]["average"]),
+                (len(stars), _mean(stars)),
+            )  # fmt: skip
 
     # -- the files for the accountant -------------------------------------------------------------
 
@@ -400,7 +414,9 @@ class Compare:
         )
         back = sum(p.fee or 0 for p in parts if inside(p.fee_back_at))
         self._same(
-            "exports: ledger, all of it", both["debit"], sum(p.fee or 0 for p in charged) + back + paid
+            "exports: ledger, all of it",
+            both["debit"],
+            sum(p.fee or 0 for p in charged) + back + paid,
         )
 
     def _capped(self, part: Part) -> bool:

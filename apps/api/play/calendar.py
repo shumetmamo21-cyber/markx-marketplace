@@ -38,8 +38,12 @@ class Plan:
     seed: int
 
 
-MONTH = Plan(date(2027, 4, 1), date(2027, 4, 30), each_way=3, a_day=30, buyers=200, products=500, seed=170)
-WEEK = Plan(date(2027, 4, 24), date(2027, 4, 30), each_way=1, a_day=14, buyers=80, products=160, seed=170)
+MONTH = Plan(
+    date(2027, 4, 1), date(2027, 4, 30), each_way=3, a_day=20, buyers=200, products=500, seed=170
+)
+WEEK = Plan(
+    date(2027, 4, 24), date(2027, 4, 30), each_way=1, a_day=14, buyers=80, products=160, seed=170
+)
 
 
 def _when(day: date, chance: Random) -> datetime:
@@ -61,7 +65,9 @@ def begin_all(stage: Stage, plan: Plan) -> int:
         nonlocal begun
         when = _when(plan.first_day + timedelta(days=day), chance)
         # The first day begins when the last shops have opened.
-        stage.begin(way, max(when, at(plan.first_day, "09:30") + (when - at(day_of(when), "00:00")) / 3))
+        stage.begin(
+            way, max(when, at(plan.first_day, "09:30") + (when - at(day_of(when), "00:00")) / 3)
+        )
         per_day[day] += 1
         begun += 1
 

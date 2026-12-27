@@ -5,13 +5,13 @@ from __future__ import annotations
 import csv
 import json
 from dataclasses import dataclass, field
-from datetime import date, datetime, timedelta
+from datetime import date, timedelta
 from random import Random
 from typing import Any
 
 import pyotp
 
-from play.book import Book, Good, Shop
+from play.book import NOT_YET, Book, Good, Shop
 from play.clock import ADDIS, at
 from play.guard import Guard
 from play.people import PASSWORD, Browser, Person, Staff, photo
@@ -100,7 +100,9 @@ def _helper(world: World, guard: Guard, founder: Staff) -> Staff:
         "/admin/staff/invitations", {"role": "operations", "name": one.name}
     )
     token = made["link"].split("#")[1]
-    one.secret = one.browser.post("/me/team-invitation/staff-setup", {"token": token})["totp_secret"]
+    one.secret = one.browser.post("/me/team-invitation/staff-setup", {"token": token})[
+        "totp_secret"
+    ]
     code = pyotp.TOTP(one.secret).at(world.clock.now())
     one.browser.post(
         "/me/team-invitation/accept",
@@ -139,9 +141,7 @@ def open_market(world: World, first_day: date, last_day: date, seed: int, buyers
         else:
             opened.append((first_day - timedelta(days=0), number))
     old = [n for n in range(buyers) if n % 4]
-    comers = {
-        date(2027, 2, 3 + n): [buyer for buyer in old if buyer % 5 == n] for n in range(5)
-    }
+    comers = {date(2027, 2, 3 + n): [buyer for buyer in old if buyer % 5 == n] for n in range(5)}
     days = sorted({day for day, _ in opened} | set(comers))
     stock = first_day - timedelta(days=2)
     for day in [one for one in days if one < stock]:
@@ -164,7 +164,7 @@ def open_market(world: World, first_day: date, last_day: date, seed: int, buyers
             if shop.id == "":
                 _papers(market, shop)
         for shop in market.book.shops:
-            if shop.approved_at == datetime.min:
+            if shop.approved_at == NOT_YET:
                 _approve(market, shop)
         world.work()
     # The goods, two days before; the shops of the last group bring theirs on the first day.
@@ -218,7 +218,7 @@ def _shop(market: Market, number: int) -> None:
     kind = KINDS[number]
     market.book.shops.append(
         Shop(
-            name=name, slug="", id="", owner=owner, people=[owner], approved_at=datetime.min,
+            name=name, slug="", id="", owner=owner, people=[owner], approved_at=NOT_YET,
             free_until=None, legal_name=f"{name} Trading PLC", tin=f"{7_000_000_000 + number}",
             phone=owner.phone, kind=kind,
         )
@@ -330,7 +330,9 @@ def place_of(market: Market, person: Person) -> dict[str, Any]:
 def bring_goods(market: Market, shops: list[Shop], every: list[Shop], products: int) -> None:
     """The products of these shops, of so many that are divided over all of them."""
     rows = list(
-        csv.DictReader((API / "search_eval" / "pretend_market" / "goods.csv").open(encoding="utf-8"))
+        csv.DictReader(
+            (API / "search_eval" / "pretend_market" / "goods.csv").open(encoding="utf-8")
+        )
     )
     rows = rows[: products - len(MADE * 2) - len(DIGITAL * 4)]
     categories = {

@@ -1,0 +1,14 @@
+# Added by rehearse.sh --crowd alone (D-170): every service of the server shares one budget of
+# processor time, as on the live server, and the two processors it has. MinIO stands in for Google's
+# storage, which is not on that server, so it has its own.
+x-one-server: &one-server
+  cgroup_parent: ${MARKX_CROWD_CGROUP:?set by crowd.sh}
+  cpuset: "0,1"
+
+services:
+  postgres: *one-server
+  api: *one-server
+  worker: *one-server
+  web: *one-server
+  proxy: *one-server
+  backup: *one-server

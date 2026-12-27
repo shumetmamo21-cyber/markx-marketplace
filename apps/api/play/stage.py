@@ -138,7 +138,8 @@ class Stage:
         tomorrow = self.world.clock.today() + timedelta(days=1)
         hour, minute = clock.split(":")
         return self._off_the_marks(
-            at(tomorrow, f"{int(hour):02d}:{minute}") + timedelta(minutes=self.chance.randint(0, 240))
+            at(tomorrow, f"{int(hour):02d}:{minute}")
+            + timedelta(minutes=self.chance.randint(0, 240))
         )
 
     def before_the_answer_is_due(self, part: Part) -> datetime:
@@ -341,6 +342,3 @@ def open_parts(book: Book, shop: Shop | None = None) -> Sequence[Part]:
     return [
         one for one in book.parts if one.status not in OVER and (shop is None or one.shop is shop)
     ]
-
-
-

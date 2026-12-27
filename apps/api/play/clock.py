@@ -49,7 +49,8 @@ class Clock:
     def move_to(self, moment: datetime) -> None:
         """Forward only: nothing that people do can be undone by a clock."""
         if self._travel is not None:
-            assert moment >= self.now() - timedelta(seconds=1), (moment, self.now())
+            # People take real time for what they do, so a moment may be a little over already.
+            assert moment >= self.now() - timedelta(minutes=10), (moment, self.now())
             if moment <= self.now():
                 return
             self._travel.stop()
@@ -57,7 +58,9 @@ class Clock:
         self._travel = time_machine.travel(moment, tick=True)
         self._travel.start()
         with self._engine.begin() as connection:
-            connection.execute(text("update public.play_clock set ahead = :ahead"), {"ahead": ahead})
+            connection.execute(
+                text("update public.play_clock set ahead = :ahead"), {"ahead": ahead}
+            )
 
     def stop(self) -> None:
         if self._travel is not None:

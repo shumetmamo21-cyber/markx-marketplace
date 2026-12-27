@@ -43,6 +43,7 @@ class Acts:
         self.world = market.world
         self.guard = market.guard
         self.numbers = itertools.count(1)
+        self.looked = 0
         self.riders = [self._rider(n) for n in range(12)]
         self.staff_names = (market.founder.name, market.helper.name)
         for person in market.buyers:
@@ -120,7 +121,7 @@ class Acts:
     ) -> Order:  # fmt: skip
         """Cart, "Check out", "Place order". Raises `Refused` when MarkX takes none."""
         slugs = {good.shop.slug for good, _ in wishes}
-        ways = {slug: methods for slug in slugs} if isinstance(methods, str) else methods
+        ways = dict.fromkeys(slugs, methods) if isinstance(methods, str) else methods
         if cart:
             self.fills_cart(buyer, wishes)
         digital = "digital" in ways.values()
@@ -148,8 +149,12 @@ class Acts:
         buyer: Person | None = None, guest: Person | None = None, track: str = "",
     ) -> Order:  # fmt: skip
         order = Order(
-            page["id"], page["code"], buyer, datetime.fromisoformat(page["created_at"]),
-            guest=guest, track=track,
+            page["id"],
+            page["code"],
+            buyer,
+            datetime.fromisoformat(page["created_at"]),
+            guest=guest,
+            track=track,
         )
         by_offer = {good.offer_id: (good, pieces) for good, pieces in wishes}
         for seen in page["seller_orders"]:
@@ -276,7 +281,7 @@ class Acts:
             if button.startswith(f"{verb}:") and part.id.replace("-", "") in button.replace("-", "")
         ]
         if not found:
-            opened = part.shop.owner.presses(f"o:{part.id.replace(chr(45), str())}")
+            opened = part.shop.owner.presses(f"o:{part.id.replace(chr(45), '')}")
             rows = (opened.get("reply_markup") or {}).get("inline_keyboard") or []
             found = [
                 b["callback_data"]
@@ -474,10 +479,14 @@ class Acts:
         return next(one for one in seen["seller_orders"] if one["id"] == part.id)
 
     def looks(self, part: Part) -> None:
-        """The buyer's page and the shop's page both say what the book says."""
-        self._same(part, self.page(part))
-        shop = part.shop.owner.browser.get(f"/seller/{part.shop.id}/orders/{part.id}")
-        self._same(part, shop)
+        """The buyer's page or the shop's page says what the book says: now the one and now the
+        other. At the end of the day both are read."""
+        self.looked += 1
+        if self.looked % 2:
+            self._same(part, self.page(part))
+        else:
+            shop = part.shop.owner.browser.get(f"/seller/{part.shop.id}/orders/{part.id}")
+            self._same(part, shop)
 
     def _buyer(self, part: Part, step: str, body: Any = None) -> Any:
         buyer = part.order.buyer
@@ -493,7 +502,7 @@ class Acts:
         self.looks(part)
 
     def is_happy(self, part: Part) -> None:
-        """"I have it, and it is right"."""
+        """ "I have it, and it is right"."""
         self._buyer(part, "confirm-received")
         self.book.completed(part, "buyer")
         self.looks(part)

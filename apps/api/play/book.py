@@ -25,6 +25,7 @@ FEE_AT_MOST = 150_000  # 1,500 birr in cents
 ANSWER_WITHIN = timedelta(minutes=30)
 REMIND_BEFORE = timedelta(minutes=10)
 OPENS, CLOSES = 8, 20
+NOT_YET = datetime(2000, 1, 1, tzinfo=ADDIS)
 REPORT_WITHIN = timedelta(hours=72)
 SEND_WITHIN = timedelta(days=14)
 STALE_AFTER = timedelta(days=14)
@@ -134,7 +135,7 @@ class Part:
     method: str
     delivery: int
     status: str = "placed"
-    placed_at: datetime = datetime.min
+    placed_at: datetime = NOT_YET
     confirmed_at: datetime | None = None
     ready_by: date | None = None
     ready_at: datetime | None = None

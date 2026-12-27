@@ -4,7 +4,7 @@ fails on the code before D-170."""
 from __future__ import annotations
 
 from datetime import UTC, date, datetime, timedelta
-from typing import Any
+from typing import Any, ClassVar
 
 import pytest
 from sqlalchemy import select, text, update
@@ -22,7 +22,7 @@ from tests.api.test_d166_news_reach_whoever_has_no_telegram import _set
 from tests.api.test_d167_a_guest_keeps_the_order import TG, Kept
 from tests.bazaar import A_PHONE, Bazaar
 from tests.conftest import ApiClient
-from tests.factories import add_to_cart, make_listing
+from tests.factories import make_listing
 from tests.money import complete_sale
 from tests.standins.smtp import SmtpStandIn
 
@@ -142,7 +142,7 @@ class _Telegram:
     provider = "stand-in"
     away = True
     calls = 0
-    got: list[tuple[int, str]] = []
+    got: ClassVar[list[tuple[int, str]]] = []
 
     def send(self, *, telegram_id: int, template: str, **_: Any) -> None:
         type(self).calls += 1

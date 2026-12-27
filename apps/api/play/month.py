@@ -6,6 +6,7 @@ from __future__ import annotations
 import time
 from collections.abc import Callable
 from datetime import date, timedelta
+from functools import partial
 from random import Random
 from typing import Any
 
@@ -15,7 +16,7 @@ from play.clock import at, day_of
 from play.compare import Compare, lines_of
 from play.market import bring_goods, comes_new, open_market, opens_today
 from play.news import Told
-from play.people import Refused
+from play.people import refused
 from play.stage import Stage
 from play.world import World
 
@@ -73,7 +74,7 @@ class Play:
             forgets = at_ in (4, 10)
             if (number + at_) % 5 == 0 and (not forgets or number > 17):
                 moment = at(day, "09:00") + timedelta(minutes=at_ * 7, seconds=80)
-                stage.at_moment(moment, lambda shop=shop: self.acts.confirms_prices(shop))
+                stage.at_moment(moment, partial(self.acts.confirms_prices, shop))
         stage.at_moment(at(day, "20:01"), self._prices_that_end)
         if day.weekday() == 0:
             stage.at_moment(at(day, "20:02"), self._weekly_reports)
@@ -235,7 +236,9 @@ class Play:
             if bill is None:
                 continue
             bill["id"] = one["id"]
-            self._look_at_bill(bill, founder.get(f"/admin/bills/{one['id']}")["bill"], "the founder")
+            self._look_at_bill(
+                bill, founder.get(f"/admin/bills/{one['id']}")["bill"], "the founder"
+            )
             founder.post(f"/admin/bills/{one['id']}/send")
             bill["status"] = "sent"
             shop: Shop = bill["shop"]
@@ -248,11 +251,13 @@ class Play:
         sent = self.world.clock.now()
         never, late, *others = to_pay
         for at_, bill in enumerate(others):
-            moment = at(day_of(sent) + timedelta(days=2 + at_ % 9), "11:17") + timedelta(minutes=at_)
-            self.stage.at_moment(moment, lambda bill=bill: self._is_paid(bill))
+            moment = at(day_of(sent) + timedelta(days=2 + at_ % 9), "11:17") + timedelta(
+                minutes=at_
+            )
+            self.stage.at_moment(moment, partial(self._is_paid, bill))
         due = day_of(sent + DUE)
         for bill in (never, late):
-            self.stage.at_moment(at(due, "12:42"), lambda b=bill: self._tell_of_bill(b["shop"], "bill.overdue"))  # fmt: skip
+            self.stage.at_moment(at(due, "12:42"), partial(self._tell_of_bill, bill["shop"], "bill.overdue"))  # fmt: skip
         self.stage.at_moment(at(due + DAY, "11:02"), lambda: self._is_paid(late))
         self.stage.at_moment(at(due + PAUSED_AFTER, "12:42"), lambda: self._is_paused(never))
         self.stage.at_moment(at(due + PAUSED_AFTER + 2 * DAY, "10:32"), lambda: self._comes_back(never))  # fmt: skip
@@ -275,11 +280,10 @@ class Play:
         self._say(f"{shop.name} did not pay, and takes no orders now")
         good = next(g for g in shop.goods if not g.counted or g.free > 0)
         buyer = self.stage.buyer(0)
-        try:
-            buyer.browser.put(f"/cart/items/{good.offer_id}", {"quantity": 1})
-            self.compare.differs.append(f"{shop.name} is paused, and its goods go into a cart")
-        except Refused as no:
-            assert no.code == "offer_not_found", no
+        refused(
+            lambda: buyer.browser.put(f"/cart/items/{good.offer_id}", {"quantity": 1}),
+            "offer_not_found",
+        )
         self.stage.taken.discard(buyer.name)
 
     def _comes_back(self, bill: dict[str, Any]) -> None:
@@ -329,4 +333,3 @@ class Play:
 
 def finished(play: Play) -> bool:
     return not play.compare.differs
-

@@ -573,9 +573,7 @@ def _telegram(
         return
     assert user.telegram_id is not None
     if existing is not None and not _still_true(db, notification, existing):
-        _record(
-            notification, channel, status=DeliveryStatus.SKIPPED, reason=Reason.NO_LONGER_TRUE
-        )
+        _record(notification, channel, status=DeliveryStatus.SKIPPED, reason=Reason.NO_LONGER_TRUE)
         return
     if existing is not None and _telegram_is_away(db, existing):
         notifications.enqueue(

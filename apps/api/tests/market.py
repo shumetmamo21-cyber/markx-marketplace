@@ -89,6 +89,14 @@ def _categories(db: Session) -> None:
 def open_market(db: Session, stock: list[Good]) -> None:
     """Every good on sale in one pretend shop."""
     _categories(db)
+    fill_shelves(db, stock)
+    db.commit()
+    service.rebuild_all(db)
+    db.commit()
+
+
+def fill_shelves(db: Session, stock: list[Good]) -> None:
+    """The shop and its goods, where the categories are there already."""
     now = datetime.now(UTC)
     shop = Seller(
         kind="individual", legal_name="Pretend market", trade_name="Pretend market",
@@ -139,9 +147,6 @@ def open_market(db: Session, stock: list[Good]) -> None:
     for product in waiting:
         product.status = "approved"
     db.flush()
-    db.commit()
-    service.rebuild_all(db)
-    db.commit()
 
 
 def many(db: Session, copies: int) -> None:

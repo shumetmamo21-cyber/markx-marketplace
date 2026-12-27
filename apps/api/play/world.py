@@ -77,7 +77,7 @@ class World:
             MARKX_PUBLIC_ORIGIN=ORIGIN,
             MARKX_LOG_LEVEL="ERROR",
             MARKX_SMS_PROVIDER="off",
-            MARKX_TELEGRAM_BOT_TOKEN="123456:PLAY-ONLY-not-a-real-token",
+            MARKX_TELEGRAM_BOT_TOKEN="123456:PLAY-ONLY-not-a-real-token",  # noqa: S106 (made up)
             MARKX_TELEGRAM_PUSH_PROVIDER="bot_api",
             MARKX_TELEGRAM_LINKING_ENABLED="true",
             MARKX_TELEGRAM_BOT_USERNAME=BOT,
@@ -132,12 +132,11 @@ class World:
         self.mail = Mail(self.smtp, self.clock.now)
         self._listen()
         self.passes = 0
-        # All of MarkX's jobs. Only the hourly look over the whole search, which finds nothing to do
-        # while every change is taken over at once, comes once a day here: it is most of the work.
-        self.jobs = tuple(
-            replace(job, every=timedelta(days=1)) if job.name == "search.rebuild_all" else job
-            for job in JOBS
-        )
+        # All of MarkX's jobs. Two come less often here than in life, because they are most of the
+        # work and change nothing that the book holds: the hourly look over the whole search, which
+        # finds nothing to do while every change is taken over at once, and the watch over the server.
+        seldom = {"search.rebuild_all": timedelta(days=1), "ops.watch": timedelta(hours=2)}
+        self.jobs = tuple(replace(job, every=seldom.get(job.name, job.every)) for job in JOBS)
         # When the worker passed, and whether Telegram and the mail server took anything then.
         self.passed: list[tuple[datetime, bool, bool]] = []
         self.trouble: list[str] = []
@@ -151,7 +150,7 @@ class World:
         from markx.notifications import email_texts, push
         from play.outside import kind_now
 
-        push.UrllibTransport = lambda: self.telegram  # type: ignore[assignment, misc]
+        push.UrllibTransport = lambda: self.telegram  # type: ignore[assignment, attr-defined, misc]
         real = push.BotApiPushSender.send
 
         def send(sender: Any, *, template: str, **more: Any) -> Any:
@@ -161,7 +160,7 @@ class World:
             finally:
                 kind_now.reset(token)
 
-        push.BotApiPushSender.send = send  # type: ignore[method-assign]
+        push.BotApiPushSender.send = send  # type: ignore[assignment, method-assign]
 
         def noting(module: Any, name: str, kind: str | None = None) -> None:
             made = getattr(module, name)
