@@ -19,7 +19,7 @@ from markx.offers import reminders
 from markx.ops import retention
 from markx.questions import service as questions
 from markx.questions.models import ProductQuestion
-from markx.sellers.models import Seller
+from markx.sellers.models import Seller, SellerMember
 from markx.worker import outbox
 from markx.worker.runner import run_once
 from tests import telegram_play as tg
@@ -410,7 +410,7 @@ def test_staff_do_not_decide_about_their_own_question_and_the_audit_does_not_say
     assert db.execute(text("select count(*) from audit_log where target_id = :id"), {"id": question}).scalar() == 0  # fmt: skip
 
 
-def test_a_suspended_shop_and_whoever_has_left_answer_nobody(bazaar: Bazaar, db: DbSession) -> None:
+def test_a_suspended_shop_answers_nobody(bazaar: Bazaar, db: DbSession) -> None:
     buyer, _ = bazaar.buyer()
     question = _asked(bazaar, buyer)
     reason = {"reason": "A test of what a suspended shop may do."}
@@ -441,3 +441,24 @@ def test_emails_about_questions_leave_a_buyers_orders_alone(
         run_once(datetime.now(UTC), outbox_limit=None)
     mine = [one for one in mail_server.taken if one.recipient == "buyer@example.com"]
     assert len(mine) == 11
+
+
+def test_whoever_has_left_the_shop_answers_no_more_in_the_bot(
+    bazaar: Bazaar, db: DbSession
+) -> None:
+    _set(db, A_PHONE, telegram_id=OWNER_TG)
+    buyer, _ = bazaar.buyer()
+    _asked(bazaar, buyer)
+    run_once(datetime.now(UTC), outbox_limit=None)
+    db.execute(
+        update(NotificationDelivery)
+        .where(NotificationDelivery.template == "question.asked_for_seller")
+        .values(provider_message_id="4711")
+    )
+    db.execute(
+        update(SellerMember).where(SellerMember.seller_id == bazaar.a_id).values(is_active=False)
+    )
+    db.commit()
+    reply = tg._envelope(OWNER_TG, text="Yes", reply_to_message={"message_id": 4711})
+    assert "do not answer for this shop" in tg.webhook(reply)["text"]
+    assert db.scalars(select(ProductQuestion.answer)).one() is None

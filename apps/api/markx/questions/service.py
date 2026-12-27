@@ -203,8 +203,15 @@ def ask(
         id=uuid7(), product_id=product.id, seller_id=seller.id, asker_user_id=user.id, body=body,
         only_for_me=only_for_me, idempotency_key=idempotency_key, created_at=now,
     )  # fmt: skip
-    db.add(question)
-    db.flush()
+    try:
+        with db.begin_nested():
+            db.add(question)
+            db.flush()
+    except IntegrityError as same_moment:
+        # Staff put this person's earlier question back at the same moment.
+        raise Conflict(
+            "question_waits", "This shop has not answered your last question about it yet."
+        ) from same_moment
     for member in _whom_to_tell(db, seller.id):
         notifications.notify(
             db, member, ASKED, {"seller_id": str(seller.id), "question_id": str(question.id)}
@@ -366,9 +373,12 @@ def answer(
                 {"question_id": str(question.id), "product_slug": slug},
             )  # fmt: skip
     db.flush()
+    # Written down for the shop: at this very moment MarkX wrote to whoever had asked, so a row that
+    # names the question would say who it was to whoever may read the audit log.
     record_by(
-        db, actor, "question.answer" if first else "question.answer_changed", "product_question",
-        question.id, before=None if first else {"answer": before}, after={"answer": said},
+        db, actor, "question.answer" if first else "question.answer_changed", "seller", seller.id,
+        before=None if first else {"answer": before},
+        after={"question": str(question.id), "answer": said},
     )  # fmt: skip
     return question
 
