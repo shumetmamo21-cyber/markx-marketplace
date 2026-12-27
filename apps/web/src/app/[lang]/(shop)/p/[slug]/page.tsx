@@ -434,7 +434,7 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
         </section>
       ) : null}
 
-      <Questions product={product.slug} path={path} offers={[...ranked, ...offers.offers]} {...asked} lang={lang} t={t} />
+      <Questions product={product.slug} path={path} keep={keep.slice(0, -1)} offers={[...ranked, ...offers.offers]} {...asked} lang={lang} t={t} />
 
       <section aria-labelledby="reviews" className="space-y-3">
         <h2 id="reviews" className={HEADING}>{t.reviews.title}</h2>

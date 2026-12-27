@@ -133,6 +133,15 @@ TEXTS: dict[str, dict[str, str]] = {
         "to the same message.",
         "am": "መልስዎ በጣም ረጅም ነው፤ ቢበዛ {most} ፊደላት። እባክዎ አሳጥረው ለዚያው መልእክት ምላሽ ይስጡ።",
     },
+    "question_not_yours": {
+        "en": "Not sent: you do not answer for this shop any more.",
+        "am": "አልተላከም፦ ከእንግዲህ ስለዚህ ሱቅ መልስ አይሰጡም።",
+    },
+    "question_in_words": {
+        "en": "Not sent: please answer in words, as a reply to the same message. A voice message, a "
+        "photo or a file does not reach the buyer.",
+        "am": "አልተላከም፦ እባክዎ በጽሑፍ ይመልሱ፤ ለዚያው መልእክት ምላሽ ይስጡ። የድምፅ መልእክት፣ ፎቶ ወይም ፋይል ለገዢው አይደርስም።",
+    },
     "btn_questions": {"en": "Open the questions", "am": "ጥያቄዎቹን ክፈት"},
     "err_question_leads_elsewhere": {
         "en": "Not sent: your answer has a phone number, a website or a name in a messenger. Please "

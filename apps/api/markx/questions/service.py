@@ -6,7 +6,7 @@ Question and answer then stand on the product's page, without a name, unless the
 for me"; there they stay when who asked is forgotten.
 
 * **Words that lead elsewhere are not taken,** in a question or in an answer: a number, an address,
-  a website, a name in a messenger (`core/reach.py`). Nor what is never sold on MarkX.
+  a website, a name in a messenger (`core/public_words.py`). Nor what is never sold on MarkX.
 * **A question waits** while it has no answer and staff have not taken it down. The time that counts
   against the shop is that of its own days (`sellers/opening.py`), from its return when it was away.
 * **Limits against nuisance** (`questions.*` in the settings, PROVISIONAL): for one person, for one
@@ -19,7 +19,8 @@ import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import Select, and_, func, or_, select, update
+from sqlalchemy import Select, and_, delete, func, or_, select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from markx.accounts.models import User
@@ -32,7 +33,7 @@ from markx.catalog.service import find_restricted_term
 from markx.core import settings_store
 from markx.core.errors import Conflict, NotFound, PermissionDenied, RateLimited, ValidationFailed
 from markx.core.ids import uuid7
-from markx.core.reach import leads_elsewhere
+from markx.core.public_words import leads_elsewhere
 from markx.notifications import service as notifications
 from markx.notifications.models import Notification
 from markx.notifications.question_texts import ANSWERED, ASKED, WAITS
@@ -42,6 +43,7 @@ from markx.questions.models import ProductQuestion
 from markx.sellers import opening
 from markx.sellers.models import Seller, SellerMember, SellerStatus, Store
 from markx.trust import conflict
+from markx.trust.models import Report, ReportTarget
 
 DAY = timedelta(days=1)
 
@@ -344,6 +346,9 @@ def answer(
     )
     if question is None or question.taken_down_at is not None:
         raise NotFound("question_not_found", "That question is not there any more.")
+    if seller.status != SellerStatus.ACTIVE:
+        # A shop that MarkX has suspended writes to nobody.
+        raise Conflict("seller_not_active", "Your store must be active for this.")
     first = question.answer is None
     if not first and not again:
         raise Conflict("question_answered", "This question already has an answer.")
@@ -428,6 +433,9 @@ def tell_who_waits(db: Session, now: datetime) -> int:
 
 def other_shops(db: Session, product_id: uuid.UUID, but: uuid.UUID) -> int:
     """How many other shops have the same product and take an order for it now."""
+    product = db.get(Product, product_id)
+    if product is not None:
+        product_id = resolve_merged(db, product).id
     return int(
         db.scalar(
             reminders.sells_now(product_id, func.count(Seller.id.distinct())).where(
@@ -442,10 +450,13 @@ def other_shops(db: Session, product_id: uuid.UUID, but: uuid.UUID) -> int:
 
 
 def for_staff(
-    db: Session, *, which: str, language: str, before: uuid.UUID | None, limit: int
-) -> list[dict[str, Any]]:
-    """The newest questions first. Never who asked."""
+    db: Session, *, which: str, language: str, before: uuid.UUID | None, limit: int,
+    only: uuid.UUID | None = None,
+) -> list[dict[str, Any]]:  # fmt: skip
+    """The newest questions first. Never who asked. `only`: the one that a report is about."""
     query = _staff_query().order_by(ProductQuestion.id.desc()).limit(limit)
+    if only is not None:
+        return _staff_rows(db, query.where(ProductQuestion.id == only), language)
     query = query.where(
         {
             "waiting": waiting(),
@@ -502,8 +513,8 @@ def take_down(
     conflict.refuse_conflict(
         db, actor, action="question.take_down" if reason else "question.put_back",
         target_type="product_question", target_id=question.id, seller_ids=[question.seller_id],
-        author_user_ids=[question.asker_user_id],
     )  # fmt: skip
+    conflict.refuse_own_question(actor, question.asker_user_id)
     if (question.taken_down_at is not None) == bool(reason):
         return question  # pressed twice
     if (
@@ -524,7 +535,13 @@ def take_down(
     question.taken_down_at = _now() if reason else None
     question.taken_down_by_user_id = actor.user_id if reason else None
     question.taken_down_reason = reason
-    db.flush()
+    try:
+        with db.begin_nested():
+            db.flush()
+    except IntegrityError as same_moment:
+        raise Conflict(
+            "question_waits", "The same person has asked this shop again since."
+        ) from same_moment
     record_by(
         db, actor, "question.take_down" if reason else "question.put_back", "product_question",
         question.id, after={"reason": reason},
@@ -537,26 +554,38 @@ def take_down(
 
 def forget_askers(db: Session, now: datetime) -> int:
     """Who asked is forgotten after `questions.asker_kept_days`; the words stay. A question that
-    still waits then is not told of any more."""
+    still waits then is not told of any more. What else would tell it goes too: the messages that
+    the person got about the question, and that it was they who reported it."""
     kept = timedelta(days=settings_store.get_int(db, "questions.asker_kept_days"))
-    forgotten = db.scalars(
-        update(ProductQuestion)
+    old = db.execute(
+        select(ProductQuestion.id, ProductQuestion.asker_user_id)
         .where(ProductQuestion.asker_user_id.is_not(None), ProductQuestion.created_at < now - kept)
-        .values(asker_user_id=None)
-        .returning(ProductQuestion.id)
-        .execution_options(synchronize_session=False)
+        .order_by(ProductQuestion.id)
+        .with_for_update()
     ).all()
-    # The person's own messages name the question and its product: they keep neither.
-    for start in range(0, len(forgotten), 1000):
-        db.execute(
-            update(Notification)
-            .where(
+    for start in range(0, len(old), 500):
+        ids = [row.id for row in old[start : start + 500]]
+        askers = {row.asker_user_id for row in old[start : start + 500]}
+        named = [str(one) for one in ids]
+        for values in (
+            delete(Notification).where(
+                Notification.user_id.in_(askers),
                 Notification.template.in_((ANSWERED, WAITS)),
-                Notification.params["question_id"].astext.in_(
-                    [str(one) for one in forgotten[start : start + 1000]]
-                ),
+                Notification.params["question_id"].astext.in_(named),
+            ),
+            delete(Notification).where(
+                Notification.user_id.in_(askers),
+                Notification.template == "report.resolved",
+                Notification.params["target_id"].astext.in_(named),
+            ),
+            update(Report)
+            .where(
+                Report.target_type == ReportTarget.QUESTION,
+                Report.target_id.in_(ids),
+                Report.reporter_user_id.in_(askers),
             )
-            .values(params={})
-            .execution_options(synchronize_session=False)
-        )
-    return len(forgotten)
+            .values(reporter_user_id=None),
+            update(ProductQuestion).where(ProductQuestion.id.in_(ids)).values(asker_user_id=None),
+        ):
+            db.execute(values.execution_options(synchronize_session=False))
+    return len(old)

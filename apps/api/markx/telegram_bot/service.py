@@ -207,10 +207,10 @@ def _reply_to_a_question(
     """The answer of a shop to a question (D-172): it replies to the message that brought it."""
     text, about = message.get("text"), message.get("reply_to_message")
     who = _sender_and_chat(message, message.get("from"))
-    if not isinstance(about, dict) or not isinstance(text, str) or who is None:
+    if not isinstance(about, dict) or who is None or message.get("contact") is not None:
         return None
     message_id = _int(about.get("message_id"), 2**31 - 1)
-    if message_id is None or not text.strip() or text.startswith("/"):
+    if message_id is None or (isinstance(text, str) and text.startswith("/")):
         return None
     sender_id, chat_id = who
     user = _person(db, sender_id)
@@ -218,6 +218,8 @@ def _reply_to_a_question(
     if user is None or found is None or (not replay and _throttled(sender_id)):
         return None
     press = Press(user=user, sender_id=sender_id, chat_id=chat_id)
+    if not isinstance(text, str) or not text.strip():
+        return _reply(press, say("question_in_words", press.language))
     words, buttons = questions.answered(db, user, *found, text, press.language, replay=replay)
     return _reply(press, words, buttons)
 

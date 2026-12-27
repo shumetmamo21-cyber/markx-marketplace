@@ -442,7 +442,7 @@ HIDDEN_COLUMNS = {
     # Who asked, what was written, and why staff took it down (D-172).
     "product_questions": {
         "asker_user_id", "body", "answer", "answered_by_user_id", "taken_down_by_user_id",
-        "taken_down_reason", "idempotency_key",
+        "taken_down_reason", "idempotency_key", "answered_at", "wait_told_at",
     },
     "product_requests": {"contact_phone", "note", "answer_note", "asker_hash", "query"},
     "rate_limit_counters": {"bucket"},

@@ -84,6 +84,8 @@ BUYER_A_DAY = 15
 SHOP_AN_ORDER_A_DAY = 5
 # PROVISIONAL (P-172-6): questions that somebody of a shop gets by email in 24 hours.
 SHOP_QUESTIONS_A_DAY = 10
+# And news of their own questions that a buyer gets, apart from that of orders.
+BUYER_QUESTIONS_A_DAY = 10
 PROVIDER = "smtp"
 
 
@@ -216,15 +218,18 @@ def _has_had_enough(db: Session, notification: Notification, now: datetime) -> b
     if notification.template in _TIME_TO_ANSWER or notification.template in BILLS | ABSENCE:
         return False
     params: dict[str, Any] = notification.params or {}
-    if notification.template == ASKED:
-        return _questions_today(db, notification, now) >= SHOP_QUESTIONS_A_DAY
+    if notification.template in QUESTIONS:
+        asked = notification.template == ASKED
+        return _questions_today(db, notification, now) >= (
+            SHOP_QUESTIONS_A_DAY if asked else BUYER_QUESTIONS_A_DAY
+        )
     to_shop = "seller_id" in params
     of, of_a_shop = NotificationDelivery, Notification.params.has_key("seller_id")
     share = (
         (Notification.params["seller_order_id"].astext == str(params.get("seller_order_id")),
          of_a_shop, of.template.not_in(_TIME_TO_ANSWER))
         if to_shop
-        else (~of_a_shop,)
+        else (~of_a_shop, of.template.not_in(QUESTIONS))
     )  # fmt: skip
     had = db.scalar(
         select(func.count())
@@ -250,7 +255,7 @@ def _questions_today(db: Session, notification: Notification, now: datetime) -> 
             .join(Notification, Notification.id == of.notification_id)
             .where(
                 Notification.user_id == notification.user_id,
-                of.template == ASKED,
+                of.template.in_({ASKED} if notification.template == ASKED else QUESTIONS - {ASKED}),
                 of.channel == CHANNEL.value,
                 of.status.in_((DeliveryStatus.ACCEPTED.value, DeliveryStatus.UNKNOWN.value)),
                 of.updated_at > now - email.TOTAL_WINDOW,
@@ -436,7 +441,8 @@ def news(db: Session, now: datetime) -> News:
     row = db.execute(
         select(
             counted(of.status == DeliveryStatus.ACCEPTED.value),
-            counted(of.reason == Reason.EMAIL_PART_USED),
+            # A question gives way to news of orders on purpose (D-172).
+            counted(of.reason == Reason.EMAIL_PART_USED, of.template.not_in(QUESTIONS)),
             counted(of.status.in_(not_taken)),
             counted(
                 of.template == NEW_ORDER,

@@ -69,7 +69,7 @@ export default async function ReportsPage({ params, searchParams }: PageProps<"/
             {report.excerpt ? <p className="whitespace-pre-line rounded-card bg-mint p-3">{report.excerpt}</p> : null}
             {report.note ? <p className="text-sm">{fill(a.reporterNote, { note: report.note })}</p> : null}
             <p className="flex flex-wrap gap-4 text-sm">
-              {report.target_type === "question" ? <Link href={`/${lang}/admin/questions`} className="inline-block min-h-12 py-3 font-semibold underline">{t.questions.staffTitle}</Link> : null}
+              {report.target_type === "question" ? <Link href={`/${lang}/admin/questions?question=${report.target_id}`} className="inline-block min-h-12 py-3 font-semibold underline">{t.questions.staffTitle}</Link> : null}
               {report.product_slug ? <Link href={`/${lang}/p/${report.product_slug}`} className="inline-block min-h-12 py-3 font-semibold underline">{a.viewProduct}</Link> : null}
               {report.store_slug ? <Link href={`/${lang}/s/${report.store_slug}`} className="inline-block min-h-12 py-3 font-semibold underline">{a.viewStore}</Link> : null}
             </p>

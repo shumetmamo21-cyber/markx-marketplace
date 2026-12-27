@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import am from "../../messages/am.json";
 import en from "../../messages/en.json";
+import { forgetDrafts } from "./api/browser";
 import { ASK_ERRORS, askedBefore, askTexts, forgetAsked, keepAsked } from "./asked-words";
 
 // D-172: what somebody wrote for a shop is there again after signing in.
@@ -38,6 +39,13 @@ describe("the words of a question", () => {
     expect(() => keepAsked("galaxy-a16", asked)).not.toThrow();
     expect(askedBefore("galaxy-a16")).toBeNull();
     expect(() => forgetAsked()).not.toThrow();
+  });
+  it("are gone once somebody signs out", () => {
+    tab();
+    vi.stubGlobal("localStorage", { removeItem: () => undefined });
+    keepAsked("galaxy-a16", asked, NOW);
+    forgetDrafts();
+    expect(askedBefore("galaxy-a16", NOW)).toBeNull();
   });
   it("have every refusal in both languages", () => {
     for (const t of [en, am]) for (const code of ASK_ERRORS) expect(askTexts(t).apiErrors[code], code).toBeTruthy();

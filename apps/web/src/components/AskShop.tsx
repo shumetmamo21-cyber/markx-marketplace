@@ -46,9 +46,13 @@ export function AskShop({ product, shops, signedIn, signIn, t }: { product: stri
     // Only when the page comes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  // The button has gone: whoever goes by keyboard or by ear stands in the form.
+  const form = useRef<HTMLFormElement>(null);
+  const [pressed, setPressed] = useState(false);
   useEffect(() => {
     if (back) words.current?.focus();
-  }, [back]);
+    else if (pressed) form.current?.querySelector<HTMLElement>("select, textarea")?.focus();
+  }, [back, pressed]);
 
   const send = () => {
     if (!signedIn) {
@@ -78,6 +82,7 @@ export function AskShop({ product, shops, signedIn, signIn, t }: { product: stri
       setQuestion("");
       setBack(false);
       setSent(true);
+      setPressed(false);
       setOpen(false);
       return true;
     });
@@ -88,12 +93,13 @@ export function AskShop({ product, shops, signedIn, signIn, t }: { product: stri
     return (
       <div className="space-y-2">
         {sent ? <DoneLine words={q.sent} /> : null}
-        <button type="button" disabled={busy} aria-expanded={false} onClick={() => { setSent(false); setOpen(true); }} className={BUTTON_QUIET}>{q.ask}</button>
+        <button type="button" disabled={busy} aria-expanded={false} onClick={() => { setSent(false); setOpen(true); setPressed(true); }} className={BUTTON_QUIET}>{q.ask}</button>
       </div>
     );
   }
   return (
     <form
+      ref={form}
       method="post"
       aria-label={q.ask}
       className={`${CARD} max-w-xl space-y-3 p-4`}

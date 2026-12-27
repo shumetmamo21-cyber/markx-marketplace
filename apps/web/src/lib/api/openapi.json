@@ -25085,7 +25085,7 @@
     },
     "/api/v1/admin/questions": {
       "get": {
-        "description": "The newest questions first; page with `before` = the last id. Never who asked.",
+        "description": "The newest questions first; page with `before` = the last id. Or the one of `question_id`,\nwherever it stands. Never who asked.",
         "operationId": "questions_for_staff_api_v1_admin_questions_get",
         "parameters": [
           {
@@ -25118,6 +25118,23 @@
                 }
               ],
               "title": "Before"
+            }
+          },
+          {
+            "in": "query",
+            "name": "question_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Question Id"
             }
           },
           {

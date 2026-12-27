@@ -1,3 +1,4 @@
+import { ASKED_KEY } from "./api/browser";
 import type { Messages } from "./i18n";
 
 // What somebody wrote for a shop before signing in (D-172): kept in this tab alone, for the way to
@@ -5,12 +6,11 @@ import type { Messages } from "./i18n";
 
 export type Asked = { store: string; question: string; onlyForMe: boolean };
 
-const KEY = "markx_asked";
 const HALF_AN_HOUR = 30 * 60_000;
 
 export function keepAsked(product: string, asked: Asked, now = Date.now()): void {
   try {
-    sessionStorage.setItem(KEY, JSON.stringify({ product, at: now, ...asked }));
+    sessionStorage.setItem(ASKED_KEY, JSON.stringify({ product, at: now, ...asked }));
   } catch {
     // a browser that keeps nothing: the words are typed again
   }
@@ -18,7 +18,7 @@ export function keepAsked(product: string, asked: Asked, now = Date.now()): void
 
 export function askedBefore(product: string, now = Date.now()): Asked | null {
   try {
-    const kept: unknown = JSON.parse(sessionStorage.getItem(KEY) ?? "null");
+    const kept: unknown = JSON.parse(sessionStorage.getItem(ASKED_KEY) ?? "null");
     if (!kept || typeof kept !== "object") return null;
     const { product: of, at, store, question, onlyForMe } = kept as Record<string, unknown>;
     if (of !== product || typeof at !== "number" || now - at > HALF_AN_HOUR || at > now) return null;
@@ -30,7 +30,7 @@ export function askedBefore(product: string, now = Date.now()): Asked | null {
 
 export function forgetAsked(): void {
   try {
-    sessionStorage.removeItem(KEY);
+    sessionStorage.removeItem(ASKED_KEY);
   } catch {
     // nothing was kept
   }

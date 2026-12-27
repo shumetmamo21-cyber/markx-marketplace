@@ -16223,7 +16223,7 @@ code for signing in that equals one for the door, a piece that comes back on the
 ## D-172 Ask the shop before buying (the founder's request of the evening of 26 December 2026, part 4)
 
 **Decided by the founder on 26 December 2026:** a buyer asks through MarkX, and the shop's number appears after the order was accepted,
-as before. This takes the place of the contact link in section D.17 of the blueprint. Branch `claude/fervent-feynman-bmfby2-part4`,
+as before. This takes the place of the contact link in section D.17 of the blueprint (Part One, section 3.1, row 19). Branch `claude/fervent-feynman-bmfby2-part4`,
 from `main` at `2b6a779`. **Builds on** D-139, D-140, D-166, D-170 and D-171. One migration (`0064`, which only adds). **Nothing
 deployed; no account, no paid resource, no money.** Seven PROVISIONAL values, P-172-1 to P-172-7.
 
@@ -16233,7 +16233,8 @@ deployed; no account, no paid resource, no money.** Seven PROVISIONAL values, P-
   signed in writes first, signs in, and comes back to the same place: the words wait in that tab, for half an hour.
 - A shop that is away or closed can be asked too; the form says when it answers. Nobody asks a shop they work for.
 - **Not taken, in a question or in an answer:** a phone number, an address, a website, somebody's name in a messenger
-  (`core/reach.py`, `leads_elsewhere`), and what is never sold on MarkX. The page and the bot say why.
+  (`core/public_words.py`), and what is never sold on MarkX. The page and the bot say why. What people ask about
+  goods passes: sizes, prices, "1080p@60Hz", "Does Telegram work on it?".
 
 ### 2. The shop hears of it, and answers
 
@@ -16258,7 +16259,9 @@ came back.
 
 - "Report" stands under every question. Staff who handle reviews and reports read all of them on the page "Questions to shops", take one down with
   a reason, and put it back. Never who asked.
-- **Who asked is forgotten after 90 days** (P-172-5) by the daily clean-up, also in that person's own messages. The words stay.
+- **Who asked is forgotten after 90 days** (P-172-5) by the daily clean-up. The messages that the person got about the question go too, and
+  that they reported it. The words stay.
+- A shop that is suspended answers nobody.
 - The draft of the privacy notice, the guide for shops and Help say how it works.
 
 ### 6. PROVISIONAL values, seven
@@ -16270,7 +16273,7 @@ came back.
 | P-172-3 | One shop gets at most 40 questions in 24 hours | A person can answer so many |
 | P-172-4 | A question waits too long after 24 hours, without the days on which the shop is closed | The founder's words |
 | P-172-5 | Who asked is known for 90 days | The founder's words |
-| P-172-6 | No email about a question once 30 of 100 of the emails for orders are used; 10 a day for one person of a shop | News of orders comes first |
+| P-172-6 | No email about a question once 30 of 100 of the emails for orders are used; 10 a day for one person of a shop, and 10 for one buyer, apart from those about orders | News of orders comes first |
 | P-172-7 | Whoever answers the shop's orders answers its questions, and may correct an answer | They hear of both |
 
 The first five are in "Settings".
@@ -16294,4 +16297,4 @@ Pictures: `docs/design/screenshots/ask-the-shop.md`.
 ### 9. What remains
 
 - **UNKNOWN:** how many questions shops will get, and whether 24 hours are the right time.
-- A number that somebody writes in words, "zero nine one one", is taken. "Report" and staff are there for it.
+- Whoever asked a shop that is suspended or closed afterwards is not told that no answer will come.

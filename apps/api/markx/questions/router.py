@@ -118,13 +118,17 @@ def questions_for_staff(
     db: Db,
     which: Literal["waiting", "answered", "taken_down"] = "answered",
     before: uuid.UUID | None = None,
+    question_id: uuid.UUID | None = None,
     limit: Annotated[int, Query(ge=1, le=100)] = 50,
     lang: LangQuery = "am",
 ) -> list[StaffQuestionOut]:
-    """The newest questions first; page with `before` = the last id. Never who asked."""
+    """The newest questions first; page with `before` = the last id. Or the one of `question_id`,
+    wherever it stands. Never who asked."""
     return [
         StaffQuestionOut(**row)
-        for row in service.for_staff(db, which=which, language=lang, before=before, limit=limit)
+        for row in service.for_staff(
+            db, which=which, language=lang, before=before, limit=limit, only=question_id
+        )
     ]
 
 

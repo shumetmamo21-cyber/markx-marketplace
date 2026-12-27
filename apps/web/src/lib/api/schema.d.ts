@@ -1601,7 +1601,8 @@ export interface paths {
         };
         /**
          * Questions For Staff
-         * @description The newest questions first; page with `before` = the last id. Never who asked.
+         * @description The newest questions first; page with `before` = the last id. Or the one of `question_id`,
+         *     wherever it stands. Never who asked.
          */
         get: operations["questions_for_staff_api_v1_admin_questions_get"];
         put?: never;
@@ -17356,6 +17357,7 @@ export interface operations {
             query?: {
                 which?: "waiting" | "answered" | "taken_down";
                 before?: string | null;
+                question_id?: string | null;
                 limit?: number;
                 lang?: string;
             };

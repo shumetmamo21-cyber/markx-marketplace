@@ -746,7 +746,9 @@ def handle_update(db: DbSession, body: bytes) -> dict[str, Any]:
     if not isinstance(chat, dict) or not isinstance(sender, dict):
         return _ignored("not_a_text_message")
     if not isinstance(text, str) and not contact:
-        return _ignored("not_a_text_message")
+        # A voice message or a photo: only a reply to a question gets an answer (D-172).
+        answer = bot.handle(db, data, replay=False)
+        return answer if answer is not None else _ignored("not_a_text_message")
     chat_id = _int(chat.get("id"), _MAX_TELEGRAM_ID)
     sender_id = _int(sender.get("id"), _MAX_TELEGRAM_ID)
     if (

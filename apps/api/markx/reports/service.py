@@ -147,12 +147,7 @@ def _target_seller(
 def _target_author(
     db: Session, target_type: ReportTarget, target_id: uuid.UUID
 ) -> uuid.UUID | None:
-    """Who wrote a reported review (D-098) or asked a reported question (D-172); nobody for
-    anything else."""
-    if target_type == ReportTarget.QUESTION:
-        return db.scalar(
-            select(ProductQuestion.asker_user_id).where(ProductQuestion.id == target_id)
-        )
+    """Who wrote a reported review (D-098); nobody for anything else."""
     if target_type == ReportTarget.REVIEW:
         return db.scalar(select(Review.buyer_user_id).where(Review.id == target_id))
     return None
@@ -189,6 +184,13 @@ def resolve(
         )
     else:
         closing = [first]
+    if first.target_type == ReportTarget.QUESTION:
+        conflict.refuse_own_question(
+            actor,
+            db.scalar(
+                select(ProductQuestion.asker_user_id).where(ProductQuestion.id == first.target_id)
+            ),
+        )
     # D-098: not about one's own store, review or report. PROVISIONAL (P-098-2, D-098):
     # whoever filed one of these reports may not close it either, so a member
     # of staff cannot report a rival and then action the report.

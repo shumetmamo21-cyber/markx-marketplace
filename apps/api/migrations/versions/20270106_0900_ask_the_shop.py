@@ -89,11 +89,12 @@ def upgrade() -> None:
         "uq_product_questions_waiting", "product_questions",
         ["asker_user_id", "product_id", "seller_id"], unique=True, postgresql_where=sa.text(WAITS),
     )  # fmt: skip
-    # The figures may count questions, and never read who asked or what somebody wrote.
+    # The figures may count questions, and never read who asked or what somebody wrote. Nor when an
+    # answer came: at that moment MarkX wrote to whoever had asked.
     op.execute("revoke all on product_questions from markx_readonly")
     op.execute(
-        "grant select (id, created_at, product_id, seller_id, only_for_me, answered_at, "
-        "wait_told_at, taken_down_at) on product_questions to markx_readonly"
+        "grant select (id, created_at, product_id, seller_id, only_for_me, taken_down_at) "
+        "on product_questions to markx_readonly"
     )
     op.drop_constraint(op.f("ck_reports_target_type_allowed"), "reports", type_="check")
     op.create_check_constraint(

@@ -62,10 +62,16 @@ def answered(
                 )  # fmt: skip
         else:
             found = service.question_of(db, question_id)
-            if found is None or found[0].answer is None:
+            if found is None:
                 return error_text("question_not_found", language), page
             question = found[0]
+            if question.answer is None:
+                service.checked(db, words)  # refused before, and for the same reason now
+                return error_text("question_not_found", language), page
     except AppError as refused:
+        if refused.code in ("seller_not_found", "permission_denied"):
+            # Whoever has left the shop's team.
+            return say("question_not_yours", language), None
         return error_text(refused.code, language), page
     key = "question_answered_private" if question.only_for_me else "question_answered"
     return say(key, language), page

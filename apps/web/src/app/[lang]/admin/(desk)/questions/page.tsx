@@ -24,9 +24,11 @@ export default async function QuestionsPage({ params, searchParams }: PageProps<
   const query = await searchParams;
   const which = LISTS.find((one) => one === query.which) ?? "answered";
   const before = typeof query.before === "string" && /^[0-9a-f-]{36}$/.test(query.before) ? query.before : undefined;
+  // The one that a report is about, wherever it stands.
+  const only = typeof query.question === "string" && /^[0-9a-f-]{36}$/.test(query.question) ? query.question : undefined;
   const t = await getMessages(lang);
   const q = t.questions;
-  const answer = await (await serverApi()).GET("/api/v1/admin/questions", { params: { query: { which, before, limit: PAGE, lang } } });
+  const answer = await (await serverApi()).GET("/api/v1/admin/questions", { params: { query: { which, before, question_id: only, limit: PAGE, lang } } });
   if (answer.response.status === 403) return <p role="alert" className="font-semibold text-clay">{t.admin.notAllowed}</p>;
   const rows = found(answer);
   const words = { admin: t.admin, apiErrors: t.apiErrors, questions: { takeDown: q.takeDown, takeDownReason: q.takeDownReason, putBack: q.putBack } };
@@ -36,7 +38,7 @@ export default async function QuestionsPage({ params, searchParams }: PageProps<
       <h1 className="text-2xl font-extrabold">{q.staffTitle}</h1>
       <p className="max-w-3xl text-sm text-slate">{q.staffLead}</p>
       <ul className="flex flex-wrap gap-2">
-        {LISTS.map((one) => <li key={one}><Link href={`/${lang}/admin/questions?which=${one}`} aria-current={one === which ? "page" : undefined} className={one === which ? CHIP_CHOSEN : CHIP}>{names[one]}</Link></li>)}
+        {LISTS.map((one) => <li key={one}><Link href={`/${lang}/admin/questions?which=${one}`} aria-current={one === which && !only ? "page" : undefined} className={one === which && !only ? CHIP_CHOSEN : CHIP}>{names[one]}</Link></li>)}
       </ul>
       {rows.length === 0 ? <p className="text-slate">{q.staffNone}</p> : null}
       <ul className="space-y-3">

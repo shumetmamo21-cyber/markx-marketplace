@@ -7,9 +7,10 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import pytest
-from sqlalchemy import select, text, update
+from sqlalchemy import func, select, text, update
 from sqlalchemy.orm import Session as DbSession
 
+from markx.accounts.models import StaffMember
 from markx.core import settings_store
 from markx.notifications import texts
 from markx.notifications.models import EmailPurpose, Notification, NotificationDelivery
@@ -25,7 +26,7 @@ from tests import telegram_play as tg
 from tests.api.test_d166_news_reach_whoever_has_no_telegram import _set
 from tests.bazaar import A_PHONE, Bazaar
 from tests.conftest import ApiClient, error_code
-from tests.factories import make_seller
+from tests.factories import add_to_cart, checkout, make_seller
 from tests.standins.smtp import SmtpStandIn
 
 WORDS = "Is the box still closed?"
@@ -204,7 +205,17 @@ def test_the_shop_answers_by_replying_in_telegram(bazaar: Bazaar, db: DbSession)
     def reply(words: str, to: int = 4711, who: int = OWNER_TG) -> Any:
         return tg.webhook(tg._envelope(who, text=words, reply_to_message={"message_id": to}))
 
-    assert "phone number" in reply("Call 0911 22 33 44")["text"]
+    refused = tg._envelope(
+        OWNER_TG, text="Call 0911 22 33 44", reply_to_message={"message_id": 4711}
+    )
+    # Telegram sends an update again when the answer was lost: it says the same again.
+    assert "phone number" in tg.webhook(refused)["text"]
+    assert "phone number" in tg.webhook(refused)["text"]
+    # Somebody who answers by voice, or with a photo, must not believe that it went out.
+    voice = tg._envelope(OWNER_TG, voice={"file_id": "x"}, reply_to_message={"message_id": 4711})
+    assert "answer in words" in tg.webhook(voice)["text"]
+    voice = tg._envelope(OWNER_TG, voice={"file_id": "x"}, reply_to_message={"message_id": 4712})
+    assert tg.webhook(voice) == {"ok": True}
     assert _standing(bazaar) == []
     assert reply("Yes, sealed", to=4712) == {"ok": True}  # another message
     assert reply("Yes, sealed", who=BUYER_TG) == {"ok": True}  # another person's
@@ -355,10 +366,78 @@ def test_who_asked_is_forgotten_and_the_words_stay(bazaar: Bazaar, db: DbSession
     told = db.scalars(
         select(Notification.params).where(Notification.template == "question.answered")
     ).all()
-    assert told == [{}]
+    assert told == []
     # An answer to a question whose asker is forgotten goes to nobody.
     _older(db, young, days=91)
     retention.prune(db, datetime.now(UTC))
     db.commit()
     assert _answer(bazaar, young, "Black").status_code == 200
     assert len(_standing(bazaar)) == 2
+
+
+# -- what the review of D-172 found ----------------------------------------------------------------
+
+
+def test_nothing_that_is_left_says_who_asked(bazaar: Bazaar, db: DbSession) -> None:
+    buyer, _ = bazaar.buyer()
+    question = _asked(bazaar, buyer, only_for_me=True)
+    assert _answer(bazaar, question).status_code == 200
+    report = {"target_type": "question", "target_id": question, "reason": "offensive"}
+    filed = buyer.post("/reports", json=report)
+    assert filed.status_code == 201
+    done = {"outcome": "dismissed", "note": "It is polite."}
+    assert bazaar.staff.post(f"/admin/reports/{filed.json()['id']}/resolve", json=done).status_code == 200  # fmt: skip
+    asker = db.scalars(select(ProductQuestion.asker_user_id)).one()
+    assert db.scalar(select(func.count()).where(Notification.user_id == asker)) == 2
+    _older(db, question, days=91)
+    retention.prune(db, datetime.now(UTC))
+    db.commit()
+    for table in ("product_questions", "reports", "notifications", "audit_log"):
+        rows = db.execute(text(f"select to_jsonb({table}) from {table}")).scalars()
+        assert not [row for row in rows if question in str(row) and str(asker) in str(row)], table
+    assert db.scalar(select(func.count()).where(Notification.user_id == asker)) == 0
+
+
+def test_staff_do_not_decide_about_their_own_question_and_the_audit_does_not_say_so(
+    bazaar: Bazaar, db: DbSession
+) -> None:
+    buyer, _ = bazaar.buyer()
+    question = _asked(bazaar, buyer)
+    db.execute(update(ProductQuestion).values(asker_user_id=select(StaffMember.user_id).limit(1).scalar_subquery()))  # fmt: skip
+    db.commit()
+    down = bazaar.staff.post(f"/admin/questions/{question}/take-down", json={"reason": "Mine."})
+    assert error_code(down) == "conflict_own_submission"
+    assert db.execute(text("select count(*) from audit_log where target_id = :id"), {"id": question}).scalar() == 0  # fmt: skip
+
+
+def test_a_suspended_shop_and_whoever_has_left_answer_nobody(bazaar: Bazaar, db: DbSession) -> None:
+    buyer, _ = bazaar.buyer()
+    question = _asked(bazaar, buyer)
+    reason = {"reason": "A test of what a suspended shop may do."}
+    suspended = bazaar.staff.post(f"/admin/sellers/{bazaar.a_id}/suspend", json=reason)
+    assert suspended.status_code == 200, suspended.text
+    assert _answer(bazaar, question, "Come and pay me first.").status_code in (403, 409)
+    assert db.scalar(select(func.count()).where(Notification.template == "question.answered")) == 0
+
+
+@pytest.mark.usefixtures("email_on")
+def test_emails_about_questions_leave_a_buyers_orders_alone(
+    bazaar: Bazaar, db: DbSession, mail_server: SmtpStandIn
+) -> None:
+    for key in ("questions.per_person_a_day", "questions.per_product_a_day"):
+        settings_store.set_setting(db, key, 20)
+    db.commit()
+    buyer, address = bazaar.buyer("0911555005")
+    _set(db, "0911555005", "buyer@example.com")
+    for number in range(16):
+        assert _answer(bazaar, _asked(bazaar, buyer, f"Number {number}?")).status_code == 200
+        for _ in range(2):
+            run_once(datetime.now(UTC), outbox_limit=None)
+    mine = [one for one in mail_server.taken if one.recipient == "buyer@example.com"]
+    assert len(mine) == 10
+    add_to_cart(buyer, bazaar.a128["id"])
+    assert checkout(buyer, address, {"alpha": "seller_rider"}).status_code == 201
+    for _ in range(2):
+        run_once(datetime.now(UTC), outbox_limit=None)
+    mine = [one for one in mail_server.taken if one.recipient == "buyer@example.com"]
+    assert len(mine) == 11
