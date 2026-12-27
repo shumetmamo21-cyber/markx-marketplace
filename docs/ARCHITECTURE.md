@@ -726,5 +726,9 @@ unset trusted proxies or debug logging, and the refusal names each setting
 without printing any value (D-084 to D-091). Every setting, and which
 service reads it, is listed in `docs/DEPLOYMENT.md`.
 
+The web app keeps what is the same for everybody for five seconds;
+`MARKX_SAME_FOR_ALL_SECONDS` changes that, and 0 turns it off (D-170, the
+browser journeys run so).
+
 Feature switches and limits live in the `settings` table with defaults in code
 (`markx/core/settings_store.py`).

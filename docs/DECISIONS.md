@@ -1219,8 +1219,8 @@ caller's network address in the PostgreSQL rate-limit counters, in one-minute
 windows, before the search runs. Past the limit the API answers 429
 `rate_limited` with `retry_after_seconds`; the refused search is neither run
 nor logged. The limits are settings staff can change:
-`search.requests_per_ip_per_minute` (default 120) and
-`search.suggestions_per_ip_per_minute` (default 300, counted apart, because
+`search.requests_per_ip_per_minute` (default 120, since D-170 600) and
+`search.suggestions_per_ip_per_minute` (default 300, since D-170 1,500, counted apart, because
 suggestions follow typing). Every first page is still logged (D.8 says
 "every query is logged"), so the throttle is also the bound on what one
 address can write to `search_queries` and to the zero-result report.
@@ -16099,10 +16099,11 @@ it now (P-170-3). The limits for signing in are as they were.
 | P-170-4 | What is the same for everybody is kept for five seconds | Nobody notices five seconds, and a busy evening asks once |
 | P-170-5 | In the play two jobs come less often: the hourly look over the whole search, and the watch over the server | They are most of the work and change nothing that the book holds |
 
-### 5. The existing test that was changed
+### 5. The existing tests that were changed
 
 `test_notification_delivery.py`, "a Telegram outage is retried, then given up": the day of P-170-1 is set to nothing there, so that it
-checks the end of the tries as before. Not one of its checks is gone.
+checks the end of the tries as before. `lib/session.test.ts`: the visitor in it has a session's cookie, and a second test says
+what happens without one. Not one check is gone. Pictures: `docs/design/screenshots/whole-month.md`.
 
 ### 6. What remains
 
