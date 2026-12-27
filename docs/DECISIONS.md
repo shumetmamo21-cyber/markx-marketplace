@@ -16342,6 +16342,7 @@ and order again. The page behind "This is not mine" says that the link in the em
 | Where | What changed |
 | --- | --- |
 | `tests/api/test_d167_a_guest_keeps_the_order.py` | Two tests that compare the whole answer have its two new fields |
+| `tests/api/test_d166_news_reach_whoever_has_no_telegram.py` | The reminder of an order goes out while a shop is open (D-171): this test passed by day and failed after eight in the evening. Its shop is open day and night now |
 
 None checks less than before.
 
