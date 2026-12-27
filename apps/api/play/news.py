@@ -96,6 +96,7 @@ class Told:
         out: dict[str, Person] = {}
         market = self.compare.market
         guests = [order.guest for order in self.book.orders if order.guest is not None]
+        guests += [order.stranger for order in self.book.orders if order.stranger is not None]
         for one in [
             *market.buyers, *guests, market.founder, market.helper,
             *(person for shop in self.book.shops for person in shop.people),

@@ -6708,7 +6708,8 @@ export interface paths {
         /**
          * Guest Keeps The Order By Email
          * @description The order's link, and what becomes of the order, go to this address. Another address
-         *     corrects the first one, once.
+         *     corrects the first one, once; then every link that the first one got ends at once, and a code
+         *     for the door that could be seen with it becomes a new one (`new_code`, D-174).
          */
         post: operations["guest_keeps_the_order_by_email_api_v1_track__order_id__keep_email_post"];
         delete?: never;
@@ -9529,6 +9530,12 @@ export interface components {
              * @default false
              */
             in_telegram: boolean;
+            /**
+             * New Code
+             * @description A link that went to a wrong address has ended, and the code for the door is a new one since.
+             * @default false
+             */
+            new_code: boolean;
             /**
              * Open
              * @description Something can still happen with the order: it can be kept.

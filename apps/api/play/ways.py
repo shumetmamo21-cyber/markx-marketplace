@@ -91,6 +91,10 @@ def _packed(s: Stage, part: Part) -> Story:
 
 def _on_its_way(s: Stage, part: Part) -> Story:
     yield from _packed(s, part)
+    yield from _sent(s, part)
+
+
+def _sent(s: Stage, part: Part) -> Story:
     yield s.later(minutes=(15, 90))
     if part.method == "partner_courier":
         s.acts.staff_send(part, s.rider())
@@ -761,6 +765,36 @@ def _guest_email(s: Stage) -> Story:
     yield from _ends_well(s, part)
 
 
+@way("a guest typed a wrong address, and corrects it", days=5, group="guest")
+def _guest_wrong_address(s: Stage) -> Story:
+    """Whoever got the first email sees the order and the code, until the guest corrects the address
+    or they say themselves that it is not theirs. Then that link is over, and the code a new one."""
+    order = s.guest_order()
+    part = _one(order)
+    yield s.later(minutes=(1, 2))
+    s.acts.types_a_wrong_address(order)
+    yield from _packed(s, part)
+    yield s.later(minutes=(12, 30))
+    old = s.acts.code_of(part)
+    letter = s.acts.opens_the_letter(order)
+    # Every second one says so themselves, the first one too.
+    if letter is not None and sum(one.stranger is not None for one in s.book.orders) % 2:
+        opens, not_mine = letter
+        not_mine()
+        s.book.address_was_wrong(order)
+        s.acts.link_has_ended(order, opens, old)
+        old = s.acts.code_of(part)
+        yield s.later(minutes=(3, 10))
+    s.acts.corrects_address(order)
+    if letter is not None:
+        s.acts.link_has_ended(order, letter[0], old)
+    yield from _sent(s, part)
+    yield s.later(minutes=(30, 120))
+    s.acts.types_code(part)
+    s.acts.writes_payment(part)
+    yield from _ends_well(s, part)
+
+
 @way("a guest keeps it in Telegram", days=5, group="guest")
 def _guest_telegram(s: Stage) -> Story:
     order = s.guest_order()
@@ -868,7 +902,7 @@ def _last_piece(s: Stage) -> Story:
 @way("the price changes while somebody is at the checkout", days=5, group="what meets")
 def _price_changes(s: Stage) -> Story:
     good = s.good("brought")
-    buyer, method = s.buyer(good.price * 2), s.method_of(good)
+    buyer, method = s.buyer(good.price + 1_050), s.method_of(good)
     s.acts.fills_cart(buyer, [(good, 1)])
     old = good.price
     fee = s.fee_of(method)

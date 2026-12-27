@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import { browserApi, errorCode } from "@/lib/api/browser";
@@ -28,6 +29,8 @@ export function KeepOrder({ link, copy = false, lang, t }: { link: OrderLink; co
   const [said, setSaid] = useState<string | null>(null);
   const [shares, setShares] = useState(false);
   const [sent, setSent] = useState(false);
+  const [corrected, setCorrected] = useState(false);
+  const router = useRouter();
   const { id, expires, signature } = link;
   const at = { path: { order_id: id }, query: { expires, signature } };
 
@@ -68,9 +71,11 @@ export function KeepOrder({ link, copy = false, lang, t }: { link: OrderLink; co
         <>
           {/* Read out right after it was sent, and not each time the page opens. */}
           {sent ? <DoneLine key={keep.email_to} words={goesTo} className={GOOD} /> : <p className={GOOD}>{goesTo}</p>}
+          {corrected ? <p>{k.corrected}</p> : null}
           {keep.email_can_change ? <button type="button" className={BUTTON_QUIET} aria-expanded={typing} onClick={() => setTyping(!typing)}>{k.correct}</button> : null}
         </>
       ) : null}
+      {keep.new_code ? <p className="font-bold">{k.newCode}</p> : null}
       {typing ? (
         <form
           method="post"
@@ -88,7 +93,11 @@ export function KeepOrder({ link, copy = false, lang, t }: { link: OrderLink; co
             }
             setTyping(false);
             setSent(true);
+            // Another address than before: the link in the first email has ended (D-174).
+            setCorrected(Boolean(keep.email_to));
             setKeep(data);
+            // The page above shows the new code.
+            if (data.new_code) router.refresh();
           }}
         >
           <label className="block space-y-1">

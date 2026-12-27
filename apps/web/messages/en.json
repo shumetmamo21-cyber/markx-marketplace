@@ -1003,7 +1003,8 @@
     "question_shop_not_found": "This shop does not sell the product any more. Open the page again.",
     "own_store_question": "This is your own shop: you cannot ask it.",
     "question_not_found": "This question is not there any more.",
-    "question_answered": "This question already has an answer."
+    "question_answered": "This question already has an answer.",
+    "kept_email_from_an_email": "The address of the order is corrected on the page after the order, not from the link in an email."
   },
   "seller": {
     "title": "Seller centre",
@@ -3762,8 +3763,10 @@
     "copy": "Copy the link",
     "copied": "Link copied.",
     "yours": "Whoever has the link can see the order and cancel it: give it to nobody.",
-    "first": "If the first email has gone out, whoever got it still has the link. If you do not know who that is, cancel the order while you can, and order again.",
-    "emailToBoth": "The link of this order goes to {address}, and its news too where Telegram does not take them. Look in the spam folder too."
+    "first": "The link in the first email stops working at once. This page, a link that you copied or shared, and the one in your Telegram go on working. If the goods are packed already, the order gets a new code.",
+    "emailToBoth": "The link of this order goes to {address}, and its news too where Telegram does not take them. Look in the spam folder too.",
+    "corrected": "Corrected. The link in the first email does not work any more. This page, a link that you copied or shared, and the one in your Telegram go on working.",
+    "newCode": "Your order has a new code for the door. It stands on this page; the old one is not good any more."
   },
   "lostOrder": {
     "title": "I lost my order",
@@ -3786,7 +3789,7 @@
     "ended": "Done. MarkX writes nothing more about this order to your address. The link of the order still works.",
     "undo": "Write to me again",
     "again": "MarkX writes to you again about this order.",
-    "notMine": "Done, and sorry. Somebody typed your address, perhaps by mistake. MarkX sends you nothing more about this order, and for a while nothing about others either, whoever types your address.",
+    "notMine": "Done, and sorry. Somebody typed your address, perhaps by mistake. The link in this email does not work any more. MarkX sends you nothing more about this order, and for a while nothing about others either, whoever types your address.",
     "none": "This page is opened from an email about an order.",
     "stopAsk": "Shall MarkX write nothing more about this order to your address?",
     "stop": "No more emails",

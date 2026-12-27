@@ -306,7 +306,7 @@ def test_the_link_comes_by_email_and_then_what_becomes_of_the_order(
     order = Kept(bazaar, db)
     assert order.state() | {"telegram_link": ""} == {
         "open": True, "telegram_link": "", "in_telegram": False, "email_offered": True,
-        "email_to": None, "email_can_change": False,
+        "email_to": None, "email_can_change": False, "new_code": False,
     }  # fmt: skip
     answer = order.by_email()
     assert answer.status_code == 200, answer.text
@@ -705,7 +705,7 @@ def test_without_email_or_a_bot_nothing_of_it_is_offered(db: DbSession) -> None:
     order = Kept(bazaar, db)
     assert order.state() == {
         "open": True, "telegram_link": None, "in_telegram": False, "email_offered": False,
-        "email_to": None, "email_can_change": False,
+        "email_to": None, "email_can_change": False, "new_code": False,
     }  # fmt: skip
     assert error_code(order.by_email()) == "email_sending_off"
     assert error_code(_lost(GUEST)) == "email_sending_off"

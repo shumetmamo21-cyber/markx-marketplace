@@ -315,7 +315,9 @@ Blueprint G.5 to G.7. All in `markx/orders/`.
   guest, per number and per address (`_open_orders`,
   `_refuse_above_unconfirmed_for`), never across the two. For a guest order `_notify_buyer`
   tells whoever keeps it (`markx/kept/`, D-167: one Telegram, one address, or
-  nobody; `kept_orders`, `kept_order_news`), never an account. **Limits for new accounts (AD-13):**
+  nobody; `kept_orders`, `kept_order_news`), never an account. A link in an
+  email names a version (`kept_orders.link_version`) and ends when the address
+  was wrong (D-174); every other link of the order is signed without one. **Limits for new accounts (AD-13):**
   `is_brand_new` and `_refuse_above_new_buyer_caps`; a guest always counts
   as brand-new, and a signed-in account for its first 30 days (F-27,
   D-109). **A guest's cancel (F-28, D-109):** `cancel_by_guest` (route

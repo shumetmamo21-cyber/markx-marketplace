@@ -145,7 +145,10 @@ def _kept_by_email(db: Session, order: Order) -> KeptOrder | None:
 
 
 def _by_email_instead(db: Session, news: KeptOrderNews, order: Order) -> None:
-    """Telegram certainly did not take it: by email, where the order is kept there too."""
+    """Telegram certainly did not take it: by email, where the order is kept there too. That the
+    code is a new one (D-174) stands on the page of the order."""
+    if news.template == keeping.NEW_CODE:
+        return
     there = _kept_by_email(db, order)
     if there is not None:
         keeping.tell(db, there, news.template, news.seller_order_id, datetime.now(UTC))
@@ -234,7 +237,7 @@ def _message(
     language = kept.language
     common = {
         "to": kept.email, "language": language, "code": order.code,
-        "link": keeping.link_of(order, language),
+        "link": keeping.link_of(kept, order, language),
         "stop": keeping.end_link(kept, language),
         "not_mine": keeping.end_link(kept, language, not_mine=True),
         **_around(db),
@@ -333,7 +336,7 @@ def handle_lost(db: Session, row: Outbox) -> None:
     message = kept_texts.lost_email(
         to=address, language=language,
         orders=[
-            (order.code, keeping.link_of(order, language),
+            (order.code, keeping.link_of(kept, order, language),
              keeping.end_link(kept, language, not_mine=True))
             for kept, order in found
         ],

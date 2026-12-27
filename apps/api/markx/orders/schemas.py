@@ -244,6 +244,11 @@ class KeepOut(ApiModel):
     email_can_change: bool = Field(
         default=False, description="The address may still be corrected: once for each order."
     )
+    new_code: bool = Field(
+        default=False,
+        description="A link that went to a wrong address has ended, and the code for the door is a new "
+        "one since.",
+    )
 
 
 class KeepByEmailIn(ApiModel):

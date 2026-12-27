@@ -7283,6 +7283,12 @@
             "title": "In Telegram",
             "type": "boolean"
           },
+          "new_code": {
+            "default": false,
+            "description": "A link that went to a wrong address has ended, and the code for the door is a new one since.",
+            "title": "New Code",
+            "type": "boolean"
+          },
           "open": {
             "description": "Something can still happen with the order: it can be kept.",
             "title": "Open",
@@ -39962,7 +39968,7 @@
     },
     "/api/v1/track/{order_id}/keep/email": {
       "post": {
-        "description": "The order's link, and what becomes of the order, go to this address. Another address\ncorrects the first one, once.",
+        "description": "The order's link, and what becomes of the order, go to this address. Another address\ncorrects the first one, once; then every link that the first one got ends at once, and a code\nfor the door that could be seen with it becomes a new one (`new_code`, D-174).",
         "operationId": "guest_keeps_the_order_by_email_api_v1_track__order_id__keep_email_post",
         "parameters": [
           {

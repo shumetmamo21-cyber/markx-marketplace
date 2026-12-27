@@ -209,6 +209,9 @@ class Order:
     track: str = ""
     # Where a guest keeps the order: "telegram" or "email", and since when.
     kept: dict[str, datetime] = field(default_factory=dict)
+    # Whose mailbox the guest typed by mistake, and whether the news go there now (D-174).
+    stranger: Person | None = None
+    astray: bool = False
 
     @property
     def total(self) -> int:
@@ -405,7 +408,17 @@ class Book:
         if part.order.buyer is not None:
             self.tell([part.order.buyer], kind, part, only_while=only_while)
         elif part.order.kept and part.order.guest is not None and kind in GUESTS_HEAR:
-            self.tell([part.order.guest], kind, part, only_while=only_while)
+            hears = part.order.stranger if part.order.astray else part.order.guest
+            assert hears is not None
+            self.tell([hears], kind, part, only_while=only_while)
+
+    def address_was_wrong(self, order: Order) -> None:
+        """What still waits for the wrong address does not go there any more."""
+        order.astray = False
+        order.kept.pop("email", None)
+        for one in self.news:
+            if one.to is order.stranger and not one.got and one.until is None:
+                one.until = self.now()
 
     def tell_shop(self, part: Part, kind: str, *only_while: str, until: datetime | None = None) -> None:  # fmt: skip
         self.tell(part.shop.people, kind, part, only_while=only_while, until=until)
