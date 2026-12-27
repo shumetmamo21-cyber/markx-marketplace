@@ -16206,7 +16206,13 @@ None checks less than before.
 two shops that go away, one that lets three orders pass, and a day of rest (`play/hours.py`), and its book counts the
 time by itself, minute by minute. Pictures: `docs/design/screenshots/open-closed-away.md`.
 
-### 9. What remains
+### 9. The month in its time
+
+With the hours the whole month came to 25 minutes on GitHub, its limit. The worker asked twice for each job whether it was due; now it
+asks once for all of them, in life too, and the play's own database, which is thrown away, waits for no disk. The month takes
+18 minutes here.
+
+### 10. What remains
 
 - The drafts of the rules for buyers and shops (`rules/drafts/`) say what holds now; the lawyer reads them as before.
 - **UNKNOWN:** whether shops keep to the hours that they say.
