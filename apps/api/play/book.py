@@ -370,7 +370,10 @@ class Book:
             and (shop.returned_at is None or part.placed_at > shop.returned_at)
         ]
         last = sorted(ended, key=lambda part: (part.placed_at, part.id))[-TOO_MANY_UNANSWERED:]
-        return len(last) == TOO_MANY_UNANSWERED and all(one.status == "expired" for one in last)
+        if len(last) < TOO_MANY_UNANSWERED or any(one.status != "expired" for one in last):
+            return False
+        # Of a shop that has never said its hours one day is not enough (D-173).
+        return shop.says_hours or len({day_of(one.answer_until) for one in last}) > 1
 
     def _shops_come_and_go(self, now: datetime) -> None:
         """What the worker does of it: away after too many orders without an answer, and the

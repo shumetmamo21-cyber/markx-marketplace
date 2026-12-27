@@ -63,7 +63,7 @@ export function AwayForm({ sellerId, first, last, chosen, label, t }: { sellerId
 }
 
 /** Whether the shop is open on a day of rest for everybody. */
-export function RestDayChoice({ sellerId, day, isOpen, t }: { sellerId: string; day: string; isOpen: boolean; t: T }) {
+export function RestDayChoice({ sellerId, day, name, isOpen, t }: { sellerId: string; day: string; name: string; isOpen: boolean; t: T }) {
   const { busy, act } = useActing();
   const [failed, setFailed] = useState("");
   const say = () => act(async () => {
@@ -74,7 +74,7 @@ export function RestDayChoice({ sellerId, day, isOpen, t }: { sellerId: string; 
   });
   return (
     <div className="space-y-1">
-      <button type="button" disabled={busy} onClick={() => void say()} className="min-h-12 font-semibold text-highland underline">{isOpen ? t.hours.restClosed : t.hours.restOpen}</button>
+      <button type="button" disabled={busy} onClick={() => void say()} className="min-h-12 font-semibold text-highland underline">{isOpen ? t.hours.restClosed : t.hours.restOpen}<span className="sr-only"> ({name})</span></button>
       {failed ? <ProblemNotice code={failed} text={apiErrorText(t, failed)} retry={() => void say()} busy={busy} /> : null}
     </div>
   );

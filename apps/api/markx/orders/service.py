@@ -471,7 +471,9 @@ def reorder(
                 "product_slug": product.slug
                 if product is not None and visibility.is_shown(db, product)
                 else None,
-                "reason": "cart_full" if refused.code == "cart_full" else "offer_unavailable",
+                "reason": refused.code
+                if refused.code in ("cart_full", "shop_takes_no_orders")
+                else "offer_unavailable",
             })  # fmt: skip
             continue
         line = db.execute(

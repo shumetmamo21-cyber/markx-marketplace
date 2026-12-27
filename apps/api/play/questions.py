@@ -221,7 +221,7 @@ class Questions:
             for buyer in {q.buyer.name: q.buyer for q in about}.values():
                 mine = buyer.browser.get("/me/questions", product=good.slug)
                 known = {
-                    q.id: (q.answer, q.down) for q in about if q.buyer is buyer and
+                    q.id: (None if q.down else q.answer, q.down) for q in about if q.buyer is buyer and
                     # The clean-up comes once a day.
                     day_of(q.asked_at + DAY * KEPT_DAYS) > today
                 }  # fmt: skip

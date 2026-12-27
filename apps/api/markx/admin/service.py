@@ -468,6 +468,7 @@ def dispatch_board(db: Session, *, now: datetime, limit: int) -> list[dict[str, 
         # Without the days on which the shop was closed; its absence is none (D-171).
         hours = replace(shops[seller_order.seller_id], away_since=None, back_on=None)
         late = due is not None and since < hours.ago(now, shipment.promised_hours or 0)
+        due = hours.after(since, shipment.promised_hours) if shipment.promised_hours else None
         if seller_order.ready_by is not None and seller_order.ready_at is None:
             # Made to order: until the day that its shop has named is over (D-114, D-170).
             due = datetime.combine(seller_order.ready_by + timedelta(days=1), time.min, ADDIS_ABABA)

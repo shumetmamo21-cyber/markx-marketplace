@@ -225,12 +225,12 @@ def _not_away_since(before: Any) -> Any:
     )
 
 
-def may_be_hidden(now: datetime, limit: int) -> Any:
+def may_be_hidden(db: Session, now: datetime, limit: int) -> Any:
     """For the job that hides products (`service.mark_stale_offers`), on `Offer`: its
     shop was warned before today, or nobody has to be, or it has waited long enough
     since the job first found it due (`note_unwarned`)."""
     if not warn_days(limit):
-        return _shop_is_there()
+        return _shop_is_there(db, now)
     sells = (
         exists()
         .where(
@@ -248,14 +248,21 @@ def may_be_hidden(now: datetime, limit: int) -> Any:
         Offer.due_unwarned_at < now - WAIT,
         _not_away_since(Seller.returned_at > Offer.due_unwarned_at),
     )
-    return and_(_shop_is_there(), or_(waited, _warned(now, limit), ~sells))
+    return and_(_shop_is_there(db, now), or_(waited, _warned(now, limit), ~sells))
 
 
-def _shop_is_there() -> Any:
-    """On `Offer`: while its shop is away (D-171) its goods stay to be seen, with old prices too."""
+def _shop_is_there(db: Session, now: datetime) -> Any:
+    """On `Offer`: while its shop is away (D-171) its goods stay to be seen, with old prices too.
+    A shop says for how long. One that MarkX has as away says nothing: its goods stay for as long
+    as a shop can be away at most, and then go as those of any other (D-173)."""
+    at_most = timedelta(days=settings_store.get_int(db, "sellers.away_at_most_days"))
     return ~(
         exists()
-        .where(Seller.id == Offer.seller_id, Seller.away_since.is_not(None))
+        .where(
+            Seller.id == Offer.seller_id,
+            Seller.away_since.is_not(None),
+            or_(Seller.away_by == "shop", Seller.away_since > now - at_most),
+        )
         .correlate(Offer)
     )
 
@@ -267,7 +274,7 @@ def note_unwarned(db: Session, now: datetime, cutoff: datetime) -> None:
     locked) is not waited for; the next run notes it."""
     begins = and_(
         Offer.price_confirmed_at < cutoff,
-        _shop_is_there(),
+        _shop_is_there(db, now),
         or_(
             Offer.due_unwarned_at.is_(None),
             Offer.due_unwarned_at < Offer.price_confirmed_at,

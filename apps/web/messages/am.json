@@ -522,6 +522,7 @@
     "reorderDone": "በዛሬው ዋጋ በጋሪዎ ውስጥ ያሉ ዕቃዎች፦ {count}።",
     "reorderPriceChanged": "{title}፦ አሁን {now} (የከፈሉት {paid})",
     "reorderUnavailable": "{title} ከዚህ ሱቅ ከእንግዲህ አይሸጥም።",
+    "reorderNotNow": "{title}፦ ይህ ሱቅ አሁን ትዕዛዝ አይቀበልም።",
     "reorderCartFull": "{title} አልገባም፦ ጋሪዎ ሞልቷል።",
     "reorderOtherShops": "ሌሎች ሱቆችን ይመልከቱ",
     "reorderGoToCart": "ወደ ጋሪ ይሂዱ",

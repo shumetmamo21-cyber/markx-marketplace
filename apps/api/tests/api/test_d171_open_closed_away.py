@@ -448,6 +448,7 @@ def test_three_in_a_row_without_an_answer(
     bazaar: Bazaar, db: DbSession, mail_server: SmtpStandIn
 ) -> None:
     _set(db, A_PHONE, "shop@example.com")
+    _say(bazaar.a, bazaar.a_id, _week())
     _pass(bazaar, db, 2)
     assert _alpha(bazaar)["takes_orders"] is True
     # An answer in between begins the count anew.
@@ -491,6 +492,7 @@ def test_three_in_a_row_without_an_answer(
 
 def test_the_telegram_message_brings_it_back(bazaar: Bazaar, db: DbSession) -> None:
     _set(db, A_PHONE, telegram_id=OWNER_TG)
+    _say(bazaar.a, bazaar.a_id, _week())
     _pass(bazaar, db, 3)
     run_once(datetime.now(UTC), outbox_limit=None)
     (said,) = [m for m in read_dev_push_outbox() if m["template"] == "seller.away_unanswered"]

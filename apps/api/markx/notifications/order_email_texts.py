@@ -195,9 +195,11 @@ ABSENCE_WORDS: dict[str, dict[str, str]] = {
     "seller.away_unanswered": {
         "en": "Your last {count} orders passed without an answer, so MarkX has your shop as away "
         "now. Buyers see your goods and cannot order them. Are you there? Open the page and press "
-        "“We are back”: they can order again at once.",
+        "“We are back”: they can order again at once. Was it a day of rest? Say your hours there, "
+        "and no order passes while you are closed.",
         "am": "የመጨረሻዎቹ {count} ትዕዛዞችዎ ያለ መልስ አልፈዋል፤ ስለዚህ ማርክኤክስ አሁን ሱቅዎ እንደሌለ መዝግቧል። ገዢዎች ዕቃዎችዎን "
-        "ያያሉ፣ ማዘዝ ግን አይችሉም። አሉ? ገጹን ከፍተው «ተመልሰናል»ን ይጫኑ፦ ወዲያውኑ እንደገና ማዘዝ ይችላሉ።",
+        "ያያሉ፣ ማዘዝ ግን አይችሉም። አሉ? ገጹን ከፍተው «ተመልሰናል»ን ይጫኑ፦ ወዲያውኑ እንደገና ማዘዝ ይችላሉ። "
+        "የእረፍት ቀን ነበር? የሥራ ሰዓትዎን እዚያው ያስገቡ፤ ሱቅዎ ዝግ ሲሆን ምንም ትዕዛዝ አያልፍም።",
     },
     "seller.back_open": {
         "en": "Welcome back. Your shop takes orders again. Are your prices and stock still right? "

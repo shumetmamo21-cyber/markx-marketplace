@@ -96,7 +96,7 @@ export default async function SellerHoursPage({ params }: PageProps<"/[lang]/sel
               <li key={one.day} className="py-2">
                 <p className="font-semibold">{lang === "am" ? one.name_am : one.name_en} · {formatDayName(one.day, lang)}</p>
                 <p className="text-sm text-slate">{one.is_open ? h.restIsOpen : h.restIsClosed}</p>
-                <RestDayChoice sellerId={sellerId} day={one.day} isOpen={one.is_open} t={words} />
+                <RestDayChoice sellerId={sellerId} day={one.day} name={formatDayName(one.day, lang)} isOpen={one.is_open} t={words} />
               </li>
             ))}
           </ul>

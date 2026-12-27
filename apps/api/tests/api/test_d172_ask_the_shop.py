@@ -296,7 +296,7 @@ def test_reported_and_taken_down(bazaar: Bazaar, db: DbSession) -> None:
     assert bazaar.a.get(f"/seller/{bazaar.a_id}/questions").json()["answered"] == []
     assert error_code(_answer(bazaar, question, "Again")) == "question_not_found"
     mine = buyer.get(f"/me/questions?product={bazaar.product['slug']}").json()
-    assert mine[0]["taken_down"] is True
+    assert (mine[0]["taken_down"], mine[0]["answer"]) == (True, None)
     assert error_code(ApiClient().post("/reports", json=report)) == "report_target_not_found"
     assert bazaar.staff.post(f"{path}/put-back").status_code == 200
     assert len(_standing(bazaar)) == 1

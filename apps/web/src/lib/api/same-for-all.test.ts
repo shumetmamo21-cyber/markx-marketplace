@@ -71,6 +71,20 @@ describe("what is the same for everybody", () => {
     expect((await fetch(get("/api/v1/rules"))).status).toBe(200);
   });
 
+  it("tells nobody that somebody else has asked too often", async () => {
+    let go = () => {};
+    const { asked, ask } = api(async () => {
+      if (asked.length > 1) return Response.json([1]);
+      await new Promise<void>((resolve) => { go = resolve; });
+      return Response.json({ error: { code: "rate_limited" } }, { status: 429 });
+    });
+    const fetch = rememberingFetch(ask, 5);
+    const [first, second] = [fetch(get("/api/v1/rules")), fetch(get("/api/v1/rules"))];
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    go();
+    expect([(await first).status, (await second).status]).toEqual([429, 200]);
+  });
+
   it("can be switched off", async () => {
     const { asked, ask } = api();
     const fetch = rememberingFetch(ask, 0);

@@ -80,13 +80,13 @@ def _with(words: str, code: str) -> str:
 
 def link_email(
     *, to: str, language: str, code: str, link: str, stop: str, not_mine: str, contact: str,
-    origin: str,
+    origin: str, closed: str | None = None,
 ) -> OutgoingEmail:  # fmt: skip
-    """The first one: the order's link."""
+    """The first one: the order's link; and when the shop answers, while it is closed."""
     subject, lines = _KEEP[language]
     return email_texts.guest_email(
         to=to, language=language, subject=_with(subject, code),
-        before=[_with(line, code) for line in lines],
+        before=[*(_with(line, code) for line in lines), *([closed] if closed else [])],
         buttons=[(order_email_texts.OPEN_ORDER[language], link)],
         after=[_YOURS_ALONE[language], _WHY[language]],
         ends=[(_with(_STOP[language], code), stop), (_with(_NOT_MINE[language], code), not_mine)],

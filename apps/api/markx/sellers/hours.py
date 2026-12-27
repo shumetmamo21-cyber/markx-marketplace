@@ -205,6 +205,19 @@ class Hours:
             moment = midnight
         return moment
 
+    def after(self, start: datetime, hours: int) -> datetime:
+        """The first moment by which `hours` have passed since `start`, counted in the same way."""
+        remaining, moment = timedelta(hours=hours), start
+        for ahead in range(LOOK_AHEAD):
+            day = _day(start) + ahead * DAY
+            midnight = datetime.combine(day + DAY, time(0), ADDIS_ABABA)
+            if not self._closed_all_day(day):
+                if midnight - moment >= remaining:
+                    return moment + remaining
+                remaining -= midnight - moment
+            moment = midnight
+        return moment
+
     def takes_orders_from(
         self, now: datetime, longest_wait: timedelta, minutes: int
     ) -> datetime | None:

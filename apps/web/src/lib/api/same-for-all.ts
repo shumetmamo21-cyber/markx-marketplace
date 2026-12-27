@@ -25,7 +25,9 @@ export function rememberingFetch(ask: (request: Request) => Promise<Response>, s
     if (seconds <= 0 || request.method !== "GET" || !SAME_FOR_ALL.has(pathname)) return ask(request);
     const question = pathname + search;
     let one = kept.get(question);
+    let own = false;
     if (!one || one.until <= now()) {
+      own = true;
       const headers = new Headers(request.headers);
       headers.delete("cookie");
       const answer = ask(new Request(request, { headers })).then(async (response) => ({
@@ -44,6 +46,8 @@ export function rememberingFetch(ask: (request: Request) => Promise<Response>, s
       answer.then((got) => got.status !== 200 && forget(), forget);
     }
     const { status, type, body } = await one.answer;
+    // "Too many from this place" was said to somebody else.
+    if (status === 429 && !own) return ask(request);
     return new Response(body, { status, headers: { "content-type": type } });
   };
 }

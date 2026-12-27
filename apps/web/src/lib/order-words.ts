@@ -4,7 +4,7 @@ const pick = <T extends object, K extends keyof T>(from: T, keys: readonly K[]) 
 
 const BUYER = [
   "actionFailed", "cancel", "cancelling", "movedOn", "problem", "problemDescription", "problemSend", "problemType", "received", "receiving",
-  "reorder", "reordering", "reorderLead", "reorderDone", "reorderPriceChanged", "reorderUnavailable", "reorderCartFull", "reorderOtherShops", "reorderGoToCart", "reorderFailed",
+  "reorder", "reordering", "reorderLead", "reorderDone", "reorderPriceChanged", "reorderUnavailable", "reorderNotNow", "reorderCartFull", "reorderOtherShops", "reorderGoToCart", "reorderFailed",
 ] as const satisfies readonly (keyof Messages["orders"])[];
 /** What the buyer's buttons on an order send along (D-136). */
 export type BuyerOrderWords = Pick<Messages["orders"], (typeof BUYER)[number]>;
