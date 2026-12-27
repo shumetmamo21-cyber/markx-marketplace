@@ -217,7 +217,10 @@ def _warned(now: datetime, limit: int) -> Any:
 def _not_away_since(before: Any) -> Any:
     """What a shop was told, or what waited, before it was away counts no more (D-171): it comes
     back, and hears of its prices anew. `before`: that `Seller.returned_at` is later than it."""
-    return ~exists().where(Seller.id == Offer.seller_id, before)
+    # Of this offer's shop: tied to the offer and to what it was told, wherever it stands.
+    return ~(
+        exists().where(Seller.id == Offer.seller_id, before).correlate(Offer, PriceReminderOffer)
+    )
 
 
 def may_be_hidden(now: datetime, limit: int) -> Any:

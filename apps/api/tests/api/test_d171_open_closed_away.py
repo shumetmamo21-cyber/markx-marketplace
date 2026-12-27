@@ -16,7 +16,7 @@ from markx.notifications.models import Notification
 from markx.notifications.push import read_dev_push_outbox
 from markx.offers import reminders
 from markx.offers import service as offers
-from markx.offers.models import Offer
+from markx.offers.models import Offer, PriceReminder
 from markx.orders import desk
 from markx.orders import service as orders
 from markx.orders.models import SellerOrder
@@ -565,6 +565,35 @@ def test_goods_stay_when_their_shop_comes_back_with_old_prices(
     assert there() == {"stale"}
     # One press still brings all of it back.
     assert bazaar.a.get(f"/seller/{bazaar.a_id}/hours").json()["came_back"] is True
+
+
+@pytest.mark.parametrize("comes_back", [False, True])
+def test_the_return_of_one_shop_changes_nothing_for_another(
+    bazaar: Bazaar, db: DbSession, comes_back: bool
+) -> None:
+    """Beta was never away: it is warned as ever, and its goods go off sale on their day, however
+    often Alpha comes back."""
+    limit = settings_store.get_int(db, "offers.stale_after_days")
+    noon = _by_day()
+    db.execute(update(Offer).values(price_confirmed_at=noon - timedelta(days=limit - 2)))
+    db.commit()
+    told, left = [], None
+    for ahead in range(5):
+        now = noon + timedelta(days=ahead)
+        if comes_back:
+            alpha = update(Seller).where(Seller.id == bazaar.a_id)
+            db.execute(alpha.values(returned_at=now - timedelta(hours=1)))
+        offers.mark_stale_offers(db, now=now)
+        reminders.send_price_reminders(db, now)
+        db.commit()
+        db.expire_all()
+        of_beta = select(PriceReminder.id).where(
+            PriceReminder.seller_id == bazaar.b_id, PriceReminder.day == reminders.today(now)
+        )
+        told.append(db.scalar(of_beta) is not None)
+        gone = db.scalar(select(Offer.status).where(Offer.id == bazaar.b128["id"])) == "stale"
+        left = ahead if gone and left is None else left
+    assert (told, left) == ([True, True, False, True, False], 3)
 
 
 def test_a_shop_that_takes_no_orders_for_its_bill_is_not_told_that_it_does(

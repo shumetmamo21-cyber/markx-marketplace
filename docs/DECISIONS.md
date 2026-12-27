@@ -16145,7 +16145,8 @@ values, P-171-1 to P-171-5.
 - **An order that waits keeps the time that its buyer was told,** also when the shop changes its hours. Only a day of rest that
   is entered later makes it longer.
 - **No order waits longer than three days** for a shop to open (P-171-2), also not when the shop closes before the time to answer
-  is over. Then none is taken, and the page says from when it is possible again.
+  is over. Then none is taken, and the page says from when it is possible again. (Only a shop that is
+  open for less than the time to answer in a whole week is measured by its next opening alone: else it could never sell.)
 
 ### 2. "We are away"
 
