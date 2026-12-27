@@ -175,6 +175,12 @@ Amharic with Latin letters, takes small endings and small mistakes, and puts wha
 word. A search and a category without goods lead on. MarkX's staff keep the list on the page "Search". Proven on made-up
 searches only. One migration (`0062`), five PROVISIONAL values. **Nothing was deployed.** Details: `docs/DECISIONS.md`, D-169.
 
+## The last check of D-164 to D-167 (26 December 2026, D-168)
+
+A fresh look at the four parts as one change, and every test and journey once more. Five small repairs, the main one: "Tell me
+nothing more of it" in Telegram ends the news of that order by email too. No migration, no new value. **Nothing was deployed.**
+Details: `docs/DECISIONS.md`, D-168.
+
 ## A buyer without an account keeps the order (26 December 2026, D-167)
 
 Part 4 of the founder's request of 26 December 2026, which changes the rule C-07. Branch `claude/stoic-einstein-9r6l6k-part4`,

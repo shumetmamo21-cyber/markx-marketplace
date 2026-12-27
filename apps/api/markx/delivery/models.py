@@ -146,7 +146,7 @@ class Shipment(UUIDPrimaryKey, Timestamps, Base):
     failure_reason: Mapped[str | None] = mapped_column(Text)
 
 
-# PROVISIONAL (P-161-1): how long a link for the rider works at most.
+# P-161-1, accepted by the founder (D-164): how long a link for the rider works at most.
 RIDER_LINK_HOURS = 72
 # How a link for the rider ended: a newer one took its place, the shop ended it, the rider
 # handed the goods over or said that it did not work, or the delivery ended without it.

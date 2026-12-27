@@ -56,7 +56,7 @@ MarkX does not sell your data, shows no advertising of others, and uses no servi
 - Counters that stop misuse: about two days.
 - A corrected email address that nobody confirmed: 7 days.
 - Steps of signing in with Telegram, and records of emails: 30 days.
-- The list of where you are signed in: 90 days after each ends. Records of emails with news of an order, and of sent Telegram messages: 90 days.
+- The list of where you are signed in: 90 days after each ends. Records of emails with news of an order, and of sent Telegram messages: 90 days. When a guest keeps an order, that a message was sent stays with the order, without the number or address.
 - The phone number you left when you asked for a product: 90 days after the answer.
 - The Telegram number and the email address where a guest keeps an order: 30 days after the order has ended; when it never ends, 30 days after its link stops working.
 - That somebody said "This is not mine" at an address: 30 days, in a form that cannot be read back.
