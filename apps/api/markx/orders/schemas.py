@@ -827,6 +827,9 @@ class OpenProblemOut(ApiModel):
     # Where it stands, and why it is with staff (D-176); null for the other two kinds.
     stage: str | None = None
     staff_why: str | None = None
+    act_by: datetime | None = Field(
+        default=None, description="Until when the shop has to answer, or to do what was settled."
+    )
     # Staff have looked at it and wait for the shop or the buyer (D-135).
     looked_at: datetime | None = None
 

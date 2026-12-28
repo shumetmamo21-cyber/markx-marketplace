@@ -42,7 +42,7 @@ export default async function ProblemsPage({ params, searchParams }: PageProps<"
                 {item.looked_at ? <p className="text-sm font-semibold text-pine">{fill(t.admin.reportLooked, { date: formatDateTime(item.looked_at, lang) })}</p> : null}
                 <p>{t.problemType[item.problem_type as keyof typeof t.problemType] ?? item.problem_type}</p>
                 {item.staff_why && item.staff_why !== "kind" ? <p className="text-sm">{t.settle[`why_${item.staff_why}` as "why_no_answer"]}</p> : null}
-                {between ? null : (
+                {between ? <p className="text-sm">{fill(t.admin[`problemStage_${item.stage}` as "problemStage_shop"], { date: item.act_by ? formatDateTime(item.act_by, lang) : "" })}</p> : (
                   <p className={late ? "text-sm font-semibold text-clay" : "text-sm text-slate"}>
                     {fill(late ? t.admin.overdue : t.admin.due, { time: formatDateTime(item.decision_due_at, lang) })}
                   </p>

@@ -4068,7 +4068,7 @@
     "nothingPaid": "The bill itself is paid. Did you pay once more? Then look at the reference, and tell us again."
   },
   "settle": {
-    "goods": "What is wrong?",
+    "goods": "Which goods are wrong?",
     "howMany": "How many of them?",
     "kind": "What is wrong with it?",
     "wish": "What would you like?",
@@ -4160,6 +4160,7 @@
     "goodsGood": "Put these on sale again",
     "goodsNone": "None of them can be sold again",
     "goodsSaid": "Your stock is right again.",
-    "givenBack": "Given back: {amount}"
+    "givenBack": "Given back: {amount}",
+    "youWrote": "You wrote: {words}"
   }
 }

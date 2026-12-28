@@ -10770,6 +10770,11 @@ export interface components {
         /** OpenProblemOut */
         OpenProblemOut: {
             /**
+             * Act By
+             * @description Until when the shop has to answer, or to do what was settled.
+             */
+            act_by?: string | null;
+            /**
              * Decision Due At
              * Format: date-time
              */

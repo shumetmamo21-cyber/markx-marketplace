@@ -315,6 +315,7 @@ def test_the_shop_does_not_agree_and_staff_decide(
     assert _with_staff(bazaar) == []
     between = bazaar.staff.get("/admin/orders/problems", params={"between_them": True}).json()
     assert [(one["seller_order_id"], one["stage"]) for one in between] == [(d.so_id, "shop")]
+    assert between[0]["act_by"] == d.part()["problem"]["answer_due_at"]
     assert error_code(_offer(bazaar, d, {"way": "none"})) == "problem_reason"
     no = {"way": "none", "reason": "It was whole when we gave it."}
     assert _offer(bazaar, d, no).status_code == 200

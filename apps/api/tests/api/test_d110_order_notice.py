@@ -170,7 +170,7 @@ def test_the_notice_follows_the_problem_window_setting(bazaar: Bazaar, db: DbSes
 
 @pytest.mark.parametrize("lang", ["en", "am"])
 def test_a_guest_reads_the_notice_with_the_guests_way_to_raise_a_problem(
-    bazaar: Bazaar, lang: str
+    bazaar: Bazaar, db: DbSession, lang: str
 ) -> None:
     quote = _guest_quote(bazaar, lang)
     shown = quote["notice"]
@@ -179,10 +179,13 @@ def test_a_guest_reads_the_notice_with_the_guests_way_to_raise_a_problem(
     for template, point in zip(_expected(lang, guest=True), shown["points"], strict=True):
         assert _matches(template, point), point
     assert quote["groups"][0]["seller_legal_name"] in shown["points"][0]
-    # A guest has no order page to report a problem on (C-07): the notice
-    # never promises one.
-    assert shown["points"][3] == notice.TEXT[lang]["problem_guest"]
-    assert notice.TEXT[lang]["problem_account"] not in shown["points"]
+    # A guest reports it on the page behind the order's link, in the same time (D-176): the notice
+    # says so, and not the words for whoever has an account.
+    hours = str(settings_store.get_int(db, "orders.problem_window_hours"))
+    said = notice.TEXT[lang]["problem_guest"].replace("{hours}", hours)
+    assert shown["points"][3] == said
+    assert ("link" if lang == "en" else "ሊንክ") in said
+    assert notice.TEXT[lang]["problem_account"].replace("{hours}", hours) not in shown["points"]
 
 
 def test_a_guest_quote_without_lang_is_in_amharic(bazaar: Bazaar) -> None:

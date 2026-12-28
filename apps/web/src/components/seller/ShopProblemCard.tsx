@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import type { components } from "@/lib/api/schema";
 import { formatPrice } from "@/lib/format";
 import { fill, type Locale, type Messages } from "@/lib/i18n";
-import { endText, offerText, until } from "@/lib/settling";
+import { endText, offerText, shopProblemWords, until } from "@/lib/settling";
 import { HEADING, LINK } from "@/lib/ui";
 
 import { Note } from "../Note";
@@ -11,7 +11,7 @@ import { PageLink } from "../PageLink";
 import { PhotoUpload } from "../PhotoUpload";
 import { OfferLines, ProblemFacts, ProblemTalk } from "../ProblemCard";
 import { ProblemMessageForm } from "../ProblemMessageForm";
-import { GoodsBack, ShopAnswer, ShopDone, shopProblemWords } from "./ShopProblem";
+import { GoodsBack, ShopAnswer, ShopDone } from "./ShopProblem";
 
 type Order = components["schemas"]["SellerOrderOut"];
 type Photo = components["schemas"]["ProblemPhotoOut"];
@@ -34,7 +34,7 @@ export function ShopProblemCard({ order, sellerId, photos, lang, t }: { order: O
   const keys = piece ? items.filter((item) => item.digital_delivery === "key" && wrong.has(item.id)) : [];
   const files = piece && items.some((item) => item.digital_delivery && item.digital_delivery !== "key" && wrong.has(item.id));
   const answer = (before: typeof offer) => <ShopAnswer {...forms} before={before} pieceLeft={problem.piece_left ?? false} digital={digital} all={fill(s.offerAll, { amount: formatPrice(order.total_santim, lang) })} below={order.items_total_santim} />;
-  const settled = <OfferLines title={fill(problem.settled_by === "staff" ? s.decided : s.agreedShop, { offer: offered })} problem={problem} digital={digital} t={t} />;
+  const settled = <OfferLines title={fill(problem.settled_by === "staff" ? s.decided : s.agreedShop, { offer: offered })} problem={problem} digital={digital} shop t={t} />;
   const toDo = (
     <>
       <p>{piece ? null : `${s.payDirectly} `}{fill(s.doUntil, { date })}</p>
@@ -51,7 +51,7 @@ export function ShopProblemCard({ order, sellerId, photos, lang, t }: { order: O
       </>
     ) : stage === "buyer" ? (
       <>
-        <OfferLines title={fill(s.youOffered, { offer: offered })} problem={problem} digital={digital} t={t} />
+        <OfferLines title={fill(s.youOffered, { offer: offered })} problem={problem} digital={digital} shop t={t} />
         <p>{fill(s.buyerDecides, { date })}</p>
         {answer(offer)}
       </>
@@ -60,7 +60,7 @@ export function ShopProblemCard({ order, sellerId, photos, lang, t }: { order: O
         : stage === "staff" ? (
           <>
             <p className="font-semibold">{s[`why_${problem.staff_why ?? "kind"}`]}</p>
-            {problem.settled_by ? settled : offer ? <OfferLines title={offered ? fill(s.youOffered, { offer: offered }) : ""} problem={problem} digital={digital} t={t} /> : null}
+            {problem.settled_by ? settled : offer ? <OfferLines title={offered ? fill(s.youOffered, { offer: offered }) : ""} problem={problem} digital={digital} shop t={t} /> : null}
             {problem.staff_why === "not_done" ? <ShopDone {...forms} piece={piece} keys={keys} /> : null}
             <p>{fill(s.withStaff, { date })}</p>
           </>

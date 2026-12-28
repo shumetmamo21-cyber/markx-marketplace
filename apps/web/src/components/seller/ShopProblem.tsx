@@ -6,8 +6,8 @@ import { useActing } from "@/lib/acting";
 import { browserApi, errorCode } from "@/lib/api/browser";
 import type { components } from "@/lib/api/schema";
 import { amountToSantim, santimAsTyped } from "@/lib/bills";
-import { apiErrorText, type ErrorTexts, fill, type Messages } from "@/lib/i18n";
-import type { Item } from "@/lib/settling";
+import { apiErrorText, type ErrorTexts, fill } from "@/lib/i18n";
+import type { Item, ShopProblemWords } from "@/lib/settling";
 import { AREA, BUTTON, BUTTON_QUIET, FIELD } from "@/lib/ui";
 
 import { useSay } from "../Notices";
@@ -15,20 +15,12 @@ import { ProblemNotice } from "../Resilience";
 
 type Answer = components["schemas"]["ShopAnswerIn"];
 type Way = Answer["way"];
-const WORDS = [
-  "offerPiece", "offerDigital", "noPiece", "offerPart", "offerPartHow", "offerPartHint", "badPart", "offerAll", "offerAllHint", "offerGoodsBack", "offerNone", "offerNoneHint", "offerWords",
-  "offerWordsNone", "offerSend", "offerSent", "shopChange", "back", "paidBack", "pieceThere", "keyFor", "saidDone", "goodsGood", "goodsNone", "goodsSaid", "moved",
-] as const satisfies readonly (keyof Messages["settle"])[];
-export type ShopWords = Pick<Messages["settle"], (typeof WORDS)[number]>;
-/** What these forms send to the browser of MarkX's words: only their own. */
-export const shopProblemWords = (t: Pick<Messages, "settle">) => Object.fromEntries(WORDS.map((key) => [key, t.settle[key]])) as ShopWords;
-
 type Of = { sellerId: string; partId: string };
-type Props = { of: Of; words: ShopWords; t: ErrorTexts };
+type Props = { of: Of; words: ShopProblemWords; t: ErrorTexts };
 /** The page is older than the problem: it is read again and says how it stands. */
 const MOVED = ["problem_answer_over", "problem_nothing_to_do", "problem_already_resolved", "goods_not_back"];
 
-function useSend(w: ShopWords) {
+function useSend(w: ShopProblemWords) {
   const { busy, act } = useActing();
   const say = useSay();
   const [failed, setFailed] = useState<string | null>(null);

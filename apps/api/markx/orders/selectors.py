@@ -1174,6 +1174,9 @@ def staff_open_problems(
             "decision_due_at": case.decision_due_at,
             "stage": case.stage,
             "staff_why": case.staff_why,
+            "act_by": {CaseStage.SHOP: case.answer_due_at, CaseStage.DOING: case.do_by}.get(
+                CaseStage(case.stage)
+            ),
         }
         for case, seller_order, order, store in rows
     ]

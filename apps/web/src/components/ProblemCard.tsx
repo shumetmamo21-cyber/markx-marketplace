@@ -52,15 +52,16 @@ export function ProblemTalk({ problem, photos, lang, t }: { problem: Problem; ph
   );
 }
 
-/** What the shop offers or staff decided, with the reason, and whether the goods go back. */
-export function OfferLines({ title, problem, digital, t }: { title: string; problem: Problem; digital: boolean; t: Pick<Messages, "settle"> }) {
+/** What the shop offers or staff decided, with the reason, and whether the goods go back. `shop`: the
+ * shop itself reads it. */
+export function OfferLines({ title, problem, digital, shop = false, t }: { title: string; problem: Problem; digital: boolean; shop?: boolean; t: Pick<Messages, "settle"> }) {
   const { offer } = problem;
   if (!offer) return null;
   return (
     <>
-      <p className="text-base font-bold wrap-anywhere">{title}</p>
+      {title ? <p className="text-base font-bold wrap-anywhere">{title}</p> : null}
       {offer.way === "all_back" && !digital ? <p>{offer.goods_back ? t.settle.andGoodsBack : t.settle.andKeep}</p> : null}
-      {offer.reason ? <p className="whitespace-pre-line wrap-anywhere">{fill(reasonBy(problem) === "staff" ? t.settle.staffWrote : t.settle.shopWrote, { words: offer.reason })}</p> : null}
+      {offer.reason ? <p className="whitespace-pre-line wrap-anywhere">{fill(reasonBy(problem) === "staff" ? t.settle.staffWrote : shop ? t.settle.youWrote : t.settle.shopWrote, { words: offer.reason })}</p> : null}
     </>
   );
 }

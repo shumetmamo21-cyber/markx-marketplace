@@ -9657,6 +9657,19 @@
       "OpenProblemOut": {
         "additionalProperties": false,
         "properties": {
+          "act_by": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Until when the shop has to answer, or to do what was settled.",
+            "title": "Act By"
+          },
           "decision_due_at": {
             "format": "date-time",
             "title": "Decision Due At",
