@@ -73,8 +73,9 @@ export default async function SellerOrderPage({ params }: PageProps<"/[lang]/sel
   const gate = order.has_gate_photo
     ? (await api.GET("/api/v1/seller/{seller_id}/orders/{seller_order_id}/gate-photo", { params: { path: { seller_id: sellerId, seller_order_id: orderId } } })).data
     : undefined;
-  // The link for the rider of a parcel that is on its way (D-161), for the roles that have it.
-  const riderLink = order.status === "out_for_delivery"
+  // The link for the rider of a parcel that is on its way (D-161), for the roles that have it. A bus
+  // gets none (D-180).
+  const riderLink = order.status === "out_for_delivery" && order.delivery_method !== "transport"
     ? (await api.GET("/api/v1/seller/{seller_id}/orders/{seller_order_id}/rider-link", { params: { path: { seller_id: sellerId, seller_order_id: orderId } } })).data
     : undefined;
   const rider = riderLink ? <RiderLink lang={lang} sellerId={sellerId} partId={order.id} link={riderLink} phone={order.shipment.rider_phone} t={passOnWords(t)} /> : null;

@@ -100,7 +100,7 @@ try {
   await guest.fill('input[name=phone]', number);
   await choosePlace(guest, 'Bole Medhanialem');
   await guest.fill('input[name=landmark]', 'Opposite the journey test kiosk, green door');
-  await guest.getByText('Guests are delivered to their door.').waitFor();
+  await guest.getByText('As a guest you have your goods delivered.').waitFor();
   expect(await guest.getByText('Collect at the shop').count() === 0, 'a guest was offered collection at the shop');
   await guest.getByText('ETB 50,000').first().waitFor();
   await guest.getByRole('button', { name: 'Review' }).click();

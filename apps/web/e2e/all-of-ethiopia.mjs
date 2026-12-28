@@ -18,11 +18,12 @@
 // 6. The shops of Addis Ababa, which said nothing, sell as before; there "Not sent to" is said elsewhere.
 //
 // Everything in English and in Amharic, with the accessibility check.
+import { spawnSync } from 'node:child_process';
 import { randomInt } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 
-import { accessible, BASE, birr, caller, expect, fits, main, nothingElseWentWrong, PHONE, signIn, signInStaff, until, watch } from './phone.mjs';
+import { accessible, BASE, birr, caller, expect, fits, main, nothingElseWentWrong, PHONE, signIn, signInStaff, watch } from './phone.mjs';
 import { choosePlace } from './place.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
@@ -125,7 +126,7 @@ try {
   await owner.waitForURL(/\/en\/seller\/[0-9a-f-]{36}$/);
   const id = new URL(owner.url()).pathname.split('/').at(-1);
   const asShop = caller(owner);
-  const paper = { name: 'paper.png', mimeType: 'image/png', buffer: await owner.locator('body').screenshot() };
+  const paper = { name: 'paper.png', mimeType: 'image/png', buffer: await owner.screenshot() };
   for (const type of ['owner_id', 'business_licence', 'tin_certificate', 'shop_photo']) {
     await main(owner).locator(`input[type=file][name=${type}]`).setInputFiles(paper);
     await main(owner).locator('[data-box=sent]', { has: owner.locator(`input[name=${type}]`) }).waitFor();
@@ -187,7 +188,10 @@ try {
   };
   const scarf = await lists(`Cotton scarf ${RUN} (DEMO)`, `የጥጥ ሻርፕ ${RUN} (ማሳያ)`, 145_000);
   const cup = await lists(`Clay cup ${RUN} (DEMO)`, `የሸክላ ኩባያ ${RUN} (ማሳያ)`, 9_000);
-  await until(visitor, async (path) => (await (await fetch(path)).json()).total > 0, `/api/v1/search?q=${RUN}&lang=en`, 'what the shop listed is not found');
+  // The photos are made ready, and what has one is found.
+  const worker = spawnSync('uv', ['run', 'python', '-m', 'markx.worker', '--once'], { cwd: new URL('../../api/', import.meta.url), encoding: 'utf8' });
+  expect(worker.status === 0, `the worker pass failed: ${worker.stderr.slice(-400)}`);
+  expect((await done(caller(visitor)('GET', `/api/v1/search?q=${RUN}&lang=en`), 'the search')).total === 2, 'what the shop listed is not found');
   await inBoth(owner, `/seller/${id}/listings/new`, 'new-listing', (t) => [t.sending.goesAll]);
   await inBoth(visitor, `/s/${slug}`, 'shop-page', (t, lang) => [t.sends.title, lang === 'am' ? 'ባሕር ዳር' : 'Bahir Dar', t.sends.byTransport, lang === 'am' ? 'በቪዲዮ ጥሪ' : 'video call']);
   console.log('2 a shop in Bahir Dar applied, was seen in a video call and says where it sends; its page says both, and a price above the highest was refused in words');
@@ -287,9 +291,11 @@ try {
   await inBoth(staff, '/admin/orders?show=dear_delivery', 'dear-delivery', () => [placed]);
   await inBoth(staff, '/admin/places', 'places', (t) => [t.places.title, TOWN]);
   await done(asStaff('POST', '/api/v1/admin/delivery/towns', { region: 'oromia', name_en: TOWN, name_am: `መልካ ማሳያ ${RUN.slice(0, 4)}` }), 'the new town');
-  await at(visitor, 'am', '/deliver-to');
-  await visitor.getByLabel(WORDS.am.town.field).fill('መልካ ማሳያ');
-  await main(visitor).locator('[data-place-finder] li button', { hasText: RUN.slice(0, 4) }).waitFor();
+  // A browser keeps the list for five minutes: somebody else finds the town at once.
+  const next = await open('somebody else');
+  await at(next, 'am', '/deliver-to');
+  await next.getByLabel(WORDS.am.town.field).fill('መልካ ማሳያ');
+  await main(next).locator('[data-place-finder] li button', { hasText: RUN.slice(0, 4) }).waitFor();
   console.log('5 a guest in a town that is on no list ordered; staff saw its name and put it on the list; an order whose delivery costs more than the goods stands in a list of its own');
 
   // 6. The shops of Addis Ababa.

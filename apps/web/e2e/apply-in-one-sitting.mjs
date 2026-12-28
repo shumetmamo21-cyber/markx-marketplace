@@ -311,7 +311,7 @@ try {
   await open('business_licence');
   await card('business_licence').getByRole('button', { name: new RegExp(`^${admin.paperRight}\\b`) }).tap();
   await card('business_licence').getByText(labels.documentStatus.accepted, { exact: true }).waitFor();
-  await main(staff).getByLabel(admin.shopVisited).check();
+  await main(staff).getByLabel(admin.seenVisit).check();
   await main(staff).getByLabel(admin.payoutMatches).check();
   await main(staff).getByRole('button', { name: admin.approve, exact: true }).tap();
   await main(staff).getByText(labels.sellerStatus.active, { exact: false }).first().waitFor();

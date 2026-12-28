@@ -4,9 +4,11 @@
 
 This is the single source of truth for MarkX's purpose and plans. There is one blueprint. It is kept in two places with the same bytes: the founder's Claude Project and the repository.
 
+Part One was brought up to date on 28 December 2026 with what the founder decided that day: MarkX is for all of Ethiopia, it is a marketplace whose first page shows products, and no human reviews it before it has 100,000 downloads in Google Play (section 3.1, rows 20 to 26; section 14).
+
 Edition 3.0 has two parts.
 
-- **Part One is new.** It says where MarkX stands on 23 December 2026, what the founder has decided since edition 2.0, and the road from a test site in Addis Ababa to one of the best marketplaces of Ethiopia, then of Africa, then of the world.
+- **Part One is new.** It says where MarkX stands on 23 December 2026, what the founder has decided since edition 2.0, and the road from a test site to one of the best marketplaces of Ethiopia, then of Africa, then of the world.
 - **Part Two is edition 2.0 of 16 November 2026, kept word for word.** It was written before any code existed, and it remains the detailed design: roles, features, data, security, payments. Only short notes marked "Edition 3.0 note" were added under some of its headings.
 
 **Where the two parts disagree, Part One wins.** Section 3 lists every such place.
@@ -88,7 +90,7 @@ Verified against the repository at `ef363b2`, unless a line names STATUS.md.
 | A known legal standing | Whether MarkX has a registered business, the right licence and its tax duties in order is not known to the architect. Part Two's questions 7 to 19 are open |
 | Online payment | The buyer pays the shop directly. MarkX's fee is collected by a monthly bill that staff send and check by hand |
 | A delivery partner | Staff assign riders by hand on a board. No courier has signed |
-| Human eyes on the code | Every review so far was made by an independent AI session. No human engineer has read the code, and no penetration test was run |
+| Human eyes on the code | Every review so far was made by an independent AI session. No human engineer has read the code, and no penetration test was run. By the founder's decision of 28 December none does before MarkX has 100,000 downloads in Google Play (decision 47) |
 | The safety nets of a real service | One machine with no standby. No outside monitor and no alert group. The key that opens the backups is still on the server. No restore was tried on a separate machine |
 | Proof on real devices, and by a native reader | Only the Chromium browser was tested: no real phone, no iPhone, no Safari, no Firefox. Every Amharic text was written by an AI |
 | Closed audit items | M1 (fake reviews by ordering from yourself), M5 (avoiding the fee by marking an order failed), L4 (old codes and sessions kept too long), and the smaller backup items BK-8 to BK-16 and BK-18 |
@@ -125,6 +127,13 @@ Each row names the places in Part Two it replaces and the decision behind it. Nu
 | 17 | The budget | Under US$500 to start, with hosting paid from AWS credits (A.7, section M) | Not run again. What MarkX costs each month today is not known to the architect (question 43) | Open |
 | 18 | How MarkX is built | A private repository; the AI agent not yet chosen (M.5, O question 5, section Q) | The repository is public, so that its checks are free; `main` has no branch protection, by decision. Claude Code builds; the founder's Claude Project is the architect. While there are no real customers, work may merge without a separate review; with them, security-critical work gets an independent one | The founder, 19 to 25 November; W-1, W-8, W-10, AU-1, AU-5; D-095 |
 | 19 | How a buyer reaches a shop | Through a tracked Telegram or phone link (D.17) | A buyer asks through MarkX, on the page of the product, and everybody reads the answer there. The shop's number appears after it has accepted the order | The founder, 26 December; D-172 |
+| 20 | Where MarkX works | Addis Ababa first, other cities later and at first only as places to which shops of Addis Ababa send (A.7, B.7, B.11; decision 11) | All of Ethiopia from now on: everybody can open a shop, and everybody can buy. MarkX knows the regions, cities and towns in both languages; a town that is not on the list is typed, and staff add it. Other countries come later, each through its gate | The founder, 28 December; D-180 |
+| 21 | Who sets the price of a delivery | Staff, one flat fee for each zone, the same for every shop (D.13, J; AD-05) | The shop: where it sends, who carries it, the price and the days, in its own town, to other towns, and for single regions and towns. MarkX's prices hold only in Addis Ababa, for a shop that says nothing else. Staff set a highest price (PROVISIONAL ETB 3,000). The price and the days that a buyer read are those of the order | The founder, 28 December; D-180 |
+| 22 | How a shop is seen before it opens | A visit (B.8) | A visit, or a video call in which the owner shows the shop from outside, the goods and the licence. The shop's page says which of the two it was, and when (PROVISIONAL that both open the shop) | The founder, 28 December; D-180 |
+| 23 | Goods that travel to another town | Not described | They may go by bus or another transport. The shop writes with whom, a number to call and the day; the buyer looks at the goods there, pays by phone and then tells the shop the code. Never paid before they are there (D-087) | The founder, 28 December; D-180 |
+| 24 | What MarkX presents itself as | A place to compare prices; the first page begins with a search box, shortcuts to categories and price drops (B.1, D.1, D.9) | A marketplace: everything, from shops all over Ethiopia. The first page shows products, from its first line to its last. When several shops sell one product, its page shows each with its price, delivery and stars, as before | The founder, 28 December; D-179 |
+| 25 | Lite mode | A mode with smaller images (C-12, D.1, I.1) | Withdrawn. Everybody sees photos on every page; the small ones are light, and each is fetched only when it comes near the screen | The founder, 28 December; D-179 |
+| 26 | A human who reads the code | A fresh reviewer, an AI session or a human engineer, before launch; an outside penetration test (H.7) | No human engineer reviews MarkX before it has 100,000 downloads in Google Play. Until then another AI model checks each part than the one that built it. The risk is known and accepted (section 12, row 26) | The founder, 28 December |
 
 ### 3.2 What still stands
 
@@ -142,7 +151,7 @@ Each row names the places in Part Two it replaces and the decision behind it. Nu
 
 ### 4.1 The goal
 
-On 23 December 2026 the founder set the goal: MarkX is to be one of the best real marketplaces, a billion-dollar marketplace, in Ethiopia, in Africa and all over the world. This is Confirmed as the direction (decision 40). His decision of 3 December 2026 gives the order: Addis Ababa first, the world later (decision 41).
+On 23 December 2026 the founder set the goal: MarkX is to be one of the best real marketplaces, a billion-dollar marketplace, in Ethiopia, in Africa and all over the world. This is Confirmed as the direction (decision 40). The founder's decision of 28 December 2026 gives the order: all of Ethiopia from now on, other countries later (decision 41).
 
 ### 4.2 What a billion dollars means
 
@@ -191,7 +200,7 @@ No document makes a marketplace worth a billion dollars. Most marketplaces fail,
 
 | Lesson | Evidence [V3] | What MarkX does |
 | --- | --- | --- |
-| Deep before wide | Jumia once worked in eleven countries and now works in eight. It left South Africa and Tunisia in 2024 and Algeria in February 2026, to put its money where a profit is in reach | One city and one cluster of goods until they are liquid. A new category, city or country only through its gate (decision 41) |
+| Deep before wide | Jumia once worked in eleven countries and now works in eight. It left South Africa and Tunisia in 2024 and Algeria in February 2026, to put its money where a profit is in reach | Open to all of Ethiopia from now on, by the founder's decision; the founder's own effort goes to one cluster of goods at a time until it is liquid. Another country only through its gate (decisions 41 and 43) |
 | Supply at the right price decides | Jumia now buys directly in China, and it is under pressure from cheap cross-border sellers such as Temu and Shein | MarkX does not fight for the cheapest import. It wins where those sellers cannot: local stock, delivery the same day, goods seen before paying, a shop that answers, Amharic, and any way to pay |
 | An order must pay for itself | Copia of Kenya raised US$123 million to sell to rural households, and a court ordered its liquidation on 17 September 2026 | No stock and no vehicles. Before any spending to grow, each order leaves more than it costs (section 10.4) |
 | The layers hold the value | MercadoLibre in one quarter: US$22.8 billion of goods, US$108.8 billion of payments, and a credit book of US$17.9 billion | Payment, delivery, advertising and credit are added on top of the marketplace, each through licensed partners (section 6.4) |
@@ -209,7 +218,7 @@ Everything MarkX builds either keeps this promise for more people, or waits.
 ### 6.2 The engine
 
 1. Checked shops list real goods with real photos, at prices that show their age.
-2. Buyers find the true price, compare shops and order without sending money to a stranger.
+2. Buyers find what they look for, at the true price, from shops all over Ethiopia, and order without sending money to a stranger.
 3. Each delivered order adds to the shop's record and to the buyer's.
 4. Good records bring more buyers. More buyers bring more shops. More shops bring more goods and better prices.
 5. The record of who sells what, at what price, and who can be trusted is the one asset no rival can copy in a day (section B.12).
@@ -219,8 +228,8 @@ Everything MarkX builds either keeps this promise for more people, or waits.
 | They judge | Today | To be among the best |
 | --- | --- | --- |
 | Choice | One test shop | Many shops with the same goods in one cluster, then cluster after cluster |
-| Price | Prices show their age; one page compares shops | Real shops competing on that page; a rule for real deals |
-| Delivery | Zones with fees; riders assigned by hand | Partner couriers, a promised time for each zone, pickup points |
+| Price | Prices show their age; the page of a product shows every shop that sells it, with its price, delivery and stars | Real shops competing on that page; a rule for real deals |
+| Delivery | Each shop says where it sends, for how much and in how many days, by its own rider or by bus; in Addis Ababa MarkX's price for each area where a shop says nothing | Partner couriers, also between the towns; pickup points |
 | Trust | Checked shops, the handover code, reviews from real orders, a report link | A written MarkX guarantee backed by Protected payment; a fast answer to fakes |
 | Payment | The buyer pays the shop at the door | Any wallet or bank through a licensed provider, with the money held until the handover |
 | A shop's success | A listing in four steps, an order inbox, a page of the shop's own numbers | Faster listing, reach a shop can buy, statements, credit through partners |
@@ -234,7 +243,7 @@ A layer is started only when the one below it works.
 | --- | --- | --- | --- |
 | 1 | The marketplace | Shops, goods, true prices, orders, records. Built | Nobody: MarkX moves no money |
 | 2 | Protected payment | The buyer pays online, the shop is paid after the handover, and MarkX's fee is taken at payment | A licensed payment provider |
-| 3 | Delivery | A promised time, tracking, pickup points, other cities | Partner couriers |
+| 3 | Delivery | Tracking, pickup points, partners between the towns | Partner couriers |
 | 4 | Services for shops | Promoted offers, tools, plans | MarkX |
 | 5 | Money services | Credit for shops, instalments for buyers, cover for goods | Licensed lenders and insurers |
 | 6 | Trade across borders | Family abroad buys for family at home; Ethiopian makers sell abroad | Licensed payment and shipping partners |
@@ -246,12 +255,12 @@ A layer is started only when the one below it works.
 - It does not buy stock, rent warehouses or own vehicles, unless the numbers of a stage demand it and the founder decides it.
 - It does not sell a verification badge or a place in the ordinary ranking.
 - It does not copy products, pictures or logos from any other marketplace (the founder's decision of 3 December 2026).
-- It does not enter a category, a city or a country before its gate.
+- It does not enter another country before its gate.
 - It does not let one provider, one channel or one person become the only way to keep running.
 
-### 6.6 Open to all goods, focused in effort
+### 6.6 Open to all goods and all towns, focused in effort
 
-The founder decided that any approved shop may sell anything legal, and that stands. Comparison, the heart of MarkX, still needs several shops that sell the same product. So the founder's own effort (the visits, the photos, the first invitations) goes to one cluster of goods in one part of Addis Ababa until that cluster is liquid (decision 43, Proposed). Part Two's choice, phones and their accessories (section B.7), is still the recommendation. Other shops may join meanwhile: they are welcome, and they are not chased.
+The founder decided that any approved shop may sell anything legal, and, on 28 December 2026, that shops and buyers of every town of Ethiopia are welcome. Both stand. A buyer still finds a real choice only where several shops sell the same kind of goods and send them to where the buyer lives. So the founder's own effort (the visits, the video calls, the photos, the first invitations) goes to one cluster of goods until that cluster is liquid (decision 43, Proposed); in which town it begins is for the founder to say (question 46). Part Two's choice, phones and their accessories (section B.7), is still the recommendation. Other shops may join meanwhile: they are welcome, and they are not chased.
 
 ## 7. The stages and their gates
 
@@ -260,9 +269,9 @@ MarkX moves up one stage at a time. A stage ends when its gate is passed, not wh
 | Stage | Name | The aim | The gate that ends it |
 | --- | --- | --- | --- |
 | 0 | Real | A real business at a real address, safe for a stranger's order | The twelve marks of section 7.1 |
-| 1 | Liquid in Addis | Buyers find and shops deliver, in one cluster | 100, then 1,000 delivered orders a month. Of the searches in the cluster, 70% show three or more offers. Shops confirm 80% of orders within 30 minutes in business hours. 90% of confirmed orders are delivered. Fewer than 5% are disputed. A quarter of buyers order again within 90 days. A payment provider has signed |
-| 2 | Pay and protect | Online payment that protects both sides, in Addis Ababa | 10,000 delivered orders a month, at least 30% of them Protected. Disputes under 3%. No error in a payment or a payout. MarkX's income covers all its running costs |
-| 3 | All Ethiopia | The other cities, more languages, more kinds of goods | 100,000 delivered orders a month. The marks of Stage 1 hold in at least three cities. Addis Ababa earns a profit |
+| 1 | Liquid | Buyers find and shops deliver, in one cluster of goods. MarkX is open to all of Ethiopia meanwhile | 100, then 1,000 delivered orders a month. Of the searches in the cluster, 70% show three or more offers. Shops confirm 80% of orders within 30 minutes in business hours. 90% of confirmed orders are delivered. Fewer than 5% are disputed. A quarter of buyers order again within 90 days. A payment provider has signed |
+| 2 | Pay and protect | Online payment that protects both sides, in all of Ethiopia | 10,000 delivered orders a month, at least 30% of them Protected. Disputes under 3%. No error in a payment or a payout. MarkX's income covers all its running costs |
+| 3 | Strong in all Ethiopia | Liquid in town after town, more languages, more kinds of goods | 100,000 delivered orders a month. The marks of Stage 1 hold in at least three cities. MarkX earns a profit in Ethiopia |
 | 4 | Ethiopia and the world | Family abroad buys here; Ethiopian goods sell abroad | Orders across borders are delivered and paid lawfully, and they pay for themselves |
 | 5 | A second country, then Africa | The engine proven outside Ethiopia | The marks of Stage 1 in the second country, at a lower cost than in the first. Then country by country, each through the same gate, and each left if it fails it |
 | 6 | A world marketplace | Trade between countries on MarkX's records of trust | Set when Stage 5 is real |
@@ -294,13 +303,13 @@ The site is open to everyone, by the founder's decision. Proposed: MarkX is not 
 | --- | --- | --- | --- |
 | 0 | "Make it real" | The legal check, the domain, the first shops, the reader, the first talks with partners | The founder and AI. Costs: the domain, the lawyer, transport (question 43) |
 | 1 | Small fixes from real use; the first courier on the dispatch board | 30, then 100 shops; a price channel on Telegram; the provider's contract | A helper in the field for shops, paid by results; part-time support. The founder's own money, or a first small investor |
-| 2 | Release 2, "Pay and protect"; then release 3, "Deliver" | The words of the guarantee; the relations with the provider and the couriers; the first hires | A senior human engineer, a person for money and bills, support staff. Probably the first outside money |
-| 3 | Release 4, "Grow"; the technology steps of section 8.3 | City by city, through partners | A team of tens: city leads, support, engineers, finance, compliance |
+| 2 | Release 2, "Pay and protect"; then release 3, "Deliver" | The words of the guarantee; the relations with the provider and the couriers; the first hires | A person for money and bills, support staff; a senior human engineer once MarkX has 100,000 downloads in Google Play (decision 47). Probably the first outside money |
+| 3 | Release 4, "Grow"; the technology steps of section 8.3 | Town after town, through partners | A team of tens: city leads, support, engineers, finance, compliance |
 | 4 to 6 | Release 5, "Beyond" | Partners abroad; each country's law | A company of hundreds, with a leader for each country |
 
 ### 7.3 The rule for moving up
 
-Part Two's rule stands (section B.11): add a category, a city or a country only when the current one is liquid. Edition 3.0 adds the other half: **when a gate is still missed after eight weeks of real effort, change the plan, not the gate.** Narrow the cluster, change it, or stop spending on it.
+Part Two's rule (section B.11) stands for countries: add one only when the current one is liquid. Inside Ethiopia it no longer closes the door to anybody (decision 41); it says where the founder's own effort goes next. Edition 3.0 adds the other half: **when a gate is still missed after eight weeks of real effort, change the plan, not the gate.** Narrow the cluster, change it, or stop spending on it.
 
 ## 8. What is built next
 
@@ -310,8 +319,8 @@ Part Two's rule stands (section B.11): add a category, a city or a country only 
 | --- | --- | --- | --- |
 | 1 | Discover and order | Built | Part Two, section D: the requirements marked R1 |
 | 1.x | Make it real | Now | Section 8.2 |
-| 2 | Pay and protect | The gate of Stage 1 is passed, a provider has signed and the founder's legal check allows it | Protected checkout as designed in sections D.12, G.10 and J: payment after the shop confirms, held until the handover code, refunds, statements, settlement. New in this edition: MarkX's fee taken at payment (decision 46), a written MarkX guarantee (question 49), and a human review with a penetration test before the first real payment (decision 47) |
-| 3 | Deliver | Protected checkout works | The first courier's system connected; a promised time for each zone; pickup points; returns; the first other city |
+| 2 | Pay and protect | The gate of Stage 1 is passed, a provider has signed and the founder's legal check allows it | Protected checkout as designed in sections D.12, G.10 and J: payment after the shop confirms, held until the handover code, refunds, statements, settlement. New in this edition: MarkX's fee taken at payment (decision 46), a written MarkX guarantee (question 49), and the checks of decision 47 before the first real payment |
+| 3 | Deliver | Protected checkout works | The first courier's system connected; pickup points; returns; partners that carry goods between the towns |
 | 4 | Grow | The gate of Stage 2 is in sight | Promoted offers with their label, plans for shops, help with listings by AI under the rules of E.1, price alerts and wish lists, coupons and referrals, the Android app (first as the wrapper of section F.15), Afaan Oromo and then other languages |
 | 5 | Beyond | The gate of Stage 3 is in sight | Payment by foreign cards for family abroad, a shop window for Ethiopian goods abroad, more than one currency, a second country with its own database (section F.14) |
 
@@ -331,6 +340,7 @@ Nothing of a later release is built before its start, unless the founder decides
 | 8 | iPhone, Safari, Firefox and a low-cost Android phone | Not started |
 | 9 | Product pages that search engines read well, one for each product, with its price | After the domain |
 | 10 | The marks of the gates on the staff dashboard, so that the founder sees on his phone how far each gate is | Not started |
+| 11 | Products first, and all of Ethiopia (section 3.1, rows 20 to 25) | Built on 28 December 2026 (D-179, D-180) |
 
 ### 8.3 The technology, step by step
 
@@ -352,7 +362,7 @@ Trust is what MarkX sells. At scale it is kept by rules that are written, public
 
 | Subject | What must hold at scale | Today |
 | --- | --- | --- |
-| Shops | Staff approve each shop. A badge says what was checked and is never sold. A shop that breaks the rules is paused quickly and told why | Approval, levels and reasons are built |
+| Shops | Staff approve each shop, and see it on a visit or in a video call. A badge says what was checked and is never sold. A shop that breaks the rules is paused quickly and told why | Approval, levels and reasons are built |
 | Goods | A public list of things never sold. Risky kinds of goods get stricter rules before they grow: phones with their serial number, anything for health, anything for children | The list, a word check, the report link and the staff take-down are built. A listing goes live at once and is checked afterwards (PROVISIONAL): right for a few shops, to be decided again before thousands |
 | Fakes and stolen goods | A brand or an owner can complain and gets an answer within two working days [A]; the listing is held meanwhile | The take-down is built; the complaint process is not written |
 | Reviews | Only from delivered orders. A shop cannot buy from itself. Patterns are watched | Built in part; M1 is open |
@@ -368,6 +378,7 @@ Trust is what MarkX sells. At scale it is kept by rules that are written, public
 Confirmed by the founder; the values marked PROVISIONAL are his to change.
 
 - 3% of every completed sale, in every category, on the goods and never on delivery.
+- The shop sets the price of its deliveries and gets all of it. So that nobody hides the price of goods in it, staff set a highest delivery price (PROVISIONAL ETB 3,000) and see the orders whose delivery costs more than the goods.
 - At most ETB 1,500 for one shop's part of an order (PROVISIONAL).
 - One bill a month for each shop, paid by telebirr or bank transfer; a reminder and then a pause when it is not paid (the days are PROVISIONAL).
 - Founding shops pay nothing in their first three months. The founding period ends on 31 March 2027 (PROVISIONAL).
@@ -410,10 +421,10 @@ A marketplace of this size is a company, not a website. The points below are the
 | A legal person | A registered business with the right licence, a tax number and a bank account; then the registrations the law asks of a platform and of a holder of personal data | Stage 0 |
 | The name | "MarkX" checked as a trade name, a trademark, a domain and a Telegram handle (Part Two, question 17) | Before money is spent on the name |
 | A second trusted person | Someone who can act when the founder cannot, with emergency access, a limited staff role and the alerts (Part Two, question 40) | Stage 0 |
-| The first people | In this order [A]: a helper in the field who signs and trains shops; support in Amharic; a senior human engineer who answers for security and payments; a person for money, bills and compliance | Stages 1 and 2 |
+| The first people | In this order [A]: a helper in the field who signs and trains shops; support in Amharic; a person for money, bills and compliance; a senior human engineer who answers for security and payments, once MarkX has 100,000 downloads in Google Play (decision 47) | Stages 1 and 2 |
 | Money | Today the founder pays. Outside money becomes possible when there is proof: delivered orders that grow month by month, buyers who return, an order that pays for itself. It probably becomes necessary at Stage 2 or 3. The benefits of the Startup Proclamation (Appendix 2.3) are worth the founder's check | Question 44 |
 | Partners | Two payment providers and two couriers asked for written terms; importers and official distributors for real warranties; later banks, lenders and the post | From Stage 0 |
-| The way of working | AI builds and reviews, and the founder decides. From the first real customer, security-critical work gets an independent review (W-8); before real money, a human one (decision 47) | Now |
+| The way of working | AI builds and reviews, and the founder decides. Each part gets one independent review by another AI model than the one that built it. No human engineer reviews MarkX before it has 100,000 downloads in Google Play (decision 47) | Now |
 
 ## 12. Risks at this ambition
 
@@ -424,11 +435,11 @@ These add to the register of Appendix 1. The ratings are assumptions: likelihood
 | 23 | Building runs ahead of the business | High / High | Weeks pass, pull requests merge, and the number of real shops stays at zero | Decision 44; the 90 days of section 13; the gate marks on the dashboard |
 | 24 | Everything depends on one person | High / High | No second trusted person; accounts that only the founder can open | The second person, emergency access and runbooks (section 11) |
 | 25 | The legal standing is unknown while the site is public | High / High | A notice from an authority; a bank or a provider asks for papers | Mark 1 of the gate of Stage 0; no advertising to strangers before it |
-| 26 | Real people's data on code that no human engineer has read | Medium / High | An incident; a report of a weakness from outside | An independent review of security-critical work from the first real customer; decision 47; the secrets changed |
+| 26 | Real people's data on code that no human engineer has read | Medium / High | An incident; a report of a weakness from outside | **The founder accepts this risk until MarkX has 100,000 downloads in Google Play (decision 47, 28 December 2026).** Until then: each part is reviewed by another AI model than the one that built it, every way that was found wrong gets a test, and the secrets are changed |
 | 27 | Unpaid bills and ways around the fee | Medium / Medium | Bills overdue; many orders marked failed by the same shop | The pause; M5 closed; decision 46 |
 | 28 | "Anything legal" brings fakes and banned goods faster than staff can look | Medium / High | Reports rise; the take-down queue grows | The list, the word check and the queue; stricter rules for risky goods; a check before going live for new shops, if needed |
 | 29 | Cheap cross-border sellers, and the telecom company's own marketplace | Medium / High | A rival's campaign without fees; buyers who quote imported prices | Compete on what is local (section 5); seek partnership before a price war |
-| 30 | Growing wide too early | Low today / High | A plan for a second city or country before the gate | Decisions 41 and 49 |
+| 30 | Growing wide too early. Open to every town since 28 December 2026, MarkX can spread few shops over many places | Medium / High | Many searches in a town find nothing that is sent there; a plan for a second country before its gate | Products that nobody sends to a buyer say so and stand behind the others; the founder's own effort stays with one cluster (decision 43); decisions 41 and 49 |
 
 ## 13. The next 90 days
 
@@ -438,7 +449,7 @@ To 31 March 2027, the day the founding period ends (PROVISIONAL). The aim: as ma
 
 1. Buy one domain.
 2. Sit once with a lawyer and once with an accountant: the business form and licence, the platform registration, whether a MarkX bill must be a tax invoice, and the notice before ordering in his own words.
-3. Choose the cluster (question 46) and sign the first 10 shops in person, then 30, each with real photos.
+3. Choose the cluster (question 46) and sign the first 10 shops in person or by video call, then 30, each with real photos.
 4. Find a native Amharic reader for the texts.
 5. Name a second trusted person.
 6. Ask two payment providers and two couriers for written terms (the lists of sections J.2 and J.9).
@@ -457,16 +468,20 @@ They continue the register of section N. A Proposed decision stands until the fo
 | # | Decision | Recommendation | Reason | Status |
 | --- | --- | --- | --- | --- |
 | 40 | The goal | One of the best marketplaces of Ethiopia, then of Africa, then of the world; in the long run a billion-dollar company | The founder's instruction of 23 December 2026 | Confirmed |
-| 41 | The order of growth | Addis Ababa first. A new category, city or country only through its gate (section 7) | The founder's decision of 3 December 2026; section 5 | Confirmed as the order; the marks of the gates are Proposed |
+| 41 | The order of growth | All of Ethiopia from now on: everybody in the country can open a shop on MarkX, and everybody can buy. Other countries later, each only through its gate (section 7) | The founder's decision of 28 December 2026, in place of "Addis Ababa first" of 3 December | Confirmed as the order; the marks of the gates are Proposed |
 | 42 | The one number | Delivered orders a month, and beside it the share of buyers who order again within 90 days | It cannot be bought with advertising, and it holds supply, trust and delivery in one figure | Proposed |
-| 43 | Focus inside an open marketplace | MarkX takes any legal goods from any approved shop; the founder's own effort goes to one cluster until it is liquid | Comparison needs several shops with the same product | Proposed |
+| 43 | Focus inside an open marketplace | MarkX takes any legal goods from any approved shop of any town; the founder's own effort goes to one cluster of goods until it is liquid | A buyer finds a real choice only where several shops sell the same kind of goods and send them there | Open to every town: Confirmed on 28 December 2026. The focus of the founder's effort: Proposed |
 | 44 | Real before more | Until the gate of Stage 0 is passed, building is limited to section 8.2 and to defects | The product is ahead of the business | Proposed |
 | 45 | The next large build | Protected checkout, started only with a signed provider, the founder's legal check and the gate of Stage 1 | Every later layer stands on it. It agrees with decision 12 | Proposed |
 | 46 | The fee inside the payment | When Protected checkout exists, MarkX's fee is taken at payment, through the provider; monthly bills stay for direct orders | Bills by hand do not grow with the orders, and they can go unpaid | Proposed |
-| 47 | A human before real money | Before Protected checkout carries a real payment, an experienced human engineer reviews permissions, payments and secrets, and a penetration test is run | Every review so far was made by an AI session | Proposed |
+| 47 | Who reviews MarkX | No human reviews MarkX before it has 100,000 downloads in Google Play. Until then each part is reviewed by another AI model than the one that built it. This stands in place of "A human before real money" (an experienced human engineer and a penetration test before Protected checkout carries a real payment) | The founder's decision of 28 December 2026. The risk is kept in section 12, row 26 | Confirmed |
 | 48 | The data law before Stage 2 | The question the founder set aside (section 3, row 13) is taken up again, with legal advice, before Stage 2 starts | Payments and size raise the price of the accepted risk | Proposed |
 | 49 | No second country early | A second country only after Ethiopia earns more than it costs and the engine has worked in a second Ethiopian city | Section 5, the first lesson | Proposed |
 | 50 | One blueprint, two places | The blueprint is one file, kept with the same bytes in the Project and in the repository; Part One is brought up to date at every gate | The repository's rule that there is exactly one master blueprint | Proposed |
+| 51 | What MarkX is, in one word | A marketplace, and not a comparison of prices. Its first page shows products. "Compare" stands nowhere in how it presents itself; the page of a product still shows every shop that sells it | The founder's decision of 28 December 2026 (D-179) | Confirmed |
+| 52 | Lite mode (C-12) | Withdrawn: everybody sees photos on every page, small and light | The founder's decision of 28 December 2026: it hid every photo (D-179) | Confirmed |
+| 53 | The price of a delivery | The shop sets it, with the days and who carries it; staff set the highest one. MarkX's fee stays on the goods alone | The founder's decision of 28 December 2026 (D-180) | Confirmed; the highest price of ETB 3,000 is PROVISIONAL |
+| 54 | How a shop is seen | On a visit or in a video call; the shop's page says which, and when. Both open the shop to buyers | A shop may stand far from everybody of MarkX (D-180) | Confirmed; that both open it is PROVISIONAL |
 
 ## 15. Questions added in this edition
 
@@ -477,7 +492,7 @@ They continue section O.
 | 43 | What do the Google Cloud machine, its storage and the Claude plans cost each month, who pays, and what is the monthly ceiling? | The founder | Now; section M is run again with the answer | Open |
 | 44 | How much time and money can the founder give in 2027? Will he look for outside money, when, and from whom? | The founder | Stage 1 | Open |
 | 45 | Does a registered business stand behind MarkX today? | The founder | Now | Open |
-| 46 | Which cluster of goods, in which part of Addis Ababa, gets the first 30 shops? Recommended: phones and accessories (section B.7) | The founder | Now | Open |
+| 46 | Which cluster of goods, beginning in which town, gets the founder's own effort for the first 30 shops? Recommended: phones and accessories (section B.7) | The founder | Now | Open |
 | 47 | Who joins first: a helper for shops in the field, or an engineer? | The founder | Stage 1 | Open |
 | 48 | Will a provider take MarkX's fee at payment and pay each shop its share (Part Two, questions 20 and 21)? | Payment providers | The gate of Stage 1 | Open |
 | 49 | What does the MarkX guarantee promise, in the founder's words, and who pays when a shop does not? | The founder, with a lawyer | Before Release 2 | Open |
@@ -767,6 +782,8 @@ At launch the administrator is the founder, so the console must make one person 
 
 ### B.7 Product categories
 
+> **Edition 3.0 note (28 December 2026).** MarkX is open to shops and buyers of all of Ethiopia now, not of Addis Ababa first (Part One, section 3.1, row 20).
+
 **Launch wedge (Proposed, both sources agree): phones, laptops, accessories and small electronics in Addis Ababa.**
 
 | Reason | Detail |
@@ -798,6 +815,8 @@ Known downsides: margins are thin, so sellers will resist commission. Counterfei
 **Why this does not limit the long-term range.** Categories, their attributes and their fee rules are data, not code (section G). Adding a category means adding rows and curating products.
 
 ### B.8 Seller onboarding
+
+> **Edition 3.0 note (28 December 2026).** A shop is seen on a visit or in a video call (Part One, section 3.1, row 22).
 
 - **Who.** Licensed shops with a physical address and an active Telegram channel first, then importers and distributors for stock depth and real warranties. Onboarding is invite-only at launch.
 - **How.** Go shop by shop. Use a 15-minute checklist: ID, TIN, licence, shop photo with location, payment account, ten best products.
@@ -845,6 +864,8 @@ This is the founder's own track. It runs for about four weeks alongside the firs
 If two or more tests fail, narrow the wedge further or change it before sellers are onboarded into the product.
 
 ### B.11 Ethiopia first, then Africa
+
+> **Edition 3.0 note (28 December 2026).** Steps 1 to 3 are one step now: all of Ethiopia. The rules for moving up hold for countries (Part One, sections 3.1, row 20, and 7.3).
 
 Each step should pay for and reduce the risk of the next one.
 
@@ -990,6 +1011,8 @@ Where the sources disagreed on a stage, the choice and its reason are in Appendi
 
 ### D.1 Customer storefront
 
+> **Edition 3.0 note (28 December 2026).** The first page shows products, and Lite mode (C-12) is withdrawn (Part One, section 3.1, rows 24 and 25).
+
 - **Purpose.** Let anyone discover products and sellers quickly, on a cheap phone and a slow connection, in their own language.
 - **Users.** Visitors and customers.
 - **Expected behaviour.**
@@ -1121,6 +1144,8 @@ Where the sources disagreed on a stage, the choice and its reason are in Appendi
 
 ### D.9 Product comparison
 
+> **Edition 3.0 note (28 December 2026).** The page of a product still shows every shop that sells it. MarkX no longer presents itself as a comparison of prices (Part One, section 3.1, row 24).
+
 - **Purpose.** Let a buyer compare before committing.
 - **Users.** Visitors and customers.
 - **Expected behaviour.**
@@ -1189,6 +1214,8 @@ Where the sources disagreed on a stage, the choice and its reason are in Appendi
 - **Phase.** Direct payment in Release 1. Protected checkout in Release 2. Instalments through partners, wallet mini-apps and diaspora checkout Later or Advanced. Section J has the full specification.
 
 ### D.13 Delivery and logistics
+
+> **Edition 3.0 note (28 December 2026).** Each shop sets the price and the days of its deliveries, also to other towns; the flat fee by zone holds only in Addis Ababa, for a shop that says nothing else (Part One, section 3.1, rows 21 and 23).
 
 - **Purpose.** Get the parcel to a landmark address with proof, without MarkX owning vehicles.
 - **Users.** Customers, sellers, couriers and operations staff.
@@ -2235,6 +2262,8 @@ Source B found reported legal duties on registration, local storage, cross-borde
 | Sellers leaving when free periods end | Show each seller the orders MarkX brought before asking for money |
 
 ### H.7 Security work by stage
+
+> **Edition 3.0 note (28 December 2026).** No human engineer reviews MarkX before it has 100,000 downloads in Google Play (Part One, section 3.1, row 26, and section 12, row 26).
 
 - **Every milestone:** automated tests including permission tests, a dependency audit and a secret scan.
 - **Before launch:** a review against the OWASP ASVS level 1 checklist, an automated scan of staging, a restore drill and a table-top incident drill. A fresh reviewer with no prior context, either a new AI session or a human engineer, checks permissions, payment handling and secrets.

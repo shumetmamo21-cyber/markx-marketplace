@@ -256,7 +256,7 @@ try {
   await handy(guest, 'guest-sign-in');
   await follow(guest, main(guest).getByRole('link', { name: 'Order as a guest' }), guest.locator('input[name=landmark]'), 'the guest\'s checkout');
   await address(guest, { phone: `0911${digits(6)}`, guest: true });
-  await main(guest).getByText('Guests are delivered to their door.').waitFor();
+  await main(guest).getByText('As a guest you have your goods delivered.').waitFor();
   await handy(guest, 'guest-checkout');
   await press(button(main(guest), 'Review'));
   await places(guest).waitFor();

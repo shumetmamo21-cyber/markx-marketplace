@@ -807,6 +807,19 @@ describe("a shop's screens, by who asks and how the shop stands", () => {
     expect(digital).not.toContain(en.steps.paid_and_yours);
   });
 
+  it("say with whom goods for another town go and on which day, and have no rider's link for a bus (D-180)", async () => {
+    const sent = (delivery_method: string, shipment: object) => ({ id: ID, order_code: "MX-A", status: "out_for_delivery", placed_at: "2026-12-01T09:00:00Z", response_deadline: "2026-12-01T09:30:00Z", delivery_method, delivery_area: { town_name_en: "Mekelle", town_has_areas: false }, total_santim: 100, items_total_santim: 100, delivery_fee_santim: 0, estimated_fee_santim: 0, items: [], events: [], buyer: null, problem: null, closed_reason: null, has_gate_photo: false, handover_attempts_left: 5, shipment: { to_other_town: true, arrives_on: "2027-01-14", ...shipment } });
+    answers[`${SHOP}/orders/{seller_order_id}/rider-link`] = { state: "open", url: "https://markx.example/r#x", words: "", opened_at: null, expires_at: "2027-01-15T09:00:00Z" };
+    answers[`${SHOP}/orders/{seller_order_id}`] = sent("transport", { courier_name: "Selam Bus", courier_phone: "0115548800" });
+    const bus = words(await draw(SellerOrderPage));
+    expect(bus).toContain("With Selam Bus, 0115548800. It should arrive on 14 Jan 2027.");
+    expect(bus).not.toContain(en.riderLink.title);
+    answers[`${SHOP}/orders/{seller_order_id}`] = sent("seller_rider", { rider_name: "Kebede", rider_phone: "0911222333" });
+    const driver = words(await draw(SellerOrderPage));
+    expect(driver).toContain("With Kebede, 0911222333. It should arrive on 14 Jan 2027.");
+    expect(driver).toContain(en.riderLink.title);
+  });
+
   it("tell the shop that it refunded the buyer, and the buyer that the shop refunded them", async () => {
     const problem = { stage: "done", wish: "unknown", goods: [], offer: null, answer_due_at: "2026-12-04T09:00:00Z", decision_due_at: "2026-12-06T09:00:00Z", settled_by: null, do_by: null, said_done_at: null, done_by: null, staff_why: null, problem_type: "damaged", description: "WHAT", status: "resolved", decision: "seller_refunded", messages: [], created_at: "2026-12-02T09:00:00Z" };
     const events = [{ to_status: "refunded", occurred_at: "2026-12-03T09:00:00Z", reason: "seller_refunded" }];

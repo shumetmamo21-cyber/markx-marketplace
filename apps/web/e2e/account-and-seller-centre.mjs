@@ -617,7 +617,8 @@ try {
     await route.continue();
   }, { times: 1 });
   await page.getByRole('button', { name: 'Place order' }).tap();
-  await addresses.nth(1).check();
+  // The one that stands chosen is where the last order went (D-180).
+  await ((await addresses.first().isChecked()) ? addresses.nth(1) : addresses.first()).check();
   await rider.waitFor();
   await setStock(shelf.reserved);
   arrive();

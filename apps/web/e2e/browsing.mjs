@@ -578,15 +578,18 @@ try {
   // Several shops: the link to their offers stops where one can read them.
   let several = null;
   let versions = null;
+  let brought = null;
   for (const card of all.results) {
     const { variants } = (await call('GET', `/api/v1/catalog/products/${card.slug}?lang=en`)).body;
     const { offers } = (await call('GET', `/api/v1/catalog/products/${card.slug}/offers?variant_id=${variants.find((v) => v.is_active).id}`)).body;
     if (offers.length > 1) several ??= card.slug;
     const everyOffer = (await call('GET', `/api/v1/catalog/products/${card.slug}/offers`)).body.offers;
+    if (everyOffer[0]?.brought_in_own_town) brought ??= card.slug;
     const sold = variants.filter((v) => everyOffer.some((offer) => offer.in_stock && offer.variant_id === v.id));
     if (sold.length > 1) versions ??= { slug: card.slug, first: sold[0], second: sold[1] };
   }
   expect(several, 'no demo product that two shops sell in the version its page opens with');
+  expect(brought, 'no demo product whose first offer is delivered');
   await page.goto(`${BASE}/en/p/${several}`);
   await main.locator('a[href="#offers"]').tap();
   await page.waitForFunction(() => window.scrollY > 100);
@@ -631,7 +634,7 @@ try {
     await page.waitForURL((url) => url.searchParams.get('variant') === twice.variant_id);
     await main.locator('a[aria-current=true]', { hasText: twice.variant_label }).waitFor();
   }
-  await page.goto(`${BASE}/en/p/${several}?zone=no_such_area`);
+  await page.goto(`${BASE}/en/p/${brought}?zone=no_such_area`);
   await main.getByRole('button', { name: 'Add to cart' }).first().waitFor();
   // An old link names a place that is no longer there: none is chosen, and the page is whole.
   const delivery = main.locator('section[aria-labelledby=delivery]');
@@ -643,8 +646,8 @@ try {
   await page.waitForURL(/\/en\/deliver-to\?next=/);
   await page.getByLabel('Town or neighbourhood').fill('bole med');
   await main.locator('[data-place-finder] li button', { hasText: 'Bole Medhanialem' }).tap();
-  await page.waitForURL((url) => url.pathname === `/en/p/${several}` && url.hash === '#delivery');
-  await delivery.getByText(/Delivered to Bole Medhanialem (for|at)|does not deliver to Bole Medhanialem|not delivered/).first().waitFor();
+  await page.waitForURL((url) => url.pathname === `/en/p/${brought}` && url.hash === '#delivery');
+  await delivery.getByText(/^Delivered to Bole Medhanialem (for|at)/).first().waitFor();
   expect(!new URL(page.url()).searchParams.get('zone'), 'the place stands in the address of the page');
   const stood = await delivery.evaluate((element) => element.getBoundingClientRect().top);
   expect(stood > 0 && stood < 400, `after choosing a place the reader is not back at the delivery: ${stood}px`);
