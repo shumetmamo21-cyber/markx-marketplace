@@ -18,7 +18,7 @@ const RULES: Rules = {
   digital_silence_hours: 107, cancellations_before_pause: 108, cancellation_pause_hours: 109, price_sinks_after_days: 110,
   price_hidden_after_days: 111, price_warning_days: [13, 12], photos_at_most: 112, individuals_may_sell: false, sellers_by_invitation: false,
   level_to_be_seen: 2, guests_may_order: true, guests_may_collect: false, guest_order_at_most_santim: 11_300, guest_open_orders: 114, fee_rate_bps: 250, fee_cap_santim: 11_500,
-  bill_due_days: 116, bill_pause_after_days: 117, free_months: 118, free_months_last_day: "2027-03-31", telegram_sign_in_minutes: 119, telegram_removal_days: 120,
+  bill_due_days: 116, bill_pause_after_days: 117, bill_rest_days: 139, free_months: 118, free_months_last_day: "2027-03-31", telegram_sign_in_minutes: 119, telegram_removal_days: 120,
   telegram_removal_wait_days: 121, emails_are_sent: true, digital_answer_days: 122, digital_look_again_days: 123, made_to_order_days_at_most: 124,
   document_link_minutes: 125, export_days_at_most: 126, longest_wait_days: 129, away_days_at_most: 130, away_after_unanswered: 131, questions_a_day: 132, question_asker_days: 133, question_waits_hours: 134, telegram_proof_minutes: 127, wrong_checks_days: 128,
 };
@@ -56,6 +56,7 @@ describe("the guide for shops", () => {
       "MarkX takes 2.5% of the price of the goods, and never more than ETB 115 for one order.",
       "approves by 31 Mar 2027 pays no fee on what it sells in its first 118 months",
       "You have 116 days to pay. An unpaid bill stops new orders 117 days after that",
+      "When only a part came, you have at least 139 days for the rest.",
       "MarkX staff check every application and visit the shop.",
       "A business with a licence and a tax number (TIN) can apply.",
     ]) expect(text).toContain(sentence);
@@ -64,7 +65,7 @@ describe("the guide for shops", () => {
     for (const sentence of [
       "ለመመለስ 103 ደቂቃ አለዎት። የሚቆጠረው የእርስዎ የሥራ ሰዓት ብቻ ነው። አዲስ ሱቅ ከሰኞ እስከ ቅዳሜ ከጥዋት 1:00 እስከ ምሽት 3:00 ይጀምራል", "ቢበዛ ከ130 ቀናት በኋላ", "131 ትዕዛዞች በተከታታይ", "ከ134 ሰዓታት በላይ", "ከማለቁ 102 ደቂቃ በፊት", "በ104 ቀናት ውስጥ ያልላኩት", "ከ105 የተሳሳቱ", "ከደረሰ 101 ሰዓታት በኋላ",
       "ለ111 ቀናት ማንም", "ከ110 ቀናት በኋላ", "ከ13 ቀናት በፊት፣ እንደገናም ከ12 ቀናት በፊት", "በ107 ሰዓታት ውስጥ", "ከዕቃው ዋጋ 2.5% ይወስዳል፣ ለአንድ ትዕዛዝ ከ115 ብር", "በመጀመሪያዎቹ 118 ወራት",
-      "ለመክፈል 116 ቀናት አለዎት። ያልተከፈለ ሂሳብ ከዚያ 117 ቀናት በኋላ", "እስከ 112 ማከል",
+      "ለመክፈል 116 ቀናት አለዎት። ያልተከፈለ ሂሳብ ከዚያ 117 ቀናት በኋላ", "ለቀሪው ቢያንስ 139 ቀናት", "እስከ 112 ማከል",
     ]) expect(amharic).toContain(sentence);
   });
 
@@ -146,7 +147,7 @@ describe("both", () => {
   });
 
   it("speak of one as one", () => {
-    const one = { ...RULES, problem_window_hours: 1, response_window_minutes: 21, response_reminder_minutes: 1, fulfilment_days: 1, received_answer_days: 1, digital_silence_hours: 1, cancellations_before_pause: 1, cancellation_pause_hours: 1, price_sinks_after_days: 1, bill_due_days: 1, bill_pause_after_days: 1, free_months: 1, telegram_removal_days: 1, telegram_removal_wait_days: 1, guest_open_orders: 1, telegram_sign_in_minutes: 1, price_warning_days: [3, 1] };
+    const one = { ...RULES, problem_window_hours: 1, response_window_minutes: 21, response_reminder_minutes: 1, fulfilment_days: 1, received_answer_days: 1, digital_silence_hours: 1, cancellations_before_pause: 1, cancellation_pause_hours: 1, price_sinks_after_days: 1, bill_due_days: 1, bill_pause_after_days: 1, bill_rest_days: 1, free_months: 1, telegram_removal_days: 1, telegram_removal_wait_days: 1, guest_open_orders: 1, telegram_sign_in_minutes: 1, price_warning_days: [3, 1] };
     const [english, amharic] = LANGS.map(([lang, t]) => `${said(guideSteps(t, lang, one))}\n${said(helpAnswers(t, lang, one))}`);
     expect(english).not.toMatch(/\b1 (minute|hour|day|month|order)s/);
     expect(english).toContain("again 1 day before");
@@ -166,7 +167,7 @@ describe("both", () => {
     "guide.price4": ["seller.pause", "seller.resume"], "guide.answer2": ["seller.confirm"], "guide.answerHours": ["hours.menu"], "guide.answerAway": ["hours.awayGo", "hours.back"], "guide.answer3": ["seller.decline"], "guide.pack1": ["seller.markReady", "seller.dispatch", "riderLink.send"],
     "guide.pack3": ["seller.deliveryFailed", "seller.returned"], "guide.code2": ["seller.handover"], "guide.pay2": ["seller.recordPayment"], "guide.pay3": ["orders.received"],
     "guide.confirm3": ["seller.checkIn"], "guide.digital2": ["digitalPay.navLabel"], "guide.digital3": ["digitalPay.havePaid"], "guide.digital4": ["digital.release", "digitalPay.sayNotReceived"],
-    "guide.digital5": ["digitalPay.sayNotReceived"], "guide.fee4": ["seller.navBills"],
+    "guide.digital5": ["digitalPay.sayNotReceived"], "guide.fee4": ["seller.navBills"], "guide.fee5": ["billPay.havePaid"],
     "help.problemText": ["menu.orders", "orders.problem", "orders.received"], "help.guestText": ["guest.orderAsGuest"], "help.cancelText": ["orders.cancel"],
     "help.receivedTitle": ["received.title"], "help.receivedText": ["received.yes", "received.no"], "help.digitalText": ["digitalPay.havePaid", "digitalPay.help"],
     "help.telegramText": ["email.continueTelegram"], "help.lostText": ["account.signInAndSecurity", "telegramOff.title"], "help.dataText": ["account.helpTitle", "account.privacyTitle"],

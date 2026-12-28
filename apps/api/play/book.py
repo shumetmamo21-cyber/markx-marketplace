@@ -17,6 +17,7 @@ from typing import TYPE_CHECKING, Any
 from play.clock import ADDIS, day_of
 
 if TYPE_CHECKING:
+    from play.bills import Bill
     from play.people import Person
 
 # The founder's rules, once more in words of the play's own.
@@ -107,7 +108,6 @@ class Shop:
     away_since: datetime | None = None
     back_on: date | None = None  # None while MarkX has it as away
     returned_at: datetime | None = None
-    pays: str = "on time"
     forgets_prices: bool = False
 
     def is_free_at(self, moment: datetime) -> bool:
@@ -261,7 +261,7 @@ class Book:
         self.news: list[News] = []
         self.reviews: list[dict[str, Any]] = []
         self.ways: Counter[str] = Counter()
-        self.bills: dict[tuple[str, date], dict[str, Any]] = {}
+        self.bills: list[Bill] = []
         # Whoever is told of an order: the story waits for it.
         self.goal_told: list[tuple[datetime, str, str]] = []
         # Days of rest for everybody, with their two names.

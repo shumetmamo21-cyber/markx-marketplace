@@ -61,6 +61,7 @@ export function guideSteps(t: Texts, lang: Locale, rules: Rules): GuideStep[] {
       g.fee2,
       rules.free_months && rules.free_months_last_day ? say(lang, g.fee3, { months: rules.free_months, date: formatDate(rules.free_months_last_day, lang) }) : null,
       say(lang, g.fee4, { due: rules.bill_due_days, pause: rules.bill_pause_after_days }),
+      g.fee5, say(lang, g.fee6, { rest: rules.bill_rest_days }),
     ]],
     ["never", g.neverTitle, [g.never1, g.never2]],
   ];

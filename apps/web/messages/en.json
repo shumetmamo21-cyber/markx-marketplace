@@ -2059,7 +2059,8 @@
     "billFound_part": "Another amount was here.",
     "billFound_nothing": "Nothing was here. You wrote: {words}",
     "exportBillPayments": "What shops paid for their bills, with number and reference",
-    "earlierBillSaid": "The shop says that it has paid it; MarkX has not looked yet."
+    "earlierBillSaid": "The shop says that it has paid it; MarkX has not looked yet.",
+    "billWriteDown": "Write it down"
   },
   "labels": {
     "staffRole": {
@@ -3233,7 +3234,9 @@
     "askWhat": "Buyers can ask you about a product before they order. You hear of it as you hear of an order. In Telegram you answer by replying to that message; on the website under “Questions”.",
     "askWho": "You see neither a name nor a number. Your answer goes to the buyer and stands on the product's page for everybody, unless the buyer wanted to read it alone. So one good answer helps many.",
     "askNot": "Write no phone number, no website and no name in a messenger: such an answer is not taken. The buyer sees your number after you have accepted their order. You can correct an answer under “Questions”.",
-    "askWaits": "When a question waits for longer than {hours} hours, days on which you are closed not counted, MarkX tells the buyer how many other shops have the product, and calls you."
+    "askWaits": "When a question waits for longer than {hours} hours, days on which you are closed not counted, MarkX tells the buyer how many other shops have the product, and calls you.",
+    "fee5": "Write the number of the bill beside your payment. Then open the bill and press “I have paid”: MarkX looks whether the money came, and tells you. Until then the bill does not stop your new orders; only when MarkX has found no money twice, saying it again does not help.",
+    "fee6": "When only a part came, you have at least {rest} days for the rest. What you paid too much comes off your next bill."
   },
   "staffMenu": {
     "today": "Today",
@@ -3990,7 +3993,7 @@
     "paymentsTitle": "What came for this bill",
     "payment": "{date}, {method}",
     "paymentReference": "Reference: {reference}",
-    "carried": "From bill {number} for {month}, of which you paid too much",
+    "carried": "From bill {number} for {month}, of which too much was paid",
     "over": "{amount} of it was too much.",
     "wentOn": "{amount} of it came off bill {number} for {month}.",
     "overWaits": "{amount} that was paid too much comes off the next bill.",

@@ -61,7 +61,7 @@ export function WriteDownPayment({ billId, left, seen, onceMore, today, children
   return (
     <StaffForm
       t={t}
-      label={a.billMarkPaid}
+      label={a.billWriteDown}
       clears
       onSubmit={async (form) => {
         const amount = amountToSantim(text(form, "amount"));

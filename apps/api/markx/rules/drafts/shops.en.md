@@ -75,7 +75,9 @@ MarkX refuses a product whose words stand on its list of such things. Staff take
 
 # The bill
 
-- MarkX sends one bill a month for the sales that were completed. You have 14 days to pay it, by telebirr or bank transfer.
+- MarkX sends one bill a month for the sales that were completed. You have 14 days to pay it, by telebirr or bank transfer. Write the number of the bill beside your payment, and say on the page of the bill that you have paid.
+- MarkX looks whether the money came and answers you. Until then the bill does not stop your new orders. When MarkX has found no money twice, saying it again does not hold this back.
+- When only a part came, you have at least 3 days for the rest. What you paid too much, or twice, comes off your next bill.
 - An unpaid bill is reminded on the last day. 7 days later new orders for the shop stop until the bill is paid. Orders that are already there go on.
 - A bill stays due when a shop closes.
 

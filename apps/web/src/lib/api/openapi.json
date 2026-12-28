@@ -6947,6 +6947,11 @@
             "title": "Bill Pause After Days",
             "type": "integer"
           },
+          "bill_rest_days": {
+            "description": "How long a shop has for the rest of a bill, at least, once a part came.",
+            "title": "Bill Rest Days",
+            "type": "integer"
+          },
           "business_close_hour": {
             "title": "Business Close Hour",
             "type": "integer"
@@ -7198,6 +7203,7 @@
           "fee_cap_santim",
           "bill_due_days",
           "bill_pause_after_days",
+          "bill_rest_days",
           "free_months",
           "free_months_last_day",
           "telegram_sign_in_minutes",

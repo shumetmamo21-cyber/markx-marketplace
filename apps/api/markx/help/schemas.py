@@ -65,6 +65,9 @@ class HelpOut(ApiModel):
     fee_cap_santim: int | None
     bill_due_days: int
     bill_pause_after_days: int
+    bill_rest_days: int = Field(
+        description="How long a shop has for the rest of a bill, at least, once a part came."
+    )
     free_months: int | None = Field(
         description="A shop approved until `free_months_last_day` pays no fee so long; null once "
         "that day has passed."

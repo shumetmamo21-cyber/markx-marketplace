@@ -9459,6 +9459,11 @@ export interface components {
             bill_due_days: number;
             /** Bill Pause After Days */
             bill_pause_after_days: number;
+            /**
+             * Bill Rest Days
+             * @description How long a shop has for the rest of a bill, at least, once a part came.
+             */
+            bill_rest_days: number;
             /** Business Close Hour */
             business_close_hour: number;
             /** Business Open Hour */

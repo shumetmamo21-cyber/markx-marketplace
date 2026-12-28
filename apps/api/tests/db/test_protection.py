@@ -30,6 +30,9 @@ APPEND_ONLY = (
     # What was published for everybody, and who accepted it (D-153).
     "rule_texts",
     "rule_acceptances",
+    # What shops paid MarkX, and what was too much of it (D-175).
+    "seller_bill_payments",
+    "seller_bill_carried",
 )
 
 
@@ -357,7 +360,10 @@ READ_FOR_FIGURES = frozenset(
         "search_shop_words",
         "search_synonyms",
         "search_words",
+        "seller_bill_carried",
+        "seller_bill_claims",
         "seller_bill_lines",
+        "seller_bill_payments",
         "seller_bills",
         "seller_documents",
         "seller_members",
@@ -449,6 +455,10 @@ HIDDEN_COLUMNS = {
     "kept_orders": {"telegram_id", "email", "email_ref"},
     "received_questions": {"decision_reason", "decided_by_user_id"},
     "reports": {"note", "resolution_note"},
+    "seller_bill_claims": {
+        "said_by_user_id", "reference", "answered_by_user_id", "answer_words",
+    },
+    "seller_bill_payments": {"reference", "recorded_by_user_id"},
     "seller_bills": {"paid_reference"},
     "seller_orders": {"closed_reason"},
     "seller_documents": {"file_key", "review_note"},
