@@ -26,6 +26,7 @@ import { OpeningLine } from "./OpeningLine";
 import { PageLink } from "./PageLink";
 import { ProductThumb } from "./ProductThumb";
 import { ProblemNotice } from "./Resilience";
+import { isStopped, StopsDelivery } from "./StopsDelivery";
 
 type Cart = components["schemas"]["CartOut"];
 type Item = components["schemas"]["CartItemOut"];
@@ -40,6 +41,14 @@ function GroupDelivery({ group, place, lang, t, time }: { group: Cart["groups"][
   const options = group.delivery_options ?? [];
   const [way] = options.filter((option) => option.method !== "shop_collection").sort((a, b) => a.fee_santim - b.fee_santim);
   const town = lang === "am" ? group.town_name_am : group.town_name_en;
+  if (isStopped(group.items)) {
+    return (
+      <p className="flex items-start gap-2 pt-3 text-sm font-semibold text-clay" data-cart-delivery="">
+        <Icon d={TRUCK} className="h-5 w-5 shrink-0 text-highland" />
+        <StopsDelivery items={group.items} place={place} collectIn={options.length ? town : null} lang={lang} t={t} />
+      </p>
+    );
+  }
   const words = way
     ? fill(way.fee_santim === 0 ? t.comesFree : t.comes, { place, price: formatPrice(way.fee_santim, lang), time: howLong(way.promised_hours ?? 24, { time }) })
     : fill(options.length ? t.fetchOnly : t.notThere, { place, town });

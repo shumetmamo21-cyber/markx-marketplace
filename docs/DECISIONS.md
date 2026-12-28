@@ -16980,3 +16980,43 @@ nearest one.
 `offers/selectors.py`, `migrations/versions/20270111_0900_all_of_ethiopia.py`; `apps/web`: `deliver-to/`, `seller/[sellerId]/delivery`, `admin/(desk)/places`,
 `components/DeliverTo.tsx`, `PlaceFinder.tsx`, `ShopDelivery.tsx`, `seller/DeliveryForm.tsx`, `lib/my-place.ts`, `lib/places.ts`. Pictures:
 `docs/design/screenshots/all-of-ethiopia.md`.
+
+## D-181 The last check of both parts (the founder's request of 28 December 2026)
+
+Somebody who had built nothing of D-179 and D-180, on another model than the one that built them, looked at `main` with both parts together
+(`581ab153`), on a phone-sized screen, in Amharic and in English, with a mail server and a Telegram that were only played. Branch
+`claude/wizardly-pascal-gy4fy7-last-check`, from `main` at `581ab153`. No migration, no new value, no new question. **Nothing deployed.**
+
+### 1. What was walked
+
+Eight ways from the first step to the last: the first visit on a cheap phone that saves data, and on one that asks for the computer version; a buyer in
+Hawassa and a shop in Addis Ababa, by bus; a guest in a town that is on no list; a shop in Bahir Dar from its application and the video call to a sale in its own
+town and one to Mekelle; a shop in Addis Ababa that changes nothing; an order from two shops, one near and one far; goods from another town that came wrong;
+every link of the foot of the page. Every message was read, and every sum worked out by hand: **all sums agreed**, on every page, in the fee, in the bill and in
+the money that went back. Nothing was wrong with money, stock, sign-in or privacy.
+
+### 2. What was repaired
+
+1. **One product that is not sent kept the others back, and nobody said which.** A shop's part of an order is one parcel. With a scarf that goes to Mekelle and a
+   cup that stays in Bahir Dar the cart said "not delivered" of both, and the checkout offered only to pick everything up in the other town. The cart and both
+   checkouts name the cup now, and say that the rest is delivered without it. The API says it of each product (`stops_delivery`).
+2. **"When you say nothing until ..., it counts as done" named a day that was too early** when another piece went to another town: the days of the way were on the
+   clock and not on the page. MarkX gives the day itself now (`silent_at`), to buyer, shop and staff.
+3. **A product that stays in its shop's town said that the shop does not deliver.** It speaks of itself now.
+4. **The notice that the place where buyers pay was changed** spoke of digital items only.
+
+Repaired as well: a shop that sends by bus reads, on its first page and on "Delivery", that its buyers do not know yet where to pay; the words after an application
+name the video call; an email and the bot say "your handover code" and not "the code for the door"; the legal details name the town; one Amharic word for the cart.
+
+### 3. What remains, as wishes
+
+- When another piece goes to another town, the buyer is asked "Is it there?" as soon as the shop says that it is done; the other piece has no "with whom, a number, a day".
+- With an order from two shops the buyer's messages do not name the shop. After a part of the money came back, the buyer's sums have no line for it; the shop's have.
+- "Record the payment" offers cash also for what a bus brought. Staff who decide a problem do not read there that the goods went to another town.
+- Amharic uses three words for "link". A native speaker's look is still open.
+
+### 4. Tests
+
+`tests/api/test_d180_all_of_ethiopia.py` has the parcel that one product keeps back, the day on which silence counts and the clock beside it, and the shop whose
+buyers cannot pay yet; `stops-delivery.test.ts` and `settling.test.ts` have the pages; the journey `e2e/all-of-ethiopia.mjs` walks into the dead end and out of it.
+They fail on the code before. Of the existing tests one sentence changed, in `browsing-pages.test.ts`: what a product says that is not sent there.

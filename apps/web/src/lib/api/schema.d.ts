@@ -8768,6 +8768,11 @@ export interface components {
             product_slug: string;
             /** Quantity */
             quantity: number;
+            /**
+             * Stops Delivery
+             * @default false
+             */
+            stops_delivery: boolean;
             /** Thumb Url */
             thumb_url: string | null;
             /** Variant Attributes */
@@ -12018,6 +12023,11 @@ export interface components {
             settled_by: ("both" | "staff") | null;
             /** @description What the shop had answered, once staff decided. */
             shop_answer?: components["schemas"]["ProblemOfferOut"] | null;
+            /**
+             * Silent At
+             * @description When it goes on without the buyer's word: an offer goes to staff, and what the shop has done counts as done.
+             */
+            silent_at?: string | null;
             /** Staff Why */
             staff_why: ("kind" | "no_answer" | "disagrees" | "buyer_no" | "buyer_silent" | "not_done" | "buyer_says_not") | null;
             /**
@@ -14321,6 +14331,12 @@ export interface components {
          */
         ShopDeliveryOut: {
             buyers: components["schemas"]["ShopDeliveryPublicOut"];
+            /**
+             * Buyers Can Pay
+             * @description It is written where buyers pay the shop. What comes by bus is paid by phone (D-181): without it each buyer has to call and ask.
+             * @default true
+             */
+            buyers_can_pay: boolean;
             /** Carrier */
             carrier: ("seller_rider" | "transport") | null;
             /**

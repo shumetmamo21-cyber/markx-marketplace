@@ -634,6 +634,19 @@ def delivery_options(
     return options
 
 
+def stops_delivery(lines: Sequence[Line], there: Sequence[Way]) -> set[uuid.UUID]:
+    """The offers that the shop does not bring there although it brings the rest: one parcel goes one
+    way, so a single product that stays in the shop's town keeps all of them there (D-181). None
+    where something is brought, or where nothing would be."""
+
+    def goes(some: Sequence[Line]) -> bool:
+        return any(all(way.carries(line.offer) for line in some) for way in there)
+
+    stay = [line for line in lines if not goes([line])]
+    rest = [line for line in lines if goes([line])]
+    return {line.offer.id for line in stay} if stay and rest and goes(rest) else set()
+
+
 def group_by_seller(lines: Iterable[Line]) -> list[list[Line]]:
     """Lines grouped by seller, the groups in ascending seller id order."""
     groups: dict[uuid.UUID, list[Line]] = {}

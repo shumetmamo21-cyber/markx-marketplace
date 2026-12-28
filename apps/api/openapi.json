@@ -4237,6 +4237,11 @@
             "title": "Quantity",
             "type": "integer"
           },
+          "stops_delivery": {
+            "default": false,
+            "title": "Stops Delivery",
+            "type": "boolean"
+          },
           "thumb_url": {
             "anyOf": [
               {
@@ -12559,6 +12564,19 @@
             ],
             "description": "What the shop had answered, once staff decided."
           },
+          "silent_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When it goes on without the buyer's word: an offer goes to staff, and what the shop has done counts as done.",
+            "title": "Silent At"
+          },
           "staff_why": {
             "anyOf": [
               {
@@ -18712,6 +18730,12 @@
         "properties": {
           "buyers": {
             "$ref": "#/components/schemas/ShopDeliveryPublicOut"
+          },
+          "buyers_can_pay": {
+            "default": true,
+            "description": "It is written where buyers pay the shop. What comes by bus is paid by phone (D-181): without it each buyer has to call and ask.",
+            "title": "Buyers Can Pay",
+            "type": "boolean"
           },
           "carrier": {
             "anyOf": [

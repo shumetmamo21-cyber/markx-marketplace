@@ -4,6 +4,7 @@ import uuid
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Request, Response
+from sqlalchemy.orm import Session
 
 from markx.accounts.deps import Principal, SellerContext, require_seller, require_staff
 from markx.accounts.permissions import SellerCapability, StaffCapability
@@ -33,6 +34,8 @@ from markx.delivery.schemas import (
     ZoneOut,
     ZoneUpdateIn,
 )
+from markx.sellers import buyer_payments
+from markx.sellers.models import Seller
 
 router = APIRouter(prefix="/delivery", tags=["delivery"])
 admin_router = APIRouter(prefix="/admin/delivery", tags=["admin: delivery"])
@@ -88,12 +91,21 @@ def list_towns(db: Db, response: Response) -> TownsOut:
 # -- the shop says where it sends (D-180) ------------------------------------------------------------
 
 
+def _said(db: Session, seller: Seller) -> ShopDeliveryOut:
+    return ShopDeliveryOut.model_validate(
+        {
+            **shops.answer(db, seller),
+            "buyers_can_pay": buyer_payments.written(db, seller.id),
+        }
+    )
+
+
 @seller_router.get("/delivery", response_model=ShopDeliveryOut)
 def read_shop_delivery(
     context: Annotated[SellerContext, Depends(require_seller())], db: Db
 ) -> ShopDeliveryOut:
     """For every member: whoever puts up a product has to know where it goes."""
-    return ShopDeliveryOut.model_validate(shops.answer(db, context.seller))
+    return _said(db, context.seller)
 
 
 @seller_router.put("/delivery", response_model=ShopDeliveryOut)
@@ -117,7 +129,7 @@ def say_shop_delivery(
             ],
         ),
     )  # fmt: skip
-    return ShopDeliveryOut.model_validate(shops.answer(db, context.seller))
+    return _said(db, context.seller)
 
 
 # -- staff: the places (D-180) -----------------------------------------------------------------------

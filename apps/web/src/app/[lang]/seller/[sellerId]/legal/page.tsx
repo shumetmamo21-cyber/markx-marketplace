@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 
+import { whereItStands } from "@/components/ShopDelivery";
 import { NotAllowed } from "@/components/seller/NotAllowed";
 import { ShopPhoneForm } from "@/components/seller/SellerForms";
 import { LegalForm } from "@/components/seller/ShopForms";
@@ -32,7 +33,7 @@ export default async function SellerLegalPage({ params }: PageProps<"/[lang]/sel
   const open = shop !== undefined && mayChangeApplication(shop.review_state);
   const pin = data.shop_latitude !== null && data.shop_longitude !== null ? `${data.shop_latitude}, ${data.shop_longitude}` : null;
   const checked = [
-    [s.legalName, data.legal_name], [s.tradeName, data.trade_name], [s.tin, data.tin], [s.licence, data.licence_number], [s.shopAddress, data.shop_address], [s.locationPin, pin],
+    [s.legalName, data.legal_name], [s.tradeName, data.trade_name], [s.tin, data.tin], [s.licence, data.licence_number], [s.shopTown, whereItStands(data.town, lang, t)], [s.shopAddress, data.shop_address], [s.locationPin, pin],
   ].filter((row): row is [string, string] => Boolean(row[1]));
   return (
     <div className="max-w-2xl space-y-4">

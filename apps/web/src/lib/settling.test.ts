@@ -35,6 +35,8 @@ describe("how a problem is settled, in words (D-176)", () => {
     expect(until(problem({ stage: "doing" }), "en")).toContain("8 Dec 2026");
     expect(until(problem({ stage: "check" }), "en")).toContain("8 Dec 2026");
     expect(until(problem({ stage: "staff" }), "en")).toContain("6 Dec 2026");
+    // The day that MarkX gives goes before one of the page's own (D-181): the way to another town is on it.
+    for (const stage of ["buyer", "check"] as const) expect(until(problem({ stage, silent_at: "2026-12-11T09:00:00Z" }), "en")).toContain("11 Dec 2026");
   });
 
   it("says how it ended, also of a problem that was decided before there were offers", () => {

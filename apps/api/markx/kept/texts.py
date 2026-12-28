@@ -34,8 +34,8 @@ _KEEP = {
     "en": (
         "Your order {code}: keep this email",
         (
-            "This is the link of your order {code}. With it you see how the order stands, and the "
-            "code for the door once the goods are packed. Until the shop answers you can also "
+            "This is the link of your order {code}. With it you see how the order stands, and your "
+            "handover code once the goods are packed. Until the shop answers you can also "
             "cancel.",
         ),
     ),

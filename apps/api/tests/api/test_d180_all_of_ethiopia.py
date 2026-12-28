@@ -949,6 +949,74 @@ def test_what_is_agreed_about_wrong_goods_has_the_days_of_the_way_too(
     # The other piece is on its way for as long as the first was: only then does silence count.
     assert [moves(2.5), moves(4.9), moves(5.1)] == [0, 0, 1]
 
+    def silent_at() -> datetime:
+        for problem in (
+            buyer.get(f"/me/orders/{order['id']}").json()["seller_orders"][0]["problem"],
+            country.c.get(base).json()["problem"],
+        ):
+            days.append(datetime.fromisoformat(problem["silent_at"]))
+        assert days[-1] == days[-2]
+        return days[-1]
+
+    # Both pages say the day on which it really counts as done (D-181): three days of the way, and
+    # three without a word.
+    days: list[datetime] = []
+    case = db.scalars(select(DisputeCase)).one()
+    assert case.said_done_at is not None
+    assert silent_at() == case.said_done_at + timedelta(days=6)
+    asked = now + timedelta(days=5.1)
+    assert settling.move_on(db, asked) == 1
+    db.commit()
+    assert silent_at() == asked + timedelta(days=1)
+    assert settling.move_on(db, silent_at() - timedelta(minutes=1)) == 0
+    assert settling.move_on(db, silent_at() + timedelta(minutes=1)) == 1
+
+
+def test_the_cart_names_the_product_that_keeps_the_others_in_the_shops_town(
+    country: Country,
+) -> None:
+    say_deliveries(
+        country.c, country.c_id, own=("seller_rider", 60, 1), others=("transport", 250, 3)
+    )
+    stays = make_offer(
+        country.c, country.c_id, country.v256, price_santim=2_000_000, quantity=5,
+        offers_shop_collection=True,
+    )  # fmt: skip
+    path = f"/seller/{country.c_id}/offers/{stays['id']}"
+    assert country.c.patch(path, json={"own_town_only": True}).status_code == 200
+    both = {"offers_shop_collection": True}
+    assert (
+        country.c.patch(f"/seller/{country.c_id}/offers/{country.c128['id']}", json=both)
+    ).status_code == 200
+    buyer = ApiClient()
+    add_to_cart(buyer, country.c128["id"])
+    add_to_cart(buyer, stays["id"])
+
+    def cart(place: str) -> tuple[set[str], list[str]]:
+        (group,) = buyer.get("/cart", params={"zone": place}).json()["groups"]
+        ways = {one["method"] for one in group["delivery_options"]}
+        return ways, [one["offer_id"] for one in group["items"] if one["stops_delivery"]]
+
+    assert cart("bahir_dar") == ({"seller_rider", "shop_collection"}, [])
+    # One parcel goes one way: the one that stays in the town is named, and not the other.
+    assert cart("hawassa") == ({"shop_collection"}, [stays["id"]])
+    assert buyer.delete(f"/cart/items/{stays['id']}").status_code in (200, 204)
+    assert cart("hawassa") == ({"transport", "shop_collection"}, [])
+    # Alone, nothing of the shop would come without it: nothing is named.
+    assert buyer.delete(f"/cart/items/{country.c128['id']}").status_code in (200, 204)
+    add_to_cart(buyer, stays["id"])
+    assert cart("hawassa") == ({"shop_collection"}, [])
+    # Where no place is said, nothing is worked out.
+    (group,) = buyer.get("/cart").json()["groups"]
+    assert (group["delivery_options"], group["items"][0]["stops_delivery"]) == (None, False)
+
+
+def test_a_shop_reads_whether_its_buyers_know_where_to_pay(country: Country) -> None:
+    path = f"/seller/{country.c_id}/delivery"
+    assert country.c.get(path).json()["buyers_can_pay"] is False
+    say_where_buyers_pay(country.c, country.c_id)
+    assert country.c.get(path).json()["buyers_can_pay"] is True
+
 
 # -- a shop that is far away -------------------------------------------------------------------------
 
