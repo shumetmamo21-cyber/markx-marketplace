@@ -188,8 +188,8 @@ jobs:
       # something on a page of its own stands before it. "Browsing" needs the
       # reviews, the product that nobody sells and the shops' own listings; "The staff area on a phone"
       # needs the reports and the request; "What a link that is sent shows" the twelve newest products.
-      - name: Trial, a journey that fails in part 1
-        if: matrix.part == 1
+      - name: Trial, a journey that fails in part 2
+        if: matrix.part == 2
         working-directory: apps/web
         run: node e2e/trial-fails.mjs
       - name: Page weight
