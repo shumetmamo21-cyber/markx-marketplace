@@ -36,7 +36,6 @@ export function OpeningScreen({ label, place = "shop" }: { label: string; place?
     <div className={`opening fixed inset-0 z-10 overflow-hidden bg-white ${PLACE[place]}`}>
       <p role="status" className="sr-only">{label}</p>
       <Page shape="list">
-        <div className="skeleton h-28 md:h-52" />
         <div className="skeleton h-6 w-40" />
         <Cards columns={PRODUCT_GRID} />
       </Page>

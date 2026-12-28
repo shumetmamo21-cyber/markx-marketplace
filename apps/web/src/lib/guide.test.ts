@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 import am from "../../messages/am.json";
 import en from "../../messages/en.json";
 import type { components } from "./api/schema";
-import { guideSteps, helpAnswers } from "./guide";
+import { guideSteps, helpAnswers, helpGroups } from "./guide";
 import type { Messages } from "./i18n";
 
 type Rules = components["schemas"]["HelpOut"];
@@ -98,7 +98,7 @@ describe("Help", () => {
   it("answers what people ask, each number from its own rule", () => {
     for (const [lang, t] of LANGS) {
       const ids = helpAnswers(t, lang, RULES).map((answer) => answer.id);
-      expect(ids).toEqual(["order", "guest", "lost-order", "pay", "code", "no-answer", "hours", "ask", "cancel", "problem", "received", "digital", "sign-in", "telegram", "lost-telegram", "data", "sell"]);
+      expect(ids).toEqual(["order", "guest", "lost-order", "delivery", "pay", "code", "no-answer", "hours", "ask", "cancel", "problem", "received", "digital", "sign-in", "telegram", "lost-telegram", "data", "sell"]);
     }
     const text = help();
     for (const sentence of [
@@ -116,6 +116,17 @@ describe("Help", () => {
     ]) expect(text).toContain(sentence);
     const amharic = said(helpAnswers(am as Messages, "am", RULES));
     for (const sentence of ["ቢበዛ 113 ብር", "ቢበዛ 114 ክፍት", "103 ደቂቃ አለው፤ የሚቆጠረው ክፍት ሲሆን ብቻ ነው", "ከ129 ቀናት በላይ አይጠብቅም", "በቀን 132 ጥያቄዎች", "ከ133 ቀናት በኋላ", "በ109 ሰዓታት ውስጥ 108 ትዕዛዞችን", "በ101 ሰዓታት", "በ106 ቀናት", "በ107 ሰዓታት", "በ119 ደቂቃ", "ለ120 ቀናት", "መጀመሪያ 121 ቀናት"]) expect(amharic).toContain(sentence);
+  });
+
+  it("has every answer in one group, and the places that the foot of each page leads to", () => {
+    for (const [lang, t] of LANGS) {
+      const answers = helpAnswers(t, lang, RULES);
+      const groups = helpGroups(t, answers);
+      expect(groups.flatMap((group) => group.answers.map((answer) => answer.id)).sort()).toEqual(answers.map((answer) => answer.id).sort());
+      expect(groups.map((group) => group.id)).toEqual(expect.arrayContaining(["delivery-and-payment", "returns-and-problems"]));
+    }
+    // Without the rules there is less to say, and no title stands over nothing.
+    for (const group of helpGroups(en as Messages, helpAnswers(en as Messages, "en", undefined))) expect(group.answers.length, group.id).toBeGreaterThan(0);
   });
 
   it("leaves out what is not so now", () => {

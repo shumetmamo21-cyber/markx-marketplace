@@ -25,9 +25,7 @@ export function PriceHistoryChart({ history, lang, t }: { history: PriceHistory;
   return (
     <section aria-labelledby="price-history" className="space-y-3">
       <h2 id="price-history" className={HEADING}>{p.priceHistory}</h2>
-      <p className="text-sm text-slate">
-        {fill(p.priceHistoryLead, { days: history.days })} {fill(p.priceHistoryRange, { from: formatDate(history.from_day, lang), to: formatDate(history.to_day, lang) })}
-      </p>
+      <p className="text-sm text-slate">{fill(p.priceHistoryLead, { days: history.days })}</p>
       <ul className="grid gap-3 md:grid-cols-2">
         {history.series.map((series) => {
           const shape = chartGeometry(series.steps, history.from_day, history.to_day);

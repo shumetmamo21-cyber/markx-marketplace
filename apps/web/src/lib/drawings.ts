@@ -1,5 +1,5 @@
 // MarkX's own small drawings (D-123), made here and borrowed from no one: one
-// picture for each broad category. Each is a few filled shapes on a 64 by 64
+// picture for each broad category, and for the two that MarkX began with. Each is a few filled shapes on a 64 by 64
 // grid, `[colour, path]`, in the greens of the theme. A category staff add
 // later shows the present box until it has a drawing of its own.
 
@@ -23,6 +23,22 @@ export const CATEGORY_DRAWINGS: Readonly<Record<string, readonly Shape[]>> = {
     ["highland", "M42 25h13a3 3 0 013 3v22a3 3 0 01-3 3H42a3 3 0 01-3-3V28a3 3 0 013-3z"],
     ["white", "M41.5 29h14v16.5h-14z"],
     ["sage", circle(48.5, 49.2, 1.6)],
+  ],
+  phones: [
+    ["pine", "M21 6h22a5 5 0 015 5v42a5 5 0 01-5 5H21a5 5 0 01-5-5V11a5 5 0 015-5z"],
+    ["highland", "M20 11.5h24v41H20z"],
+    ["sage", "M20 41c7-6.5 14 3 24-4v15.5H20z"],
+    ["mint", `M28.5 7.8h7v1.8h-7z${circle(32, 25, 6.5)}`],
+    ["highland", circle(32, 25, 3.6)],
+    ["mint", "M28 54.2h8V56h-8z"],
+  ],
+  "phone-accessories": [
+    ["pine", "M12 34a20 20 0 0140 0v4h-5v-4a15 15 0 00-30 0v4h-5z"],
+    ["highland", "M11 34h6a4 4 0 014 4v12a4 4 0 01-4 4h-4a5 5 0 01-5-5V37a3 3 0 013-3zM47 34h6a3 3 0 013 3v12a5 5 0 01-5 5h-4a4 4 0 01-4-4V38a4 4 0 014-4z"],
+    ["sage", "M17 37h4v14h-4zM43 37h4v14h-4z"],
+    ["highland", "M29.5 40h5v6h-5z"],
+    ["pine", "M27 45h10a2 2 0 012 2v6a7 7 0 01-14 0v-6a2 2 0 012-2z"],
+    ["sage", "M30.8 59h2.4v4h-2.4z"],
   ],
   fashion: [
     ["highland", "M23 10L9 17.5l5 12 6-2.5v26h24V27l6 2.5 5-12L41 10c-1 3.8-4.5 6-9 6s-8-2.2-9-6z"],
@@ -89,21 +105,6 @@ export const CATEGORY_DRAWINGS: Readonly<Record<string, readonly Shape[]>> = {
   other: GIFT,
 };
 
-/** The banner: prices side by side and the one that is checked, which is what
- * MarkX does (its mark is the tick). On a 200 by 150 grid. */
-export const BANNER_DRAWING: readonly Shape[] = [
-  ["sage", "M18 40l38-15a7 7 0 015.5 0l12 5.4a7 7 0 014 5l14 62a7 7 0 01-5.3 8.4l-43 9.7a7 7 0 01-8.4-5.3L16.2 47.8A7 7 0 0118 40z"],
-  ["mint", "M55 33.5a4.5 4.5 0 110 9 4.5 4.5 0 010-9z"],
-  ["white", "M33 62l34-7.7 1.3 5.9-34 7.7zM36 75l24-5.4 1.3 5.9-24 5.4z"],
-  ["pine", "M182 47l-36.5-18.5a7 7 0 00-5.4-.3l-12.5 4.4a7 7 0 00-4.4 4.6l-19 60.7a7 7 0 004.6 8.7l42 13.2a7 7 0 008.8-4.6l24-60a7 7 0 00-1.6-8.2z"],
-  ["mint", "M143.5 38a4.5 4.5 0 110 9 4.5 4.5 0 010-9z"],
-  ["sage", "M131 62l33.3 10.5-1.8 5.7-33.3-10.5zM127 75l23 7.2-1.8 5.7-23-7.2z"],
-  ["highland", "M70 50l26-22a7 7 0 019 0l26 22a7 7 0 012.5 5.3V124a8 8 0 01-8 8h-50a8 8 0 01-8-8V55.3A7 7 0 0170 50z"],
-  ["white", "M100.5 41a5.5 5.5 0 110 11 5.5 5.5 0 010-11z"],
-  ["white", "M81.5 88.5l5-5 9.5 9.5 20-23.5 5.4 4.6L96.5 103.5z"],
-  ["sage", "M82 112h37v6H82z"],
-];
-
 /** Nothing here yet: a magnifying glass over an open box, on 120 by 90. */
 export const EMPTY_DRAWING: readonly Shape[] = [
   ["sage", "M22 44h60v34a4 4 0 01-4 4H26a4 4 0 01-4-4z"],
@@ -115,11 +116,20 @@ export const EMPTY_DRAWING: readonly Shape[] = [
   ["white", "M66 20a10 10 0 018-7.5l.6 3A7 7 0 0069 20.7z"],
 ];
 
+/** Phones, and what belongs to them, by the words in a category's link name: staff made the first
+ * categories by hand, and may have called them "mobile-phones". */
+function byItsWords(slug: string): readonly Shape[] | undefined {
+  const words = slug.split("-");
+  if (!words.some((word) => /^(phones?|smartphones?|mobiles?)$/.test(word))) return undefined;
+  return CATEGORY_DRAWINGS[words.some((word) => word.startsWith("accessor")) ? "phone-accessories" : "phones"];
+}
+
 /** The drawing of a category, by its own link name or that of the broad
  * category it sits in; the present box for one without a drawing. */
 export function categoryDrawing(...slugs: string[]): readonly Shape[] {
   for (const slug of slugs) {
-    if (Object.hasOwn(CATEGORY_DRAWINGS, slug)) return CATEGORY_DRAWINGS[slug] ?? GIFT;
+    const own = Object.hasOwn(CATEGORY_DRAWINGS, slug) ? CATEGORY_DRAWINGS[slug] : byItsWords(slug);
+    if (own) return own;
   }
   return GIFT;
 }

@@ -161,7 +161,7 @@ function PlacedBefore({ lang, empty, t, children }: { lang: Locale; empty: React
 // already keeps and, in this tab, the key of the last order (`guest-order.ts`).
 // `intro`: the page's heading, until the order is placed. `empty`: what the
 // page says while nothing is in the cart.
-export function GuestCheckout({ lang, t, zones, terms, intro, empty, siteKey, lite = false }: {
+export function GuestCheckout({ lang, t, zones, terms, intro, empty, siteKey }: {
   lang: Locale;
   t: ErrorTexts & Pick<Messages, "guest" | "checkout" | "cart" | "steps" | "opening" | "place" | "keep"> & { digital: DigitalWords<"guest"> };
   zones: ZoneChoice[];
@@ -169,7 +169,6 @@ export function GuestCheckout({ lang, t, zones, terms, intro, empty, siteKey, li
   intro: ReactNode;
   empty: ReactNode;
   siteKey?: string;
-  lite?: boolean;
 }) {
   const g = t.guest;
   const c = t.checkout;
@@ -374,7 +373,7 @@ export function GuestCheckout({ lang, t, zones, terms, intro, empty, siteKey, li
                 return (
                   <fieldset key={group.store_slug} className="space-y-2">
                     <legend className="font-semibold wrap-anywhere">{group.store_name}</legend>
-                    <CheckoutItems items={group.items} lite={lite} lang={lang} t={t} />
+                    <CheckoutItems items={group.items} lang={lang} t={t} />
                     {options.length ? null : <p className="text-sm text-clay">{g.noDoorDelivery}</p>}
                     <DeliveryChoices store={group.store_slug} options={options} chosen={methods[group.store_slug]} onChoose={(method) => choose(group.store_slug, method as Method)} made={isMade(group)} lang={lang} t={t} />
                   </fieldset>

@@ -35,7 +35,6 @@ import { RiderLink } from "@/components/seller/RiderLink";
 import { ShopProblemCard } from "@/components/seller/ShopProblemCard";
 import { RiderThen } from "@/components/RiderThen";
 import { allowed } from "@/lib/api/found";
-import { isLite } from "@/lib/lite-server";
 import { shopRefuses } from "@/lib/session";
 import { shopTitled } from "@/lib/title";
 import { langOf } from "@/lib/words-lang";
@@ -55,7 +54,7 @@ export async function generateMetadata({ params }: PageProps<"/[lang]/seller/[se
 export default async function SellerOrderPage({ params }: PageProps<"/[lang]/seller/[sellerId]/orders/[orderId]">) {
   const { lang, sellerId, orderId } = await params;
   if (!isLocale(lang)) notFound();
-  const [all, api, lite] = await Promise.all([getMessages(lang), serverApi(), isLite()]);
+  const [all, api] = await Promise.all([getMessages(lang), serverApi()]);
   // Of the refusals only those that an order can get: all of them weigh more than the rest of the page.
   const t = withErrors(all, ORDER_ERRORS);
   const order = allowed(await readOrder(lang, sellerId, orderId));
@@ -190,7 +189,7 @@ export default async function SellerOrderPage({ params }: PageProps<"/[lang]/sel
           <ul className="space-y-1 text-sm">
             {order.items.map((item) => (
               <li key={item.id} className="flex flex-wrap items-center gap-3">
-                <ProductThumb url={item.thumb_url} lite={lite} size={48} />
+                <ProductThumb url={item.thumb_url} size={48} />
                 <WithAmount amount={formatPrice(item.line_total_santim, lang)}>
                   {item.quantity} × <span lang={langOf(item.title, lang)}>{item.title}</span>{item.variant_label ? ` (${item.variant_label})` : ""}
                   <MadeToOrderLine days={item.made_to_order_days} note={item.buyer_note} words={{ madeToOrder: t.orders.madeToOrder, note: s.buyerNote }} />

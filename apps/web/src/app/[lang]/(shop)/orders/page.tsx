@@ -13,7 +13,6 @@ import { found } from "@/lib/api/found";
 import { serverApi } from "@/lib/api/server";
 import { formatDay } from "@/lib/format";
 import { fill, isLocale } from "@/lib/i18n";
-import { isLite } from "@/lib/lite-server";
 import { getMessages } from "@/lib/messages";
 import { orderStatus, orderWay } from "@/lib/order-progress";
 import { ordersHref, ordersView, pageOf } from "@/lib/orders-view";
@@ -34,7 +33,7 @@ export default async function OrdersPage({ params, searchParams }: PageProps<"/[
   if (!isLocale(lang)) notFound();
   const view = ordersView(await searchParams);
   if (!(await getSignedIn())) redirect(`/${lang}/sign-in?next=${encodeURIComponent(ordersHref(lang, view))}`);
-  const [t, lite] = await Promise.all([getMessages(lang), isLite()]);
+  const t = await getMessages(lang);
   const api = await serverApi();
   // One more than a page holds says whether there is an older page.
   const [list, waiting, toReview] = await Promise.all([
@@ -65,7 +64,7 @@ export default async function OrdersPage({ params, searchParams }: PageProps<"/[
               <li key={order.id}>
                 {/* As low as it can be, so that several stand on a phone's screen. */}
                 <PageLink href={`/${lang}/orders/${order.id}`} className={`${CARD} group flex flex-wrap items-start gap-3 p-3 hover:border-highland`}>
-                  <ProductThumb url={first?.thumb_url} lite={lite} size={64} />
+                  <ProductThumb url={first?.thumb_url} size={64} />
                   <div className="min-w-0 flex-1 basis-40 space-y-1">
                     <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
                       <p className="min-w-0 break-words font-bold">{order.seller_orders.map((part) => part.store_name).join(" · ")}</p>

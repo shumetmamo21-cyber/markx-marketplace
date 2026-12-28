@@ -40,7 +40,7 @@ from markx.offers.models import (
     OfferPriceHistory,
     OfferStatus,
 )
-from markx.reviews.selectors import card_ratings
+from markx.reviews.selectors import card_ratings, shop_ratings
 from markx.sellers import opening
 from markx.sellers.models import Seller, SellerStatus, Store
 from markx.sellers.opening import Opening
@@ -344,7 +344,9 @@ def product_offers(
         query = query.where(Offer.variant_id == variant_id)
     sink_before = _sink_before(db)
     rows = db.execute(query).all()
-    openings = opening.openings(db, {seller.id for _, _, seller, _ in rows})
+    sellers = {seller.id for _, _, seller, _ in rows}
+    openings = opening.openings(db, sellers)
+    stars = shop_ratings(db, sorted(sellers))
 
     ranked: list[tuple[tuple[Any, ...], dict[str, Any]]] = []
     for offer, inventory, seller, store in rows:
@@ -365,6 +367,7 @@ def product_offers(
         row["total_santim"] = offer.price_santim + (cheapest.fee_santim if cheapest else 0)
         sunk = offer.price_confirmed_at < sink_before
         row["price_is_fresh"] = not sunk
+        row["store_rating_average"], row["store_rating_count"] = stars.get(seller.id, (None, 0))
         key = (
             not can_be_ordered,
             not row["in_stock"],

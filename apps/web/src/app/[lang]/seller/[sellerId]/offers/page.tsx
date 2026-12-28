@@ -13,7 +13,6 @@ import { allowed } from "@/lib/api/found";
 import { serverApi } from "@/lib/api/server";
 import { formatPrice, timeAgo } from "@/lib/format";
 import { fill, isLocale } from "@/lib/i18n";
-import { isLite } from "@/lib/lite-server";
 import { getMessages } from "@/lib/messages";
 import { pageBefore, pageOf, SHOP_PAGE } from "@/lib/orders-view";
 import { shopRefuses } from "@/lib/session";
@@ -31,7 +30,7 @@ export default async function SellerOffersPage({ params, searchParams }: PagePro
   const refused = await shopRefuses(sellerId, "manage_offers");
   if (refused) return <NotAllowed lang={lang} sellerId={sellerId} t={t} why={refused} />;
   const trades = !(await shopRefuses(sellerId, "manage_offers", true));
-  const [api, lite] = await Promise.all([serverApi(), isLite()]);
+  const api = await serverApi();
   const path = { params: { path: { seller_id: sellerId } } };
   const before = pageBefore((await searchParams).before);
   const newest = `/${lang}/seller/${sellerId}/offers`;
@@ -74,7 +73,6 @@ export default async function SellerOffersPage({ params, searchParams }: PagePro
             offer={offer}
             hidden={trades ? null : t.listings.hidden}
             price={formatPrice(offer.price_santim, lang)}
-            lite={lite}
             t={rowText}
             confirmedText={fill(s.confirmedAgo, { ago: timeAgo(offer.price_confirmed_at, lang) })}
             // A shop's own listing keeps its photos on its listing page (D-114).

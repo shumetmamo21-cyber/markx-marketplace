@@ -21,13 +21,12 @@ type Offer = components["schemas"]["SellerOfferOut"];
 // digital item (D-115) keeps no stock: only its price is edited here.
 // `hidden`: the shop is not active, and these are the words for it: buyers do
 // not see the offer and the API takes no change, so it is only read (D-124).
-export function SellerOfferRow({ lang, sellerId, offer, hidden, price, lite, t, confirmedText, photosHref }: {
+export function SellerOfferRow({ lang, sellerId, offer, hidden, price, t, confirmedText, photosHref }: {
   lang: Locale;
   sellerId: string;
   offer: Offer;
   hidden: string | null;
   price: string;
-  lite: boolean;
   t: Pick<Messages, "seller" | "condition" | "apiErrors" | "digital">;
   confirmedText: string;
   photosHref: string;
@@ -77,7 +76,7 @@ export function SellerOfferRow({ lang, sellerId, offer, hidden, price, lite, t, 
   return (
     <li className={`${CARD} space-y-3 p-4`}>
       <div className="flex flex-wrap items-start gap-3">
-        <ProductThumb url={offer.thumb_url} lite={lite} size={48} />
+        <ProductThumb url={offer.thumb_url} size={48} />
         <div className="min-w-0 flex-1 basis-40">
           <p lang={langOf(offer.product_name, lang)} className="font-semibold wrap-anywhere">{offer.product_name}</p>
           <p className="text-sm text-slate">

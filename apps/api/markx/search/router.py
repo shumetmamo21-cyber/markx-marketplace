@@ -1,7 +1,8 @@
 """Search routes (blueprint D.8, F.7, AD-07).
 
 `/search`              products for a query, with filters and sorting
-`/search/shelves`      the home page's rows: popular, newest, best prices (D-123)
+`/search/home`         the home page: its rows, then all the other products (D-179)
+`/search/shelves`      the rows alone: popular, newest, best prices (D-123)
 `/search/suggest`      names as the buyer types
 `/product-requests`    "can't find it? ask for it"
 `/admin/search/...`    the zero-result report and the synonym tool
@@ -40,6 +41,7 @@ from markx.search.schemas import (
     AskedCalledIn,
     AskedListOut,
     AskedOpenedOut,
+    HomeOut,
     MeaningIn,
     MeaningOut,
     MeaningsOut,
@@ -68,6 +70,9 @@ PRODUCT_REQUESTS_PER_HOUR = 10
 # More than anything costs, and less than the database can hold: whoever types a
 # longer number finds the same as with this one (D-136).
 MOST_SANTIM = 10**15
+# So many of "all the others" the home page shows at most (PROVISIONAL P-179-1); whoever wants to
+# see more has "All products", with its filters.
+MOST_OTHERS = 960
 
 
 def _price(santim: int | None) -> int | None:
@@ -148,6 +153,21 @@ def home_shelves(
     # One request of the searching limit, as the home page's one search was.
     _throttle(db, request, "search", "search.requests_per_ip_per_minute")
     return ShelvesOut.model_validate(selectors.shelves(db, lang, once=once))
+
+
+@router.get("/search/home", response_model=HomeOut)
+def home_page(
+    db: Db,
+    request: Request,
+    lang: LangQuery = "am",
+    others: Annotated[int, Query(ge=0, le=MOST_OTHERS)] = 24,
+) -> HomeOut:
+    """The home page (D-179): popular, newly added and best prices, twelve products each, then
+    `others`, the first so many of all the other products. No product stands there twice. While
+    fewer than 36 products can be ordered now, there is one group with all of them, `others`."""
+    # One request of the searching limit, as the page's rows were.
+    _throttle(db, request, "search", "search.requests_per_ip_per_minute")
+    return HomeOut.model_validate(selectors.home(db, lang, others=others))
 
 
 @router.get("/search/suggest", response_model=list[SuggestionOut])

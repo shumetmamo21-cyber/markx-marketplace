@@ -37,7 +37,7 @@ const noteIn = (form: HTMLFormElement) => cleanNote(String(new FormData(form).ge
 // shop's items stand on a card of their own; what they come to and the way on
 // stay at the bottom of a phone's screen (`.buy-bar`), and beside the cards on
 // a wide one (D-124). `empty`: what the page says while nothing is in it.
-export function CartView({ lang, t, conditions, digital, opening, empty, lite = false }: { lang: Locale; t: Messages["cart"]; conditions: Messages["condition"]; digital: Messages["digital"]; opening: Messages["opening"]; empty: ReactNode; lite?: boolean }) {
+export function CartView({ lang, t, conditions, digital, opening, empty }: { lang: Locale; t: Messages["cart"]; conditions: Messages["condition"]; digital: Messages["digital"]; opening: Messages["opening"]; empty: ReactNode }) {
   const [cart, setCart] = useState<Cart | null>(null);
   // The code of a failed read ("" while none): the cart cannot be shown.
   const [failed, setFailed] = useState("");
@@ -144,7 +144,7 @@ export function CartView({ lang, t, conditions, digital, opening, empty, lite = 
 
   const row = (item: Item) => (
     <li key={item.offer_id} className="flex flex-wrap gap-3 border-t border-line py-4 first:border-t-0">
-      <ProductThumb url={item.thumb_url} lite={lite} size={80} />
+      <ProductThumb url={item.thumb_url} size={80} />
       <div className="min-w-0 flex-1 basis-36 space-y-1">
         <PageLink id={`item-${item.offer_id}`} lang={langOf(item.product_name, lang)} href={productAddress(lang, item.product_slug, item.variant_id)} className="inline-flex min-h-12 items-center font-semibold wrap-anywhere hover:underline">{item.product_name}</PageLink>
         <p className="text-sm text-slate">

@@ -33,7 +33,7 @@ function chosenWords(key: Chosen["key"], filters: Filters, lang: Locale, t: Mess
  * category: the panel of filters and sorting, what is chosen now (each with
  * its own way out), the products, and the pages. `empty` is what the page
  * says when nothing matches. */
-export function ProductResults({ path, filters, result, categories, ownCategory = false, zones, lang, t, lite, empty }: {
+export function ProductResults({ path, filters, result, categories, ownCategory = false, zones, lang, t, empty }: {
   path: string;
   filters: Filters;
   result: SearchResult;
@@ -43,7 +43,6 @@ export function ProductResults({ path, filters, result, categories, ownCategory 
   zones: Zone[];
   lang: Locale;
   t: Messages;
-  lite: boolean;
   empty: ReactNode;
 }) {
   const s = t.search;
@@ -79,7 +78,7 @@ export function ProductResults({ path, filters, result, categories, ownCategory 
           </p>
         ) : null}
         {result.results.length ? (
-          <ProductList cards={result.results} facts={result.on_cards ?? []} zone={result.zone_code} doors={result.delivered} lang={lang} t={t} lite={lite} eager={4} columns={RESULTS_GRID} />
+          <ProductList cards={result.results} facts={result.on_cards ?? []} zone={result.zone_code} doors={result.delivered} lang={lang} t={t} eager={4} columns={RESULTS_GRID} />
         ) : empty}
         {pages > 1 ? (
           <nav aria-label={s.pages} className="flex items-center justify-between gap-2 pt-2">

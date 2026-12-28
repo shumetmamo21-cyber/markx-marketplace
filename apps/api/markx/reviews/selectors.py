@@ -86,6 +86,27 @@ def card_ratings(
     }
 
 
+def shop_ratings(
+    db: Session, seller_ids: Sequence[uuid.UUID]
+) -> dict[uuid.UUID, tuple[float, int]]:
+    """Each rated shop's average, to two places, and how many reviews, as its own page shows
+    them, to stand beside its offer (D-179). An unrated shop is left out."""
+    if not seller_ids:
+        return {}
+    rows = db.execute(
+        select(RatingSummary.subject_id, RatingSummary.rating_sum, RatingSummary.review_count)
+        .where(
+            RatingSummary.subject_type == "seller",
+            RatingSummary.subject_id.in_(list(seller_ids)),
+            RatingSummary.review_count > 0,
+        )
+    ).all()  # fmt: skip
+    return {
+        seller_id: (round(int(total) / int(count), 2), int(count))
+        for seller_id, total, count in rows
+    }
+
+
 def _rows(db: Session, query: Any, language: str) -> list[dict[str, Any]]:
     out = []
     for review, item, store_slug in db.execute(query).all():

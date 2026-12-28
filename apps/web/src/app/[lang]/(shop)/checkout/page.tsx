@@ -10,7 +10,6 @@ import { digitalWords } from "@/lib/checkout-steps";
 import { found } from "@/lib/api/found";
 import { serverApi } from "@/lib/api/server";
 import { isLocale } from "@/lib/i18n";
-import { isLite } from "@/lib/lite-server";
 import { getMessages } from "@/lib/messages";
 import { getSignedIn } from "@/lib/session";
 import { titled } from "@/lib/title";
@@ -24,7 +23,7 @@ export default async function CheckoutPage({ params }: PageProps<"/[lang]/checko
   if (!isLocale(lang)) notFound();
   const me = await getSignedIn();
   if (!me) redirect(`/${lang}/sign-in?next=/${lang}/checkout`);
-  const [t, lite] = await Promise.all([getMessages(lang), isLite()]);
+  const t = await getMessages(lang);
   if (me.session_kind === "staff") return <NotForStaff lang={lang} t={t} />;
   const api = await serverApi();
   const [addresses, zones] = await Promise.all([
@@ -40,7 +39,6 @@ export default async function CheckoutPage({ params }: PageProps<"/[lang]/checko
         t={{ checkout: t.checkout, cart: t.cart, apiErrors: checkoutErrors(t), digital: digitalWords("buyer", t.digital), steps: t.steps, opening: t.opening, place: t.place }}
         addresses={found(addresses)}
         zones={areasToChoose(found(zones))}
-        lite={lite}
         empty={
           <EmptyState title={t.cart.empty} lead={t.cart.emptyLead}>
             <PageLink href={`/${lang}`} className={BUTTON}>{t.cart.browse}</PageLink>

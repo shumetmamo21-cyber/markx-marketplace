@@ -61,6 +61,10 @@
   --shadow-bar: 0 0 12px rgb(16 37 28 / 0.12);
 }
 
+/* A wide screen, and not a phone that asks for the computer version. (Held sideways a phone is
+   wide too, and an iPhone still gives the width it has upright.) */
+@custom-variant wide (@media (width >= 48rem) and ((device-width > 600px) or (orientation: landscape)));
+
 @layer base {
   /* Ethiopic letters are taller: their lines stand further apart (I.3). */
   :root:lang(am) {
@@ -84,6 +88,16 @@
        where it stays, the header (`top-bar`; two lines high on a phone). */
     scroll-padding-block: 1rem 5.5rem;
   }
+  /* A phone that asks for the computer version (D-179): its browser lays the page out
+     980 pixels wide and shrinks it to the width of a hand, so that ordinary letters are
+     a third of their size. They are larger there, and everything that is measured by them
+     with them; the header has its two lines, as on a phone (`wide`, above). The rest of the
+     page has its wide form, as was asked for. */
+  @media (width >= 48rem) and (device-width <= 600px) and (orientation: portrait) {
+    html {
+      font-size: 162.5%;
+    }
+  }
   @media (width >= 20rem) and (height >= 28rem) {
     html {
       scroll-padding-top: 7.75rem;
@@ -100,7 +114,7 @@
       scroll-padding-block: 0;
     }
   }
-  @media (width >= 48rem) and (height >= 28rem) {
+  @media (width >= 48rem) and (height >= 28rem) and ((device-width > 600px) or (orientation: landscape)) {
     html {
       scroll-padding-top: 5.25rem;
     }
@@ -167,19 +181,6 @@ dialog.side-menu::backdrop {
     position: sticky;
     top: 0;
   }
-}
-
-/* The tibeb line: a thin woven-border motif in the two greens and white,
-   used sparingly as a divider. */
-@utility tibeb {
-  height: 4px;
-  background-image: repeating-linear-gradient(
-    90deg,
-    var(--color-pine) 0 6px,
-    var(--color-highland) 6px 10px,
-    var(--color-pine) 10px 16px,
-    var(--color-paper) 16px 18px
-  );
 }
 
 /* A row that is swiped sideways on a phone: it runs to the edges of the

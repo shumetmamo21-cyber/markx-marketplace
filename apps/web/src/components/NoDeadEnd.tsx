@@ -8,9 +8,9 @@ import { ProductRequestForm } from "./ProductRequestForm";
 
 /** Where a search or a category has nothing (D-169), the page leads on: to goods that are near,
  * to asking MarkX for it, and for a shop to selling it. `words`: what was looked for. */
-export function NoDeadEnd({ words, result, lang, t, lite }: { words: string; result: SearchResult; lang: Locale; t: Messages; lite: boolean }) {
+export function NoDeadEnd({ words, result, lang, t }: { words: string; result: SearchResult; lang: Locale; t: Messages }) {
   const s = t.search;
-  const list = { facts: result.on_cards ?? [], lang, t, lite, columns: RESULTS_GRID };
+  const list = { facts: result.on_cards ?? [], lang, t, columns: RESULTS_GRID };
   const near = result.near ?? [];
   return (
     <div className="space-y-6">

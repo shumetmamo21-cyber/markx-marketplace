@@ -28,7 +28,6 @@ import { formatDateTime, formatPrice } from "@/lib/format";
 import { type Locale, fill, isLocale } from "@/lib/i18n";
 import { BACK, PIN, STAR } from "@/lib/icons";
 import { paymentLabel, statusLabel } from "@/lib/labels";
-import { isLite } from "@/lib/lite-server";
 import { getMessages } from "@/lib/messages";
 import { goesTo } from "@/lib/order-address";
 import { isOver, orderStatus, orderWay } from "@/lib/order-progress";
@@ -59,7 +58,7 @@ export default async function OrderPage({ params }: PageProps<"/[lang]/orders/[i
   const { lang, id } = await params;
   if (!isLocale(lang)) notFound();
   if (!(await getSignedIn())) redirect(`/${lang}/sign-in?next=/${lang}/orders/${id}`);
-  const [all, lite] = await Promise.all([getMessages(lang), isLite()]);
+  const all = await getMessages(lang);
   const t = withErrors(all, ORDER_ERRORS);
   const api = await serverApi();
   const [answer, news, pending] = await Promise.all([
@@ -230,7 +229,7 @@ export default async function OrderPage({ params }: PageProps<"/[lang]/orders/[i
               </Note>
             ) : null}
 
-            <OrderItems part={part} digital={order.is_digital ?? false} lang={lang} t={t} lite={lite} />
+            <OrderItems part={part} digital={order.is_digital ?? false} lang={lang} t={t} />
 
             {asked ? null : actions}
 

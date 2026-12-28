@@ -16,7 +16,6 @@ import { formatCount, formatDay, formatRating, formatShare } from "@/lib/format"
 import { fill, isLocale, type Messages } from "@/lib/i18n";
 import { CHECK, PIN, SHARE, SHIELD, SHOP, STAR } from "@/lib/icons";
 import { publicPage } from "@/lib/link-card";
-import { isLite } from "@/lib/lite-server";
 import { getMessages } from "@/lib/messages";
 import { reportTexts } from "@/lib/report";
 import { publicOrigin } from "@/lib/share";
@@ -44,7 +43,6 @@ export default async function StorePage({ params, searchParams }: PageProps<"/[l
   if (!isLocale(lang)) notFound();
   const before = one((await searchParams).reviews);
   const t = await getMessages(lang);
-  const lite = await isLite();
   const api = await serverApi();
   const [store, prices, reviews] = await Promise.all([
     api.GET("/api/v1/catalog/stores/{slug}", { params: { path: { slug } } }),
@@ -116,17 +114,16 @@ export default async function StorePage({ params, searchParams }: PageProps<"/[l
             <li key={offer.id}>
               {/* One card for each version it offers, at its own price. */}
               <ProductCard
-                card={{ slug: offer.product_slug, name: offer.product_name, thumb_url: offer.thumb_url, min_price_santim: offer.price_santim, price_is_fresh: offer.price_is_fresh }}
+                card={{ slug: offer.product_slug, name: offer.product_name, thumb_url: offer.thumb_url, min_price_santim: offer.price_santim }}
                 facts={{
                   takes_orders: offer.takes_orders, orders_from: offer.opening?.orders_from ?? null,
                   price_santim: offer.in_stock ? offer.price_santim : null, prices_differ: false, price_is_fresh: offer.price_is_fresh, variant_id: offer.variant_id,
                   store_slug: offer.store_slug, store_name: offer.store_name, store_level: offer.seller_verification_level, other_shops: 0,
-                  is_digital: false, door_hours: null, rating_average: offer.rating_average, rating_count: offer.rating_count,
+                  is_digital: false, door_fee_santim: null, door_hours: null, rating_average: offer.rating_average, rating_count: offer.rating_count,
                 }}
                 version={[offer.variant_label, t.condition[offer.condition as keyof Messages["condition"]] ?? offer.condition].filter(Boolean).join(" · ")}
                 lang={lang}
                 t={t}
-                lite={lite}
                 eager={index < 2}
               />
             </li>

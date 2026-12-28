@@ -31,9 +31,9 @@ export const CHIP_CHOSEN = "inline-flex min-h-12 items-center gap-1 rounded-full
 export const HEADING = "text-lg font-extrabold";
 /** Product cards side by side: two across on a phone (the founder, D-123),
  * one where the letters are so large that half a screen cannot hold a price. */
-export const PRODUCT_GRID = "grid grid-cols-2 gap-3 max-[16rem]:grid-cols-1 md:grid-cols-4 lg:grid-cols-6";
+export const PRODUCT_GRID = "grid grid-cols-2 gap-x-3 gap-y-6 max-[16rem]:grid-cols-1 md:grid-cols-4 lg:grid-cols-6";
 /** The same beside the filters. */
-export const RESULTS_GRID = "grid grid-cols-2 gap-3 max-[16rem]:grid-cols-1 md:grid-cols-3 xl:grid-cols-4";
+export const RESULTS_GRID = "grid grid-cols-2 gap-x-3 gap-y-6 max-[16rem]:grid-cols-1 md:grid-cols-3 xl:grid-cols-4";
 /** A place to go, one of a list of them: its icon, its name, what stands
  * there now, an arrow (D-124). */
 export const ROW = "group flex min-h-12 items-center gap-3 px-4 py-3";

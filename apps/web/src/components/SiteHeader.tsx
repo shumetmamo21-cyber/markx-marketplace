@@ -19,14 +19,15 @@ import { Wordmark } from "./Wordmark";
 // account without one, the address (D-119).
 export type HeaderPerson = { who: string; shopId: string | null } | null;
 
-const ICON_LINK = "relative inline-flex min-h-12 min-w-12 flex-col items-center justify-center rounded-card hover:bg-white/10 md:px-2";
+const ICON_LINK = "relative min-h-12 min-w-12 flex-col items-center justify-center rounded-card hover:bg-white/10 wide:px-2";
 // The words under an icon: on a phone only a screen reader has them.
-const ICON_WORDS = "sr-only md:not-sr-only md:text-xs md:font-semibold";
+const ICON_WORDS = "sr-only wide:not-sr-only wide:text-xs wide:font-semibold";
 
 // The shop's header (D-118, D-123): a dark green bar with the three lines,
 // MarkX's own mark in white, a large search box, and the account and the
 // cart with the number of items in it. On a phone the search box has the
-// second line to itself.
+// second line to itself, and so on a phone that asks for the computer version
+// (`wide` in globals.css is a wide screen, and not that).
 export function SiteHeader({ lang, t, person = null, categories = [], cartItems = 0 }: {
   lang: Locale;
   t: Messages;
@@ -40,7 +41,7 @@ export function SiteHeader({ lang, t, person = null, categories = [], cartItems 
       <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-2 focus:z-30 focus:bg-white focus:p-2 focus:text-ink">
         {t.nav.skip}
       </a>
-      <div className="mx-auto flex max-w-6xl flex-wrap items-center px-2 pb-2 pt-1 md:flex-nowrap md:gap-3 md:px-4 md:py-2">
+      <div className="mx-auto flex max-w-6xl flex-wrap items-center px-2 pb-2 pt-1 wide:flex-nowrap wide:gap-3 wide:px-4 wide:py-2">
         <SideMenu
           lang={lang}
           categories={categories}
@@ -51,34 +52,33 @@ export function SiteHeader({ lang, t, person = null, categories = [], cartItems 
         />
         {/* Named by its own words ("MarkX", the tagline), not by a label that
             differs from them (axe: label-content-name-mismatch, D-100). */}
-        <PageLink href={`/${lang}`} className="mr-auto inline-flex min-h-12 items-center rounded-card px-1 md:mr-0">
+        <PageLink href={`/${lang}`} className="mr-auto inline-flex min-h-12 items-center rounded-card px-1 wide:mr-0">
           <Wordmark label={t.brand.tagline} white />
         </PageLink>
-        <div className="order-last basis-full px-1 md:order-none md:flex-1 md:basis-auto">
+        <div className="order-last basis-full px-1 wide:order-none wide:flex-1 wide:basis-auto">
           <SearchForm lang={lang} t={t} />
         </div>
         <Suspense fallback={null}>
           <LanguageSwitch lang={lang} label={t.nav.language} title={t.nav.languageLabel} onDark />
         </Suspense>
-        <nav aria-label={t.nav.you} className="flex items-center md:gap-1">
+        <nav aria-label={t.nav.you} className="flex items-center wide:gap-1">
           {signedIn ? (
-            <PageLink href={`/${lang}/orders`} className={`${ICON_LINK} max-md:hidden`}>
+            <PageLink href={`/${lang}/orders`} className={`hidden wide:inline-flex ${ICON_LINK}`}>
               <Icon d={RECEIPT} className="h-6 w-6" />
               <span className={ICON_WORDS}>{t.nav.orders}</span>
             </PageLink>
           ) : null}
-          <PageLink href={accountHref(lang, "menu")} className={ICON_LINK}>
+          <PageLink href={accountHref(lang, "menu")} className={`inline-flex ${ICON_LINK}`}>
             <Icon d={PERSON} className="h-6 w-6" />
             <span className={ICON_WORDS}>{signedIn ? t.nav.account : t.nav.signIn}</span>
           </PageLink>
-          <PageLink href={`/${lang}/cart`} className={ICON_LINK}>
+          <PageLink href={`/${lang}/cart`} className={`inline-flex ${ICON_LINK}`}>
             <Icon d={CART} className="h-6 w-6" />
             <span className={ICON_WORDS}>{t.nav.cart}</span>
             <CartBadge counted={{ items: cartItems }} words={{ one: t.nav.cartItem, many: t.nav.cartItems }} />
           </PageLink>
         </nav>
       </div>
-      <div className="tibeb" aria-hidden="true" />
     </header>
   );
 }

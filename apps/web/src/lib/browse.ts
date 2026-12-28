@@ -11,9 +11,19 @@ export const PAGE_SIZE = 24;
  * can turn to. A search with more is narrowed with the filters. */
 const FURTHEST = 1000;
 export const LAST_PAGE = Math.floor(FURTHEST / PAGE_SIZE) + 1;
-/** PROVISIONAL (P-123-1): how many cards of one group on the home page a
- * phone shows; a wider screen shows them all. */
-export const PHONE_SHELF = 6;
+/** PROVISIONAL (P-179-1): how many more products each "Show more" of the home page
+ * brings: whole lines of two, of four and of six. */
+export const OTHERS_STEP = 24;
+/** The API gives no more of them on one page; "All products" goes on. */
+export const MOST_OTHERS = 960;
+
+/** How many of "all the others" the home page's address asks for: "?more=2" is after two
+ * presses. */
+export function moreAsked(more: string | string[] | undefined): number {
+  const presses = Math.max(0, Number.parseInt(one(more), 10) || 0);
+  return Math.min(MOST_OTHERS, (presses + 1) * OTHERS_STEP);
+}
+
 export const SORTS = ["relevance", "newest", "price", "total", "freshness"] as const;
 export type Sort = (typeof SORTS)[number];
 /** PROVISIONAL (P-107-1, D-107): the delivery-speed choices, in hours. */

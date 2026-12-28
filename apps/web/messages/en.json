@@ -1,11 +1,11 @@
 {
   "meta": {
-    "title": "MarkX — compare prices, buy from trusted shops",
-    "description": "Anything legal from verified Addis Ababa shops: new, used, handmade or made to order. Compare prices, see the total to your door and pay after you inspect."
+    "title": "MarkX — everything, from shops all over Ethiopia",
+    "description": "Anything legal, from shops all over Ethiopia: new, used, handmade or made to order. Look at the goods first, then pay."
   },
   "brand": {
     "wordmark": "MarkX",
-    "tagline": "The honest price board"
+    "tagline": "Everything, from shops all over Ethiopia"
   },
   "nav": {
     "home": "Home",
@@ -47,7 +47,7 @@
     "title": "Help",
     "lead": "Short answers to the questions people ask most.",
     "orderTitle": "Ordering",
-    "orderText": "Search, or open a category from the menu. Compare the shops' prices with delivery added, and put the offer you want in your cart. The shop confirms your order before you pay anything.",
+    "orderText": "Search, or open a category from the menu. When several shops sell a product, its page shows each shop with its price, delivery and stars. Put what you want in your cart. The shop confirms your order before you pay anything.",
     "payTitle": "Paying and receiving",
     "payText": "Pay the shop when your order arrives, after you check the goods, and give your handover code only when everything is right. For a digital item, you pay the shop directly once it accepts, and the item appears on your order page when the shop records your payment. MarkX never holds your money.",
     "problemTitle": "A problem with an order",
@@ -94,7 +94,14 @@
     "lostOrderTitle": "I lost my order",
     "lostOrderText": "Did you order without an account? MarkX finds the order again where you kept it: in your Telegram, or with your email address.",
     "askTitle": "Asking a shop before you buy",
-    "askText": "On the page of a product press “Ask the shop”, choose the shop and write your question. The shop sees the question, and neither your name nor your number. You hear of the answer as you hear of your orders. Question and answer then stand on that page for everybody, without your name; choose “Only I read the answer” if you do not want that. Phone numbers, websites and names in a messenger are not taken: the shop's number appears after it has accepted your order. You can ask {count} questions a day. After {days} days MarkX no longer knows who asked."
+    "askText": "On the page of a product press “Ask the shop”, choose the shop and write your question. The shop sees the question, and neither your name nor your number. You hear of the answer as you hear of your orders. Question and answer then stand on that page for everybody, without your name; choose “Only I read the answer” if you do not want that. Phone numbers, websites and names in a messenger are not taken: the shop's number appears after it has accepted your order. You can ask {count} questions a day. After {days} days MarkX no longer knows who asked.",
+    "deliveryTitle": "What delivery costs, and how long it takes",
+    "deliveryText": "The page of a product, the cart and the checkout show the price of the delivery and how long it takes, before you order. Where the shop offers it, you can also collect the goods there, and pay no delivery.",
+    "groupOrdering": "Finding and ordering",
+    "groupDelivery": "Delivery and payment",
+    "groupProblems": "Returns and problems",
+    "groupAccount": "Your account",
+    "groupSelling": "Selling"
   },
   "search": {
     "label": "Search products",
@@ -168,12 +175,10 @@
     "sellerOne": "1 seller",
     "level": "Level {level} seller",
     "stale": "Price not confirmed lately",
-    "toDoor": "{price} to your door",
-    "arrivesWithin": "Arrives within {hours} hours",
     "noDelivery": "Not delivered to your area",
-    "moreShop": "+1 shop",
-    "moreShops": "+{count} shops",
-    "noShop": "No shop right now"
+    "noShop": "No shop right now",
+    "delivery": "Delivery {price}",
+    "deliveryFree": "Free delivery"
   },
   "condition": {
     "new": "New",
@@ -182,15 +187,11 @@
     "open_box": "Open box"
   },
   "home": {
-    "heading": "Compare prices from trusted shops",
-    "lead": "One product, every shop's price, with delivery to your door added in.",
-    "categories": "Categories",
-    "popular": "Popular products",
+    "popular": "Popular",
     "protectionTitle": "Buy with confidence",
     "protection1": "Every shop is checked by MarkX before it can sell.",
     "protection2": "See the total with delivery before you order.",
     "protection3": "Pay after you inspect, and give your code only when the goods are right.",
-    "shopAll": "See all products",
     "allCategories": "All categories",
     "newest": "Newly added",
     "bestPrices": "Best prices",
@@ -198,12 +199,16 @@
     "nothingYet": "No products yet",
     "nothingYetLead": "Shops are adding theirs. Please come back soon.",
     "notLoaded": "The products did not load",
-    "notLoadedLead": "Please try again in a moment."
+    "notLoadedLead": "Please try again in a moment.",
+    "others": "More products",
+    "all": "Products",
+    "allProducts": "All products",
+    "showMore": "Show more",
+    "showingMore": "Loading…"
   },
   "product": {
     "specs": "Specifications",
     "variant": "Choose a version",
-    "offersTitle": "Compare offers",
     "offersCount": "{count} offers",
     "noOffers": "No shop offers this version right now.",
     "zone": "Deliver to",
@@ -227,8 +232,7 @@
     "outOfStock": "Out of stock",
     "inspect": "Pay after you inspect. Give your handover code only when the goods are right.",
     "priceHistory": "Price history",
-    "priceHistoryLead": "The lowest price of this version each day for the last {days} days, from the shops selling it today.",
-    "priceHistoryRange": "{from} to {to}.",
+    "priceHistoryLead": "The lowest price each day, in the last {days} days.",
     "priceHistorySummary": "Now {current} · lowest {lowest} · highest {highest}",
     "priceHistorySteady": "The lowest price has not changed in this time.",
     "priceHistoryFrom": "From {date}: {price}",
@@ -250,13 +254,27 @@
     "collect": "You can collect it at the shop, with no delivery fee.",
     "deliveryOnly": "Delivery only: this shop does not offer collection.",
     "bestHere": "This is the offer at the top of the page.",
-    "toOffers": "Compare {count} offers",
     "deliveredFree": "Delivered to {area} at no charge, within {hours} hours",
-    "cartFull": "Your cart is full. Order what is in it or remove something, then add this."
+    "cartFull": "Your cart is full. Order what is in it or remove something, then add this.",
+    "soldByShops": "{count} shops sell this"
   },
   "footer": {
-    "about": "MarkX compares prices from verified shops in Addis Ababa. MarkX never holds your money.",
-    "demo": "Development build"
+    "demo": "Development build",
+    "buy": "Buy",
+    "allProducts": "All products",
+    "categories": "Categories",
+    "newest": "Newly added",
+    "ask": "Ask for a product",
+    "orders": "Your orders",
+    "findOrder": "Find my order",
+    "deliveryAndPayment": "Delivery and payment",
+    "returnsAndProblems": "Returns and problems",
+    "sell": "Sell",
+    "openShop": "Open a shop",
+    "howSelling": "How selling works",
+    "whatItCosts": "What it costs",
+    "help": "Help and contact",
+    "everywhere": "All over Ethiopia"
   },
   "errors": {
     "notFound": "We could not find that page.",
@@ -423,10 +441,10 @@
   },
   "guest": {
     "title": "Order as a guest",
-    "lead": "No Telegram, or Telegram not working? Give your name, a delivery address and a phone number. You pay at the door when you receive and inspect the goods.",
-    "limit": "As a guest you pay at the door, for orders up to {amount}.",
+    "lead": "Give your name, an address and a phone number. You pay at the door, after you have looked at the goods.",
+    "limit": "For orders up to {amount}.",
     "noAccount": "No account is made, and MarkX does not check this number: give one where the shop can reach you.",
-    "signInInstead": "Have Telegram? Sign in instead",
+    "signInInstead": "Have an account? Sign in instead",
     "noTelegram": "No Telegram, or Telegram not working?",
     "orderAsGuest": "Order as a guest",
     "step1": "1. You and where to deliver",
@@ -2299,7 +2317,8 @@
     "shopLink": "Shop: {store}",
     "countOne": "1 review",
     "starRowOne": "{stars} star: {count}",
-    "starOne": "1 star"
+    "starOne": "1 star",
+    "shopStars": "The shop has {stars} of 5 stars"
   },
   "report": {
     "product": "Report this product",
@@ -2321,7 +2340,8 @@
     "by": "By {store}",
     "of": "{number} of {count}",
     "before": "Previous picture",
-    "after": "Next picture"
+    "after": "Next picture",
+    "number": "Picture {number}"
   },
   "account": {
     "title": "Your account",
@@ -2606,13 +2626,6 @@
     "photosHint": "JPEG, PNG or WebP, from your phone's camera or gallery. The first photo is shown first.",
     "createLead": "It is saved as a draft. Add its photos on the next page, then approve it."
   },
-  "lite": {
-    "on": "Lite mode (smaller pictures)",
-    "off": "Turn lite mode off",
-    "state": "Lite mode is on.",
-    "picture": "Picture {number}",
-    "photo": "Photo by {store}"
-  },
   "share": {
     "title": "Share",
     "storeLead": "Send this shop's link, print its QR code, or post its card on Telegram or TikTok.",
@@ -2631,7 +2644,7 @@
   },
   "listings": {
     "title": "My listings",
-    "lead": "Sell anything legal in your own words and photos: used, handmade and made-to-order items too. For a standard product, add an offer on the shared catalogue instead, where buyers compare every shop's price.",
+    "lead": "Sell anything legal in your own words and photos: used, handmade and made-to-order items too. For a standard product, add an offer on the shared catalogue instead: there buyers see your shop beside the others that sell it.",
     "new": "List an item",
     "newLead": "A few steps from your phone. Write in English or in Amharic: one is enough. Your listing goes live at once, and MarkX checks it afterwards.",
     "empty": "You have no listings yet.",
@@ -2756,8 +2769,7 @@
     "wildlifeExamples": "Ivory, rhino horn, leopard and lion skins, pangolins and their parts",
     "other": "Anything else the law forbids selling",
     "otherExamples": "When in doubt, ask MarkX before listing.",
-    "report": "Seen something that should not be here? Use the report link on its page.",
-    "footer": "Things never sold"
+    "report": "Seen something that should not be here? Use the report link on its page."
   },
   "digital": {
     "whatSelling": "What are you selling?",
@@ -3879,8 +3891,8 @@
     "telegramByEmail": "This order is also kept in a Telegram that somebody opened from the email. If you correct the address, it ends there too. Was that you? Press “In my Telegram” here, and it stays."
   },
   "lostOrder": {
-    "title": "I lost my order",
-    "lead": "For an order without an account. Where did you keep it?",
+    "title": "Find my order",
+    "lead": "Where did you keep the order?",
     "telegramTitle": "In my Telegram",
     "telegramText": "MarkX's bot shows every order that you kept there.",
     "telegramOpen": "Show my orders in Telegram",
@@ -3890,9 +3902,12 @@
     "sent": "If an open order is kept at this address, an email with its link is on the way. Look in the spam folder too.",
     "nowhereTitle": "I kept it nowhere",
     "nowhereText": "Then only the browser you ordered with may still know the page: look for “MX-” in its history. The shop has your number and calls you when it comes.",
-    "account": "Did you order with an account? Sign in: your orders are there.",
+    "account": "Did you order with an account? Your orders stand on a page of their own.",
     "link": "I lost my order",
-    "robot": "Please complete the check above first."
+    "robot": "Please complete the check above first.",
+    "toOrders": "Your orders",
+    "withAccount": "With an account",
+    "withoutAccount": "Without an account"
   },
   "orderEmails": {
     "title": "Emails about an order",
@@ -4167,5 +4182,10 @@
     "goodsSaid": "Your stock is right again.",
     "givenBack": "Given back: {amount}",
     "youWrote": "You wrote: {words}"
+  },
+  "ask": {
+    "title": "Ask for a product",
+    "lead": "MarkX does not have it yet, or you did not find it? Say what you are looking for. MarkX staff read every request.",
+    "signedIn": "If you are signed in, their answer comes to your messages on MarkX."
   }
 }

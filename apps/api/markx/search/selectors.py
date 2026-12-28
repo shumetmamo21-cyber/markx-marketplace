@@ -453,6 +453,7 @@ def card_facts(
                 _to_the_door(
                     db, zone_id, max_hours, wanted,
                     *offer_facts, DeliveryRate.promised_hours.label("hours"),
+                    DeliveryRate.fee_santim.label("fee"),
                 )
                 .where(of_these)
                 .order_by(ProductVariant.product_id, *_cheapest_there(db))
@@ -488,12 +489,27 @@ def card_facts(
                 if offer and offer.variant_id != opens_with.get(product_id)
                 else None,
                 "is_digital": bool(offer and offer.digital),
+                "door_fee_santim": door.fee if door else None,
                 "door_hours": door.hours if door else None,
                 "rating_average": average,
                 "rating_count": count,
             }
         )
     return facts
+
+
+def _without_words(db: Session) -> tuple[Any, ...]:
+    """The order of all products where nobody typed a word: what can be ordered now, then the
+    most sold (P-123-2), as in the row "Popular"."""
+    return (
+        SearchDocument.in_stock.desc(),
+        SearchDocument.popularity.desc(),
+        SearchDocument.seller_count.desc(),
+        (SearchDocument.freshest_price_at >= _sink_before(db)).desc().nulls_last(),
+        SearchDocument.best_seller_level.desc(),
+        SearchDocument.min_price_santim.asc().nulls_last(),
+        SearchDocument.product_id,
+    )
 
 
 def _in_turn(rows: dict[str, list[SearchDocument]]) -> dict[str, list[SearchDocument]]:
@@ -513,22 +529,8 @@ def _in_turn(rows: dict[str, list[SearchDocument]]) -> dict[str, list[SearchDocu
     return out
 
 
-def shelves(db: Session, language: str, *, once: bool = False) -> dict[str, Any]:
-    """The home page's rows (D-123), each of products that can be ordered now:
-
-    - popular: the most sold first (completed orders); where as many were
-      sold, the one that more shops sell (PROVISIONAL P-123-2); the order of
-      a search without words, so that "See all" goes on where the row ends;
-    - newest: the product that a shop first offered last (PROVISIONAL
-      P-123-5);
-    - best prices: the lowest price first, where the shop that asks it has
-      confirmed it lately (PROVISIONAL P-123-3: a price that has sunk is not
-      called a best one, and another shop's fresh price does not refresh it).
-
-    `once`: while there are few goods, each in one row only (`_in_turn`).
-
-    One call instead of three searches: many phones share one network
-    address here, and the search limit counts per address (D-059)."""
+def _rows(db: Session) -> dict[str, Select[Any]]:
+    """What stands in each row of the home page (`shelves`), its best first."""
     sink_before = _sink_before(db)
     fresh = SearchDocument.freshest_price_at >= sink_before
     in_stock = _public_documents().where(SearchDocument.in_stock)
@@ -544,7 +546,7 @@ def shelves(db: Session, language: str, *, once: bool = False) -> dict[str, Any]
         .correlate(SearchDocument)
         .exists()
     )
-    rows = {
+    return {
         "popular": in_stock.order_by(
             SearchDocument.popularity.desc(),
             SearchDocument.seller_count.desc(),
@@ -562,6 +564,25 @@ def shelves(db: Session, language: str, *, once: bool = False) -> dict[str, Any]
             SearchDocument.product_id,
         ),
     }
+
+
+def shelves(db: Session, language: str, *, once: bool = False) -> dict[str, Any]:
+    """The home page's rows (D-123), each of products that can be ordered now:
+
+    - popular: the most sold first (completed orders); where as many were
+      sold, the one that more shops sell (PROVISIONAL P-123-2); the order of
+      a search without words, so that "See all" goes on where the row ends;
+    - newest: the product that a shop first offered last (PROVISIONAL
+      P-123-5);
+    - best prices: the lowest price first, where the shop that asks it has
+      confirmed it lately (PROVISIONAL P-123-3: a price that has sunk is not
+      called a best one, and another shop's fresh price does not refresh it).
+
+    `once`: while there are few goods, each in one row only (`_in_turn`).
+
+    One call instead of three searches: many phones share one network
+    address here, and the search limit counts per address (D-059)."""
+    rows = _rows(db)
     few = len(rows) * SHELF_SIZE
     docs = {
         name: list(db.scalars(statement.limit(few if once else SHELF_SIZE)))
@@ -571,6 +592,42 @@ def shelves(db: Session, language: str, *, once: bool = False) -> dict[str, Any]
         docs = _in_turn(docs)
     cards = {name: _cards(db, found[:SHELF_SIZE], language) for name, found in docs.items()}
     return {**cards, "on_cards": card_facts(db, [card for row in cards.values() for card in row])}
+
+
+def home(db: Session, language: str, *, others: int) -> dict[str, Any]:
+    """The home page (D-179): the rows of `shelves`, then all the others, and no product twice.
+
+    Below 36 products that can be ordered now there is one group with all of them (P-169-3), so
+    that only the last line ends in a hole. For the same reason a row stands there only when it is
+    full, twelve being whole lines of two, of four and of six; what a shorter one would have held
+    stands among the others. `others`: how many of these are asked for, more with each "Show
+    more". What nobody can order now, because it is sold out or its shop is away, stands last;
+    what no shop sells is not on the page.
+
+    One question for the whole page: the limit on searches counts for each address (D-059)."""
+    few = 3 * SHELF_SIZE
+    docs = {name: list(db.scalars(rows.limit(few))) for name, rows in _rows(db).items()}
+    one_group = len(docs["popular"]) < few
+    if one_group:
+        docs = {name: [] for name in docs}
+    else:
+        docs = {
+            name: found[:SHELF_SIZE] if len(found) >= SHELF_SIZE else []
+            for name, found in _in_turn(docs).items()
+        }
+    shown = [doc.product_id for found in docs.values() for doc in found]
+    rest = _public_documents().where(
+        SearchDocument.offer_count > 0, SearchDocument.product_id.not_in(shown)
+    )
+    total = db.scalar(rest.with_only_columns(func.count(), maintain_column_froms=True)) or 0
+    so_many = max(others, few) if one_group else others
+    docs["others"] = list(db.scalars(rest.order_by(*_without_words(db)).limit(so_many)))
+    cards = {name: _cards(db, found, language) for name, found in docs.items()}
+    return {
+        **cards,
+        "others_total": total,
+        "on_cards": card_facts(db, [card for row in cards.values() for card in row]),
+    }
 
 
 def search(

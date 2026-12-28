@@ -13,8 +13,12 @@ export function proxy(request: NextRequest) {
   // D-141: said on every page, and not in robots.txt, which would keep the chats from
   // reading the card of a link as well.
   if (!searchEnginesMayList(process.env)) response.headers.set("X-Robots-Tag", "noindex, nofollow");
+  // The switch for smaller pictures is gone (D-179), and what a browser remembered of it with it.
+  if (request.cookies.has(GONE_COOKIE)) response.cookies.delete(GONE_COOKIE);
   return response;
 }
+
+const GONE_COOKIE = "markx_lite";
 
 function answer(request: NextRequest): NextResponse {
   const { pathname } = request.nextUrl;

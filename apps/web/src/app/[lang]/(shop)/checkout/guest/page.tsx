@@ -13,7 +13,6 @@ import { formatPrice } from "@/lib/format";
 import { fill, isLocale } from "@/lib/i18n";
 import { getMessages } from "@/lib/messages";
 import { getGuestCheckoutTerms, getMe } from "@/lib/session";
-import { isLite } from "@/lib/lite-server";
 import { keepErrors } from "@/lib/page-errors";
 import { titled } from "@/lib/title";
 import { BUTTON, LINK } from "@/lib/ui";
@@ -27,7 +26,7 @@ export default async function GuestCheckoutPage({ params }: PageProps<"/[lang]/c
   const { lang } = await params;
   if (!isLocale(lang)) notFound();
   if (await getMe()) redirect(`/${lang}/checkout`);
-  const [t, lite] = await Promise.all([getMessages(lang), isLite()]);
+  const t = await getMessages(lang);
   const terms = await getGuestCheckoutTerms();
   const signIn = `/${lang}/sign-in?next=/${lang}/checkout`;
   if (!terms.enabled) {
@@ -49,7 +48,6 @@ export default async function GuestCheckoutPage({ params }: PageProps<"/[lang]/c
         t={{ guest: t.guest, checkout: t.checkout, cart: t.cart, apiErrors: { ...checkoutErrors(t), ...keepErrors(t) }, digital: digitalWords("guest", t.digital), steps: t.steps, opening: t.opening, place: t.place, keep: t.keep }}
         zones={areasToChoose(zones)}
         terms={terms}
-        lite={lite}
         intro={
           <header className="space-y-2">
             <h1 className="text-2xl font-extrabold">{t.guest.title}</h1>

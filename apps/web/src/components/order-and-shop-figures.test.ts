@@ -137,7 +137,7 @@ type PartProps = Parameters<typeof OrderPart>[0];
 
 describe("a shop's part of an order", () => {
   it("adds up: the items, the delivery and the total for this shop", () => {
-    const shown = (digital: boolean) => amounts(draw(createElement(OrderItems, { part: PART, digital, lang: "en", t, lite: true })));
+    const shown = (digital: boolean) => amounts(draw(createElement(OrderItems, { part: PART, digital, lang: "en", t })));
     expect(shown(false)).toEqual(["ETB 90", "ETB 10", "ETB 100", "ETB 20", "ETB 120"]);
     expect(shown(true)).toEqual(["ETB 90", "ETB 10", "ETB 120"]);
   });
@@ -159,7 +159,7 @@ describe("a shop's part of an order", () => {
   });
 
   it("is paid in cash at the door, or at the shop where the goods are collected", () => {
-    const paid = (delivery_method: string, payment_method = "cash") => words(draw(createElement(OrderItems, { part: { ...PART, delivery_method, payment_method } as typeof PART, digital: false, lang: "en", t, lite: true })));
+    const paid = (delivery_method: string, payment_method = "cash") => words(draw(createElement(OrderItems, { part: { ...PART, delivery_method, payment_method } as typeof PART, digital: false, lang: "en", t })));
     expect(paid("seller_rider")).toContain("Payment: Cash at the door");
     expect(paid("shop_collection")).toContain("Payment: Cash at the shop");
     expect(paid("shop_collection", "telebirr")).toContain("Payment: telebirr");

@@ -1,0 +1,30 @@
+"use client";
+
+import Link, { useLinkStatus } from "next/link";
+import { useEffect, useRef } from "react";
+
+import { BUTTON_QUIET } from "@/lib/ui";
+
+function Words({ show, loading }: { show: string; loading: string }) {
+  const { pending } = useLinkStatus();
+  return <span aria-live="polite" className={pending ? "opacity-60" : undefined}>{pending ? loading : show}</span>;
+}
+
+/** "Show more" under the products of the home page (D-179): the same page with more of
+ * them, in its place. It is a plain link, so it works before any script has loaded; the
+ * phone's Back leaves the page, and coming back from a product finds as many as before.
+ * Whoever goes on with the keyboard goes on at the first of the new ones. `list`: the id
+ * of the list, `shown`: how many stand in it now. */
+export function ShowMore({ href, list, shown, t }: { href: string; list: string; shown: number; t: { showMore: string; showingMore: string } }) {
+  const before = useRef<number | null>(null);
+  useEffect(() => {
+    if (before.current === null || shown <= before.current) return;
+    document.querySelector<HTMLElement>(`#${list} > li:nth-child(${before.current + 1}) a`)?.focus({ preventScroll: true });
+    before.current = null;
+  }, [list, shown]);
+  return (
+    <Link href={href} prefetch={false} replace scroll={false} onNavigate={() => { before.current = shown; }} className={`${BUTTON_QUIET} w-full`}>
+      <Words show={t.showMore} loading={t.showingMore} />
+    </Link>
+  );
+}
