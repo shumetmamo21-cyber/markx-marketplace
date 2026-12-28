@@ -98,6 +98,19 @@ the checks actually printed.
 
 ---
 
+# Part A.00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000 — The browser journeys in parts at the same time (28 December 2026, D-178)
+
+Branch `claude/brave-edison-s0jrzz`, from `main` at `de44be2`, beside the session of D-176 and D-177. **Nothing deployed.** Details:
+`docs/DECISIONS.md`, D-178.
+
+**For the founder, in plain words:** every later task waits about half as long for its last check. What needs you: the values P-178-1 to P-178-3.
+
+**For the next engineer:** a new journey is one step in the job "journeys" of `.github/workflows/journeys.yml`, with `if: matrix.part == N`; the
+three sentences at the top of that file say how to choose N. The result to look at is "Browser journeys and page weight (every one ran, every
+part passed)"; its log has the seconds of every journey and says which part has room. **A journey can pass and look at less** when what filled its
+page runs in another part: "Every page in both languages" says how many pages it saw, and fewer than before means that something is missing in
+front of it. Keep part 4 short: what need not be there belongs into another part.
+
 # Part A.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000 — A shop pays its bill (28 December 2026, D-175)
 
 Part 1 of the founder's request for the night of 27 December 2026. Branch `claude/friendly-cannon-15b0wk`, from `main` at `30d92fa`. **Nothing
