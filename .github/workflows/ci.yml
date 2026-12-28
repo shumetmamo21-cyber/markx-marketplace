@@ -609,7 +609,9 @@ jobs:
     needs: changes
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    # The same month takes 15 to 25 minutes, by the machine that GitHub gives. With 25 allowed it was
+    # stopped twice when it had played everything (D-179).
+    timeout-minutes: 40
     services:
       postgres: *play-postgres
     defaults:
