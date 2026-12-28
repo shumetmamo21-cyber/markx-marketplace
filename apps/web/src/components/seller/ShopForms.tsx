@@ -10,8 +10,9 @@ import type { MyPlace } from "@/lib/my-place";
 import { rulesChanged } from "@/lib/rules-changed";
 import { APPLICATION_FIELDS, LEGAL_FIELDS } from "@/lib/typed-kept";
 import { AREA, BUTTON_QUIET, FIELD, LINK } from "@/lib/ui";
+import type { FinderWords } from "@/lib/place-words";
 
-import { PlaceField } from "../PlaceFinder";
+import { PlaceField } from "../PlaceField";
 import { Field, optional, SellerForm, type T, text } from "./SellerForm";
 import { useTypedWithTown } from "./useTyped";
 
@@ -24,7 +25,7 @@ type Schemas = components["schemas"];
 
 /** `rules`: the terms for shops that hold today (D-153), read and accepted here; none until
  * the founder has published them. */
-export function ApplicationForm({ lang, who, individualEnabled, t, kinds, rules }: { lang: Locale; /** The account, whose words the phone keeps. */ who: string; individualEnabled: boolean; t: T & Pick<Messages, "town">; kinds: Messages["labels"]["sellerKind"]; rules: { version: number; read: string; accept: string } | null }) {
+export function ApplicationForm({ lang, who, individualEnabled, t, kinds, rules }: { lang: Locale; /** The account, whose words the phone keeps. */ who: string; individualEnabled: boolean; t: T & { town: FinderWords }; kinds: Messages["labels"]["sellerKind"]; rules: { version: number; read: string; accept: string } | null }) {
   const router = useRouter();
   const s = t.seller;
   const { typed, town, setTown, field } = useTypedWithTown(`new:${who}`, APPLICATION_FIELDS, null);
@@ -91,7 +92,7 @@ export function ApplicationForm({ lang, who, individualEnabled, t, kinds, rules 
 
 // -- the legal details ----------------------------------------------------------------
 
-export function LegalForm({ lang, sellerId, legal, t }: { lang: Locale; sellerId: string; legal: Schemas["LegalOut"]; t: T & Pick<Messages, "town"> }) {
+export function LegalForm({ lang, sellerId, legal, t }: { lang: Locale; sellerId: string; legal: Schemas["LegalOut"]; t: T & { town: FinderWords } }) {
   const s = t.seller;
   const stands: MyPlace = { zone: legal.town.town_code, area: legal.town.town_code, en: legal.town.town_name_en, am: legal.town.town_name_am, ...(legal.place_name ? { typed: true } : {}) };
   const { typed, town, setTown, field } = useTypedWithTown(`${sellerId}:legal`, LEGAL_FIELDS, stands);

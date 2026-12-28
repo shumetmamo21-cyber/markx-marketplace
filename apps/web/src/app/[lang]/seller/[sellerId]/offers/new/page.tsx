@@ -18,6 +18,7 @@ import { shopTitled } from "@/lib/title";
 import { BUTTON, BUTTON_QUIET, CARD, FIELD, LINK } from "@/lib/ui";
 import { langOf } from "@/lib/words-lang";
 import { firstSigns } from "@/lib/words-lang";
+import { goesWords } from "@/lib/place-words";
 
 export const generateMetadata = ({ params }: PageProps<"/[lang]/seller/[sellerId]/offers/new">) => shopTitled(params, (t) => t.seller.addOfferTitle);
 
@@ -70,7 +71,7 @@ export default async function NewOfferPage({ params, searchParams }: PageProps<"
             product={product.name}
             said={found(await api.GET("/api/v1/seller/{seller_id}/delivery", { params: { path: { seller_id: sellerId } } }))}
             defaultLowStock={DEFAULT_LOW_STOCK}
-            t={{ seller: t.seller, apiErrors: t.apiErrors, sending: t.sending }}
+            t={{ seller: t.seller, apiErrors: t.apiErrors, sending: goesWords(t.sending) }}
             conditions={t.condition}
           />
           <p><PageLink href={base} className={LINK}>{s.addOfferAnother}</PageLink></p>

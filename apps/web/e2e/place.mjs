@@ -5,6 +5,8 @@
  * its whole name typed, in either language, the place stands first. */
 export async function choosePlace(scope, name) {
   const chosen = scope.locator('[data-place-chosen]').first();
+  // The form may come only when it is opened.
+  await scope.locator('[data-place-chosen], [data-place-finder]').first().waitFor();
   if (await chosen.count()) await chosen.getByRole('button').click();
   const finder = scope.locator('[data-place-finder]').first();
   await finder.locator('input[type=search]').fill(name);

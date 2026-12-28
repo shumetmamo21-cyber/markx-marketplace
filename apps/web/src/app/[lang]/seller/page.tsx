@@ -14,6 +14,7 @@ import { openShop } from "@/lib/shops";
 import { titled } from "@/lib/title";
 import { CARD, LINK } from "@/lib/ui";
 import { firstSigns } from "@/lib/words-lang";
+import { finderWords } from "@/lib/place-words";
 
 import { sellerLanding, sellerMenu } from "./[sellerId]/menu";
 
@@ -63,7 +64,7 @@ export default async function SellerEntry({ params, searchParams }: PageProps<"/
             <p className="text-slate">{s.applyLead}</p>
             <PageLink href={`/${lang}/selling`} className={LINK}>{t.guide.title}</PageLink>
             <div className={`${CARD} p-4`}>
-              <ApplicationForm lang={lang} who={me.id} individualEnabled={eligibility.individual_enabled} t={{ seller: t.seller, apiErrors: t.apiErrors, applying: t.applying, town: t.town }} kinds={t.labels.sellerKind} rules={terms ? { version: terms.version, read: t.rules.applyRead, accept: t.rules.applyAccept } : null} />
+              <ApplicationForm lang={lang} who={me.id} individualEnabled={eligibility.individual_enabled} t={{ seller: t.seller, apiErrors: t.apiErrors, applying: t.applying, town: finderWords(t.town) }} kinds={t.labels.sellerKind} rules={terms ? { version: terms.version, read: t.rules.applyRead, accept: t.rules.applyAccept } : null} />
             </div>
           </>
         ) : (

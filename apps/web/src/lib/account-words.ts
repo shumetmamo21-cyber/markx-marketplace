@@ -1,4 +1,5 @@
 import type { ErrorTexts, Messages } from "./i18n";
+import type { FinderWords } from "./place-words";
 
 // What the forms of the account send along of MarkX's words: only their own.
 // The plain account page has every one of these forms, and the words of every
@@ -98,7 +99,7 @@ export function accountWords(account: Messages["account"]): AccountFormTexts["ac
 }
 
 const ADDRESS = ["recipient", "phone", "phone2", "phone2Hint", "area", "landmark", "notes", "saveAddress", "addressSaved", "useSaved", "signIn"] as const satisfies readonly (keyof Messages["checkout"])[];
-export type AddressTexts = ErrorTexts & Pick<Messages, "place" | "town"> & { checkout: Pick<Messages["checkout"], (typeof ADDRESS)[number]> };
+export type AddressTexts = ErrorTexts & Pick<Messages, "place"> & { town: FinderWords; checkout: Pick<Messages["checkout"], (typeof ADDRESS)[number]> };
 
 /** The words of the form for a new address. */
 export function addressWords(c: Messages["checkout"]): AddressTexts["checkout"] {

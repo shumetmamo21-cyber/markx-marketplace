@@ -12,6 +12,7 @@ import { DELIVERY_ERRORS, withErrors } from "@/lib/page-errors";
 import { shopRefuses } from "@/lib/session";
 import { shopTitled } from "@/lib/title";
 import { HEADING } from "@/lib/ui";
+import { finderWords } from "@/lib/place-words";
 
 export const generateMetadata = ({ params }: PageProps<"/[lang]/seller/[sellerId]/delivery">) => shopTitled(params, (t) => t.sending.title);
 
@@ -36,7 +37,7 @@ export default async function SellerDeliveryPage({ params }: PageProps<"/[lang]/
         <h2 id="now" className={HEADING}>{w.now}</h2>
         <ShopDelivery said={said} lang={lang} t={t} />
       </Note>
-      <DeliveryForm key={JSON.stringify(said)} sellerId={sellerId} said={said} lang={lang} t={{ sending: w, town: t.town, apiErrors: t.apiErrors }} />
+      <DeliveryForm key={JSON.stringify(said)} sellerId={sellerId} said={said} lang={lang} t={{ sending: w, town: finderWords(t.town), apiErrors: t.apiErrors }} />
     </div>
   );
 }

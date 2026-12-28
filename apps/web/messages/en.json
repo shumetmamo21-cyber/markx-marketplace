@@ -4279,7 +4279,8 @@
     "use": "Choose this place",
     "forget": "Look around without a place",
     "chosen": "Goods go to {place}.",
-    "pick": "Choose a place from the list."
+    "pick": "Choose a place from the list.",
+    "sources": "Names of places: GeoNames (CC BY 4.0), Wikidata and MarkX."
   },
   "sends": {
     "title": "Where it sends",

@@ -1,13 +1,14 @@
 import type { components } from "@/lib/api/schema";
-import { fill, type Locale, type Messages } from "@/lib/i18n";
+import { fill, type Locale } from "@/lib/i18n";
 import { placeName } from "@/lib/my-place";
+import type { GoesWords } from "@/lib/place-words";
 
 import { PageLink } from "../PageLink";
 
 type Said = components["schemas"]["ShopDeliveryOut"];
 /** What the shop sends of a product, and how it can be had otherwise. */
 export type Goes = { delivers_by_seller_rider: boolean; delivers_by_partner_courier: boolean; offers_shop_collection: boolean; own_town_only: boolean };
-export type OfferDeliveryWords = Pick<Messages, "sending">;
+export type OfferDeliveryWords = { sending: GoesWords };
 
 const CHECK = "flex min-h-12 items-center gap-3";
 

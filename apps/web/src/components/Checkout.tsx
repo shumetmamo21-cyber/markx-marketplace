@@ -16,13 +16,15 @@ import { type MyPlace, placeOf, rememberPlace } from "@/lib/my-place";
 import { tellNextPage } from "@/lib/next-page";
 import { type Method, useOrdering } from "@/lib/ordering";
 import { CHOICE, LINK } from "@/lib/ui";
+import type { FinderWords } from "@/lib/place-words";
 
-import { CartFirst, CheckoutFrame, CheckoutItems, CheckoutLoading, CheckoutProblem, CheckoutStep, DeliveryChoices, Emptied, GoOn, isMade, NextNeeded, PaymentChoices, ReviewStep, SignInAgain, SoFar } from "./CheckoutParts";
+import { CartFirst, CheckoutFrame, CheckoutItems, CheckoutLoading, CheckoutProblem, CheckoutStep, DeliveryChoices, Emptied, GoOn, isMade, NextNeeded, PaymentChoices, ReviewLate, SignInAgain, SoFar } from "./CheckoutParts";
 import { DoneLine } from "./DoneLine";
 import { Icon } from "./Icon";
 import { NewAddress } from "./NewAddress";
 import { PageLink } from "./PageLink";
 import { ProblemNotice } from "./Resilience";
+import { bringAlong } from "./useLater";
 
 type Schemas = components["schemas"];
 type Address = Schemas["AddressOut"];
@@ -38,7 +40,7 @@ const PAYMENTS: Payment[] = ["cash", "telebirr", "bank_transfer", "ethqr"];
 // nothing is in the cart. `mine`: where the buyer said that goods should go
 // (D-180): an address there stands chosen, and without one the form for it is
 // open, so that nothing is priced for another town than the pages said.
-export function Checkout({ lang, t, addresses: initial, mine, empty }: { lang: Locale; t: ErrorTexts & Pick<Messages, "checkout" | "cart" | "steps" | "opening" | "place" | "time" | "town"> & { digital: DigitalWords<"buyer"> }; addresses: Address[]; mine: MyPlace | null; empty: ReactNode }) {
+export function Checkout({ lang, t, addresses: initial, mine, empty }: { lang: Locale; t: ErrorTexts & Pick<Messages, "checkout" | "cart" | "steps" | "opening" | "place" | "time"> & { town: FinderWords; digital: DigitalWords<"buyer"> }; addresses: Address[]; mine: MyPlace | null; empty: ReactNode }) {
   const c = t.checkout;
   const d = t.digital;
   const router = useRouter();
@@ -87,6 +89,7 @@ export function Checkout({ lang, t, addresses: initial, mine, empty }: { lang: L
     // saved first, or the browser says what is missing.
     if (form.current && isTyped(form.current)) return form.current.requestSubmit();
     setAdding(null);
+    bringAlong();
     look();
   };
 
@@ -108,7 +111,7 @@ export function Checkout({ lang, t, addresses: initial, mine, empty }: { lang: L
   // again" does what that button does.
   const notice = problem ? <CheckoutProblem problem={problem} stuck={stuck} retry={review ? place : look} busy={busy} lang={lang} t={t} /> : null;
   const side = !cart ? null : review ? (
-    <ReviewStep
+    <ReviewLate
       id="step4"
       title={c.step4}
       review={review}
@@ -121,7 +124,7 @@ export function Checkout({ lang, t, addresses: initial, mine, empty }: { lang: L
       t={t}
     >
       {notice}
-    </ReviewStep>
+    </ReviewLate>
   ) : (
     <SoFar groups={cart.groups} chosen={ready ? methods : {}} digital={digital} lang={lang} t={t} notice={ready || stuck ? notice : null}>
       {stuck ? (

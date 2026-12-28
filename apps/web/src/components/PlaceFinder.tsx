@@ -3,15 +3,13 @@
 import { type KeyboardEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
 
 import { browserApi } from "@/lib/api/browser";
-import { fill, type Locale, type Messages } from "@/lib/i18n";
-import { PIN } from "@/lib/icons";
+import { fill, type Locale } from "@/lib/i18n";
 import { type MyPlace, placeName, writePlace } from "@/lib/my-place";
+import type { FinderWords } from "@/lib/place-words";
 import { asMine, findPlaces, liesIn, type Place, type Places } from "@/lib/places";
 import { BUTTON_QUIET, CARD, FIELD, LINK } from "@/lib/ui";
 
-import { Icon } from "./Icon";
-
-export type TownWords = Messages["town"];
+export type TownWords = FinderWords;
 type Words = { town: TownWords };
 
 /** A row of the list: the name, and where it lies. */
@@ -31,7 +29,7 @@ const ROW = "flex min-h-12 w-full flex-wrap items-center gap-x-2 px-3 py-2 text-
  * a button that sends the reader back to `next` with the place remembered, also without a script.
  * `first`: what the server found already. `towns`: the towns in which a shop can stand, and to which
  * it can send, in place of the places of a buyer; `listed`: only those of the list. */
-export function PlaceFinder({ lang, t, pick, next = "", first, typed: begun = "", other: begunOther = false, label, towns = false, listed = false, optional = false }: {
+export function PlaceFinder({ lang, t, pick, next = "", first, typed: begun = "", other: begunOther = false, label, towns = false, listed = false, optional = false, going = false }: {
   lang: Locale;
   t: Words;
   pick?: (place: MyPlace) => void;
@@ -44,6 +42,8 @@ export function PlaceFinder({ lang, t, pick, next = "", first, typed: begun = ""
   listed?: boolean;
   /** The form around it can be sent without it. */
   optional?: boolean;
+  /** Somebody was typing already when it came. */
+  going?: boolean;
 }) {
   const w = t.town;
   const id = useId();
@@ -62,6 +62,9 @@ export function PlaceFinder({ lang, t, pick, next = "", first, typed: begun = ""
     setList(data ?? null);
     setState(data ? "" : "failed");
   };
+  useEffect(() => {
+    if (going) field.current?.focus();
+  }, [going]);
   // On its own page the list is what the page is for.
   const opened = useRef(false);
   useEffect(() => {
@@ -190,18 +193,4 @@ function Asking({ page, lang, next, words, children }: { page: boolean; lang: Lo
 function Frame({ form, action, children }: { form: boolean; action: string; children: ReactNode }) {
   const look = `${CARD} space-y-3 p-3`;
   return form ? <form method="post" action={action} className={look}>{children}</form> : <div className={look}>{children}</div>;
-}
-
-/** The place as a field of a form: what was chosen, with the way to another one, or the finder. */
-export function PlaceField({ lang, t, value, onChange, label, towns }: { lang: Locale; t: Words; value: MyPlace | null; onChange: (place: MyPlace | null) => void; label?: string; towns?: boolean }) {
-  if (!value) return <PlaceFinder lang={lang} t={t} label={label} pick={onChange} towns={towns} />;
-  return (
-    <div className="space-y-1" data-place-chosen={value.zone}>
-      <span className="block text-sm font-semibold">{label ?? t.town.field}</span>
-      <p className="flex flex-wrap items-center justify-between gap-x-3">
-        <span className="inline-flex min-w-0 items-center gap-1 font-semibold wrap-anywhere"><Icon d={PIN} className="h-5 w-5 shrink-0 text-highland" />{placeName(value, lang)}</span>
-        <button type="button" onClick={() => onChange(null)} className={LINK}>{t.town.change}</button>
-      </p>
-    </div>
-  );
 }

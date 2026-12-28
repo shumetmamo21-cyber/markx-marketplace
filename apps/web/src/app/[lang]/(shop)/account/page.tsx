@@ -2,12 +2,12 @@ import { notFound, redirect } from "next/navigation";
 import type { ReactNode } from "react";
 
 import { CancelRecovery, DataRequestForm, GatePhoto, MarkNotificationsRead, MessageLanguageForm, NameForm, RemoveAddress, SignOutEverywhere, TakePlaceAway } from "@/components/AccountForms";
+import { AddressFold } from "@/components/AddressFold";
 import { AddEmailForm, ChangePasswordForm, CorrectEmailForm, SendConfirmation } from "@/components/EmailSettings";
 import { FoldTitle } from "@/components/Fold";
 import { Icon } from "@/components/Icon";
 import { JustDone } from "@/components/JustDone";
 import { LanguageChoice } from "@/components/LanguageChoice";
-import { NewAddress } from "@/components/NewAddress";
 import { Note } from "@/components/Note";
 import { Notices } from "@/components/Notices";
 import { NotLoaded } from "@/components/NotLoaded";
@@ -33,6 +33,7 @@ import { telegramOffWords } from "@/lib/telegram-off-words";
 import { titled } from "@/lib/title";
 import { BADGE, BUTTON, CARD, HEADING, LINK } from "@/lib/ui";
 import { placeOf } from "@/lib/place";
+import { finderWords } from "@/lib/place-words";
 
 export async function generateMetadata({ params, searchParams }: PageProps<"/[lang]/account">) {
   const view = accountView((await searchParams).show);
@@ -223,10 +224,7 @@ export default async function AccountPage({ params, searchParams }: PageProps<"/
                 </li>
               ))}
             </ul>
-            <details className={`${CARD} px-4 pb-4 pt-2`} open={view !== "all" && saved === 0}>
-              <FoldTitle>{a.addressAdd}</FoldTitle>
-              <NewAddress lang={lang} next={accountHref(lang, "addresses")} mine={mine} t={{ checkout: addressWords(t.checkout), place: t.place, town: t.town, apiErrors }} />
-            </details>
+            <AddressFold title={a.addressAdd} open={view !== "all" && saved === 0} lang={lang} next={accountHref(lang, "addresses")} mine={mine} t={{ checkout: addressWords(t.checkout), place: t.place, town: finderWords(t.town), apiErrors }} />
           </Notices>
         </section>
       ) : null}

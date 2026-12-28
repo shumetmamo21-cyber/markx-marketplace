@@ -1,5 +1,5 @@
 import type { components } from "./api/schema";
-import { formatPrice } from "./format";
+import { formatPrice } from "./price";
 import { fill, type Locale, type Messages } from "./i18n";
 
 type Item = components["schemas"]["CartItemOut"];

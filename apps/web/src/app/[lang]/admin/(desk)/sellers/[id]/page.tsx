@@ -20,6 +20,7 @@ import { staffRules } from "@/lib/rules";
 import { PAPERS } from "@/lib/shops";
 import { staffTitled } from "@/lib/title";
 import { CARD, HEADING, LINK } from "@/lib/ui";
+import { finderWords } from "@/lib/place-words";
 
 export const generateMetadata = ({ params }: PageProps<"/[lang]/admin/sellers/[id]">) => staffTitled(params, (t) => t.admin.navSellers);
 
@@ -126,7 +127,7 @@ export default async function SellerReviewPage({ params }: PageProps<"/[lang]/ad
         {seller.status === "closed" ? null : (
           <details>
             <summary className="min-h-12 cursor-pointer py-3 font-semibold text-highland underline">{t.places.shopTown}</summary>
-            <ShopTownForm sellerId={seller.id} lang={lang} t={{ ...text, places: t.places, town: t.town }} />
+            <ShopTownForm sellerId={seller.id} lang={lang} t={{ ...text, places: t.places, town: finderWords(t.town) }} />
           </details>
         )}
       </section>

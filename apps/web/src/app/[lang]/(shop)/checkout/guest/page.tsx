@@ -15,6 +15,7 @@ import { getGuestCheckoutTerms, getMe } from "@/lib/session";
 import { keepErrors } from "@/lib/page-errors";
 import { titled } from "@/lib/title";
 import { BUTTON, LINK } from "@/lib/ui";
+import { finderWords } from "@/lib/place-words";
 
 export const generateMetadata = ({ params }: PageProps<"/[lang]/checkout/guest">) => titled(params, (t) => t.guest.title);
 
@@ -42,7 +43,7 @@ export default async function GuestCheckoutPage({ params }: PageProps<"/[lang]/c
       <NeedsScript words={t.cart.needsScript} />
       <GuestCheckout
         lang={lang}
-        t={{ guest: t.guest, checkout: t.checkout, cart: t.cart, apiErrors: { ...checkoutErrors(t), ...keepErrors(t) }, digital: digitalWords("guest", t.digital), steps: t.steps, opening: t.opening, place: t.place, keep: t.keep, time: t.time, town: t.town }}
+        t={{ guest: t.guest, checkout: t.checkout, cart: t.cart, apiErrors: { ...checkoutErrors(t), ...keepErrors(t) }, digital: digitalWords("guest", t.digital), steps: t.steps, opening: t.opening, place: t.place, keep: t.keep, time: t.time, town: finderWords(t.town) }}
         mine={mine}
         terms={terms}
         intro={

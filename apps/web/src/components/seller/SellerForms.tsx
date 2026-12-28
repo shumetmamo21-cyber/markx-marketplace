@@ -9,6 +9,7 @@ import type { Locale, Messages } from "@/lib/i18n";
 import { tellNextPage } from "@/lib/next-page";
 import { PAPER, shrinkPhoto } from "@/lib/shrink-photo";
 import { AREA, FIELD, FILE } from "@/lib/ui";
+import type { GoesWords } from "@/lib/place-words";
 
 import { OfferDelivery } from "./OfferDelivery";
 import { Field, optional, SellerForm, type T, text } from "./SellerForm";
@@ -126,7 +127,7 @@ export function AddOfferForm({ lang, sellerId, said, product, variants, defaultL
   defaultLowStock: number | undefined;
   /** Where the shop sends (D-180). */
   said: Schemas["ShopDeliveryOut"];
-  t: T & Pick<Messages, "sending">;
+  t: T & { sending: GoesWords };
   conditions: Messages["condition"];
 }) {
   const router = useRouter();

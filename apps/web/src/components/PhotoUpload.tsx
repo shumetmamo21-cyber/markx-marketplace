@@ -7,12 +7,12 @@ import { errorCode, sendForm } from "@/lib/api/browser";
 import { apiErrorText, type ErrorTexts } from "@/lib/i18n";
 import { DECIDED } from "@/lib/problems";
 import { sendOnce, whichFile } from "@/lib/send-once";
-import { withShrunkPhoto } from "@/lib/shrink-photo";
 import { BUTTON, BUTTON_QUIET, FILE } from "@/lib/ui";
 
 import { DoneLine } from "./DoneLine";
 import { useSay } from "./Notices";
 import { ProblemNotice } from "./Resilience";
+import { bringLater } from "./useLater";
 
 type Props = {
   /** The API route that takes the photo as the multipart field `file`. */
@@ -53,7 +53,7 @@ export function PhotoUpload({ path, label, send, sent, decided, t }: Props) {
           const upload = new FormData(form);
           // By the file as it was chosen: made smaller, it is a new one each time.
           if (decided) upload.set("idempotency_key", once.keyFor(whichFile(upload.get("file"))));
-          const { ok, body } = await sendForm(path, await withShrunkPhoto(upload));
+          const { ok, body } = await sendForm(path, await bringLater().then((it) => it.withShrunkPhoto(upload), () => upload));
           const code = ok ? "" : errorCode(body);
           if (decided && code === DECIDED && say) {
             say(decided, true);

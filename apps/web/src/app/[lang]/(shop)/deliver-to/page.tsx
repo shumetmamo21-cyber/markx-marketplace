@@ -10,6 +10,7 @@ import { placeName } from "@/lib/my-place";
 import { safeNext } from "@/lib/safe-next";
 import { titled } from "@/lib/title";
 import { LINK } from "@/lib/ui";
+import { finderWords } from "@/lib/place-words";
 
 export const generateMetadata = ({ params }: PageProps<"/[lang]/deliver-to">) => titled(params, (t) => t.town.ask);
 
@@ -35,9 +36,11 @@ export default async function DeliverToPage({ params, searchParams }: PageProps<
           <button type="submit" name="forget" value="1" className={LINK}>{w.forget}</button>
         </form>
       ) : null}
-      <PlaceFinder key={`${typed} ${other}`} lang={lang} t={{ town: w }} next={next} first={first} typed={typed} other={other} />
+      <PlaceFinder key={`${typed} ${other}`} lang={lang} t={{ town: finderWords(w) }} next={next} first={first} typed={typed} other={other} />
       {/* With a script the way there stands under what was typed. */}
       {other ? null : <noscript><a href={`/${lang}/deliver-to?other=1&next=${encodeURIComponent(next)}`} className={LINK}>{w.notThere}</a></noscript>}
+      {/* The licence of GeoNames asks for this line (D-180). */}
+      <p className="text-xs text-slate">{w.sources}</p>
     </div>
   );
 }

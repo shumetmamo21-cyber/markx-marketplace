@@ -7,8 +7,9 @@ import type { components } from "@/lib/api/schema";
 import { fill, type Locale, type Messages } from "@/lib/i18n";
 import { type MyPlace, placeName } from "@/lib/my-place";
 import { findPlaces } from "@/lib/places";
+import type { FinderWords } from "@/lib/place-words";
 
-import { PlaceField } from "../PlaceFinder";
+import { PlaceField } from "../PlaceField";
 import { field, StaffForm } from "./StaffForm";
 
 type Schemas = components["schemas"];
@@ -101,7 +102,7 @@ export function RegionForm({ region, t }: { region: Region; t: T }) {
 }
 
 /** The town in which a shop stands, when it moved or was written down wrongly. */
-export function ShopTownForm({ sellerId, lang, t }: { sellerId: string; lang: Locale; t: T & Pick<Messages, "town"> }) {
+export function ShopTownForm({ sellerId, lang, t }: { sellerId: string; lang: Locale; t: T & { town: FinderWords } }) {
   const [town, setTown] = useState<MyPlace | null>(null);
   return (
     <StaffForm t={t} label={t.places.putThere} onSubmit={() => browserApi.PUT("/api/v1/admin/sellers/{seller_id}/town", { params: { path: { seller_id: sellerId } }, body: { town: town?.zone ?? "", place_name: town?.typed ? town.en : null } })}>

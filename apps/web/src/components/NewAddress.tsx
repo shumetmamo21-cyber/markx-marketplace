@@ -14,8 +14,8 @@ import { BUTTON, BUTTON_QUIET, FIELD } from "@/lib/ui";
 
 import { useSay } from "./Notices";
 import { PageLink } from "./PageLink";
-import { PlaceField } from "./PlaceFinder";
-import { backToThePlace, PlaceNow } from "./PlaceNow";
+import { PlaceField } from "./PlaceField";
+import { backToThePlace, PlaceLate } from "./PlaceLate";
 import { ProblemNotice } from "./Resilience";
 
 type Address = components["schemas"]["AddressOut"];
@@ -116,7 +116,7 @@ export function NewAddress({ lang, t, mine, form, next, onSaved, onClose }: { la
         <span className="block text-sm font-semibold">{c.landmark}</span>
         <input name="landmark" required minLength={3} className={FIELD} />
       </label>
-      <PlaceNow key={round} words={t.place} off={busy} place={place} onPlace={setPlace} onAsking={setAsking} />
+      <PlaceLate key={round} words={t.place} off={busy} place={place} onPlace={setPlace} onAsking={setAsking} />
       <label className="space-y-1">
         <span className="block text-sm font-semibold">{c.notes}</span>
         <input name="notes" className={FIELD} />

@@ -1,8 +1,8 @@
 "use client";
 
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ComponentProps, type ReactNode, useEffect, useRef, useState } from "react";
 
-import { browserApi, errorCode, isConnectionProblem } from "@/lib/api/browser";
+import { browserApi, errorCode, isConnectionProblem, NETWORK_FAILED } from "@/lib/api/browser";
 import type { components } from "@/lib/api/schema";
 import { recountCart } from "@/lib/cart-count";
 import { cartChanged, type DigitalWords, NOT_SERVED, refusalWords } from "@/lib/checkout-steps";
@@ -15,18 +15,20 @@ import { paymentLabels } from "@/lib/labels";
 import { type Method, useOrdering } from "@/lib/ordering";
 import { type MyPlace, placeName, rememberPlace } from "@/lib/my-place";
 import { looksLikeMobile, refusedNumber } from "@/lib/phone";
+import type { FinderWords } from "@/lib/place-words";
 import { formatPrice } from "@/lib/price";
 import { BUTTON, BUTTON_QUIET, FIELD, HEADING } from "@/lib/ui";
 
-import { CartFirst, CheckoutFrame, CheckoutItems, CheckoutLoading, CheckoutProblem, CheckoutStep, DeliveryChoices, Emptied, GoOn, isMade, NextHeading, NextNeeded, PaymentChoices, ReviewStep, SoFar } from "./CheckoutParts";
+import { CartFirst, CheckoutFrame, CheckoutItems, CheckoutLoading, CheckoutProblem, CheckoutStep, DeliveryChoices, Emptied, GoOn, isMade, NextHeading, NextNeeded, PaymentChoices, ReviewLate, SoFar } from "./CheckoutParts";
 import { DoneLine } from "./DoneLine";
 import { Icon } from "./Icon";
 import { Note } from "./Note";
 import { PageLink } from "./PageLink";
-import { PlaceField } from "./PlaceFinder";
-import { backToThePlace, PlaceNow } from "./PlaceNow";
+import { PlaceField } from "./PlaceField";
+import { backToThePlace, PlaceLate } from "./PlaceLate";
 import { ProblemNotice } from "./Resilience";
-import { GUEST_CHECKOUT_ACTION, TurnstileWidget } from "./TurnstileWidget";
+import type { TurnstileWidget } from "./TurnstileWidget";
+import { bringAlong, useLater } from "./useLater";
 
 type Schemas = components["schemas"];
 type Terms = Schemas["GuestCheckoutTermsOut"];
@@ -114,6 +116,13 @@ function PlacedOrder({ placed, empty, lang, t }: { placed: Placed; empty: ReactN
   );
 }
 
+/** "Are you a person?" stands only at the review, and comes then. */
+function BotCheck(props: Omit<ComponentProps<typeof TurnstileWidget>, "action">) {
+  const { later, failed, bring } = useLater(true);
+  if (later) return <later.TurnstileWidget {...props} action={later.GUEST_CHECKOUT_ACTION} />;
+  return failed ? <ProblemNotice code={NETWORK_FAILED} retry={() => void bring()} /> : null;
+}
+
 /** Nothing is in the cart. That is also so after an order was placed in this
  * tab: the page was loaded again, or the answer was lost with the connection.
  * MarkX is asked for its link (D-128); without one it is `children`. */
@@ -165,7 +174,7 @@ function PlacedBefore({ lang, empty, t, children }: { lang: Locale; empty: React
 // goods should go (D-180).
 export function GuestCheckout({ lang, t, mine, terms, intro, empty, siteKey }: {
   lang: Locale;
-  t: ErrorTexts & Pick<Messages, "guest" | "checkout" | "cart" | "steps" | "opening" | "place" | "keep" | "time" | "town"> & { digital: DigitalWords<"guest"> };
+  t: ErrorTexts & Pick<Messages, "guest" | "checkout" | "cart" | "steps" | "opening" | "place" | "keep" | "time"> & { town: FinderWords; digital: DigitalWords<"guest"> };
   mine: MyPlace | null;
   terms: Terms;
   intro: ReactNode;
@@ -245,7 +254,11 @@ export function GuestCheckout({ lang, t, mine, terms, intro, empty, siteKey }: {
     change();
   };
   // While the phone looks for the place nothing goes on without it, and nothing is taken back later.
-  const lookOnce = () => (asking ? backToThePlace(document) : look());
+  const lookOnce = () => {
+    if (asking) return backToThePlace(document);
+    bringAlong();
+    look();
+  };
   const order = () => (siteKey && !token.current ? setProblem({ code: "bot_check", text: g.botCheck }) : send());
 
   if (placed) return <PlacedOrder placed={placed} empty={empty} lang={lang} t={t} />;
@@ -289,7 +302,7 @@ export function GuestCheckout({ lang, t, mine, terms, intro, empty, siteKey }: {
   // again" does what that button does.
   const notice = problem ? <CheckoutProblem problem={problem} stuck={stuck} retry={review ? order : lookOnce} busy={busy} lang={lang} t={t} /> : null;
   const side = !cart ? null : review ? (
-    <ReviewStep
+    <ReviewLate
       id="guest-step4"
       title={g.step4}
       review={review}
@@ -302,10 +315,9 @@ export function GuestCheckout({ lang, t, mine, terms, intro, empty, siteKey }: {
       t={t}
     >
       {siteKey ? (
-        <TurnstileWidget
+        <BotCheck
           siteKey={siteKey}
           resetKey={botReset}
-          action={GUEST_CHECKOUT_ACTION}
           onToken={(value) => {
             token.current = value;
             // What was asked for is there.
@@ -314,7 +326,7 @@ export function GuestCheckout({ lang, t, mine, terms, intro, empty, siteKey }: {
         />
       ) : null}
       {notice}
-    </ReviewStep>
+    </ReviewLate>
   ) : (
     <SoFar groups={cart.groups} chosen={ready ? methods : {}} digital={false} lang={lang} t={t} notice={ready || stuck ? notice : null}>
       {stuck ? (
@@ -351,7 +363,7 @@ export function GuestCheckout({ lang, t, mine, terms, intro, empty, siteKey }: {
             <span className="block text-sm font-semibold">{c.landmark}</span>
             <input name="landmark" required minLength={3} value={form.landmark} onChange={edit("landmark")} className={FIELD} />
           </label>
-          <PlaceNow
+          <PlaceLate
             key={round}
             words={t.place}
             place={form.place ?? null}

@@ -9,9 +9,10 @@ import { apiErrorText, fill, type Locale, type Messages } from "@/lib/i18n";
 import { placeName } from "@/lib/my-place";
 import { formatPrice } from "@/lib/price";
 import { BUTTON, BUTTON_QUIET, CARD, CHOICE, FIELD, HEADING, LINK } from "@/lib/ui";
+import type { FinderWords } from "@/lib/place-words";
 
 import { DoneLine } from "../DoneLine";
-import { PlaceFinder } from "../PlaceFinder";
+import { Finder } from "../PlaceField";
 import { ProblemNotice } from "../Resilience";
 
 type Schemas = components["schemas"];
@@ -19,7 +20,7 @@ type Said = Schemas["ShopDeliveryOut"];
 type Carrier = NonNullable<Said["carrier"]>;
 type Terms = { carrier: Carrier; price: string; days: string };
 type Row = { region?: string; town?: string; name: string; sends: boolean; price: string; days: string };
-type Words = Pick<Messages, "sending" | "town" | "apiErrors">;
+type Words = Pick<Messages, "sending" | "apiErrors"> & { town: FinderWords };
 
 const birr = (santim: number) => String(santim / 100);
 const santim = (typed: string) => Math.round(Number(typed) * 100);
@@ -188,7 +189,7 @@ export function DeliveryForm({ sellerId, said, lang, t }: { sellerId: string; sa
                   </select>
                 </label>
               ) : adding === "town" ? (
-                <PlaceFinder lang={lang} t={t} label={t.town.townField} towns listed optional pick={(place) => add({ town: place.zone, name: placeName(place, lang) })} />
+                <Finder lang={lang} t={t} label={t.town.townField} towns listed optional pick={(place) => add({ town: place.zone, name: placeName(place, lang) })} />
               ) : null}
               <div className="flex flex-wrap gap-2">
                 <button type="button" onClick={() => void pickRegion()} className={BUTTON_QUIET}>{w.addRegion}</button>

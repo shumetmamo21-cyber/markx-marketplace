@@ -15,6 +15,7 @@ import { getMessages } from "@/lib/messages";
 import { getSignedIn } from "@/lib/session";
 import { titled } from "@/lib/title";
 import { BUTTON } from "@/lib/ui";
+import { finderWords } from "@/lib/place-words";
 
 export const generateMetadata = ({ params }: PageProps<"/[lang]/checkout">) => titled(params, (t) => t.checkout.title);
 
@@ -33,7 +34,7 @@ export default async function CheckoutPage({ params }: PageProps<"/[lang]/checko
       <NeedsScript words={t.cart.needsScript} />
       <Checkout
         lang={lang}
-        t={{ checkout: t.checkout, cart: t.cart, apiErrors: checkoutErrors(t), digital: digitalWords("buyer", t.digital), steps: t.steps, opening: t.opening, place: t.place, time: t.time, town: t.town }}
+        t={{ checkout: t.checkout, cart: t.cart, apiErrors: checkoutErrors(t), digital: digitalWords("buyer", t.digital), steps: t.steps, opening: t.opening, place: t.place, time: t.time, town: finderWords(t.town) }}
         addresses={found(addresses)}
         mine={mine}
         empty={

@@ -13,7 +13,8 @@ import type { Messages } from "../lib/i18n";
 vi.mock("next/navigation", async (original) => ({ ...(await original<object>()), useRouter: () => ({}), usePathname: () => "/en", useSearchParams: () => new URLSearchParams() }));
 
 import { BillSummary } from "./BillView";
-import { CartFirst, CheckoutProblem, DeliveryChoices, isMade, ReviewStep } from "./CheckoutParts";
+import { CartFirst, CheckoutProblem, DeliveryChoices, isMade } from "./CheckoutParts";
+import { ReviewStep } from "./ReviewStep";
 import { OrderContact, OrderHistory, OrderItems, OrderPart, WholeOrder } from "./OrderParts";
 import { ProblemsLine, QuickActions, SellerSummary } from "./seller/SellerSummary";
 import { Steps } from "./Steps";

@@ -888,6 +888,8 @@ class Acts:
             assert part.problem is not None
             self.book._hold(part, way)
             part.problem.amount, part.problem.goods_back = a_part, goods_back
+            # Also where the two had agreed, and it did not happen.
+            part.problem.settled_by = "staff"
             self.book.problem_ends(part, "staff", news=False)
             told = "order.refunded" if way == "all_back" else "dispute.decided"
         else:
