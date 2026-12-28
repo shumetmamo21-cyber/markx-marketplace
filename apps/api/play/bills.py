@@ -92,6 +92,7 @@ class Bills:
         self.book, self.world, self.market = play.book, play.world, play.market
         self.stage, self.compare, self.acts = play.stage, play.compare, play.acts
         self.founder = self.market.founder.browser
+        self.guard, self.staff = self.market.guard, self.acts.staff()
         self.all: list[Bill] = self.book.bills
         self.references = 0
         # Who paid how, for the last words of the play.
@@ -179,6 +180,7 @@ class Bills:
             if bill is None:
                 continue
             bill.id, bill.number = one["id"], one["number"]
+            self._whose(bill)
             seen = self.founder.get(f"/admin/bills/{bill.id}")["bill"]
             self._look(bill, seen, "the founder")
             too_much = sum(paid.waits for paid in self._paid_by(bill.shop))
@@ -194,6 +196,14 @@ class Bills:
             if bill.status == "sent" and bill.total > 0:
                 to_pay.append(bill)
         ways(to_pay)
+
+    def _whose(self, bill: Bill) -> None:
+        """A bill's number is for its shop and for staff. It has six digits, as the code for a door
+        has: once in a while the two are the same, and that is nobody's secret (D-177)."""
+        self.guard.belongs(
+            bill.number, f"the number of a bill of {bill.shop.name}",
+            [*(one.name for one in bill.shop.people), *self.staff],
+        )  # fmt: skip
 
     # -- what both sides read -------------------------------------------------------------------------
 

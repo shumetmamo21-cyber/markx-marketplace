@@ -16597,6 +16597,11 @@ the play noticed a fee that was made wrong on purpose. **Eight things were repai
 `test_d125_tests_in_parts.py`). In D-176 the journeys `staff-journey` and `small-repairs` also say that goods which came back are good. **The API tests run
 in six parts:** two of the five had come to 15 minutes.
 
+**After the merge the played month failed on `main` once** (`2a56dbe`): a bill had by chance the same six digits as the code for a door, and the guard of
+the play took the one for the other. Nobody got anything that was not theirs. The guard now knows whose the number of a bill is, so the two are told
+apart, and a bill's number that reaches another shop is noted (`test_d177_whose_number_it_is.py`). Only the play changed. Branch
+`claude/friendly-cannon-15b0wk-bill-numbers`.
+
 ## D-178 The browser journeys run in parts at the same time (the founder's request of 28 December 2026)
 
 **Asked for by the founder on 28 December 2026.** Branch `claude/brave-edison-s0jrzz`, from `main` at `de44be2`; pull request #95.
