@@ -185,6 +185,9 @@ def test_every_result_says_whose_price_it_is_and_how_it_is_rated(shelf: Shelf) -
         "is_digital": False,
         "door_fee_santim": None,
         "door_hours": None,
+        # Said for a place only (D-180): nobody has named one here.
+        "fetch_there": False,
+        "not_sent_there": False,
         "rating_average": None,
         "rating_count": 0,
     }
@@ -502,12 +505,13 @@ def test_the_total_to_the_door_stands_on_the_page_the_card_opens(shelf: Shelf) -
 
 def test_with_an_area_chosen_prices_are_compared_as_the_cards_say_them(shelf: Shelf) -> None:
     """The Samsung costs 17,900 at Beta's shop and 18,500 brought to Bole, the
-    Tecno 18,200 either way. Nobody brings the Nokia to Bole."""
+    Tecno 18,200 either way. Nobody brings the Nokia to Bole: it is the cheapest,
+    and it stands after what comes (D-180)."""
     shelf.change(shelf.offers["tecno"], price_santim=1_820_000)
     shelf.change(shelf.offers["nokia"], delivers_by_seller_rider=False, offers_shop_collection=True)
     shelf.rebuild()
     assert shelf.found(sort="price")[-2:] == ["samsung", "tecno"]
-    assert shelf.found(sort="price", zone="bole") == ["nokia", "itel", "tecno", "samsung"]
+    assert shelf.found(sort="price", zone="bole") == ["itel", "tecno", "samsung", "nokia"]
     assert "samsung" in shelf.found(max_price=1_800_000)
     assert "samsung" not in shelf.found(max_price=1_800_000, zone="bole")
     assert shelf.found(min_price=1_840_000, zone="bole") == ["samsung"]
@@ -515,7 +519,10 @@ def test_with_an_area_chosen_prices_are_compared_as_the_cards_say_them(shelf: Sh
         rows = shelf.find(zone="bole", **params)["on_cards"]
         assert len(rows) == 4
         if params:
-            prices = [row["price_santim"] for row in rows]
+            brought = [row for row in rows if row["door_hours"] is not None]
+            assert rows[: len(brought)] == brought, params
+            assert len(brought) == 3
+            prices = [row["price_santim"] for row in brought]
             assert prices == sorted(prices), params
     # What nobody brings there keeps its lowest price, and no time.
     card = shelf.on_card("nokia", zone="bole")

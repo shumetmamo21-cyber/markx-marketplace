@@ -76,6 +76,9 @@ def test_the_link_opens_the_order_without_sign_in_and_hides_what_it_must(
         "zone_name_en": tracked["address"]["zone_name_en"],
         "area_name_am": tracked["address"]["area_name_am"],
         "area_name_en": tracked["address"]["area_name_en"], "city": "Addis Ababa",
+        # The town and its region (D-180): no more than the area said before.
+        "town_name_am": "አዲስ አበባ", "town_name_en": "Addis Ababa", "town_has_areas": True,
+        "region_name_am": "አዲስ አበባ", "region_name_en": "Addis Ababa",
     }  # fmt: skip
     assert "Sara" not in page.text
     assert "+251911555001" not in page.text

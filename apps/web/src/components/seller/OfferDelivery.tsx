@@ -29,7 +29,8 @@ export function OfferDelivery({ said, start, lang, href, t }: { said: Said; star
       </div>
     );
   }
-  const collection = <label className={CHECK}><input type="checkbox" name="collection" defaultChecked={start?.offers_shop_collection ?? true} className="h-5 w-5" />{fill(w.collection, { town })}</label>;
+  // What the shop does not bring in its own town is picked up there, whatever is said here.
+  const collection = said.own_town === "none" ? <input type="hidden" name="collection" value="on" /> : <label className={CHECK}><input type="checkbox" name="collection" defaultChecked={start?.offers_shop_collection ?? true} className="h-5 w-5" />{fill(w.collection, { town })}</label>;
   if (said.own_town === "markx") {
     return (
       <>

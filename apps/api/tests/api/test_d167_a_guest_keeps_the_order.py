@@ -804,7 +804,11 @@ def test_every_message_exists_in_both_languages(language: str) -> None:
     }  # fmt: skip
     made = [kept_texts.link_email(code="MX-7K3F9Q", **common)]
     made += [
-        kept_texts.news_email(template=template, code="MX-7K3F9Q", **common)
+        kept_texts.news_email(
+            template=template,
+            params={"order_code": "MX-7K3F9Q", "arrives_on": "2027-01-20"},
+            **common,
+        )
         for template in sorted(kept_texts.TEMPLATES)
     ]
     made.append(

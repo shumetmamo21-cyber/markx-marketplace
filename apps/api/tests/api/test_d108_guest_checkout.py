@@ -211,6 +211,8 @@ def test_a_guest_orders_with_a_name_an_address_and_a_phone_and_gets_only_the_tra
     assert tracked["tracking_path"] is None
     assert set(tracked["address"]) == {
         "zone_code", "zone_name_am", "zone_name_en", "area_name_am", "area_name_en", "city",
+        # The town and its region (D-180): no more of the place than its area said before.
+        "town_name_am", "town_name_en", "region_name_am", "region_name_en", "town_has_areas",
     }  # fmt: skip
     part = tracked["seller_orders"][0]
     # The one action, before the shop answers: cancelling (F-28, D-109).

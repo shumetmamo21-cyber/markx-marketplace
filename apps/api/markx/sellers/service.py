@@ -1125,7 +1125,10 @@ def set_verification_level(
         record_by(
             db, actor, "seller.set_verification_level", "seller", seller.id,
             before=before,
-            after={**_seller_snapshot(seller), "reason": reason, "seen_how": seller.seen_how},
+            after={
+                **_seller_snapshot(seller), "reason": reason,
+                **({"seen_how": seller.seen_how} if seen_now else {}),
+            },
         )  # fmt: skip
     if before["verification_level"] != level:
         _notify_owner(db, seller, "seller.verification_level_changed", level=level)

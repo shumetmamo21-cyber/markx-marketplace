@@ -107,19 +107,17 @@ ORDER_TEXTS: dict[str, dict[str, str]] = {
         "en": "MarkX: order {code} is on the way.",
         "am": "ማርክኤክስ፦ ትዕዛዝ {code} በመንገድ ላይ ነው።",
     },
-    # To another town, or by bus (D-180). In Telegram and by email the day stands below (`ARRIVES`).
+    # To another town, or by bus (D-180). Telegram and an email say more (`TELEGRAM_TEXTS`).
     "order.sent_by_transport": {
-        "en": "MarkX: order {code} is on its way to you by bus or another transport. Your order "
-        "page says with whom, the number to call and the day. Look at the goods there, then pay "
-        "the shop and tell it your code by phone.",
-        "am": "ማርክኤክስ፦ ትዕዛዝ {code} በአውቶቡስ ወይም በሌላ ትራንስፖርት ወደ እርስዎ በመምጣት ላይ ነው። በማን እንደሚመጣ፣ የሚደውሉበት "
-        "ቁጥርና ቀኑ በትዕዛዝ ገጽዎ ላይ አሉ። ዕቃውን እዚያ አይተው ለሱቁ ይክፈሉ፣ ኮድዎንም በስልክ ይንገሩት።",
+        "en": "MarkX: order {code} is coming by bus or another transport. With whom, the number and "
+        "the day are on your order page. Look at it first, then pay.",
+        "am": "ማርክኤክስ፦ ትዕዛዝ {code} በትራንስፖርት ይመጣል። በማን፣ የሚደወልበት ቁጥርና ቀኑ በትዕዛዝ ገጽዎ ላይ አሉ። መጀመሪያ አይተው "
+        "ከዚያ ይክፈሉ።",
     },
     "order.sent_to_another_town": {
         "en": "MarkX: order {code} is on its way to your town. Your order page says who brings it, "
         "the number to call and the day.",
-        "am": "ማርክኤክስ፦ ትዕዛዝ {code} ወደ ከተማዎ በመምጣት ላይ ነው። ማን እንደሚያመጣው፣ የሚደውሉበት ቁጥርና ቀኑ በትዕዛዝ ገጽዎ "
-        "ላይ አሉ።",
+        "am": "ማርክኤክስ፦ ትዕዛዝ {code} ወደ ከተማዎ በመምጣት ላይ ነው። ማን እንደሚያመጣው፣ ቁጥሩና ቀኑ በትዕዛዝ ገጽዎ ላይ አሉ።",
     },
     "order.delivered": {
         "en": "MarkX: order {code} was delivered.",
@@ -660,12 +658,20 @@ TELEGRAM_TEXTS["auth.telegram_removal_refused"] = {
     "am": "ማርክኤክስ፦ የማርክኤክስ ሰራተኞች የቴሌግራም መለያውን ከማርክኤክስ መለያዎ ለማንሳት አልተስማሙም። ምንም አልተቀየረም። አሁንም ከፈለጉ "
     "የማርክኤክስ ድጋፍን ያግኙ።",
 }
+# D-180. The day stands below (`ARRIVES`).
+TELEGRAM_TEXTS["order.sent_by_transport"] = {
+    "en": "MarkX: order {code} is on its way to you by bus or another transport. Your order "
+    "page says with whom, the number to call and the day. Look at the goods there, then pay "
+    "the shop and tell it your code by phone.",
+    "am": "ማርክኤክስ፦ ትዕዛዝ {code} በአውቶቡስ ወይም በሌላ ትራንስፖርት ወደ እርስዎ በመምጣት ላይ ነው። በማን እንደሚመጣ፣ የሚደውሉበት "
+    "ቁጥርና ቀኑ በትዕዛዝ ገጽዎ ላይ አሉ። ዕቃውን እዚያ አይተው ለሱቁ ይክፈሉ፣ ኮድዎንም በስልክ ይንገሩት።",
+}
 TELEGRAM_TEXTS["seller.payment_details_changed"] = {
-    "en": "MarkX: where the buyers of your digital products pay you was just written or changed. "
+    "en": "MarkX: where buyers pay you was just written or changed. "
     "If it was you, there is nothing to do. If not: correct it in your Seller centre under "
     "“Where buyers pay you”, change your password, sign out on every device, and contact MarkX "
     "support at once.",
-    "am": "ማርክኤክስ፦ የዲጂታል ዕቃዎችዎ ገዢዎች የሚከፍሉዎት ቦታ አሁን ተጽፏል ወይም ተቀይሯል። እርስዎ ከሆኑ ምንም ማድረግ "
+    "am": "ማርክኤክስ፦ ገዢዎች የሚከፍሉዎት ቦታ አሁን ተጽፏል ወይም ተቀይሯል። እርስዎ ከሆኑ ምንም ማድረግ "
     "አያስፈልግዎትም። ካልሆኑ፦ በሻጭ ማዕከልዎ «ገዢዎች የሚከፍሉዎት ቦታ» ውስጥ ያስተካክሉት፣ የይለፍ ቃልዎን ይቀይሩ፣ "
     "በሁሉም መሣሪያዎች ይውጡ፣ ወዲያውኑም የማርክኤክስ ድጋፍን ያግኙ።",
 }

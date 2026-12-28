@@ -11,9 +11,9 @@ A buyer's place is a zone: a part of Addis Ababa, or the whole of another town. 
   ones for single regions and towns: the town goes before its region, the region before the rest.
 * **nothing.** Then the buyer fetches the goods at the shop, or cannot have them.
 
-A shop outside Addis Ababa that says nothing sends nowhere. A shop that sends nowhere, or a product
-that it keeps from everybody else's town and brings to nobody in its own, can always be collected:
-otherwise nobody could have it.
+A shop outside Addis Ababa that says nothing sends nowhere. What a shop does not bring in its own
+town can always be collected there, whatever its product says: otherwise its neighbours could not
+have it at all.
 
 A price of the shop's above the highest that MarkX allows (`delivery.max_fee_santim`) is no way: the
 3% is on the goods, and nobody hides the price of the goods in the delivery. The shop's page says so.
@@ -197,20 +197,22 @@ class Sends:
     own_town: str
     other_towns: str
 
-    def nothing_of(self, offer: Offer) -> bool:
-        return self.own_town == "none" and (self.other_towns == "none" or offer.own_town_only)
-
     def collected(self, offer: Offer) -> bool:
         """Whether the buyer may fetch this product at the shop."""
         return offer.digital_delivery is None and (
-            offer.offers_shop_collection or self.nothing_of(offer)
+            offer.offers_shop_collection or self.own_town == "none"
         )
 
 
-def _own_town() -> ColumnElement[str]:
-    """What holds in the shop's own town, also where it says nothing."""
+def _own_town(db: Session) -> ColumnElement[str]:
+    """What holds in the shop's own town, also where it says nothing or a price that is too high."""
     said = func.coalesce(ShopDelivery.own_town, "markx")
-    return case((and_(said == "markx", ~Town.markx_prices), literal("none")), else_=said)
+    most = settings_store.get_int(db, "delivery.max_fee_santim")
+    return case(
+        (and_(said == "markx", ~Town.markx_prices), literal("none")),
+        (ShopDelivery.own_fee_santim > most, literal("none")),
+        else_=said,
+    )
 
 
 def sends(db: Session, seller_ids: Collection[uuid.UUID]) -> dict[uuid.UUID, Sends]:
@@ -221,7 +223,7 @@ def sends(db: Session, seller_ids: Collection[uuid.UUID]) -> dict[uuid.UUID, Sen
         for row in db.execute(
             select(
                 Seller.id,
-                _own_town().label("own_town"),
+                _own_town(db).label("own_town"),
                 func.coalesce(ShopDelivery.other_towns, "none").label("other_towns"),
             )
             .join(Town, Town.id == Seller.town_id)
@@ -231,16 +233,11 @@ def sends(db: Session, seller_ids: Collection[uuid.UUID]) -> dict[uuid.UUID, Sen
     }
 
 
-def collected() -> ColumnElement[bool]:
+def collected(db: Session) -> ColumnElement[bool]:
     """`Sends.collected`, as a condition on `Offer`."""
     shop = aliased(Seller)
-    nowhere = (
-        select(
-            and_(
-                _own_town() == "none",
-                or_(func.coalesce(ShopDelivery.other_towns, "none") == "none", Offer.own_town_only),
-            )
-        )
+    not_brought = (
+        select(_own_town(db) == "none")
         .select_from(shop)
         .join(Town, Town.id == shop.town_id)
         .outerjoin(ShopDelivery, ShopDelivery.seller_id == shop.id)
@@ -248,4 +245,4 @@ def collected() -> ColumnElement[bool]:
         .correlate(Offer)
         .scalar_subquery()
     )
-    return and_(Offer.digital_delivery.is_(None), or_(Offer.offers_shop_collection, nowhere))
+    return and_(Offer.digital_delivery.is_(None), or_(Offer.offers_shop_collection, not_brought))

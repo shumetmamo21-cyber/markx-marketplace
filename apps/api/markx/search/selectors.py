@@ -192,7 +192,7 @@ def _fetched_there(db: Session, place: Place, wanted: Sequence[Any]) -> Any:
         _offered(db, ProductVariant.product_id.label("product_id"))
         .where(
             Seller.town_id == place.town.id if not place.town.is_other else false(),
-            ways.collected(),
+            ways.collected(db),
             _can_be_ordered(),
             *wanted,
         )
@@ -412,7 +412,7 @@ def card_facts(
         Store.slug,
         Store.name,
         Seller.verification_level.label("level"),
-        ways.collected().label("fetched"),
+        ways.collected(db).label("fetched"),
         (Seller.town_id == place.town.id if place and not place.town.is_other else false()).label(
             "same_town"
         ),
@@ -444,7 +444,7 @@ def card_facts(
                 _can_be_ordered().desc(),
                 # Before what can be had nowhere near, what the buyer can fetch (D-180).
                 *(
-                    [and_(Seller.town_id == place.town.id, ways.collected()).desc()]
+                    [and_(Seller.town_id == place.town.id, ways.collected(db)).desc()]
                     if place and not place.town.is_other
                     else []
                 ),

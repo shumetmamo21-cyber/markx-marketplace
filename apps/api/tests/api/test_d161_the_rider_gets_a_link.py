@@ -516,7 +516,10 @@ def test_neither_a_collected_nor_a_digital_order_has_a_link(bazaar: Bazaar, db: 
 def test_the_database_holds_one_open_link_for_a_delivery(road: Road, db: DbSession) -> None:
     shipment = db.scalars(select(RiderLink.shipment_id)).one()
     now = datetime.now(UTC)
-    for change in ({}, {"expires_at": now + timedelta(hours=73), "ended_at": now, "ended": "over"}):
+    # Goods that travel to another town have a link for as many days as that takes (D-180); within
+    # one town it lasts for 72 hours, as `test_d180_all_of_ethiopia.py` says.
+    too_long = now + timedelta(days=31, hours=1)
+    for change in ({}, {"expires_at": too_long, "ended_at": now, "ended": "over"}):
         values: dict[str, Any] = {
             "id": uuid.uuid4(), "shipment_id": shipment, "token_hash": b"x" * 32,
             "made_by": "seller", "created_at": now, "expires_at": now + timedelta(hours=1), **change,
