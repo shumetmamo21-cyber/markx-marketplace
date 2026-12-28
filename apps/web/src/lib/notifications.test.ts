@@ -100,7 +100,7 @@ describe("notifications", () => {
   it("lead a shop's bill messages to the bill (D-116)", () => {
     const params = { seller_id: "x", bill_id: "b-1", month: "2026-11-01" };
     expect(describeNotification(en, "en", { template: "bill.sent", params })).toEqual({
-      text: "Your monthly MarkX fee bill is ready. Open it to see how to pay.",
+      text: "Your monthly MarkX fee bill is ready. Open it to see whether there is something to pay, and how.",
       href: "/en/seller/x/bills/b-1",
     });
     expect(describeNotification(am, "am", { template: "bill.paused", params }).href).toBe("/am/seller/x/bills/b-1");

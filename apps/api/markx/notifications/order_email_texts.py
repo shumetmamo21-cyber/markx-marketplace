@@ -61,6 +61,14 @@ SUBJECTS: dict[str, dict[str, str]] = {
         "en": "The buyer said yes about order {code}",
         "am": "ገዢው ስለ ትዕዛዝ {code} ተስማምተዋል",
     },
+    "dispute.decided_for_seller": {
+        "en": "MarkX decided about order {code}",
+        "am": "ማርክኤክስ ስለ ትዕዛዝ {code} ወሰነ",
+    },
+    "order.refunded_for_seller": {
+        "en": "Order {code}: the buyer has the money back",
+        "am": "ትዕዛዝ {code}፦ ለገዢው ገንዘቡ ተመልሷል",
+    },
     "order.problem_with_staff_for_seller": {
         "en": "MarkX staff decide about order {code}",
         "am": "ስለ ትዕዛዝ {code} የማርክኤክስ ሰራተኞች ይወስናሉ",

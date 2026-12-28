@@ -98,6 +98,15 @@ the checks actually printed.
 
 ---
 
+# Part A.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000 — The last check of both parts (28 December 2026, D-177)
+
+Branch `claude/friendly-cannon-15b0wk-last-check`, from `main` at `fa2c3b1`. **Nothing deployed.** Details: `docs/DECISIONS.md`, D-177.
+
+**For the founder, in plain words:** eight small things in the two new parts are repaired. What needs you stands with D-175 and D-176.
+
+**For the next engineer:** next task: waiting for the founder's choice. An amount that a person types is read by `amountToSantim`; `birrToSantim` is for whole
+birr alone. While a part is `disputed`, no page works out what the shop keeps (`feeLine`, kind `open`).
+
 # Part A.000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000 — The goods came, and they are wrong (28 December 2026, D-176)
 
 Part 2 of the founder's request for the night of 27 December 2026. Branch `claude/friendly-cannon-15b0wk-part2`, from `main` at `de44be2`. **Nothing

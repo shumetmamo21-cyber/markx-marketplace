@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { browserApi, errorCode, getSafely, sendForm } from "@/lib/api/browser";
-import { birrToSantim, percentToBps } from "@/lib/bills";
+import { amountToSantim, birrToSantim, percentToBps } from "@/lib/bills";
 import { apiErrorText, fill, type Locale, type Messages } from "@/lib/i18n";
 import { withShrunkPhoto } from "@/lib/shrink-photo";
 import { langOf } from "@/lib/words-lang";
@@ -30,7 +30,7 @@ export function ResolveProblemForm({ sellerOrderId, digital, t }: { sellerOrderI
       t={t}
       label={a.decide}
       onSubmit={async (form) => {
-        const amount = decision === "part_back" ? birrToSantim(text(form, "amount")) : null;
+        const amount = decision === "part_back" ? amountToSantim(text(form, "amount")) : null;
         if (decision === "part_back" && !amount) return { error: { error: { code: "problem_amount" } } };
         return browserApi.POST("/api/v1/admin/orders/seller-orders/{seller_order_id}/resolve-problem", {
           params: { path: { seller_order_id: sellerOrderId } },

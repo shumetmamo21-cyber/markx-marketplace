@@ -48,7 +48,6 @@ from markx.sellers import opening
 from markx.sellers.models import Seller, SellerMember, SellerStatus
 from markx.trust.models import (
     CaseStage,
-    CaseStatus,
     DisputeCase,
     DisputeMessage,
     Review,
@@ -210,8 +209,13 @@ def _problems_to_answer(db: Session, seller_id: uuid.UUID) -> tuple[int, dict[st
         .outerjoin(last, true())
         .where(
             SellerOrder.seller_id == seller_id,
-            DisputeCase.status != CaseStatus.RESOLVED,
             or_(
+                # Goods that came back are off its count until it has looked at them.
+                and_(
+                    DisputeCase.stage == CaseStage.DONE,
+                    DisputeCase.goods_back,
+                    DisputeCase.goods_good_at.is_(None),
+                ),
                 # Its answer is not there yet, or what was settled is not done (D-176).
                 DisputeCase.stage.in_((CaseStage.SHOP, CaseStage.DOING)),
                 # Late: it can still do it, and should.
@@ -221,11 +225,16 @@ def _problems_to_answer(db: Session, seller_id: uuid.UUID) -> tuple[int, dict[st
                 ),
                 # Before anybody has answered, the buyer's report is the last word.
                 and_(
+                    DisputeCase.stage != CaseStage.DONE,
                     shop_did.is_(None),
                     func.coalesce(last.c.author_type, ActorType.BUYER.value)
                     != ActorType.SELLER.value,
                 ),
-                and_(last.c.author_type != ActorType.SELLER.value, last.c.created_at > shop_did),
+                and_(
+                    DisputeCase.stage != CaseStage.DONE,
+                    last.c.author_type != ActorType.SELLER.value,
+                    last.c.created_at > shop_did,
+                ),
             ),
         )
         .order_by(DisputeCase.created_at, DisputeCase.id)

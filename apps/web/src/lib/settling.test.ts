@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 
 import am from "../../messages/am.json";
 import en from "../../messages/en.json";
+import { amountToSantim, feeLine, shopKeeps } from "./bills";
 import type { Messages } from "./i18n";
 import { ANSWER_HOURS, endText, offerText, type Problem, shopProblemWords, SILENT_DAYS, until, wishText, wrongGoods } from "./settling";
 
@@ -50,5 +51,25 @@ describe("how a problem is settled, in words (D-176)", () => {
       expect(Object.values(words).every((one) => one.trim())).toBe(true);
       expect(JSON.stringify(words).length).toBeLessThan(JSON.stringify(t.settle).length * 0.6);
     }
+  });
+
+  it("reads staff's part of the money to the cent, as the shop's own (D-177)", () => {
+    const form = readFileSync(fileURLToPath(new URL("../components/admin/StaffActions.tsx", import.meta.url)), "utf8");
+    expect(form).toContain('decision === "part_back" ? amountToSantim(');
+    expect(amountToSantim("100,50")).toBe(100_50);
+    expect(amountToSantim("3000.33")).toBe(3_000_33);
+    expect(amountToSantim("3,000")).toBe(3_000_00);
+  });
+
+  it("promises the shop no sum while a problem is open (D-177)", () => {
+    const open = { status: "disputed", estimated_fee_santim: 533_33, fee_rate_bps: 300, total_santim: 17_927_77 };
+    expect(feeLine(open).kind).toBe("open");
+    expect(shopKeeps(open)).toBeNull();
+    // Where no fee comes at all, it says so with a problem too.
+    const founding = { ...open, estimated_fee_santim: 0, fee_free_until: "2027-03-09T21:00:00Z", fee_after_free_santim: 533_33 };
+    expect(feeLine(founding).kind).toBe("founding");
+    expect(feeLine({ ...open, estimated_fee_santim: 0, fee_rate_bps: 0 }).kind).toBe("free");
+    expect(shopKeeps(founding)).toBeNull();
+    expect(shopKeeps({ ...open, status: "delivered" })).toBe(17_927_77 - 533_33);
   });
 });

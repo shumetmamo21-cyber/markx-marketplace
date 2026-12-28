@@ -997,7 +997,7 @@ try {
   const named = async () => {
     for (const path of [overview, `${overview}/orders`]) {
       await shop.goto(path);
-      if (problems) await main(shop).getByText(`${problems + 1} reported problems wait for your answer.`).waitFor();
+      if (problems) await main(shop).getByText(`${problems + 1} reported problems wait for you.`).waitFor();
       else await inSight(shop, waits, 'the problem');
     }
   };

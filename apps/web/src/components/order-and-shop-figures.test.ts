@@ -97,7 +97,7 @@ describe("the seller centre's first numbers", () => {
     const line = (problems: number, first: object | null) => draw(createElement(ProblemsLine, { orders: { ...summary().orders!, problems, problem_first: first } as Schemas["SummaryOut"]["orders"], base: "/shop", t }));
     const first = { seller_order_id: "p1", order_code: "MX-WORRY" };
     expect(links(line(1, first))).toEqual([["/shop/orders/p1", "A buyer reported a problem: MX-WORRY"]]);
-    expect(links(line(3, first))).toEqual([["/shop/orders/p1", "3 reported problems wait for your answer. The first: MX-WORRY"]]);
+    expect(links(line(3, first))).toEqual([["/shop/orders/p1", "3 reported problems wait for you. The first: MX-WORRY"]]);
     expect(line(0, null)).toBe("<div></div>");
     // A role that sees no orders is told nothing.
     expect(draw(createElement(ProblemsLine, { orders: null, base: "/shop", t }))).toBe("<div></div>");

@@ -44,7 +44,7 @@ from markx.audit import service as audit
 from markx.audit.service import Actor
 from markx.core import settings_store
 from markx.core.errors import Conflict, NotFound, ValidationFailed
-from markx.core.security import encrypt_text
+from markx.core.security import decrypt_text, encrypt_text
 from markx.offers import digital as digital_items
 from markx.offers import service as offers
 from markx.offers.models import (
@@ -410,6 +410,10 @@ def _another_digital_item(
         old = DisputeReplacedItem(case_id=case.id, order_item_id=item.id)
         if item.digital_delivery == DigitalDelivery.KEY:
             key = service.checked_key(item.id, keys.get(item.id))
+            if item.digital_key_encrypted and decrypt_text(item.digital_key_encrypted) == key:
+                raise Conflict(
+                    "digital_key_same", "The buyer has this key already. Write the new one."
+                )
             old.key_encrypted = item.digital_key_encrypted
             item.digital_key_encrypted = encrypt_text(key)
         else:

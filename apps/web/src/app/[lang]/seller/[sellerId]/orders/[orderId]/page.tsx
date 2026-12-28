@@ -100,6 +100,7 @@ export default async function SellerOrderPage({ params }: PageProps<"/[lang]/sel
           none: s.feeNone,
           free: s.feeFree,
           foundingFree: s.feeFoundingFree,
+          open: s.feeOpenProblem,
         }[fee.kind];
   const keeps = shopKeeps(order);
 

@@ -61,11 +61,11 @@
   a shop writes the number of its bill beside its payment and says that it has paid, and staff answer what came: all, a part or
   nothing (D-175);
   when goods came and are wrong, also a guest says so, and shop and buyer settle it themselves with another piece or money back;
-  staff have only what is left (D-176).
+  staff have only what is left (D-176); both were checked together (D-177).
 
 **Live:** for testing since 2 December 2026, on one server at a temporary
 address (D-111, D-112), with test data and no real customers. The server runs the
-version the founder last put there; **none of D-126 to D-176 was deployed by the
+version the founder last put there; **none of D-126 to D-177 was deployed by the
 sessions that built them.** Which version runs there now is UNKNOWN from here.
 
 **Not there:** a domain of its own; a payment partner (buyers pay shops directly,
@@ -177,6 +177,13 @@ hardening session (D-099, pull request #7) as `fae2514`; the staff conflict
 and phone digits session (D-098, pull request #6) as `c70b338`; the checks
 and secret-scan session (D-097, pull request #5) as `d01fef7`, and the
 backup trust hardening session (D-096, pull request #4) as `773bbb6`.
+
+## The last check of both parts (28 December 2026, D-177)
+
+Branch `claude/friendly-cannon-15b0wk-last-check`, from `main` at `fa2c3b1`. Somebody who had built nothing of D-175 and D-176 walked both ways, read every
+message and worked out every sum: all sums agreed. Eight things are repaired, first of all that staff can decide a part of the money to the cent. The
+API tests run in six parts. No migration, no new value. **Nothing was deployed.** Details: `docs/DECISIONS.md`, D-177. **Next task:** waiting for the
+founder's choice.
 
 ## The goods came, and they are wrong (28 December 2026, D-176)
 
