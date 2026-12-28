@@ -4,11 +4,11 @@
 # same settings and the same end as without it, and its beginning and its end are written down in
 # $JOURNEYS_RAN, one line each, with tabs between: what, when (seconds), the end, the command.
 # `journey_parts.py` beside this file compares what all parts wrote with the journeys there are.
-unset BASH_ENV # what a step starts finds its settings as they were
+unset BASH_ENV # what a step starts finds its settings as they were, but for $JOURNEYS_RAN
 
 node() {
   case "${1:-}" in
-    e2e/*.mjs | */e2e/*.mjs) ;;
+    e2e/* | */e2e/*) ;;
     *)
       command node "$@"
       return
