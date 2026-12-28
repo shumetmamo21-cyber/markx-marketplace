@@ -9,7 +9,7 @@ import { DIGITAL_KEY_MAX_CHARS, DIGITAL_PAYMENTS, keyField, releaseRequest } fro
 import { apiErrorText, fill } from "@/lib/i18n";
 import { paymentLabel } from "@/lib/labels";
 import type { Locale } from "@/lib/i18n";
-import { readyByBounds } from "@/lib/listing";
+import { arrivalBounds, readyByBounds } from "@/lib/listing";
 import type { SellerOrderWords } from "@/lib/order-words";
 import { BUTTON, BUTTON_DANGER, BUTTON_FINAL, BUTTON_QUIET, FIELD } from "@/lib/ui";
 import { langOf } from "@/lib/words-lang";
@@ -57,6 +57,20 @@ export function nextActions(order: Pick<Order, "status" | "delivery_method" | "p
   return actions;
 }
 
+/** Goods that leave for another town, or by bus (D-180): with whom, a number to call and the day on
+ * which they should arrive. All three are needed: the buyer waits for them. */
+function WayToAnotherTown({ byTransport, town, t }: { byTransport: boolean; town: string; t: SellerOrderWords["seller"] }) {
+  const { min, max } = arrivalBounds();
+  return (
+    <>
+      <p className="text-sm">{fill(t.farLead, { town })}</p>
+      <label className="block space-y-1"><span className="block text-sm font-semibold">{byTransport ? t.farWho : t.farRider}</span><input name="name" autoFocus required maxLength={200} className={FIELD} /></label>
+      <label className="block space-y-1"><span className="block text-sm font-semibold">{t.farPhone}</span><input name="phone" type="tel" inputMode="tel" required maxLength={40} className={FIELD} /></label>
+      <label className="block space-y-1"><span className="block text-sm font-semibold">{t.farDay}</span><input name="arrives_on" type="date" required min={min} max={max} className={FIELD} /></label>
+    </>
+  );
+}
+
 /** `done`: what an action has led to, said once the page has come again.
  * `movedOn`: said instead where the order was no longer where this page showed
  * it (`MOVED_ON`): the page is read again then too, and shows how it stands.
@@ -66,6 +80,10 @@ export function nextActions(order: Pick<Order, "status" | "delivery_method" | "p
 export function SellerOrderActions({ lang, sellerId, order, done, movedOn, trades, t }: { lang: Locale; sellerId: string; order: Order; done: string; movedOn: string; trades: boolean; t: SellerOrderWords }) {
   const s = t.seller;
   const d = t.digital;
+  const byTransport = order.delivery_method === "transport";
+  // To another town, or by bus: then the shop writes with whom, the number and the day (D-180).
+  const far = byTransport || (order.shipment.to_other_town ?? false);
+  const goesTo = (lang === "am" ? order.delivery_area.town_name_am : order.delivery_area.town_name_en) ?? "";
   // "Mark as packed" comes to stand where "Accept the order" stood.
   const { busy, coming, act } = useActing();
   const [open, setOpen] = useState<Kind | null>(null);
@@ -116,7 +134,7 @@ export function SellerOrderActions({ lang, sellerId, order, done, movedOn, trade
   const actions = nextActions(order).filter((kind) => kind !== "reply" && (trades || kind !== "confirm"));
   if (!actions.length && !acted) return null;
   const label: Record<Kind, string> = {
-    confirm: s.confirm, decline: s.decline, ready: s.markReady, dispatch: s.dispatch, handover: s.handover,
+    confirm: s.confirm, decline: s.decline, ready: s.markReady, dispatch: far ? s.sendFar : s.dispatch, handover: s.handover,
     failed: s.deliveryFailed, return: s.returned, payment: s.recordPayment, release: d.release, unpaid: t.digitalPay.sayNotReceived, endUnpaid: t.digitalPay.endOrder, reply: s.problemReply,
   };
   // Declining and a failed delivery take something away: red (D-113).
@@ -202,15 +220,17 @@ export function SellerOrderActions({ lang, sellerId, order, done, movedOn, trade
             const form = new FormData(event.currentTarget);
             const name = String(form.get("name") ?? "").trim();
             const phone = String(form.get("phone") ?? "").trim();
-            void run(() => browserApi.POST("/api/v1/seller/{seller_id}/orders/{seller_order_id}/dispatch", { ...path, body: { rider_name: name || null, rider_phone: phone || null } }));
+            const who = byTransport ? { courier_name: name || null, courier_phone: phone || null } : { rider_name: name || null, rider_phone: phone || null };
+            void run(() => browserApi.POST("/api/v1/seller/{seller_id}/orders/{seller_order_id}/dispatch", { ...path, body: { ...who, ...(far ? { arrives_on: String(form.get("arrives_on") ?? "") || null } : {}) } }));
           }}
         >
-          {order.status === "delivery_failed" ? <SameRider before={order.shipment} words={s.riderSame} /> : null}
-          <div className="grid gap-2 sm:grid-cols-2">
+          {far ? <WayToAnotherTown byTransport={byTransport} town={goesTo} t={s} /> : null}
+          {!far && order.status === "delivery_failed" ? <SameRider before={order.shipment} words={s.riderSame} /> : null}
+          {far ? null : <div className="grid gap-2 sm:grid-cols-2">
             <label className="space-y-1"><span className="block text-sm font-semibold">{s.riderName}</span><input name="name" autoFocus maxLength={200} className={FIELD} /></label>
             <label className="space-y-1"><span className="block text-sm font-semibold">{s.riderPhone}</span><input name="phone" type="tel" inputMode="tel" className={FIELD} /></label>
-          </div>
-          {foot(s.dispatch)}
+          </div>}
+          {foot(far ? s.sendFar : s.dispatch)}
         </form>
       ) : null}
 
@@ -224,7 +244,7 @@ export function SellerOrderActions({ lang, sellerId, order, done, movedOn, trade
             void run(() => browserApi.POST("/api/v1/seller/{seller_id}/orders/{seller_order_id}/handover", { ...path, body: { code } }));
           }}
         >
-          <p className="text-sm">{s.handoverHint}</p>
+          <p className="text-sm">{byTransport ? s.codeByPhone : s.handoverHint}</p>
           {/* A wrong code says it itself, in red. */}
           {problem?.code === "handover_code_wrong" || problem?.code === "handover_code_locked" ? null : <p className="text-sm text-slate">{fill(s.attemptsLeft, { left: tries?.page === order ? tries.left : order.handover_attempts_left })}</p>}
           <label className="block space-y-1">

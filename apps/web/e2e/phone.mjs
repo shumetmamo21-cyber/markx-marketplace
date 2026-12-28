@@ -178,9 +178,9 @@ export const between = (page, from, to) => page.evaluate(`(async () => {
  * one product, for whom `enough` says so. */
 export async function findOffers(call, enough) {
   for (const { slug } of (await call('GET', '/api/v1/search?q=&lang=en&limit=50')).body.results) {
-    const { offers } = (await call('GET', `/api/v1/catalog/products/${slug}/offers`)).body;
+    const { offers } = (await call('GET', `/api/v1/catalog/products/${slug}/offers?zone=bole`)).body;
     for (const store of Object.keys(SHOPS)) {
-      const own = offers.filter((offer) => offer.store_slug === store && offer.in_stock && !offer.digital_delivery && offer.made_to_order_days === null && offer.delivers_by_seller_rider);
+      const own = offers.filter((offer) => offer.store_slug === store && offer.in_stock && !offer.digital_delivery && offer.made_to_order_days === null && offer.delivery_method === 'seller_rider');
       const found = own.length ? enough(own) : null;
       if (found) return { slug, store, offers: found };
     }

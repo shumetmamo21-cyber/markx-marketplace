@@ -13,7 +13,8 @@ import type { Messages } from "../lib/i18n";
 vi.mock("next/navigation", async (original) => ({ ...(await original<object>()), useRouter: () => ({}), usePathname: () => "/en", useSearchParams: () => new URLSearchParams() }));
 
 import { BillSummary } from "./BillView";
-import { CartFirst, CheckoutProblem, DeliveryChoices, isMade, ReviewStep } from "./CheckoutParts";
+import { CartFirst, CheckoutProblem, DeliveryChoices, isMade } from "./CheckoutParts";
+import { ReviewStep } from "./ReviewStep";
 import { OrderContact, OrderHistory, OrderItems, OrderPart, WholeOrder } from "./OrderParts";
 import { ProblemsLine, QuickActions, SellerSummary } from "./seller/SellerSummary";
 import { Steps } from "./Steps";
@@ -175,8 +176,8 @@ describe("a shop's part of an order", () => {
   });
 
   it("gives the rider's number only while the goods are on their way, and the hours only while they are still to come", () => {
-    const shown = (status: string, over: object = {}) => words(draw(createElement(OrderContact, { part: { ...PART, status, ...over } as typeof PART, lang: "en", t: en.orders })));
-    const expected = en.orders.expected.replace("{hours}", "4");
+    const shown = (status: string, over: object = {}) => words(draw(createElement(OrderContact, { part: { ...PART, status, ...over } as typeof PART, lang: "en", t: en.orders, time: en.time })));
+    const expected = en.orders.expected.replace("{time}", "4 hours");
     for (const coming of ["confirmed", "ready", "out_for_delivery"]) expect(shown(coming), coming).toContain(expected);
     for (const over of ["delivered", "completed", "disputed", "returned"]) expect(shown(over), over).not.toContain(expected);
     for (const other of ["confirmed", "ready", "delivery_failed", "delivered", "returned"]) expect(shown(other), other).not.toContain("+251911222333");
@@ -224,7 +225,7 @@ describe("checkout", () => {
 
   it("promises no hours beside an item that is made first", () => {
     const options = [{ method: "seller_rider", fee_santim: 20_00, promised_hours: 4 }];
-    const shown = (made: boolean) => words(draw(...(DeliveryChoices({ store: "a", options, chosen: "seller_rider", onChoose: () => undefined, made, lang: "en", t }) as ReactElement[])));
+    const shown = (made: boolean) => words(draw(...(DeliveryChoices({ store: "a", town: "Addis Ababa", options, chosen: "seller_rider", onChoose: () => undefined, made, lang: "en", t }) as ReactElement[])));
     expect(shown(false)).toContain("4 hours");
     expect(shown(true)).not.toContain("hours");
     expect(isMade({ items: [{ made_to_order_days: null }, {}] })).toBe(false);
@@ -233,10 +234,21 @@ describe("checkout", () => {
 
   it("puts each way of delivery beside its own hours and fee, and marks the chosen one", () => {
     const options = [{ method: "seller_rider", fee_santim: 20_00, promised_hours: 4 }, { method: "partner_courier", fee_santim: 35_00, promised_hours: 24 }, { method: "shop_collection", fee_santim: 0 }];
-    const ways = draw(...(DeliveryChoices({ store: "a", options, chosen: "partner_courier", onChoose: () => undefined, lang: "en", t }) as ReactElement[])).split("<label").slice(1);
+    const ways = draw(...(DeliveryChoices({ store: "a", town: "Addis Ababa", options, chosen: "partner_courier", onChoose: () => undefined, lang: "en", t }) as ReactElement[])).split("<label").slice(1);
     expect(ways.map((way) => amounts(way))).toEqual([["ETB 20"], ["ETB 35"], ["ETB 0"]]);
     expect(ways.map((way) => /\b(4|24) hours/.exec(way)?.[1])).toEqual(["4", "24", undefined]);
     expect(ways.map((way) => way.includes('checked=""'))).toEqual([false, true, false]);
+    // Whoever fetches it has to know in which town.
+    expect(ways.map((way) => way.includes("Addis Ababa"))).toEqual([false, false, true]);
+  });
+
+  it("says at the review from which town goods come, in how many days, and that a bus takes no cash (D-180)", () => {
+    const group = { store_slug: "a", store_name: "Shop a", seller_legal_name: "", shop_address: "", return_policy: "", items: [], items_total_santim: 100_00, delivery_fee_santim: 150_00, total_santim: 250_00, delivery_method: "transport", promised_hours: 72, to_other_town: true, town_name_en: "Bahir Dar", town_name_am: "ባሕር ዳር" };
+    const quote = { is_digital: false, cash_possible: false, groups: [group], grand_total_santim: 250_00 };
+    const shown = words(reviewed(quote));
+    expect(shown).toContain(`${en.checkout.delivery} · ${en.checkout.method_transport}|ETB 150|From Bahir Dar, within 3 days`);
+    expect(shown).toContain(en.checkout.transportPay);
+    expect(words(reviewed({ ...quote, cash_possible: true }))).not.toContain(en.checkout.transportPay);
   });
 
   it("sends to the cart what only the cart puts right, once, and says why where nothing above does", () => {

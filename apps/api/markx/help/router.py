@@ -87,6 +87,7 @@ def read_help(db: Db) -> HelpOut:
         emails_are_sent=passwords.email_goes_out(db),
         longest_wait_days=settings_store.get_int(db, "orders.longest_wait_days"),
         away_days_at_most=settings_store.get_int(db, "sellers.away_at_most_days"),
+        delivery_at_most_santim=settings_store.get_int(db, "delivery.max_fee_santim"),
         questions_a_day=settings_store.get_int(db, "questions.per_person_a_day"),
         question_asker_days=settings_store.get_int(db, "questions.asker_kept_days"),
         question_waits_hours=settings_store.get_int(db, "questions.waits_after_hours"),

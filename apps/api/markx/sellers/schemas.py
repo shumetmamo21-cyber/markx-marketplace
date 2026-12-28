@@ -7,6 +7,7 @@ from typing import Annotated, Literal
 from pydantic import Field, StringConstraints
 
 from markx.core.schemas import ApiModel, LongText, PhoneText, ShortText
+from markx.delivery.schemas import Code, PlaceName, ShopDeliveryPublicOut, WhereOut
 from markx.sellers.opening_schemas import OpeningOut, WeekHours
 from markx.teams.schemas import OwnName, TeamInvitationOut
 
@@ -29,6 +30,13 @@ class ApplicationIn(ApiModel):
     tin: TinText | None = None
     licence_number: LicenceText | None = None
     contact_phone: PhoneText
+    town: Code = Field(
+        default="addis_ababa",
+        description="Where the shop stands (D-180): the code of a town, `GET /delivery/towns`.",
+    )
+    place_name: PlaceName | None = Field(
+        default=None, description='With "another place" of a region: the name of the town.'
+    )
     shop_address: Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, max_length=500)]  # fmt: skip
     shop_latitude: Latitude | None = None
     shop_longitude: Longitude | None = None
@@ -46,6 +54,8 @@ class LegalUpdateIn(ApiModel):
     tin: TinText | None = None
     licence_number: LicenceText | None = None
     contact_phone: PhoneText | None = None
+    town: Code | None = None
+    place_name: PlaceName | None = None
     shop_address: Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, max_length=500)] | None = None  # fmt: skip
     shop_latitude: Latitude | None = None
     shop_longitude: Longitude | None = None
@@ -95,6 +105,9 @@ class LegalOut(ApiModel):
     tin: str | None
     licence_number: str | None
     contact_phone: str
+    # Where the shop stands (D-180).
+    town: WhereOut
+    place_name: str | None
     shop_address: str
     shop_latitude: float | None
     shop_longitude: float | None
@@ -176,7 +189,7 @@ class StoreUpdateIn(ApiModel):
 class FirstStepOut(ApiModel):
     """One of the first steps of a shop that was just approved (D-147)."""
 
-    key: Literal["product", "shop", "hours", "telegram", "sign"]
+    key: Literal["product", "shop", "hours", "delivery", "telegram", "sign"]
     done: bool
 
 
@@ -279,6 +292,11 @@ class PublicStoreOut(ApiModel):
     shop_longitude: float | None
     verification_level: int
     checks: dict[str, bool]
+    # Whether MarkX went to the shop or saw it in a video call, and when (D-180).
+    seen_how: Literal["visit", "video_call"] | None = None
+    seen_at: datetime | None = None
+    # Where it stands and where it sends (D-180).
+    delivery: ShopDeliveryPublicOut
     member_since: datetime
     completed_orders: int
     # When it is open (D-171): the days, Monday first, and how it is now. Its own words above stand
@@ -369,7 +387,10 @@ class SellerAdminOut(ApiModel):
     submitted_at: datetime | None
     reviewed_at: datetime | None
     verified_at: datetime | None
+    # When MarkX saw the shop, and how: a visit, or a video call (D-180).
     shop_visited_at: datetime | None
+    seen_how: Literal["visit", "video_call"] | None
+    delivery: ShopDeliveryPublicOut
     recheck_due_on: date | None
     legal: LegalOut
     store: StoreOut
@@ -394,8 +415,10 @@ class ReasonIn(ApiModel):
 
 class ApproveIn(ApiModel):
     verification_level: Literal[1, 2]
-    # The reviewer's checklist (AD-01). Level 2 needs a visited shop (C.6).
+    # The reviewer's checklist (AD-01). Level 2 needs a shop that MarkX has seen (C.6): in a visit
+    # (`shop_visited` says the same), or in a video call (D-180).
     shop_visited: bool = False
+    seen: Literal["visit", "video_call"] | None = None
     payout_account_name_matches: bool
 
 
@@ -403,3 +426,4 @@ class VerificationLevelIn(ApiModel):
     level: Annotated[int, Field(ge=0, le=3)]
     reason: Reason
     shop_visited: bool = False
+    seen: Literal["visit", "video_call"] | None = None

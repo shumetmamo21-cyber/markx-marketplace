@@ -531,6 +531,14 @@ jobs:
         working-directory: apps/web
         run: node e2e/goods-that-are-wrong.mjs "$RUNNER_TEMP/shots"
 
+      # D-180: a shop in Bahir Dar, seen in a video call, says where it sends and for how much; somebody
+      # in Mekelle buys by bus, a guest in a town that is on no list too; the price that changes in
+      # that minute; the staff's pages. It leaves a shop with two products and two orders.
+      - name: All of Ethiopia
+        if: matrix.part == 2
+        working-directory: apps/web
+        run: node e2e/all-of-ethiopia.mjs "$RUNNER_TEMP/shots"
+
       # D-123: browsing in the new design, on a 360 px phone with a touch
       # screen: the header with the cart's number, the home page's rows, a
       # category with "Filter and sort", nothing found, a product whose

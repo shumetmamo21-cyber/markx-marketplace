@@ -45,7 +45,8 @@ from markx.catalog.models import (
 from markx.core import settings_store
 from markx.core.errors import NotFound, ValidationFailed
 from markx.core.ethiopic import detect_script, normalize_text, other_language
-from markx.delivery.models import DeliveryMode, DeliveryRate, DeliveryZone
+from markx.delivery import ways
+from markx.delivery.ways import Place
 from markx.images.selectors import first_thumbnails
 from markx.offers.models import Inventory, Offer, OfferStatus
 from markx.reviews.selectors import card_ratings
@@ -113,17 +114,6 @@ def _brand_id(db: Session, slug: str | None) -> uuid.UUID | None:
     return found
 
 
-def _zone_id(db: Session, code: str | None) -> uuid.UUID | None:
-    if code is None:
-        return None
-    found = db.scalar(
-        select(DeliveryZone.id).where(DeliveryZone.code == code, DeliveryZone.is_active)
-    )
-    if found is None:
-        raise NotFound("zone_not_found", "That delivery zone was not found.")
-    return found
-
-
 def _offered(db: Session, *columns: Any) -> Select[Any]:
     """The offers a buyer may see now, exactly those the product page lists
     (D-029): active, on an active version, from a trading shop verified to
@@ -173,67 +163,93 @@ def _asked_of_an_offer(condition: str | None, min_level: int | None) -> list[Any
 
 def _to_the_door(
     db: Session,
-    zone_id: uuid.UUID,
+    way: Any,
     max_hours: int | None,
     wanted: Sequence[Any],
     *columns: Any,
 ) -> Select[Any]:
-    """Every way to have something brought to one zone: an offer that can be
-    ordered, with one active delivery method it uses into the zone (the
-    shop's rider or the partner courier). PROVISIONAL (P-107-1, D-107):
+    """Every way to have something brought to one place: an offer that can be
+    ordered, with one way of its shop there (`delivery.ways`). PROVISIONAL (P-107-1, D-107):
     collection at the shop is not delivery to the door. With `max_hours`,
-    only methods promised within that many hours count."""
-    method_matches = or_(
-        and_(
-            DeliveryRate.method == DeliveryMode.SELLER_RIDER.value, Offer.delivers_by_seller_rider
-        ),
-        and_(
-            DeliveryRate.method == DeliveryMode.PARTNER_COURIER.value,
-            Offer.delivers_by_partner_courier,
-        ),
-    )
+    only what is promised within that many hours counts."""
     statement = (
-        _offered(db, *columns)
-        .join(
-            DeliveryRate,
-            and_(DeliveryRate.zone_id == zone_id, DeliveryRate.is_active, method_matches),
-        )
-        .where(_can_be_ordered(), *wanted)
+        _offered(db, *columns).join(way, ways.carries(way)).where(_can_be_ordered(), *wanted)
     )
     if max_hours is not None:
-        statement = statement.where(DeliveryRate.promised_hours <= max_hours)
+        statement = statement.where(way.c.hours <= max_hours)
     return statement
 
 
-def _cheapest_there(db: Session) -> tuple[Any, ...]:
+def _cheapest_there(db: Session, way: Any) -> tuple[Any, ...]:
     """The order of the ways there (`_to_the_door`): the cheapest total, then
     the faster one, then as the product page orders its offers."""
+    return (Offer.price_santim + way.c.fee, way.c.hours, *_product_page_order(db))
+
+
+def _fetched_there(db: Session, place: Place, wanted: Sequence[Any]) -> Any:
+    """The products that a shop in the buyer's own town hands over at its counter (D-180)."""
     return (
-        Offer.price_santim + DeliveryRate.fee_santim,
-        DeliveryRate.promised_hours,
-        *_product_page_order(db),
+        _offered(db, ProductVariant.product_id.label("product_id"))
+        .where(
+            Seller.town_id == place.town.id if not place.town.is_other else false(),
+            ways.collected(db),
+            _can_be_ordered(),
+            *wanted,
+        )
+        .distinct()
+        .subquery("fetched_there")
     )
 
 
-def _delivered(
-    db: Session, zone_id: uuid.UUID, max_hours: int | None, wanted: Sequence[Any]
-) -> Any:
-    """Per product, the cheapest total to the buyer's door in one zone and the
+def _digital(db: Session) -> Any:
+    """What comes by no road, and so to everybody."""
+    return (
+        _offered(db, Offer.id)
+        .where(
+            ProductVariant.product_id == SearchDocument.product_id,
+            Offer.digital_delivery.is_not(None),
+        )
+        .correlate(SearchDocument)
+        .exists()
+    )
+
+
+def _how_near(
+    db: Session, statement: Select[Any], place: Place, delivered: Any, wanted: Sequence[Any]
+) -> tuple[Select[Any], Any]:
+    """The statement with the order of the places joined to it: 2 for what comes to the buyer, 1 for
+    what can be fetched in the same town, 0 for what cannot be had there. What nobody sends there is
+    found all the same, and stands after what comes (D-180). `delivered` is joined already."""
+    fetched = _fetched_there(db, place, wanted)
+    near = case(
+        (or_(delivered.c.product_id.is_not(None), _digital(db)), 2),
+        (fetched.c.product_id.is_not(None), 1),
+        else_=0,
+    )
+    return (
+        statement.join(fetched, fetched.c.product_id == SearchDocument.product_id, isouter=True),
+        near,
+    )
+
+
+def _delivered(db: Session, place: Place, max_hours: int | None, wanted: Sequence[Any]) -> Any:
+    """Per product, the cheapest total to the buyer's place and the
     fastest promised delivery there (C-03; D-107). Computed on every read,
     never stored, from exactly the offers the product page lists. A total is
     the offer's price plus the fee of one delivery method; the cheapest pair
     is the product page's own total (`offers.selectors.product_offers`). With
     `max_hours` the total is the cheapest way to have it within that time.
     `price` is that of the offer whose total it is (D-123)."""
+    way = ways.ways(db, place)
     prices = func.array_agg(
-        aggregate_order_by(Offer.price_santim, *_cheapest_there(db)), type_=ARRAY(BigInteger)
+        aggregate_order_by(Offer.price_santim, *_cheapest_there(db, way)), type_=ARRAY(BigInteger)
     )
     return (
         _to_the_door(
-            db, zone_id, max_hours, wanted,
+            db, way, max_hours, wanted,
             ProductVariant.product_id.label("product_id"),
-            func.min(Offer.price_santim + DeliveryRate.fee_santim).label("total"),
-            func.min(DeliveryRate.promised_hours).label("hours"),
+            func.min(Offer.price_santim + way.c.fee).label("total"),
+            func.min(way.c.hours).label("hours"),
             prices[1].label("price"),
         )
         .group_by(ProductVariant.product_id)
@@ -362,7 +378,7 @@ def card_facts(
     *,
     condition: str | None = None,
     min_level: int | None = None,
-    zone_id: uuid.UUID | None = None,
+    place: Place | None = None,
     max_hours: int | None = None,
 ) -> list[dict[str, Any]]:
     """What the cards say beside themselves (D-123): each product once, in the
@@ -396,6 +412,10 @@ def card_facts(
         Store.slug,
         Store.name,
         Seller.verification_level.label("level"),
+        ways.collected(db).label("fetched"),
+        (Seller.town_id == place.town.id if place and not place.town.is_other else false()).label(
+            "same_town"
+        ),
     )
     # Where it can be ordered now, and between which prices.
     shops = {
@@ -422,6 +442,12 @@ def card_facts(
             .order_by(
                 ProductVariant.product_id,
                 _can_be_ordered().desc(),
+                # Before what can be had nowhere near, what the buyer can fetch (D-180).
+                *(
+                    [and_(Seller.town_id == place.town.id, ways.collected(db)).desc()]
+                    if place and not place.town.is_other
+                    else []
+                ),
                 Offer.price_santim,
                 *_product_page_order(db),
             )
@@ -446,17 +472,17 @@ def card_facts(
         ).all()
     )
     to_the_door: dict[uuid.UUID, Any] = {}
-    if zone_id is not None:
+    if place is not None:
+        way = ways.ways(db, place)
         to_the_door = {
             row.product_id: row
             for row in db.execute(
                 _to_the_door(
-                    db, zone_id, max_hours, wanted,
-                    *offer_facts, DeliveryRate.promised_hours.label("hours"),
-                    DeliveryRate.fee_santim.label("fee"),
+                    db, way, max_hours, wanted,
+                    *offer_facts, way.c.hours.label("hours"), way.c.fee.label("fee"),
                 )
                 .where(of_these)
-                .order_by(ProductVariant.product_id, *_cheapest_there(db))
+                .order_by(ProductVariant.product_id, *_cheapest_there(db, way))
                 .ext(one_each)
             )
         }  # fmt: skip
@@ -491,6 +517,17 @@ def card_facts(
                 "is_digital": bool(offer and offer.digital),
                 "door_fee_santim": door.fee if door else None,
                 "door_hours": door.hours if door else None,
+                # Where the buyer's place is known, and nobody brings it there (D-180).
+                "fetch_there": bool(
+                    place and not door and offer and offer.fetched and offer.same_town
+                ),
+                "not_sent_there": bool(
+                    place
+                    and not door
+                    and offer
+                    and not offer.digital
+                    and not (offer.fetched and offer.same_town)
+                ),
                 "rating_average": average,
                 "rating_count": count,
             }
@@ -529,11 +566,15 @@ def _in_turn(rows: dict[str, list[SearchDocument]]) -> dict[str, list[SearchDocu
     return out
 
 
-def _rows(db: Session) -> dict[str, Select[Any]]:
-    """What stands in each row of the home page (`shelves`), its best first."""
+def _rows(db: Session, place: Place | None = None) -> dict[str, Select[Any]]:
+    """What stands in each row of the home page (`shelves`), its best first; where the buyer's place
+    is known, what comes there before the rest."""
     sink_before = _sink_before(db)
     fresh = SearchDocument.freshest_price_at >= sink_before
     in_stock = _public_documents().where(SearchDocument.in_stock)
+    if place is not None:
+        in_stock, near = _nearest_first(db, in_stock, place)
+        in_stock = in_stock.order_by(near.desc())
     first_offered = _first_offered()
     confirmed_lately = (
         _offered(db, Offer.id)
@@ -566,6 +607,16 @@ def _rows(db: Session) -> dict[str, Select[Any]]:
     }
 
 
+def _nearest_first(
+    db: Session, statement: Select[Any], place: Place, wanted: Sequence[Any] = ()
+) -> tuple[Select[Any], Any]:
+    delivered = _delivered(db, place, None, wanted)
+    statement = statement.join(
+        delivered, delivered.c.product_id == SearchDocument.product_id, isouter=True
+    )
+    return _how_near(db, statement, place, delivered, wanted)
+
+
 def shelves(db: Session, language: str, *, once: bool = False) -> dict[str, Any]:
     """The home page's rows (D-123), each of products that can be ordered now:
 
@@ -594,7 +645,7 @@ def shelves(db: Session, language: str, *, once: bool = False) -> dict[str, Any]
     return {**cards, "on_cards": card_facts(db, [card for row in cards.values() for card in row])}
 
 
-def home(db: Session, language: str, *, others: int) -> dict[str, Any]:
+def home(db: Session, language: str, *, others: int, zone: str | None = None) -> dict[str, Any]:
     """The home page (D-179): the rows of `shelves`, then all the others, and no product twice.
 
     Below 36 products that can be ordered now there is one group with all of them (P-169-3), so
@@ -602,11 +653,13 @@ def home(db: Session, language: str, *, others: int) -> dict[str, Any]:
     full, twelve being whole lines of two, of four and of six; what a shorter one would have held
     stands among the others. `others`: how many of these are asked for, more with each "Show
     more". What nobody can order now, because it is sold out or its shop is away, stands last;
-    what no shop sells is not on the page.
+    what no shop sells is not on the page. `zone`: the buyer's place; what comes there stands
+    first in every group, and the cards say what the delivery there costs (D-180).
 
     One question for the whole page: the limit on searches counts for each address (D-059)."""
     few = 3 * SHELF_SIZE
-    docs = {name: list(db.scalars(rows.limit(few))) for name, rows in _rows(db).items()}
+    place = ways.place_of(db, zone) if zone is not None else None
+    docs = {name: list(db.scalars(rows.limit(few))) for name, rows in _rows(db, place).items()}
     one_group = len(docs["popular"]) < few
     if one_group:
         docs = {name: [] for name in docs}
@@ -621,12 +674,16 @@ def home(db: Session, language: str, *, others: int) -> dict[str, Any]:
     )
     total = db.scalar(rest.with_only_columns(func.count(), maintain_column_froms=True)) or 0
     so_many = max(others, few) if one_group else others
+    if place is not None:
+        rest, near = _nearest_first(db, rest, place)
+        rest = rest.order_by(near.desc())
     docs["others"] = list(db.scalars(rest.order_by(*_without_words(db)).limit(so_many)))
     cards = {name: _cards(db, found, language) for name, found in docs.items()}
     return {
         **cards,
         "others_total": total,
-        "on_cards": card_facts(db, [card for row in cards.values() for card in row]),
+        "zone_code": place.zone.code if place is not None else None,
+        "on_cards": card_facts(db, [card for row in cards.values() for card in row], place=place),
     }
 
 
@@ -659,7 +716,7 @@ def search(
         raise ValidationFailed(
             "zone_required", "Choose your delivery area to sort by total or filter by speed."
         )
-    zone_id = _zone_id(db, zone)
+    place = ways.place_of(db, zone) if zone is not None else None
     raw = query.strip()[:MAX_QUERY_LENGTH]
     normalized = " ".join(normalize_text(raw).split(" ")[:MAX_WORDS])
 
@@ -719,8 +776,9 @@ def search(
         )
     price = lowest
     delivered: Any = None
-    if zone_id is not None:
-        delivered = _delivered(db, zone_id, max_delivery_hours, wanted)
+    near_first: tuple[Any, ...] = ()
+    if place is not None:
+        delivered = _delivered(db, place, max_delivery_hours, wanted)
         statement = statement.join(
             delivered,
             delivered.c.product_id == SearchDocument.product_id,
@@ -731,6 +789,8 @@ def search(
         # There, the price on the card is that of the offer that costs least
         # brought to the door (`card_facts`).
         price = func.coalesce(delivered.c.price, lowest)
+        statement, how_near = _how_near(db, statement, place, delivered, wanted)
+        near_first = (how_near.desc(),)
     if condition is not None:
         statement = statement.where(SearchDocument.facets.contains({"condition": [condition]}))
     if min_price is not None:
@@ -788,6 +848,9 @@ def search(
             (
                 fits.desc(),
                 around.desc(),
+                # Of what was meant, what comes to the buyer's place first (D-180); what only sounds
+                # alike stands behind it, wherever it goes.
+                *((case((meant, 1), else_=0).desc(), *near_first) if near_first else ()),
                 now_first.desc(),
                 how_well.desc(),
                 exactly.desc(),
@@ -795,6 +858,7 @@ def search(
             )
             if normalized
             else (
+                *near_first,
                 in_stock.desc(),
                 SearchDocument.popularity.desc(),
                 SearchDocument.seller_count.desc(),
@@ -807,7 +871,8 @@ def search(
         SearchDocument.product_id,
     )
     # Whatever the order: goods of another kind stand behind those that were asked for.
-    first = (case((fits > 0, 1), else_=0).desc(),) if normalized else ()
+    # Whatever comes to the buyer's place stands before what does not (D-180).
+    first = (*((case((fits > 0, 1), else_=0).desc(),) if normalized else ()), *near_first)
     if sort == "price":
         order: tuple[Any, ...] = (
             *first,
@@ -868,10 +933,12 @@ def search(
     elsewhere = False
     if total == 0 and normalized and not names_only:
         did_you_mean = _cards(db, _alike(db, normalized), language)
-        near = _cards(db, _near(db, asked, [card["product_id"] for card in did_you_mean]), language)
+        near = _cards(
+            db, _near(db, asked, [card["product_id"] for card in did_you_mean], place), language
+        )
 
     if total == 0 and not normalized and path is not None and not names_only:
-        docs_near, elsewhere = _in_the_neighbourhood(db, path)
+        docs_near, elsewhere = _in_the_neighbourhood(db, path, place)
         near = _cards(db, docs_near, language)
 
     if log and raw and offset == 0:
@@ -889,13 +956,15 @@ def search(
     results = _names(db, docs, language) if names_only else _cards(db, docs, language, prices)
     # What was chosen speaks of the results; "did you mean" is about words only.
     facts = [] if names_only else card_facts(
-        db, results, condition=condition, min_level=min_level, zone_id=zone_id,
+        db, results, condition=condition, min_level=min_level, place=place,
         max_hours=max_delivery_hours,
-    ) or card_facts(db, [*did_you_mean, *near])  # fmt: skip
+    ) or card_facts(db, [*did_you_mean, *near], place=place)  # fmt: skip
     return {
         "query": raw,
         "total": total,
-        "zone_code": zone if zone_id is not None else None,
+        "zone_code": zone if place is not None else None,
+        "zone_name_am": place.zone.name_am if place is not None else None,
+        "zone_name_en": place.zone.name_en if place is not None else None,
         "delivered": [totals[doc.product_id] for doc in docs if doc.product_id in totals],
         "results": results,
         "did_you_mean": did_you_mean,
@@ -927,7 +996,9 @@ def _alike(db: Session, normalized: str) -> list[SearchDocument]:
     )
 
 
-def _in_the_neighbourhood(db: Session, path: str) -> tuple[list[SearchDocument], bool]:
+def _in_the_neighbourhood(
+    db: Session, path: str, place: Place | None
+) -> tuple[list[SearchDocument], bool]:
     """For a category without goods (D-169): what can be ordered in the nearest one above it
     that has some, and else anywhere (then True)."""
     parts = path.split("/")
@@ -937,6 +1008,9 @@ def _in_the_neighbourhood(db: Session, path: str) -> tuple[list[SearchDocument],
             statement = statement.where(
                 SearchDocument.category_path.startswith("/".join(parts[:count]) + "/")
             )
+        if place is not None:
+            statement, near = _nearest_first(db, statement, place)
+            statement = statement.order_by(near.desc())
         found = list(
             db.scalars(
                 statement.order_by(
@@ -951,17 +1025,24 @@ def _in_the_neighbourhood(db: Session, path: str) -> tuple[list[SearchDocument],
     return [], False
 
 
-def _near(db: Session, asked: matching.Plan | None, but: list[uuid.UUID]) -> list[SearchDocument]:
+def _near(
+    db: Session, asked: matching.Plan | None, but: list[uuid.UUID], place: Place | None
+) -> list[SearchDocument]:
     """Goods that are near what nobody sells (D-169), of those that can be ordered now."""
     how_near = asked.near(db) if asked is not None else None
     if how_near is None:
         return []
+    statement = _public_documents().where(
+        how_near > 0, SearchDocument.in_stock, SearchDocument.product_id.not_in(but)
+    )
+    order: tuple[Any, ...] = (how_near.desc(),)
+    if place is not None:
+        statement, comes = _nearest_first(db, statement, place)
+        order = (how_near.desc(), comes.desc())
     return list(
         db.scalars(
-            _public_documents()
-            .where(how_near > 0, SearchDocument.in_stock, SearchDocument.product_id.not_in(but))
-            .order_by(
-                how_near.desc(), SearchDocument.popularity.desc(),
+            statement.order_by(
+                *order, SearchDocument.popularity.desc(),
                 SearchDocument.seller_count.desc(), SearchDocument.product_id,
             )
             .limit(NEAR_SHOWN)

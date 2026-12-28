@@ -328,6 +328,10 @@ class Address(UUIDPrimaryKey, Timestamps, Base):
             f"phone2 is null or phone2 ~ '{PHONE_PATTERN}'", name="phone2_international_format"
         ),
         CheckConstraint("length(btrim(landmark)) > 0", name="landmark_present"),
+        CheckConstraint(
+            "place_name is null or length(btrim(place_name)) between 1 and 80",
+            name="place_name_length",
+        ),
         CheckConstraint("(latitude is null) = (longitude is null)", name="map_pin_complete"),
         CheckConstraint(
             "latitude is null or (latitude between -90 and 90 and longitude between -180 and 180)",
@@ -351,6 +355,9 @@ class Address(UUIDPrimaryKey, Timestamps, Base):
     delivery_area_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), ForeignKey("delivery_areas.id", ondelete="RESTRICT"), nullable=False
     )
+    # A town that is not on the list, as it was typed (D-180); then the area is "another place" of
+    # its region.
+    place_name: Mapped[str | None] = mapped_column(Text)
     landmark: Mapped[str] = mapped_column(Text, nullable=False)
     latitude: Mapped[float | None] = mapped_column(Float)
     longitude: Mapped[float | None] = mapped_column(Float)

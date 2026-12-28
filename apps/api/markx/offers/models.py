@@ -136,6 +136,10 @@ class Offer(UUIDPrimaryKey, Timestamps, Base):
     offers_shop_collection: Mapped[bool] = mapped_column(
         Boolean, nullable=False, server_default=text("true")
     )
+    # Brought to nobody in another town, whatever the shop says of its other goods (D-180).
+    own_town_only: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, server_default=text("false")
+    )
     status: Mapped[str] = mapped_column(Text, nullable=False, server_default="active")
     price_confirmed_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False

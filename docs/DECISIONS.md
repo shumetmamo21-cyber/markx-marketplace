@@ -16840,3 +16840,143 @@ it. What it plays and compares is what it was.
 **Where:** `apps/api/markx/search/` (`selectors.py`, `router.py`, `schemas.py`), `offers/selectors.py`, `reviews/selectors.py`; `apps/web`: `app/[lang]/(shop)/page.tsx`,
 `ask/`, `help/`, `lost-order/`, `s/[slug]`, `p/[slug]`; `components/ProductCard.tsx`, `ProductList.tsx`, `ShowMore.tsx`, `SiteFooter.tsx`, `SiteHeader.tsx`; `lib/drawings.ts`,
 `lib/guide.ts`; `app/globals.css`. Pictures: `docs/design/screenshots/products-first.md`.
+
+## D-180 All of Ethiopia (the founder's request of 28 December 2026, part 2)
+
+**Decided by the founder on 28 December 2026,** in place of "Addis Ababa first": everybody in Ethiopia can open a shop on MarkX, and everybody in Ethiopia
+can buy. Branch `claude/wizardly-pascal-gy4fy7-part2`, from `main` at `9b4b439f`. **Replaces** AD-05 for every shop that says its own price, "MarkX sets the
+delivery fee" (D-142, D-153) and the visit as the only way to see a shop (D-118, D-156). **Builds on** D-087, D-099, D-108, D-113, D-114, D-123, D-134, D-161,
+D-164, D-170 to D-172, D-176 and D-179. Migration 0069 only adds. **Nothing deployed; no account, no paid resource, no money.** Eight PROVISIONAL values,
+P-180-1 to P-180-8, and no new question.
+
+### 1. Places
+
+- **14 regions and 349 cities and towns** in Amharic and English (`migrations/places_of_2026_12_28.tsv`), each with other ways to write it. Addis Ababa keeps
+  its sub-cities and neighbourhoods. The names come from three public lists: **GeoNames** (CC BY 4.0; the page of the list names it), **Wikidata** (CC0) and
+  the English Wikipedia's "List of cities and towns in Ethiopia"; the file says beside each town in which of them it stands. Of 101 the Amharic name was
+  public, of the others MarkX wrote it: somebody whose mother tongue it is should look at them, and "Amharic to read" has them all.
+- **A town that is not on the list:** one chooses the region and types its name. Staff see these names on the page "Places", put the town there or correct
+  one, and the addresses and shops that had typed it move to it. An order keeps the words with which it was placed.
+- **Found by typing,** in both languages and however it is written (Hawassa, Awasa, ሐዋሳ, ሀዋሳ). The list is fetched only when somebody opens it.
+- In the tables a town is one zone with one area, so an address and an order point to a place as they always did.
+
+### 2. Where the goods should go
+
+A line under the search box, only where people look for goods, on a product, or at the checkout. The browser remembers it (a cookie with the town and no
+address, for a year). Nobody is asked before they look around, and all of it works without a script. From then on every page has the price and the days for
+that place. What comes there stands first, then what can be fetched in the same town, then the rest, which says "Not delivered to ...".
+
+### 3. What a shop says
+
+- On its page "Delivery": in its own town at its own price, or nowhere; to all other towns, to some that it names, or to none; who carries it, the price and
+  the days; and other prices for single regions and towns, or not there. The town goes before its region, the region before the rest.
+- One product can stay in the shop's town, or be for pick-up only.
+- **A shop in Addis Ababa that says nothing keeps what held:** MarkX's prices for the areas, and no other town. **A shop elsewhere that says nothing is for
+  pick-up only,** and is told what to do first. What a shop does not bring in its own town can always be fetched there.
+- **One place works it out for every page** (`delivery/ways.py`): search, a product, a shop, the cart, the checkout and the order.
+
+### 4. The price is the shop's, the fee stays on the goods
+
+Staff set the highest price of a delivery in "Settings"; a price above it is refused in words, and one that is above it later is no way any more. Orders whose
+delivery costs more than the goods have a list of their own at the orders desk.
+
+### 5. What was read is what is paid
+
+- With "Place order" the page sends the price and the days that its reader saw for each shop. Has one of them changed, nothing is ordered, and the page says
+  so, also when the sum is the same. An order keeps both, whatever the shop says later.
+- **Goods for another town:** the shop writes with whom they go, a number to call and the day; without them the parcel cannot be sent. The buyer reads it and is
+  told, in Telegram and by email too. No rider's link is made for a bus. The buyer looks at the goods there, pays by telebirr or at the bank, and says the
+  code by phone. Where to pay stands on the order only while the goods are on their way, never before (D-087); cash is not offered for a bus.
+- **Every clock fits goods that travel for days:** the question "Did you get this order?", the warning to staff and the buyer's open places wait for the day of
+  arrival and one day more; a parcel that comes back, another piece and what was agreed have the days of the way on top; a driver's link lasts until a day
+  after the arrival.
+
+### 6. A shop that is far away
+
+Staff see it on a visit or in a video call in which the owner shows the shop from outside, the goods and the licence. The staff's page keeps which of the two
+and when, and the shop's page says it. Shops from before are written down as visited.
+
+### 7. A second phone number
+
+Both checkouts and the addresses ask for one, "for when the first one is off", and nobody has to give it.
+
+### 8. Words, the play and the blueprint
+
+- No page, message, email, card, guide or draft of the rules says that MarkX is only in Addis Ababa or that it sets every delivery price. The guide has a new
+  step, "Say where you send". The time stays Ethiopia's.
+- **The play of D-170:** ten of its thirty shops and a third of its buyers live in other towns. Its book works out every price and every day by itself
+  (`play/towns.py`) and lays them beside the shop's page, the product, the cards, the quote and the order. Eleven new ways, 80 before.
+- **The blueprint,** Part One, has the founder's decisions of 28 December in sections 3.1 (rows 20 to 26) and 14 (41, 43, 47, 51 to 54) and in every place that
+  follows from them.
+
+- **Weight.** The account and both checkouts were nearly full, and a place to find makes them heavier. The search in the list of places, the last step of a
+  checkout, the check that a guest is a person, the form for a new address on the account page and the place where the phone is are one piece now, fetched with the
+  press that needs it (`components/Later.tsx`). All three carry less script than before D-180. The shop's pages send along only the words that they use. The
+  field in which a place is typed is never exchanged for another one while its list comes: a letter typed in that moment would be lost.
+
+### 9. PROVISIONAL values
+
+| Id | Value | Why |
+| --- | --- | --- |
+| P-180-1 | A delivery costs at most ETB 3,000 (`delivery.max_fee_santim`) | Enough for something heavy across the country; more would hide the price of the goods |
+| P-180-2 | One whole day after the day of arrival before the buyer is asked and staff see it | Buses are late; the 48 hours of D-099 stay within one town |
+| P-180-3 | "A dear delivery" costs more than the goods | The founder's words |
+| P-180-4 | A driver's link to another town works until the day after the arrival, at most 31 days | As long as the way, and no longer |
+| P-180-5 | The days of the way come on top when a problem is settled | Another piece travels as long as the first |
+| P-180-6 | Two places that are not on the list count as two towns, also with the same name, until staff put the town there | A shop's price for its own town must not hold for another village |
+| P-180-7 | A shop names at most 60 single regions and towns; a delivery takes at most 30 days | More is a mistake |
+| P-180-8 | A visit and a video call both open the shop | The founder marked it so |
+
+### 10. The existing tests that were changed
+
+A test that describes one delivery price for every shop follows the new rule and checks at least as much as before.
+
+| Where | What changed |
+| --- | --- |
+| `tests/conftest.py`, `tests/factories.py` | The places stay between the tests, as rows of the migration |
+| `test_protection` | It is decided for the new tables and columns what the read-only role sees; who carries a parcel is hidden now |
+| `test_d123_browsing` | A result says also whether it is fetched or not sent there; sorted by price, what nobody brings stands behind what comes |
+| `test_d108_guest_checkout`, `test_tracking`, `test_d179_products_first` | An address says its town and region too, the home page its place |
+| `test_d161_the_rider_gets_a_link` | The database refuses a link of more than 31 days; the 72 hours within one town are tested in `test_d180_all_of_ethiopia` |
+| `test_d142`, `test_d153`, `test_d157`, `test_d167` | One number more, one sentence more, the new name of the staff's page, and the day in a message |
+| Unit tests of the web app | The place by its name in place of the list of areas; the new pages in both menus; one step more in the guide; the new refusals; the last step of a checkout is taken from its new file (`order-and-shop-figures.test.ts`, only the import) |
+| `zones.test.ts`, one part of `buying-words.test.ts` | Gone with the old list of areas. What they held is tested where the API makes the new list: a part of the city without a neighbourhood is no place, and an address says whether its place is still served |
+| Nineteen journeys | The place is typed and chosen, where an area was picked from a list; new words and one page more in two menus |
+
+### 11. New tests
+
+`tests/api/test_d180_all_of_ethiopia.py`, `tests/db/test_d180_what_was_there_stays.py` (a database as it was before, brought up to date: no word and no price of
+the shop, the areas and the orders of today is another one), `my-place.test.ts`, `deliver-to/set/route.test.ts`, new cases beside the old ones, the eleven ways of
+the play, and the journey `e2e/all-of-ethiopia.mjs`. They fail on the code before D-180.
+
+### 12. The independent review
+
+Made by a helper on another model than the one that built this, on a running copy of its own, in both languages, by keyboard, with letters twice as large and
+with the part of a page that comes later cut off. It worked out the sums of orders to four other towns by hand, and they agreed on the card, the product, the
+cart, the checkout, the order, the shop's order and the message on the site; so did the fee of one of them. It found nothing wrong with money, stock, privacy or
+sign-in, and five things to repair. A second look at the repairs found that all five hold.
+
+1. When staff set the highest price of a delivery lower, the shop's page still said that its buyers read the old one. It shows now what they really read, says
+   beside each price that it is too high, and the shop's first page says it too.
+2. The keyboard lost its place after "Change", after a place was chosen and after "My town is not on the list". It goes to what takes the place of the button.
+3. On the page "Delivery" the fields of every named place had the same names for a screen reader. Each place is a group with its name.
+4. Goods that come by bus are not paid "at the door", and their price is not the "total to your door".
+5. A shop could not save its deliveries any more once staff had taken a town off the list that it had named. It can, and reads that the town is gone.
+
+Repaired as well: "Another place in Addis Ababa" is not offered any more, because no shop there delivers to it: whoever does not find a neighbourhood takes the
+nearest one.
+
+### 13. What remains
+
+- A native speaker's look at the 248 Amharic names that MarkX wrote.
+- MarkX does not know how far two towns are from each other: a shop says one price for all of them, and other ones where it wants to.
+- A guest cannot fetch goods at a shop (`guest_checkout.shop_collection` is off, as before): from a shop that does not send, only somebody with an account buys.
+- An order has one way to pay. When a bus brings one part of it, nothing of it is paid in cash, also not what another shop brings to the door.
+- The day of arrival that a shop writes may be later than the days that it had promised. The buyer reads it, and nobody compares the two.
+- A page that was opened before this version does not send which days its reader saw. An order from it is refused when the sum is another one, not when only the
+  days are.
+
+**Where:** `apps/api/markx/delivery/` (`ways.py`, `places.py`, `places_desk.py`, `shops.py`), `orders/service.py`, `stalled.py`, `settling.py`, `search/selectors.py`,
+`offers/selectors.py`, `migrations/versions/20270111_0900_all_of_ethiopia.py`; `apps/web`: `deliver-to/`, `seller/[sellerId]/delivery`, `admin/(desk)/places`,
+`components/DeliverTo.tsx`, `PlaceFinder.tsx`, `ShopDelivery.tsx`, `seller/DeliveryForm.tsx`, `lib/my-place.ts`, `lib/places.ts`. Pictures:
+`docs/design/screenshots/all-of-ethiopia.md`.

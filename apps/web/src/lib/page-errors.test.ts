@@ -7,11 +7,13 @@ import { describe, expect, it } from "vitest";
 import am from "../../messages/am.json";
 import en from "../../messages/en.json";
 import { apiErrorText } from "./i18n";
-import { ORDER_ERRORS, SHOP_ERRORS, withErrors } from "./page-errors";
+import { DELIVERY_ERRORS, ORDER_ERRORS, SHOP_ERRORS, withErrors } from "./page-errors";
 
 const SRC = fileURLToPath(new URL("../", import.meta.url));
 const API = fileURLToPath(new URL("../../../api/markx/", import.meta.url));
-const folder = (name: string) => readdirSync(join(API, name)).filter((file) => file.endsWith(".py")).map((file) => readFileSync(join(API, name, file), "utf8"));
+/** Said on the shop's page "Delivery" and on the staff's page "Places", and by no order (D-180). */
+const ELSEWHERE = ["delivery/shops.py", "delivery/places_desk.py"];
+const folder = (name: string) => readdirSync(join(API, name)).filter((file) => file.endsWith(".py") && !ELSEWHERE.includes(`${name}/${file}`)).map((file) => readFileSync(join(API, name, file), "utf8"));
 const file = (name: string) => readFileSync(join(API, name), "utf8");
 const OWN = ["network_unavailable", "server_unavailable", "unknown"];
 
@@ -39,6 +41,13 @@ const PAGES = {
     pages: ["app/[lang]/seller/[sellerId]/page.tsx", "app/[lang]/seller/[sellerId]/store/page.tsx"],
     sources: [...["sellers", "core", "images", "offers"].flatMap(folder), ...["accounts/deps.py", "trust/conflict.py"].map(file)],
     routes: /^seller\//,
+    elsewhere: null,
+  },
+  "a shop's deliveries (D-180)": {
+    codes: DELIVERY_ERRORS,
+    pages: ["app/[lang]/seller/[sellerId]/delivery/page.tsx"],
+    sources: [...["sellers", "core", "images", "offers"].flatMap(folder), ...["accounts/deps.py", "trust/conflict.py", "delivery/shops.py"].map(file)],
+    routes: /^(?:seller|delivery)\//,
     elsewhere: null,
   },
 };

@@ -5,7 +5,6 @@ import en from "../../messages/en.json";
 import { itemNeeds } from "./cart-words";
 import { refusalWords } from "./checkout-steps";
 import { deliveryLabel, paymentLabel, paymentLabels, statusLabel } from "./labels";
-import { zoneOf } from "./zones";
 
 // D-124: what the cart, checkout and an order say, in words that are true for
 // this item, this shop and this way of getting the goods.
@@ -50,18 +49,6 @@ describe("a refused order", () => {
       expect(words.apiErrors.address_not_served).not.toBe(words.apiErrors.delivery_method_unavailable);
       expect(words.apiErrors.address_not_served).toMatch(/^(MarkX|ማርክኤክስ) /);
     }
-  });
-});
-
-describe("the sub-city of an address", () => {
-  const zones = [{ code: "bole", areas: [{ id: "a" }, { id: "b" }] }, { code: "yeka", areas: [{ id: "c" }] }];
-  it("is the one its neighbourhood lies in", () => {
-    expect(["a", "b", "c"].map((id) => zoneOf(zones, id))).toEqual(["bole", "bole", "yeka"]);
-  });
-  it("is none for a neighbourhood that is switched off, and for no address", () => {
-    expect(zoneOf(zones, "switched off")).toBeUndefined();
-    expect(zoneOf(zones, undefined)).toBeUndefined();
-    expect(zoneOf([], "a")).toBeUndefined();
   });
 });
 

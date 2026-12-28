@@ -1,7 +1,9 @@
 """Delivery zones, neighbourhoods and flat fees (blueprint D.13, AD-05).
 
-Zones and their fees are data that operations staff manage. Every change is
-written to the audit log with before and after values.
+Zones and their fees are data that operations staff manage: the parts of Addis
+Ababa, whose prices hold for a shop there that says nothing else (D-180). Every
+change is written to the audit log with before and after values. The other towns
+are in `places.py`, and what a shop asks itself in `shops.py`.
 """
 
 from __future__ import annotations
@@ -15,7 +17,7 @@ from sqlalchemy.orm import Session
 
 from markx.audit.service import Actor, record_by
 from markx.core.errors import Conflict, NotFound
-from markx.delivery.models import DeliveryArea, DeliveryMode, DeliveryRate, DeliveryZone
+from markx.delivery.models import DeliveryArea, DeliveryMode, DeliveryRate, DeliveryZone, Town
 
 
 def _zone_snapshot(zone: DeliveryZone) -> dict[str, Any]:
@@ -30,7 +32,7 @@ def _zone_snapshot(zone: DeliveryZone) -> dict[str, Any]:
 
 def get_zone(db: Session, zone_id: uuid.UUID) -> DeliveryZone:
     zone = db.get(DeliveryZone, zone_id)
-    if zone is None:
+    if zone is None or not db.get_one(Town, zone.town_id).markx_prices:
         raise NotFound("zone_not_found", "That delivery zone was not found.")
     return zone
 
@@ -101,7 +103,8 @@ def set_area_active(
     db: Session, actor: Actor, area_id: uuid.UUID, *, is_active: bool
 ) -> DeliveryArea:
     area = db.get(DeliveryArea, area_id)
-    if area is None:
+    zone = db.get(DeliveryZone, area.zone_id) if area is not None else None
+    if area is None or zone is None or not db.get_one(Town, zone.town_id).markx_prices:
         raise NotFound("area_not_found", "That area was not found.")
     before = {"is_active": area.is_active}
     area.is_active = is_active

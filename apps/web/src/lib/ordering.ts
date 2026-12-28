@@ -20,7 +20,7 @@ type Ways = Record<string, Method>;
 /** An order as it was sent, and is sent again. `facts`: all the buyer gave for it. */
 type Sent<Placed> = { facts: string; send: () => Answer<Placed> };
 /** What an order is placed with, besides where it goes and how it is paid. */
-export type Made = { deliveries: Choice[]; expected_total_santim: number; idempotency_key: string };
+export type Made = { deliveries: Choice[]; expected_total_santim: number; idempotency_key: string; read: Schemas["ReadDeliveryIn"][] };
 /** A shop's way that was gone when its choices were read again, and the one
  * that stands chosen now. */
 export type Gone = { store: string; before: Method; now: Method };
@@ -215,7 +215,10 @@ export function useOrdering<Placed>({ lang, zone, given, session, offered, none,
   async function place(): Promise<void> {
     if (!review) return;
     const { key, quote, ways, digital: nothingCarried } = review;
-    const made = { deliveries: choices(ways), expected_total_santim: quote.grand_total_santim, idempotency_key: key };
+    // With what the buyer read of each delivery: a shop may change its price or its days in this
+    // minute, and nobody orders at what they did not read (D-180).
+    const read = quote.groups.map((group) => ({ store_slug: group.store_slug, fee_santim: group.delivery_fee_santim, promised_hours: group.promised_hours }));
+    const made = { deliveries: choices(ways), expected_total_santim: quote.grand_total_santim, idempotency_key: key, read };
     await send(key, { facts, send: order(made, nothingCarried) }, ways);
   }
   /** Something of the order was changed: it is reviewed again. */

@@ -1,12 +1,14 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
+import { DeliverTo } from "@/components/DeliverTo";
 import { EmptyState } from "@/components/EmptyState";
 import { Icon } from "@/components/Icon";
 import { OpeningLine } from "@/components/OpeningLine";
 import { PageLink } from "@/components/PageLink";
 import { ProductCard } from "@/components/ProductCard";
 import { ReportForm } from "@/components/ReportForm";
+import { ShopDelivery, whereItStands } from "@/components/ShopDelivery";
 import { ShowMore } from "@/components/ShowMore";
 import { RatingSummary, ReviewItem } from "@/components/Reviews";
 import { WeekTable } from "@/components/WeekTable";
@@ -14,12 +16,15 @@ import { found } from "@/lib/api/found";
 import { serverApi } from "@/lib/api/server";
 import { MOST_OTHERS, moreAsked, one, OTHERS_STEP } from "@/lib/browse";
 import { formatCount, formatDay, formatRating, formatShare } from "@/lib/format";
+import { myPlace } from "@/lib/here";
 import { fill, isLocale, type Messages } from "@/lib/i18n";
 import { CHECK, PIN, SHARE, SHIELD, SHOP, STAR } from "@/lib/icons";
 import { publicPage } from "@/lib/link-card";
 import { getMessages } from "@/lib/messages";
+import { placeName } from "@/lib/my-place";
 import { reportTexts } from "@/lib/report";
 import { publicOrigin } from "@/lib/share";
+import { asked } from "@/lib/there";
 import { ifAnswered } from "@/lib/title";
 import { CARD, HEADING, LINK, PRODUCT_GRID } from "@/lib/ui";
 
@@ -46,11 +51,10 @@ export default async function StorePage({ params, searchParams }: PageProps<"/[l
   const before = one(raw.reviews);
   // One more than is shown says whether there are more (D-179).
   const many = moreAsked(raw.more);
-  const t = await getMessages(lang);
-  const api = await serverApi();
+  const [t, api, mine] = await Promise.all([getMessages(lang), serverApi(), myPlace()]);
   const [store, prices, reviews] = await Promise.all([
     api.GET("/api/v1/catalog/stores/{slug}", { params: { path: { slug } } }),
-    api.GET("/api/v1/catalog/stores/{slug}/offers", { params: { path: { slug }, query: { lang, limit: many + 1 } } }),
+    asked(mine?.zone, (zone) => api.GET("/api/v1/catalog/stores/{slug}/offers", { params: { path: { slug }, query: { lang, limit: many + 1, zone } } })),
     api.GET("/api/v1/catalog/stores/{slug}/reviews", {
       params: { path: { slug }, query: { lang, limit: REVIEWS_PER_PAGE, before: /^[0-9a-f-]{36}$/.test(before) ? before : undefined } },
     }),
@@ -63,6 +67,11 @@ export default async function StorePage({ params, searchParams }: PageProps<"/[l
   const shown = reviews.data?.reviews ?? [];
   const origin = publicOrigin(process.env);
   const checks = Object.entries(s.checks).filter(([, done]) => done).map(([key]) => key);
+  // What MarkX saw of the shop, and how, is said as it was (D-180).
+  const checkWords = (key: string) => (key === "shop_visited" && s.seen_how && s.seen_at
+    ? fill(t.store[`seen_${s.seen_how}`], { date: formatDay(s.seen_at, lang) })
+    : (t.store[`check_${key}` as keyof Messages["store"]] ?? key));
+  const place = mine ? placeName(mine, lang) : null;
   const facts = [
     // Its own words stand here until it has said its hours itself (D-171).
     [t.store.hours, s.hours_said ? "" : s.working_hours],
@@ -71,6 +80,7 @@ export default async function StorePage({ params, searchParams }: PageProps<"/[l
   ].filter(([, value]) => value);
   return (
     <div className="space-y-8">
+      <DeliverTo place={mine} back={`/${lang}/s/${s.slug}`} lang={lang} t={t} />
       <header className="space-y-4 rounded-card bg-mint p-4 md:p-6">
         <div className="flex flex-wrap items-center gap-4">
           <span className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-card border border-line bg-white text-highland md:h-20 md:w-20">
@@ -97,7 +107,7 @@ export default async function StorePage({ params, searchParams }: PageProps<"/[l
         <OpeningLine opening={s.opening} lang={lang} t={t.opening} />
         {s.description ? <p className="max-w-prose break-words">{s.description}</p> : null}
         <div className="flex flex-wrap items-center gap-x-4 text-sm">
-          <span className="inline-flex items-center gap-1 wrap-anywhere"><Icon d={PIN} className="h-5 w-5 text-highland" />{s.shop_address}</span>
+          <span className="inline-flex items-center gap-1 wrap-anywhere"><Icon d={PIN} className="h-5 w-5 text-highland" />{s.shop_address} · {whereItStands(s.delivery, lang, t)}</span>
           {s.shop_latitude !== null && s.shop_longitude !== null && s.shop_latitude !== undefined && s.shop_longitude !== undefined ? (
             <a
               href={`https://www.openstreetmap.org/?mlat=${s.shop_latitude}&mlon=${s.shop_longitude}#map=18/${s.shop_latitude}/${s.shop_longitude}`}
@@ -124,9 +134,11 @@ export default async function StorePage({ params, searchParams }: PageProps<"/[l
                   takes_orders: offer.takes_orders, orders_from: offer.opening?.orders_from ?? null,
                   price_santim: offer.in_stock ? offer.price_santim : null, prices_differ: false, price_is_fresh: offer.price_is_fresh, variant_id: offer.variant_id,
                   store_slug: offer.store_slug, store_name: offer.store_name, store_level: offer.seller_verification_level, other_shops: 0,
-                  is_digital: false, door_fee_santim: null, door_hours: null, rating_average: offer.rating_average, rating_count: offer.rating_count,
+                  is_digital: Boolean(offer.digital_delivery), door_fee_santim: offer.delivery_fee_santim ?? null, door_hours: offer.delivery_promised_hours ?? null,
+                  fetch_there: offer.in_the_same_town && offer.offers_shop_collection, not_sent_there: true, rating_average: offer.rating_average, rating_count: offer.rating_count,
                 }}
                 version={[offer.variant_label, t.condition[offer.condition as keyof Messages["condition"]] ?? offer.condition].filter(Boolean).join(" · ")}
+                place={place}
                 lang={lang}
                 t={t}
                 eager={index < 2}
@@ -158,14 +170,19 @@ export default async function StorePage({ params, searchParams }: PageProps<"/[l
             <h2 className="text-base font-bold">{t.store.checked}</h2>
             <ul className="grid gap-1 sm:grid-cols-2">
               {checks.map((key) => (
-                <li key={key} className="flex items-center gap-2">
-                  <Icon d={CHECK} className="h-5 w-5 text-highland" />
-                  {t.store[`check_${key}` as keyof Messages["store"]] ?? key}
+                <li key={key} className="flex items-start gap-2">
+                  <Icon d={CHECK} className="h-5 w-5 shrink-0 text-highland" />
+                  {checkWords(key)}
                 </li>
               ))}
             </ul>
           </div>
         ) : null}
+      </section>
+
+      <section aria-labelledby="sends" className={`space-y-2 p-4 text-sm ${CARD} md:max-w-md`}>
+        <h2 id="sends" className="text-base font-bold">{t.sends.title}</h2>
+        <ShopDelivery said={s.delivery} lang={lang} t={t} />
       </section>
 
       {s.week_hours ? (

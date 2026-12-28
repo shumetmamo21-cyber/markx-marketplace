@@ -63,11 +63,13 @@
   when goods came and are wrong, also a guest says so, and shop and buyer settle it themselves with another piece or money back;
   staff have only what is left (D-176); both were checked together (D-177);
   the home page is products from its first line to its last, every page draws the same card with a large photo, lite mode is gone,
-  and MarkX speaks of itself as a marketplace (D-179).
+  and MarkX speaks of itself as a marketplace (D-179);
+  MarkX is for all of Ethiopia: a buyer says a town, a shop says where it sends, at what price and in how many days, and goods for another
+  town go by bus with the day on which they arrive (D-180).
 
 **Live:** for testing since 2 December 2026, on one server at a temporary
 address (D-111, D-112), with test data and no real customers. The server runs the
-version the founder last put there; **none of D-126 to D-179 was deployed by the
+version the founder last put there; **none of D-126 to D-180 was deployed by the
 sessions that built them.** Which version runs there now is UNKNOWN from here.
 
 **Not there:** a domain of its own; a payment partner (buyers pay shops directly,
@@ -179,6 +181,16 @@ hardening session (D-099, pull request #7) as `fae2514`; the staff conflict
 and phone digits session (D-098, pull request #6) as `c70b338`; the checks
 and secret-scan session (D-097, pull request #5) as `d01fef7`, and the
 backup trust hardening session (D-096, pull request #4) as `773bbb6`.
+
+## All of Ethiopia (28 December 2026, D-180)
+
+Part 2 of the founder's request of 28 December 2026. Branch `claude/wizardly-pascal-gy4fy7-part2`, from `main` at `9b4b439f`. MarkX knows 14 regions and 349
+towns in both languages, and Addis Ababa's neighbourhoods as before. A buyer says once where the goods should go; every page then has the price and the days for
+that place, and says what nobody sends there. A shop says where it sends, who carries it, the price and the days; one in Addis Ababa that says nothing keeps
+MarkX's prices, one elsewhere is for pick-up only. Staff set the highest price of a delivery, see a far shop in a video call, and correct the places. Nobody
+orders at a price or a day that they did not read. Every clock fits goods that travel for days. A third of the played month's buyers and ten of its thirty shops
+live in other towns. One migration (`0069`, it only adds), eight PROVISIONAL values. **Nothing was deployed.** Details: `docs/DECISIONS.md`, D-180. **Next
+task:** waiting for the founder's choice.
 
 ## Products first (28 December 2026, D-179)
 

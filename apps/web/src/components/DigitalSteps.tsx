@@ -7,7 +7,7 @@ type Words = Messages["digital"];
 /** How a digital order works (D-115), as the shop does it: the buyer orders,
  * the shop accepts, the buyer pays the shop directly, the shop records the
  * payment and MarkX releases the item at once. */
-export function DigitalSteps({ t }: { t: Words }) {
+export function DigitalSteps({ t }: { t: Pick<Words, "howTitle" | "how0" | "how1" | "how2" | "how3" | "how4"> }) {
   return (
     <Note tone="good" as="section" aria-label={t.howTitle} className="space-y-2 text-sm">
       <h3 className="font-bold">{t.howTitle}</h3>

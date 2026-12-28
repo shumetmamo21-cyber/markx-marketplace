@@ -5,7 +5,6 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
 import en from "../../messages/en.json";
-import type { components } from "@/lib/api/schema";
 import type { Messages } from "@/lib/i18n";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({}), usePathname: () => "/en/checkout", useSearchParams: () => new URLSearchParams() }));
@@ -15,8 +14,7 @@ import { GuestCheckout } from "./GuestCheckout";
 import { NewAddress } from "./NewAddress";
 
 const t = en as unknown as Messages;
-const area = (id: string, name_en: string, is_active: boolean) => ({ id, code: id, name_en, name_am: `${name_en} (am)`, is_active });
-const zones = [{ id: "z", code: "bole", name_en: "Bole", name_am: "ቦሌ", is_active: true, areas: [area("a", "Bole Atlas", true), area("b", "Bole Bulbula", false), area("c", "Gerji", true)] }] as unknown as components["schemas"]["ZoneOut"][];
+const HAWASSA = { zone: "hawassa", area: "0190a000-0000-7000-8000-000000000001", en: "Hawassa", am: "ሐዋሳ" };
 
 const item = (variant_label: string, over: object = {}) => ({ offer_id: variant_label, product_name: "Galaxy A16", variant_label, quantity: 2, thumb_url: null, made_to_order_days: null, note: null, price_changed: false, price_seen_santim: 1_000_00, price_santim: 1_000_00, problem: null, ...over });
 /** The words of each item at the delivery step. */
@@ -24,18 +22,33 @@ const lines = (...items: object[]) =>
   [...renderToStaticMarkup(createElement(CheckoutItems, { items: items as never, lang: "en", t })).matchAll(/<li [^>]*>(.*?)<\/li>/g)].map(([, line]) => line!.replace(/<svg.*?<\/svg>/g, "").replace(/<[^>]*>/g, ""));
 
 describe("the parts of checkout", () => {
-  it("offer only the areas MarkX delivers to, for a saved address and for a guest", () => {
+  // Which places there are, and that one that is switched off is not among them, is the API's answer
+  // (`test_d180_all_of_ethiopia.py`); the list comes only when somebody opens the field.
+  it("ask where it goes by its name, and begin with the place that the buyer has said (D-180)", () => {
+    const terms = { shop_collection: false, max_order_value_santim: 50_000_00 };
+    const drawn = (lang: "en" | "am", mine: typeof HAWASSA | null) => [
+      createElement(NewAddress, { lang, t, mine, next: "/" }),
+      createElement(GuestCheckout, { lang, t, mine, terms, empty: null } as never),
+    ].map((form) => renderToStaticMarkup(form));
     for (const lang of ["en", "am"] as const) {
-      const terms = { shop_collection: false, max_order_value_santim: 50_000_00 };
-      const forms = {
-        NewAddress: createElement(NewAddress, { lang, t, zones, next: "/" }),
-        GuestCheckout: createElement(GuestCheckout, { lang, t, zones, terms, empty: null } as never),
-      };
-      for (const [name, form] of Object.entries(forms)) {
-        const options = [...renderToStaticMarkup(form).matchAll(/<option value="([^"]+)">([^<]*)</g)].map(([, id, words]) => [id, words]);
-        const said = lang === "am" ? " (am)" : "";
-        expect(options, `${name} ${lang}`).toEqual([["a", `Bole Atlas${said}`], ["c", `Gerji${said}`]]);
+      for (const html of drawn(lang, null)) {
+        expect(html).toMatch(/<input[^>]* type="search"[^>]* required=""/);
+        expect(html).not.toContain("data-place-chosen");
       }
+      for (const html of drawn(lang, HAWASSA)) {
+        expect(html).toContain('data-place-chosen="hawassa"');
+        expect(html).toContain(lang === "am" ? "ሐዋሳ" : "Hawassa");
+        expect(html).not.toContain('type="search"');
+      }
+    }
+  });
+
+  it("ask for a second phone number, and never need it (C-08)", () => {
+    const terms = { shop_collection: false, max_order_value_santim: 50_000_00 };
+    for (const form of [createElement(NewAddress, { lang: "en", t, mine: null, next: "/" }), createElement(GuestCheckout, { lang: "en", t, mine: null, terms, empty: null } as never)]) {
+      const [second] = renderToStaticMarkup(form).match(/<input[^>]* name="phone2"[^>]*>/)!;
+      expect(second).toContain('type="tel"');
+      expect(second).not.toContain("required");
     }
   });
 

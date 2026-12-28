@@ -78,6 +78,10 @@ class CardFactsOut(ApiModel):
     # total that `delivered` gives (`fastest_hours` may be a dearer one's).
     door_fee_santim: int | None = None
     door_hours: int | None
+    # With `zone`, when no shop brings it there: whether it can be fetched at a shop in that town, or
+    # cannot be had there at all (D-180).
+    fetch_there: bool = False
+    not_sent_there: bool = False
     # Two places, or null with no review.
     rating_average: float | None
     rating_count: int
@@ -86,6 +90,9 @@ class CardFactsOut(ApiModel):
 class SearchOut(ApiModel):
     query: str
     total: int
+    # What the place of `zone` is called (D-180).
+    zone_name_am: str | None = None
+    zone_name_en: str | None = None
     # The delivery zone the totals are for (C-03); null without one.
     zone_code: str | None = None
     # With a zone: the results on this page that are delivered there; a
@@ -125,6 +132,8 @@ class HomeOut(ApiModel):
     others: list[ProductCardOut]
     # How many others there are: more than `others` holds while "Show more" leads on.
     others_total: int
+    # The buyer's place, when one was given (D-180).
+    zone_code: str | None = None
     # Each product of the page once: its price, shop and rating.
     on_cards: list[CardFactsOut]
 

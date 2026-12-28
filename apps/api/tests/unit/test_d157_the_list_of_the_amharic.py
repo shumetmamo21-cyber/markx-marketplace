@@ -151,7 +151,7 @@ def test_a_text_that_is_not_there_and_a_category_are_refused() -> None:
     assert "no such text" in refused[0]
     assert "Catalogue setup" in refused[1]
     assert "two corrections" in refused[2]
-    assert "Delivery zones" in refused[3]
+    assert "Addis Ababa: areas and prices" in refused[3]
 
 
 def test_the_command_changes_nothing_when_it_only_looks(

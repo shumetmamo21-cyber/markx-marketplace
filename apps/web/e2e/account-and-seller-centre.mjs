@@ -74,6 +74,7 @@ import { createRequire } from 'node:module';
 import { join } from 'node:path';
 
 import { accessible, BASE, between, birr, caller, connection, expect, findOffers, fits, inSight, letters, main, menu, nameTheInviter, nothingElseWentWrong, PHONE, readOut, same, SHOPS, signIn, tapTwice, teamToken, until, watch, weigh, weightOf as kb } from './phone.mjs';
+import { choosePlace } from './place.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const shots = process.argv[2];
@@ -180,11 +181,11 @@ try {
   await page.goto(`${BASE}/en/account?show=addresses`);
   const { body: zones } = await call('GET', '/api/v1/delivery/zones');
   const zone = zones.find((z) => z.code === 'bole');
-  const area = zone.areas.find((a) => a.is_active).id;
+  const area = zone.areas.find((a) => a.is_active).name_en;
   const form = page.locator('section[aria-labelledby=addresses] form');
   await form.locator('input[name=recipient]').fill(NAME);
   await form.locator('input[name=phone]').fill('0911');
-  await form.locator('select[name=area]').selectOption(area);
+  await choosePlace(form, area);
   await form.locator('input[name=landmark]').fill('Beside the demo bakery');
   await form.getByRole('button', { name: 'Save address' }).tap();
   await main(page).getByRole('alert').filter({ hasText: 'Enter an Ethiopian mobile number.' }).waitFor();
@@ -235,7 +236,7 @@ try {
   await shot(page, 'cart');
   await accessible(page, 'the cart with two phones (en)');
   expect((await main(page).getByText(/ each$/).count()) === 0, 'the price of one stands beside a single phone');
-  expect((await main(page).getByText('Delivery is added at checkout, for your area.').filter({ visible: true }).count()) === 1, 'the cart does not say when the delivery comes');
+  expect((await main(page).getByText('The delivery is added at the checkout.').filter({ visible: true }).count()) === 1, 'the cart does not say when the delivery comes');
   const versions = (await call('GET', '/api/v1/cart?lang=en')).body.groups[0].items;
   for (const offer of pair.offers) {
     const version = versions.find((item) => item.offer_id === offer.id).variant_label;
@@ -269,7 +270,7 @@ try {
   const typeAddress = async (landmark, where = area) => {
     await newAddress.locator('input[name=recipient]').fill(NAME);
     await newAddress.locator('input[name=phone]').fill(BUYER);
-    await newAddress.locator('select[name=area]').selectOption(where);
+    await choosePlace(newAddress, where);
     await newAddress.locator('input[name=landmark]').fill(landmark);
   };
   await typeAddress('Beside the demo bakery');
@@ -290,7 +291,7 @@ try {
   await until(page, () => document.activeElement?.textContent === 'Add a new address', null, 'after "Use a saved address" the keyboard is not back on the button');
   await another.tap();
   await until(page, () => document.activeElement?.name === 'recipient', null, 'the form for another address does not begin at its first answer');
-  await typeAddress('Behind the demo school', zones.find((one) => one.code === 'piassa').areas.find((a) => a.is_active).id);
+  await typeAddress('Behind the demo school', zones.find((one) => one.code === 'piassa').areas.find((a) => a.is_active).name_en);
   await soFar.getByRole('button', { name: 'Review' }).tap();
   await readOut(page, 'Address saved.', 'after "Review" with another address typed');
   expect((await addresses.count()) === 2 && (await addresses.nth(1).isChecked()), '"Review" has passed over the address that was typed');
@@ -306,9 +307,8 @@ try {
   await review.waitFor();
   expect(await review.evaluate((el) => el === document.activeElement && el.getBoundingClientRect().top >= 0 && el.getBoundingClientRect().top < window.innerHeight), 'the reader is not taken to the review');
   expect((await steps(page, 'The steps of checkout')).every(([, state], index) => state === (index === 3 ? 'now' : 'done')), 'the review is not the step it says');
-  const { name_en: where } = zone.areas.find((one) => one.id === area);
   const reviewed = (await main(page).locator('section[aria-labelledby=step4]').innerText()).replace(/\s+/g, ' ');
-  for (const words of [`Address: ${NAME} · ${where} · Beside the demo bakery`, 'Payment: Cash at the door', "Delivery · The shop's rider", ...versions.map((item) => `1 × ${item.product_name} · ${item.variant_label}`)]) {
+  for (const words of [`Address: ${NAME} · ${area} · Beside the demo bakery`, 'Payment: Cash at the door', "Delivery · The shop's rider", ...versions.map((item) => `1 × ${item.product_name} · ${item.variant_label}`)]) {
     expect(reviewed.includes(words), `the review does not say "${words}": ${reviewed}`);
   }
   expect(!reviewed.includes('changed just now'), 'the review calls the total new that stood there before');
@@ -617,7 +617,8 @@ try {
     await route.continue();
   }, { times: 1 });
   await page.getByRole('button', { name: 'Place order' }).tap();
-  await addresses.nth(1).check();
+  // The one that stands chosen is where the last order went (D-180).
+  await ((await addresses.first().isChecked()) ? addresses.nth(1) : addresses.first()).check();
   await rider.waitFor();
   await setStock(shelf.reserved);
   arrive();
@@ -760,7 +761,7 @@ try {
   for (const lang of ['am', 'en']) {
     await guest.goto(`${BASE}/${lang}/checkout/guest`);
     await guest.locator('[data-so-far]').waitFor();
-    await guest.locator('select[name=area]').selectOption(area);
+    await choosePlace(guest, area);
     await guest.locator('main input[type=radio][name^=delivery]').first().waitFor();
     await fits(guest, `checkout as a guest (${lang})`);
     await accessible(guest, `checkout as a guest, with a phone in the cart (${lang})`);

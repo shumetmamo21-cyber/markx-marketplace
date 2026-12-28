@@ -21,8 +21,8 @@ const CAPABILITIES: Record<string, string[]> = {
 };
 
 const EXPECTED: Record<string, string[]> = {
-  owner: ["", "/orders", "/questions", "/offers", "/listings", "/wishes", "/reviews", "/customers", "/performance", "/bills", "/store", "/hours", "/team", "/documents", "/legal", "/buyers-pay", "/payout"],
-  manager: ["", "/orders", "/questions", "/offers", "/listings", "/wishes", "/reviews", "/customers", "/performance", "/store", "/hours", "/team"],
+  owner: ["", "/orders", "/questions", "/offers", "/listings", "/wishes", "/reviews", "/customers", "/performance", "/bills", "/store", "/hours", "/delivery", "/team", "/documents", "/legal", "/buyers-pay", "/payout"],
+  manager: ["", "/orders", "/questions", "/offers", "/listings", "/wishes", "/reviews", "/customers", "/performance", "/store", "/hours", "/delivery", "/team"],
   catalogue: ["", "/offers", "/listings", "/wishes", "/performance"],
   orders: ["", "/orders", "/questions", "/reviews", "/customers", "/performance"],
   finance: ["", "/performance", "/bills"],

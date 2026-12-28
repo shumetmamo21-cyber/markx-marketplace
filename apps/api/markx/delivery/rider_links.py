@@ -13,7 +13,7 @@ Every function here is called with the seller order locked, but for the first lo
 from __future__ import annotations
 
 import uuid
-from datetime import datetime, timedelta
+from datetime import datetime, time, timedelta, timezone
 
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
@@ -21,9 +21,21 @@ from sqlalchemy.orm import Session
 from markx.core.config import get_config
 from markx.core.ids import uuid7
 from markx.core.security import keyed_hash
-from markx.delivery.models import RIDER_LINK_HOURS, RiderLink, Shipment
+from markx.delivery.models import RIDER_LINK_AT_MOST, RIDER_LINK_HOURS, RiderLink, Shipment
 
 PAGE = "rider"
+# Ethiopia keeps UTC+3 all year.
+_ADDIS_ABABA = timezone(timedelta(hours=3))
+
+
+def _works_until(shipment: Shipment, now: datetime) -> datetime:
+    """For 72 hours (P-161-1); where the goods were promised later, or travel to another town, until a
+    day after that (D-180, PROVISIONAL P-180-4)."""
+    until = now + timedelta(hours=max(RIDER_LINK_HOURS, (shipment.promised_hours or 0) + 24))
+    if shipment.arrives_on is not None:
+        after = datetime.combine(shipment.arrives_on, time.min, _ADDIS_ABABA) + timedelta(days=2)
+        until = max(now + timedelta(hours=RIDER_LINK_HOURS), after)
+    return min(until, now + timedelta(hours=RIDER_LINK_AT_MOST))
 
 
 def token(link: RiderLink) -> str:
@@ -47,7 +59,7 @@ def make(
     end(db, shipment.id, "replaced", now=now)
     link = RiderLink(
         id=uuid7(), shipment_id=shipment.id, made_by=made_by, made_by_user_id=made_by_user_id,
-        created_at=now, expires_at=now + timedelta(hours=RIDER_LINK_HOURS), token_hash=b"",
+        created_at=now, expires_at=_works_until(shipment, now), token_hash=b"",
     )  # fmt: skip
     link.token_hash = _hash(token(link))
     db.add(link)

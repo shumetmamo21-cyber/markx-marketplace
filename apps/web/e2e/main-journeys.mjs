@@ -30,6 +30,7 @@ import { createRequire } from 'node:module';
 
 import { BASE, caller, expect, fits, main, nothingElseWentWrong, SHOPS, watch } from './phone.mjs';
 import { codeOf, signInBox, typeCode } from './telegram-code.mjs';
+import { choosePlace } from './place.mjs';
 
 const engines = createRequire(import.meta.url)('playwright');
 const ENGINE = process.env.MARKX_BROWSER || 'chromium';
@@ -188,7 +189,7 @@ try {
     await handy(page, 'search');
     // Of the shops that have it, one that brings it: a guest never collects.
     const { offers } = (await caller(page)('GET', '/api/v1/catalog/products/tecno-spark-20/offers?zone=bole')).body;
-    const brings = offers.find((offer) => offer.delivers_by_seller_rider && offer.in_stock);
+    const brings = offers.find((offer) => offer.delivery_method === 'seller_rider' && offer.in_stock);
     expect(brings, 'no demo shop brings this phone');
     const add = button(main(page).locator('li', { hasText: brings.store_name }), 'Add to cart').first();
     await follow(page, found, add, 'the product');
@@ -202,7 +203,7 @@ try {
   const address = async (page, { phone, guest }) => {
     await page.locator('input[name=recipient]').fill(guest ? 'Demo Guest' : 'Demo Buyer');
     await page.locator('input[name=phone]').fill(phone);
-    await page.locator('select[name=area]').selectOption({ label: 'Bole Medhanialem' });
+    await choosePlace(page, 'Bole Medhanialem');
     await page.locator('input[name=landmark]').fill('Demo building, second floor');
   };
 
@@ -255,7 +256,7 @@ try {
   await handy(guest, 'guest-sign-in');
   await follow(guest, main(guest).getByRole('link', { name: 'Order as a guest' }), guest.locator('input[name=landmark]'), 'the guest\'s checkout');
   await address(guest, { phone: `0911${digits(6)}`, guest: true });
-  await main(guest).getByText('Guests are delivered to their door.').waitFor();
+  await main(guest).getByText('As a guest you have your goods delivered.').waitFor();
   await handy(guest, 'guest-checkout');
   await press(button(main(guest), 'Review'));
   await places(guest).waitFor();

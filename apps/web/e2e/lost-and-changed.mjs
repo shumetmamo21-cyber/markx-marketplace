@@ -48,6 +48,7 @@ import { createRequire } from 'node:module';
 import { join } from 'node:path';
 
 import { accessible, BASE, between, birr, caller, connection, expect, findOffers, fits, inSight, joinTeam, letters, main, menu, nothingElseWentWrong, PHONE, readOut, same, SHOPS, signIn, until, watch } from './phone.mjs';
+import { choosePlace } from './place.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const shots = process.argv[2];
@@ -119,7 +120,7 @@ try {
   await shop.getByLabel('Price in birr').fill('850');
   await shop.getByLabel('Made to order', { exact: true }).check();
   await shop.getByLabel('Days you need to make one (1 to 90)').fill('5');
-  await shop.getByLabel('My own rider delivers it').check();
+  await shop.getByLabel('Your own rider delivers').check();
   await shop.getByLabel(/^I have read the list of things never sold on MarkX/).check();
   let sent = 0;
   const listingsBack = await atTheApi(shop, /\/api\/v1\/seller\/[^/]+\/listings\?/, 'POST', (route) => {
@@ -176,8 +177,8 @@ try {
   const setRider = (delivers_by_seller_rider) => done(shopCalls('PATCH', theirs, { delivers_by_seller_rider }), 'how the shop delivers');
   await setStock(shelf.on_hand + 5);
   const zones = await done(call('GET', '/api/v1/delivery/zones'), 'the areas');
-  const areaOf = (code) => zones.find((zone) => zone.code === code).areas.find((area) => area.is_active).id;
-  for (const [landmark, code] of [[BAKERY, 'bole'], [SCHOOL, 'piassa']]) await done(call('POST', '/api/v1/me/addresses', { recipient_name: NAME, phone: BUYER, delivery_area_id: areaOf(code), landmark }), 'an address');
+  const areaIn = (code) => zones.find((zone) => zone.code === code).areas.find((area) => area.is_active);
+  for (const [landmark, code] of [[BAKERY, 'bole'], [SCHOOL, 'piassa']]) await done(call('POST', '/api/v1/me/addresses', { recipient_name: NAME, phone: BUYER, delivery_area_id: areaIn(code).id, landmark }), 'an address');
   const put = (id, body) => done(call('PUT', `/api/v1/cart/items/${id}?lang=en`, body), 'the cart');
   await put(belt.offer_id, { quantity: 1, note: 'Brown (DEMO).' });
   const items = async () => (await done(call('GET', '/api/v1/cart?lang=en'), 'the cart')).groups.flatMap((group) => group.items);
@@ -391,13 +392,12 @@ try {
   await guest.locator('input[name=recipient]').fill(NAME);
   await guest.locator('input[name=phone]').fill(GUEST);
   await guest.locator('input[name=landmark]').fill(`${BAKERY}, ${LINK}`);
-  const area = guest.locator('select[name=area]');
   const guestAreaBack = await atTheApi(guest, /\/api\/v1\/cart\?.*zone=piassa/, 'GET', switchedOff);
-  await area.selectOption(areaOf('piassa'));
-  await alert(main(guest), 'MarkX does not deliver to that area right now. Choose another one.').waitFor();
+  await choosePlace(guest, areaIn('piassa').name_en);
+  await alert(main(guest), 'MarkX has taken this place off its list. Choose another one.').waitFor();
   expect((await button(main(guest), 'Try again').count()) === 0, 'a guest can try an area again that is switched off');
   await guestAreaBack();
-  await area.selectOption(areaOf('bole'));
+  await choosePlace(guest, areaIn('bole').name_en);
   const guestReview = main(guest).getByRole('heading', { name: '4. Review and place the order' });
   await main(guest).getByRole('button', { name: 'Review' }).tap();
   await guestReview.waitFor();

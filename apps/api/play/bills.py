@@ -343,7 +343,7 @@ class Bills:
 
     def _takes_none(self, shop: Shop) -> None:
         good = next(g for g in shop.goods if not g.counted or g.free > 0)
-        buyer = self.stage.buyer(0)
+        buyer = self.stage.buyer(0, list(self.stage.market.homes.values()))
         refused(
             lambda: buyer.browser.put(f"/cart/items/{good.offer_id}", {"quantity": 1}),
             "offer_not_found",
@@ -368,8 +368,8 @@ class Bills:
         )  # fmt: skip
         if good is None:
             return None
-        buyer = self.stage.buyer(good.price)
-        order = self.acts.order(buyer, [(good, 1)], self.stage.method_of(good))
+        buyer, how = self.stage.somebody_for(good)
+        order = self.acts.order(buyer, [(good, 1)], how)
         self.stage.busy[buyer.name] = order
         self.stage.taken.discard(buyer.name)
         self.acts.accepts(order.parts[0])
@@ -382,6 +382,8 @@ class Bills:
         self.acts.packs(part)
         if part.method == "partner_courier":
             self.acts.staff_send(part, self.stage.rider())
+        elif part.says_the_day:
+            self.acts.sends_away(part, self.stage.the_day(part), self.stage.rider())
         elif part.method != "shop_collection":
             self.acts.sends(part)
         self.acts.types_code(part)

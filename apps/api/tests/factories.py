@@ -14,7 +14,7 @@ from typing import Any
 from urllib.parse import urlencode
 
 import pyotp
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
 from markx.accounts import service as accounts
@@ -213,6 +213,67 @@ def make_zone(
             assert put.status_code == 200, put.text
     zones = staff.get("/admin/delivery/zones").json()
     return next(z for z in zones if z["id"] == zone_id)
+
+
+def town_zones(db: Session, *codes: str) -> dict[str, str]:
+    """The zone and the area of these towns, as migration 0069 made them (D-180): each test begins
+    without any. Returns the id of each town's area, for an address there."""
+    for code in codes:
+        db.execute(
+            text(
+                "with zone as (insert into delivery_zones (id, code, name_am, name_en, city, town_id)"
+                " select gen_random_uuid(), code, name_am, name_en, name_en, id from towns"
+                " where code = :code returning id, name_am, name_en)"
+                " insert into delivery_areas (id, zone_id, name_am, name_en)"
+                " select gen_random_uuid(), id, name_am, name_en from zone"
+            ),
+            {"code": code},
+        )
+    db.commit()
+    return {
+        code: str(area_id)
+        for code, area_id in db.execute(
+            text(
+                "select z.code, a.id from delivery_areas a join delivery_zones z on z.id = a.zone_id"
+                " where z.code = any(:codes)"
+            ),
+            {"codes": list(codes)},
+        )
+    }
+
+
+def say_deliveries(owner: ApiClient, seller_id: str, **said: Any) -> dict[str, Any]:
+    """The shop says where it sends (D-180): `own=(carrier, birr, days)`, `others=...`, and other
+    prices by region or town as `prices={"hawassa": (birr, days), "region:tigray": None}`."""
+
+    def price(one: tuple[str, int, int] | None) -> dict[str, Any] | None:
+        return one and {"carrier": one[0], "fee_santim": one[1] * 100, "days": one[2]}
+
+    own, others, prices = said.get("own"), said.get("others"), said.get("prices", {})
+    to = said.get("to", "all" if others else "some" if prices else "none")
+    response = owner.put(
+        f"/seller/{seller_id}/delivery",
+        json={
+            "own_town": said.get("own_town", "shop" if own else "none"),
+            "own": price(own),
+            "other_towns": to,
+            "carrier": said.get(
+                "carrier", others[0] if others else "transport" if prices else None
+            ),
+            "others": price(others),
+            "prices": [
+                {
+                    ("region" if name.startswith("region:") else "town"): name.removeprefix(
+                        "region:"
+                    ),
+                    **({"fee_santim": one[0] * 100, "days": one[1]} if one else {}),
+                }
+                for name, one in prices.items()
+            ],
+        },
+    )
+    assert response.status_code == 200, response.text
+    return dict(response.json())
 
 
 def make_catalog(staff: ApiClient) -> dict[str, Any]:

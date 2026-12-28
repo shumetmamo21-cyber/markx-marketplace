@@ -26,6 +26,7 @@ PARTS = (BUYER, MESSAGES, SHOP, REFUSALS, STAFF, WORDS)
 
 # Every page, in the order in which people come to them, with the text that names it.
 SHOP_FRONT = {
+    "/deliver-to": "town.ask",
     "/*": "reading.at.everyPage",
     "/": "reading.at.front",
     "/categories": "home.allCategories",
@@ -85,6 +86,7 @@ SELLER_CENTRE = {
     "/seller/[sellerId]/team": "seller.teamTitle",
     "/seller/[sellerId]/store": "seller.storeTitle",
     "/seller/[sellerId]/hours": "hours.title",
+    "/seller/[sellerId]/delivery": "sending.title",
     "/seller/[sellerId]/legal": "seller.legalTitle",
     "/seller/[sellerId]/documents": "seller.documentsTitle",
     "/seller/[sellerId]/payout": "seller.payoutTitle",
@@ -127,6 +129,7 @@ STAFF_AREA = {
     "/admin/dashboard": "admin.navDashboard",
     "/admin/ops": "admin.navOps",
     "/admin/search": "admin.navSearch",
+    "/admin/places": "places.title",
     "/admin/delivery": "admin.navDelivery",
     "/admin/settings": "admin.navSettings",
     "/admin/audit": "admin.navAudit",
@@ -150,6 +153,7 @@ OF_THE_GROUP = {
     "reading": STAFF,
 }  # fmt: skip
 MET_PART = {
+    "places": BUYER,
     "bot": MESSAGES, "sms": MESSAGES, "telegram": MESSAGES, "email": MESSAGES,
     "staffMessage": MESSAGES, "settings": STAFF, "notice": BUYER, "dates": BUYER,
     "prices": BUYER, "errors": BUYER, "language": BUYER, "words": WORDS,

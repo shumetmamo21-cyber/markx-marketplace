@@ -180,7 +180,7 @@ function expect(condition, message) {
   const items = await menu(staff);
   // D-119: "Account recovery" for the roles that handle cases; D-134: requests
   // about data, and orders that ended without a sale; D-139: shops to call; D-140: what people ask for.
-  expect(items.join('|') === 'Today|Problems|Orders desk|Dispatch board|Orders without a sale|Seller applications|Invitations|Shops to call|Products|Product proposals|Listing takedowns|Pictures|Asked for|Reviews|Questions to shops|Reports|Catalogue setup|Bills|MarkX fee|Exports|Account recovery|Requests about data|Staff accounts|Before real customers|Dashboard|Operations|Search|Delivery zones|Settings|Audit trail|Rules of MarkX|Amharic to read|My sign-in', `menu: ${items}`);
+  expect(items.join('|') === 'Today|Problems|Orders desk|Dispatch board|Orders without a sale|Seller applications|Invitations|Shops to call|Products|Product proposals|Listing takedowns|Pictures|Asked for|Reviews|Questions to shops|Reports|Catalogue setup|Bills|MarkX fee|Exports|Account recovery|Requests about data|Staff accounts|Before real customers|Dashboard|Operations|Search|Places|Addis Ababa: areas and prices|Settings|Audit trail|Rules of MarkX|Amharic to read|My sign-in', `menu: ${items}`);
   await staff.getByText('Role: Super administrator').waitFor();
   console.log('1 super administrator: lands on "Today"; menu', items.length, 'links: the pages in their groups, and the own sign-in (D-151); role in words');
   const asStaff = caller(staff);
@@ -281,8 +281,8 @@ function expect(condition, message) {
   // Each run sells one unit, so look across the demo catalogue for stock.
   let riderOffer = null;
   for (const slug of ['xiaomi-redmi-13c', 'infinix-hot-40i', 'tecno-spark-20', 'samsung-galaxy-a16', 'apple-iphone-13']) {
-    riderOffer = (await asBuyer('GET', `/api/v1/catalog/products/${slug}/offers`)).body.offers
-      .find((o) => o.in_stock && o.delivers_by_seller_rider);
+    riderOffer = (await asBuyer('GET', `/api/v1/catalog/products/${slug}/offers?zone=bole`)).body.offers
+      .find((o) => o.in_stock && o.delivery_method === 'seller_rider');
     if (riderOffer) break;
   }
   expect(riderOffer, 'a demo offer in stock and delivered by the shop\'s rider');

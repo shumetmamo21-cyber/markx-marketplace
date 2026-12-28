@@ -282,7 +282,7 @@ def shop_new_link(
     now = now or _now()
     seller_order, shipment = _of_the_shop(db, seller, member, seller_order_id)
     if seller_order.status != SellerOrderStatus.OUT_FOR_DELIVERY or shipment.mode in (
-        DeliveryMode.SHOP_COLLECTION, DeliveryMode.DIGITAL,
+        DeliveryMode.SHOP_COLLECTION, DeliveryMode.DIGITAL, DeliveryMode.TRANSPORT,
     ):  # fmt: skip
         raise Conflict("order_not_on_its_way", "This order is not on its way with a rider.")
     link = rider_links.make(db, shipment, made_by="seller", made_by_user_id=member.user_id, now=now)

@@ -624,6 +624,206 @@ def _two_shops_one_no(s: Stage) -> Story:
     yield from _ends_well(s, second)
 
 
+# -- to another town (D-180) ----------------------------------------------------------------------
+
+
+def _sent_far(s: Stage, part: Part) -> Story:
+    """The shop writes with whom it goes, a number and the day; within its own town as ever."""
+    if not part.says_the_day:
+        yield from _sent(s, part)
+        return
+    yield s.later(minutes=(15, 90))
+    s.acts.sends_away(part, s.the_day(part), s.rider())
+
+
+def _far(s: Stage, part: Part) -> Story:
+    yield from _packed(s, part)
+    yield from _sent_far(s, part)
+
+
+def _there_and_paid(s: Stage, part: Part) -> Story:
+    """The buyer looks at it where it arrives, pays by phone, and tells the shop the code."""
+    yield s.when_it_arrives(part)
+    s.acts.types_code(part)
+    s.acts.writes_payment(part, "telebirr" if part.method == "transport" else s.a_method())
+
+
+@way("to another town by bus, the code by phone", days=10, group="another town")
+def _by_bus(s: Stage) -> Story:
+    part = _one(s.order("brought", method="transport", far=True))
+    yield from _far(s, part)
+    yield from _there_and_paid(s, part)
+    yield from _ends_well(s, part)
+
+
+@way("to another town with the shop's own driver", days=8, group="another town")
+def _own_driver(s: Stage) -> Story:
+    part = _one(s.order("brought", method="seller_rider", far=True))
+    yield from _packed(s, part)
+    yield s.later(minutes=(15, 90))
+    driver = s.rider()
+    s.acts.sends_away(part, s.the_day(part), driver)
+    token = s.acts.link_for_rider(part, driver)
+    # The link works for as many days as the way takes.
+    yield s.when_it_arrives(part)
+    s.acts.rider_hands_over(part, driver, token)
+    yield s.later(minutes=(5, 60))
+    s.acts.writes_payment(part)
+    yield from _ends_well(s, part)
+
+
+@way("to another town, late, not there yet, then it comes", days=13, group="another town")
+def _far_and_late(s: Stage) -> Story:
+    part = _one(s.order("brought", far=True))
+    yield from _far(s, part)
+    yield s.when_it_arrives(part)
+    s.acts.looks(part)  # nobody asks on that day
+    yield s.when_it_is_late(part)
+    s.acts.says_whether_it_came(part, False)
+    yield s.later(hours=(3, 10))
+    s.acts.types_code(part)
+    s.acts.writes_payment(part, "bank_transfer")
+    yield from _ends_well(s, part)
+
+
+@way("to another town, late, the buyer has it, staff say delivered", days=14, group="another town")
+def _far_and_there(s: Stage) -> Story:
+    part = _one(s.order("brought", method="transport", far=True))
+    yield from _far(s, part)
+    yield s.when_it_is_late(part)
+    s.acts.says_whether_it_came(part, True)
+    yield s.next_day("9:45")
+    s.acts.decides_delivered(part, True)
+    yield s.after_the_window(part)
+    yield s.later(minutes=(20, 200))
+    s.acts.writes_payment(part, "telebirr")
+
+
+@way("to another town, nobody fetches it, another day, then it is there", days=14, group="another town")  # fmt: skip
+def _far_twice(s: Stage) -> Story:
+    part = _one(s.order("brought", far=True))
+    yield from _far(s, part)
+    yield s.when_it_arrives(part)
+    s.acts.could_not_deliver(part)
+    yield s.next_day("10:10")
+    s.acts.sends_away(part, s.the_day(part), s.rider())
+    yield from _there_and_paid(s, part)
+    yield from _ends_well(s, part)
+
+
+@way("to another town, it did not work, and comes back", days=11, group="another town")
+def _far_and_back(s: Stage) -> Story:
+    part = _one(s.order("brought", far=True))
+    yield from _far(s, part)
+    yield s.when_it_arrives(part)
+    s.acts.could_not_deliver(part)
+    yield s.later(hours=(50, 60))  # longer than within one town: it is on its way back
+    s.acts.takes_back(part)
+
+
+@way("from two shops, one near and one in another town", days=12, group="another town")
+def _near_and_far(s: Stage) -> Story:
+    order = s.order("near and far")
+    near, far = sorted(order.parts, key=lambda part: part.far)
+    for part in (near, far):
+        yield from _accepted(s, part)
+    for part in (near, far):
+        yield s.later(minutes=(20, 90))
+        s.acts.packs(part)
+    yield from _sent(s, near)
+    yield s.later(minutes=(5, 30))
+    s.acts.sends_away(far, s.the_day(far), s.rider())
+    yield s.later(minutes=(20, 60))
+    s.acts.types_code(near)
+    s.acts.writes_payment(near)
+    yield from _there_and_paid(s, far)
+    for part in (near, far):
+        yield from _ends_well(s, part)
+
+
+@way("to another town, a problem, another piece comes the same way", days=22, group="another town")
+def _far_other_piece(s: Stage) -> Story:
+    part = _one(s.order("brought", method="transport", far=True))
+    yield from _far(s, part)
+    yield from _there_and_paid(s, part)
+    yield s.later(hours=(1, 20))
+    s.acts.reports_problem(part, "wrong_item", wish="another_piece", pieces=1)
+    yield s.later(hours=(1, 20))
+    there = s.acts.another_piece_is_there(part)
+    if there:
+        s.acts.shop_offers(part, "another_piece")
+    else:
+        s.acts.shop_offers(part, "part_back", amount=_a_part_of(part))
+    yield s.later(hours=(1, 20))
+    s.acts.answers_offer(part, True)
+    # Five days within one town; here the way comes on top, and nobody has said a word yet.
+    yield s.later(hours=(5 * 24 + 1, 5 * 24 + 6))
+    s.acts.looks(part)
+    s.acts.shop_did_it(part)
+    # Silence counts once the other piece has had time to come.
+    way_ = (part.hours or 0) if there else 0
+    yield s.later(hours=(3 * 24 + 1 + way_, 3 * 24 + 4 + way_))
+    s.acts.looks(part)
+
+
+@way("to another town, a problem, the shop does nothing for five days and the way", days=20, group="another town")  # fmt: skip
+def _far_not_done(s: Stage) -> Story:
+    part = _one(s.order("brought", method="transport", far=True))
+    yield from _far(s, part)
+    yield from _there_and_paid(s, part)
+    yield s.later(hours=(1, 20))
+    s.acts.reports_problem(part, "damaged")
+    yield s.later(hours=(1, 20))
+    s.acts.shop_offers(part, "all_back", goods_back=True)
+    yield s.later(hours=(1, 20))
+    s.acts.answers_offer(part, True)
+    late = 5 * 24 + (part.hours or 0)
+    yield s.later(hours=(late + 1, late + 6))
+    s.acts.looks(part)
+    yield s.next_day("11:15")
+    s.acts.decides_problem(part, money_back=True, goods_back=True)
+    yield s.later(hours=(3, 30))
+    s.acts.goods_are_good(part)
+
+
+@way("to another town, the shop asks more while somebody is at the checkout", days=10, group="another town")  # fmt: skip
+def _price_of_the_way_changes(s: Stage) -> Story:
+    good = s.good("brought", method="transport", far=True)
+    buyer = s.buyer(good.price, s.homes_for(good, method="transport", far=True))
+    home = s.market.homes[buyer.name]
+    s.acts.fills_cart(buyer, [(good, 1)])
+    body = {
+        "address_id": s.market.addresses[buyer.name],
+        "deliveries": [{"store_slug": good.shop.slug, "method": "transport"}],
+    }
+    read = buyer.browser.post("/checkout/quote", body)
+    old = s.acts.way_to(home, [good], "transport")
+    yield s.later(minutes=(1, 3))
+    with s.acts.asks_more(good.shop, by=1_025, days=1):
+        assert s.acts.way_to(home, [good], "transport") != old
+        refused(
+            lambda: s.acts.order(
+                buyer, [(good, 1)], "transport", cart=False, quoted=good.price + old.fee, read=read
+            ),
+            "delivery_changed",
+        )
+        part = _one(s.acts.order(buyer, [(good, 1)], "transport", cart=False))
+    # It asks what it asked before; this order keeps what its buyer read.
+    yield from _far(s, part)
+    yield from _there_and_paid(s, part)
+
+
+@way("a guest in another town, by bus", days=10, group="guest")
+def _guest_far(s: Stage) -> Story:
+    order = s.guest_order(far=True)
+    part = _one(order)
+    yield s.later(minutes=(1, 2))
+    s.acts.keeps_by_email(order)
+    yield from _far(s, part)
+    yield from _there_and_paid(s, part)
+    yield from _ends_well(s, part)
+
+
 # -- collected at the shop ------------------------------------------------------------------------
 
 
@@ -1090,9 +1290,12 @@ def _guest_back(s: Stage) -> Story:
 
 @way("two want the last piece", days=5, group="what meets")
 def _last_piece(s: Stage) -> Story:
-    good = s.good("brought", free=1)
-    first, second = s.buyer(good.price), s.buyer(good.price)
-    method = s.method_of(good)
+    good = s.good("brought", free=1, people=2)
+    homes = s.homes_for(good, people=2)
+    first = s.buyer(good.price, homes)
+    home = s.market.homes[first.name]
+    second = s.buyer(good.price, [home])
+    method = s.method_of(good, home)
     for one in (first, second):
         s.acts.fills_cart(one, [(good, 1)])
     won, lost = s.at_once(
@@ -1113,10 +1316,11 @@ def _last_piece(s: Stage) -> Story:
 @way("the price changes while somebody is at the checkout", days=5, group="what meets")
 def _price_changes(s: Stage) -> Story:
     good = s.good("brought")
-    buyer, method = s.buyer(good.price + 1_050), s.method_of(good)
+    buyer = s.buyer(good.price + 1_050, s.homes_for(good))
+    method = s.method_of(good, s.market.homes[buyer.name])
     s.acts.fills_cart(buyer, [(good, 1)])
     old = good.price
-    fee = s.fee_of(method)
+    fee = s.fee_of(good, buyer, method)
     yield s.later(minutes=(1, 3))
     s.acts.new_price(good, old + 1_050)
     refused(
@@ -1179,9 +1383,10 @@ def _press_twice(s: Stage) -> Story:
 @way("a phone sends the same order again", days=5, group="what meets")
 def _same_order_again(s: Stage) -> Story:
     good = s.good("brought")
-    buyer, method, key = s.buyer(good.price), s.method_of(good), s.a_key()
+    buyer, key = s.buyer(good.price, s.homes_for(good)), s.a_key()
+    method = s.method_of(good, s.market.homes[buyer.name])
     s.acts.fills_cart(buyer, [(good, 1)])
-    total = good.price + s.fee_of(method)
+    total = good.price + s.fee_of(good, buyer, method)
 
     def press() -> Order:
         return s.acts.order(

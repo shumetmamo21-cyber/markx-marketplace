@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from markx.delivery.models import DeliveryArea, DeliveryMode, DeliveryRate, DeliveryZone
+from markx.delivery.models import DeliveryArea, DeliveryRate, DeliveryZone, Town
 
 
 @dataclass(frozen=True, slots=True)
@@ -19,7 +19,13 @@ class ZoneView:
 
 
 def list_zones(db: Session, *, active_only: bool) -> list[ZoneView]:
-    zone_query = select(DeliveryZone).order_by(DeliveryZone.position, DeliveryZone.name_en)
+    """The zones for which MarkX sets the prices: those of Addis Ababa (D-180)."""
+    zone_query = (
+        select(DeliveryZone)
+        .join(Town, Town.id == DeliveryZone.town_id)
+        .where(Town.markx_prices)
+        .order_by(DeliveryZone.position, DeliveryZone.name_en)
+    )
     area_query = select(DeliveryArea).order_by(DeliveryArea.position, DeliveryArea.name_en)
     rate_query = select(DeliveryRate).order_by(DeliveryRate.method)
     if active_only:
@@ -36,11 +42,3 @@ def list_zones(db: Session, *, active_only: bool) -> list[ZoneView]:
         ZoneView(zone=zone, areas=areas.get(zone.id, []), rates=rates.get(zone.id, []))
         for zone in db.scalars(zone_query)
     ]
-
-
-def active_rates_for_zone(db: Session, zone_id: uuid.UUID) -> dict[DeliveryMode, DeliveryRate]:
-    """The fee table for one destination zone, by delivery method."""
-    rows = db.scalars(
-        select(DeliveryRate).where(DeliveryRate.zone_id == zone_id, DeliveryRate.is_active)
-    )
-    return {DeliveryMode(rate.method): rate for rate in rows}

@@ -146,7 +146,7 @@ def test_an_empty_marketplace_and_the_limits_of_the_question(db: DbSession) -> N
     empty = ApiClient().get("/search/home").json()
     assert empty == {
         "popular": [], "newest": [], "best_prices": [], "others": [], "others_total": 0,
-        "on_cards": [],
+        "on_cards": [], "zone_code": None,
     }  # fmt: skip
     for others in (-1, 481):
         assert ApiClient().get("/search/home", params={"others": others}).status_code == 422

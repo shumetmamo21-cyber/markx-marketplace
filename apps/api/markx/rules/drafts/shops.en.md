@@ -6,12 +6,12 @@ MarkX shows your products to buyers and passes their orders to you. You sell, yo
 
 # Who can open a shop
 
-- Anybody who is signed in can apply. At present a shop must be a registered business.
-- MarkX asks for the legal name, the trade name, the tax number (TIN), the business licence, a phone number and the address of the shop.
+- Anybody in Ethiopia who is signed in can apply. At present a shop must be a registered business.
+- MarkX asks for the legal name, the trade name, the tax number (TIN), the business licence, a phone number, the town and the address of the shop.
 - MarkX asks for photos of the owner's identity card, the business licence and the TIN certificate, and for a photo of the shop.
 - The account into which you are paid must be in the name of the shop.
 - MarkX's staff look at all this. They approve the shop, or refuse it and say why. You may apply again.
-- Your products are shown to buyers only after the staff have checked the business licence, the TIN and the photo of the shop, and have visited the shop. This can be later than the approval.
+- Your products are shown to buyers only after the staff have checked the business licence, the TIN and the photo of the shop, and have seen the shop: on a visit, or in a video call in which you show the shop from outside, the goods and the licence. The page of your shop says which of the two it was, and when. This can be later than the approval.
 - The check is repeated each year.
 
 [FOR THE LAWYER: which of these documents MarkX may ask for and keep, and for how long.]
@@ -44,8 +44,11 @@ MarkX refuses a product whose words stand on its list of such things. Staff take
 - You have 30 minutes to answer an order. Only the time in which your shop is open counts, by the hours that you set in the Seller centre. Until you set them it is the time between 8 in the morning and 8 in the evening, on all days of the week. When you say that you are away, buyers cannot order from you until the day you are back.
 - When you accept, you see the buyer's name, phone number and place, and the buyer sees yours. When you decline, say why. Without an answer the order ends.
 - An order that you accepted and did not send or hand over within 14 days ends by itself. For goods made to order the days count from the day you named.
-- MarkX sets the delivery fee for each area. The buyer pays it to you, with the goods.
-- Let the buyer look at the goods first. Then you are paid and get the code of six digits. The code says that the buyer received the goods.
+- You say where you send: in your own town, to other towns, or nowhere, and then buyers collect the goods. You say who carries them, the price and the days, and other prices for single regions or towns where you want them. In Addis Ababa MarkX's price for each area holds until you set your own. What you do not send into your own town, buyers can collect at your shop.
+- A delivery may cost at most 3,000 birr. Nobody hides the price of the goods in the delivery.
+- The price and the days that a buyer read when ordering hold for that order, also when you change them later. The buyer pays you the delivery, with the goods.
+- When goods go to another town, you write with whom they go, a number to call and the day on which they should arrive. The buyer reads it.
+- Let the buyer look at the goods first. Then you are paid and get the code of six digits; for goods that go by bus or another transport both happen by phone. The code says that the buyer received the goods.
 - You record how the buyer paid.
 - You cannot order from your own shop.
 
@@ -61,7 +64,7 @@ MarkX refuses a product whose words stand on its list of such things. Staff take
 
 # MarkX's fee
 
-- MarkX's fee is 3% of the price of the goods, and at most 1,500 birr for one order. Nothing is taken from the delivery fee.
+- MarkX's fee is 3% of the price of the goods, and at most 1,500 birr for one order. Nothing is taken from the price of the delivery.
 - You see the fee before you accept an order.
 - Only a completed sale costs anything. A sale is complete when the buyer says that the goods are right, or 72 hours after the delivery when no problem was reported, or when a problem ends with another piece or a part of the money back, or MarkX's staff decide that the sale stands. An order that was declined, cancelled, ended by itself, returned or refunded costs nothing, unless MarkX's staff find that the buyer received the goods.
 - When the fee changes, the new one holds only for orders placed after the change.

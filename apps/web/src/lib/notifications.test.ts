@@ -28,11 +28,20 @@ const TEMPLATES = [
   "order.ended_by_staff", "order.ended_by_staff_for_seller",
   "seller.prices_ending", "seller.prices_hidden", "seller.prices_hidden_and_ending",
   "request.added", "request.not_yet",
+  "order.sent_by_transport", "order.sent_to_another_town",
   "seller.away_unanswered", "seller.back_open", "question.asked_for_seller", "question.answered", "question.waits",
   "rules.buyers", "rules.privacy", "staff.order", "staff.orders_at_night",
 ];
 
 describe("notifications", () => {
+  it("say on which day goods from another town should arrive (D-180)", () => {
+    const params = { order_id: "o-1", order_code: "MX-ABC123", arrives_on: "2027-01-14" };
+    const said = describeNotification(en, "en", { template: "order.sent_by_transport", params });
+    expect(said).toEqual({ text: "Order MX-ABC123 is on its way by bus or another transport. It should arrive on 14 Jan 2027. With whom, the number to call and what to do then stand on its page.", href: "/en/orders/o-1" });
+    const town = describeNotification(am, "am", { template: "order.sent_to_another_town", params });
+    expect(town.text).toContain("6 ጥር 2019");
+    expect(town.text).not.toContain("{");
+  });
   it("have words for every template in both languages", () => {
     for (const template of TEMPLATES) {
       for (const t of [en, am]) {

@@ -11,19 +11,21 @@ import heapq
 import itertools
 import secrets
 import threading
-from collections.abc import Callable, Sequence
-from datetime import datetime, timedelta
+from collections import Counter
+from collections.abc import Callable, Collection, Sequence
+from datetime import date, datetime, timedelta
 from random import Random
 from typing import Any
 
-from play.acts import FEES, Acts, Rider
+from play.acts import Acts, Rider
 from play.book import OVER, REPORT_WITHIN, SEND_WITHIN, Book, Good, Order, Part, Shop
 from play.clock import ADDIS, at
 from play.market import Market
 from play.people import Person, Refused
+from play.towns import CAPITAL, ELSEWHERE, Home
 from play.ways import Way
 
-BRINGS = ("seller_rider", "partner_courier")
+BRINGS = ("seller_rider", "partner_courier", "transport")
 # A new account, and one without a number that is confirmed, orders for so much at most (D-108).
 AT_MOST = 5_000_000
 NEW_FOR = timedelta(days=30)
@@ -190,8 +192,26 @@ class Stage:
     def rider(self) -> Rider:
         return self.chance.choice(self.acts.riders)
 
-    def fee_of(self, method: str) -> int:
-        return FEES[method]
+    def fee_of(self, good: Good, buyer: Person, method: str) -> int:
+        return self.acts.way_to(self.market.homes[buyer.name], [good], method).fee
+
+    def the_day(self, part: Part) -> date:
+        """On which goods arrive in another town, as the shop writes when it sends them."""
+        assert part.hours is not None
+        return self.world.clock.today() + timedelta(days=self.chance.randint(1, part.hours // 24))
+
+    def when_it_arrives(self, part: Part) -> datetime:
+        assert part.arrives is not None
+        moment = at(part.arrives, "09:20") + timedelta(minutes=self.chance.randint(0, 500))
+        return max(self._off_the_marks(moment), self.world.clock.now() + timedelta(minutes=9))
+
+    def when_it_is_late(self, part: Part) -> datetime:
+        """Some hours after a whole day has gone by since the one on which it should arrive."""
+        assert part.arrives is not None
+        assert part.sent_at is not None
+        moment = at(part.arrives + timedelta(days=2), "09:20")
+        moment = max(moment, part.sent_at + timedelta(hours=50))
+        return self._off_the_marks(moment + timedelta(minutes=self.chance.randint(30, 400)))
 
     # -- who and what ---------------------------------------------------------------------------
 
@@ -199,20 +219,41 @@ class Stage:
         last = self.busy.get(buyer.name)
         return last is None or not last.open
 
-    def buyer(self, value: int, *, signed_in: bool = True) -> Person:
-        """Somebody without an open order, so that none of MarkX's limits for new buyers is
-        reached; those have tests of their own."""
-        free = [
-            one
-            for one in self.market.buyers
-            if self.is_free(one) and one.name not in self.taken and value <= AT_MOST
+    def _free(self) -> list[Person]:
+        return [
+            one for one in self.market.buyers if self.is_free(one) and one.name not in self.taken
         ]
+
+    def buyer(self, value: int, homes: Collection[Home], *, signed_in: bool = True) -> Person:  # fmt: skip
+        """Somebody without an open order, so that none of MarkX's limits for new buyers is
+        reached; those have tests of their own. `homes`: one who lives there."""
+        assert value <= AT_MOST, value
+        free = [one for one in self._free() if self.market.homes[one.name] in homes]
         assert free, "nobody is free to order"
         one = self.chance.choice(free)
         self.taken.add(one.name)
         if signed_in:
             one.browser.get("/me")  # else they fill the cart first, and sign in at the checkout
         return one
+
+    def something_of(self, shop: Shop) -> Good:
+        """One thing that can be ordered from this shop; it counts its shelf when all is sold."""
+        fits = [one for one in shop.goods if one.counted and one.price < 4_000_000]
+        for one in fits:
+            if self.book.can_be_ordered(one):
+                return one
+        self.acts.counts(fits[0], fits[0].held + 5)
+        return fits[0]
+
+    def somebody_for(self, good: Good) -> tuple[Person, str]:
+        """Whoever can have it, and how: brought, fetched, or sent from another town."""
+        for what, far in (("brought", False), ("collected", False), ("brought", True)):
+            homes = self.homes_for(good, what, far=far)
+            if homes:
+                one = self.buyer(good.price, homes)
+                how = "shop_collection" if what == "collected" else None
+                return one, self.method_of(good, self.market.homes[one.name], how)
+        raise AssertionError(f"nobody can have {good.name}")
 
     def _goods(self, what: str, *, shop_has: str | None, pays_fee: bool, free: int | None) -> list[Good]:  # fmt: skip
         now = self.world.clock.now()
@@ -238,24 +279,49 @@ class Stage:
 
         return [good for good in self.book.goods.values() if fits(good)]
 
-    def method_of(self, good: Good, method: str | None = None) -> str:
+    def method_of(self, good: Good, home: Home, method: str | None = None) -> str:
         if method is not None:
             return method
-        brings = [one for one in good.methods if one in BRINGS]
-        return brings[0] if brings else good.methods[0]
+        ways = good.ways_to(home)
+        brings = [one for one in BRINGS if one in ways]
+        return brings[0] if brings else next(iter(ways))
+
+    def _reaches(self, good: Good, home: Home, what: str, method: str | None, far: bool) -> bool:
+        """Whether it can be had there: brought within the town, sent to another one, or fetched
+        by somebody who lives in the shop's town."""
+        if good.digital:
+            return True
+        ways = good.ways_to(home)
+        near = good.shop.home.same_as(home)
+        if what == "collected" or method == "shop_collection":
+            return near and "shop_collection" in ways
+        wanted = [ways[one] for one in ((method,) if method else BRINGS) if one in ways]
+        return any(way.far is far for way in wanted) and near is not far
+
+    def homes_for(self, good: Good, what: str = "brought", method: str | None = None, *, far: bool = False, people: int = 1) -> set[Home]:  # fmt: skip
+        """Where somebody lives who is free now, and whom it reaches."""
+        there = Counter(self.market.homes[one.name] for one in self._free())
+        return {
+            home
+            for home, how_many in there.items()
+            if how_many >= people and self._reaches(good, home, what, method, far)
+        }
 
     def good(
         self, what: str, *, method: str | None = None, shop_has: str | None = None,
-        pays_fee: bool = False, free: int | None = None,
+        pays_fee: bool = False, free: int | None = None, far: bool = False, people: int = 1,
+        home: Home | None = None, only: Callable[[Good], bool] = lambda _: True,
     ) -> Good:  # fmt: skip
+        """`far`: for another town than the shop's; `home`: for somebody who lives there; `only`:
+        what else has to be so."""
         fits = self._goods(what, shop_has=shop_has, pays_fee=pays_fee, free=free)
-        if what in ("brought", "two shops") and method is None:
-            fits = [one for one in fits if set(one.methods) & set(BRINGS)]
-        if what == "collected":
-            fits = [one for one in fits if "shop_collection" in one.methods]
-        if method is not None:
-            fits = [one for one in fits if method in one.methods]
-        assert fits, (what, method, shop_has, pays_fee, free)
+        there = Counter(self.market.homes[one.name] for one in self._free())
+        homes = [one for one, many in there.items() if many >= people] if home is None else [home]
+        fits = [
+            one for one in fits
+            if any(self._reaches(one, to, what, method, far) for to in homes) and only(one)
+        ]  # fmt: skip
+        assert fits, (what, method, shop_has, pays_fee, free, far)
         # First a shop, then one of its goods: so that small shops sell too.
         shops = sorted({one.shop.name for one in fits})
         shop = self.chance.choice(shops)
@@ -263,48 +329,69 @@ class Stage:
 
     def order(
         self, what: str, *, method: str | None = None, shop_has: str | None = None,
-        pays_fee: bool = False,
+        pays_fee: bool = False, far: bool = False,
     ) -> Order:  # fmt: skip
-        """Somebody orders something of this kind."""
-        good = self.good(
-            {"any": "brought", "made and shelf": "made"}.get(what, what), method=method,
-            shop_has=shop_has, pays_fee=pays_fee,
-        )  # fmt: skip
-        wishes = [(good, self._pieces(good))]
+        """Somebody orders something of this kind; `far`: from a shop in another town."""
+        kind = {"any": "brought", "made and shelf": "made", "near and far": "brought"}.get(what, what)  # fmt: skip
         if what == "collected":
             method = "shop_collection"
-        how = {good.shop.slug: self.method_of(good, method)}
-        if what in ("two shops", "made and shelf"):
-            others = [
-                one
-                for one in self._goods("brought", shop_has=None, pays_fee=False, free=None)
-                if (one.shop is good.shop) == (what == "made and shelf")
-                and set(one.methods) & set(BRINGS)
-                and one.price < AT_MOST // 3
-            ]
-            assert others, (what, good.shop.name)
-            other = self.chance.choice(others)
+        second = {"two shops": False, "made and shelf": far, "near and far": True}.get(what)
+        shelf = [
+            one
+            for one in self._goods("brought", shop_has=None, pays_fee=False, free=None)
+            if one.price < AT_MOST // 3
+        ]
+
+        def beside(one: Good, home: Home) -> list[Good]:
+            """What can come there with it, for an order of two things."""
+            return [
+                other for other in shelf
+                if (other.shop is one.shop) == (what == "made and shelf")
+                and self._reaches(other, home, "brought", None, second is True)
+            ]  # fmt: skip
+
+        def cheaper(one: Good, home: Home) -> list[Good]:
+            """Of the same shop: two dear things are more than a new buyer may order."""
+            return [
+                other for other in one.shop.goods
+                if other.price <= AT_MOST // 3 and other.kind == one.kind
+                and self.book.can_be_ordered(other)
+                and self._reaches(other, home, kind, method, far)
+            ]  # fmt: skip
+
+        def homes_of(one: Good) -> list[Home]:
+            """In a small town there may be no second shop, or nothing cheaper."""
+            return [
+                home for home in sorted(self.homes_for(one, kind, method, far=far), key=str)
+                if second is None
+                or (beside(one, home) and (one.price <= AT_MOST // 3 or cheaper(one, home)))
+            ]  # fmt: skip
+
+        good = self.good(
+            kind, method=method, shop_has=shop_has, pays_fee=pays_fee, far=far,
+            only=lambda one: bool(homes_of(one)),
+        )  # fmt: skip
+        home = self.chance.choice(homes_of(good))
+        wishes = [(good, self._pieces(good))]
+        how = {good.shop.slug: self.method_of(good, home, method)}
+        if second is not None:
+            other = self.chance.choice(beside(good, home))
             wishes.append((other, 1))
-            how.setdefault(other.shop.slug, self.method_of(other))
-            if wishes[0][0].price > AT_MOST // 3:
-                cheap = [
-                    one for one in good.shop.goods
-                    if one.price <= AT_MOST // 3 and one.kind == good.kind
-                    and self.book.can_be_ordered(one)
-                ]  # fmt: skip
-                assert cheap, good.shop.name
-                wishes[0] = (self.chance.choice(cheap), 1)
+            how.setdefault(other.shop.slug, self.method_of(other, home))
+            if good.price > AT_MOST // 3:
+                wishes[0] = (self.chance.choice(cheaper(good, home)), 1)
         elif self.sometimes(4) and good.counted:
             # Two different things from one shop.
             more = [
                 one for one in good.shop.goods
                 if one is not good and one.counted and one.free > 0 and self.book.on_sale(one)
+                and how[good.shop.slug] in one.ways_to(home)
                 and one.price * 1 + good.price * wishes[0][1] < AT_MOST - 100_000
             ]  # fmt: skip
             if more:
                 wishes.append((self.chance.choice(more), 1))
         value = sum(one.price * pieces for one, pieces in wishes)
-        buyer = self.buyer(value, signed_in=self.sometimes(2))
+        buyer = self.buyer(value, [home], signed_in=self.sometimes(2))
         return self.acts.order(buyer, wishes, how, pays=self.a_method())
 
     def _pieces(self, good: Good) -> int:
@@ -313,10 +400,21 @@ class Stage:
         most = min(good.free, 3, max(1, (AT_MOST - 100_000) // good.price))
         return self.chance.randint(1, max(1, most))
 
-    def guest_order(self) -> Order:
-        good = self.good("brought")
+    def guest_order(self, *, far: bool = False) -> Order:
         guest = self.acts.guest()
-        return self.acts.guest_orders(guest, [(good, self._pieces(good))], self.method_of(good))
+        home = self.market.homes[guest.name]
+        if far and home.town == CAPITAL:
+            home = self.market.homes[guest.name] = self.chance.choice(ELSEWHERE)
+        elif not far and not self._somebody_brings_to(home):
+            home = self.market.homes[guest.name] = Home(CAPITAL)
+        good = self.good("brought", far=far, home=home)
+        how = self.method_of(good, home)
+        return self.acts.guest_orders(guest, [(good, self._pieces(good))], how)
+
+    def _somebody_brings_to(self, home: Home) -> bool:
+        """In some towns no shop of the play stands, or none that has something now."""
+        goods = self._goods("brought", shop_has=None, pays_fee=False, free=None)
+        return any(self._reaches(one, home, "brought", None, False) for one in goods)
 
     def at_once(self, *acts: Callable[[], Any]) -> list[Any]:
         """At the same moment, each from a phone of its own. A refusal is an answer too."""

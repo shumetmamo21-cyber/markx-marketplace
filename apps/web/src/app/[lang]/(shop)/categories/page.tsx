@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
+import { DeliverTo } from "@/components/DeliverTo";
 import { CategoryPicture } from "@/components/Drawing";
 import { EmptyState } from "@/components/EmptyState";
 import { Icon } from "@/components/Icon";
 import { PageLink } from "@/components/PageLink";
 import { serverApi } from "@/lib/api/server";
+import { myPlace } from "@/lib/here";
 import { isLocale } from "@/lib/i18n";
 import { NEXT } from "@/lib/icons";
 import { publicPage } from "@/lib/link-card";
@@ -24,11 +26,12 @@ export async function generateMetadata({ params }: PageProps<"/[lang]/categories
 export default async function CategoriesPage({ params }: PageProps<"/[lang]/categories">) {
   const { lang } = await params;
   if (!isLocale(lang)) notFound();
-  const [t, api] = await Promise.all([getMessages(lang), serverApi()]);
+  const [t, api, mine] = await Promise.all([getMessages(lang), serverApi(), myPlace()]);
   const { data } = await api.GET("/api/v1/catalog/categories", { params: { query: { lang, goods_first: true } } });
   if (!data) throw new Error("the categories did not load");
   return (
     <div className="space-y-4">
+      <DeliverTo place={mine} back={`/${lang}/categories`} lang={lang} t={t} />
       <h1 className="text-xl font-extrabold md:text-2xl">{t.home.allCategories}</h1>
       {data.length === 0 ? <EmptyState title={t.menu.categoriesNone} /> : null}
       <ul className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">

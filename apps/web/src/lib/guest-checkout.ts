@@ -47,6 +47,10 @@ export type GuestForm = {
   area: string;
   landmark: string;
   notes: string;
+  /** For when the first number is off (C-08, D-180). */
+  phone2?: string;
+  /** The name of a town that is not on the list, as it was typed (D-180). */
+  town?: string;
   /** The point on the map, taken with a press (D-164). */
   place?: Place | null;
 };
@@ -55,12 +59,15 @@ export type GuestForm = {
  * and the rider's notes left out when empty. The API checks every field. */
 export function guestDetails(form: GuestForm) {
   const notes = form.notes.trim();
+  const phone2 = form.phone2?.trim();
   return {
     recipient_name: form.recipient.trim(),
     phone: form.phone.trim(),
     delivery_area_id: form.area,
     landmark: form.landmark.trim(),
     driver_notes: notes || null,
+    ...(phone2 ? { phone2 } : {}),
+    ...(form.town ? { place_name: form.town } : {}),
     ...form.place,
   };
 }

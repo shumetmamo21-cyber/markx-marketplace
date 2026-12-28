@@ -1,6 +1,7 @@
 import type { components } from "./api/schema";
 import { type DigitalKind, isDigitalKind } from "./digital";
 import { addisDay } from "./format";
+import { goesOf } from "./goes";
 import type { Locale } from "./i18n";
 import type { ListingValues } from "./listing-draft";
 import { firstSigns, given } from "./words-lang";
@@ -26,6 +27,7 @@ export type ListingIn = {
   delivers_by_seller_rider: boolean;
   delivers_by_partner_courier: boolean;
   offers_shop_collection: boolean;
+  own_town_only: boolean;
   // A digital item (D-115): how the buyer gets it, and the shop's own link
   // for a link listing. A file is sent next, on its own.
   digital_delivery: DigitalKind | null;
@@ -50,7 +52,7 @@ export function startNamed(words: string): ListingValues {
 /** The form for "another like this one" (D-147): the same words, category, condition,
  * price, delivery and warranty. Not the photos, the number of pieces, a file or a private
  * link: these are the new product's own. */
-export function startLike(listing: Pick<components["schemas"]["SellerListingDetailOut"], "title_en" | "title_am" | "description_en" | "description_am" | "category_id" | "condition" | "handmade" | "price_santim" | "made_to_order_days" | "digital_delivery" | "delivers_by_seller_rider" | "delivers_by_partner_courier" | "offers_shop_collection" | "warranty_months">, page: Locale): ListingValues {
+export function startLike(listing: Pick<components["schemas"]["SellerListingDetailOut"], "title_en" | "title_am" | "description_en" | "description_am" | "category_id" | "condition" | "handmade" | "price_santim" | "made_to_order_days" | "digital_delivery" | "delivers_by_seller_rider" | "delivers_by_partner_courier" | "offers_shop_collection" | "own_town_only" | "warranty_months">, page: Locale): ListingValues {
   const title = given(listing.title_en, listing.title_am, page);
   const words = given(listing.description_en, listing.description_am, page);
   const on = (value: boolean) => (value ? "on" : "");
@@ -63,7 +65,7 @@ export function startLike(listing: Pick<components["schemas"]["SellerListingDeta
     sold: listing.made_to_order_days === null ? "stock" : "made_to_order",
     ...(listing.made_to_order_days === null ? {} : { days: String(listing.made_to_order_days) }),
     ...(listing.digital_delivery ? {} : {
-      collection: on(listing.offers_shop_collection), rider: on(listing.delivers_by_seller_rider), courier: on(listing.delivers_by_partner_courier),
+      collection: on(listing.offers_shop_collection), rider: on(listing.delivers_by_seller_rider), courier: on(listing.delivers_by_partner_courier), own_town_only: on(listing.own_town_only),
       warranty_months: String(listing.warranty_months),
     }),
   };
@@ -97,6 +99,7 @@ export function listingRequest(form: Fields): ListingIn | null {
       delivers_by_seller_rider: false,
       delivers_by_partner_courier: false,
       offers_shop_collection: false,
+      own_town_only: false,
       digital_delivery: kind,
       digital_link: kind === "link" ? text("digital_link") : null,
     };
@@ -119,9 +122,7 @@ function carriedListing(form: Fields, text: (name: string) => string): ListingIn
     quantity: madeToOrder ? 0 : Number(text("quantity") || 0),
     made_to_order_days: madeToOrder ? Number(text("days")) : null,
     warranty_months: Number(text("warranty_months") || 0),
-    delivers_by_seller_rider: form.get("rider") === "on",
-    delivers_by_partner_courier: form.get("courier") === "on",
-    offers_shop_collection: form.get("collection") === "on",
+    ...goesOf(form),
     digital_delivery: null,
     digital_link: null,
     accepts_banned_list: true,
@@ -133,6 +134,12 @@ function carriedListing(form: Fields, text: (name: string) => string): ListingIn
  * date field's own limits. The API checks the same range. */
 export function readyByBounds(now: Date = new Date()): { min: string; max: string } {
   return { min: addisDay(now), max: addisDay(new Date(now.getTime() + MADE_TO_ORDER_MAX_DAYS * 86_400_000)) };
+}
+
+/** The days on which goods for another town may arrive (D-180): from today to 30 days ahead. The API
+ * checks the same. */
+export function arrivalBounds(now: Date = new Date()): { min: string; max: string } {
+  return { min: addisDay(now), max: addisDay(new Date(now.getTime() + 30 * 86_400_000)) };
 }
 
 export type ListingState = "live" | "hidden" | "ended" | "takenDown";

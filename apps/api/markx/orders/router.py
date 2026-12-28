@@ -45,6 +45,7 @@ from markx.core.config import get_config
 from markx.core.errors import Conflict, NotFound, PermissionDenied, ValidationFailed
 from markx.core.http import Db, client_ip
 from markx.core.schemas import Ok
+from markx.delivery import ways
 from markx.kept import service as kept
 from markx.orders import aftercare, desk, digital, selectors, service
 from markx.orders.models import Cart, Order
@@ -105,7 +106,7 @@ OrderIntervener = Annotated[Principal, Depends(require_staff(StaffCapability.INT
 CART_COOKIE = "markx_cart"
 CART_COOKIE_DAYS = 30
 LangQuery = Annotated[str, Query(pattern="^(am|en)$")]
-ZoneQuery = Annotated[str | None, Query(pattern=r"^[a-z][a-z0-9_]{1,39}$")]
+ZoneQuery = Annotated[str | None, Query(pattern=r"^[a-z][a-z0-9_]{1,59}$")]
 
 OrderHandler = Annotated[SellerContext, Depends(require_seller(SellerCapability.HANDLE_ORDERS))]
 ContactViewer = Annotated[
@@ -189,6 +190,15 @@ def count_cart_items(request: Request, principal: OptionalPrincipal, db: Db) -> 
     )
 
 
+def _still(db: Db, zone: str | None) -> str | None:
+    """The buyer's place for the answer to a change of the cart (D-180): one that MarkX does not have
+    any more takes nothing back that was changed."""
+    try:
+        return ways.place_of(db, zone).zone.code if zone is not None else None
+    except NotFound:
+        return None
+
+
 @router.put("/cart/items/{offer_id}", response_model=CartOut, tags=["cart"])
 def set_cart_item(
     offer_id: uuid.UUID,
@@ -198,6 +208,7 @@ def set_cart_item(
     principal: OptionalPrincipal,
     db: Db,
     lang: LangQuery = "am",
+    zone: ZoneQuery = None,
 ) -> CartOut:
     cart = _cart(request, response, principal, db, create=True)
     assert cart is not None
@@ -206,7 +217,7 @@ def set_cart_item(
         note=body.note if "note" in body.model_fields_set else ...,
         keep_larger=body.keep_larger is True,
     )  # fmt: skip
-    return CartOut.model_validate(selectors.cart_view(db, cart, lang, zone_code=None))
+    return CartOut.model_validate(selectors.cart_view(db, cart, lang, zone_code=_still(db, zone)))
 
 
 @router.delete("/cart/items/{offer_id}", response_model=CartOut, tags=["cart"])
@@ -217,11 +228,12 @@ def remove_cart_item(
     principal: OptionalPrincipal,
     db: Db,
     lang: LangQuery = "am",
+    zone: ZoneQuery = None,
 ) -> CartOut:
     cart = _cart(request, response, principal, db, create=False)
     if cart is not None:
         service.remove_cart_item(db, cart, offer_id)
-    return CartOut.model_validate(selectors.cart_view(db, cart, lang, zone_code=None))
+    return CartOut.model_validate(selectors.cart_view(db, cart, lang, zone_code=_still(db, zone)))
 
 
 @router.delete("/cart", response_model=CartOut, tags=["cart"])
@@ -231,11 +243,12 @@ def clear_cart(
     principal: OptionalPrincipal,
     db: Db,
     lang: LangQuery = "am",
+    zone: ZoneQuery = None,
 ) -> CartOut:
     cart = _cart(request, response, principal, db, create=False)
     if cart is not None:
         service.clear_cart(db, cart)
-    return CartOut.model_validate(selectors.cart_view(db, cart, lang, zone_code=None))
+    return CartOut.model_validate(selectors.cart_view(db, cart, lang, zone_code=_still(db, zone)))
 
 
 @router.post("/cart/accept-changes", response_model=CartOut, tags=["cart"])
@@ -245,12 +258,13 @@ def accept_cart_changes(
     principal: OptionalPrincipal,
     db: Db,
     lang: LangQuery = "am",
+    zone: ZoneQuery = None,
 ) -> CartOut:
     """The buyer has seen the new prices and wants to carry on."""
     cart = _cart(request, response, principal, db, create=False)
     if cart is not None:
         service.accept_cart_changes(db, cart)
-    return CartOut.model_validate(selectors.cart_view(db, cart, lang, zone_code=None))
+    return CartOut.model_validate(selectors.cart_view(db, cart, lang, zone_code=_still(db, zone)))
 
 
 # -- checkout --------------------------------------------------------------------
@@ -258,6 +272,17 @@ def accept_cart_changes(
 
 def _choices(body: QuoteIn | GuestQuoteIn) -> dict[str, str]:
     return {choice.store_slug: choice.method for choice in body.deliveries}
+
+
+def _read(body: CheckoutIn | GuestCheckoutIn) -> service.Read | None:
+    """What the buyer read of each shop's delivery (D-180)."""
+    if body.read is None:
+        return None
+    return {one.store_slug: (one.fee_santim, one.promised_hours) for one in body.read}
+
+
+def _goes(body: DispatchIn) -> service.GoesWith:
+    return service.GoesWith(**body.model_dump())
 
 
 @router.post("/checkout/quote", response_model=QuoteOut, tags=["checkout"])
@@ -300,6 +325,7 @@ def place_order(
         deliveries=_choices(body),
         payment_method=body.payment_method,
         expected_total_santim=body.expected_total_santim,
+        read=_read(body),
         idempotency_key=body.idempotency_key,
         channel="telegram" if buyer.session.transport == "header" else "web",
         ip=client_ip(request),
@@ -332,6 +358,7 @@ def _guest_fields(details: GuestDetailsIn) -> dict[str, Any]:
         "latitude": details.latitude,
         "longitude": details.longitude,
         "driver_notes": details.driver_notes,
+        "place_name": details.place_name,
     }
 
 
@@ -396,6 +423,7 @@ def place_guest_order(
         deliveries=_choices(body),
         payment_method=body.payment_method,
         expected_total_santim=body.expected_total_santim,
+        read=_read(body),
         idempotency_key=body.idempotency_key,
         language=lang,
     )
@@ -998,10 +1026,11 @@ def dispatch_seller_order(
     db: Db,
     lang: LangQuery = "am",
 ) -> SellerOrderOut:
-    """With the rider (S-12). Also the retry after a failed handover."""
+    """With the rider (S-12); or, to another town and by bus, with whom, a number to call and the
+    day on which it should arrive (D-180). Also the retry after a failed handover."""
     service.seller_dispatch(
         db, context.seller, context.member, seller_order_id,
-        rider_name=body.rider_name, rider_phone=body.rider_phone,
+        goes=_goes(body),
     )  # fmt: skip
     return _seller_order_out(db, context, seller_order_id, lang)
 
@@ -1139,7 +1168,7 @@ def answer_staff_about_an_order(
 def staff_orders(
     staff: OrderFinder,
     db: Db,
-    show: Literal["needs", "on_the_way", "all"] = "needs",
+    show: Literal["needs", "on_the_way", "all", "dear_delivery"] = "needs",
     before: Annotated[
         uuid.UUID | None, Query(description="The last `seller_order_id` of the page before.")
     ] = None,
@@ -1242,7 +1271,7 @@ def staff_dispatch_seller_order(
 ) -> OrderOut:
     seller_order = service.staff_dispatch(
         db, staff.actor(request), seller_order_id,
-        rider_name=body.rider_name, rider_phone=body.rider_phone,
+        goes=_goes(body),
     )  # fmt: skip
     return OrderOut.model_validate(selectors.staff_order_by_id(db, seller_order.order_id, lang))
 

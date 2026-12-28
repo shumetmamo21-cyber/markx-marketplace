@@ -14,7 +14,7 @@ import { NotForStaff } from "@/components/NotForStaff";
 import { Notices } from "@/components/Notices";
 import { OrderActions } from "@/components/OrderActions";
 import { ProblemCard } from "@/components/ProblemCard";
-import { HandoverCode, OrderContact, OrderHistory, OrderItems, OrderPart, orderTotalText, WholeOrder } from "@/components/OrderParts";
+import { FarWay, HandoverCode, OrderContact, OrderHistory, OrderItems, OrderPart, orderTotalText, WholeOrder } from "@/components/OrderParts";
 import { PageLink } from "@/components/PageLink";
 import { ReceivedPart } from "@/components/ReceivedPart";
 import { ReorderButton } from "@/components/ReorderButton";
@@ -155,8 +155,9 @@ export default async function OrderPage({ params }: PageProps<"/[lang]/orders/[i
               // Where to pay, "I have paid", and what became of it (D-132).
               <DigitalPayPart orderId={order.id} part={part} method={method} lang={lang} t={t} />
             ) : null}
+            <FarWay part={part} lang={lang} t={t} />
             {part.handover_code ? <HandoverCode code={part.handover_code} t={o} /> : null}
-            <OrderContact part={part} lang={lang} t={o} />
+            <OrderContact part={part} lang={lang} t={o} time={t.time} />
           </>
         );
         return (

@@ -7,7 +7,7 @@ anybody can type somebody else's address, each says that it can be ended with on
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 
 from markx.core.codes import is_order_code
 from markx.notifications import email_texts, order_email_texts
@@ -18,6 +18,7 @@ TEMPLATES = frozenset(
     {
         "order.seller_confirmed", "order.seller_declined", "order.seller_did_not_answer",
         "order.ready_for_collection", "order.out_for_delivery", "order.delivery_failed",
+        "order.sent_by_transport", "order.sent_to_another_town",
         "order.delivery_failed_by_rider", "order.returned", "order.did_you_get_it",
         "order.cancelled_not_fulfilled", "order.talk", "order.decided_delivered",
         "order.decided_not_delivered",
@@ -100,12 +101,14 @@ def link_email(
 
 
 def news_email(
-    *, to: str, language: str, template: str, code: str, link: str, stop: str, not_mine: str,
-    contact: str, origin: str,
+    *, to: str, language: str, template: str, params: Mapping[str, str], link: str, stop: str,
+    not_mine: str, contact: str, origin: str,
 ) -> OutgoingEmail:  # fmt: skip
+    """`params`: the order's code, and of goods for another town the day they arrive (D-180)."""
+    code = params["order_code"]
     return email_texts.guest_email(
         to=to, language=language, subject=order_email_texts.subject(template, code, language),
-        before=order_email_texts.lines(template, {"order_code": code}, language),
+        before=order_email_texts.lines(template, params, language),
         buttons=[(order_email_texts.OPEN_ORDER[language], link)],
         after=[_YOURS_ALONE[language], _WHY[language]],
         ends=[(_with(_STOP[language], code), stop), (_with(_NOT_MINE[language], code), not_mine)],

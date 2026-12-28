@@ -14,7 +14,9 @@ from dataclasses import dataclass, field
 from datetime import date, datetime, time, timedelta
 from typing import TYPE_CHECKING, Any
 
-from play.clock import ADDIS, day_of
+from play import towns
+from play.clock import ADDIS, at, day_of
+from play.towns import Home, Sends, Way
 
 if TYPE_CHECKING:
     from play.bills import Bill
@@ -71,6 +73,17 @@ class Good:
     confirmed_at: datetime | None = None
     methods: tuple[str, ...] = ()
     days: int = 0  # made to order: how many the shop needs
+    stays: bool = False  # only in the shop's own town (D-180)
+
+    def ways_to(self, home: Home) -> dict[str, Way]:
+        """How it reaches a buyer who lives there, for how much and in how many hours."""
+        if self.digital:
+            return {"digital": Way(0, None, False)}
+        return towns.ways(
+            self.shop.sends, self.shop.home, home,
+            by_rider="seller_rider" in self.methods, by_courier="partner_courier" in self.methods,
+            counter="shop_collection" in self.methods, stays=self.stays,
+        )  # fmt: skip
 
     @property
     def free(self) -> int:
@@ -109,6 +122,8 @@ class Shop:
     back_on: date | None = None  # None while MarkX has it as away
     returned_at: datetime | None = None
     forgets_prices: bool = False
+    home: Home = field(default_factory=lambda: Home(towns.CAPITAL))
+    sends: Sends = field(default_factory=Sends)
 
     def is_free_at(self, moment: datetime) -> bool:
         return self.free_until is not None and moment < self.free_until
@@ -203,6 +218,22 @@ class Part:
     way: str = ""
     # The story of this part does with it what the jobs would do; the book leaves it alone.
     failed_reason: str | None = None
+    # In how many hours it was promised, whether it goes to another town, with whom it went and
+    # on which day it should arrive there (D-180).
+    hours: int | None = None
+    far: bool = False
+    carrier: tuple[str, str] | None = None
+    arrives: date | None = None
+
+    @property
+    def travels(self) -> timedelta:
+        """How long goods are on their way between the two towns."""
+        return timedelta(hours=self.hours or 0) if self.far else timedelta(0)
+
+    @property
+    def says_the_day(self) -> bool:
+        """To another town, or by bus, the shop writes with whom it goes and when it arrives."""
+        return self.far or self.method == "transport"
 
     @property
     def code(self) -> str:
@@ -624,11 +655,13 @@ class Book:
             elif waited >= SHOP_IS_REMINDED and not problem.reminded:
                 problem.reminded = True
                 self.tell_shop(part, "order.problem_reminder_for_seller")
-        elif problem.stage == "doing" and waited >= SHOP_DOES_WITHIN:
+        elif problem.stage == "doing" and waited >= SHOP_DOES_WITHIN + part.travels:
             self._with_staff(part, "not_done")
         elif problem.stage in ("buyer", "check"):
             if problem.asked_again is None:
-                if waited >= BUYER_IS_ASKED_AGAIN:
+                # The other piece is on its way for as long as the first was.
+                comes = problem.stage == "check" and problem.way == "another_piece"
+                if waited >= BUYER_IS_ASKED_AGAIN + (part.travels if comes else timedelta(0)):
                     problem.asked_again = now
                     which = "offer" if problem.stage == "buyer" else "is_it_there"
                     self.tell_buyer(part, f"order.problem_{which}_again")
@@ -701,7 +734,11 @@ class Book:
         self.moved(part, "out_for_delivery", by)
         if part.says != "yes" or part.decided:
             part.asked = None
-        self.tell_buyer(part, "order.out_for_delivery", "out_for_delivery")
+        kind = "order.out_for_delivery"
+        if part.says_the_day:
+            by_bus = part.method == "transport"
+            kind = "order.sent_by_transport" if by_bus else "order.sent_to_another_town"
+        self.tell_buyer(part, kind, "out_for_delivery")
 
     def handed_over(self, part: Part, by: str = "seller") -> None:
         self.moved(part, "delivered", by)
@@ -772,7 +809,11 @@ class Book:
                 self._problem_goes_on(part, now)
             elif part.status in ("confirmed", "ready") and self._too_late(part, now):
                 self.never_sent(part)
-            elif part.status == "out_for_delivery" and self._too_long_on_the_road(part, now):
+            elif (
+                part.status == "out_for_delivery"
+                and part.asked is None
+                and self.too_long_on_the_road(part, now)
+            ):
                 self.asked_on_the_road(part)
         self._shops_come_and_go(now)
         self._then = None
@@ -785,10 +826,15 @@ class Book:
             return day_of(now) > part.ready_by + SEND_WITHIN
         return part.confirmed_at + SEND_WITHIN <= now
 
-    def _too_long_on_the_road(self, part: Part, now: datetime) -> bool:
-        """Forty-eight hours, which is longer than any promise of the play."""
+    @staticmethod
+    def too_long_on_the_road(part: Part, now: datetime) -> bool:
+        """Forty-eight hours, which is longer than any promise within a town of the play; and to
+        another town a whole day after the one on which it should have arrived."""
         assert part.sent_at is not None
-        return part.asked is None and part.sent_at + timedelta(hours=48) <= now
+        until = part.sent_at + timedelta(hours=48)
+        if part.arrives is not None:
+            until = max(until, at(part.arrives + 2 * A_DAY, "00:00"))
+        return until <= now
 
     # -- what buyers can order ------------------------------------------------------------------
 
@@ -810,8 +856,8 @@ class Book:
 # What a guest hears of an order that is kept: what happens on its way to the door.
 GUESTS_HEAR = {
     "order.seller_confirmed", "order.seller_declined", "order.seller_did_not_answer",
-    "order.ready_for_collection", "order.out_for_delivery", "order.delivery_failed",
-    "order.delivery_failed_by_rider", "order.returned", "order.did_you_get_it",
+    "order.ready_for_collection", "order.out_for_delivery", "order.sent_by_transport",
+    "order.sent_to_another_town", "order.delivery_failed", "order.delivery_failed_by_rider", "order.returned", "order.did_you_get_it",
     "order.cancelled_not_fulfilled", "order.talk", "order.decided_delivered",
     "order.decided_not_delivered", "order.problem_seller_replied", "order.problem_offer",
     "order.problem_offer_again", "order.problem_not_agreed", "order.problem_with_staff",

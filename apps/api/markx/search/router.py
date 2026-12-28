@@ -66,6 +66,8 @@ SearchTuner = Annotated[Principal, Depends(require_staff(StaffCapability.TUNE_SE
 
 LangQuery = Annotated[str, Query(pattern="^(am|en)$")]
 Slug = Annotated[str | None, Query(pattern=r"^[a-z0-9]+(-[a-z0-9]+)*$", max_length=60)]
+# The buyer's place: a part of Addis Ababa, or another town (D-180).
+ZoneQuery = Annotated[str | None, Query(pattern=r"^[a-z][a-z0-9_]*$", max_length=60)]
 PRODUCT_REQUESTS_PER_HOUR = 10
 # More than anything costs, and less than the database can hold: whoever types a
 # longer number finds the same as with this one (D-136).
@@ -106,7 +108,7 @@ def search_products(
     min_level: Annotated[int | None, Query(ge=0, le=3)] = None,
     min_rating: Annotated[int | None, Query(ge=1, le=5)] = None,
     in_stock: bool = False,
-    zone: Annotated[str | None, Query(pattern=r"^[a-z][a-z0-9_]*$", max_length=40)] = None,
+    zone: ZoneQuery = None,
     max_delivery_hours: Annotated[int | None, Query(ge=1, le=720)] = None,
     sort: Literal["relevance", "price", "freshness", "total", "newest"] = "relevance",
     limit: Annotated[int, Query(ge=1, le=50)] = 20,
@@ -117,7 +119,8 @@ def search_products(
     the lowest in stock, with `condition` or `min_level` the lowest among the
     offers that have it. Every first page is logged with its result count.
 
-    With `zone` (a delivery zone's code), `delivered` gives, for each result
+    With `zone` (the buyer's place: a part of Addis Ababa or another town), what comes there
+    stands before what does not (D-180), and `delivered` gives, for each result
     delivered there, the cheapest total to the door and the fastest promised
     delivery (C-03);
     `max_delivery_hours` keeps only products delivered there within that
@@ -161,13 +164,15 @@ def home_page(
     request: Request,
     lang: LangQuery = "am",
     others: Annotated[int, Query(ge=0, le=MOST_OTHERS)] = 24,
+    zone: ZoneQuery = None,
 ) -> HomeOut:
     """The home page (D-179): popular, newly added and best prices, twelve products each, then
     `others`, the first so many of all the other products. No product stands there twice. While
-    fewer than 36 products can be ordered now, there is one group with all of them, `others`."""
+    fewer than 36 products can be ordered now, there is one group with all of them, `others`.
+    With `zone`, what comes to that place stands first in each group (D-180)."""
     # One request of the searching limit, as the page's rows were.
     _throttle(db, request, "search", "search.requests_per_ip_per_minute")
-    return HomeOut.model_validate(selectors.home(db, lang, others=others))
+    return HomeOut.model_validate(selectors.home(db, lang, others=others, zone=zone))
 
 
 @router.get("/search/suggest", response_model=list[SuggestionOut])

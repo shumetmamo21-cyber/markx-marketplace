@@ -42,6 +42,7 @@ SETTINGS = {
     "business_open_hour": "orders.business_open_hour",
     "longest_wait_days": "orders.longest_wait_days",
     "away_days_at_most": "sellers.away_at_most_days",
+    "delivery_at_most_santim": "delivery.max_fee_santim",
     "away_after_unanswered": "sellers.away_after_unanswered",
     "questions_a_day": "questions.per_person_a_day",
     "question_asker_days": "questions.asker_kept_days",

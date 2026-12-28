@@ -6,6 +6,7 @@ import { useState } from "react";
 import { browserApi, errorCode, getSafely, sendForm } from "@/lib/api/browser";
 import { amountToSantim, birrToSantim, percentToBps } from "@/lib/bills";
 import { apiErrorText, fill, type Locale, type Messages } from "@/lib/i18n";
+import { arrivalBounds } from "@/lib/listing";
 import { withShrunkPhoto } from "@/lib/shrink-photo";
 import { langOf } from "@/lib/words-lang";
 
@@ -64,9 +65,11 @@ export function ResolveProblemForm({ sellerOrderId, digital, t }: { sellerOrderI
   );
 }
 
-/** `before`: with whom a parcel went out that did not arrive (D-164). */
-export function DispatchForm({ sellerOrderId, before, same, t }: { sellerOrderId: string; before?: { rider_name?: string | null; rider_phone?: string | null }; same?: string; t: T }) {
+/** `before`: with whom a parcel went out that did not arrive (D-164). `far`: it goes to another town, or
+ * by bus: then with whom, a number to call and the day are needed (D-180). */
+export function DispatchForm({ sellerOrderId, before, same, far = null, t }: { sellerOrderId: string; before?: { rider_name?: string | null; rider_phone?: string | null }; same?: string; far?: { byTransport: boolean; words: Pick<Messages["seller"], "farWho" | "farRider" | "farPhone" | "farDay"> } | null; t: T }) {
   const a = t.admin;
+  const days = arrivalBounds();
   return (
     <StaffForm
       t={t}
@@ -74,14 +77,18 @@ export function DispatchForm({ sellerOrderId, before, same, t }: { sellerOrderId
       onSubmit={(form) =>
         browserApi.POST("/api/v1/admin/orders/seller-orders/{seller_order_id}/dispatch", {
           params: { path: { seller_order_id: sellerOrderId } },
-          body: { rider_name: text(form, "name") || null, rider_phone: text(form, "phone") || null },
+          body: {
+            ...(far?.byTransport ? { courier_name: text(form, "name") || null, courier_phone: text(form, "phone") || null } : { rider_name: text(form, "name") || null, rider_phone: text(form, "phone") || null }),
+            ...(far ? { arrives_on: text(form, "arrives_on") || null } : {}),
+          },
         })
       }
     >
-      {before && same ? <SameRider before={before} words={same} /> : null}
+      {before && same && !far ? <SameRider before={before} words={same} /> : null}
       <div className="grid gap-2 sm:grid-cols-2">
-        <label className="space-y-1"><span className="block text-sm font-semibold">{a.riderName}</span><input name="name" className={field} /></label>
-        <label className="space-y-1"><span className="block text-sm font-semibold">{a.riderPhone}</span><input name="phone" type="tel" className={field} /></label>
+        <label className="space-y-1"><span className="block text-sm font-semibold">{far ? (far.byTransport ? far.words.farWho : far.words.farRider) : a.riderName}</span><input name="name" required={far !== null} className={field} /></label>
+        <label className="space-y-1"><span className="block text-sm font-semibold">{far ? far.words.farPhone : a.riderPhone}</span><input name="phone" type="tel" required={far !== null} className={field} /></label>
+        {far ? <label className="space-y-1"><span className="block text-sm font-semibold">{far.words.farDay}</span><input name="arrives_on" type="date" required min={days.min} max={days.max} className={field} /></label> : null}
       </div>
     </StaffForm>
   );
@@ -111,6 +118,22 @@ function Reason({ begins }: { begins: string }) {
   return <input name="reason" required minLength={3} maxLength={1000} value={written ?? begins} onChange={(event) => setWritten(event.target.value)} className={field} />;
 }
 
+/** MarkX goes to a shop, or sees it in a video call (D-180): the shop's page says which. */
+function SeenHow({ t }: { t: Messages["admin"] }) {
+  return (
+    <fieldset className="space-y-1">
+      <legend className="text-sm font-semibold">{t.seenHow}</legend>
+      {([["", t.seenNot], ["visit", t.seenVisit], ["video_call", t.seenCall]] as const).map(([value, words]) => (
+        <label key={value} className="flex min-h-12 items-center gap-2"><input type="radio" name="seen" value={value} defaultChecked={value === ""} className="h-5 w-5 shrink-0" />{words}</label>
+      ))}
+    </fieldset>
+  );
+}
+const seenIn = (form: FormData) => {
+  const how = form.get("seen");
+  return how === "visit" || how === "video_call" ? how : null;
+};
+
 /** `wrong`: what staff wrote about the papers that are not right, to begin with where they ask
  * the shop for others (D-156). */
 export function SellerDecision({ sellerId, wrong = "", t }: { sellerId: string; wrong?: string; t: T }) {
@@ -128,7 +151,7 @@ export function SellerDecision({ sellerId, wrong = "", t }: { sellerId: string; 
               ...path,
               body: {
                 verification_level: form.get("level") === "2" ? 2 : 1,
-                shop_visited: form.get("visited") === "on",
+                seen: seenIn(form), shop_visited: false,
                 payout_account_name_matches: form.get("payout") === "on",
               },
             })
@@ -139,7 +162,7 @@ export function SellerDecision({ sellerId, wrong = "", t }: { sellerId: string; 
             <label className="flex min-h-12 items-center gap-2"><input type="radio" name="level" value="1" className="h-5 w-5" />{a.level1}</label>
             <label className="flex min-h-12 items-center gap-2"><input type="radio" name="level" value="2" defaultChecked className="h-5 w-5" />{a.level2}</label>
           </fieldset>
-          <label className="flex min-h-12 items-center gap-2"><input type="checkbox" name="visited" className="h-5 w-5" />{a.shopVisited}</label>
+          <SeenHow t={a} />
           <label className="flex min-h-12 items-center gap-2"><input type="checkbox" name="payout" className="h-5 w-5" />{a.payoutMatches}</label>
         </StaffForm>
       </section>
@@ -443,7 +466,7 @@ export function SellerStanding({ sellerId, status, approved, level, t }: { selle
             onSubmit={(form) =>
               browserApi.POST("/api/v1/admin/sellers/{seller_id}/verification-level", {
                 ...path,
-                body: { level: Number(form.get("level")), reason: text(form, "reason"), shop_visited: form.get("visited") === "on" },
+                body: { level: Number(form.get("level")), reason: text(form, "reason"), seen: seenIn(form), shop_visited: false },
               })
             }
           >
@@ -453,7 +476,7 @@ export function SellerStanding({ sellerId, status, approved, level, t }: { selle
                 <label key={value} className="flex min-h-12 items-center gap-2"><input type="radio" name="level" value={value} defaultChecked={value === level} className="h-5 w-5" />{label}</label>
               ))}
             </fieldset>
-            <label className="flex min-h-12 items-center gap-2"><input type="checkbox" name="visited" className="h-5 w-5" />{a.shopVisited}</label>
+            <SeenHow t={a} />
             {reason("reason", a.reason)}
           </StaffForm>
         </section>

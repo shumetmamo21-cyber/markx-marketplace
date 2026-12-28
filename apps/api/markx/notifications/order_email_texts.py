@@ -126,6 +126,14 @@ SUBJECTS: dict[str, dict[str, str]] = {
         "en": "Order {code} is on the way",
         "am": "ትዕዛዝ {code} በመንገድ ላይ ነው",
     },
+    "order.sent_by_transport": {
+        "en": "Order {code} is on its way to you by bus or another transport",
+        "am": "ትዕዛዝ {code} በአውቶቡስ ወይም በሌላ ትራንስፖርት በመምጣት ላይ ነው",
+    },
+    "order.sent_to_another_town": {
+        "en": "Order {code} is on its way to your town",
+        "am": "ትዕዛዝ {code} ወደ ከተማዎ በመምጣት ላይ ነው",
+    },
     "order.delivery_failed": {
         "en": "The delivery of order {code} did not succeed",
         "am": "የትዕዛዝ {code} ማድረስ አልተሳካም",

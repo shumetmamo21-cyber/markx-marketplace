@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 
+import { DeliverTo } from "@/components/DeliverTo";
 import { EmptyState } from "@/components/EmptyState";
 import { Icon } from "@/components/Icon";
 import { JustDone } from "@/components/JustDone";
@@ -9,9 +10,12 @@ import { ProductList } from "@/components/ProductList";
 import { ShowMore } from "@/components/ShowMore";
 import { serverApi } from "@/lib/api/server";
 import { MOST_OTHERS, moreAsked, OTHERS_STEP } from "@/lib/browse";
+import { myPlace } from "@/lib/here";
 import { isLocale } from "@/lib/i18n";
 import { NEXT, SHIELD, TAG, TRUCK } from "@/lib/icons";
 import { getMessages } from "@/lib/messages";
+import { placeName } from "@/lib/my-place";
+import { asked } from "@/lib/there";
 import { BUTTON_QUIET, HEADING, LINK } from "@/lib/ui";
 
 function Group({ id, title, all, allWords, children }: { id: string; title: string; all?: string; allWords?: string; children: ReactNode }) {
@@ -39,9 +43,9 @@ function Group({ id, title, all, allWords, children }: { id: string; title: stri
 export default async function HomePage({ params, searchParams }: PageProps<"/[lang]">) {
   const { lang } = await params;
   if (!isLocale(lang)) notFound();
-  const [t, asked, api] = await Promise.all([getMessages(lang), searchParams, serverApi()]);
-  const others = moreAsked(asked.more);
-  const { data: page } = await api.GET("/api/v1/search/home", { params: { query: { lang, others } } });
+  const [t, raw, api, mine] = await Promise.all([getMessages(lang), searchParams, serverApi(), myPlace()]);
+  const others = moreAsked(raw.more);
+  const { data: page } = await asked(mine?.zone, (zone) => api.GET("/api/v1/search/home", { params: { query: { lang, others, zone } } }));
   const h = t.home;
   const search = `/${lang}/search`;
   const rows = page ? ([
@@ -49,12 +53,13 @@ export default async function HomePage({ params, searchParams }: PageProps<"/[la
     ["newest", h.newest, `${search}?stock=1&sort=newest`, page.newest],
     ["best-prices", h.bestPrices, `${search}?stock=1&sort=price`, page.best_prices],
   ] as const).filter(([, , , cards]) => cards.length) : [];
-  const list = { facts: page?.on_cards ?? [], lang, t };
+  const list = { facts: page?.on_cards ?? [], place: mine && page?.zone_code ? placeName(mine, lang) : null, lang, t };
   const left = page ? page.others.length < page.others_total : false;
 
   return (
     <div className="space-y-6 md:space-y-8">
       <h1 className="sr-only">{t.brand.tagline}</h1>
+      <DeliverTo place={mine} back={`/${lang}`} lang={lang} t={t} />
       <JustDone what="signed-out-everywhere" words={t.account.signedOutEverywhere} />
       {!page ? (
         // Never "no products" when the truth is that they could not be read.

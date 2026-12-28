@@ -18,6 +18,7 @@ import { pageBefore, pageOf, SHOP_PAGE } from "@/lib/orders-view";
 import { shopRefuses } from "@/lib/session";
 import { shopTitled } from "@/lib/title";
 import { BUTTON, LINK } from "@/lib/ui";
+import { offerRowWords } from "@/lib/offer-words";
 
 export const generateMetadata = ({ params }: PageProps<"/[lang]/seller/[sellerId]/offers">) => shopTitled(params, (t) => t.seller.offersTitle);
 
@@ -34,9 +35,10 @@ export default async function SellerOffersPage({ params, searchParams }: PagePro
   const path = { params: { path: { seller_id: sellerId } } };
   const before = pageBefore((await searchParams).before);
   const newest = `/${lang}/seller/${sellerId}/offers`;
-  const [offers, dashboard] = await Promise.all([
+  const [offers, dashboard, sends] = await Promise.all([
     api.GET("/api/v1/seller/{seller_id}/offers", { params: { path: { seller_id: sellerId }, query: { lang, newest_first: true, before, limit: SHOP_PAGE + 1 } } }),
     api.GET("/api/v1/seller/{seller_id}/dashboard", path),
+    api.GET("/api/v1/seller/{seller_id}/delivery", path),
   ]);
   const s = t.seller;
   const d = dashboard.data;
@@ -44,7 +46,7 @@ export default async function SellerOffersPage({ params, searchParams }: PagePro
   if (!rows) return <NotAllowed lang={lang} sellerId={sellerId} t={t} />;
   const { page: list, older } = pageOf(rows, SHOP_PAGE);
   if (before && list.length === 0) redirect(newest);
-  const rowText = { seller: s, condition: t.condition, apiErrors: t.apiErrors, digital: t.digital };
+  const rowText = offerRowWords(t);
   return (
     <div className="space-y-4">
       <h1 className="text-2xl font-extrabold">{s.offersTitle}</h1>
@@ -71,6 +73,7 @@ export default async function SellerOffersPage({ params, searchParams }: PagePro
             lang={lang}
             sellerId={sellerId}
             offer={offer}
+            said={sends.data}
             hidden={trades ? null : t.listings.hidden}
             price={formatPrice(offer.price_santim, lang)}
             t={rowText}

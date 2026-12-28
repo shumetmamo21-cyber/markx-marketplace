@@ -54,6 +54,7 @@ from markx.core.images import (
 from markx.core.security import constant_time_equal, encrypt_text, sign
 from markx.core.slugs import slugify
 from markx.core.storage import StoredFileMissing, get_private_storage, get_public_storage
+from markx.delivery import places
 from markx.notifications import service as notifications
 from markx.ops import staff_events
 from markx.ops.models import StaffEventKind
@@ -64,6 +65,7 @@ from markx.sellers.logos import LOGO_MAX_BYTES, LOGO_SIDE, kept_logo_file, logo_
 from markx.sellers.models import (
     DocumentType,
     ReviewState,
+    SeenHow,
     Seller,
     SellerDocument,
     SellerInvitation,
@@ -368,6 +370,8 @@ class ApplicationInput:
     shop_longitude: float | None
     store_slug: str | None = None
     rules_version: int | None = None
+    town: str = "addis_ababa"
+    place_name: str | None = None
 
 
 def _refuse_while_owing(db: Session, user_id: uuid.UUID) -> None:
@@ -398,6 +402,7 @@ def start_application(db: Session, actor: Actor, user: User, data: ApplicationIn
         raise ValidationFailed("tin_required", "A business needs its TIN.")
     _check_pin(data.shop_latitude, data.shop_longitude)
     contact_phone = accounts.parse_phone(data.contact_phone)
+    town, place_name = places.town_for(db, data.town, data.place_name)
 
     invitation = _open_invitation(db, user.phone, lock=True) if user.phone else None
     if invitation is None and settings_store.get_bool(db, "sellers.invite_only"):
@@ -430,6 +435,8 @@ def start_application(db: Session, actor: Actor, user: User, data: ApplicationIn
         tin=tin,
         licence_number=data.licence_number,
         contact_phone=contact_phone,
+        town_id=town.id,
+        place_name=place_name,
         shop_address=data.shop_address,
         shop_latitude=data.shop_latitude,
         shop_longitude=data.shop_longitude,
@@ -483,6 +490,8 @@ def update_legal_details(
     tin: str | None = None,
     licence_number: str | None = None,
     contact_phone: str | None = None,
+    town: str | None = None,
+    place_name: str | None = None,
     shop_address: str | None = None,
     shop_latitude: float | None = None,
     shop_longitude: float | None = None,
@@ -494,7 +503,8 @@ def update_legal_details(
     """
     seller = _lock(db, seller)
     verified_fields = (
-        legal_name, trade_name, tin, licence_number, shop_address, shop_latitude, shop_longitude,
+        legal_name, trade_name, tin, licence_number, town, shop_address, shop_latitude,
+        shop_longitude,
     )  # fmt: skip
     if (
         any(value is not None for value in verified_fields)
@@ -510,6 +520,8 @@ def update_legal_details(
         "tin": seller.tin,
         "licence_number": seller.licence_number,
         "contact_phone": seller.contact_phone,
+        "town_id": seller.town_id,
+        "place_name": seller.place_name,
         "shop_address": seller.shop_address,
     }
     if legal_name is not None:
@@ -522,6 +534,9 @@ def update_legal_details(
         seller.licence_number = licence_number
     if contact_phone is not None:
         seller.contact_phone = accounts.parse_phone(contact_phone)
+    if town is not None:
+        found, seller.place_name = places.town_for(db, town, place_name)
+        seller.town_id = found.id
     if shop_address is not None:
         seller.shop_address = shop_address
     if shop_latitude is not None or shop_longitude is not None:
@@ -535,6 +550,7 @@ def update_legal_details(
         raise Conflict("tin_taken", "A seller with that TIN is already registered.") from exc
     after = {key: getattr(seller, key) for key in before}
     if after != before:
+        before["town_id"], after["town_id"] = str(before["town_id"]), str(after["town_id"])
         record_by(db, actor, "seller.update_legal", "seller", seller.id, before=before, after=after)
     return seller
 
@@ -947,13 +963,13 @@ def _notify_owner(db: Session, seller: Seller, template: str, **params: Any) -> 
     )
 
 
-def _staff_seller(db: Session, actor: Actor, seller_id: uuid.UUID, action: str) -> Seller:
+def staff_seller(db: Session, actor: Actor, seller_id: uuid.UUID, action: str) -> Seller:
     _refuse_own_seller(db, actor, seller_id, action)
     return get_seller(db, seller_id, lock=True)
 
 
 def request_documents(db: Session, actor: Actor, seller_id: uuid.UUID, *, note: str) -> Seller:
-    seller = _staff_seller(db, actor, seller_id, "seller.request_documents")
+    seller = staff_seller(db, actor, seller_id, "seller.request_documents")
     if seller.status != SellerStatus.APPLIED or seller.review_state != ReviewState.PENDING:
         raise Conflict("not_awaiting_review", "This application is not waiting for review.")
     before = _seller_snapshot(seller)
@@ -980,13 +996,25 @@ def _require_level(db: Session, seller: Seller, level: int) -> None:
         )
 
 
+def _write_down_that_it_was_seen(seller: Seller, how: SeenHow | None, now: datetime) -> bool:
+    """MarkX saw the shop: when, and whether it went there or saw it in a video call in which the
+    owner showed the shop from outside, the goods and the licence (D-180). A visit after a call is
+    written down in its place; the audit log keeps both."""
+    if how is None or (
+        seller.shop_visited_at is not None and (seller.seen_how == how or how == SeenHow.VIDEO_CALL)
+    ):
+        return False
+    seller.shop_visited_at, seller.seen_how = now, how.value
+    return True
+
+
 def approve_application(
     db: Session,
     actor: Actor,
     seller_id: uuid.UUID,
     *,
     verification_level: int,
-    shop_visited: bool,
+    seen: SeenHow | None,
     payout_account_name_matches: bool,
 ) -> Seller:
     """Approve an application at Level 1 (identity) or Level 2 (business).
@@ -994,7 +1022,7 @@ def approve_application(
     Level 3 is earned from track record and is never given at approval
     (blueprint D.3). The level must be backed by accepted documents.
     """
-    seller = _staff_seller(db, actor, seller_id, "seller.approve")
+    seller = staff_seller(db, actor, seller_id, "seller.approve")
     if seller.status != SellerStatus.APPLIED or seller.review_state != ReviewState.PENDING:
         raise Conflict("not_awaiting_review", "This application is not waiting for review.")
     if verification_level not in (1, 2):
@@ -1005,8 +1033,7 @@ def approve_application(
             "The payout account must be in the seller's own name (blueprint D.3).",
         )
     now = _now()
-    if shop_visited and seller.shop_visited_at is None:
-        seller.shop_visited_at = now
+    _write_down_that_it_was_seen(seller, seen, now)
     _require_level(db, seller, verification_level)
     before = _seller_snapshot(seller)
     seller.status = SellerStatus.ACTIVE
@@ -1024,7 +1051,11 @@ def approve_application(
     # D-117 (F-34): approved during the founding period, the shop's sales
     # completed in its first free months cost nothing.
     free = founding.start_free_months(db, seller, now, by_user_id=actor.user_id)
-    after: dict[str, Any] = {**_seller_snapshot(seller), "checks": verification_checks(db, seller)}
+    after: dict[str, Any] = {
+        **_seller_snapshot(seller),
+        "checks": verification_checks(db, seller),
+        "seen_how": seller.seen_how,
+    }
     if free is not None:
         after["founding_free_until"] = free.valid_to.isoformat() if free.valid_to else None
     record_by(db, actor, "seller.approve", "seller", seller.id, before=before, after=after)
@@ -1042,7 +1073,7 @@ def approve_application(
 # review the new application as they review every one. The rule above holds
 # whenever a super administrator switches invitations on again.
 def reject_application(db: Session, actor: Actor, seller_id: uuid.UUID, *, reason: str) -> Seller:
-    seller = _staff_seller(db, actor, seller_id, "seller.reject")
+    seller = staff_seller(db, actor, seller_id, "seller.reject")
     if seller.status != SellerStatus.APPLIED or seller.review_state not in (
         ReviewState.PENDING,
         ReviewState.NEEDS_DOCUMENTS,
@@ -1071,7 +1102,7 @@ def set_verification_level(
     *,
     level: int,
     reason: str,
-    shop_visited: bool = False,
+    seen: SeenHow | None = None,
 ) -> Seller:
     """Staff raise or lower an approved seller's level (blueprint C.5: levels
     are set by staff, and nobody can assign one to themselves).
@@ -1079,11 +1110,10 @@ def set_verification_level(
     Raising needs the checks behind the level. Level 3 is given only to a
     seller already at Level 2. Lowering is always possible, with a reason.
     """
-    seller = _staff_seller(db, actor, seller_id, "seller.set_verification_level")
+    seller = staff_seller(db, actor, seller_id, "seller.set_verification_level")
     if seller.review_state != ReviewState.APPROVED or seller.status == SellerStatus.CLOSED:
         raise Conflict("seller_not_approved", "Only an approved seller has a verification level.")
-    if shop_visited and seller.shop_visited_at is None:
-        seller.shop_visited_at = _now()
+    seen_now = _write_down_that_it_was_seen(seller, seen, _now())
     if level > seller.verification_level:
         if level == 3 and seller.verification_level < 2:
             raise Conflict("level_three_is_earned", "Level 3 follows a track record at level 2.")
@@ -1091,11 +1121,16 @@ def set_verification_level(
     before = _seller_snapshot(seller)
     seller.verification_level = level
     db.flush()
-    if before["verification_level"] != level:
+    if before["verification_level"] != level or seen_now:
         record_by(
             db, actor, "seller.set_verification_level", "seller", seller.id,
-            before=before, after={**_seller_snapshot(seller), "reason": reason},
+            before=before,
+            after={
+                **_seller_snapshot(seller), "reason": reason,
+                **({"seen_how": seller.seen_how} if seen_now else {}),
+            },
         )  # fmt: skip
+    if before["verification_level"] != level:
         _notify_owner(db, seller, "seller.verification_level_changed", level=level)
     return seller
 
@@ -1103,7 +1138,7 @@ def set_verification_level(
 def complete_recheck(db: Session, actor: Actor, seller_id: uuid.UUID, *, note: str) -> Seller:
     """The yearly re-check (blueprint D.3): staff confirm that the documents
     behind the seller's level still stand, and the next check is scheduled."""
-    seller = _staff_seller(db, actor, seller_id, "seller.recheck")
+    seller = staff_seller(db, actor, seller_id, "seller.recheck")
     if seller.review_state != ReviewState.APPROVED or seller.status == SellerStatus.CLOSED:
         raise Conflict("seller_not_approved", "Only an approved seller is re-checked.")
     _require_level(db, seller, min(seller.verification_level, 2))
@@ -1122,7 +1157,7 @@ def complete_recheck(db: Session, actor: Actor, seller_id: uuid.UUID, *, note: s
 def suspend_seller(db: Session, actor: Actor, seller_id: uuid.UUID, *, reason: str) -> Seller:
     from markx.images import copies
 
-    seller = _staff_seller(db, actor, seller_id, "seller.suspend")
+    seller = staff_seller(db, actor, seller_id, "seller.suspend")
     if seller.status != SellerStatus.ACTIVE:
         raise Conflict("seller_not_active", "Only an active seller can be suspended.")
     before = _seller_snapshot(seller)
@@ -1141,7 +1176,7 @@ def suspend_seller(db: Session, actor: Actor, seller_id: uuid.UUID, *, reason: s
 def reinstate_seller(db: Session, actor: Actor, seller_id: uuid.UUID, *, reason: str) -> Seller:
     from markx.images import copies
 
-    seller = _staff_seller(db, actor, seller_id, "seller.reinstate")
+    seller = staff_seller(db, actor, seller_id, "seller.reinstate")
     if seller.status != SellerStatus.SUSPENDED:
         raise Conflict("seller_not_suspended", "Only a suspended seller can be reinstated.")
     before = _seller_snapshot(seller)

@@ -21,6 +21,7 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 
 import { accessible, BASE, caller, expect, findOffers, fits, letters, main, nothingElseWentWrong, PHONE, SHOPS, signIn, signInStaff, watch } from './phone.mjs';
+import { choosePlace } from './place.mjs';
 
 const { chromium, webkit, firefox } = createRequire(import.meta.url)('playwright');
 const engine = { chromium, webkit, firefox }[process.env.MARKX_BROWSER || 'chromium'];
@@ -100,7 +101,7 @@ try {
   expect(await buyer.evaluate(() => window.asked) === 0, 'the phone was asked before anybody pressed');
   await buyer.fill('input[name=recipient]', 'Demo Buyer');
   await buyer.fill('input[name=phone]', '0900000000');
-  await buyer.selectOption('select[name=area]', { index: 1 });
+  await choosePlace(buyer, 'Bole Medhanialem');
   await buyer.fill('input[name=landmark]', 'Behind the demo mall, the blue gate');
   // Not allowed. (WebKit says nothing at all then, until the time is over.)
   if (engine === chromium) {
@@ -119,9 +120,9 @@ try {
     expect(await buyer.evaluate(() => document.activeElement?.getAttribute('data-place')) === 'asking' && (await done(caller(buyer)('GET', '/api/v1/me/addresses'), 'the addresses')).length === 0, 'an address was saved while the phone was still looking');
     await checked(buyer, 'the phone looks for the place');
     // Another area ends the search, and so does the button.
-    await buyer.selectOption('select[name=area]', { index: 2 });
+    await choosePlace(buyer, 'Bole Atlas');
     await became(buyer, 'none');
-    await buyer.selectOption('select[name=area]', { index: 1 });
+    await choosePlace(buyer, 'Bole Medhanialem');
     await place(buyer).getByRole('button', { name: p.now }).tap();
     await place(buyer).getByRole('button', { name: p.without }).tap();
     await became(buyer, 'none');
@@ -141,7 +142,7 @@ try {
   await place(buyer).getByRole('button', { name: p.now }).tap();
   await became(buyer, 'taken');
   // Another part of the town: the point does not go with it.
-  await buyer.selectOption('select[name=area]', { index: 2 });
+  await choosePlace(buyer, 'Bole Atlas');
   await became(buyer, 'away');
   await place(buyer).getByRole('button', { name: p.now }).tap();
   await became(buyer, 'taken');
@@ -182,7 +183,7 @@ try {
     expect(await guest.evaluate(() => window.asked) === 0, 'the phone was asked before the guest pressed');
     await guest.fill('input[name=recipient]', 'Demo Guest');
     await guest.fill('input[name=phone]', `09000001${String(randomInt(0, 100)).padStart(2, '0')}`);
-    await guest.selectOption('select[name=area]', { label: lang === 'am' ? 'ቦሌ መድኃኔዓለም' : 'Bole Medhanialem' });
+    await choosePlace(guest, lang === 'am' ? 'ቦሌ መድኃኔዓለም' : 'Bole Medhanialem');
     await guest.fill('input[name=landmark]', 'Behind the demo mall, the green gate');
     await shot(guest, 'guest-before', lang, place(guest));
     await place(guest).getByRole('button', { name: words[lang].place.now }).tap();

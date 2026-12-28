@@ -112,7 +112,10 @@ Prices are bold, with digits of equal width (`price`).
 | `DoneLine` | What an action has led to, said where its button stood, and read out |
 | `AskFirst` | The question before what cannot be taken back. "No" has the place of the keyboard, and "yes" waits a second, so that a double tap never answers it |
 | `ShopReply` | What a shop answered to a review, set apart from the buyer's words |
-| `CheckoutFrame`, `CheckoutStep`, `ReviewStep` | Checkout: its steps, a card for each, and the order so far beside them on a wide screen; the same for a buyer and a guest |
+| `CheckoutFrame`, `CheckoutStep`, `ReviewStep` | Checkout: its steps, a card for each, and the order so far beside them on a wide screen; the same for a buyer and a guest. The last step comes with the press that asks for it |
+| `DeliverTo` | "Deliver to Hawassa" on a line under the search box, only where people look for goods (D-180). It leads to the page where a place is chosen, and nobody has to |
+| `PlaceFinder`, `PlaceField` | A place, found by typing a few letters in either language: the name, and where it lies. The list is fetched when somebody turns to the field. Who does not find the town chooses the region and types its name. In a form the chosen place stands there with "Change" |
+| `ShopDelivery` | Where a shop stands and where it sends, with who carries it, the price and the days, on its page and on a product's |
 | `OrderPart` | One shop's part of an order: its steps, the code, the contact, the items |
 | `FoldTitle` | Words that open and close a part of a page, with an arrow that turns |
 | `SellerSummary`, `QuickActions` | What the shop's owner reads first, and what a shop does most; only what the member's role and the shop's state allow |
@@ -151,6 +154,9 @@ Prices are bold, with digits of equal width (`price`).
   one group with all of them. No product stands twice, no line but the last ends
   in a hole, and on a phone of 360 by 640 pixels the first two photos are whole
   before anybody scrolls. Whatever comes above them has to leave that room.
+- **Where the goods should go** (D-180) is said once and remembered. What comes
+  there has its price and its days on the card; what is only fetched, or not sent
+  there, stands after it and says so in words, never in a colour alone.
 - **A phone that asks for the computer version** lays the page out 980 pixels
   wide and shows it 360 wide. The letters, and all that is measured by them, are
   larger there (`globals.css`), and the header has its two lines (`wide:` is a
@@ -210,7 +216,10 @@ Prices are bold, with digits of equal width (`price`).
 
 A page may weigh 210 KB before its pictures, 170 KB of it script
 (`e2e/page-weight.mjs`, the limit of D-084). Icons and drawings are lines of
-text, so a page carries only the ones it uses. Photos on cards are the small
+text, so a page carries only the ones it uses. What the fullest pages (the account,
+both checkouts) need only after a press is one piece, `components/Later.tsx`,
+fetched with that press (`useLater`); where it does not come, the page says so and
+offers to try again. Photos on cards are the small
 ones (at most 320 pixels and 30 KB, D-062), and each is fetched only when it
 comes near the screen. Everybody sees them: there is no lite mode any more
 (D-179). A page that grows with "Show more" gets about 0.2 KB heavier with each

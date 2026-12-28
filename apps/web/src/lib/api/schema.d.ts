@@ -893,6 +893,80 @@ export interface paths {
         patch: operations["set_area_active_api_v1_admin_delivery_areas__area_id__patch"];
         trace?: never;
     };
+    "/api/v1/admin/delivery/places": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Places For Staff
+         * @description Every town with its names, and the names that somebody typed because they are not there.
+         */
+        get: operations["list_places_for_staff_api_v1_admin_delivery_places_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/delivery/regions/{code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Change Region */
+        patch: operations["change_region_api_v1_admin_delivery_regions__code__patch"];
+        trace?: never;
+    };
+    "/api/v1/admin/delivery/towns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add Town
+         * @description Whoever typed its name before stands in it from now on.
+         */
+        post: operations["add_town_api_v1_admin_delivery_towns_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/delivery/towns/{town_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Change Town */
+        patch: operations["change_town_api_v1_admin_delivery_towns__town_id__patch"];
+        trace?: never;
+    };
     "/api/v1/admin/delivery/zones": {
         parameters: {
             query?: never;
@@ -2200,6 +2274,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/sellers/{seller_id}/town": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Put Shop Into Town
+         * @description The town in which the shop stands, when it moved or was written down wrongly (D-180).
+         */
+        put: operations["put_shop_into_town_api_v1_admin_sellers__seller_id__town_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/sellers/{seller_id}/verification-level": {
         parameters: {
             query?: never;
@@ -3340,7 +3434,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Store Price List */
+        /**
+         * Store Price List
+         * @description With `zone`, the place where the goods should go: the price and the days of the delivery
+         *     there, and what comes there first (D-180).
+         */
         get: operations["store_price_list_api_v1_catalog_stores__slug__offers_get"];
         put?: never;
         post?: never;
@@ -3500,6 +3598,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/delivery/places": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Places
+         * @description Every place in Ethiopia to which goods can go (D-180), in both languages: the towns, the
+         *     neighbourhoods of Addis Ababa, and "another place" of each region, whose name is typed.
+         *     Fetched when somebody opens the list, and not before.
+         */
+        get: operations["list_places_api_v1_delivery_places_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/delivery/towns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Towns
+         * @description Every town in which a shop can stand (D-180).
+         */
+        get: operations["list_towns_api_v1_delivery_towns_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/delivery/zones": {
         parameters: {
             query?: never;
@@ -3509,8 +3649,8 @@ export interface paths {
         };
         /**
          * List Public Zones
-         * @description Active zones with their neighbourhoods and fees, for the address picker.
-         *     Fees are shown before checkout (blueprint D.13). A sub-city with no active
+         * @description The active zones of Addis Ababa with their neighbourhoods and MarkX's fees, which are
+         *     shown before checkout (blueprint D.13). A sub-city with no active
          *     neighbourhood is left out: no address can be in it, and an area list never
          *     shows it as an empty heading (D-113).
          */
@@ -5083,7 +5223,8 @@ export interface paths {
          *     the lowest in stock, with `condition` or `min_level` the lowest among the
          *     offers that have it. Every first page is logged with its result count.
          *
-         *     With `zone` (a delivery zone's code), `delivered` gives, for each result
+         *     With `zone` (the buyer's place: a part of Addis Ababa or another town), what comes there
+         *     stands before what does not (D-180), and `delivered` gives, for each result
          *     delivered there, the cheapest total to the door and the fastest promised
          *     delivery (C-03);
          *     `max_delivery_hours` keeps only products delivered there within that
@@ -5117,6 +5258,7 @@ export interface paths {
          * @description The home page (D-179): popular, newly added and best prices, twelve products each, then
          *     `others`, the first so many of all the other products. No product stands there twice. While
          *     fewer than 36 products can be ordered now, there is one group with all of them, `others`.
+         *     With `zone`, what comes to that place stands first in each group (D-180).
          */
         get: operations["home_page_api_v1_search_home_get"];
         put?: never;
@@ -5432,6 +5574,31 @@ export interface paths {
         /** Dashboard */
         get: operations["dashboard_api_v1_seller__seller_id__dashboard_get"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/seller/{seller_id}/delivery": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Shop Delivery
+         * @description For every member: whoever puts up a product has to know where it goes.
+         */
+        get: operations["read_shop_delivery_api_v1_seller__seller_id__delivery_get"];
+        /**
+         * Say Shop Delivery
+         * @description Where the shop sends, who carries it, the price and the days: the whole answer at once.
+         *     Orders that were placed before keep theirs.
+         */
+        put: operations["say_shop_delivery_api_v1_seller__seller_id__delivery_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -6118,7 +6285,8 @@ export interface paths {
         put?: never;
         /**
          * Dispatch Seller Order
-         * @description With the rider (S-12). Also the retry after a failed handover.
+         * @description With the rider (S-12); or, to another town and by bus, with whom, a number to call and the
+         *     day on which it should arrive (D-180). Also the retry after a failed handover.
          */
         post: operations["dispatch_seller_order_api_v1_seller__seller_id__orders__seller_order_id__dispatch_post"];
         delete?: never;
@@ -7145,6 +7313,33 @@ export interface components {
             /** Password */
             password: string;
         };
+        /** AddedTownOut */
+        AddedTownOut: {
+            /**
+             * Addresses
+             * @description So many addresses that typed its name stand in it now.
+             */
+            addresses: number;
+            /** Code */
+            code: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Is Active */
+            is_active: boolean;
+            /** Name Am */
+            name_am: string;
+            /** Name En */
+            name_en: string;
+            /** Other Names */
+            other_names: string;
+            /** Region */
+            region: string;
+            /** Shops */
+            shops: number;
+        };
         /** AddressIn */
         AddressIn: {
             /**
@@ -7164,6 +7359,8 @@ export interface components {
             phone: string;
             /** Phone2 */
             phone2?: string | null;
+            /** Place Name */
+            place_name?: string | null;
             /** Recipient Name */
             recipient_name: string;
         };
@@ -7187,6 +7384,8 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /** Is Served */
+            is_served: boolean;
             /** Landmark */
             landmark: string;
             /** Latitude */
@@ -7197,8 +7396,22 @@ export interface components {
             phone: string;
             /** Phone2 */
             phone2: string | null;
+            /** Place Name */
+            place_name: string | null;
             /** Recipient Name */
             recipient_name: string;
+            /** Region Name Am */
+            region_name_am: string;
+            /** Region Name En */
+            region_name_en: string;
+            /** Town Has Areas */
+            town_has_areas: boolean;
+            /** Town Name Am */
+            town_name_am: string;
+            /** Town Name En */
+            town_name_en: string;
+            /** Zone Code */
+            zone_code: string;
             /**
              * Zone Id
              * Format: uuid
@@ -7260,22 +7473,20 @@ export interface components {
         AlternativeOfferOut: {
             /** Available */
             available: number;
+            /** Brought In Own Town */
+            brought_in_own_town: boolean;
             /** Condition */
             condition: string;
             /** Currency */
             currency: string;
             /** Default Reason */
             default_reason: string | null;
-            /** Delivers By Partner Courier */
-            delivers_by_partner_courier: boolean;
-            /** Delivers By Seller Rider */
-            delivers_by_seller_rider: boolean;
             /** Delivery Fee Santim */
-            delivery_fee_santim: number | null;
+            delivery_fee_santim?: number | null;
             /** Delivery Method */
-            delivery_method: string | null;
+            delivery_method?: string | null;
             /** Delivery Promised Hours */
-            delivery_promised_hours: number | null;
+            delivery_promised_hours?: number | null;
             /** Digital Delivery */
             digital_delivery?: ("file" | "key" | "link") | null;
             /**
@@ -7285,6 +7496,11 @@ export interface components {
             id: string;
             /** In Stock */
             in_stock: boolean;
+            /**
+             * In The Same Town
+             * @default false
+             */
+            in_the_same_town: boolean;
             /** Is Default */
             is_default: boolean;
             /** Made To Order Days */
@@ -7305,6 +7521,8 @@ export interface components {
             product_slug: string;
             /** Seller Verification Level */
             seller_verification_level: number;
+            /** Sent To Other Towns */
+            sent_to_other_towns: boolean;
             /** Store Name */
             store_name: string;
             /** Store Rating Average */
@@ -7323,6 +7541,12 @@ export interface components {
             takes_orders: boolean;
             /** Total Santim */
             total_santim: number;
+            /** Town Code */
+            town_code: string;
+            /** Town Name Am */
+            town_name_am: string;
+            /** Town Name En */
+            town_name_en: string;
             /**
              * Variant Id
              * Format: uuid
@@ -7367,6 +7591,11 @@ export interface components {
             /** Licence Number */
             licence_number?: string | null;
             /**
+             * Place Name
+             * @description With "another place" of a region: the name of the town.
+             */
+            place_name?: string | null;
+            /**
              * Rules Version
              * @description The version of the terms for shops that the applicant read and accepts (D-153). Needed as soon as one holds: `GET /rules`.
              */
@@ -7381,6 +7610,12 @@ export interface components {
             store_slug?: string | null;
             /** Tin */
             tin?: string | null;
+            /**
+             * Town
+             * @description Where the shop stands (D-180): the code of a town, `GET /delivery/towns`.
+             * @default addis_ababa
+             */
+            town: string;
             /** Trade Name */
             trade_name: string;
         };
@@ -7388,6 +7623,8 @@ export interface components {
         ApproveIn: {
             /** Payout Account Name Matches */
             payout_account_name_matches: boolean;
+            /** Seen */
+            seen?: ("visit" | "video_call") | null;
             /**
              * Shop Visited
              * @default false
@@ -8355,6 +8592,7 @@ export interface components {
             paid_at: string | null;
             /** Paid Method */
             paid_method: string | null;
+            pay_to?: components["schemas"]["PayToOut"] | null;
             /** Payment Method */
             payment_method: string | null;
             /** Payment Reference */
@@ -8384,6 +8622,16 @@ export interface components {
             store_slug: string;
             /** Total Santim */
             total_santim: number;
+            /**
+             * Town Name Am
+             * @default
+             */
+            town_name_am: string;
+            /**
+             * Town Name En
+             * @default
+             */
+            town_name_en: string;
         };
         /** CancelIn */
         CancelIn: {
@@ -8405,8 +8653,18 @@ export interface components {
             door_fee_santim?: number | null;
             /** Door Hours */
             door_hours: number | null;
+            /**
+             * Fetch There
+             * @default false
+             */
+            fetch_there: boolean;
             /** Is Digital */
             is_digital: boolean;
+            /**
+             * Not Sent There
+             * @default false
+             */
+            not_sent_there: boolean;
             /** Orders From */
             orders_from?: string | null;
             /** Other Shops */
@@ -8463,6 +8721,10 @@ export interface components {
             store_name: string;
             /** Store Slug */
             store_slug: string;
+            /** Town Name Am */
+            town_name_am: string;
+            /** Town Name En */
+            town_name_en: string;
         };
         /** CartItemIn */
         CartItemIn: {
@@ -8693,6 +8955,8 @@ export interface components {
              * @enum {string}
              */
             payment_method: "cash" | "telebirr" | "bank_transfer" | "ethqr";
+            /** Read */
+            read?: components["schemas"]["ReadDeliveryIn"][] | null;
         };
         /** ConfirmIn */
         ConfirmIn: {
@@ -8896,6 +9160,19 @@ export interface components {
             area_name_am: string | null;
             /** Area Name En */
             area_name_en: string | null;
+            /** Region Name Am */
+            region_name_am?: string | null;
+            /** Region Name En */
+            region_name_en?: string | null;
+            /**
+             * Town Has Areas
+             * @default true
+             */
+            town_has_areas: boolean;
+            /** Town Name Am */
+            town_name_am?: string | null;
+            /** Town Name En */
+            town_name_en?: string | null;
             /** Zone Code */
             zone_code: string | null;
             /** Zone Name Am */
@@ -8909,7 +9186,7 @@ export interface components {
              * Method
              * @enum {string}
              */
-            method: "seller_rider" | "partner_courier" | "shop_collection" | "digital";
+            method: "seller_rider" | "partner_courier" | "shop_collection" | "digital" | "transport";
             /** Store Slug */
             store_slug: string;
         };
@@ -8921,6 +9198,38 @@ export interface components {
             method: string;
             /** Promised Hours */
             promised_hours: number | null;
+            /**
+             * To Other Town
+             * @default false
+             */
+            to_other_town: boolean;
+        };
+        /**
+         * DeliveryPriceIn
+         * @description Who carries it, for how much and in how many days.
+         */
+        DeliveryPriceIn: {
+            /**
+             * Carrier
+             * @enum {string}
+             */
+            carrier: "seller_rider" | "transport";
+            /** Days */
+            days: number;
+            /** Fee Santim */
+            fee_santim: number;
+        };
+        /** DeliveryPriceOut */
+        DeliveryPriceOut: {
+            /**
+             * Carrier
+             * @enum {string}
+             */
+            carrier: "seller_rider" | "transport";
+            /** Days */
+            days: number;
+            /** Fee Santim */
+            fee_santim: number;
         };
         /**
          * DeskOrderOut
@@ -8937,6 +9246,8 @@ export interface components {
              * @default false
              */
             buyer_got_it: boolean;
+            /** Delivery Fee Santim */
+            delivery_fee_santim: number;
             /** Delivery Method */
             delivery_method: string;
             /** Handed Over At */
@@ -9067,6 +9378,12 @@ export interface components {
         };
         /** DispatchIn */
         DispatchIn: {
+            /** Arrives On */
+            arrives_on?: string | null;
+            /** Courier Name */
+            courier_name?: string | null;
+            /** Courier Phone */
+            courier_phone?: string | null;
             /** Rider Name */
             rider_name?: string | null;
             /** Rider Phone */
@@ -9544,7 +9861,7 @@ export interface components {
              * Key
              * @enum {string}
              */
-            key: "product" | "shop" | "hours" | "telegram" | "sign";
+            key: "product" | "shop" | "hours" | "delivery" | "telegram" | "sign";
         };
         /** FunnelOut */
         FunnelOut: {
@@ -9606,6 +9923,8 @@ export interface components {
              * @enum {string}
              */
             payment_method: "cash" | "telebirr" | "bank_transfer" | "ethqr";
+            /** Read */
+            read?: components["schemas"]["ReadDeliveryIn"][] | null;
         };
         /**
          * GuestCheckoutTermsOut
@@ -9644,6 +9963,8 @@ export interface components {
             phone: string;
             /** Phone2 */
             phone2?: string | null;
+            /** Place Name */
+            place_name?: string | null;
             /** Recipient Name */
             recipient_name: string;
         };
@@ -9757,6 +10078,11 @@ export interface components {
             cancellation_pause_hours: number;
             /** Cancellations Before Pause */
             cancellations_before_pause: number;
+            /**
+             * Delivery At Most Santim
+             * @description The highest price that a shop may ask for a delivery (D-180).
+             */
+            delivery_at_most_santim: number;
             /**
              * Digital Answer Days
              * @description Days in which both sides may answer staff who ended a digital order.
@@ -9916,6 +10242,8 @@ export interface components {
             others_total: number;
             /** Popular */
             popular: components["schemas"]["ProductCardOut"][];
+            /** Zone Code */
+            zone_code?: string | null;
         };
         /**
          * ImageOrderIn
@@ -10206,6 +10534,8 @@ export interface components {
             legal_name: string;
             /** Licence Number */
             licence_number: string | null;
+            /** Place Name */
+            place_name: string | null;
             /** Shop Address */
             shop_address: string;
             /** Shop Latitude */
@@ -10214,6 +10544,7 @@ export interface components {
             shop_longitude: number | null;
             /** Tin */
             tin: string | null;
+            town: components["schemas"]["WhereOut"];
             /** Trade Name */
             trade_name: string;
         };
@@ -10225,6 +10556,8 @@ export interface components {
             legal_name?: string | null;
             /** Licence Number */
             licence_number?: string | null;
+            /** Place Name */
+            place_name?: string | null;
             /** Shop Address */
             shop_address?: string | null;
             /** Shop Latitude */
@@ -10233,6 +10566,8 @@ export interface components {
             shop_longitude?: number | null;
             /** Tin */
             tin?: string | null;
+            /** Town */
+            town?: string | null;
             /** Trade Name */
             trade_name?: string | null;
         };
@@ -10763,6 +11098,11 @@ export interface components {
              * @default true
              */
             offers_shop_collection: boolean;
+            /**
+             * Own Town Only
+             * @default false
+             */
+            own_town_only: boolean;
             /** Price Santim */
             price_santim: number;
             /** Quantity */
@@ -10803,6 +11143,8 @@ export interface components {
             delivers_by_seller_rider?: boolean | null;
             /** Offers Shop Collection */
             offers_shop_collection?: boolean | null;
+            /** Own Town Only */
+            own_town_only?: boolean | null;
             /** Price Santim */
             price_santim?: number | null;
             /** Warranty Months */
@@ -11292,6 +11634,82 @@ export interface components {
             /** Longitude */
             longitude: number;
         };
+        /**
+         * PlaceOut
+         * @description A place that a buyer can choose: a town, a neighbourhood of Addis Ababa, or "another place"
+         *     of a region, whose name is typed.
+         */
+        PlaceOut: {
+            /**
+             * Area Id
+             * Format: uuid
+             */
+            area_id: string;
+            /**
+             * In Am
+             * @description Of a neighbourhood: the town it lies in.
+             */
+            in_am: string | null;
+            /** In En */
+            in_en: string | null;
+            /** Is Other */
+            is_other: boolean;
+            /** Name Am */
+            name_am: string;
+            /** Name En */
+            name_en: string;
+            /**
+             * Others
+             * @description Other ways to write it, with ";" between.
+             */
+            others: string;
+            /** Region */
+            region: string;
+            /** Zone */
+            zone: string;
+        };
+        /**
+         * PlacePriceIn
+         * @description Another price for one region or one town; without a price, the shop does not send there.
+         */
+        PlacePriceIn: {
+            /** Days */
+            days?: number | null;
+            /** Fee Santim */
+            fee_santim?: number | null;
+            /** Region */
+            region?: string | null;
+            /** Town */
+            town?: string | null;
+        };
+        /** PlacePriceOut */
+        PlacePriceOut: {
+            /** Days */
+            days?: number | null;
+            /** Fee Santim */
+            fee_santim?: number | null;
+            /** Name Am */
+            name_am: string;
+            /** Name En */
+            name_en: string;
+            /**
+             * On The List
+             * @description False: staff took this town off the list, so nobody chooses it.
+             * @default true
+             */
+            on_the_list: boolean;
+            /** Region */
+            region?: string | null;
+            /** Town */
+            town?: string | null;
+        };
+        /** PlacesOut */
+        PlacesOut: {
+            /** Places */
+            places: components["schemas"]["PlaceOut"][];
+            /** Regions */
+            regions: components["schemas"]["RegionOut"][];
+        };
         /** PriceChangeOut */
         PriceChangeOut: {
             /**
@@ -11333,14 +11751,18 @@ export interface components {
         PriceListItemOut: {
             /** Available */
             available: number;
+            /** Brought In Own Town */
+            brought_in_own_town: boolean;
             /** Condition */
             condition: string;
             /** Currency */
             currency: string;
-            /** Delivers By Partner Courier */
-            delivers_by_partner_courier: boolean;
-            /** Delivers By Seller Rider */
-            delivers_by_seller_rider: boolean;
+            /** Delivery Fee Santim */
+            delivery_fee_santim?: number | null;
+            /** Delivery Method */
+            delivery_method?: string | null;
+            /** Delivery Promised Hours */
+            delivery_promised_hours?: number | null;
             /** Digital Delivery */
             digital_delivery?: ("file" | "key" | "link") | null;
             /**
@@ -11350,6 +11772,11 @@ export interface components {
             id: string;
             /** In Stock */
             in_stock: boolean;
+            /**
+             * In The Same Town
+             * @default false
+             */
+            in_the_same_town: boolean;
             /** Made To Order Days */
             made_to_order_days?: number | null;
             /** Offers Shop Collection */
@@ -11374,6 +11801,8 @@ export interface components {
             rating_count: number;
             /** Seller Verification Level */
             seller_verification_level: number;
+            /** Sent To Other Towns */
+            sent_to_other_towns: boolean;
             /** Store Name */
             store_name: string;
             /** Store Slug */
@@ -11385,6 +11814,12 @@ export interface components {
             takes_orders: boolean;
             /** Thumb Url */
             thumb_url: string | null;
+            /** Town Code */
+            town_code: string;
+            /** Town Name Am */
+            town_name_am: string;
+            /** Town Name En */
+            town_name_en: string;
             /** Variant Attributes */
             variant_attributes: {
                 [key: string]: unknown;
@@ -11731,6 +12166,10 @@ export interface components {
             product_slug: string;
             /** Zone Code */
             zone_code: string | null;
+            /** Zone Name Am */
+            zone_name_am?: string | null;
+            /** Zone Name En */
+            zone_name_en?: string | null;
         };
         /** ProductOut */
         ProductOut: {
@@ -11908,6 +12347,7 @@ export interface components {
             completed_orders: number;
             /** Confirmation Share */
             confirmation_share: number | null;
+            delivery: components["schemas"]["ShopDeliveryPublicOut"];
             /** Delivery Success Share */
             delivery_success_share: number | null;
             /** Description */
@@ -11933,6 +12373,10 @@ export interface components {
             opening?: components["schemas"]["OpeningOut"] | null;
             /** Return Policy */
             return_policy: string;
+            /** Seen At */
+            seen_at?: string | null;
+            /** Seen How */
+            seen_how?: ("visit" | "video_call") | null;
             /** Seller Kind */
             seller_kind: string;
             /** Shop Address */
@@ -12001,8 +12445,17 @@ export interface components {
             store_name: string;
             /** Store Slug */
             store_slug: string;
+            /**
+             * To Other Town
+             * @default false
+             */
+            to_other_town: boolean;
             /** Total Santim */
             total_santim: number;
+            /** Town Name Am */
+            town_name_am: string;
+            /** Town Name En */
+            town_name_en: string;
         };
         /** QuoteIn */
         QuoteIn: {
@@ -12035,6 +12488,11 @@ export interface components {
         };
         /** QuoteOut */
         QuoteOut: {
+            /**
+             * Cash Possible
+             * @default true
+             */
+            cash_possible: boolean;
             /** Currency */
             currency: string;
             /** Delivery Total Santim */
@@ -12062,22 +12520,20 @@ export interface components {
         RankedOfferOut: {
             /** Available */
             available: number;
+            /** Brought In Own Town */
+            brought_in_own_town: boolean;
             /** Condition */
             condition: string;
             /** Currency */
             currency: string;
             /** Default Reason */
             default_reason: string | null;
-            /** Delivers By Partner Courier */
-            delivers_by_partner_courier: boolean;
-            /** Delivers By Seller Rider */
-            delivers_by_seller_rider: boolean;
             /** Delivery Fee Santim */
-            delivery_fee_santim: number | null;
+            delivery_fee_santim?: number | null;
             /** Delivery Method */
-            delivery_method: string | null;
+            delivery_method?: string | null;
             /** Delivery Promised Hours */
-            delivery_promised_hours: number | null;
+            delivery_promised_hours?: number | null;
             /** Digital Delivery */
             digital_delivery?: ("file" | "key" | "link") | null;
             /**
@@ -12087,6 +12543,11 @@ export interface components {
             id: string;
             /** In Stock */
             in_stock: boolean;
+            /**
+             * In The Same Town
+             * @default false
+             */
+            in_the_same_town: boolean;
             /** Is Default */
             is_default: boolean;
             /** Made To Order Days */
@@ -12105,6 +12566,8 @@ export interface components {
             price_santim: number;
             /** Seller Verification Level */
             seller_verification_level: number;
+            /** Sent To Other Towns */
+            sent_to_other_towns: boolean;
             /** Store Name */
             store_name: string;
             /** Store Rating Average */
@@ -12123,6 +12586,12 @@ export interface components {
             takes_orders: boolean;
             /** Total Santim */
             total_santim: number;
+            /** Town Code */
+            town_code: string;
+            /** Town Name Am */
+            town_name_am: string;
+            /** Town Name En */
+            town_name_en: string;
             /**
              * Variant Id
              * Format: uuid
@@ -12180,6 +12649,18 @@ export interface components {
             stars: {
                 [key: string]: number;
             };
+        };
+        /**
+         * ReadDeliveryIn
+         * @description What the buyer read of one shop's delivery on the review step (D-180).
+         */
+        ReadDeliveryIn: {
+            /** Fee Santim */
+            fee_santim: number;
+            /** Promised Hours */
+            promised_hours?: number | null;
+            /** Store Slug */
+            store_slug: string;
         };
         /** ReaderLinkIn */
         ReaderLinkIn: {
@@ -12488,6 +12969,22 @@ export interface components {
             number: string;
             /** Shop Name */
             shop_name: string;
+        };
+        /** RegionIn */
+        RegionIn: {
+            /** Name Am */
+            name_am: string;
+            /** Name En */
+            name_en: string;
+        };
+        /** RegionOut */
+        RegionOut: {
+            /** Code */
+            code: string;
+            /** Name Am */
+            name_am: string;
+            /** Name En */
+            name_en: string;
         };
         /** ReleaseIn */
         ReleaseIn: {
@@ -13054,6 +13551,10 @@ export interface components {
             without?: string[];
             /** Zone Code */
             zone_code?: string | null;
+            /** Zone Name Am */
+            zone_name_am?: string | null;
+            /** Zone Name En */
+            zone_name_en?: string | null;
         };
         /** SellerAdminOut */
         SellerAdminOut: {
@@ -13066,6 +13567,7 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            delivery: components["schemas"]["ShopDeliveryPublicOut"];
             /** Documents */
             documents: components["schemas"]["DocumentOut"][];
             /** Earlier Shops */
@@ -13099,6 +13601,8 @@ export interface components {
              * @description The newest version of the terms for shops this shop accepted; null: none.
              */
             rules_version: number | null;
+            /** Seen How */
+            seen_how: ("visit" | "video_call") | null;
             /** Shop Visited At */
             shop_visited_at: string | null;
             /** Status */
@@ -13219,6 +13723,11 @@ export interface components {
             offers_shop_collection: boolean;
             /** On Hand */
             on_hand: number;
+            /**
+             * Own Town Only
+             * @default false
+             */
+            own_town_only: boolean;
             /** Photos */
             photos: components["schemas"]["ListingPhotoOut"][];
             /** Price Santim */
@@ -13366,6 +13875,11 @@ export interface components {
             /** On Hand */
             on_hand: number;
             /**
+             * Own Town Only
+             * @default false
+             */
+            own_town_only: boolean;
+            /**
              * Price Confirmed At
              * Format: date-time
              */
@@ -13453,6 +13967,11 @@ export interface components {
             offers_shop_collection: boolean;
             /** On Hand */
             on_hand: number;
+            /**
+             * Own Town Only
+             * @default false
+             */
+            own_town_only: boolean;
             /**
              * Price Confirmed At
              * Format: date-time
@@ -13701,6 +14220,12 @@ export interface components {
          * @description The delivery of one seller order (J.10). The handover code is never here.
          */
         ShipmentOut: {
+            /** Arrives On */
+            arrives_on?: string | null;
+            /** Courier Name */
+            courier_name?: string | null;
+            /** Courier Phone */
+            courier_phone?: string | null;
             /** Delivered At */
             delivered_at: string | null;
             /** Dispatched At */
@@ -13719,6 +14244,11 @@ export interface components {
             rider_phone: string | null;
             /** Status */
             status: string;
+            /**
+             * To Other Town
+             * @default false
+             */
+            to_other_town: boolean;
         };
         /**
          * ShopAnswerIn
@@ -13761,6 +14291,111 @@ export interface components {
             pause_after_days: number;
             /** Payment Details */
             payment_details: string | null;
+        };
+        /** ShopDeliveryIn */
+        ShopDeliveryIn: {
+            /**
+             * Carrier
+             * @description Who carries what goes to other towns, wherever it goes.
+             */
+            carrier?: ("seller_rider" | "transport") | null;
+            /**
+             * Other Towns
+             * @default none
+             * @enum {string}
+             */
+            other_towns: "all" | "some" | "none";
+            others?: components["schemas"]["DeliveryPriceIn"] | null;
+            own?: components["schemas"]["DeliveryPriceIn"] | null;
+            /**
+             * Own Town
+             * @enum {string}
+             */
+            own_town: "markx" | "shop" | "none";
+            /** Prices */
+            prices?: components["schemas"]["PlacePriceIn"][];
+        };
+        /**
+         * ShopDeliveryOut
+         * @description The same for the shop itself: what it said, and beside it what its buyers read now.
+         */
+        ShopDeliveryOut: {
+            buyers: components["schemas"]["ShopDeliveryPublicOut"];
+            /** Carrier */
+            carrier: ("seller_rider" | "transport") | null;
+            /**
+             * Markx Prices
+             * @description MarkX has prices for the areas of its town.
+             */
+            markx_prices: boolean;
+            /** Max Fee Santim */
+            max_fee_santim: number;
+            /**
+             * Other Towns
+             * @enum {string}
+             */
+            other_towns: "all" | "some" | "none";
+            others: components["schemas"]["DeliveryPriceOut"] | null;
+            own: components["schemas"]["DeliveryPriceOut"] | null;
+            /**
+             * Own Town
+             * @enum {string}
+             */
+            own_town: "markx" | "shop" | "none";
+            /** Prices */
+            prices: components["schemas"]["PlacePriceOut"][];
+            /** Region Name Am */
+            region_name_am: string;
+            /** Region Name En */
+            region_name_en: string;
+            /**
+             * Said
+             * @description False: the shop has said nothing yet; this is what holds.
+             */
+            said: boolean;
+            /**
+             * Too Dear
+             * @description A price is above the highest that MarkX allows: nothing goes there.
+             */
+            too_dear: boolean;
+            /** Town Code */
+            town_code: string;
+            /** Town Name Am */
+            town_name_am: string;
+            /** Town Name En */
+            town_name_en: string;
+        };
+        /**
+         * ShopDeliveryPublicOut
+         * @description Where a shop stands and sends, for its buyers.
+         */
+        ShopDeliveryPublicOut: {
+            /** Carrier */
+            carrier: ("seller_rider" | "transport") | null;
+            /**
+             * Other Towns
+             * @enum {string}
+             */
+            other_towns: "all" | "some" | "none";
+            others: components["schemas"]["DeliveryPriceOut"] | null;
+            own: components["schemas"]["DeliveryPriceOut"] | null;
+            /**
+             * Own Town
+             * @enum {string}
+             */
+            own_town: "markx" | "shop" | "none";
+            /** Prices */
+            prices: components["schemas"]["PlacePriceOut"][];
+            /** Region Name Am */
+            region_name_am: string;
+            /** Region Name En */
+            region_name_en: string;
+            /** Town Code */
+            town_code: string;
+            /** Town Name Am */
+            town_name_am: string;
+            /** Town Name En */
+            town_name_en: string;
         };
         /**
          * ShopDoneIn
@@ -13896,6 +14531,13 @@ export interface components {
             store_name: string;
             /** Told On */
             told_on: string | null;
+        };
+        /** ShopTownIn */
+        ShopTownIn: {
+            /** Place Name */
+            place_name?: string | null;
+            /** Town */
+            town: string;
         };
         /** ShopWithoutSaleOut */
         ShopWithoutSaleOut: {
@@ -14158,6 +14800,15 @@ export interface components {
             /** Totp Code */
             totp_code: string;
         };
+        /** StaffPlacesOut */
+        StaffPlacesOut: {
+            /** Regions */
+            regions: components["schemas"]["RegionOut"][];
+            /** Towns */
+            towns: components["schemas"]["StaffTownOut"][];
+            /** Typed */
+            typed: components["schemas"]["TypedPlaceOut"][];
+        };
         /** StaffProductOut */
         StaffProductOut: {
             /** Aliases */
@@ -14404,6 +15055,26 @@ export interface components {
             user_id: string;
             /** Waits For Email */
             waits_for_email: boolean;
+        };
+        /** StaffTownOut */
+        StaffTownOut: {
+            /** Code */
+            code: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Is Active */
+            is_active: boolean;
+            /** Name Am */
+            name_am: string;
+            /** Name En */
+            name_en: string;
+            /** Other Names */
+            other_names: string;
+            /** Region */
+            region: string;
         };
         /** StatusEventOut */
         StatusEventOut: {
@@ -15049,6 +15720,63 @@ export interface components {
             /** Waiting */
             waiting: components["schemas"]["WaitingOut"][];
         };
+        /** TownIn */
+        TownIn: {
+            /** Name Am */
+            name_am: string;
+            /** Name En */
+            name_en: string;
+            /**
+             * Other Names
+             * @default
+             */
+            other_names: string;
+            /** Region */
+            region: string;
+        };
+        /** TownOut */
+        TownOut: {
+            /** Code */
+            code: string;
+            /** Is Other */
+            is_other: boolean;
+            /**
+             * Markx Prices
+             * @description MarkX has delivery prices for its areas.
+             */
+            markx_prices: boolean;
+            /** Name Am */
+            name_am: string;
+            /** Name En */
+            name_en: string;
+            /** Others */
+            others: string;
+            /** Region */
+            region: string;
+        };
+        /** TownUpdateIn */
+        TownUpdateIn: {
+            /** Is Active */
+            is_active?: boolean | null;
+            /** Name Am */
+            name_am?: string | null;
+            /** Name En */
+            name_en?: string | null;
+            /** Other Names */
+            other_names?: string | null;
+            /** Region */
+            region?: string | null;
+        };
+        /**
+         * TownsOut
+         * @description Where a shop can stand.
+         */
+        TownsOut: {
+            /** Regions */
+            regions: components["schemas"]["RegionOut"][];
+            /** Towns */
+            towns: components["schemas"]["TownOut"][];
+        };
         /** TrackingEventOut */
         TrackingEventOut: {
             /** Note */
@@ -15062,6 +15790,22 @@ export interface components {
             source: string;
             /** Status */
             status: string;
+        };
+        /**
+         * TypedPlaceOut
+         * @description A name that somebody typed because the list does not have it.
+         */
+        TypedPlaceOut: {
+            /** Addresses */
+            addresses: number;
+            /** Name */
+            name: string;
+            /** Orders */
+            orders: number;
+            /** Region */
+            region: string;
+            /** Shops */
+            shops: number;
         };
         /** ValidationError */
         ValidationError: {
@@ -15109,6 +15853,8 @@ export interface components {
             level: number;
             /** Reason */
             reason: string;
+            /** Seen */
+            seen?: ("visit" | "video_call") | null;
             /**
              * Shop Visited
              * @default false
@@ -15174,6 +15920,22 @@ export interface components {
             month: string;
             /** Number */
             number: string;
+        };
+        /**
+         * WhereOut
+         * @description A town in words: its name, or the one that was typed when the list does not have it.
+         */
+        WhereOut: {
+            /** Region Name Am */
+            region_name_am: string;
+            /** Region Name En */
+            region_name_en: string;
+            /** Town Code */
+            town_code: string;
+            /** Town Name Am */
+            town_name_am: string;
+            /** Town Name En */
+            town_name_en: string;
         };
         /** WishOut */
         WishOut: {
@@ -16995,6 +17757,129 @@ export interface operations {
             };
         };
     };
+    list_places_for_staff_api_v1_admin_delivery_places_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffPlacesOut"];
+                };
+            };
+        };
+    };
+    change_region_api_v1_admin_delivery_regions__code__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RegionIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_town_api_v1_admin_delivery_towns_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TownIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AddedTownOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_town_api_v1_admin_delivery_towns__town_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                town_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TownUpdateIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffTownOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_all_zones_api_v1_admin_delivery_zones_get: {
         parameters: {
             query?: never;
@@ -17580,7 +18465,7 @@ export interface operations {
     staff_orders_api_v1_admin_orders_get: {
         parameters: {
             query?: {
-                show?: "needs" | "on_the_way" | "all";
+                show?: "needs" | "on_the_way" | "all" | "dear_delivery";
                 /** @description The last `seller_order_id` of the page before. */
                 before?: string | null;
                 limit?: number;
@@ -19386,6 +20271,41 @@ export interface operations {
             };
         };
     };
+    put_shop_into_town_api_v1_admin_sellers__seller_id__town_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                seller_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShopTownIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SellerAdminOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     set_verification_level_api_v1_admin_sellers__seller_id__verification_level_post: {
         parameters: {
             query?: never;
@@ -20614,6 +21534,7 @@ export interface operations {
         parameters: {
             query?: {
                 lang?: string;
+                zone?: string | null;
             };
             header?: never;
             path?: never;
@@ -20645,6 +21566,7 @@ export interface operations {
         parameters: {
             query?: {
                 lang?: string;
+                zone?: string | null;
             };
             header?: never;
             path?: never;
@@ -20696,6 +21618,7 @@ export interface operations {
         parameters: {
             query?: {
                 lang?: string;
+                zone?: string | null;
             };
             header?: never;
             path: {
@@ -20733,6 +21656,7 @@ export interface operations {
         parameters: {
             query?: {
                 lang?: string;
+                zone?: string | null;
             };
             header?: never;
             path: {
@@ -21137,6 +22061,7 @@ export interface operations {
             query?: {
                 lang?: string;
                 limit?: number;
+                zone?: string | null;
             };
             header?: never;
             path: {
@@ -21390,6 +22315,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_places_api_v1_delivery_places_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlacesOut"];
+                };
+            };
+        };
+    };
+    list_towns_api_v1_delivery_towns_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TownsOut"];
                 };
             };
         };
@@ -24039,6 +25004,7 @@ export interface operations {
             query?: {
                 lang?: string;
                 others?: number;
+                zone?: string | null;
             };
             header?: never;
             path?: never;
@@ -24584,6 +25550,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DashboardOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_shop_delivery_api_v1_seller__seller_id__delivery_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                seller_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShopDeliveryOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    say_shop_delivery_api_v1_seller__seller_id__delivery_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                seller_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShopDeliveryIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShopDeliveryOut"];
                 };
             };
             /** @description Validation Error */

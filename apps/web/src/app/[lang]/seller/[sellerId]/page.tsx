@@ -50,7 +50,7 @@ export default async function SellerOverview({ params }: PageProps<"/[lang]/sell
   const path = { params: { path: { seller_id: sellerId } } };
   const me = await getMe();
   const membership = me?.sellers.find((m) => m.seller_id === sellerId);
-  const [seller, dashboard, summary, telegram, news, steps] = await Promise.all([
+  const [seller, dashboard, summary, telegram, news, steps, sends] = await Promise.all([
     api.GET("/api/v1/seller/{seller_id}", path),
     tried(api.GET("/api/v1/seller/{seller_id}/dashboard", path)),
     tried(api.GET("/api/v1/seller/{seller_id}/summary", path)),
@@ -60,6 +60,8 @@ export default async function SellerOverview({ params }: PageProps<"/[lang]/sell
     membership?.status === "active" && membership.capabilities.includes("handle_orders") ? tried(api.GET("/api/v1/me/news", {})) : null,
     // Only for whoever may do them (D-147); nothing for a shop that has done them all.
     membership?.status === "active" && membership.capabilities.includes("edit_store") ? tried(api.GET("/api/v1/seller/{seller_id}/first-steps", path)) : null,
+    // Whoever can change where the shop sends reads that a price of it is too high (D-180).
+    membership?.status === "active" && membership.capabilities.includes("edit_store") ? tried(api.GET("/api/v1/seller/{seller_id}/delivery", path)) : null,
   ]);
   const s = t.seller;
   const shop = allowed(seller);
@@ -121,9 +123,18 @@ export default async function SellerOverview({ params }: PageProps<"/[lang]/sell
         <FirstSteps
           sellerId={sellerId}
           steps={steps.data}
-          links={{ product: `${base}/listings/new`, shop: `${base}/store`, hours: `${base}/hours`, telegram: `${accountHref(lang, "security")}#telegram`, sign: `${base}/store#share-store` }}
+          links={{ product: `${base}/listings/new`, shop: `${base}/store`, hours: `${base}/hours`, delivery: `${base}/delivery`, telegram: `${accountHref(lang, "security")}#telegram`, sign: `${base}/store#share-store` }}
           t={{ firstSteps: t.firstSteps, apiErrors: t.apiErrors }}
         />
+      ) : null}
+
+      {/* Staff set the highest price of a delivery lower than one of the shop's (D-180). */}
+      {active && sends?.data?.too_dear ? (
+        <Note tone="problem" as="section" aria-labelledby="too-dear" className="space-y-2">
+          <h2 id="too-dear" className={HEADING}>{t.sending.tooDearTitle}</h2>
+          <p>{t.sending.tooDear}</p>
+          <PageLink href={`${base}/delivery`} className={LINK}>{t.sending.changePrice}</PageLink>
+        </Note>
       ) : null}
 
       {/* Before products disappear, and while they are hidden: the words of the message, and its button (D-139). */}

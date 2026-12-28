@@ -5,17 +5,30 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Request, Response
 
-from markx.accounts.deps import Principal, require_staff
-from markx.accounts.permissions import StaffCapability
+from markx.accounts.deps import Principal, SellerContext, require_seller, require_staff
+from markx.accounts.permissions import SellerCapability, StaffCapability
 from markx.core.http import Db
-from markx.delivery import selectors, service
+from markx.delivery import places, places_desk, selectors, service, shops
 from markx.delivery.models import DeliveryMode
 from markx.delivery.schemas import (
+    AddedTownOut,
     AreaActiveIn,
     AreaIn,
     AreaOut,
+    Code,
+    DeliveryPriceIn,
+    PlacesOut,
     RateIn,
     RateOut,
+    RegionIn,
+    RegionOut,
+    ShopDeliveryIn,
+    ShopDeliveryOut,
+    StaffPlacesOut,
+    StaffTownOut,
+    TownIn,
+    TownsOut,
+    TownUpdateIn,
     ZoneIn,
     ZoneOut,
     ZoneUpdateIn,
@@ -23,6 +36,8 @@ from markx.delivery.schemas import (
 
 router = APIRouter(prefix="/delivery", tags=["delivery"])
 admin_router = APIRouter(prefix="/admin/delivery", tags=["admin: delivery"])
+seller_router = APIRouter(prefix="/seller/{seller_id}", tags=["seller: delivery"])
+ShopEditor = Annotated[SellerContext, Depends(require_seller(SellerCapability.EDIT_STORE))]
 
 # Blueprint C.4: only the super administrator and operations change zones and rates.
 DeliveryStaff = Annotated[
@@ -45,13 +60,110 @@ def _zone_out(view: selectors.ZoneView) -> ZoneOut:
 
 @router.get("/zones", response_model=list[ZoneOut])
 def list_public_zones(db: Db, response: Response) -> list[ZoneOut]:
-    """Active zones with their neighbourhoods and fees, for the address picker.
-    Fees are shown before checkout (blueprint D.13). A sub-city with no active
+    """The active zones of Addis Ababa with their neighbourhoods and MarkX's fees, which are
+    shown before checkout (blueprint D.13). A sub-city with no active
     neighbourhood is left out: no address can be in it, and an area list never
     shows it as an empty heading (D-113)."""
     # Public reference data: safe for the edge to cache briefly (blueprint F.1).
     response.headers["Cache-Control"] = "public, max-age=60"
     return [_zone_out(v) for v in selectors.list_zones(db, active_only=True) if v.areas]
+
+
+@router.get("/places", response_model=PlacesOut)
+def list_places(db: Db, response: Response) -> PlacesOut:
+    """Every place in Ethiopia to which goods can go (D-180), in both languages: the towns, the
+    neighbourhoods of Addis Ababa, and "another place" of each region, whose name is typed.
+    Fetched when somebody opens the list, and not before."""
+    response.headers["Cache-Control"] = "public, max-age=300"
+    return PlacesOut.model_validate(places.everywhere(db))
+
+
+@router.get("/towns", response_model=TownsOut)
+def list_towns(db: Db, response: Response) -> TownsOut:
+    """Every town in which a shop can stand (D-180)."""
+    response.headers["Cache-Control"] = "public, max-age=300"
+    return TownsOut.model_validate(places.towns(db))
+
+
+# -- the shop says where it sends (D-180) ------------------------------------------------------------
+
+
+@seller_router.get("/delivery", response_model=ShopDeliveryOut)
+def read_shop_delivery(
+    context: Annotated[SellerContext, Depends(require_seller())], db: Db
+) -> ShopDeliveryOut:
+    """For every member: whoever puts up a product has to know where it goes."""
+    return ShopDeliveryOut.model_validate(shops.answer(db, context.seller))
+
+
+@seller_router.put("/delivery", response_model=ShopDeliveryOut)
+def say_shop_delivery(
+    body: ShopDeliveryIn, context: ShopEditor, request: Request, db: Db
+) -> ShopDeliveryOut:
+    """Where the shop sends, who carries it, the price and the days: the whole answer at once.
+    Orders that were placed before keep theirs."""
+
+    def price(one: DeliveryPriceIn | None) -> shops.Price | None:
+        return shops.Price(one.carrier, one.fee_santim, one.days) if one is not None else None
+
+    shops.say(
+        db, context.principal.actor(request), context.seller,
+        shops.Said(
+            own_town=body.own_town, own=price(body.own), other_towns=body.other_towns,
+            carrier=body.carrier, others=price(body.others),
+            prices=[
+                shops.OtherPrice(one.region, one.town, one.fee_santim, one.days)
+                for one in body.prices
+            ],
+        ),
+    )  # fmt: skip
+    return ShopDeliveryOut.model_validate(shops.answer(db, context.seller))
+
+
+# -- staff: the places (D-180) -----------------------------------------------------------------------
+
+
+@admin_router.get("/places", response_model=StaffPlacesOut)
+def list_places_for_staff(_: DeliveryStaff, db: Db) -> StaffPlacesOut:
+    """Every town with its names, and the names that somebody typed because they are not there."""
+    return StaffPlacesOut.model_validate(places_desk.for_staff(db))
+
+
+@admin_router.post("/towns", response_model=AddedTownOut, status_code=201)
+def add_town(body: TownIn, staff: DeliveryStaff, request: Request, db: Db) -> AddedTownOut:
+    """Whoever typed its name before stands in it from now on."""
+    return AddedTownOut.model_validate(
+        places_desk.add_town(
+            db, staff.actor(request), region_code=body.region, name_am=body.name_am,
+            name_en=body.name_en, other_names=body.other_names,
+        )
+    )  # fmt: skip
+
+
+@admin_router.patch("/towns/{town_id}", response_model=StaffTownOut)
+def change_town(
+    town_id: uuid.UUID, body: TownUpdateIn, staff: DeliveryStaff, request: Request, db: Db
+) -> StaffTownOut:
+    return StaffTownOut.model_validate(
+        places_desk.change_town(
+            db, staff.actor(request), town_id, region_code=body.region, name_am=body.name_am,
+            name_en=body.name_en, other_names=body.other_names, is_active=body.is_active,
+        )
+    )  # fmt: skip
+
+
+@admin_router.patch("/regions/{code}", response_model=RegionOut)
+def change_region(
+    code: Code, body: RegionIn, staff: DeliveryStaff, request: Request, db: Db
+) -> RegionOut:
+    return RegionOut.model_validate(
+        places_desk.change_region(
+            db, staff.actor(request), code, name_am=body.name_am, name_en=body.name_en
+        )
+    )
+
+
+# -- staff: the areas of Addis Ababa and MarkX's prices -----------------------------------------------
 
 
 @admin_router.get("/zones", response_model=list[ZoneOut])

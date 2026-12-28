@@ -26,6 +26,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { accessible, BASE, caller, connection, expect, fits, main, nothingElseWentWrong, signIn, signInStaff, watch, weigh, weightOf } from './phone.mjs';
+import { choosePlace } from './place.mjs';
 
 const engines = createRequire(import.meta.url)('playwright');
 const ENGINE = process.env.MARKX_BROWSER || 'chromium';
@@ -116,10 +117,12 @@ try {
   // 1. The first form, and a phone that takes the page away in the middle of it.
   const typed = { legal_name: 'Example Trading PLC', trade_name: `Example Phones ${RUN}`, tin: `00${RUN}`, licence_number: `AA/14/2/${RUN}/2019`, contact_phone: PHONE, shop_address: 'Merkato, example street, shop 9' };
   for (const [field, value] of Object.entries(typed)) await main(owner).locator(`[name=${field}]`).fill(value);
+  await choosePlace(main(owner), 'Addis Ababa');
   await owner.goto('about:blank');
   await owner.goto(`${BASE}/en/seller`);
   await main(owner).getByText(a.kept).waitFor();
   for (const [field, value] of Object.entries(typed)) expect((await main(owner).locator(`[name=${field}]`).inputValue()) === value, `${field} is lost with the page`);
+  expect((await main(owner).locator('[data-place-chosen]').innerText()).includes('Addis Ababa'), 'the town is lost with the page');
   await main(owner).getByRole('button', { name: s.applySend }).tap();
   await owner.waitForURL(/\/en\/seller\/[0-9a-f-]{36}$/);
   const onThePhone = () => owner.evaluate(() => JSON.stringify([{ ...localStorage }, { ...sessionStorage }]));
@@ -308,7 +311,7 @@ try {
   await open('business_licence');
   await card('business_licence').getByRole('button', { name: new RegExp(`^${admin.paperRight}\\b`) }).tap();
   await card('business_licence').getByText(labels.documentStatus.accepted, { exact: true }).waitFor();
-  await main(staff).getByLabel(admin.shopVisited).check();
+  await main(staff).getByLabel(admin.seenVisit).check();
   await main(staff).getByLabel(admin.payoutMatches).check();
   await main(staff).getByRole('button', { name: admin.approve, exact: true }).tap();
   await main(staff).getByText(labels.sellerStatus.active, { exact: false }).first().waitFor();

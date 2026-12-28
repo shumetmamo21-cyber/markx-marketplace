@@ -2,7 +2,7 @@ import { notFound, redirect } from "next/navigation";
 
 import { OwedBills } from "@/components/OwedBills";
 import { PageLink } from "@/components/PageLink";
-import { ApplicationForm } from "@/components/seller/SellerForms";
+import { ApplicationForm } from "@/components/seller/ShopForms";
 import { SellerHeader } from "@/components/seller/SellerHeader";
 import { found } from "@/lib/api/found";
 import { serverApi } from "@/lib/api/server";
@@ -14,6 +14,8 @@ import { openShop } from "@/lib/shops";
 import { titled } from "@/lib/title";
 import { CARD, LINK } from "@/lib/ui";
 import { firstSigns } from "@/lib/words-lang";
+import { finderWords } from "@/lib/place-words";
+import { applicationSellerWords } from "@/lib/shop-form-words";
 
 import { sellerLanding, sellerMenu } from "./[sellerId]/menu";
 
@@ -63,7 +65,7 @@ export default async function SellerEntry({ params, searchParams }: PageProps<"/
             <p className="text-slate">{s.applyLead}</p>
             <PageLink href={`/${lang}/selling`} className={LINK}>{t.guide.title}</PageLink>
             <div className={`${CARD} p-4`}>
-              <ApplicationForm lang={lang} who={me.id} individualEnabled={eligibility.individual_enabled} t={{ seller: t.seller, apiErrors: t.apiErrors, applying: t.applying }} kinds={t.labels.sellerKind} rules={terms ? { version: terms.version, read: t.rules.applyRead, accept: t.rules.applyAccept } : null} />
+              <ApplicationForm lang={lang} who={me.id} individualEnabled={eligibility.individual_enabled} t={{ seller: applicationSellerWords(t), apiErrors: t.apiErrors, applying: { kept: t.applying.kept }, town: finderWords(t.town) }} kinds={t.labels.sellerKind} rules={terms ? { version: terms.version, read: t.rules.applyRead, accept: t.rules.applyAccept } : null} />
             </div>
           </>
         ) : (

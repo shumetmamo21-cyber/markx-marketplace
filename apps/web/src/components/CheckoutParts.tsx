@@ -1,27 +1,27 @@
 "use client";
 
-import { type ReactNode, useEffect, useRef } from "react";
+import { type ComponentProps, type ReactNode, useEffect, useRef } from "react";
 
 import { useStill } from "@/lib/acting";
+import { NETWORK_FAILED } from "@/lib/api/browser";
 import type { components } from "@/lib/api/schema";
 import { type CartWords, itemNeeds } from "@/lib/cart-words";
 import { checkoutSteps, totalsSoFar, wayOut } from "@/lib/checkout-steps";
+import { howLong } from "@/lib/how-long";
 import { fill, type Locale, type Messages } from "@/lib/i18n";
 import { deliveryLabel } from "@/lib/labels";
-import { noticeReady } from "@/lib/order-notice";
 import { formatPrice } from "@/lib/price";
 import { BUTTON, BUTTON_QUIET, CARD, CHOICE, HEADING } from "@/lib/ui";
 
 import { AmountLine, WithAmount } from "./AmountLine";
 import { MadeToOrderLine } from "./MadeToOrder";
-import { Note } from "./Note";
-import { OpeningLate } from "./OpeningLate";
-import { OrderNotice } from "./OrderNotice";
 import { PageLink } from "./PageLink";
 import { ProductThumb } from "./ProductThumb";
 import { ProblemNotice } from "./Resilience";
+import type { ReviewStep } from "./ReviewStep";
 import { ShopWords } from "./ShopWords";
 import { Steps } from "./Steps";
+import { useLater } from "./useLater";
 
 // What checkout looks like, for a signed-in buyer and for a guest alike
 // (D-124): the four steps on top, a card for each, and one summary that says
@@ -30,8 +30,7 @@ import { Steps } from "./Steps";
 type Schemas = components["schemas"];
 type Cart = Schemas["CartOut"];
 type Group = Cart["groups"][number];
-type Quote = Schemas["QuoteOut"];
-export type CheckoutText = Pick<Messages, "checkout" | "steps" | "opening"> & CartWords;
+export type CheckoutText = Pick<Messages, "checkout" | "steps" | "opening" | "time"> & CartWords;
 
 /** The page: the steps, and beside them (`side`) the total so far, then the
  * review. On a phone the one stands under the other. */
@@ -80,7 +79,7 @@ export function CheckoutLoading({ words }: { words: string }) {
 }
 
 /** What is asked of the shop where an item is made to order (D-114). */
-function MadeNote({ item, t }: { item: { made_to_order_days?: number | null; note?: string | null }; t: CheckoutText }) {
+export function MadeNote({ item, t }: { item: { made_to_order_days?: number | null; note?: string | null }; t: CheckoutText }) {
   return <MadeToOrderLine days={item.made_to_order_days} note={item.note} words={{ madeToOrder: t.cart.madeToOrder, note: `${t.cart.note}: {note}` }} />;
 }
 
@@ -116,15 +115,17 @@ type Option = { method: string; fee_santim: number; promised_hours?: number | nu
 
 /** How one store can bring its items, with the time and the fee of each. The
  * hours are those from the shop to the door: beside an item that is made
- * first (`made`, D-114) they would promise too much. */
-export function DeliveryChoices({ store, options, chosen, onChoose, made = false, lang, t }: { store: string; options: readonly Option[]; chosen: string | undefined; onChoose: (method: string) => void; made?: boolean; lang: Locale; t: CheckoutText }) {
+ * first (`made`, D-114) they would promise too much. `town`: where the shop
+ * stands, for whoever fetches the goods there. */
+export function DeliveryChoices({ store, town, options, chosen, onChoose, made = false, lang, t }: { store: string; town: string; options: readonly Option[]; chosen: string | undefined; onChoose: (method: string) => void; made?: boolean; lang: Locale; t: CheckoutText }) {
   const c = t.checkout;
   return options.map((option) => (
     <label key={option.method} className={CHOICE}>
       <input type="radio" name={`delivery-${store}`} className="h-5 w-5 shrink-0" checked={chosen === option.method} onChange={() => onChoose(option.method)} />
       <WithAmount amount={option.method === "digital" ? null : formatPrice(option.fee_santim, lang)}>
         {deliveryLabel(t, option.method)}
-        {option.promised_hours && !made ? <span className="block text-sm text-slate">{fill(c.hours, { hours: option.promised_hours })}</span> : null}
+        {option.method === "shop_collection" ? <span className="block text-sm text-slate">{town}</span> : null}
+        {option.promised_hours && !made ? <span className="block text-sm text-slate">{fill(c.hours, { time: howLong(option.promised_hours, t) })}</span> : null}
       </WithAmount>
     </label>
   ));
@@ -253,58 +254,10 @@ export function GoOn({ busy, onClick, className, children }: { busy: boolean; on
   return <button type="button" disabled={busy || !still} onClick={onClick} className={`${BUTTON} ${className}`}>{children}</button>;
 }
 
-/** The last step, in the place of the total so far: where the order goes and
- * how it is paid, what comes from each shop, how, and what it comes to, all of
- * it as the server priced it; then (`children`) what to read before ordering,
- * and the button with the sum on it. */
-export function ReviewStep({ id, title, review: { quote, changed }, to, payment, next, busy, place, lang, t, children }: {
-  id: string;
-  title: string;
-  review: { quote: Quote; changed: boolean };
-  to: string | null;
-  payment: string;
-  next: string;
-  busy: boolean;
-  place: () => void;
-  lang: Locale;
-  t: CheckoutText;
-  children?: ReactNode;
-}) {
-  const c = t.checkout;
-  return (
-    <Note tone="ask" as="section" className="space-y-3" aria-labelledby={id}>
-      <NextHeading id={id}>{title}</NextHeading>
-      {changed ? <p role="alert" className="font-semibold text-clay">{c.newTotal}</p> : null}
-      <div className="space-y-1 text-sm">
-        {to ? <p className="wrap-anywhere"><span className="text-slate">{t.steps.address}: </span>{to}</p> : null}
-        <p><span className="text-slate">{t.steps.payment}: </span>{payment}</p>
-      </div>
-      {quote.groups.map((group) => (
-        <div key={group.store_slug} className="space-y-1 border-t border-line pt-3">
-          <p className="font-semibold">{group.store_name}</p>
-          <OpeningLate opening={group.opening} lang={lang} t={t.opening} />
-          <ul className="text-sm">
-            {group.items.map((item) => (
-              <li key={item.offer_id} className="wrap-anywhere">
-                {item.quantity} × <ShopWords page={lang}>{item.product_name}</ShopWords>{item.variant_label ? ` · ${item.variant_label}` : ""}
-                <MadeNote item={item} t={t} />
-              </li>
-            ))}
-          </ul>
-          <AmountLine label={t.cart.itemsTotal} amount={formatPrice(group.items_total_santim, lang)} />
-          {quote.is_digital ? null : <AmountLine label={`${c.delivery} · ${deliveryLabel(t, group.delivery_method)}`} amount={formatPrice(group.delivery_fee_santim, lang)} />}
-          {quote.groups.length > 1 ? <AmountLine label={c.total} amount={formatPrice(group.total_santim, lang)} sum="part" /> : null}
-          <p className="text-sm text-slate">{fill(c.seller, { legal: group.seller_legal_name, address: group.shop_address })}</p>
-          {group.return_policy ? <p className="text-sm text-slate">{fill(c.returns, { policy: group.return_policy })}</p> : null}
-        </div>
-      ))}
-      <AmountLine label={c.grandTotal} amount={formatPrice(quote.grand_total_santim, lang)} sum="whole" />
-      <p className="text-sm text-slate">{next}</p>
-      <OrderNotice notice={quote.notice} id={`${id}-notice`} />
-      {children}
-      <GoOn busy={busy || !noticeReady(quote.notice)} onClick={place} className="w-full text-lg">
-        {busy ? c.placing : `${c.place} · ${formatPrice(quote.grand_total_santim, lang)}`}
-      </GoOn>
-    </Note>
-  );
+/** The last step (`ReviewStep`), which comes with the press that asks for it: whoever has not come so far
+ * needs none of it, and both checkouts are nearly full (D-180). */
+export function ReviewLate(props: ComponentProps<typeof ReviewStep>) {
+  const { later, failed, bring } = useLater(true);
+  if (later) return <later.ReviewStep {...props} />;
+  return failed ? <ProblemNotice code={NETWORK_FAILED} retry={() => void bring()} /> : <CheckoutLoading words={props.t.checkout.reviewing} />;
 }

@@ -25,6 +25,7 @@ import { createRequire } from 'node:module';
 
 import { checkAccessibility } from './a11y.mjs';
 import { codeOf, signInBox, typeCode } from './telegram-code.mjs';
+import { choosePlace } from './place.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const BASE = process.env.MARKX_WEB_ORIGIN || 'http://localhost:3000';
@@ -162,7 +163,7 @@ try {
   await page.locator('input[name=recipient]').waitFor();
   await page.fill('input[name=recipient]', 'Journey Buyer');
   await page.fill('input[name=phone]', `0${phone.slice(3)}`);
-  await page.selectOption('select[name=area]', { label: 'Bole Medhanialem' });
+  await choosePlace(page, 'Bole Medhanialem');
   await page.fill('input[name=landmark]', 'Behind the Medhanialem church gate');
   await page.getByRole('button', { name: 'Save address' }).click();
   await page.getByRole('button', { name: 'Review' }).click();

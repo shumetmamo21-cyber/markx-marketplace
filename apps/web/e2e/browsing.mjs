@@ -491,7 +491,7 @@ try {
   await shop.getByLabel('Description', { exact: true }).fill('Three photos, listed by the browsing journey (DEMO).');
   await shop.getByLabel('Price in birr').fill('640');
   await shop.getByLabel('How many do you have?').fill('5');
-  await shop.getByLabel('My own rider delivers it').check();
+  await shop.getByLabel('Your own rider delivers').check();
   await shop.getByLabel('I have read the list of things never sold on MarkX, and this item is not one of them.').check();
   await shop.getByRole('button', { name: 'Publish listing' }).click();
   await shop.getByText('Your listing is live.').or(shop.locator('main [role=alert]')).first().waitFor({ timeout: 30_000 });
@@ -578,15 +578,18 @@ try {
   // Several shops: the link to their offers stops where one can read them.
   let several = null;
   let versions = null;
+  let brought = null;
   for (const card of all.results) {
     const { variants } = (await call('GET', `/api/v1/catalog/products/${card.slug}?lang=en`)).body;
     const { offers } = (await call('GET', `/api/v1/catalog/products/${card.slug}/offers?variant_id=${variants.find((v) => v.is_active).id}`)).body;
     if (offers.length > 1) several ??= card.slug;
     const everyOffer = (await call('GET', `/api/v1/catalog/products/${card.slug}/offers`)).body.offers;
+    if (everyOffer[0]?.brought_in_own_town) brought ??= card.slug;
     const sold = variants.filter((v) => everyOffer.some((offer) => offer.in_stock && offer.variant_id === v.id));
     if (sold.length > 1) versions ??= { slug: card.slug, first: sold[0], second: sold[1] };
   }
   expect(several, 'no demo product that two shops sell in the version its page opens with');
+  expect(brought, 'no demo product whose first offer is delivered');
   await page.goto(`${BASE}/en/p/${several}`);
   await main.locator('a[href="#offers"]').tap();
   await page.waitForFunction(() => window.scrollY > 100);
@@ -631,18 +634,30 @@ try {
     await page.waitForURL((url) => url.searchParams.get('variant') === twice.variant_id);
     await main.locator('a[aria-current=true]', { hasText: twice.variant_label }).waitFor();
   }
-  await page.goto(`${BASE}/en/p/${several}?zone=no_such_area`);
+  await page.goto(`${BASE}/en/p/${brought}?zone=no_such_area`);
   await main.getByRole('button', { name: 'Add to cart' }).first().waitFor();
-  expect((await main.locator('select[name=zone]').inputValue()) === '', 'an area nobody delivers to is still chosen');
-  // The area, chosen: the total comes where one is looking.
-  await main.locator('select[name=zone]').scrollIntoViewIfNeeded();
-  const looking = await page.evaluate(() => Math.round(window.scrollY));
-  await main.locator('select[name=zone]').selectOption({ index: 1 });
-  await main.getByRole('button', { name: 'Show totals' }).tap();
-  await page.waitForURL((url) => Boolean(url.searchParams.get('zone')) && url.searchParams.get('zone') !== 'no_such_area');
-  await main.getByText(/to your door|Not delivered|delivered to|Delivered to/i).first().waitFor();
-  const stood = await page.evaluate(() => Math.round(window.scrollY));
-  expect(looking > 0 && Math.abs(stood - looking) < 60, `choosing an area moved the page from ${looking}px to ${stood}px`);
+  // An old link names a place that is no longer there: none is chosen, and the page is whole.
+  const delivery = main.locator('section[aria-labelledby=delivery]');
+  const asks = delivery.getByRole('link', { name: 'Where should the goods go?' });
+  expect((await asks.count()) === 1 && (await page.locator('[data-deliver-to]').innerText()).includes('Where should the goods go?'), 'a place that is no longer there is still chosen');
+  // The place, chosen from where the delivery is spoken of: the reader comes back to that line.
+  await asks.scrollIntoViewIfNeeded();
+  await asks.tap();
+  await page.waitForURL(/\/en\/deliver-to\?next=/);
+  await page.getByLabel('Town or neighbourhood').fill('bole med');
+  await main.locator('[data-place-finder] li button', { hasText: 'Bole Medhanialem' }).tap();
+  await page.waitForURL((url) => url.pathname === `/en/p/${brought}` && url.hash === '#delivery');
+  await delivery.getByText(/^Delivered to Bole Medhanialem (for|at)/).first().waitFor();
+  expect(!new URL(page.url()).searchParams.get('zone'), 'the place stands in the address of the page');
+  const stood = await delivery.evaluate((element) => element.getBoundingClientRect().top);
+  expect(stood > 0 && stood < 400, `after choosing a place the reader is not back at the delivery: ${stood}px`);
+  expect((await page.locator('[data-deliver-to]').innerText()).includes('Deliver to Bole Medhanialem'), 'the line under the search box does not say the place');
+  // It is remembered, and forgotten when that is asked.
+  await page.goto(`${BASE}/en`);
+  await page.locator('[data-deliver-to]', { hasText: 'Bole Medhanialem' }).getByRole('link').tap();
+  await main.getByRole('button', { name: 'Look around without a place' }).tap();
+  await page.waitForURL(`${BASE}/en`);
+  await page.locator('[data-deliver-to]', { hasText: 'Where should the goods go?' }).waitFor();
   console.log('5 a product with three photos: one fetched, a swipe brings the others; price and "Add to cart" stay at the bottom; the cart\'s number goes to 1, 3 and away; the link to the offers stops below the header; a shop\'s own page draws the same cards, each opening its version');
 
   // 6. Whose number it is.

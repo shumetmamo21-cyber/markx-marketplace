@@ -5,11 +5,14 @@ import { useEffect, useRef, useState } from "react";
 import { useActing } from "@/lib/acting";
 import { browserApi, errorCode } from "@/lib/api/browser";
 import type { components } from "@/lib/api/schema";
+import { goesOf } from "@/lib/goes";
 import { apiErrorText, fill, type Locale, type Messages } from "@/lib/i18n";
+import type { OfferRowWords } from "@/lib/offer-words";
 import { BUTTON, BUTTON_QUIET, CARD } from "@/lib/ui";
 import { langOf } from "@/lib/words-lang";
 
 import { PageLink } from "./PageLink";
+import { OfferDelivery } from "./seller/OfferDelivery";
 import { ProductThumb } from "./ProductThumb";
 import { ProblemNotice } from "./Resilience";
 import { Mark } from "./StatusBadge";
@@ -21,13 +24,15 @@ type Offer = components["schemas"]["SellerOfferOut"];
 // digital item (D-115) keeps no stock: only its price is edited here.
 // `hidden`: the shop is not active, and these are the words for it: buyers do
 // not see the offer and the API takes no change, so it is only read (D-124).
-export function SellerOfferRow({ lang, sellerId, offer, hidden, price, t, confirmedText, photosHref }: {
+export function SellerOfferRow({ lang, sellerId, offer, said, hidden, price, t, confirmedText, photosHref }: {
   lang: Locale;
   sellerId: string;
   offer: Offer;
+  /** Where the shop sends (D-180). */
+  said: components["schemas"]["ShopDeliveryOut"] | undefined;
   hidden: string | null;
   price: string;
-  t: Pick<Messages, "seller" | "condition" | "apiErrors" | "digital">;
+  t: OfferRowWords;
   confirmedText: string;
   photosHref: string;
 }) {
@@ -155,6 +160,24 @@ export function SellerOfferRow({ lang, sellerId, offer, hidden, price, t, confir
           {photos}
         </form>
       )}
+      {/* One product can be kept in the shop's town, or at the shop (D-180). While the shop sends nowhere
+          there is nothing to choose. */}
+      {!hidden && !digital && said && (said.own_town !== "none" || said.other_towns !== "none") ? (
+        <details>
+          <summary className="min-h-12 cursor-pointer py-3 text-sm font-semibold text-highland underline">{t.sending.change}</summary>
+          <form
+            className="space-y-1 text-sm"
+            onSubmit={(event) => {
+              event.preventDefault();
+              const goes = goesOf(new FormData(event.currentTarget));
+              void run(() => browserApi.PATCH("/api/v1/seller/{seller_id}/offers/{offer_id}", { ...path, body: goes }), t.sending.changed);
+            }}
+          >
+            <OfferDelivery key={JSON.stringify([offer.delivers_by_seller_rider, offer.delivers_by_partner_courier, offer.offers_shop_collection, offer.own_town_only])} said={said} start={offer} lang={lang} href={`/${lang}/seller/${sellerId}/delivery`} t={t} />
+            <button type="submit" disabled={busy} className={BUTTON_QUIET}>{s.save}</button>
+          </form>
+        </details>
+      ) : null}
       {offer.reserved > 0 ? <p className="text-sm text-slate">{fill(s.held, { count: offer.reserved })}</p> : null}
       {hidden ? <p>{photos}</p> : null}
       {note?.ok ? <p role="status" className="text-sm font-semibold text-highland">{note.text}</p> : null}

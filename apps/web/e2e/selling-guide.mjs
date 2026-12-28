@@ -24,7 +24,7 @@ const { chromium } = createRequire(import.meta.url)('playwright');
 const [asked] = process.argv.slice(2);
 const draws = asked === 'draw';
 const shots = draws ? undefined : asked;
-const STEPS = ['open', 'product', 'price', 'answer', 'questions', 'pack', 'code', 'pay', 'confirm', 'digital', 'fee', 'never'];
+const STEPS = ['open', 'send', 'product', 'price', 'answer', 'questions', 'pack', 'code', 'pay', 'confirm', 'digital', 'fee', 'never'];
 const LANGS = ['en', 'am'];
 const words = Object.fromEntries(LANGS.map((lang) => [lang, JSON.parse(readFileSync(new URL(`../messages/${lang}.json`, import.meta.url), 'utf8'))]));
 const run = `${randomInt(1e5, 1e6)}`;
@@ -100,6 +100,7 @@ try {
     const button = (page, name) => main(page).getByRole('button', { name, exact: true }).first();
     const places = {
       open: [person, '/seller', (page) => main(page).locator('form').first()],
+      send: [shop, `${base}/delivery`, (page) => main(page).getByRole('heading', { level: 1 }), 80],
       product: [shop, `${base}/listings/new`, (page) => main(page).locator('form fieldset').nth(1), 70],
       price: [shop, `${base}/offers`, (page) => main(page).locator('input').first(), 210],
       answer: [shop, `${base}/orders/${waiting}`, (page, t) => button(page, t.seller.confirm), 420],
@@ -191,7 +192,7 @@ os.unlink(sys.argv[1])`);
   }
 
   // 3. Help, and the ways to the guide.
-  const questions = ['order', 'guest', 'pay', 'code', 'no-answer', 'cancel', 'problem', 'received', 'digital', 'sign-in', 'telegram', 'lost-telegram', 'data', 'sell'];
+  const questions = ['order', 'guest', 'delivery', 'pay', 'code', 'no-answer', 'cancel', 'problem', 'received', 'digital', 'sign-in', 'telegram', 'lost-telegram', 'data', 'sell'];
   for (const lang of LANGS) {
     await guest.goto(`${BASE}/${lang}/help`, { waitUntil: 'networkidle' });
     for (const id of questions) expect(await main(guest).locator(`#help-${id}`).count() === 1, `Help does not answer: ${id} (${lang})`);

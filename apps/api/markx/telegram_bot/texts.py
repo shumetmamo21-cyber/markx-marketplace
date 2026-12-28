@@ -231,6 +231,8 @@ TEXTS: dict[str, dict[str, str]] = {
     "btn_sent": {"en": "🛵 On its way", "am": "🛵 ተልኳል"},
     # A parcel that goes out once more (D-164). The rider's name does not stand in Telegram.
     "btn_sent_same": {"en": "🛵 On its way, with the same rider", "am": "🛵 ተልኳል፣ በዚያው ሞተረኛ"},
+    # Goods for another town, or by bus (D-180): with whom, the number and the day are written there.
+    "btn_sent_on_web": {"en": "🚌 On its way: say with whom", "am": "🚌 ተልኳል፦ በማን እንደሆነ ይጻፉ"},
     "btn_inbox": {"en": "📥 Orders waiting", "am": "📥 የሚጠብቁ ትዕዛዞች"},
     "btn_open": {"en": "Open in MarkX", "am": "በማርክኤክስ ክፈት"},
     "btn_bill": {"en": "Open the bill", "am": "የሂሳብ መጠየቂያውን ክፈት"},
@@ -343,6 +345,12 @@ TEXTS: dict[str, dict[str, str]] = {
     "err_collection_order": {
         "en": "The buyer collects order {code} at the shop: enter their handover code in MarkX.",
         "am": "ገዢው ትዕዛዝ {code}ን ከሱቁ ይወስዳሉ፤ የማስረከቢያ ኮዳቸውን በማርክኤክስ ያስገቡ።",
+    },
+    "err_way_details_missing": {
+        "en": "Order {code} goes to another town. Open it in MarkX and write with whom it goes, a "
+        "number to call and the day on which it should arrive. The buyer is waiting for this.",
+        "am": "ትዕዛዝ {code} ወደ ሌላ ከተማ ይሄዳል። በማርክኤክስ ይክፈቱትና በማን እንደሚሄድ፣ የሚደወልበትን ቁጥርና መድረስ ያለበትን ቀን "
+        "ይጻፉ። ገዢው ይህን ይጠብቃል።",
     },
     "err_away_day_out_of_range": {
         "en": "That day is too near or too far. Choose another one.",

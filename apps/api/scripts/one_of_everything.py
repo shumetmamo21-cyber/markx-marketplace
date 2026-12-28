@@ -128,6 +128,15 @@ ROWS: dict[str, dict[str, Any]] = {
         "items_total_santim": 100, "delivery_fee_santim": 25, "total_santim": 125,
     },
     "seller_weekly_reports": {"week_start": "2026-11-30"},
+    # A shop's own prices, and another one for a town (D-180).
+    "shop_deliveries": {
+        "own_town": "shop", "own_carrier": "seller_rider", "own_fee_santim": 6_050, "own_days": 1,
+        "other_towns": "all", "other_carrier": "transport", "other_fee_santim": 25_000,
+        "other_days": 4,
+    },
+    "shop_delivery_prices": {
+        "town_id": A_PARENT, "sends": True, "fee_santim": 32_050, "days": 5,
+    },
     "team_invitations": {"kind": "seller_member", "role": "manager", "seller_id": A_PARENT},
     "telegram_removals": {"status": "waiting_for_staff", "telegram_id": 7_000_000_001},
 }  # fmt: skip

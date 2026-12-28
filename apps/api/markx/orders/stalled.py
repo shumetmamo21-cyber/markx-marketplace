@@ -10,7 +10,10 @@ are no longer on the shelf.
 So each of the two states has a time limit (PROVISIONAL, P-099-1 and P-099-2,
 in `core/settings_store.py`), counted from the moment the part last entered
 it, so a retry starts the clock again. A part on the road is never called
-stalled before its own promised delivery time. Once its limit passes:
+stalled before its own promised delivery time. Goods that travel to another town
+have a day on which they should arrive (D-180): for them the clock is that day,
+and `AFTER_THE_DAY` more. A delivery there that did not work has the days of the
+way back as well. Once its limit passes:
 
 - the operations watch reports it to staff by order code, for follow-up with
   the shop (`ops.checks.stalled_deliveries`); the part keeps its status, and
@@ -27,10 +30,10 @@ stalled before its own promised delivery time. Once its limit passes:
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any
 
-from sqlalchemy import and_, func, or_, select
+from sqlalchemy import and_, case, func, or_, select
 from sqlalchemy.orm import Session
 
 from markx.core import settings_store
@@ -58,29 +61,50 @@ def _hours(hours: Any) -> Any:
     return func.make_interval(0, 0, 0, 0, hours)
 
 
-def stalled_on_the_road(db: Session, now: datetime) -> Any:
-    """Out for delivery for longer than the limit and than its own promised
-    delivery time."""
-    limit = settings_store.get_int(db, "orders.out_for_delivery_limit_hours")
-    promised = (
-        select(Shipment.promised_hours)
+# PROVISIONAL (P-180-2): how long after the day on which goods should arrive in another town nobody
+# says a word: then their buyer is asked, and staff see them.
+AFTER_THE_DAY = timedelta(days=1)
+
+
+def _of_the_parcel(column: Any) -> Any:
+    return (
+        select(column)
         .where(Shipment.seller_order_id == SellerOrder.id)
         .correlate(SellerOrder)  # also where the query has the shipment itself
         .scalar_subquery()
     )
-    return and_(
-        SellerOrder.status == ON_THE_ROAD,
-        entered_current_status() + _hours(func.greatest(limit, func.coalesce(promised, 0))) <= now,
+
+
+def end_of_the_day(day: Any) -> Any:
+    """Midnight in Addis Ababa after a day."""
+    return func.timezone("Africa/Addis_Ababa", day + timedelta(days=1))
+
+
+def stalled_on_the_road(db: Session, now: datetime) -> Any:
+    """Out for delivery for longer than the limit and than its own promised
+    delivery time; or, to another town, the day after the one on which it should
+    have arrived."""
+    limit = settings_store.get_int(db, "orders.out_for_delivery_limit_hours")
+    promised = _of_the_parcel(func.coalesce(Shipment.promised_hours, 0))
+    arrives = _of_the_parcel(end_of_the_day(Shipment.arrives_on)) + AFTER_THE_DAY
+    out_since = entered_current_status()
+    over_at = case(
+        (arrives.is_not(None), func.greatest(arrives, out_since + _hours(limit))),
+        else_=out_since + _hours(func.greatest(limit, promised)),
     )
+    return and_(SellerOrder.status == ON_THE_ROAD, over_at <= now)
 
 
 def stalled_after_failed_handover(db: Session, now: datetime) -> Any:
     """Waiting after a failed handover, neither retried nor returned, for
-    longer than the limit."""
+    longer than the limit; and from another town the days of the way back."""
     limit = settings_store.get_int(db, "orders.delivery_failed_limit_hours")
+    way_back = _of_the_parcel(
+        case((Shipment.to_other_town, func.coalesce(Shipment.promised_hours, 0)), else_=0)
+    )
     return and_(
         SellerOrder.status == AFTER_FAILED_HANDOVER,
-        entered_current_status() + _hours(limit) <= now,
+        entered_current_status() + _hours(limit + way_back) <= now,
     )
 
 

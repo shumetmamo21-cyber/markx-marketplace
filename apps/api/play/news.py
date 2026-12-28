@@ -39,7 +39,7 @@ ALSO_BY_EMAIL = frozenset(
         "order.rider_did_not_deliver_for_seller", "order.placed", "order.seller_confirmed",
         "order.digital_confirmed", "order.digital_released", "order.seller_declined",
         "order.seller_did_not_answer", "order.ready_for_collection", "order.out_for_delivery",
-        "order.delivery_failed", "order.delivery_failed_by_rider", "order.returned",
+        "order.sent_by_transport", "order.sent_to_another_town", "order.delivery_failed", "order.delivery_failed_by_rider", "order.returned",
         "order.did_you_get_it", "order.cancelled_not_fulfilled", "order.digital_not_received",
         "order.digital_ended_unpaid", "order.problem_seller_replied", "order.talk",
         "dispute.decided", "order.refunded", "order.decided_delivered",

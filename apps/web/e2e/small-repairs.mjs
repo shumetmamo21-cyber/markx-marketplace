@@ -36,6 +36,7 @@ import { createRequire } from 'node:module';
 
 import { accessible, BASE, caller, connection, expect, fits, letters, main, menu, nothingElseWentWrong, PHONE, readOut, same, SHOPS, signIn, until, watch } from './phone.mjs';
 import { unusedCode } from './staff-code.mjs';
+import { choosePlace } from './place.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const shots = process.argv[2];
@@ -178,14 +179,14 @@ try {
   await guest.goto(`${BASE}/en`);
   const asGuest = caller(guest);
   // As in guest-checkout.mjs: a phone that a shop's own rider brings to Bole.
-  const offer = (await done(asGuest('GET', '/api/v1/catalog/products/tecno-spark-20/offers?zone=bole'), 'offers')).offers.find((one) => one.delivers_by_seller_rider && one.in_stock);
+  const offer = (await done(asGuest('GET', '/api/v1/catalog/products/tecno-spark-20/offers?zone=bole'), 'offers')).offers.find((one) => one.delivery_method === 'seller_rider' && one.in_stock);
   expect(offer, 'no shop brings a Tecno Spark 20 to Bole');
   const order = async (page, name) => {
     await done(caller(page)('PUT', `/api/v1/cart/items/${offer.id}`, { quantity: 1 }), 'the cart');
     await page.goto(`${BASE}/en/checkout/guest`, { waitUntil: 'networkidle' });
     await page.fill('input[name=recipient]', name);
     await page.fill('input[name=phone]', `0918${randomInt(100000, 1000000)}`);
-    await page.selectOption('select[name=area]', { label: 'Bole Medhanialem' });
+    await choosePlace(page, 'Bole Medhanialem');
     await page.fill('input[name=landmark]', 'Demo: the green gate');
     await button(main(page), 'Review').tap();
     return main(page).getByRole('button', { name: 'Place order' }); // with the sum in it

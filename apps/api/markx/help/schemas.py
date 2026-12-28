@@ -37,6 +37,9 @@ class HelpOut(ApiModel):
     handover_attempts: int = Field(description="Wrong codes after which the code is locked.")
     longest_wait_days: int = Field(description="Days an order may wait for its shop to open.")
     away_days_at_most: int
+    delivery_at_most_santim: int = Field(
+        description="The highest price that a shop may ask for a delivery (D-180)."
+    )
     # Questions to shops (D-172): how many in a day, and for how long MarkX knows who asked.
     questions_a_day: int
     question_asker_days: int

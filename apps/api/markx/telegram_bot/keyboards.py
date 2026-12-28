@@ -137,6 +137,12 @@ def sent_row(language: str, seller_order_id: uuid.UUID) -> list[dict[str, str]]:
     return [_button("btn_sent", language, f"x:{seller_order_id.hex}")]
 
 
+def sent_on_web_row(
+    language: str, seller_id: uuid.UUID, seller_order_id: uuid.UUID
+) -> list[dict[str, str]]:
+    return [_link("btn_sent_on_web", language, f"seller/{seller_id}/orders/{seller_order_id}")]
+
+
 def same_rider_row(language: str, seller_order_id: uuid.UUID) -> list[dict[str, str]]:
     return [_button("btn_sent_same", language, f"y:{seller_order_id.hex}")]
 

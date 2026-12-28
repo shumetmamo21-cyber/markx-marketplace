@@ -12,7 +12,7 @@ export const KEPT_HOURS = 24;
 /** The fields that are kept: these and no others. */
 export const KEPT_FIELDS = [
   "selling", "title_en", "title_am", "description_en", "description_am", "category_id", "condition", "handmade",
-  "price", "sold", "days", "quantity", "digital_kind", "collection", "rider", "courier", "warranty_months",
+  "price", "sold", "days", "quantity", "digital_kind", "collection", "rider", "courier", "goes", "own_town_only", "warranty_months",
 ] as const;
 export type ListingValues = Partial<Record<(typeof KEPT_FIELDS)[number], string>>;
 

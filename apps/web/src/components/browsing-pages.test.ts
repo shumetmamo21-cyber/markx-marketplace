@@ -6,9 +6,13 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import en from "../../messages/en.json";
+import { SENDS } from "@/lib/api/examples.test.data";
 
 vi.mock("server-only", () => ({}));
 vi.mock("next/navigation", async (original) => ({ ...(await original<object>()), useRouter: () => ({}) }));
+// Where the goods should go, as the browser remembers it (D-180).
+let mine: { zone: string; area: string; en: string; am: string } | null = null;
+vi.mock("@/lib/here", () => ({ myPlace: async () => mine }));
 vi.mock("@/lib/session", () => ({ getSignedIn: async () => null }));
 vi.mock("./AddToCart", () => ({ AddToCart: ({ offerId, price }: { offerId: string; price?: string }) => createElement("i", null, `BUY ${offerId}${price ? ` BAR ${price}` : ""}`) }));
 /** The API's answers by address: a function refuses with a 404 and its code,
@@ -44,11 +48,10 @@ const sentTo = async (page: unknown, slug: string, query: Record<string, string>
 const from = (html: string, id: string) => html.slice(html.indexOf(`id="${id}"`));
 
 const API = "/api/v1/catalog/products/{slug}";
-const zone = { id: "z", code: "bole", name_en: "Bole", name_am: "ቦሌ", is_active: true, areas: [{ is_active: true }] };
 const offer = {
   id: "best", variant_id: "v2", condition: "new", currency: "ETB", price_santim: 1000000, total_santim: 1015000, delivery_fee_santim: 15000, delivery_promised_hours: 24, delivery_method: "seller_rider",
   store_slug: "a", store_name: "Shop A", seller_verification_level: 2, in_stock: true, available: 3, is_default: true, default_reason: "lowest_total_delivered", offers_shop_collection: false,
-  price_is_fresh: true, price_confirmed_at: new Date().toISOString(), warranty_months: 0, warranty_note: null, digital_delivery: null, made_to_order_days: null, delivers_by_seller_rider: true, delivers_by_partner_courier: false,
+  price_is_fresh: true, price_confirmed_at: new Date().toISOString(), warranty_months: 0, warranty_note: null, digital_delivery: null, made_to_order_days: null, town_code: "addis_ababa", town_name_en: "Addis Ababa", town_name_am: "አዲስ አበባ", brought_in_own_town: true, sent_to_other_towns: false, in_the_same_town: true,
 };
 const other = { ...offer, id: "other", price_santim: 1020000, total_santim: 1020000, delivery_fee_santim: 0, delivery_promised_hours: 48, store_slug: "b", store_name: "Shop B", is_default: false, default_reason: null, offers_shop_collection: true };
 const review = (n: number, store_slug: string) => ({ id: `r${n}`, product_rating: 5, seller_rating: 5, created_at: new Date().toISOString(), variant_label: "", body: "", seller_reply: null, store_slug });
@@ -56,18 +59,18 @@ const card = { product_id: "p1", slug: "tecno", name: "Tecno", thumb_url: null, 
 const nothing = { query: "", total: 0, results: [], did_you_mean: [], delivered: [], on_cards: [], zone_code: null };
 
 beforeEach(() => {
+  mine = null;
   asked = {};
   answers = {
     [API]: { id: "p1", slug: "tecno", name: "Tecno", description: "", category: { slug: "phones", name: "Phones" }, brand: null, sold_by: null, specs: [], variants: [{ id: "v1", label: "64 GB", is_active: true }, { id: "v2", label: "128 GB", is_active: true }] },
-    [`${API}/offers`]: { zone_code: "bole", offers: [offer, other] },
+    [`${API}/offers`]: { zone_code: "bole", zone_name_en: "Bole", zone_name_am: "ቦሌ", offers: [offer, other] },
     [`${API}/images`]: { catalogue: [], real_photos: [], stores: [] },
     [`${API}/reviews`]: { summary: { count: 1, average: 5, stars: { 5: 1 } }, reviews: Array.from({ length: 10 }, (_, n) => review(n, n ? "shop-a" : "gone")), stores: [{ slug: "shop-a", name: "Shop A", has_page: true }, { slug: "gone", name: "Gone Shop", has_page: false }] },
-    "/api/v1/delivery/zones": [zone],
     "/api/v1/catalog/categories": [],
     "/api/v1/catalog/categories/{slug}": { slug: "phones", name: "Phones", breadcrumbs: [], children: [] },
     "/api/v1/search/home": { popular: [card], newest: [card], best_prices: [card], others: [card], others_total: 1, on_cards: [] },
     "/api/v1/search": nothing,
-    "/api/v1/catalog/stores/{slug}": { slug: "a", name: "Shop A", checks: {}, areas_served: [], verification_level: 2, shop_address: "", working_hours: "", return_policy: "", member_since: new Date().toISOString(), completed_orders: 0, figures_days: 90, confirmation_share: null, delivery_success_share: null, median_minutes_to_confirm: null },
+    "/api/v1/catalog/stores/{slug}": { slug: "a", name: "Shop A", delivery: SENDS, checks: {}, areas_served: [], verification_level: 2, shop_address: "", working_hours: "", return_policy: "", member_since: new Date().toISOString(), completed_orders: 0, figures_days: 90, confirmation_share: null, delivery_success_share: null, median_minutes_to_confirm: null },
     "/api/v1/catalog/stores/{slug}/offers": [{ ...offer, product_slug: "tecno", product_name: "Tecno", variant_label: "128 GB", thumb_url: null }],
     "/api/v1/catalog/stores/{slug}/reviews": { summary: { count: 0, average: null, stars: {} }, reviews: [], stores: [] },
   };
@@ -78,13 +81,27 @@ describe("a product's page in the buyer's area", () => {
   it("says the fee, the time and the total of each offer, and keeps the version and the area on every way on", async () => {
     const html = await draw(ProductPage, "tecno", at);
     expect(plain(from(html, "delivery"))).toContain("|Delivered to Bole for ETB 150, within 24 hours|Total to your door: ETB 10,150|");
-    expect(plain(from(html, "offers"))).toContain("|Delivered to Bole at no charge, within 48 hours|Total to your door: ETB 10,200|");
-    expect(html).toContain('<input type="hidden" name="variant" value="v2"/>');
+    expect(plain(from(html, "offers"))).toContain("|Delivered to Bole at no charge, within 2 days|Total to your door: ETB 10,200|");
+    // The way to another place comes back to the version that was looked at.
+    expect(html).toContain(`href="/en/deliver-to?next=${encodeURIComponent("/en/p/tecno?variant=v2")}"`);
     expect(html).toContain('href="/en/p/tecno?variant=v1&zone=bole"');
     expect(html).toContain('href="/en/p/tecno?variant=v2&zone=bole&reviews=r9#reviews"');
   });
   it("says whether the best offer's shop can be collected from", async () => {
     expect(plain(await draw(ProductPage, "tecno", at))).toContain(`|${en.product.deliveryOnly}|`);
+  });
+  it("goes by the place that the browser remembers, whatever an old link names, and says where the shop stands (D-180)", async () => {
+    mine = { zone: "hawassa", area: "a", en: "Hawassa", am: "ሐዋሳ" };
+    const far = { ...offer, delivery_fee_santim: 25000, delivery_promised_hours: 72, delivery_method: "transport", in_the_same_town: false, total_santim: 1025000 };
+    const never = { ...other, delivery_fee_santim: null, delivery_method: null, delivery_promised_hours: null, in_the_same_town: false, town_name_en: "Bahir Dar" };
+    answers[`${API}/offers`] = { zone_code: "hawassa", zone_name_en: "Hawassa", zone_name_am: "ሐዋሳ", offers: [far, never] };
+    const html = await draw(ProductPage, "tecno", at);
+    expect(asked[`${API}/offers`]).toMatchObject({ zone: "hawassa" });
+    expect(html).toMatch(/data-deliver-to=""[^]*?Deliver to <b>Hawassa<\/b>/);
+    expect(plain(from(html, "delivery"))).toContain(`|Delivered to Hawassa for ETB 250, within 3 days|Total with delivery: ETB 10,250|${en.product.byTransport}|`);
+    expect(plain(from(html, "offers"))).toContain("|This shop, in Bahir Dar, does not deliver to Hawassa.|");
+    // The place is remembered: it stands in no address of the page.
+    expect(html).not.toContain("zone=");
   });
   it('sells each offer by its own "Add to cart", and the best one from the bar', async () => {
     expect([...(await draw(ProductPage, "tecno", at)).matchAll(/BUY [^<]*/g)].map(([words]) => words)).toEqual(["BUY best BAR ETB 10,000", "BUY other"]);
@@ -210,7 +227,7 @@ describe("the groups of the home page", () => {
     expect(html).not.toMatch(/max-md:hidden|rail/);
     expect(headings(html)).toEqual(["popular", "newest", "best-prices", "others", "protection"]);
     // The first thing to be read is the heading of the first products: no banner, no categories.
-    expect(plain(html)).toMatch(new RegExp(`^\\|${en.brand.tagline}\\|${en.home.popular}\\|${en.home.seeAll}\\|popular 0\\|`));
+    expect(plain(html)).toMatch(new RegExp(`^\\|${en.brand.tagline}\\|${en.town.ask.replace("?", "\\?")}\\|${en.home.popular}\\|${en.home.seeAll}\\|popular 0\\|`));
     expect(html).not.toContain("/categories");
   });
   it("are one with all products while there are few, and no heading stands over nothing", async () => {
