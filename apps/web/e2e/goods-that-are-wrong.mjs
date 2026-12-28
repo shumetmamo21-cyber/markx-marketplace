@@ -80,7 +80,8 @@ try {
   const shopId = (await done(asShop('GET', '/api/v1/me'), 'the shop')).sellers.find((one) => one.store_slug === store).seller_id;
   const area = (await done(caller(guest)('GET', '/api/v1/delivery/zones'), 'the areas')).find((zone) => zone.areas.length).areas[0];
   // Enough of it for every order here, and for another piece; put back at the end.
-  const before = (await done(asShop('GET', `/api/v1/seller/${shopId}/offers`), 'the stock')).find((one) => one.id === offers[0].id).on_hand;
+  const shelf = async () => (await done(asShop('GET', `/api/v1/seller/${shopId}/offers`), 'the stock')).find((one) => one.id === offers[0].id);
+  const before = (await shelf()).available;
   await done(asShop('PUT', `/api/v1/seller/${shopId}/offers/${offers[0].id}/stock`, { on_hand: 40 }), 'the stock');
   const deliveries = [{ store_slug: store, method: 'seller_rider' }];
 
@@ -90,7 +91,7 @@ try {
     for (const [step, body] of [['confirm', {}], ['ready', {}], ['dispatch', { rider_name: 'Demo Rider', rider_phone: null }]]) await done(asShop('POST', `${order}/${step}`, body), step);
     await done(asShop('POST', `${order}/handover`, { code: await code() }), 'the goods');
   };
-  const stock = async () => (await done(asShop('GET', `/api/v1/seller/${shopId}/offers`), 'the stock')).find((one) => one.id === offers[0].id).on_hand;
+  const stock = async () => (await shelf()).on_hand;
   const buyers = async (who) => {
     const page = await open(who, `0913${String(randomInt(1e6)).padStart(6, '0')}`);
     const asks = caller(page);
@@ -263,7 +264,10 @@ try {
   expect(await stock() === left + 2, `the stock is ${await stock()}, and was ${left} before two came back`);
   expect((await third.mine()).status === 'refunded', 'the order is not refunded');
   console.log('3 all the money and the goods go back; they are on sale again when the shop says that they are good; English and Amharic');
-  await done(asShop('PUT', `/api/v1/seller/${shopId}/offers/${offers[0].id}/stock`, { on_hand: before }), 'the stock as it was');
+  // As many are free as before: what the last order of these still holds is beside them.
+  const { on_hand, available } = await shelf();
+  await done(asShop('PUT', `/api/v1/seller/${shopId}/offers/${offers[0].id}/stock`, { on_hand: before + on_hand - available }), 'the stock as it was');
+  expect((await shelf()).available === before, 'the stock is not as it was');
   nothingElseWentWrong([]);
   console.log('goods that are wrong: all steps passed');
 } finally {
