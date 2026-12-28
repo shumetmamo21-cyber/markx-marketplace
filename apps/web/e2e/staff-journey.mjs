@@ -147,6 +147,11 @@ async function signIn(page, phone) {
   console.log('4 buyer sees:', await buyer.locator('section span.rounded-full').first().innerText(), '/',
     await buyer.getByText(/^How it ended: all the money back/).innerText());
 
+  // The shop has looked at the goods, and they are on sale again (D-176).
+  const { body: sold } = await asShop('GET', `/api/v1/seller/${sellerId}/orders/${part.id}`);
+  const good = await asShop('POST', `/api/v1/seller/${sellerId}/orders/${part.id}/problem/goods-good`, { order_item_ids: sold.items.map((one) => one.id) });
+  if (good.status !== 200 || good.body.problem.goods_to_look_at) throw new Error(`the goods that are good: ${good.status} ${JSON.stringify(good.body)}`);
+
   // 5. Search tools and the seller queue.
   await staff.goto(`${BASE}/en/admin/search`);
   await staff.fill('input[name=term]', `mobayl${Date.now() % 100000}`);

@@ -186,6 +186,13 @@ says yes or no; the shop does it; the buyer says whether it is there. Staff have
 can choose every way. The fee is on what the shop keeps. Goods that came back are sold again only when the shop says that they are good. One
 migration (`0068`), eight PROVISIONAL values. **Nothing was deployed.** Details: `docs/DECISIONS.md`, D-176.
 
+## The browser journeys run in parts at the same time (28 December 2026, D-178)
+
+Asked for by the founder on 28 December 2026. Branch `claude/brave-edison-s0jrzz`, from `main` at `de44be2`. The 58 scripts that ran one after
+another in one job, 39 minutes, run in four parts at the same time, each with everything fresh. A guard compares the scripts in `apps/web/e2e`
+with what the parts have really run, and one result stands for all of them. No journey was changed, and each runs as often as before. No
+migration, three PROVISIONAL values. **Nothing was deployed.** Details: `docs/DECISIONS.md`, D-178.
+
 ## A shop pays its bill (28 December 2026, D-175)
 
 Part 1 of the founder's request for the night of 27 December 2026. Branch `claude/friendly-cannon-15b0wk`, from `main` at `30d92fa`. Every bill has

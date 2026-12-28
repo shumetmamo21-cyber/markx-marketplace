@@ -340,6 +340,10 @@ try {
   await accessible(shop, 'a problem decided while the page was open, for the shop (en)');
   await fits(shop, 'a problem decided while the page was open, for the shop (en)');
   await shot(shop, 'decided-shop-en');
+  // The goods came back, and the shop says that they are good (D-176): they are on sale again.
+  for (const one of await main(shop).locator('[data-goods-back]').getByRole('checkbox').all()) await one.check();
+  await button(main(shop), 'Put these on sale again').tap();
+  await main(shop).getByText('Your stock is right again.').waitFor();
   await main(buyer).locator('input[type=file]').setInputFiles(photo('late.png'));
   await button(main(buyer), 'Upload photo').tap();
   await readOut(buyer, decided, 'after the buyer sent a photo of a problem that was decided');

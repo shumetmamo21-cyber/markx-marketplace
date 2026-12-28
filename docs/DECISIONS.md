@@ -16573,3 +16573,124 @@ hidden. Smaller: the shop's first page asked for an answer after "I do not agree
 last of several keys was kept; with one of two goods out of stock neither left the count; a shop could send any number of answers; the dashboard
 counted what shop and buyer are settling; six texts said a little more or less than is true; two forms for whoever uses a keyboard or a screen
 reader; and eight rules had no test.
+
+## D-178 The browser journeys run in parts at the same time (the founder's request of 28 December 2026)
+
+**Asked for by the founder on 28 December 2026.** Branch `claude/brave-edison-s0jrzz`, from `main` at `de44be2`; pull request #95.
+**Changes** D-081 and D-084 (one job) as D-125 changed the API tests. D-176 and D-177 are the numbers of the session that worked at the same
+time. Only `.github/workflows/journeys.yml`, two small files in `.github/scripts` and their test. **No journey, no page and no rule of MarkX
+changed. No migration. Nothing deployed; no account, no paid resource, no money.** Three PROVISIONAL values, P-178-1 to P-178-3.
+
+### 1. The problem
+
+The job "Browser journeys and page weight" ran 58 scripts one after another, 59 runs, for `telegram-connection` runs twice. It took 39 minutes on
+pull request #92 (run 341) and 36 to 45 in the six runs before it that passed, of the 60 it may. Every other check is there after 2 to 20 minutes.
+
+### 2. What happens now
+
+1. **Four parts at the same time,** "Browser journeys (part 1 of 4)" to "(part 4 of 4)". Each is a machine of its own and starts everything
+   fresh, by the same steps as the one job did: database, demo data, API, website.
+2. **Every journey is still one step,** with the command, the settings and the place in the order it had. Only one line is new: `if: matrix.part == N`,
+   the part it runs in. Nothing else says where a journey runs.
+3. **Each part writes down what it really runs.** `journey_notes.sh` notes the beginning and the end of each `node e2e/…`; the journey itself
+   runs with the same words, the same environment and the same end.
+4. **The guard,** `journey_parts.py`, reads the folder `apps/web/e2e` itself and compares it with these notes. It fails when a journey ran in no part
+   or too often, when something ran that it does not know, when one did not come to a good end, and when a part did not run or did not come to
+   its end. Every script of the folder is a journey unless the guard names it: five are tools that journeys share, `main-journeys` runs in the three jobs beside the
+   parts, and `telegram-connection` runs once with "off" and once with "on". A new file therefore makes it fail until it has a place, and it says where to
+   write that. How a new journey gets its place stands in three sentences at the top of `journeys.yml`.
+5. **One result,** "Browser journeys and page weight (every one ran, every part passed)". It holds the guard, and fails when any part failed, was
+   stopped or was left out. Its log has the seconds of every journey, the minutes of every part, and which part has the least to do.
+   The jobs of WebKit, Firefox and the small, slow phone are as they were.
+6. **The pictures and logs** of each part are kept for a week as `journeys-part-1` to `-4`. Unpacked into one folder they are the same 945
+   pictures with the same names as before, and the logs of each part in a folder of its own (`docs/SETUP.md`).
+
+### 3. Which journeys belong together, and why
+
+All 58 were read, line by line, before they were moved, and each ran alone on fresh demo data: **every one passes alone.** So the danger was another one: a journey
+that looks at whatever is there passes on less, and nobody sees it. "Every page in both languages" opens an order, a listing, a bill and the
+published rules only when there is one: 230 pages in the one job, 212 on fresh data, passed both times. So where a page, or what is said on it,
+would be looked at by nobody any more, the journey that fills it stays in front of the one that looks, in the order they had.
+
+| Part | What it is | Runs |
+| --- | --- | --- |
+| 1 | Accounts and the ways to sign in; the page weight first; all that runs with Telegram, SMS or email switched on or off, but one | 19 |
+| 2 | Orders, and the pages of one shop, measured and weighed with what the journeys before left there | 8 |
+| 3 | What needs nothing from another journey | 11 |
+| 4 | What fills MarkX, then the looks at everything: every page, browsing, the staff area on a phone, how far MarkX is from real customers | 21 |
+
+**Checked against run 341 and against the old order,** which ran here once more beside the parts: every journey prints the same lines, numbers aside,
+and checks the same pages for accessibility; "every page" opens the same 230. What stands on them is less in this:
+
+- **Three lists are empty when "every page" comes by,** which had rows before: the problems, the answered wishes and the closed requests about
+  data. The journeys that fill them, `after-delivery`, `digital-paying`, `staff-ends-digital` and `asked-for`, check them with rows in both languages.
+- **Some lists are shorter** (the shop's customers, the shops' listings, the staff, what waits to be sent), and the shop's newest order is one that
+  waits for an answer, where it was one ready to be sent. "The account, one purchase and the seller centre" keeps the listings it weighs.
+
+### 4. Why four parts
+
+What fills MarkX and what looks at it cannot be separated, so part 4 is as long as it is, and more parts do not make it shorter. The rest was tried
+first in two parts (run 343): one of them got a slow machine from GitHub and took 21.6 minutes. In three parts each needs 9 to 13
+minutes, so a slow machine or a new journey does no harm. A fifth part would take one more of the machines that GitHub gives at the same time, which
+both sessions share, and nobody would wait less.
+
+### 5. The minutes, before and after
+
+| | Before (run 341) | After: runs 358, 359 and 360, the same commit |
+| --- | --- | --- |
+| Part 1 | | 10.1, 11.6 and 10.6 |
+| Part 2 | | 10.4, 10.7 and 10.3 |
+| Part 3 | | 11.1, 9.3 and 10.1 |
+| Part 4 | | 18.0, 16.4 and 18.2 |
+| The guard and the one result | | 0.2, 0.3 and 0.3 |
+| **What everybody waits for** | **39.0** | **18.3, 16.8 and 18.6** |
+| Scripts, and runs of them | 58, and 59 | 58, and 59 |
+
+Each part needs 1.6 to 2.4 minutes of its time to start everything. **The slowest check of a pull request is still this one, now its part 4;** the others
+were ready after 15 minutes. After the merge "A market, played (the whole month)" takes as long, about 20.
+
+### 6. Proved on a trial pull request (#93, closed without merging)
+
+| Run | The planned fault | What came of it |
+| --- | --- | --- |
+| 350 to 353 | A journey that fails in part 1 only; then in part 2, 3 and 4 only | The other three parts passed; the guard named the journey and its part; the one result failed, four times of four |
+| 355 | One journey is left out, and a new file has no place | All four parts passed. The guard named both and said where to write them; the one result failed |
+| 356 | One journey runs in two parts, and a new one in every part | All four parts passed. The guard said how often and where each ran; the one result failed |
+| 361 | The final form: a journey fails in each of the four parts | All four failed, and so did the one result |
+| 362 | The final form: one left out, one twice, one without a place | All four parts passed; the guard named all three; the one result failed |
+
+The runs 344 to 348 were of the form with three parts and were stopped when it was given up.
+
+### 7. Three runs of the same commit
+
+Runs 358, 359 and 360, all of commit `b663850`: every part passed each time, 59 runs of 58 scripts each time, and "every page" opened 230 pages. **No journey
+failed in its new place, in these runs or in any other of this change.** CI run 473 of the same commit passed too.
+
+### 8. PROVISIONAL values, three
+
+| Id | Value | Why |
+| --- | --- | --- |
+| P-178-1 | Four parts | Section 4. The list under `part` in the workflow changes it |
+| P-178-2 | Each part may take 30 minutes | The API tests and the three jobs beside have the same limit; part 4 needs 16 to 19. A part that hangs is stopped after half the time it was before |
+| P-178-3 | The guard warns, and does not fail, when a part needs more than 20 minutes | A slow machine must not fail a correct change; the warning says to move a journey or to add a part |
+
+### 9. What the review found
+
+An independent reviewer read the change and compared its steps with `main`, one by one; it found no way in which a journey is lost or a failure
+stays green. Repaired: "How far MarkX is from real customers" had been separated from the rules and the corrections it reads, and said "0 of 4
+rules" where it had said "4 of 4"; part 4 was longer than it had to be; when something else than a journey failed, the guard sent
+people to look for a place that every journey had; some tests stayed green when the guard's own step was taken away; and a comment said that
+nothing is looked at less. The check of the repairs found one sentence more that was not exact.
+
+### 10. New tests, and what remains
+
+`apps/api/tests/unit/test_d178_journeys_in_parts.py`, 39 tests. They give the guard a journey left out, one that ran twice, a part that is missing and
+notes that do not add up; they run the notes in a real shell; they read from the workflow that every journey has its place; and they run
+the last job's own script with every result the parts can have. They also hold that each journey finds the settings of the API that it found in the
+one job. **No existing test or journey was changed.**
+
+- **Part 4 decides how long everybody waits.** What need not be there belongs into another part. If it grows, "every page" has to be split itself.
+- **How fast GitHub's machines are is UNKNOWN beforehand:** the same journeys took 16.2 to 18.9 minutes in part 4 of this form, and one machine (run 343) needed more than half as much again.
+
+**Where:** `.github/workflows/journeys.yml`; `.github/scripts/journey_parts.py` and `journey_notes.sh`;
+`apps/api/tests/unit/test_d178_journeys_in_parts.py`.
