@@ -143,11 +143,11 @@ class Bills:
                  and all(one.credited is not b for one in self.all)), None,
             )  # fmt: skip
             credit = -before.total if before else 0
-            lines = [("fee", p.code, p.items, p.fee or 0, p.fee_free) for p in sales]
-            lines += [("reversal", p.code, p.items, -(p.fee or 0), False) for p in back]
+            lines = [("fee", p.code, p.items - p.back, p.fee or 0, p.fee_free) for p in sales]
+            lines += [("reversal", p.code, p.items - p.back, -(p.fee or 0), False) for p in back]
             self.all.append(
                 Bill(
-                    shop, month, sum(p.items for p in sales), sum(p.fee or 0 for p in sales),
+                    shop, month, sum(p.items - p.back for p in sales), sum(p.fee or 0 for p in sales),
                     sum(p.fee or 0 for p in back), credit, sum(p.fee_free for p in sales),
                     [*lines, *([("credit", None, 0, -credit, False)] if before else [])],
                     [("fee", p.id) for p in sales] + [("back", p.id) for p in back],

@@ -59,11 +59,13 @@
   when a guest corrects the address of an order, the link that went to the wrong one ends, and the order gets a new code (D-174);
   all five were checked together (D-173);
   a shop writes the number of its bill beside its payment and says that it has paid, and staff answer what came: all, a part or
-  nothing (D-175).
+  nothing (D-175);
+  when goods came and are wrong, also a guest says so, and shop and buyer settle it themselves with another piece or money back;
+  staff have only what is left (D-176).
 
 **Live:** for testing since 2 December 2026, on one server at a temporary
 address (D-111, D-112), with test data and no real customers. The server runs the
-version the founder last put there; **none of D-126 to D-175 was deployed by the
+version the founder last put there; **none of D-126 to D-176 was deployed by the
 sessions that built them.** Which version runs there now is UNKNOWN from here.
 
 **Not there:** a domain of its own; a payment partner (buyers pay shops directly,
@@ -175,6 +177,14 @@ hardening session (D-099, pull request #7) as `fae2514`; the staff conflict
 and phone digits session (D-098, pull request #6) as `c70b338`; the checks
 and secret-scan session (D-097, pull request #5) as `d01fef7`, and the
 backup trust hardening session (D-096, pull request #4) as `773bbb6`.
+
+## The goods came, and they are wrong (28 December 2026, D-176)
+
+Part 2 of the founder's request for the night of 27 December 2026. Branch `claude/friendly-cannon-15b0wk-part2`, from `main` at `de44be2`. A buyer,
+also a guest, marks what is wrong and says what they would like; the shop offers another piece, a part of the money or all of it; the buyer
+says yes or no; the shop does it; the buyer says whether it is there. Staff have only what the two do not settle, fakes, and what never came, and
+can choose every way. The fee is on what the shop keeps. Goods that came back are sold again only when the shop says that they are good. One
+migration (`0068`), eight PROVISIONAL values. **Nothing was deployed.** Details: `docs/DECISIONS.md`, D-176.
 
 ## A shop pays its bill (28 December 2026, D-175)
 

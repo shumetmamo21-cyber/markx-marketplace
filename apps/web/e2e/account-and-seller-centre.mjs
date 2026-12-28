@@ -1005,7 +1005,7 @@ try {
   await fits(shop, 'the orders with a problem');
   await accessible(shop, 'the orders of a shop, a problem above them (en)');
   await shop.goto(`${overview}/orders/${thirdPart}`);
-  const answered = main(shop).getByLabel('Your answer');
+  const answered = main(shop).getByLabel('Write to the buyer');
   await inSight(shop, main(shop).getByText('Demo: the box is torn.'), "the buyer's words");
   await fits(shop, 'an order with a problem');
   await accessible(shop, 'an order with a problem (en)');
@@ -1016,6 +1016,13 @@ try {
   await shop.waitForTimeout(1200);
   const { problem } = await done(shopCalls('GET', `${theirOrder}?lang=en`), 'the order with a problem');
   expect(same(problem.messages.map(({ author_type, body }) => [author_type, body]), [['seller', 'Demo: we bring you another one.']]), `the answers to the problem: ${JSON.stringify(problem.messages)}`);
+  // A word is no answer yet (D-176): it waits until the shop has said how it would end it.
+  expect((await summary()).orders.problems === problems + 1, 'a problem waits no more although the shop has only written');
+  const ways = main(shop).locator('[data-shop-answer]');
+  await ways.getByLabel('A part of the money back').check();
+  await ways.getByLabel('How much, in birr?').fill('100');
+  await ways.getByRole('button', { name: 'Send my answer' }).tap();
+  await main(shop).getByText('The buyer has your answer.').waitFor();
   expect((await summary()).orders.problems === problems, 'a problem the shop has answered still waits for it');
   await shop.goto(overview);
   await main(shop).locator('section[aria-labelledby=shop-now]').waitFor();
@@ -1026,6 +1033,12 @@ try {
   await page.getByRole('button', { name: 'Send message' }).tap();
   await readOut(page, 'Message sent.', 'after a message about a problem');
   await accessible(page, 'an order with a problem, for the buyer (en)');
+  // The buyer does not agree: MarkX's staff look, and the shop may say something to it.
+  await page.waitForLoadState('networkidle');
+  await main(page).getByRole('button', { name: 'No', exact: true }).tap();
+  await main(page).getByLabel("A word to MarkX's staff and the shop (optional)").fill('Demo: I want the whole money.');
+  await main(page).getByRole('button', { name: 'Send my no' }).tap();
+  await main(page).getByText("MarkX's staff decide now.").waitFor();
   await named();
   const heavy = [await weigh(browser, await context.storageState(), `/am/orders/${third.id}`), await weigh(browser, await shopContext.storageState(), `/am${base.slice(3)}/orders/${thirdPart}`)];
   expect(heavy.every(({ all, script }) => all <= 210 && script <= 170), `over the page-weight budget:\n  ${heavy.map(kb).join('\n  ')}`);

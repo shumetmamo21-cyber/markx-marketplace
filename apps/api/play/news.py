@@ -13,7 +13,7 @@ import re
 from collections import Counter, defaultdict
 from datetime import datetime, timedelta
 
-from play.book import News
+from play.book import NEWS_BY_EMAIL, ORDER_EMAILS, OTHER_ORDER_EMAILS, STEPS, News
 from play.clock import ADDIS, at, day_of
 from play.compare import Compare
 from play.hours import closed_when_ordered
@@ -25,8 +25,6 @@ AMHARIC = re.compile(r"[\u1200-\u137f]")
 # After an outage MarkX tries again at growing distances, at most an hour apart.
 PATIENCE = timedelta(minutes=75)
 SIX_TRIES = timedelta(minutes=30)
-# The shares of a day (`email.daily_order_news`, and what of it is left for new orders alone).
-ORDER_EMAILS, OTHER_ORDER_EMAILS = 120, 72
 # Once so many have gone out, none about a question does (D-172).
 QUESTION_EMAILS = 36
 QUESTION = re.compile(r"Q\d+(?=:)")
@@ -45,7 +43,8 @@ ALSO_BY_EMAIL = frozenset(
         "order.did_you_get_it", "order.cancelled_not_fulfilled", "order.digital_not_received",
         "order.digital_ended_unpaid", "order.problem_seller_replied", "order.talk",
         "dispute.decided", "order.refunded", "order.decided_delivered",
-        "order.decided_not_delivered", "order.ended_by_staff",
+        "order.decided_not_delivered", "order.ended_by_staff", *STEPS, "order.problem_settled",
+        "order.problem_settled_for_seller",
     }
 )  # fmt: skip
 COUNTED = ("order.", "dispute.", "kept.", "bill.", "seller.weekly", "seller.prices",
@@ -132,9 +131,7 @@ class Told:
             if not heard.kind.startswith(COUNTED):
                 continue
             code = _code(heard)
-            if heard.by == "email" and heard.kind.startswith(
-                ("order.", "dispute.", "kept.", "bill.", "seller.away", "seller.back", "question.")
-            ):
+            if heard.by == "email" and heard.kind.startswith(NEWS_BY_EMAIL):
                 self.order_emails.append((heard.at, heard.kind == "order.placed_for_seller"))
             fits = [n for n in waiting[person.name, heard.kind, code] if not n.got and n.at <= heard.at]  # fmt: skip
             if heard.kind == "order.placed":

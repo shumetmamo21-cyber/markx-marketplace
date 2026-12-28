@@ -115,8 +115,10 @@ class Compare:
                 self._same(
                     f"orders: {part.code} for {who} ({part.way})",
                     (page["status"], page["items_total_santim"], page["delivery_fee_santim"],
-                     page["total_santim"], page["paid_method"]),
-                    (part.status, part.items, part.delivery, part.total, part.paid_method),
+                     page["total_santim"], page["paid_method"], page["given_back_santim"],
+                     page["problem"] and self._how_it_stands(page["problem"])),
+                    (part.status, part.items, part.delivery, part.total, part.paid_method, part.back,
+                     part.problem and self._as_the_book_has_it(part)),
                 )  # fmt: skip
             due = datetime.fromisoformat(theirs["response_deadline"])
             wrong = abs((due - part.answer_until).total_seconds()) > 1
@@ -132,6 +134,24 @@ class Compare:
                 f"fees: {part.code} for the shop ({part.way})",
                 (theirs["fee_santim"], theirs["fee_status"]), self._fee_words(part),
             )  # fmt: skip
+
+    @staticmethod
+    def _how_it_stands(problem: dict[str, Any]) -> tuple[Any, ...]:
+        offer = problem["offer"] or {}
+        goods = {one["order_item_id"]: one["quantity"] for one in problem["goods"]}
+        way = offer.get("way")
+        return (
+            problem["stage"], goods, None if problem["decision"] == "no_action" else way,
+            offer.get("amount_santim") if way == "part_back" else 0,
+        )  # fmt: skip
+
+    @staticmethod
+    def _as_the_book_has_it(part: Part) -> tuple[Any, ...]:
+        problem = part.problem
+        assert problem is not None
+        stands = part.status == "completed" and part.back == 0 and problem.way != "another_piece"
+        way = None if stands else problem.way
+        return problem.stage, problem.wrong, way, problem.amount if way == "part_back" else 0
 
     def _fee_words(self, part: Part) -> tuple[int | None, str]:
         if part.fee is None:
@@ -207,7 +227,8 @@ class Compare:
         now = self.now
         mine = {
             "problems": sum(
-                part.status == "disputed" or part.report_waits
+                (part.status == "disputed" and part.problem is not None and part.problem.stage == "staff")
+                or part.report_waits
                 or (part.says == "yes" and part.decided is None
                     and part.status in ("delivery_failed", "returned", "cancelled", "out_for_delivery"))
                 for part in parts
@@ -227,6 +248,8 @@ class Compare:
             right = alert["key"] == "orders.stalled_on_the_road" and all(
                 self._long_on_the_road(code) for code in ORDER_CODE.findall(alert["summary"])
             )
+            # Looked at now and then: it may have been so until an hour ago.
+            right |= alert["key"] == "email.order_news" and self.acts.day_share_is_used(25 * HOUR)
             self._same(f"alerts: {alert['key']} ({alert['summary']})", right, True)
         goal = page["goal"]
         done = {
@@ -307,7 +330,7 @@ class Compare:
                 "paused": page["orders_paused_since"] is not None,
             },
             {
-                "sales": {"completed": len(sold), "value_santim": sum(part.items for part in sold)},
+                "sales": {"completed": len(sold), "value_santim": sum(part.items - part.back for part in sold)},
                 "month": sum(part.fee or 0 for part in fees),
                 "new": sum(part.status == "placed" for part in mine),
                 "to_prepare": sum(part.status == "confirmed" for part in mine),
@@ -348,9 +371,14 @@ class Compare:
             "delivery_failed": moves["delivery_failed"],
             "delivery_success_share": _share(moves["delivered"], tries),
             "completed": moves["completed"],
-            "completed_value_santim": sum(part.items for part in done),
+            "completed_value_santim": sum(part.items - part.back for part in done),
             "problems_reported": moves["disputed"],
             "refunded": moves["refunded"],
+            "problems_settled": sum(
+                part.problem is not None and part.problem.stage == "done"
+                and part.problem.settled_by == "both" and part.problem.since >= start
+                for part in mine
+            ),
             "new_reviews": len(lately),
             "new_reviews_average": _mean(lately),
             "rating_count": len(rated),
@@ -402,13 +430,13 @@ class Compare:
             "exports: seller-orders",
             [
                 (r["order_code"], r["store"], r["status"], r["items_total_etb"], r["delivery_fee_etb"],
-                 r["total_etb"], r["fee_etb"], r["paid_method"], r["fee_owed_etb"])
+                 r["total_etb"], r["fee_etb"], r["paid_method"], r["fee_owed_etb"], r["given_back_etb"])
                 for r in rows
             ],
             [
                 (p.code, p.shop.slug, p.status, _birr(p.items), _birr(p.delivery), _birr(p.total),
                  "" if p.fee is None else _birr(p.fee), p.paid_method or "",
-                 "" if p.fee is None else _birr(0 if p.fee_back_at else p.fee))
+                 "" if p.fee is None else _birr(0 if p.fee_back_at else p.fee), _birr(p.back))
                 for p in parts if inside(p.placed_at)
             ],
         )  # fmt: skip
@@ -421,7 +449,7 @@ class Compare:
                 for r in self._file("fees", first, last)
             ],
             [
-                (p.code, p.shop.slug, p.shop.legal_name, _birr(p.items), str(p.fee),
+                (p.code, p.shop.slug, p.shop.legal_name, _birr(p.items - p.back), str(p.fee),
                  "yes" if self._capped(p) else "no", str(0 if p.fee_back_at else p.fee))
                 for p in charged
             ],
@@ -479,7 +507,7 @@ class Compare:
         )
 
     def _capped(self, part: Part) -> bool:
-        return not part.fee_free and part.items * 3 // 100 > 150_000
+        return not part.fee_free and (part.items - part.back) * 3 // 100 > 150_000
 
     def _same_lines(self, what: str, markx: Iterable[Any], book: Iterable[Any]) -> None:
         self.checked[what.split(":")[0]] += 1

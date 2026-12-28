@@ -1,0 +1,54 @@
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+
+import { describe, expect, it } from "vitest";
+
+import am from "../../messages/am.json";
+import en from "../../messages/en.json";
+import type { Messages } from "./i18n";
+import { ANSWER_HOURS, endText, offerText, type Problem, shopProblemWords, SILENT_DAYS, until, wishText, wrongGoods } from "./settling";
+
+const both = [["en", en], ["am", am]] as [("en" | "am"), Messages][];
+const offer = (over: object = {}) => ({ number: 1, way: "part_back", amount_santim: 700_000, goods_back: false, reason: null, offered_at: "2026-12-03T09:00:00Z", ...over }) as NonNullable<Problem["offer"]>;
+const problem = (over: object = {}) => ({ stage: "buyer", wish: "part_back", goods: [{ order_item_id: "a", quantity: 1 }], offer: offer(), answer_due_at: "2026-12-04T09:00:00Z", decision_due_at: "2026-12-06T09:00:00Z", do_by: "2026-12-08T09:00:00Z", said_done_at: "2026-12-05T09:00:00Z", decision: null, ...over }) as unknown as Problem;
+
+describe("how a problem is settled, in words (D-176)", () => {
+  it("counts the same hours and days as the API", () => {
+    const api = readFileSync(fileURLToPath(new URL("../../../api/markx/orders/settling.py", import.meta.url)), "utf8");
+    expect(api).toContain(`ANSWER_WITHIN = timedelta(hours=${ANSWER_HOURS})`);
+    expect(api).toContain(`SILENT_AFTER = timedelta(days=${SILENT_DAYS})`);
+  });
+
+  it("says what the buyer gets, and of digital goods in words that fit", () => {
+    expect(offerText(offer(), false, "en", en)).toBe("ETB 7,000 back");
+    expect(offerText(offer({ way: "all_back" }), false, "en", en)).toContain("with the delivery");
+    expect(offerText(offer({ way: "all_back" }), true, "en", en)).not.toContain("delivery");
+    expect(offerText(offer({ way: "another_piece", amount_santim: null }), true, "en", en)).toBe("another file or key");
+    expect(wishText("another_piece", true, en)).toBe("Another file or key");
+    for (const [lang, t] of both) for (const way of ["another_piece", "part_back", "all_back"]) expect(offerText(offer({ way }), false, lang, t)).not.toMatch(/[{}]|undefined/);
+  });
+
+  it("says until when somebody has to act, three days after a question to the buyer", () => {
+    expect(until(problem({ stage: "shop" }), "en")).toContain("4 Dec 2026");
+    expect(until(problem({ stage: "buyer" }), "en")).toContain("6 Dec 2026");
+    expect(until(problem({ stage: "doing" }), "en")).toContain("8 Dec 2026");
+    expect(until(problem({ stage: "check" }), "en")).toContain("8 Dec 2026");
+    expect(until(problem({ stage: "staff" }), "en")).toContain("6 Dec 2026");
+  });
+
+  it("says how it ended, also of a problem that was decided before there were offers", () => {
+    const done = (over: object) => endText(problem({ stage: "done", ...over }), false, "en", en, en.decision);
+    expect(done({ decision: "part_back" })).toBe("How it ended: ETB 7,000 back");
+    expect(done({ decision: "no_action" })).toContain(en.decision.no_action);
+    expect(done({ decision: "seller_refunded", offer: null })).toContain(en.decision.seller_refunded);
+  });
+
+  it("names the goods that are wrong, and sends a shop's forms their own words only", () => {
+    expect(wrongGoods(problem(), [{ id: "a", title: "Phone", variant_label: "Black", quantity: 2 }])).toBe("1 × Phone (Black)");
+    for (const [, t] of both) {
+      const words = shopProblemWords(t);
+      expect(Object.values(words).every((one) => one.trim())).toBe(true);
+      expect(JSON.stringify(words).length).toBeLessThan(JSON.stringify(t.settle).length * 0.6);
+    }
+  });
+});

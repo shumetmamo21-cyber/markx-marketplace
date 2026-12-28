@@ -16486,3 +16486,73 @@ own now, and the shop's page of an order carries only the refusals an order can 
 (`play/bills.py`): shops that pay and say it, forget to say it, pay late, a part, too much, twice, say it once they are paused, and say it
 without paying. It goes on for a month more, until the next bills are paid too. Pictures: `docs/design/screenshots/shop-pays-its-bill.md`.
 
+## D-176 The goods came, and they are wrong (the founder's request for the night of 27 December 2026, part 2)
+
+**Decided by the founder on 27 December 2026:** a problem can also end with another piece or with a part of the money back, and shop and
+buyer can agree on it without MarkX's staff. Until then only a buyer with an account could report one, both waited for staff, and staff could
+choose only between nothing and all the money. Branch `claude/friendly-cannon-15b0wk-part2`, from `main` at `de44be2`. **Changes** D-049,
+D-050 and D-066, and P-124-7. **Builds on** D-092, D-099, D-115, D-116, D-128, D-134, D-153, D-165 to D-167 and D-170. One migration
+(`0068`, which only adds and makes rules wider; of what exists, only the new columns are filled). **Nothing deployed; no account, no paid
+resource, no money.** Eight PROVISIONAL values, P-176-1 to P-176-8.
+
+### 1. What happens now
+
+1. **Whoever has the goods reports,** also a guest, on the page behind the order's link, in the same time and words. They mark which goods are
+   wrong and how many, what is wrong, and what they would like. For digital goods the words fit. What comes of it stands on that page, and
+   goes to where the guest keeps the order (D-167).
+2. **The shop answers** within 48 hours: another piece; a part of the money; all of it, with the goods coming back or not; or "I do not agree",
+   with its reason. It is reminded once, and can change its answer until the buyer has said something. The message in the bot leads there.
+3. **The buyer says yes or no** to the offer that they have read: one that the shop has changed since is not agreed to unread. With a yes staff
+   have nothing to do.
+4. **It must also happen.** The shop has five days, and says "I have paid it back" or "The other piece is there". The buyer says "Yes" or "No, not
+   yet"; a buyer who says nothing is asked once more, and after three days it counts as done. A buyer who has it says so at any time.
+5. **Staff have only what is left:** a no, "I do not agree", silence of the shop or of the buyer to an offer, what was not done in time, and
+   "not yet"; and always goods that may be a fake or never came. They can choose every way, and say whether it has happened or the shop has to do it now.
+   A second list shows what shop and buyer are settling, with nothing to do.
+6. **The sums.** All the money back: no fee. A part: 3% on what the shop keeps of the price of the goods. Another piece: the fee of every sale, once.
+7. **The pieces.** Another piece is held from the moment it is offered, and is not offered when none is left. Goods that came back are sold again
+   only when the shop says that they are good; until then they are not in its count, also when staff write down that they went back (this changes D-049).
+8. **Nothing completes by the clock** while a problem is open. The page of the order, the review, "Performance", "Orders desk", "Today", the first
+   goal, "Exports" and the bill of the month read the same end.
+9. **MarkX holds none of this money.** The page says that the shop pays the buyer directly, and what MarkX can do when it does not.
+
+### 2. How it is kept right
+
+`orders/settling.py` holds all of it. A problem is in one stage at a time (`shop`, `buyer`, `doing`, `check`, `staff`, `done`), which says who has to
+act, and the database refuses a stage without what belongs to it. Every act holds the lock of the shop's part of the order, as before
+(D-050), and then the stock. What was given back is written on the part (`given_back_santim`), and every sum of sales takes it off. The piece in the
+place of the first one is a second reservation of the same line, so the count of what is held and the daily look over it stay as they were. A
+key that gives way to another one is kept.
+
+### 3. PROVISIONAL values, eight
+
+| Id | Value | Why |
+| --- | --- | --- |
+| P-176-1 | The shop has 48 hours, by the clock, and is reminded once after 24 | Named by the founder; the half was free |
+| P-176-2 | A buyer who says nothing is asked again after 2 days; after 3 it counts as done, or, of an offer, staff decide | The three days are named by the founder; an offer is agreed to by nobody's silence |
+| P-176-3 | The shop has 5 days for what was settled, also for what staff decided | Named by the founder |
+| P-176-4 | All the money means the delivery too | A buyer who has nothing pays nothing |
+| P-176-5 | A part that was given back comes off the goods that were wrong first, and then off the others | It matters only where two goods pay different rates |
+| P-176-6 | Goods come back only with all the money, and then all goods of that shop's part | The simple case; for another piece the shop counts its stock itself |
+| P-176-7 | The shop says once which goods are good again | A second look is a correction of the stock |
+| P-176-8 | A guest's photos and acts are counted per order: 20 photos and 30 acts in an hour | As many photos as with an account; the acts of a guest's link were counted so before (D-134) |
+
+### 4. The existing tests that were changed
+
+| Where | What changed |
+| --- | --- |
+| `test_disputes.py` | A report waits for the shop first, and staff have 48 hours after it. Goods that went back are off the count until the shop says that they are good, and then they are there |
+| `test_d146_markx_tells_its_staff.py` | Staff hear of a problem, and "Today" counts it, once the two do not settle it; both are checked before and after |
+| `test_d108…`, `test_d110…` | A guest can report a problem, and the notice before the order says how |
+| `test_d142…`, `test_d166…`, `test_protection.py` | Three more numbers of the rules, fourteen more messages, one more table and one more column that nobody reads |
+| `account-and-seller-pages.test.ts`, `small-repairs.test.ts`, `guide.test.ts`, `page-errors.test.ts`, `checkout-errors.test.ts` | The four answers of the shop stand above its message; what the API says of a problem; the refusals of a problem belong to the pages of an order, and no more to checkout, which is held to that |
+| Journeys `staff-journey`, `account-and-seller-centre`, `small-repairs`, `guest-checkout` | The shop answers with a way, not with a message; the words for how it ended |
+
+None checks less than before.
+
+### 5. New tests
+
+`tests/api/test_d176_goods_that_are_wrong.py`, `tests/db/test_d176_two_at_once.py` (real threads), `lib/settling.test.ts` and the journey
+`e2e/goods-that-are-wrong.mjs`. They fail on the code before D-176. **The play of D-170** has ten ways more: with an account, as a guest and digital;
+shops that agree, refuse, say nothing and are late. Its book works out the pieces, the money and the fee by itself. Pictures:
+`docs/design/screenshots/goods-that-are-wrong.md`.

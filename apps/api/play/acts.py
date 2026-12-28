@@ -15,7 +15,7 @@ from typing import Any
 from urllib.parse import parse_qsl, urlsplit
 from uuid import uuid4
 
-from play.book import Book, Good, Line, Order, Part, Shop
+from play.book import NEWS_BY_EMAIL, OTHER_ORDER_EMAILS, Book, Good, Line, Order, Part, Shop
 from play.clock import day_of
 from play.guard import PLACES
 from play.market import COURIER_FEE, RIDER_FEE, Market, place_of
@@ -226,17 +226,25 @@ class Acts:
         )  # fmt: skip
 
     def _address_is_taken(self, order: Order, address: str, language: str) -> bool:
-        """Not while the mail server is away and MarkX knows it: the page says so, and the guest has
-        the link."""
+        """Not while the mail server is away and MarkX knows it, and not once the day's share is
+        used: the page says so, and the guest has the link."""
         try:
             self.on_the_link(order, "/keep/email", {"email": address, "language": language})
         except Refused as no:
             lately = self.world.clock.now() - timedelta(hours=3)
             letters = [there for when, _, there in self.world.passed if when > lately]
-            if no.code == "email_unavailable_now" and (self.world.mail.away or not all(letters)):
+            if no.code == "email_unavailable_now" and (
+                self.world.mail.away or not all(letters) or self.day_share_is_used()
+            ):
                 return False
             raise
         return True
+
+    def day_share_is_used(self, of: timedelta = timedelta(days=1)) -> bool:
+        """Whether so many emails with news of orders went out that others than new orders wait."""
+        since = self.world.clock.now() - of
+        went = [one for one in self.world.mail.heard if one.at > since]
+        return sum(one.kind.startswith(NEWS_BY_EMAIL) for one in went) >= OTHER_ORDER_EMAILS
 
     def keeps_by_email(self, order: Order) -> None:
         guest = order.guest
@@ -589,20 +597,84 @@ class Acts:
         if first:
             self.book.tell_shop(part, "order.received_after_all_for_seller")
 
-    def reports_problem(self, part: Part, kind: str = "damaged") -> None:
-        self._buyer(part, "problem", {"problem_type": kind, "description": "It is not as it should be."})  # fmt: skip
-        self.book.moved(part, "disputed", "buyer")
-        part.problem = True
-        self.book.tell_buyer(part, "order.problem_reported", "disputed")
-        self.book.tell_shop(part, "order.problem_reported_for_seller", "disputed")
+    def _of_problem(self, part: Part, step: str, body: Any) -> None:
+        """What a buyer does with a problem, on their page or by the order's link."""
+        if part.order.buyer is not None:
+            self._buyer(part, f"problem{step}", body)
+        else:
+            self.on_the_link(part.order, f"/seller-orders/{part.id}/problem{step}", body)
+
+    def reports_problem(self, part: Part, kind: str = "damaged", *, wish: str = "unknown", pieces: int | None = None) -> None:  # fmt: skip
+        """`pieces`: so many of the first thing are wrong; left out: everything."""
+        wrong = {line.item_id: line.pieces for line in part.lines}
+        if pieces is not None:
+            wrong = {part.lines[0].item_id: min(pieces, part.lines[0].pieces)}
+        self._of_problem(
+            part, "",
+            {"problem_type": kind, "description": "It is not as it should be.", "wish": wish,
+             **({"goods": wrong} if pieces is not None else {})},
+        )  # fmt: skip
+        self.book.reported(part, wrong, staff_decide=kind in ("suspected_fake", "not_received"))
         self.looks(part)
+
+    def shop_offers(self, part: Part, way: str, *, amount: int = 0, goods_back: bool = False) -> None:  # fmt: skip
+        """Another piece, a part of the money, all of it, or "I do not agree"."""
+        self._shop(
+            part, "problem/answer",
+            {"way": way, "amount_santim": amount or None, "goods_back": goods_back,
+             "reason": "It was whole when we gave it." if way == "none" else None},
+        )  # fmt: skip
+        self.book.offered(part, way, amount, goods_back)
+        self.looks(part)
+
+    def another_piece_is_there(self, part: Part) -> bool:
+        assert part.problem is not None
+        return all(
+            line.good.free >= part.problem.wrong[line.item_id]
+            for line in part.lines
+            if line.good.counted and line.item_id in part.problem.wrong
+        )
+
+    def answers_offer(self, part: Part, yes: bool) -> None:
+        assert part.problem is not None
+        self._of_problem(part, "/answer", {"yes": yes, "offer_number": part.problem.number})
+        (self.book.says_yes if yes else self.book.says_no)(part)
+        self.looks(part)
+
+    def shop_did_it(self, part: Part) -> None:
+        """ "I have paid it back", or "the other piece is there"."""
+        assert part.problem is not None
+        keys = {}
+        if part.problem.way == "another_piece":
+            keys = {x.item_id: self._a_key(part) for x in part.lines if x.good.kind == "key"}
+        self._shop(part, "problem/done", {"digital_keys": keys})
+        self.book.says_done(part)
+        self.looks(part)
+        if keys:
+            bought = self.page(part)["items"]
+            got = {one["id"]: one["digital_key"] for one in bought if one["id"] in keys}
+            assert got == keys, "the buyer does not have the new key"
+
+    def says_it_is_there(self, part: Part, yes: bool) -> None:
+        self._of_problem(part, "/done", {"yes": yes})
+        if yes:
+            self.book.problem_ends(part, "buyer")
+        else:
+            self.book.not_there(part)
+        self.looks(part)
+
+    def goods_are_good(self, part: Part) -> None:
+        """The goods came back, and the shop puts them on its shelf again."""
+        ids = [line.item_id for line in part.lines]
+        self._shop(part, "problem/goods-good", {"order_item_ids": ids})
+        self.book.goods_are_good(part)
 
     def shop_answers_problem(self, part: Part) -> None:
         self._shop(part, "problem/reply", {"body": "We are sorry. We look at it."})
         self.book.tell_buyer(part, "order.problem_seller_replied", "disputed")
 
     def buyer_adds_to_problem(self, part: Part) -> None:
-        self._buyer(part, "problem/messages", {"body": "Here is one thing more."})
+        self._of_problem(part, "/messages", {"body": "Here is one thing more."})
         self.book.tell_shop(part, "order.problem_buyer_added", "disputed")
 
     def says_paid(self, part: Part, reference: str | None = None) -> None:
@@ -710,24 +782,37 @@ class Acts:
         self.book.tell_shop(part, f"order.decided_{which}_for_seller")
         self.looks(part)
 
-    def decides_problem(self, part: Part, *, money_back: bool, goods_back: bool = False) -> None:
+    def decides_problem(
+        self, part: Part, *, money_back: bool, goods_back: bool = False, a_part: int = 0,
+        another: bool = False, happened: bool = True,
+    ) -> None:  # fmt: skip
+        way = "another_piece" if another else "part_back" if a_part else "all_back"
+        named = {"all_back": "seller_refunded"}.get(way, way)
         self._staff(
             part, "resolve-problem",
             {
-                "decision": "seller_refunded" if money_back else "no_action",
+                "decision": named if money_back or a_part or another else "no_action",
                 "goods_returned": goods_back, "reason": "We looked at what both of you wrote.",
+                "amount_santim": a_part or None, "happened": happened,
             },
         )  # fmt: skip
-        part.problem = False
-        if money_back:
-            self.book.moved(part, "refunded", "staff")
-            (self.book._back_on_the_shelf if goods_back else self.book._gone)(part)
-            self.book.tell_buyer(part, "order.refunded")
-            self.book.tell_shop(part, "order.refunded_for_seller")
-        else:
+        if not (money_back or a_part or another):
+            self.book._hold(part, None)
+            self.book._step(part, "done")
             self.book.completed(part, "staff")
-            self.book.tell_buyer(part, "dispute.decided")
-            self.book.tell_shop(part, "dispute.decided_for_seller")
+            told = "dispute.decided"
+        elif happened:
+            assert part.problem is not None
+            self.book._hold(part, way)
+            part.problem.amount, part.problem.goods_back = a_part, goods_back
+            self.book.problem_ends(part, "staff", news=False)
+            told = "order.refunded" if way == "all_back" else "dispute.decided"
+        else:
+            self.book.staff_decided(part, way, a_part, goods_back)
+            self.looks(part)
+            return
+        self.book.tell_buyer(part, told)
+        self.book.tell_shop(part, f"{told}_for_seller")
         self.looks(part)
 
     def new_code(self, part: Part) -> None:

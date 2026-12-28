@@ -79,7 +79,8 @@ try {
   const asShop = caller(owner);
   const shopId = (await done(asShop('GET', '/api/v1/me'), 'the shop')).sellers.find((one) => one.store_slug === store).seller_id;
   const area = (await done(caller(guest)('GET', '/api/v1/delivery/zones'), 'the areas')).find((zone) => zone.areas.length).areas[0];
-  // Enough of it for every order here, and for another piece.
+  // Enough of it for every order here, and for another piece; put back at the end.
+  const before = (await done(asShop('GET', `/api/v1/seller/${shopId}/offers`), 'the stock')).find((one) => one.id === offers[0].id).on_hand;
   await done(asShop('PUT', `/api/v1/seller/${shopId}/offers/${offers[0].id}/stock`, { on_hand: 40 }), 'the stock');
   const deliveries = [{ store_slug: store, method: 'seller_rider' }];
 
@@ -262,6 +263,7 @@ try {
   expect(await stock() === left + 2, `the stock is ${await stock()}, and was ${left} before two came back`);
   expect((await third.mine()).status === 'refunded', 'the order is not refunded');
   console.log('3 all the money and the goods go back; they are on sale again when the shop says that they are good; English and Amharic');
+  await done(asShop('PUT', `/api/v1/seller/${shopId}/offers/${offers[0].id}/stock`, { on_hand: before }), 'the stock as it was');
   nothingElseWentWrong([]);
   console.log('goods that are wrong: all steps passed');
 } finally {

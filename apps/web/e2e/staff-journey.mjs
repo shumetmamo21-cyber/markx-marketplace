@@ -92,6 +92,10 @@ async function signIn(page, phone) {
   await buyer.getByText('Problem reported').first().waitFor();
   console.log('1 buyer reported a problem; status:', await buyer.locator('section span.rounded-full').first().innerText());
 
+  // The shop does not agree, so staff decide (D-176).
+  const disagrees = await asShop('POST', `/api/v1/seller/${sellerId}/orders/${part.id}/problem/answer`, { way: 'none', reason: 'Demo: it was whole when we gave it.' });
+  if (disagrees.status !== 200) throw new Error(`the shop's answer: ${disagrees.status} ${JSON.stringify(disagrees.body)}`);
+
   // 2. Staff sign in with password and authenticator code.
   const staff = await (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
   watch(staff, 'staff');
@@ -131,6 +135,7 @@ async function signIn(page, phone) {
   await staff.getByText('The screen has a crack').waitFor();
   await staff.check('input[value=seller_refunded]');
   await staff.check('input[name=goods_returned]');
+  await staff.check('input[name=happened][value=yes]');
   await staff.fill('textarea[name=reason]', 'Photo shows a cracked screen; the shop took it back and returned the cash.');
   await staff.getByRole('button', { name: 'Record the decision' }).click();
   await staff.locator('section span.rounded-full', { hasText: /^Refunded$/ }).waitFor();
@@ -140,7 +145,7 @@ async function signIn(page, phone) {
   // 4. The buyer sees the decision.
   await buyer.reload();
   console.log('4 buyer sees:', await buyer.locator('section span.rounded-full').first().innerText(), '/',
-    await buyer.getByText(/^Decision:/).innerText());
+    await buyer.getByText(/^How it ended: all the money back/).innerText());
 
   // 5. Search tools and the seller queue.
   await staff.goto(`${BASE}/en/admin/search`);
