@@ -2657,7 +2657,8 @@
     "order_problem_settled": "The problem with order {code} is settled. The order says how it ended.",
     "order_problem_decided": "MarkX decided the problem with order {code}. The order says what the shop has to do now, and until when.",
     "order_sent_by_transport": "Order {code} is on its way by bus or another transport. It should arrive on {day}. With whom, the number to call and what to do then stand on its page.",
-    "order_sent_to_another_town": "Order {code} is on its way to your town. It should arrive on {day}. Who brings it and the number to call stand on its page."
+    "order_sent_to_another_town": "Order {code} is on its way to your town. It should arrive on {day}. Who brings it and the number to call stand on its page.",
+    "partOfShop": "This is about what comes from {shop}. Other shops bring the rest of this order."
   },
   "catalogue": {
     "nameAm": "Name in Amharic",

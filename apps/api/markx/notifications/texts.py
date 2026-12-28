@@ -775,6 +775,13 @@ SHOP_PARAM = "shop_name"
 SHOP_TEMPLATES_PREFIX = ("seller.prices_", "seller.away_", "seller.back_")
 SHOP_LINE: dict[str, str] = {"en": "Shop: {shop}", "am": "ሱቅ፦ {shop}"}
 MAX_SHOP_TEXT = 200
+# D-181: a message to a buyer about one part of an order from several shops says whose part it is,
+# read when the message is sent (`orders/whose_part.py`) and never in an SMS.
+PART_PARAM = "part_of_shop"
+PART_LINE: dict[str, str] = {
+    "en": "This is about what comes from {shop}. Other shops bring the rest of this order.",
+    "am": "ይህ ከ{shop} ስለሚመጣው ዕቃ ነው። የዚህ ትዕዛዝ ቀሪ ዕቃ ከሌሎች ሱቆች ይመጣል።",
+}
 
 # D-115 (the founder's request of 3 December 2026, part 3): a released
 # licence key reaches its buyer "on their order page and in Telegram". The
@@ -952,6 +959,11 @@ def render_telegram(template: str, params: Mapping[str, Any], language: str) -> 
         words += "\n" + closed_now(params, lang)
     if template in SENT_FAR and params.get("arrives_on") is not None:
         words += "\n" + arrives(params, lang)
+    part = params.get(PART_PARAM)
+    if part is not None:
+        if not isinstance(part, str) or not part.strip() or _NOT_ONE_PLAIN_LINE.search(part):
+            raise UnsafeText(f"text for {template!r} needs one short line for the shop's name")
+        words += "\n" + PART_LINE[lang].replace("{shop}", part[:MAX_SHOP_TEXT])
     names = params.get(PRODUCTS_PARAM)
     if names is not None:
         if not template.startswith("order.") or not params.get("seller_order_id"):

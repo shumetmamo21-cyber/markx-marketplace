@@ -2440,6 +2440,7 @@
   "nav.waits": ["/*"],
   "nav.you": ["/*"],
   "notifications.*": ["/account","/seller/[sellerId]","/seller/[sellerId]/*"],
+  "notifications.partOfShop": ["/account","/seller/[sellerId]"],
   "notifications.seller_application_rejected": ["/seller/[sellerId]/*"],
   "notifications.seller_suspended": ["/seller/[sellerId]"],
   "notifications.unknown": ["/account","/seller/[sellerId]"],
