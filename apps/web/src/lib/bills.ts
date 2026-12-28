@@ -101,7 +101,7 @@ type FeeLineView =
  * the goods back after it was completed, which is why MarkX took its fee back. */
 export function shopKeeps(order: FeeView & { total_santim: number; given_back_santim?: number }): number | null {
   const fee = feeLine(order);
-  if (isLost(order.status) || fee.kind === "reversed" || fee.kind === "open") return null;
+  if (isLost(order.status) || fee.kind === "reversed" || order.status === "disputed") return null;
   // A part that was given back when a problem ended (D-176) is the buyer's again.
   return order.total_santim - (order.given_back_santim ?? 0) - (fee.kind === "estimate" || fee.kind === "charged" ? fee.amount : 0);
 }
@@ -119,10 +119,10 @@ export function feeLine(order: FeeView): FeeLineView {
     if (order.fee_free_until && !order.fee_santim) return { kind: "foundingFree", amount: 0, freeUntil: order.fee_free_until };
     return { kind: "charged", amount: order.fee_santim ?? 0 };
   }
-  // How much the shop keeps is open with it (D-176).
-  if (order.status === "disputed") return { kind: "open", amount: 0 };
   if (order.fee_free_until) return { kind: "founding", amount: 0, freeUntil: order.fee_free_until, after: order.fee_after_free_santim ?? 0 };
   if (!order.fee_rate_bps || order.estimated_fee_santim <= 0) return { kind: "free", amount: 0 };
+  // How much the shop keeps is open while a problem is (D-176).
+  if (order.status === "disputed") return { kind: "open", amount: 0 };
   return { kind: "estimate", amount: order.estimated_fee_santim };
 }
 

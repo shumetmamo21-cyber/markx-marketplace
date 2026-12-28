@@ -16585,7 +16585,7 @@ the play noticed a fee that was made wrong on purpose. **Eight things were repai
 
 1. **Staff decide a part of the money to the cent.** The form took whole birr alone, and read "100,50" as 10,050. A cap of the fee refuses such a comma too.
 2. A bill with nothing to pay is told of as one: the message says whether there is something to pay.
-3. Goods that came back stand on the shop's first page until it has said which are good, and the message of the refund says so.
+3. Goods that came back stand on the shop's first page until it has said which are good, and the message of the refund leads to the order.
 4. In Amharic "the buyer says it is not there yet" spoke of an agreement also when staff had decided.
 5. While a problem is open the shop's page promises no sum: the fee is worked out when it has ended.
 6. The key that did not work is not taken as the new one.

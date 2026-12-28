@@ -78,9 +78,8 @@ ORDER_TEXTS: dict[str, dict[str, str]] = {
     },
     "order.refunded_for_seller": {
         "en": "MarkX decided the problem on order {code}: you refunded the buyer. "
-        "If the goods come back to you, say on the order which of them are good.",
-        "am": "ማርክኤክስ በትዕዛዝ {code} ችግር ላይ ወሰነ፦ ለገዢው ገንዘብ መልሰዋል። ዕቃው ወደ እርስዎ ከተመለሰ የትኛው "
-        "ደህና እንደሆነ በትዕዛዙ ገጽ ይንገሩ።",
+        "Open the order to see whether something is left for you to do.",
+        "am": "ማርክኤክስ በትዕዛዝ {code} ችግር ላይ ወሰነ፦ ለገዢው ገንዘብ መልሰዋል። የሚቀርዎት ሥራ እንዳለ ለማየት ትዕዛዙን ይክፈቱ።",
     },
     "dispute.decided_for_seller": {
         "en": "MarkX decided the problem on order {code}. See your Seller centre.",

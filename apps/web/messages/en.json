@@ -2482,7 +2482,7 @@
     "order_problem_buyer_added": "The buyer added to the problem on order {code}.",
     "order_problem_seller_replied": "The shop answered your problem on order {code}.",
     "order_refunded": "MarkX decided the problem on order {code}: the shop refunded you.",
-    "order_refunded_for_seller": "MarkX decided the problem on order {code}: you refunded the buyer. If the goods come back to you, say on the order which of them are good.",
+    "order_refunded_for_seller": "MarkX decided the problem on order {code}: you refunded the buyer. Open the order to see whether something is left for you to do.",
     "order_approaching_response_deadline": "Order {code} is still waiting for your answer and expires soon.",
     "dispute_decided": "MarkX decided the problem on order {code}. See the decision on the order.",
     "dispute_decided_for_seller": "MarkX decided the problem on order {code}. See the decision on the order.",

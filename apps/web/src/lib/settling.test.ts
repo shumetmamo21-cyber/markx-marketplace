@@ -65,6 +65,11 @@ describe("how a problem is settled, in words (D-176)", () => {
     const open = { status: "disputed", estimated_fee_santim: 533_33, fee_rate_bps: 300, total_santim: 17_927_77 };
     expect(feeLine(open).kind).toBe("open");
     expect(shopKeeps(open)).toBeNull();
+    // Where no fee comes at all, it says so with a problem too.
+    const founding = { ...open, estimated_fee_santim: 0, fee_free_until: "2027-03-09T21:00:00Z", fee_after_free_santim: 533_33 };
+    expect(feeLine(founding).kind).toBe("founding");
+    expect(feeLine({ ...open, estimated_fee_santim: 0, fee_rate_bps: 0 }).kind).toBe("free");
+    expect(shopKeeps(founding)).toBeNull();
     expect(shopKeeps({ ...open, status: "delivered" })).toBe(17_927_77 - 533_33);
   });
 });

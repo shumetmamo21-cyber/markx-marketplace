@@ -2482,7 +2482,7 @@
     "order_problem_buyer_added": "ገዢው በትዕዛዝ {code} ችግር ላይ ጨምሯል።",
     "order_problem_seller_replied": "ሱቁ በትዕዛዝ {code} ላይ ላቀረቡት ችግር መልስ ሰጥቷል።",
     "order_refunded": "ማርክኤክስ በትዕዛዝ {code} ችግር ላይ ወስኗል፦ ሱቁ ገንዘብዎን መልሷል።",
-    "order_refunded_for_seller": "ማርክኤክስ በትዕዛዝ {code} ችግር ላይ ወስኗል፦ ለገዢው ገንዘብ መልሰዋል። ዕቃው ወደ እርስዎ ከተመለሰ የትኛው ደህና እንደሆነ በትዕዛዙ ገጽ ይንገሩ።",
+    "order_refunded_for_seller": "ማርክኤክስ በትዕዛዝ {code} ችግር ላይ ወስኗል፦ ለገዢው ገንዘብ መልሰዋል። የሚቀርዎት ሥራ እንዳለ ለማየት ትዕዛዙን ይክፈቱ።",
     "order_approaching_response_deadline": "ትዕዛዝ {code} መልስዎን እየጠበቀ ነው፤ በቅርቡ ጊዜው ያልፋል።",
     "dispute_decided": "ማርክኤክስ በትዕዛዝ {code} ችግር ላይ ወስኗል። ውሳኔውን በትዕዛዙ ገጽ ይመልከቱ።",
     "dispute_decided_for_seller": "ማርክኤክስ በትዕዛዝ {code} ችግር ላይ ወስኗል። ውሳኔውን በትዕዛዙ ገጽ ይመልከቱ።",
