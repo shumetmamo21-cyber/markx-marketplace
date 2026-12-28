@@ -26,6 +26,7 @@ from markx.accounts import telegram_sign_in
 from markx.accounts.models import User
 from markx.accounts.permissions import StaffRole
 from markx.audit.models import AuditLog
+from markx.billing import payments
 from markx.billing import service as billing
 from markx.core import settings_store
 from markx.core.db import get_engine
@@ -586,6 +587,7 @@ def test_the_numbers_of_the_first_drafts_are_the_numbers_of_the_code(db: DbSessi
             f"in its first {_d('billing.founding_free_months')} months",
             f"You have {_d('billing.due_days')} days to pay",
             f"{_d('billing.pause_after_days')} days later new orders",
+            f"you have at least {payments.REST_WITHIN.days} days for the rest",
             f"within {_d('orders.problem_window_hours')} hours",
             f"or {_d('orders.problem_window_hours')} hours after the delivery",
         ],

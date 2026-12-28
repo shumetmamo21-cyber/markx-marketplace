@@ -14,6 +14,7 @@ from fastapi import APIRouter
 
 from markx.accounts import passwords, telegram_removal
 from markx.billing import founding
+from markx.billing import payments as bill_payments
 from markx.billing import service as billing
 from markx.core import settings_store
 from markx.core.http import Db
@@ -92,6 +93,7 @@ def read_help(db: Db) -> HelpOut:
         fee_cap_santim=fee.cap_santim if fee else None,
         free_months=free[0] if free else None,
         free_months_last_day=free[1] if free else None,
+        bill_rest_days=bill_payments.REST_WITHIN.days,
         digital_answer_days=ANSWER_AFTER_END.days,
         digital_look_again_days=LOOK_AGAIN_AFTER.days,
         made_to_order_days_at_most=MADE_TO_ORDER_MAX_DAYS,

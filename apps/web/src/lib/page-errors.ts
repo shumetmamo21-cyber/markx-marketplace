@@ -7,7 +7,7 @@ import type { ErrorTexts, Messages } from "./i18n";
 
 type Code = keyof Messages["apiErrors"];
 
-/** A buyer's order: what checkout can get, and what an upload of photos can. */
+/** An order, the buyer's page and the shop's (D-175): what checkout can get, and what an upload of photos can. */
 export const ORDER_ERRORS = [
   ...CHECKOUT_ERRORS,
   "gate_photo_not_available",

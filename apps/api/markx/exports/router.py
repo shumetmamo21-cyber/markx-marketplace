@@ -27,7 +27,7 @@ Exporter = Annotated[Principal, Depends(require_staff(StaffCapability.EXPORT_DAT
     responses={200: {"content": {"text/csv": {}}, "description": "The CSV file."}},
 )
 def export(
-    kind: Literal["fees", "ledger", "seller-orders", "seller-balances"],
+    kind: Literal["fees", "ledger", "seller-orders", "bill-payments", "seller-balances"],
     first_day: date,
     last_day: date,
     staff: Exporter,

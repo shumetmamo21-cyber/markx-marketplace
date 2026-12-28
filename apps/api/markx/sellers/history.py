@@ -76,13 +76,15 @@ def earlier_shops(db: Session, seller: Seller, now: datetime) -> list[dict[str, 
             "had_free_months": founding.founding_rule(db, shop.id) is not None,
             "bills": [
                 {
-                    "id": bill.id,
-                    "month": bill.month,
-                    "status": bill.status,
-                    "total_santim": bill.total_santim,
-                    "due_at": bill.due_at,
+                    "id": bill["id"],
+                    "month": bill["month"],
+                    "status": bill["status"],
+                    "total_santim": bill["total_santim"],
+                    "left_santim": bill["left_santim"],
+                    "said_paid": bill["claim"] is not None,
+                    "due_at": bill["due_at"],
                 }
-                for bill in billing.open_bills(db, shop.id)
+                for bill in billing.bills_out(db, billing.open_bills(db, shop.id))
             ],
             "not_billed_santim": max(0, billing.not_billed_yet(db, shop.id, now)),
             "credit_santim": billing.credit_of(db, shop.id, now),

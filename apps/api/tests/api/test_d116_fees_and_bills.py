@@ -39,6 +39,7 @@ from markx.sellers.models import Seller
 from tests.bazaar import Bazaar
 from tests.conftest import ApiClient, error_code
 from tests.factories import add_to_cart, make_listing, new_idempotency_key, staff_client
+from tests.money import say_where_shops_pay
 
 MIGRATION_0028 = (
     Path(__file__).resolve().parents[2]
@@ -66,7 +67,7 @@ def bazaar(db: Session) -> Bazaar:
 def rule(db: Session, bazaar: Bazaar) -> CommissionRule:
     """The founder's rule, added exactly as the migration adds it."""
     assert _migration().add_founders_rule(db.connection()) is True
-    db.commit()
+    say_where_shops_pay(db)
     found = db.scalar(select(CommissionRule))
     assert found is not None
     return found
@@ -403,30 +404,35 @@ def test_paying_a_bill(bazaar: Bazaar, db: Session, rule: CommissionRule) -> Non
 
     not_sent = finance.post(f"/admin/bills/{bill.id}/paid", json={"method": "telebirr"})
     assert (not_sent.status_code, error_code(not_sent)) == (409, "bill_not_sent")
+    # Not before the founder has written where shops pay MarkX (D-175): it says so, and stays a
+    # draft that nobody is told of.
+    admin = staff_client(db, "0911000772", StaffRole.SUPER_ADMIN)
+    details = "/admin/settings/billing.markx_payment_details"
+    assert admin.put(details, json={"value": ""}).status_code == 200
+    nowhere = finance.post(f"/admin/bills/{bill.id}/send")
+    assert (nowhere.status_code, error_code(nowhere)) == (409, "bill_nowhere_to_pay")
+    assert (_bill(db, bazaar.a_id).status, "bill.sent" in _templates(db)) == ("draft", False)
+    too_long = admin.put(details, json={"value": "9" * 301})
+    assert (too_long.status_code, error_code(too_long)) == (422, "setting_invalid")
+    filled = admin.put(details, json={"value": "telebirr 0911 000 000 (MarkX)"})
+    assert filled.status_code == 200, filled.text
     sent = finance.post(f"/admin/bills/{bill.id}/send")
     assert sent.status_code == 200, sent.text
     assert sent.json()["bill"]["status"] == "sent"
     assert "bill.sent" in _templates(db)
 
-    # The shop sees it; where to pay MarkX stays empty until the founder fills it in.
+    # The shop sees it, with where to pay MarkX.
     mine = bazaar.a.get(f"/seller/{bazaar.a_id}/bills").json()
-    assert ([b["total_santim"] for b in mine["bills"]], mine["payment_details"]) == ([55_500], None)
+    assert ([b["total_santim"] for b in mine["bills"]], mine["payment_details"]) == (
+        [55_500],
+        "telebirr 0911 000 000 (MarkX)",
+    )
     # The overdue rule is shown with the bills (PROVISIONAL P-116-4).
     assert (mine["due_days"], mine["pause_after_days"], mine["orders_paused_since"]) == (
         14,
         7,
         None,
     )
-    db.rollback()
-    # The founder fills in MarkX's details under Settings; a page of text is refused.
-    admin = staff_client(db, "0911000772", StaffRole.SUPER_ADMIN)
-    too_long = admin.put("/admin/settings/billing.markx_payment_details", json={"value": "9" * 301})
-    assert (too_long.status_code, error_code(too_long)) == (422, "setting_invalid")
-    filled = admin.put(
-        "/admin/settings/billing.markx_payment_details",
-        json={"value": "telebirr 0911 000 000 (MarkX)"},
-    )
-    assert filled.status_code == 200, filled.text
     detail = bazaar.a.get(f"/seller/{bazaar.a_id}/bills/{bill.id}").json()
     assert detail["payment_details"] == "telebirr 0911 000 000 (MarkX)"
     assert [line["amount_santim"] for line in detail["bill"]["lines"]] == [55_500]

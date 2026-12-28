@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 
 import { AmountLine } from "@/components/AmountLine";
-import { BillSummary, PaymentTerms } from "@/components/BillView";
+import { BillPayments, BillSummary, PaymentTerms } from "@/components/BillView";
 import { Note } from "@/components/Note";
 import { NotLoaded } from "@/components/NotLoaded";
 import { PageLink } from "@/components/PageLink";
@@ -68,10 +68,13 @@ export default async function SellerBillsPage({ params }: PageProps<"/[lang]/sel
       <ul className="space-y-3">
         {data.bills.map((bill) => (
           <li key={bill.id}>
-            <PageLink href={`/${lang}/seller/${sellerId}/bills/${bill.id}`} className={`${CARD} block p-4 hover:border-highland`}>
-              <BillSummary bill={bill} lang={lang} t={t} />
-              <span className="mt-1 block text-sm font-semibold underline">{s.billOpen}</span>
-            </PageLink>
+            <div className={`${CARD} space-y-3 p-4 hover:border-highland`}>
+              <PageLink href={`/${lang}/seller/${sellerId}/bills/${bill.id}`} className="block">
+                <BillSummary bill={bill} lang={lang} t={t} />
+                <span className="mt-1 block text-sm font-semibold underline">{bill.status === "sent" && bill.total_santim > 0 && !bill.claim ? t.billPay.open : s.billOpen}</span>
+              </PageLink>
+              <BillPayments bill={bill} lang={lang} t={t} />
+            </div>
           </li>
         ))}
       </ul>

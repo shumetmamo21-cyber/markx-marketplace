@@ -32,7 +32,7 @@ from markx.accounts.models import (
 )
 from markx.audit.models import AuditLog
 from markx.backup.models import BackupRun
-from markx.billing.models import BillStatus, SellerBill
+from markx.billing.models import BillCarried, BillClaim, BillPayment, BillStatus, SellerBill
 from markx.catalog.models import ImageStatus, ProductImage
 from markx.core import ratelimit, settings_store
 from markx.core.config import get_config
@@ -1637,19 +1637,51 @@ def fees_and_ledger(db: Session, now: datetime) -> list[Finding]:
             f"{unreversed} fee(s) taken back are missing from the ledger or posted for another "
             "amount"
         )
+    unposted_payments = db.scalar(
+        select(func.count())
+        .select_from(BillPayment)
+        .outerjoin(debits, debits.c.transaction_id == BillPayment.ledger_transaction_id)
+        .where(or_(debits.c.debit.is_(None), debits.c.debit != BillPayment.amount_santim))
+    )
+    if unposted_payments:
+        problems.append(
+            f"{unposted_payments} payment(s) of bills are missing from the ledger or posted for "
+            "another amount"
+        )
     unpaid = db.scalar(
         select(func.count())
         .select_from(SellerBill)
         .outerjoin(debits, debits.c.transaction_id == SellerBill.payment_ledger_transaction_id)
-        .where(
-            SellerBill.status == BillStatus.PAID,
-            or_(debits.c.debit.is_(None), debits.c.debit != SellerBill.total_santim),
-        )
+        .where(SellerBill.status == BillStatus.PAID, debits.c.debit.is_(None))
     )
     if unpaid:
-        problems.append(
-            f"{unpaid} paid bill(s) are missing from the ledger or posted for another amount"
-        )
+        problems.append(f"{unpaid} paid bill(s) are missing from the ledger")
+    uncounted = db.scalar(
+        select(func.count())
+        .select_from(BillClaim)
+        .outerjoin(BillPayment, BillPayment.claim_id == BillClaim.id)
+        .where((BillClaim.answer.in_(("all", "part"))) != BillPayment.id.is_not(None))
+    )
+    if uncounted:
+        problems.append(f"{uncounted} answer(s) about a payment do not fit what was written down")
+    # What came of each bill is what its payments and earlier ones brought (D-175).
+    paid = (
+        select(func.coalesce(func.sum(BillPayment.for_bill_santim), 0))
+        .where(BillPayment.bill_id == SellerBill.id)
+        .correlate(SellerBill)
+        .scalar_subquery()
+    )
+    carried = (
+        select(func.coalesce(func.sum(BillCarried.amount_santim), 0))
+        .where(BillCarried.bill_id == SellerBill.id)
+        .correlate(SellerBill)
+        .scalar_subquery()
+    )
+    other = db.scalar(
+        select(func.count()).select_from(SellerBill).where(SellerBill.came_santim != paid + carried)
+    )
+    if other:
+        problems.append(f"{other} bill(s) say that another amount came than their payments do")
     totals = db.execute(
         select(
             LedgerEntry.direction, func.coalesce(func.sum(LedgerEntry.amount_santim), 0)

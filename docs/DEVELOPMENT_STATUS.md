@@ -1,6 +1,6 @@
 # Development status
 
-## The state in short (26 December 2026)
+## The state in short (28 December 2026)
 
 **Built and tested** (the code is on `main`; what is on a branch says so below):
 
@@ -57,11 +57,13 @@
   ordering; the founder enters days of rest for everybody (D-171);
   a buyer asks a shop before buying, through MarkX, and everybody reads the answer on the product's page (D-172);
   when a guest corrects the address of an order, the link that went to the wrong one ends, and the order gets a new code (D-174);
-  all five were checked together (D-173).
+  all five were checked together (D-173);
+  a shop writes the number of its bill beside its payment and says that it has paid, and staff answer what came: all, a part or
+  nothing (D-175).
 
 **Live:** for testing since 2 December 2026, on one server at a temporary
 address (D-111, D-112), with test data and no real customers. The server runs the
-version the founder last put there; **none of D-126 to D-174 was deployed by the
+version the founder last put there; **none of D-126 to D-175 was deployed by the
 sessions that built them.** Which version runs there now is UNKNOWN from here.
 
 **Not there:** a domain of its own; a payment partner (buyers pay shops directly,
@@ -173,6 +175,14 @@ hardening session (D-099, pull request #7) as `fae2514`; the staff conflict
 and phone digits session (D-098, pull request #6) as `c70b338`; the checks
 and secret-scan session (D-097, pull request #5) as `d01fef7`, and the
 backup trust hardening session (D-096, pull request #4) as `773bbb6`.
+
+## A shop pays its bill (28 December 2026, D-175)
+
+Part 1 of the founder's request for the night of 27 December 2026. Branch `claude/friendly-cannon-15b0wk`, from `main` at `30d92fa`. Every bill has
+a number to write beside the payment. The shop says "I have paid"; staff see it first and answer with one press: all of it is here, a part,
+or nothing. A part counts, what is too much comes off the next bill, and nothing pauses while nobody has looked. No bill that asks for money can
+be sent before it is written where shops pay MarkX. "Exports" has a file of the payments. One migration (`0067`), seven PROVISIONAL values.
+**Nothing was deployed.** Details: `docs/DECISIONS.md`, D-175.
 
 ## The last check of all five parts (27 December 2026, D-173)
 

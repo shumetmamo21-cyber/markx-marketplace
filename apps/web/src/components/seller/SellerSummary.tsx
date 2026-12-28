@@ -67,7 +67,7 @@ export function SellerSummary({ summary, base, lang, t }: { summary: Summary; ba
   const { orders, sales, fees } = summary;
   if (!orders && !sales && !fees) return null;
   // The unpaid bills together, by the day the first of them is due.
-  const owed = fees ? billStage({ status: "sent", total_santim: fees.to_pay_santim, due_at: fees.due_at }) : "nothing";
+  const owed = fees ? billStage({ status: "sent", total_santim: fees.to_pay_santim, due_at: fees.due_at, claim: fees.said_paid && fees.said_paid === fees.bills_to_pay }) : "nothing";
   return (
     <section aria-labelledby="shop-now" className="space-y-2">
       <h2 id="shop-now" className="sr-only">{s.summaryTitle}</h2>
@@ -92,6 +92,7 @@ export function SellerSummary({ summary, base, lang, t }: { summary: Summary; ba
         {fees ? (
           <Tile href={`${base}/bills`} icon={MONEY} label={s.feesAndBills} value={formatPrice(fees.to_pay_santim, lang)} waits={fees.bills_to_pay > 0} late={owed === "overdue"}>
             {owed === "overdue" ? <span className="block font-semibold text-clay">{s.billStage_overdue}</span> : null}
+            {fees.said_paid ? <span className="block font-semibold">{s.billStage_looking}</span> : null}
             {owed !== "nothing" && fees.due_at ? fill(fees.bills_to_pay > 1 ? s.toPayFirstBy : s.toPayBy, { count: fees.bills_to_pay, date: formatDay(fees.due_at, lang) }) : s.nothingToPay}
             <span className="block">
               {fees.founding_free_until && stillFree(fees.founding_free_until)

@@ -23,7 +23,7 @@ class InvalidPhoneNumber(ValueError):
     pass
 
 
-def _plain_digits(raw: str) -> str:
+def plain_digits(raw: str) -> str:
     """Every decimal digit, in any script, as the ASCII digit 0 to 9."""
     return "".join(
         str(unicodedata.decimal(c)) if not c.isascii() and unicodedata.category(c) == "Nd" else c
@@ -35,7 +35,7 @@ def normalize_phone(raw: str) -> str:
     """Return the number in international form, or raise InvalidPhoneNumber."""
     if not isinstance(raw, str):
         raise InvalidPhoneNumber("phone number must be text")
-    compact = _SEPARATORS.sub("", _plain_digits(raw).strip())
+    compact = _SEPARATORS.sub("", plain_digits(raw).strip())
     match = _NATIONAL.fullmatch(compact)
     if match is None:
         raise InvalidPhoneNumber("not an Ethiopian mobile number")

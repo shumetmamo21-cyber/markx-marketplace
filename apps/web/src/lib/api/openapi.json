@@ -1841,6 +1841,192 @@
         "title": "AwayIn",
         "type": "object"
       },
+      "BillAnswerIn": {
+        "additionalProperties": false,
+        "description": "What staff found in MarkX's own account of what the shop said.",
+        "properties": {
+          "amount_santim": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 1000000000.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount Santim"
+          },
+          "claim_id": {
+            "format": "uuid",
+            "title": "Claim Id",
+            "type": "string"
+          },
+          "found": {
+            "enum": [
+              "all",
+              "part",
+              "nothing"
+            ],
+            "title": "Found",
+            "type": "string"
+          },
+          "words": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Words"
+          }
+        },
+        "required": [
+          "claim_id",
+          "found"
+        ],
+        "title": "BillAnswerIn",
+        "type": "object"
+      },
+      "BillClaimIn": {
+        "additionalProperties": false,
+        "description": "\"I have paid\": on which day, how, how much, and the payment's reference.",
+        "properties": {
+          "amount_santim": {
+            "exclusiveMinimum": 0.0,
+            "maximum": 1000000000.0,
+            "title": "Amount Santim",
+            "type": "integer"
+          },
+          "method": {
+            "enum": [
+              "telebirr",
+              "bank_transfer"
+            ],
+            "title": "Method",
+            "type": "string"
+          },
+          "paid_on": {
+            "format": "date",
+            "title": "Paid On",
+            "type": "string"
+          },
+          "reference": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Reference",
+            "type": "string"
+          },
+          "stands": {
+            "description": "`stands` as the page has it: when more has come, or been said or answered since, this says nothing.",
+            "maxLength": 80,
+            "title": "Stands",
+            "type": "string"
+          }
+        },
+        "required": [
+          "paid_on",
+          "method",
+          "amount_santim",
+          "reference",
+          "stands"
+        ],
+        "title": "BillClaimIn",
+        "type": "object"
+      },
+      "BillClaimOut": {
+        "additionalProperties": false,
+        "description": "\"I have paid\", as the shop said it, and what staff found (D-175).",
+        "properties": {
+          "amount_santim": {
+            "title": "Amount Santim",
+            "type": "integer"
+          },
+          "answer": {
+            "anyOf": [
+              {
+                "enum": [
+                  "all",
+                  "part",
+                  "nothing"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answer"
+          },
+          "answer_words": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answer Words"
+          },
+          "answered_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answered At"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "method": {
+            "enum": [
+              "telebirr",
+              "bank_transfer"
+            ],
+            "title": "Method",
+            "type": "string"
+          },
+          "paid_on": {
+            "format": "date",
+            "title": "Paid On",
+            "type": "string"
+          },
+          "reference": {
+            "title": "Reference",
+            "type": "string"
+          },
+          "said_at": {
+            "format": "date-time",
+            "title": "Said At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "said_at",
+          "paid_on",
+          "method",
+          "amount_santim",
+          "reference",
+          "answer",
+          "answered_at",
+          "answer_words"
+        ],
+        "title": "BillClaimOut",
+        "type": "object"
+      },
       "BillDetailOut": {
         "additionalProperties": false,
         "properties": {
@@ -1957,6 +2143,47 @@
       "BillOut": {
         "additionalProperties": false,
         "properties": {
+          "came_santim": {
+            "default": 0,
+            "title": "Came Santim",
+            "type": "integer"
+          },
+          "can_claim": {
+            "default": false,
+            "title": "Can Claim",
+            "type": "boolean"
+          },
+          "claim": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BillClaimOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the shop said last and staff have not looked at yet."
+          },
+          "claim_holds_pause": {
+            "default": false,
+            "description": "The bill pauses nothing before staff have looked.",
+            "title": "Claim Holds Pause",
+            "type": "boolean"
+          },
+          "claims": {
+            "description": "What the shop said before, with the answers.",
+            "items": {
+              "$ref": "#/components/schemas/BillClaimOut"
+            },
+            "title": "Claims",
+            "type": "array"
+          },
+          "comes_off_santim": {
+            "default": 0,
+            "description": "Of a draft, for staff: what the shop paid too much before, and what comes off this bill when it is sent.",
+            "title": "Comes Off Santim",
+            "type": "integer"
+          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",
@@ -2004,6 +2231,11 @@
             "title": "Id",
             "type": "string"
           },
+          "left_santim": {
+            "default": 0,
+            "title": "Left Santim",
+            "type": "integer"
+          },
           "lines": {
             "items": {
               "$ref": "#/components/schemas/BillLineOut"
@@ -2015,6 +2247,17 @@
             "format": "date",
             "title": "Month",
             "type": "string"
+          },
+          "number": {
+            "description": "What the shop writes beside its payment.",
+            "title": "Number",
+            "type": "string"
+          },
+          "over_waits_santim": {
+            "default": 0,
+            "description": "What was too much and comes off the shop's next bill.",
+            "title": "Over Waits Santim",
+            "type": "integer"
           },
           "paid_at": {
             "anyOf": [
@@ -2062,6 +2305,27 @@
             ],
             "title": "Paused At"
           },
+          "payments": {
+            "items": {
+              "$ref": "#/components/schemas/BillPaymentOut"
+            },
+            "title": "Payments",
+            "type": "array"
+          },
+          "received_santim": {
+            "default": 0,
+            "description": "All that was paid for it, also what was too much.",
+            "title": "Received Santim",
+            "type": "integer"
+          },
+          "reference_counted": {
+            "description": "For staff: the reference of `claim` stands beside these payments already.",
+            "items": {
+              "$ref": "#/components/schemas/ReferenceCountedOut"
+            },
+            "title": "Reference Counted",
+            "type": "array"
+          },
           "reminded_at": {
             "anyOf": [
               {
@@ -2103,6 +2367,11 @@
             "title": "Shop Name",
             "type": "string"
           },
+          "stands": {
+            "description": "How the bill stands: goes back with \"I have paid\".",
+            "title": "Stands",
+            "type": "string"
+          },
           "status": {
             "enum": [
               "draft",
@@ -2115,10 +2384,18 @@
           "total_santim": {
             "title": "Total Santim",
             "type": "integer"
+          },
+          "went_on": {
+            "items": {
+              "$ref": "#/components/schemas/WentOnOut"
+            },
+            "title": "Went On",
+            "type": "array"
           }
         },
         "required": [
           "id",
+          "number",
           "seller_id",
           "shop_name",
           "month",
@@ -2136,7 +2413,8 @@
           "paid_at",
           "paid_method",
           "paid_reference",
-          "lines"
+          "lines",
+          "stands"
         ],
         "title": "BillOut",
         "type": "object"
@@ -2144,6 +2422,20 @@
       "BillPaidIn": {
         "additionalProperties": false,
         "properties": {
+          "amount_santim": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 1000000000.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How much came. Left out: all that is left of the bill.",
+            "title": "Amount Santim"
+          },
           "method": {
             "enum": [
               "telebirr",
@@ -2151,6 +2443,24 @@
             ],
             "title": "Method",
             "type": "string"
+          },
+          "once_more": {
+            "default": false,
+            "description": "The bill is paid, and was paid again.",
+            "title": "Once More",
+            "type": "boolean"
+          },
+          "paid_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paid On"
           },
           "reference": {
             "anyOf": [
@@ -2163,12 +2473,132 @@
               }
             ],
             "title": "Reference"
+          },
+          "same_reference": {
+            "default": false,
+            "description": "Staff have looked: the reference stands beside another payment already, and this is other money, or the rest of the same transfer.",
+            "title": "Same Reference",
+            "type": "boolean"
+          },
+          "seen_santim": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "`received_santim` as the page has it: when more was written down since, nothing is.",
+            "title": "Seen Santim"
           }
         },
         "required": [
           "method"
         ],
         "title": "BillPaidIn",
+        "type": "object"
+      },
+      "BillPaymentOut": {
+        "additionalProperties": false,
+        "description": "What came of a bill: a payment for it, or what was too much of an earlier one.",
+        "properties": {
+          "amount_santim": {
+            "title": "Amount Santim",
+            "type": "integer"
+          },
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "for_bill_santim": {
+            "title": "For Bill Santim",
+            "type": "integer"
+          },
+          "from_month": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "From Month"
+          },
+          "from_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "From Number"
+          },
+          "kind": {
+            "enum": [
+              "paid",
+              "carried"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "method": {
+            "anyOf": [
+              {
+                "enum": [
+                  "telebirr",
+                  "bank_transfer"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Method"
+          },
+          "over_santim": {
+            "title": "Over Santim",
+            "type": "integer"
+          },
+          "paid_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paid On"
+          },
+          "reference": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference"
+          }
+        },
+        "required": [
+          "kind",
+          "at",
+          "amount_santim",
+          "for_bill_santim",
+          "over_santim"
+        ],
+        "title": "BillPaymentOut",
         "type": "object"
       },
       "BillsOut": {
@@ -5323,10 +5753,22 @@
             "title": "Id",
             "type": "string"
           },
+          "left_santim": {
+            "default": 0,
+            "description": "Of it, what is still to be paid (D-175).",
+            "title": "Left Santim",
+            "type": "integer"
+          },
           "month": {
             "format": "date",
             "title": "Month",
             "type": "string"
+          },
+          "said_paid": {
+            "default": false,
+            "description": "The shop says that it has paid it.",
+            "title": "Said Paid",
+            "type": "boolean"
           },
           "status": {
             "enum": [
@@ -6532,6 +6974,11 @@
             "title": "Bill Pause After Days",
             "type": "integer"
           },
+          "bill_rest_days": {
+            "description": "How long a shop has for the rest of a bill, at least, once a part came.",
+            "title": "Bill Rest Days",
+            "type": "integer"
+          },
           "business_close_hour": {
             "title": "Business Close Hour",
             "type": "integer"
@@ -6783,6 +7230,7 @@
           "fee_cap_santim",
           "bill_due_days",
           "bill_pause_after_days",
+          "bill_rest_days",
           "free_months",
           "free_months_last_day",
           "telegram_sign_in_minutes",
@@ -13120,6 +13568,37 @@
         "title": "RecoveryRequestOut",
         "type": "object"
       },
+      "ReferenceCountedOut": {
+        "additionalProperties": false,
+        "description": "For staff: a payment with the same reference that is written down already.",
+        "properties": {
+          "amount_santim": {
+            "title": "Amount Santim",
+            "type": "integer"
+          },
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "number": {
+            "title": "Number",
+            "type": "string"
+          },
+          "shop_name": {
+            "title": "Shop Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "number",
+          "shop_name",
+          "amount_santim",
+          "at"
+        ],
+        "title": "ReferenceCountedOut",
+        "type": "object"
+      },
       "ReleaseIn": {
         "additionalProperties": false,
         "properties": {
@@ -18618,6 +19097,11 @@
             "title": "Month Santim",
             "type": "integer"
           },
+          "said_paid": {
+            "default": 0,
+            "title": "Said Paid",
+            "type": "integer"
+          },
           "to_pay_santim": {
             "title": "To Pay Santim",
             "type": "integer"
@@ -20176,6 +20660,32 @@
         "title": "WeeklyReportOut",
         "type": "object"
       },
+      "WentOnOut": {
+        "additionalProperties": false,
+        "description": "Off which later bill something came that was too much of a payment for this one.",
+        "properties": {
+          "amount_santim": {
+            "title": "Amount Santim",
+            "type": "integer"
+          },
+          "month": {
+            "format": "date",
+            "title": "Month",
+            "type": "string"
+          },
+          "number": {
+            "title": "Number",
+            "type": "string"
+          }
+        },
+        "required": [
+          "amount_santim",
+          "number",
+          "month"
+        ],
+        "title": "WentOnOut",
+        "type": "object"
+      },
       "WishOut": {
         "additionalProperties": false,
         "properties": {
@@ -21344,7 +21854,7 @@
     },
     "/api/v1/admin/bills": {
       "get": {
-        "description": "The newest months first; a draft waits for staff to review and send it.",
+        "description": "First those whose shop says that it has paid (`told`: only these), then the newest months; a\ndraft waits for staff to review and send it. `number`: the one with that number.",
         "operationId": "bills_api_v1_admin_bills_get",
         "parameters": [
           {
@@ -21357,7 +21867,8 @@
                   "enum": [
                     "draft",
                     "sent",
-                    "paid"
+                    "paid",
+                    "told"
                   ],
                   "type": "string"
                 },
@@ -21383,6 +21894,24 @@
                 }
               ],
               "title": "Month"
+            }
+          },
+          {
+            "in": "query",
+            "name": "number",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 40,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Number"
             }
           }
         ],
@@ -21457,9 +21986,63 @@
         ]
       }
     },
+    "/api/v1/admin/bills/{bill_id}/answer": {
+      "post": {
+        "description": "What staff found of \"I have paid\": all of it, a part, or nothing. What came is written down\nat once, and the shop is told.",
+        "operationId": "answer_bill_claim_api_v1_admin_bills__bill_id__answer_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "bill_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Bill Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BillAnswerIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillDetailOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Answer Bill Claim",
+        "tags": [
+          "admin: fees and bills"
+        ]
+      }
+    },
     "/api/v1/admin/bills/{bill_id}/paid": {
       "post": {
-        "description": "The shop paid MarkX: recorded with the server's time, never from a\nscreenshot alone. A pause on the shop's new orders is lifted.",
+        "description": "The shop paid MarkX, all of the bill or a part, and had not said so: recorded with the\nserver's time, never from a screenshot alone. A pause on the shop's new orders is lifted.",
         "operationId": "bill_paid_api_v1_admin_bills__bill_id__paid_post",
         "parameters": [
           {
@@ -21513,7 +22096,7 @@
     },
     "/api/v1/admin/bills/{bill_id}/send": {
       "post": {
-        "description": "The shop sees the bill from now on, with its due day, and is told.",
+        "description": "The shop sees the bill from now on, with its due day, and is told. Refused while it asks for\nmoney and nobody has written where shops pay MarkX.",
         "operationId": "send_bill_api_v1_admin_bills__bill_id__send_post",
         "parameters": [
           {
@@ -23466,6 +24049,7 @@
                 "fees",
                 "ledger",
                 "seller-orders",
+                "bill-payments",
                 "seller-balances"
               ],
               "title": "Kind",
@@ -34290,6 +34874,60 @@
         ]
       }
     },
+    "/api/v1/seller/owed/{bill_id}/claim": {
+      "post": {
+        "description": "\"I have paid\" from whoever opened the shop, also when it is closed (D-175).",
+        "operationId": "say_owed_bill_paid_api_v1_seller_owed__bill_id__claim_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "bill_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Bill Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BillClaimIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwedBillsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Say Owed Bill Paid",
+        "tags": [
+          "seller"
+        ]
+      }
+    },
     "/api/v1/seller/{seller_id}": {
       "get": {
         "operationId": "read_seller_api_v1_seller__seller_id__get",
@@ -34523,6 +35161,70 @@
           }
         },
         "summary": "My Bill",
+        "tags": [
+          "seller: bills"
+        ]
+      }
+    },
+    "/api/v1/seller/{seller_id}/bills/{bill_id}/claim": {
+      "post": {
+        "description": "\"I have paid\": the shop's word, which staff look at. Said again before they have, it\ncorrects what was said. Meanwhile the bill pauses nothing.",
+        "operationId": "say_paid_api_v1_seller__seller_id__bills__bill_id__claim_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "seller_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Seller Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "bill_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Bill Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BillClaimIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillDetailOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Say Paid",
         "tags": [
           "seller: bills"
         ]

@@ -884,29 +884,6 @@ export function SendBillForm({ billId, dueDays, t }: { billId: string; dueDays: 
   );
 }
 
-export function MarkBillPaidForm({ billId, t }: { billId: string; t: T }) {
-  const a = t.admin;
-  return (
-    <StaffForm
-      t={t}
-      label={a.billMarkPaid}
-      onSubmit={(form) =>
-        browserApi.POST("/api/v1/admin/bills/{bill_id}/paid", {
-          params: { path: { bill_id: billId } },
-          body: { method: text(form, "method") as "telebirr" | "bank_transfer", reference: text(form, "reference") || null },
-        })
-      }
-    >
-      <fieldset className="space-y-1">
-        <legend className="text-sm font-semibold">{a.billPaidBy}</legend>
-        <label className="flex min-h-12 items-center gap-2"><input type="radio" name="method" value="telebirr" defaultChecked className="h-5 w-5" />{a.billMethod_telebirr}</label>
-        <label className="flex min-h-12 items-center gap-2"><input type="radio" name="method" value="bank_transfer" className="h-5 w-5" />{a.billMethod_bank_transfer}</label>
-      </fieldset>
-      <label className="block space-y-1"><span className="text-sm font-semibold">{a.billReference}</span><input name="reference" maxLength={120} className={field} /></label>
-    </StaffForm>
-  );
-}
-
 export function NewFeeRuleForm({ t }: { t: T }) {
   const a = t.admin;
   return (

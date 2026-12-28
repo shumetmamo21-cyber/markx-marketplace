@@ -56,6 +56,7 @@ import MyReviewsPage from "../app/[lang]/(shop)/reviews/page";
 import TrackPage from "../app/[lang]/(shop)/track/[id]/page";
 import BillPage from "../app/[lang]/seller/[sellerId]/bills/[billId]/page";
 import BillsPage from "../app/[lang]/seller/[sellerId]/bills/page";
+import OwedPage from "../app/[lang]/seller/owed/page";
 import CustomersPage from "../app/[lang]/seller/[sellerId]/customers/page";
 import SellerLayout from "../app/[lang]/seller/[sellerId]/layout";
 import DocumentsPage from "../app/[lang]/seller/[sellerId]/documents/page";
@@ -82,6 +83,7 @@ import * as ui from "../lib/ui";
 import { fill, type Messages } from "../lib/i18n";
 import { isAsSent } from "../lib/listing";
 import { SellerDecision } from "./admin/StaffActions";
+import { OwedBills } from "./OwedBills";
 import { BottomNav } from "./BottomNav";
 import { SellerNav } from "./seller/SellerNav";
 import { SiteHeader } from "./SiteHeader";
@@ -1246,6 +1248,45 @@ describe("a shop's screens while it may not trade, and what waits for it", () =>
     // It stands with refusing, not with asking for documents.
     expect(form.indexOf(en.admin.rejectReasonHint)).toBeGreaterThan(form.indexOf(`>${en.admin.rejectApplication}</h3>`));
     expect(form.split(en.admin.rejectReasonHint)).toHaveLength(2);
+  });
+});
+
+describe("the bills to pay (D-175)", () => {
+  const p = en.billPay;
+  const said = { id: ID, said_at: "2026-12-01T09:00:00Z", paid_on: "2026-12-01", method: "telebirr", amount_santim: 555_00, reference: "BFG7H2K1LM", answer: null, answered_at: null, answer_words: null };
+  const bill = (over: object = {}) => ({ id: ID, seller_id: ID, shop_name: "Hana Phones", month: "2026-11-01", number: "123455", status: "sent", sales_santim: 1_850_000, fees_santim: 555_00, reversals_santim: 0, credit_santim: 0, total_santim: 555_00, came_santim: 0, left_santim: 555_00, received_santim: 0, stands: "0.0.", over_waits_santim: 0, can_claim: true, claim: null, claims: [], payments: [], went_on: [], created_at: "2026-11-02T09:00:00Z", sent_at: "2026-11-02T09:00:00Z", due_at: "2026-11-16T09:00:00Z", lines: [], ...over });
+  const nothing = { ...said, answer: "nothing", answered_at: "2026-12-02T09:00:00Z", answer_words: "Not in our telebirr." };
+  const came = (at: string) => ({ kind: "paid", at, amount_santim: 555_00, for_bill_santim: 555_00, over_santim: 0, method: "telebirr", reference: "BFG7H2K1LN" });
+
+  it("stand on a page of their own, with the number of each and \"I have paid\"; other pages lead there and carry no form", async () => {
+    const owed = { bills: [bill(), bill({ id: ID.replace("1", "2"), number: "223344", claim: said })], credit_santim: 0, payment_details: "telebirr 0911 000 000", pause_after_days: 7 };
+    answers["/api/v1/seller/owed"] = owed;
+    const html = await draw(OwedPage);
+    expect(words(html)).toContain("telebirr 0911 000 000");
+    for (const number of ["123455", "223344"]) expect(html).toMatch(new RegExp(`data-bill-number=""(?:(?!</div>).)*${number}`));
+    expect(html.match(/data-say-paid=""/g)).toHaveLength(2);
+    expect(html).toContain(p.looking);
+    // Nothing can pause the orders of a shop that is closed.
+    expect(html).not.toContain(p.holds);
+    const short = renderToStaticMarkup(OwedBills({ owed: owed as never, lang: "en", t: en as unknown as Messages }));
+    expect(short).toContain('href="/en/seller/owed"');
+    expect(short).not.toContain("data-say-paid");
+    answers["/api/v1/seller/owed"] = { ...owed, bills: [] };
+    expect(words(await draw(OwedPage))).toContain(p.owedNone);
+  });
+
+  it("say what staff did not find until money came after it, of a paid bill too", async () => {
+    const read = async (over: object) => {
+      answers[`${SHOP}/bills/{bill_id}`] = { bill: bill(over), payment_details: "telebirr", pause_after_days: 7 };
+      return words(await draw(BillPage));
+    };
+    expect(await read({ claims: [nothing] })).toContain(p.nothingNow);
+    const paid = await read({ status: "paid", left_santim: 0, came_santim: 555_00, claims: [nothing], payments: [came("2026-12-01T10:00:00Z")] });
+    expect(paid).toContain("Not in our telebirr.");
+    expect(paid).toContain(p.nothingPaid);
+    expect(paid).not.toContain(p.nothingNow);
+    const after = await read({ status: "paid", left_santim: 0, came_santim: 555_00, claims: [nothing], payments: [came("2026-12-03T10:00:00Z")] });
+    expect(after).not.toContain(p.nothingTitle);
   });
 });
 

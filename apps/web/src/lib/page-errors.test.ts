@@ -26,6 +26,14 @@ const PAGES = {
     // The same form, on the shop's side.
     elsewhere: /^seller\//,
   },
+  "the shop's order (D-175)": {
+    codes: ORDER_ERRORS,
+    pages: ["app/[lang]/seller/[sellerId]/orders/[orderId]/page.tsx"],
+    sources: [...["orders", "core", "delivery", "offers", "payments", "images"].flatMap(folder), ...["accounts/deps.py", "accounts/service.py", "catalog/selectors.py", "catalog/visibility.py", "trust/conflict.py"].map(file)],
+    routes: /^seller\//,
+    // The same forms, on the buyer's side.
+    elsewhere: /^(?:me\/orders|track)\//,
+  },
   shop: {
     codes: SHOP_ERRORS,
     pages: ["app/[lang]/seller/[sellerId]/page.tsx", "app/[lang]/seller/[sellerId]/store/page.tsx"],

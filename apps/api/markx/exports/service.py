@@ -1,6 +1,6 @@
 """Data exports for an accountant (blueprint C.4 "export data", D.21, H.2; D-068).
 
-Four CSV files, for a period of whole days in Addis Ababa time:
+Five CSV files, for a period of whole days in Addis Ababa time:
 
 * `fees`             every fee MarkX charged on a completed seller order: the
                      only revenue of Release 1 (G.10 rule 4), with the
@@ -10,6 +10,9 @@ Four CSV files, for a period of whole days in Addis Ababa time:
 * `seller-orders`    every seller order placed, with its money and outcome
                      and **no buyer data**: an accountant needs totals, not
                      names, phones or addresses (G.11, H.5);
+* `bill-payments`    every payment of a shop for its bills that came to MarkX's
+                     account, with the bill's number and the payment's reference,
+                     so that each can be found in the account (D-175);
 * `seller-balances`  what each seller owes MarkX in fees at the end of the
                      period, from the ledger, never recalculated (G.10 rule 5).
 
@@ -32,13 +35,14 @@ from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
 
 from markx.audit.service import Actor, record_by
+from markx.billing.models import BillPayment, SellerBill
 from markx.core.errors import ValidationFailed
 from markx.orders.deadlines import ADDIS_ABABA
 from markx.orders.models import Order, SellerOrder
 from markx.payments.models import FeeCharge, LedgerAccount, LedgerEntry, LedgerTransaction
 from markx.sellers.models import Seller, Store
 
-KINDS = ("fees", "ledger", "seller-orders", "seller-balances")
+KINDS = ("fees", "ledger", "seller-orders", "bill-payments", "seller-balances")
 MAX_DAYS = 366
 # A cell starting with one of these is a formula to a spreadsheet (OWASP
 # "CSV injection"); a leading apostrophe makes it plain text again.
@@ -87,7 +91,7 @@ def text_cell(value: str | None) -> str:
     return f"'{value}" if value.startswith(_FORMULA_START) else value
 
 
-# -- the four exports -------------------------------------------------------------------
+# -- the five exports -------------------------------------------------------------------
 
 
 def owed(fee: FeeCharge) -> int:
@@ -197,6 +201,43 @@ def _seller_orders(db: Session, p: Period) -> tuple[Sequence[str], Iterable[Sequ
     )
 
 
+def _bill_payments(db: Session, p: Period) -> tuple[Sequence[str], Iterable[Sequence[Any]]]:
+    header = (
+        "recorded_at_addis", "bill_number", "bill_month", "store", "seller_legal_name",
+        "seller_tin", "paid_on", "method", "reference", "amount_etb", "amount_santim",
+        # Of it: what this bill needed, and what was too much and comes off another.
+        "for_this_bill_etb", "too_much_etb", "bill_total_etb", "ledger_transaction_id",
+    )  # fmt: skip
+    rows = db.execute(
+        select(BillPayment, SellerBill, Store.slug, Seller.legal_name, Seller.tin)
+        .join(SellerBill, SellerBill.id == BillPayment.bill_id)
+        .join(Seller, Seller.id == SellerBill.seller_id)
+        .join(Store, Store.seller_id == Seller.id)
+        .where(BillPayment.created_at >= p.start, BillPayment.created_at < p.end)
+        .order_by(BillPayment.created_at, BillPayment.id)
+    ).all()
+    return header, (
+        (
+            local(payment.created_at),
+            bill.number,
+            f"{bill.month:%Y-%m}",
+            store,
+            text_cell(legal_name),
+            text_cell(tin),
+            payment.paid_on or "",
+            payment.method,
+            text_cell(payment.reference),
+            birr(payment.amount_santim),
+            payment.amount_santim,
+            birr(payment.for_bill_santim),
+            birr(payment.amount_santim - payment.for_bill_santim),
+            birr(bill.total_santim),
+            payment.ledger_transaction_id,
+        )
+        for payment, bill, store, legal_name, tin in rows
+    )
+
+
 def _seller_balances(db: Session, p: Period) -> tuple[Sequence[str], Iterable[Sequence[Any]]]:
     """Per seller: fees charged in the period, and the balance of its
     receivable account at the end of the period (debits less credits)."""
@@ -254,6 +295,7 @@ _BUILDERS = {
     "fees": _fees,
     "ledger": _ledger,
     "seller-orders": _seller_orders,
+    "bill-payments": _bill_payments,
     "seller-balances": _seller_balances,
 }
 

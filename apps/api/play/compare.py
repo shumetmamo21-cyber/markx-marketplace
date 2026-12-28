@@ -13,16 +13,19 @@ import statistics
 from collections import Counter
 from collections.abc import Iterable, Iterator
 from datetime import date, datetime, timedelta
+from functools import partial
 from typing import TYPE_CHECKING, Any
 
 from play.book import OVER, Part, Shop
 from play.clock import ADDIS, at, day_of
+from play.people import refused
 from play.stage import Stage
 
 if TYPE_CHECKING:
     from play.questions import Questions
 
 HOUR, DAY = timedelta(hours=1), timedelta(days=1)
+LINK_LASTS = 60 * DAY  # a guest's
 ORDER_CODE = re.compile(r"MX-[0-9A-Z]{6}")
 GOAL = {"shops": 30, "products": 500, "orders": 50}
 
@@ -99,19 +102,26 @@ class Compare:
 
     def orders(self, since: datetime) -> None:
         for part in self._changed(since):
-            seen = self.acts.page(part)
+            seen = None
+            if part.order.guest is not None and part.placed_at + LINK_LASTS < self.now:
+                # Its link has ended, and it is all that a guest has (D-108).
+                refused(partial(self.acts.page, part), "tracking_link_invalid")
+            else:
+                seen = self.acts.page(part)
             theirs = part.shop.owner.browser.get(f"/seller/{part.shop.id}/orders/{part.id}")
             for who, page in (("the buyer", seen), ("the shop", theirs)):
+                if page is None:
+                    continue
                 self._same(
                     f"orders: {part.code} for {who} ({part.way})",
                     (page["status"], page["items_total_santim"], page["delivery_fee_santim"],
                      page["total_santim"], page["paid_method"]),
                     (part.status, part.items, part.delivery, part.total, part.paid_method),
                 )  # fmt: skip
-            due = datetime.fromisoformat(seen["response_deadline"])
+            due = datetime.fromisoformat(theirs["response_deadline"])
             wrong = abs((due - part.answer_until).total_seconds()) > 1
             self._same(f"orders: {part.code}, when the answer is due", wrong and due, False)
-            if part.status == "placed":
+            if part.status == "placed" and seen is not None:
                 open_now = seen["opening"] and seen["opening"]["state"] == "open"
                 expected = self.book.is_open(part.shop, self.now) if part.shop.says_hours else None
                 if expected is None:
@@ -205,7 +215,8 @@ class Compare:
             "orders": sum(self.reason(part) is not None for part in parts),
             "dispatch": sum(self._staff_send(part, now) for part in parts),
             "shops_to_call": sum(self._to_call(shop) for shop in self.book.shops),
-            "bills": sum(bill["status"] == "draft" for bill in self.book.bills.values()),
+            "bills": sum(bill.status == "draft" for bill in self.book.bills),
+            "bill_claims": sum(bill.claim is not None for bill in self.book.bills),
             "reviews": sum(not one["shown"] for one in self.book.reviews),
         }  # fmt: skip
         for key, count in mine.items():
@@ -283,8 +294,8 @@ class Compare:
         sold = [part for part in mine if part.completed_at and part.completed_at >= month]
         fees = [part for part in mine if part.fee_at and part.fee_at >= month and not part.fee_back_at]  # fmt: skip
         to_pay = [
-            bill for (name, _), bill in self.book.bills.items()
-            if name == shop.name and bill["status"] == "sent" and bill["total"] > 0
+            bill for bill in self.book.bills
+            if bill.shop is shop and bill.status == "sent" and bill.total > 0
         ]  # fmt: skip
         self._same(
             f"seller centre: {shop.name}",
@@ -292,6 +303,7 @@ class Compare:
                 "sales": page["sales"], "month": page["fees"]["month_santim"],
                 "new": page["orders"]["new"], "to_prepare": page["orders"]["to_prepare"],
                 "bills": (page["fees"]["bills_to_pay"], page["fees"]["to_pay_santim"]),
+                "said": page["fees"]["said_paid"],
                 "paused": page["orders_paused_since"] is not None,
             },
             {
@@ -299,7 +311,8 @@ class Compare:
                 "month": sum(part.fee or 0 for part in fees),
                 "new": sum(part.status == "placed" for part in mine),
                 "to_prepare": sum(part.status == "confirmed" for part in mine),
-                "bills": (len(to_pay), sum(bill["total"] for bill in to_pay)),
+                "bills": (len(to_pay), sum(bill.left for bill in to_pay)),
+                "said": sum(bill.claim is not None for bill in to_pay),
                 "paused": shop.paused,
             },
         )  # fmt: skip
@@ -413,7 +426,7 @@ class Compare:
                 for p in charged
             ],
         )  # fmt: skip
-        # What each shop owes MarkX: fees, less those taken back, less the bills it paid.
+        # What each shop owes MarkX: fees, less those taken back, less what it paid.
         owes: Counter[str] = Counter()
         new: Counter[str] = Counter()
         known: set[str] = set()
@@ -424,10 +437,10 @@ class Compare:
                 new[p.shop.slug] += p.fee if inside(p.fee_at) else 0
                 if p.fee_back_at and p.fee_back_at < end:
                     owes[p.shop.slug] -= p.fee
-        for (name, _), bill in self.book.bills.items():
-            if bill.get("paid_at") and bill["paid_at"] < end:
-                slug = next(shop.slug for shop in self.book.shops if shop.name == name)
-                owes[slug] -= bill["total"]
+        payments = [paid for bill in self.book.bills for paid in bill.paid]
+        for paid in payments:
+            if paid.at < end:
+                owes[paid.bill.shop.slug] -= paid.amount
         self._same_lines(
             "exports: seller-balances",
             [
@@ -436,6 +449,20 @@ class Compare:
             ],
             [(slug, _birr(new[slug]), str(owes[slug])) for slug in known],
         )  # fmt: skip
+        # Each payment for a bill, to be found in the account by its number and reference (D-175).
+        self._same_lines(
+            "exports: bill-payments",
+            [
+                (r["bill_number"], r["bill_month"], r["store"], r["method"], r["reference"],
+                 r["amount_santim"], r["for_this_bill_etb"], r["too_much_etb"], r["bill_total_etb"])
+                for r in self._file("bill-payments", first, last)
+            ],
+            [
+                (p.bill.number, f"{p.bill.month:%Y-%m}", p.bill.shop.slug, p.method, p.reference,
+                 str(p.amount), _birr(p.for_bill), _birr(p.over), _birr(p.bill.total))
+                for p in payments if inside(p.at)
+            ],
+        )  # fmt: skip
         both: Counter[str] = Counter()
         fees = 0
         for r in self._file("ledger", first, last):
@@ -443,14 +470,12 @@ class Compare:
             if r["kind"] == "commission_charge" and r["direction"] == "debit":
                 fees += int(r["amount_santim"])
         self._same("exports: ledger, both sides", both["debit"], both["credit"])
-        paid = sum(
-            bill["total"] for bill in self.book.bills.values() if inside(bill.get("paid_at"))
-        )
+        came = sum(paid.amount for paid in payments if inside(paid.at))
         back = sum(p.fee or 0 for p in parts if inside(p.fee_back_at))
         self._same(
             "exports: ledger, all of it",
             both["debit"],
-            sum(p.fee or 0 for p in charged) + back + paid,
+            sum(p.fee or 0 for p in charged) + back + came,
         )
 
     def _capped(self, part: Part) -> bool:

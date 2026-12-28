@@ -271,6 +271,7 @@ def summary(db: Session, seller: Seller, role: str, now: datetime) -> dict[str, 
             "month_santim": billing.fees_of_month(db, seller.id, month),
             "bills_to_pay": bills,
             "to_pay_santim": owed,
+            "said_paid": billing.said_paid(db, seller.id),
             "due_at": due_at,
             "founding_free_until": billing.founding_free_until(db, seller.id),
         }

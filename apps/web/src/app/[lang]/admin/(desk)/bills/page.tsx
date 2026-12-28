@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 
-import { BillSummary } from "@/components/BillView";
+import { BillSummary, saidWords } from "@/components/BillView";
 import { EmptyState } from "@/components/EmptyState";
 import { PageLink } from "@/components/PageLink";
 import { found } from "@/lib/api/found";
@@ -9,16 +9,17 @@ import { fill, isLocale } from "@/lib/i18n";
 import { getMessages } from "@/lib/messages";
 import { getMe } from "@/lib/session";
 import { staffTitled } from "@/lib/title";
-import { CARD, CHIP, CHIP_CHOSEN, HEADING } from "@/lib/ui";
+import { BUTTON, CARD, CHIP, CHIP_CHOSEN, FIELD, HEADING } from "@/lib/ui";
 
-const STATUSES = ["draft", "sent", "paid"] as const;
+const STATUSES = ["told", "draft", "sent", "paid"] as const;
 type Status = (typeof STATUSES)[number];
 
 export const generateMetadata = ({ params }: PageProps<"/[lang]/admin/bills">) => staffTitled(params, (t) => t.admin.navBills);
 
 // The shops' monthly bills (D-116): each month MarkX prepares one draft per
-// shop from its completed sales; staff check it, send it and record the
-// payment ("approve money", C.4). The API checks the capability again.
+// shop from its completed sales; staff check it and send it. First stand the bills
+// whose shop says that it has paid: staff look, and answer (D-175; "approve
+// money", C.4). The API checks the capability again.
 export default async function BillsPage({ params, searchParams }: PageProps<"/[lang]/admin/bills">) {
   const { lang } = await params;
   if (!isLocale(lang)) notFound();
@@ -26,13 +27,16 @@ export default async function BillsPage({ params, searchParams }: PageProps<"/[l
   const a = t.admin;
   const me = await getMe();
   if (!me?.staff?.capabilities.includes("approve_money")) return <p role="alert" className="font-semibold text-clay">{a.notAllowed}</p>;
-  const raw = (await searchParams).status;
-  const status = STATUSES.find((s) => s === raw) as Status | undefined;
+  const query = await searchParams;
+  const status = STATUSES.find((s) => s === query.status) as Status | undefined;
+  // The number that stood beside a payment (D-175).
+  const number = typeof query.number === "string" && query.number.trim() ? query.number.trim().slice(0, 40) : undefined;
   const api = await serverApi();
-  const data = found(await api.GET("/api/v1/admin/bills", { params: { query: status ? { status } : {} } }));
+  const data = found(await api.GET("/api/v1/admin/bills", { params: { query: { ...(status ? { status } : {}), ...(number ? { number } : {}) } } }));
   const { bills } = data;
   const tabs: [Status | undefined, string][] = [
     [undefined, a.billsAll],
+    ["told", a.billsTold],
     ["draft", t.seller.billStage_draft],
     ["sent", t.seller.billStage_due],
     ["paid", t.seller.billStage_paid],
@@ -46,13 +50,17 @@ export default async function BillsPage({ params, searchParams }: PageProps<"/[l
           <PageLink
             key={label}
             href={`/${lang}/admin/bills${tab ? `?status=${tab}` : ""}`}
-            aria-current={tab === status ? "page" : undefined}
-            className={tab === status ? CHIP_CHOSEN : CHIP}
+            aria-current={tab === status && !number ? "page" : undefined}
+            className={tab === status && !number ? CHIP_CHOSEN : CHIP}
           >
             {label}
           </PageLink>
         ))}
       </nav>
+      <form method="get" role="search" className="flex flex-wrap items-end gap-2">
+        <label className="min-w-0 flex-1 basis-48 space-y-1"><span className="block text-sm font-semibold">{a.billsFind}</span><input name="number" inputMode="numeric" autoComplete="off" required maxLength={40} defaultValue={number} className={FIELD} /></label>
+        <button type="submit" className={BUTTON}>{a.billsFindGo}</button>
+      </form>
       {bills.length === 0 ? <EmptyState title={a.billsNone} /> : null}
       <ul className="space-y-3">
         {bills.map((bill) => (
@@ -60,6 +68,7 @@ export default async function BillsPage({ params, searchParams }: PageProps<"/[l
             <PageLink href={`/${lang}/admin/bills/${bill.id}`} className={`${CARD} group block space-y-1 p-4 hover:border-highland`}>
               <span className="block font-semibold wrap-anywhere group-hover:underline">{bill.shop_name}</span>
               <BillSummary bill={bill} lang={lang} t={t} />
+              {bill.claim ? <span className="block border-t border-line pt-2 text-sm font-semibold wrap-anywhere">{a.billClaimTitle}: {saidWords(bill.claim, lang, t)}</span> : null}
             </PageLink>
           </li>
         ))}

@@ -15,6 +15,7 @@ from datetime import UTC, date, datetime, timedelta
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, File, Form, Query, Request, Response, UploadFile
+from sqlalchemy.orm import Session
 
 from markx.accounts import passwords
 from markx.accounts.deps import (
@@ -34,8 +35,9 @@ from markx.accounts.permissions import (
 )
 from markx.accounts.schemas import InvitationLinkOut
 from markx.audit.service import record_view
+from markx.billing import payments as bill_payments
 from markx.billing import service as billing
-from markx.billing.router import OwedBillsOut
+from markx.billing.router import BillClaimIn, OwedBillsOut
 from markx.core import ratelimit, settings_store
 from markx.core.errors import NotFound, PermissionDenied
 from markx.core.http import Db
@@ -145,10 +147,29 @@ def read_eligibility(principal: CurrentPrincipal, db: Db) -> EligibilityOut:
 def read_owed_bills(principal: CurrentPrincipal, db: Db) -> OwedBillsOut:
     """The bills that the shops this person opened still have to pay MarkX, those of a closed shop
     too, and how to pay (D-131)."""
-    owed = billing.owed_by(db, principal.user.id, datetime.now(UTC))
+    return _owed(db, principal.user.id)
+
+
+@router.post("/owed/{bill_id}/claim", response_model=OwedBillsOut)
+def say_owed_bill_paid(
+    bill_id: uuid.UUID, body: BillClaimIn, principal: CurrentPrincipal, request: Request, db: Db
+) -> OwedBillsOut:
+    """ "I have paid" from whoever opened the shop, also when it is closed (D-175)."""
+    if principal.session.kind == SessionKind.STAFF:
+        raise PermissionDenied(
+            "seller_session_required", "Sign in with your phone code to manage a store."
+        )
+    bill_payments.say_paid(
+        db, principal.actor(request), bill_id, **body.model_dump(), now=datetime.now(UTC)
+    )
+    return _owed(db, principal.user.id)
+
+
+def _owed(db: Session, user_id: uuid.UUID) -> OwedBillsOut:
+    owed = billing.owed_by(db, user_id, datetime.now(UTC))
     return OwedBillsOut.model_validate(
         {
-            "bills": [billing.bill_out(db, bill, with_lines=False) for bill in owed.bills],
+            "bills": billing.bills_out(db, owed.bills),
             "credit_santim": owed.credit_santim,
             **billing.payment_terms(db),
         }

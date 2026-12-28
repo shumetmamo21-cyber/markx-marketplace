@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session as DbSession
 from markx.accounts.models import StaffRole
 from markx.accounts.passwords import TELEGRAM_PROOF_MINUTES, WRONG_CHECKS_SHOWN
 from markx.accounts.telegram_removal import WAIT
+from markx.billing.payments import REST_WITHIN
 from markx.core import settings_store
 from markx.core.config import get_config
 from markx.delivery.models import MAX_HANDOVER_ATTEMPTS
@@ -72,6 +73,7 @@ OTHERS = {
     # Older texts, which had their number written into them until D-145.
     "digital_answer_days", "digital_look_again_days", "made_to_order_days_at_most",
     "document_link_minutes", "export_days_at_most", "telegram_proof_minutes", "wrong_checks_days",
+    "bill_rest_days",
 }  # fmt: skip
 
 
@@ -104,6 +106,7 @@ def test_what_is_fixed_in_the_code_is_said_as_the_code_has_it(db: DbSession) -> 
     assert said["handover_attempts"] == MAX_HANDOVER_ATTEMPTS
     assert said["telegram_removal_days"] == WAIT.days
     assert said["received_answer_days"] == ANSWER_WITHIN.days
+    assert said["bill_rest_days"] == REST_WITHIN.days
     assert said["digital_answer_days"] == ANSWER_AFTER_END.days
     assert said["digital_look_again_days"] == LOOK_AGAIN_AFTER.days
     assert said["made_to_order_days_at_most"] == MADE_TO_ORDER_MAX_DAYS

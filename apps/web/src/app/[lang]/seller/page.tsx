@@ -54,7 +54,7 @@ export default async function SellerEntry({ params, searchParams }: PageProps<"/
           <>
             <h1 className="text-2xl font-extrabold">{s.owesTitle}</h1>
             <p>{s.owesLead}</p>
-            <OwedBills owed={owed} lang={lang} t={{ seller: s }} />
+            <OwedBills owed={owed} lang={lang} t={t} />
             <p className="text-slate">{s.owesThen}</p>
           </>
         ) : eligibility.may_apply ? (

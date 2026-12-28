@@ -867,6 +867,10 @@ def test_each_list_counts_what_waits_there_and_each_role_gets_its_own(
         "insert into seller_bills (id, seller_id, month, sales_santim, fees_santim, "
         "reversals_santim, credit_santim, total_santim) values "
         "(gen_random_uuid(), :shop, '2026-11-01', 100, 3, 0, 0, 3)",
+        # A shop says that it has paid its bill (D-175).
+        "insert into seller_bill_claims (id, bill_id, said_by_user_id, paid_on, method, "
+        "amount_santim, reference) select gen_random_uuid(), id, :user, '2026-12-01', 'telebirr', "
+        "3, 'BFG7H2K1LM' from seller_bills",
         "insert into reviews (id, order_item_id, buyer_user_id, product_id, seller_id, "
         "product_rating, seller_rating, moderation_status, held_reason) values "
         "(gen_random_uuid(), :item, :user, :product, :shop, 5, 5, 'held', 'x')",
@@ -893,7 +897,7 @@ def test_each_list_counts_what_waits_there_and_each_role_gets_its_own(
     }  # fmt: skip
     assert set(waits("support")) == cases | {"orders", "alerts", "reports", "reviews"}
     assert set(waits("catalogue")) == {"asked_for", "proposals", "reports", "reviews"}
-    assert set(waits("finance")) == {"orders", "alerts", "bills"}
+    assert set(waits("finance")) == {"orders", "alerts", "bills", "bill_claims"}
     assert waits("nobody") == {}
     # The page "Problems" has as many as are counted.
     assert len(bazaar.staff.get("/admin/orders/problems").json()) == 1
@@ -912,7 +916,7 @@ def test_each_list_counts_what_waits_there_and_each_role_gets_its_own(
     assert own(buyer) == {"problems", "dispatch"}
     db.add(SellerMember(seller_id=uuid.UUID(bazaar.a_id), user_id=colleague, role="manager"))
     db.commit()
-    of_the_shop = {"problems", "dispatch", "reviews", "bills"}
+    of_the_shop = {"problems", "dispatch", "reviews", "bills", "bill_claims"}
     assert own(colleague) == of_the_shop
     for kind, thing in (
         ("offer", bazaar.a256["id"]),

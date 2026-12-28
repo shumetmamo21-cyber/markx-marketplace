@@ -62,6 +62,7 @@ SELLER_CENTRE = {
     "/selling": "guide.title",
     "/banned-items": "banned.title",
     "/seller": "seller.applyTitle",
+    "/seller/owed": "billPay.owedTitle",
     "/seller/*": "reading.at.everyPage",
     "/seller/[sellerId]/*": "reading.at.everyPage",
     "/seller/[sellerId]": "staffMenu.today",

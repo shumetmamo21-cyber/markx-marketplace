@@ -24,7 +24,7 @@ from tests.api.test_d167_a_guest_keeps_the_order import TG, Kept
 from tests.bazaar import A_PHONE, Bazaar
 from tests.conftest import ApiClient
 from tests.factories import make_listing
-from tests.money import complete_sale
+from tests.money import complete_sale, say_where_shops_pay
 from tests.standins.smtp import SmtpStandIn
 
 
@@ -288,6 +288,7 @@ def test_a_shop_without_telegram_hears_of_its_bill_by_email(
     from markx.billing import service as billing
 
     complete_sale(bazaar, db)
+    say_where_shops_pay(db)
     _set(db, A_PHONE, "shop@example.com")
     outbox.drain(limit=None)
     outbox.drain(limit=None)
@@ -322,4 +323,8 @@ def test_a_shop_without_telegram_hears_of_its_bill_by_email(
         seen += (new := letters())
         assert new == [subject]
     assert bazaar.staff.post(f"{route}/paid", json={"method": "telebirr"}).status_code == 200
-    assert letters() == ["MarkX: Your payment to MarkX is recorded"]
+    # That it is written down, and that the shop sells again (D-175).
+    assert letters() == [
+        "MarkX: Your payment to MarkX is recorded",
+        "MarkX: Your shop takes new orders again",
+    ]

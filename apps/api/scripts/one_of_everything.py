@@ -108,6 +108,17 @@ ROWS: dict[str, dict[str, Any]] = {
         "code": "example", "what": "goods", "english": ["example"], "amharic": ["ምሳሌ"],
         "latin": ["misale"], "broader": ["stationery"], "category": "books-and-stationery",
     },
+    "seller_bill_carried": {"amount_santim": 40},
+    # Answered, with a word (D-175).
+    "seller_bill_claims": {
+        "method": "telebirr", "amount_santim": 190, "reference": "BFG7H2K1LM", "answer": "nothing",
+        "answered_at": LATER, "answered_by_user_id": A_PARENT,
+        "answer_words": "አልደረሰም። It did not come.",
+    },
+    "seller_bill_payments": {
+        "claim_id": A_PARENT, "reference": "BFG7H2K1LM", "paid_on": "2026-12-05",
+        "amount_santim": 190, "for_bill_santim": 150, "recorded_by_user_id": A_PARENT,
+    },
     "seller_bills": {
         "month": "2026-11-01", "fees_santim": 300, "reversals_santim": 100, "credit_santim": 50,
         "total_santim": 150,

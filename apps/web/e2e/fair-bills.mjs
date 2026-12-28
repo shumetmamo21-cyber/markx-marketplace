@@ -105,6 +105,25 @@ db.add(SellerBill(seller_id=shop.id, month=date(2026, 10, 1), status="sent", sal
     await accessible(owner, `a closed shop with a bill (${lang})`);
     await fits(owner, `a closed shop with a bill (${lang})`);
     await shot(owner, `closed-${lang}`);
+    // Where to pay, the number, and "I have paid" stand behind the button (D-175).
+    const { billPay: p } = lang === 'am' ? am : en;
+    await main(owner).getByRole('link', { name: p.openOwed }).tap();
+    await owner.waitForURL(`${BASE}/${lang}/seller/owed`);
+    await main(owner).getByRole('heading', { name: p.owedTitle }).waitFor();
+    const [number] = await main(owner).locator('[data-owed-bill]').evaluateAll((all) => all.map((one) => one.dataset.owedBill));
+    expect((await main(owner).locator('[data-bill-number]').innerText()).includes(number), `the number of the bill does not stand there (${lang})`);
+    // Said in Amharic, and corrected in English.
+    await main(owner).getByRole('button', { name: lang === 'am' ? p.havePaid : p.correct, exact: true }).tap();
+    await main(owner).getByLabel(p.reference).fill(`BFG7H2K1L${lang === 'am' ? 'M' : 'N'}`);
+    await accessible(owner, `the bills to pay, "I have paid" (${lang})`);
+    await fits(owner, `the bills to pay, "I have paid" (${lang})`);
+    await main(owner).getByRole('button', { name: p.send }).tap();
+    const said = main(owner).locator('[data-bill-said=looking]').getByText(`BFG7H2K1L${lang === 'am' ? 'M' : 'N'}`);
+    await said.waitFor();
+    await owner.waitForFunction((words) => document.activeElement?.textContent === words, p.sent);
+    await accessible(owner, `the bills to pay, MarkX is looking (${lang})`);
+    await both(owner, 'owed', lang);
+    await owner.waitForLoadState('networkidle');
   }
   console.log('1 the bill of a closed shop comes first: which one, how to pay, no application; the closed shop shows it too; English and Amharic');
 
@@ -126,7 +145,7 @@ db.add(SellerBill(seller_id=shop.id, month=date(2026, 10, 1), status="sent", sal
     await staff.waitForTimeout(30_000 - (Date.now() % 30_000) + 1_000);
   }
   const { body: owes } = await caller(owner)('GET', '/api/v1/seller/owed');
-  const paid = await caller(staff)('POST', `/api/v1/admin/bills/${owes.bills[0].id}/paid`, { method: 'telebirr' });
+  const paid = await caller(staff)('POST', `/api/v1/admin/bills/${owes.bills[0].id}/answer`, { claim_id: owes.bills[0].claim.id, found: 'all' });
   expect(paid.status === 200, `the payment: ${paid.status} ${JSON.stringify(paid.body)}`);
   await owner.goto(`${BASE}/en/seller`, { waitUntil: 'networkidle' });
   await main(owner).locator('form').first().waitFor();

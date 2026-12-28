@@ -570,6 +570,14 @@ jobs:
         working-directory: apps/web
         run: node e2e/fair-bills.mjs "$RUNNER_TEMP/shots"
 
+      # D-175: a bill that asks for money goes out once it is written where shops pay MarkX; the
+      # shop reads the number for its payment, says that it has paid and corrects it; staff answer
+      # that a part is here, nothing, and all of it; what was too much comes off the next bill; and
+      # a payment that nobody announced is found by the number. In both languages.
+      - name: A shop pays its bill
+        working-directory: apps/web
+        run: node e2e/shop-pays-its-bill.mjs "$RUNNER_TEMP/shots"
+
       # D-122: links by email, with the API recreated with four TEST-ONLY
       # email settings and the journey itself playing the mail server (the
       # stand-in of the API's tests, on this runner; it sends nothing on). A

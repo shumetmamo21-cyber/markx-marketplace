@@ -1,5 +1,5 @@
 """The play from its first day to its last: the market opens, a month (or its last week) goes by,
-the bills are sent and paid, and a shop that did not pay is paused and comes back."""
+its bills are sent and paid, each shop in its own way (`bills.py`), and those of the next month too."""
 
 from __future__ import annotations
 
@@ -8,8 +8,8 @@ from collections.abc import Callable
 from datetime import date, datetime, timedelta
 from functools import partial
 from random import Random
-from typing import Any
 
+from play.bills import Bills
 from play.book import Shop
 from play.calendar import Plan, begin_all
 from play.clock import at, day_of
@@ -17,14 +17,11 @@ from play.compare import Compare, lines_of
 from play.hours import ComeAndGo, says_its_hours
 from play.market import bring_goods, comes_new, open_market, opens_today
 from play.news import Told
-from play.people import refused
 from play.questions import Questions
 from play.stage import Stage
 from play.world import World
 
 DAY = timedelta(days=1)
-# How long after its bill was sent a shop pays, and which one waits until its orders are paused.
-DUE, PAUSED_AFTER = 14 * DAY, 7 * DAY
 
 
 class Play:
@@ -191,9 +188,10 @@ class Play:
                 self._duties(day, number)
             self._a_day(day)
             day, number = day + DAY, number + 1
-        self._bills(day)
+        self.bills = Bills(self)
+        last = self.bills.write_into_the_calendar(day)
         self.stage.calm = True
-        while self.stage.unfinished or day <= self.last_bill:
+        while self.stage.unfinished or day <= last:
             self._duties(day, number)
             self._a_day(day)
             day, number = day + DAY, number + 1
@@ -218,136 +216,8 @@ class Play:
             self.say(f"    {one[:600]}")
         self.shown = len(self.compare.differs)
 
-    # -- the bills --------------------------------------------------------------------------------
-
-    def _bills(self, first: date) -> None:
-        """The bills of the month that is over: made by the worker in the night, looked at and
-        sent by the founder on the next day, and paid, each shop in its own time."""
-        self.month = self.plan.last_day.replace(day=1)
-        self.stage.at_moment(at(first, "01:32"), lambda: self._bills_are_made(first))
-        self.stage.at_moment(at(first + DAY, "10:12"), self._bills_are_sent)
-        self.last_bill = first + DAY + 24 * DAY
-
-    def _bills_are_made(self, first: date) -> None:
-        end = at(first, "00:00")
-        for shop in self.book.shops:
-            mine = [part for part in self.book.parts if part.shop is shop]
-            sales = [p for p in mine if p.fee_at and p.fee_at < end and (p.fee or p.fee_free)]
-            back = [p for p in mine if p.fee and p.fee_back_at and p.fee_back_at < end]
-            if sales or back:
-                self.book.bills[shop.name, self.month] = {
-                    "status": "draft", "sales": sum(p.items for p in sales),
-                    "fees": sum(p.fee or 0 for p in sales),
-                    "back": sum(p.fee or 0 for p in back),
-                    "total": sum(p.fee or 0 for p in sales) - sum(p.fee or 0 for p in back),
-                    "free": sum(p.fee_free for p in sales),
-                    "lines": sorted(
-                        [("fee", p.code, p.items, p.fee, p.fee_free) for p in sales]
-                        + [("reversal", p.code, p.items, -(p.fee or 0), False) for p in back]
-                    ),
-                    "shop": shop,
-                }  # fmt: skip
-        self._say(f"{len(self.book.bills)} bills are made")
-
-    def _look_at_bill(self, bill: dict[str, Any], seen: dict[str, Any], who: str) -> None:
-        shop: Shop = bill["shop"]
-        self.compare._same(
-            f"bills: {shop.name}, read by {who}",
-            {
-                "status": seen["status"], "sales": seen["sales_santim"],
-                "fees": seen["fees_santim"], "back": seen["reversals_santim"],
-                "total": seen["total_santim"], "free": seen["free_sales"],
-                "lines": sorted(
-                    (x["kind"], x["order_code"], x["item_value_santim"], x["amount_santim"], x["free"])
-                    for x in seen["lines"]
-                ),
-            },
-            {key: bill[key] for key in ("status", "sales", "fees", "back", "total", "free", "lines")},
-        )  # fmt: skip
-
-    def _bills_are_sent(self) -> None:
-        founder = self.market.founder.browser
-        page = founder.get("/admin/bills", month=self.month.isoformat())
-        self.compare._same(
-            "bills: which shops have one", sorted(one["shop_name"] for one in page["bills"]),
-            sorted(name for name, _ in self.book.bills),
-        )  # fmt: skip
-        to_pay = []
-        for one in page["bills"]:
-            bill = self.book.bills.get((one["shop_name"], self.month))
-            if bill is None:
-                continue
-            bill["id"] = one["id"]
-            self._look_at_bill(
-                bill, founder.get(f"/admin/bills/{one['id']}")["bill"], "the founder"
-            )
-            founder.post(f"/admin/bills/{one['id']}/send")
-            bill["status"] = "sent"
-            shop: Shop = bill["shop"]
-            self._tell_of_bill(shop, "bill.sent")
-            seen = shop.owner.browser.get(f"/seller/{shop.id}/bills/{one['id']}")["bill"]
-            self._look_at_bill(bill, seen, "the shop")
-            if bill["total"] > 0:
-                to_pay.append(bill)
-        assert len(to_pay) >= 4, "too few shops have something to pay"
-        sent = self.world.clock.now()
-        never, late, *others = to_pay
-        for at_, bill in enumerate(others):
-            moment = at(day_of(sent) + timedelta(days=2 + at_ % 9), "11:17") + timedelta(
-                minutes=at_
-            )
-            self.stage.at_moment(moment, partial(self._is_paid, bill))
-        due = day_of(sent + DUE)
-        for bill in (never, late):
-            self.stage.at_moment(at(due, "12:42"), partial(self._tell_of_bill, bill["shop"], "bill.overdue"))  # fmt: skip
-        self.stage.at_moment(at(due + DAY, "11:02"), lambda: self._is_paid(late))
-        self.stage.at_moment(at(due + PAUSED_AFTER, "12:42"), lambda: self._is_paused(never))
-        self.stage.at_moment(at(due + PAUSED_AFTER + 2 * DAY, "10:32"), lambda: self._comes_back(never))  # fmt: skip
-
-    def _tell_of_bill(self, shop: Shop, kind: str) -> None:
-        self.book.tell([shop.owner], kind, None, code=str(self.world.clock.today()))
-        self.book.news[-1].at = self.world.clock.now() - timedelta(hours=3)
-
-    def _is_paid(self, bill: dict[str, Any]) -> None:
-        self.market.founder.browser.post(
-            f"/admin/bills/{bill['id']}/paid", {"method": "telebirr", "reference": "PLAY1234"}
-        )
-        bill["status"], bill["paid_at"] = "paid", self.world.clock.now()
-        self._tell_of_bill(bill["shop"], "bill.paid")
-
-    def _is_paused(self, bill: dict[str, Any]) -> None:
-        shop: Shop = bill["shop"]
-        shop.paused = True
-        self._tell_of_bill(shop, "bill.paused")
-        self._say(f"{shop.name} did not pay, and takes no orders now")
-        good = next(g for g in shop.goods if not g.counted or g.free > 0)
-        buyer = self.stage.buyer(0)
-        refused(
-            lambda: buyer.browser.put(f"/cart/items/{good.offer_id}", {"quantity": 1}),
-            "offer_not_found",
-        )
-        self.stage.taken.discard(buyer.name)
-
-    def _comes_back(self, bill: dict[str, Any]) -> None:
-        shop: Shop = bill["shop"]
-        self._is_paid(bill)
-        shop.paused = False
-        self.acts.confirms_prices(shop)
-        good = next(
-            g for g in shop.goods if g.kind == "stock" and g.free > 0 and g.price < 4_000_000
-        )
-        buyer = self.stage.buyer(good.price)
-        order = self.acts.order(buyer, [(good, 1)], self.stage.method_of(good))
-        self.stage.busy[buyer.name] = order
-        self.stage.taken.discard(buyer.name)
-        self.acts.accepts(order.parts[0])
-        self.acts.cancels(order.parts[0])
-        self._say(f"{shop.name} has paid, and is there again: {order.code}")
-
     def _ends(self) -> None:
-        for (name, _), bill in self.book.bills.items():
-            wants = "paid" if bill["total"] > 0 else "sent"
-            self.compare._same(f"bills: {name} at the end", bill["status"], wants)
+        self.bills.ends()
         least = min((self.book.ways[way], way) for way in self.book.ways)
         self._say(f"{len(self.book.ways)} ways; the rarest {least[0]} times: {least[1]}")
 
@@ -366,6 +236,7 @@ class Play:
             f" on the page only: {dict(self.told.excused)}.",
             f"Hours: {'; '.join(self.come_and_go.said)}.",
             f"Questions: {self.questions.told()}.",
+            f"Bills: {self.bills.told()}.",
             "Ways: " + "; ".join(f"{way} {n}" for way, n in sorted(self.book.ways.items())),
         ]
         if self.compare.differs:

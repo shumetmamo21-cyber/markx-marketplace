@@ -67,7 +67,7 @@ export default async function SellerLayout({ children, params }: LayoutProps<"/[
           {!data ? <NotLoaded t={t} /> : bills.length ? (
             <div className="space-y-3">
               <h2 className={HEADING}>{t.seller.owesClosed}</h2>
-              <OwedBills owed={{ ...data, bills }} lang={lang} t={{ seller: t.seller }} />
+              <OwedBills owed={{ ...data, bills }} lang={lang} t={t} />
             </div>
           ) : null}
         </main>

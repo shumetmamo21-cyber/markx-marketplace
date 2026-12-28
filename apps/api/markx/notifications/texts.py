@@ -269,27 +269,46 @@ TELEGRAM_TEXTS: dict[str, dict[str, str]] = {
     # -- to the shop's owner and finance: MarkX's monthly fee bill (D-116) ---------------
     # No amount and no month in the message: the shop opens MarkX to read the bill.
     "bill.sent": {
-        "en": "MarkX: your monthly MarkX fee bill is ready. Open Bills on MarkX to see it "
-        "and how to pay.",
-        "am": "ማርክኤክስ፦ የወሩ የማርክኤክስ ክፍያ የሂሳብ መጠየቂያዎ ዝግጁ ነው። ለማየትና እንዴት እንደሚከፍሉ "
-        "ለማወቅ በማርክኤክስ ላይ «የሂሳብ መጠየቂያዎች»ን ይክፈቱ።",
+        "en": "MarkX: your monthly MarkX fee bill is ready. Open it on MarkX: it says how much, until "
+        "when and where to pay.",
+        "am": "ማርክኤክስ፦ የወሩ የማርክኤክስ ክፍያ የሂሳብ መጠየቂያዎ ዝግጁ ነው። በማርክኤክስ ላይ ይክፈቱት፦ ስንት፣ እስከ መቼና የት "
+        "እንደሚከፍሉ ይናገራል።",
+    },
+    "bill.covered": {
+        "en": "MarkX: your monthly MarkX fee bill is ready, and there is nothing to pay: what you "
+        "paid too much before covers it.",
+        "am": "ማርክኤክስ፦ የወሩ የማርክኤክስ ክፍያ የሂሳብ መጠየቂያዎ ዝግጁ ነው፤ የሚከፍሉት የለም፦ ከዚህ በፊት በትርፍ የከፈሉት ይሸፍነዋል።",
     },
     "bill.overdue": {
-        "en": "MarkX: your MarkX fee bill has reached its due day and is not paid yet. Please "
-        "pay it soon: an unpaid bill pauses your shop's new orders.",
-        "am": "ማርክኤክስ፦ የማርክኤክስ ክፍያ የሂሳብ መጠየቂያዎ የመክፈያ ቀኑ ደርሷል፤ ገና አልተከፈለም። እባክዎ "
-        "በቅርቡ ይክፈሉ፤ ያልተከፈለ የሂሳብ መጠየቂያ የሱቅዎን አዳዲስ ትዕዛዞች ያቆማል።",
+        "en": "MarkX: your MarkX fee bill has reached its due day and is not paid yet. Please pay "
+        "soon and press “I have paid”: an unpaid bill pauses your shop's new orders.",
+        "am": "ማርክኤክስ፦ የማርክኤክስ ክፍያ የሂሳብ መጠየቂያዎ የመክፈያ ቀኑ ደርሷል፤ ገና አልተከፈለም። እባክዎ በቅርቡ ይክፈሉና «ከፍያለሁ»ን "
+        "ይጫኑ፤ ያልተከፈለ መጠየቂያ አዳዲስ ትዕዛዞችን ያቆማል።",
     },
     "bill.paused": {
         "en": "MarkX: your shop's new orders are paused because a MarkX fee bill is unpaid. "
-        "Orders already placed continue. Once MarkX records your payment, the pause is lifted "
-        "at once.",
-        "am": "ማርክኤክስ፦ የማርክኤክስ ክፍያ የሂሳብ መጠየቂያ ስላልተከፈለ የሱቅዎ አዳዲስ ትዕዛዞች ቆመዋል። "
-        "ቀደም ብለው የገቡ ትዕዛዞች ይቀጥላሉ። ማርክኤክስ ክፍያዎን እንደመዘገበ እገዳው ወዲያውኑ ይነሳል።",
+        "Orders already placed continue. Pay the bill, open it and press “I have paid”.",
+        "am": "ማርክኤክስ፦ የማርክኤክስ ክፍያ የሂሳብ መጠየቂያ ስላልተከፈለ የሱቅዎ አዳዲስ ትዕዛዞች ቆመዋል። ቀድመው የገቡት ይቀጥላሉ። "
+        "ይክፈሉ፣ መጠየቂያውን ከፍተው «ከፍያለሁ»ን ይጫኑ።",
     },
     "bill.paid": {
-        "en": "MarkX: thank you. Your MarkX fee bill is recorded as paid.",
-        "am": "ማርክኤክስ፦ እናመሰግናለን። የማርክኤክስ ክፍያ የሂሳብ መጠየቂያዎ እንደተከፈለ ተመዝግቧል።",
+        "en": "MarkX: thank you. Your payment is written down, and the bill is paid.",
+        "am": "ማርክኤክስ፦ እናመሰግናለን። ክፍያዎ ተመዝግቧል፤ የሂሳብ መጠየቂያውም ተከፍሏል።",
+    },
+    "bill.part": {
+        "en": "MarkX: your payment is written down. It was only a part of the bill: open it to see "
+        "what is left and until when to pay it.",
+        "am": "ማርክኤክስ፦ ክፍያዎ ተመዝግቧል። ከሂሳብ መጠየቂያው ከፊሉ ብቻ ነው የደረሰው፦ ምን እንደቀረና እስከ መቼ እንደሚከፍሉ ለማየት ይክፈቱት።",
+    },
+    "bill.nothing": {
+        "en": "MarkX: we looked for the payment that you told us of, and no money came. Open the bill: "
+        "it says what we looked for. Check the reference, and tell us again.",
+        "am": "ማርክኤክስ፦ የነገሩንን ክፍያ ፈልገናል፤ ምንም ገንዘብ አልደረሰም። የሂሳብ መጠየቂያውን ይክፈቱ፦ የፈለግነውን ይናገራል። "
+        "የማጣቀሻ ቁጥሩን ያረጋግጡና እንደገና ይንገሩን።",
+    },
+    "bill.resumed": {
+        "en": "MarkX: your shop takes new orders again.",
+        "am": "ማርክኤክስ፦ ሱቅዎ እንደገና አዳዲስ ትዕዛዞችን ይቀበላል።",
     },
     # -- to the buyer (C-10) -------------------------------------------------------------
     "order.placed": {
