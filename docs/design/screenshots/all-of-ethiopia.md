@@ -126,6 +126,13 @@ first, then on a computer. Tap a picture to see it large. **Every shop, person, 
 <p><img src="ethiopia-order-desktop-en.png" width="48%" alt="The order on its way: with whom, a number to call, and the day, computer, English">
 <img src="ethiopia-order-desktop-am.png" width="48%" alt="The order on its way: with whom, a number to call, and the day, computer, Amharic"></p>
 
+## The messages about an order from two shops: each says whose part it is about (D-181)
+
+<p><img src="ethiopia-messages-two-shops-phone-en.png" width="48%" alt="The messages about an order from two shops: each says whose part it is about (D-181), phone, English">
+<img src="ethiopia-messages-two-shops-phone-am.png" width="48%" alt="The messages about an order from two shops: each says whose part it is about (D-181), phone, Amharic"></p>
+<p><img src="ethiopia-messages-two-shops-desktop-en.png" width="48%" alt="The messages about an order from two shops: each says whose part it is about (D-181), computer, English">
+<img src="ethiopia-messages-two-shops-desktop-am.png" width="48%" alt="The messages about an order from two shops: each says whose part it is about (D-181), computer, Amharic"></p>
+
 ## A new address, with a second phone number for when the first is off
 
 <p><img src="ethiopia-addresses-phone-en.png" width="48%" alt="A new address, with a second phone number for when the first is off, phone, English">
@@ -160,6 +167,13 @@ first, then on a computer. Tap a picture to see it large. **Every shop, person, 
 <img src="ethiopia-shop-delivery-too-dear-phone-am.png" width="48%" alt="The page 'Delivery' then: what buyers read now, and beside each price that it is too high, phone, Amharic"></p>
 <p><img src="ethiopia-shop-delivery-too-dear-desktop-en.png" width="48%" alt="The page 'Delivery' then: what buyers read now, and beside each price that it is too high, computer, English">
 <img src="ethiopia-shop-delivery-too-dear-desktop-am.png" width="48%" alt="The page 'Delivery' then: what buyers read now, and beside each price that it is too high, computer, Amharic"></p>
+
+## The first page of a shop that sends by bus and has not written where buyers pay it (D-181)
+
+<p><img src="ethiopia-where-to-pay-phone-en.png" width="48%" alt="The first page of a shop that sends by bus and has not written where buyers pay it (D-181), phone, English">
+<img src="ethiopia-where-to-pay-phone-am.png" width="48%" alt="The first page of a shop that sends by bus and has not written where buyers pay it (D-181), phone, Amharic"></p>
+<p><img src="ethiopia-where-to-pay-desktop-en.png" width="48%" alt="The first page of a shop that sends by bus and has not written where buyers pay it (D-181), computer, English">
+<img src="ethiopia-where-to-pay-desktop-am.png" width="48%" alt="The first page of a shop that sends by bus and has not written where buyers pay it (D-181), computer, Amharic"></p>
 
 ## A new product: where it goes
 
