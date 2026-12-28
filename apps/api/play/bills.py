@@ -258,10 +258,7 @@ class Bills:
         }
         shop = bill.shop
         page = shop.owner.browser.get(f"/seller/{shop.id}/bills/{bill.id}")["bill"]
-        seen = {
-            "corrects": page["claim"] and page["claim"]["id"],
-            "seen_santim": page["received_santim"],
-        }
+        seen = {"stands": page["stands"]}
         shop.owner.browser.post(f"/seller/{shop.id}/bills/{bill.id}/claim", claim | seen)
         bill.claim = claim
         # First in the founder's list, with the shop, the number, the amount and the reference.

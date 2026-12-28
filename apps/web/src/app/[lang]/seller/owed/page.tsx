@@ -43,7 +43,7 @@ export default async function OwedPage({ params }: PageProps<"/[lang]/seller/owe
             <ShopSaid bill={bill} lang={lang} t={t} rule={false} />
             <BillNumber number={bill.number} t={t} />
             {bill.can_claim ? (
-              <SayPaid of={{ billId: bill.id }} claim={bill.claim ?? null} paid={false} left={bill.left_santim ?? 0} received={bill.received_santim ?? 0} first={addisDay(new Date(bill.sent_at ?? bill.created_at))} today={addisDay()} t={words} />
+              <SayPaid of={{ billId: bill.id }} claim={bill.claim ?? null} paid={false} left={bill.left_santim ?? 0} stands={bill.stands} first={addisDay(new Date(bill.sent_at ?? bill.created_at))} today={addisDay()} t={words} />
             ) : null}
             <BillPayments bill={bill} lang={lang} t={t} />
           </section>

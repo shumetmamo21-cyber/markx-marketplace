@@ -40,7 +40,7 @@ export default async function SellerBillPage({ params }: PageProps<"/[lang]/sell
       <ShopSaid bill={bill} lang={lang} t={t} />
       {asks && !bill.claim ? <PaymentTerms terms={data} t={t}><BillNumber number={bill.number} t={t} /></PaymentTerms> : null}
       {bill.can_claim ? (
-        <SayPaid of={{ sellerId, billId: bill.id }} claim={bill.claim ?? null} paid={bill.status === "paid"} left={bill.left_santim ?? 0} received={bill.received_santim ?? 0} first={addisDay(new Date(bill.sent_at ?? bill.created_at))} today={addisDay()} t={sayPaidWords(t)} />
+        <SayPaid of={{ sellerId, billId: bill.id }} claim={bill.claim ?? null} paid={bill.status === "paid"} left={bill.left_santim ?? 0} stands={bill.stands} first={addisDay(new Date(bill.sent_at ?? bill.created_at))} today={addisDay()} t={sayPaidWords(t)} />
       ) : null}
       {bill.payments?.length ? <section className={`${CARD} p-4`}><BillPayments bill={bill} lang={lang} t={t} /></section> : null}
       <BillLines bill={bill} lang={lang} t={t} />

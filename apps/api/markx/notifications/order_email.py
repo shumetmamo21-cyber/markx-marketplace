@@ -34,7 +34,14 @@ from sqlalchemy import exists, func, or_, select
 from sqlalchemy.orm import Session
 
 from markx.accounts.models import User, UserStatus
-from markx.billing.models import BillClaim, BillPayment, BillStatus, ClaimAnswer, SellerBill
+from markx.billing.models import (
+    BillCarried,
+    BillClaim,
+    BillPayment,
+    BillStatus,
+    ClaimAnswer,
+    SellerBill,
+)
 from markx.core import settings_store
 from markx.core.config import get_config
 from markx.core.db import session_scope
@@ -144,7 +151,7 @@ def _uuid(value: Any) -> uuid.UUID | None:
 def still_true(db: Session, template: str, params: dict[str, Any], now: datetime) -> bool:
     """Whether the news of this order, or of this bill, still says how it stands."""
     if template in BILLS:
-        return _bill_still(db, template, params, now)
+        return _bill_still(db, template, params)
     if template in ABSENCE:
         shop = db.get(Seller, _uuid(params.get("seller_id")), populate_existing=True)
         if shop is None:
@@ -191,7 +198,7 @@ def still_true(db: Session, template: str, params: dict[str, Any], now: datetime
     return True
 
 
-def _bill_still(db: Session, template: str, params: dict[str, Any], now: datetime) -> bool:
+def _bill_still(db: Session, template: str, params: dict[str, Any]) -> bool:
     """A bill that is paid, or whose payment staff look at, is not asked for (D-170, D-175)."""
     bill_id = _uuid(params.get("bill_id"))
     bill = db.get(SellerBill, bill_id, populate_existing=True) if bill_id is not None else None
@@ -215,8 +222,13 @@ def _bill_still(db: Session, template: str, params: dict[str, Any], now: datetim
             and said.answer == ClaimAnswer.NOTHING
             and not db.scalar(
                 select(
-                    exists().where(
-                        BillPayment.bill_id == bill.id, BillPayment.created_at > said.answered_at
+                    or_(
+                        *(
+                            exists().where(
+                                came.bill_id == bill.id, came.created_at > said.answered_at
+                            )
+                            for came in (BillPayment, BillCarried)
+                        )
                     )
                 )
             )
@@ -226,8 +238,10 @@ def _bill_still(db: Session, template: str, params: dict[str, Any], now: datetim
     if template == "bill.paused":
         return bill.paused_at is not None
     if template == "bill.overdue":
-        due = bill.pay_by is not None and bill.pay_by <= now
-        return due and (said is None or said.answered_at is not None)
+        # Not once a part has moved the day to pay past the reminder.
+        if bill.reminded_at is None or bill.pay_by is None or bill.pay_by > bill.reminded_at:
+            return False
+        return said is None or said.answered_at is not None
     return True
 
 

@@ -16473,7 +16473,8 @@ An independent reviewer read the change before it was merged. Repaired, each wit
 the same money again, and it would have been looked for and counted twice; "nothing came" was not shown on a bill that was paid otherwise, and
 was still shown after money had come; a part that reached a second bill gave that one no three days; the reminder could be told on a bill that
 was not due any more; an answer of staff wrote down a reminder that was never sent; the day to pay was that of a bill staff were looking at; the
-words after staff's answer went away with its form; and the database allowed a payment for another bill than the one it was said of. The form
+words after staff's answer went away with its form; what was too much of one bill and paid another could be said again from an old page of that
+other one, so a page now sends back how the bill stood on it (`stands`); one transfer for two shops could not be written down; and the database allowed a payment for another bill than the one it was said of. The form
 "I have paid" stood on every page of the Seller centre, within the frame for a closed shop, and made an order's page too heavy: it has a page of its
 own now, and the shop's page of an order carries only the refusals an order can get, as the buyer's does (D-153).
 

@@ -15,6 +15,7 @@ const REFUSALS = [
   "permission_denied",
   "rate_limited",
   "seller_closed",
+  "seller_session_required",
   "server_unavailable",
   "unknown",
   "validation_failed",

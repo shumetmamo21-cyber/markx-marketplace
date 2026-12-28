@@ -1017,7 +1017,7 @@
     "bill_answer_words": "ለሱቁ አንድ ቃል ይጻፉ፦ ምን እንደፈለጉና የት።",
     "bill_changed": "ለዚህ የሂሳብ መጠየቂያ ሌላ ክፍያ ተመዝግቧል። እንደገና ይመልከቱ።",
     "bill_said_changed": "ይህን ገጽ ከከፈቱ በኋላ ማርክኤክስ ተመልክቷል፣ ወይም ሌላ የሱቅዎ ሰው የሆነ ነገር ተናግሯል። አሁን ያለበትን ሁኔታ እዚህ ያያሉ።",
-    "bill_reference_counted": "በዚህ ማጣቀሻ የተከፈለ ክፍያ አስቀድሞ ተመዝግቧል። አንድን ክፍያ አንድ ጊዜ በሙሉ መጠኑ ይመዝግቡ፦ ትርፉ ከሱቁ ሌላ የሂሳብ መጠየቂያ ላይ ይቀነሳል።"
+    "bill_reference_counted": "በዚህ ማጣቀሻ የተከፈለ ክፍያ አስቀድሞ ተመዝግቧል። ይህ ሌላ ገንዘብ ወይም የዚያው ዝውውር ቀሪ መሆኑን ይመልከቱ።"
   },
   "seller": {
     "title": "የሻጭ ማዕከል",
@@ -2066,7 +2066,8 @@
     "billAnswered": "መልስዎ ተመዝግቧል፤ ለሱቁም ተነግሯል።",
     "billWritten": "ክፍያው ተመዝግቧል፤ ለሱቁም ተነግሯል።",
     "billReferenceCounted": "ይጠንቀቁ፦ በዚህ ማጣቀሻ የተከፈለ ክፍያ አስቀድሞ ተመዝግቧል። ይህ ሌላ ገንዘብ ነው?",
-    "billReferenceWhere": "{shop}፣ የሂሳብ መጠየቂያ {number}፦ {amount}፣ በ{date}"
+    "billReferenceWhere": "{shop}፣ የሂሳብ መጠየቂያ {number}፦ {amount}፣ በ{date}",
+    "billSameReference": "ተመልክቻለሁ፦ ሌላ ገንዘብ ወይም የዚያው ዝውውር ቀሪ ነው"
   },
   "labels": {
     "staffRole": {

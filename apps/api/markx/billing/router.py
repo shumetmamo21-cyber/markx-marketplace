@@ -173,6 +173,7 @@ class BillOut(ApiModel):
     received_santim: int = Field(
         default=0, description="All that was paid for it, also what was too much."
     )
+    stands: str = Field(description='How the bill stands: goes back with "I have paid".')
     payments: list[BillPaymentOut] = Field(default_factory=list)
     went_on: list[WentOnOut] = Field(default_factory=list)
     over_waits_santim: int = Field(
@@ -247,6 +248,11 @@ class BillPaidIn(ApiModel):
         "nothing is.",
     )  # fmt: skip
     once_more: bool = Field(default=False, description="The bill is paid, and was paid again.")
+    same_reference: bool = Field(
+        default=False,
+        description="Staff have looked: the reference stands beside another payment already, and "
+        "this is other money, or the rest of the same transfer.",
+    )
 
 
 class BillClaimIn(ApiModel):
@@ -256,10 +262,11 @@ class BillClaimIn(ApiModel):
     method: Literal["telebirr", "bank_transfer"]
     amount_santim: Santim
     reference: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
-    corrects: uuid.UUID | None = Field(
-        default=None, description="The `claim` that this corrects, as the page has it."
+    stands: str = Field(
+        max_length=80,
+        description="`stands` as the page has it: when more has come, or been said or answered "
+        "since, this says nothing.",
     )
-    seen_santim: int = Field(ge=0, description="`received_santim` as the page has it.")
 
 
 class BillAnswerIn(ApiModel):
@@ -372,7 +379,7 @@ def bill_paid(
     payments.write_down(
         db, staff.actor(request), bill_id, method=body.method, reference=body.reference,
         amount_santim=body.amount_santim, paid_on=body.paid_on, seen_santim=body.seen_santim,
-        once_more=body.once_more, now=_now(),
+        once_more=body.once_more, same_reference=body.same_reference, now=_now(),
     )  # fmt: skip
     return BillDetailOut.model_validate(
         {"bill": service.staff_bill(db, bill_id), **service.payment_terms(db)}

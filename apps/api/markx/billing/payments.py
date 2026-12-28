@@ -25,7 +25,7 @@ import re
 import uuid
 from datetime import date, datetime, timedelta
 
-from sqlalchemy import func, literal, select
+from sqlalchemy import func, literal, select, text
 from sqlalchemy.orm import Session
 
 from markx.audit.service import Actor, record_by
@@ -102,13 +102,13 @@ def say_paid(
     method: str,
     amount_santim: int,
     reference: str,
-    corrects: uuid.UUID | None,
-    seen_santim: int,
+    stands: str,
     now: datetime,
 ) -> SellerBill:
-    """ "I have paid", or its correction (`corrects`: which word). `seen_santim`: what the page says
-    has come for this bill. A page that was opened before staff looked says nothing more: else money
-    that is counted already would be looked for and counted once more. `seller_id`: the shop whose
+    """ "I have paid", or its correction. `stands`: how the bill stood on the page
+    (`service.stands`). One that was opened before staff looked, or before what was too much of
+    another payment came here, says nothing more: else money that is counted already would be looked
+    for and counted once more. `seller_id`: the shop whose
     page it is said on; without it, it is said by whoever opened the shop, which may be closed: its
     bill is to be paid all the same (D-131)."""
     assert actor.user_id is not None
@@ -142,9 +142,7 @@ def say_paid(
         before.paid_on, before.method, before.amount_santim, before.reference
     ):  # fmt: skip
         return bill  # the same once more: its answer was lost on the way
-    if corrects != (before.id if before is not None else None) or seen_santim != _received(
-        db, bill
-    ):
+    if stands != service.stands(*service.came_and_said(db, bill)):
         raise Conflict(
             "bill_said_changed",
             "MarkX has looked, or somebody else of the shop has said something, since this page was "
@@ -178,12 +176,6 @@ def say_paid(
     if bill.paused_at is not None and db.scalar(select(service.held_back(bill.id))):
         _lift(db, actor, seller, bill)
     return bill
-
-
-def _received(db: Session, bill: SellerBill) -> int:
-    """All that was paid for this bill, also what was too much."""
-    paid = select(func.coalesce(func.sum(BillPayment.amount_santim), 0))
-    return int(db.scalar(paid.where(BillPayment.bill_id == bill.id)) or 0)
 
 
 def _owns(db: Session, user_id: uuid.UUID, seller_id: uuid.UUID) -> bool:
@@ -330,12 +322,14 @@ def write_down(
     paid_on: date | None = None,
     seen_santim: int | None = None,
     once_more: bool = False,
+    same_reference: bool = False,
     now: datetime,
 ) -> SellerBill:
     """Staff write down a payment that the shop had not announced: without an amount, all that is
     left. `seen_santim`: what the page says has come for this bill, so that a press that arrives
     twice, or a page that is older than another payment, writes nothing down. `once_more`: a bill
-    that is paid was paid again."""
+    that is paid was paid again. `same_reference`: they know that this reference stands beside
+    another payment already: a transfer for two shops, or its rest."""
     _method(method)
     cleaned = " ".join((reference or "").split()) or None
     if cleaned is not None and len(cleaned) > REFERENCE_MAX_CHARS:
@@ -357,16 +351,25 @@ def write_down(
         )
     # Without an amount it is all that is left, which nobody can write down twice.
     unseen = seen_santim is None and (once_more or amount_santim is not None)
-    if unseen or (seen_santim is not None and seen_santim != _received(db, bill)):
+    if unseen or (
+        seen_santim is not None
+        and seen_santim != service.received(service.came_and_said(db, bill)[0])
+    ):
         raise Conflict(
             "bill_changed", "Another payment was written down for this bill since. Look again."
         )
-    if cleaned is not None and service.counted_already(db, cleaned):
-        raise Conflict(
-            "bill_reference_counted",
-            "A payment with this reference is written down already. One payment for two bills is "
-            "written down once, with all of it: what is too much comes off the other bill.",
+    if cleaned is not None and not same_reference:
+        # Two who write the same one down for two shops at once come one after the other.
+        db.execute(
+            text("select pg_advisory_xact_lock(hashtextextended(:key, 0))"),
+            {"key": f"bill-payment:{re.sub(r'\s', '', cleaned).upper()}"},
         )
+        if service.counted_already(db, cleaned):
+            raise Conflict(
+                "bill_reference_counted",
+                "A payment with this reference is written down already. Look whether this is other "
+                "money, or the rest of the same transfer.",
+            )
     amount = _amount(bill.left_santim if amount_santim is None else amount_santim)
     if paid_on is not None and paid_on > _today(now):
         raise ValidationFailed("bill_payment_day", "Choose the day of the payment: today at most.")

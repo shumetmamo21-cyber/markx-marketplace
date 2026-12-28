@@ -1017,7 +1017,7 @@
     "bill_answer_words": "Write a word to the shop: what you looked for, and where.",
     "bill_changed": "Another payment was written down for this bill since. Look again.",
     "bill_said_changed": "MarkX has looked, or somebody else of your shop has said something, since you opened this page. Here you see how it stands now.",
-    "bill_reference_counted": "A payment with this reference is written down already. Write one payment down once, with all of it: what is too much comes off the shop's other bill."
+    "bill_reference_counted": "A payment with this reference is written down already. Look whether this is other money, or the rest of the same transfer."
   },
   "seller": {
     "title": "Seller centre",
@@ -2066,7 +2066,8 @@
     "billAnswered": "Your answer is written down, and the shop is told.",
     "billWritten": "The payment is written down, and the shop is told.",
     "billReferenceCounted": "Careful: a payment with this reference is written down already. Is this other money?",
-    "billReferenceWhere": "{shop}, bill {number}: {amount}, on {date}"
+    "billReferenceWhere": "{shop}, bill {number}: {amount}, on {date}",
+    "billSameReference": "I have looked: it is other money, or the rest of the same transfer"
   },
   "labels": {
     "staffRole": {

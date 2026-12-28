@@ -54,8 +54,7 @@ def _says(session: Session, who: Actor, bill: uuid.UUID, reference: str, **more:
     now = datetime.now(UTC)
     payments.say_paid(
         session, who, bill, paid_on=now.astimezone(ADDIS_ABABA).date(), method="telebirr",
-        amount_santim=FEE, reference=reference, seen_santim=0, now=now,
-        **{"corrects": None, **more},
+        amount_santim=FEE, reference=reference, now=now, **{"stands": "0.0.", **more},
     )  # fmt: skip
 
 
@@ -79,7 +78,7 @@ def test_one_payment_answered_and_corrected_by_many_at_once_counts_once(
                     now=datetime.now(UTC),
                 )  # fmt: skip
                 return "counted"
-            _says(session, owner, bill, f"CORRECTED{index}", corrects=claim)
+            _says(session, owner, bill, f"CORRECTED{index}", stands=f"0.0.{claim}")
             return "corrected"
 
     results = _race(18, task)
@@ -107,20 +106,46 @@ def test_two_payments_of_one_shop_at_once_reach_the_third_bill_once(
     staff = _who(db, ADMIN, "staff")
     db.rollback()
 
-    def task(index: int) -> str:
+    def write(index: int, seen: int) -> str:
         with session_scope() as session:
             payments.write_down(
                 session, staff, bills[index], method="telebirr", reference=f"BANK{index}",
-                amount_santim=FEE + 20_000, seen_santim=0, now=datetime.now(UTC),
+                amount_santim=FEE + 20_000, seen_santim=seen, now=datetime.now(UTC),
             )  # fmt: skip
             return "written"
 
-    assert _race(2, task) == ["written", "written"]
-    # The first press found the second bill unpaid, too: what was too much of it went there.
+    results = _race(2, lambda index: write(index, 0))
+    # What was too much of the first came to the other bill, whose page is older than that now.
+    (late,) = [index for index, one in enumerate(results) if one != "written"]
+    assert isinstance(results[late], AppError)
+    assert results[late].code == "bill_changed"
+    assert write(late, 20_000) == "written"
     rows = [db.get(SellerBill, bill, populate_existing=True) for bill in bills]
     came = [row.came_santim for row in rows if row is not None]
     assert came == [FEE, FEE, 40_000]
     assert not billing.paid_too_much(db, uuid.UUID(bazaar.a_id))
+
+
+def test_one_reference_for_two_shops_at_once_is_written_down_once(
+    bazaar: Bazaar, db: Session
+) -> None:
+    now = datetime.now(UTC)
+    bills = [_bill(db, shop, date(2026, 10, 1), now) for shop in (bazaar.a_id, bazaar.b_id)]
+    staff = _who(db, ADMIN, "staff")
+    db.rollback()
+
+    def task(index: int) -> str:
+        with session_scope() as session:
+            payments.write_down(
+                session, staff, bills[index % 2], method="telebirr", reference="BFG7 H2K1LM",
+                now=datetime.now(UTC),
+            )  # fmt: skip
+            return "written"
+
+    results = _race(8, task)
+    assert results.count("written") == 1, results
+    codes = {one.code for one in results if isinstance(one, AppError)}
+    assert codes <= {"bill_reference_counted", "bill_already_paid"}, codes
 
 
 def test_the_worker_looks_again_once_it_holds_the_bill(

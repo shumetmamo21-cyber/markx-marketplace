@@ -7564,11 +7564,6 @@ export interface components {
             /** Amount Santim */
             amount_santim: number;
             /**
-             * Corrects
-             * @description The `claim` that this corrects, as the page has it.
-             */
-            corrects?: string | null;
-            /**
              * Method
              * @enum {string}
              */
@@ -7581,10 +7576,10 @@ export interface components {
             /** Reference */
             reference: string;
             /**
-             * Seen Santim
-             * @description `received_santim` as the page has it.
+             * Stands
+             * @description `stands` as the page has it: when more has come, or been said or answered since, this says nothing.
              */
-            seen_santim: number;
+            stands: string;
         };
         /**
          * BillClaimOut
@@ -7774,6 +7769,11 @@ export interface components {
             /** Shop Name */
             shop_name: string;
             /**
+             * Stands
+             * @description How the bill stands: goes back with "I have paid".
+             */
+            stands: string;
+            /**
              * Status
              * @enum {string}
              */
@@ -7805,6 +7805,12 @@ export interface components {
             paid_on?: string | null;
             /** Reference */
             reference?: string | null;
+            /**
+             * Same Reference
+             * @description Staff have looked: the reference stands beside another payment already, and this is other money, or the rest of the same transfer.
+             * @default false
+             */
+            same_reference: boolean;
             /**
              * Seen Santim
              * @description `received_santim` as the page has it: when more was written down since, nothing is.

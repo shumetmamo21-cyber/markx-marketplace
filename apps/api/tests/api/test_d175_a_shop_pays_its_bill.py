@@ -79,12 +79,10 @@ def _say(
     """ "I have paid", from a page of the bill that has just been opened."""
     page = shop.get(f"/seller/{shop_id}/bills/{bill}")
     seen = page.json()["bill"] if page.status_code == 200 else {}
-    claim = seen.get("claim")
     return shop.post(
         f"/seller/{shop_id}/bills/{bill}/claim",
         json={"paid_on": _today().isoformat(), "method": "telebirr", "amount_santim": amount,
-              "reference": reference, "corrects": claim and claim["id"],
-              "seen_santim": seen.get("received_santim", 0), **more},
+              "reference": reference, "stands": seen.get("stands", ""), **more},
     )  # fmt: skip
 
 
@@ -260,7 +258,7 @@ def test_what_is_not_a_payment_is_not_taken(
 ) -> None:
     bill = _sent(finance, db, bazaar.a_id)
     body = {"paid_on": _today().isoformat(), "method": "telebirr", "amount_santim": FEE,
-            "reference": "BFG7H2K1LM", "seen_santim": 0, **change}  # fmt: skip
+            "reference": "BFG7H2K1LM", "stands": "0.0.", **change}  # fmt: skip
     refused = bazaar.a.post(f"/seller/{bazaar.a_id}/bills/{bill}/claim", json=body)
     assert (refused.status_code, error_code(refused)) == (422, code)
     assert db.scalar(select(func.count()).select_from(BillClaim)) == 0
@@ -545,7 +543,7 @@ def test_what_a_closed_shop_paid_too_much_is_owed_to_its_owner(
     db.commit()
     assert _say(bazaar.a, bazaar.a_id, bill).status_code == 403  # its pages are gone
     body = {"paid_on": _today().isoformat(), "method": "telebirr", "amount_santim": 60_000,
-            "reference": "BFG7H2K1LM", "seen_santim": 0}  # fmt: skip
+            "reference": "BFG7H2K1LM", "stands": "0.0."}  # fmt: skip
     assert error_code(bazaar.b.post(f"/seller/owed/{bill}/claim", json=body)) == "bill_not_found"
     said = bazaar.a.post(f"/seller/owed/{bill}/claim", json=body)
     assert said.status_code == 200, said.text
@@ -577,6 +575,7 @@ def test_what_is_no_longer_true_is_not_told(
 
     assert true() == {"sent", "part", "resumed"}
     _age(db, bill, 15)
+    assert _work(db) == 1
     assert true() == {"sent", "overdue", "part", "resumed"}
     _say(bazaar.a, bazaar.a_id, bill)
     assert true() == {"sent", "part", "resumed"}  # it said that it paid: no reminder
@@ -613,7 +612,7 @@ def test_the_files_the_ledger_and_the_bills_say_the_same_sums(
     _say(bazaar.a, bazaar.a_id, first, 100_000, "=HYPERLINK")
     assert _say(bazaar.a, bazaar.a_id, first, 100_000, "BFG7H2K1LM").status_code == 200
     _answer(finance, first, "all")
-    finance.post(f"/admin/bills/{second}/paid", json={"method": "bank_transfer", "amount_santim": 5_000, "seen_santim": 0})  # fmt: skip
+    finance.post(f"/admin/bills/{second}/paid", json={"method": "bank_transfer", "amount_santim": 5_000, "seen_santim": 44_500})  # fmt: skip
     admin = bazaar.staff
     rows = _file(admin, "bill-payments")
     numbers = [_of(db, first).number, _of(db, second).number]
@@ -664,16 +663,16 @@ def test_a_page_that_is_older_than_the_answer_says_nothing_more(
     bill = _sent(finance, db, bazaar.a_id)
     # Opened by two of the shop at the same moment: the second one reads what the first has said.
     assert _say(bazaar.a, bazaar.a_id, bill, 20_000, "BFG7H2K1LM").status_code == 200
-    second = _say(bazaar.a, bazaar.a_id, bill, 20_000, "BFG7H2K1LN", corrects=None)
+    second = _say(bazaar.a, bazaar.a_id, bill, 20_000, "BFG7H2K1LN", stands="0.0.")
     assert (second.status_code, error_code(second)) == (409, "bill_said_changed")
-    old = finance.get(f"/admin/bills/{bill}").json()["bill"]["claim"]["id"]
+    old = _shop_reads(bazaar, bill)["stands"]
     assert _say(bazaar.a, bazaar.a_id, bill, 21_000, "BFG7H2K1LM").status_code == 200
     # A correction of what somebody else has corrected already.
-    stale = _say(bazaar.a, bazaar.a_id, bill, 22_000, "BFG7H2K1LM", corrects=old)
+    stale = _say(bazaar.a, bazaar.a_id, bill, 22_000, "BFG7H2K1LM", stands=old)
     assert error_code(stale) == "bill_said_changed"
     # Counted in the meantime: the same money is not said, and looked for, once more.
     assert _answer(finance, bill, "all").status_code == 200
-    late = _say(bazaar.a, bazaar.a_id, bill, 21_000, "BFG7H2K1LM", seen_santim=0)
+    late = _say(bazaar.a, bazaar.a_id, bill, 21_000, "BFG7H2K1LM", stands="0.0.")
     assert error_code(late) == "bill_said_changed"
     assert (_of(db, bill).came_santim, _shop_reads(bazaar, bill)["claim"]) == (21_000, None)
     missing = bazaar.a.post(
@@ -682,8 +681,35 @@ def test_a_page_that_is_older_than_the_answer_says_nothing_more(
               "reference": "BFG7H2K1LM"},
     )  # fmt: skip
     assert error_code(missing) == "validation_failed"
-    # And from a page of now it is.
+    # And from a page of now it is; one of before the answer "nothing" does not say it again.
+    old = _shop_reads(bazaar, bill)["stands"]
     assert _say(bazaar.a, bazaar.a_id, bill, 34_500, "BFG7H2K1LQ").status_code == 200
+    assert _answer(finance, bill, "nothing", words="Nothing came.").status_code == 200
+    late = _say(bazaar.a, bazaar.a_id, bill, 34_500, "BFG7H2K1LQ", stands=old)
+    assert error_code(late) == "bill_said_changed"
+
+
+def test_money_that_came_from_another_bill_is_not_said_again_from_an_old_page(
+    bazaar: Bazaar, db: Session, finance: ApiClient
+) -> None:
+    """One transfer for two bills, said of the first: it pays the second, whose page was open."""
+    first, second = _sent(finance, db, bazaar.a_id), _sent(finance, db, bazaar.a_id, NOVEMBER)
+    assert _say(bazaar.a, bazaar.a_id, second).status_code == 200
+    assert _answer(finance, second, "nothing", words="Nothing came.").status_code == 200
+    params = {"seller_id": bazaar.a_id, "bill_id": second}
+    db.rollback()
+    assert order_email.still_true(db, "bill.nothing", params, datetime.now(UTC))
+    old = _shop_reads(bazaar, second)["stands"]
+    assert _say(bazaar.a, bazaar.a_id, first, 2 * FEE, "BFG7H2K1LQ").status_code == 200
+    assert _answer(finance, first, "all").status_code == 200
+    assert _of(db, second).status == "paid"
+    assert not order_email.still_true(db, "bill.nothing", params, datetime.now(UTC))
+    late = _say(bazaar.a, bazaar.a_id, second, FEE, "BFG7H2K1LQ", stands=old)
+    assert (late.status_code, error_code(late)) == (409, "bill_said_changed")
+    route = f"/admin/bills/{second}/paid"
+    body = {"method": "telebirr", "amount_santim": FEE, "once_more": True, "seen_santim": 0}
+    assert error_code(finance.post(route, json=body)) == "bill_changed"
+    assert _receivable(db, bazaar.a_id) == -2 * FEE
 
 
 def test_staff_see_a_reference_that_is_counted_already_and_the_shop_does_not(
@@ -706,8 +732,9 @@ def test_staff_see_a_reference_that_is_counted_already_and_the_shop_does_not(
     body = {"method": "telebirr", "reference": "BFG7 H2K1 LM"}
     refused = finance.post(f"/admin/bills/{second}/paid", json=body)
     assert (refused.status_code, error_code(refused)) == (409, "bill_reference_counted")
-    body["reference"] = "BFG7H2K1LN"
-    assert finance.post(f"/admin/bills/{second}/paid", json=body).status_code == 200
+    # Unless staff have looked: one transfer for two shops, or its rest.
+    looked = {**body, "same_reference": True}
+    assert finance.post(f"/admin/bills/{second}/paid", json=looked).status_code == 200
 
 
 def test_what_is_too_much_counts_as_a_part_of_another_bill(
@@ -836,7 +863,7 @@ def test_small_rules_of_paying_a_bill(bazaar: Bazaar, db: Session, finance: ApiC
     assert (owed["id"], owed["left_santim"]) == (third, FEE - 5_000)
     # A member of staff in a staff session says nothing for a shop.
     claim = {"paid_on": _today().isoformat(), "method": "telebirr", "amount_santim": FEE,
-             "reference": "BFG7H2K1LP", "seen_santim": 5_000}  # fmt: skip
+             "reference": "BFG7H2K1LP", "stands": "5000.0."}  # fmt: skip
     refused = finance.post(f"/seller/owed/{third}/claim", json=claim)
     assert (refused.status_code, error_code(refused)) == (403, "seller_session_required")
     # One that what was paid before covers goes out also while nobody knows where to pay.

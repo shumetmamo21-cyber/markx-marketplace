@@ -2,7 +2,7 @@
 
 import { type ReactNode, useState } from "react";
 
-import { browserApi } from "@/lib/api/browser";
+import { browserApi, errorCode } from "@/lib/api/browser";
 import { amountToSantim } from "@/lib/bills";
 import type { ErrorTexts, Messages } from "@/lib/i18n";
 import { BUTTON_QUIET } from "@/lib/ui";
@@ -65,6 +65,8 @@ export function BillAnswerForms({ billId, claimId, all, t }: { billId: string; c
 export function WriteDownPayment({ billId, left, seen, onceMore, today, children, t }: { billId: string; left: string; seen: number; onceMore: boolean; today: string; children?: ReactNode; t: T }) {
   const a = t.admin;
   const say = useSay();
+  // The reference stands beside another payment already: staff say that they have looked.
+  const [counted, setCounted] = useState(false);
   return (
     <StaffForm
       t={t}
@@ -75,9 +77,10 @@ export function WriteDownPayment({ billId, left, seen, onceMore, today, children
         if (!amount) return refuse("bill_payment_amount");
         const answer = await browserApi.POST("/api/v1/admin/bills/{bill_id}/paid", {
           params: { path: { bill_id: billId } },
-          body: { method: text(form, "method") as Method, reference: text(form, "reference") || null, amount_santim: amount, paid_on: text(form, "paid_on") || null, seen_santim: seen, once_more: onceMore },
+          body: { method: text(form, "method") as Method, reference: text(form, "reference") || null, amount_santim: amount, paid_on: text(form, "paid_on") || null, seen_santim: seen, once_more: onceMore, same_reference: form.get("same_reference") === "on" },
         });
-        if (!answer.error) say?.(a.billWritten);
+        if (answer.error) setCounted(counted || errorCode(answer.error) === "bill_reference_counted");
+        else say?.(a.billWritten);
         return answer;
       }}
     >
@@ -90,6 +93,7 @@ export function WriteDownPayment({ billId, left, seen, onceMore, today, children
       <label className="block space-y-1"><span className="text-sm font-semibold">{a.billAmount}</span><input name="amount" required inputMode="decimal" autoComplete="off" defaultValue={left} className={field} /></label>
       <label className="block space-y-1"><span className="text-sm font-semibold">{a.billReference}</span><input name="reference" maxLength={120} autoComplete="off" className={field} /></label>
       <label className="block space-y-1"><span className="text-sm font-semibold">{a.billPaidDay}</span><input name="paid_on" type="date" max={today} className={field} /></label>
+      {counted ? <label className="flex min-h-12 items-center gap-2 font-semibold"><input type="checkbox" name="same_reference" autoFocus className="h-5 w-5" />{a.billSameReference}</label> : null}
     </StaffForm>
   );
 }

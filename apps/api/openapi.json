@@ -1902,19 +1902,6 @@
             "title": "Amount Santim",
             "type": "integer"
           },
-          "corrects": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The `claim` that this corrects, as the page has it.",
-            "title": "Corrects"
-          },
           "method": {
             "enum": [
               "telebirr",
@@ -1934,11 +1921,11 @@
             "title": "Reference",
             "type": "string"
           },
-          "seen_santim": {
-            "description": "`received_santim` as the page has it.",
-            "minimum": 0.0,
-            "title": "Seen Santim",
-            "type": "integer"
+          "stands": {
+            "description": "`stands` as the page has it: when more has come, or been said or answered since, this says nothing.",
+            "maxLength": 80,
+            "title": "Stands",
+            "type": "string"
           }
         },
         "required": [
@@ -1946,7 +1933,7 @@
           "method",
           "amount_santim",
           "reference",
-          "seen_santim"
+          "stands"
         ],
         "title": "BillClaimIn",
         "type": "object"
@@ -2380,6 +2367,11 @@
             "title": "Shop Name",
             "type": "string"
           },
+          "stands": {
+            "description": "How the bill stands: goes back with \"I have paid\".",
+            "title": "Stands",
+            "type": "string"
+          },
           "status": {
             "enum": [
               "draft",
@@ -2421,7 +2413,8 @@
           "paid_at",
           "paid_method",
           "paid_reference",
-          "lines"
+          "lines",
+          "stands"
         ],
         "title": "BillOut",
         "type": "object"
@@ -2480,6 +2473,12 @@
               }
             ],
             "title": "Reference"
+          },
+          "same_reference": {
+            "default": false,
+            "description": "Staff have looked: the reference stands beside another payment already, and this is other money, or the rest of the same transfer.",
+            "title": "Same Reference",
+            "type": "boolean"
           },
           "seen_santim": {
             "anyOf": [

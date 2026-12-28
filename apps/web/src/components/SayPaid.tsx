@@ -25,8 +25,8 @@ type Props = {
   paid: boolean;
   /** What is left, in santim; and the days on which it can have been paid. */
   left: number;
-  /** All that has come for it, as this page knows it: one that staff have changed since says nothing more. */
-  received: number;
+  /** How the bill stands on this page: when that has changed since, nothing is said by it. */
+  stands: string;
   first: string;
   today: string;
   t: ErrorTexts & Pick<Messages, "billPay">;
@@ -35,7 +35,7 @@ type Props = {
 // "I have paid" (D-175): the shop's word about a payment for its bill. It pays nothing by itself:
 // staff look, and the page says so. When they have looked in the meantime, or somebody else of
 // the shop has said it, the page is read again and shows it.
-export function SayPaid({ of, claim, paid, left, received, first, today, t }: Props) {
+export function SayPaid({ of, claim, paid, left, stands, first, today, t }: Props) {
   const p = t.billPay;
   const { busy, coming, act } = useActing();
   const [open, setOpen] = useState(false);
@@ -72,7 +72,7 @@ export function SayPaid({ of, claim, paid, left, received, first, today, t }: Pr
             const amount = amountToSantim(String(form.get("amount") ?? ""));
             if (!amount) return refuse("bill_payment_amount", p.badAmount);
             if (!reference) return refuse("payment_reference_invalid");
-            void send({ paid_on: String(form.get("paid_on")), method: String(form.get("method")) as Body["method"], amount_santim: amount, reference, corrects: claim?.id ?? null, seen_santim: received });
+            void send({ paid_on: String(form.get("paid_on")), method: String(form.get("method")) as Body["method"], amount_santim: amount, reference, stands });
           }}
         >
           <p className="text-sm">{p.formLead}</p>

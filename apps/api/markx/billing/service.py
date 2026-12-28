@@ -919,6 +919,22 @@ def bills_out(
     ]
 
 
+def received(came: list[dict[str, Any]]) -> int:
+    return sum(one["amount_santim"] for one in came)
+
+
+def stands(came: list[dict[str, Any]], said: list[BillClaim]) -> str:
+    """How a bill stands with its payments, in a few signs: what has come, how often staff have
+    answered, and the word that waits for them. A page sends back what it has read."""
+    waits = said[-1] if said and said[-1].answered_at is None else None
+    answered = sum(claim.answered_at is not None for claim in said)
+    return f"{received(came)}.{answered}.{waits.id if waits is not None else ''}"
+
+
+def came_and_said(db: Session, bill: SellerBill) -> tuple[list[dict[str, Any]], list[BillClaim]]:
+    return _came(db, [bill]).get(bill.id, []), _said(db, [bill]).get(bill.id, [])
+
+
 def _how_it_is_paid(
     bill: SellerBill, came: list[dict[str, Any]], went_on: list[dict[str, Any]],
     said: list[BillClaim],
@@ -929,9 +945,11 @@ def _how_it_is_paid(
     return {
         "came_santim": bill.came_santim,
         "left_santim": bill.left_santim,
-        # Everything that was paid for this bill, also what was too much: what a page has read
-        # goes back with "write down", so that nothing is written down twice.
-        "received_santim": sum(one["amount_santim"] for one in came if one["kind"] == "paid"),
+        # Everything that has come for this bill, by its own payments and from earlier ones, also
+        # what was too much: what a page has read goes back with "write down", so that nothing is
+        # written down twice.
+        "received_santim": received(came),
+        "stands": stands(came, said),
         "payments": came,
         # What was too much, off which bills it came, and what still waits for the next one.
         "went_on": went_on,
