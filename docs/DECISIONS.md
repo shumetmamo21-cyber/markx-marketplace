@@ -16395,7 +16395,8 @@ said them, have a test again. **At every hour:** `main` failed once after the me
 and asked for a moment to the millionth of a second; it asks for the second now. All API tests then ran with a moved clock, in the last
 half hour before midnight in Addis Ababa and in the first after it. 17 of them cannot run so, because they read the real clock of files, shell
 scripts and certificates; all others pass. Two tests that count requests within a minute now hold that minute still, as those in `test_search.py`
-do: one of them failed when the minute turned in between. Pictures: `docs/design/screenshots/where-parts-meet.md`.
+do: one of them failed when the minute turned in between. And `main` failed once because Docker Hub answered "502 Bad Gateway": the images of PostgreSQL,
+MinIO and nginx are asked for again now, five times at most (`.github/scripts/try_again.sh`); no check of MarkX itself is. Pictures: `docs/design/screenshots/where-parts-meet.md`.
 
 ### 4. What remains
 

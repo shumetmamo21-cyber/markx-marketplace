@@ -89,7 +89,9 @@ jobs:
           } >> "$GITHUB_ENV"
 
       - name: Start PostgreSQL, MinIO, the migrations and the API from Compose
-        run: $COMPOSE up -d --build --wait api
+        run: |
+          .github/scripts/try_again.sh $COMPOSE pull --quiet postgres minio
+          $COMPOSE up -d --build --wait api
 
       - name: The demo data
         working-directory: apps/api
@@ -796,7 +798,9 @@ jobs:
           } >> "$GITHUB_ENV"
 
       - name: Start PostgreSQL, MinIO, the migrations and the API from Compose
-        run: $COMPOSE up -d --build --wait api
+        run: |
+          .github/scripts/try_again.sh $COMPOSE pull --quiet postgres minio
+          $COMPOSE up -d --build --wait api
 
       - name: The demo data
         working-directory: apps/api
