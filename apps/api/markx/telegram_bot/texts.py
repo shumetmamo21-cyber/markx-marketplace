@@ -50,10 +50,11 @@ TEXTS: dict[str, dict[str, str]] = {
     "kept_here": {
         "en": "MarkX: your order {code} is kept in this Telegram. The button opens it, with the "
         "code for the door once the goods are packed. What becomes of it you hear here. Do not "
-        "pass this message on: whoever has the link can see the order and cancel it.",
+        "pass this message on: whoever has the link can see the order, cancel it, and settle a "
+        "problem with it in your name.",
         "am": "ማርክኤክስ፦ ትዕዛዝዎ {code} በዚህ ቴሌግራም ውስጥ ተቀምጧል። ቁልፉ ትዕዛዙን ይከፍታል፤ ዕቃው ከታሸገ በኋላ "
         "የማስረከቢያ ኮዱም እዚያ አለ። ትዕዛዙ የት እንደደረሰ እዚህ ይነገርዎታል። ይህን መልዕክት ለማንም አያስተላልፉ፦ ሊንኩ ያለው "
-        "ሰው ትዕዛዙን ማየትና መሰረዝ ይችላል።",
+        "ሰው ትዕዛዙን ማየት፣ መሰረዝና በእርስዎ ስም ስለ ችግሩ መስማማት ይችላል።",
     },
     "kept_stopped": {
         "en": "MarkX: you hear nothing more of order {code}. The button still opens it.",

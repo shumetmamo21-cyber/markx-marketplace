@@ -7,8 +7,6 @@ import { Countdown } from "@/components/Countdown";
 import { FoldTitle } from "@/components/Fold";
 import { Icon } from "@/components/Icon";
 import { Notices } from "@/components/Notices";
-import { PhotoUpload } from "@/components/PhotoUpload";
-import { ProblemPhotos } from "@/components/ProblemPhotos";
 import { SellerOrderActions } from "@/components/SellerOrderActions";
 import { ShopStatusBadge } from "@/components/StatusBadge";
 import { Steps } from "@/components/Steps";
@@ -17,7 +15,7 @@ import { feeLine, formatRate, lastFreeDay, shopKeeps } from "@/lib/bills";
 import { formatDate, formatDateTime, formatPrice } from "@/lib/format";
 import { type Locale, fill, isLocale } from "@/lib/i18n";
 import { BACK } from "@/lib/icons";
-import { codeLabel, paymentLabel, statusLabel } from "@/lib/labels";
+import { paymentLabel, statusLabel } from "@/lib/labels";
 import { getMessages } from "@/lib/messages";
 import { ORDER_ERRORS, withErrors } from "@/lib/page-errors";
 import { orderSteps } from "@/lib/order-progress";
@@ -29,13 +27,12 @@ import { BUTTON_QUIET, CARD, HEADING, LINK } from "@/lib/ui";
 import { MadeToOrderLine } from "@/components/MadeToOrder";
 import { BuyerSaidPaid, EndedByStaff } from "@/components/DigitalPayPart";
 import { Note } from "@/components/Note";
-import { NotLoaded } from "@/components/NotLoaded";
 import { PageLink } from "@/components/PageLink";
-import { ProblemMessageForm } from "@/components/ProblemMessageForm";
 import { ProductThumb } from "@/components/ProductThumb";
 import { ShopReceived } from "@/components/ReceivedPart";
 import { NotAllowed } from "@/components/seller/NotAllowed";
 import { RiderLink } from "@/components/seller/RiderLink";
+import { ShopProblemCard } from "@/components/seller/ShopProblemCard";
 import { RiderThen } from "@/components/RiderThen";
 import { allowed } from "@/lib/api/found";
 import { isLite } from "@/lib/lite-server";
@@ -114,45 +111,9 @@ export default async function SellerOrderPage({ params }: PageProps<"/[lang]/sel
   // Why it did not reach the buyer: the shop decides by it whether to send it again.
   const failed = order.status === "delivery_failed" ? reasonText({ ...t, decision }, order.shipment.failure_reason) : null;
 
-  // The buyer's words with the shop's answer right under them (D-124).
-  const answers = order.problem !== null && order.problem.status !== "resolved";
-  const problem = order.problem ? (
-    <Note tone="problem" as="section" className="space-y-2 text-sm">
-      <h2 className={HEADING}>{s.problemTitle}</h2>
-      <p className="font-semibold">{t.problemType[order.problem.problem_type as keyof typeof t.problemType] ?? order.problem.problem_type}</p>
-      <p className="whitespace-pre-line wrap-anywhere">{order.problem.description}</p>
-      <ul className="space-y-1">
-        {order.problem.messages.map((message, index) => (
-          <li key={index} className="break-words"><span className="font-semibold">{codeLabel(t, "author", message.author_type)}:</span> {message.body}</li>
-        ))}
-      </ul>
-      {!photos || photos.length ? (
-        <div className="space-y-1">
-          <h3 className="font-semibold">{t.orders.problemPhotos}</h3>
-          {photos ? <ProblemPhotos photos={photos} lang={lang} t={t} /> : <NotLoaded t={t} />}
-        </div>
-      ) : null}
-      {order.problem.decision ? (
-        <p className="font-semibold">{fill(t.orders.problemDecision, { decision: decision[order.problem.decision as keyof typeof decision] ?? order.problem.decision })}</p>
-      ) : null}
-      {answers ? (
-        <div className="space-y-4 border-t border-line pt-3">
-          <ProblemMessageForm asked from={{ sellerId, sellerOrderId: order.id }} words={{ label: s.problemReply, send: s.send, sent: s.answerSent, decided: t.orders.problemDecided }} t={{ apiErrors: t.apiErrors }} />
-          <div className="space-y-2">
-            <p className="text-slate">{t.orders.problemPhotoHint}</p>
-            <PhotoUpload
-              path={`/api/v1/seller/${sellerId}/orders/${orderId}/problem/photos`}
-              label={t.orders.problemPhotoAdd}
-              send={t.orders.problemPhotoSend}
-              sent={t.orders.problemPhotoSent}
-              decided={t.orders.problemDecided}
-              t={{ apiErrors: t.apiErrors }}
-            />
-          </div>
-        </div>
-      ) : null}
-    </Note>
-  ) : null;
+  // The buyer's words with the shop's answer right under them (D-124, D-176).
+  const answers = order.problem !== null && (order.problem.stage !== "done" || order.problem.goods_to_look_at);
+  const problem = <ShopProblemCard order={order} sellerId={sellerId} photos={photos} lang={lang} t={t} />;
 
   return (
     <div className="space-y-4">
@@ -248,6 +209,7 @@ export default async function SellerOrderPage({ params }: PageProps<"/[lang]/sel
           </div>
           <p className="text-sm">
             {fee.kind === "estimate" || fee.kind === "founding" ? fill(s.fee, { amount: formatPrice(fee.amount, lang) }) : feeText}
+            {order.given_back_santim && order.status === "completed" ? <> · {fill(t.settle.givenBack, { amount: formatPrice(order.given_back_santim, lang) })}</> : null}
             {keeps === null ? null : <> · <span className="font-semibold">{fill(s.payout, { amount: formatPrice(keeps, lang) })}</span></>}
           </p>
           <p className="text-sm text-slate">{fill(s.delivery, { method })}</p>

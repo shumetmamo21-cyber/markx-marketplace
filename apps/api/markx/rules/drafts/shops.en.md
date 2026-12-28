@@ -85,9 +85,10 @@ MarkX refuses a product whose words stand on its list of such things. Staff take
 
 # When a buyer reports a problem
 
-- A buyer can report a problem within 72 hours after receiving the goods. You are told at once. Answer on the page of the order; you can add photos.
-- MarkX's staff read both sides, decide, and write down why. Either the sale stands, or you give the buyer the money back.
-- For a sale that was refunded MarkX takes no fee.
+- A buyer can report a problem within 72 hours after receiving the goods. You are told at once. Answer on the page of the order within 48 hours: another piece, a part of the money back, all the money back, or that you do not agree, with your reason. You can add photos.
+- When the buyer says yes, do it within 5 days and say so on the page of the order. You pay the buyer directly; MarkX does not hold this money.
+- MarkX's staff decide when the two of you do not agree, when you say nothing or do not do what was agreed, and always when goods may be a fake or never came. They read both sides and write down why.
+- For a sale of which you gave all the money back MarkX takes no fee. When you gave a part back, the fee is on what you keep of the price of the goods.
 - What you promise about returns and warranty is shown to buyers, and you stand by it.
 
 [FOR THE LAWYER: what follows when a shop does not follow a decision, and how a shop can ask for a second look.]

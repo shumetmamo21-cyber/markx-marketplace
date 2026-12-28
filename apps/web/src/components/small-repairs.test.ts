@@ -145,7 +145,7 @@ describe("an application (D-128)", () => {
 
 describe("a problem that MarkX has decided (D-128)", () => {
   it("shows the shop the decision and takes nothing more; what was said last stands under the heading", async () => {
-    const problem = { problem_type: "damaged", description: "The box was open.", status: "resolved", decision: "seller_refunded", decision_due_at: "2026-12-05T09:00:00Z", messages: [] };
+    const problem = { stage: "done", wish: "unknown", goods: [], offer: null, settled_by: null, done_by: null, staff_why: null, problem_type: "damaged", description: "The box was open.", status: "resolved", decision: "seller_refunded", decision_due_at: "2026-12-05T09:00:00Z", messages: [] };
     const order = {
       id: ID, order_code: "MX-ABC123", status: "refunded", placed_at: "2026-12-01T09:00:00Z", delivery_method: "shop_collection", items: [], events: [], shipment: {}, problem, delivery_area: { area_name_am: "ቦሌ", area_name_en: "Bole" },
       items_total_santim: 0, delivery_fee_santim: 0, total_santim: 0, fee_rate_bps: 0, fee: null, fee_santim: 0, has_gate_photo: false, buyer: null, closed_reason: null, paid_at: null, response_deadline: "2026-12-01T10:00:00Z",
@@ -158,9 +158,10 @@ describe("a problem that MarkX has decided (D-128)", () => {
     expect(shown).not.toContain('type="file"');
     // Both pages have a place for words that outlive the form, and the two
     // forms say there that nothing was added.
-    for (const page of ["../app/[lang]/seller/[sellerId]/orders/[orderId]/page.tsx", "../app/[lang]/(shop)/orders/[id]/page.tsx"]) {
+    for (const [page, card] of [["../app/[lang]/seller/[sellerId]/orders/[orderId]/page.tsx", "./seller/ShopProblemCard.tsx"], ["../app/[lang]/(shop)/orders/[id]/page.tsx", "./ProblemCard.tsx"], ["../app/[lang]/(shop)/track/[id]/page.tsx", "./ProblemCard.tsx"]] as const) {
       expect(source(page)).toMatch(/<Notices/);
-      expect(source(page).match(/decided[:=]/g)?.length).toBe(2);
+      expect(source(page)).toContain(`<${card.match(/(\w+)\.tsx/)![1]}`);
+      expect(source(card).match(/decided[:=]/g)?.length).toBe(2);
     }
     for (const form of ["./ProblemMessageForm.tsx", "./PhotoUpload.tsx"]) expect(source(form)).toMatch(/code === DECIDED && say\) \{\s+say\((words\.)?decided, true\);\s+return true;/);
     expect(source("../lib/problems.ts")).toContain('"problem_already_resolved"');

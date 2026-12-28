@@ -7,10 +7,14 @@ import type { ErrorTexts, Messages } from "./i18n";
 
 type Code = keyof Messages["apiErrors"];
 
-/** An order, the buyer's page and the shop's (D-175): what checkout can get, and what an upload of photos can. */
+/** An order, the buyer's page and the shop's (D-175) and a guest's: what checkout can get, what an
+ * upload of photos can, and a problem with goods that came (D-176). */
 export const ORDER_ERRORS = [
   ...CHECKOUT_ERRORS,
+  "digital_file_same",
   "gate_photo_not_available",
+  "goods_not_back",
+  "goods_returned_without_refund",
   "image_already_removed",
   "image_empty",
   "image_not_a_photo",
@@ -20,8 +24,20 @@ export const ORDER_ERRORS = [
   "image_too_many_pixels",
   "last_photo",
   "no_offer_for_product",
+  "no_piece_left",
+  "order_not_disputed",
   "photo_file_missing",
   "photo_required",
+  "problem_amount",
+  "problem_answer_over",
+  "problem_items",
+  "problem_nothing_to_confirm",
+  "problem_nothing_to_do",
+  "problem_offer_changed",
+  "problem_reason",
+  "problem_type_unfit",
+  "problem_window_closed",
+  "problem_wish",
   "product_not_editable",
   "too_many_images",
   "too_many_photos",

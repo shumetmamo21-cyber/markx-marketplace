@@ -47,8 +47,8 @@ _KEEP = {
     ),
 }
 _YOURS_ALONE = {
-    "en": "Do not pass this email on: whoever has the link can see the order and cancel it.",
-    "am": "ይህን ኢሜይል ለማንም አያስተላልፉ፦ ሊንኩ ያለው ሰው ሁሉ ትዕዛዙን ማየትና መሰረዝ ይችላል።",
+    "en": "Do not pass this email on: whoever has the link can see the order, cancel it, and settle a problem with it in your name.",
+    "am": "ይህን ኢሜይል ለማንም አያስተላልፉ፦ ሊንኩ ያለው ሰው ሁሉ ትዕዛዙን ማየት፣ መሰረዝና በእርስዎ ስም ስለ ችግሩ መስማማት ይችላል።",
 }
 _WHY = {
     "en": "This address was given for an order without an account. MarkX writes here until the "

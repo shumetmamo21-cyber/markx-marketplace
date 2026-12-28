@@ -13,7 +13,7 @@ import type { Messages } from "./i18n";
 type Rules = components["schemas"]["HelpOut"];
 // Numbers that stand nowhere else, so that one taken from another rule is seen.
 const RULES: Rules = {
-  support_contact: "", problem_window_hours: 101, response_window_minutes: 103, response_reminder_minutes: 102,
+  support_contact: "", problem_window_hours: 101, problem_answer_hours: 181, problem_do_days: 182, problem_silent_days: 183, response_window_minutes: 103, response_reminder_minutes: 102,
   business_open_hour: 7, business_close_hour: 21, fulfilment_days: 104, handover_attempts: 105, received_answer_days: 106,
   digital_silence_hours: 107, cancellations_before_pause: 108, cancellation_pause_hours: 109, price_sinks_after_days: 110,
   price_hidden_after_days: 111, price_warning_days: [13, 12], photos_at_most: 112, individuals_may_sell: false, sellers_by_invitation: false,

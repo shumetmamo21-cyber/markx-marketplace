@@ -98,10 +98,11 @@ type FeeLineView =
 /** What a shop keeps of an order after MarkX's fee (D-116). Null when nothing
  * comes: the order came to nothing, or the shop gave the money back or took
  * the goods back after it was completed, which is why MarkX took its fee back. */
-export function shopKeeps(order: FeeView & { total_santim: number }): number | null {
+export function shopKeeps(order: FeeView & { total_santim: number; given_back_santim?: number }): number | null {
   const fee = feeLine(order);
   if (isLost(order.status) || fee.kind === "reversed") return null;
-  return order.total_santim - (fee.kind === "estimate" || fee.kind === "charged" ? fee.amount : 0);
+  // A part that was given back when a problem ended (D-176) is the buyer's again.
+  return order.total_santim - (order.given_back_santim ?? 0) - (fee.kind === "estimate" || fee.kind === "charged" ? fee.amount : 0);
 }
 
 /** What a shop reads about MarkX's fee on one order (D-116): before it

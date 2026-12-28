@@ -3,17 +3,21 @@ import { notFound } from "next/navigation";
 import { cache } from "react";
 
 import { GuestCancel } from "@/components/GuestCancel";
+import { GuestProblem } from "@/components/GuestProblem";
 import { KeepOrder } from "@/components/KeepOrder";
 import { NeedsScript } from "@/components/NeedsScript";
 import { Note } from "@/components/Note";
 import { Notices } from "@/components/Notices";
 import { HandoverCode, OrderContact, OrderHistory, OrderItems, OrderPart, orderTotalText, WholeOrder } from "@/components/OrderParts";
+import { ProblemCard } from "@/components/ProblemCard";
 import { ReceivedPart } from "@/components/ReceivedPart";
 import { found } from "@/lib/api/found";
 import { serverApi } from "@/lib/api/server";
 import { formatDateTime } from "@/lib/format";
 import { cancelWords, guestMayCancel } from "@/lib/guest-cancel";
-import { keepErrors } from "@/lib/page-errors";
+import { reportWords } from "@/lib/order-words";
+import { keepErrors, ORDER_ERRORS, withErrors } from "@/lib/page-errors";
+import { ANSWER_HOURS } from "@/lib/settling";
 import { type Locale, fill, isLocale } from "@/lib/i18n";
 import { statusLabel } from "@/lib/labels";
 import { isLite } from "@/lib/lite-server";
@@ -49,16 +53,28 @@ export async function generateMetadata({ params, searchParams }: PageProps<"/[la
 // The order page from a secure link, without signing in (blueprint D.14,
 // D-048). The API leaves out the recipient's details and every action; a
 // forged or expired link is "not found". The handover code comes only on a
-// guest's order, whose only page this is (C-07, D-108), and so does the one
-// action: cancelling a shop's part before the shop answers (F-28, D-109).
+// guest's order, whose only page this is (C-07, D-108), and so do the two
+// actions: cancelling a shop's part before the shop answers (F-28, D-109), and
+// reporting a problem and settling it (D-176).
 export default async function TrackPage({ params, searchParams }: PageProps<"/[lang]/track/[id]">) {
   const { lang, id } = await params;
   if (!isLocale(lang)) notFound();
   const link = linkOf(await searchParams);
   if (!link) notFound();
   const { expires, signature } = link;
-  const [t, lite] = await Promise.all([getMessages(lang), isLite()]);
+  const [all, lite] = await Promise.all([getMessages(lang), isLite()]);
+  const t = withErrors(all, ORDER_ERRORS);
   const order = found(await readOrder(lang, id, expires, signature));
+  // The photos of a guest's problem open with the order's own link (D-176).
+  const api = await serverApi();
+  const photos = new Map(
+    await Promise.all(
+      order.seller_orders.filter((part) => part.problem).map(async (part) => {
+        const { data } = await api.GET("/api/v1/track/{order_id}/seller-orders/{seller_order_id}/problem/photos", { params: { path: { order_id: id, seller_order_id: part.id }, query: { expires, signature } } });
+        return [part.id, data] as const;
+      }),
+    ),
+  );
   const o = t.orders;
   return (
     <div className="mx-auto max-w-3xl space-y-4">
@@ -73,7 +89,7 @@ export default async function TrackPage({ params, searchParams }: PageProps<"/[l
         {order.is_guest ? (
           <Note tone="good" className="space-y-3">
             <p className="font-semibold">{o.guestNote}</p>
-            <KeepOrder link={{ id, expires, signature, code: order.code, href: `/${lang}/track/${id}?expires=${expires}&signature=${signature}` }} copy lang={lang} t={{ keep: t.keep, apiErrors: keepErrors(t) }} />
+            <KeepOrder link={{ id, expires, signature, code: order.code, href: `/${lang}/track/${id}?expires=${expires}&signature=${signature}` }} copy lang={lang} t={{ keep: t.keep, apiErrors: keepErrors(all) }} />
           </Note>
         ) : null}
       </header>
@@ -98,6 +114,16 @@ export default async function TrackPage({ params, searchParams }: PageProps<"/[l
             {guestMayCancel(order, part) ? (
               <GuestCancel orderId={order.id} partId={part.id} expires={expires} signature={signature} lang={lang} words={cancelWords(t, part.store_name)} done={fill(o.actionDone, { status: t.status.cancelled })} moved={o.movedOn} />
             ) : null}
+            {part.can_report_problem ? (
+              <GuestProblem
+                link={{ orderId: order.id, partId: part.id, expires, signature }} items={part.items.map(({ id: item, title, variant_label, quantity }) => ({ id: item, title, variant_label, quantity }))}
+                hours={ANSWER_HOURS} open={o.problem} said={fill(o.actionDone, { status: t.status.disputed })} moved={o.movedOn} words={reportWords(t)} t={{ apiErrors: t.apiErrors }}
+              />
+            ) : null}
+            <ProblemCard
+              whose={{ orderId: order.id, partId: part.id, expires, signature }} part={{ problem: part.problem, items: part.items }} digital={false} photos={photos.get(part.id)}
+              photoPath={`/api/v1/track/${order.id}/seller-orders/${part.id}/problem/photos?expires=${expires}&signature=${signature}`} lang={lang} t={t}
+            />
           </Notices>
           <OrderItems part={part} digital={order.is_digital ?? false} lang={lang} t={t} lite={lite} />
           <OrderHistory part={part} reasons={order.is_guest} lang={lang} t={t} />
