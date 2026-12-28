@@ -49,3 +49,4 @@ The names say what a picture shows:
 - [Ask the shop before buying](ask-the-shop.md): 7 pages, 3 emails, and what the bot says
 - [A wrong address on an order without an account](wrong-address.md): 4 pages, and what the bot says
 - [Where the parts meet](where-parts-meet.md): one page, 2 emails, and what the bot says
+- [A shop pays its bill](shop-pays-its-bill.md): 13 pages, and what the bot and the emails say

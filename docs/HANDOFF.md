@@ -98,6 +98,23 @@ the checks actually printed.
 
 ---
 
+# Part A.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000 — A shop pays its bill (28 December 2026, D-175)
+
+Part 1 of the founder's request for the night of 27 December 2026. Branch `claude/friendly-cannon-15b0wk`, from `main` at `30d92fa`. **Nothing
+deployed.** Details: `docs/DECISIONS.md`, D-175.
+
+**For the founder, in plain words:**
+
+1. **Before the first bill can go out,** write where shops pay MarkX: staff area, "Settings", `billing.markx_payment_details`. The page of each
+   draft leads there.
+2. **When a shop says that it has paid,** its bill stands first under "Bills". Look in your own telebirr or bank account, never at a picture, and
+   press what you found. The number of the bill stands beside the money, and "Find a bill by its number" finds it.
+3. **What needs you:** the values P-175-1 to P-175-7.
+
+**For the next engineer:** money of a bill goes through `billing/payments.py` alone: `_receive` writes one payment, one posting in the ledger and
+what is too much. Lock the shop first and then its bills (`service.hold_bill`). What is left of a bill is `SellerBill.left_santim`, and until when
+`pay_by`; never `total_santim` and `due_at`. Whether a bill may remind or pause is `service.held_back`.
+
 # Part A.000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000 — The last check of all five parts (27 December 2026, D-173)
 
 Branch `claude/fervent-feynman-bmfby2-last-check`, from `main` at `72522a5`. **Nothing deployed.** Details: `docs/DECISIONS.md`, D-173.

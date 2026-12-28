@@ -168,6 +168,7 @@ try {
     const { admin: a, today } = WORDS[lang];
     await at(staff, lang, '/admin');
     await main(staff).getByText(today.list_bill_claims).first().waitFor();
+    await shot(staff, 'staff-today', lang);
     await at(staff, lang, '/admin/bills');
     const [top] = await main(staff).getByRole('listitem').allInnerTexts();
     for (const part of ['Merkato Mobile', first.number, '1,200', 'FT26012ABCD', a.billClaimTitle]) expect(top.includes(part), `the first bill in the list does not say "${part}" (${lang}): ${top}`);
@@ -261,6 +262,13 @@ try {
   }
   await main(staff).getByRole('button', { name: a.billWriteDown }).tap();
   await main(staff).getByText(en.seller.billStage_paid, { exact: true }).waitFor();
+  for (const lang of ['am', 'en']) {
+    await at(staff, lang, '/admin/exports');
+    await main(staff).getByText(WORDS[lang].admin.exportBillPayments).waitFor();
+    await accessible(staff, `the files for an accountant (${lang})`);
+    await fits(staff, `the files for an accountant (${lang})`);
+    await shot(staff, 'exports', lang);
+  }
   await caller(staff)('PUT', setting, { value: before });
   console.log('4 what was paid too much comes off the next bill, and both sides see it; a payment that nobody announced is found by the number and written down; English and Amharic');
   nothingElseWentWrong([]);
