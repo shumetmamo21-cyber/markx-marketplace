@@ -172,8 +172,10 @@ jobs:
 
       # D-178: WHICH JOURNEYS BELONG TOGETHER. No journey fails without the ones before it, but some
       # would look at less and pass all the same. So where a page, or what is said on it, would be looked
-      # at by nobody any more, the journey that fills it stays in front of the one that looks. Only the
-      # number of rows on some pages is smaller than when all journeys shared one database.
+      # at by nobody any more, the journey that fills it stays in front of the one that looks. When all
+      # journeys shared one database, some lists were longer; and three that "Every page" finds empty
+      # now (the problems, the answered wishes, the closed requests about data) are checked with
+      # rows, in both languages, by the journeys that fill them.
       #
       # Part 1: accounts and the ways to sign in. The page weight first, on the untouched demo data. Every
       # step for which the API is started again with Telegram, SMS or email switched on or off, but
