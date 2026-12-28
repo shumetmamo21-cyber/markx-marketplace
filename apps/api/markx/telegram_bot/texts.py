@@ -232,6 +232,7 @@ TEXTS: dict[str, dict[str, str]] = {
     "btn_sent_same": {"en": "🛵 On its way, with the same rider", "am": "🛵 ተልኳል፣ በዚያው ሞተረኛ"},
     "btn_inbox": {"en": "📥 Orders waiting", "am": "📥 የሚጠብቁ ትዕዛዞች"},
     "btn_open": {"en": "Open in MarkX", "am": "በማርክኤክስ ክፈት"},
+    "btn_bill": {"en": "Open the bill", "am": "የሂሳብ መጠየቂያውን ክፈት"},
     "btn_back": {"en": "‹ Back", "am": "‹ ተመለስ"},
     "btn_checkin": {"en": "✔ All still right", "am": "✔ ሁሉም አሁንም ትክክል ነው"},
     # Under a price reminder (D-139): the same button in full words.

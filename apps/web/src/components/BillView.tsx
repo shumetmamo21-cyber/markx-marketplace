@@ -1,3 +1,5 @@
+import type { ReactNode } from "react";
+
 import type { components } from "@/lib/api/schema";
 import { allFree, billStage, formatMonth, lastFreeDay } from "@/lib/bills";
 import { formatDate, formatDay, formatPrice } from "@/lib/format";
@@ -11,7 +13,41 @@ import { Mark } from "./StatusBadge";
 
 type Bill = components["schemas"]["BillOut"];
 type Terms = { payment_details?: string | null; pause_after_days: number };
-type T = Pick<Messages, "seller">;
+type T = Pick<Messages, "seller" | "billPay">;
+
+/** One payment as somebody said it: how much, when, how, and its reference. */
+export function saidWords(claim: components["schemas"]["BillClaimOut"], lang: Locale, t: Pick<Messages, "billPay">): string {
+  return fill(t.billPay.said, { amount: formatPrice(claim.amount_santim, lang), date: formatDate(claim.paid_on, lang), method: t.billPay[`method_${claim.method}`], reference: claim.reference });
+}
+
+/** Every payment that came for a bill (D-175), as the shop and staff read it: how much, when and
+ * how, what of it was too much, and off which later bill that came. */
+export function BillPayments({ bill, lang, t }: { bill: Bill; lang: Locale; t: T }) {
+  const p = t.billPay;
+  const payments = bill.payments ?? [];
+  if (payments.length === 0) return null;
+  return (
+    <div className="space-y-2 text-sm" data-bill-payments="">
+      <h3 className="font-semibold">{p.paymentsTitle}</h3>
+      <ul className="divide-y divide-line border-y border-line">
+        {payments.map((one, index) => (
+          <li key={index} className="flex flex-wrap items-baseline justify-between gap-x-3 py-2">
+            <span className="min-w-0 flex-1 basis-40">
+              {one.kind === "carried"
+                ? fill(p.carried, { number: one.from_number ?? "", month: one.from_month ? formatMonth(one.from_month, lang) : "" })
+                : fill(p.payment, { date: one.paid_on ? formatDate(one.paid_on, lang) : formatDay(one.at, lang), method: one.method ? p[`method_${one.method}`] : "" })}
+              {one.reference ? <span className="block text-slate wrap-anywhere">{fill(p.paymentReference, { reference: one.reference })}</span> : null}
+              {one.over_santim ? <span className="block text-slate">{fill(p.over, { amount: formatPrice(one.over_santim, lang) })}</span> : null}
+            </span>
+            <span className="price font-semibold">{formatPrice(one.amount_santim, lang)}</span>
+          </li>
+        ))}
+      </ul>
+      {(bill.went_on ?? []).map((one, index) => <p key={index}>{fill(p.wentOn, { amount: formatPrice(one.amount_santim, lang), number: one.number, month: formatMonth(one.month, lang) })}</p>)}
+      {bill.over_waits_santim ? <p className="font-semibold">{fill(p.overWaits, { amount: formatPrice(bill.over_waits_santim, lang) })}</p> : null}
+    </div>
+  );
+}
 
 export function BillSummary({ bill, lang, t, heading = "p" }: { bill: Bill; lang: Locale; t: T; heading?: "p" | "h1" }) {
   const s = t.seller;
@@ -21,10 +57,16 @@ export function BillSummary({ bill, lang, t, heading = "p" }: { bill: Bill; lang
     <div className="space-y-1">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <Title className={heading === "h1" ? "text-2xl font-extrabold" : "font-bold"}>{fill(s.billFor, { month: formatMonth(bill.month, lang) })}</Title>
-        <Mark tone={stage === "overdue" ? "problem" : stage === "paid" ? "good" : stage === "due" ? "waiting" : "plain"}>{s[`billStage_${stage}`]}</Mark>
+        <Mark tone={stage === "overdue" ? "problem" : stage === "paid" ? "good" : stage === "due" || stage === "looking" ? "waiting" : "plain"}>{s[`billStage_${stage}`]}</Mark>
       </div>
-      <p className="price text-lg font-bold">{bill.total_santim > 0 ? fill(stage === "paid" ? "{amount}" : s.billTotal, { amount: formatPrice(bill.total_santim, lang) }) : allFree(bill) ? s.billNothingToPayFree : s.billNothingToPay}</p>
-      {(stage === "due" || stage === "overdue") && bill.due_at ? <p className="text-sm">{fill(s.billDue, { date: formatDay(bill.due_at, lang) })}</p> : null}
+      <p className="text-sm text-slate">{fill(t.billPay.number, { number: bill.number })}</p>
+      <p className="price text-lg font-bold">
+        {bill.total_santim <= 0 ? (allFree(bill) ? s.billNothingToPayFree : s.billNothingToPay)
+          : bill.status === "paid" ? formatPrice(bill.total_santim, lang)
+            : fill(bill.came_santim ? t.billPay.left : s.billTotal, { amount: formatPrice(bill.left_santim ?? bill.total_santim, lang) })}
+      </p>
+      {bill.status === "sent" && bill.came_santim ? <p className="price text-sm">{fill(t.billPay.came, { came: formatPrice(bill.came_santim, lang), total: formatPrice(bill.total_santim, lang) })}</p> : null}
+      {bill.status === "sent" && bill.total_santim > 0 && bill.due_at ? <p className="text-sm">{fill(s.billDue, { date: formatDay(bill.due_at, lang) })}</p> : null}
       {bill.free_sales && bill.free_until ? <p className="text-sm font-semibold text-pine">{fill(s.billFreeSales, { count: bill.free_sales, date: formatDate(lastFreeDay(bill.free_until), lang) })}</p> : null}
       {bill.paid_at ? <p className="text-sm text-pine">{fill(s.billPaidOn, { date: formatDay(bill.paid_at, lang) })}</p> : null}
     </div>
@@ -69,8 +111,9 @@ export function BillLines({ bill, lang, t }: { bill: Bill; lang: Locale; t: T })
 
 /** How to pay MarkX: the founder's details, or a plain word that they are
  * not published yet; and the overdue rule as the settings hold it (`rule`: not
- * for a shop that is closed, whose orders nothing can pause). */
-export function PaymentTerms({ terms, t, owed = true, rule = true }: { terms: Terms; t: T; owed?: boolean; rule?: boolean }) {
+ * for a shop that is closed, whose orders nothing can pause). `children`: the
+ * number of a bill, on its own page. */
+export function PaymentTerms({ terms, t, owed = true, rule = true, children }: { terms: Terms; t: T; owed?: boolean; rule?: boolean; children?: ReactNode }) {
   const s = t.seller;
   return (
     <section className={`${CARD} space-y-2 p-4 text-sm`}>
@@ -81,6 +124,7 @@ export function PaymentTerms({ terms, t, owed = true, rule = true }: { terms: Te
       ) : (
         <p className="font-semibold">{s.paymentDetailsMissing}</p>
       )}
+      {children}
       {rule ? <p className="text-slate">{fill(s.overdueRule, { days: terms.pause_after_days })}</p> : null}
     </section>
   );

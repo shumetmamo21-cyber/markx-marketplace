@@ -104,9 +104,11 @@ class SummarySalesOut(BaseModel):
 class SummaryFeesOut(BaseModel):
     # MarkX's fee on this month's completed sales so far.
     month_santim: int
-    # The bills already sent and not paid, together, and the first due day.
+    # The bills already sent and not paid, what is left of them together, and the first due day.
     bills_to_pay: int
     to_pay_santim: int
+    # Of these, how many the shop says it has paid, and staff have not looked yet (D-175).
+    said_paid: int = 0
     due_at: datetime | None
     # For a founding shop, when its free months end or ended (D-117).
     founding_free_until: datetime | None

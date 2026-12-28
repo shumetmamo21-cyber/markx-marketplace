@@ -79,6 +79,7 @@ from tests.factories import (
     staff_client,
     submit_application,
 )
+from tests.money import say_where_shops_pay
 
 
 @pytest.fixture
@@ -90,7 +91,7 @@ def bazaar(db: Session) -> Bazaar:
 def rule(db: Session, bazaar: Bazaar) -> CommissionRule:
     """The founder's 3% rule, added exactly as its migration adds it."""
     assert _migration().add_founders_rule(db.connection()) is True
-    db.commit()
+    say_where_shops_pay(db)
     found = db.scalar(select(CommissionRule))
     assert found is not None
     return found
@@ -704,7 +705,7 @@ def test_a_shop_reads_nothing_of_another_shops_orders_fees_or_bills(
     assert beta["sales"] == {"completed": 0, "value_santim": 0}
     assert beta["fees"] == {
         "month_santim": 0, "bills_to_pay": 0, "to_pay_santim": 0, "due_at": None,
-        "founding_free_until": None,
+        "said_paid": 0, "founding_free_until": None,
     }  # fmt: skip
 
 

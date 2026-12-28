@@ -317,7 +317,8 @@ export interface paths {
         };
         /**
          * Bills
-         * @description The newest months first; a draft waits for staff to review and send it.
+         * @description First those whose shop says that it has paid (`told`: only these), then the newest months; a
+         *     draft waits for staff to review and send it. `number`: the one with that number.
          */
         get: operations["bills_api_v1_admin_bills_get"];
         put?: never;
@@ -345,6 +346,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/bills/{bill_id}/answer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Answer Bill Claim
+         * @description What staff found of "I have paid": all of it, a part, or nothing. What came is written down
+         *     at once, and the shop is told.
+         */
+        post: operations["answer_bill_claim_api_v1_admin_bills__bill_id__answer_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/bills/{bill_id}/paid": {
         parameters: {
             query?: never;
@@ -356,8 +378,8 @@ export interface paths {
         put?: never;
         /**
          * Bill Paid
-         * @description The shop paid MarkX: recorded with the server's time, never from a
-         *     screenshot alone. A pause on the shop's new orders is lifted.
+         * @description The shop paid MarkX, all of the bill or a part, and had not said so: recorded with the
+         *     server's time, never from a screenshot alone. A pause on the shop's new orders is lifted.
          */
         post: operations["bill_paid_api_v1_admin_bills__bill_id__paid_post"];
         delete?: never;
@@ -377,7 +399,8 @@ export interface paths {
         put?: never;
         /**
          * Send Bill
-         * @description The shop sees the bill from now on, with its due day, and is told.
+         * @description The shop sees the bill from now on, with its due day, and is told. Refused while it asks for
+         *     money and nobody has written where shops pay MarkX.
          */
         post: operations["send_bill_api_v1_admin_bills__bill_id__send_post"];
         delete?: never;
@@ -5141,6 +5164,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/seller/owed/{bill_id}/claim": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Say Owed Bill Paid
+         * @description "I have paid" from whoever opened the shop, also when it is closed (D-175).
+         */
+        post: operations["say_owed_bill_paid_api_v1_seller_owed__bill_id__claim_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/seller/{seller_id}": {
         parameters: {
             query?: never;
@@ -5231,6 +5274,27 @@ export interface paths {
         get: operations["my_bill_api_v1_seller__seller_id__bills__bill_id__get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/seller/{seller_id}/bills/{bill_id}/claim": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Say Paid
+         * @description "I have paid": the shop's word, which staff look at. Said again before they have, it
+         *     corrects what was said. Meanwhile the bill pauses nothing.
+         */
+        post: operations["say_paid_api_v1_seller__seller_id__bills__bill_id__claim_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -7472,6 +7536,82 @@ export interface components {
              */
             back_on: string;
         };
+        /**
+         * BillAnswerIn
+         * @description What staff found in MarkX's own account of what the shop said.
+         */
+        BillAnswerIn: {
+            /** Amount Santim */
+            amount_santim?: number | null;
+            /**
+             * Claim Id
+             * Format: uuid
+             */
+            claim_id: string;
+            /**
+             * Found
+             * @enum {string}
+             */
+            found: "all" | "part" | "nothing";
+            /** Words */
+            words?: string | null;
+        };
+        /**
+         * BillClaimIn
+         * @description "I have paid": on which day, how, how much, and the payment's reference.
+         */
+        BillClaimIn: {
+            /** Amount Santim */
+            amount_santim: number;
+            /**
+             * Method
+             * @enum {string}
+             */
+            method: "telebirr" | "bank_transfer";
+            /**
+             * Paid On
+             * Format: date
+             */
+            paid_on: string;
+            /** Reference */
+            reference: string;
+        };
+        /**
+         * BillClaimOut
+         * @description "I have paid", as the shop said it, and what staff found (D-175).
+         */
+        BillClaimOut: {
+            /** Amount Santim */
+            amount_santim: number;
+            /** Answer */
+            answer: ("all" | "part" | "nothing") | null;
+            /** Answer Words */
+            answer_words: string | null;
+            /** Answered At */
+            answered_at: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Method
+             * @enum {string}
+             */
+            method: "telebirr" | "bank_transfer";
+            /**
+             * Paid On
+             * Format: date
+             */
+            paid_on: string;
+            /** Reference */
+            reference: string;
+            /**
+             * Said At
+             * Format: date-time
+             */
+            said_at: string;
+        };
         /** BillDetailOut */
         BillDetailOut: {
             bill: components["schemas"]["BillOut"];
@@ -7513,6 +7653,35 @@ export interface components {
         /** BillOut */
         BillOut: {
             /**
+             * Came Santim
+             * @default 0
+             */
+            came_santim: number;
+            /**
+             * Can Claim
+             * @default false
+             */
+            can_claim: boolean;
+            /** @description What the shop said last and staff have not looked at yet. */
+            claim?: components["schemas"]["BillClaimOut"] | null;
+            /**
+             * Claim Holds Pause
+             * @description The bill pauses nothing before staff have looked.
+             * @default false
+             */
+            claim_holds_pause: boolean;
+            /**
+             * Claims
+             * @description What the shop said before, with the answers.
+             */
+            claims?: components["schemas"]["BillClaimOut"][];
+            /**
+             * Comes Off Santim
+             * @description Of a draft, for staff: what the shop paid too much before, and what comes off this bill when it is sent.
+             * @default 0
+             */
+            comes_off_santim: number;
+            /**
              * Created At
              * Format: date-time
              */
@@ -7535,6 +7704,11 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /**
+             * Left Santim
+             * @default 0
+             */
+            left_santim: number;
             /** Lines */
             lines: components["schemas"]["BillLineOut"][];
             /**
@@ -7542,6 +7716,17 @@ export interface components {
              * Format: date
              */
             month: string;
+            /**
+             * Number
+             * @description What the shop writes beside its payment.
+             */
+            number: string;
+            /**
+             * Over Waits Santim
+             * @description What was too much and comes off the shop's next bill.
+             * @default 0
+             */
+            over_waits_santim: number;
             /** Paid At */
             paid_at: string | null;
             /** Paid Method */
@@ -7550,6 +7735,14 @@ export interface components {
             paid_reference: string | null;
             /** Paused At */
             paused_at: string | null;
+            /** Payments */
+            payments?: components["schemas"]["BillPaymentOut"][];
+            /**
+             * Received Santim
+             * @description All that was paid for it, also what was too much.
+             * @default 0
+             */
+            received_santim: number;
             /** Reminded At */
             reminded_at: string | null;
             /** Reversals Santim */
@@ -7572,14 +7765,66 @@ export interface components {
             status: "draft" | "sent" | "paid";
             /** Total Santim */
             total_santim: number;
+            /** Went On */
+            went_on?: components["schemas"]["WentOnOut"][];
         };
         /** BillPaidIn */
         BillPaidIn: {
+            /**
+             * Amount Santim
+             * @description How much came. Left out: all that is left of the bill.
+             */
+            amount_santim?: number | null;
             /**
              * Method
              * @enum {string}
              */
             method: "telebirr" | "bank_transfer";
+            /**
+             * Once More
+             * @description The bill is paid, and was paid again.
+             * @default false
+             */
+            once_more: boolean;
+            /** Paid On */
+            paid_on?: string | null;
+            /** Reference */
+            reference?: string | null;
+            /**
+             * Seen Santim
+             * @description `received_santim` as the page has it: when more was written down since, nothing is.
+             */
+            seen_santim?: number | null;
+        };
+        /**
+         * BillPaymentOut
+         * @description What came of a bill: a payment for it, or what was too much of an earlier one.
+         */
+        BillPaymentOut: {
+            /** Amount Santim */
+            amount_santim: number;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** For Bill Santim */
+            for_bill_santim: number;
+            /** From Month */
+            from_month?: string | null;
+            /** From Number */
+            from_number?: string | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "paid" | "carried";
+            /** Method */
+            method?: ("telebirr" | "bank_transfer") | null;
+            /** Over Santim */
+            over_santim: number;
+            /** Paid On */
+            paid_on?: string | null;
             /** Reference */
             reference?: string | null;
         };
@@ -8659,10 +8904,22 @@ export interface components {
              */
             id: string;
             /**
+             * Left Santim
+             * @description Of it, what is still to be paid (D-175).
+             * @default 0
+             */
+            left_santim: number;
+            /**
              * Month
              * Format: date
              */
             month: string;
+            /**
+             * Said Paid
+             * @description The shop says that it has paid it.
+             * @default false
+             */
+            said_paid: boolean;
             /**
              * Status
              * @enum {string}
@@ -13730,6 +13987,11 @@ export interface components {
             founding_free_until: string | null;
             /** Month Santim */
             month_santim: number;
+            /**
+             * Said Paid
+             * @default 0
+             */
+            said_paid: number;
             /** To Pay Santim */
             to_pay_santim: number;
         };
@@ -14368,6 +14630,21 @@ export interface components {
              */
             week_start: string;
         };
+        /**
+         * WentOnOut
+         * @description Off which later bill something came that was too much of a payment for this one.
+         */
+        WentOnOut: {
+            /** Amount Santim */
+            amount_santim: number;
+            /**
+             * Month
+             * Format: date
+             */
+            month: string;
+            /** Number */
+            number: string;
+        };
         /** WishOut */
         WishOut: {
             /** Asked */
@@ -14995,8 +15272,9 @@ export interface operations {
     bills_api_v1_admin_bills_get: {
         parameters: {
             query?: {
-                status?: ("draft" | "sent" | "paid") | null;
+                status?: ("draft" | "sent" | "paid" | "told") | null;
                 month?: string | null;
+                number?: string | null;
             };
             header?: never;
             path?: never;
@@ -15034,6 +15312,41 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillDetailOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    answer_bill_claim_api_v1_admin_bills__bill_id__answer_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                bill_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BillAnswerIn"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -16349,7 +16662,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                kind: "fees" | "ledger" | "seller-orders" | "seller-balances";
+                kind: "fees" | "ledger" | "seller-orders" | "bill-payments" | "seller-balances";
             };
             cookie?: never;
         };
@@ -23250,6 +23563,41 @@ export interface operations {
             };
         };
     };
+    say_owed_bill_paid_api_v1_seller_owed__bill_id__claim_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                bill_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BillClaimIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwedBillsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     read_seller_api_v1_seller__seller_id__get: {
         parameters: {
             query?: never;
@@ -23389,6 +23737,42 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillDetailOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    say_paid_api_v1_seller__seller_id__bills__bill_id__claim_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                seller_id: string;
+                bill_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BillClaimIn"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {

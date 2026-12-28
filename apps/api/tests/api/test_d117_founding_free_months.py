@@ -55,6 +55,7 @@ from tests.api.test_d116_fees_and_bills import (
 from tests.bazaar import Bazaar
 from tests.conftest import ApiClient, error_code
 from tests.factories import make_seller, staff_client
+from tests.money import say_where_shops_pay
 
 # These tests run with what MarkX ships: 3 free months (F-34).
 pytestmark = pytest.mark.founders_free_months
@@ -105,7 +106,7 @@ def bazaar(db: Session, founder: ApiClient) -> Bazaar:
 def rule(db: Session, bazaar: Bazaar) -> CommissionRule:
     """The founder's 3% rule, added exactly as migration 0028 adds it."""
     assert _migration().add_founders_rule(db.connection()) is True
-    db.commit()
+    say_where_shops_pay(db)
     found = db.scalar(select(CommissionRule).where(CommissionRule.scope == "default"))
     assert found is not None
     return found

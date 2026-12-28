@@ -4,14 +4,16 @@ Staff (blueprint C.4):
 `GET  /admin/fees/rules`                              every fee rule ("change fees")
 `POST /admin/fees/rules`                              a new version of the rule
 `POST /admin/seller-orders/{id}/fee-reversal`         take back a sale's fee ("approve money")
-`GET  /admin/bills?status=&month=`                    the bills ("approve money")
+`GET  /admin/bills?status=&month=&number=`            the bills ("approve money")
 `GET  /admin/bills/{bill_id}`                         one bill, line by line
 `POST /admin/bills/{bill_id}/send`                    a draft goes to the shop
-`POST /admin/bills/{bill_id}/paid`                    the shop paid MarkX
+`POST /admin/bills/{bill_id}/answer`                  what staff found of "I have paid" (D-175)
+`POST /admin/bills/{bill_id}/paid`                    a payment that no shop announced
 
 A shop (C.3 "see statements": the owner and finance):
 `GET  /seller/{seller_id}/bills`                      its sent and paid bills
 `GET  /seller/{seller_id}/bills/{bill_id}`            one, line by line
+`POST /seller/{seller_id}/bills/{bill_id}/claim`      "I have paid" (D-175)
 """
 
 from __future__ import annotations
@@ -21,11 +23,11 @@ from datetime import UTC, date, datetime
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Query, Request
-from pydantic import Field
+from pydantic import Field, StringConstraints
 
 from markx.accounts.deps import Principal, SellerContext, require_seller, require_staff
 from markx.accounts.permissions import SellerCapability, StaffCapability
-from markx.billing import service
+from markx.billing import payments, service
 from markx.core.http import Db
 from markx.core.schemas import ApiModel
 
@@ -91,8 +93,49 @@ class BillLineOut(ApiModel):
     free: bool = False
 
 
+class BillClaimOut(ApiModel):
+    """ "I have paid", as the shop said it, and what staff found (D-175)."""
+
+    id: uuid.UUID
+    said_at: datetime
+    paid_on: date
+    method: Literal["telebirr", "bank_transfer"]
+    amount_santim: int
+    reference: str
+    answer: Literal["all", "part", "nothing"] | None
+    answered_at: datetime | None
+    # What staff wrote to the shop.
+    answer_words: str | None
+
+
+class BillPaymentOut(ApiModel):
+    """What came of a bill: a payment for it, or what was too much of an earlier one."""
+
+    kind: Literal["paid", "carried"]
+    at: datetime
+    amount_santim: int
+    # How much of it this bill needed, and how much was too much.
+    for_bill_santim: int
+    over_santim: int
+    method: Literal["telebirr", "bank_transfer"] | None = None
+    reference: str | None = None
+    paid_on: date | None = None
+    # Of what was carried over: the bill it was paid for.
+    from_number: str | None = None
+    from_month: date | None = None
+
+
+class WentOnOut(ApiModel):
+    """Off which later bill something came that was too much of a payment for this one."""
+
+    amount_santim: int
+    number: str
+    month: date
+
+
 class BillOut(ApiModel):
     id: uuid.UUID
+    number: str = Field(description="What the shop writes beside its payment.")
     seller_id: uuid.UUID
     shop_name: str
     month: date
@@ -115,6 +158,32 @@ class BillOut(ApiModel):
     free_sales: int = 0
     free_until: datetime | None = None
     lines: list[BillLineOut]
+    # D-175: what came, what is left, every payment, and what the shop says.
+    came_santim: int = 0
+    left_santim: int = 0
+    received_santim: int = Field(
+        default=0, description="All that was paid for it, also what was too much."
+    )
+    payments: list[BillPaymentOut] = Field(default_factory=list)
+    went_on: list[WentOnOut] = Field(default_factory=list)
+    over_waits_santim: int = Field(
+        default=0, description="What was too much and comes off the shop's next bill."
+    )
+    comes_off_santim: int = Field(
+        default=0,
+        description="Of a draft, for staff: what the shop paid too much before, and what comes "
+        "off this bill when it is sent.",
+    )
+    claim: BillClaimOut | None = Field(
+        default=None, description="What the shop said last and staff have not looked at yet."
+    )
+    claims: list[BillClaimOut] = Field(
+        default_factory=list, description="What the shop said before, with the answers."
+    )
+    claim_holds_pause: bool = Field(
+        default=False, description="The bill pauses nothing before staff have looked."
+    )
+    can_claim: bool = False
 
 
 class PaymentTermsOut(ApiModel):
@@ -149,9 +218,42 @@ class BillDetailOut(PaymentTermsOut):
     bill: BillOut
 
 
+Santim = Annotated[int, Field(gt=0, le=payments.AT_MOST_SANTIM)]
+
+
 class BillPaidIn(ApiModel):
     method: Literal["telebirr", "bank_transfer"]
-    reference: str | None = Field(default=None, max_length=service.REFERENCE_MAX_CHARS)
+    reference: str | None = Field(default=None, max_length=payments.REFERENCE_MAX_CHARS)
+    amount_santim: Santim | None = Field(
+        default=None, description="How much came. Left out: all that is left of the bill."
+    )
+    paid_on: date | None = None
+    seen_santim: int | None = Field(
+        default=None, ge=0,
+        description="`received_santim` as the page has it: when more was written down since, "
+        "nothing is.",
+    )  # fmt: skip
+    once_more: bool = Field(default=False, description="The bill is paid, and was paid again.")
+
+
+class BillClaimIn(ApiModel):
+    """ "I have paid": on which day, how, how much, and the payment's reference."""
+
+    paid_on: date
+    method: Literal["telebirr", "bank_transfer"]
+    amount_santim: Santim
+    reference: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
+
+
+class BillAnswerIn(ApiModel):
+    """What staff found in MarkX's own account of what the shop said."""
+
+    claim_id: uuid.UUID
+    found: Literal["all", "part", "nothing"]
+    # With `part`: how much came.
+    amount_santim: Santim | None = None
+    # A word to the shop: needed with `nothing`.
+    words: str | None = Field(default=None, max_length=payments.WORDS_MAX_CHARS)
 
 
 def _now() -> datetime:
@@ -202,13 +304,14 @@ def reverse_fee(
 def bills(
     staff: MoneyApprover,
     db: Db,
-    status: Annotated[Literal["draft", "sent", "paid"] | None, Query()] = None,
+    status: Annotated[Literal["draft", "sent", "paid", "told"] | None, Query()] = None,
     month: Annotated[date | None, Query()] = None,
+    number: Annotated[str | None, Query(min_length=1, max_length=40)] = None,
 ) -> BillsOut:
-    """The newest months first; a draft waits for staff to review and send it."""
-    return BillsOut.model_validate(
-        {"bills": service.staff_bills(db, status=status, month=month), **service.payment_terms(db)}
-    )
+    """First those whose shop says that it has paid (`told`: only these), then the newest months; a
+    draft waits for staff to review and send it. `number`: the one with that number."""
+    bills = service.staff_bills(db, status=status, month=month, number=number)
+    return BillsOut.model_validate({"bills": bills, **service.payment_terms(db)})
 
 
 @admin_router.get("/bills/{bill_id}", response_model=BillDetailOut)
@@ -220,8 +323,24 @@ def bill(bill_id: uuid.UUID, staff: MoneyApprover, db: Db) -> BillDetailOut:
 
 @admin_router.post("/bills/{bill_id}/send", response_model=BillDetailOut)
 def send_bill(bill_id: uuid.UUID, staff: MoneyApprover, request: Request, db: Db) -> BillDetailOut:
-    """The shop sees the bill from now on, with its due day, and is told."""
-    service.send_bill(db, staff.actor(request), bill_id, _now())
+    """The shop sees the bill from now on, with its due day, and is told. Refused while it asks for
+    money and nobody has written where shops pay MarkX."""
+    payments.send_bill(db, staff.actor(request), bill_id, _now())
+    return BillDetailOut.model_validate(
+        {"bill": service.staff_bill(db, bill_id), **service.payment_terms(db)}
+    )
+
+
+@admin_router.post("/bills/{bill_id}/answer", response_model=BillDetailOut)
+def answer_bill_claim(
+    bill_id: uuid.UUID, body: BillAnswerIn, staff: MoneyApprover, request: Request, db: Db
+) -> BillDetailOut:
+    """What staff found of "I have paid": all of it, a part, or nothing. What came is written down
+    at once, and the shop is told."""
+    payments.answer(
+        db, staff.actor(request), bill_id, body.claim_id, found=body.found,
+        amount_santim=body.amount_santim, words=body.words, now=_now(),
+    )  # fmt: skip
     return BillDetailOut.model_validate(
         {"bill": service.staff_bill(db, bill_id), **service.payment_terms(db)}
     )
@@ -231,11 +350,12 @@ def send_bill(bill_id: uuid.UUID, staff: MoneyApprover, request: Request, db: Db
 def bill_paid(
     bill_id: uuid.UUID, body: BillPaidIn, staff: MoneyApprover, request: Request, db: Db
 ) -> BillDetailOut:
-    """The shop paid MarkX: recorded with the server's time, never from a
-    screenshot alone. A pause on the shop's new orders is lifted."""
-    service.mark_paid(
+    """The shop paid MarkX, all of the bill or a part, and had not said so: recorded with the
+    server's time, never from a screenshot alone. A pause on the shop's new orders is lifted."""
+    payments.write_down(
         db, staff.actor(request), bill_id, method=body.method, reference=body.reference,
-        now=_now(),
+        amount_santim=body.amount_santim, paid_on=body.paid_on, seen_santim=body.seen_santim,
+        once_more=body.once_more, now=_now(),
     )  # fmt: skip
     return BillDetailOut.model_validate(
         {"bill": service.staff_bill(db, bill_id), **service.payment_terms(db)}
@@ -263,6 +383,22 @@ def my_bills(seller_id: uuid.UUID, context: StatementReader, db: Db) -> ShopBill
 def my_bill(
     seller_id: uuid.UUID, bill_id: uuid.UUID, context: StatementReader, db: Db
 ) -> BillDetailOut:
+    return BillDetailOut.model_validate(
+        {"bill": service.shop_bill(db, context.seller.id, bill_id), **service.payment_terms(db)}
+    )
+
+
+@seller_router.post("/bills/{bill_id}/claim", response_model=BillDetailOut)
+def say_paid(
+    seller_id: uuid.UUID, bill_id: uuid.UUID, body: BillClaimIn, context: StatementReader,
+    request: Request, db: Db,
+) -> BillDetailOut:  # fmt: skip
+    """ "I have paid": the shop's word, which staff look at. Said again before they have, it
+    corrects what was said. Meanwhile the bill pauses nothing."""
+    payments.say_paid(
+        db, context.principal.actor(request), bill_id, seller_id=context.seller.id,
+        **body.model_dump(), now=_now(),
+    )  # fmt: skip
     return BillDetailOut.model_validate(
         {"bill": service.shop_bill(db, context.seller.id, bill_id), **service.payment_terms(db)}
     )

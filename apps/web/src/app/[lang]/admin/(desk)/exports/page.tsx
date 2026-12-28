@@ -10,7 +10,7 @@ import { staffRules } from "@/lib/rules";
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
-// Exports for an accountant (blueprint C.4 "export data", D.21; D-068): four
+// Exports for an accountant (blueprint C.4 "export data", D.21; D-068): five
 // CSV files for whole days in Addis Ababa time. The API decides the period's
 // limits and who may export; the page only picks the days.
 export default async function ExportsPage({ params, searchParams }: PageProps<"/[lang]/admin/exports">) {
@@ -29,6 +29,7 @@ export default async function ExportsPage({ params, searchParams }: PageProps<"/
     ["fees", a.exportFees],
     ["ledger", a.exportLedger],
     ["seller-orders", a.exportSellerOrders],
+    ["bill-payments", a.exportBillPayments],
     ["seller-balances", a.exportSellerBalances],
   ];
   const field = "min-h-12 w-full rounded-card border border-line bg-white px-3";

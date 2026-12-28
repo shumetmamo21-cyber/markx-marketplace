@@ -32,7 +32,7 @@ const summary = (fees: object = {}): Schemas["SummaryOut"] => ({
   orders_paused_since: null,
   orders: { problems: 0, problem_first: null, new: 3, answer_first: { seller_order_id: "first", order_code: "MX-FIRST", answer_by: "2026-12-22T09:30:00Z" }, to_prepare: 5 },
   sales: { completed: 7, value_santim: 12_345_00 },
-  fees: { month_santim: 370_00, bills_to_pay: 1, to_pay_santim: 1_026_00, due_at: "2027-01-05T08:00:00Z", founding_free_until: null, ...fees },
+  fees: { month_santim: 370_00, bills_to_pay: 1, to_pay_santim: 1_026_00, due_at: "2027-01-05T08:00:00Z", said_paid: 0, founding_free_until: null, ...fees },
   prices: null,
 });
 const centre = (of: Schemas["SummaryOut"], lang: "en" | "am" = "en") => draw(createElement(SellerSummary, { summary: of, base: "/shop", lang, t: (lang === "am" ? am : en) as Messages }));
@@ -117,10 +117,13 @@ describe("the seller centre's first numbers", () => {
 
 describe("a bill in a shop's list", () => {
   it("says what is to pay and by when until it is paid, and then what it came to and when it was paid", () => {
-    const bill = (over: object) => words(draw(createElement(BillSummary, { bill: { id: "b", month: "2026-11-01", total_santim: 1_026_00, sales_santim: 1, free_sales: 0, status: "sent", due_at: "2099-01-05T08:00:00Z", paid_at: null, ...over } as unknown as Schemas["BillOut"], lang: "en", t })));
-    expect(bill({})).toBe("Bill for November 2026|Waiting for payment|To pay: ETB 1,026|Pay by 5 Jan 2099");
-    expect(bill({ due_at: "2026-12-05T08:00:00Z" })).toBe("Bill for November 2026|Past its due day|To pay: ETB 1,026|Pay by 5 Dec 2026");
-    expect(bill({ status: "paid", paid_at: "2026-12-10T08:00:00Z" })).toBe("Bill for November 2026|Paid|ETB 1,026|Paid on 10 Dec 2026");
+    const bill = (over: object) => words(draw(createElement(BillSummary, { bill: { id: "b", number: "447169", month: "2026-11-01", total_santim: 1_026_00, sales_santim: 1, free_sales: 0, status: "sent", due_at: "2099-01-05T08:00:00Z", paid_at: null, ...over } as unknown as Schemas["BillOut"], lang: "en", t })));
+    expect(bill({})).toBe("Bill for November 2026|Waiting for payment|Bill number 447169|To pay: ETB 1,026|Pay by 5 Jan 2099");
+    expect(bill({ due_at: "2026-12-05T08:00:00Z" })).toBe("Bill for November 2026|Past its due day|Bill number 447169|To pay: ETB 1,026|Pay by 5 Dec 2026");
+    expect(bill({ status: "paid", paid_at: "2026-12-10T08:00:00Z" })).toBe("Bill for November 2026|Paid|Bill number 447169|ETB 1,026|Paid on 10 Dec 2026");
+    // A part came (D-175): what is left stands first. And while MarkX looks at a payment, it says so.
+    expect(bill({ came_santim: 26_00, left_santim: 1_000_00 })).toBe("Bill for November 2026|Waiting for payment|Bill number 447169|Left to pay: ETB 1,000|Here already: ETB 26 of ETB 1,026|Pay by 5 Jan 2099");
+    expect(bill({ claim: { id: "c" }, due_at: "2026-12-05T08:00:00Z" })).toBe("Bill for November 2026|Payment being checked|Bill number 447169|To pay: ETB 1,026|Pay by 5 Dec 2026");
   });
 });
 

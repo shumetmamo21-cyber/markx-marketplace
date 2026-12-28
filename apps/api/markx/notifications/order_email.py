@@ -34,7 +34,7 @@ from sqlalchemy import exists, func, or_, select
 from sqlalchemy.orm import Session
 
 from markx.accounts.models import User, UserStatus
-from markx.billing.models import BillStatus, SellerBill
+from markx.billing.models import BillClaim, BillStatus, ClaimAnswer, SellerBill
 from markx.core import settings_store
 from markx.core.config import get_config
 from markx.core.db import session_scope
@@ -192,12 +192,29 @@ def still_true(db: Session, template: str, params: dict[str, Any], now: datetime
 
 
 def _bill_still(db: Session, template: str, params: dict[str, Any]) -> bool:
-    """A bill that is paid is not asked for any more (D-170)."""
+    """A bill that is paid, or whose payment staff look at, is not asked for (D-170, D-175)."""
     bill_id = _uuid(params.get("bill_id"))
     bill = db.get(SellerBill, bill_id, populate_existing=True) if bill_id is not None else None
     if bill is None:
         return False
-    return (bill.status == BillStatus.PAID) == (template == "bill.paid")
+    if template in ("bill.paid", "bill.covered"):
+        return bill.status == BillStatus.PAID
+    if template == "bill.resumed":
+        shop = db.get(Seller, bill.seller_id, populate_existing=True)
+        return shop is not None and shop.bill_paused_at is None
+    said = db.scalar(
+        select(BillClaim)
+        .where(BillClaim.bill_id == bill.id, BillClaim.replaced_at.is_(None))
+        .order_by(BillClaim.id.desc())
+        .limit(1)
+    )
+    if template == "bill.nothing":
+        return said is not None and said.answer == ClaimAnswer.NOTHING
+    if bill.status == BillStatus.PAID:
+        return False
+    if template == "bill.paused":
+        return bill.paused_at is not None
+    return template != "bill.overdue" or said is None or said.answered_at is not None
 
 
 def _nobody_answered(db: Session, notification: Notification) -> bool:

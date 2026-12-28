@@ -17,7 +17,8 @@
   bill per shop with fees or reversals: each completed sale and its fee,
   each reversal, any credit from an earlier bill, and the total. Staff send
   it; the shop sees it and pays MarkX by telebirr or bank transfer to the
-  details in `billing.markx_payment_details`; staff record the payment.
+  details in `billing.markx_payment_details`, with the bill's number beside the
+  payment, and says so; staff look, and record what came (`payments`, D-175).
   A sale that staff found was delivered although the shop had said otherwise
   (D-134) is billed like any other, by the day it was decided.
 * **Overdue.** On the due day an unpaid bill gets one reminder; after
@@ -38,33 +39,38 @@
 from __future__ import annotations
 
 import logging
+import re
 import uuid
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, time, timedelta
 from typing import Any
 
-from sqlalchemy import ColumnElement, Select, func, or_, select, text
-from sqlalchemy.orm import Session
+from sqlalchemy import ColumnElement, Select, and_, exists, func, or_, select, text
+from sqlalchemy.orm import Session, aliased
 
 from markx.accounts.permissions import SELLER_PERMISSIONS, SellerCapability
 from markx.audit.service import Actor, record_by
 from markx.billing import founding
 from markx.billing.models import (
+    BillCarried,
+    BillClaim,
     BillLineKind,
-    BillPaymentMethod,
+    BillPayment,
     BillStatus,
+    ClaimAnswer,
     SellerBill,
     SellerBillLine,
 )
 from markx.core import settings_store
 from markx.core.errors import Conflict, NotFound, ValidationFailed
 from markx.core.money import Money
+from markx.core.phone import plain_digits
 from markx.notifications import service as notifications
 from markx.orders.deadlines import ADDIS_ABABA
 from markx.orders.models import Order, SellerOrder
 from markx.payments import ledger
 from markx.payments.models import (
-    AccountKind,
     CommissionRule,
     FeeCharge,
     FeeReversalReason,
@@ -75,6 +81,9 @@ from markx.trust.conflict import refuse_conflict
 
 logger = logging.getLogger("markx.billing")
 
+# The staff's list of the bills whose shop says that it has paid (D-175).
+TOLD = "told"
+
 # A new rule version: 0% to 20% (a typed "30" for 3% is refused), and a cap
 # of at most ETB 1,000,000 or none (PROVISIONAL P-116-2).
 MAX_RATE_BPS = 2_000
@@ -82,11 +91,8 @@ MAX_CAP_SANTIM = 100_000_000
 # A version may start a minute in the past (the form's clock), never earlier.
 BACKDATE_SLACK = timedelta(minutes=1)
 NOTE_MAX_CHARS = 500  # a fee reversal's note, 3 to 500 (PROVISIONAL P-116-7)
-REFERENCE_MAX_CHARS = 120  # a bill payment's reference (PROVISIONAL P-116-6)
 # Shops billed per run of the job; the rest follow in the next run.
 BILL_BATCH = 200
-
-FEE_RECEIPTS = "markx_fee_receipts"
 
 
 # -- months ----------------------------------------------------------------------
@@ -511,19 +517,33 @@ def prepare_monthly_bills(db: Session, now: datetime) -> int:
 # -- sending, paying, reminding --------------------------------------------------
 
 
-def _bill_for_update(db: Session, bill_id: uuid.UUID) -> SellerBill:
+def hold_bill(db: Session, bill_id: uuid.UUID) -> tuple[Seller, SellerBill]:
+    """A bill and its shop, both locked: always the shop first, then its bills in the order of
+    their months. So two that change what one shop owes come one after the other."""
+    seller_id = db.scalar(select(SellerBill.seller_id).where(SellerBill.id == bill_id))
+    seller = _hold_shop(db, seller_id) if seller_id is not None else None
+    if seller is None:
+        raise NotFound("bill_not_found", "That bill was not found.")
     bill = db.scalar(
         select(SellerBill)
         .where(SellerBill.id == bill_id)
         .with_for_update()
         .execution_options(populate_existing=True)
     )
-    if bill is None:
-        raise NotFound("bill_not_found", "That bill was not found.")
-    return bill
+    assert bill is not None, "a bill is never deleted"
+    return seller, bill
 
 
-def _refuse_own_bill(db: Session, actor: Actor, bill: SellerBill, action: str) -> None:
+def _hold_shop(db: Session, seller_id: uuid.UUID, *, wait: bool = True) -> Seller | None:
+    return db.scalar(
+        select(Seller)
+        .where(Seller.id == seller_id)
+        .with_for_update(key_share=True, skip_locked=not wait)
+        .execution_options(populate_existing=True)
+    )
+
+
+def refuse_own_bill(db: Session, actor: Actor, bill: SellerBill, action: str) -> None:
     """The one staff conflict check (D-098), for a bill (D-131)."""
     refuse_conflict(
         db, actor, action=action, target_type="seller_bill", target_id=bill.id,
@@ -547,7 +567,7 @@ def _bill_readers(db: Session, seller_id: uuid.UUID) -> list[uuid.UUID]:
     )
 
 
-def _tell_shop(db: Session, bill: SellerBill, template: str) -> None:
+def tell_shop(db: Session, bill: SellerBill, template: str) -> None:
     """Identifiers and the month only: the amount is on the bill's page."""
     params = {
         "seller_id": str(bill.seller_id),
@@ -556,25 +576,6 @@ def _tell_shop(db: Session, bill: SellerBill, template: str) -> None:
     }
     for user_id in _bill_readers(db, bill.seller_id):
         notifications.notify(db, user_id, template, params)
-
-
-def send_bill(db: Session, actor: Actor, bill_id: uuid.UUID, now: datetime) -> SellerBill:
-    """A draft, reviewed by staff, goes to the shop with its due day."""
-    bill = _bill_for_update(db, bill_id)
-    _refuse_own_bill(db, actor, bill, "bill.send")
-    if bill.status != BillStatus.DRAFT:
-        raise Conflict("bill_not_draft", "This bill was already sent.")
-    bill.status = BillStatus.SENT.value
-    bill.sent_at = now
-    bill.sent_by_user_id = actor.user_id
-    bill.due_at = now + timedelta(days=settings_store.get_int(db, "billing.due_days"))
-    db.flush()
-    record_by(
-        db, actor, "bill.sent", "seller_bill", bill.id,
-        after={"total_santim": bill.total_santim, "due_at": bill.due_at.isoformat()},
-    )  # fmt: skip
-    _tell_shop(db, bill, "bill.sent")
-    return bill
 
 
 def _overdue_bills(db: Session, seller_id: uuid.UUID) -> int:
@@ -593,118 +594,117 @@ def _overdue_bills(db: Session, seller_id: uuid.UUID) -> int:
     )
 
 
-def mark_paid(
-    db: Session,
-    actor: Actor,
-    bill_id: uuid.UUID,
-    *,
-    method: str,
-    reference: str | None,
-    now: datetime,
-) -> SellerBill:
-    """Staff record that the shop paid MarkX. A pause this bill caused is
-    lifted at once, unless another unpaid bill still holds one."""
-    if method not in {m.value for m in BillPaymentMethod}:
-        raise ValidationFailed(
-            "bill_payment_method",
-            "A bill is paid by telebirr or bank transfer.",
-            details={"methods": [m.value for m in BillPaymentMethod]},
-        )
-    cleaned = " ".join((reference or "").split()) or None
-    if cleaned is not None and len(cleaned) > REFERENCE_MAX_CHARS:
-        raise ValidationFailed(
-            "bill_payment_reference",
-            f"The payment's reference is at most {REFERENCE_MAX_CHARS} characters.",
-        )
-    bill = _bill_for_update(db, bill_id)
-    _refuse_own_bill(db, actor, bill, "bill.mark_paid")
-    if bill.status == BillStatus.PAID:
-        raise Conflict("bill_already_paid", "This bill is already marked paid.")
-    if bill.status != BillStatus.SENT:
-        raise Conflict("bill_not_sent", "Send the bill to the shop before marking it paid.")
-    if bill.total_santim <= 0:
-        raise Conflict("bill_nothing_to_pay", "This bill has nothing to pay.")
-    seller = db.scalar(
-        select(Seller)
-        .where(Seller.id == bill.seller_id)
-        .with_for_update()
-        .execution_options(populate_existing=True)
-    )
-    assert seller is not None
-    bill.payment_ledger_transaction_id = ledger.post(
-        db,
-        idempotency_key=f"bill_payment:{bill.id}",
-        kind="bill_payment",
-        reference_type="seller_bill",
-        reference_id=bill.id,
-        description=f"Bill for {bill.month:%Y-%m} paid by {method}",
-        debits=[(ledger.account(db, FEE_RECEIPTS, kind=AccountKind.ASSET,
-                                name="Fees received from shops"), Money(bill.total_santim))],
-        credits=[(ledger.seller_receivable(db, bill.seller_id), Money(bill.total_santim))],
-    ).id  # fmt: skip
-    bill.status = BillStatus.PAID.value
-    bill.paid_at = now
-    bill.paid_method = method
-    bill.paid_reference = cleaned
-    bill.paid_by_user_id = actor.user_id
-    db.flush()
-    record_by(
-        db, actor, "bill.paid", "seller_bill", bill.id,
-        after={"total_santim": bill.total_santim, "method": method, "reference": cleaned},
-    )  # fmt: skip
-    if seller.bill_paused_at is not None and _overdue_bills(db, seller.id) == 0:
-        seller.bill_paused_at = None
+def lift_pause(db: Session, actor: Actor, seller: Seller, bill: SellerBill) -> bool:
+    """This bill pauses nothing any more: the shop's new orders go on at once, unless another
+    unpaid bill still holds a pause. Returns whether they go on again."""
+    if bill.status == BillStatus.SENT and bill.paused_at is not None:
+        # Not paid yet: it may pause them once more later.
+        bill.paused_at = None
         db.flush()
-        record_by(db, actor, "seller.orders_resumed", "seller", seller.id,
-                  after={"bill_id": str(bill.id)})  # fmt: skip
-    _tell_shop(db, bill, "bill.paid")
-    return bill
+    if seller.bill_paused_at is None or _overdue_bills(db, seller.id) > 0:
+        return False
+    seller.bill_paused_at = None
+    db.flush()
+    record_by(db, actor, "seller.orders_resumed", "seller", seller.id,
+              after={"bill_id": str(bill.id)})  # fmt: skip
+    return True
+
+
+# PROVISIONAL (P-175-1): how often staff may have answered that nothing came before one more "I
+# have paid" for the same bill holds the pause back no longer. Named by the founder.
+NOTHING_CAME_AT_MOST = 2
+
+
+def claim_waits(bill_id: Any = SellerBill.id) -> ColumnElement[bool]:
+    """The shop has said that it paid this bill, and staff have not looked yet (D-175)."""
+    return exists().where(
+        BillClaim.bill_id == bill_id,
+        BillClaim.answered_at.is_(None),
+        BillClaim.replaced_at.is_(None),
+    )
+
+
+def _nothing_came(bill_id: Any = SellerBill.id) -> Any:
+    return (
+        select(func.count())
+        .select_from(BillClaim)
+        .where(BillClaim.bill_id == bill_id, BillClaim.answer == ClaimAnswer.NOTHING)
+        .correlate(SellerBill)
+        .scalar_subquery()
+    )
+
+
+def held_back(bill_id: Any = SellerBill.id) -> ColumnElement[bool]:
+    """While staff have not looked, a bill neither reminds nor pauses; not after they have found
+    nothing twice."""
+    return and_(claim_waits(bill_id), _nothing_came(bill_id) < NOTHING_CAME_AT_MOST)
+
+
+def pay_by() -> ColumnElement[datetime]:
+    """`SellerBill.pay_by` in a query."""
+    return func.coalesce(SellerBill.rest_due_at, SellerBill.due_at)
+
+
+def _to_remind(now: datetime) -> list[ColumnElement[bool]]:
+    return [*unpaid(), pay_by() <= now, SellerBill.reminded_at.is_(None), ~held_back()]
+
+
+def _to_pause(now: datetime, pause_after: timedelta) -> list[ColumnElement[bool]]:
+    return [
+        *unpaid(),
+        SellerBill.reminded_at.is_not(None),
+        SellerBill.due_at <= now - pause_after,
+        or_(SellerBill.no_pause_before.is_(None), SellerBill.no_pause_before <= now),
+        SellerBill.paused_at.is_(None),
+        ~held_back(),
+    ]
+
+
+def _each_due(
+    db: Session, due: list[ColumnElement[bool]], act: Callable[[Seller, SellerBill], None]
+) -> int:
+    """Does something with each bill of which `due` is true, with its shop and the bill locked.
+    Somebody who changes one of them at this moment comes first: it is looked at again on the
+    next run."""
+    done = 0
+    for bill_id, seller_id in db.execute(
+        select(SellerBill.id, SellerBill.seller_id)
+        .where(*due)
+        .order_by(SellerBill.due_at, SellerBill.id)
+        .limit(BILL_BATCH)
+    ).all():
+        seller = _hold_shop(db, seller_id, wait=False)
+        bill = (
+            db.scalar(
+                select(SellerBill)
+                .where(SellerBill.id == bill_id, *due)
+                .with_for_update(skip_locked=True)
+                .execution_options(populate_existing=True)
+            )
+            if seller is not None
+            else None
+        )
+        if seller is None or bill is None:
+            continue
+        act(seller, bill)
+        done += 1
+    db.flush()
+    return done
 
 
 def remind_and_pause(db: Session, now: datetime) -> int:
     """The scheduled `billing.remind_and_pause` job. A sent bill with
     something to pay: on its due day, one reminder; `billing.pause_after_days`
     later, still unpaid, the shop's new orders pause (PROVISIONAL P-116-4,
-    P-116-5). Returns the changes."""
-    changed = 0
-    reminders = db.scalars(
-        select(SellerBill)
-        .where(
-            SellerBill.status == BillStatus.SENT,
-            SellerBill.total_santim > 0,
-            SellerBill.due_at <= now,
-            SellerBill.reminded_at.is_(None),
-        )
-        .order_by(SellerBill.due_at, SellerBill.id)
-        .limit(BILL_BATCH)
-        .with_for_update(skip_locked=True)
-    ).all()
-    for bill in reminders:
+    P-116-5). A shop that said it has paid is neither reminded nor paused before
+    staff have looked, and has its days for the rest once a part came (D-175).
+    Returns the changes."""
+
+    def remind(_seller: Seller, bill: SellerBill) -> None:
         bill.reminded_at = now
-        _tell_shop(db, bill, "bill.overdue")
-        changed += 1
-    pause_after = timedelta(days=settings_store.get_int(db, "billing.pause_after_days"))
-    to_pause = db.scalars(
-        select(SellerBill)
-        .where(
-            SellerBill.status == BillStatus.SENT,
-            SellerBill.total_santim > 0,
-            SellerBill.reminded_at.is_not(None),
-            SellerBill.due_at <= now - pause_after,
-            SellerBill.paused_at.is_(None),
-        )
-        .order_by(SellerBill.due_at, SellerBill.id)
-        .limit(BILL_BATCH)
-        .with_for_update(skip_locked=True)
-    ).all()
-    for bill in to_pause:
-        seller = db.scalar(
-            select(Seller)
-            .where(Seller.id == bill.seller_id)
-            .with_for_update()
-            .execution_options(populate_existing=True)
-        )
-        assert seller is not None
+        tell_shop(db, bill, "bill.overdue")
+
+    def pause(seller: Seller, bill: SellerBill) -> None:
         bill.paused_at = now
         if seller.bill_paused_at is None:
             seller.bill_paused_at = now
@@ -712,10 +712,11 @@ def remind_and_pause(db: Session, now: datetime) -> int:
             db, Actor.system(), "seller.orders_paused", "seller", seller.id,
             after={"bill_id": str(bill.id), "month": bill.month.isoformat()},
         )  # fmt: skip
-        _tell_shop(db, bill, "bill.paused")
-        changed += 1
-    db.flush()
-    return changed
+        tell_shop(db, bill, "bill.paused")
+
+    pause_after = timedelta(days=settings_store.get_int(db, "billing.pause_after_days"))
+    changed = _each_due(db, _to_remind(now), remind)
+    return changed + _each_due(db, _to_pause(now, pause_after), pause)
 
 
 # -- reading ---------------------------------------------------------------------
@@ -773,13 +774,175 @@ def _free_sales(db: Session, bill: SellerBill) -> tuple[int, datetime | None]:
     return count, rule.valid_to if rule is not None else None
 
 
+def _came(db: Session, bills: Sequence[SellerBill]) -> dict[uuid.UUID, list[dict[str, Any]]]:
+    """What came of each bill, the first first: the payments for it, each with what was too much of
+    it, and what was too much of an earlier payment and came off this bill (D-175)."""
+    ids = [bill.id for bill in bills]
+    if not ids:
+        return {}
+    out: dict[uuid.UUID, list[dict[str, Any]]] = {}
+    paid = db.execute(
+        select(BillPayment).where(BillPayment.bill_id.in_(ids)).order_by(BillPayment.id)
+    ).scalars()
+    for payment in paid:
+        out.setdefault(payment.bill_id, []).append(
+            {
+                "kind": "paid",
+                "at": payment.created_at,
+                "amount_santim": payment.amount_santim,
+                "for_bill_santim": payment.for_bill_santim,
+                "over_santim": payment.amount_santim - payment.for_bill_santim,
+                "method": payment.method,
+                "reference": payment.reference,
+                "paid_on": payment.paid_on,
+            }
+        )
+    earlier = aliased(SellerBill)
+    for carried, number, month in db.execute(
+        select(BillCarried, earlier.number, earlier.month)
+        .join(BillPayment, BillPayment.id == BillCarried.payment_id)
+        .join(earlier, earlier.id == BillPayment.bill_id)
+        .where(BillCarried.bill_id.in_(ids))
+        .order_by(BillCarried.id)
+    ).all():
+        out.setdefault(carried.bill_id, []).append(
+            {
+                "kind": "carried",
+                "at": carried.created_at,
+                "amount_santim": carried.amount_santim,
+                "for_bill_santim": carried.amount_santim,
+                "over_santim": 0,
+                "from_number": number,
+                "from_month": month,
+            }
+        )
+    return {bill_id: sorted(all_, key=lambda one: one["at"]) for bill_id, all_ in out.items()}
+
+
+def _went_on(db: Session, bills: Sequence[SellerBill]) -> dict[uuid.UUID, list[dict[str, Any]]]:
+    """Off which later bills came what was too much of the payments for each of these."""
+    later = aliased(SellerBill)
+    out: dict[uuid.UUID, list[dict[str, Any]]] = {}
+    for bill_id, amount, number, month in db.execute(
+        select(BillPayment.bill_id, BillCarried.amount_santim, later.number, later.month)
+        .join(BillCarried, BillCarried.payment_id == BillPayment.id)
+        .join(later, later.id == BillCarried.bill_id)
+        .where(BillPayment.bill_id.in_([bill.id for bill in bills]))
+        .order_by(BillCarried.id)
+    ).all():
+        out.setdefault(bill_id, []).append(
+            {"amount_santim": amount, "number": number, "month": month}
+        )
+    return out
+
+
+def paid_too_much(db: Session, seller_id: uuid.UUID) -> list[tuple[BillPayment, int]]:
+    """The payments of a shop of which something was too much and is on no later bill yet, the
+    oldest first, with how much that is."""
+    used = (
+        select(func.coalesce(func.sum(BillCarried.amount_santim), 0))
+        .where(BillCarried.payment_id == BillPayment.id)
+        .correlate(BillPayment)
+        .scalar_subquery()
+    )
+    over = BillPayment.amount_santim - BillPayment.for_bill_santim - used
+    return [
+        (payment, int(waits))
+        for payment, waits in db.execute(
+            select(BillPayment, over)
+            .join(SellerBill, SellerBill.id == BillPayment.bill_id)
+            .where(SellerBill.seller_id == seller_id, over > 0)
+            .order_by(BillPayment.id)
+        ).all()
+    ]
+
+
+def _said(db: Session, bills: Sequence[SellerBill]) -> dict[uuid.UUID, list[BillClaim]]:
+    """What the shop said of paying each bill, without what it corrected itself."""
+    out: dict[uuid.UUID, list[BillClaim]] = {}
+    for claim in db.scalars(
+        select(BillClaim)
+        .where(BillClaim.bill_id.in_([bill.id for bill in bills]), BillClaim.replaced_at.is_(None))
+        .order_by(BillClaim.id)
+    ):
+        out.setdefault(claim.bill_id, []).append(claim)
+    return out
+
+
+def claim_out(claim: BillClaim) -> dict[str, Any]:
+    return {
+        "id": claim.id,
+        "said_at": claim.created_at,
+        "paid_on": claim.paid_on,
+        "method": claim.method,
+        "amount_santim": claim.amount_santim,
+        "reference": claim.reference,
+        "answer": claim.answer,
+        "answered_at": claim.answered_at,
+        "answer_words": claim.answer_words,
+    }
+
+
 def bill_out(db: Session, bill: SellerBill, *, with_lines: bool) -> dict[str, Any]:
-    store = db.execute(select(Seller.trade_name).where(Seller.id == bill.seller_id)).scalar_one()
+    return bills_out(db, [bill], with_lines=with_lines)[0]
+
+
+def bills_out(
+    db: Session, bills: Sequence[SellerBill], *, with_lines: bool = False
+) -> list[dict[str, Any]]:
+    """Each bill as the shop and staff read it, with every payment and what the shop said."""
+    if not bills:
+        return []
+    names = dict(
+        db.execute(
+            select(Seller.id, Seller.trade_name).where(
+                Seller.id.in_({bill.seller_id for bill in bills})
+            )
+        ).all()
+    )
+    came, went_on, said = _came(db, bills), _went_on(db, bills), _said(db, bills)
+    return [
+        {
+            **_one_bill(db, bill, with_lines=with_lines),
+            "shop_name": names[bill.seller_id],
+            **_how_it_is_paid(
+                bill, came.get(bill.id, []), went_on.get(bill.id, []), said.get(bill.id, [])
+            ),
+        }
+        for bill in bills
+    ]
+
+
+def _how_it_is_paid(
+    bill: SellerBill, came: list[dict[str, Any]], went_on: list[dict[str, Any]],
+    said: list[BillClaim],
+) -> dict[str, Any]:  # fmt: skip
+    waits = said[-1] if said and said[-1].answered_at is None else None
+    nothing = sum(claim.answer == ClaimAnswer.NOTHING for claim in said)
+    over = sum(one["over_santim"] for one in came)
+    return {
+        "came_santim": bill.came_santim,
+        "left_santim": bill.left_santim,
+        # Everything that was paid for this bill, also what was too much: what a page has read
+        # goes back with "write down", so that nothing is written down twice.
+        "received_santim": sum(one["amount_santim"] for one in came if one["kind"] == "paid"),
+        "payments": came,
+        # What was too much, off which bills it came, and what still waits for the next one.
+        "went_on": went_on,
+        "over_waits_santim": over - sum(one["amount_santim"] for one in went_on),
+        "claim": claim_out(waits) if waits is not None else None,
+        "claims": [claim_out(claim) for claim in said if claim.answered_at is not None],
+        "claim_holds_pause": waits is not None and nothing < NOTHING_CAME_AT_MOST,
+        "can_claim": bill.total_santim > 0 and bill.status != BillStatus.DRAFT,
+    }
+
+
+def _one_bill(db: Session, bill: SellerBill, *, with_lines: bool) -> dict[str, Any]:
     free_sales, free_until = _free_sales(db, bill)
     return {
         "id": bill.id,
+        "number": bill.number,
         "seller_id": bill.seller_id,
-        "shop_name": store,
         "month": bill.month,
         "status": bill.status,
         "sales_santim": bill.sales_santim,
@@ -789,7 +952,8 @@ def bill_out(db: Session, bill: SellerBill, *, with_lines: bool) -> dict[str, An
         "total_santim": bill.total_santim,
         "created_at": bill.created_at,
         "sent_at": bill.sent_at,
-        "due_at": bill.due_at,
+        # Of what is left, once a part came.
+        "due_at": bill.pay_by,
         "reminded_at": bill.reminded_at,
         "paused_at": bill.paused_at,
         "paid_at": bill.paid_at,
@@ -821,19 +985,28 @@ def fees_of_month(db: Session, seller_id: uuid.UUID, month: date) -> int:
 
 
 def to_pay(db: Session, seller_id: uuid.UUID) -> tuple[int, int, datetime | None]:
-    """The bills the shop has to pay: how many, how much together, and the
-    day the first of them is due."""
+    """The bills the shop has to pay: how many, how much is left of them
+    together, and the day the first of them is due."""
     count, total, due_at = db.execute(
         select(
-            func.count(), func.coalesce(func.sum(SellerBill.total_santim), 0),
-            func.min(SellerBill.due_at),
-        ).where(
-            SellerBill.seller_id == seller_id,
-            SellerBill.status == BillStatus.SENT,
-            SellerBill.total_santim > 0,
-        )
+            func.count(),
+            func.coalesce(func.sum(SellerBill.total_santim - SellerBill.came_santim), 0),
+            func.min(pay_by()),
+        ).where(SellerBill.seller_id == seller_id, *unpaid())
     ).one()  # fmt: skip
     return int(count), int(total), due_at
+
+
+def said_paid(db: Session, seller_id: uuid.UUID) -> int:
+    """Of the bills to pay, how many the shop says it has paid, and staff have not looked yet."""
+    return int(
+        db.scalar(
+            select(func.count())
+            .select_from(SellerBill)
+            .where(SellerBill.seller_id == seller_id, *unpaid(), claim_waits())
+        )
+        or 0
+    )
 
 
 def founding_free_until(db: Session, seller_id: uuid.UUID) -> datetime | None:
@@ -856,7 +1029,7 @@ def owned_shops(user_id: uuid.UUID) -> Select[uuid.UUID]:
     )
 
 
-def _unpaid() -> list[ColumnElement[bool]]:
+def unpaid() -> list[ColumnElement[bool]]:
     """A bill the shop was sent and has not paid. A draft is not one: the
     shop does not know of it yet."""
     return [SellerBill.status == BillStatus.SENT, SellerBill.total_santim > 0]
@@ -868,7 +1041,8 @@ class Owed:
 
     # To be paid, each in full.
     bills: list[SellerBill]
-    # What MarkX owes them besides: fees taken back that are on no later bill.
+    # What MarkX owes them besides: fees taken back that are on no later bill, and what they paid
+    # too much.
     credit_santim: int
 
 
@@ -882,7 +1056,7 @@ def owed_by(db: Session, user_id: uuid.UUID, now: datetime) -> Owed:
     bills = list(
         db.scalars(
             select(SellerBill)
-            .where(SellerBill.seller_id.in_(owned_shops(user_id)), *_unpaid())
+            .where(SellerBill.seller_id.in_(owned_shops(user_id)), *unpaid())
             .order_by(SellerBill.month, SellerBill.id)
         )
     )
@@ -891,8 +1065,8 @@ def owed_by(db: Session, user_id: uuid.UUID, now: datetime) -> Owed:
     credit = sum(credit_of(db, shop, now) for shop in db.scalars(owned_shops(user_id)))
     to_pay = []
     for bill in bills:
-        if bill.total_santim <= credit:
-            credit -= bill.total_santim
+        if bill.left_santim <= credit:
+            credit -= bill.left_santim
         else:
             to_pay.append(bill)
     return Owed(to_pay, credit)
@@ -904,7 +1078,7 @@ def owes(db: Session, user_id: uuid.UUID) -> bool:
 
 def credit_of(db: Session, seller_id: uuid.UUID, now: datetime) -> int:
     """What MarkX owes a shop: bills that came to less than nothing and are on
-    no later bill, and fees taken back since the last one."""
+    no later bill, fees taken back since the last one, and what it paid too much."""
     carried = select(SellerBillLine.from_bill_id).where(SellerBillLine.kind == BillLineKind.CREDIT)
     below = db.scalar(
         select(func.coalesce(func.sum(SellerBill.total_santim), 0)).where(
@@ -913,7 +1087,8 @@ def credit_of(db: Session, seller_id: uuid.UUID, now: datetime) -> int:
             SellerBill.id.not_in(carried),
         )
     )
-    return -int(below or 0) + max(0, -not_billed_yet(db, seller_id, now))
+    waits = sum(over for _, over in paid_too_much(db, seller_id))
+    return -int(below or 0) + max(0, -not_billed_yet(db, seller_id, now)) + waits
 
 
 def open_bills(db: Session, seller_id: uuid.UUID) -> list[SellerBill]:
@@ -949,23 +1124,48 @@ def payment_terms(db: Session) -> dict[str, Any]:
 
 
 def staff_bills(
-    db: Session, *, status: str | None, month: date | None, limit: int = 200
-) -> list[dict[str, Any]]:
-    query = select(SellerBill).order_by(SellerBill.month.desc(), SellerBill.created_at.desc())
-    if status is not None:
+    db: Session, *, status: str | None, month: date | None, number: str | None = None,
+    limit: int = 200,
+) -> list[dict[str, Any]]:  # fmt: skip
+    """First those whose shop says that it has paid, whoever has waited longest first (D-175);
+    then the newest months. `number`: the one with it, as somebody typed it."""
+    waits_since = (
+        select(BillClaim.created_at)
+        .where(
+            BillClaim.bill_id == SellerBill.id,
+            BillClaim.answered_at.is_(None),
+            BillClaim.replaced_at.is_(None),
+        )
+        .correlate(SellerBill)
+        .scalar_subquery()
+    )
+    query = select(SellerBill).order_by(
+        waits_since.asc().nulls_last(), SellerBill.month.desc(), SellerBill.created_at.desc()
+    )
+    if status == TOLD:
+        query = query.where(claim_waits())
+    elif status is not None:
         if status not in {s.value for s in BillStatus}:
             raise ValidationFailed("bill_status", "Unknown bill status.")
         query = query.where(SellerBill.status == status)
     if month is not None:
         query = query.where(SellerBill.month == month.replace(day=1))
-    return [bill_out(db, bill, with_lines=False) for bill in db.scalars(query.limit(limit))]
+    if number is not None:
+        query = query.where(SellerBill.number == re.sub(r"\D", "", plain_digits(number)))
+    return bills_out(db, list(db.scalars(query.limit(limit))))
 
 
 def staff_bill(db: Session, bill_id: uuid.UUID) -> dict[str, Any]:
     bill = db.get(SellerBill, bill_id)
     if bill is None:
         raise NotFound("bill_not_found", "That bill was not found.")
-    return bill_out(db, bill, with_lines=True)
+    # What the shop paid too much before comes off this one when it is sent.
+    comes_off = (
+        min(sum(over for _, over in paid_too_much(db, bill.seller_id)), max(bill.total_santim, 0))
+        if bill.status == BillStatus.DRAFT
+        else 0
+    )
+    return {**bill_out(db, bill, with_lines=True), "comes_off_santim": comes_off}
 
 
 def shop_bills(db: Session, seller_id: uuid.UUID) -> list[dict[str, Any]]:
@@ -975,7 +1175,7 @@ def shop_bills(db: Session, seller_id: uuid.UUID) -> list[dict[str, Any]]:
         .where(SellerBill.seller_id == seller_id, SellerBill.status != BillStatus.DRAFT)
         .order_by(SellerBill.month.desc())
     )
-    return [bill_out(db, bill, with_lines=False) for bill in bills]
+    return bills_out(db, list(bills))
 
 
 def shop_bill(db: Session, seller_id: uuid.UUID, bill_id: uuid.UUID) -> dict[str, Any]:

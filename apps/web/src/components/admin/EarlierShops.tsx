@@ -33,7 +33,8 @@ export function EarlierShops({ shops, lang, t }: { shops: Shop[]; lang: Locale; 
                     <ul className="space-y-1">
                       {shop.bills.map((bill) => (
                         <li key={bill.id} className="font-semibold text-clay">
-                          {fill(bill.status === "draft" ? a.earlierBillDraft : a.earlierBillUnpaid, { month: formatMonth(bill.month, lang), amount: formatPrice(bill.total_santim, lang) })}
+                          {fill(bill.status === "draft" ? a.earlierBillDraft : a.earlierBillUnpaid, { month: formatMonth(bill.month, lang), amount: formatPrice(bill.left_santim ?? bill.total_santim, lang) })}
+                          {bill.said_paid ? ` ${a.earlierBillSaid}` : ""}
                         </li>
                       ))}
                     </ul>

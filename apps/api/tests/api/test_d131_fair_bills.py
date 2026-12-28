@@ -46,6 +46,7 @@ from tests.factories import (
     start_application,
     submit_application,
 )
+from tests.money import say_where_shops_pay
 
 OWNER = "0911000001"
 TIN = "0012345678"
@@ -60,7 +61,7 @@ def bazaar(db: Session) -> Bazaar:
 def rule(db: Session, bazaar: Bazaar) -> None:
     """The founder's 3%, added exactly as the migration adds it (D-116)."""
     assert _migration().add_founders_rule(db.connection()) is True
-    db.commit()
+    say_where_shops_pay(db)
 
 
 def _sent_bill(

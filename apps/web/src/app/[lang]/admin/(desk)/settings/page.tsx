@@ -30,7 +30,7 @@ export default async function SettingsPage({ params }: PageProps<"/[lang]/admin/
       {rest.data ? <RestDays days={rest.data} first={addisDay()} lang={lang} words={t.restDays} t={{ admin: { done: a.done }, apiErrors: t.apiErrors }} /> : null}
       <ul className="space-y-3">
         {rows.map((setting) => (
-          <li key={setting.key} className="space-y-2 rounded-card border border-line bg-white p-4">
+          <li key={setting.key} id={setting.key} className="scroll-mt-24 space-y-2 rounded-card border border-line bg-white p-4">
             <p className="font-bold"><code className="break-all">{setting.key}</code></p>
             {/* The API's own description, in the page's language (D-078). A
                 setting's name inside it can be longer than a phone's line

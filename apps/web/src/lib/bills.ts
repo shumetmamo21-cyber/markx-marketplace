@@ -50,13 +50,30 @@ export function birrToSantim(text: string): number | null | undefined {
   return santim > 0 && santim <= MAX_CAP_SANTIM ? santim : undefined;
 }
 
-type BillState = { status: "draft" | "sent" | "paid"; total_santim: number; due_at?: string | null };
+/** An amount of money as people type it, "555", "1,234.5" or "555.50" birr, in santim. Null when it
+ * is no amount above zero, or has parts of a santim. */
+export function amountToSantim(text: string): number | null {
+  const clean = text.trim().replace(/[\s]|,(?=\d{3}(?:\D|$))/g, "").replace(",", ".");
+  const match = /^(\d{1,8})(?:\.(\d{1,2}))?$/.exec(clean);
+  if (!match) return null;
+  const santim = Number(match[1]) * 100 + Number((match[2] ?? "").padEnd(2, "0"));
+  return santim > 0 ? santim : null;
+}
+
+/** Santim as a form shows them to be corrected: "555" or "555.50". */
+export function santimAsTyped(santim: number): string {
+  return santim % 100 ? (santim / 100).toFixed(2) : String(santim / 100);
+}
+
+type BillState = { status: "draft" | "sent" | "paid"; total_santim: number; due_at?: string | null; claim?: unknown };
 
 /** Where a bill stands for the people reading it: a draft staff have not
- * sent, a bill waiting for payment, one past its due day, paid, or one with
- * nothing to pay (its credit moves to the next bill). */
-export function billStage(bill: BillState, now: Date = new Date()): "draft" | "due" | "overdue" | "paid" | "nothing" {
+ * sent, a bill waiting for payment, one that the shop says it has paid (D-175),
+ * one past its due day, paid, or one with nothing to pay (its credit moves to
+ * the next bill). */
+export function billStage(bill: BillState, now: Date = new Date()): "draft" | "due" | "looking" | "overdue" | "paid" | "nothing" {
   if (bill.status === "draft") return "draft";
+  if (bill.claim) return "looking";
   if (bill.status === "paid") return "paid";
   if (bill.total_santim <= 0) return "nothing";
   if (bill.due_at && new Date(bill.due_at).getTime() <= now.getTime()) return "overdue";

@@ -176,6 +176,23 @@ BILL_SUBJECTS: dict[str, dict[str, str]] = {
         "en": "Your payment to MarkX is recorded",
         "am": "ለማርክኤክስ የከፈሉት ተመዝግቧል",
     },
+    # D-175: each step of a payment.
+    "bill.covered": {
+        "en": "Your MarkX bill for the month: nothing to pay",
+        "am": "የወሩ የማርክኤክስ የሂሳብ መጠየቂያዎ፦ የሚከፈል የለም",
+    },
+    "bill.part": {
+        "en": "Your payment is recorded: a part of the MarkX bill is left",
+        "am": "ክፍያዎ ተመዝግቧል፦ ከማርክኤክስ የሂሳብ መጠየቂያ ቀሪ አለ",
+    },
+    "bill.nothing": {
+        "en": "No money came for your MarkX bill",
+        "am": "ለማርክኤክስ የሂሳብ መጠየቂያዎ ምንም ገንዘብ አልደረሰም",
+    },
+    "bill.resumed": {
+        "en": "Your shop takes new orders again",
+        "am": "ሱቅዎ እንደገና አዳዲስ ትዕዛዞችን ይቀበላል",
+    },
 }
 BILLS = frozenset(BILL_SUBJECTS)
 

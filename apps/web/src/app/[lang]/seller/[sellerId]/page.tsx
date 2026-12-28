@@ -141,7 +141,7 @@ export default async function SellerOverview({ params }: PageProps<"/[lang]/sell
         <Note tone="ask" as="section" aria-labelledby="owes" className="space-y-3">
           <h2 id="owes" className={HEADING}>{s.owesTitle}</h2>
           <p>{s.owesFirst}</p>
-          <OwedBills owed={owed.data} lang={lang} t={{ seller: s }} />
+          <OwedBills owed={owed.data} lang={lang} t={t} />
         </Note>
       ) : null}
       {sending ? (

@@ -45,7 +45,7 @@ from markx.accounts.models import (
 from markx.accounts.passwords import waits_for_approval
 from markx.accounts.permissions import StaffCapability as Can
 from markx.accounts.permissions import staff_can
-from markx.billing.models import BillStatus, SellerBill
+from markx.billing.models import BillClaim, BillStatus, SellerBill
 from markx.catalog.models import Product, ProductRequest, ProductStatus
 from markx.delivery.models import DeliveryMode, Shipment, ShipmentStatus
 from markx.offers import reminders
@@ -308,6 +308,18 @@ def _bills(db: Session, _now: datetime, user_id: uuid.UUID) -> Waits:
     )  # fmt: skip
 
 
+def _bill_claims(db: Session, _now: datetime, user_id: uuid.UUID) -> Waits:
+    """Shops that say they have paid their bill: staff look whether the money came (D-175)."""
+    return _waits(
+        db,
+        _simple(
+            BillClaim.created_at, BillClaim.bill_id == SellerBill.id,
+            BillClaim.answered_at.is_(None), BillClaim.replaced_at.is_(None),
+            own=_mine(user_id, SellerBill.seller_id),
+        ),
+    )  # fmt: skip
+
+
 def _reviews(db: Session, _now: datetime, user_id: uuid.UUID) -> Waits:
     return _waits(
         db,
@@ -362,6 +374,8 @@ LISTS: tuple[StaffList, ...] = (
     StaffList("alerts", "ops", (Can.FIND_ORDERS,), _alerts),
     StaffList("applications", "sellers", (Can.REVIEW_SELLERS,), _applications),
     StaffList("dispatch", "dispatch", (Can.INTERVENE_IN_ORDERS,), _dispatch),
+    # PROVISIONAL (P-175-6): after what buyers and new shops wait for, before everything else.
+    StaffList("bill_claims", "bills?status=told", (Can.APPROVE_MONEY,), _bill_claims),
     StaffList("removals", "accounts", (Can.HANDLE_CASES,), _accounts),
     StaffList("data_requests", "data-requests", (Can.HANDLE_CASES,), _data_requests),
     StaffList("reports", "reports", (Can.MODERATE_REVIEWS,), _reports),

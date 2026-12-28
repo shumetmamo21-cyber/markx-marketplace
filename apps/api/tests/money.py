@@ -4,9 +4,19 @@ from __future__ import annotations
 
 from sqlalchemy.orm import Session as DbSession
 
+from markx.core import settings_store
 from markx.payments.models import CommissionRule
 from tests.bazaar import Bazaar
 from tests.factories import add_to_cart, new_idempotency_key
+
+WHERE_TO_PAY = "telebirr 0911 000 000 (MarkX)"
+
+
+def say_where_shops_pay(db: DbSession) -> None:
+    """The founder has written where shops pay MarkX: before that no bill that asks for money is
+    sent (D-175)."""
+    settings_store.set_setting(db, "billing.markx_payment_details", WHERE_TO_PAY)
+    db.commit()
 
 
 def complete_sale(bazaar: Bazaar, db: DbSession) -> str:

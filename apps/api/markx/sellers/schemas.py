@@ -332,6 +332,8 @@ class EarlierBillOut(ApiModel):
     month: date
     status: Literal["draft", "sent"]
     total_santim: int
+    left_santim: int = Field(default=0, description="Of it, what is still to be paid (D-175).")
+    said_paid: bool = Field(default=False, description="The shop says that it has paid it.")
     due_at: datetime | None
 
 
