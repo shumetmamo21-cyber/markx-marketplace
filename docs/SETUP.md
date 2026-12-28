@@ -816,3 +816,20 @@ the picture folder with the runner), or by hand from the Actions tab on any
 branch (D-097). A failing
 journey fails the run, which keeps its screenshots and server logs for a
 week (D-081, D-084).
+
+#### In parts at the same time (D-178)
+
+Since 28 December 2026 they run there in four parts, each on a machine of its own with everything fresh. Which journey runs in which part
+stands in `.github/workflows/journeys.yml` alone, and the three sentences at its top say how a new one gets its place. A guard fails when a
+journey of `e2e` did not run or ran too often. To ask it on a laptop, unpack `journeys-ran-1` to `-4` of a run into one folder:
+
+```bash
+python3 .github/scripts/journey_parts.py --journeys apps/web/e2e --ran FOLDER
+```
+
+The pictures and logs of a run are kept for a week as `journeys-part-1` to `-4`. Unpacked into one folder they are the one folder `shots` as
+before, and `logs/part-1` to `logs/part-4`:
+
+```bash
+for part in 1 2 3 4; do unzip -oq "journeys-part-$part.zip" -d pictures; done
+```

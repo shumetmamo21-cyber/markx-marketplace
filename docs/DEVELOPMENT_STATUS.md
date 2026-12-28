@@ -176,6 +176,13 @@ and phone digits session (D-098, pull request #6) as `c70b338`; the checks
 and secret-scan session (D-097, pull request #5) as `d01fef7`, and the
 backup trust hardening session (D-096, pull request #4) as `773bbb6`.
 
+## The browser journeys run in parts at the same time (28 December 2026, D-178)
+
+Asked for by the founder on 28 December 2026. Branch `claude/brave-edison-s0jrzz`, from `main` at `de44be2`. The 58 scripts that ran one after
+another in one job, 39 minutes, run in four parts at the same time, each with everything fresh. A guard compares the scripts in `apps/web/e2e`
+with what the parts have really run, and one result stands for all of them. No journey was changed, and each runs as often as before. No
+migration, three PROVISIONAL values. **Nothing was deployed.** Details: `docs/DECISIONS.md`, D-178.
+
 ## A shop pays its bill (28 December 2026, D-175)
 
 Part 1 of the founder's request for the night of 27 December 2026. Branch `claude/friendly-cannon-15b0wk`, from `main` at `30d92fa`. Every bill has
