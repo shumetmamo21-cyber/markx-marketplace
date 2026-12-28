@@ -12,9 +12,9 @@ This is the guard that runs after the parts:
 It reads the folder of the journeys itself, and what each part wrote down while it ran
 (`journey_notes.sh` beside this file, one file `part-N.txt` each). It fails when a journey of the
 folder ran nowhere or more often than it should, when something ran that it does not know, when a
-journey did not come to a good end, and when a part did not run. Every file of the folder is a
-journey unless it is named here, so a new one makes the guard fail until somebody has given it a
-place; the guard then says where to write it.
+journey did not come to a good end, and when a part did not run or did not come to its end. Every
+script of the folder is a journey unless it is named here, so a new one makes the guard fail until
+somebody has given it a place; the guard then says where to write it.
 """
 
 from __future__ import annotations
@@ -29,12 +29,15 @@ from pathlib import Path
 WORKFLOW = ".github/workflows/journeys.yml"
 HOW = (
     f'Where to write it: in {WORKFLOW}, job "journeys". Each journey is one step there, with the '
-    "line `if: matrix.part == N`, N being the part it runs in. The three sentences at the top of "
-    "that file say how to choose N."
+    "command `node e2e/NAME.mjs` and the line `if: matrix.part == N`, N being the part it runs in. "
+    "The three sentences at the top of that file say how to choose N. (What several journeys share "
+    "is no journey: it is named under TOOLS in .github/scripts/journey_parts.py.)"
 )
 
 # What several journeys share, and nobody runs by itself.
 TOOLS = frozenset({"a11y.mjs", "mail.mjs", "phone.mjs", "staff-code.mjs", "telegram-code.mjs"})
+# What `node` runs. Anything else in the folder is no script.
+SCRIPTS = frozenset({".mjs", ".js", ".cjs", ".ts", ".mts", ".cts"})
 # Runs in the jobs of WebKit, Firefox and the small, slow phone ("main-journeys"), not in a part.
 BESIDE = frozenset({"main-journeys.mjs"})
 # Runs once for each of these words; every other journey runs once.
@@ -66,6 +69,7 @@ class Part:
     of: int
     began: int
     runs: list[Run] = field(default_factory=list)
+    whole: bool = False  # it came to its end: every step of it passed
 
     @property
     def minutes(self) -> float:
@@ -77,13 +81,14 @@ class Part:
 def named(command: str) -> str:
     """`e2e/telegram-connection.mjs off /tmp/shots` is "telegram-connection.mjs off"."""
     file, *words = command.split()
-    name = file.rsplit("/", 1)[-1]
+    name = file.rsplit("e2e/", 1)[-1]
     return f"{name} {words[0]}" if name in WORDS and words else name
 
 
 def wanted(folder: Path) -> list[str]:
     """Every run there must be: the journeys of the folder, each as often as it runs."""
-    files = sorted(path.name for path in folder.glob("*.mjs"))
+    scripts = (path for path in folder.rglob("*") if path.suffix in SCRIPTS)
+    files = sorted(path.relative_to(folder).as_posix() for path in scripts)
     journeys = [file for file in files if file not in TOOLS | BESIDE]
     return [f"{file} {word}".rstrip() for file in journeys for word in WORDS.get(file, ("",))]
 
@@ -96,6 +101,9 @@ def read(text: str) -> Part:
         raise ValueError(f"does not begin with which part it is: {first!r}")
     part = Part(int(match[1]), int(match[2]), int(match[3]))
     for line in lines:
+        if re.fullmatch(r"whole\t\d+", line):
+            part.whole = True
+            continue
         what, when, end, command = line.split("\t", 3)
         journey = named(command)
         if what == "start":
@@ -133,7 +141,7 @@ def check(runs_wanted: list[str], parts: list[Part]) -> tuple[list[str], list[st
         ends = Counter(run.words for run in part.runs)
         said = ", ".join(f"{times} {words}" for words, times in ends.items()) or "none"
         report.append(
-            f"part {part.number}: {len(part.runs)} journeys ({said}), {part.minutes:.1f} minutes "
+            f"part {part.number}: {len(part.runs)} runs ({said}), {part.minutes:.1f} minutes "
             "from its first step to the end of its last journey"
         )
         if part.minutes > LONG_MINUTES:
@@ -142,7 +150,11 @@ def check(runs_wanted: list[str], parts: list[Part]) -> tuple[list[str], list[st
                 f"move a journey to another part, or add a part ({WORKFLOW})"
             )
     failures += [f"{run.journey} {run.words}, in part {run.part}" for run in runs if run.end != 0]
-    stopped = sorted({run.part for run in runs if run.end != 0})
+    stopped = [str(part.number) for part in parts if not part.whole]
+    failures += [
+        f"part {number} did not come to its end: a step failed or was stopped" for number in stopped
+    ]
+    all_whole = not stopped and len(parts) == sizes[-1]
 
     lost = False
     where: dict[str, list[int]] = {}
@@ -160,19 +172,16 @@ def check(runs_wanted: list[str], parts: list[Part]) -> tuple[list[str], list[st
         elif len(places) > 1:
             lost = True
             failures.append(f"{journey} ran {len(places)} times, in {in_parts}, not once")
-    if lost and stopped:
-        numbers_said = " and ".join(str(number) for number in stopped)
-        failures.append(
-            f"(Part {numbers_said} stopped early: what stands there after the journey that did "
-            "not pass could not run. Repair that one first.)"
-        )
-    elif lost:
+    if lost and all_whole:
         failures.append(HOW)
-    if not stopped and len(parts) == sizes[-1]:
-        least = min(parts, key=lambda part: part.minutes)
-        report.append(
-            f"part {least.number} has the least to do: a new journey has the most room there"
+    elif lost:
+        failures.append(
+            "(What ran in no part may have its place all the same, after the step that failed: "
+            "repair that one first.)"
         )
+    if all_whole:
+        least = min(parts, key=lambda part: part.minutes)
+        report.append(f"part {least.number} has the least to do: a new journey has most room there")
     report.append(f"{len(runs)} runs in all; the folder asks for {len(runs_wanted)}")
     return failures, report, warnings
 
