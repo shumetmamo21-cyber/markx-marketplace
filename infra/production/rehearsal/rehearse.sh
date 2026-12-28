@@ -319,6 +319,9 @@ export MARKX_RELEASE=rehearsal-1
 echo "== build (this takes a few minutes)"
 compose build api web backup
 
+# From somebody else's server: asked again when it does not answer.
+"$repo/.github/scripts/try_again.sh" docker compose "${compose_files[@]}" --env-file "$MARKX_COMPOSE_ENV" \
+  pull --quiet postgres minio proxy
 compose up -d --wait postgres
 compose run --rm --no-deps -T -e MARKX_ENV=production api python -c "import markx.main" > "$work/api-refusal.txt" 2>&1 || true
 if grep -q "MARKX_SMS_PROVIDER must be a real SMS provider" "$work/api-refusal.txt" \
