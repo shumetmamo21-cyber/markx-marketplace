@@ -188,6 +188,9 @@ jobs:
       # something on a page of its own stands before it. "Browsing" needs the
       # reviews, the product that nobody sells and the shops' own listings; "The staff area on a phone"
       # needs the reports and the request; "What a link that is sent shows" the twelve newest products.
+      - name: Trial, a journey without a part
+        working-directory: apps/web
+        run: node e2e/trial-new.mjs
       - name: Page weight
         if: matrix.part == 1
         working-directory: apps/web
@@ -645,6 +648,14 @@ jobs:
         run: node e2e/ask-the-shop.mjs "$RUNNER_TEMP/shots"
       # D-141: what a chat reads when somebody sends a link, the icon, and the lists
       # for search engines.
+      - name: What a link that is sent shows
+        if: matrix.part == 3
+        working-directory: apps/web
+        run: node e2e/link-card.mjs "$RUNNER_TEMP/shots"
+      - name: What a link that is sent shows, again
+        if: matrix.part == 2
+        working-directory: apps/web
+        run: node e2e/link-card.mjs "$RUNNER_TEMP/shots"
       # D-142: the guide for shops with its pictures, on a screen and on paper, and Help.
       - name: The guide for shops and Help
         if: matrix.part == 1
