@@ -350,6 +350,7 @@ READ_FOR_FIGURES = frozenset(
         "rate_limit_counters",
         "rating_summaries",
         "received_questions",
+        "regions",
         "kept_orders",
         "kept_order_news",
         "reports",
@@ -375,12 +376,15 @@ READ_FOR_FIGURES = frozenset(
         "sellers",
         "settings",
         "shipments",
+        "shop_deliveries",  # where a shop sends, as every buyer reads it (D-180)
+        "shop_delivery_prices",
         "shop_rest_days",
         "staff_events",  # which shop or order, and when: nothing about a person (D-146)
         "staff_notice_events",
         "staff_notices",
         "stores",
         "telegram_updates",
+        "towns",
         "tracking_events",
     ]
 )
@@ -467,10 +471,13 @@ HIDDEN_COLUMNS = {
     "seller_documents": {"file_key", "review_note"},
     "sellers": {
         "legal_name", "tin", "licence_number", "contact_phone", "shop_address", "shop_latitude",
-        "shop_longitude", "review_note",
+        "shop_longitude", "review_note", "place_name",
     },
-    "shipments": {"rider_name", "rider_phone"},
-    "tracking_events": {"note", "rider_name", "rider_phone"},
+    "shipments": {"rider_name", "rider_phone", "courier_name", "courier_phone"},
+    "shop_deliveries": {"said_by_user_id"},
+    "tracking_events": {
+        "note", "rider_name", "rider_phone", "courier_name", "courier_phone",
+    },
 }  # fmt: skip
 # A column with such a name says something about a person, in every table.
 ABOUT_A_PERSON = re.compile(
