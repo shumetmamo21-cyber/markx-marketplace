@@ -199,6 +199,17 @@ _COMMIT = text(
 )
 
 
+_TAKE_BACK = text(
+    """
+    update inventory
+       set on_hand = on_hand + :qty, updated_at = now()
+     where offer_id = :offer_id
+       and on_hand + :qty <= :at_most
+    returning on_hand, reserved
+    """
+)
+
+
 def _positive(quantity: int) -> None:
     if not isinstance(quantity, int) or isinstance(quantity, bool) or quantity <= 0:
         raise ValueError("quantity must be a whole number above zero")
@@ -269,6 +280,29 @@ def commit_stock(
     _movement(
         db, offer_id, delta_on_hand=-quantity, delta_reserved=-quantity,
         on_hand_after=row.on_hand, reserved_after=row.reserved, reason=MovementReason.COMMIT,
+        reference_type=reference_type, reference_id=reference_id, actor_user_id=actor_user_id,
+    )  # fmt: skip
+
+
+def take_back(
+    db: Session,
+    offer_id: uuid.UUID,
+    quantity: int,
+    *,
+    reference_type: str | None = None,
+    reference_id: uuid.UUID | None = None,
+    actor_user_id: uuid.UUID | None = None,
+) -> None:
+    """Goods that had left came back, and the shop says that they are good to sell (D-176)."""
+    _positive(quantity)
+    row = db.execute(
+        _TAKE_BACK, {"offer_id": offer_id, "qty": quantity, "at_most": MAX_STOCK}
+    ).first()
+    if row is None:
+        raise ValidationFailed("stock_invalid", "Your stock count would be too high. Correct it.")
+    _movement(
+        db, offer_id, delta_on_hand=quantity, delta_reserved=0, on_hand_after=row.on_hand,
+        reserved_after=row.reserved, reason=MovementReason.RETURNED,
         reference_type=reference_type, reference_id=reference_id, actor_user_id=actor_user_id,
     )  # fmt: skip
 

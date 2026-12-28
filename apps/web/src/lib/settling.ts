@@ -1,0 +1,64 @@
+import type { components } from "./api/schema";
+import { formatDateTime, formatPrice } from "./format";
+import { fill, type Locale, type Messages } from "./i18n";
+
+// How a problem is settled between shop and buyer (D-176), in words. Who has to act, and until when, is
+// the API's own.
+
+export type Problem = components["schemas"]["ProblemOut"];
+export type Item = { id: string; title: string; variant_label?: string | null; quantity: number; digital_delivery?: string | null };
+type T = Pick<Messages, "settle">;
+
+/** The shop's time to answer (`orders/settling.py`; `settling.test.ts` holds both to it). */
+export const ANSWER_HOURS = 48;
+export const SILENT_DAYS = 3;
+const DAY = 24 * 60 * 60 * 1000;
+/** After these days without a word it goes on without the buyer. */
+const silentFrom = (since: string) => new Date(new Date(since).getTime() + SILENT_DAYS * DAY).toISOString();
+
+/** What the buyer gets: "7,000 birr back". */
+export function offerText(offer: NonNullable<Problem["offer"]>, digital: boolean, lang: Locale, t: T): string {
+  const s = t.settle;
+  const amount = offer.amount_santim ? formatPrice(offer.amount_santim, lang) : "";
+  if (offer.way === "another_piece") return digital ? s.way_another_digital : s.way_another_piece;
+  if (offer.way === "part_back") return fill(s.way_part_back, { amount });
+  return fill(digital ? s.way_all_back_digital : s.way_all_back, { amount });
+}
+
+/** The goods that are wrong: "2 × Phone, 1 × Case". */
+export function wrongGoods(problem: Problem, items: Item[]): string {
+  const names = new Map(items.map((item) => [item.id, `${item.title}${item.variant_label ? ` (${item.variant_label})` : ""}`]));
+  return problem.goods.map((one) => `${one.quantity} × ${names.get(one.order_item_id) ?? ""}`).join(", ");
+}
+
+export function wishText(wish: Problem["wish"], digital: boolean, t: T): string {
+  return wish === "another_piece" && digital ? t.settle.wish_another_digital : t.settle[`wish_${wish}`];
+}
+
+/** Until when something is expected of somebody, as the page says it. */
+export function until(problem: Problem, lang: Locale): string {
+  if (problem.stage === "shop" && problem.answer_due_at) return formatDateTime(problem.answer_due_at, lang);
+  if (problem.stage === "doing" && problem.do_by) return formatDateTime(problem.do_by, lang);
+  if (problem.stage === "buyer" && problem.offer?.offered_at) return formatDateTime(silentFrom(problem.offer.offered_at), lang);
+  if (problem.stage === "check" && problem.said_done_at) return formatDateTime(silentFrom(problem.said_done_at), lang);
+  return formatDateTime(problem.decision_due_at, lang);
+}
+
+/** How it ended. `decision`: MarkX's words for each decision, to whoever reads the page. */
+export function endText(problem: Problem, digital: boolean, lang: Locale, t: Pick<Messages, "settle" | "orders">, decision: Partial<Record<string, string>>): string {
+  const { offer } = problem;
+  // Decided before the shop could answer in this way, or the sale stands.
+  if (problem.decision === "no_action" || !offer || offer.way === "none") return fill(t.orders.problemDecision, { decision: decision[problem.decision ?? ""] ?? "" });
+  return fill(t.settle.endedAs, { offer: offerText(offer, digital, lang, t) });
+}
+
+/** Whose words `offer.reason` are: the shop's, until staff have decided. */
+export const reasonBy = (problem: Problem): "shop" | "staff" => (problem.settled_by === "staff" ? "staff" : "shop");
+
+// What the shop's forms send to the browser of MarkX's words: only their own.
+const SHOP_WORDS = [
+  "shopTitle", "offerPiece", "offerDigital", "noPiece", "offerPart", "offerPartHow", "offerPartHint", "badPart", "offerAll", "offerAllHint", "offerGoodsBack", "offerNone", "offerNoneHint", "offerWords",
+  "offerWordsNone", "offerSend", "offerSent", "shopChange", "back", "paidBack", "pieceThere", "keyFor", "saidDone", "goodsGood", "goodsNone", "goodsSaid", "moved",
+] as const satisfies readonly (keyof Messages["settle"])[];
+export type ShopProblemWords = Pick<Messages["settle"], (typeof SHOP_WORDS)[number]>;
+export const shopProblemWords = (t: Pick<Messages, "settle">) => Object.fromEntries(SHOP_WORDS.map((key) => [key, t.settle[key]])) as ShopProblemWords;

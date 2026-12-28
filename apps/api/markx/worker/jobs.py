@@ -29,6 +29,7 @@ from markx.offers import service as offers
 from markx.ops import retention, staff_news
 from markx.ops import service as ops
 from markx.orders import service as orders
+from markx.orders import settling
 from markx.performance import service as performance
 from markx.questions import service as questions
 from markx.reviews import service as reviews
@@ -85,6 +86,9 @@ JOBS: tuple[Job, ...] = (
         timedelta(minutes=5),
         lambda db, now: orders.complete_after_problem_window(db, now=now),
     ),
+    # A problem that shop and buyer settle themselves: whoever says nothing is reminded, and then it
+    # goes on without them (D-176).
+    Job("orders.move_problems_on", timedelta(minutes=5), settling.move_on),
     Job(
         "orders.cancel_overdue_fulfilment",
         timedelta(minutes=10),

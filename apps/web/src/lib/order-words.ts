@@ -3,12 +3,18 @@ import type { Messages } from "./i18n";
 const pick = <T extends object, K extends keyof T>(from: T, keys: readonly K[]) => Object.fromEntries(keys.map((key) => [key, from[key]])) as Pick<T, K>;
 
 const BUYER = [
-  "actionFailed", "cancel", "cancelling", "movedOn", "problem", "problemDescription", "problemSend", "problemType", "received", "receiving",
+  "actionFailed", "cancel", "cancelling", "movedOn", "problem", "received", "receiving",
   "reorder", "reordering", "reorderLead", "reorderDone", "reorderPriceChanged", "reorderUnavailable", "reorderNotNow", "reorderCartFull", "reorderOtherShops", "reorderGoToCart", "reorderFailed",
 ] as const satisfies readonly (keyof Messages["orders"])[];
 /** What the buyer's buttons on an order send along (D-136). */
 export type BuyerOrderWords = Pick<Messages["orders"], (typeof BUYER)[number]>;
 export const buyerOrderWords = (orders: Messages["orders"]): BuyerOrderWords => pick(orders, BUYER);
+
+const REPORT = ["goods", "howMany", "wish", "wish_another_piece", "wish_another_digital", "wish_part_back", "wish_all_back", "wish_unknown", "reportNext", "reportStaff", "markOne", "back"] as const satisfies readonly (keyof Messages["settle"])[];
+/** The words of "Report a problem" (D-176), on the buyer's page and a guest's. */
+export const reportWords = (t: Pick<Messages, "orders" | "settle" | "problemType">) => ({
+  settle: pick(t.settle, REPORT), kind: t.orders.problemType, description: t.orders.problemDescription, send: t.orders.problemSend, types: t.problemType,
+});
 
 // What the shop's buttons on an order send along of MarkX's words: only their
 // own. The seller centre's words alone are 7.5 KB on each page that carries all

@@ -21,6 +21,11 @@ TEMPLATES = frozenset(
         "order.delivery_failed_by_rider", "order.returned", "order.did_you_get_it",
         "order.cancelled_not_fulfilled", "order.talk", "order.decided_delivered",
         "order.decided_not_delivered",
+        # A problem with the goods, and what comes of it (D-176).
+        "order.problem_seller_replied", "order.problem_offer",
+        "order.problem_offer_again", "order.problem_not_agreed", "order.problem_with_staff",
+        "order.problem_decided", "order.problem_is_it_there", "order.problem_is_it_there_again",
+        "order.problem_settled", "order.refunded", "dispute.decided",
     }
 )  # fmt: skip
 
@@ -42,8 +47,8 @@ _KEEP = {
     ),
 }
 _YOURS_ALONE = {
-    "en": "Do not pass this email on: whoever has the link can see the order and cancel it.",
-    "am": "ይህን ኢሜይል ለማንም አያስተላልፉ፦ ሊንኩ ያለው ሰው ሁሉ ትዕዛዙን ማየትና መሰረዝ ይችላል።",
+    "en": "Do not pass this email on: whoever has the link can see the order, cancel it, and settle a problem with it in your name.",
+    "am": "ይህን ኢሜይል ለማንም አያስተላልፉ፦ ሊንኩ ያለው ሰው ሁሉ ትዕዛዙን ማየት፣ መሰረዝና በእርስዎ ስም ስለ ችግሩ መስማማት ይችላል።",
 }
 _WHY = {
     "en": "This address was given for an order without an account. MarkX writes here until the "

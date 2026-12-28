@@ -13,7 +13,7 @@ import re
 from collections import Counter, defaultdict
 from datetime import datetime, timedelta
 
-from play.book import News
+from play.book import NEWS_BY_EMAIL, ORDER_EMAILS, OTHER_ORDER_EMAILS, STEPS, News
 from play.clock import ADDIS, at, day_of
 from play.compare import Compare
 from play.hours import closed_when_ordered
@@ -25,8 +25,6 @@ AMHARIC = re.compile(r"[\u1200-\u137f]")
 # After an outage MarkX tries again at growing distances, at most an hour apart.
 PATIENCE = timedelta(minutes=75)
 SIX_TRIES = timedelta(minutes=30)
-# The shares of a day (`email.daily_order_news`, and what of it is left for new orders alone).
-ORDER_EMAILS, OTHER_ORDER_EMAILS = 120, 72
 # Once so many have gone out, none about a question does (D-172).
 QUESTION_EMAILS = 36
 QUESTION = re.compile(r"Q\d+(?=:)")
@@ -45,7 +43,8 @@ ALSO_BY_EMAIL = frozenset(
         "order.did_you_get_it", "order.cancelled_not_fulfilled", "order.digital_not_received",
         "order.digital_ended_unpaid", "order.problem_seller_replied", "order.talk",
         "dispute.decided", "order.refunded", "order.decided_delivered",
-        "order.decided_not_delivered", "order.ended_by_staff",
+        "order.decided_not_delivered", "order.ended_by_staff", *STEPS, "order.problem_settled",
+        "order.problem_settled_for_seller",
     }
 )  # fmt: skip
 COUNTED = ("order.", "dispute.", "kept.", "bill.", "seller.weekly", "seller.prices",
@@ -132,9 +131,7 @@ class Told:
             if not heard.kind.startswith(COUNTED):
                 continue
             code = _code(heard)
-            if heard.by == "email" and heard.kind.startswith(
-                ("order.", "dispute.", "kept.", "bill.", "seller.away", "seller.back", "question.")
-            ):
+            if heard.by == "email" and heard.kind.startswith(NEWS_BY_EMAIL):
                 self.order_emails.append((heard.at, heard.kind == "order.placed_for_seller"))
             fits = [n for n in waiting[person.name, heard.kind, code] if not n.got and n.at <= heard.at]  # fmt: skip
             if heard.kind == "order.placed":
@@ -303,7 +300,9 @@ class Told:
         same("founder: the numbers go up, and none comes twice", numbers, sorted(set(numbers)))
         heard = Counter((what, code) for _, what, code, _ in self.founder_heard)
         happened: Counter[tuple[str, str]] = Counter()
-        reached = done[-1][0] if numbers and numbers[-1] == 50 else self.compare.now
+        # Until the fiftieth happened: its message may come hours later, at eight or once Telegram is
+        # back, and what comes between is not told.
+        reached = self._was_done(done[-1][2]) if numbers and numbers[-1] == 50 else self.compare.now
         for order in self.book.orders:
             if order.placed_at < reached:
                 happened["came", order.code] += 1
@@ -313,14 +312,35 @@ class Told:
                     happened["failed", part.code] += 1
                 elif status in ("declined", "expired") and when < reached:
                     happened[status, part.code] += 1
-        missing = sum((happened - heard).values()) + 50 - len(numbers)
+        # In a short play fewer than fifty may be delivered and paid.
+        done_and_paid = {
+            part.order.id for part in self.book.parts
+            if part.status in ("delivered", "completed") and part.paid_at is not None
+        }  # fmt: skip
+        goal = min(50, len(done_and_paid))
+        missing = sum((happened - heard).values()) + max(goal - len(numbers), 0)
         for (what, code), times in heard.items():
             if what in ("came", "declined", "expired", "failed"):
                 same(f"founder: how often {what} of {code} was told at most", times <= happened[what, code], True)  # fmt: skip
         # Something that was put right before eight is not told: so there may be fewer.
         put_right = sum(part.times("delivery_failed") for part in self.book.parts)
         fits = missing - put_right <= self.founder_more
-        same("founder: what was not told one by one is counted", fits or (missing, self.founder_more), True)  # fmt: skip
+        untold = sorted(" ".join(one) for one in (happened - heard).elements())
+        same("founder: what was not told one by one is counted", fits or (missing, self.founder_more, len(numbers), goal, put_right, untold), True)  # fmt: skip
+
+    def _was_done(self, code: str) -> datetime:
+        """When this order was delivered and paid; while a problem is open it is not."""
+        moments = []
+        for part in self.book.parts:
+            if part.order.code != code or part.paid_at is None or part.delivered_at is None:
+                continue
+            when = max(part.paid_at, part.delivered_at)
+            before = [status for at_, status, _ in part.history if at_ <= when]
+            if before[-1] == "disputed":
+                assert part.completed_at is not None
+                when = part.completed_at
+            moments.append(when)
+        return min(moments)
 
 
 def _code(heard: Heard) -> str:

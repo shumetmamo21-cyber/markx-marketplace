@@ -20,6 +20,7 @@ from markx.core.config import get_config
 from markx.delivery.models import MAX_HANDOVER_ATTEMPTS
 from markx.exports.service import MAX_DAYS
 from markx.offers.service import MADE_TO_ORDER_MAX_DAYS
+from markx.orders import settling
 from markx.orders.deadlines import ADDIS_ABABA
 from markx.orders.paying import ANSWER_AFTER_END, LOOK_AGAIN_AFTER
 from markx.orders.received import ANSWER_WITHIN
@@ -73,7 +74,7 @@ OTHERS = {
     # Older texts, which had their number written into them until D-145.
     "digital_answer_days", "digital_look_again_days", "made_to_order_days_at_most",
     "document_link_minutes", "export_days_at_most", "telegram_proof_minutes", "wrong_checks_days",
-    "bill_rest_days",
+    "bill_rest_days", "problem_answer_hours", "problem_do_days", "problem_silent_days",
 }  # fmt: skip
 
 
@@ -107,6 +108,9 @@ def test_what_is_fixed_in_the_code_is_said_as_the_code_has_it(db: DbSession) -> 
     assert said["telegram_removal_days"] == WAIT.days
     assert said["received_answer_days"] == ANSWER_WITHIN.days
     assert said["bill_rest_days"] == REST_WITHIN.days
+    assert timedelta(hours=said["problem_answer_hours"]) == settling.ANSWER_WITHIN
+    assert said["problem_do_days"] == settling.DO_WITHIN.days
+    assert said["problem_silent_days"] == settling.SILENT_AFTER.days
     assert said["digital_answer_days"] == ANSWER_AFTER_END.days
     assert said["digital_look_again_days"] == LOOK_AGAIN_AFTER.days
     assert said["made_to_order_days_at_most"] == MADE_TO_ORDER_MAX_DAYS

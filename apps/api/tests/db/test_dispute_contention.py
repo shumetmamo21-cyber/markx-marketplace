@@ -19,8 +19,8 @@ from markx.audit.service import Actor
 from markx.core.db import get_engine, session_scope
 from markx.core.errors import AppError
 from markx.core.phone import normalize_phone
-from markx.orders import service
-from markx.orders.models import SellerOrder
+from markx.orders import service, settling
+from markx.orders.models import OrderItem, SellerOrder
 from markx.payments.models import FeeCharge
 from markx.trust.models import CaseDecision, DisputeCase, DisputeMessage
 from tests.bazaar import ADMIN, Bazaar, assert_stock_is_consistent, stock
@@ -134,6 +134,18 @@ def test_two_decisions_and_a_reply_race_on_one_case(bazaar: Bazaar, db: Session)
         assert stock(db, parcel.offer_id) == (3, 0)
     else:
         assert (case.decision, charges) == ("seller_refunded", 0)
+        # They are off the count until the shop says that they are good, and then once (D-176).
+        assert stock(db, parcel.offer_id) == (3, 0)
+        items = list(db.scalars(select(OrderItem.id)))
+        db.rollback()
+
+        def good(_: int) -> None:
+            with session_scope() as session:
+                seller, member = parcel.seller(session)
+                actor = Actor(type="user", user_id=member.user_id)
+                settling.goods_are_good(session, actor, seller, member, parcel.so_id, good=items)
+
+        assert _race(10, good) == [None] * 10
         assert stock(db, parcel.offer_id) == (5, 0)
     assert_stock_is_consistent(db)
     # Every reply that was accepted came before the decision.

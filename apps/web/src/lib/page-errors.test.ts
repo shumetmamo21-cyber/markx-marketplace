@@ -19,7 +19,7 @@ const OWN = ["network_unavailable", "server_unavailable", "unknown"];
 const PAGES = {
   order: {
     codes: ORDER_ERRORS,
-    pages: ["app/[lang]/(shop)/orders/[id]/page.tsx"],
+    pages: ["app/[lang]/(shop)/orders/[id]/page.tsx", "app/[lang]/(shop)/track/[id]/page.tsx"],
     sources: [...["orders", "core", "delivery", "offers", "payments", "images"].flatMap(folder), ...["accounts/deps.py", "accounts/service.py", "catalog/selectors.py", "catalog/visibility.py", "trust/conflict.py"].map(file)],
     // Its reviews have a list of their own (`review-words.ts`).
     routes: /^(?:me\/orders\/|cart\/|track\/|me\/reviews\/)/,

@@ -592,11 +592,11 @@ def report_a_problem(
     db: Db,
     lang: LangQuery = "am",
 ) -> OrderOut:
-    """ "Report a problem" inside the problem window (C-16). The part then
-    waits for MarkX staff instead of completing by itself."""
+    """ "Report a problem" inside the problem window (C-16). The shop answers it, and the part
+    completes by no clock until it has ended (D-176)."""
     service.open_dispute(
-        db, buyer.user, order_id, seller_order_id,
-        problem_type=body.problem_type, description=body.description,
+        db, buyer.user, order_id, seller_order_id, problem_type=body.problem_type,
+        description=body.description, wish=body.wish, wrong=body.goods,
     )  # fmt: skip
     return OrderOut.model_validate(selectors.buyer_order(db, buyer.user.id, order_id, lang))
 
@@ -1153,11 +1153,17 @@ def staff_orders(
 
 @admin_router.get("/problems", response_model=list[OpenProblemOut])
 def staff_open_problems(
-    staff: CaseHandler, db: Db, limit: Annotated[int, Query(ge=1, le=100)] = 50
+    staff: CaseHandler,
+    db: Db,
+    limit: Annotated[int, Query(ge=1, le=100)] = 50,
+    between_them: Annotated[
+        bool, Query(description="Those that shop and buyer are settling (D-176).")
+    ] = False,
 ) -> list[OpenProblemOut]:
     """Reported problems waiting for a decision, the most urgent first (AD-09)."""
     return [
-        OpenProblemOut.model_validate(row) for row in selectors.staff_open_problems(db, limit=limit)
+        OpenProblemOut.model_validate(row)
+        for row in selectors.staff_open_problems(db, limit=limit, between_them=between_them)
     ]
 
 
@@ -1300,6 +1306,7 @@ def staff_resolve_problem(
     seller_order = service.resolve_dispute(
         db, staff.actor(request), seller_order_id,
         decision=CaseDecision(body.decision), reason=body.reason,
-        goods_returned=body.goods_returned,
+        goods_returned=body.goods_returned, amount_santim=body.amount_santim,
+        happened=body.happened,
     )  # fmt: skip
     return OrderOut.model_validate(selectors.staff_order_by_id(db, seller_order.order_id, lang))

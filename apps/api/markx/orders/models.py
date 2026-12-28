@@ -262,6 +262,12 @@ class SellerOrder(UUIDPrimaryKey, Timestamps, Base):
         CheckConstraint("commission_santim >= 0", name="commission_non_negative"),
         CheckConstraint("answer_minutes >= 0", name="answer_minutes_not_negative"),
         CheckConstraint(
+            "given_back_santim >= 0 and given_back_santim <= total_santim and "
+            "(given_back_santim = 0 or status = 'refunded' or (status = 'completed' and "
+            "given_back_santim < items_total_santim))",
+            name="given_back_fits",
+        ),
+        CheckConstraint(
             "total_santim = items_total_santim + delivery_fee_santim", name="total_adds_up"
         ),
         CheckConstraint("(paid_at is null) = (paid_method is null)", name="paid_fields_together"),
@@ -294,6 +300,9 @@ class SellerOrder(UUIDPrimaryKey, Timestamps, Base):
     delivery_fee_santim: Mapped[int] = mapped_column(BigInteger, nullable=False)
     total_santim: Mapped[int] = mapped_column(BigInteger, nullable=False)
     commission_santim: Mapped[int] = mapped_column(BigInteger, nullable=False, server_default="0")
+    # What the shop gave the buyer back when a problem ended with it (D-176): all of it, with the
+    # delivery, or a part of the price of the goods.
+    given_back_santim: Mapped[int] = mapped_column(BigInteger, nullable=False, server_default="0")
     response_deadline: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     confirmed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     ready_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

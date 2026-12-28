@@ -59,6 +59,10 @@ def test_each_role_sees_what_waits_for_it_as_the_daily_message_counts_it(
     submit_application(client, seller_id)
     delivered = Delivered(bazaar)
     assert delivered.report().status_code == 200
+    # While the shop can still settle it with the buyer nobody of MarkX has to do anything (D-176).
+    assert "problems" not in [one["key"] for one in _today(bazaar.staff)["waiting"]]
+    no = {"way": "none", "reason": "It was whole."}
+    assert bazaar.a.post(f"{delivered.seller}/problem/answer", json=no).status_code == 200
     asked = ApiClient().post("/product-requests", json={"query": "Loom", "note": None})
     assert asked.status_code == 201
     everybody = {StaffRole.SUPER_ADMIN: bazaar.staff} | {

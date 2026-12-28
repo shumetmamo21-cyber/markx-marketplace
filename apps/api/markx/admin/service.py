@@ -49,7 +49,7 @@ from markx.sellers import opening
 from markx.sellers.models import Seller, SellerStatus, Store
 from markx.teams import service as team_invitations
 from markx.teams import staff_keys
-from markx.trust.models import CaseStatus, DisputeCase
+from markx.trust.models import CaseStage, DisputeCase
 
 # -- the audit-log viewer (AD-17) ----------------------------------------------------------
 
@@ -539,7 +539,11 @@ def dashboard(db: Session, *, now: datetime, days: int) -> dict[str, Any]:
     )
     completed_value = _count(
         db,
-        select(func.coalesce(func.sum(SellerOrder.items_total_santim), 0)).where(
+        select(
+            func.coalesce(
+                func.sum(SellerOrder.items_total_santim - SellerOrder.given_back_santim), 0
+            )
+        ).where(
             SellerOrder.status == SellerOrderStatus.COMPLETED,
             SellerOrder.completed_at >= period.start,
             SellerOrder.completed_at < period.end,
@@ -593,10 +597,11 @@ def dashboard(db: Session, *, now: datetime, days: int) -> dict[str, Any]:
     )
     problems_open = (
         _count(
+            # Not those that shop and buyer are settling (D-176).
             db,
             select(func.count())
             .select_from(DisputeCase)
-            .where(DisputeCase.status != CaseStatus.RESOLVED),
+            .where(DisputeCase.stage == CaseStage.STAFF),
         )
         + _count(
             # A digital product paid for and not released (D-132).

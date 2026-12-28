@@ -15,7 +15,7 @@ from datetime import UTC, date, datetime, timedelta
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Query
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from markx.accounts.deps import SellerContext, require_seller
 from markx.accounts.permissions import SellerCapability
@@ -53,6 +53,9 @@ class PerformanceOut(BaseModel):
     completed: int
     completed_value_santim: int
     problems_reported: int
+    problems_settled: int = Field(
+        description="Problems that shop and buyer settled without MarkX's staff (D-176)."
+    )
     refunded: int
     new_reviews: int
     new_reviews_average: float | None

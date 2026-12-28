@@ -53,6 +53,30 @@ SUBJECTS: dict[str, dict[str, str]] = {
         "en": "The buyer wrote about the problem with order {code}",
         "am": "ገዢው ስለ ትዕዛዝ {code} ችግር ተጨማሪ ጽፈዋል",
     },
+    "order.problem_reminder_for_seller": {
+        "en": "Order {code}: the buyer still waits for your answer",
+        "am": "ትዕዛዝ {code}፦ ገዢው አሁንም መልስዎን ይጠብቃሉ",
+    },
+    "order.problem_agreed_for_seller": {
+        "en": "The buyer said yes about order {code}",
+        "am": "ገዢው ስለ ትዕዛዝ {code} ተስማምተዋል",
+    },
+    "order.problem_with_staff_for_seller": {
+        "en": "MarkX staff decide about order {code}",
+        "am": "ስለ ትዕዛዝ {code} የማርክኤክስ ሰራተኞች ይወስናሉ",
+    },
+    "order.problem_not_there_for_seller": {
+        "en": "Order {code}: the buyer says it is not there yet",
+        "am": "ትዕዛዝ {code}፦ ገዢው ገና አልደረሰኝም ብለዋል",
+    },
+    "order.problem_settled_for_seller": {
+        "en": "The problem with order {code} is settled",
+        "am": "የትዕዛዝ {code} ችግር ተፈትቷል",
+    },
+    "order.problem_decided_for_seller": {
+        "en": "The decision about order {code}: something to do",
+        "am": "ስለ ትዕዛዝ {code} የተሰጠ ውሳኔ፦ የሚያደርጉት አለ",
+    },
     "order.talk_for_seller": {
         "en": "A new message about order {code}",
         "am": "ስለ ትዕዛዝ {code} አዲስ መልዕክት",
@@ -129,6 +153,38 @@ SUBJECTS: dict[str, dict[str, str]] = {
     "order.problem_seller_replied": {
         "en": "The shop answered about order {code}",
         "am": "ሱቁ ስለ ትዕዛዝ {code} መልስ ሰጥቷል",
+    },
+    "order.problem_offer": {
+        "en": "Order {code}: the shop offers something. Yes or no?",
+        "am": "ትዕዛዝ {code}፦ ሱቁ የሚያቀርበው አለ። አዎ ወይስ አይ?",
+    },
+    "order.problem_offer_again": {
+        "en": "Order {code}: please say yes or no",
+        "am": "ትዕዛዝ {code}፦ እባክዎ «አዎ» ወይም «አይ» ይበሉ",
+    },
+    "order.problem_not_agreed": {
+        "en": "Order {code}: the shop does not agree, MarkX decides",
+        "am": "ትዕዛዝ {code}፦ ሱቁ አልተስማማም፤ ማርክኤክስ ይወስናል",
+    },
+    "order.problem_with_staff": {
+        "en": "MarkX staff decide about order {code}",
+        "am": "ስለ ትዕዛዝ {code} የማርክኤክስ ሰራተኞች ይወስናሉ",
+    },
+    "order.problem_is_it_there": {
+        "en": "Order {code}: is it there?",
+        "am": "ትዕዛዝ {code}፦ ደርሶዎታል?",
+    },
+    "order.problem_is_it_there_again": {
+        "en": "Order {code}: is it there? Please answer until tomorrow",
+        "am": "ትዕዛዝ {code}፦ ደርሶዎታል? እባክዎ እስከ ነገ ይመልሱ",
+    },
+    "order.problem_settled": {
+        "en": "The problem with order {code} is settled",
+        "am": "የትዕዛዝ {code} ችግር ተፈትቷል",
+    },
+    "order.problem_decided": {
+        "en": "The decision about order {code}",
+        "am": "ስለ ትዕዛዝ {code} የተሰጠ ውሳኔ",
     },
     "order.talk": {
         "en": "A new message about order {code}",

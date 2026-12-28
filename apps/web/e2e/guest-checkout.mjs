@@ -110,7 +110,7 @@ try {
   const points = await notice.locator('li').allInnerTexts();
   expect(points.length === 4, `the notice before ordering has ${points.length} points`);
   expect(points[0].startsWith('You are buying from '), `the notice does not say who sells: ${points[0]}`);
-  expect(points[3].startsWith('As a guest you cannot report a problem'), `the notice gives a guest the wrong way to raise a problem: ${points[3]}`);
+  expect(points[3].startsWith('If there is a problem after you receive the goods') && points[3].includes("your order's link"), `the notice gives a guest the wrong way to raise a problem: ${points[3]}`);
   await checkAccessibility(guest, 'guest checkout, review (en)');
   await guest.screenshot({ path: join(SHOTS, 'guest-review-en.png'), fullPage: true });
   await guest.getByRole('button', { name: 'Place order' }).click();

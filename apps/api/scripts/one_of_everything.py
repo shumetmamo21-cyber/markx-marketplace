@@ -67,6 +67,7 @@ ROWS: dict[str, dict[str, Any]] = {
         "kind": "file", "storage_key": "digital/example/pdf", "file_name": "ምሳሌ.pdf",
         "content_type": "application/pdf", "size_bytes": 1, "sha256": "0" * 64,
     },
+    "dispute_replaced_items": {"key_encrypted": HASH},
     "email_messages": {"purpose": "confirm", "user_id": A_PARENT},
     "gate_photos": {"file_key": "gate-photos/example-1"},
     "rider_links": {

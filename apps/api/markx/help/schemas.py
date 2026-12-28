@@ -16,8 +16,14 @@ class HelpOut(ApiModel):
         "wrote it. Empty until the founder fills it in."
     )
     problem_window_hours: int = Field(
-        description="Hours after receiving an order in which a signed-in buyer may report a "
-        "problem from the order page (setting `orders.problem_window_hours`)."
+        description="Hours after receiving an order in which its buyer may report a problem "
+        "from the order page (setting `orders.problem_window_hours`)."
+    )
+    # How shop and buyer settle one (D-176).
+    problem_answer_hours: int = Field(description="Hours in which the shop answers a problem.")
+    problem_do_days: int = Field(description="Days in which the shop does what was agreed.")
+    problem_silent_days: int = Field(
+        description="Days after which a buyer who says nothing agrees that it is there."
     )
     # -- answering an order -----------------------------------------------------------
     response_window_minutes: int

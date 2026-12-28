@@ -48,7 +48,7 @@ export function guideSteps(t: Texts, lang: Locale, rules: Rules): GuideStep[] {
     ["questions", g.askTitle, [g.askWhat, g.askWho, g.askNot, say(lang, g.askWaits, { hours: rules.question_waits_hours })]],
     ["pack", g.packTitle, [g.pack1, g.pack2, g.pack3, say(lang, g.pack4, { days: rules.fulfilment_days })]],
     ["code", g.codeTitle, [g.code1, g.code2, fill(g.code3, { attempts: rules.handover_attempts })]],
-    ["pay", g.payTitle, [g.pay1, g.pay2, say(lang, g.pay3, { hours: rules.problem_window_hours }), g.pay4]],
+    ["pay", g.payTitle, [g.pay1, g.pay2, say(lang, g.pay3, { hours: rules.problem_window_hours }), say(lang, g.pay4, { hours: rules.problem_answer_hours }), say(lang, g.pay5, { days: rules.problem_do_days }), g.pay6]],
     ["confirm", g.confirmTitle, [
       say(lang, g.confirm1, { days: rules.price_hidden_after_days }),
       rules.price_sinks_after_days < rules.price_hidden_after_days ? say(lang, g.confirmSinks, { sinks: rules.price_sinks_after_days }) : null,
@@ -85,7 +85,7 @@ export function helpAnswers(t: Texts, lang: Locale, rules: Rules | undefined): G
       ["hours", h.hoursTitle, [say(lang, h.hoursText, { days: rules.longest_wait_days })]],
       ["ask", h.askTitle, [say(lang, h.askText, { count: rules.questions_a_day, days: rules.question_asker_days })]],
       ["cancel", h.cancelTitle, [say(lang, h.cancelText, { count: rules.cancellations_before_pause, hours: rules.cancellation_pause_hours })]],
-      ["problem", h.problemTitle, [say(lang, h.problemText, { hours: rules.problem_window_hours })]],
+      ["problem", h.problemTitle, [say(lang, h.problemText, { hours: rules.problem_window_hours, answer: rules.problem_answer_hours })]],
       ["received", h.receivedTitle, [say(lang, h.receivedText, { days: rules.received_answer_days })]],
       ["digital", h.digitalTitle, [say(lang, h.digitalText, { hours: rules.digital_silence_hours })]],
     );

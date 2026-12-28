@@ -68,7 +68,7 @@ from markx.orders.models import (
 )
 from markx.payments.models import FeeCharge, LedgerEntry
 from markx.trust.models import (
-    CaseStatus,
+    CaseStage,
     DisputeCase,
     Report,
     ReportStatus,
@@ -514,7 +514,7 @@ def overdue_problems(db: Session, now: datetime) -> list[Finding]:
             db.scalar(
                 select(func.count())
                 .select_from(DisputeCase)
-                .where(DisputeCase.status != CaseStatus.RESOLVED, DisputeCase.decision_due_at < now)
+                .where(DisputeCase.stage == CaseStage.STAFF, DisputeCase.decision_due_at < now)
             )
             or 0
         ),
@@ -523,7 +523,7 @@ def overdue_problems(db: Session, now: datetime) -> list[Finding]:
                 select(Order.code)
                 .join(SellerOrder, SellerOrder.order_id == Order.id)
                 .join(DisputeCase, DisputeCase.seller_order_id == SellerOrder.id)
-                .where(DisputeCase.status != CaseStatus.RESOLVED, DisputeCase.decision_due_at < now)
+                .where(DisputeCase.stage == CaseStage.STAFF, DisputeCase.decision_due_at < now)
                 .order_by(DisputeCase.decision_due_at)
                 .limit(SAMPLE)
             )
@@ -1603,6 +1603,18 @@ def fees_and_ledger(db: Session, now: datetime) -> list[Finding]:
     )
     if unequal:
         problems.append(f"{unequal} fee charge(s) differ from their part's commission")
+    # On what the shop keeps of the price of the goods (D-176).
+    kept = db.scalar(
+        select(func.count())
+        .select_from(FeeCharge)
+        .join(SellerOrder, SellerOrder.id == FeeCharge.seller_order_id)
+        .where(
+            FeeCharge.item_value_santim
+            != SellerOrder.items_total_santim - SellerOrder.given_back_santim
+        )
+    )
+    if kept:
+        problems.append(f"{kept} fee charge(s) are not on what the shop kept")
     debits = (
         select(LedgerEntry.transaction_id, func.sum(LedgerEntry.amount_santim).label("debit"))
         .where(LedgerEntry.direction == "debit")

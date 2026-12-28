@@ -50,3 +50,4 @@ The names say what a picture shows:
 - [A wrong address on an order without an account](wrong-address.md): 4 pages, and what the bot says
 - [Where the parts meet](where-parts-meet.md): one page, 2 emails, and what the bot says
 - [A shop pays its bill](shop-pays-its-bill.md): 15 pages, and what the bot and the emails say
+- [The goods came, and they are wrong](goods-that-are-wrong.md): 19 pages

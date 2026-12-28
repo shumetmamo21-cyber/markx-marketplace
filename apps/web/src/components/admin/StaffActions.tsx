@@ -18,29 +18,47 @@ type Result = { error?: unknown };
 
 const text = (form: FormData, name: string) => String(form.get(name) ?? "").trim();
 
-export function ResolveProblemForm({ sellerOrderId, t }: { sellerOrderId: string; t: T }) {
+type Decision = "no_action" | "seller_refunded" | "part_back" | "another_piece";
+
+/** Every way that a problem can end (D-176), and whether it has happened or the shop has to do it now. */
+export function ResolveProblemForm({ sellerOrderId, digital, t }: { sellerOrderId: string; digital: boolean; t: T }) {
   const a = t.admin;
+  const [decision, setDecision] = useState<Decision>("no_action");
+  const ways: [Decision, string][] = [["no_action", a.decisionNoAction], ["another_piece", a.decisionPiece], ["part_back", a.decisionPart], ["seller_refunded", a.decisionAll]];
   return (
     <StaffForm
       t={t}
       label={a.decide}
-      onSubmit={(form) =>
-        browserApi.POST("/api/v1/admin/orders/seller-orders/{seller_order_id}/resolve-problem", {
+      onSubmit={async (form) => {
+        const amount = decision === "part_back" ? birrToSantim(text(form, "amount")) : null;
+        if (decision === "part_back" && !amount) return { error: { error: { code: "problem_amount" } } };
+        return browserApi.POST("/api/v1/admin/orders/seller-orders/{seller_order_id}/resolve-problem", {
           params: { path: { seller_order_id: sellerOrderId } },
           body: {
-            decision: text(form, "decision") as "no_action" | "seller_refunded",
+            decision,
             reason: text(form, "reason"),
             goods_returned: form.get("goods_returned") === "on",
+            amount_santim: amount,
+            happened: decision === "no_action" || form.get("happened") === "yes",
           },
-        })
-      }
+        });
+      }}
     >
       <fieldset className="space-y-2">
         <legend className="font-semibold">{a.decision}</legend>
-        <label className="flex min-h-12 items-center gap-3"><input type="radio" name="decision" value="no_action" defaultChecked className="h-5 w-5" />{a.decisionNoAction}</label>
-        <label className="flex min-h-12 items-center gap-3"><input type="radio" name="decision" value="seller_refunded" className="h-5 w-5" />{a.decisionRefunded}</label>
+        {ways.map(([one, words]) => (
+          <label key={one} className="flex min-h-12 items-center gap-3"><input type="radio" name="decision" value={one} checked={decision === one} onChange={() => setDecision(one)} className="h-5 w-5 shrink-0" />{words}</label>
+        ))}
       </fieldset>
-      <label className="flex min-h-12 items-center gap-3"><input type="checkbox" name="goods_returned" className="h-5 w-5 shrink-0" />{a.goodsReturned}</label>
+      {decision === "part_back" ? <label className="block space-y-1"><span className="text-sm font-semibold">{a.partHowMuch}</span><input name="amount" required inputMode="decimal" autoComplete="off" className={field} /></label> : null}
+      {decision === "seller_refunded" && !digital ? <label className="flex min-h-12 items-center gap-3"><input type="checkbox" name="goods_returned" className="h-5 w-5 shrink-0" />{a.goodsGoBack}</label> : null}
+      {decision === "no_action" ? null : (
+        <fieldset className="space-y-2">
+          <legend className="font-semibold">{a.happenedTitle}</legend>
+          <label className="flex min-h-12 items-center gap-3"><input type="radio" name="happened" value="yes" required className="h-5 w-5 shrink-0" />{a.happenedYes}</label>
+          <label className="flex min-h-12 items-center gap-3"><input type="radio" name="happened" value="no" className="h-5 w-5 shrink-0" />{a.happenedNo}</label>
+        </fieldset>
+      )}
       <label className="block space-y-1"><span className="text-sm font-semibold">{a.reason}</span><textarea name="reason" required minLength={3} maxLength={500} rows={3} className="w-full rounded-card border border-line bg-white p-3" /></label>
     </StaffForm>
   );

@@ -4,18 +4,15 @@ import { useState } from "react";
 
 import { useActing } from "@/lib/acting";
 import { browserApi, errorCode, isConnectionProblem } from "@/lib/api/browser";
-import type { components } from "@/lib/api/schema";
 import type { BuyerOrderWords } from "@/lib/order-words";
-import type { Messages } from "@/lib/i18n";
-import { AREA, BUTTON, BUTTON_DANGER, BUTTON_FINAL, BUTTON_QUIET, FIELD } from "@/lib/ui";
+import { ANSWER_HOURS, type Item } from "@/lib/settling";
+import { BUTTON, BUTTON_DANGER, BUTTON_QUIET } from "@/lib/ui";
 
 import { AskFirst } from "./AskFirst";
 import { DoneLine } from "./DoneLine";
 import { PageLink } from "./PageLink";
+import { type ReportWords, ReportProblem } from "./ReportProblem";
 import { ProblemNotice } from "./Resilience";
-
-type ProblemType = components["schemas"]["ProblemIn"]["problem_type"];
-const PROBLEM_TYPES: ProblemType[] = ["not_received", "wrong_item", "not_as_described", "damaged", "suspected_fake", "other"];
 
 type Props = {
   orderId: string;
@@ -27,7 +24,10 @@ type Props = {
   /** What is asked before a part is cancelled for good. */
   cancel: { ask: string; yes: string; no: string };
   t: BuyerOrderWords;
-  types: Messages["problemType"];
+  /** What was bought here, for "Report a problem", and its words (D-176). */
+  items: Item[];
+  digital: boolean;
+  report: ReportWords;
 };
 
 // The buyer's buttons on one seller's part. The API decides what is allowed;
@@ -35,7 +35,7 @@ type Props = {
 // refuses is not possible any more: the shop was faster, or the answer to the
 // same action was lost and this is its second try. The page is read again then
 // and says how the order stands, rather than that nothing worked.
-export function OrderActions({ orderId, part, done, signIn, cancel, t, types }: Props) {
+export function OrderActions({ orderId, part, done, signIn, cancel, t, items, digital, report }: Props) {
   const { busy, coming, act } = useActing();
   // The button that was pressed says so.
   const [doing, setDoing] = useState("");
@@ -87,32 +87,10 @@ export function OrderActions({ orderId, part, done, signIn, cancel, t, types }: 
         <AskFirst ask={cancel.ask} yes={doing === "cancel" ? t.cancelling : cancel.yes} no={cancel.no} busy={busy} onYes={() => void cancelPart()} onNo={() => setAsking(false)} />
       ) : null}
       {reporting && part.can_report_problem ? (
-        <form
-          className="space-y-3 rounded-card border border-line p-3"
-          onSubmit={(event) => {
-            event.preventDefault();
-            const form = new FormData(event.currentTarget);
-            void send("problem", () =>
-              browserApi.POST("/api/v1/me/orders/{order_id}/seller-orders/{seller_order_id}/problem", {
-                ...base,
-                body: { problem_type: String(form.get("type")) as ProblemType, description: String(form.get("description") ?? "").trim() },
-              }),
-            );
-          }}
-        >
-          <label className="block space-y-1">
-            <span className="text-sm font-semibold">{t.problemType}</span>
-            {/* The button that opened the form is gone: the reader goes on here. */}
-            <select name="type" autoFocus className={FIELD}>
-              {PROBLEM_TYPES.map((type) => <option key={type} value={type}>{types[type]}</option>)}
-            </select>
-          </label>
-          <label className="block space-y-1">
-            <span className="text-sm font-semibold">{t.problemDescription}</span>
-            <textarea name="description" required minLength={3} maxLength={2000} rows={3} className={AREA} />
-          </label>
-          <button type="submit" disabled={busy} className={BUTTON_FINAL}>{t.problemSend}</button>
-        </form>
+        <ReportProblem
+          items={items} digital={digital} hours={ANSWER_HOURS} busy={busy} words={report} onBack={() => setReporting(false)}
+          onSend={(body) => void send("problem", () => browserApi.POST("/api/v1/me/orders/{order_id}/seller-orders/{seller_order_id}/problem", { ...base, body }))}
+        />
       ) : null}
       {failed ? <ProblemNotice code={failed.code} text={failed.code === "not_authenticated" ? signIn.why : t.actionFailed} retry={failed.retry} busy={busy} className="text-clay" /> : null}
       {failed?.code === "not_authenticated" ? <PageLink href={signIn.href} className={BUTTON_QUIET}>{signIn.words}</PageLink> : null}

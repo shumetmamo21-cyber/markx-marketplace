@@ -649,8 +649,9 @@ def test_the_guests_link_shows_the_handover_code_and_the_shop_hands_over_with_it
     after = _track(placed["tracking_path"])["seller_orders"][0]
     assert after["status"] == "delivered"
     assert after["handover_code"] is None
-    # A guest cannot report a problem or confirm receipt: the window passes.
-    assert after["can_report_problem"] is False
+    # A guest reports a problem as anybody else (D-176), and confirms no receipt: here the window
+    # passes.
+    assert after["can_report_problem"] is True
     assert after["can_confirm_received"] is False
     with session_scope() as session:
         done = service.complete_after_problem_window(

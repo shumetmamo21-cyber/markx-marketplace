@@ -79,6 +79,7 @@ from markx.orders.models import (
 )
 from markx.orders.status import AWAITING_HANDOVER
 from markx.sellers.models import Seller
+from markx.trust.models import CaseStage, DisputeCase
 
 logger = logging.getLogger("markx.notifications.order_email")
 
@@ -135,6 +136,22 @@ _WHILE_IN_TELEGRAM: dict[str, frozenset[str]] = {
     # A digital order stays confirmed while its buyer waits for help.
     "order.problem_reported": frozenset({_S.DISPUTED, _S.CONFIRMED}),
 }
+# The steps by which a problem is settled (D-176): each is news while the problem stands there. How it
+# ended stays true.
+_AT_STAGE: dict[str, CaseStage] = {
+    "order.problem_reminder_for_seller": CaseStage.SHOP,
+    "order.problem_offer": CaseStage.BUYER,
+    "order.problem_offer_again": CaseStage.BUYER,
+    "order.problem_agreed_for_seller": CaseStage.DOING,
+    "order.problem_decided": CaseStage.DOING,
+    "order.problem_decided_for_seller": CaseStage.DOING,
+    "order.problem_is_it_there": CaseStage.CHECK,
+    "order.problem_is_it_there_again": CaseStage.CHECK,
+    "order.problem_not_agreed": CaseStage.STAFF,
+    "order.problem_with_staff": CaseStage.STAFF,
+    "order.problem_with_staff_for_seller": CaseStage.STAFF,
+    "order.problem_not_there_for_seller": CaseStage.STAFF,
+}
 _TIME_TO_ANSWER = (NEW_ORDER, "order.approaching_response_deadline")
 
 
@@ -180,6 +197,9 @@ def still_true(db: Session, template: str, params: dict[str, Any], now: datetime
     part = db.get(SellerOrder, part_id, populate_existing=True)
     if part is None or (statuses is not None and part.status not in statuses):
         return False
+    if template in _AT_STAGE:
+        stage = select(DisputeCase.stage).where(DisputeCase.seller_order_id == part.id)
+        return db.scalar(stage) == _AT_STAGE[template]
     if template in _TIME_TO_ANSWER:
         return part.response_deadline > now
     if template == "order.rider_handed_over_for_seller":

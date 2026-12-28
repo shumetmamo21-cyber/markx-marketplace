@@ -33,7 +33,7 @@ MarkX keeps the data that this text speaks of. The shop from which you order get
 - **Everybody** can read your review. Your name does not stand there.
 - **A shop that you ask** about a product sees the question, and neither your name nor your number.
 - **MarkX's staff** see what their work needs. When they help with a delivery, they can see the photo of your gate and the place too. The documents of a shop are open only to the staff who check shops. Whoever opens an order or a document is written down.
-- **Whoever has the link to an order** can follow it. A signed-in buyer's link shows no name, number or place. A guest's link also shows the code for the door, and can cancel the order: keep it to yourself. If you choose Telegram or email, the messages there hold this link.
+- **Whoever has the link to an order** can follow it. A signed-in buyer's link shows no name, number or place. A guest's link also shows the code for the door, and can cancel the order, report a problem with it and settle it: keep it to yourself. If you choose Telegram or email, the messages there hold this link.
 
 MarkX does not sell your data, shows no advertising of others, and uses no service that follows people from site to site.
 

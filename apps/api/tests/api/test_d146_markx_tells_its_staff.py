@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from sqlalchemy import select, text, update
+from sqlalchemy import func, select, text, update
 from sqlalchemy.orm import Session as DbSession
 
 from markx.accounts.models import AccountRecoveryCode, StaffMember, StaffRole, User
@@ -197,6 +197,11 @@ def test_a_problem_and_a_buyer_who_asks_for_help_are_told_to_who_handles_cases(
     _morning(clock)
     delivered = Delivered(bazaar)
     assert delivered.report().status_code == 200
+    # Shop and buyer settle it themselves, until one of them does not agree (D-176).
+    assert not db.scalar(select(func.count()).select_from(StaffEvent).where(
+        StaffEvent.kind == "problem_reported"))  # fmt: skip
+    no = {"way": "none", "reason": "It is what the page says."}
+    assert bazaar.a.post(f"{delivered.seller}/problem/answer", json=no).status_code == 200
     say_where_buyers_pay(bazaar.a, bazaar.a_id)
     bought = Bought(bazaar, _digital(bazaar, "key")["offer_id"])
     assert _say_paid(bought).status_code == 200
@@ -214,7 +219,7 @@ def test_a_problem_and_a_buyer_who_asks_for_help_are_told_to_who_handles_cases(
     (said,) = [one for one in _said("support") if "for the staff" in one]
     assert said == (
         "MarkX, for the staff:\n"
-        f"• A problem was reported with order {codes[0]}\n"
+        f"• A problem with order {codes[0]} needs a decision\n"
         f"• The buyer of a digital product asks MarkX for help: order {codes[1]}"
     )
     assert _said("finance") == []
@@ -841,6 +846,9 @@ def test_each_list_counts_what_waits_there_and_each_role_gets_its_own(
     delivered = Delivered(bazaar)
     item = delivered.part()["items"][0]["id"]
     assert delivered.report().status_code == 200
+    assert waits() == {}  # it waits for its shop first (D-176)
+    no = {"way": "none", "reason": "It is what the page says."}
+    assert bazaar.a.post(f"{delivered.seller}/problem/answer", json=no).status_code == 200
     # A parcel of the shop's own rider, late since yesterday; the first one is delivered.
     from tests.factories import add_to_cart, checkout
 

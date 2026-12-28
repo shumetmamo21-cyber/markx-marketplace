@@ -441,9 +441,61 @@ class ProblemMessageOut(ApiModel):
     created_at: datetime
 
 
-class ProblemOut(ApiModel):
-    """A problem the buyer reported on a delivered part (D.17)."""
+class ProblemGoodsOut(ApiModel):
+    """A line of the order that is wrong (D-176)."""
 
+    order_item_id: uuid.UUID
+    quantity: int
+
+
+class ProblemOfferOut(ApiModel):
+    """What the shop answered, or what staff decided: how the problem ends (D-176)."""
+
+    number: int = Field(description="A yes or no is to the offer with this number.")
+    way: Literal["another_piece", "part_back", "all_back", "none"]
+    # How much the buyer gets back: a part, or all of it with the delivery.
+    amount_santim: int | None
+    goods_back: bool
+    reason: str | None
+    offered_at: datetime | None
+
+
+class ProblemOut(ApiModel):
+    """A problem the buyer reported on a delivered part (D.17), and how shop and buyer settle it, or
+    staff decide (D-176)."""
+
+    stage: Literal["shop", "buyer", "doing", "check", "staff", "done"] = Field(
+        description="Who has to act: the shop answers; the buyer says yes or no; the shop does what "
+        "was agreed; the buyer says whether it is there; MarkX's staff; nobody any more."
+    )
+    wish: Literal["another_piece", "part_back", "all_back", "unknown"]
+    goods: list[ProblemGoodsOut]
+    answer_due_at: datetime | None
+    offer: ProblemOfferOut | None
+    shop_answer: ProblemOfferOut | None = Field(
+        default=None, description="What the shop had answered, once staff decided."
+    )
+    settled_by: Literal["both", "staff"] | None
+    settled_at: datetime | None
+    do_by: datetime | None
+    said_done_at: datetime | None
+    done_by: Literal["buyer", "time", "staff"] | None
+    staff_why: (
+        Literal[
+            "kind",
+            "no_answer",
+            "disagrees",
+            "buyer_no",
+            "buyer_silent",
+            "not_done",
+            "buyer_says_not",
+        ]
+        | None
+    )
+    # For the shop: whether another piece is left, and whether it still has to say which of the goods
+    # that came back are good.
+    piece_left: bool | None = None
+    goods_to_look_at: bool = False
     problem_type: str
     description: str
     status: str
@@ -590,6 +642,8 @@ class BuyerSellerOrderOut(ApiModel):
     problem_window_ends_at: datetime | None
     paid_method: str | None
     paid_at: datetime | None
+    # What the shop gave back when a problem ended with it (D-176).
+    given_back_santim: int = 0
     can_cancel: bool
     can_confirm_received: bool
     # "Report a problem" is open: delivered, and inside the problem window.
@@ -654,11 +708,60 @@ class AlternativeOut(ApiModel):
 LongText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, max_length=2000)]
 
 
+Wish = Literal["another_piece", "part_back", "all_back", "unknown"]
+
+
 class ProblemIn(ApiModel):
     problem_type: Literal[
-        "not_received", "wrong_item", "not_as_described", "damaged", "suspected_fake", "other"
-    ]
+        "not_received", "wrong_item", "not_as_described", "damaged", "suspected_fake", "other",
+        # Of goods, and of digital items (D-176).
+        "does_not_fit", "file_does_not_open", "key_does_not_work",
+    ]  # fmt: skip
     description: LongText
+    wish: Wish = "unknown"
+    goods: dict[uuid.UUID, Annotated[int, Field(ge=1, le=1000)]] | None = Field(
+        default=None, max_length=30,
+        description="Which goods are wrong: how many of each `order_item_id`. Left out: all of them.",
+    )  # fmt: skip
+
+
+class ProblemAnswerIn(ApiModel):
+    """The buyer's yes or no to what the shop offers (D-176)."""
+
+    yes: bool
+    offer_number: int = Field(ge=1, description="The offer that was read.")
+    words: Annotated[str, StringConstraints(strip_whitespace=True, max_length=2000)] | None = None
+
+
+class ProblemDoneIn(ApiModel):
+    """Whether the money, or the other piece, is there (D-176)."""
+
+    yes: bool
+
+
+class ShopAnswerIn(ApiModel):
+    """How the shop would end a problem (D-176)."""
+
+    way: Literal["another_piece", "part_back", "all_back", "none"]
+    amount_santim: int | None = Field(default=None, gt=0, description="With `part_back`.")
+    goods_back: bool = Field(default=False, description="With `all_back`: the goods come back.")
+    reason: Annotated[str, StringConstraints(strip_whitespace=True, max_length=500)] | None = Field(
+        default=None, description="The buyer reads it. With `none` it is needed."
+    )
+
+
+class ShopDoneIn(ApiModel):
+    """ "I have paid it back", or "the other piece is there" (D-176)."""
+
+    digital_keys: dict[uuid.UUID, DigitalKey] = Field(
+        default_factory=dict, max_length=30, description="The new key of each line that had one."
+    )
+
+
+class GoodsGoodIn(ApiModel):
+    """Which of the goods that came back are good to sell again (D-176)."""
+
+    order_item_ids: list[uuid.UUID] = Field(max_length=30)
 
 
 class ProblemMessageIn(ApiModel):
@@ -673,10 +776,16 @@ class DecideReceivedIn(ApiModel):
 
 
 class ResolveProblemIn(ApiModel):
-    decision: Literal["no_action", "seller_refunded"]
+    decision: Literal["no_action", "seller_refunded", "part_back", "another_piece"]
     reason: Reason
-    # With a refund: did the goods go back to the shop? Then the stock returns to sale.
+    # With a refund: the goods go back to the shop, which says then whether they are good to sell.
     goods_returned: bool = False
+    amount_santim: int | None = Field(default=None, gt=0, description="With `part_back`.")
+    happened: bool = Field(
+        default=True,
+        description="It has happened, and the order ends. Otherwise the shop does it now, and the "
+        "buyer says whether it is there (D-176).",
+    )
 
 
 class DeskOrderOut(ApiModel):
@@ -718,6 +827,12 @@ class OpenProblemOut(ApiModel):
     status: str
     opened_at: datetime
     decision_due_at: datetime
+    # Where it stands, and why it is with staff (D-176); null for the other two kinds.
+    stage: str | None = None
+    staff_why: str | None = None
+    act_by: datetime | None = Field(
+        default=None, description="Until when the shop has to answer, or to do what was settled."
+    )
     # Staff have looked at it and wait for the shop or the buyer (D-135).
     looked_at: datetime | None = None
 
@@ -834,6 +949,8 @@ class SellerOrderOut(ApiModel):
     problem_window_ends_at: datetime | None
     paid_method: str | None
     paid_at: datetime | None
+    # What the shop gave back when a problem ended with it (D-176).
+    given_back_santim: int = 0
     handover_attempts_left: int
     # A gate photo to show (C-08; D-107): only while this shop delivers the
     # order to the door, and only to the roles that see buyers' contacts.

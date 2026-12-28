@@ -98,6 +98,23 @@ the checks actually printed.
 
 ---
 
+# Part A.000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000 — The goods came, and they are wrong (28 December 2026, D-176)
+
+Part 2 of the founder's request for the night of 27 December 2026. Branch `claude/friendly-cannon-15b0wk-part2`, from `main` at `de44be2`. **Nothing
+deployed.** Details: `docs/DECISIONS.md`, D-176.
+
+**For the founder, in plain words:**
+
+1. **"Problems" has two lists now.** "Waiting for you" are those that you decide. "Between shop and buyer" are those that the two settle: there is
+   nothing to do.
+2. **When you decide,** choose how it ends, and say whether it has happened already. If not, the shop has five days, and the buyer says whether it is
+   there.
+3. **What needs you:** the values P-176-1 to P-176-8, and the questions for the lawyer in the report of that night.
+
+**For the next engineer:** a problem goes on only through `orders/settling.py`, under the lock of the shop's part. Ask its `stage`, not its `status`,
+who has to act. A sum of sales is `items_total_santim - given_back_santim`; the fee is worked out by `service.charge_fee_for`. A new step needs its
+message in five places: `texts`, `order_email_texts`, `order_email._AT_STAGE`, `kept/texts.TEMPLATES` for guests, and the page's words.
+
 # Part A.00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000 — The browser journeys in parts at the same time (28 December 2026, D-178)
 
 Branch `claude/brave-edison-s0jrzz`, from `main` at `de44be2`, beside the session of D-176 and D-177. **Nothing deployed.** Details:

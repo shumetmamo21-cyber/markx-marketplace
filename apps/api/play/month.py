@@ -55,6 +55,7 @@ class Play:
         self._say(f"{len(self.book.goods)} products, {len(self.market.buyers)} buyers")
         self.compare = Compare(self.stage)
         self.told = Told(self.compare)
+        self.bills: Bills | None = None
         self.shown = 0
 
     def _say(self, what: str) -> None:
@@ -217,6 +218,7 @@ class Play:
         self.shown = len(self.compare.differs)
 
     def _ends(self) -> None:
+        assert self.bills is not None
         self.bills.ends()
         least = min((self.book.ways[way], way) for way in self.book.ways)
         self._say(f"{len(self.book.ways)} ways; the rarest {least[0]} times: {least[1]}")
@@ -236,7 +238,7 @@ class Play:
             f" on the page only: {dict(self.told.excused)}.",
             f"Hours: {'; '.join(self.come_and_go.said)}.",
             f"Questions: {self.questions.told()}.",
-            f"Bills: {self.bills.told()}.",
+            f"Bills: {self.bills.told() if self.bills is not None else 'none yet'}.",
             "Ways: " + "; ".join(f"{way} {n}" for way, n in sorted(self.book.ways.items())),
         ]
         if self.compare.differs:

@@ -477,7 +477,7 @@ describe("the pages of the account and of a shop", () => {
   });
 
   it("say when the photos of a problem could not be read, and nothing where there are none", async () => {
-    const part = { id: "A", store_name: "Hana Phones", status: "disputed", delivery_method: "seller_rider", items: [], events: [], shipment: {}, items_total_santim: 0, delivery_fee_santim: 0, total_santim: 0, problem: { problem_type: "damaged", description: "A scratch", status: "open", messages: [], decision: null } };
+    const part = { id: "A", store_name: "Hana Phones", status: "disputed", delivery_method: "seller_rider", items: [], events: [], shipment: {}, items_total_santim: 0, delivery_fee_santim: 0, total_santim: 0, problem: { stage: "shop", wish: "unknown", goods: [], offer: null, answer_due_at: "2026-12-04T09:00:00Z", decision_due_at: "2026-12-06T09:00:00Z", settled_by: null, do_by: null, said_done_at: null, done_by: null, staff_why: null, problem_type: "damaged", description: "A scratch", status: "open", messages: [], decision: null } };
     answers["/api/v1/me/orders/{order_id}"] = { id: ID, code: "MX-ABC234", status: "in_progress", created_at: "2026-12-01T08:00:00Z", items_total_santim: 0, delivery_total_santim: 0, grand_total_santim: 0, address: {}, is_guest: false, seller_orders: [part] };
     const photos = "/api/v1/me/orders/{order_id}/seller-orders/{seller_order_id}/problem/photos";
     const says = async () => { const html = await draw(OrderPage); return [en.apiErrors.server_unavailable, o.problemPhotos].map((text) => html.includes(text)); };
@@ -806,7 +806,7 @@ describe("a shop's screens, by who asks and how the shop stands", () => {
   });
 
   it("tell the shop that it refunded the buyer, and the buyer that the shop refunded them", async () => {
-    const problem = { problem_type: "damaged", description: "WHAT", status: "resolved", decision: "seller_refunded", messages: [], created_at: "2026-12-02T09:00:00Z" };
+    const problem = { stage: "done", wish: "unknown", goods: [], offer: null, answer_due_at: "2026-12-04T09:00:00Z", decision_due_at: "2026-12-06T09:00:00Z", settled_by: null, do_by: null, said_done_at: null, done_by: null, staff_why: null, problem_type: "damaged", description: "WHAT", status: "resolved", decision: "seller_refunded", messages: [], created_at: "2026-12-02T09:00:00Z" };
     const events = [{ to_status: "refunded", occurred_at: "2026-12-03T09:00:00Z", reason: "seller_refunded" }];
     const part = { id: ID, order_code: "MX-A", status: "refunded", placed_at: "2026-12-01T09:00:00Z", response_deadline: "2026-12-01T09:30:00Z", delivery_method: "seller_rider", delivery_area: {}, total_santim: 100, items_total_santim: 100, delivery_fee_santim: 0, estimated_fee_santim: 0, items: [], events, buyer: null, problem, closed_reason: "seller_refunded", has_gate_photo: false };
     answers[`${SHOP}/orders/{seller_order_id}`] = part;
@@ -929,7 +929,7 @@ describe("a shop's screens while it may not trade, and what waits for it", () =>
   const photo = (status: string) => ({ id: status, status, position: 0, thumb_url: status === "ready" ? "/p.webp" : null, main_url: null, created_at: "2026-12-20T09:00:00Z", removed_reason: null, failure_reason: null });
   const listing = (over: object = {}) => ({ product_id: ID, title: "Blue vase", title_en: "Blue vase", title_am: "Blue vase", description_en: "", description_am: "", slug: "blue-vase", category_name: "Home", price_santim: 500_00, available: 3, made_to_order_days: null, digital_delivery: null, handmade: false, thumb_url: null, status: "approved", offer_status: "active", removed_by_staff: false, shown_to_buyers: true, photos: [photo("ready")], ...over });
   const order = (over: object = {}) => ({ id: ID, order_code: "MX-A", status: "placed", placed_at: "2026-12-01T09:00:00Z", response_deadline: "2026-12-01T09:30:00Z", delivery_method: "seller_rider", delivery_area: { area_name_en: "Bole Atlas" }, total_santim: 100, items_total_santim: 100, delivery_fee_santim: 0, estimated_fee_santim: 0, items: [], events: [], buyer: null, problem: null, closed_reason: null, has_gate_photo: false, handover_attempts_left: 5, shipment: {}, ...over });
-  const problem = (over: object = {}) => ({ problem_type: "damaged", description: "A scratch on the screen", status: "open", decision: null, messages: [], created_at: "2026-12-02T09:00:00Z", ...over });
+  const problem = (over: object = {}) => ({ stage: "shop", wish: "unknown", goods: [], offer: null, piece_left: true, answer_due_at: "2026-12-04T09:00:00Z", decision_due_at: "2026-12-06T09:00:00Z", settled_by: null, do_by: null, said_done_at: null, done_by: null, staff_why: null, problem_type: "damaged", description: "A scratch on the screen", status: "open", decision: null, messages: [], created_at: "2026-12-02T09:00:00Z", ...over });
   const suspended = () => { me.sellers = [shop({ status: "suspended" })]; answers[SHOP] = { ...(answers[SHOP] as object), status: "suspended" }; };
 
   it("lead an applicant to the overview, which says how the application stands, and a shop that trades to its orders", async () => {
@@ -1073,11 +1073,12 @@ describe("a shop's screens while it may not trade, and what waits for it", () =>
       expect(waiting.problem, status).toBeGreaterThan(-1);
       expect(waiting.problem, status).toBeLessThan(waiting.items);
       expect(waiting.html, status).toContain("A scratch on the screen");
-      expect(fields(waiting.html), status).toEqual(["body", "file"]);
+      // Its four answers (D-176), a word to the buyer, and a photo.
+      expect(fields(waiting.html), status).toEqual(["way", "way", "way", "way", "body", "file"]);
       // One way to answer, not a second button for the same.
       expect(waiting.html.split(`>${s.problemReply}<`), status).toHaveLength(2);
     }
-    const over = await at({ status: "resolved", decision: "seller_refunded" });
+    const over = await at({ stage: "done", status: "resolved", decision: "seller_refunded" });
     expect(over.problem).toBeGreaterThan(over.items);
     expect(over.problem).toBeLessThan(over.history);
     expect(fields(over.html)).toEqual([]);

@@ -41,6 +41,7 @@ from markx.orders.deadlines import ADDIS_ABABA
 from markx.orders.models import Order, SellerOrder
 from markx.payments.models import FeeCharge, LedgerAccount, LedgerEntry, LedgerTransaction
 from markx.sellers.models import Seller, Store
+from markx.trust.models import DisputeCase
 
 KINDS = ("fees", "ledger", "seller-orders", "bill-payments", "seller-balances")
 MAX_DAYS = 366
@@ -173,12 +174,15 @@ def _seller_orders(db: Session, p: Period) -> tuple[Sequence[str], Iterable[Sequ
         "placed_at_addis", "order_code", "store", "status", "items_total_etb",
         "delivery_fee_etb", "total_etb", "fee_etb", "paid_method", "completed_at_addis",
         "closed_reason", "fee_owed_etb",
+        # What the shop gave the buyer back, and how a problem ended (D-176).
+        "given_back_etb", "problem", "problem_ended",
     )  # fmt: skip
     rows = db.execute(
-        select(SellerOrder, Order.code, Store.slug, FeeCharge)
+        select(SellerOrder, Order.code, Store.slug, FeeCharge, DisputeCase)
         .join(Order, Order.id == SellerOrder.order_id)
         .join(Store, Store.seller_id == SellerOrder.seller_id)
         .outerjoin(FeeCharge, FeeCharge.seller_order_id == SellerOrder.id)
+        .outerjoin(DisputeCase, DisputeCase.seller_order_id == SellerOrder.id)
         .where(SellerOrder.created_at >= p.start, SellerOrder.created_at < p.end)
         .order_by(SellerOrder.created_at, SellerOrder.id)
     ).all()
@@ -196,8 +200,11 @@ def _seller_orders(db: Session, p: Period) -> tuple[Sequence[str], Iterable[Sequ
             local(so.completed_at),
             text_cell(so.closed_reason),
             birr(owed(fee)) if fee is not None else "",
+            birr(so.given_back_santim),
+            problem.problem_type if problem is not None else "",
+            (problem.decision or "open") if problem is not None else "",
         )
-        for so, code, store, fee in rows
+        for so, code, store, fee, problem in rows
     )
 
 

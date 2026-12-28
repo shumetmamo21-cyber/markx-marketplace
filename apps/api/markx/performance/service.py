@@ -24,7 +24,7 @@ import uuid
 from datetime import date, datetime, time, timedelta
 from typing import Any
 
-from sqlalchemy import func, select, text
+from sqlalchemy import and_, func, or_, select, text, true
 from sqlalchemy.orm import Session
 
 from markx.accounts.permissions import SELLER_PERMISSIONS, SellerCapability, seller_can
@@ -46,7 +46,15 @@ from markx.questions import service as questions
 from markx.reviews.selectors import summary as rating_summary
 from markx.sellers import opening
 from markx.sellers.models import Seller, SellerMember, SellerStatus
-from markx.trust.models import CaseStatus, DisputeCase, DisputeMessage, Review, ReviewStatus
+from markx.trust.models import (
+    CaseStage,
+    CaseStatus,
+    DisputeCase,
+    DisputeMessage,
+    Review,
+    ReviewStatus,
+    StaffWhy,
+)
 
 WEEKLY_BATCH = 200
 # Accepted by the shop and not packed yet: the seller centre's "Orders to
@@ -114,11 +122,28 @@ def figures(db: Session, seller_id: uuid.UUID, start: datetime, end: datetime) -
         ).all()
     )
     completed_value = db.scalar(
-        select(func.coalesce(func.sum(SellerOrder.items_total_santim), 0)).where(
+        select(
+            func.coalesce(
+                func.sum(SellerOrder.items_total_santim - SellerOrder.given_back_santim), 0
+            )
+        ).where(
             SellerOrder.seller_id == seller_id,
             SellerOrder.status == SellerOrderStatus.COMPLETED,
             SellerOrder.completed_at >= start,
             SellerOrder.completed_at < end,
+        )
+    )
+    settled = db.scalar(
+        # Without MarkX's staff: shop and buyer agreed, and it happened (D-176).
+        select(func.count())
+        .select_from(DisputeCase)
+        .join(SellerOrder, SellerOrder.id == DisputeCase.seller_order_id)
+        .where(
+            SellerOrder.seller_id == seller_id,
+            DisputeCase.stage == CaseStage.DONE,
+            DisputeCase.settled_by == "both",
+            DisputeCase.resolved_at >= start,
+            DisputeCase.resolved_at < end,
         )
     )
     delivered = int(moves.get(SellerOrderStatus.DELIVERED, 0))
@@ -151,6 +176,7 @@ def figures(db: Session, seller_id: uuid.UUID, start: datetime, end: datetime) -
         "completed_value_santim": int(completed_value or 0),
         "problems_reported": int(moves.get(SellerOrderStatus.DISPUTED, 0)),
         "refunded": int(moves.get(SellerOrderStatus.REFUNDED, 0)),
+        "problems_settled": int(settled or 0),
         "new_reviews": int(new_reviews[0] or 0),
         "new_reviews_average": round(float(new_reviews[1]), 2) if new_reviews[1] else None,
         "rating_count": rating["count"],
@@ -165,25 +191,42 @@ def figures(db: Session, seller_id: uuid.UUID, start: datetime, end: datetime) -
 
 
 def _problems_to_answer(db: Session, seller_id: uuid.UUID) -> tuple[int, dict[str, Any] | None]:
-    """The buyers' problems that wait for this shop: not decided yet, and the
-    last word in them not the shop's (PROVISIONAL P-124-7, D-124). How many,
-    and the one that was reported first."""
-    last_word = (
-        select(DisputeMessage.author_type)
+    """The buyers' problems that wait for this shop: for its answer, for what was
+    settled, or for a word after somebody else's (PROVISIONAL P-124-7, D-124, D-176).
+    How many, and the one that was reported first."""
+    last = (
+        select(DisputeMessage.author_type, DisputeMessage.created_at)
         .where(DisputeMessage.case_id == DisputeCase.id)
         .order_by(DisputeMessage.created_at.desc(), DisputeMessage.id.desc())
         .limit(1)
-        .scalar_subquery()
+        .lateral()
     )
+    # What it offered, or that it does not agree, and "I have done it" are words of the shop too.
+    shop_did = func.greatest(DisputeCase.offered_at, DisputeCase.said_done_at)
     first = db.execute(
         select(SellerOrder.id, Order.code, func.count().over().label("waiting"))
         .join(Order, Order.id == SellerOrder.order_id)
         .join(DisputeCase, DisputeCase.seller_order_id == SellerOrder.id)
+        .outerjoin(last, true())
         .where(
             SellerOrder.seller_id == seller_id,
             DisputeCase.status != CaseStatus.RESOLVED,
-            # Before anybody has answered, the buyer's report is the last word.
-            func.coalesce(last_word, ActorType.BUYER.value) != ActorType.SELLER.value,
+            or_(
+                # Its answer is not there yet, or what was settled is not done (D-176).
+                DisputeCase.stage.in_((CaseStage.SHOP, CaseStage.DOING)),
+                # Late: it can still do it, and should.
+                and_(
+                    DisputeCase.stage == CaseStage.STAFF,
+                    DisputeCase.staff_why == StaffWhy.NOT_DONE,
+                ),
+                # Before anybody has answered, the buyer's report is the last word.
+                and_(
+                    shop_did.is_(None),
+                    func.coalesce(last.c.author_type, ActorType.BUYER.value)
+                    != ActorType.SELLER.value,
+                ),
+                and_(last.c.author_type != ActorType.SELLER.value, last.c.created_at > shop_did),
+            ),
         )
         .order_by(DisputeCase.created_at, DisputeCase.id)
         .limit(1)
@@ -257,7 +300,12 @@ def summary(db: Session, seller: Seller, role: str, now: datetime) -> dict[str, 
     if seller_can(role, SellerCapability.SEE_PERFORMANCE):
         start, end = billing.month_bounds(month)
         completed, value = db.execute(
-            select(func.count(), func.coalesce(func.sum(SellerOrder.items_total_santim), 0)).where(
+            select(
+                func.count(),
+                func.coalesce(
+                    func.sum(SellerOrder.items_total_santim - SellerOrder.given_back_santim), 0
+                ),
+            ).where(
                 SellerOrder.seller_id == seller.id,
                 SellerOrder.status == SellerOrderStatus.COMPLETED,
                 SellerOrder.completed_at >= start,

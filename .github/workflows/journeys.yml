@@ -521,6 +521,16 @@ jobs:
         working-directory: apps/web
         run: node e2e/after-delivery.mjs "$RUNNER_TEMP/shots"
 
+      # D-176: the goods came, and they are wrong. A buyer marks what is wrong; the shop offers a part of
+      # the money, the buyer agrees, and it is there. A guest does it by the link of the order; the shop
+      # does not agree, and staff decide for another piece. All the money goes back and the goods too, which
+      # are sold again only when the shop says that they are good. English and Amharic. Like the one before,
+      # ahead of the journeys that cancel guests' orders.
+      - name: The goods came, and they are wrong
+        if: matrix.part == 2
+        working-directory: apps/web
+        run: node e2e/goods-that-are-wrong.mjs "$RUNNER_TEMP/shots"
+
       # D-123: browsing in the new design, on a 360 px phone with a touch
       # screen: the header with the cart's number, the home page's rows, a
       # category with "Filter and sort", nothing found, a product whose

@@ -58,13 +58,15 @@ def _now() -> datetime:
     return datetime.now(UTC)
 
 
-def _part(db: Session, order: Order, seller_order_id: uuid.UUID) -> SellerOrder:
-    part = db.scalar(
-        select(SellerOrder)
-        .where(SellerOrder.id == seller_order_id, SellerOrder.order_id == order.id)
-        .with_for_update(key_share=True)
-        .execution_options(populate_existing=True)
+def _part(
+    db: Session, order: Order, seller_order_id: uuid.UUID, *, lock: bool = True
+) -> SellerOrder:
+    query = select(SellerOrder).where(
+        SellerOrder.id == seller_order_id, SellerOrder.order_id == order.id
     )
+    if lock:
+        query = query.with_for_update(key_share=True).execution_options(populate_existing=True)
+    part = db.scalar(query)
     if part is None:
         raise NotFound("order_not_found", "That order was not found.")
     return part
@@ -81,15 +83,17 @@ def buyers_part(
 
 
 def guests_part(
-    db: Session, order_id: uuid.UUID, seller_order_id: uuid.UUID, *, expires: int, signature: str
-) -> tuple[Order, SellerOrder]:
-    """A guest's part by the order's own link, locked. A signed-in buyer's link
+    db: Session, order_id: uuid.UUID, seller_order_id: uuid.UUID, *, expires: int, signature: str,
+    lock: bool = True,
+) -> tuple[Order, SellerOrder]:  # fmt: skip
+    """A guest's part by the order's own link, locked unless it is only read. A signed-in buyer's link
     does nothing: they have their own page (D-109)."""
     order = service.open_tracking_link(db, order_id, expires=expires, signature=signature)
-    ratelimit.hit(f"guest-order:{order.id}", GUEST_ACTS_PER_HOUR, timedelta(hours=1))
+    if lock:
+        ratelimit.hit(f"guest-order:{order.id}", GUEST_ACTS_PER_HOUR, timedelta(hours=1))
     if order.buyer_user_id is not None:
         raise NotFound("order_not_found", "That order was not found.")
-    part = _part(db, order, seller_order_id)
+    part = _part(db, order, seller_order_id, lock=lock)
     service.refuse_an_ended_link(db, order_id, signature)  # it may have ended meanwhile (D-174)
     return order, part
 

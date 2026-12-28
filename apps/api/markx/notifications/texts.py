@@ -71,9 +71,10 @@ ORDER_TEXTS: dict[str, dict[str, str]] = {
         "ያዩታል። እባክዎ ሂሳብዎን አይተው በሻጭ ማዕከልዎ ይመልሱ።",
     },
     "order.problem_reported_for_seller": {
-        "en": "MarkX: the buyer reported a problem with order {code}. Please answer in your "
-        "Seller centre.",
-        "am": "ማርክኤክስ፦ ገዢው በትዕዛዝ {code} ላይ ችግር አሳውቀዋል። በሻጭ ማዕከልዎ ይመልሱ።",
+        "en": "MarkX: the buyer reported a problem with order {code}. Open it in your Seller centre: "
+        "there you read what is wrong and who acts now.",
+        "am": "ማርክኤክስ፦ ገዢው በትዕዛዝ {code} ላይ ችግር አሳውቀዋል። በሻጭ ማዕከልዎ ይክፈቱት፦ ችግሩ ምን እንደሆነና አሁን ማን እርምጃ "
+        "እንደሚወስድ እዚያ ያነባሉ።",
     },
     "order.refunded_for_seller": {
         "en": "MarkX decided the problem on order {code}: you refunded the buyer.",
@@ -184,6 +185,31 @@ TELEGRAM_TEXTS: dict[str, dict[str, str]] = {
     "order.problem_buyer_added": {
         "en": "MarkX: the buyer added to the problem report on order {code}.",
         "am": "ማርክኤክስ፦ ገዢው በትዕዛዝ {code} የችግር ሪፖርት ላይ ተጨማሪ ጽፈዋል።",
+    },
+    # How a problem is settled, step by step (D-176).
+    "order.problem_reminder_for_seller": {
+        "en": "MarkX: the buyer of order {code} still waits for your answer to the problem. If you say nothing, MarkX staff decide without you.",
+        "am": "ማርክኤክስ፦ የትዕዛዝ {code} ገዢ ስለ ችግሩ መልስዎን አሁንም ይጠብቃሉ። ምንም ካልመለሱ የማርክኤክስ ሰራተኞች ያለ እርስዎ ይወስናሉ።",
+    },
+    "order.problem_agreed_for_seller": {
+        "en": "MarkX: the buyer of order {code} says yes to what you offered. Open the order: it says what to do now, and until when.",
+        "am": "ማርክኤክስ፦ የትዕዛዝ {code} ገዢ ባቀረቡት ተስማምተዋል። ትዕዛዙን ይክፈቱ፦ አሁን ምን ማድረግ እንዳለብዎትና እስከ መቼ እንደሆነ ይናገራል።",
+    },
+    "order.problem_with_staff_for_seller": {
+        "en": "MarkX: the problem with order {code} is with MarkX staff now. They read both sides and decide. You can still write on the order.",
+        "am": "ማርክኤክስ፦ የትዕዛዝ {code} ችግር አሁን በማርክኤክስ ሰራተኞች እጅ ነው። የሁለቱንም ወገን አንብበው ይወስናሉ። በትዕዛዙ ገጽ አሁንም መጻፍ ይችላሉ።",
+    },
+    "order.problem_not_there_for_seller": {
+        "en": "MarkX: the buyer of order {code} says that what was settled is not there yet. MarkX staff look at it now.",
+        "am": "ማርክኤክስ፦ የትዕዛዝ {code} ገዢ የተስማማችሁበት ገና አልደረሰኝም ብለዋል። የማርክኤክስ ሰራተኞች አሁን ይመለከቱታል።",
+    },
+    "order.problem_settled_for_seller": {
+        "en": "MarkX: the problem with order {code} is settled. Open the order to see how it ended.",
+        "am": "ማርክኤክስ፦ የትዕዛዝ {code} ችግር ተፈትቷል። እንዴት እንዳበቃ ለማየት ትዕዛዙን ይክፈቱ።",
+    },
+    "order.problem_decided_for_seller": {
+        "en": "MarkX decided the problem with order {code}. Open the order: it says what you have to do now, and until when.",
+        "am": "ማርክኤክስ በትዕዛዝ {code} ችግር ላይ ወሰነ። ትዕዛዙን ይክፈቱ፦ አሁን ምን ማድረግ እንዳለብዎትና እስከ መቼ እንደሆነ ይናገራል።",
     },
     # The weekly message (S-26): counts only, never money, names or products.
     "seller.weekly_report": {
@@ -356,6 +382,39 @@ TELEGRAM_TEXTS: dict[str, dict[str, str]] = {
     "order.problem_seller_replied": {
         "en": "MarkX: the shop answered your problem report on order {code}.",
         "am": "ማርክኤክስ፦ ሱቁ በትዕዛዝ {code} ላይ ላቀረቡት የችግር ሪፖርት መልስ ሰጥቷል።",
+    },
+    # How a problem is settled, step by step (D-176).
+    "order.problem_offer": {
+        "en": "MarkX: the shop answered the problem with order {code} and offers something. Open the order and say yes or no.",
+        "am": "ማርክኤክስ፦ ሱቁ ለትዕዛዝ {code} ችግር መልስ ሰጥቷል፤ የሚያቀርበውም አለ። ትዕዛዙን ከፍተው «አዎ» ወይም «አይ» ይበሉ።",
+    },
+    "order.problem_offer_again": {
+        "en": "MarkX: the shop's offer for order {code} still waits for your yes or no. If you say nothing until tomorrow, MarkX staff decide.",
+        "am": "ማርክኤክስ፦ ሱቁ ለትዕዛዝ {code} ያቀረበው አሁንም «አዎ» ወይም «አይ» እንዲሉ ይጠብቃል። እስከ ነገ ምንም ካላሉ የማርክኤክስ ሰራተኞች ይወስናሉ።",
+    },
+    "order.problem_not_agreed": {
+        "en": "MarkX: the shop does not agree about order {code}. MarkX staff read both sides and decide. You can still write on the order.",
+        "am": "ማርክኤክስ፦ ሱቁ ስለ ትዕዛዝ {code} አልተስማማም። የማርክኤክስ ሰራተኞች የሁለቱንም ወገን አንብበው ይወስናሉ። በትዕዛዙ ገጽ አሁንም መጻፍ ይችላሉ።",
+    },
+    "order.problem_with_staff": {
+        "en": "MarkX: the problem with order {code} is with MarkX staff now. They read both sides and decide. You can still write on the order.",
+        "am": "ማርክኤክስ፦ የትዕዛዝ {code} ችግር አሁን በማርክኤክስ ሰራተኞች እጅ ነው። የሁለቱንም ወገን አንብበው ይወስናሉ። በትዕዛዙ ገጽ አሁንም መጻፍ ይችላሉ።",
+    },
+    "order.problem_is_it_there": {
+        "en": "MarkX: the shop says that what was settled about order {code} is done. Is it there? Open the order and say yes or no.",
+        "am": "ማርክኤክስ፦ ሱቁ ስለ ትዕዛዝ {code} የተወሰነውን ፈጽሜያለሁ ብሏል። ደርሶዎታል? ትዕዛዙን ከፍተው «አዎ» ወይም «ገና አልደረሰኝም» ይበሉ።",
+    },
+    "order.problem_is_it_there_again": {
+        "en": "MarkX: once more about order {code}: is what the shop promised there? If you say nothing until tomorrow, it counts as done.",
+        "am": "ማርክኤክስ፦ ስለ ትዕዛዝ {code} አንዴ ደግመን እንጠይቅ፦ ሱቁ ቃል የገባው ደርሶዎታል? እስከ ነገ ምንም ካላሉ እንደተፈጸመ ይቆጠራል።",
+    },
+    "order.problem_settled": {
+        "en": "MarkX: the problem with order {code} is settled. Open the order to see how it ended.",
+        "am": "ማርክኤክስ፦ የትዕዛዝ {code} ችግር ተፈትቷል። እንዴት እንዳበቃ ለማየት ትዕዛዙን ይክፈቱ።",
+    },
+    "order.problem_decided": {
+        "en": "MarkX decided the problem with order {code}. The shop has to act now: open the order to see what, and until when.",
+        "am": "ማርክኤክስ በትዕዛዝ {code} ችግር ላይ ወሰነ። አሁን የሚፈጽመው ሱቁ ነው፦ ምን እንደሆነና እስከ መቼ እንደሆነ ለማየት ትዕዛዙን ይክፈቱ።",
     },
 }
 

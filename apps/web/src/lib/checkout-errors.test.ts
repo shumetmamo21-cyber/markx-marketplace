@@ -14,7 +14,9 @@ import { apiErrorText } from "./i18n";
 // would read "Something went wrong": the list is held to the API's own code (as D-124, D-150).
 
 const API = fileURLToPath(new URL("../../../api/markx/", import.meta.url));
-const python = (folder: string) => readdirSync(join(API, folder)).filter((file) => file.endsWith(".py")).map((file) => readFileSync(join(API, folder, file), "utf8"));
+/** What happens with goods that came (D-176) begins long after checkout. */
+const LATER = ["settling.py", "problem_router.py"];
+const python = (folder: string) => readdirSync(join(API, folder)).filter((file) => file.endsWith(".py") && !LATER.includes(file)).map((file) => readFileSync(join(API, folder, file), "utf8"));
 /** All that a checkout runs through: orders with their prices, delivery, money and the item
  * itself; the person, their address and the checks on any request. */
 const SOURCES = [
@@ -28,6 +30,12 @@ describe("the refusals checkout gets", () => {
     const given = Object.keys(en.apiErrors).filter((code) => SOURCES.includes(`"${code}"`));
     expect(given).toEqual(expect.arrayContaining(["price_changed", "out_of_stock", "too_many_open_orders", "phone_invalid", "bot_check_failed"]));
     expect([...new Set([...given, ...OWN])].sort()).toEqual([...CHECKOUT_ERRORS].sort());
+  });
+
+  it("leave out only what no route of checkout calls", () => {
+    const routes = readFileSync(join(API, "orders", "router.py"), "utf8");
+    expect(routes).toContain('"/checkout"');
+    expect(routes).not.toMatch(/import[^\n]*settling|settling\.|problem_router/);
   });
 
   it("read as they do everywhere, and are fewer than half", () => {

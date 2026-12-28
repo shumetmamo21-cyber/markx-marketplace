@@ -510,7 +510,8 @@ def test_a_problem_waits_for_the_shop_until_it_has_the_last_word(
     bazaar: Bazaar, db: Session
 ) -> None:
     """What a buyer reports stands in the list of finished orders; the summary
-    names it until the shop has answered, and again when the buyer writes
+    names it until the shop has said what it does about it (D-176: a message
+    alone settles nothing), and again when the buyer writes
     again, until MarkX has decided."""
     placed = [_order(bazaar, {bazaar.a128["id"]: 1}) for _ in "12"]
     for buyer, order, part in placed:
@@ -533,9 +534,15 @@ def test_a_problem_waits_for_the_shop_until_it_has_the_last_word(
         return orders["problems"], first["seller_order_id"]
 
     def shop_answers(part: str) -> None:
-        answered = bazaar.a.post(
+        before = waits()
+        written = bazaar.a.post(
             f"/seller/{bazaar.a_id}/orders/{part}/problem/reply",
             json={"body": "We bring you another one."},
+        )
+        assert written.status_code == 200, written.text
+        assert waits() == before
+        answered = bazaar.a.post(
+            f"/seller/{bazaar.a_id}/orders/{part}/problem/answer", json={"way": "another_piece"}
         )
         assert answered.status_code == 200, answered.text
 
@@ -558,6 +565,11 @@ def test_a_problem_waits_for_the_shop_until_it_has_the_last_word(
     )
     assert again.status_code == 200, again.text
     assert waits() == (1, second)
+    # "I do not agree" is an answer too: what comes next is not the shop's.
+    no = {"way": "none", "reason": "It was whole."}
+    answered = bazaar.a.post(f"/seller/{bazaar.a_id}/orders/{second}/problem/answer", json=no)
+    assert answered.status_code == 200, answered.text
+    assert waits() == (0, None)
     # Nobody else's problem, and none for a member who sees no orders.
     assert _summary(bazaar.b, bazaar.b_id)["orders"] == NOTHING_WAITS
     support = staff_client(db, "0911000771", StaffRole.SUPPORT)

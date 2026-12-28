@@ -432,9 +432,12 @@ def test_every_news_says_when_it_is_of_use(db: DbSession) -> None:
         "dispute.decided", "order.refunded", "order.decided_delivered",
         "order.decided_not_delivered", "order.ended_by_staff", "order.talk", "order.talk_for_seller",
         "order.digital_ended_unpaid", texts.DIGITAL_KEY_TEMPLATE,
+        "order.problem_settled", "order.problem_settled_for_seller",
     }  # fmt: skip
-    assert set(order_email._WHILE) | answers == set(order_email_texts.TEMPLATES)
-    assert not set(order_email._WHILE) & answers
+    # Where the order stands, or where its problem does (D-176).
+    when = {*order_email._WHILE, *order_email._AT_STAGE}
+    assert when | answers == set(order_email_texts.TEMPLATES)
+    assert not when & answers
     # An order that is gone says nothing.
     gone = {"seller_order_id": str(uuid.uuid4()), "order_id": str(uuid.uuid4())}
     for template in order_email_texts.TEMPLATES:

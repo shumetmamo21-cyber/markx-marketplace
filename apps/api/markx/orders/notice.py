@@ -14,7 +14,7 @@ placeholders where they make sense:
 
 - `{sellers}`: the legal names of the shops in this order, filled in by the
   server from the review step's own figures;
-- `{hours}`: how long after delivery a signed-in buyer may report a problem
+- `{hours}`: how long after delivery a buyer may report a problem
   (the setting `orders.problem_window_hours`), so the notice never promises
   a different time than the order page allows.
 
@@ -42,7 +42,7 @@ from sqlalchemy.orm import Session
 from markx.core import settings_store
 from markx.orders.digital import DOWNLOAD_LINK_SECONDS
 
-VERSION = "c27-draft-2026-11-26"
+VERSION = "c27-draft-2026-12-28"
 PROVISIONAL = True
 
 TEXT: dict[str, dict[str, str]] = {
@@ -64,12 +64,14 @@ TEXT: dict[str, dict[str, str]] = {
         ),
         "problem_account": (
             "If there is a problem after you receive the goods, report it from your order page "
-            "within {hours} hours. MarkX staff look at it with the shop."
+            "within {hours} hours. You and the shop settle it there; if you cannot, MarkX staff "
+            "decide. The shop pays money back to you directly."
         ),
         "problem_guest": (
-            "As a guest you cannot report a problem on MarkX after the goods are handed over, "
-            "so check everything at the door. Until the shop answers, you can cancel from your "
-            "order page; once it confirms, its phone number is shown there."
+            "If there is a problem after you receive the goods, report it within {hours} hours on "
+            "the page behind your order's link: keep that link. You and the shop settle it there; "
+            "if you cannot, MarkX staff decide. Until the shop answers, you can cancel there; once "
+            "it confirms, its phone number is shown."
         ),
     },
     "am": {
@@ -87,17 +89,18 @@ TEXT: dict[str, dict[str, str]] = {
         ),
         "problem_account": (
             "ዕቃውን ከተቀበሉ በኋላ ችግር ካጋጠመዎ፣ በ{hours} ሰዓት ውስጥ ከትዕዛዝ ገጽዎ ያሳውቁ። "
-            "የማርክኤክስ ሠራተኞች ከሱቁ ጋር ሆነው ይመለከቱታል።"
+            "እዚያው ከሱቁ ጋር ትፈቱታላችሁ፤ ካልተስማማችሁ የማርክኤክስ ሠራተኞች ይወስናሉ። ገንዘብ ከተመለሰ "
+            "በቀጥታ የሚከፍልዎት ሱቁ ነው።"
         ),
         "problem_guest": (
-            "እንደ እንግዳ ስላዘዙ ዕቃውን ከተረከቡ በኋላ በማርክኤክስ ላይ ችግር ማሳወቅ አይችሉም፤ "
-            "ስለዚህ ሁሉንም በር ላይ ይፈትሹ። ሱቁ መልስ እስኪሰጥ ድረስ ከትዕዛዝ ገጽዎ መሰረዝ ይችላሉ፤ "
-            "ሱቁ ካረጋገጠ በኋላ ስልክ ቁጥሩ እዚያው ይታያል።"
+            "ዕቃውን ከተቀበሉ በኋላ ችግር ካጋጠመዎ፣ በ{hours} ሰዓት ውስጥ በትዕዛዝዎ ሊንክ በሚከፈተው ገጽ ላይ "
+            "ያሳውቁ፦ ሊንኩን ያስቀምጡ። እዚያው ከሱቁ ጋር ትፈቱታላችሁ፤ ካልተስማማችሁ የማርክኤክስ ሠራተኞች ይወስናሉ። "
+            "ሱቁ መልስ እስኪሰጥ ድረስ እዚያው መሰረዝ ይችላሉ፤ ሱቁ ካረጋገጠ በኋላ ስልክ ቁጥሩ ይታያል።"
         ),
     },
 }
 
-DIGITAL_VERSION = "d115-draft-2026-12-03"
+DIGITAL_VERSION = "d115-draft-2026-12-28"
 
 DIGITAL_TEXT: dict[str, dict[str, str]] = {
     "en": {
@@ -119,8 +122,8 @@ DIGITAL_TEXT: dict[str, dict[str, str]] = {
         ),
         "problem": (
             "If the item is not what was described or does not work, report a problem from "
-            "your order page within {hours} hours of receiving it. MarkX staff look at it with "
-            "the shop."
+            "your order page within {hours} hours of receiving it. You and the shop settle it "
+            "there; if you cannot, MarkX staff decide."
         ),
     },
     "am": {
@@ -141,7 +144,7 @@ DIGITAL_TEXT: dict[str, dict[str, str]] = {
         ),
         "problem": (
             "ዕቃው እንደተገለጸው ካልሆነ ወይም ካልሠራ፣ ከተቀበሉት በኋላ በ{hours} ሰዓት ውስጥ ከትዕዛዝ ገጽዎ "
-            "ችግሩን ያሳውቁ። የማርክኤክስ ሠራተኞች ከሱቁ ጋር ሆነው ይመለከቱታል።"
+            "ችግሩን ያሳውቁ። እዚያው ከሱቁ ጋር ትፈቱታላችሁ፤ ካልተስማማችሁ የማርክኤክስ ሠራተኞች ይወስናሉ።"
         ),
     },
 }
@@ -170,8 +173,8 @@ def order_notice(
 ) -> dict[str, Any]:
     """The notice for one review step: the title and its four points, in the
     buyer's language, with the shops' legal names and the problem window
-    filled in. `guest` picks how a problem is raised: a guest has no order
-    page to report one on (C-07, D-108). `digital` gives a digital order's
+    filled in. `guest` picks how a problem is raised: a guest does it on the page
+    behind the order's link (D-176). `digital` gives a digital order's
     own notice (D-115): who sells, then how it is paid and handed over."""
     names = list(dict.fromkeys(name for name in seller_legal_names if name))
     hours = str(settings_store.get_int(db, "orders.problem_window_hours"))

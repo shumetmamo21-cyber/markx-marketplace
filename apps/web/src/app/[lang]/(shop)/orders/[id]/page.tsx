@@ -12,13 +12,10 @@ import { Note } from "@/components/Note";
 import { NoNews } from "@/components/NoNews";
 import { NotForStaff } from "@/components/NotForStaff";
 import { Notices } from "@/components/Notices";
-import { NotLoaded } from "@/components/NotLoaded";
 import { OrderActions } from "@/components/OrderActions";
+import { ProblemCard } from "@/components/ProblemCard";
 import { HandoverCode, OrderContact, OrderHistory, OrderItems, OrderPart, orderTotalText, WholeOrder } from "@/components/OrderParts";
 import { PageLink } from "@/components/PageLink";
-import { PhotoUpload } from "@/components/PhotoUpload";
-import { ProblemMessageForm } from "@/components/ProblemMessageForm";
-import { ProblemPhotos } from "@/components/ProblemPhotos";
 import { ReceivedPart } from "@/components/ReceivedPart";
 import { ReorderButton } from "@/components/ReorderButton";
 import { ReviewForm } from "@/components/ReviewForm";
@@ -30,12 +27,12 @@ import { digitalStage } from "@/lib/digital";
 import { formatDateTime, formatPrice } from "@/lib/format";
 import { type Locale, fill, isLocale } from "@/lib/i18n";
 import { BACK, PIN, STAR } from "@/lib/icons";
-import { codeLabel, paymentLabel, statusLabel } from "@/lib/labels";
+import { paymentLabel, statusLabel } from "@/lib/labels";
 import { isLite } from "@/lib/lite-server";
 import { getMessages } from "@/lib/messages";
 import { goesTo } from "@/lib/order-address";
 import { isOver, orderStatus, orderWay } from "@/lib/order-progress";
-import { buyerOrderWords } from "@/lib/order-words";
+import { buyerOrderWords, reportWords } from "@/lib/order-words";
 import { ORDER_ERRORS, withErrors } from "@/lib/page-errors";
 import { reviewErrors } from "@/lib/review-words";
 import { getSignedIn } from "@/lib/session";
@@ -130,9 +127,7 @@ export default async function OrderPage({ params }: PageProps<"/[lang]/orders/[i
         // directly, and the shop's recorded payment releases the item here.
         const stage = order.is_digital ? digitalStage(part) : null;
         const method = part.payment_method ? paymentLabel(t, part.payment_method, part.delivery_method) : "";
-        const { problem } = part;
         const others = alternatives.get(part.id) ?? [];
-        const evidence = photos.get(part.id);
         // The goods are there and the buyer is asked about them: before what
         // was bought. Cancelling comes after it.
         const asked = part.can_confirm_received;
@@ -146,7 +141,9 @@ export default async function OrderPage({ params }: PageProps<"/[lang]/orders/[i
             cancel={{ ask: fill(part.digital_payment?.claims.length ? t.digitalPay.cancelAsk : t.guest.cancelAsk, { shop: part.store_name }), yes: t.guest.cancelYes, no: t.guest.cancelNo }}
             part={{ id: part.id, can_cancel: part.can_cancel, can_confirm_received: part.can_confirm_received, can_report_problem: part.can_report_problem }}
             t={pressed}
-            types={t.problemType}
+            items={part.items.map(({ id, title, variant_label, quantity, digital_delivery }) => ({ id, title, variant_label, quantity, digital_delivery }))}
+            digital={order.is_digital ?? false}
+            report={reportWords(t)}
           />
         );
         const first = (
@@ -192,44 +189,11 @@ export default async function OrderPage({ params }: PageProps<"/[lang]/orders/[i
               : null}
 
             <Notices>
-              {problem ? (
-                <Note tone="problem" className="space-y-3 text-sm">
-                  <p className="font-semibold">{fill(o.problemOpen, { type: t.problemType[problem.problem_type as keyof typeof t.problemType] ?? problem.problem_type })}</p>
-                  <p className="whitespace-pre-line break-words">{problem.description}</p>
-                  {problem.messages.length ? (
-                    <div className="space-y-1">
-                      <h3 className="font-semibold">{o.problemMessages}</h3>
-                      <ul className="space-y-1">
-                        {problem.messages.map((message, index) => (
-                          <li key={index} className="break-words"><span className="font-semibold">{codeLabel(t, "author", message.author_type)}:</span> {message.body}</li>
-                        ))}
-                      </ul>
-                    </div>
-                  ) : null}
-                  {!evidence ? <NotLoaded t={t} /> : evidence.length ? (
-                    <div className="space-y-1">
-                      <h3 className="font-semibold">{o.problemPhotos}</h3>
-                      <ProblemPhotos photos={evidence} lang={lang} t={t} />
-                    </div>
-                  ) : null}
-                  {problem.decision ? (
-                    <p className="font-semibold">{fill(o.problemDecision, { decision: t.decision[problem.decision as keyof typeof t.decision] ?? problem.decision })}</p>
-                  ) : null}
-                  {problem.status !== "resolved" ? (
-                    <div className="space-y-3 border-t border-line pt-3">
-                      <ProblemMessageForm from={{ orderId: order.id, sellerOrderId: part.id }} words={{ label: t.orders.problemMessage, send: t.orders.problemMessageSend, sent: t.orders.messageSent, decided: o.problemDecided }} t={{ apiErrors: t.apiErrors }} />
-                      <p className="text-slate">{o.problemPhotoHint}</p>
-                      <PhotoUpload
-                        path={`/api/v1/me/orders/${order.id}/seller-orders/${part.id}/problem/photos`}
-                        label={o.problemPhotoAdd}
-                        send={o.problemPhotoSend}
-                        sent={o.problemPhotoSent}
-                        decided={o.problemDecided}
-                        t={{ apiErrors: t.apiErrors }}
-                      />
-                    </div>
-                  ) : null}
-                </Note>
+              {part.problem ? (
+                <ProblemCard
+                  whose={{ orderId: order.id, partId: part.id }} part={{ problem: part.problem, items: part.items }} digital={order.is_digital ?? false} photos={photos.get(part.id)}
+                  photoPath={`/api/v1/me/orders/${order.id}/seller-orders/${part.id}/problem/photos`} lang={lang} t={t}
+                />
               ) : null}
             </Notices>
 

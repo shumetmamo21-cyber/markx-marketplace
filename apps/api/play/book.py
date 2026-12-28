@@ -127,6 +127,37 @@ class Line:
         return self.price * self.pieces
 
 
+# The shares of a day (`email.daily_order_news`, and what of it is left for new orders alone).
+ORDER_EMAILS, OTHER_ORDER_EMAILS = 120, 72
+# What of the emails counts as news of an order.
+NEWS_BY_EMAIL = ("order.", "dispute.", "kept.", "bill.", "seller.away", "seller.back", "question.")
+
+# How long somebody has while a problem is settled (D-176).
+SHOP_ANSWERS_WITHIN, SHOP_IS_REMINDED = timedelta(hours=48), timedelta(hours=24)
+SHOP_DOES_WITHIN = timedelta(days=5)
+BUYER_IS_ASKED_AGAIN, BUYER_IS_SILENT = timedelta(days=2), timedelta(days=3)
+
+
+@dataclass
+class Problem:
+    """What a buyer reported, and how it is settled (D-176)."""
+
+    stage: str  # "shop", "buyer", "doing", "check", "staff" or "done"
+    since: datetime
+    # Which goods are wrong, and how many of each.
+    wrong: dict[str, int]
+    way: str | None = None
+    amount: int = 0
+    goods_back: bool = False
+    number: int = 0
+    settled_by: str | None = None
+    asked_again: datetime | None = None
+    reminded: bool = False
+    why: str = ""
+    # Goods that came back and that the shop has yet to look at.
+    to_look_at: bool = False
+
+
 @dataclass
 class Part:
     """What one shop has of an order."""
@@ -158,7 +189,9 @@ class Part:
     asked_at: datetime | None = None
     says: str | None = None
     decided: str | None = None
-    problem: bool = False
+    problem: Problem | None = None
+    # What the shop gave back when a problem ended.
+    back: int = 0
     reminded: bool = False
     # What its buyer was told, or longer after a day of rest was entered.
     answer_until: datetime = NOT_YET
@@ -475,18 +508,147 @@ class Book:
             part.delivered_at = now
         elif status == "completed":
             part.completed_at = now
+            if part.problem is not None and part.problem.way == "part_back":
+                part.back = part.problem.amount
             self._gone(part)
             self._charge(part, now)
         elif status in OVER:
             part.ended_by = by
-            if status != "refunded":
+            if status == "refunded":
+                # The goods are not the shop's any more; that they are good again it says itself.
+                part.back = part.total
+                self._gone(part)
+            else:
                 self._back_on_the_shelf(part)
 
     def _charge(self, part: Part, now: datetime) -> None:
         part.fee_free = part.shop.is_free_at(now)
-        together = sum(three_per_cent(line.total) for line in part.lines)
+        together = sum(three_per_cent(kept) for kept in self._kept(part))
         part.fee = 0 if part.fee_free else min(together, FEE_AT_MOST)
         part.fee_at = now
+
+    @staticmethod
+    def _kept(part: Part) -> list[int]:
+        """What the shop keeps of each line: what it gave back comes off what was wrong first."""
+        left = part.back
+        wrong = part.problem.wrong if part.problem is not None else {}
+        kept = []
+        for line in sorted(part.lines, key=lambda one: (one.item_id not in wrong, one.item_id)):
+            off = min(left, line.total)
+            left -= off
+            kept.append(line.total - off)
+        assert left == 0 or part.status == "refunded"
+        return kept
+
+    # -- a problem with goods that came (D-176) --------------------------------------------------
+
+    def reported(self, part: Part, wrong: dict[str, int], *, staff_decide: bool) -> None:
+        self.moved(part, "disputed", "buyer")
+        part.problem = Problem("staff" if staff_decide else "shop", self.now(), wrong)
+        self.tell_buyer(part, "order.problem_reported", "disputed")
+        self.tell_shop(part, "order.problem_reported_for_seller", "disputed")
+
+    def _step(self, part: Part, stage: str) -> Problem:
+        """It stands elsewhere now: what was told of the step before is of no use any more."""
+        assert part.problem is not None
+        self.over(part, *STEPS)
+        part.problem.stage, part.problem.since = stage, self.now()
+        part.problem.asked_again = None
+        return part.problem
+
+    def _hold(self, part: Part, way: str | None) -> None:
+        """Another piece is held from the offer on, and free again with any other end."""
+        problem = part.problem
+        assert problem is not None
+        change = (way == "another_piece") - (problem.way == "another_piece")
+        for line in part.lines:
+            if line.good.counted and line.item_id in problem.wrong:
+                line.good.held += change * problem.wrong[line.item_id]
+        problem.way = way
+
+    def offered(self, part: Part, way: str, amount: int, goods_back: bool) -> None:
+        self._hold(part, way)
+        problem = self._step(part, "buyer" if way != "none" else "staff")
+        problem.amount, problem.goods_back = amount, goods_back
+        problem.number += 1
+        if way == "none":
+            problem.why = "disagrees"
+        self.tell_buyer(
+            part, "order.problem_not_agreed" if way == "none" else "order.problem_offer"
+        )
+
+    def says_yes(self, part: Part) -> None:
+        self._step(part, "doing").settled_by = "both"
+        self.tell_shop(part, "order.problem_agreed_for_seller")
+
+    def says_no(self, part: Part) -> None:
+        self._step(part, "staff").why = "buyer_no"
+        self.tell_shop(part, "order.problem_with_staff_for_seller")
+
+    def says_done(self, part: Part) -> None:
+        self._step(part, "check")
+        self.tell_buyer(part, "order.problem_is_it_there")
+
+    def not_there(self, part: Part) -> None:
+        self._step(part, "staff").why = "buyer_says_not"
+        self.tell_shop(part, "order.problem_not_there_for_seller")
+
+    def staff_decided(self, part: Part, way: str, amount: int, goods_back: bool) -> None:
+        """The shop has to do it now."""
+        self._hold(part, way)
+        problem = self._step(part, "doing")
+        problem.amount, problem.goods_back, problem.settled_by = amount, goods_back, "staff"
+        self.tell_buyer(part, "order.problem_decided")
+        self.tell_shop(part, "order.problem_decided_for_seller")
+
+    def problem_ends(self, part: Part, by: str, *, news: bool = True) -> None:
+        problem = self._step(part, "done")
+        if problem.way == "another_piece":
+            for line in part.lines:
+                if line.good.counted and line.item_id in problem.wrong:
+                    line.good.held -= problem.wrong[line.item_id]
+                    line.good.on_hand -= problem.wrong[line.item_id]
+        problem.to_look_at = problem.goods_back
+        self.moved(part, "refunded" if problem.way == "all_back" else "completed", by)
+        if news:
+            self.tell_buyer(part, "order.problem_settled")
+            self.tell_shop(part, "order.problem_settled_for_seller")
+
+    def _problem_goes_on(self, part: Part, now: datetime) -> None:
+        problem = part.problem
+        assert problem is not None
+        waited = now - problem.since
+        if problem.stage == "shop":
+            if waited >= SHOP_ANSWERS_WITHIN:
+                self._with_staff(part, "no_answer")
+            elif waited >= SHOP_IS_REMINDED and not problem.reminded:
+                problem.reminded = True
+                self.tell_shop(part, "order.problem_reminder_for_seller")
+        elif problem.stage == "doing" and waited >= SHOP_DOES_WITHIN:
+            self._with_staff(part, "not_done")
+        elif problem.stage in ("buyer", "check"):
+            if problem.asked_again is None:
+                if waited >= BUYER_IS_ASKED_AGAIN:
+                    problem.asked_again = now
+                    which = "offer" if problem.stage == "buyer" else "is_it_there"
+                    self.tell_buyer(part, f"order.problem_{which}_again")
+            elif now - problem.asked_again >= BUYER_IS_SILENT - BUYER_IS_ASKED_AGAIN:
+                if problem.stage == "buyer":
+                    self._with_staff(part, "buyer_silent")
+                else:
+                    self.problem_ends(part, "system")
+
+    def _with_staff(self, part: Part, why: str) -> None:
+        self._step(part, "staff").why = why
+        self.tell_buyer(part, "order.problem_with_staff")
+        self.tell_shop(part, "order.problem_with_staff_for_seller")
+
+    def goods_are_good(self, part: Part) -> None:
+        assert part.problem is not None
+        part.problem.to_look_at = False
+        for line in part.lines:
+            if line.good.counted:
+                line.good.on_hand += line.pieces
 
     # What people and time did, each with who is told of it.
 
@@ -606,6 +768,8 @@ class Book:
                     )  # fmt: skip
             elif part.status == "delivered" and part.delivered_at + REPORT_WITHIN <= now:  # type: ignore[operator]
                 self.completed(part, "system")
+            elif part.status == "disputed":
+                self._problem_goes_on(part, now)
             elif part.status in ("confirmed", "ready") and self._too_late(part, now):
                 self.never_sent(part)
             elif part.status == "out_for_delivery" and self._too_long_on_the_road(part, now):
@@ -649,5 +813,16 @@ GUESTS_HEAR = {
     "order.ready_for_collection", "order.out_for_delivery", "order.delivery_failed",
     "order.delivery_failed_by_rider", "order.returned", "order.did_you_get_it",
     "order.cancelled_not_fulfilled", "order.talk", "order.decided_delivered",
-    "order.decided_not_delivered",
+    "order.decided_not_delivered", "order.problem_seller_replied", "order.problem_offer",
+    "order.problem_offer_again", "order.problem_not_agreed", "order.problem_with_staff",
+    "order.problem_decided", "order.problem_is_it_there", "order.problem_is_it_there_again",
+    "order.problem_settled", "order.refunded", "dispute.decided",
 }  # fmt: skip
+# The news of a step by which a problem is settled: of use while it stands there.
+STEPS = (
+    "order.problem_reminder_for_seller", "order.problem_offer", "order.problem_offer_again",
+    "order.problem_agreed_for_seller", "order.problem_decided", "order.problem_decided_for_seller",
+    "order.problem_is_it_there", "order.problem_is_it_there_again", "order.problem_not_agreed",
+    "order.problem_with_staff", "order.problem_with_staff_for_seller",
+    "order.problem_not_there_for_seller",
+)  # fmt: skip

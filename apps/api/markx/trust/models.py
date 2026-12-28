@@ -5,11 +5,14 @@ from datetime import datetime
 from enum import StrEnum
 
 from sqlalchemy import (
+    BigInteger,
+    Boolean,
     CheckConstraint,
     DateTime,
     ForeignKey,
     Index,
     Integer,
+    LargeBinary,
     SmallInteger,
     Text,
     func,
@@ -36,6 +39,10 @@ class ProblemType(StrEnum):
     DAMAGED = "damaged"
     SUSPECTED_FAKE = "suspected_fake"
     OTHER = "other"
+    # Since D-176.
+    DOES_NOT_FIT = "does_not_fit"
+    FILE_DOES_NOT_OPEN = "file_does_not_open"
+    KEY_DOES_NOT_WORK = "key_does_not_work"
 
 
 class CaseStatus(StrEnum):
@@ -47,6 +54,44 @@ class CaseStatus(StrEnum):
 class CaseDecision(StrEnum):
     NO_ACTION = "no_action"
     SELLER_REFUNDED = "seller_refunded"
+    PART_BACK = "part_back"
+    ANOTHER_PIECE = "another_piece"
+
+
+class CaseStage(StrEnum):
+    """Where a problem stands (D-176), and so who has to act: the shop answers, the buyer says yes or
+    no, the shop does what was agreed, the buyer says whether it is there, or staff decide."""
+
+    SHOP = "shop"
+    BUYER = "buyer"
+    DOING = "doing"
+    CHECK = "check"
+    STAFF = "staff"
+    DONE = "done"
+
+
+class Way(StrEnum):
+    """How a problem can end. `none`: the shop does not agree."""
+
+    ANOTHER_PIECE = "another_piece"
+    PART_BACK = "part_back"
+    ALL_BACK = "all_back"
+    NONE = "none"
+
+
+class StaffWhy(StrEnum):
+    """Why staff decide."""
+
+    KIND = "kind"  # it may be a fake, or it never came; or it was reported before D-176
+    NO_ANSWER = "no_answer"
+    DISAGREES = "disagrees"
+    BUYER_NO = "buyer_no"
+    BUYER_SILENT = "buyer_silent"
+    NOT_DONE = "not_done"
+    BUYER_SAYS_NOT = "buyer_says_not"
+
+
+WISHES = (Way.ANOTHER_PIECE.value, Way.PART_BACK.value, Way.ALL_BACK.value, "unknown")
 
 
 class ReviewStatus(StrEnum):
@@ -220,7 +265,8 @@ class Report(UUIDPrimaryKey, CreatedAt, Base):
 
 
 class DisputeCase(UUIDPrimaryKey, Timestamps, Base):
-    """A problem a buyer raised on a delivered order (blueprint D.17).
+    """A problem a buyer raised on a delivered order (blueprint D.17). Shop and buyer settle it
+    themselves, or staff decide (D-176).
 
     In Release 1 MarkX records the outcome and moves no money.
     """
@@ -238,6 +284,30 @@ class DisputeCase(UUIDPrimaryKey, Timestamps, Base):
             "decision is null or length(btrim(decision_reason)) > 0", name="decision_has_reason"
         ),
         Index("ix_dispute_cases_status_due", "status", "decision_due_at"),
+        in_check("stage", CaseStage),
+        in_check("wish", WISHES),
+        in_check("way", Way),
+        in_check("shop_way", Way),
+        in_check("staff_why", StaffWhy),
+        in_check("settled_by", ("both", "staff")),
+        in_check("done_by", ("buyer", "time", "staff")),
+        CheckConstraint("(stage = 'done') = (status = 'resolved')", name="done_is_resolved"),
+        CheckConstraint(
+            "(way is not distinct from 'part_back') = (amount_santim is not null)",
+            name="part_has_an_amount",
+        ),
+        CheckConstraint("amount_santim > 0", name="amount_positive"),
+        CheckConstraint("not goods_back or way = 'all_back'", name="goods_back_with_the_money"),
+        CheckConstraint("(settled_by is null) = (settled_at is null)", name="settled_together"),
+        CheckConstraint("settled_by is null or way <> 'none'", name="settled_on_a_way"),
+        CheckConstraint(
+            "stage not in ('doing', 'check') or settled_by is not null", name="doing_was_settled"
+        ),
+        CheckConstraint(
+            "stage <> 'staff' or (staff_why is not null and staff_since is not null)",
+            name="staff_know_why",
+        ),
+        Index("ix_dispute_cases_stage", "stage", "answer_due_at"),
     )
 
     seller_order_id: Mapped[uuid.UUID] = mapped_column(
@@ -246,8 +316,9 @@ class DisputeCase(UUIDPrimaryKey, Timestamps, Base):
         unique=True,
         nullable=False,
     )
-    opened_by_user_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("users.id", ondelete="RESTRICT"), nullable=False
+    # Null: a guest, by the order's own link (D-176).
+    opened_by_user_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="RESTRICT")
     )
     problem_type: Mapped[str] = mapped_column(Text, nullable=False)
     description: Mapped[str] = mapped_column(Text, nullable=False)
@@ -259,6 +330,71 @@ class DisputeCase(UUIDPrimaryKey, Timestamps, Base):
         UUID(as_uuid=True), ForeignKey("users.id", ondelete="RESTRICT")
     )
     resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    stage: Mapped[str] = mapped_column(Text, nullable=False, server_default="shop")
+    wish: Mapped[str] = mapped_column(Text, nullable=False, server_default="unknown")
+    # The shop's answer: until when it is due, when it was reminded, and what it offers. Each offer has
+    # a number, so that the buyer says yes to the one that they have read.
+    answer_due_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    reminded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    offer_number: Mapped[int] = mapped_column(SmallInteger, nullable=False, server_default="0")
+    way: Mapped[str | None] = mapped_column(Text)
+    amount_santim: Mapped[int | None] = mapped_column(BigInteger)
+    goods_back: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("false"))
+    way_reason: Mapped[str | None] = mapped_column(Text)
+    offered_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # The buyer was asked a second time: of the offer, or whether it is there.
+    asked_again_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Agreed by both, or decided by staff: what the shop has to do, until when, and whether it is there.
+    settled_by: Mapped[str | None] = mapped_column(Text)
+    settled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    do_by: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    said_done_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    done_by: Mapped[str | None] = mapped_column(Text)
+    staff_why: Mapped[str | None] = mapped_column(Text)
+    staff_since: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Goods that came back: the shop has looked at them, and says which are good to sell.
+    goods_good_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # What the shop had answered, once staff decided something else.
+    shop_way: Mapped[str | None] = mapped_column(Text)
+    shop_amount_santim: Mapped[int | None] = mapped_column(BigInteger)
+    shop_goods_back: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="false")
+    shop_reason: Mapped[str | None] = mapped_column(Text)
+
+
+class DisputeItem(Base):
+    """One line of the order that is wrong, and how many of it (D-176)."""
+
+    __tablename__ = "dispute_items"
+    __table_args__ = (CheckConstraint("quantity > 0", name="quantity_positive"),)
+
+    case_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("dispute_cases.id", ondelete="RESTRICT"), primary_key=True
+    )
+    order_item_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("order_items.id", ondelete="RESTRICT"), primary_key=True
+    )
+    quantity: Mapped[int] = mapped_column(Integer, nullable=False)
+
+
+class DisputeReplacedItem(UUIDPrimaryKey, CreatedAt, Base):
+    """A key or a file that did not work and gave way to another one (D-176): each of them is kept."""
+
+    __tablename__ = "dispute_replaced_items"
+    __table_args__ = (
+        CheckConstraint("num_nonnulls(key_encrypted, asset_id) = 1", name="a_key_or_a_file"),
+        Index("ix_dispute_replaced_items_line", "case_id", "order_item_id"),
+    )
+
+    case_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("dispute_cases.id", ondelete="RESTRICT"), nullable=False
+    )
+    order_item_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("order_items.id", ondelete="RESTRICT"), nullable=False
+    )
+    key_encrypted: Mapped[bytes | None] = mapped_column(LargeBinary)
+    asset_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("digital_assets.id", ondelete="RESTRICT")
+    )
 
 
 class DisputeMessage(UUIDPrimaryKey, CreatedAt, Base):
@@ -277,14 +413,23 @@ class DisputeMessage(UUIDPrimaryKey, CreatedAt, Base):
             unique=True,
             postgresql_where=text("idempotency_key is not null"),
         ),
-    )
+        CheckConstraint(
+            "author_user_id is not null or author_type = 'buyer'",
+            name="only_a_guest_has_no_account",
+        ),
+        Index(
+            "uq_dispute_messages_case_guest_key", "case_id", "idempotency_key", unique=True,
+            postgresql_where=text("idempotency_key is not null and author_user_id is null"),
+        ),
+    )  # fmt: skip
 
     case_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), ForeignKey("dispute_cases.id", ondelete="RESTRICT"), nullable=False
     )
     author_type: Mapped[str] = mapped_column(Text, nullable=False)
-    author_user_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("users.id", ondelete="RESTRICT"), nullable=False
+    # Null: a guest (D-176).
+    author_user_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="RESTRICT")
     )
     body: Mapped[str] = mapped_column(Text, nullable=False)
     # Empty: written before D-128, or sent by a page that was open then.
@@ -312,14 +457,23 @@ class ProblemPhoto(UUIDPrimaryKey, CreatedAt, Base):
             unique=True,
             postgresql_where=text("idempotency_key is not null"),
         ),
-    )
+        CheckConstraint(
+            "uploaded_by_user_id is not null or author_type = 'buyer'",
+            name="only_a_guest_has_no_account",
+        ),
+        Index(
+            "uq_problem_photos_case_guest_key", "case_id", "idempotency_key", unique=True,
+            postgresql_where=text("idempotency_key is not null and uploaded_by_user_id is null"),
+        ),
+    )  # fmt: skip
 
     case_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), ForeignKey("dispute_cases.id", ondelete="RESTRICT"), nullable=False
     )
     author_type: Mapped[str] = mapped_column(Text, nullable=False)
-    uploaded_by_user_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("users.id", ondelete="RESTRICT"), nullable=False
+    # Null: a guest (D-176).
+    uploaded_by_user_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="RESTRICT")
     )
     file_key: Mapped[str] = mapped_column(Text, unique=True, nullable=False)
     width: Mapped[int] = mapped_column(Integer, nullable=False)

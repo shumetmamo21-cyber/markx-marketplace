@@ -12,7 +12,7 @@ import { PageLink } from "@/components/PageLink";
 import { RiderThen } from "@/components/RiderThen";
 import { MadeToOrderLine } from "@/components/MadeToOrder";
 import { Note } from "@/components/Note";
-import { ProblemPhotos } from "@/components/ProblemPhotos";
+import { StaffProblem } from "@/components/admin/StaffProblem";
 import { ProductThumb } from "@/components/ProductThumb";
 import { ShopWords } from "@/components/ShopWords";
 import { StatusBadge } from "@/components/StatusBadge";
@@ -20,7 +20,7 @@ import { allowed, found } from "@/lib/api/found";
 import { serverApi } from "@/lib/api/server";
 import { formatDateTime, formatPrice } from "@/lib/format";
 import { fill, isLocale } from "@/lib/i18n";
-import { actorWords, codeLabel, statusLabel } from "@/lib/labels";
+import { actorWords, statusLabel } from "@/lib/labels";
 import { getMessages } from "@/lib/messages";
 import { reasonText } from "@/lib/order-reason";
 import { passOnWords } from "@/lib/rider-words";
@@ -111,9 +111,7 @@ export default async function OrdersDeskPage({ params, searchParams }: PageProps
                 <Note tone="problem" className="space-y-2 text-sm">
                   <p className="font-semibold">{t.problemType[part.problem.problem_type as keyof typeof t.problemType] ?? part.problem.problem_type}</p>
                   <p className="whitespace-pre-line wrap-anywhere">{part.problem.description}</p>
-                  <ul className="space-y-1">{part.problem.messages.map((m, i) => <li key={i} className="break-words"><span className="font-semibold">{codeLabel(t, "author", m.author_type)}:</span> {m.body}</li>)}</ul>
-                  <ProblemPhotos photos={photos.get(part.id) ?? []} lang={lang} t={t} />
-                  {part.problem.decision ? <p className="font-semibold">{part.problem.decision === "seller_refunded" ? a.decisionRefunded : a.decisionNoAction} · {part.problem.decision_reason}</p> : null}
+                  <StaffProblem problem={part.problem} items={part.items} digital={order.is_digital ?? false} photos={photos.get(part.id) ?? []} lang={lang} t={t} />
                 </Note>
               ) : null}
               <StaffPaid part={part} lang={lang} t={t} />
@@ -121,7 +119,8 @@ export default async function OrdersDeskPage({ params, searchParams }: PageProps
               {part.status === "disputed" ? (
                 <div className="space-y-2 border-t border-line pt-3">
                   <h3 className="font-bold">{a.decideTitle}</h3>
-                  <ResolveProblemForm sellerOrderId={part.id} t={text} />
+                  {part.problem && part.problem.stage !== "staff" ? <p className="text-sm">{a.decideMeanwhile}</p> : null}
+                  <ResolveProblemForm sellerOrderId={part.id} digital={order.is_digital ?? false} t={text} />
                 </div>
               ) : null}
               {["ready", "delivery_failed"].includes(part.status) && part.delivery_method !== "shop_collection" ? (

@@ -23,8 +23,13 @@ and `orders/service.py`, `orders/aftercare.py` and `rider/service.py` say who ma
                       -> delivered  staff, when the buyer says that they got it
     delivered         -> completed  the buyer says so, or after seventy-two hours
                       -> disputed   the buyer reports a problem
-    disputed          -> completed  staff: nothing to give back
-                      -> refunded   staff: the money went back, with the goods or without them
+    disputed          -> completed  another piece, or a part of the money back, as shop and buyer
+                                    agreed or staff decided; or staff: nothing to give back
+                      -> refunded   all the money went back, with the goods or without them
+
+A problem is settled by the two of them (D-176, `orders/settling.py`): the shop offers something, the
+buyer says yes or no, the shop does it, the buyer says whether it is there. Whoever says nothing is
+asked once more, and staff have what is left: "I do not agree", "no", silence, and what never came.
 
 `paid` belongs to a later release and nothing moves there. After "failed", "returned" and "never sent"
 the buyer is asked "Did you get it?"; staff decide about a "yes", also when the order is over: then it
@@ -368,6 +373,8 @@ def _problem_goods_back(s: Stage) -> Story:
     s.acts.reports_problem(part, "wrong_item")
     yield s.next_day("9:55")
     s.acts.decides_problem(part, money_back=True, goods_back=True)
+    yield s.later(hours=(3, 30))
+    s.acts.goods_are_good(part)
 
 
 @way("a problem, the money goes back and the goods do not", days=6)
@@ -381,6 +388,145 @@ def _problem_goods_gone(s: Stage) -> Story:
     if s.sometimes(2):
         s.acts.writes_payment(part)
     yield s.next_day("9:55")
+    s.acts.decides_problem(part, money_back=True, goods_back=False)
+
+
+# -- a problem that the two of them settle (D-176) ------------------------------------------------
+
+
+def _received(s: Stage, part: Part) -> Story:
+    yield from _at_the_door(s, part)
+    yield s.later(hours=(1, 20))
+
+
+def _a_part_of(part: Part) -> int:
+    """About a third of the price, and never a round one."""
+    return max(1, part.items // 3 - 17)
+
+
+@way("a problem, a part of the money back, as they agreed", days=6)
+def _problem_part(s: Stage) -> Story:
+    part = _one(s.order("brought"))
+    yield from _received(s, part)
+    s.acts.reports_problem(part, "damaged", wish="part_back", pieces=1)
+    yield s.later(hours=(1, 20))
+    s.acts.shop_offers(part, "part_back", amount=_a_part_of(part))
+    yield s.later(hours=(1, 20))
+    s.acts.answers_offer(part, True)
+    yield s.later(hours=(1, 20))
+    s.acts.shop_did_it(part)
+    yield s.later(hours=(1, 20))
+    s.acts.says_it_is_there(part, True)
+    yield s.later(hours=(1, 8))
+    s.acts.rates(part, s.stars(), s.stars())
+
+
+@way("a problem, another piece, and the buyer says nothing more", days=8)
+def _problem_piece(s: Stage) -> Story:
+    part = _one(s.order("brought"))
+    yield from _received(s, part)
+    s.acts.reports_problem(part, "wrong_item", wish="another_piece", pieces=1)
+    yield s.later(hours=(1, 20))
+    if not s.acts.another_piece_is_there(part):
+        refused(lambda: s.acts.shop_offers(part, "another_piece"), "no_piece_left")
+        s.acts.shop_offers(part, "part_back", amount=_a_part_of(part))
+    else:
+        # First a part of the money, and then the shop thinks better of it.
+        s.acts.shop_offers(part, "part_back", amount=_a_part_of(part))
+        s.acts.shop_offers(part, "another_piece")
+    yield s.later(hours=(1, 20))
+    s.acts.answers_offer(part, True)
+    yield s.later(hours=(1, 20))
+    s.acts.shop_did_it(part)
+    yield s.later(hours=(3 * 24 + 1, 3 * 24 + 4))
+    s.acts.looks(part)
+
+
+@way("a problem, all of it back, and the goods are good again", days=7)
+def _problem_all_back(s: Stage) -> Story:
+    part = _one(s.order("brought"))
+    yield from _received(s, part)
+    s.acts.reports_problem(part, "does_not_fit", wish="all_back")
+    yield s.later(hours=(1, 20))
+    s.acts.shop_offers(part, "all_back", goods_back=True)
+    yield s.later(hours=(1, 20))
+    s.acts.answers_offer(part, True)
+    yield s.later(hours=(1, 20))
+    # The buyer has it before the shop says so.
+    s.acts.says_it_is_there(part, True)
+    yield s.later(hours=(1, 20))
+    s.acts.goods_are_good(part)
+
+
+@way("a problem, the shop does not agree, and staff find a way", days=8)
+def _problem_disagrees(s: Stage) -> Story:
+    part = _one(s.order("brought"))
+    yield from _received(s, part)
+    s.acts.reports_problem(part, "not_as_described")
+    yield s.later(hours=(1, 20))
+    s.acts.shop_offers(part, "none")
+    yield s.next_day("10:35")
+    s.acts.decides_problem(part, money_back=False, a_part=_a_part_of(part), happened=False)
+    yield s.later(hours=(1, 20))
+    s.acts.shop_did_it(part)
+    yield s.later(hours=(1, 10))
+    s.acts.says_it_is_there(part, False)
+    yield s.later(hours=(1, 10))
+    s.acts.says_it_is_there(part, True)
+
+
+@way("a problem, the shop says nothing, and staff decide", days=8)
+def _problem_silent_shop(s: Stage) -> Story:
+    part = _one(s.order("brought"))
+    yield from _received(s, part)
+    s.acts.reports_problem(part, "other")
+    yield s.later(hours=(49, 54))
+    s.acts.looks(part)
+    yield s.next_day("10:45")
+    s.acts.decides_problem(part, money_back=True)
+
+
+@way("a problem, the buyer says no, and nothing is given back", days=6)
+def _problem_no(s: Stage) -> Story:
+    part = _one(s.order("brought"))
+    yield from _received(s, part)
+    s.acts.reports_problem(part, "damaged", wish="all_back")
+    yield s.later(hours=(1, 20))
+    if s.acts.another_piece_is_there(part):
+        s.acts.shop_offers(part, "another_piece")
+    else:
+        s.acts.shop_offers(part, "part_back", amount=_a_part_of(part))
+    yield s.later(hours=(1, 20))
+    s.acts.answers_offer(part, False)
+    yield s.next_day("10:55")
+    s.acts.decides_problem(part, money_back=False)
+
+
+@way("a problem, they agree, the shop does nothing, and staff say that the sale stands", days=9)
+def _problem_not_done(s: Stage) -> Story:
+    part = _one(s.order("brought"))
+    yield from _received(s, part)
+    s.acts.reports_problem(part, "not_as_described")
+    yield s.later(hours=(1, 20))
+    s.acts.shop_offers(part, "part_back", amount=_a_part_of(part))
+    yield s.later(hours=(1, 20))
+    s.acts.answers_offer(part, True)
+    yield s.later(hours=(5 * 24 + 1, 5 * 24 + 6))
+    s.acts.looks(part)
+    yield s.next_day("11:15")
+    s.acts.decides_problem(part, money_back=False)
+
+
+@way("a problem, the buyer does not answer the offer, and staff decide", days=8)
+def _problem_silent_buyer(s: Stage) -> Story:
+    part = _one(s.order("brought"))
+    yield from _received(s, part)
+    s.acts.reports_problem(part, "damaged")
+    yield s.later(hours=(1, 20))
+    s.acts.shop_offers(part, "all_back")
+    yield s.later(hours=(3 * 24 + 1, 3 * 24 + 4))
+    s.acts.looks(part)
+    yield s.next_day("11:05")
     s.acts.decides_problem(part, money_back=True, goods_back=False)
 
 
@@ -511,6 +657,8 @@ def _collected_problem(s: Stage) -> Story:
     s.acts.reports_problem(part, "suspected_fake")
     yield s.next_day("10:05")
     s.acts.decides_problem(part, money_back=True, goods_back=True)
+    yield s.later(hours=(3, 30))
+    s.acts.goods_are_good(part)
 
 
 @way("to be collected, the shop says no", days=1, group="collected")
@@ -745,7 +893,67 @@ def _digital_problem(s: Stage) -> Story:
     s.acts.decides_problem(part, money_back=True, goods_back=False)
 
 
+@way("digital, the key does not work, and another one does", days=5, group="digital")
+def _digital_another_key(s: Stage) -> Story:
+    part = _one(s.order("digital"))
+    yield from _accepted(s, part)
+    yield s.later(minutes=(20, 200))
+    s.acts.writes_payment(part, "telebirr")
+    yield s.later(hours=(1, 20))
+    key = part.lines[0].good.kind == "key"
+    s.acts.reports_problem(
+        part, "key_does_not_work" if key else "file_does_not_open", wish="another_piece"
+    )
+    yield s.later(hours=(1, 10))
+    # The listing has no other file here: then a part of the money.
+    s.acts.shop_offers(
+        part, "another_piece" if key else "part_back", amount=0 if key else _a_part_of(part)
+    )
+    yield s.later(hours=(1, 10))
+    s.acts.answers_offer(part, True)
+    yield s.later(hours=(1, 10))
+    s.acts.shop_did_it(part)
+    yield s.later(hours=(1, 10))
+    s.acts.says_it_is_there(part, True)
+
+
 # -- a guest --------------------------------------------------------------------------------------
+
+
+@way("a guest, a problem, a part of the money back", days=6, group="guest")
+def _guest_problem(s: Stage) -> Story:
+    order = s.guest_order()
+    part = _one(order)
+    yield s.later(minutes=(1, 2))
+    s.acts.keeps_by_email(order)
+    yield from _received(s, part)
+    s.acts.reports_problem(part, "damaged", wish="part_back", pieces=1)
+    yield s.later(minutes=(5, 60))
+    s.acts.buyer_adds_to_problem(part)
+    yield s.later(hours=(1, 20))
+    s.acts.shop_offers(part, "part_back", amount=_a_part_of(part))
+    yield s.later(hours=(1, 20))
+    s.acts.answers_offer(part, True)
+    yield s.later(hours=(1, 20))
+    s.acts.shop_did_it(part)
+    yield s.later(hours=(1, 20))
+    s.acts.says_it_is_there(part, True)
+
+
+@way("a guest, a problem, and the shop does what it promised late", days=10, group="guest")
+def _guest_problem_late(s: Stage) -> Story:
+    part = _one(s.guest_order())
+    yield from _received(s, part)
+    s.acts.reports_problem(part, "wrong_item", wish="all_back")
+    yield s.later(hours=(1, 20))
+    s.acts.shop_offers(part, "all_back")
+    yield s.later(hours=(1, 20))
+    s.acts.answers_offer(part, True)
+    yield s.later(hours=(5 * 24 + 1, 5 * 24 + 6))
+    s.acts.looks(part)
+    s.acts.shop_did_it(part)
+    yield s.later(hours=(1, 20))
+    s.acts.says_it_is_there(part, True)
 
 
 @way("a guest, brought", days=5, group="guest")

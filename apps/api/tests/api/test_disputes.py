@@ -95,8 +95,12 @@ def test_a_reported_problem_stops_completion_until_staff_decide(
         None,
     )
     assert problem["description"] == PROBLEM["description"]
-    due = datetime.fromisoformat(problem["decision_due_at"]) - datetime.now(UTC)
+    # The shop has 48 hours, and staff as many after it (D-176).
+    due = datetime.fromisoformat(problem["answer_due_at"]) - datetime.now(UTC)
     assert timedelta(hours=47) < due <= timedelta(hours=48)
+    due = datetime.fromisoformat(problem["decision_due_at"]) - datetime.now(UTC)
+    assert timedelta(hours=95) < due <= timedelta(hours=96)
+    assert (problem["stage"], problem["staff_why"]) == ("shop", None)
     # Once only: the part is no longer "delivered".
     assert error_code(d.report()) == "order_not_delivered"
     assert error_code(d.buyer.post(f"{d.mine}/confirm-received")) == "order_not_delivered"
@@ -106,6 +110,11 @@ def test_a_reported_problem_stops_completion_until_staff_decide(
     jobs = {o.name: o.result for o in run_once(datetime.now(UTC) + timedelta(days=30)).jobs}
     assert jobs["orders.complete_after_problem_window"] == 0
     assert d.part()["status"] == "disputed"
+    # The shop said nothing in time: staff decide.
+    assert (d.part()["problem"]["stage"], d.part()["problem"]["staff_why"]) == (
+        "staff",
+        "no_answer",
+    )
     assert stock(db, bazaar.a128["id"]) == (5, 2)
     assert db.scalar(select(func.count()).select_from(FeeCharge)) == 0
 
@@ -200,10 +209,17 @@ def test_a_refund_with_the_goods_returned_puts_the_stock_back_and_charges_no_fee
         "staff",
     )
     assert d.buyer.get(f"/me/orders/{d.order_id}").json()["status"] == "refunded"
-    # Back on sale, nothing charged, nothing in the ledger, nothing owed.
+    # Off the count until the shop says that they are good (D-176); nothing charged, nothing in the
+    # ledger, nothing owed.
+    assert stock(db, bazaar.a128["id"]) == (3, 0)
+    assert_stock_is_consistent(db)
+    assert db.scalar(select(InventoryReservation.status)) == "committed"
+    item = part["items"][0]["id"]
+    good = bazaar.a.post(f"{d.seller}/problem/goods-good", json={"order_item_ids": [item]})
+    assert good.status_code == 200, good.text
+    assert good.json()["problem"]["goods_to_look_at"] is False
     assert stock(db, bazaar.a128["id"]) == (5, 0)
     assert_stock_is_consistent(db)
-    assert db.scalar(select(InventoryReservation.status)) == "released"
     assert db.scalar(select(func.count()).select_from(FeeCharge)) == 0
     assert db.scalar(select(func.count()).select_from(LedgerTransaction)) == 0
     assert db.scalar(select(PaymentIntent.status)) == "cancelled"

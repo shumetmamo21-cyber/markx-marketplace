@@ -303,7 +303,7 @@ try {
   await twice(buyer, '**/problem/photos', () => button(main(buyer), 'Upload photo').tap());
   await main(buyer).getByText('Photo added.', { exact: true }).waitFor();
   await shop.goto(`${BASE}/en/seller/${sellerId}/orders/${part}`, { waitUntil: 'networkidle' });
-  await main(shop).getByLabel('Your answer').fill('Demo: we bring another one.');
+  await main(shop).getByLabel('Write to the buyer').fill('Demo: we bring another one.');
   await twice(shop, '**/problem/reply', () => main(shop).locator('form', { has: shop.locator('textarea[name=body]') }).locator('button[type=submit]:not([data-retry])').tap());
   await until(shop, () => document.querySelector('main textarea[name=body]')?.value === '', null, 'the answer that was sent again is still in the form');
   const said = (await problem()).messages.map(({ author_type: who, body }) => `${who}: ${body}`);
@@ -331,19 +331,23 @@ try {
   const asStaff = caller(staff);
   await buyer.goto(`${BASE}/en/orders/${bought.id}`, { waitUntil: 'networkidle' });
   await done(asStaff('POST', `/api/v1/admin/orders/seller-orders/${part}/resolve-problem`, { decision: 'seller_refunded', reason: 'Demo: the box had been opened.', goods_returned: true }), 'the decision');
-  const decided = 'MarkX has already decided this problem, so what you sent was not added. The decision stands below.';
+  const decided = 'This problem has ended already, so what you sent was not added. How it ended stands here.';
   await main(shop).locator('textarea[name=body]').fill('Demo: one more thing.');
   await main(shop).locator('form', { has: shop.locator('textarea[name=body]') }).locator('button[type=submit]').tap();
   await readOut(shop, decided, 'after the shop answered a problem that was decided');
-  await main(shop).getByText('Decision: You refunded the buyer', { exact: false }).waitFor();
+  await main(shop).getByText('How it ended: all the money back', { exact: false }).waitFor();
   expect(await main(shop).locator('textarea[name=body], input[type=file]').count() === 0, 'a decided problem still takes answers');
   await accessible(shop, 'a problem decided while the page was open, for the shop (en)');
   await fits(shop, 'a problem decided while the page was open, for the shop (en)');
   await shot(shop, 'decided-shop-en');
+  // The goods came back, and the shop says that they are good (D-176): they are on sale again.
+  for (const one of await main(shop).locator('[data-goods-back]').getByRole('checkbox').all()) await one.check();
+  await button(main(shop), 'Put these on sale again').tap();
+  await main(shop).getByText('Your stock is right again.').waitFor();
   await main(buyer).locator('input[type=file]').setInputFiles(photo('late.png'));
   await button(main(buyer), 'Upload photo').tap();
   await readOut(buyer, decided, 'after the buyer sent a photo of a problem that was decided');
-  await main(buyer).getByText('Decision:', { exact: false }).waitFor();
+  await main(buyer).getByText('How it ended:', { exact: false }).waitFor();
   await accessible(buyer, 'a problem decided while the page was open, for the buyer (en)');
   await shot(buyer, 'decided-buyer-en');
   expect((await problem()).messages.length === 2, 'something was added after the decision');

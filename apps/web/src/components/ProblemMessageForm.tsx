@@ -11,21 +11,24 @@ import { AREA, BUTTON, BUTTON_QUIET } from "@/lib/ui";
 
 import { DoneLine } from "./DoneLine";
 import { useSay } from "./Notices";
+import type { Whose } from "./ReceivedForms";
 import { ProblemNotice } from "./Resilience";
 
-/** Whose words they are: the buyer's, on their own order, or its shop's. */
-type From = { orderId: string; sellerOrderId: string } | { sellerId: string; sellerOrderId: string };
-
-function send(from: From, body: string, idempotency_key: string) {
-  return "sellerId" in from
-    ? browserApi.POST("/api/v1/seller/{seller_id}/orders/{seller_order_id}/problem/reply", {
-        params: { path: { seller_id: from.sellerId, seller_order_id: from.sellerOrderId } },
+/** `from`, whose words they are: the buyer's, on their own order or by a guest's link, or its shop's. */
+function send(from: Whose, body: string, idempotency_key: string) {
+  if ("sellerId" in from) {
+    return browserApi.POST("/api/v1/seller/{seller_id}/orders/{seller_order_id}/problem/reply", {
+      params: { path: { seller_id: from.sellerId, seller_order_id: from.partId } },
+      body: { body, idempotency_key },
+    });
+  }
+  const path = { order_id: from.orderId, seller_order_id: from.partId };
+  return "signature" in from
+    ? browserApi.POST("/api/v1/track/{order_id}/seller-orders/{seller_order_id}/problem/messages", {
+        params: { path, query: { expires: from.expires, signature: from.signature } },
         body: { body, idempotency_key },
       })
-    : browserApi.POST("/api/v1/me/orders/{order_id}/seller-orders/{seller_order_id}/problem/messages", {
-        params: { path: { order_id: from.orderId, seller_order_id: from.sellerOrderId } },
-        body: { body, idempotency_key },
-      });
+    : browserApi.POST("/api/v1/me/orders/{order_id}/seller-orders/{seller_order_id}/problem/messages", { params: { path }, body: { body, idempotency_key } });
 }
 
 // The buyer adds to their own open problem (C-16), and the shop answers it
@@ -34,7 +37,7 @@ function send(from: From, body: string, idempotency_key: string) {
 // same words arrive once (D-128). When MarkX has decided in the meantime, the
 // page is read again and shows it: this form is gone then, so `words.decided`
 // stands above (`Notices`).
-export function ProblemMessageForm({ from, asked = false, words, t }: { from: From; asked?: boolean; words: { label: string; send: string; sent: string; decided: string }; t: ErrorTexts }) {
+export function ProblemMessageForm({ from, asked = false, words, t }: { from: Whose; asked?: boolean; words: { label: string; send: string; sent: string; decided: string }; t: ErrorTexts }) {
   const { busy, act } = useActing();
   const id = useId();
   const say = useSay();
