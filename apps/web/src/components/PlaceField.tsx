@@ -1,39 +1,41 @@
 "use client";
 
-import { type ComponentProps, useId, useState } from "react";
+import { useState } from "react";
 
 import { NETWORK_FAILED } from "@/lib/api/browser";
 import type { Locale } from "@/lib/i18n";
 import { PIN } from "@/lib/icons";
 import { type MyPlace, placeName } from "@/lib/my-place";
-import { FIELD, LINK } from "@/lib/ui";
+import type { FinderWords } from "@/lib/place-words";
+import { LINK } from "@/lib/ui";
 
 import { Icon } from "./Icon";
-import type { PlaceFinder, TownWords } from "./PlaceFinder";
+import { PlaceInput } from "./PlaceInput";
 import { ProblemNotice } from "./Resilience";
 import { useLater } from "./useLater";
 
-/** The search in the list of places, fetched once somebody turns to this field (D-180): most people
- * come with a place that they have said before, and the pages of a checkout are nearly full. Until it
- * is there one can type already, and a form with it is not sent. */
-export function Finder(props: ComponentProps<typeof PlaceFinder>) {
+/** A place to be found in a form (D-180). The list, and what looks in it, come once somebody turns to
+ * this field: most people come with a place that they have said before, and the pages of a checkout
+ * are nearly full. `optional`: the form around it can be sent without it. */
+export function Finder({ lang, t, label, pick, towns, listed, optional = false }: { lang: Locale; t: { town: FinderWords }; label?: string; pick: (place: MyPlace) => void; towns?: boolean; listed?: boolean; optional?: boolean }) {
   const { later, failed, bring } = useLater(false);
+  const [wanted, setWanted] = useState(false);
   const [typed, setTyped] = useState("");
-  const [going, setGoing] = useState(false);
-  const id = useId();
-  if (later) return <later.PlaceFinder {...props} typed={typed} going={going} />;
-  const w = props.t.town;
+  const w = t.town;
+  const turn = () => {
+    setWanted(true);
+    void bring();
+  };
   return (
     <div className="space-y-2" data-place-finder="">
-      <label htmlFor={id} className="mb-1 block text-sm font-semibold">{props.label ?? w.field}</label>
-      <input ref={(field) => field?.setCustomValidity(props.optional ? "" : w.pick)} id={id} type="search" autoComplete="off" required={!props.optional} value={typed} onFocus={() => { setGoing(true); void bring(); }} onBlur={() => setGoing(false)} onChange={(event) => setTyped(event.target.value)} className={FIELD} />
-      {failed ? <ProblemNotice code={NETWORK_FAILED} retry={() => void bring()} /> : null}
+      <div><PlaceInput label={label ?? w.field} hint={w.hint} typed={typed} onType={setTyped} onTurn={turn} must={optional ? "" : w.pick} required={!optional} /></div>
+      {!wanted ? null : later ? <later.PlaceList lang={lang} t={t} typed={typed} pick={pick} towns={towns} listed={listed} /> : failed ? <ProblemNotice code={NETWORK_FAILED} retry={turn} /> : <p role="status" className="text-sm">{w.loading}</p>}
     </div>
   );
 }
 
 /** The place as a field of a form: what was chosen, with the way to another one, or the finder. */
-export function PlaceField({ lang, t, value, onChange, label, towns }: { lang: Locale; t: { town: TownWords }; value: MyPlace | null; onChange: (place: MyPlace | null) => void; label?: string; towns?: boolean }) {
+export function PlaceField({ lang, t, value, onChange, label, towns }: { lang: Locale; t: { town: FinderWords }; value: MyPlace | null; onChange: (place: MyPlace | null) => void; label?: string; towns?: boolean }) {
   if (!value) return <Finder lang={lang} t={t} label={label} pick={onChange} towns={towns} />;
   return (
     <div className="space-y-1" data-place-chosen={value.zone}>

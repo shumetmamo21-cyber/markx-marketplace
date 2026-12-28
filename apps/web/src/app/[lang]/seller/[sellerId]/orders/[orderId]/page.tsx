@@ -26,7 +26,7 @@ import { mapHref, placeOf } from "@/lib/place";
 import { passOnWords } from "@/lib/rider-words";
 import { BUTTON_QUIET, CARD, HEADING, LINK } from "@/lib/ui";
 import { MadeToOrderLine } from "@/components/MadeToOrder";
-import { BuyerSaidPaid, EndedByStaff } from "@/components/DigitalPayPart";
+import { BuyerSaidPaid, EndedByStaff } from "@/components/DigitalPaySaid";
 import { Note } from "@/components/Note";
 import { PageLink } from "@/components/PageLink";
 import { ProductThumb } from "@/components/ProductThumb";

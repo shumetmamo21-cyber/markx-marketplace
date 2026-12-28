@@ -16909,6 +16909,11 @@ Both checkouts and the addresses ask for one, "for when the first one is off", a
 - **The blueprint,** Part One, has the founder's decisions of 28 December in sections 3.1 (rows 20 to 26) and 14 (41, 43, 47, 51 to 54) and in every place that
   follows from them.
 
+- **Weight.** The account and both checkouts were nearly full, and a place to find makes them heavier. The search in the list of places, the last step of a
+  checkout, the check that a guest is a person, the form for a new address on the account page and the place where the phone is are one piece now, fetched with the
+  press that needs it (`components/Later.tsx`). All three carry less script than before D-180. The shop's pages send along only the words that they use. The
+  field in which a place is typed is never exchanged for another one while its list comes: a letter typed in that moment would be lost.
+
 ### 9. PROVISIONAL values
 
 | Id | Value | Why |
@@ -16934,7 +16939,7 @@ A test that describes one delivery price for every shop follows the new rule and
 | `test_d108_guest_checkout`, `test_tracking`, `test_d179_products_first` | An address says its town and region too, the home page its place |
 | `test_d161_the_rider_gets_a_link` | The database refuses a link of more than 31 days; the 72 hours within one town are tested in `test_d180_all_of_ethiopia` |
 | `test_d142`, `test_d153`, `test_d157`, `test_d167` | One number more, one sentence more, the new name of the staff's page, and the day in a message |
-| Unit tests of the web app | The place by its name in place of the list of areas; the new pages in both menus; one step more in the guide; the new refusals |
+| Unit tests of the web app | The place by its name in place of the list of areas; the new pages in both menus; one step more in the guide; the new refusals; the last step of a checkout is taken from its new file (`order-and-shop-figures.test.ts`, only the import) |
 | `zones.test.ts`, one part of `buying-words.test.ts` | Gone with the old list of areas. What they held is tested where the API makes the new list: a part of the city without a neighbourhood is no place, and an address says whether its place is still served |
 | Nineteen journeys | The place is typed and chosen, where an area was picked from a list; new words and one page more in two menus |
 

@@ -5,7 +5,7 @@
 // 1 KB just to know where to find it.
 export { withShrunkPhoto } from "@/lib/shrink-photo";
 export { NewAddress } from "./NewAddress";
-export { PlaceFinder } from "./PlaceFinder";
+export { PlaceList } from "./PlaceFinder";
 export { PlaceNow } from "./PlaceNow";
 export { ReviewStep } from "./ReviewStep";
 export { GUEST_CHECKOUT_ACTION, TurnstileWidget } from "./TurnstileWidget";

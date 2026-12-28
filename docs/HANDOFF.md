@@ -98,6 +98,28 @@ the checks actually printed.
 
 ---
 
+# Part A.000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000 — All of Ethiopia (28 December 2026, D-180)
+
+Part 2 of the founder's request of 28 December 2026. Branch `claude/wizardly-pascal-gy4fy7-part2`, from `main` at `9b4b439f`. **Nothing deployed.** Details:
+`docs/DECISIONS.md`, D-180.
+
+**For the founder, in plain words:**
+
+1. **Under the search box stands "Deliver to".** Type a few letters of a town, in either language. From then on every product says what it costs to bring it
+   there and how long it takes.
+2. **Every shop has a page "Delivery":** in its own town, to other towns, or only pick-up, with its own prices. Your shop in Addis Ababa keeps today's areas and
+   prices as long as it says nothing there.
+3. **Your staff have three new things:** the page "Places", the highest price of a delivery in "Settings", and "Seen on a visit" or "Seen in a video call" when a
+   shop is approved.
+4. **What needs you:** the values P-180-1 to P-180-8, and somebody whose mother tongue is Amharic for the 248 names of towns that MarkX wrote ("Amharic to read" has
+   them).
+
+**For the next engineer:** the question "what does this shop send to this place, for how much and in how many days?" has one answer, `delivery/ways.py`; nothing else
+works it out. A town is one zone with one area, so an address and an order point to a place as before, and `place_name` holds a name that is not on the list. With the
+order the page sends what was read of each delivery (`read`); a new way to order has to do the same. What the fullest pages need only later stands in
+`components/Later.tsx` and comes with `useLater`: put it there before you make another piece of its own, which costs every page 1 KB. In a journey `e2e/place.mjs`
+types and chooses a place.
+
 # Part A.00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000 — Products first (28 December 2026, D-179)
 
 Part 1 of the founder's request of 28 December 2026. Branch `claude/wizardly-pascal-gy4fy7`, from `main` at `238eade`. **Nothing deployed.** Details:

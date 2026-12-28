@@ -1,6 +1,6 @@
 "use client";
 
-import { type KeyboardEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 
 import { browserApi } from "@/lib/api/browser";
 import { fill, type Locale } from "@/lib/i18n";
@@ -9,8 +9,7 @@ import type { FinderWords } from "@/lib/place-words";
 import { asMine, findPlaces, liesIn, type Place, type Places } from "@/lib/places";
 import { BUTTON_QUIET, CARD, FIELD, LINK } from "@/lib/ui";
 
-export type TownWords = FinderWords;
-type Words = { town: TownWords };
+import { PlaceInput } from "./PlaceInput";
 
 /** A row of the list: the name, and where it lies. */
 function Row({ place, regions, lang }: { place: Place; regions: Places["regions"]; lang: Locale }) {
@@ -24,59 +23,47 @@ function Row({ place, regions, lang }: { place: Place; regions: Places["regions"
 
 const ROW = "flex min-h-12 w-full flex-wrap items-center gap-x-2 px-3 py-2 text-left hover:bg-mint";
 
-/** Finds a place by its name, in Amharic or in English (D-180). The list is fetched when somebody
- * opens this field and not before. `pick`: in a form, takes what was chosen; without it every place is
- * a button that sends the reader back to `next` with the place remembered, also without a script.
- * `first`: what the server found already. `towns`: the towns in which a shop can stand, and to which
- * it can send, in place of the places of a buyer; `listed`: only those of the list. */
-export function PlaceFinder({ lang, t, pick, next = "", first, typed: begun = "", other: begunOther = false, label, towns = false, listed = false, optional = false, going = false }: {
+/** What stands under the field in which a place is typed (D-180): the places that begin with it, in
+ * Amharic or in English. The list is fetched when this comes, and not before. `pick`: in a form,
+ * takes what was chosen; without it every place is a button that sends the reader back to `next` with
+ * the place remembered, also without a script. `first`: what the server found already. `towns`: the
+ * towns in which a shop can stand, and to which it can send, in place of the places of a buyer;
+ * `listed`: only those of the list. */
+export function PlaceList({ lang, t, typed, pick, next = "", first, other: begunOther = false, towns = false, listed = false }: {
   lang: Locale;
-  t: Words;
+  t: { town: FinderWords };
+  typed: string;
   pick?: (place: MyPlace) => void;
   next?: string;
   first?: Places;
-  typed?: string;
   other?: boolean;
-  label?: string;
   towns?: boolean;
   listed?: boolean;
-  /** The form around it can be sent without it. */
-  optional?: boolean;
-  /** Somebody was typing already when it came. */
-  going?: boolean;
 }) {
   const w = t.town;
-  const id = useId();
-  const field = useRef<HTMLInputElement>(null);
   const [list, setList] = useState<Places | null>(first ?? null);
-  const [state, setState] = useState<"" | "loading" | "failed">("");
-  const [typed, setTyped] = useState(begun);
-  const [other, setOther] = useState(begunOther);
+  const [failed, setFailed] = useState(false);
+  // What was typed when "It is not there" was pressed: other letters look for a place again.
+  const [otherFor, setOtherFor] = useState<string | null>(begunOther ? typed : null);
   const [to, setTo] = useState("");
   const [name, setName] = useState("");
+  // Each time it is asked for: when this comes, and with "Try again".
+  const [asked, setAsked] = useState(0);
+  const has = first !== undefined;
+  useEffect(() => {
+    if (has) return;
+    let here = true;
+    void (towns ? townList() : browserApi.GET("/api/v1/delivery/places", {}).then((answer) => answer.data)).catch(() => undefined).then((data) => {
+      if (!here) return;
+      setList(data ?? null);
+      setFailed(!data);
+    });
+    return () => {
+      here = false;
+    };
+  }, [has, towns, asked]);
 
-  const load = async () => {
-    if (list || state === "loading") return;
-    setState("loading");
-    const data = await (towns ? townList() : browserApi.GET("/api/v1/delivery/places", {}).then((answer) => answer.data)).catch(() => undefined);
-    setList(data ?? null);
-    setState(data ? "" : "failed");
-  };
-  useEffect(() => {
-    if (going) field.current?.focus();
-  }, [going]);
-  // On its own page the list is what the page is for.
-  const opened = useRef(false);
-  useEffect(() => {
-    if (pick || opened.current) return;
-    opened.current = true;
-    void load();
-  });
-  // Something was typed, and nothing is chosen: the form says it at this field, and is not sent.
-  useEffect(() => {
-    if (pick && !optional) field.current?.setCustomValidity(w.pick);
-  }, [pick, optional, w]);
-
+  const other = otherFor === typed;
   const places = list?.places ?? [];
   const found = findPlaces(places.filter((place) => !place.is_other), typed);
   const others = places.filter((place) => place.is_other);
@@ -85,47 +72,18 @@ export function PlaceFinder({ lang, t, pick, next = "", first, typed: begun = ""
     const one = regions.find(({ code }) => code === region);
     return one ? placeName({ en: one.name_en, am: one.name_am }, lang) : region;
   };
-  const enter = (event: KeyboardEvent) => {
-    if (event.key !== "Enter") return;
-    // The form around it is not sent with this key; on its own page the best answer is taken.
-    if (pick) event.preventDefault();
-    const [best] = found;
-    if (best && pick) pick(asMine(best));
-  };
   const action = `/${lang}/deliver-to/set`;
   const elsewhere = others.find((place) => writePlace(asMine(place)) === to);
   const canUse = Boolean(elsewhere) && name.trim().length > 1;
 
   return (
-    <div className="space-y-2" data-place-finder="">
-      <Asking page={!pick} lang={lang} next={next} words={w}>
-        <label htmlFor={id} className="mb-1 block text-sm font-semibold">{label ?? w.field}</label>
-        <input
-          ref={field}
-          id={id}
-          name={pick ? undefined : "q"}
-          type="search"
-          autoComplete="off"
-          required={Boolean(pick) && !optional}
-          value={typed}
-          onFocus={() => void load()}
-          onChange={(event) => {
-            setTyped(event.target.value);
-            setOther(false);
-            void load();
-          }}
-          onKeyDown={enter}
-          aria-describedby={`${id}-hint`}
-          className={FIELD}
-        />
-      </Asking>
-      <p id={`${id}-hint`} className="text-sm text-slate">{w.hint}</p>
+    <>
       <div role="status" className="text-sm">
-        {state === "loading" ? w.loading : null}
-        {state === "failed" ? w.failed : null}
+        {!list && !failed ? w.loading : null}
+        {failed ? w.failed : null}
         {list && typed.trim() && !other ? (found.length ? <span className="sr-only">{fill(w.found, { count: found.length })}</span> : findable(typed) ? w.none : null) : null}
       </div>
-      {state === "failed" ? <button type="button" onClick={() => void load()} className={BUTTON_QUIET}>{w.again}</button> : null}
+      {failed ? <button type="button" onClick={() => { setFailed(false); setAsked((n) => n + 1); }} className={BUTTON_QUIET}>{w.again}</button> : null}
       {found.length && !other ? (
         <ul className={`${CARD} max-h-80 divide-y divide-line overflow-y-auto`}>
           {found.map((place) => (
@@ -141,7 +99,7 @@ export function PlaceFinder({ lang, t, pick, next = "", first, typed: begun = ""
           ))}
         </ul>
       ) : null}
-      {list && typed.trim() && !other && !listed ? <button type="button" onClick={() => { setOther(true); setName(typed.trim()); }} className={LINK}>{w.notThere}</button> : null}
+      {list && typed.trim() && !other && !listed ? <button type="button" onClick={() => { setOtherFor(typed); setName(typed.trim()); }} className={LINK}>{w.notThere}</button> : null}
       {list && other ? (
         <Frame form={!pick} action={action}>
           <label className="block space-y-1">
@@ -165,6 +123,23 @@ export function PlaceFinder({ lang, t, pick, next = "", first, typed: begun = ""
           )}
         </Frame>
       ) : null}
+    </>
+  );
+}
+
+/** Finding a place on a page of its own ("Deliver to"): a form, for a browser without a script, where
+ * the server looks. */
+export function PlaceFinder({ lang, t, next, first, typed: begun, other }: { lang: Locale; t: { town: FinderWords }; next: string; first?: Places; typed: string; other: boolean }) {
+  const w = t.town;
+  const [typed, setTyped] = useState(begun);
+  return (
+    <div className="space-y-2" data-place-finder="">
+      <form method="get" action={`/${lang}/deliver-to`} onSubmit={(event) => event.preventDefault()}>
+        <input type="hidden" name="next" value={next} />
+        <PlaceInput name="q" label={w.field} hint={w.hint} typed={typed} onType={setTyped} />
+        <noscript><button type="submit" className={`${BUTTON_QUIET} mt-2`}>{w.search}</button></noscript>
+      </form>
+      <PlaceList lang={lang} t={t} typed={typed} next={next} first={first} other={other} />
     </div>
   );
 }
@@ -176,18 +151,6 @@ async function townList(): Promise<Places | undefined> {
 }
 
 const findable = (typed: string) => typed.trim().length > 1;
-
-/** On its own page the field is a form, for a browser without a script: the server looks then. */
-function Asking({ page, lang, next, words, children }: { page: boolean; lang: Locale; next: string; words: TownWords; children: ReactNode }) {
-  if (!page) return children;
-  return (
-    <form method="get" action={`/${lang}/deliver-to`} onSubmit={(event) => event.preventDefault()}>
-      <input type="hidden" name="next" value={next} />
-      {children}
-      <noscript><button type="submit" className={`${BUTTON_QUIET} mt-2`}>{words.search}</button></noscript>
-    </form>
-  );
-}
 
 /** On its own page a form; inside another form it cannot be one. */
 function Frame({ form, action, children }: { form: boolean; action: string; children: ReactNode }) {

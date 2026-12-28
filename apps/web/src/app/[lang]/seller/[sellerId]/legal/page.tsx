@@ -8,6 +8,7 @@ import { serverApi } from "@/lib/api/server";
 import { isLocale } from "@/lib/i18n";
 import { getMessages } from "@/lib/messages";
 import { getMe } from "@/lib/session";
+import { legalSellerWords } from "@/lib/shop-form-words";
 import { mayChangeApplication } from "@/lib/shops";
 import { shopTitled } from "@/lib/title";
 import { CARD } from "@/lib/ui";
@@ -26,7 +27,7 @@ export default async function SellerLegalPage({ params }: PageProps<"/[lang]/sel
   const data = allowed(await api.GET("/api/v1/seller/{seller_id}/legal", { params: { path: { seller_id: sellerId } } }));
   if (!data) return <NotAllowed lang={lang} sellerId={sellerId} t={t} />;
   const s = t.seller;
-  const text = { seller: t.seller, apiErrors: t.apiErrors, applying: t.applying, town: finderWords(t.town) };
+  const text = { seller: legalSellerWords(t), apiErrors: t.apiErrors, applying: { kept: t.applying.kept }, town: finderWords(t.town) };
   const shop = (await getMe())?.sellers.find((mine) => mine.seller_id === sellerId);
   const open = shop !== undefined && mayChangeApplication(shop.review_state);
   const pin = data.shop_latitude !== null && data.shop_longitude !== null ? `${data.shop_latitude}, ${data.shop_longitude}` : null;

@@ -8,6 +8,7 @@ import { goesOf } from "@/lib/goes";
 import type { Locale, Messages } from "@/lib/i18n";
 import { tellNextPage } from "@/lib/next-page";
 import { PAPER, shrinkPhoto } from "@/lib/shrink-photo";
+import type { LegalWords } from "@/lib/shop-form-words";
 import { AREA, FIELD, FILE } from "@/lib/ui";
 import type { GoesWords } from "@/lib/place-words";
 
@@ -97,7 +98,7 @@ export function StoreForm({ sellerId, store, fixed, t }: { sellerId: string; sto
 /** The one legal detail that a shop changes by itself once MarkX has the
  * others for checking (blueprint D.3): the API refuses a request that names
  * any of them (application_locked). */
-export function ShopPhoneForm({ sellerId, phone, t }: { sellerId: string; phone: string; t: T }) {
+export function ShopPhoneForm({ sellerId, phone, t }: { sellerId: string; phone: string; t: LegalWords }) {
   const s = t.seller;
   return (
     <SellerForm

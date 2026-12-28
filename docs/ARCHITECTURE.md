@@ -43,7 +43,8 @@ apps/
       notifications/        outbox, in-app notifications, SMS and Telegram adapters,
                             delivery to outside channels, their texts (D-092)
       telegram_bot/         the seller bot: order inbox, buttons, commands (D-102)
-      delivery/             zones, areas, flat fees
+      delivery/             places, and what a shop sends where, for how much and
+                            in how many days (`ways.py`, D-180)
       catalog/              categories, attributes, brands, products, variants
       sellers/              invitations, applications, documents, staff review,
                             verification levels, members, store, payout account
@@ -274,6 +275,24 @@ Blueprint G.9. All of it is in `markx/offers/service.py`.
   never plain `FOR UPDATE` (see D-027: a deadlock found by a test).
 - CHECK constraints on `inventory` refuse negative stock and
   `reserved > on_hand` whatever the code does.
+
+## Delivery
+
+All in `markx/delivery/` (D-180).
+
+- A **town** belongs to a region and has one zone with one area; Addis Ababa has its
+  sub-cities as zones and its neighbourhoods as areas. Addresses point to an area and
+  orders to a zone, as before. `place_name` beside them holds the name of a town that
+  is not on the list, as it was typed.
+- `ways.py` is the one answer to "what does this shop bring to this zone, for how much,
+  in how many days, and who carries it?", as SQL. Search, a product, a shop, the cart,
+  the quote and the order all ask it. A town goes before its region, the region before the
+  rest; a price above `delivery.max_fee_santim` is no way.
+- A shop without a row in `shop_deliveries` says nothing: MarkX's prices hold where the town
+  has them (Addis Ababa), and elsewhere the goods are picked up.
+- With the order the page sends what its reader saw of each delivery (`read`); an order at
+  another price or another number of days is refused (`delivery_changed`).
+- `places_desk.py` is the staff's page "Places": what people typed, new towns, corrections.
 
 ## Orders
 

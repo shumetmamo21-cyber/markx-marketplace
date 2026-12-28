@@ -16,6 +16,8 @@ import type { useTyped } from "./useTyped";
 
 /** `applying`: the words for what the phone kept, where a form keeps something (D-156). */
 export type T = Pick<Messages, "seller" | "apiErrors"> & { applying?: Pick<Messages["applying"], "kept"> };
+/** What the frame itself says; each form asks for its own words beside these. */
+type FrameWords = Pick<Messages, "apiErrors"> & { seller: Pick<Messages["seller"], "saved">; applying?: Pick<Messages["applying"], "kept"> };
 type Result = { error?: unknown };
 
 export const text = (form: FormData, name: string) => String(form.get(name) ?? "").trim();
@@ -26,7 +28,7 @@ export const optional = (form: FormData, name: string) => text(form, name) || nu
  * cannot be sent now, and `children` say why. `typed`: what is typed stays on the phone until
  * it has arrived. */
 export function SellerForm({ t, onSubmit, children, label, done, reset = false, button = BUTTON, closed = false, typed }: {
-  t: T;
+  t: FrameWords;
   onSubmit: (form: FormData) => Promise<Result>;
   children: ReactNode;
   label: string;

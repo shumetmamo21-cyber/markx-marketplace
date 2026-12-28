@@ -49,6 +49,10 @@ const shot = async (page, name, lang) => {
     await page.screenshot({ path: `${shots}/ethiopia-${name}-${device}-${lang}.png`, fullPage: true });
   }
 };
+/** The same page in Amharic, where the way itself is walked in English: only for the pictures. */
+const alsoAmharic = async (work) => {
+  if (shots) await work(WORDS.am);
+};
 const at = (page, lang, path) => page.goto(`${BASE}/${lang}${path}`, { waitUntil: 'networkidle' });
 const inBoth = async (page, path, name, says, before = null) => {
   for (const lang of LANGS) {
@@ -102,6 +106,12 @@ try {
     await main(page).locator('li button').first().waitFor();
   });
   // A town that is not on the list.
+  await alsoAmharic(async (t) => {
+    await at(visitor, 'am', '/deliver-to?next=/am/search');
+    await visitor.getByLabel(t.town.field).fill('መልካ ማሳያ');
+    await button(main(visitor), t.town.notThere).tap();
+    await shot(visitor, 'not-on-the-list', 'am');
+  });
   await at(visitor, 'en', '/deliver-to?next=/en/search');
   await visitor.getByLabel(en.town.field).fill(TOWN);
   await main(visitor).getByText(en.town.none).waitFor();
@@ -122,6 +132,14 @@ try {
   await choosePlace(main(owner), 'Bahir Dar');
   await accessible(owner, 'the application, with a town (en)');
   await shot(owner, 'application', 'en');
+  // The phone keeps what was typed, also in the other language.
+  await alsoAmharic(async () => {
+    await at(owner, 'am', '/seller');
+    await main(owner).locator('[data-place-chosen]').waitFor();
+    await shot(owner, 'application', 'am');
+    await at(owner, 'en', '/seller');
+    await main(owner).locator('[data-place-chosen]').waitFor();
+  });
   await button(main(owner), s.applySend).tap();
   await owner.waitForURL(/\/en\/seller\/[0-9a-f-]{36}$/);
   const id = new URL(owner.url()).pathname.split('/').at(-1);
@@ -221,6 +239,16 @@ try {
   expect(await main(buyer).locator('input[name=payment][value=cash]').count() === 0, 'cash is offered for what a bus brings');
   await accessible(buyer, 'the checkout, for goods that come by bus (en)');
   await shot(buyer, 'checkout', 'en');
+  await alsoAmharic(async (t) => {
+    await at(buyer, 'am', '/checkout');
+    await main(buyer).getByText(t.checkout.transportPay).first().waitFor();
+    await shot(buyer, 'checkout', 'am');
+    await buyer.locator('[data-so-far]').getByRole('button', { name: t.checkout.review }).tap();
+    await main(buyer).locator('section[aria-labelledby=step4]').waitFor();
+    await shot(buyer, 'review', 'am');
+    await at(buyer, 'en', '/checkout');
+    await main(buyer).getByText(c.transportPay).first().waitFor();
+  });
   await buyer.locator('[data-so-far]').getByRole('button', { name: 'Review' }).tap();
   const review = main(buyer).locator('section[aria-labelledby=step4]');
   await review.waitFor();
@@ -302,6 +330,15 @@ try {
   await at(buyer, 'en', '/p/tecno-spark-20');
   await main(buyer).getByText('does not deliver to Mekelle').first().waitFor();
   await shot(buyer, 'not-sent-there', 'en');
+  await alsoAmharic(async () => {
+    await at(buyer, 'am', '/p/tecno-spark-20');
+    await shot(buyer, 'not-sent-there', 'am');
+  });
+  await inBoth(buyer, '/account?show=addresses', 'addresses', (t) => [t.checkout.phone2, t.checkout.phone2Hint], async (page, t) => {
+    // The form comes when it is opened.
+    await main(page).locator('summary').filter({ hasText: t.account.addressAdd }).tap();
+    await main(page).locator('input[name=phone2]').waitFor();
+  });
   await inBoth(buyer, '', 'home', (t, lang) => [`${t.town.deliverTo} ${lang === 'am' ? 'መቀሌ' : 'Mekelle'}`]);
   const { offers } = await done(caller(visitor)('GET', '/api/v1/catalog/products/tecno-spark-20/offers?zone=bole'), 'the offers in Addis Ababa');
   const brought = offers.find((one) => one.delivery_method === 'seller_rider');

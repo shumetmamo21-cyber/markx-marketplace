@@ -336,7 +336,7 @@ let browser;
   await reinstateForm.getByRole('button', { name: 'Reinstate' }).click();
   await standing.locator('form', { has: staff.getByRole('button', { name: 'Suspend' }) }).waitFor();
   const backTo2 = standing.locator('form', { has: staff.getByRole('button', { name: 'Set the level' }) });
-  await backTo2.getByLabel('Level 2: documents checked and shop visited').check();
+  await backTo2.getByLabel('Level 2: documents checked and shop seen').check();
   await backTo2.getByLabel('Written reason (both sides see the outcome)').fill('Demo: back to level 2');
   await backTo2.getByRole('button', { name: 'Set the level' }).click();
   await standing.getByText('Verification level 2').waitFor();

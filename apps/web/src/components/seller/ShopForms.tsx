@@ -8,12 +8,12 @@ import type { components } from "@/lib/api/schema";
 import type { Locale, Messages } from "@/lib/i18n";
 import type { MyPlace } from "@/lib/my-place";
 import { rulesChanged } from "@/lib/rules-changed";
+import type { ApplicationWords, LegalWords } from "@/lib/shop-form-words";
 import { APPLICATION_FIELDS, LEGAL_FIELDS } from "@/lib/typed-kept";
 import { AREA, BUTTON_QUIET, FIELD, LINK } from "@/lib/ui";
-import type { FinderWords } from "@/lib/place-words";
 
 import { PlaceField } from "../PlaceField";
-import { Field, optional, SellerForm, type T, text } from "./SellerForm";
+import { Field, optional, SellerForm, text } from "./SellerForm";
 import { useTypedWithTown } from "./useTyped";
 
 // The two forms that ask in which town a shop stands (D-180), in a file of their own: only their
@@ -25,7 +25,7 @@ type Schemas = components["schemas"];
 
 /** `rules`: the terms for shops that hold today (D-153), read and accepted here; none until
  * the founder has published them. */
-export function ApplicationForm({ lang, who, individualEnabled, t, kinds, rules }: { lang: Locale; /** The account, whose words the phone keeps. */ who: string; individualEnabled: boolean; t: T & { town: FinderWords }; kinds: Messages["labels"]["sellerKind"]; rules: { version: number; read: string; accept: string } | null }) {
+export function ApplicationForm({ lang, who, individualEnabled, t, kinds, rules }: { lang: Locale; /** The account, whose words the phone keeps. */ who: string; individualEnabled: boolean; t: ApplicationWords; kinds: Messages["labels"]["sellerKind"]; rules: { version: number; read: string; accept: string } | null }) {
   const router = useRouter();
   const s = t.seller;
   const { typed, town, setTown, field } = useTypedWithTown(`new:${who}`, APPLICATION_FIELDS, null);
@@ -92,7 +92,7 @@ export function ApplicationForm({ lang, who, individualEnabled, t, kinds, rules 
 
 // -- the legal details ----------------------------------------------------------------
 
-export function LegalForm({ lang, sellerId, legal, t }: { lang: Locale; sellerId: string; legal: Schemas["LegalOut"]; t: T & { town: FinderWords } }) {
+export function LegalForm({ lang, sellerId, legal, t }: { lang: Locale; sellerId: string; legal: Schemas["LegalOut"]; t: LegalWords }) {
   const s = t.seller;
   const stands: MyPlace = { zone: legal.town.town_code, area: legal.town.town_code, en: legal.town.town_name_en, am: legal.town.town_name_am, ...(legal.place_name ? { typed: true } : {}) };
   const { typed, town, setTown, field } = useTypedWithTown(`${sellerId}:legal`, LEGAL_FIELDS, stands);
@@ -133,7 +133,7 @@ export function LegalForm({ lang, sellerId, legal, t }: { lang: Locale; sellerId
 }
 
 /** The shop's pin: typed, or taken from the phone while standing in the shop. */
-function LocationFields({ latitude, longitude, t }: { latitude: number | null; longitude: number | null; t: T }) {
+function LocationFields({ latitude, longitude, t }: { latitude: number | null; longitude: number | null; t: LegalWords }) {
   const s = t.seller;
   const [lat, setLat] = useState(latitude === null ? "" : String(latitude));
   const [lon, setLon] = useState(longitude === null ? "" : String(longitude));

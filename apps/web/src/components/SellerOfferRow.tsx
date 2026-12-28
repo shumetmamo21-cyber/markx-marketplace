@@ -7,9 +7,9 @@ import { browserApi, errorCode } from "@/lib/api/browser";
 import type { components } from "@/lib/api/schema";
 import { goesOf } from "@/lib/goes";
 import { apiErrorText, fill, type Locale, type Messages } from "@/lib/i18n";
+import type { OfferRowWords } from "@/lib/offer-words";
 import { BUTTON, BUTTON_QUIET, CARD } from "@/lib/ui";
 import { langOf } from "@/lib/words-lang";
-import type { GoesWords } from "@/lib/place-words";
 
 import { PageLink } from "./PageLink";
 import { OfferDelivery } from "./seller/OfferDelivery";
@@ -32,7 +32,7 @@ export function SellerOfferRow({ lang, sellerId, offer, said, hidden, price, t, 
   said: components["schemas"]["ShopDeliveryOut"] | undefined;
   hidden: string | null;
   price: string;
-  t: Pick<Messages, "seller" | "condition" | "apiErrors" | "digital"> & { sending: GoesWords };
+  t: OfferRowWords;
   confirmedText: string;
   photosHref: string;
 }) {
