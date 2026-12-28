@@ -17006,7 +17006,7 @@ the money that went back. Nothing was wrong with money, stock, sign-in or privac
 4. **The notice that the place where buyers pay was changed** spoke of digital items only.
 
 5. **"Your order was delivered" was said while half of it was still on a bus.** An order from two shops has two parts, and since D-180 they can be days apart. Every
-   message to the buyer about one of the parts names its shop now and says that the rest comes from others: in Telegram, by email, on the page, and to a guest who
+   message to the buyer about one of the parts names its shop now and says that the order has parts from other shops too: in Telegram, by email, on the page, and to a guest who
    keeps the order. The name is read when the message is sent and is never in an SMS (`orders/whose_part.py`). This one was found when two of the ways were walked
    once more to their last step; it has a branch of its own, `claude/wizardly-pascal-gy4fy7-two-shops`.
 

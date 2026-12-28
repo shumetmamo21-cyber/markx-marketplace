@@ -24,7 +24,7 @@ from tests.factories import add_to_cart, checkout
 from tests.standins.smtp import SmtpStandIn
 
 PHONE, MAIL = "0911555090", "buyer@example.com"
-ALPHA = "This is about what comes from Alpha. Other shops bring the rest of this order."
+ALPHA = "This is about the part of Alpha. This order has parts from other shops too."
 
 
 @pytest.fixture
@@ -66,7 +66,7 @@ def test_telegram_and_the_page_name_the_shop_of_the_part(bazaar: Bazaar, db: DbS
     assert said["params"][texts.PART_PARAM] == "Alpha"
     words = texts.render_telegram(said["template"], said["params"], "en")
     assert words.endswith("\n" + ALPHA)
-    assert "ከAlpha" in texts.render_telegram(said["template"], said["params"], "am")
+    assert "ስለ Alpha ክፍል" in texts.render_telegram(said["template"], said["params"], "am")
     assert _on_the_page(buyer, "order.seller_confirmed")[texts.PART_PARAM] == "Alpha"
     # What is said of the whole order, and what a shop reads, names nobody.
     assert texts.PART_PARAM not in _on_the_page(buyer, "order.placed")

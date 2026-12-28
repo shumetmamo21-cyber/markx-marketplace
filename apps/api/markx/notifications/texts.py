@@ -779,8 +779,8 @@ MAX_SHOP_TEXT = 200
 # read when the message is sent (`orders/whose_part.py`) and never in an SMS.
 PART_PARAM = "part_of_shop"
 PART_LINE: dict[str, str] = {
-    "en": "This is about what comes from {shop}. Other shops bring the rest of this order.",
-    "am": "ይህ ከ{shop} ስለሚመጣው ዕቃ ነው። የዚህ ትዕዛዝ ቀሪ ዕቃ ከሌሎች ሱቆች ይመጣል።",
+    "en": "This is about the part of {shop}. This order has parts from other shops too.",
+    "am": "ይህ ስለ {shop} ክፍል ነው። በዚህ ትዕዛዝ ውስጥ የሌሎች ሱቆች ክፍሎችም አሉ።",
 }
 
 # D-115 (the founder's request of 3 December 2026, part 3): a released

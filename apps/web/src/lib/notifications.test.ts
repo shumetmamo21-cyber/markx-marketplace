@@ -36,9 +36,9 @@ const TEMPLATES = [
 describe("notifications", () => {
   it("name the shop whose part it is, in an order from several (D-181)", () => {
     const said = (params: object, lang: "en" | "am" = "en") => describeNotification((lang === "en" ? en : am) as unknown as Parameters<typeof describeNotification>[0], lang, { template: "order.delivered", params: { order_code: "MX-7K3F9Q", order_id: "o1", ...params } }).text;
-    expect(said({ part_of_shop: "Alpha" })).toBe(`${said({})} This is about what comes from Alpha. Other shops bring the rest of this order.`);
-    expect(said({ part_of_shop: "Alpha" }, "am")).toContain("ከAlpha");
-    expect(said({})).not.toContain("Other shops");
+    expect(said({ part_of_shop: "Alpha" })).toBe(`${said({})} This is about the part of Alpha. This order has parts from other shops too.`);
+    expect(said({ part_of_shop: "Alpha" }, "am")).toContain("ስለ Alpha ክፍል");
+    expect(said({})).not.toContain("other shops");
   });
 
   it("say on which day goods from another town should arrive (D-180)", () => {
