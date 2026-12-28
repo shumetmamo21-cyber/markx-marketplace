@@ -66,8 +66,8 @@ _NEWS: dict[str, dict[str, str]] = {
         "am": "ሱቅ የጎደለውን አሟልቶ ተመልሷል፦ {name}",
     },
     "problem_reported": {
-        "en": "A problem was reported with order {code}",
-        "am": "በትዕዛዝ {code} ላይ ችግር ሪፖርት ተደርጓል",
+        "en": "A problem with order {code} needs a decision",
+        "am": "የትዕዛዝ {code} ችግር ውሳኔ ይፈልጋል",
     },
     "digital_help": {
         "en": "The buyer of a digital product asks MarkX for help: order {code}",

@@ -36,7 +36,7 @@ from markx.delivery.models import (
 from markx.delivery.selectors import active_rates_for_zone
 from markx.images import gate_photos
 from markx.images.selectors import first_thumbnails
-from markx.orders import digital, notice, paying, received, service, talk
+from markx.orders import digital, notice, paying, received, service, settling, talk
 from markx.orders.models import (
     Cart,
     DigitalPayment,
@@ -54,7 +54,14 @@ from markx.payments.fees import seller_order_fee
 from markx.payments.models import CommissionRule, FeeCharge, PaymentIntent
 from markx.sellers import buyer_payments, opening
 from markx.sellers.models import Seller, Store
-from markx.trust.models import CaseStatus, DisputeCase, DisputeMessage
+from markx.trust.models import (
+    CaseStage,
+    CaseStatus,
+    DisputeCase,
+    DisputeItem,
+    DisputeMessage,
+    Way,
+)
 
 # As on the product page: in stock or not, never a competitor-readable count.
 PUBLIC_STOCK_CAP = 5
@@ -333,16 +340,21 @@ def _fee_status(seller_order: SellerOrder, reversed_fee: bool, sold_after_all: b
     return "estimate"
 
 
-def _problems(db: Session, seller_order_ids: list[uuid.UUID]) -> dict[uuid.UUID, dict[str, Any]]:
+def _problems(
+    db: Session, seller_order_ids: list[uuid.UUID], *, for_shop: bool = False
+) -> dict[uuid.UUID, dict[str, Any]]:
     """The problem reported on each seller order, if any, with what each side
-    wrote (D.17). Authors by role, never by person."""
+    wrote (D.17) and how they settle it (D-176). Authors by role, never by person. `for_shop`: with
+    what only its own page needs."""
     by_order: dict[uuid.UUID, dict[str, Any]] = {}
     if not seller_order_ids:
         return by_order
     by_case: dict[uuid.UUID, dict[str, Any]] = {}
-    for case in db.scalars(
-        select(DisputeCase).where(DisputeCase.seller_order_id.in_(seller_order_ids))
-    ):
+    for case, total in db.execute(
+        select(DisputeCase, SellerOrder.total_santim)
+        .join(SellerOrder, SellerOrder.id == DisputeCase.seller_order_id)
+        .where(DisputeCase.seller_order_id.in_(seller_order_ids))
+    ).all():
         out = {
             "problem_type": case.problem_type,
             "description": case.description,
@@ -353,9 +365,43 @@ def _problems(db: Session, seller_order_ids: list[uuid.UUID]) -> dict[uuid.UUID,
             "decision_reason": case.decision_reason,
             "resolved_at": case.resolved_at,
             "messages": [],
+            "stage": case.stage,
+            "wish": case.wish,
+            "goods": [],
+            "answer_due_at": case.answer_due_at,
+            "offer": {
+                "number": case.offer_number,
+                "way": case.way,
+                "amount_santim": total if case.way == Way.ALL_BACK else case.amount_santim,
+                "goods_back": case.goods_back,
+                "reason": case.way_reason,
+                "offered_at": case.offered_at,
+            }
+            if case.way is not None
+            else None,
+            "settled_by": case.settled_by,
+            "settled_at": case.settled_at,
+            "do_by": case.do_by,
+            "said_done_at": case.said_done_at,
+            "done_by": case.done_by,
+            "staff_why": case.staff_why,
         }
+        if for_shop:
+            open_to_it = case.stage in (CaseStage.SHOP, CaseStage.BUYER)
+            out["piece_left"] = settling.another_piece_is_there(db, case) if open_to_it else None
+            out["goods_to_look_at"] = (
+                case.stage == CaseStage.DONE and case.goods_back and case.goods_good_at is None
+            )
         by_order[case.seller_order_id] = by_case[case.id] = out
     if by_case:
+        for one in db.scalars(
+            select(DisputeItem)
+            .where(DisputeItem.case_id.in_(list(by_case)))
+            .order_by(DisputeItem.order_item_id)
+        ):
+            by_case[one.case_id]["goods"].append(
+                {"order_item_id": one.order_item_id, "quantity": one.quantity}
+            )
         for message in db.scalars(
             select(DisputeMessage)
             .where(DisputeMessage.case_id.in_(list(by_case)))
@@ -560,6 +606,7 @@ def _buyer_order_out(
                 "problem_window_ends_at": seller_order.problem_window_ends_at,
                 "paid_method": seller_order.paid_method,
                 "paid_at": seller_order.paid_at,
+                "given_back_santim": seller_order.given_back_santim,
                 # Not once a payment is recorded: staff settle that (D-086).
                 "can_cancel": seller_order.status in _BUYER_MAY_CANCEL
                 and seller_order.paid_at is None,
@@ -784,6 +831,7 @@ def _seller_order_out(
         "problem_window_ends_at": seller_order.problem_window_ends_at,
         "paid_method": seller_order.paid_method,
         "paid_at": seller_order.paid_at,
+        "given_back_santim": seller_order.given_back_santim,
         "handover_attempts_left": MAX_HANDOVER_ATTEMPTS - shipment.handover_attempts,
         # The buyer's gate photo, only while this shop delivers it to the door
         # (C-08; D-107); the link comes from `.../orders/{id}/gate-photo`.
@@ -867,7 +915,7 @@ def seller_orders(
     shipments, intents = _shipments(db, ids), _intents(db, ids)
     tracking = _tracking(db, shipments)
     _name_the_riders(db, events, shipments)
-    problems = _problems(db, ids)
+    problems = _problems(db, ids, for_shop=True)
     reversed_fees = _reversed_fees(db, ids)
     free_now = founding.free_rule_at(db, seller_id, datetime.now(UTC))
     free_sales = _free_sales(db, ids)
@@ -913,7 +961,7 @@ def seller_order(
         order, found, items.get(found.id, []), events.get(found.id, []),
         shipments[found.id], _tracking(db, shipments).get(shipments[found.id].id, []),
         _intents(db, ids)[found.id], language, may_see_contact=may_see_contact,
-        problem=_problems(db, ids).get(found.id), thumbs=_thumbs(db, items),
+        problem=_problems(db, ids, for_shop=True).get(found.id), thumbs=_thumbs(db, items),
         reversed_fee=found.id in _reversed_fees(db, ids),
         free_now=founding.free_rule_at(db, seller_id, datetime.now(UTC)),
         free_sale_until=_free_sales(db, ids).get(found.id),
@@ -1050,9 +1098,10 @@ def tracking_view(db: Session, order: Order, language: str) -> dict[str, Any]:
     words of the buyer and the shop to each other, and the link may be with
     anybody. The status says what happened.
 
-    One action, on a guest's order only: cancelling a shop's part before the
-    shop answers (F-28, D-109; `service.cancel_by_guest` checks again). A
-    signed-in buyer's link still offers none."""
+    Two actions, on a guest's order only: cancelling a shop's part before the
+    shop answers (F-28, D-109; `service.cancel_by_guest` checks again), and
+    reporting a problem and settling it (D-176). A signed-in buyer's link
+    still offers none."""
     out = _buyer_order_out(db, order, language)
     guest = order.buyer_user_id is None
     out["tracking_path"] = None
@@ -1077,9 +1126,11 @@ def tracking_view(db: Session, order: Order, language: str) -> dict[str, Any]:
             and seller_order["paid_at"] is None
         )
         seller_order["can_confirm_received"] = False
-        seller_order["can_report_problem"] = False
-        # What the buyer wrote about a problem is for the signed-in page.
-        seller_order["problem"] = None
+        if not guest:
+            # A problem, and what was written about it, is for the signed-in page. A guest has none
+            # but this one (D-176).
+            seller_order["can_report_problem"] = False
+            seller_order["problem"] = None
     return out
 
 
@@ -1093,8 +1144,11 @@ def staff_order_by_id(db: Session, order_id: uuid.UUID, language: str) -> dict[s
     return _staff_order_out(db, db.get(Order, order_id), language)
 
 
-def staff_open_problems(db: Session, *, limit: int) -> list[dict[str, Any]]:
-    """The cases waiting for a decision, the most urgent first (AD-09). With
+def staff_open_problems(
+    db: Session, *, limit: int, between_them: bool = False
+) -> list[dict[str, Any]]:
+    """The cases waiting for a decision, the most urgent first (AD-09); or, `between_them`, those
+    that shop and buyer are settling, of which staff have to do nothing (D-176). With
     them, the digital parts whose buyer paid and does not get the item (D-132):
     those wait for the shop, and staff follow them up."""
     rows = db.execute(
@@ -1102,7 +1156,10 @@ def staff_open_problems(db: Session, *, limit: int) -> list[dict[str, Any]]:
         .join(SellerOrder, SellerOrder.id == DisputeCase.seller_order_id)
         .join(Order, Order.id == SellerOrder.order_id)
         .join(Store, Store.seller_id == SellerOrder.seller_id)
-        .where(DisputeCase.status != CaseStatus.RESOLVED)
+        .where(
+            DisputeCase.status != CaseStatus.RESOLVED,
+            (DisputeCase.stage == CaseStage.STAFF) != between_them,
+        )
         .order_by(DisputeCase.decision_due_at, DisputeCase.id)
         .limit(limit)
     ).all()
@@ -1115,9 +1172,13 @@ def staff_open_problems(db: Session, *, limit: int) -> list[dict[str, Any]]:
             "status": case.status,
             "opened_at": case.created_at,
             "decision_due_at": case.decision_due_at,
+            "stage": case.stage,
+            "staff_why": case.staff_why,
         }
         for case, seller_order, order, store in rows
     ]
+    if between_them:
+        return found
     decide = timedelta(hours=settings_store.get_int(db, "orders.problem_decision_hours"))
     unreleased = db.execute(
         select(

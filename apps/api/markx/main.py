@@ -43,6 +43,8 @@ from markx.offers.router import router as offers_router
 from markx.ops.health import readiness
 from markx.ops.router import admin_router as ops_admin_router
 from markx.ops.router import public_router as ops_public_router
+from markx.orders.problem_router import router as problem_router
+from markx.orders.problem_router import seller_router as problem_seller_router
 from markx.orders.router import admin_router as orders_admin_router
 from markx.orders.router import router as orders_router
 from markx.orders.router import seller_router as orders_seller_router
@@ -153,6 +155,8 @@ def create_app() -> FastAPI:
     api.include_router(offers_router)
     api.include_router(offers_admin_router)
     api.include_router(orders_router)
+    api.include_router(problem_router)
+    api.include_router(problem_seller_router)
     api.include_router(orders_seller_router)
     api.include_router(orders_admin_router)
     api.include_router(rider_router)

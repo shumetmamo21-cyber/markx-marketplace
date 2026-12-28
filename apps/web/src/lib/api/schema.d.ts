@@ -4268,10 +4268,50 @@ export interface paths {
         put?: never;
         /**
          * Report A Problem
-         * @description "Report a problem" inside the problem window (C-16). The part then
-         *     waits for MarkX staff instead of completing by itself.
+         * @description "Report a problem" inside the problem window (C-16). The shop answers it, and the part
+         *     completes by no clock until it has ended (D-176).
          */
         post: operations["report_a_problem_api_v1_me_orders__order_id__seller_orders__seller_order_id__problem_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/orders/{order_id}/seller-orders/{seller_order_id}/problem/answer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Answer The Shops Offer
+         * @description Yes: shop and buyer have agreed. No: MarkX's staff decide.
+         */
+        post: operations["answer_the_shops_offer_api_v1_me_orders__order_id__seller_orders__seller_order_id__problem_answer_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/orders/{order_id}/seller-orders/{seller_order_id}/problem/done": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Say Whether It Is There
+         * @description Whether the money, or the other piece, is there: a yes ends the problem.
+         */
+        post: operations["say_whether_it_is_there_api_v1_me_orders__order_id__seller_orders__seller_order_id__problem_done_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -6171,6 +6211,67 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/seller/{seller_id}/orders/{seller_order_id}/problem/answer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Shop Answers A Problem
+         * @description Another piece, a part of the money, all of it, or "I do not agree". It can be changed until the
+         *     buyer has answered.
+         */
+        post: operations["shop_answers_a_problem_api_v1_seller__seller_id__orders__seller_order_id__problem_answer_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/seller/{seller_id}/orders/{seller_order_id}/problem/done": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Shop Says It Is Done
+         * @description "I have paid it back", or "the other piece is there": the buyer is asked.
+         */
+        post: operations["shop_says_it_is_done_api_v1_seller__seller_id__orders__seller_order_id__problem_done_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/seller/{seller_id}/orders/{seller_order_id}/problem/goods-good": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Goods That Came Back Are Good
+         * @description The shop has looked at the goods that came back: those that are good are on sale again.
+         */
+        post: operations["goods_that_came_back_are_good_api_v1_seller__seller_id__orders__seller_order_id__problem_goods_good_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/seller/{seller_id}/orders/{seller_order_id}/problem/photos": {
         parameters: {
             query?: never;
@@ -6782,6 +6883,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/track/{order_id}/problem-photos/{photo_id}/content": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Guest Problem Photo */
+        get: operations["read_guest_problem_photo_api_v1_track__order_id__problem_photos__photo_id__content_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/track/{order_id}/seller-orders/{seller_order_id}/cancel": {
         parameters: {
             query?: never;
@@ -6818,6 +6936,101 @@ export interface paths {
          * @description A guest answers MarkX staff on the order's own link (D-134).
          */
         post: operations["guest_answers_staff_api_v1_track__order_id__seller_orders__seller_order_id__conversation_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/track/{order_id}/seller-orders/{seller_order_id}/problem": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Guest Reports A Problem
+         * @description "Report a problem" on a guest's order, in the same time and words as with an account.
+         */
+        post: operations["guest_reports_a_problem_api_v1_track__order_id__seller_orders__seller_order_id__problem_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/track/{order_id}/seller-orders/{seller_order_id}/problem/answer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Guest Answers The Shops Offer */
+        post: operations["guest_answers_the_shops_offer_api_v1_track__order_id__seller_orders__seller_order_id__problem_answer_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/track/{order_id}/seller-orders/{seller_order_id}/problem/done": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Guest Says Whether It Is There */
+        post: operations["guest_says_whether_it_is_there_api_v1_track__order_id__seller_orders__seller_order_id__problem_done_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/track/{order_id}/seller-orders/{seller_order_id}/problem/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Guest Adds To A Problem */
+        post: operations["guest_adds_to_a_problem_api_v1_track__order_id__seller_orders__seller_order_id__problem_messages_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/track/{order_id}/seller-orders/{seller_order_id}/problem/photos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Guest Problem Photos
+         * @description The photos of a problem on a guest's order, by the order's own link (D-176).
+         */
+        get: operations["guest_problem_photos_api_v1_track__order_id__seller_orders__seller_order_id__problem_photos_get"];
+        put?: never;
+        /**
+         * Add Guest Problem Photo
+         * @description A guest's photo of what is wrong, as with an account (D-176).
+         */
+        post: operations["add_guest_problem_photo_api_v1_track__order_id__seller_orders__seller_order_id__problem_photos_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -7867,6 +8080,13 @@ export interface components {
             /** Position */
             position?: number | null;
         };
+        /** Body_add_guest_problem_photo_api_v1_track__order_id__seller_orders__seller_order_id__problem_photos_post */
+        Body_add_guest_problem_photo_api_v1_track__order_id__seller_orders__seller_order_id__problem_photos_post: {
+            /** File */
+            file: string;
+            /** Idempotency Key */
+            idempotency_key?: string | null;
+        };
         /** Body_add_listing_photo_api_v1_seller__seller_id__listings__product_id__photos_post */
         Body_add_listing_photo_api_v1_seller__seller_id__listings__product_id__photos_post: {
             /** File */
@@ -8085,6 +8305,11 @@ export interface components {
             digital_payment?: components["schemas"]["DigitalPaymentOut"] | null;
             /** Events */
             events: components["schemas"]["StatusEventOut"][];
+            /**
+             * Given Back Santim
+             * @default 0
+             */
+            given_back_santim: number;
             /** Handover Code */
             handover_code: string | null;
             /**
@@ -9323,6 +9548,14 @@ export interface components {
             of: number;
         };
         /**
+         * GoodsGoodIn
+         * @description Which of the goods that came back are good to sell again (D-176).
+         */
+        GoodsGoodIn: {
+            /** Order Item Ids */
+            order_item_ids: string[];
+        };
+        /**
          * GuestCheckoutIn
          * @description There is no price, and no way to pay in advance, in this request: a
          *     guest pays at the door only (C-07).
@@ -9569,8 +9802,23 @@ export interface components {
              */
             price_warning_days: number[];
             /**
+             * Problem Answer Hours
+             * @description Hours in which the shop answers a problem.
+             */
+            problem_answer_hours: number;
+            /**
+             * Problem Do Days
+             * @description Days in which the shop does what was agreed.
+             */
+            problem_do_days: number;
+            /**
+             * Problem Silent Days
+             * @description Days after which a buyer who says nothing agrees that it is there.
+             */
+            problem_silent_days: number;
+            /**
              * Problem Window Hours
-             * @description Hours after receiving an order in which a signed-in buyer may report a problem from the order page (setting `orders.problem_window_hours`).
+             * @description Hours after receiving an order in which its buyer may report a problem from the order page (setting `orders.problem_window_hours`).
              */
             problem_window_hours: number;
             /** Question Asker Days */
@@ -10542,6 +10790,10 @@ export interface components {
              * Format: uuid
              */
             seller_order_id: string;
+            /** Staff Why */
+            staff_why?: string | null;
+            /** Stage */
+            stage?: string | null;
             /** Status */
             status: string;
             /** Store Slug */
@@ -10960,6 +11212,11 @@ export interface components {
             prices_to_confirm: number;
             /** Problems Reported */
             problems_reported: number;
+            /**
+             * Problems Settled
+             * @description Problems that shop and buyer settled without MarkX's staff (D-176).
+             */
+            problems_settled: number;
             /** Rating Average */
             rating_average: number | null;
             /** Rating Count */
@@ -11116,15 +11373,64 @@ export interface components {
             /** Price Santim */
             price_santim: number;
         };
+        /**
+         * ProblemAnswerIn
+         * @description The buyer's yes or no to what the shop offers (D-176).
+         */
+        ProblemAnswerIn: {
+            /**
+             * Offer Number
+             * @description The offer that was read.
+             */
+            offer_number: number;
+            /** Words */
+            words?: string | null;
+            /** Yes */
+            yes: boolean;
+        };
+        /**
+         * ProblemDoneIn
+         * @description Whether the money, or the other piece, is there (D-176).
+         */
+        ProblemDoneIn: {
+            /** Yes */
+            yes: boolean;
+        };
+        /**
+         * ProblemGoodsOut
+         * @description A line of the order that is wrong (D-176).
+         */
+        ProblemGoodsOut: {
+            /**
+             * Order Item Id
+             * Format: uuid
+             */
+            order_item_id: string;
+            /** Quantity */
+            quantity: number;
+        };
         /** ProblemIn */
         ProblemIn: {
             /** Description */
             description: string;
             /**
+             * Goods
+             * @description Which goods are wrong: how many of each `order_item_id`. Left out: all of them.
+             */
+            goods?: {
+                [key: string]: number;
+            } | null;
+            /**
              * Problem Type
              * @enum {string}
              */
-            problem_type: "not_received" | "wrong_item" | "not_as_described" | "damaged" | "suspected_fake" | "other";
+            problem_type: "not_received" | "wrong_item" | "not_as_described" | "damaged" | "suspected_fake" | "other" | "does_not_fit" | "file_does_not_open" | "key_does_not_work";
+            /**
+             * Wish
+             * @default unknown
+             * @enum {string}
+             */
+            wish: "another_piece" | "part_back" | "all_back" | "unknown";
         };
         /** ProblemMessageIn */
         ProblemMessageIn: {
@@ -11146,10 +11452,37 @@ export interface components {
             created_at: string;
         };
         /**
+         * ProblemOfferOut
+         * @description What the shop answered, or what staff decided: how the problem ends (D-176).
+         */
+        ProblemOfferOut: {
+            /** Amount Santim */
+            amount_santim: number | null;
+            /** Goods Back */
+            goods_back: boolean;
+            /**
+             * Number
+             * @description A yes or no is to the offer with this number.
+             */
+            number: number;
+            /** Offered At */
+            offered_at: string | null;
+            /** Reason */
+            reason: string | null;
+            /**
+             * Way
+             * @enum {string}
+             */
+            way: "another_piece" | "part_back" | "all_back" | "none";
+        };
+        /**
          * ProblemOut
-         * @description A problem the buyer reported on a delivered part (D.17).
+         * @description A problem the buyer reported on a delivered part (D.17), and how shop and buyer settle it, or
+         *     staff decide (D-176).
          */
         ProblemOut: {
+            /** Answer Due At */
+            answer_due_at: string | null;
             /** Decision */
             decision: string | null;
             /**
@@ -11161,19 +11494,52 @@ export interface components {
             decision_reason: string | null;
             /** Description */
             description: string;
+            /** Do By */
+            do_by: string | null;
+            /** Done By */
+            done_by: ("buyer" | "time" | "staff") | null;
+            /** Goods */
+            goods: components["schemas"]["ProblemGoodsOut"][];
+            /**
+             * Goods To Look At
+             * @default false
+             */
+            goods_to_look_at: boolean;
             /** Messages */
             messages: components["schemas"]["ProblemMessageOut"][];
+            offer: components["schemas"]["ProblemOfferOut"] | null;
             /**
              * Opened At
              * Format: date-time
              */
             opened_at: string;
+            /** Piece Left */
+            piece_left?: boolean | null;
             /** Problem Type */
             problem_type: string;
             /** Resolved At */
             resolved_at: string | null;
+            /** Said Done At */
+            said_done_at: string | null;
+            /** Settled At */
+            settled_at: string | null;
+            /** Settled By */
+            settled_by: ("both" | "staff") | null;
+            /** Staff Why */
+            staff_why: ("kind" | "no_answer" | "disagrees" | "buyer_no" | "buyer_silent" | "not_done" | "buyer_says_not") | null;
+            /**
+             * Stage
+             * @description Who has to act: the shop answers; the buyer says yes or no; the shop does what was agreed; the buyer says whether it is there; MarkX's staff; nobody any more.
+             * @enum {string}
+             */
+            stage: "shop" | "buyer" | "doing" | "check" | "staff" | "done";
             /** Status */
             status: string;
+            /**
+             * Wish
+             * @enum {string}
+             */
+            wish: "another_piece" | "part_back" | "all_back" | "unknown";
         };
         /**
          * ProblemPhotoOut
@@ -12191,15 +12557,26 @@ export interface components {
         /** ResolveProblemIn */
         ResolveProblemIn: {
             /**
+             * Amount Santim
+             * @description With `part_back`.
+             */
+            amount_santim?: number | null;
+            /**
              * Decision
              * @enum {string}
              */
-            decision: "no_action" | "seller_refunded";
+            decision: "no_action" | "seller_refunded" | "part_back" | "another_piece";
             /**
              * Goods Returned
              * @default false
              */
             goods_returned: boolean;
+            /**
+             * Happened
+             * @description It has happened, and the order ends. Otherwise the shop does it now, and the buyer says whether it is there (D-176).
+             * @default true
+             */
+            happened: boolean;
             /** Reason */
             reason: string;
         };
@@ -13098,6 +13475,11 @@ export interface components {
              * @enum {string}
              */
             fee_status: "estimate" | "charged" | "reversed" | "none";
+            /**
+             * Given Back Santim
+             * @default 0
+             */
+            given_back_santim: number;
             /** Handover Attempts Left */
             handover_attempts_left: number;
             /**
@@ -13273,6 +13655,33 @@ export interface components {
             /** Status */
             status: string;
         };
+        /**
+         * ShopAnswerIn
+         * @description How the shop would end a problem (D-176).
+         */
+        ShopAnswerIn: {
+            /**
+             * Amount Santim
+             * @description With `part_back`.
+             */
+            amount_santim?: number | null;
+            /**
+             * Goods Back
+             * @description With `all_back`: the goods come back.
+             * @default false
+             */
+            goods_back: boolean;
+            /**
+             * Reason
+             * @description The buyer reads it. With `none` it is needed.
+             */
+            reason?: string | null;
+            /**
+             * Way
+             * @enum {string}
+             */
+            way: "another_piece" | "part_back" | "all_back" | "none";
+        };
         /** ShopBillsOut */
         ShopBillsOut: {
             /** Bills */
@@ -13287,6 +13696,19 @@ export interface components {
             pause_after_days: number;
             /** Payment Details */
             payment_details: string | null;
+        };
+        /**
+         * ShopDoneIn
+         * @description "I have paid it back", or "the other piece is there" (D-176).
+         */
+        ShopDoneIn: {
+            /**
+             * Digital Keys
+             * @description The new key of each line that had one.
+             */
+            digital_keys?: {
+                [key: string]: string;
+            };
         };
         /** ShopHoursIn */
         ShopHoursIn: {
@@ -17128,6 +17550,8 @@ export interface operations {
         parameters: {
             query?: {
                 limit?: number;
+                /** @description Those that shop and buyer are settling (D-176). */
+                between_them?: boolean;
             };
             header?: never;
             path?: never;
@@ -22168,6 +22592,82 @@ export interface operations {
             };
         };
     };
+    answer_the_shops_offer_api_v1_me_orders__order_id__seller_orders__seller_order_id__problem_answer_post: {
+        parameters: {
+            query?: {
+                lang?: string;
+            };
+            header?: never;
+            path: {
+                order_id: string;
+                seller_order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProblemAnswerIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    say_whether_it_is_there_api_v1_me_orders__order_id__seller_orders__seller_order_id__problem_done_post: {
+        parameters: {
+            query?: {
+                lang?: string;
+            };
+            header?: never;
+            path: {
+                order_id: string;
+                seller_order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProblemDoneIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     add_to_my_problem_api_v1_me_orders__order_id__seller_orders__seller_order_id__problem_messages_post: {
         parameters: {
             query?: {
@@ -25679,6 +26179,120 @@ export interface operations {
             };
         };
     };
+    shop_answers_a_problem_api_v1_seller__seller_id__orders__seller_order_id__problem_answer_post: {
+        parameters: {
+            query?: {
+                lang?: string;
+            };
+            header?: never;
+            path: {
+                seller_order_id: string;
+                seller_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShopAnswerIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SellerOrderOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    shop_says_it_is_done_api_v1_seller__seller_id__orders__seller_order_id__problem_done_post: {
+        parameters: {
+            query?: {
+                lang?: string;
+            };
+            header?: never;
+            path: {
+                seller_order_id: string;
+                seller_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShopDoneIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SellerOrderOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    goods_that_came_back_are_good_api_v1_seller__seller_id__orders__seller_order_id__problem_goods_good_post: {
+        parameters: {
+            query?: {
+                lang?: string;
+            };
+            header?: never;
+            path: {
+                seller_order_id: string;
+                seller_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GoodsGoodIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SellerOrderOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     seller_problem_photos_api_v1_seller__seller_id__orders__seller_order_id__problem_photos_get: {
         parameters: {
             query?: never;
@@ -26899,6 +27513,41 @@ export interface operations {
             };
         };
     };
+    read_guest_problem_photo_api_v1_track__order_id__problem_photos__photo_id__content_get: {
+        parameters: {
+            query: {
+                expires: number;
+                signature: string;
+            };
+            header?: never;
+            path: {
+                order_id: string;
+                photo_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     guest_cancel_from_tracking_link_api_v1_track__order_id__seller_orders__seller_order_id__cancel_post: {
         parameters: {
             query: {
@@ -26962,6 +27611,240 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OrderOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    guest_reports_a_problem_api_v1_track__order_id__seller_orders__seller_order_id__problem_post: {
+        parameters: {
+            query: {
+                expires: number;
+                signature: string;
+                lang?: string;
+            };
+            header?: never;
+            path: {
+                order_id: string;
+                seller_order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProblemIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    guest_answers_the_shops_offer_api_v1_track__order_id__seller_orders__seller_order_id__problem_answer_post: {
+        parameters: {
+            query: {
+                expires: number;
+                signature: string;
+                lang?: string;
+            };
+            header?: never;
+            path: {
+                order_id: string;
+                seller_order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProblemAnswerIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    guest_says_whether_it_is_there_api_v1_track__order_id__seller_orders__seller_order_id__problem_done_post: {
+        parameters: {
+            query: {
+                expires: number;
+                signature: string;
+                lang?: string;
+            };
+            header?: never;
+            path: {
+                order_id: string;
+                seller_order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProblemDoneIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    guest_adds_to_a_problem_api_v1_track__order_id__seller_orders__seller_order_id__problem_messages_post: {
+        parameters: {
+            query: {
+                expires: number;
+                signature: string;
+                lang?: string;
+            };
+            header?: never;
+            path: {
+                order_id: string;
+                seller_order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProblemMessageIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    guest_problem_photos_api_v1_track__order_id__seller_orders__seller_order_id__problem_photos_get: {
+        parameters: {
+            query: {
+                expires: number;
+                signature: string;
+            };
+            header?: never;
+            path: {
+                order_id: string;
+                seller_order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemPhotoOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_guest_problem_photo_api_v1_track__order_id__seller_orders__seller_order_id__problem_photos_post: {
+        parameters: {
+            query: {
+                expires: number;
+                signature: string;
+            };
+            header?: never;
+            path: {
+                order_id: string;
+                seller_order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_add_guest_problem_photo_api_v1_track__order_id__seller_orders__seller_order_id__problem_photos_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemPhotoOut"];
                 };
             };
             /** @description Validation Error */

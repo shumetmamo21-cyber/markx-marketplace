@@ -71,7 +71,7 @@ from markx.orders.deadlines import ADDIS_ABABA
 from markx.orders.models import Order, SellerOrder, SellerOrderStatus
 from markx.sellers.models import Seller, SellerMember, Store
 from markx.sellers.selectors import waits_for_review
-from markx.trust.models import CaseStatus, DisputeCase
+from markx.trust.models import CaseStage, DisputeCase
 
 logger = logging.getLogger("markx.ops.staff_news")
 
@@ -495,7 +495,8 @@ def _news(db: Session, notice_id: uuid.UUID, user_id: uuid.UUID, role: str) -> l
                 (StaffEvent.kind == StaffEventKind.PROBLEM_REPORTED)
                 & exists().where(
                     DisputeCase.seller_order_id == StaffEvent.seller_order_id,
-                    DisputeCase.status != CaseStatus.RESOLVED,
+                    # One that shop and buyer settled meanwhile needs nobody (D-176).
+                    DisputeCase.stage == CaseStage.STAFF,
                 )
             )
             | ((StaffEvent.kind == StaffEventKind.DIGITAL_HELP) & paying.waiting_for_staff()),

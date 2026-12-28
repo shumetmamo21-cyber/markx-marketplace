@@ -2522,7 +2522,21 @@
     "bill_covered": "Your monthly MarkX fee bill is ready, and there is nothing to pay: what you paid too much before covers it.",
     "bill_part": "Your payment is written down. It was a part of the bill: open it to see what is left and until when.",
     "bill_nothing": "We looked for the payment that you told us of, and no money came. Open the bill to see what we looked for.",
-    "bill_resumed": "Your shop takes new orders again."
+    "bill_resumed": "Your shop takes new orders again.",
+    "order_problem_reminder_for_seller": "The buyer of order {code} still waits for your answer to the problem.",
+    "order_problem_agreed_for_seller": "The buyer of order {code} says yes to what you offered. Now do it, and say so on the order.",
+    "order_problem_with_staff_for_seller": "The problem with order {code} is with MarkX staff now. They read both sides and decide.",
+    "order_problem_not_there_for_seller": "The buyer of order {code} says that what was settled is not there yet. MarkX staff look at it now.",
+    "order_problem_settled_for_seller": "The problem with order {code} is settled. The order says how it ended.",
+    "order_problem_decided_for_seller": "MarkX decided the problem with order {code}. The order says what you have to do now, and until when.",
+    "order_problem_offer": "The shop answered the problem with order {code}. Read what it offers, and say yes or no.",
+    "order_problem_offer_again": "The shop's offer for order {code} still waits for your yes or no.",
+    "order_problem_not_agreed": "The shop does not agree about order {code}. MarkX staff read both sides and decide.",
+    "order_problem_with_staff": "The problem with order {code} is with MarkX staff now. They read both sides and decide.",
+    "order_problem_is_it_there": "The shop says that what was settled about order {code} is done. Is it there? Say yes or no.",
+    "order_problem_is_it_there_again": "Is what the shop promised for order {code} there? If you say nothing, it counts as done.",
+    "order_problem_settled": "The problem with order {code} is settled. The order says how it ended.",
+    "order_problem_decided": "MarkX decided the problem with order {code}. The order says what the shop has to do now, and until when."
   },
   "catalogue": {
     "nameAm": "Name in Amharic",

@@ -63,6 +63,7 @@ class MovementReason(StrEnum):
     RESERVE = "reserve"
     RELEASE = "release"
     COMMIT = "commit"
+    RETURNED = "returned"  # came back, and the shop says that it is good (D-176)
 
 
 class Offer(UUIDPrimaryKey, Timestamps, Base):
@@ -272,7 +273,16 @@ class InventoryReservation(UUIDPrimaryKey, CreatedAt, Base):
             postgresql_where=text("status = 'held'"),
         ),
         Index("ix_inventory_reservations_offer_id", "offer_id"),
-    )
+        # One for what was ordered, and at most one for another piece in its place (D-176).
+        Index(
+            "uq_inventory_reservations_ordered", "order_item_id", unique=True,
+            postgresql_where=text("not replacement"),
+        ),
+        Index(
+            "uq_inventory_reservations_replacement", "order_item_id", unique=True,
+            postgresql_where=text("replacement and status <> 'released'"),
+        ),
+    )  # fmt: skip
 
     offer_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), ForeignKey("offers.id", ondelete="RESTRICT"), nullable=False
@@ -280,9 +290,9 @@ class InventoryReservation(UUIDPrimaryKey, CreatedAt, Base):
     order_item_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True),
         ForeignKey("order_items.id", ondelete="RESTRICT"),
-        unique=True,
         nullable=False,
     )
+    replacement: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("false"))
     quantity: Mapped[int] = mapped_column(Integer, nullable=False)
     status: Mapped[str] = mapped_column(Text, nullable=False, server_default="held")
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)

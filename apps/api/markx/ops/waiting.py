@@ -68,7 +68,7 @@ from markx.sellers.models import Seller, SellerMember, Store
 from markx.sellers.selectors import waits_for_review
 from markx.teams.service import of_someone_who_can_join
 from markx.trust.models import (
-    CaseStatus,
+    CaseStage,
     DisputeCase,
     Report,
     ReportStatus,
@@ -139,9 +139,10 @@ def _problems(db: Session, now: datetime, user_id: uuid.UUID) -> Waits:
         Order, Order.id == SellerOrder.order_id
     )
     rows = union_all(
-        part.add_columns(DisputeCase.created_at.label("since"))
+        # Only what shop and buyer do not settle themselves (D-176).
+        part.add_columns(DisputeCase.staff_since.label("since"))
         .join(DisputeCase, DisputeCase.seller_order_id == SellerOrder.id)
-        .where(DisputeCase.status != CaseStatus.RESOLVED),
+        .where(DisputeCase.stage == CaseStage.STAFF),
         part.add_columns(DigitalPayment.problem_reported_at.label("since"))
         .join(DigitalPayment, DigitalPayment.seller_order_id == SellerOrder.id)
         # One that staff have looked at waits for the shop again, for a while (D-135).

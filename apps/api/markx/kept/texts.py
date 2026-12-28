@@ -21,6 +21,11 @@ TEMPLATES = frozenset(
         "order.delivery_failed_by_rider", "order.returned", "order.did_you_get_it",
         "order.cancelled_not_fulfilled", "order.talk", "order.decided_delivered",
         "order.decided_not_delivered",
+        # A problem with the goods, and what comes of it (D-176).
+        "order.problem_seller_replied", "order.problem_offer",
+        "order.problem_offer_again", "order.problem_not_agreed", "order.problem_with_staff",
+        "order.problem_decided", "order.problem_is_it_there", "order.problem_is_it_there_again",
+        "order.problem_settled", "order.refunded", "dispute.decided",
     }
 )  # fmt: skip
 

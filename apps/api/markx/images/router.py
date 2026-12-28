@@ -47,7 +47,7 @@ from markx.images.schemas import (
     ProductImagesOut,
     RemoveImageIn,
 )
-from markx.orders.router import Buyer
+from markx.orders.router import Buyer, _guests_order
 
 public_router = APIRouter(tags=["catalog"])
 # PROVISIONAL (P-141-2): a chat asks once for each link, and everybody's from a few
@@ -274,6 +274,85 @@ def add_my_problem_photo(
     return ProblemPhotoOut.model_validate(row)
 
 
+GUEST_PHOTOS_PER_HOUR = 20
+
+
+@buyer_router.get(
+    "/track/{order_id}/seller-orders/{seller_order_id}/problem/photos",
+    response_model=list[ProblemPhotoOut],
+)
+def guest_problem_photos(
+    order_id: uuid.UUID,
+    seller_order_id: uuid.UUID,
+    response: Response,
+    db: Db,
+    expires: Annotated[int, Query(ge=0)],
+    signature: Annotated[str, Query(min_length=20, max_length=64)],
+) -> list[ProblemPhotoOut]:
+    """The photos of a problem on a guest's order, by the order's own link (D-176)."""
+    response.headers["Cache-Control"] = "no-store"
+    return [
+        ProblemPhotoOut.model_validate(row)
+        for row in service.guest_problem_photos(
+            db, order_id, seller_order_id, expires=expires, signature=signature
+        )
+    ]
+
+
+@buyer_router.post(
+    "/track/{order_id}/seller-orders/{seller_order_id}/problem/photos",
+    response_model=ProblemPhotoOut,
+    status_code=201,
+)
+def add_guest_problem_photo(
+    order_id: uuid.UUID,
+    seller_order_id: uuid.UUID,
+    db: Db,
+    file: Annotated[UploadFile, File()],
+    expires: Annotated[int, Query(ge=0)],
+    signature: Annotated[str, Query(min_length=20, max_length=64)],
+    idempotency_key: Annotated[IdempotencyKey | None, Form()] = None,
+) -> ProblemPhotoOut:
+    """A guest's photo of what is wrong, as with an account (D-176)."""
+    ratelimit.hit(f"image-upload:guest:{order_id}", GUEST_PHOTOS_PER_HOUR, timedelta(hours=1))
+    photo = service.guest_add_problem_photo(
+        db, order_id, seller_order_id, _read(db, file), idempotency_key, expires=expires,
+        signature=signature,
+    )  # fmt: skip
+    (row,) = [
+        r
+        for r in service.guest_problem_photos(
+            db, order_id, seller_order_id, expires=expires, signature=signature
+        )
+        if r["id"] == photo.id
+    ]
+    return ProblemPhotoOut.model_validate(row)
+
+
+def _photo(data: bytes) -> Response:
+    return Response(
+        content=data,
+        media_type="image/webp",
+        headers={
+            "Cache-Control": "private, no-store",
+            "Content-Disposition": "inline",
+            "Content-Security-Policy": "default-src 'none'; sandbox",
+        },
+    )
+
+
+@buyer_router.get("/track/{order_id}/problem-photos/{photo_id}/content")
+def read_guest_problem_photo(
+    order_id: uuid.UUID,
+    photo_id: uuid.UUID,
+    db: Db,
+    expires: Annotated[int, Query(ge=0)],
+    signature: Annotated[str, Query(min_length=20, max_length=64)],
+) -> Response:
+    _guests_order(db, order_id, expires, signature)
+    return _photo(service.open_guest_problem_photo(db, order_id, photo_id))
+
+
 @buyer_router.get("/problem-photos/{photo_id}/content")
 def read_problem_photo(
     photo_id: uuid.UUID,
@@ -289,15 +368,7 @@ def read_problem_photo(
         db, principal.actor(request), photo_id, expires=expires, signature=signature,
         staff_role=principal.staff.role if principal.is_staff_session and principal.staff else None,
     )  # fmt: skip
-    return Response(
-        content=data,
-        media_type="image/webp",
-        headers={
-            "Cache-Control": "private, no-store",
-            "Content-Disposition": "inline",
-            "Content-Security-Policy": "default-src 'none'; sandbox",
-        },
-    )
+    return _photo(data)
 
 
 @buyer_router.get("/taken-down-pictures/{image_id}")

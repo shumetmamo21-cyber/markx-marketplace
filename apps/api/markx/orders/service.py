@@ -133,7 +133,7 @@ from markx.sellers import opening
 from markx.sellers.hours import NOBODY_KNOWS
 from markx.sellers.models import Seller, SellerMember, SellerStatus, Store
 from markx.trust import conflict
-from markx.trust.models import CaseDecision, CaseStatus, DisputeCase, DisputeMessage
+from markx.trust.models import CaseDecision, CaseStatus, DisputeCase, DisputeItem, DisputeMessage
 
 MAX_CART_LINES = 30
 EXPIRY_BATCH = 200
@@ -960,11 +960,14 @@ def commission_rate(
     return NO_COMMISSION
 
 
-def fee_lines(items: Iterable[OrderItem]) -> list[FeeLine]:
-    """An order's lines as the fee calculation reads them (`payments.fees`)."""
+def fee_lines(
+    items: Iterable[OrderItem], less: Mapping[uuid.UUID, int] | None = None
+) -> list[FeeLine]:
+    """An order's lines as the fee calculation reads them (`payments.fees`). `less`: what the shop
+    gave back of a line's price (D-176)."""
     return [
         FeeLine(
-            line_total_santim=item.line_total_santim,
+            line_total_santim=item.line_total_santim - (less or {}).get(item.id, 0),
             commission_bps=item.commission_bps,
             commission_rule_id=item.commission_rule_id,
             commission_cap_santim=item.commission_cap_santim,
@@ -2796,9 +2799,12 @@ def complete_seller_order(
     actor_type: ActorType,
     actor_user_id: uuid.UUID | None,
     now: datetime,
+    given_back_santim: int = 0,
+    quiet: bool = False,
 ) -> SellerOrder:
     """`delivered -> completed` (G.7): the stock leaves the shop and the fee
-    is charged.
+    is charged. `given_back_santim`: the part of the money that ended a problem (D-176). `quiet`: the
+    caller tells both sides itself.
 
     The caller holds the seller order's lock. Each held reservation is
     committed in ascending offer id order through `commit_stock`, the only
@@ -2813,8 +2819,11 @@ def complete_seller_order(
         actor_user_id=actor_user_id, reason=None, now=now,
     )  # fmt: skip
     seller_order.completed_at = now
+    seller_order.given_back_santim = given_back_santim
     _commit_held_stock(db, seller_order, actor_user_id=actor_user_id, now=now)
     charge_fee_for(db, seller_order, now=now)
+    if quiet:
+        return seller_order
     order = _parent(db, seller_order)
     _notify_buyer(db, seller_order, order, "order.completed")
     _notify_seller(db, seller_order, order, "order.completed_for_seller")
@@ -2824,8 +2833,9 @@ def complete_seller_order(
 def charge_fee_for(db: Session, seller_order: SellerOrder, *, now: datetime) -> None:
     """MarkX's fee on a sale that stands: one that completes, or one that staff
     find was delivered although the shop had said otherwise (D-134). Once for
-    each part (the database refuses a second). The caller holds the seller
-    order's lock."""
+    each part (the database refuses a second). When the shop gave a part of the
+    money back, the fee is on what it keeps of the price of the goods (D-176).
+    The caller holds the seller order's lock."""
     items = list(
         db.scalars(
             select(OrderItem)
@@ -2834,7 +2844,7 @@ def charge_fee_for(db: Session, seller_order: SellerOrder, *, now: datetime) -> 
         )
     )
     # Each rule's cap per order applies here (D-099): no fee exceeds it.
-    computed = seller_order_fee(fee_lines(items))
+    computed = seller_order_fee(fee_lines(items, _given_back_of(db, seller_order, items)))
     # D-117 (F-34): completed in its shop's free founding months, the sale
     # costs nothing; completed later, it pays the rate copied at placement.
     free = founding.free_rule_at(db, seller_order.seller_id, now)
@@ -2843,7 +2853,7 @@ def charge_fee_for(db: Session, seller_order: SellerOrder, *, now: datetime) -> 
     order = _parent(db, seller_order)
     charge = FeeCharge(
         seller_order_id=seller_order.id,
-        item_value_santim=seller_order.items_total_santim,
+        item_value_santim=seller_order.items_total_santim - seller_order.given_back_santim,
         amount_santim=fee.amount,
         cap_applied=computed.cap_applied and free is None,
         free_rule_id=free.id if free is not None else None,
@@ -2855,6 +2865,29 @@ def charge_fee_for(db: Session, seller_order: SellerOrder, *, now: datetime) -> 
         ).id  # fmt: skip
     db.add(charge)
     db.flush()
+
+
+def _given_back_of(
+    db: Session, seller_order: SellerOrder, items: Sequence[OrderItem]
+) -> dict[uuid.UUID, int]:
+    """Off which lines comes what was given back (PROVISIONAL P-176-5): the lines that were wrong
+    first, each up to its price, and then the others. It matters where the lines pay different
+    rates."""
+    left = seller_order.given_back_santim
+    if not left:
+        return {}
+    wrong = set(
+        db.scalars(
+            select(DisputeItem.order_item_id)
+            .join(DisputeCase, DisputeCase.id == DisputeItem.case_id)
+            .where(DisputeCase.seller_order_id == seller_order.id)
+        )
+    )
+    less: dict[uuid.UUID, int] = {}
+    for item in sorted(items, key=lambda one: (one.id not in wrong, one.id)):
+        less[item.id] = min(left, item.line_total_santim)
+        left -= less[item.id]
+    return less
 
 
 def confirm_received(
@@ -3124,6 +3157,19 @@ DIGITAL_KEY_MAX_CHARS = 500
 _NOT_ONE_PLAIN_LINE = re.compile(r"[\x00-\x1f\x7f-\x9f\u2028\u2029]")
 
 
+def checked_key(item_id: uuid.UUID, typed: str | None) -> str:
+    """A licence key or code as the shop typed it: one plain line."""
+    key = (typed or "").strip()
+    if not key or len(key) > DIGITAL_KEY_MAX_CHARS or _NOT_ONE_PLAIN_LINE.search(key):
+        raise ValidationFailed(
+            "digital_key_required",
+            f"Type the buyer's licence key or code: one line, up to {DIGITAL_KEY_MAX_CHARS} "
+            "characters.",
+            details={"order_item_id": str(item_id)},
+        )
+    return key
+
+
 def _record_digital_payment(
     db: Session,
     seller_order: SellerOrder,
@@ -3176,15 +3222,7 @@ def _record_digital_payment(
         )
     keys: dict[uuid.UUID, str] = {}
     for item_id in key_lines:
-        key = (digital_keys.get(item_id) or "").strip()
-        if not key or len(key) > DIGITAL_KEY_MAX_CHARS or _NOT_ONE_PLAIN_LINE.search(key):
-            raise ValidationFailed(
-                "digital_key_required",
-                f"Type the buyer's licence key or code: one line, up to {DIGITAL_KEY_MAX_CHARS} "
-                "characters.",
-                details={"order_item_id": str(item_id)},
-            )
-        keys[item_id] = key
+        keys[item_id] = checked_key(item_id, digital_keys.get(item_id))
     assets = {}
     for item in items:
         if item.digital_delivery in (DigitalDelivery.FILE, DigitalDelivery.LINK):
@@ -3424,12 +3462,13 @@ def open_dispute(
     *,
     problem_type: str,
     description: str,
+    wish: str = "unknown",
+    wrong: Mapping[uuid.UUID, int] | None = None,
     now: datetime | None = None,
 ) -> SellerOrder:
-    """The buyer reports a problem (`delivered -> disputed`, C-16), only on
-    their own delivered order and only inside the problem window. The part no
-    longer completes by itself: staff decide (`resolve_dispute`)."""
-    now = now or _now()
+    """The buyer reports a problem on their own order (`settling.report`)."""
+    from markx.orders import settling  # it is written with this module
+
     order = db.scalar(select(Order).where(Order.id == order_id, Order.buyer_user_id == user.id))
     if order is None:
         raise NotFound("order_not_found", "That order was not found.")
@@ -3441,35 +3480,10 @@ def open_dispute(
     )
     if seller_order is None:
         raise NotFound("order_not_found", "That order was not found.")
-    if seller_order.status != SellerOrderStatus.DELIVERED:
-        raise Conflict(
-            "order_not_delivered", "A problem can be reported only on a delivered order."
-        )
-    window_end = seller_order.problem_window_ends_at
-    if window_end is None or now >= window_end:
-        raise Conflict("problem_window_closed", "The time to report a problem has passed.")
-    _move(
-        db, seller_order, SellerOrderStatus.DISPUTED, actor_type=ActorType.BUYER,
-        actor_user_id=user.id, reason=problem_type, now=now,
+    return settling.report(
+        db, order, seller_order, user_id=user.id, problem_type=problem_type,
+        description=description, wish=wish, wrong=wrong, now=now,
     )  # fmt: skip
-    db.add(
-        DisputeCase(
-            seller_order_id=seller_order.id,
-            opened_by_user_id=user.id,
-            problem_type=problem_type,
-            description=description,
-            decision_due_at=now
-            + timedelta(hours=settings_store.get_int(db, "orders.problem_decision_hours")),
-        )
-    )
-    db.flush()
-    _notify_buyer(db, seller_order, order, "order.problem_reported")
-    _notify_seller(db, seller_order, order, "order.problem_reported_for_seller")
-    staff_events.note(
-        db, StaffEventKind.PROBLEM_REPORTED, seller_id=seller_order.seller_id,
-        seller_order_id=seller_order.id,
-    )  # fmt: skip
-    return seller_order
 
 
 def _add_dispute_message(
@@ -3477,7 +3491,7 @@ def _add_dispute_message(
     seller_order: SellerOrder,
     *,
     author_type: ActorType,
-    user_id: uuid.UUID,
+    user_id: uuid.UUID | None,
     body: str,
     idempotency_key: str | None,
 ) -> DisputeCase | None:
@@ -3535,6 +3549,25 @@ def seller_reply_to_dispute(
     return seller_order
 
 
+def add_to_dispute(
+    db: Session,
+    order: Order,
+    seller_order: SellerOrder,
+    *,
+    user_id: uuid.UUID | None,
+    body: str,
+    idempotency_key: str | None = None,
+) -> None:
+    """The buyer, or the guest whose order it is, adds to the open case. The caller holds the seller
+    order's lock."""
+    case = _add_dispute_message(
+        db, seller_order, author_type=ActorType.BUYER, user_id=user_id, body=body,
+        idempotency_key=idempotency_key,
+    )  # fmt: skip
+    if case is not None:
+        _notify_seller(db, seller_order, order, "order.problem_buyer_added")
+
+
 def buyer_add_to_dispute(
     db: Session,
     user: User,
@@ -3558,12 +3591,9 @@ def buyer_add_to_dispute(
     )
     if seller_order is None:
         raise NotFound("order_not_found", "That order was not found.")
-    case = _add_dispute_message(
-        db, seller_order, author_type=ActorType.BUYER, user_id=user.id, body=body,
-        idempotency_key=idempotency_key,
-    )  # fmt: skip
-    if case is not None:
-        _notify_seller(db, seller_order, order, "order.problem_buyer_added")
+    add_to_dispute(
+        db, order, seller_order, user_id=user.id, body=body, idempotency_key=idempotency_key
+    )
     return seller_order
 
 
@@ -3575,87 +3605,17 @@ def resolve_dispute(
     decision: CaseDecision,
     reason: str,
     goods_returned: bool = False,
+    amount_santim: int | None = None,
+    happened: bool = True,
     now: datetime | None = None,
 ) -> SellerOrder:
-    """Staff decide a reported problem (G.7, AD-09), with a written reason.
+    """Staff decide a reported problem (`settling.decide`)."""
+    from markx.orders import settling  # it is written with this module
 
-    `no_action`: the part completes as any other (`disputed -> completed`):
-    the stock is committed and the fee charged.
-
-    `seller_refunded`: `disputed -> refunded`. MarkX holds no money, so this
-    records that the seller gave the buyer's money back directly (G.6). No fee
-    is charged: the fee is charged only at completion, which a refunded part
-    never reaches, so there is nothing to reverse (D-050). The held stock
-    goes back on sale if staff say the goods went back to the shop, and
-    leaves the shop's count otherwise (D-049).
-    """
-    assert actor.user_id is not None, "a dispute is decided by a signed-in member of staff"
-    seller_order = _lock_seller_order(db, seller_order_id)
-    _refuse_staff_conflict(db, actor, seller_order, "dispute.resolve")
-    # The clock is read once this decision holds the order, so `resolved_at`
-    # is the moment it took effect: a reply that got the lock first is always
-    # stamped before it, never after.
-    now = now or _now()
-    if seller_order.status != SellerOrderStatus.DISPUTED:
-        raise Conflict("order_not_disputed", "No problem is waiting for a decision on this order.")
-    case = dispute_case(db, seller_order.id)
-    assert case is not None, "a disputed seller order always has its case"
-    order = _parent(db, seller_order)
-    if decision == CaseDecision.NO_ACTION:
-        if goods_returned:
-            raise ValidationFailed(
-                "goods_returned_without_refund",
-                "Goods that went back to the shop mean a refund, not a completed order.",
-            )
-        complete_seller_order(
-            db, seller_order, actor_type=ActorType.STAFF, actor_user_id=actor.user_id, now=now
-        )
-        staff_events.note_order(db, StaffEventKind.ORDER_DONE, seller_order)  # if it is paid
-        # The decision itself, to both sides (D-092): completion alone does
-        # not say that staff looked at the problem and decided.
-        _notify_buyer(db, seller_order, order, "dispute.decided")
-        _notify_seller(db, seller_order, order, "dispute.decided_for_seller")
-    else:
-        _move(
-            db, seller_order, SellerOrderStatus.REFUNDED, actor_type=ActorType.STAFF,
-            actor_user_id=actor.user_id, reason=decision.value, now=now,
-        )  # fmt: skip
-        if goods_returned:
-            _release_everything(
-                db,
-                [seller_order.id],
-                actor_type=ActorType.STAFF,
-                actor_user_id=actor.user_id,
-                now=now,
-            )
-        else:
-            _commit_held_stock(db, seller_order, actor_user_id=actor.user_id, now=now)
-            # Nothing is owed any more on a part the buyer never paid for.
-            db.execute(
-                update(PaymentIntent)
-                .where(
-                    PaymentIntent.seller_order_id == seller_order.id,
-                    PaymentIntent.status == IntentStatus.PENDING,
-                )
-                .values(status=IntentStatus.CANCELLED.value)
-            )
-        _notify_buyer(db, seller_order, order, "order.refunded")
-        _notify_seller(db, seller_order, order, "order.refunded_for_seller")
-    case.status = CaseStatus.RESOLVED.value
-    case.decision = decision.value
-    case.decision_reason = reason
-    case.resolved_by_user_id = actor.user_id
-    case.resolved_at = now
-    db.flush()
-    audit.record_by(
-        db, actor, "dispute.resolve", "dispute_case", case.id,
-        before={"status": SellerOrderStatus.DISPUTED.value},
-        after={
-            "seller_order_id": str(seller_order.id), "decision": decision.value,
-            "goods_returned": goods_returned, "reason": reason,
-        },
+    return settling.decide(
+        db, actor, seller_order_id, decision=decision, reason=reason,
+        goods_returned=goods_returned, amount_santim=amount_santim, happened=happened, now=now,
     )  # fmt: skip
-    return seller_order
 
 
 # -- the tracking page by secure link (D.14, C-10) ------------------------------------------

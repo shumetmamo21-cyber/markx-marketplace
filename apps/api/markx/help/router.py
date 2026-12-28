@@ -8,7 +8,7 @@ its rule and cannot fall behind it.
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 from fastapi import APIRouter
 
@@ -22,6 +22,7 @@ from markx.delivery.models import MAX_HANDOVER_ATTEMPTS
 from markx.exports.service import MAX_DAYS as EXPORT_DAYS
 from markx.offers.reminders import warn_days
 from markx.offers.service import MADE_TO_ORDER_MAX_DAYS
+from markx.orders import settling
 from markx.orders.paying import ANSWER_AFTER_END, LOOK_AGAIN_AFTER
 from markx.orders.received import ANSWER_WITHIN
 from markx.sellers.service import DOCUMENT_LINK_SECONDS
@@ -70,6 +71,9 @@ def read_help(db: Db) -> HelpOut:
         **{field: settings_store.get_int(db, key) for field, key in _SETTINGS.items()},
         **{field: settings_store.get_bool(db, key) for field, key in _SWITCHES.items()},
         handover_attempts=MAX_HANDOVER_ATTEMPTS,
+        problem_answer_hours=settling.ANSWER_WITHIN // timedelta(hours=1),
+        problem_do_days=settling.DO_WITHIN.days,
+        problem_silent_days=settling.SILENT_AFTER.days,
         price_warning_days=warn_days(settings_store.get_int(db, "offers.stale_after_days")),
         # A guest is held to the limit of a new buyer and to everybody's (D-108).
         guest_order_at_most_santim=min(

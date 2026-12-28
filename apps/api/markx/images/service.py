@@ -697,7 +697,6 @@ def _add_problem_photo(
     whether a photo may be added at all, or returns the one that is there. The
     picture is made after that, and before the lock, because it may wait for
     its turn (D-133)."""
-    assert actor.user_id is not None
     case = db.scalar(select(DisputeCase).where(DisputeCase.seller_order_id == seller_order.id))
     if case is None:
         raise NotFound("problem_not_found", "No problem was reported on this order.")
@@ -755,6 +754,71 @@ def _buyer_seller_order(
     if seller_order is None:
         raise NotFound("order_not_found", "That order was not found.")
     return seller_order
+
+
+def guest_add_problem_photo(
+    db: Session,
+    order_id: uuid.UUID,
+    seller_order_id: uuid.UUID,
+    data: bytes,
+    idempotency_key: str | None = None,
+    *,
+    expires: int,
+    signature: str,
+) -> ProblemPhoto:
+    """A guest's photo, by the order's own link (D-176)."""
+    from markx.orders import aftercare  # it is written with the orders
+
+    def part(lock: bool) -> SellerOrder:
+        # The link is looked at both times: it may end while the picture is made.
+        return aftercare.guests_part(
+            db, order_id, seller_order_id, expires=expires, signature=signature, lock=lock
+        )[1]
+
+    return _send_problem_photo(
+        db, Actor.system(), part, author_type="buyer", data=data, idempotency_key=idempotency_key
+    )
+
+
+def guest_problem_photos(
+    db: Session, order_id: uuid.UUID, seller_order_id: uuid.UUID, *, expires: int, signature: str
+) -> list[dict[str, Any]]:
+    """The photos of a guest's order: each opens with the order's own link."""
+    from markx.orders import aftercare  # it is written with the orders
+
+    _, part = aftercare.guests_part(
+        db, order_id, seller_order_id, expires=expires, signature=signature, lock=False
+    )
+    link = f"content?expires={expires}&signature={signature}"
+    return [
+        {
+            "id": photo.id, "author_type": photo.author_type, "width": photo.width,
+            "height": photo.height, "created_at": photo.created_at,
+            "url": f"/api/v1/track/{order_id}/problem-photos/{photo.id}/{link}",
+            "url_expires_at": datetime.fromtimestamp(expires, UTC),
+        }
+        for photo in _photos_of(db, part.id)
+    ]  # fmt: skip
+
+
+def open_guest_problem_photo(db: Session, order_id: uuid.UUID, photo_id: uuid.UUID) -> bytes:
+    """The caller has looked at the order's link."""
+    photo = db.scalar(
+        select(ProblemPhoto)
+        .join(DisputeCase, DisputeCase.id == ProblemPhoto.case_id)
+        .join(SellerOrder, SellerOrder.id == DisputeCase.seller_order_id)
+        .where(ProblemPhoto.id == photo_id, SellerOrder.order_id == order_id)
+    )
+    if photo is None:
+        raise PermissionDenied("photo_link_invalid", "This link is not valid any more.")
+    return _file_of(photo)
+
+
+def _file_of(photo: ProblemPhoto) -> bytes:
+    try:
+        return get_private_storage().get(photo.file_key)
+    except StoredFileMissing as exc:
+        raise NotFound("photo_file_missing", "The file for this photo is missing.") from exc
 
 
 def _seller_seller_order(
@@ -937,10 +1001,7 @@ def open_problem_photo(
         allowed = role is not None and seller_can(role, SellerCapability.HANDLE_ORDERS)
     if not allowed:
         raise invalid
-    try:
-        data = get_private_storage().get(photo.file_key)
-    except StoredFileMissing as exc:
-        raise NotFound("photo_file_missing", "The file for this photo is missing.") from exc
+    data = _file_of(photo)
     if staff_role is not None:
         record_by(
             db, actor, "problem_photo.viewed", "problem_photo", photo.id,

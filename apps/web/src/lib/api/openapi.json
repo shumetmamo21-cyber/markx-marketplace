@@ -2667,6 +2667,32 @@
         "title": "Body_add_catalogue_image_api_v1_admin_catalog_products__product_id__images_post",
         "type": "object"
       },
+      "Body_add_guest_problem_photo_api_v1_track__order_id__seller_orders__seller_order_id__problem_photos_post": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "type": "string"
+          },
+          "idempotency_key": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Za-z0-9_-]{16,64}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Idempotency Key"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_add_guest_problem_photo_api_v1_track__order_id__seller_orders__seller_order_id__problem_photos_post",
+        "type": "object"
+      },
       "Body_add_listing_photo_api_v1_seller__seller_id__listings__product_id__photos_post": {
         "properties": {
           "file": {
@@ -3394,6 +3420,11 @@
             },
             "title": "Events",
             "type": "array"
+          },
+          "given_back_santim": {
+            "default": 0,
+            "title": "Given Back Santim",
+            "type": "integer"
           },
           "handover_code": {
             "anyOf": [
@@ -6610,6 +6641,26 @@
         "title": "GoalMarkOut",
         "type": "object"
       },
+      "GoodsGoodIn": {
+        "additionalProperties": false,
+        "description": "Which of the goods that came back are good to sell again (D-176).",
+        "properties": {
+          "order_item_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 30,
+            "title": "Order Item Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "order_item_ids"
+        ],
+        "title": "GoodsGoodIn",
+        "type": "object"
+      },
       "GuestCheckoutIn": {
         "additionalProperties": false,
         "description": "There is no price, and no way to pay in advance, in this request: a\nguest pays at the door only (C-07).",
@@ -7132,8 +7183,23 @@
             "title": "Price Warning Days",
             "type": "array"
           },
+          "problem_answer_hours": {
+            "description": "Hours in which the shop answers a problem.",
+            "title": "Problem Answer Hours",
+            "type": "integer"
+          },
+          "problem_do_days": {
+            "description": "Days in which the shop does what was agreed.",
+            "title": "Problem Do Days",
+            "type": "integer"
+          },
+          "problem_silent_days": {
+            "description": "Days after which a buyer who says nothing agrees that it is there.",
+            "title": "Problem Silent Days",
+            "type": "integer"
+          },
           "problem_window_hours": {
-            "description": "Hours after receiving an order in which a signed-in buyer may report a problem from the order page (setting `orders.problem_window_hours`).",
+            "description": "Hours after receiving an order in which its buyer may report a problem from the order page (setting `orders.problem_window_hours`).",
             "title": "Problem Window Hours",
             "type": "integer"
           },
@@ -7199,6 +7265,9 @@
         "required": [
           "support_contact",
           "problem_window_hours",
+          "problem_answer_hours",
+          "problem_do_days",
+          "problem_silent_days",
           "response_window_minutes",
           "response_reminder_minutes",
           "business_open_hour",
@@ -9623,6 +9692,28 @@
             "title": "Seller Order Id",
             "type": "string"
           },
+          "staff_why": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Staff Why"
+          },
+          "stage": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stage"
+          },
           "status": {
             "title": "Status",
             "type": "string"
@@ -10734,6 +10825,11 @@
             "title": "Problems Reported",
             "type": "integer"
           },
+          "problems_settled": {
+            "description": "Problems that shop and buyer settled without MarkX's staff (D-176).",
+            "title": "Problems Settled",
+            "type": "integer"
+          },
           "rating_average": {
             "anyOf": [
               {
@@ -10776,6 +10872,7 @@
           "completed",
           "completed_value_santim",
           "problems_reported",
+          "problems_settled",
           "refunded",
           "new_reviews",
           "new_reviews_average",
@@ -11151,6 +11248,76 @@
         "title": "PriceStepOut",
         "type": "object"
       },
+      "ProblemAnswerIn": {
+        "additionalProperties": false,
+        "description": "The buyer's yes or no to what the shop offers (D-176).",
+        "properties": {
+          "offer_number": {
+            "description": "The offer that was read.",
+            "minimum": 1.0,
+            "title": "Offer Number",
+            "type": "integer"
+          },
+          "words": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Words"
+          },
+          "yes": {
+            "title": "Yes",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "yes",
+          "offer_number"
+        ],
+        "title": "ProblemAnswerIn",
+        "type": "object"
+      },
+      "ProblemDoneIn": {
+        "additionalProperties": false,
+        "description": "Whether the money, or the other piece, is there (D-176).",
+        "properties": {
+          "yes": {
+            "title": "Yes",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "yes"
+        ],
+        "title": "ProblemDoneIn",
+        "type": "object"
+      },
+      "ProblemGoodsOut": {
+        "additionalProperties": false,
+        "description": "A line of the order that is wrong (D-176).",
+        "properties": {
+          "order_item_id": {
+            "format": "uuid",
+            "title": "Order Item Id",
+            "type": "string"
+          },
+          "quantity": {
+            "title": "Quantity",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "order_item_id",
+          "quantity"
+        ],
+        "title": "ProblemGoodsOut",
+        "type": "object"
+      },
       "ProblemIn": {
         "additionalProperties": false,
         "properties": {
@@ -11160,6 +11327,27 @@
             "title": "Description",
             "type": "string"
           },
+          "goods": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "maximum": 1000.0,
+                  "minimum": 1.0,
+                  "type": "integer"
+                },
+                "maxProperties": 30,
+                "propertyNames": {
+                  "format": "uuid"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Which goods are wrong: how many of each `order_item_id`. Left out: all of them.",
+            "title": "Goods"
+          },
           "problem_type": {
             "enum": [
               "not_received",
@@ -11167,9 +11355,23 @@
               "not_as_described",
               "damaged",
               "suspected_fake",
-              "other"
+              "other",
+              "does_not_fit",
+              "file_does_not_open",
+              "key_does_not_work"
             ],
             "title": "Problem Type",
+            "type": "string"
+          },
+          "wish": {
+            "default": "unknown",
+            "enum": [
+              "another_piece",
+              "part_back",
+              "all_back",
+              "unknown"
+            ],
+            "title": "Wish",
             "type": "string"
           }
         },
@@ -11233,10 +11435,91 @@
         "title": "ProblemMessageOut",
         "type": "object"
       },
+      "ProblemOfferOut": {
+        "additionalProperties": false,
+        "description": "What the shop answered, or what staff decided: how the problem ends (D-176).",
+        "properties": {
+          "amount_santim": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount Santim"
+          },
+          "goods_back": {
+            "title": "Goods Back",
+            "type": "boolean"
+          },
+          "number": {
+            "description": "A yes or no is to the offer with this number.",
+            "title": "Number",
+            "type": "integer"
+          },
+          "offered_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Offered At"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "way": {
+            "enum": [
+              "another_piece",
+              "part_back",
+              "all_back",
+              "none"
+            ],
+            "title": "Way",
+            "type": "string"
+          }
+        },
+        "required": [
+          "number",
+          "way",
+          "amount_santim",
+          "goods_back",
+          "reason",
+          "offered_at"
+        ],
+        "title": "ProblemOfferOut",
+        "type": "object"
+      },
       "ProblemOut": {
         "additionalProperties": false,
-        "description": "A problem the buyer reported on a delivered part (D.17).",
+        "description": "A problem the buyer reported on a delivered part (D.17), and how shop and buyer settle it, or\nstaff decide (D-176).",
         "properties": {
+          "answer_due_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answer Due At"
+          },
           "decision": {
             "anyOf": [
               {
@@ -11268,6 +11551,46 @@
             "title": "Description",
             "type": "string"
           },
+          "do_by": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Do By"
+          },
+          "done_by": {
+            "anyOf": [
+              {
+                "enum": [
+                  "buyer",
+                  "time",
+                  "staff"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Done By"
+          },
+          "goods": {
+            "items": {
+              "$ref": "#/components/schemas/ProblemGoodsOut"
+            },
+            "title": "Goods",
+            "type": "array"
+          },
+          "goods_to_look_at": {
+            "default": false,
+            "title": "Goods To Look At",
+            "type": "boolean"
+          },
           "messages": {
             "items": {
               "$ref": "#/components/schemas/ProblemMessageOut"
@@ -11275,10 +11598,31 @@
             "title": "Messages",
             "type": "array"
           },
+          "offer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProblemOfferOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "opened_at": {
             "format": "date-time",
             "title": "Opened At",
             "type": "string"
+          },
+          "piece_left": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Piece Left"
           },
           "problem_type": {
             "title": "Problem Type",
@@ -11296,12 +11640,105 @@
             ],
             "title": "Resolved At"
           },
+          "said_done_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Said Done At"
+          },
+          "settled_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Settled At"
+          },
+          "settled_by": {
+            "anyOf": [
+              {
+                "enum": [
+                  "both",
+                  "staff"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Settled By"
+          },
+          "staff_why": {
+            "anyOf": [
+              {
+                "enum": [
+                  "kind",
+                  "no_answer",
+                  "disagrees",
+                  "buyer_no",
+                  "buyer_silent",
+                  "not_done",
+                  "buyer_says_not"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Staff Why"
+          },
+          "stage": {
+            "description": "Who has to act: the shop answers; the buyer says yes or no; the shop does what was agreed; the buyer says whether it is there; MarkX's staff; nobody any more.",
+            "enum": [
+              "shop",
+              "buyer",
+              "doing",
+              "check",
+              "staff",
+              "done"
+            ],
+            "title": "Stage",
+            "type": "string"
+          },
           "status": {
             "title": "Status",
+            "type": "string"
+          },
+          "wish": {
+            "enum": [
+              "another_piece",
+              "part_back",
+              "all_back",
+              "unknown"
+            ],
+            "title": "Wish",
             "type": "string"
           }
         },
         "required": [
+          "stage",
+          "wish",
+          "goods",
+          "answer_due_at",
+          "offer",
+          "settled_by",
+          "settled_at",
+          "do_by",
+          "said_done_at",
+          "done_by",
+          "staff_why",
           "problem_type",
           "description",
           "status",
@@ -13921,10 +14358,25 @@
       "ResolveProblemIn": {
         "additionalProperties": false,
         "properties": {
+          "amount_santim": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "With `part_back`.",
+            "title": "Amount Santim"
+          },
           "decision": {
             "enum": [
               "no_action",
-              "seller_refunded"
+              "seller_refunded",
+              "part_back",
+              "another_piece"
             ],
             "title": "Decision",
             "type": "string"
@@ -13932,6 +14384,12 @@
           "goods_returned": {
             "default": false,
             "title": "Goods Returned",
+            "type": "boolean"
+          },
+          "happened": {
+            "default": true,
+            "description": "It has happened, and the order ends. Otherwise the shop does it now, and the buyer says whether it is there (D-176).",
+            "title": "Happened",
             "type": "boolean"
           },
           "reason": {
@@ -16309,6 +16767,11 @@
             "title": "Fee Status",
             "type": "string"
           },
+          "given_back_santim": {
+            "default": 0,
+            "title": "Given Back Santim",
+            "type": "integer"
+          },
           "handover_attempts_left": {
             "title": "Handover Attempts Left",
             "type": "integer"
@@ -16890,6 +17353,59 @@
         "title": "ShipmentOut",
         "type": "object"
       },
+      "ShopAnswerIn": {
+        "additionalProperties": false,
+        "description": "How the shop would end a problem (D-176).",
+        "properties": {
+          "amount_santim": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "With `part_back`.",
+            "title": "Amount Santim"
+          },
+          "goods_back": {
+            "default": false,
+            "description": "With `all_back`: the goods come back.",
+            "title": "Goods Back",
+            "type": "boolean"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The buyer reads it. With `none` it is needed.",
+            "title": "Reason"
+          },
+          "way": {
+            "enum": [
+              "another_piece",
+              "part_back",
+              "all_back",
+              "none"
+            ],
+            "title": "Way",
+            "type": "string"
+          }
+        },
+        "required": [
+          "way"
+        ],
+        "title": "ShopAnswerIn",
+        "type": "object"
+      },
       "ShopBillsOut": {
         "additionalProperties": false,
         "properties": {
@@ -16952,6 +17468,28 @@
           "orders_paused_since"
         ],
         "title": "ShopBillsOut",
+        "type": "object"
+      },
+      "ShopDoneIn": {
+        "additionalProperties": false,
+        "description": "\"I have paid it back\", or \"the other piece is there\" (D-176).",
+        "properties": {
+          "digital_keys": {
+            "additionalProperties": {
+              "maxLength": 500,
+              "minLength": 1,
+              "type": "string"
+            },
+            "description": "The new key of each line that had one.",
+            "maxProperties": 30,
+            "propertyNames": {
+              "format": "uuid"
+            },
+            "title": "Digital Keys",
+            "type": "object"
+          }
+        },
+        "title": "ShopDoneIn",
         "type": "object"
       },
       "ShopHoursIn": {
@@ -24740,6 +25278,18 @@
               "minimum": 1,
               "title": "Limit",
               "type": "integer"
+            }
+          },
+          {
+            "description": "Those that shop and buyer are settling (D-176).",
+            "in": "query",
+            "name": "between_them",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Those that shop and buyer are settling (D-176).",
+              "title": "Between Them",
+              "type": "boolean"
             }
           }
         ],
@@ -32534,7 +33084,7 @@
     },
     "/api/v1/me/orders/{order_id}/seller-orders/{seller_order_id}/problem": {
       "post": {
-        "description": "\"Report a problem\" inside the problem window (C-16). The part then\nwaits for MarkX staff instead of completing by itself.",
+        "description": "\"Report a problem\" inside the problem window (C-16). The shop answers it, and the part\ncompletes by no clock until it has ended (D-176).",
         "operationId": "report_a_problem_api_v1_me_orders__order_id__seller_orders__seller_order_id__problem_post",
         "parameters": [
           {
@@ -32602,6 +33152,156 @@
           }
         },
         "summary": "Report A Problem",
+        "tags": [
+          "orders"
+        ]
+      }
+    },
+    "/api/v1/me/orders/{order_id}/seller-orders/{seller_order_id}/problem/answer": {
+      "post": {
+        "description": "Yes: shop and buyer have agreed. No: MarkX's staff decide.",
+        "operationId": "answer_the_shops_offer_api_v1_me_orders__order_id__seller_orders__seller_order_id__problem_answer_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Order Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "seller_order_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Seller Order Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "lang",
+            "required": false,
+            "schema": {
+              "default": "am",
+              "pattern": "^(am|en)$",
+              "title": "Lang",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProblemAnswerIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Answer The Shops Offer",
+        "tags": [
+          "orders"
+        ]
+      }
+    },
+    "/api/v1/me/orders/{order_id}/seller-orders/{seller_order_id}/problem/done": {
+      "post": {
+        "description": "Whether the money, or the other piece, is there: a yes ends the problem.",
+        "operationId": "say_whether_it_is_there_api_v1_me_orders__order_id__seller_orders__seller_order_id__problem_done_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Order Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "seller_order_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Seller Order Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "lang",
+            "required": false,
+            "schema": {
+              "default": "am",
+              "pattern": "^(am|en)$",
+              "title": "Lang",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProblemDoneIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Say Whether It Is There",
         "tags": [
           "orders"
         ]
@@ -38662,6 +39362,231 @@
         ]
       }
     },
+    "/api/v1/seller/{seller_id}/orders/{seller_order_id}/problem/answer": {
+      "post": {
+        "description": "Another piece, a part of the money, all of it, or \"I do not agree\". It can be changed until the\nbuyer has answered.",
+        "operationId": "shop_answers_a_problem_api_v1_seller__seller_id__orders__seller_order_id__problem_answer_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "seller_order_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Seller Order Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "seller_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Seller Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "lang",
+            "required": false,
+            "schema": {
+              "default": "am",
+              "pattern": "^(am|en)$",
+              "title": "Lang",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShopAnswerIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SellerOrderOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Shop Answers A Problem",
+        "tags": [
+          "seller: orders"
+        ]
+      }
+    },
+    "/api/v1/seller/{seller_id}/orders/{seller_order_id}/problem/done": {
+      "post": {
+        "description": "\"I have paid it back\", or \"the other piece is there\": the buyer is asked.",
+        "operationId": "shop_says_it_is_done_api_v1_seller__seller_id__orders__seller_order_id__problem_done_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "seller_order_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Seller Order Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "seller_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Seller Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "lang",
+            "required": false,
+            "schema": {
+              "default": "am",
+              "pattern": "^(am|en)$",
+              "title": "Lang",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShopDoneIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SellerOrderOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Shop Says It Is Done",
+        "tags": [
+          "seller: orders"
+        ]
+      }
+    },
+    "/api/v1/seller/{seller_id}/orders/{seller_order_id}/problem/goods-good": {
+      "post": {
+        "description": "The shop has looked at the goods that came back: those that are good are on sale again.",
+        "operationId": "goods_that_came_back_are_good_api_v1_seller__seller_id__orders__seller_order_id__problem_goods_good_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "seller_order_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Seller Order Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "seller_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Seller Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "lang",
+            "required": false,
+            "schema": {
+              "default": "am",
+              "pattern": "^(am|en)$",
+              "title": "Lang",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GoodsGoodIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SellerOrderOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Goods That Came Back Are Good",
+        "tags": [
+          "seller: orders"
+        ]
+      }
+    },
     "/api/v1/seller/{seller_id}/orders/{seller_order_id}/problem/photos": {
       "get": {
         "operationId": "seller_problem_photos_api_v1_seller__seller_id__orders__seller_order_id__problem_photos_get",
@@ -40750,6 +41675,78 @@
         ]
       }
     },
+    "/api/v1/track/{order_id}/problem-photos/{photo_id}/content": {
+      "get": {
+        "operationId": "read_guest_problem_photo_api_v1_track__order_id__problem_photos__photo_id__content_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Order Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "photo_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Photo Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "expires",
+            "required": true,
+            "schema": {
+              "minimum": 0,
+              "title": "Expires",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "signature",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 20,
+              "title": "Signature",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Guest Problem Photo",
+        "tags": [
+          "orders"
+        ]
+      }
+    },
     "/api/v1/track/{order_id}/seller-orders/{seller_order_id}/cancel": {
       "post": {
         "description": "A guest cancels one shop's part of their order from the secure link,\nbefore the shop answers (F-28, D-109). Only a guest's order: a signed-in\nbuyer cancels from their own page. The answer is the link's page.",
@@ -40927,6 +41924,549 @@
           }
         },
         "summary": "Guest Answers Staff",
+        "tags": [
+          "orders"
+        ]
+      }
+    },
+    "/api/v1/track/{order_id}/seller-orders/{seller_order_id}/problem": {
+      "post": {
+        "description": "\"Report a problem\" on a guest's order, in the same time and words as with an account.",
+        "operationId": "guest_reports_a_problem_api_v1_track__order_id__seller_orders__seller_order_id__problem_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Order Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "seller_order_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Seller Order Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "expires",
+            "required": true,
+            "schema": {
+              "minimum": 0,
+              "title": "Expires",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "signature",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 20,
+              "title": "Signature",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "lang",
+            "required": false,
+            "schema": {
+              "default": "am",
+              "pattern": "^(am|en)$",
+              "title": "Lang",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProblemIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Guest Reports A Problem",
+        "tags": [
+          "orders"
+        ]
+      }
+    },
+    "/api/v1/track/{order_id}/seller-orders/{seller_order_id}/problem/answer": {
+      "post": {
+        "operationId": "guest_answers_the_shops_offer_api_v1_track__order_id__seller_orders__seller_order_id__problem_answer_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Order Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "seller_order_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Seller Order Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "expires",
+            "required": true,
+            "schema": {
+              "minimum": 0,
+              "title": "Expires",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "signature",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 20,
+              "title": "Signature",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "lang",
+            "required": false,
+            "schema": {
+              "default": "am",
+              "pattern": "^(am|en)$",
+              "title": "Lang",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProblemAnswerIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Guest Answers The Shops Offer",
+        "tags": [
+          "orders"
+        ]
+      }
+    },
+    "/api/v1/track/{order_id}/seller-orders/{seller_order_id}/problem/done": {
+      "post": {
+        "operationId": "guest_says_whether_it_is_there_api_v1_track__order_id__seller_orders__seller_order_id__problem_done_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Order Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "seller_order_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Seller Order Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "expires",
+            "required": true,
+            "schema": {
+              "minimum": 0,
+              "title": "Expires",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "signature",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 20,
+              "title": "Signature",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "lang",
+            "required": false,
+            "schema": {
+              "default": "am",
+              "pattern": "^(am|en)$",
+              "title": "Lang",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProblemDoneIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Guest Says Whether It Is There",
+        "tags": [
+          "orders"
+        ]
+      }
+    },
+    "/api/v1/track/{order_id}/seller-orders/{seller_order_id}/problem/messages": {
+      "post": {
+        "operationId": "guest_adds_to_a_problem_api_v1_track__order_id__seller_orders__seller_order_id__problem_messages_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Order Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "seller_order_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Seller Order Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "expires",
+            "required": true,
+            "schema": {
+              "minimum": 0,
+              "title": "Expires",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "signature",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 20,
+              "title": "Signature",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "lang",
+            "required": false,
+            "schema": {
+              "default": "am",
+              "pattern": "^(am|en)$",
+              "title": "Lang",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProblemMessageIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Guest Adds To A Problem",
+        "tags": [
+          "orders"
+        ]
+      }
+    },
+    "/api/v1/track/{order_id}/seller-orders/{seller_order_id}/problem/photos": {
+      "get": {
+        "description": "The photos of a problem on a guest's order, by the order's own link (D-176).",
+        "operationId": "guest_problem_photos_api_v1_track__order_id__seller_orders__seller_order_id__problem_photos_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Order Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "seller_order_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Seller Order Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "expires",
+            "required": true,
+            "schema": {
+              "minimum": 0,
+              "title": "Expires",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "signature",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 20,
+              "title": "Signature",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ProblemPhotoOut"
+                  },
+                  "title": "Response Guest Problem Photos Api V1 Track  Order Id  Seller Orders  Seller Order Id  Problem Photos Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Guest Problem Photos",
+        "tags": [
+          "orders"
+        ]
+      },
+      "post": {
+        "description": "A guest's photo of what is wrong, as with an account (D-176).",
+        "operationId": "add_guest_problem_photo_api_v1_track__order_id__seller_orders__seller_order_id__problem_photos_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Order Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "seller_order_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Seller Order Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "expires",
+            "required": true,
+            "schema": {
+              "minimum": 0,
+              "title": "Expires",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "signature",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 20,
+              "title": "Signature",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_add_guest_problem_photo_api_v1_track__order_id__seller_orders__seller_order_id__problem_photos_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemPhotoOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add Guest Problem Photo",
         "tags": [
           "orders"
         ]

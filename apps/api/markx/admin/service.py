@@ -539,7 +539,11 @@ def dashboard(db: Session, *, now: datetime, days: int) -> dict[str, Any]:
     )
     completed_value = _count(
         db,
-        select(func.coalesce(func.sum(SellerOrder.items_total_santim), 0)).where(
+        select(
+            func.coalesce(
+                func.sum(SellerOrder.items_total_santim - SellerOrder.given_back_santim), 0
+            )
+        ).where(
             SellerOrder.status == SellerOrderStatus.COMPLETED,
             SellerOrder.completed_at >= period.start,
             SellerOrder.completed_at < period.end,
