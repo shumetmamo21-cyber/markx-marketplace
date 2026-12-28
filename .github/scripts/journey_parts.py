@@ -40,7 +40,7 @@ BESIDE = frozenset({"main-journeys.mjs"})
 # Runs once for each of these words; every other journey runs once.
 WORDS = {"telegram-connection.mjs": ("off", "on")}
 # A part that needs longer than this from its beginning gets a warning, not a failure.
-LONG_MINUTES = 18
+LONG_MINUTES = 20
 
 
 @dataclass

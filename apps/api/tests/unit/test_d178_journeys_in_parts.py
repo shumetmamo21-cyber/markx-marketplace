@@ -136,7 +136,7 @@ def test_a_long_part_gets_a_warning_and_no_failure() -> None:
     failures, _, warnings = guard.check(WANTED, parts)
     assert failures == []
     assert len(warnings) == 1
-    assert warnings[0].startswith("part 1 needed 21.7 minutes, more than 18")
+    assert warnings[0].startswith("part 1 needed 21.7 minutes, more than 20")
 
 
 @pytest.mark.parametrize(
@@ -161,6 +161,9 @@ def test_an_empty_or_broken_note_fails_the_guard(
     (tmp_path / "part-1.txt").write_text("")
     assert guard.main(["--journeys", str(E2E), "--ran", str(tmp_path)]) == 1
     assert "what part-1.txt says cannot be read" in capsys.readouterr().out
+    # And so does nothing at all, when no part kept anything.
+    assert guard.main(["--journeys", str(E2E), "--ran", str(tmp_path / "nothing")]) == 1
+    assert "the journeys did not run" in capsys.readouterr().out
 
 
 # -- every file of the folder is a journey, unless the guard names it --------------------------------
@@ -205,14 +208,12 @@ def _jobs() -> dict[str, Any]:
 
 def _runs_in(step: dict[str, Any], part: int) -> bool:
     """Whether GitHub runs this step in this part when all before it passed."""
-    said = str(step.get("if", "true")).replace("always()", "true").replace("matrix.part", str(part))
-    terms = [term.strip() for term in said.split("&&")]
-    kinds = {f"{part} == {part}": True, "true": True}
-    for term in terms:
-        match = re.fullmatch(r"(\d+) (==|!=) (\d+)", term)
-        assert term == "true" or match, f"a condition this test cannot read: {step['if']}"
-        kinds.setdefault(term, match is not None and (match[1] == match[3]) == (match[2] == "=="))
-    return all(kinds[term] for term in terms)
+    said = str(step.get("if", "always()"))
+    one = r"matrix\.part == \d"
+    readable = rf"always\(\)|(always\(\) && )?({one}|\({one}( \|\| {one})+\))"
+    assert re.fullmatch(readable, said), f"a condition this test cannot read: {said}"
+    numbers = re.findall(r"== (\d)", said)
+    return not numbers or str(part) in numbers
 
 
 def _journeys_of(part: int) -> list[str]:
@@ -233,12 +234,12 @@ def test_every_journey_has_its_place_in_the_workflow() -> None:
 
 
 def test_what_belongs_together_stands_together_and_in_its_order() -> None:
-    first, second, third = (_journeys_of(part) for part in (1, 2, 3))
+    first, second, _, last = (_journeys_of(part) for part in (1, 2, 3, 4))
     assert first[0] == "page-weight.mjs"  # weighed on the untouched demo data
     assert first[-1] == "turnstile-widget.mjs"  # the site is served with a site key from then on
     # It opens an order, a listing, a bill and the rules only when there is one (D-178).
-    before = third[: third.index("every-page-a11y.mjs")]
-    assert before == third[:-1]
+    assert last[-1] == "every-page-a11y.mjs"
+    before = last[:-1]
     for journey in (
         "buyer-journey", "staff-journey", "admin-queues", "shop-screens", "setup-and-account",
         "release1-d107", "own-listing", "staff-on-a-phone", "digital-download", "after-delivery",
