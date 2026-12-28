@@ -38,7 +38,8 @@ export default async function SellerDeliveryPage({ params }: PageProps<"/[lang]/
         {said.too_dear ? <p className="font-semibold text-clay">{w.tooDear}</p> : null}
         <ShopDelivery said={said.buyers} lang={lang} t={t} />
       </Note>
-      <DeliveryForm key={JSON.stringify(said)} sellerId={sellerId} said={said} lang={lang} t={{ sending: w, town: finderWords(t.town), apiErrors: t.apiErrors }} />
+      {/* Without a key of what was said: after "Save" the page is read again, and "Saved" has to stay. */}
+      <DeliveryForm sellerId={sellerId} said={said} lang={lang} t={{ sending: w, town: finderWords(t.town), apiErrors: t.apiErrors }} />
     </div>
   );
 }

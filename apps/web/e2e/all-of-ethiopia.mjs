@@ -195,6 +195,10 @@ try {
   await mekelle.getByLabel(w.days).fill('5');
   await button(main(owner), w.save).tap();
   await main(owner).getByText(w.saved).waitFor();
+  // It stays when the page has been read again, and what buyers read is new.
+  await main(owner).locator('section[aria-labelledby=now]').getByText(birr(32_050)).waitFor();
+  await owner.waitForTimeout(1_500);
+  expect(await main(owner).getByText(w.saved).isVisible(), '"Saved" goes away before anybody has read it');
   await inBoth(owner, `/seller/${id}/delivery`, 'shop-delivery', (t, lang) => [t.sending.title, lang === 'am' ? 'መቀሌ' : 'Mekelle']);
   // One thing to sell, and one that costs less than its way.
   const all = (nodes) => nodes.flatMap((node) => [node, ...all(node.children ?? [])]);

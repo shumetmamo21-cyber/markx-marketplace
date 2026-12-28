@@ -310,15 +310,17 @@ class Stage:
     def good(
         self, what: str, *, method: str | None = None, shop_has: str | None = None,
         pays_fee: bool = False, free: int | None = None, far: bool = False, people: int = 1,
-        home: Home | None = None,
+        home: Home | None = None, only: Callable[[Good], bool] = lambda _: True,
     ) -> Good:  # fmt: skip
-        """`far`: for another town than the shop's; `home`: for somebody who lives there."""
+        """`far`: for another town than the shop's; `home`: for somebody who lives there; `only`:
+        what else has to be so."""
         fits = self._goods(what, shop_has=shop_has, pays_fee=pays_fee, free=free)
         there = Counter(self.market.homes[one.name] for one in self._free())
         homes = [one for one, many in there.items() if many >= people] if home is None else [home]
         fits = [
-            one for one in fits if any(self._reaches(one, to, what, method, far) for to in homes)
-        ]
+            one for one in fits
+            if any(self._reaches(one, to, what, method, far) for to in homes) and only(one)
+        ]  # fmt: skip
         assert fits, (what, method, shop_has, pays_fee, free, far)
         # First a shop, then one of its goods: so that small shops sell too.
         shops = sorted({one.shop.name for one in fits})
@@ -333,39 +335,51 @@ class Stage:
         kind = {"any": "brought", "made and shelf": "made", "near and far": "brought"}.get(what, what)  # fmt: skip
         if what == "collected":
             method = "shop_collection"
-        good = self.good(kind, method=method, shop_has=shop_has, pays_fee=pays_fee, far=far)
-        homes = sorted(self.homes_for(good, kind, method, far=far), key=str)
         second = {"two shops": False, "made and shelf": far, "near and far": True}.get(what)
         shelf = [
             one
             for one in self._goods("brought", shop_has=None, pays_fee=False, free=None)
-            if (one.shop is good.shop) == (what == "made and shelf") and one.price < AT_MOST // 3
+            if one.price < AT_MOST // 3
         ]
-        while True:
-            home = self.chance.choice(homes)
-            if second is None:
-                break
-            others = [one for one in shelf if self._reaches(one, home, "brought", None, second)]
-            if others:
-                break
-            # In a small town there may be no second shop.
-            homes.remove(home)
-            assert homes, (what, good.shop.name)
+
+        def beside(one: Good, home: Home) -> list[Good]:
+            """What can come there with it, for an order of two things."""
+            return [
+                other for other in shelf
+                if (other.shop is one.shop) == (what == "made and shelf")
+                and self._reaches(other, home, "brought", None, second is True)
+            ]  # fmt: skip
+
+        def cheaper(one: Good, home: Home) -> list[Good]:
+            """Of the same shop: two dear things are more than a new buyer may order."""
+            return [
+                other for other in one.shop.goods
+                if other.price <= AT_MOST // 3 and other.kind == one.kind
+                and self.book.can_be_ordered(other)
+                and self._reaches(other, home, kind, method, far)
+            ]  # fmt: skip
+
+        def homes_of(one: Good) -> list[Home]:
+            """In a small town there may be no second shop, or nothing cheaper."""
+            return [
+                home for home in sorted(self.homes_for(one, kind, method, far=far), key=str)
+                if second is None
+                or (beside(one, home) and (one.price <= AT_MOST // 3 or cheaper(one, home)))
+            ]  # fmt: skip
+
+        good = self.good(
+            kind, method=method, shop_has=shop_has, pays_fee=pays_fee, far=far,
+            only=lambda one: bool(homes_of(one)),
+        )  # fmt: skip
+        home = self.chance.choice(homes_of(good))
         wishes = [(good, self._pieces(good))]
         how = {good.shop.slug: self.method_of(good, home, method)}
         if second is not None:
-            other = self.chance.choice(others)
+            other = self.chance.choice(beside(good, home))
             wishes.append((other, 1))
             how.setdefault(other.shop.slug, self.method_of(other, home))
-            if wishes[0][0].price > AT_MOST // 3:
-                cheap = [
-                    one for one in good.shop.goods
-                    if one.price <= AT_MOST // 3 and one.kind == good.kind
-                    and self.book.can_be_ordered(one)
-                    and self._reaches(one, home, kind, method, far)
-                ]  # fmt: skip
-                assert cheap, good.shop.name
-                wishes[0] = (self.chance.choice(cheap), 1)
+            if good.price > AT_MOST // 3:
+                wishes[0] = (self.chance.choice(cheaper(good, home)), 1)
         elif self.sometimes(4) and good.counted:
             # Two different things from one shop.
             more = [
