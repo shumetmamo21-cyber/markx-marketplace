@@ -162,8 +162,8 @@ try {
     expect(new Set(shown.map((card) => card.slug)).size === now, `after ${presses} times "Show more" a product stands twice`);
     noHoles(shown, 2, `after ${presses} times "Show more"`);
     expect(Math.abs((await visitor.evaluate(() => scrollY)) - stood) < 60, '"Show more" moved the page');
-    const at = await visitor.evaluate(() => document.activeElement.closest('li')?.querySelector('a')?.getAttribute('href') ?? '');
-    expect(at.includes(`/p/${shown[count].slug}`), `after "Show more" the keyboard is at ${at} instead of the first new product`);
+    await visitor.waitForFunction((slug) => new URL(document.activeElement.href ?? 'x:').pathname.endsWith(`/p/${slug}`), shown[count].slug, { timeout: 5_000 })
+      .catch(async () => { throw new Error(`after "Show more" the keyboard is at ${await visitor.evaluate(() => document.activeElement.outerHTML.slice(0, 120))} instead of ${shown[count].slug}, the first new product`); });
     count = now;
   }
   expect((await more.count()) === 0, '"Show more" is there although all products are');
@@ -185,7 +185,9 @@ try {
   const got = new Map();
   light.on('response', async (response) => { if (response.request().resourceType() === 'image' && response.url().includes('.webp')) got.set(response.url(), (await response.body().catch(() => Buffer.alloc(0))).length); });
   await light.goto(`${BASE}/en`, { waitUntil: 'networkidle' });
-  expect(got.size >= 2 && got.size <= 8, `${got.size} photos are fetched before anybody scrolls`);
+  // Near is a screen and a half below, no further.
+  const near = await main(light).locator('a[href*="/p/"] img').evaluateAll((all) => all.filter((img) => img.getBoundingClientRect().top < innerHeight * 2.5).length);
+  expect(got.size >= 2 && got.size <= near, `${got.size} photos are fetched before anybody scrolls, and ${near} stand near the screen`);
   const before = got.size;
   await light.evaluate(async () => { for (let y = 0; y < document.body.scrollHeight; y += 400) { scrollTo(0, y); await new Promise((next) => { setTimeout(next, 80); }); } });
   await light.waitForLoadState('networkidle');

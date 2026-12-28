@@ -134,7 +134,7 @@ export default async function StorePage({ params, searchParams }: PageProps<"/[l
             </li>
           ))}
         </ul>
-        {priced.length > many && many < MOST_OTHERS ? <div className="pt-4"><ShowMore href={`/${lang}/s/${s.slug}?more=${many / OTHERS_STEP}`} list="shop-offers" shown={offers.length} t={t.home} /></div> : null}
+        <ShowMore href={priced.length > many && many < MOST_OTHERS ? `/${lang}/s/${s.slug}?more=${many / OTHERS_STEP}` : null} list="shop-offers" shown={offers.length} t={t.home} />
       </section>
 
       <section aria-labelledby="track" className="grid gap-3 md:grid-cols-2">

@@ -3054,7 +3054,7 @@
   "seller.answerSent": ["/seller/[sellerId]/orders/[orderId]"],
   "seller.applyLead": ["/seller"],
   "seller.applySend": ["/seller","/seller/[sellerId]/documents","/seller/[sellerId]/legal","/seller/[sellerId]/offers/new","/seller/[sellerId]/store"],
-  "seller.applyTitle": ["/seller"],
+  "seller.applyTitle": ["/seller","/sign-in"],
   "seller.attemptsLeft": ["/seller/[sellerId]/orders/[orderId]"],
   "seller.billCredit": ["/admin/bills","/admin/bills/[id]","/seller","/seller/[sellerId]","/seller/[sellerId]/*","/seller/[sellerId]/bills","/seller/[sellerId]/bills/[billId]","/seller/owed"],
   "seller.billDue": ["/admin/bills","/admin/bills/[id]","/seller","/seller/[sellerId]","/seller/[sellerId]/*","/seller/[sellerId]/bills","/seller/[sellerId]/bills/[billId]","/seller/owed"],

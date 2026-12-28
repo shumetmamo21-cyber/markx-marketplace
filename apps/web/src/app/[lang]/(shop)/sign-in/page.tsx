@@ -36,9 +36,24 @@ export default async function SignInPage({ params, searchParams }: PageProps<"/[
   const guest = me ? null : await getGuestCheckoutTerms();
   const keep = next === `/${lang}/orders` ? "" : `?next=${encodeURIComponent(next)}`;
   const e = t.email;
+  // "Sell on MarkX" (D-118): signing in comes first, then the application, which staff review
+  // before a shop opens. Whoever came to open a shop reads that first of all (D-179).
+  const sell = me && openShop(me.sellers) ? null : (
+    <section aria-labelledby="sell" className="space-y-2 rounded-card border border-line bg-mint p-4">
+      <h2 id="sell" className={HEADING}>{selling && !me ? t.seller.applyTitle : t.nav.sell}</h2>
+      <p className="text-slate">{me ? t.account.sellLead : selling ? t.auth.sellNext : t.auth.sellLead}</p>
+      {/* The application itself asks a visitor to sign in first, and brings
+          them back to it afterwards. */}
+      {selling && !me ? null : (
+        <PageLink href={`/${lang}/seller`} className={BUTTON_QUIET}>{t.account.becomeSeller}</PageLink>
+      )}
+      <p><PageLink href={`/${lang}/selling`} className={LINK}>{t.guide.link}</PageLink></p>
+    </section>
+  );
   return (
     <div className="mx-auto max-w-md space-y-5">
       <h1 className="text-2xl font-extrabold">{me ? t.nav.account : t.auth.title}</h1>
+      {selling && !me ? sell : null}
       {me ? (
         <div className={`${CARD} space-y-4 p-5`}>
           <p className="break-words">{fill(t.auth.signedInAs, { who: shownAs(me) })}</p>
@@ -104,20 +119,7 @@ export default async function SignInPage({ params, searchParams }: PageProps<"/[
           ) : null}
         </>
       )}
-      {/* "Sell on MarkX" (D-118): signing in comes first, then the application,
-          which staff review before a shop opens. */}
-      {me && openShop(me.sellers) ? null : (
-        <section aria-labelledby="sell" className="space-y-2 rounded-card border border-line bg-mint p-4">
-          <h2 id="sell" className={HEADING}>{t.nav.sell}</h2>
-          <p className="text-slate">{me ? t.account.sellLead : selling ? t.auth.sellNext : t.auth.sellLead}</p>
-          {/* The application itself asks a visitor to sign in first, and brings
-              them back to it afterwards. */}
-          {selling && !me ? null : (
-            <PageLink href={`/${lang}/seller`} className={BUTTON_QUIET}>{t.account.becomeSeller}</PageLink>
-          )}
-          <p><PageLink href={`/${lang}/selling`} className={LINK}>{t.guide.link}</PageLink></p>
-        </section>
-      )}
+      {selling && !me ? null : sell}
     </div>
   );
 }

@@ -96,7 +96,7 @@
     "askTitle": "Asking a shop before you buy",
     "askText": "On the page of a product press “Ask the shop”, choose the shop and write your question. The shop sees the question, and neither your name nor your number. You hear of the answer as you hear of your orders. Question and answer then stand on that page for everybody, without your name; choose “Only I read the answer” if you do not want that. Phone numbers, websites and names in a messenger are not taken: the shop's number appears after it has accepted your order. You can ask {count} questions a day. After {days} days MarkX no longer knows who asked.",
     "deliveryTitle": "What delivery costs, and how long it takes",
-    "deliveryText": "The page of a product, the cart and the checkout show the price of the delivery and how long it takes, before you order. Where the shop offers it, you can also collect the goods there, and pay no delivery.",
+    "deliveryText": "The page of a product and the checkout show what the delivery costs and how long it takes, before you order. Where the shop offers it, you can also collect the goods there, and pay no delivery.",
     "groupOrdering": "Finding and ordering",
     "groupDelivery": "Delivery and payment",
     "groupProblems": "Returns and problems",
@@ -357,7 +357,7 @@
       "refused_telegram_being_removed": "The owner of the MarkX account is taking this Telegram account off it, so it cannot sign in there. If the account is yours and it was not you: the email sent to the account's address has a link that keeps everything as it was, or contact MarkX support."
     },
     "sellLead": "Want to sell? Sign in, then apply. MarkX staff review every application before a shop opens.",
-    "sellNext": "Sign in to apply to sell on MarkX."
+    "sellNext": "Sign in to apply to sell on MarkX. No account yet? Make one first. The application is one page, and MarkX staff look at it."
   },
   "cart": {
     "title": "Your cart",
@@ -3903,7 +3903,7 @@
     "nowhereTitle": "I kept it nowhere",
     "nowhereText": "Then only the browser you ordered with may still know the page: look for “MX-” in its history. The shop has your number and calls you when it comes.",
     "account": "Did you order with an account? Your orders stand on a page of their own.",
-    "link": "I lost my order",
+    "link": "Find my order",
     "robot": "Please complete the check above first.",
     "toOrders": "Your orders",
     "withAccount": "With an account",

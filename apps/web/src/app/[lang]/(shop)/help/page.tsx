@@ -41,11 +41,11 @@ export default async function HelpPage({ params }: PageProps<"/[lang]/help">) {
         </ul>
       </nav>
       {groups.map((group) => (
-        <section key={group.id} id={group.id} aria-labelledby={`${group.id}-title`} className="scroll-mt-28 space-y-3 pt-2">
+        <section key={group.id} id={group.id} aria-labelledby={`${group.id}-title`} className="space-y-3 pt-2">
           <h2 id={`${group.id}-title`} className="text-xl font-extrabold">{group.title}</h2>
           <ul className="space-y-3">
             {group.answers.map((answer) => (
-              <li key={answer.id} id={`help-${answer.id}`} className={`${CARD} scroll-mt-28 p-4`}>
+              <li key={answer.id} id={`help-${answer.id}`} className={`${CARD} p-4`}>
                 <h3 className="font-bold">{answer.title}</h3>
                 {answer.lines.map((line) => <p key={line} className="text-slate">{line}</p>)}
                 {answer.id === "lost-order" ? <p><PageLink href={`/${lang}/lost-order`} className={LINK}>{t.lostOrder.title}</PageLink></p> : null}
@@ -72,7 +72,7 @@ export default async function HelpPage({ params }: PageProps<"/[lang]/help">) {
         </section>
       ) : null}
       <section aria-labelledby="help-contact" className="space-y-1 rounded-card border border-line bg-mint p-4">
-        <h2 id="help-contact" className={`${HEADING} scroll-mt-28`}>{h.contactTitle}</h2>
+        <h2 id="help-contact" className={HEADING}>{h.contactTitle}</h2>
         {data?.support_contact ? (
           <p>
             {h.contactLead} <strong className="break-words">{data.support_contact}</strong>

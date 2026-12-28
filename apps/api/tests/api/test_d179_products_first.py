@@ -2,11 +2,13 @@
 
 `GET /search/home`: popular, newly added and best prices, then all the other products. While few
 can be ordered there is one group with all of them; no product stands twice; no row but the last
-one ends in a hole; and "Show more" goes on where the page stopped.
+one ends in a hole; and "Show more" goes on where the page stopped. A card says what the delivery
+of its own offer costs, and each shop's stars stand beside its offer.
 """
 
 from __future__ import annotations
 
+import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -19,7 +21,10 @@ from markx.offers.models import Inventory, Offer
 from markx.search import service as search
 from markx.search.models import SearchDocument, SearchQuery
 from markx.sellers.models import Seller
+from markx.trust.models import RatingSummary
+from markx.worker.runner import run_once
 from tests import market
+from tests.bazaar import Bazaar
 from tests.conftest import ApiClient, error_code
 
 ROWS = ("popular", "newest", "best_prices")
@@ -68,6 +73,12 @@ def test_from_36_on_there_are_three_full_rows_and_nothing_twice(db: DbSession) -
     # The three rows hold everything: nothing is left, and no heading stands over nothing.
     assert (page["others"], page["others_total"]) == ([], 0)
     assert len(set(_shown(page))) == 36
+    # The best prices: the cheapest first, and each confirmed by its own shop lately.
+    facts = {fact["product_id"]: fact for fact in page["on_cards"]}
+    best = [facts[card["product_id"]] for card in page["best_prices"]]
+    prices = [fact["price_santim"] for fact in best]
+    assert prices == sorted(prices)
+    assert all(fact["price_is_fresh"] for fact in best)
 
 
 def test_show_more_goes_on_to_the_last_product_and_repeats_none(db: DbSession) -> None:
@@ -150,3 +161,51 @@ def test_the_home_page_is_one_search_of_the_limit_and_leaves_no_trace(db: DbSess
     refused = visitor.get("/search/home")
     assert (refused.status_code, error_code(refused)) == (429, "rate_limited")
     assert db.scalar(select(func.count()).select_from(SearchQuery)) == 0
+
+
+def test_a_card_says_what_the_delivery_of_its_own_total_costs(db: DbSession) -> None:
+    """Two ways to Bole for one phone: the courier for 100 birr in three days, the rider for 150
+    within a day."""
+    bazaar = Bazaar(db)
+    db.rollback()
+    db.execute(
+        update(Offer).where(Offer.id == uuid.UUID(bazaar.b128["id"]))
+        .values(delivers_by_partner_courier=True, delivers_by_seller_rider=True)
+    )  # fmt: skip
+    db.commit()
+    rates = f"/admin/delivery/zones/{bazaar.zone['id']}/rates"
+    slow = {"method": "partner_courier", "fee_santim": 10_000, "promised_hours": 72}
+    assert bazaar.staff.put(rates, json=slow).status_code == 200
+    run_once(datetime.now(UTC), jobs=())
+    visitor = ApiClient()
+
+    def card(**asked: Any) -> tuple[int, int | None, int]:
+        found = visitor.get("/search", params={"lang": "en", "zone": "bole", **asked}).json()
+        [fact], [total] = found["on_cards"], found["delivered"]
+        return fact["price_santim"], fact["door_fee_santim"], total["total_santim"]
+
+    # The price and the fee on the card add up to the total that it is sorted by.
+    assert card() == (1_790_000, 10_000, 1_800_000)
+    assert card(max_delivery_hours=24) == (1_790_000, 15_000, 1_805_000)
+    # Without a place nothing is said of a delivery.
+    [fact] = visitor.get("/search", params={"lang": "en"}).json()["on_cards"]
+    assert fact["door_fee_santim"] is None
+
+
+def test_the_stars_of_each_shop_stand_beside_its_offer(db: DbSession) -> None:
+    bazaar = Bazaar(db)
+    db.rollback()
+    db.add(
+        RatingSummary(
+            subject_type="seller", subject_id=uuid.UUID(bazaar.b_id), review_count=3,
+            rating_sum=13, count_5=1, count_4=2,
+        )
+    )  # fmt: skip
+    db.commit()
+    page = ApiClient().get(f"/catalog/products/{bazaar.product['slug']}/offers").json()
+    stars = {
+        offer["store_name"]: (offer["store_rating_average"], offer["store_rating_count"])
+        for offer in page["offers"]
+    }
+    # As on the shop's own page; a shop without a review has none, and not zero stars.
+    assert stars == {"Alpha": (None, 0), "Beta": (4.33, 3)}

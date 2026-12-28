@@ -50,6 +50,7 @@ export default async function HomePage({ params, searchParams }: PageProps<"/[la
     ["best-prices", h.bestPrices, `${search}?stock=1&sort=price`, page.best_prices],
   ] as const).filter(([, , , cards]) => cards.length) : [];
   const list = { facts: page?.on_cards ?? [], lang, t };
+  const left = page ? page.others.length < page.others_total : false;
 
   return (
     <div className="space-y-6 md:space-y-8">
@@ -73,15 +74,8 @@ export default async function HomePage({ params, searchParams }: PageProps<"/[la
           {page.others.length ? (
             <Group id="others" title={rows.length ? h.others : h.all}>
               <ProductList id="all-others" cards={page.others} {...list} eager={rows.length ? 0 : 2} />
-              {page.others.length < page.others_total ? (
-                <div className="pt-4">
-                  {others < MOST_OTHERS ? (
-                    <ShowMore href={`/${lang}?more=${others / OTHERS_STEP}`} list="all-others" shown={page.others.length} t={h} />
-                  ) : (
-                    <PageLink href={search} className={`${BUTTON_QUIET} w-full`}>{h.allProducts}</PageLink>
-                  )}
-                </div>
-              ) : null}
+              <ShowMore href={left && others < MOST_OTHERS ? `/${lang}?more=${others / OTHERS_STEP}` : null} list="all-others" shown={page.others.length} t={h} />
+              {left && others >= MOST_OTHERS ? <div className="pt-4"><PageLink href={search} className={`${BUTTON_QUIET} w-full`}>{h.allProducts}</PageLink></div> : null}
             </Group>
           ) : null}
         </div>

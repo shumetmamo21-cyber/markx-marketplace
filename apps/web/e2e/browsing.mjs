@@ -287,7 +287,7 @@ try {
     // Two screens down it has not been asked for at all.
     if (card.photo.below > 1600) expect(!early.has(card.photo.src) || near.has(card.photo.src), `the photo of ${card.name}, ${Math.round(card.photo.below)}px below the screen, was fetched before anybody scrolled`);
   }
-  expect(early.size > 0 && early.size <= 6, `${early.size} photos fetched before anybody scrolls`);
+  expect(early.size > 0 && [...early].every((src) => near.has(src)), `${early.size} photos fetched before anybody scrolls, ${near.size} stand near the screen`);
   await fits(page, 'the home page');
   await checkAccessibility(page, 'the home page (en)');
   await shot(page, 'home-en');
