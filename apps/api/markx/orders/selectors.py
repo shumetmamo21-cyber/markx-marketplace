@@ -391,7 +391,7 @@ def _problems(
                 "amount_santim": total
                 if case.shop_way == Way.ALL_BACK
                 else case.shop_amount_santim,
-                "goods_back": False,
+                "goods_back": case.shop_goods_back,
                 "reason": case.shop_reason,
                 "offered_at": case.offered_at,
             }

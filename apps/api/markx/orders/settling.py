@@ -113,6 +113,9 @@ def _case(db: Session, part: SellerOrder) -> DisputeCase:
     if case.stage != CaseStage.DONE and not _wrong(db, case):
         # Written by the program as it was before D-176, while the new one took its place.
         _mark(db, case, {item.id: item.quantity for item in _items(db, part)})
+    if case.stage == CaseStage.SHOP and case.problem_type in STAFF_DECIDE:
+        # So too; the scheduled job brings it to staff if nobody comes by.
+        _to_staff(db, part, case, StaffWhy.KIND, service._now())
     return case
 
 
@@ -682,12 +685,12 @@ def decide(
     before = {
         "status": SellerOrderStatus.DISPUTED.value, "stage": case.stage, "way": case.way,
         "amount_santim": case.amount_santim, "way_reason": case.way_reason,
-        "settled_by": case.settled_by,
+        "goods_back": case.goods_back, "settled_by": case.settled_by,
     }  # fmt: skip
     if case.way is not None and case.settled_by != "staff":
         # What the shop had answered stays there to read.
         case.shop_way, case.shop_amount_santim = case.way, case.amount_santim
-        case.shop_reason = case.way_reason
+        case.shop_goods_back, case.shop_reason = case.goods_back, case.way_reason
     if decision == CaseDecision.NO_ACTION:
         _free_replacement(db, part, actor.user_id, now)
         service.complete_seller_order(
@@ -760,6 +763,7 @@ def _due(now: datetime) -> Any:
         and_(
             DisputeCase.stage == CaseStage.SHOP,
             or_(
+                DisputeCase.problem_type.in_(STAFF_DECIDE),
                 answer_due <= now,
                 and_(DisputeCase.reminded_at.is_(None), answer_due <= now + REMINDED_BEFORE),
             ),
@@ -824,7 +828,9 @@ def _moves_on(db: Session, case_id: uuid.UUID, part_id: uuid.UUID, now: datetime
         service._notify_buyer(db, part, order, "order.problem_with_staff")
         service._notify_seller(db, part, order, "order.problem_with_staff_for_seller")
 
-    if case.stage == CaseStage.SHOP:
+    if case.stage == CaseStage.SHOP and case.problem_type in STAFF_DECIDE:
+        with_staff(StaffWhy.KIND)
+    elif case.stage == CaseStage.SHOP:
         if (case.answer_due_at or case.created_at + ANSWER_WITHIN) <= now:
             with_staff(StaffWhy.NO_ANSWER)
         else:

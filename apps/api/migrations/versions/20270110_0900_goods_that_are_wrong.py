@@ -73,6 +73,7 @@ def upgrade() -> None:
         # What the shop had answered, once staff decided something else.
         sa.Column("shop_way", sa.Text(), nullable=True),
         sa.Column("shop_amount_santim", sa.BigInteger(), nullable=True),
+        sa.Column("shop_goods_back", sa.Boolean(), nullable=False, server_default=sa.false()),
         sa.Column("shop_reason", sa.Text(), nullable=True),
     ):
         op.add_column("dispute_cases", column)
@@ -152,8 +153,12 @@ def upgrade() -> None:
             name=op.f("ck_dispute_replaced_items_a_key_or_a_file"),
         ),
         sa.ForeignKeyConstraint(
-            ["case_id", "order_item_id"], ["dispute_items.case_id", "dispute_items.order_item_id"],
-            name=op.f("fk_dispute_replaced_items_case_id_dispute_items"), ondelete="RESTRICT",
+            ["case_id"], ["dispute_cases.id"],
+            name=op.f("fk_dispute_replaced_items_case_id_dispute_cases"), ondelete="RESTRICT",
+        ),
+        sa.ForeignKeyConstraint(
+            ["order_item_id"], ["order_items.id"],
+            name=op.f("fk_dispute_replaced_items_order_item_id_order_items"), ondelete="RESTRICT",
         ),
         sa.ForeignKeyConstraint(
             ["asset_id"], ["digital_assets.id"],
@@ -198,7 +203,8 @@ def upgrade() -> None:
     op.execute(
         "grant select (stage, wish, answer_due_at, reminded_at, offer_number, way, amount_santim, "
         "goods_back, offered_at, asked_again_at, settled_by, settled_at, do_by, said_done_at, "
-        "done_by, staff_why, staff_since, goods_good_at, shop_way, shop_amount_santim) "
+        "done_by, staff_why, staff_since, goods_good_at, shop_way, shop_amount_santim, "
+        "shop_goods_back) "
         "on dispute_cases to markx_readonly"
     )
     op.execute("grant select (given_back_santim) on seller_orders to markx_readonly")

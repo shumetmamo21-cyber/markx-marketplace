@@ -20,6 +20,7 @@ from sqlalchemy.orm import Session as DbSession
 
 from markx.accounts.models import StaffRole
 from markx.admin import goals
+from markx.audit.models import AuditLog
 from markx.core.security import decrypt_text
 from markx.notifications import order_email, order_email_texts
 from markx.notifications.models import Notification
@@ -439,6 +440,8 @@ def test_a_shop_that_does_not_do_what_was_agreed_stands_with_staff_and_may_still
     assert _clock(db, days=4, hours=23) == 0
     assert _clock(db, days=5, hours=1) == 1
     assert _with_staff(bazaar) == ["not_done"]
+    # It stands on the shop's first page all the same.
+    assert bazaar.a.get(f"/seller/{bazaar.a_id}/summary").json()["orders"]["problems"] == 1
     # Late, and done all the same: the buyer is asked.
     assert _done(bazaar, d).status_code == 200
     assert _with_staff(bazaar) == []
@@ -849,6 +852,46 @@ def test_what_the_shop_had_answered_stays_there_to_read(
     # Staff's own first decision is not the shop's answer.
     _decide(bazaar, d, "seller_refunded")
     assert d.part()["problem"]["shop_answer"]["reason"] == "It was whole."
+
+
+def test_the_whole_answer_of_the_shop_is_kept_also_in_the_audit_log(
+    bazaar: Bazaar, db: DbSession, d: Delivered
+) -> None:
+    _agreed(bazaar, d, {**ALL, "goods_back": True, "reason": "Bring them back."})
+    _decide(bazaar, d, "no_action")
+    kept = d.part()["problem"]["shop_answer"]
+    assert (kept["way"], kept["goods_back"], kept["reason"]) == ("all_back", True, "Bring them back.")  # fmt: skip
+    db.rollback()
+    before = db.scalar(select(AuditLog.before).where(AuditLog.action == "dispute.resolve"))
+    assert before == {
+        "status": "disputed", "stage": "doing", "way": "all_back", "amount_santim": None,
+        "way_reason": "Bring them back.", "goods_back": True, "settled_by": "both",
+    }  # fmt: skip
+
+
+def test_a_fake_that_the_older_program_wrote_down_goes_to_staff_too(
+    bazaar: Bazaar, db: DbSession, d: Delivered, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _before_d176(d, monkeypatch, db, d.so_id)
+    db.execute(update(DisputeCase).values(problem_type="suspected_fake"))
+    db.commit()
+    assert error_code(_offer(bazaar, d, ALL)) == "problem_answer_over"
+    assert _clock(db) == 1
+    assert _with_staff(bazaar) == ["kind"]
+
+
+def test_a_paid_sale_that_ends_by_agreement_is_told_to_staff(
+    bazaar: Bazaar, db: DbSession, d: Delivered
+) -> None:
+    _agreed(bazaar, d, PART)
+    paid = bazaar.a.post(f"{d.seller}/payment", json={"method": "cash"})
+    assert paid.status_code == 200, paid.text
+    done = select(func.count()).select_from(StaffEvent).where(StaffEvent.kind == "order_done")
+    db.rollback()
+    assert db.scalar(done) == 0  # an open problem comes first
+    assert _there(d).status_code == 200
+    db.rollback()
+    assert db.scalar(done) == 1
 
 
 @pytest.mark.parametrize("decision", ["no_action", "part_back", "seller_refunded"])

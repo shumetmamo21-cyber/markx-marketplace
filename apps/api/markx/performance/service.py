@@ -53,6 +53,7 @@ from markx.trust.models import (
     DisputeMessage,
     Review,
     ReviewStatus,
+    StaffWhy,
 )
 
 WEEKLY_BATCH = 200
@@ -213,6 +214,11 @@ def _problems_to_answer(db: Session, seller_id: uuid.UUID) -> tuple[int, dict[st
             or_(
                 # Its answer is not there yet, or what was settled is not done (D-176).
                 DisputeCase.stage.in_((CaseStage.SHOP, CaseStage.DOING)),
+                # Late: it can still do it, and should.
+                and_(
+                    DisputeCase.stage == CaseStage.STAFF,
+                    DisputeCase.staff_why == StaffWhy.NOT_DONE,
+                ),
                 # Before anybody has answered, the buyer's report is the last word.
                 and_(
                     shop_did.is_(None),

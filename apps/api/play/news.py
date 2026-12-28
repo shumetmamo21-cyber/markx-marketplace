@@ -300,7 +300,9 @@ class Told:
         same("founder: the numbers go up, and none comes twice", numbers, sorted(set(numbers)))
         heard = Counter((what, code) for _, what, code, _ in self.founder_heard)
         happened: Counter[tuple[str, str]] = Counter()
-        reached = done[-1][0] if numbers and numbers[-1] == 50 else self.compare.now
+        # Until the fiftieth happened: its message may come hours later, at eight or once Telegram is
+        # back, and what comes between is not told.
+        reached = self._was_done(done[-1][2]) if numbers and numbers[-1] == 50 else self.compare.now
         for order in self.book.orders:
             if order.placed_at < reached:
                 happened["came", order.code] += 1
@@ -323,7 +325,22 @@ class Told:
         # Something that was put right before eight is not told: so there may be fewer.
         put_right = sum(part.times("delivery_failed") for part in self.book.parts)
         fits = missing - put_right <= self.founder_more
-        same("founder: what was not told one by one is counted", fits or (missing, self.founder_more), True)  # fmt: skip
+        untold = sorted(" ".join(one) for one in (happened - heard).elements())
+        same("founder: what was not told one by one is counted", fits or (missing, self.founder_more, len(numbers), goal, put_right, untold), True)  # fmt: skip
+
+    def _was_done(self, code: str) -> datetime:
+        """When this order was delivered and paid; while a problem is open it is not."""
+        moments = []
+        for part in self.book.parts:
+            if part.order.code != code or part.paid_at is None or part.delivered_at is None:
+                continue
+            when = max(part.paid_at, part.delivered_at)
+            before = [status for at_, status, _ in part.history if at_ <= when]
+            if before[-1] == "disputed":
+                assert part.completed_at is not None
+                when = part.completed_at
+            moments.append(when)
+        return min(moments)
 
 
 def _code(heard: Heard) -> str:

@@ -10,7 +10,6 @@ from sqlalchemy import (
     CheckConstraint,
     DateTime,
     ForeignKey,
-    ForeignKeyConstraint,
     Index,
     Integer,
     LargeBinary,
@@ -358,6 +357,7 @@ class DisputeCase(UUIDPrimaryKey, Timestamps, Base):
     # What the shop had answered, once staff decided something else.
     shop_way: Mapped[str | None] = mapped_column(Text)
     shop_amount_santim: Mapped[int | None] = mapped_column(BigInteger)
+    shop_goods_back: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="false")
     shop_reason: Mapped[str | None] = mapped_column(Text)
 
 
@@ -382,16 +382,15 @@ class DisputeReplacedItem(UUIDPrimaryKey, CreatedAt, Base):
     __tablename__ = "dispute_replaced_items"
     __table_args__ = (
         CheckConstraint("num_nonnulls(key_encrypted, asset_id) = 1", name="a_key_or_a_file"),
-        ForeignKeyConstraint(
-            ["case_id", "order_item_id"],
-            ["dispute_items.case_id", "dispute_items.order_item_id"],
-            ondelete="RESTRICT",
-        ),
         Index("ix_dispute_replaced_items_line", "case_id", "order_item_id"),
     )
 
-    case_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
-    order_item_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
+    case_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("dispute_cases.id", ondelete="RESTRICT"), nullable=False
+    )
+    order_item_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("order_items.id", ondelete="RESTRICT"), nullable=False
+    )
     key_encrypted: Mapped[bytes | None] = mapped_column(LargeBinary)
     asset_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("digital_assets.id", ondelete="RESTRICT")

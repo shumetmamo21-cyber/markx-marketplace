@@ -18,6 +18,7 @@ export function StaffProblem({ problem, items, digital, photos, lang, t }: { pro
       </p>
       {offer && stage !== "done" && (offered || offer.reason) ? <OfferLines title={title} problem={problem} digital={digital} t={t} /> : null}
       {before ? <p className="wrap-anywhere">{fill(t.admin.problemShopAnswer, { answer: before.way === "none" ? s.offerNone : offerText(before, digital, lang, t) })}</p> : null}
+      {before?.goods_back ? <p>{s.andGoodsBack}</p> : null}
       {before?.reason ? <p className="whitespace-pre-line wrap-anywhere">{fill(s.shopWrote, { words: before.reason })}</p> : null}
       {problem.decision_reason ? <p className="whitespace-pre-line wrap-anywhere">{problem.decision_reason}</p> : null}
       <ProblemTalk problem={problem} photos={photos} lang={lang} t={t} />

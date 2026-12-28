@@ -139,9 +139,10 @@ class Compare:
     def _how_it_stands(problem: dict[str, Any]) -> tuple[Any, ...]:
         offer = problem["offer"] or {}
         goods = {one["order_item_id"]: one["quantity"] for one in problem["goods"]}
-        way = offer.get("way")
+        # What the shop had offered stands there still, and counts for nothing once staff said no.
+        way = None if problem["decision"] == "no_action" else offer.get("way")
         return (
-            problem["stage"], goods, None if problem["decision"] == "no_action" else way,
+            problem["stage"], goods, way,
             offer.get("amount_santim") if way == "part_back" else 0,
         )  # fmt: skip
 
