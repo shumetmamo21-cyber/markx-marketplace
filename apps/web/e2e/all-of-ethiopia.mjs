@@ -65,6 +65,11 @@ const inBoth = async (page, path, name, says, before = null) => {
     await shot(page, name, lang);
   }
 };
+/** Where the keyboard is: a press whose button goes away takes it along. */
+const keyboardAt = async (page, wanted, when) => {
+  await page.waitForFunction((words) => (document.activeElement?.tagName === words || document.activeElement?.textContent === words || document.activeElement?.getAttribute('type') === words), wanted, { timeout: 5_000 })
+    .catch(async () => { throw new Error(`${when}, the keyboard is at ${await page.evaluate(() => document.activeElement?.outerHTML.slice(0, 120))}`); });
+};
 const done = async (answer, what) => {
   const { status, body } = await answer;
   expect(status >= 200 && status < 300, `${what}: ${status} ${JSON.stringify(body)}`);
@@ -116,6 +121,7 @@ try {
   await visitor.getByLabel(en.town.field).fill(TOWN);
   await main(visitor).getByText(en.town.none).waitFor();
   await button(main(visitor), en.town.notThere).tap();
+  await keyboardAt(visitor, 'SELECT', 'after "My town is not on the list"');
   await main(visitor).locator('[data-place-finder] select').selectOption({ label: 'Oromia' });
   await accessible(visitor, 'a town that is not on the list (en)');
   await shot(visitor, 'not-on-the-list', 'en');
@@ -234,7 +240,8 @@ try {
   await buyer.waitForURL(`${BASE}/en`);
   const read = { fee: 32_050, more: 34_000 };
   await inBoth(buyer, `/search?q=${RUN}`, 'results', (t, lang) => [`${t.town.deliverTo} ${lang === 'am' ? 'መቀሌ' : 'Mekelle'}`, lang === 'am' ? '5 ቀን' : '5 days']);
-  await inBoth(buyer, `/p/${scarf.slug}`, 'product', (t, lang) => lang === 'am' ? ['መቀሌ', '5 ቀን', t.product.byTransport] : [`Delivered to Mekelle for ${birr(read.fee)}, within 5 days`, `Total to your door: ${birr(145_000 + read.fee)}`, t.product.byTransport]);
+  await inBoth(buyer, `/p/${scarf.slug}`, 'product', (t, lang) => lang === 'am' ? ['መቀሌ', '5 ቀን', t.product.byTransport] : [`Delivered to Mekelle for ${birr(read.fee)}, within 5 days`, `Total with delivery: ${birr(145_000 + read.fee)}`, t.product.byTransport]);
+  const asks = async (fee_santim, days) => done(asShop('PUT', `/api/v1/seller/${id}/delivery`, { own_town: 'shop', own: { carrier: 'seller_rider', fee_santim: 6_000, days: 1 }, other_towns: 'all', carrier: 'transport', others: { carrier: 'transport', fee_santim: 25_000, days: 4 }, prices: [{ town: 'mekelle', fee_santim, days }] }), 'the price');
   await done(caller(buyer)('PUT', `/api/v1/cart/items/${scarf.offer_id}`, { quantity: 1 }), 'the cart');
   await inBoth(buyer, '/cart', 'cart', (t, lang) => [lang === 'am' ? 'መቀሌ' : 'Mekelle', lang === 'am' ? '5 ቀን' : '5 days']);
   await at(buyer, 'en', '/checkout');
@@ -257,6 +264,11 @@ try {
     await buyer.locator('[data-so-far]').getByRole('button', { name: t.checkout.review }).tap();
     await main(buyer).locator('section[aria-labelledby=step4]').waitFor();
     await shot(buyer, 'review', 'am');
+    await asks(read.more, 6);
+    await main(buyer).locator('section[aria-labelledby=step4] button').last().tap();
+    await main(buyer).getByRole('alert').filter({ hasText: t.apiErrors.delivery_changed }).waitFor();
+    await shot(buyer, 'price-changed', 'am');
+    await asks(read.fee, 5);
     await at(buyer, 'en', '/checkout');
     await main(buyer).getByText(c.transportPay).first().waitFor();
   });
@@ -267,7 +279,6 @@ try {
   for (const words of ['Mekelle', '5 days', birr(145_000 + read.fee)]) expect(reviewed.includes(words), `the review does not say "${words}": ${reviewed}`);
   await shot(buyer, 'review', 'en');
   // In this minute the shop asks more and needs longer.
-  const asks = async (fee_santim, days) => done(asShop('PUT', `/api/v1/seller/${id}/delivery`, { own_town: 'shop', own: { carrier: 'seller_rider', fee_santim: 6_000, days: 1 }, other_towns: 'all', carrier: 'transport', others: { carrier: 'transport', fee_santim: 25_000, days: 4 }, prices: [{ town: 'mekelle', fee_santim, days }] }), 'the price');
   await asks(read.more, 6);
   await button(main(buyer), new RegExp('^Place order')).tap().catch(() => main(buyer).getByRole('button', { name: /^Place order/ }).tap());
   await main(buyer).getByRole('alert').filter({ hasText: en.apiErrors.delivery_changed }).waitFor();
@@ -337,6 +348,14 @@ try {
   await main(next).locator('[data-place-finder] li button', { hasText: RUN.slice(0, 4) }).waitFor();
   console.log('5 a guest in a town that is on no list ordered; staff saw its name and put it on the list; an order whose delivery costs more than the goods stands in a list of its own');
 
+  // Staff set the highest price lower: the shop reads that nothing goes there now, and where to change it.
+  const most = (value) => done(asStaff('PUT', '/api/v1/admin/settings/delivery.max_fee_santim', { value }), 'the highest price');
+  await most(20_000);
+  await inBoth(owner, `/seller/${id}`, 'shop-too-dear', (t) => [t.sending.tooDearTitle, t.sending.changePrice]);
+  await inBoth(owner, `/seller/${id}/delivery`, 'shop-delivery-too-dear', (t, lang) => [t.sending.tooDear, put(t.sending.overNow, { price: lang === 'am' ? '200 ብር' : 'ETB 200' }), put(t.sends.notElsewhere, { town: lang === 'am' ? 'ባሕር ዳር' : 'Bahir Dar' })]);
+  await most(300_000);
+  console.log('  a highest price that is set lower stands on the shop\'s first page and beside each price that is above it');
+
   // 6. The shops of Addis Ababa.
   await at(buyer, 'en', '/p/tecno-spark-20');
   await main(buyer).getByText('does not deliver to Mekelle').first().waitFor();
@@ -350,6 +369,14 @@ try {
     await main(page).locator('summary').filter({ hasText: t.account.addressAdd }).tap();
     await main(page).locator('input[name=phone2]').waitFor();
   });
+  // One takes the place of the other, and the keyboard goes with it.
+  await button(main(buyer).locator('[data-place-chosen]'), en.town.change).tap();
+  await keyboardAt(buyer, 'search', 'after "Change"');
+  await buyer.keyboard.type('awasa');
+  await main(buyer).locator('[data-place-finder] li button', { hasText: 'Hawassa' }).waitFor();
+  await buyer.keyboard.press('Enter');
+  await main(buyer).locator('[data-place-chosen=hawassa]').waitFor();
+  await keyboardAt(buyer, en.town.change, 'after a place was chosen');
   await inBoth(buyer, '', 'home', (t, lang) => [`${t.town.deliverTo} ${lang === 'am' ? 'መቀሌ' : 'Mekelle'}`]);
   const { offers } = await done(caller(visitor)('GET', '/api/v1/catalog/products/tecno-spark-20/offers?zone=bole'), 'the offers in Addis Ababa');
   const brought = offers.find((one) => one.delivery_method === 'seller_rider');
@@ -357,7 +384,7 @@ try {
   for (const [who, path, name, says] of [[visitor, '/help', 'help', (t) => [t.help.deliveryText]], [visitor, '/selling', 'guide', (t) => [t.guide.sendTitle]], [staff, '/admin/delivery', 'staff-prices', (t) => [t.admin.deliveryTitle]]]) await inBoth(who, path, name, says);
   console.log('6 the shops of Addis Ababa sell at MarkX\'s prices as before; elsewhere their products say that they are not sent there');
 
-  nothingElseWentWrong([['the shop', 422], ['the buyer', 409]]);
+  nothingElseWentWrong([['the shop', 422], ['the buyer', 409], ...(shots ? [['the buyer', 409]] : [])]);
   console.log('ALL OF ETHIOPIA: ALL PASSED');
 } finally {
   await browser.close();

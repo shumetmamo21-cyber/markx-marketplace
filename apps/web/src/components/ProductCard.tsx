@@ -1,7 +1,7 @@
 import type { CardFacts, ProductCard as Card } from "@/lib/api/types";
 import { productAddress } from "@/lib/browse";
 import { formatCount, formatPrice, formatRating } from "@/lib/format";
-import { fill, type Locale, type Messages } from "@/lib/i18n";
+import { around, fill, type Locale, type Messages } from "@/lib/i18n";
 import { howLong } from "@/lib/how-long";
 import { BOX, CHECK, STAR } from "@/lib/icons";
 import { sayWhen } from "@/lib/shop-hours";
@@ -11,6 +11,14 @@ import { Icon } from "./Icon";
 import { PageLink } from "./PageLink";
 
 const SQUARE = "aspect-square overflow-hidden rounded-card border border-line group-hover:border-highland";
+
+/** What bringing it costs, and how long it takes. The amount and the time go to the next line together
+ * where there is no room for them beside the word: an amount is never torn apart. */
+function WayThere({ fee, time, lang, t }: { fee: number; time: string; lang: Locale; t: Pick<Messages, "card"> }) {
+  if (fee === 0) return fill(t.card.deliveryFree, { time });
+  const [before, after] = around(t.card.delivery, "price");
+  return <>{before}<span className="inline-block">{`${formatPrice(fee, lang)}${fill(after, { time })}`}</span></>;
+}
 
 /** A product's photo: the API's small one (within 320 px and 30 KB, D-062) in a
  * square with round corners. It is fetched when the square comes near the screen:
@@ -85,7 +93,7 @@ export function ProductCard({ card, facts, lang, t, place, zone, eager = false, 
         </span>
       )}
       {!place || !facts ? null : typeof fee === "number" ? (
-        <span className="text-xs font-semibold text-balance">{fill(fee === 0 ? t.card.deliveryFree : t.card.delivery, { price: formatPrice(fee, lang), time: howLong(facts.door_hours ?? 24, t) })}</span>
+        <span className="text-xs font-semibold"><WayThere fee={fee} time={howLong(facts.door_hours ?? 24, t)} lang={lang} t={t} /></span>
       ) : facts.is_digital ? (
         <span className="text-xs text-slate">{t.digital.noDelivery}</span>
       ) : facts.fetch_there ? (

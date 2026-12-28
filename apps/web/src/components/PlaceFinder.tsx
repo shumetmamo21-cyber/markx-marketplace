@@ -66,7 +66,8 @@ export function PlaceList({ lang, t, typed, pick, next = "", first, other: begun
   const other = otherFor === typed;
   const places = list?.places ?? [];
   const found = findPlaces(places.filter((place) => !place.is_other), typed);
-  const others = places.filter((place) => place.is_other);
+  // Addis Ababa has all its neighbourhoods on the list: whoever does not find one takes the nearest.
+  const others = places.filter((place) => place.is_other && place.region !== "addis_ababa");
   const regions = list?.regions ?? [];
   const nameOf = (region: string) => {
     const one = regions.find(({ code }) => code === region);
@@ -83,7 +84,7 @@ export function PlaceList({ lang, t, typed, pick, next = "", first, other: begun
         {failed ? w.failed : null}
         {list && typed.trim() && !other ? (found.length ? <span className="sr-only">{fill(w.found, { count: found.length })}</span> : findable(typed) ? w.none : null) : null}
       </div>
-      {failed ? <button type="button" onClick={() => { setFailed(false); setAsked((n) => n + 1); }} className={BUTTON_QUIET}>{w.again}</button> : null}
+      {failed ? <button type="button" onClick={(event) => { event.currentTarget.closest("[data-place-finder]")?.querySelector("input")?.focus(); setFailed(false); setAsked((n) => n + 1); }} className={BUTTON_QUIET}>{w.again}</button> : null}
       {found.length && !other ? (
         <ul className={`${CARD} max-h-80 divide-y divide-line overflow-y-auto`}>
           {found.map((place) => (
@@ -104,11 +105,12 @@ export function PlaceList({ lang, t, typed, pick, next = "", first, other: begun
         <Frame form={!pick} action={action}>
           <label className="block space-y-1">
             <span className="block text-sm font-semibold">{w.region}</span>
-            <select name={pick ? undefined : "to"} required value={to} onChange={(event) => setTo(event.target.value)} className={FIELD}>
+            <select name={pick ? undefined : "to"} required autoFocus={!begunOther} value={to} onChange={(event) => setTo(event.target.value)} className={FIELD}>
               <option value="" disabled>{w.chooseRegion}</option>
               {others.map((place) => <option key={place.zone} value={writePlace(asMine(place))}>{nameOf(place.region)}</option>)}
             </select>
           </label>
+          {towns ? null : <p className="text-sm text-slate">{w.nearest}</p>}
           <label className="block space-y-1">
             <span className="block text-sm font-semibold">{w.name}</span>
             <input name={pick ? undefined : "typed"} required minLength={2} maxLength={80} value={name} onChange={(event) => setName(event.target.value)} className={FIELD} />

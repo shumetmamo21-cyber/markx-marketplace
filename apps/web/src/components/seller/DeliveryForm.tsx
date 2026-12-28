@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useId, useRef, useState } from "react";
 
 import { useActing } from "@/lib/acting";
 import { browserApi, errorCode } from "@/lib/api/browser";
@@ -19,7 +19,7 @@ type Schemas = components["schemas"];
 type Said = Schemas["ShopDeliveryOut"];
 type Carrier = NonNullable<Said["carrier"]>;
 type Terms = { carrier: Carrier; price: string; days: string };
-type Row = { region?: string; town?: string; name: string; sends: boolean; price: string; days: string };
+type Row = { region?: string; town?: string; name: string; sends: boolean; price: string; days: string; /** Staff took it off the list. */ offList?: boolean };
 type Words = Pick<Messages, "sending" | "apiErrors"> & { town: FinderWords };
 
 const birr = (santim: number) => String(santim / 100);
@@ -35,17 +35,22 @@ function Choice({ name, value, chosen, onChoose, children }: { name: string; val
   );
 }
 
-function PriceAndDays({ price, days, onChange, t, required = true }: { price: string; days: string; onChange: (now: { price?: string; days?: string }) => void; t: Messages["sending"]; required?: boolean }) {
+/** `most`: the highest price that MarkX allows, in words where this one is above it. `focus`: the
+ * place was added just now. */
+function PriceAndDays({ price, days, most, focus = false, onChange, lang, t }: { price: string; days: string; most: number; focus?: boolean; onChange: (now: { price?: string; days?: string }) => void; lang: Locale; t: Messages["sending"] }) {
+  const id = useId();
+  const over = santim(price) > most;
   return (
     <div className="flex flex-wrap items-end gap-3">
       <label className="min-w-0 flex-1 basis-32 space-y-1">
         <span className="block text-sm font-semibold">{t.price}</span>
-        <input type="number" inputMode="decimal" min={0} step="0.01" required={required} value={price} onChange={(event) => onChange({ price: event.target.value })} className={FIELD} />
+        <input type="number" inputMode="decimal" min={0} step="0.01" required autoFocus={focus} aria-describedby={over ? id : undefined} value={price} onChange={(event) => onChange({ price: event.target.value })} className={FIELD} />
       </label>
       <label className="min-w-0 flex-1 basis-32 space-y-1">
         <span className="block text-sm font-semibold">{t.days}</span>
-        <input type="number" inputMode="numeric" min={1} max={30} step={1} required={required} value={days} onChange={(event) => onChange({ days: event.target.value })} className={FIELD} />
+        <input type="number" inputMode="numeric" min={1} max={30} step={1} required value={days} onChange={(event) => onChange({ days: event.target.value })} className={FIELD} />
       </label>
+      {over ? <p id={id} className="basis-full text-sm font-semibold text-clay">{fill(t.overNow, { price: formatPrice(most, lang) })}</p> : null}
     </div>
   );
 }
@@ -72,8 +77,11 @@ export function DeliveryForm({ sellerId, said, lang, t }: { sellerId: string; sa
   const [others, setOthers] = useState(() => ({ ...terms(said.others, "transport", "3"), carrier: said.carrier ?? "transport" }));
   const [rows, setRows] = useState<Row[]>(() => said.prices.map((one) => ({
     region: one.region ?? undefined, town: one.town ?? undefined, name: placeName({ en: one.name_en, am: one.name_am }, lang),
-    sends: one.days != null, price: one.fee_santim != null ? birr(one.fee_santim) : "", days: one.days != null ? String(one.days) : "",
+    sends: one.days != null, price: one.fee_santim != null ? birr(one.fee_santim) : "", days: one.days != null ? String(one.days) : "", offList: !one.on_the_list,
   })));
+  // The place that was added just now: its price is typed next.
+  const [fresh, setFresh] = useState("");
+  const list = useRef<HTMLParagraphElement>(null);
   const [adding, setAdding] = useState<"" | "region" | "town">("");
   const [regions, setRegions] = useState<Schemas["RegionOut"][]>([]);
   const [saved, setSaved] = useState(false);
@@ -91,6 +99,7 @@ export function DeliveryForm({ sellerId, said, lang, t }: { sellerId: string; sa
     touch();
     setAdding("");
     if (rows.some((one) => (row.region && one.region === row.region) || (row.town && one.town === row.town))) return;
+    setFresh(row.region ?? row.town ?? "");
     setRows([...rows, { ...row, sends: true, price: "", days: others.days }]);
   };
   const pickRegion = async () => {
@@ -139,7 +148,7 @@ export function DeliveryForm({ sellerId, said, lang, t }: { sellerId: string; sa
         {own === "shop" ? (
           <div className="space-y-3 border-t border-line pt-3">
             <WhoCarries name="own-carrier" chosen={ownTerms.carrier} onChoose={(carrier) => { touch(); setOwnTerms({ ...ownTerms, carrier }); }} t={w} />
-            <PriceAndDays {...ownTerms} onChange={(now) => { touch(); setOwnTerms({ ...ownTerms, ...now }); }} t={w} />
+            <PriceAndDays {...ownTerms} most={said.max_fee_santim} onChange={(now) => { touch(); setOwnTerms({ ...ownTerms, ...now }); }} lang={lang} t={w} />
           </div>
         ) : null}
       </fieldset>
@@ -153,22 +162,26 @@ export function DeliveryForm({ sellerId, said, lang, t }: { sellerId: string; sa
           <div className="space-y-3 border-t border-line pt-3">
             <WhoCarries name="other-carrier" chosen={others.carrier} onChoose={(carrier) => { touch(); setOthers({ ...others, carrier }); }} t={w} />
             {others.carrier === "transport" ? <p className="text-sm text-slate">{w.transportHow}</p> : null}
-            {other === "all" ? <PriceAndDays {...others} onChange={(now) => { touch(); setOthers({ ...others, ...now }); }} t={w} /> : null}
+            {other === "all" ? <PriceAndDays {...others} most={said.max_fee_santim} onChange={(now) => { touch(); setOthers({ ...others, ...now }); }} lang={lang} t={w} /> : null}
             <div className="space-y-3 border-t border-line pt-3">
-              <p className="font-semibold">{other === "all" ? w.exceptions : w.places}</p>
+              <p ref={list} tabIndex={-1} className="font-semibold">{other === "all" ? w.exceptions : w.places}</p>
               {rows.length ? (
                 <ul className="space-y-3">
                   {rows.map((row, at) => (
-                    <li key={row.region ?? row.town} className="space-y-2 rounded-card border border-line p-3" data-place={row.region ?? row.town}>
-                      <p className="flex flex-wrap items-center justify-between gap-x-3 font-semibold">
-                        <span>{row.name}{row.region ? ` (${w.region})` : ""}</span>
-                        <button type="button" aria-label={fill(w.takeOut, { place: row.name })} onClick={() => { touch(); setRows(rows.filter((_, index) => index !== at)); }} className={LINK}>{w.remove}</button>
-                      </p>
-                      <label className="flex min-h-12 items-center gap-3">
-                        <input type="checkbox" checked={row.sends} onChange={(event) => change(at, { sends: event.target.checked })} className="h-5 w-5 shrink-0" />
-                        {w.weSend}
-                      </label>
-                      {row.sends ? <PriceAndDays price={row.price} days={row.days} onChange={(now) => change(at, now)} t={w} /> : null}
+                    <li key={row.region ?? row.town}>
+                      {/* Each place has the same fields: its name says whose they are. */}
+                      <div role="group" aria-label={row.name} className="space-y-2 rounded-card border border-line p-3" data-place={row.region ?? row.town}>
+                        <p className="flex flex-wrap items-center justify-between gap-x-3 font-semibold">
+                          <span>{row.name}{row.region ? ` (${w.region})` : ""}</span>
+                          <button type="button" aria-label={fill(w.takeOut, { place: row.name })} onClick={() => { touch(); setRows(rows.filter((_, index) => index !== at)); list.current?.focus(); }} className={LINK}>{w.remove}</button>
+                        </p>
+                        <label className="flex min-h-12 items-center gap-3">
+                          <input type="checkbox" checked={row.sends} onChange={(event) => change(at, { sends: event.target.checked })} className="h-5 w-5 shrink-0" />
+                          {w.weSend}
+                        </label>
+                        {row.offList ? <p className="text-sm font-semibold text-clay">{w.offList}</p> : null}
+                        {row.sends ? <PriceAndDays price={row.price} days={row.days} most={said.max_fee_santim} focus={fresh === (row.region ?? row.town)} onChange={(now) => change(at, now)} lang={lang} t={w} /> : null}
+                      </div>
                     </li>
                   ))}
                 </ul>
@@ -177,6 +190,7 @@ export function DeliveryForm({ sellerId, said, lang, t }: { sellerId: string; sa
                 <label className="block space-y-1">
                   <span className="block text-sm font-semibold">{t.town.region}</span>
                   <select
+                    autoFocus
                     defaultValue=""
                     onChange={(event) => {
                       const region = regions.find((one) => one.code === event.target.value);
@@ -189,7 +203,7 @@ export function DeliveryForm({ sellerId, said, lang, t }: { sellerId: string; sa
                   </select>
                 </label>
               ) : adding === "town" ? (
-                <Finder lang={lang} t={t} label={t.town.townField} towns listed optional pick={(place) => add({ town: place.zone, name: placeName(place, lang) })} />
+                <Finder lang={lang} t={t} label={t.town.townField} towns listed optional focus pick={(place) => add({ town: place.zone, name: placeName(place, lang) })} />
               ) : null}
               <div className="flex flex-wrap gap-2">
                 <button type="button" onClick={() => void pickRegion()} className={BUTTON_QUIET}>{w.addRegion}</button>

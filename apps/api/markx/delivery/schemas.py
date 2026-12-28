@@ -161,6 +161,9 @@ class PlacePriceIn(ApiModel):
 class PlacePriceOut(PlacePriceIn):
     name_am: str
     name_en: str
+    on_the_list: bool = Field(
+        default=True, description="False: staff took this town off the list, so nobody chooses it."
+    )
 
 
 class ShopDeliveryIn(ApiModel):
@@ -186,11 +189,15 @@ class ShopDeliveryPublicOut(WhereOut):
 
 
 class ShopDeliveryOut(ShopDeliveryPublicOut):
-    """The same for the shop itself."""
+    """The same for the shop itself: what it said, and beside it what its buyers read now."""
 
     said: bool = Field(description="False: the shop has said nothing yet; this is what holds.")
     markx_prices: bool = Field(description="MarkX has prices for the areas of its town.")
     max_fee_santim: int
+    buyers: ShopDeliveryPublicOut
+    too_dear: bool = Field(
+        description="A price is above the highest that MarkX allows: nothing goes there."
+    )
 
 
 # -- staff: the places ------------------------------------------------------------------------------

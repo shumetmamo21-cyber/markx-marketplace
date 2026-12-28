@@ -144,8 +144,8 @@
     "speed": "Delivery speed",
     "anySpeed": "Any speed",
     "speedWithin": "Within {time}",
-    "sortTotal": "Lowest total to my door",
-    "needZone": "Say where the goods should go to sort by the total to your door or to filter by delivery speed.",
+    "sortTotal": "Lowest total with delivery",
+    "needZone": "Say where the goods should go to sort by the total with delivery or to filter by delivery speed.",
     "found": "{count} products",
     "foundOne": "1 product",
     "resultOne": "1 product for “{query}”",
@@ -248,7 +248,7 @@
     "deliveredTo": "Delivered to {area} for {fee}, within {time}",
     "totalToDoor": "Total to your door: {price}",
     "notDelivered": "This shop, in {town}, does not deliver to {area}.",
-    "deliveryAsk": "Say where the goods should go to see what the delivery costs and the total to your door.",
+    "deliveryAsk": "Say where the goods should go to see what the delivery costs and the total.",
     "collect": "You can collect it at the shop in {town}, with no delivery fee.",
     "deliveryOnly": "Delivery only: this shop does not offer collection.",
     "bestHere": "This is the offer at the top of the page.",
@@ -258,7 +258,8 @@
     "byTransport": "It comes by bus or another transport. You fetch it where it arrives, look at it, and then pay the shop by Telebirr or bank transfer.",
     "notDeliveredHere": "The shop does not deliver. It is in {town} too.",
     "pickUpOnly": "This is not delivered. You pick it up at the shop in {town}.",
-    "ownTownOnly": "This is delivered in {town} only."
+    "ownTownOnly": "This is delivered in {town} only.",
+    "totalWithDelivery": "Total with delivery: {price}"
   },
   "footer": {
     "demo": "Development build",
@@ -452,7 +453,7 @@
   },
   "guest": {
     "title": "Order as a guest",
-    "lead": "Give your name, an address and a phone number. You pay at the door, after you have looked at the goods.",
+    "lead": "Give your name, an address and a phone number. You pay when the goods are there, after you have looked at them.",
     "limit": "For orders up to {amount}.",
     "noAccount": "No account is made, and MarkX does not check this number: give one where the shop can reach you.",
     "signInInstead": "Have an account? Sign in instead",
@@ -466,11 +467,11 @@
     "doorOnly": "As a guest you have your goods delivered.",
     "noDoorDelivery": "This shop does not send this to {place}. Remove its items, or sign in to collect them at the shop in {town}.",
     "chooseAreaFirst": "Say where it goes to see how each shop delivers.",
-    "step3": "3. How you pay at the door",
+    "step3": "3. How you pay",
     "step4": "4. Review and place the order",
     "botCheck": "Please complete the check above, then place the order.",
     "placed": "Your order {code} is placed.",
-    "saveLink": "Keep your order. Without its link you cannot follow it or see the code for the door.",
+    "saveLink": "Keep your order. Without its link you cannot follow it or see your code.",
     "openOrder": "Open your order page",
     "copyLink": "Copy the link",
     "copied": "Link copied.",
@@ -485,7 +486,7 @@
     "errors": {
       "guest_checkout_off": "Ordering as a guest is switched off right now. Sign in with Telegram to order.",
       "guest_checkout_signed_in": "You are signed in: check out from your account instead.",
-      "guest_collection_unavailable": "Guests pay at the door: choose delivery to your door for every shop, or sign in with Telegram to collect at the shop.",
+      "guest_collection_unavailable": "As a guest you have your goods delivered: choose a delivery for every shop, or sign in to collect them at the shop.",
       "guest_network_limit": "Too many guest orders are waiting from your connection right now. Try again later, or sign in with Telegram.",
       "bot_check_failed": "We could not confirm you are a person. Complete the check and try again.",
       "area_unknown": "Choose an area from the list.",
@@ -674,7 +675,7 @@
     "unconfirmed_store_limit": "You have ordered as many items from this shop as MarkX allows before it answers. Wait for the shop to confirm, then order more.",
     "cancellation_cooldown": "You cancelled several orders recently, so new orders are paused for a while. Please try again later.",
     "order_too_large": "This order is larger than MarkX accepts in one go. Split it into smaller orders.",
-    "new_buyer_order_too_large": "New buyers can pay at the door only for smaller orders for now. Remove some items.",
+    "new_buyer_order_too_large": "New buyers can order only up to a smaller sum for now. Remove some items.",
     "new_buyer_too_many_open_orders": "New buyers can have only a few open orders for now. Wait until one is delivered.",
     "account_not_active": "Your account cannot place orders right now. Please contact MarkX.",
     "cart_empty": "Your cart is empty.",
@@ -3953,7 +3954,7 @@
     "first": "The link in the first email stops working at once. This page, a link that you copied or shared from it, and the one in your Telegram go on working. If the goods are packed already, the order gets a new code.",
     "emailToBoth": "The link of this order goes to {address}, and its news too where Telegram does not take them. Look in the spam folder too.",
     "corrected": "Corrected. The link in the first email does not work any more. This page, a link that you copied or shared from it, and the one in your Telegram go on working.",
-    "newCode": "Your order has a new code for the door. It stands on the page of the order; the old one is not good any more.",
+    "newCode": "Your order has a new handover code. It stands on the page of the order; the old one is not good any more.",
     "telegramByEmail": "This order is also kept in a Telegram that somebody opened from the email. If you correct the address, it ends there too. Was that you? Press “In my Telegram” here, and it stays."
   },
   "lostOrder": {
@@ -4270,7 +4271,7 @@
     "loading": "Loading the list of places…",
     "failed": "The list of places did not come. Check your connection.",
     "again": "Try again",
-    "found": "{count} places",
+    "found": "Places found: {count}",
     "none": "No place with this name is on the list.",
     "notThere": "My town is not on the list",
     "region": "Region",
@@ -4280,7 +4281,8 @@
     "forget": "Look around without a place",
     "chosen": "Goods go to {place}.",
     "pick": "Choose a place from the list.",
-    "sources": "Names of places: GeoNames (CC BY 4.0), Wikidata and MarkX."
+    "sources": "Names of places: GeoNames (CC BY 4.0), Wikidata and MarkX.",
+    "nearest": "In Addis Ababa, take the neighbourhood nearest to you from the list."
   },
   "sends": {
     "title": "Where it sends",
@@ -4342,7 +4344,12 @@
     "goesHere": "Only in {town}",
     "goesNowhere": "Only pick-up at the shop in {town}",
     "change": "Where it goes",
-    "changed": "Saved."
+    "changed": "Saved.",
+    "overNow": "MarkX allows at most {price} for a delivery. At this price nothing goes there.",
+    "offList": "This town is not on MarkX’s list any more, so nobody can choose it.",
+    "tooDearTitle": "A delivery price of yours is too high",
+    "tooDear": "MarkX’s highest price for a delivery is lower than one of yours now. Nothing goes there until you say another price.",
+    "changePrice": "Change the price"
   },
   "places": {
     "title": "Places",

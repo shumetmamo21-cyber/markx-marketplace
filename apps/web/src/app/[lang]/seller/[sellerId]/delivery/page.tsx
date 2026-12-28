@@ -33,9 +33,10 @@ export default async function SellerDeliveryPage({ params }: PageProps<"/[lang]/
         <p className="font-semibold">{fill(w.stands, { town: whereItStands(said, lang, t) })}</p>
         <p className="text-slate">{w.lead}</p>
       </header>
-      <Note tone={said.said ? "plain" : "ask"} as="section" aria-labelledby="now" className="space-y-2 text-sm">
+      <Note tone={said.too_dear ? "problem" : said.said ? "plain" : "ask"} as="section" aria-labelledby="now" className="space-y-2 text-sm">
         <h2 id="now" className={HEADING}>{w.now}</h2>
-        <ShopDelivery said={said} lang={lang} t={t} />
+        {said.too_dear ? <p className="font-semibold text-clay">{w.tooDear}</p> : null}
+        <ShopDelivery said={said.buyers} lang={lang} t={t} />
       </Note>
       <DeliveryForm key={JSON.stringify(said)} sellerId={sellerId} said={said} lang={lang} t={{ sending: w, town: finderWords(t.town), apiErrors: t.apiErrors }} />
     </div>

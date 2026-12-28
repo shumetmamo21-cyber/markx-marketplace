@@ -126,7 +126,7 @@ function DeliveryFacts({ offer, area, lang, t }: OfferProps & { area: string }) 
   return (
     <>
       <p>{fill(fee === 0 ? p.deliveredFree : p.deliveredTo, { area, fee: formatPrice(fee, lang), time: howLong(offer.delivery_promised_hours ?? 24, t) })}</p>
-      <p className="font-bold">{fill(p.totalToDoor, { price: formatPrice(offer.total_santim, lang) })}</p>
+      <p className="font-bold">{fill(offer.delivery_method === "transport" ? p.totalWithDelivery : p.totalToDoor, { price: formatPrice(offer.total_santim, lang) })}</p>
       {offer.delivery_method === "transport" ? <p className="text-slate">{p.byTransport}</p> : null}
     </>
   );

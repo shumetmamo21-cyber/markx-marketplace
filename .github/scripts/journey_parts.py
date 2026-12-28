@@ -35,7 +35,9 @@ HOW = (
 )
 
 # What several journeys share, and nobody runs by itself.
-TOOLS = frozenset({"a11y.mjs", "mail.mjs", "phone.mjs", "staff-code.mjs", "telegram-code.mjs"})
+TOOLS = frozenset(
+    {"a11y.mjs", "mail.mjs", "phone.mjs", "place.mjs", "staff-code.mjs", "telegram-code.mjs"}
+)
 # What `node` runs. Anything else in the folder is no script.
 SCRIPTS = frozenset({".mjs", ".js", ".cjs", ".ts", ".mts", ".cts"})
 # Runs in the jobs of WebKit, Firefox and the small, slow phone ("main-journeys"), not in a part.

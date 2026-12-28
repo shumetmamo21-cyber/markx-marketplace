@@ -27,6 +27,7 @@ from markx.core import ratelimit, settings_store
 from markx.core.errors import Conflict
 from markx.core.http import Db
 from markx.core.schemas import ApiModel, IdempotencyKey
+from markx.delivery import shops as deliveries
 from markx.images import selectors as image_selectors
 from markx.images import service as images
 from markx.images.schemas import ImageOut
@@ -86,7 +87,10 @@ def _detail(db: Db, context: SellerContext, offer_id: uuid.UUID, lang: str) -> S
 
 @router.get("/dashboard", response_model=DashboardOut)
 def dashboard(context: AnyMember, db: Db) -> DashboardOut:
-    return DashboardOut(**selectors.seller_dashboard(db, context.seller.id))
+    return DashboardOut(
+        **selectors.seller_dashboard(db, context.seller.id),
+        delivery_too_dear=deliveries.too_dear(db, context.seller),
+    )
 
 
 @router.get("/offers", response_model=list[SellerOfferOut])

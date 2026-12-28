@@ -16951,13 +16951,29 @@ the play, and the journey `e2e/all-of-ethiopia.mjs`. They fail on the code befor
 
 ### 12. The independent review
 
-REVIEW_PLACEHOLDER
+Made by a helper on another model than the one that built this, on a running copy of its own, in both languages, by keyboard, with letters twice as large and
+with a slow connection. It worked out the sums of three orders to other towns by hand, and they agreed on every page, in every message and in the fee. It found
+nothing wrong with money, stock, privacy or sign-in, and five things to repair:
+
+1. When staff set the highest price of a delivery lower, the shop's page still said that its buyers read the old one. It shows now what they really read, says
+   beside each price that it is too high, and the shop's first page says it too.
+2. The keyboard lost its place after "Change", after a place was chosen and after "My town is not on the list". It goes to what takes the place of the button.
+3. On the page "Delivery" the fields of every named place had the same names for a screen reader. Each place is a group with its name.
+4. Goods that come by bus are not paid "at the door", and their price is not the "total to your door".
+5. A shop could not save its deliveries any more once staff had taken a town off the list that it had named. It can, and reads that the town is gone.
+
+Repaired as well: "Another place in Addis Ababa" is not offered any more, because no shop there delivers to it: whoever does not find a neighbourhood takes the
+nearest one.
 
 ### 13. What remains
 
 - A native speaker's look at the 248 Amharic names that MarkX wrote.
 - MarkX does not know how far two towns are from each other: a shop says one price for all of them, and other ones where it wants to.
 - A guest cannot fetch goods at a shop (`guest_checkout.shop_collection` is off, as before): from a shop that does not send, only somebody with an account buys.
+- An order has one way to pay. When a bus brings one part of it, nothing of it is paid in cash, also not what another shop brings to the door.
+- The day of arrival that a shop writes may be later than the days that it had promised. The buyer reads it, and nobody compares the two.
+- A page that was opened before this version does not send which days its reader saw. An order from it is refused when the sum is another one, not when only the
+  days are.
 
 **Where:** `apps/api/markx/delivery/` (`ways.py`, `places.py`, `places_desk.py`, `shops.py`), `orders/service.py`, `stalled.py`, `settling.py`, `search/selectors.py`,
 `offers/selectors.py`, `migrations/versions/20270111_0900_all_of_ethiopia.py`; `apps/web`: `deliver-to/`, `seller/[sellerId]/delivery`, `admin/(desk)/places`,

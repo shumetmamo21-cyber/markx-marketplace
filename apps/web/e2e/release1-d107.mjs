@@ -78,7 +78,7 @@ function bigPhoto() {
   if (totals.some((n, i) => i && n < totals[i - 1])) throw new Error(`not sorted by the total: ${totals}`);
   console.log('C-03 totals to the door, lowest first:', totals.join(', '));
   await visitor.goto(`${BASE}/en/search?sort=total&speed=24`);
-  await visitor.getByText('Say where the goods should go to sort by the total to your door').waitFor();
+  await visitor.getByText('Say where the goods should go to sort by the total with delivery').waitFor();
   console.log('     without a place: the page asks for one');
   await visitor.goto(`${BASE}/en/search?zone=bole&speed=24`);
   if (!(await visitor.getByText(/^Delivery ETB [\d,]+ · 24 hours$/).count())) throw new Error('no price of the delivery on the cards');

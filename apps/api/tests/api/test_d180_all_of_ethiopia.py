@@ -489,6 +489,45 @@ def test_staff_set_the_highest_price_and_what_is_above_it_is_no_way(
     public = ApiClient().get("/catalog/stores/tana").json()["delivery"]
     assert (public["other_towns"], public["others"]) == ("none", None)
     assert public["own"]["fee_santim"] == 8_000
+    # Its own page says the same, and that a price is too high; so does its first page.
+    assert (own["buyers"], own["too_dear"]) == (public, True)
+    assert country.c.get(f"/seller/{country.c_id}/dashboard").json()["delivery_too_dear"] is True
+    country.staff.put("/admin/settings/delivery.max_fee_santim", json={"value": 50_000})
+    again = country.c.get(f"/seller/{country.c_id}/delivery").json()
+    assert (again["buyers"]["others"]["fee_santim"], again["too_dear"]) == (50_000, False)
+    assert country.c.get(f"/seller/{country.c_id}/dashboard").json()["delivery_too_dear"] is False
+
+
+def test_a_shop_saves_its_deliveries_also_after_staff_took_a_town_off_the_list(
+    country: Country,
+) -> None:
+    named = {"hawassa": (0, 1), "gondar": (90, 2)}
+    say_deliveries(
+        country.c, country.c_id, own=("seller_rider", 80, 1), others=("transport", 200, 4),
+        prices=named,
+    )  # fmt: skip
+    towns = country.staff.get("/admin/delivery/places").json()["towns"]
+    gondar = next(t for t in towns if t["code"] == "gondar")
+    country.staff.patch(f"/admin/delivery/towns/{gondar['id']}", json={"is_active": False})
+    path = f"/seller/{country.c_id}/delivery"
+    said = country.c.get(path).json()
+    assert {p["town"]: p["on_the_list"] for p in said["prices"]} == {
+        "hawassa": True, "gondar": False,
+    }  # fmt: skip
+    # Nobody reads of a town that nobody can choose.
+    assert [p["town"] for p in said["buyers"]["prices"]] == ["hawassa"]
+    body = {
+        **{key: said[key] for key in ("own_town", "own", "other_towns", "carrier", "others")},
+        "prices": [{k: p[k] for k in ("region", "town", "fee_santim", "days")}
+                   for p in said["prices"]],
+    }  # fmt: skip
+    assert country.c.put(path, json=body).status_code == 200
+    # Another shop cannot name it any more, nor this one once it has taken it out.
+    body["prices"] = [p for p in body["prices"] if p["town"] == "hawassa"]
+    assert country.c.put(path, json=body).status_code == 200
+    body["prices"].append({"region": None, "town": "gondar", "fee_santim": 9_000, "days": 2})
+    refused = country.c.put(path, json=body)
+    assert (refused.status_code, error_code(refused)) == (422, "place_unknown")
 
 
 def test_one_product_stays_in_the_town_or_at_the_shop(country: Country, db: DbSession) -> None:

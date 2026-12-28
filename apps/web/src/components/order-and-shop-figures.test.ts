@@ -246,7 +246,7 @@ describe("checkout", () => {
     const group = { store_slug: "a", store_name: "Shop a", seller_legal_name: "", shop_address: "", return_policy: "", items: [], items_total_santim: 100_00, delivery_fee_santim: 150_00, total_santim: 250_00, delivery_method: "transport", promised_hours: 72, to_other_town: true, town_name_en: "Bahir Dar", town_name_am: "ባሕር ዳር" };
     const quote = { is_digital: false, cash_possible: false, groups: [group], grand_total_santim: 250_00 };
     const shown = words(reviewed(quote));
-    expect(shown).toContain(`${en.checkout.delivery} · ${en.checkout.method_transport}|ETB 150|From Bahir Dar. within 3 days`);
+    expect(shown).toContain(`${en.checkout.delivery} · ${en.checkout.method_transport}|ETB 150|From Bahir Dar, within 3 days`);
     expect(shown).toContain(en.checkout.transportPay);
     expect(words(reviewed({ ...quote, cash_possible: true }))).not.toContain(en.checkout.transportPay);
   });

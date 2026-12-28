@@ -129,6 +129,9 @@ class DashboardOut(ApiModel):
     stale_offers: int
     low_stock_offers: int
     prices_to_confirm: int
+    # A delivery price of the shop's is above the highest that MarkX allows since staff set it
+    # lower (D-180): nothing goes there until the shop says another one.
+    delivery_too_dear: bool = False
 
 
 class PublicOfferOut(ApiModel):

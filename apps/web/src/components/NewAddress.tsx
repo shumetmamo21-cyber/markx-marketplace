@@ -35,6 +35,7 @@ export function NewAddress({ lang, t, mine, form, next, onSaved, onClose }: { la
   // Each address that was saved, and each change of the area while the phone was looking: what was
   // asked before is nothing for what stands here now.
   const [round, setRound] = useState(0);
+  const [saves, setSaves] = useState(0);
   const anew = () => {
     setAsking(false);
     setRound((n) => n + 1);
@@ -80,6 +81,7 @@ export function NewAddress({ lang, t, mine, form, next, onSaved, onClose }: { la
           element.reset();
           setPlace(null);
           setWhere(null);
+          setSaves((n) => n + 1);
           anew();
           rememberPlace(placeOf(data));
           if (onSaved) onSaved(data);
@@ -101,6 +103,7 @@ export function NewAddress({ lang, t, mine, form, next, onSaved, onClose }: { la
         </label>
       ))}
       <PlaceField
+        key={saves}
         lang={lang}
         t={t}
         value={where}

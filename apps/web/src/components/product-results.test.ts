@@ -44,8 +44,8 @@ describe("a product card", () => {
     for (const store_level of [0, 1]) expect(plain(draw({ store_level })), String(store_level)).not.toContain("seller|");
   });
   it("says what the delivery of the same offer costs and how long it takes, as the API gave it, and only when the place is known", () => {
-    expect(plain(draw({}, { place: "Bole" }))).toMatch(/\|Shop A\|Level 2 seller\|Delivery ETB 2,050 · 2 days\|$/);
-    expect(plain(draw({ door_hours: 24 }, { place: "Bole" }))).toContain("|Delivery ETB 2,050 · 24 hours|");
+    expect(plain(draw({}, { place: "Bole" }))).toMatch(/\|Shop A\|Level 2 seller\|Delivery \|ETB 2,050 · 2 days\|/); // the amount and the time stay together
+    expect(plain(draw({ door_hours: 24 }, { place: "Bole" }))).toContain("|Delivery |ETB 2,050 · 24 hours|");
     expect(plain(draw({ door_fee_santim: 0 }, { place: "Bole" }))).toContain("|Free delivery · 2 days|");
     expect(plain(draw())).not.toContain("Delivery");
   });

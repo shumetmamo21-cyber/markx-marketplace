@@ -9044,6 +9044,11 @@ export interface components {
         DashboardOut: {
             /** Active Offers */
             active_offers: number;
+            /**
+             * Delivery Too Dear
+             * @default false
+             */
+            delivery_too_dear: boolean;
             /** Low Stock Offers */
             low_stock_offers: number;
             /** Paused Offers */
@@ -11692,6 +11697,12 @@ export interface components {
             name_am: string;
             /** Name En */
             name_en: string;
+            /**
+             * On The List
+             * @description False: staff took this town off the list, so nobody chooses it.
+             * @default true
+             */
+            on_the_list: boolean;
             /** Region */
             region?: string | null;
             /** Town */
@@ -14311,9 +14322,10 @@ export interface components {
         };
         /**
          * ShopDeliveryOut
-         * @description The same for the shop itself.
+         * @description The same for the shop itself: what it said, and beside it what its buyers read now.
          */
         ShopDeliveryOut: {
+            buyers: components["schemas"]["ShopDeliveryPublicOut"];
             /** Carrier */
             carrier: ("seller_rider" | "transport") | null;
             /**
@@ -14346,6 +14358,11 @@ export interface components {
              * @description False: the shop has said nothing yet; this is what holds.
              */
             said: boolean;
+            /**
+             * Too Dear
+             * @description A price is above the highest that MarkX allows: nothing goes there.
+             */
+            too_dear: boolean;
             /** Town Code */
             town_code: string;
             /** Town Name Am */

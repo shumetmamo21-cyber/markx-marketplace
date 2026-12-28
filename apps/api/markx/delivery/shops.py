@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, or_, select
 from sqlalchemy.orm import Session
 
 from markx.audit.service import Actor, record_by
@@ -102,9 +102,9 @@ def say(db: Session, actor: Actor, seller: Seller, said: Said) -> None:
             *(one.fee_santim for one in named if one.fee_santim is not None),
         ],
     )
-    rows = _rows(db, town, named)
+    rows = _rows(db, seller, town, named)
 
-    before = answer(db, seller)
+    before = _held(db, seller)
     row = db.get(ShopDelivery, seller.id)
     if row is None:
         row = ShopDelivery(seller_id=seller.id)
@@ -129,7 +129,7 @@ def say(db: Session, actor: Actor, seller: Seller, said: Said) -> None:
             )
         )  # fmt: skip
     db.flush()
-    after = answer(db, seller)
+    after = _held(db, seller)
     if _plain(after) != _plain(before):
         record_by(
             db, actor, "shop_delivery.set", "seller", seller.id,
@@ -138,19 +138,24 @@ def say(db: Session, actor: Actor, seller: Seller, said: Said) -> None:
 
 
 def _rows(
-    db: Session, own: Town, named: Sequence[OtherPrice]
+    db: Session, seller: Seller, own: Town, named: Sequence[OtherPrice]
 ) -> list[tuple[uuid.UUID | None, uuid.UUID | None, OtherPrice]]:
     if len(named) > MOST_PRICES:
         raise ValidationFailed(
             "too_many_delivery_prices", f"Name at most {MOST_PRICES} regions and towns."
         )
     regions = {one.code: one.id for one in db.scalars(select(Region))}
+    # A town that staff took off the list stays in the answer of a shop that had named it: the shop
+    # can save the rest, and take it out itself. Nobody chooses the town any more.
+    had = select(ShopDeliveryPrice.town_id).where(
+        ShopDeliveryPrice.seller_id == seller.id, ShopDeliveryPrice.town_id.is_not(None)
+    )
     towns = {
         one.code: one.id
         for one in db.scalars(
             select(Town).where(
-                Town.code.in_([one.town for one in named if one.town]), Town.is_active,
-                ~Town.is_other,
+                Town.code.in_([one.town for one in named if one.town]),
+                or_(Town.is_active, Town.id.in_(had)), ~Town.is_other,
             )
         )
     }  # fmt: skip
@@ -179,7 +184,30 @@ def _rows(
 
 
 def answer(db: Session, seller: Seller) -> dict[str, Any]:
-    """What the shop said, and what holds because of it: for its own page and for its buyers."""
+    """What the shop said, for its own page, and beside it what its buyers read now: that is not
+    the same where a price is above the highest that MarkX allows since staff set it lower."""
+    held = _held(db, seller)
+    return {**held, "buyers": _as_buyers_read(held), "too_dear": _too_dear(held)}
+
+
+def for_buyers(db: Session, seller: Seller) -> dict[str, Any]:
+    """What its buyers read of it."""
+    return _as_buyers_read(_held(db, seller))
+
+
+def too_dear(db: Session, seller: Seller) -> bool:
+    """A price of the shop's is above the highest that MarkX allows, so nothing goes there."""
+    return _too_dear(_held(db, seller))
+
+
+def _too_dear(held: dict[str, Any]) -> bool:
+    prices = [one["fee_santim"] for one in (held["own"], held["others"]) if one is not None]
+    prices += [one["fee_santim"] or 0 for one in held["prices"]]
+    return any(fee > held["max_fee_santim"] for fee in prices)
+
+
+def _held(db: Session, seller: Seller) -> dict[str, Any]:
+    """What the shop said, and what holds because of it."""
     row = db.get(ShopDelivery, seller.id, populate_existing=True)
     prices = db.execute(
         select(ShopDeliveryPrice, Region, Town)
@@ -208,19 +236,19 @@ def answer(db: Session, seller: Seller) -> dict[str, Any]:
                 "name_en": (region or named).name_en,
                 "fee_santim": price.fee_santim,
                 "days": price.days,
+                "on_the_list": named is None or named.is_active,
             }
             for price, region, named in prices
         ],
     }
 
 
-def for_buyers(db: Session, seller: Seller) -> dict[str, Any]:
+def _as_buyers_read(held: dict[str, Any]) -> dict[str, Any]:
     """The same as its buyers have it: a price above the highest that MarkX allows is no way there
-    (`ways`)."""
-    out = answer(db, seller)
-    most = out.pop("max_fee_santim")
-    out.pop("said")
-    out.pop("markx_prices")
+    (`ways`), and a town that is on the list no more is no place."""
+    out = {key: held[key] for key in held if key not in ("said", "markx_prices", "max_fee_santim")}
+    most = held["max_fee_santim"]
+    out["prices"] = [dict(one) for one in held["prices"] if one["on_the_list"]]
     if out["own"] is not None and out["own"]["fee_santim"] > most:
         out["own_town"], out["own"] = "none", None
     if out["others"] is not None and out["others"]["fee_santim"] > most:

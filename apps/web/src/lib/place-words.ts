@@ -2,7 +2,7 @@
 // product goes (D-180): only their own, because these pages are nearly full (D-084).
 import type { Messages } from "./i18n";
 
-const FINDER = ["field", "townField", "hint", "loading", "failed", "again", "found", "none", "notThere", "region", "chooseRegion", "name", "use", "pick", "change", "search"] as const satisfies readonly (keyof Messages["town"])[];
+const FINDER = ["field", "townField", "hint", "loading", "failed", "again", "found", "none", "notThere", "region", "chooseRegion", "nearest", "name", "use", "pick", "change", "search"] as const satisfies readonly (keyof Messages["town"])[];
 export type FinderWords = Pick<Messages["town"], (typeof FINDER)[number]>;
 
 /** The words of the search in a form. */

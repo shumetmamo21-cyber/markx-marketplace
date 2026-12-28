@@ -4956,6 +4956,11 @@
             "title": "Active Offers",
             "type": "integer"
           },
+          "delivery_too_dear": {
+            "default": false,
+            "title": "Delivery Too Dear",
+            "type": "boolean"
+          },
           "low_stock_offers": {
             "title": "Low Stock Offers",
             "type": "integer"
@@ -11654,6 +11659,12 @@
           "name_en": {
             "title": "Name En",
             "type": "string"
+          },
+          "on_the_list": {
+            "default": true,
+            "description": "False: staff took this town off the list, so nobody chooses it.",
+            "title": "On The List",
+            "type": "boolean"
           },
           "region": {
             "anyOf": [
@@ -18702,8 +18713,11 @@
       },
       "ShopDeliveryOut": {
         "additionalProperties": false,
-        "description": "The same for the shop itself.",
+        "description": "The same for the shop itself: what it said, and beside it what its buyers read now.",
         "properties": {
+          "buyers": {
+            "$ref": "#/components/schemas/ShopDeliveryPublicOut"
+          },
           "carrier": {
             "anyOf": [
               {
@@ -18786,6 +18800,11 @@
             "title": "Said",
             "type": "boolean"
           },
+          "too_dear": {
+            "description": "A price is above the highest that MarkX allows: nothing goes there.",
+            "title": "Too Dear",
+            "type": "boolean"
+          },
           "town_code": {
             "title": "Town Code",
             "type": "string"
@@ -18813,7 +18832,9 @@
           "prices",
           "said",
           "markx_prices",
-          "max_fee_santim"
+          "max_fee_santim",
+          "buyers",
+          "too_dear"
         ],
         "title": "ShopDeliveryOut",
         "type": "object"

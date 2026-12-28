@@ -126,6 +126,15 @@ export default async function SellerOverview({ params }: PageProps<"/[lang]/sell
         />
       ) : null}
 
+      {/* Staff set the highest price of a delivery lower than one of the shop's (D-180). */}
+      {active && d?.delivery_too_dear ? (
+        <Note tone="problem" as="section" aria-labelledby="too-dear" className="space-y-2">
+          <h2 id="too-dear" className={HEADING}>{t.sending.tooDearTitle}</h2>
+          <p>{t.sending.tooDear}</p>
+          {shop.capabilities.includes("edit_store") ? <PageLink href={`${base}/delivery`} className={LINK}>{t.sending.changePrice}</PageLink> : null}
+        </Note>
+      ) : null}
+
       {/* Before products disappear, and while they are hidden: the words of the message, and its button (D-139). */}
       {active && shop.capabilities.includes("manage_offers") ? (
         <PricesBox sellerId={sellerId} words={summary.data?.prices ? pricesText(t, lang, summary.data.prices) : null} hidden={Boolean(summary.data?.prices?.hidden)} title={s.pricesTitle} label={s.checkIn} doneText={s.checkedIn} t={{ apiErrors: t.apiErrors }}>
