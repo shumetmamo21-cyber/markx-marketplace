@@ -1,3 +1,10 @@
+# HOW A NEW JOURNEY GETS ITS PLACE (D-178). Write it as one step in the job "journeys" below,
+# under its own name and with the line `if: matrix.part == N`, where N is the number of the part it runs in.
+# If it needs something that another journey leaves behind, or a setting that one switched on, take that
+# journey's part and stand after it; if not, take the part that has the least to do, which the job
+# "Browser journeys and page weight" names at the end of its log.
+# Until every file of apps/web/e2e has run exactly once, that job fails and says which one has no place.
+#
 # The browser journeys (apps/web/e2e/*.mjs) and the page-weight check, in
 # Chromium, against the Compose environment (infra/compose) with a fresh demo
 # database, on GitHub's free hosted runners. Nothing here is deployed or paid
@@ -20,12 +27,14 @@ on:
       - "apps/**"
       - "infra/**"
       - ".github/workflows/journeys.yml"
+      - ".github/scripts/journey_*"
   push:
     branches: [main]
     paths:
       - "apps/**"
       - "infra/**"
       - ".github/workflows/journeys.yml"
+      - ".github/scripts/journey_*"
 
 permissions:
   contents: read
@@ -40,11 +49,21 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref != 'refs/heads/main' }}
 
 jobs:
+  # D-178: this was one job, and had come to 39 minutes of its 60. Now it runs in parts at the same
+  # time. Each part is a machine of its own and starts everything fresh, by the same steps: its own
+  # database with the demo data, its own API and website. Then it runs the steps that carry its
+  # number, in the order in which they stand here, which is the order they always had. What each part
+  # is about, and why its journeys belong together, stands above "Page weight". To add a part,
+  # write its number into the list under "part".
   journeys:
-    name: Browser journeys and page weight (Compose, demo data, Chromium)
+    name: Browser journeys (part ${{ matrix.part }} of ${{ strategy.job-total }})
     runs-on: ubuntu-24.04
-    # D-165: the journeys took 38 minutes before the five of D-164 to D-167 came.
-    timeout-minutes: 60
+    timeout-minutes: 30
+    strategy:
+      # A part that fails never stops the others: their journeys still run.
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
     env:
       # The runner's tools (seed, single worker passes) reach the Compose
       # database on 127.0.0.1:5432 and the Compose MinIO on 127.0.0.1:9000
@@ -77,6 +96,17 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: apps/web/package-lock.json
+
+      # D-178: from here on, `node e2e/one.mjs` also writes one line when a journey begins and one
+      # when it ends (.github/scripts/journey_notes.sh); nothing else about it changes. The last job
+      # compares these lines with the files of apps/web/e2e.
+      - name: This part writes down what it runs
+        run: |
+          mkdir -p "$RUNNER_TEMP/ran"
+          ran="$RUNNER_TEMP/ran/part-${{ matrix.part }}.txt"
+          printf 'part\t%s\t%s\t%s\n' "${{ matrix.part }}" "${{ strategy.job-total }}" "$(date +%s)" > "$ran"
+          echo "JOURNEYS_RAN=$ran" >> "$GITHUB_ENV"
+          echo "BASH_ENV=$GITHUB_WORKSPACE/.github/scripts/journey_notes.sh" >> "$GITHUB_ENV"
 
       - name: Shared picture folder
         run: |
@@ -140,27 +170,52 @@ jobs:
           npx playwright install --with-deps chromium
           mkdir -p "$RUNNER_TEMP/shots"
 
+      # D-178: WHICH JOURNEYS BELONG TOGETHER. No journey fails without the ones before it, but some
+      # would look at less and pass all the same, so what they look at stays in front of them.
+      #
+      # Part 1: accounts and the ways to sign in. The page weight first, on the untouched demo data. Every
+      # step for which the API is started again with Telegram, SMS or email switched on or off, but
+      # one (part 3), so that nothing else has to wait for it. The Turnstile step last: it serves the
+      # site with a site key.
+      #
+      # Part 2: shops, riders and orders. "The account, one purchase and the seller centre" measures and
+      # weighs the pages of Bole Phone House with what the rider's, the founder's and the digital
+      # journeys before it left there, and needs all three of that shop's Galaxy A16 (128 GB).
+      #
+      # Part 3: what fills MarkX, and then the looks at everything. "Every page in both languages" opens
+      # an order, a listing, a bill or the published rules only when there is one, and says how many
+      # pages it saw: 230 on 28 December 2026, and 212 on fresh demo data. So each journey that puts
+      # something on a page of its own stands before it. "Browsing" needs the
+      # reviews, the product that nobody sells and the shops' own listings; "The staff area on a phone"
+      # needs the reports and the request; "What a link that is sent shows" the twelve newest products.
       - name: Page weight
+        if: matrix.part == 1
         working-directory: apps/web
         run: node e2e/page-weight.mjs
 
       # One journey per step, so a failure names its journey.
       - name: Seller dashboard
+        if: matrix.part == 1
         working-directory: apps/web
         run: node e2e/seller-dashboard.mjs "$RUNNER_TEMP/shots"
       - name: Buyer journey
+        if: matrix.part == 3
         working-directory: apps/web
         run: node e2e/buyer-journey.mjs "$RUNNER_TEMP/shots"
       - name: Staff decide a problem
+        if: matrix.part == 3
         working-directory: apps/web
         run: node e2e/staff-journey.mjs "$RUNNER_TEMP/shots"
       - name: Admin screens
+        if: matrix.part == 3
         working-directory: apps/web
         run: node e2e/admin-queues.mjs "$RUNNER_TEMP/shots"
       - name: Reviews, reports, pictures and problem evidence
+        if: matrix.part == 3
         working-directory: apps/web
         run: node e2e/shop-screens.mjs "$RUNNER_TEMP/shots"
       - name: Setup, trust actions, account, proposals and closing
+        if: matrix.part == 3
         working-directory: apps/web
         run: node e2e/setup-and-account.mjs "$RUNNER_TEMP/shots"
 
@@ -171,6 +226,7 @@ jobs:
       # a seller" opens the application with no invitation. It sends no
       # application and places no order.
       - name: Header, side menu and Become a seller
+        if: matrix.part == 1
         working-directory: apps/web
         run: node e2e/side-menu.mjs "$RUNNER_TEMP/shots"
 
@@ -184,6 +240,7 @@ jobs:
       # is cancelled at the end, so the Tecno is back on sale for the
       # journeys after it.
       - name: An email account registers, signs in, orders and becomes a seller
+        if: matrix.part == 1
         working-directory: apps/web
         run: node e2e/email-account.mjs "$RUNNER_TEMP/shots"
 
@@ -192,6 +249,7 @@ jobs:
       # API stopped and started again by the journey itself (the error page in
       # both languages, then "try again"). axe checks every page on the way.
       - name: Network cut halfway through a purchase, error pages, accessibility
+        if: matrix.part == 1
         working-directory: apps/web
         env:
           MARKX_E2E_STOP_API: docker compose -f ../../infra/compose/compose.yaml -f ../../infra/compose/compose.ci.yaml stop api
@@ -201,6 +259,7 @@ jobs:
       # D-089: the resend cooldown, end to end. It is switched back on (60
       # seconds, the default) for this step only, then off again for the next.
       - name: Resend cooldown on the sign-in page
+        if: matrix.part == 1
         working-directory: apps/web
         run: |
           cooldown() {
@@ -219,9 +278,11 @@ jobs:
       # with the secret. No bot exists and nothing reaches Telegram. The API
       # is then recreated with linking off again.
       - name: Telegram connection, switched off (the default)
+        if: matrix.part == 1
         working-directory: apps/web
         run: node e2e/telegram-connection.mjs off "$RUNNER_TEMP/shots"
       - name: Telegram connection, switched on with test-only values (Telegram played by the journey)
+        if: matrix.part == 1
         env:
           MARKX_TELEGRAM_LINKING_ENABLED: "true"
           MARKX_TELEGRAM_BOT_USERNAME: markx_test_only_bot
@@ -230,7 +291,7 @@ jobs:
           $COMPOSE up -d --wait api
           cd apps/web && node e2e/telegram-connection.mjs on "$RUNNER_TEMP/shots"
       - name: Telegram linking off again
-        if: always()
+        if: always() && matrix.part == 1
         run: $COMPOSE up -d --wait api
 
       # D-101 (decision SI-1): signing in with Telegram and placing an order,
@@ -246,6 +307,7 @@ jobs:
       # question is switched on again straight after it, for the F-35 journey
       # and every journey that follows.
       - name: The D-101 Telegram journey runs as written (question off)
+        if: matrix.part == 1
         working-directory: apps/web
         run: |
           (cd ../api && uv run python -c "from markx.core import settings_store
@@ -253,6 +315,7 @@ jobs:
           with session_scope() as db:
               settings_store.set_setting(db, 'auth.telegram_ask_before_new_account', False)")
       - name: Sign in with Telegram and place an order (SMS off; Telegram played by the journey)
+        if: matrix.part == 1
         env:
           MARKX_SMS_PROVIDER: "off"
           MARKX_TELEGRAM_LINKING_ENABLED: "true"
@@ -262,7 +325,7 @@ jobs:
           $COMPOSE up -d --wait api
           cd apps/web && node e2e/telegram-sign-in.mjs "$RUNNER_TEMP/shots"
       - name: The question on again, as MarkX ships (D-120)
-        if: always()
+        if: always() && matrix.part == 1
         working-directory: apps/web
         run: |
           (cd ../api && uv run python -c "from markx.core import settings_store
@@ -276,6 +339,7 @@ jobs:
       # account, now with Telegram and its number. Telegram is played by the
       # journey; nothing reaches Telegram.
       - name: Asked before Telegram makes a new account (F-35; Telegram played by the journey)
+        if: matrix.part == 1
         env:
           MARKX_SMS_PROVIDER: "off"
           MARKX_TELEGRAM_LINKING_ENABLED: "true"
@@ -297,6 +361,7 @@ jobs:
       # told when it can invite people. Telegram is played by the journey;
       # nothing reaches Telegram. The step after this one puts the API back.
       - name: A number alone never opens an account; the invitation link does (F-36; Telegram played by the journey)
+        if: matrix.part == 1
         env:
           MARKX_TELEGRAM_LINKING_ENABLED: "true"
           MARKX_TELEGRAM_BOT_USERNAME: markx_test_only_bot
@@ -309,13 +374,14 @@ jobs:
       # with Telegram alone. Then staff correct the names of a product's detail. It leaves a
       # member of staff who is switched off, and two accounts.
       - name: Two Telegram numbers on one phone, and the names of a detail (Telegram played by the journey)
+        if: matrix.part == 1
         env:
           MARKX_TELEGRAM_LINKING_ENABLED: "true"
           MARKX_TELEGRAM_BOT_USERNAME: markx_test_only_bot
           MARKX_TELEGRAM_WEBHOOK_SECRET: test-only-journey-webhook-secret-0123456789abcdef
         run: cd apps/web && node e2e/two-numbers.mjs "$RUNNER_TEMP/shots"
       - name: SMS on and Telegram off again
-        if: always()
+        if: always() && matrix.part == 1
         run: $COMPOSE up -d --wait api
 
       # D-107: search by the total to the door and delivery speed, lite mode,
@@ -325,6 +391,7 @@ jobs:
       # cancels nothing (cancelling would start the demo buyer's cooldown,
       # D-099). Before the Turnstile step, which changes the sign-in page.
       - name: Total to the door, lite mode, share cards, gate photo
+        if: matrix.part == 3
         working-directory: apps/web
         run: node e2e/release1-d107.mjs "$RUNNER_TEMP/shots"
 
@@ -336,6 +403,7 @@ jobs:
       # against no account, so it disturbs no other journey's buyer.
       # Before the Turnstile step, which serves the site with a site key.
       - name: Guest checkout, the tracking link and the handover code
+        if: matrix.part == 1
         working-directory: apps/web
         run: node e2e/guest-checkout.mjs "$RUNNER_TEMP/shots"
 
@@ -344,6 +412,7 @@ jobs:
       # network breaks; another one does not work and goes again with a new link. It leaves one
       # delivered order, one returned order of a guest and one listing in the demo data.
       - name: The rider gets a link for one delivery
+        if: matrix.part == 2
         working-directory: apps/web
         run: node e2e/rider-link.mjs "$RUNNER_TEMP/shots"
 
@@ -351,6 +420,7 @@ jobs:
       # press; the shop and the rider open the phone's own map; who said that it did not work, and
       # who the rider was each time. It leaves one returned order of a guest in the demo data.
       - name: The rider finds the door
+        if: matrix.part == 2
         working-directory: apps/web
         run: node e2e/the-door.mjs "$RUNNER_TEMP/shots"
 
@@ -358,6 +428,7 @@ jobs:
       # to call the shop, and "Today" with the same number. The journey lets time pass in the
       # database. It leaves one listing and five orders that have ended in the demo data.
       - name: Every order on the founder's phone
+        if: matrix.part == 2
         working-directory: apps/web
         run: node e2e/every-order.mjs "$RUNNER_TEMP/shots"
 
@@ -371,10 +442,12 @@ jobs:
       # within the limit (P-108-4); before the page sweep, which then checks
       # the listing's own pages too.
       - name: A shop's own listing, made to order, ordered by a guest with a note
+        if: matrix.part == 3
         working-directory: apps/web
         run: node e2e/own-listing.mjs "$RUNNER_TEMP/shots"
 
       - name: The staff area on a phone, what waits today and the first goal
+        if: matrix.part == 3
         working-directory: apps/web
         run: node e2e/staff-on-a-phone.mjs "$RUNNER_TEMP/shots"
 
@@ -382,6 +455,7 @@ jobs:
       # phone, and gets a new authenticator by a link after losing the old one. It
       # makes a member of staff of its own; the demo administrator keeps their keys.
       - name: Staff change their own password and authenticator
+        if: matrix.part == 1
         working-directory: apps/web
         run: node e2e/staff-keys.mjs "$RUNNER_TEMP/shots"
 
@@ -391,10 +465,12 @@ jobs:
       # approve the shop. It leaves that shop in the demo data. The two other engines and the
       # small, slow phone do the same in "Main journeys" below.
       - name: A shop applies in one sitting, and staff check it on a phone
+        if: matrix.part == 2
         working-directory: apps/web
         run: node e2e/apply-in-one-sitting.mjs "$RUNNER_TEMP/shots"
 
       - name: A new shop puts up its products in one sitting, in Amharic only
+        if: matrix.part == 3
         working-directory: apps/web
         run: node e2e/one-sitting.mjs "$RUNNER_TEMP/shots"
 
@@ -409,6 +485,7 @@ jobs:
       # the page sweep, which then checks the shop's digital order and
       # listing pages too.
       - name: A digital photo, listed, ordered, paid to the shop and downloaded
+        if: matrix.part == 3
         working-directory: apps/web
         run: node e2e/digital-download.mjs "$RUNNER_TEMP/shots"
 
@@ -420,6 +497,7 @@ jobs:
       # all, which alone releases the key. English and Amharic. It leaves a
       # delivered digital order in the demo data.
       - name: Paying for a digital item when the shop does not find the money
+        if: matrix.part == 2
         working-directory: apps/web
         run: node e2e/digital-paying.mjs "$RUNNER_TEMP/shots"
 
@@ -431,6 +509,7 @@ jobs:
       # English and Amharic, on a phone and on a desktop screen. Before the journeys
       # that cancel guests' orders: after three, orders of guests pause (D-109).
       - name: Did you get this order, and answers about somebody's data
+        if: matrix.part == 3
         working-directory: apps/web
         run: node e2e/after-delivery.mjs "$RUNNER_TEMP/shots"
 
@@ -443,6 +522,7 @@ jobs:
       # journeys that order, before the page sweep; the item it lists is
       # ended again.
       - name: Browsing (the header, the home page, filters, photos and the cart's number)
+        if: matrix.part == 3
         working-directory: apps/web
         run: node e2e/browsing.mjs "$RUNNER_TEMP/shots"
 
@@ -455,6 +535,7 @@ jobs:
       # with letters twice as large and on a wide screen; axe in English and in
       # Amharic. The order it makes is completed.
       - name: The account, one purchase and the seller centre
+        if: matrix.part == 2
         working-directory: apps/web
         run: node e2e/account-and-seller-centre.mjs "$RUNNER_TEMP/shots"
 
@@ -467,6 +548,7 @@ jobs:
       # team. Each time the page says what is true now, and nothing is there
       # twice. The listing it makes is ended, its orders are cancelled.
       - name: What is lost or changes on the way
+        if: matrix.part == 1
         working-directory: apps/web
         run: node e2e/lost-and-changed.mjs "$RUNNER_TEMP/shots"
 
@@ -480,6 +562,7 @@ jobs:
       # chooses their own password and authenticator. axe in English and in
       # Amharic. The team is left as it was, the staff account switched off.
       - name: Nobody joins a team by a typed number; the invitation link and the confirmation do (F-37)
+        if: matrix.part == 1
         working-directory: apps/web
         run: node e2e/team-invitation.mjs "$RUNNER_TEMP/shots"
 
@@ -493,6 +576,7 @@ jobs:
       # It leaves a decided problem, an application and a suggested product in
       # the demo data.
       - name: Six small repairs (one line, what is missing, the guest's link, nothing twice, the decision)
+        if: matrix.part == 3
         working-directory: apps/web
         run: node e2e/small-repairs.mjs "$RUNNER_TEMP/shots"
 
@@ -504,6 +588,7 @@ jobs:
       # and in Amharic. The demo shop is left as it was, but for where its
       # buyers pay.
       - name: The second look (proof before money moves, a sale while a price is typed, signing out)
+        if: matrix.part == 1
         working-directory: apps/web
         run: node e2e/second-look.mjs "$RUNNER_TEMP/shots"
 
@@ -512,6 +597,7 @@ jobs:
       # order with a reason; both read it and answer. No payment is recorded and
       # the key is shown to nobody. English and Amharic.
       - name: Staff end a digital order that was said to be paid
+        if: matrix.part == 2
         working-directory: apps/web
         run: node e2e/staff-ends-digital.mjs "$RUNNER_TEMP/shots"
 
@@ -519,44 +605,53 @@ jobs:
       # more; its shop and the staff still see those of a listing that is down,
       # through links that open for nobody else; and they come back with it.
       - name: What was taken down is gone for everybody
+        if: matrix.part == 2
         working-directory: apps/web
         run: node e2e/taken-down.mjs "$RUNNER_TEMP/shots"
       # D-137: the zero character, put into each word of every address.
       - name: The zero character in an address is never a server error
+        if: matrix.part == 2
         working-directory: apps/web
         run: node e2e/zero-character.mjs
       # D-139: a shop whose prices nobody confirmed reads how many products will
       # be hidden, and when; staff see whom to call; one press keeps them all.
       - name: A shop is told before its products are hidden
+        if: matrix.part == 1
         working-directory: apps/web
         run: node e2e/prices-confirmed.mjs "$RUNNER_TEMP/shots"
       # D-140: what a search did not find and somebody asked for: staff read and
       # answer it, shops read what staff released, whoever asked is told.
       - name: Who asks for a product gets an answer
+        if: matrix.part == 3
         working-directory: apps/web
         run: node e2e/asked-for.mjs "$RUNNER_TEMP/shots"
       # D-169: Amharic in both letters finds what was named in English; no search and no
       # category ends in nothing; staff add a word and take it back.
       - name: A buyer finds it, in any words
+        if: matrix.part == 1
         working-directory: apps/web
         run: node e2e/find-it.mjs "$RUNNER_TEMP/shots"
       # D-171: a shop says its hours, answers what waits, is away and comes back; a buyer reads it
       # before ordering; the founder enters a day of rest. It leaves the shop open day and night.
       - name: Open, closed, away
+        if: matrix.part == 2
         working-directory: apps/web
         run: node e2e/open-closed-away.mjs "$RUNNER_TEMP/shots"
       # D-172: somebody asks a shop before buying, signs in on the way, and reads the answer; the
       # shop sees no name and no number; staff take a question down and put it back.
       - name: Ask the shop before buying
+        if: matrix.part == 3
         working-directory: apps/web
         run: node e2e/ask-the-shop.mjs "$RUNNER_TEMP/shots"
       # D-141: what a chat reads when somebody sends a link, the icon, and the lists
       # for search engines.
       - name: What a link that is sent shows
+        if: matrix.part == 3
         working-directory: apps/web
         run: node e2e/link-card.mjs "$RUNNER_TEMP/shots"
       # D-142: the guide for shops with its pictures, on a screen and on paper, and Help.
       - name: The guide for shops and Help
+        if: matrix.part == 1
         working-directory: apps/web
         run: node e2e/selling-guide.mjs "$RUNNER_TEMP/shots"
 
@@ -567,6 +662,7 @@ jobs:
       # earlier shop, how it ended and its unpaid bill. English and Amharic.
       # It leaves a closed shop and two applications in the demo data.
       - name: A bill of an earlier shop comes first, and what staff see of it
+        if: matrix.part == 3
         working-directory: apps/web
         run: node e2e/fair-bills.mjs "$RUNNER_TEMP/shots"
 
@@ -575,6 +671,7 @@ jobs:
       # that a part is here, nothing, and all of it; what was too much comes off the next bill; and
       # a payment that nobody announced is found by the number. In both languages.
       - name: A shop pays its bill
+        if: matrix.part == 3
         working-directory: apps/web
         run: node e2e/shop-pays-its-bill.mjs "$RUNNER_TEMP/shots"
 
@@ -588,6 +685,7 @@ jobs:
       # then recreated with email off, as every server starts, for the page
       # sweep, which also checks both pages without a link.
       - name: Confirm an address and choose a new password by email (the mail server played by the journey)
+        if: matrix.part == 1
         env:
           MARKX_EMAIL_ADDRESS: notify@journey.example
           MARKX_EMAIL_SMTP_SERVER: localhost
@@ -603,6 +701,7 @@ jobs:
       # the very same, and no email goes out. English and Amharic. The API and
       # the played mail server are those of the step before.
       - name: Correct an address that is not confirmed yet (F-38)
+        if: matrix.part == 1
         env:
           MARKX_EMAIL_ADDRESS: notify@journey.example
           MARKX_EMAIL_SMTP_SERVER: localhost
@@ -616,6 +715,7 @@ jobs:
       # seven days later (the journey lets them pass in the database) it is
       # final. Without one, two members of staff agree first. English and Amharic.
       - name: Take a Telegram account off for good (Telegram and the mail server played by the journey)
+        if: matrix.part == 3
         env:
           MARKX_EMAIL_ADDRESS: notify@journey.example
           MARKX_EMAIL_SMTP_SERVER: localhost
@@ -627,10 +727,23 @@ jobs:
         run: |
           $COMPOSE up -d --wait api
           cd apps/web && node e2e/telegram-off.mjs "$RUNNER_TEMP/shots"
+      # D-178: the step before this one runs in part 3, so here the API gets both stand-ins' settings.
+      - name: Telegram and email on, with test-only values, for the next two steps
+        if: matrix.part == 1
+        env:
+          MARKX_EMAIL_ADDRESS: notify@journey.example
+          MARKX_EMAIL_SMTP_SERVER: localhost
+          MARKX_EMAIL_SMTP_PORT: "2587"
+          MARKX_EMAIL_SMTP_PASSWORD: test-only-journey-app-password
+          MARKX_TELEGRAM_LINKING_ENABLED: "true"
+          MARKX_TELEGRAM_BOT_USERNAME: markx_test_only_bot
+          MARKX_TELEGRAM_WEBHOOK_SECRET: test-only-journey-webhook-secret-0123456789abcdef
+        run: $COMPOSE up -d --wait api
       # D-166: news of an order go by email to whoever has no Telegram. The buyer and the
       # shop read first that MarkX cannot tell them; then each confirms an address and hears
       # of the next order there, once. The same two stand-ins as in the step before.
       - name: News of an order by email, for whoever has no Telegram (the mail server played by the journey)
+        if: matrix.part == 1
         env:
           MARKX_EMAIL_ADDRESS: notify@journey.example
           MARKX_EMAIL_SMTP_SERVER: localhost
@@ -647,6 +760,7 @@ jobs:
       # cancelled guests' orders from this address, and after three they pause (D-109; tested
       # in tests/api): these two get room for their orders, and then the real value is back.
       - name: A guest keeps the order, finds it again, and corrects a wrong address (Telegram and the mail server played by the journey)
+        if: matrix.part == 1
         env:
           MARKX_EMAIL_ADDRESS: notify@journey.example
           MARKX_EMAIL_SMTP_SERVER: localhost
@@ -669,25 +783,28 @@ jobs:
           (cd apps/web && node e2e/wrong-address.mjs "$RUNNER_TEMP/shots")
           cancellations 3
       - name: Email off again
-        if: always()
+        if: always() && matrix.part != 2
         run: $COMPOSE up -d --wait api
 
       # D-153: the founder writes and publishes the rules of MarkX on a phone. What is
       # published stays, and every new account and shop is then asked: so it comes after the
       # journeys that make them, and before the look at every page, which reads these too.
       - name: The rules of MarkX, written, published, read and accepted
+        if: matrix.part == 3
         working-directory: apps/web
         run: node e2e/rules.mjs "$RUNNER_TEMP/shots"
 
       # D-157: a reader without an account reads the Amharic with a link, and the founder
       # decides about two corrections. Also in the other engines, below.
       - name: Somebody reads all the Amharic
+        if: matrix.part == 3
         working-directory: apps/web
         run: node e2e/amharic-reading.mjs "$RUNNER_TEMP/shots"
 
       # D-162: from the first goal on "Today" to the twelve marks before real customers. What
       # the founder says there is taken back at the end.
       - name: How far MarkX is from real customers
+        if: matrix.part == 2
         working-directory: apps/web
         run: node e2e/before-customers.mjs "$RUNNER_TEMP/shots"
 
@@ -698,6 +815,7 @@ jobs:
       # After the journeys that place orders, so order pages are among them;
       # it changes nothing but the buyer's cart, which it empties again.
       - name: Every page in both languages, accessibility and the founder's colours
+        if: matrix.part == 3
         working-directory: apps/web
         run: node e2e/every-page-a11y.mjs "$RUNNER_TEMP/shots"
 
@@ -705,6 +823,7 @@ jobs:
       # journey answers every request to challenges.cloudflare.com itself, so
       # nothing reaches Cloudflare; the value is a placeholder, not a key.
       - name: Turnstile widget on the sign-in page (Cloudflare replaced by a stand-in)
+        if: matrix.part == 1
         working-directory: apps/web
         env:
           MARKX_TURNSTILE_SITE_KEY: test-only-site-key
@@ -716,25 +835,68 @@ jobs:
           for i in $(seq 1 60); do curl -sf http://127.0.0.1:3000/en > /dev/null && break; sleep 1; done
           node e2e/turnstile-widget.mjs
 
+      # A folder for each part, so that all parts' files fit into one folder.
       - name: Server logs
         if: always()
-        run: $COMPOSE logs --no-color api > "$RUNNER_TEMP/api.log" 2>&1 || true
+        run: |
+          logs="$RUNNER_TEMP/logs/part-${{ matrix.part }}"
+          mkdir -p "$logs"
+          $COMPOSE logs --no-color api > "$logs/api.log" 2>&1 || true
+          cp "$RUNNER_TEMP"/web*.log "$logs" || true
 
+      # Put together (docs/SETUP.md), the parts' pictures are the one folder "shots" they always were.
       - name: Keep the screenshots and server logs
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: journeys
+          name: journeys-part-${{ matrix.part }}
           path: |
             ${{ runner.temp }}/shots
-            ${{ runner.temp }}/api.log
-            ${{ runner.temp }}/web.log
-            ${{ runner.temp }}/web-turnstile.log
+            ${{ runner.temp }}/logs
           retention-days: 7
+          overwrite: true # a part that is run again replaces its own
+
+      - name: Keep what this part wrote down, for the last job
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: journeys-ran-${{ matrix.part }}
+          path: ${{ runner.temp }}/ran
+          if-no-files-found: warn
+          retention-days: 7
+          overwrite: true
 
       - name: Stop Compose
         if: always()
         run: $COMPOSE down --volumes
+
+  # D-178: the one result of all parts. It fails when a journey of apps/web/e2e ran in no part or too
+  # often, when a part did not run, and when a part failed, was stopped (the time limit too) or was
+  # left out. It runs after a part failed or was stopped too, and says what is missing.
+  journeys-result:
+    name: Browser journeys and page weight (every one ran, every part passed)
+    needs: journeys
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: What each part wrote down
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: journeys-ran-*
+          path: ${{ runner.temp }}/ran
+          merge-multiple: true
+      - name: Every journey ran exactly as often as it should
+        if: always()
+        run: python3 .github/scripts/journey_parts.py --journeys apps/web/e2e --ran "$RUNNER_TEMP/ran"
+      - name: Every part passed
+        if: always()
+        env:
+          PARTS: ${{ needs.journeys.result }}
+        run: |
+          echo "all parts together: $PARTS"
+          [[ "$PARTS" == success ]]
 
   # D-136: looking for a product and ordering it, as a member and as a guest;
   # signing in with email, and with Telegram and its code; the shop answering an
