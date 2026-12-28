@@ -125,6 +125,15 @@ class BillPaymentOut(ApiModel):
     from_month: date | None = None
 
 
+class ReferenceCountedOut(ApiModel):
+    """For staff: a payment with the same reference that is written down already."""
+
+    number: str
+    shop_name: str
+    amount_santim: int
+    at: datetime
+
+
 class WentOnOut(ApiModel):
     """Off which later bill something came that was too much of a payment for this one."""
 
@@ -173,6 +182,10 @@ class BillOut(ApiModel):
         default=0,
         description="Of a draft, for staff: what the shop paid too much before, and what comes "
         "off this bill when it is sent.",
+    )
+    reference_counted: list[ReferenceCountedOut] = Field(
+        default_factory=list,
+        description="For staff: the reference of `claim` stands beside these payments already.",
     )
     claim: BillClaimOut | None = Field(
         default=None, description="What the shop said last and staff have not looked at yet."
@@ -243,6 +256,10 @@ class BillClaimIn(ApiModel):
     method: Literal["telebirr", "bank_transfer"]
     amount_santim: Santim
     reference: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
+    corrects: uuid.UUID | None = Field(
+        default=None, description="The `claim` that this corrects, as the page has it."
+    )
+    seen_santim: int = Field(ge=0, description="`received_santim` as the page has it.")
 
 
 class BillAnswerIn(ApiModel):

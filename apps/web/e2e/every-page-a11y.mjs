@@ -175,7 +175,7 @@ async function checkColours(page, label) {
   const shopBills = (await asShop('GET', `/api/v1/seller/${sellerId}/bills`)).body.bills;
   const base = `/seller/${sellerId}`;
   await sweep(shop, 'shop', [
-    '/seller', base, `${base}/orders`, `${base}/offers`, `${base}/offers/new`, `${base}/offers/propose`,
+    '/seller', '/seller/owed', base, `${base}/orders`, `${base}/offers`, `${base}/offers/new`, `${base}/offers/propose`,
     `${base}/offers/propose?category=phones`, `${base}/photos/${productId}`, `${base}/customers`, `${base}/reviews`, `${base}/questions`, `${base}/hours`,
     `${base}/performance`, `${base}/store`, `${base}/team`, `${base}/documents`, `${base}/legal`, `${base}/buyers-pay`, `${base}/payout`,
     ...(shopOrders.length ? [`${base}/orders/${shopOrders[0].id}`] : []),

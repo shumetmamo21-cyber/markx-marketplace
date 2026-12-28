@@ -23,8 +23,9 @@ export function BillNumber({ number, t }: { number: string; t: T }) {
   );
 }
 
-/** What the shop has said of paying this bill, and what MarkX found, as the shop reads it. */
-export function ShopSaid({ bill, lang, t }: { bill: Bill; lang: Locale; t: T }) {
+/** What the shop has said of paying this bill, and what MarkX found, as the shop reads it. `rule`: not
+ * of a shop that may be closed, whose orders nothing can pause. */
+export function ShopSaid({ bill, lang, t, rule = true }: { bill: Bill; lang: Locale; t: T; rule?: boolean }) {
   const p = t.billPay;
   const last = bill.claims?.at(-1);
   if (bill.claim) {
@@ -32,17 +33,19 @@ export function ShopSaid({ bill, lang, t }: { bill: Bill; lang: Locale; t: T }) 
       <Note tone="ask" role="status" className="space-y-1" data-bill-said="looking">
         <p className="font-bold">{p.looking}</p>
         <p className="text-sm wrap-anywhere">{saidWords(bill.claim, lang, t)}</p>
-        {bill.status === "sent" ? <p className="text-sm">{bill.claim_holds_pause ? p.holds : p.holdsNot}</p> : null}
+        {rule && bill.status === "sent" ? <p className="text-sm">{bill.claim_holds_pause ? p.holds : p.holdsNot}</p> : null}
       </Note>
     );
   }
-  if (last?.answer === "nothing" && bill.status === "sent") {
+  // Said until money has come after that answer; of a bill that is paid too, of which something was
+  // said to be paid once more.
+  if (last?.answer === "nothing" && !bill.payments?.some((one) => one.at > (last.answered_at ?? ""))) {
     return (
       <Note tone="problem" as="section" className="space-y-1" data-bill-said="nothing">
         <h2 className={HEADING}>{p.nothingTitle}</h2>
         <p className="text-sm wrap-anywhere">{fill(p.nothingSaid, { said: saidWords(last, lang, t) })}</p>
         <p className="whitespace-pre-line text-sm wrap-anywhere">{fill(p.wrote, { words: last.answer_words ?? "" })}</p>
-        <p className="text-sm font-semibold">{p.nothingNow}</p>
+        <p className="text-sm font-semibold">{bill.status === "sent" ? p.nothingNow : p.nothingPaid}</p>
       </Note>
     );
   }

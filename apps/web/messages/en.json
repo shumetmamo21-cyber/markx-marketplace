@@ -1015,7 +1015,9 @@
     "bill_claim_changed": "The shop has corrected what it said. Look for the new payment first.",
     "bill_claim_not_found": "The shop has not said this of the bill.",
     "bill_answer_words": "Write a word to the shop: what you looked for, and where.",
-    "bill_changed": "Another payment was written down for this bill since. Look again."
+    "bill_changed": "Another payment was written down for this bill since. Look again.",
+    "bill_said_changed": "MarkX has looked, or somebody else of your shop has said something, since you opened this page. Here you see how it stands now.",
+    "bill_reference_counted": "A payment with this reference is written down already. Write one payment down once, with all of it: what is too much comes off the shop's other bill."
   },
   "seller": {
     "title": "Seller centre",
@@ -2060,7 +2062,11 @@
     "billFound_nothing": "Nothing was here. You wrote: {words}",
     "exportBillPayments": "What shops paid for their bills, with number and reference",
     "earlierBillSaid": "The shop says that it has paid it; MarkX has not looked yet.",
-    "billWriteDown": "Write it down"
+    "billWriteDown": "Write it down",
+    "billAnswered": "Your answer is written down, and the shop is told.",
+    "billWritten": "The payment is written down, and the shop is told.",
+    "billReferenceCounted": "Careful: a payment with this reference is written down already. Is this other money?",
+    "billReferenceWhere": "{shop}, bill {number}: {amount}, on {date}"
   },
   "labels": {
     "staffRole": {
@@ -4002,6 +4008,10 @@
     "wrote": "MarkX wrote: {words}",
     "nothingNow": "Look at the reference once more, and tell us again. Or pay the bill now.",
     "partSaid": "You had said {amount}.",
-    "badAmount": "Write the amount in birr, for example 555 or 555.50."
+    "badAmount": "Write the amount in birr, for example 555 or 555.50.",
+    "openOwed": "See its number, and say that you paid",
+    "owedTitle": "Pay your MarkX bills",
+    "owedNone": "There is no bill to pay. Thank you.",
+    "nothingPaid": "The bill itself is paid. Did you pay once more? Then look at the reference, and tell us again."
   }
 }

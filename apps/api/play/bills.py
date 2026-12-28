@@ -257,7 +257,12 @@ class Bills:
             "reference": f"PLAY{self.references:06d}",
         }
         shop = bill.shop
-        shop.owner.browser.post(f"/seller/{shop.id}/bills/{bill.id}/claim", claim)
+        page = shop.owner.browser.get(f"/seller/{shop.id}/bills/{bill.id}")["bill"]
+        seen = {
+            "corrects": page["claim"] and page["claim"]["id"],
+            "seen_santim": page["received_santim"],
+        }
+        shop.owner.browser.post(f"/seller/{shop.id}/bills/{bill.id}/claim", claim | seen)
         bill.claim = claim
         # First in the founder's list, with the shop, the number, the amount and the reference.
         first = self.founder.get("/admin/bills", status="told")["bills"]
@@ -300,13 +305,13 @@ class Bills:
             bill.status = "paid"
         self._tell(bill.shop, "bill.paid" if bill.status == "paid" else "bill.part")
         for other in self._carry_over(bill.shop):
-            self._tell(other.shop, "bill.paid")
+            self._tell(other.shop, "bill.paid" if other.status == "paid" else "bill.part")
         if bill.shop.paused:
             self._goes_on(bill.shop)
 
     def _carry_over(self, shop: Shop) -> list[Bill]:
         """What was too much comes off the oldest bill that is sent and not paid."""
-        paid_now = []
+        reached: list[Bill] = []
         for paid in self._paid_by(shop):
             for bill in [
                 b for b in self.all if b.shop is shop and b.status == "sent" and b.left > 0
@@ -318,8 +323,9 @@ class Bills:
                 bill.carried.append((paid.bill, amount))
                 if bill.left == 0:
                     bill.status = "paid"
-                    paid_now.append(bill)
-        return paid_now
+                if bill not in reached:
+                    reached.append(bill)
+        return reached
 
     def _is_paused(self, bill: Bill) -> None:
         shop = bill.shop

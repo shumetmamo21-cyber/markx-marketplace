@@ -13,16 +13,19 @@ import statistics
 from collections import Counter
 from collections.abc import Iterable, Iterator
 from datetime import date, datetime, timedelta
+from functools import partial
 from typing import TYPE_CHECKING, Any
 
 from play.book import OVER, Part, Shop
 from play.clock import ADDIS, at, day_of
+from play.people import refused
 from play.stage import Stage
 
 if TYPE_CHECKING:
     from play.questions import Questions
 
 HOUR, DAY = timedelta(hours=1), timedelta(days=1)
+LINK_LASTS = 60 * DAY  # a guest's
 ORDER_CODE = re.compile(r"MX-[0-9A-Z]{6}")
 GOAL = {"shops": 30, "products": 500, "orders": 50}
 
@@ -99,19 +102,26 @@ class Compare:
 
     def orders(self, since: datetime) -> None:
         for part in self._changed(since):
-            seen = self.acts.page(part)
+            seen = None
+            if part.order.guest is not None and part.placed_at + LINK_LASTS < self.now:
+                # Its link has ended, and it is all that a guest has (D-108).
+                refused(partial(self.acts.page, part), "tracking_link_invalid")
+            else:
+                seen = self.acts.page(part)
             theirs = part.shop.owner.browser.get(f"/seller/{part.shop.id}/orders/{part.id}")
             for who, page in (("the buyer", seen), ("the shop", theirs)):
+                if page is None:
+                    continue
                 self._same(
                     f"orders: {part.code} for {who} ({part.way})",
                     (page["status"], page["items_total_santim"], page["delivery_fee_santim"],
                      page["total_santim"], page["paid_method"]),
                     (part.status, part.items, part.delivery, part.total, part.paid_method),
                 )  # fmt: skip
-            due = datetime.fromisoformat(seen["response_deadline"])
+            due = datetime.fromisoformat(theirs["response_deadline"])
             wrong = abs((due - part.answer_until).total_seconds()) > 1
             self._same(f"orders: {part.code}, when the answer is due", wrong and due, False)
-            if part.status == "placed":
+            if part.status == "placed" and seen is not None:
                 open_now = seen["opening"] and seen["opening"]["state"] == "open"
                 expected = self.book.is_open(part.shop, self.now) if part.shop.says_hours else None
                 if expected is None:

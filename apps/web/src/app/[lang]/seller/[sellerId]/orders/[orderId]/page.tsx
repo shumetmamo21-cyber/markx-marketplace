@@ -19,6 +19,7 @@ import { type Locale, fill, isLocale } from "@/lib/i18n";
 import { BACK } from "@/lib/icons";
 import { codeLabel, paymentLabel, statusLabel } from "@/lib/labels";
 import { getMessages } from "@/lib/messages";
+import { ORDER_ERRORS, withErrors } from "@/lib/page-errors";
 import { orderSteps } from "@/lib/order-progress";
 import { reasonText } from "@/lib/order-reason";
 import { sellerOrderWords } from "@/lib/order-words";
@@ -57,7 +58,9 @@ export async function generateMetadata({ params }: PageProps<"/[lang]/seller/[se
 export default async function SellerOrderPage({ params }: PageProps<"/[lang]/seller/[sellerId]/orders/[orderId]">) {
   const { lang, sellerId, orderId } = await params;
   if (!isLocale(lang)) notFound();
-  const [t, api, lite] = await Promise.all([getMessages(lang), serverApi(), isLite()]);
+  const [all, api, lite] = await Promise.all([getMessages(lang), serverApi(), isLite()]);
+  // Of the refusals only those that an order can get: all of them weigh more than the rest of the page.
+  const t = withErrors(all, ORDER_ERRORS);
   const order = allowed(await readOrder(lang, sellerId, orderId));
   if (!order) return <NotAllowed lang={lang} sellerId={sellerId} t={t} />;
   const s = t.seller;

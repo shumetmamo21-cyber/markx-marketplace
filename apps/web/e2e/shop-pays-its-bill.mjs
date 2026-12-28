@@ -144,7 +144,7 @@ try {
   };
   await say('twelve', 'BFG7H2K1LM');
   await main(owner).getByText(p.badAmount).waitFor();
-  await say('1,200', 'bfg7h2k1lm');
+  await say('1,200', 'bfg7h2k1lx');
   await main(owner).locator('[data-bill-said=looking]').waitFor();
   // It was the bank, not telebirr's number: corrected before anybody has looked.
   await settled(owner);
@@ -190,6 +190,8 @@ try {
     await main(staff).getByLabel(label).fill(value);
     await main(staff).locator('form').getByRole('button', { name: open }).tap();
     await main(staff).locator('[data-bill-claim]').waitFor({ state: 'detached' });
+    // Said where the forms were, and the keyboard stands there.
+    await staff.waitForFunction((words) => document.activeElement?.textContent === words, a.billAnswered);
   };
   await answer(a.billPart, a.billPartAmount, '500');
   for (const lang of ['am', 'en']) {
@@ -203,8 +205,19 @@ try {
   }
   await main(owner).getByRole('button', { name: p.havePaid, exact: true }).tap();
   expect(await main(owner).getByLabel(p.amount).inputValue() === '700', 'the form does not begin with what is left');
+  // Another page of the same bill, opened before this word: it says nothing over it.
+  const older = await owner.context().newPage();
+  watch(older, 'the shop, a page from before');
+  await at(older, 'en', bill);
   await say('700', 'BFG7H2K1LN');
   await main(owner).locator('[data-bill-said=looking]').waitFor();
+  const late = main(older).locator('[data-say-paid] form');
+  await main(older).getByRole('button', { name: p.havePaid, exact: true }).tap();
+  await late.getByLabel(p.reference).fill('BFG7H2K1LQ');
+  await late.getByRole('button', { name: p.send }).tap();
+  await main(older).getByText(en.apiErrors.bill_said_changed).waitFor();
+  await main(older).locator('[data-bill-said=looking]').getByText('BFG7H2K1LN').waitFor();
+  await older.close();
   await answer(a.billNothing, a.billNothingWords, 'No BFG7H2K1LN in our telebirr. Is it an M at the end?');
   for (const lang of ['am', 'en']) {
     const { billPay: q } = WORDS[lang];
@@ -225,6 +238,20 @@ try {
   console.log('3 staff see it first and answer a part, nothing with a word, and all; the shop reads each; English and Amharic');
 
   // 4. Once more, and off the next bill.
+  // The same reference as before: staff are warned, and nothing came. It stands on the paid bill too.
+  await say('300', 'BFG7H2K1LM', p.again);
+  await main(owner).locator('[data-bill-said=looking]').waitFor();
+  for (const lang of ['am', 'en']) {
+    await at(staff, lang, `/admin/bills/${first.id}`);
+    const warned = await main(staff).locator('[data-reference-counted]').innerText();
+    expect(warned.includes(WORDS[lang].admin.billReferenceCounted) && warned.includes(first.number), `staff are not warned of a reference that is counted already (${lang}): ${warned}`);
+    await accessible(staff, `a reference that is counted already (${lang})`);
+    await fits(staff, `a reference that is counted already (${lang})`);
+    await shot(staff, 'staff-same-reference', lang);
+  }
+  await answer(a.billNothing, a.billNothingWords, 'That is the payment of before.');
+  await at(owner, 'en', bill);
+  await main(owner).locator('[data-bill-said=nothing]').getByText(p.nothingPaid).waitFor();
   await say('300', 'BFG7H2K1LZ', p.again);
   await main(owner).locator('[data-bill-said=looking]').waitFor();
   await at(staff, 'en', `/admin/bills/${first.id}`);
@@ -271,7 +298,8 @@ try {
   }
   await caller(staff)('PUT', setting, { value: before });
   console.log('4 what was paid too much comes off the next bill, and both sides see it; a payment that nobody announced is found by the number and written down; English and Amharic');
-  nothingElseWentWrong([]);
+  // The one refusal it asked for: the page from before.
+  nothingElseWentWrong([['the shop, a page from before', 409]]);
   console.log('a shop pays its bill: all steps passed');
 } finally {
   await browser.close();

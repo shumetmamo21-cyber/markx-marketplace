@@ -49,7 +49,7 @@ export function BillPayments({ bill, lang, t }: { bill: Bill; lang: Locale; t: T
   );
 }
 
-export function BillSummary({ bill, lang, t, heading = "p" }: { bill: Bill; lang: Locale; t: T; heading?: "p" | "h1" }) {
+export function BillSummary({ bill, lang, t, heading = "p" }: { bill: Bill; lang: Locale; t: T; heading?: "p" | "h1" | "h2" }) {
   const s = t.seller;
   const stage = billStage(bill);
   const Title = heading;

@@ -139,6 +139,8 @@ class SellerBill(UUIDPrimaryKey, CreatedAt, Base):
     # Until when the rest is to be paid, once a part came; and before when the bill pauses nothing.
     rest_due_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     no_pause_before: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # An answer of staff said that it is due: no reminder comes beside it.
+    told_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # When this bill, unpaid, paused the shop's new orders; empty again once that pause was lifted
     # although the bill is not paid yet.
     paused_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

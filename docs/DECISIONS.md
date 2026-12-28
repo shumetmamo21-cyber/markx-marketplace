@@ -16418,15 +16418,19 @@ P-175-7.
 2. **No bill asks for money while nobody has written where shops pay MarkX.** Its page says why and leads to that setting. One with nothing to
    pay goes out all the same.
 3. **"I have paid":** the shop's owner and finance say on which day, how, how much and with which reference, and correct it until staff have
-   looked. It is the shop's word: nothing is paid by it. Whoever opened a shop that is closed says it where the bill stands (D-131).
+   looked. It is the shop's word: nothing is paid by it. Whoever opened a shop that is closed says it on a page of its own, "Pay your MarkX
+   bills" (`/seller/owed`, D-131). A page that was opened before MarkX looked, or before somebody else of the shop said something, says nothing
+   more: it is read again and shows how it stands.
 4. **While staff have not looked,** the bill neither reminds nor pauses, and a pause that it caused is lifted. When staff have found nothing
    twice, saying it again holds nothing back (P-175-1).
 5. **Staff see it** on "Today", in the morning message and first in the list of bills, and answer: all of what the shop said is here; another
    amount; or nothing, with a word. An answer belongs to the word that staff have read: one that the shop has corrected since is not answered. A
-   payment that no shop announced is written down as before, also a part of the bill, and never twice by a press that comes twice.
+   payment that no shop announced is written down as before, also a part of the bill, and never twice by a press that comes twice. When the
+   reference of a payment is written down already, of whichever shop, staff are warned; by hand it is refused.
 6. **A part counts.** What is left is due three days after the answer at the earliest, and nothing pauses before (P-175-2).
 7. **Too much, or paid twice,** comes off the shop's next bill: the oldest one that is sent and not paid, or else the next one, when staff send
-   it. Both bills say so, to both sides, and a draft says what will come off it. One that is covered by it is paid when it is sent.
+   it. Both bills say so, to both sides, and a draft says what will come off it. One that is covered by it is paid when it is sent. A bill that
+   was sent before, and of which it covers a part, has its three days too.
 8. **News:** the bill, or that it is covered; the reminder; "your payment is written down"; "a part came"; "no money came"; the pause; and
    that the shop sells again. Each once, in Telegram with a button to the bill, or by email. What is no longer true is not sent.
 9. **The books:** each payment is one entry in the ledger, with the number of its bill. "Exports" has a fifth file, the payments with number
@@ -16435,7 +16439,7 @@ P-175-7.
 ### 2. How it is kept right
 
 `billing/payments.py` does all of it, with the shop locked first and then its bills. The database refuses to change a number, a payment or what
-was said, a bill that is called paid before all of it came, and to take more over from a payment than was too much of it. What a payment had too
+was said, a bill that is called paid before all of it came, and to take more over from a payment than was too much of it, or over to another shop. What a payment had too
 much is not a line on the next bill but a payment for it that came from before: so a bill is still nothing but its sales, and a bill that was
 sent already can be paid by it too. That matters when a shop pays two bills with one transfer.
 
@@ -16463,10 +16467,21 @@ sent already can be paid by it too. That matters when a shop pays two bills with
 
 None checks less than before.
 
-### 5. New tests
+### 5. What the review found
 
-`tests/api/test_d175_a_shop_pays_its_bill.py`, `tests/db/test_d175_bills_that_exist.py`, `lib/bill-amounts.test.ts` and the journey
-`e2e/shop-pays-its-bill.mjs`. They fail on the code before D-175. **The play of D-170** has a book of its own for the bills
+An independent reviewer read the change before it was merged. Repaired, each with a test: a page that was older than staff's answer could say
+the same money again, and it would have been looked for and counted twice; "nothing came" was not shown on a bill that was paid otherwise, and
+was still shown after money had come; a part that reached a second bill gave that one no three days; the reminder could be told on a bill that
+was not due any more; an answer of staff wrote down a reminder that was never sent; the day to pay was that of a bill staff were looking at; the
+words after staff's answer went away with its form; and the database allowed a payment for another bill than the one it was said of. The form
+"I have paid" stood on every page of the Seller centre, within the frame for a closed shop, and made an order's page too heavy: it has a page of its
+own now, and the shop's page of an order carries only the refusals an order can get, as the buyer's does (D-153).
+
+### 6. New tests
+
+`tests/api/test_d175_a_shop_pays_its_bill.py`, `tests/db/test_d175_bills_that_exist.py`, `tests/db/test_d175_two_at_once.py` (real threads),
+`lib/bill-amounts.test.ts`, two in `account-and-seller-pages.test.ts`, one more page in `page-errors.test.ts`, and the journey
+`e2e/shop-pays-its-bill.mjs`; `e2e/fair-bills.mjs` says it of a closed shop. They fail on the code before D-175. **The play of D-170** has a book of its own for the bills
 (`play/bills.py`): shops that pay and say it, forget to say it, pay late, a part, too much, twice, say it once they are paused, and say it
 without paying. It goes on for a month more, until the next bills are paid too. Pictures: `docs/design/screenshots/shop-pays-its-bill.md`.
 

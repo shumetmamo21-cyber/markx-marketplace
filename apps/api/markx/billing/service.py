@@ -646,13 +646,19 @@ def pay_by() -> ColumnElement[datetime]:
 
 
 def _to_remind(now: datetime) -> list[ColumnElement[bool]]:
-    return [*unpaid(), pay_by() <= now, SellerBill.reminded_at.is_(None), ~held_back()]
+    return [
+        *unpaid(),
+        pay_by() <= now,
+        SellerBill.reminded_at.is_(None),
+        SellerBill.told_at.is_(None),
+        ~held_back(),
+    ]
 
 
 def _to_pause(now: datetime, pause_after: timedelta) -> list[ColumnElement[bool]]:
     return [
         *unpaid(),
-        SellerBill.reminded_at.is_not(None),
+        or_(SellerBill.reminded_at.is_not(None), SellerBill.told_at.is_not(None)),
         SellerBill.due_at <= now - pause_after,
         or_(SellerBill.no_pause_before.is_(None), SellerBill.no_pause_before <= now),
         SellerBill.paused_at.is_(None),
@@ -991,7 +997,8 @@ def to_pay(db: Session, seller_id: uuid.UUID) -> tuple[int, int, datetime | None
         select(
             func.count(),
             func.coalesce(func.sum(SellerBill.total_santim - SellerBill.came_santim), 0),
-            func.min(pay_by()),
+            # Not the day of one whose payment staff look at, while another waits.
+            func.coalesce(func.min(pay_by()).filter(~claim_waits()), func.min(pay_by())),
         ).where(SellerBill.seller_id == seller_id, *unpaid())
     ).one()  # fmt: skip
     return int(count), int(total), due_at
@@ -1155,6 +1162,28 @@ def staff_bills(
     return bills_out(db, list(db.scalars(query.limit(limit))))
 
 
+def counted_already(db: Session, reference: str) -> list[dict[str, Any]]:
+    """Payments with this reference that are written down, of whichever shop: for staff alone."""
+    rows = db.execute(
+        select(BillPayment, SellerBill.number, Seller.trade_name)
+        .join(SellerBill, SellerBill.id == BillPayment.bill_id)
+        .join(Seller, Seller.id == SellerBill.seller_id)
+        .where(
+            func.upper(func.regexp_replace(BillPayment.reference, r"\s", "", "g"))
+            == re.sub(r"\s", "", reference).upper()
+        )
+        .order_by(BillPayment.id)
+        .limit(5)
+    ).all()
+    return [
+        {
+            "number": number, "shop_name": shop, "amount_santim": payment.amount_santim,
+            "at": payment.created_at,
+        }
+        for payment, number, shop in rows
+    ]  # fmt: skip
+
+
 def staff_bill(db: Session, bill_id: uuid.UUID) -> dict[str, Any]:
     bill = db.get(SellerBill, bill_id)
     if bill is None:
@@ -1165,7 +1194,9 @@ def staff_bill(db: Session, bill_id: uuid.UUID) -> dict[str, Any]:
         if bill.status == BillStatus.DRAFT
         else 0
     )
-    return {**bill_out(db, bill, with_lines=True), "comes_off_santim": comes_off}
+    out = bill_out(db, bill, with_lines=True)
+    counted = counted_already(db, out["claim"]["reference"]) if out["claim"] else []
+    return {**out, "comes_off_santim": comes_off, "reference_counted": counted}
 
 
 def shop_bills(db: Session, seller_id: uuid.UUID) -> list[dict[str, Any]]:

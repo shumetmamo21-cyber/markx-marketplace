@@ -102,11 +102,15 @@ def say_paid(
     method: str,
     amount_santim: int,
     reference: str,
+    corrects: uuid.UUID | None,
+    seen_santim: int,
     now: datetime,
 ) -> SellerBill:
-    """ "I have paid", or its correction. `seller_id`: the shop whose page it is said on; without
-    it, it is said by whoever opened the shop, which may be closed: its bill is to be paid all the
-    same (D-131)."""
+    """ "I have paid", or its correction (`corrects`: which word). `seen_santim`: what the page says
+    has come for this bill. A page that was opened before staff looked says nothing more: else money
+    that is counted already would be looked for and counted once more. `seller_id`: the shop whose
+    page it is said on; without it, it is said by whoever opened the shop, which may be closed: its
+    bill is to be paid all the same (D-131)."""
     assert actor.user_id is not None
     seller, bill = service.hold_bill(db, bill_id)
     theirs = (
@@ -138,6 +142,14 @@ def say_paid(
         before.paid_on, before.method, before.amount_santim, before.reference
     ):  # fmt: skip
         return bill  # the same once more: its answer was lost on the way
+    if corrects != (before.id if before is not None else None) or seen_santim != _received(
+        db, bill
+    ):
+        raise Conflict(
+            "bill_said_changed",
+            "MarkX has looked, or somebody else of the shop has said something, since this page was "
+            "opened. The page shows how it stands now.",
+        )
     today = db.scalar(
         select(func.count())
         .select_from(BillClaim)
@@ -166,6 +178,12 @@ def say_paid(
     if bill.paused_at is not None and db.scalar(select(service.held_back(bill.id))):
         _lift(db, actor, seller, bill)
     return bill
+
+
+def _received(db: Session, bill: SellerBill) -> int:
+    """All that was paid for this bill, also what was too much."""
+    paid = select(func.coalesce(func.sum(BillPayment.amount_santim), 0))
+    return int(db.scalar(paid.where(BillPayment.bill_id == bill.id)) or 0)
 
 
 def _owns(db: Session, user_id: uuid.UUID, seller_id: uuid.UUID) -> bool:
@@ -295,8 +313,8 @@ def _nothing_came(db: Session, bill: SellerBill, now: datetime) -> None:
         )
         if int(times or 0) < service.NOTHING_CAME_AT_MOST:
             bill.no_pause_before = max(now + AFTER_NOTHING, bill.no_pause_before or now)
-        if bill.pay_by is not None and bill.pay_by <= now and bill.reminded_at is None:
-            bill.reminded_at = now  # this answer says it: no reminder beside it
+        if bill.pay_by is not None and bill.pay_by <= now:
+            bill.told_at = now  # this answer says it: no reminder beside it
         db.flush()
     service.tell_shop(db, bill, "bill.nothing")
 
@@ -337,17 +355,17 @@ def write_down(
         raise Conflict(
             "bill_claim_waits", "The shop says that it has paid this bill. Answer that first."
         )
-    received = int(
-        db.scalar(
-            select(func.coalesce(func.sum(BillPayment.amount_santim), 0)).where(
-                BillPayment.bill_id == bill.id
-            )
-        )
-        or 0
-    )
-    if (seen_santim is not None and seen_santim != received) or (once_more and seen_santim is None):
+    # Without an amount it is all that is left, which nobody can write down twice.
+    unseen = seen_santim is None and (once_more or amount_santim is not None)
+    if unseen or (seen_santim is not None and seen_santim != _received(db, bill)):
         raise Conflict(
             "bill_changed", "Another payment was written down for this bill since. Look again."
+        )
+    if cleaned is not None and service.counted_already(db, cleaned):
+        raise Conflict(
+            "bill_reference_counted",
+            "A payment with this reference is written down already. One payment for two bills is "
+            "written down once, with all of it: what is too much comes off the other bill.",
         )
     amount = _amount(bill.left_santim if amount_santim is None else amount_santim)
     if paid_on is not None and paid_on > _today(now):
@@ -389,7 +407,6 @@ def _receive(
                                 name="Fees received from shops"), Money(amount_santim))],
         credits=[(ledger.seller_receivable(db, bill.seller_id), Money(amount_santim))],
     )  # fmt: skip
-    was_paid = bill.status == BillStatus.PAID
     payment = BillPayment(
         id=payment_id, bill_id=bill.id, claim_id=claim.id if claim is not None else None,
         method=method, reference=reference, paid_on=paid_on, amount_santim=amount_santim,
@@ -405,16 +422,17 @@ def _receive(
         after={"total_santim": bill.total_santim, "amount_santim": amount_santim,
                "came_santim": bill.came_santim, "method": method, "reference": reference},
     )  # fmt: skip
-    covered = _carry_over(db, actor, seller, now)
-    if bill.status == BillStatus.PAID:
-        service.tell_shop(db, bill, "bill.paid")
-    else:
-        _rest_is_due(db, bill, now)
-        service.tell_shop(db, bill, "bill.part")
-    for other in covered:
-        service.tell_shop(db, other, "bill.paid")
-    if not was_paid or covered:
-        _lift(db, actor, seller, bill)
+    # A part that reached another bill of the shop in this way counts there as any other.
+    reached = [bill, *_carry_over(db, actor, seller, now)]
+    for one in reached:
+        if one.status == BillStatus.PAID:
+            service.tell_shop(db, one, "bill.paid")
+        else:
+            _rest_is_due(db, one, now)
+            service.tell_shop(db, one, "bill.part")
+    goes_on = [service.lift_pause(db, actor, seller, one) for one in reached]
+    if any(goes_on):
+        service.tell_shop(db, bill, "bill.resumed")
 
 
 def _count(
@@ -441,15 +459,15 @@ def _rest_is_due(db: Session, bill: SellerBill, now: datetime) -> None:
     pause_after = timedelta(days=settings_store.get_int(db, "billing.pause_after_days"))
     bill.rest_due_at = max(bill.due_at, rest)
     bill.no_pause_before = rest
-    if bill.reminded_at is None and bill.due_at + pause_after <= rest:
+    if bill.due_at + pause_after <= rest:
         # The reminder and the pause would come together: this answer says by when it is due.
-        bill.reminded_at = now
+        bill.told_at = now
     db.flush()
 
 
 def _carry_over(db: Session, actor: Actor, seller: Seller, now: datetime) -> list[SellerBill]:
     """What the shop paid too much comes off its bills that are sent and not paid, the oldest
-    first. Returns those that are paid by it. The caller holds the shop."""
+    first. Returns those that it reached. The caller holds the shop."""
     too_much = service.paid_too_much(db, seller.id)
     if not too_much:
         return []
@@ -462,7 +480,7 @@ def _carry_over(db: Session, actor: Actor, seller: Seller, now: datetime) -> lis
             .execution_options(populate_existing=True)
         )
     )
-    covered = []
+    reached: dict[uuid.UUID, SellerBill] = {}
     for payment, over in too_much:
         for bill in waiting:
             amount = min(over, bill.left_santim)
@@ -480,8 +498,7 @@ def _carry_over(db: Session, actor: Actor, seller: Seller, now: datetime) -> lis
                 after={"amount_santim": amount, "from_bill_id": str(payment.bill_id)},
             )  # fmt: skip
             over -= amount
-            if bill.status == BillStatus.PAID:
-                covered.append(bill)
+            reached[bill.id] = bill
             if over == 0:
                 break
-    return covered
+    return list(reached.values())

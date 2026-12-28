@@ -8,6 +8,7 @@ const REFUSALS = [
   "bill_nothing_to_pay",
   "bill_payment_amount",
   "bill_payment_day",
+  "bill_said_changed",
   "network_unavailable",
   "not_authenticated",
   "payment_reference_invalid",

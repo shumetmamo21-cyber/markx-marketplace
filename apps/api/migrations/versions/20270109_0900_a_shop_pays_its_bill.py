@@ -3,8 +3,9 @@
 * `seller_bills.number`: a short number that a person can type and say, beside the payment. The last
   digit is worked out from the others, so that one that was typed wrongly is nobody else's. The
   bills that exist get one too. It never changes.
-* `seller_bills.came_santim`: what has come of a bill, and `rest_due_at` and `no_pause_before`: the
-  time that a shop has for the rest.
+* `seller_bills.came_santim`: what has come of a bill, `rest_due_at` and `no_pause_before`: the
+  time that a shop has for the rest, and `told_at`: when an answer of staff took the place of the
+  reminder.
 * `seller_bill_claims`: "I have paid", as the shop says it, and what staff answered. What was said
   never changes; a correction is a new line.
 * `seller_bill_payments`: every payment that MarkX wrote down, in parts, too much or twice, each in
@@ -106,6 +107,7 @@ def upgrade() -> None:
     op.add_column(
         "seller_bills", sa.Column("no_pause_before", sa.DateTime(timezone=True), nullable=True)
     )
+    op.add_column("seller_bills", sa.Column("told_at", sa.DateTime(timezone=True), nullable=True))
     op.execute("update seller_bills set came_santim = total_santim where status = 'paid'")
     op.create_check_constraint(
         op.f("ck_seller_bills_came_at_most_all"), "seller_bills",
@@ -272,6 +274,14 @@ def upgrade() -> None:
         create function markx_bill_carried_at_most_over() returns trigger
         language plpgsql as $$
         begin
+          if (select p.bill_id = new.bill_id or paid.seller_id <> other.seller_id
+                from seller_bill_payments p
+                join seller_bills paid on paid.id = p.bill_id
+                join seller_bills other on other.id = new.bill_id
+                where p.id = new.payment_id) then
+            raise exception 'what was too much comes off another bill of the same shop'
+              using errcode = 'check_violation';
+          end if;
           if (select p.amount_santim - p.for_bill_santim
                 from seller_bill_payments p where p.id = new.payment_id)
              < (select coalesce(sum(c.amount_santim), 0)
@@ -287,6 +297,27 @@ def upgrade() -> None:
     op.execute(
         "create trigger trg_seller_bill_carried_at_most_over after insert on seller_bill_carried "
         "for each row execute function markx_bill_carried_at_most_over()"
+    )
+    # A payment that was announced is for the bill it was announced for.
+    op.execute(
+        """
+        create function markx_bill_payment_as_said() returns trigger
+        language plpgsql as $$
+        begin
+          if new.claim_id is not null and not exists (
+            select 1 from seller_bill_claims c where c.id = new.claim_id and c.bill_id = new.bill_id
+          ) then
+            raise exception 'the shop said this payment of another bill'
+              using errcode = 'check_violation';
+          end if;
+          return new;
+        end
+        $$
+        """
+    )
+    op.execute(
+        "create trigger trg_seller_bill_payments_as_said before insert on seller_bill_payments "
+        "for each row execute function markx_bill_payment_as_said()"
     )
     # What a shop said stays as it was said, and an answer as it was given.
     op.execute(
@@ -350,7 +381,7 @@ def upgrade() -> None:
 
     # The role for figures reads the sums, and neither a reference nor what staff wrote.
     op.execute(
-        "grant select (number, came_santim, rest_due_at, no_pause_before) "
+        "grant select (number, came_santim, rest_due_at, no_pause_before, told_at) "
         "on seller_bills to markx_readonly"
     )
     for table, readable in (

@@ -7564,6 +7564,11 @@ export interface components {
             /** Amount Santim */
             amount_santim: number;
             /**
+             * Corrects
+             * @description The `claim` that this corrects, as the page has it.
+             */
+            corrects?: string | null;
+            /**
              * Method
              * @enum {string}
              */
@@ -7575,6 +7580,11 @@ export interface components {
             paid_on: string;
             /** Reference */
             reference: string;
+            /**
+             * Seen Santim
+             * @description `received_santim` as the page has it.
+             */
+            seen_santim: number;
         };
         /**
          * BillClaimOut
@@ -7743,6 +7753,11 @@ export interface components {
              * @default 0
              */
             received_santim: number;
+            /**
+             * Reference Counted
+             * @description For staff: the reference of `claim` stands beside these payments already.
+             */
+            reference_counted?: components["schemas"]["ReferenceCountedOut"][];
             /** Reminded At */
             reminded_at: string | null;
             /** Reversals Santim */
@@ -12019,6 +12034,23 @@ export interface components {
              * @description It works from then (P-119-19).
              */
             usable_from: string;
+        };
+        /**
+         * ReferenceCountedOut
+         * @description For staff: a payment with the same reference that is written down already.
+         */
+        ReferenceCountedOut: {
+            /** Amount Santim */
+            amount_santim: number;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Number */
+            number: string;
+            /** Shop Name */
+            shop_name: string;
         };
         /** ReleaseIn */
         ReleaseIn: {

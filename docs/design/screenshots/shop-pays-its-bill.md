@@ -25,6 +25,15 @@ It can be corrected.
 <p><img src="shop-pays-looking-desktop-en.png" width="48%" alt="What was said, until MarkX has looked, computer, English">
 <img src="shop-pays-looking-desktop-am.png" width="48%" alt="What was said, until MarkX has looked, computer, Amharic"></p>
 
+## The bills of a closed shop
+
+A shop that is closed has no pages of its own any more; whoever opened it pays, and says it, here.
+
+<p><img src="shop-pays-owed-phone-en.png" width="48%" alt="The bills of a closed shop, phone, English">
+<img src="shop-pays-owed-phone-am.png" width="48%" alt="The bills of a closed shop, phone, Amharic"></p>
+<p><img src="shop-pays-owed-desktop-en.png" width="48%" alt="The bills of a closed shop, computer, English">
+<img src="shop-pays-owed-desktop-am.png" width="48%" alt="The bills of a closed shop, computer, Amharic"></p>
+
 ## A part came
 
 What is left, and until when.
@@ -88,6 +97,15 @@ Nobody has written where shops pay MarkX.
 <img src="shop-pays-staff-answers-phone-am.png" width="48%" alt="Staff: the three answers, phone, Amharic"></p>
 <p><img src="shop-pays-staff-answers-desktop-en.png" width="48%" alt="Staff: the three answers, computer, English">
 <img src="shop-pays-staff-answers-desktop-am.png" width="48%" alt="Staff: the three answers, computer, Amharic"></p>
+
+## Staff: a reference that is counted already
+
+The shop is not told whose payment it was.
+
+<p><img src="shop-pays-staff-same-reference-phone-en.png" width="48%" alt="Staff: a reference that is counted already, phone, English">
+<img src="shop-pays-staff-same-reference-phone-am.png" width="48%" alt="Staff: a reference that is counted already, phone, Amharic"></p>
+<p><img src="shop-pays-staff-same-reference-desktop-en.png" width="48%" alt="Staff: a reference that is counted already, computer, English">
+<img src="shop-pays-staff-same-reference-desktop-am.png" width="48%" alt="Staff: a reference that is counted already, computer, Amharic"></p>
 
 ## Staff: a payment that no shop announced
 

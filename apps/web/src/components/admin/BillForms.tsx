@@ -7,6 +7,7 @@ import { amountToSantim } from "@/lib/bills";
 import type { ErrorTexts, Messages } from "@/lib/i18n";
 import { BUTTON_QUIET } from "@/lib/ui";
 
+import { useSay } from "../Notices";
 import { field, StaffForm, type StaffResult } from "./StaffForm";
 
 type T = ErrorTexts & { admin: Messages["admin"] };
@@ -20,9 +21,14 @@ type Method = "telebirr" | "bank_transfer";
 // shop has corrected in the meantime is not answered unread.
 export function BillAnswerForms({ billId, claimId, all, t }: { billId: string; claimId: string; all: string; t: T }) {
   const a = t.admin;
+  const say = useSay();
   const [open, setOpen] = useState<"part" | "nothing" | null>(null);
-  const send = (found: "all" | "part" | "nothing", more: { amount_santim?: number; words?: string } = {}) =>
-    browserApi.POST("/api/v1/admin/bills/{bill_id}/answer", { params: { path: { bill_id: billId } }, body: { claim_id: claimId, found, ...more } });
+  const send = async (found: "all" | "part" | "nothing", more: { amount_santim?: number; words?: string } = {}) => {
+    const answer = await browserApi.POST("/api/v1/admin/bills/{bill_id}/answer", { params: { path: { bill_id: billId } }, body: { claim_id: claimId, found, ...more } });
+    // Said above: these forms are gone with the answer.
+    if (!answer.error) say?.(a.billAnswered);
+    return answer;
+  };
   return (
     <div className="space-y-3" data-bill-answer="">
       <StaffForm t={t} label={all} onSubmit={() => send("all")}>{null}</StaffForm>
@@ -58,6 +64,7 @@ export function BillAnswerForms({ billId, claimId, all, t }: { billId: string; c
  * another one. `seen`: what the page says has come, so that nothing is written down twice. */
 export function WriteDownPayment({ billId, left, seen, onceMore, today, children, t }: { billId: string; left: string; seen: number; onceMore: boolean; today: string; children?: ReactNode; t: T }) {
   const a = t.admin;
+  const say = useSay();
   return (
     <StaffForm
       t={t}
@@ -66,10 +73,12 @@ export function WriteDownPayment({ billId, left, seen, onceMore, today, children
       onSubmit={async (form) => {
         const amount = amountToSantim(text(form, "amount"));
         if (!amount) return refuse("bill_payment_amount");
-        return browserApi.POST("/api/v1/admin/bills/{bill_id}/paid", {
+        const answer = await browserApi.POST("/api/v1/admin/bills/{bill_id}/paid", {
           params: { path: { bill_id: billId } },
           body: { method: text(form, "method") as Method, reference: text(form, "reference") || null, amount_santim: amount, paid_on: text(form, "paid_on") || null, seen_santim: seen, once_more: onceMore },
         });
+        if (!answer.error) say?.(a.billWritten);
+        return answer;
       }}
     >
       {children}

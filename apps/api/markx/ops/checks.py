@@ -32,7 +32,7 @@ from markx.accounts.models import (
 )
 from markx.audit.models import AuditLog
 from markx.backup.models import BackupRun
-from markx.billing.models import BillCarried, BillPayment, BillStatus, SellerBill
+from markx.billing.models import BillCarried, BillClaim, BillPayment, BillStatus, SellerBill
 from markx.catalog.models import ImageStatus, ProductImage
 from markx.core import ratelimit, settings_store
 from markx.core.config import get_config
@@ -1656,6 +1656,14 @@ def fees_and_ledger(db: Session, now: datetime) -> list[Finding]:
     )
     if unpaid:
         problems.append(f"{unpaid} paid bill(s) are missing from the ledger")
+    uncounted = db.scalar(
+        select(func.count())
+        .select_from(BillClaim)
+        .outerjoin(BillPayment, BillPayment.claim_id == BillClaim.id)
+        .where((BillClaim.answer.in_(("all", "part"))) != BillPayment.id.is_not(None))
+    )
+    if uncounted:
+        problems.append(f"{uncounted} answer(s) about a payment do not fit what was written down")
     # What came of each bill is what its payments and earlier ones brought (D-175).
     paid = (
         select(func.coalesce(func.sum(BillPayment.for_bill_santim), 0))

@@ -25,6 +25,8 @@ type Props = {
   paid: boolean;
   /** What is left, in santim; and the days on which it can have been paid. */
   left: number;
+  /** All that has come for it, as this page knows it: one that staff have changed since says nothing more. */
+  received: number;
   first: string;
   today: string;
   t: ErrorTexts & Pick<Messages, "billPay">;
@@ -33,11 +35,11 @@ type Props = {
 // "I have paid" (D-175): the shop's word about a payment for its bill. It pays nothing by itself:
 // staff look, and the page says so. When they have looked in the meantime, or somebody else of
 // the shop has said it, the page is read again and shows it.
-export function SayPaid({ of, claim, paid, left, first, today, t }: Props) {
+export function SayPaid({ of, claim, paid, left, received, first, today, t }: Props) {
   const p = t.billPay;
   const { busy, coming, act } = useActing();
   const [open, setOpen] = useState(false);
-  const [said, setSaid] = useState(false);
+  const [said, setSaid] = useState({ words: "", plain: false });
   const [problem, setProblem] = useState<{ code: string; text: string } | null>(null);
   const refuse = (code: string, text = apiErrorText(t, code)) => setProblem({ code, text });
   const send = (body: Body) => act(async () => {
@@ -45,17 +47,20 @@ export function SayPaid({ of, claim, paid, left, first, today, t }: Props) {
     const { error } = "sellerId" in of
       ? await browserApi.POST("/api/v1/seller/{seller_id}/bills/{bill_id}/claim", { params: { path: { seller_id: of.sellerId, bill_id: of.billId } }, body })
       : await browserApi.POST("/api/v1/seller/owed/{bill_id}/claim", { params: { path: { bill_id: of.billId } }, body });
-    if (error) {
+    // MarkX has looked since this page was opened, or somebody else of the shop has said it: the
+    // page is read again and shows how it stands.
+    const older = error && errorCode(error) === "bill_said_changed";
+    if (error && !older) {
       refuse(errorCode(error));
       return false;
     }
     setOpen(false);
-    setSaid(true);
+    setSaid(older ? { words: apiErrorText(t, "bill_said_changed"), plain: true } : { words: p.sent, plain: false });
     return true;
   });
   return (
     <div className="space-y-3" data-say-paid="">
-      {said && !coming && !open ? <DoneLine words={p.sent} /> : null}
+      {said.words && !coming && !open ? <DoneLine words={said.words} className={said.plain ? "font-semibold" : undefined} /> : null}
       {paid && !claim && !open ? <p className="text-sm">{p.againLead}</p> : null}
       {open ? (
         <form
@@ -67,7 +72,7 @@ export function SayPaid({ of, claim, paid, left, first, today, t }: Props) {
             const amount = amountToSantim(String(form.get("amount") ?? ""));
             if (!amount) return refuse("bill_payment_amount", p.badAmount);
             if (!reference) return refuse("payment_reference_invalid");
-            void send({ paid_on: String(form.get("paid_on")), method: String(form.get("method")) as Body["method"], amount_santim: amount, reference });
+            void send({ paid_on: String(form.get("paid_on")), method: String(form.get("method")) as Body["method"], amount_santim: amount, reference, corrects: claim?.id ?? null, seen_santim: received });
           }}
         >
           <p className="text-sm">{p.formLead}</p>
@@ -98,7 +103,7 @@ export function SayPaid({ of, claim, paid, left, first, today, t }: Props) {
           </div>
         </form>
       ) : (
-        <button type="button" disabled={busy} onClick={() => { setSaid(false); setOpen(true); }} className={claim || paid ? BUTTON_QUIET : `${BUTTON} w-full sm:w-auto`}>
+        <button type="button" disabled={busy} onClick={() => { setSaid({ words: "", plain: false }); setOpen(true); }} className={claim || paid ? BUTTON_QUIET : `${BUTTON} w-full sm:w-auto`}>
           {claim ? p.correct : paid ? p.again : p.havePaid}
         </button>
       )}

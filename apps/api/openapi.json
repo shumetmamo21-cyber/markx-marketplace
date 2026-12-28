@@ -1902,6 +1902,19 @@
             "title": "Amount Santim",
             "type": "integer"
           },
+          "corrects": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The `claim` that this corrects, as the page has it.",
+            "title": "Corrects"
+          },
           "method": {
             "enum": [
               "telebirr",
@@ -1920,13 +1933,20 @@
             "minLength": 1,
             "title": "Reference",
             "type": "string"
+          },
+          "seen_santim": {
+            "description": "`received_santim` as the page has it.",
+            "minimum": 0.0,
+            "title": "Seen Santim",
+            "type": "integer"
           }
         },
         "required": [
           "paid_on",
           "method",
           "amount_santim",
-          "reference"
+          "reference",
+          "seen_santim"
         ],
         "title": "BillClaimIn",
         "type": "object"
@@ -2310,6 +2330,14 @@
             "description": "All that was paid for it, also what was too much.",
             "title": "Received Santim",
             "type": "integer"
+          },
+          "reference_counted": {
+            "description": "For staff: the reference of `claim` stands beside these payments already.",
+            "items": {
+              "$ref": "#/components/schemas/ReferenceCountedOut"
+            },
+            "title": "Reference Counted",
+            "type": "array"
           },
           "reminded_at": {
             "anyOf": [
@@ -13539,6 +13567,37 @@
           "approved"
         ],
         "title": "RecoveryRequestOut",
+        "type": "object"
+      },
+      "ReferenceCountedOut": {
+        "additionalProperties": false,
+        "description": "For staff: a payment with the same reference that is written down already.",
+        "properties": {
+          "amount_santim": {
+            "title": "Amount Santim",
+            "type": "integer"
+          },
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "number": {
+            "title": "Number",
+            "type": "string"
+          },
+          "shop_name": {
+            "title": "Shop Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "number",
+          "shop_name",
+          "amount_santim",
+          "at"
+        ],
+        "title": "ReferenceCountedOut",
         "type": "object"
       },
       "ReleaseIn": {

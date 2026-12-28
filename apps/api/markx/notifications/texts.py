@@ -298,7 +298,7 @@ TELEGRAM_TEXTS: dict[str, dict[str, str]] = {
     "bill.part": {
         "en": "MarkX: your payment is written down. It was only a part of the bill: open it to see "
         "what is left and until when to pay it.",
-        "am": "ማርክኤክስ፦ ክፍያዎ ተመዝግቧል። የሂሳብ መጠየቂያው ከፊል ብቻ ነው፦ ምን እንደቀረና እስከ መቼ እንደሚከፍሉ ለማየት ይክፈቱት።",
+        "am": "ማርክኤክስ፦ ክፍያዎ ተመዝግቧል። ከሂሳብ መጠየቂያው ከፊሉ ብቻ ነው የደረሰው፦ ምን እንደቀረና እስከ መቼ እንደሚከፍሉ ለማየት ይክፈቱት።",
     },
     "bill.nothing": {
         "en": "MarkX: we looked for the payment that you told us of, and no money came. Open the bill: "
