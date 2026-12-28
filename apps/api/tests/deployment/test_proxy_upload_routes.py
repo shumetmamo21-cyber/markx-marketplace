@@ -27,7 +27,7 @@ SAMPLE_ID = "0b6f5c1e-8a39-4d7e-9a43-2f7c0d1e5b11"
 
 def _upload_locations() -> list[tuple[str, str]]:
     """The patterns of the locations that take files, and their body limits: the photos of
-    a shop's papers (D-156), then every other file."""
+    a shop's papers (D-156), then every other file, and a guest's photo of a problem (D-176)."""
     text = TEMPLATE.read_text()
     blocks = re.findall(r"location ~ (\^/api/v1/\S+\$) \{(.*?)\n    \}", text, re.DOTALL)
     found = [
@@ -35,16 +35,17 @@ def _upload_locations() -> list[tuple[str, str]]:
         for pattern, body in blocks
         if (limit := re.search(r"client_max_body_size (\d+m);", body))
     ]
-    assert len(found) == 2, "exactly two locations in the site template take files"
+    assert len(found) == 3, "exactly three locations in the site template take files"
     return found
 
 
 def _upload_location() -> tuple[str, str]:
-    """The one that takes every file but a paper."""
+    """The one that takes every file but a paper and a guest's photo."""
     return _upload_locations()[1]
 
 
 PAPER = f"/api/v1/seller/{SAMPLE_ID}/documents"
+GUESTS_PHOTO = f"/api/v1/track/{SAMPLE_ID}/seller-orders/{SAMPLE_ID}/problem/photos"
 
 
 def _upload_paths() -> list[str]:
@@ -63,22 +64,38 @@ def _upload_paths() -> list[str]:
 def test_every_upload_route_of_the_api_passes_the_proxys_upload_location() -> None:
     patterns = [pattern for pattern, _ in _upload_locations()]
     paths = _upload_paths()
-    # The eleven routes that take a file today: the two R17-1 found among
+    # The twelve routes that take a file today: the two R17-1 found among
     # them, a shop's product suggestion, which carries its photos since
     # D-113 (a product is shown only with a photo), a shop's own listing
     # with its photos and another photo of it, since D-114, and the file a
-    # digital listing sells, since D-115.
-    assert len(paths) == 11, paths
+    # digital listing sells, since D-115; and a guest's photo of a problem, since D-176.
+    assert len(paths) == 12, paths
+    assert GUESTS_PHOTO in paths
     assert f"/api/v1/seller/{SAMPLE_ID}/store/logo" in paths
     assert f"/api/v1/me/addresses/{SAMPLE_ID}/gate-photo" in paths
     assert f"/api/v1/seller/{SAMPLE_ID}/product-proposals" in paths
     assert f"/api/v1/seller/{SAMPLE_ID}/listings" in paths
     assert f"/api/v1/seller/{SAMPLE_ID}/listings/{SAMPLE_ID}/photos" in paths
     assert f"/api/v1/seller/{SAMPLE_ID}/listings/{SAMPLE_ID}/digital-file" in paths
-    assert [bool(re.fullmatch(pattern, PAPER)) for pattern in patterns] == [True, False]
+    assert [bool(re.fullmatch(pattern, PAPER)) for pattern in patterns] == [True, False, False]
     assert PAPER in paths
     missing = [path for path in paths if not any(re.fullmatch(one, path) for one in patterns)]
     assert missing == [], f"upload routes nginx would refuse above 1 MB: {missing}"
+
+
+def test_a_guests_photo_of_a_problem_is_taken_like_every_other_photo() -> None:
+    """D-176: nginx looks at no other pattern once an address begins like an order's own link, so
+    its place is inside that one, which writes nothing of the link into the error log."""
+    links = TEMPLATE.read_text().split("location ^~ /api/v1/track/ {", 1)[1].split("\n    }", 1)[0]
+    pattern, limit = _upload_locations()[2]
+    assert re.fullmatch(pattern, GUESTS_PHOTO)
+    assert not re.fullmatch(pattern, GUESTS_PHOTO.removesuffix("/photos"))
+    assert limit == _upload_location()[1]
+    inside = links.split(f"location ~ {pattern} {{", 1)[1].split("\n        }", 1)[0]
+    assert "error_log" not in inside
+    others = _location(f"~ {_upload_location()[0]}")
+    for one in re.findall(r"(?:limit_\w+|client_\w+) [^;]+;", others):
+        assert one in inside, one
 
 
 def test_a_logo_and_a_gate_photo_may_be_as_large_as_the_largest_file_markx_stores() -> None:

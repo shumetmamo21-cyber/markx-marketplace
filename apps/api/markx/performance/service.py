@@ -24,7 +24,7 @@ import uuid
 from datetime import date, datetime, time, timedelta
 from typing import Any
 
-from sqlalchemy import and_, func, or_, select, text
+from sqlalchemy import and_, func, or_, select, text, true
 from sqlalchemy.orm import Session
 
 from markx.accounts.permissions import SELLER_PERMISSIONS, SellerCapability, seller_can
@@ -191,20 +191,22 @@ def figures(db: Session, seller_id: uuid.UUID, start: datetime, end: datetime) -
 
 def _problems_to_answer(db: Session, seller_id: uuid.UUID) -> tuple[int, dict[str, Any] | None]:
     """The buyers' problems that wait for this shop: for its answer, for what was
-    settled, or, while staff look, for a word after somebody else's (PROVISIONAL
-    P-124-7, D-124, D-176). How many,
-    and the one that was reported first."""
-    last_word = (
-        select(DisputeMessage.author_type)
+    settled, or for a word after somebody else's (PROVISIONAL P-124-7, D-124, D-176).
+    How many, and the one that was reported first."""
+    last = (
+        select(DisputeMessage.author_type, DisputeMessage.created_at)
         .where(DisputeMessage.case_id == DisputeCase.id)
         .order_by(DisputeMessage.created_at.desc(), DisputeMessage.id.desc())
         .limit(1)
-        .scalar_subquery()
+        .lateral()
     )
+    # What it offered, or that it does not agree, and "I have done it" are words of the shop too.
+    shop_did = func.greatest(DisputeCase.offered_at, DisputeCase.said_done_at)
     first = db.execute(
         select(SellerOrder.id, Order.code, func.count().over().label("waiting"))
         .join(Order, Order.id == SellerOrder.order_id)
         .join(DisputeCase, DisputeCase.seller_order_id == SellerOrder.id)
+        .outerjoin(last, true())
         .where(
             SellerOrder.seller_id == seller_id,
             DisputeCase.status != CaseStatus.RESOLVED,
@@ -213,9 +215,11 @@ def _problems_to_answer(db: Session, seller_id: uuid.UUID) -> tuple[int, dict[st
                 DisputeCase.stage.in_((CaseStage.SHOP, CaseStage.DOING)),
                 # Before anybody has answered, the buyer's report is the last word.
                 and_(
-                    DisputeCase.stage == CaseStage.STAFF,
-                    func.coalesce(last_word, ActorType.BUYER.value) != ActorType.SELLER.value,
+                    shop_did.is_(None),
+                    func.coalesce(last.c.author_type, ActorType.BUYER.value)
+                    != ActorType.SELLER.value,
                 ),
+                and_(last.c.author_type != ActorType.SELLER.value, last.c.created_at > shop_did),
             ),
         )
         .order_by(DisputeCase.created_at, DisputeCase.id)

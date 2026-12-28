@@ -102,6 +102,7 @@ def test_the_worker_runs_the_jobs_that_were_waiting_for_it(db: Session) -> None:
         "questions.tell_who_waits": 0,  # nobody asked (D-172)
         "orders.remind_approaching_deadline": 0,  # no order (D-092)
         "orders.complete_after_problem_window": 0,
+        "orders.move_problems_on": 0,  # nobody reported one (D-176)
         "orders.cancel_overdue_fulfilment": 0,
         "orders.ask_about_the_road": 0,  # nothing on the road (D-134)
         "offers.mark_stale": 0,
@@ -149,6 +150,7 @@ def test_the_worker_runs_the_jobs_that_were_waiting_for_it(db: Session) -> None:
         "questions.tell_who_waits": (True, 0),
         "orders.remind_approaching_deadline": (True, 0),
         "orders.complete_after_problem_window": (True, 0),
+        "orders.move_problems_on": (True, 0),
         "orders.cancel_overdue_fulfilment": (True, 0),
         "orders.ask_about_the_road": (True, 0),
         "offers.mark_stale": (True, 1),

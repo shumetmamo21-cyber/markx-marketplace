@@ -16544,6 +16544,11 @@ key that gives way to another one is kept.
 | `test_disputes.py` | A report waits for the shop first, and staff have 48 hours after it. Goods that went back are off the count until the shop says that they are good, and then they are there |
 | `test_d146_markx_tells_its_staff.py` | Staff hear of a problem, and "Today" counts it, once the two do not settle it; both are checked before and after |
 | `test_d108…`, `test_d110…` | A guest can report a problem, and the notice before the order says how |
+| `test_d148_today.py` | "Today" counts a problem only once the shop does not agree; both are checked |
+| `test_d124_account_and_seller_centre.py` | A message alone does not take a problem from the shop's first page: its answer does, also "I do not agree" |
+| `test_dispute_contention.py` | After the race the goods are off the count, and ten presses of "good again" at once put them back once |
+| `test_proxy_upload_routes.py` | Twelve ways to send a file, not eleven, in three places of the proxy, not two; the new one is held to the same limits |
+| `test_worker.py` | One more job in the list of all jobs |
 | `test_d142…`, `test_d166…`, `test_protection.py` | Three more numbers of the rules, fourteen more messages, one more table and one more column that nobody reads |
 | `account-and-seller-pages.test.ts`, `small-repairs.test.ts`, `guide.test.ts`, `page-errors.test.ts`, `checkout-errors.test.ts` | The four answers of the shop stand above its message; what the API says of a problem; the refusals of a problem belong to the pages of an order, and no more to checkout, which is held to that |
 | Journeys `staff-journey`, `account-and-seller-centre`, `small-repairs`, `guest-checkout` | The shop answers with a way, not with a message; the words for how it ended |

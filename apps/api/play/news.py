@@ -310,7 +310,13 @@ class Told:
                     happened["failed", part.code] += 1
                 elif status in ("declined", "expired") and when < reached:
                     happened[status, part.code] += 1
-        missing = sum((happened - heard).values()) + 50 - len(numbers)
+        # In a short play fewer than fifty may be delivered and paid.
+        done_and_paid = {
+            part.order.id for part in self.book.parts
+            if part.status in ("delivered", "completed") and part.paid_at is not None
+        }  # fmt: skip
+        goal = min(50, len(done_and_paid))
+        missing = sum((happened - heard).values()) + max(goal - len(numbers), 0)
         for (what, code), times in heard.items():
             if what in ("came", "declined", "expired", "failed"):
                 same(f"founder: how often {what} of {code} was told at most", times <= happened[what, code], True)  # fmt: skip
