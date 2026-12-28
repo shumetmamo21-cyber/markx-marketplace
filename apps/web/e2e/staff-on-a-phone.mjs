@@ -115,7 +115,7 @@ db.add(OpsAlert(key="demo:staff-on-a-phone", source="watch", severity="warning",
   const groups = await main(staff).locator('section').evaluateAll((all) => all.map((one) => [one.querySelector('h2').textContent, [...one.querySelectorAll('a')].map((link) => new URL(link.href).pathname.replace('/en/admin/', ''))]));
   expect(same(groups.map(([title]) => title), ['orders', 'shops', 'products', 'money', 'people', 'site'].map((key) => m[`group_${key}`])), `the groups: ${groups.map(([title]) => title)}`);
   const pages = groups.flatMap(([, paths]) => paths);
-  expect(pages.length === 31 && new Set(pages).size === 31, `${pages.length} pages under "More"`);
+  expect(pages.length === 32 && new Set(pages).size === 32, `${pages.length} pages under "More"`);
   await main(staff).getByRole('button', { name: words.en.admin.signOut }).waitFor();
   await main(staff).getByRole('link', { name: words.en.staffKeys.title }).waitFor();
   for (const lang of LANGS) {

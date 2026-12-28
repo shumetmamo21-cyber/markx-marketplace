@@ -220,7 +220,6 @@
     "warrantyMonths": "{months} ወር",
     "noWarranty": "ዋስትና የለውም",
     "confirmed": "ዋጋው {ago} ተረጋግጧል",
-    "collection": "ከሱቁ ይውሰዱ",
     "best": "ምርጥ ቅናሽ",
     "bestReasonTotal": "ማድረሻን ጨምሮ ዝቅተኛው",
     "bestReasonPrice": "ዝቅተኛው ዋጋ",
@@ -2723,9 +2722,6 @@
     "madeToOrderLead": "ገዢው የሚፈልገውን (መጠን፣ ቀለም፣ ጽሑፍ) በማስታወሻ ይነግርዎታል። ትዕዛዙን ዝግጁ የሚሆንበትን ቀን ጠቅሰው ያረጋግጣሉ።",
     "stepDelivery": "4. ማድረስ",
     "deliveryLead": "ገዢው የሚቀበልበትን ቢያንስ አንድ መንገድ ይምረጡ።",
-    "rider": "የራሴ አድራሽ ያደርሰዋል",
-    "courier": "አጋር አድራሽ ድርጅት ያደርሰዋል",
-    "collection": "ገዢው ከሱቄ ይወስደዋል",
     "warrantyMonths": "ዋስትና በወራት (ከሌለ 0)",
     "bannedTitle": "በማርክኤክስ ፈጽሞ የማይሸጡ",
     "bannedConfirm": "በማርክኤክስ ፈጽሞ የማይሸጡ ነገሮችን ዝርዝር አንብቤያለሁ፤ ይህ ዕቃ ከነሱ አንዱ አይደለም።",
@@ -4299,7 +4295,9 @@
     "notElsewhere": "ወደ ሌሎች ከተሞች አይልክም።",
     "nowhere": "ይህ ሱቅ አያደርስም። ያዘዙትን {town} ካለው ሱቅ ይወስዳሉ።",
     "region": "ክልሉ በሙሉ",
-    "notThere": "ወደዚያ አይላክም"
+    "notThere": "ወደዚያ አይላክም",
+    "withWho": "{price}። {who}",
+    "inRegion": "{town}፣ {region}"
   },
   "sending": {
     "title": "ማድረሻ",

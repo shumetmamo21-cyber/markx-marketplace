@@ -29,7 +29,7 @@ export default async function SellerDeliveryPage({ params }: PageProps<"/[lang]/
     <div className="max-w-2xl space-y-4">
       <header className="space-y-1">
         <h1 className="text-2xl font-extrabold">{w.title}</h1>
-        <p className="font-semibold">{fill(w.stands, { town: whereItStands(said, lang) })}</p>
+        <p className="font-semibold">{fill(w.stands, { town: whereItStands(said, lang, t) })}</p>
         <p className="text-slate">{w.lead}</p>
       </header>
       <Note tone={said.said ? "plain" : "ask"} as="section" aria-labelledby="now" className="space-y-2 text-sm">

@@ -13,7 +13,7 @@ import { AREA, BUTTON_QUIET, FIELD, LINK } from "@/lib/ui";
 
 import { PlaceField } from "../PlaceFinder";
 import { Field, optional, SellerForm, type T, text } from "./SellerForm";
-import { useTyped } from "./useTyped";
+import { useTypedWithTown } from "./useTyped";
 
 // The two forms that ask in which town a shop stands (D-180), in a file of their own: only their
 // pages load the search in the list of towns.
@@ -27,8 +27,7 @@ type Schemas = components["schemas"];
 export function ApplicationForm({ lang, who, individualEnabled, t, kinds, rules }: { lang: Locale; /** The account, whose words the phone keeps. */ who: string; individualEnabled: boolean; t: T & Pick<Messages, "town">; kinds: Messages["labels"]["sellerKind"]; rules: { version: number; read: string; accept: string } | null }) {
   const router = useRouter();
   const s = t.seller;
-  const typed = useTyped(`new:${who}`, APPLICATION_FIELDS);
-  const [town, setTown] = useState<MyPlace | null>(null);
+  const { typed, town, setTown, field } = useTypedWithTown(`new:${who}`, APPLICATION_FIELDS, null);
   return (
     <SellerForm
       t={t}
@@ -73,6 +72,7 @@ export function ApplicationForm({ lang, who, individualEnabled, t, kinds, rules 
       <Field label={s.licence}><input name="licence_number" maxLength={60} className={FIELD} /></Field>
       <Field label={s.contactPhone}><input name="contact_phone" type="tel" required minLength={9} maxLength={24} className={FIELD} /></Field>
       <PlaceField lang={lang} t={t} value={town} onChange={setTown} label={s.shopTown} towns />
+      <input type="hidden" name="town" value={field} />
       <Field label={s.shopAddress}><textarea name="shop_address" required minLength={3} maxLength={500} rows={2} className={AREA} /></Field>
       <Field label={s.storeSlug} hint={s.storeSlugHint}><input name="store_slug" minLength={3} maxLength={60} pattern="[a-z0-9]+(-[a-z0-9]+)*" className={FIELD} /></Field>
       {rules ? (
@@ -93,8 +93,8 @@ export function ApplicationForm({ lang, who, individualEnabled, t, kinds, rules 
 
 export function LegalForm({ lang, sellerId, legal, t }: { lang: Locale; sellerId: string; legal: Schemas["LegalOut"]; t: T & Pick<Messages, "town"> }) {
   const s = t.seller;
-  const [town, setTown] = useState<MyPlace | null>({ zone: legal.town.town_code, area: legal.town.town_code, en: legal.town.town_name_en, am: legal.town.town_name_am, ...(legal.place_name ? { typed: true } : {}) });
-  const typed = useTyped(`${sellerId}:legal`, LEGAL_FIELDS);
+  const stands: MyPlace = { zone: legal.town.town_code, area: legal.town.town_code, en: legal.town.town_name_en, am: legal.town.town_name_am, ...(legal.place_name ? { typed: true } : {}) };
+  const { typed, town, setTown, field } = useTypedWithTown(`${sellerId}:legal`, LEGAL_FIELDS, stands);
   return (
     <SellerForm
       t={t}
@@ -124,6 +124,7 @@ export function LegalForm({ lang, sellerId, legal, t }: { lang: Locale; sellerId
       <Field label={s.licence}><input name="licence_number" maxLength={60} defaultValue={legal.licence_number ?? ""} className={FIELD} /></Field>
       <Field label={s.contactPhone}><input name="contact_phone" type="tel" required minLength={9} maxLength={24} defaultValue={legal.contact_phone} className={FIELD} /></Field>
       <PlaceField lang={lang} t={t} value={town} onChange={setTown} label={s.shopTown} towns />
+      <input type="hidden" name="town" value={field} />
       <Field label={s.shopAddress}><textarea name="shop_address" required minLength={3} maxLength={500} rows={2} defaultValue={legal.shop_address} className={AREA} /></Field>
       <LocationFields latitude={legal.shop_latitude ?? null} longitude={legal.shop_longitude ?? null} t={t} />
     </SellerForm>

@@ -26,6 +26,7 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 
 import { accessible, BASE, caller, expect, fits, letters, main, nothingElseWentWrong, PHONE, same, SHOPS, signIn, signInStaff, watch, weigh, weightOf } from './phone.mjs';
+import { choosePlace } from './place.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const [shots] = process.argv.slice(2);
@@ -205,6 +206,7 @@ try {
   const refused = await apply('POST', '/api/v1/seller/applications', application);
   expect(refused.status === 422 && refused.body.error.code === 'rules_not_accepted', `an application without the terms: ${JSON.stringify(refused.body)}`);
   for (const [field, value] of Object.entries(application)) if (field !== 'kind') await main(visitor).locator(`[name=${field}]`).fill(value);
+  await choosePlace(main(visitor), 'Addis Ababa');
   await main(visitor).locator('input[name=rules]').tap();
   await main(visitor).getByRole('button', { name: words.en.seller.applySend }).tap();
   await visitor.waitForURL(/\/en\/seller\/[0-9a-f-]+$/);
@@ -328,6 +330,7 @@ try {
     await go(late, lang, '/seller');
     const shop = { ...application, legal_name: 'Demo Late PLC', trade_name: 'Demo Late', tin: String(randomInt(1e9, 9e9)), contact_phone: `0918${String(randomInt(1e6)).padStart(6, '0')}` };
     for (const [field, value] of Object.entries(shop)) if (field !== 'kind') await main(late).locator(`[name=${field}]`).fill(value);
+    await choosePlace(main(late), lang === 'am' ? 'አዲስ አበባ' : 'Addis Ababa');
     const yes = main(late).locator('input[name=rules]');
     await yes.tap();
     await newer('shops');

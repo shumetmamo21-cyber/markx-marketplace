@@ -27,6 +27,7 @@ import { createRequire } from 'node:module';
 import { join } from 'node:path';
 
 import { checkAccessibility } from './a11y.mjs';
+import { choosePlace } from './place.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const BASE = process.env.MARKX_WEB_ORIGIN || 'http://localhost:3000';
@@ -113,7 +114,7 @@ try {
   await shop.getByLabel('Price in birr').fill('850');
   await shop.getByLabel('Made to order', { exact: true }).check();
   await shop.getByLabel('Days you need to make one (1 to 90)').fill(String(DAYS));
-  await shop.getByLabel('My own rider delivers it').check();
+  await shop.getByLabel('Your own rider delivers').check();
   const banned = shop.getByRole('region', { name: 'Never sold on MarkX' });
   for (const thing of ['Weapons', 'Drugs', 'Protected wildlife']) await banned.getByText(thing, { exact: false }).first().waitFor();
   await shop.getByLabel('I have read the list of things never sold on MarkX, and this item is not one of them.').check();
@@ -168,7 +169,7 @@ try {
   await guest.waitForURL(/\/en\/checkout\/guest$/);
   await guest.fill('input[name=recipient]', 'Journey Guest Hana');
   await guest.fill('input[name=phone]', `0911${String(randomInt(0, 1_000_000)).padStart(6, '0')}`);
-  await guest.selectOption('select[name=area]', { label: 'Bole Medhanialem' });
+  await choosePlace(guest, 'Bole Medhanialem');
   await guest.fill('input[name=landmark]', 'Beside the journey test kiosk, red door');
   await guest.getByRole('button', { name: 'Review' }).click();
   await guest.getByText('Grand total').waitFor();

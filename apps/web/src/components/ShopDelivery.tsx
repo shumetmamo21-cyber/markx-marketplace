@@ -9,10 +9,10 @@ type Price = NonNullable<Said["own"]>;
 export type ShopDeliveryWords = Pick<Messages, "sends" | "time">;
 
 /** Where a shop stands, in words: the town, and its region where that is another name. */
-export function whereItStands(said: Pick<Said, "town_name_am" | "town_name_en" | "region_name_am" | "region_name_en">, lang: Locale): string {
+export function whereItStands(said: Pick<Said, "town_name_am" | "town_name_en" | "region_name_am" | "region_name_en">, lang: Locale, t: Pick<Messages, "sends">): string {
   const town = placeName({ en: said.town_name_en, am: said.town_name_am }, lang);
   const region = placeName({ en: said.region_name_en, am: said.region_name_am }, lang);
-  return town === region ? town : `${town}, ${region}`;
+  return town === region ? town : fill(t.sends.inRegion, { town, region });
 }
 
 /** What a shop says of its deliveries (D-180), for its buyers, for itself and for staff: into its own
@@ -27,12 +27,12 @@ export function ShopDelivery({ said, lang, t }: { said: Said; lang: Locale; t: S
   return (
     <div className="space-y-2">
       <p>
-        {said.own ? `${fill(w.inTown, { town })} ${price(said.own)}. ${carried(said.own.carrier)}`
+        {said.own ? `${fill(w.inTown, { town })} ${fill(w.withWho, { price: price(said.own), who: carried(said.own.carrier) })}`
           : said.own_town === "markx" ? fill(w.markx, { town }) : fill(w.notInTown, { town })}
       </p>
       <p>
         {said.other_towns === "none" ? fill(w.notElsewhere, { town })
-          : said.others ? `${w.elsewhere} ${price(said.others)}. ${carried(said.others.carrier)}`
+          : said.others ? `${w.elsewhere} ${fill(w.withWho, { price: price(said.others), who: carried(said.others.carrier) })}`
           : `${w.someOnly} ${said.carrier ? carried(said.carrier) : ""}`}
       </p>
       {said.prices.length ? (

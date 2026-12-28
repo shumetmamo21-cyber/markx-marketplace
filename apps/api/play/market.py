@@ -15,10 +15,20 @@ from play.book import NOT_YET, Book, Good, Shop
 from play.clock import ADDIS, at
 from play.guard import Guard
 from play.people import PASSWORD, Browser, Person, Staff, photo
+from play.towns import (
+    CAPITAL,
+    MARKX,
+    NOWHERE,
+    Home,
+    Sends,
+    as_said,
+    home_of_buyer,
+    home_of_shop,
+    sends_of_shop,
+)
 from play.world import API, World
 
 DOCUMENTS = ("owner_id", "business_licence", "tin_certificate", "shop_photo")
-RIDER_FEE, COURIER_FEE = 15_000, 22_000
 FOUNDING_ENDS = date(2027, 3, 31)
 
 # How shops sell, and how many of each kind there are.
@@ -54,6 +64,9 @@ class Market:
     founder: Staff
     helper: Staff
     areas: list[str] = field(default_factory=list)
+    # The one area of each other town, by the town's code (D-180), and where everybody lives.
+    towns: dict[str, str] = field(default_factory=dict)
+    homes: dict[str, Home] = field(default_factory=dict)
     buyers: list[Person] = field(default_factory=list)
     addresses: dict[str, str] = field(default_factory=dict)
     guests: int = 0
@@ -187,13 +200,17 @@ def _zones(market: Market) -> None:
                 f"/admin/delivery/zones/{zone['id']}/areas",
                 {"name_am": f"{name} ሰፈር", "name_en": name},
             )
-        for method, fee in (("seller_rider", RIDER_FEE), ("partner_courier", COURIER_FEE)):
+        for method, fee in MARKX.items():
             staff_.put(
                 f"/admin/delivery/zones/{zone['id']}/rates",
                 {"method": method, "fee_santim": fee, "promised_hours": 24},
             )
     for zone in staff_.get("/admin/delivery/zones"):
         market.areas += [area["id"] for area in zone["areas"]]
+    # The list that a buyer searches has the areas of Addis Ababa and all other towns.
+    for place in staff_.get("/delivery/places")["places"]:
+        if place["area_id"] not in market.areas:
+            market.towns[place["zone"]] = place["area_id"]
 
 
 def _comes(market: Market, person: Person) -> None:
@@ -220,7 +237,7 @@ def _shop(market: Market, number: int) -> None:
         Shop(
             name=name, slug="", id="", owner=owner, people=[owner], approved_at=NOT_YET,
             free_until=None, legal_name=f"{name} Trading PLC", tin=f"{7_000_000_000 + number}",
-            phone=owner.phone, kind=kind,
+            phone=owner.phone, kind=kind, home=home_of_shop(number), sends=sends_of_shop(number),
         )
     )  # fmt: skip
 
@@ -234,6 +251,7 @@ def _papers(market: Market, shop: Shop) -> None:
             "kind": "business", "legal_name": shop.legal_name, "trade_name": shop.name,
             "tin": shop.tin, "licence_number": f"AA/14/2/{shop.tin[-6:]}/2018",
             "contact_phone": shop.phone, "shop_address": f"Merkato, shop {shop.tin[-2:]}",
+            "town": shop.home.town, "place_name": shop.home.typed,
         },
     )  # fmt: skip
     shop.id, shop.slug = made["id"], made["store"]["slug"]
@@ -249,7 +267,11 @@ def _papers(market: Market, shop: Shop) -> None:
             "account_name": shop.legal_name, "account_number": f"1000{shop.tin}",
         },
     )  # fmt: skip
-    if shop.kind == "digital":
+    # Whoever has nothing to say about it says nothing.
+    if shop.sends is not NOWHERE and shop.sends != Sends():
+        browser.put(f"/seller/{shop.id}/delivery", as_said(shop.sends))
+    # Whoever sends by bus is paid by phone, and writes where.
+    if shop.kind == "digital" or shop.sends.by == "transport":
         browser.put(
             f"/seller/{shop.id}/buyer-payment-account",
             {"kind": "telebirr", "account_name": shop.name, "account_number": "0" + shop.phone[4:]},
@@ -263,10 +285,13 @@ def _approve(market: Market, shop: Shop) -> None:
         helper.post(
             f"/admin/sellers/{shop.id}/documents/{paper['id']}/review", {"decision": "accepted"}
         )
-    helper.post(
+    # A shop in another town is seen in a video call (D-180).
+    seen = "visit" if shop.home.town == CAPITAL else "video_call"
+    done = helper.post(
         f"/admin/sellers/{shop.id}/approve",
-        {"verification_level": 2, "shop_visited": True, "payout_account_name_matches": True},
+        {"verification_level": 2, "seen": seen, "payout_account_name_matches": True},
     )
+    assert done["seen_how"] == seen, done
     shop.approved_at = market.world.clock.now()
     day = shop.approved_at.astimezone(ADDIS).date()
     if day <= FOUNDING_ENDS:
@@ -302,6 +327,7 @@ def _buyer(market: Market, number: int) -> None:
         telegram=6_000_000 + number if has != 0 else None,
     )  # fmt: skip
     _comes(market, person)
+    market.homes[name] = home_of_buyer(number)
     place = place_of(market, person)
     market.addresses[name] = person.browser.post("/me/addresses", place)["id"]
     market.buyers.append(person)
@@ -320,9 +346,11 @@ def comes_new(market: Market, number: int) -> None:
 
 def place_of(market: Market, person: Person) -> dict[str, Any]:
     number = person.phone[-5:]
+    home = market.homes[person.name]
+    areas = market.areas if home.town == CAPITAL else [market.towns[home.town]]
     return {
         "recipient_name": person.name, "phone": person.phone,
-        "delivery_area_id": market.chance.choice(market.areas),
+        "delivery_area_id": market.chance.choice(areas), "place_name": home.typed,
         "landmark": f"The green gate number {number}", "driver_notes": f"Ring twice, bell {number}",
     }  # fmt: skip
 
@@ -400,6 +428,8 @@ def _list(market: Market, shop: Shop, listing: dict[str, Any], seed: int) -> Non
         "delivers_by_seller_rider": "seller_rider" in methods,
         "delivers_by_partner_courier": "partner_courier" in methods,
         "offers_shop_collection": "shop_collection" in methods, **listing,
+        # One product in seven of a shop that sends to other towns stays in its own (D-180).
+        "own_town_only": bool(shop.sends.by) and not digital and seed % 7 == 3,
     }  # fmt: skip
     if digital:
         for one in ("delivers_by_seller_rider", "offers_shop_collection"):
@@ -420,6 +450,7 @@ def _list(market: Market, shop: Shop, listing: dict[str, Any], seed: int) -> Non
         slug=made["slug"], name=made["title"], shop=shop, price=listing["price_santim"],
         on_hand=listing.get("quantity", 0), kind="made" if days else digital or "stock",
         confirmed_at=market.world.clock.now(), methods=methods, days=days,
+        stays=bool(body["own_town_only"]),
     )  # fmt: skip
     shop.goods.append(good)
     market.book.goods[good.offer_id] = good

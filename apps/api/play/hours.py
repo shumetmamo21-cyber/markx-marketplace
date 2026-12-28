@@ -187,9 +187,9 @@ class ComeAndGo:
     # -- three in a row -------------------------------------------------------------------------
 
     def _nobody_answers(self, shop: Shop) -> None:
-        good = next(g for g in shop.goods if self.book.can_be_ordered(g) and g.price < 4_000_000)
-        buyer = self.stage.buyer(good.price)
-        order = self.stage.acts.order(buyer, [(good, 1)], self.stage.method_of(good))
+        good = self.stage.something_of(shop)
+        buyer, how = self.stage.somebody_for(good)
+        order = self.stage.acts.order(buyer, [(good, 1)], how)
         order.parts[0].way = "three in a row that nobody answers"
         self.stage.busy[buyer.name] = order
         self.stage.taken.discard(buyer.name)

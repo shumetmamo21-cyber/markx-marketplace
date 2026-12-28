@@ -28,6 +28,7 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { checkAccessibility } from './a11y.mjs';
+import { choosePlace } from './place.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const BASE = process.env.MARKX_WEB_ORIGIN || 'http://localhost:3000';
@@ -74,7 +75,7 @@ try {
   // 1. The visitor puts a phone a shop delivers to Bole by its own rider in the cart.
   await guest.goto(`${BASE}/en/p/tecno-spark-20?zone=bole`);
   const listed = await call('GET', '/api/v1/catalog/products/tecno-spark-20/offers?zone=bole');
-  const offer = listed.body.offers.find((o) => o.delivers_by_seller_rider && o.in_stock);
+  const offer = listed.body.offers.find((o) => o.delivery_method === 'seller_rider' && o.in_stock);
   expect(offer, `no offer delivered by a rider: ${JSON.stringify(listed.body)}`);
   expect((await call('PUT', `/api/v1/cart/items/${offer.id}`, { quantity: 1 })).status === 200, 'cart');
   console.log(`1 in the cart: a Tecno Spark 20 from ${offer.store_name}, delivered by its rider`);
@@ -97,7 +98,7 @@ try {
   await guest.fill('input[name=recipient]', 'Journey Guest Abebe');
   const number = `0911${String(Math.floor(Math.random() * 1e6)).padStart(6, '0')}`;
   await guest.fill('input[name=phone]', number);
-  await guest.selectOption('select[name=area]', { label: 'Bole Medhanialem' });
+  await choosePlace(guest, 'Bole Medhanialem');
   await guest.fill('input[name=landmark]', 'Opposite the journey test kiosk, green door');
   await guest.getByText('Guests are delivered to their door.').waitFor();
   expect(await guest.getByText('Collect at the shop').count() === 0, 'a guest was offered collection at the shop');
@@ -212,7 +213,7 @@ try {
   let other = null;
   for (const slug of ['infinix-hot-40i', 'samsung-galaxy-a16', 'xiaomi-redmi-13c', 'tecno-spark-20']) {
     const found = await callSecond('GET', `/api/v1/catalog/products/${slug}/offers?zone=bole`);
-    other = found.body?.offers?.find((o) => o.delivers_by_seller_rider && o.in_stock && o.total_santim <= 5_000_000);
+    other = found.body?.offers?.find((o) => o.delivery_method === 'seller_rider' && o.in_stock && o.total_santim <= 5_000_000);
     if (other) break;
   }
   expect(other, 'no phone left in stock that a rider delivers, for the second guest order');
@@ -223,7 +224,7 @@ try {
   await second.reload();
   await second.fill('input[name=recipient]', 'Journey Guest Almaz');
   await second.fill('input[name=phone]', `0911${String(Math.floor(Math.random() * 1e6)).padStart(6, '0')}`);
-  await second.selectOption('select[name=area]', { label: 'Bole Medhanialem' });
+  await choosePlace(second, 'Bole Medhanialem');
   await second.fill('input[name=landmark]', 'Beside the journey test kiosk, blue door');
   await second.getByRole('button', { name: 'Review' }).click();
   await second.getByText('Grand total').waitFor();

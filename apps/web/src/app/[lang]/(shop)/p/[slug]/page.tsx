@@ -165,7 +165,7 @@ function Delivery({ best, area, back, lang, t }: { best: RankedOffer; area: stri
           {pickUpOnly ? <p>{fill(p.pickUpOnly, { town })}</p>
             : area ? <DeliveryFacts offer={best} area={area} lang={lang} t={t} />
             : <p>{best.sent_to_other_towns ? p.deliveryAsk : fill(p.ownTownOnly, { town })}</p>}
-          {pickUpOnly ? null : <PageLink href={deliverToHref(lang, back)} className={area ? LINK : `${BUTTON_QUIET} my-1`}>{area ? t.town.change : t.town.ask}</PageLink>}
+          {pickUpOnly ? null : <PageLink href={deliverToHref(lang, `${back}#delivery`)} className={area ? LINK : `${BUTTON_QUIET} my-1`}>{area ? t.town.change : t.town.ask}</PageLink>}
         </div>
       </div>
       {pickUpOnly ? null : (

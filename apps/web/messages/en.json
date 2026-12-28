@@ -220,7 +220,6 @@
     "warrantyMonths": "{months} months",
     "noWarranty": "No warranty",
     "confirmed": "Price confirmed {ago}",
-    "collection": "Collect at the shop",
     "best": "Best offer",
     "bestReasonTotal": "Lowest total delivered",
     "bestReasonPrice": "Lowest price",
@@ -2723,9 +2722,6 @@
     "madeToOrderLead": "The buyer tells you what they want (size, colour, text) in a note. You confirm the order with the day it will be ready.",
     "stepDelivery": "4. Delivery",
     "deliveryLead": "Choose at least one way for the buyer to get it.",
-    "rider": "My own rider delivers it",
-    "courier": "A partner courier delivers it",
-    "collection": "The buyer collects it at my shop",
     "warrantyMonths": "Warranty in months (0 for none)",
     "bannedTitle": "Never sold on MarkX",
     "bannedConfirm": "I have read the list of things never sold on MarkX, and this item is not one of them.",
@@ -4299,7 +4295,9 @@
     "notElsewhere": "It does not send to other towns.",
     "nowhere": "This shop does not deliver. You pick up what you order at the shop in {town}.",
     "region": "the whole region",
-    "notThere": "Not sent there"
+    "notThere": "Not sent there",
+    "withWho": "{price}. {who}",
+    "inRegion": "{town}, {region}"
   },
   "sending": {
     "title": "Delivery",

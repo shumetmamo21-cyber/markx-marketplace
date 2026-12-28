@@ -25,6 +25,7 @@ import { createRequire } from 'node:module';
 
 import { nameTheInviter, teamToken } from './phone.mjs';
 import { unusedCode } from './staff-code.mjs';
+import { choosePlace } from './place.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const BASE = process.env.MARKX_WEB_ORIGIN || 'http://localhost:3000';
@@ -141,7 +142,8 @@ let browser;
   await owner.getByLabel('Tax number (TIN, 10 digits)').fill(TIN);
   await owner.getByLabel('Business licence number').fill(`AA/14/2/${TIN.slice(-6)}/2019`);
   await owner.getByLabel('Shop phone').fill(PHONE);
-  await owner.getByLabel('Shop address').fill('Merkato, demo street, shop 9 (demo)');
+  await choosePlace(owner, 'Addis Ababa');
+  await owner.getByLabel('Address of the shop in that town').fill('Merkato, demo street, shop 9 (demo)');
   await owner.getByLabel('Web address for your shop (optional)').fill(SLUG);
   await owner.getByRole('button', { name: 'Start my application' }).click();
   await owner.waitForURL(/\/en\/seller\/[0-9a-f-]{36}$/);
@@ -181,7 +183,7 @@ let browser;
 
   // 5. Correct the legal details, then send the application.
   await owner.goto(`${BASE}${base}/legal`);
-  await owner.getByLabel('Shop address').fill('Merkato, demo street, shop 10 (demo)');
+  await owner.getByLabel('Address of the shop in that town').fill('Merkato, demo street, shop 10 (demo)');
   await owner.getByRole('button', { name: 'Save', exact: true }).click();
   expect((await answer(owner)).ok, 'the legal details were refused');
   await owner.goto(`${BASE}${base}`);

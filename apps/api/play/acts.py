@@ -8,8 +8,9 @@ from __future__ import annotations
 import itertools
 import re
 import secrets
-from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from collections.abc import Callable, Iterator, Sequence
+from contextlib import contextmanager
+from dataclasses import dataclass, replace
 from datetime import date, datetime, timedelta
 from typing import Any
 from urllib.parse import parse_qsl, urlsplit
@@ -18,13 +19,17 @@ from uuid import uuid4
 from play.book import NEWS_BY_EMAIL, OTHER_ORDER_EMAILS, Book, Good, Line, Order, Part, Shop
 from play.clock import day_of
 from play.guard import PLACES
-from play.market import COURIER_FEE, RIDER_FEE, Market, place_of
+from play.market import Market, place_of
 from play.outside import Heard
 from play.people import Browser, Person, Refused, refused
+from play.towns import Home, Way, as_said, home_of_buyer
 
-FEES = {
-    "seller_rider": RIDER_FEE, "partner_courier": COURIER_FEE, "shop_collection": 0, "digital": 0,
-}  # fmt: skip
+# With whom goods go to another town (D-180): anybody may read these.
+BUSES = (
+    ("Selam Bus", "0115 54 88 00"),
+    ("Zemen Express", "9022"),
+    ("Sky Bus", "+251 911 20 30 40"),
+)
 _HANDOVER = re.compile(r"^\d{4,8}$")
 
 
@@ -97,13 +102,44 @@ class Acts:
 
     # -- ordering ------------------------------------------------------------------------------
 
-    def _checks_the_quote(self, quote: Any, wishes: Sequence[tuple[Good, int]], ways: dict[str, str]) -> int:  # fmt: skip
+    def way_to(self, home: Home, goods: Sequence[Good], method: str) -> Way:
+        """What the book says of these goods of one shop, to this buyer, by this way."""
+        (one,) = {good.ways_to(home)[method] for good in goods}
+        return one
+
+    def ways_of(self, home: Home, wishes: Sequence[tuple[Good, int]], ways: dict[str, str]) -> dict[str, Way]:  # fmt: skip
+        return {
+            slug: self.way_to(home, [good for good, _ in wishes if good.shop.slug == slug], method)
+            for slug, method in ways.items()
+        }
+
+    def _checks_the_quote(self, quote: Any, home: Home, wishes: Sequence[tuple[Good, int]], ways: dict[str, str]) -> int:  # fmt: skip
+        """The sums, and of each shop the price of its delivery and the days."""
         goods = sum(good.price * pieces for good, pieces in wishes)
-        bringing = sum(FEES[method] for method in ways.values())
+        mine = self.ways_of(home, wishes, ways)
+        read = {
+            one["store_slug"]: Way(
+                one["delivery_fee_santim"], one["promised_hours"], one["to_other_town"]
+            )
+            for one in quote["groups"]
+        }
+        assert read == mine, (read, mine)
+        bringing = sum(way.fee for way in mine.values())
         assert quote["items_total_santim"] == goods, (quote, goods)
         assert quote["delivery_total_santim"] == bringing, (quote, bringing)
         assert quote["grand_total_santim"] == goods + bringing
+        cash = not {"transport", "digital"} & set(ways.values())
+        assert quote["cash_possible"] is cash, quote
         return goods + bringing
+
+    @staticmethod
+    def as_read(quote: Any) -> list[dict[str, Any]]:
+        """What the page sends back, so that nobody orders at another price or for other days."""
+        return [
+            {"store_slug": one["store_slug"], "fee_santim": one["delivery_fee_santim"],
+             "promised_hours": one["promised_hours"]}
+            for one in quote["groups"]
+        ]  # fmt: skip
 
     def fills_cart(self, buyer: Person, wishes: Sequence[tuple[Good, int]]) -> None:
         for good, pieces in wishes:
@@ -118,7 +154,7 @@ class Acts:
     def order(
         self, buyer: Person, wishes: Sequence[tuple[Good, int]], methods: dict[str, str] | str, *,
         pays: str = "cash", key: str | None = None, quoted: int | None = None, cart: bool = True,
-        book: bool = True,
+        book: bool = True, read: Any = None,
     ) -> Order:  # fmt: skip
         """Cart, "Check out", "Place order". Raises `Refused` when MarkX takes none."""
         slugs = {good.shop.slug for good, _ in wishes}
@@ -128,25 +164,26 @@ class Acts:
         digital = "digital" in ways.values()
         place = {} if digital else {"address_id": self.market.addresses[buyer.name]}
         body = {**place, "deliveries": self._choices(ways)}
+        home = self.market.homes[buyer.name]
         if quoted is None:
-            quoted = self._checks_the_quote(
-                buyer.browser.post("/checkout/quote", body), wishes, ways
-            )
+            read = read or buyer.browser.post("/checkout/quote", body)
+            quoted = self._checks_the_quote(read, home, wishes, ways)
+        by_bus = "transport" in ways.values()
         made = buyer.browser.post(
             "/checkout",
             {
-                **body, "payment_method": "telebirr" if digital else pays,
-                "expected_total_santim": quoted,
+                **body, "payment_method": "telebirr" if digital or by_bus else pays,
+                "expected_total_santim": quoted, **({"read": self.as_read(read)} if read else {}),
                 "idempotency_key": key or secrets.token_urlsafe(18),
             },
         )  # fmt: skip
-        order = self._order_of(made, wishes, ways, buyer=buyer)
+        order = self._order_of(made, home, wishes, ways, buyer=buyer)
         if book:
             self.book.placed(order)
         return order
 
     def _order_of(
-        self, page: Any, wishes: Sequence[tuple[Good, int]], ways: dict[str, str], *,
+        self, page: Any, home: Home, wishes: Sequence[tuple[Good, int]], ways: dict[str, str], *,
         buyer: Person | None = None, guest: Person | None = None, track: str = "",
     ) -> Order:  # fmt: skip
         order = Order(
@@ -158,6 +195,7 @@ class Acts:
             track=track,
         )
         by_offer = {good.offer_id: (good, pieces) for good, pieces in wishes}
+        goes = self.ways_of(home, wishes, ways)
         for seen in page["seller_orders"]:
             lines = []
             for item in seen["items"]:
@@ -166,7 +204,11 @@ class Acts:
                 lines.append(Line(good, pieces, good.price, item.get("buyer_note"), item["id"]))
             shop = lines[0].good.shop
             assert seen["store_slug"] == shop.slug
-            part = Part(seen["id"], order, shop, lines, ways[shop.slug], FEES[ways[shop.slug]])
+            way = goes[shop.slug]
+            part = Part(
+                seen["id"], order, shop, lines, ways[shop.slug], way.fee, hours=way.hours,
+                far=way.far,
+            )  # fmt: skip
             order.parts.append(part)
             self._same(part, seen, "placed")
         assert not by_offer, "something that was ordered is missing"
@@ -177,6 +219,21 @@ class Acts:
         assert seen["status"] == (status or part.status), (part.code, seen["status"], part.status, part.way)  # fmt: skip
         assert seen["total_santim"] == part.total, (part.code, seen["total_santim"], part.total)
         assert seen["delivery_fee_santim"] == part.delivery, part.code
+        if "promised_hours" in seen:  # the buyer's page
+            assert seen["promised_hours"] == part.hours, (
+                part.code,
+                seen["promised_hours"],
+                part.hours,
+            )
+        way = seen["shipment"]
+        assert way["to_other_town"] is part.far, part.code
+        if part.carrier is not None:
+            named = ("courier_name", "courier_phone") if part.method == "transport" else ("rider_name", "rider_phone")  # fmt: skip
+            arrives = part.arrives.isoformat() if part.arrives else None
+            assert (way[named[0]], way["arrives_on"]) == (part.carrier[0], arrives), (
+                part.code,
+                way,
+            )
 
     def guest(self) -> Person:
         number = next(self.numbers)
@@ -187,6 +244,7 @@ class Acts:
             phone=self.market.a_phone(),
         )  # fmt: skip
         one.browser.comes_back = None
+        self.market.homes[name] = home_of_buyer(number)
         self.knows(one)
         return one
 
@@ -198,13 +256,14 @@ class Acts:
         self.fills_cart(guest, wishes)
         ways = {good.shop.slug: method for good, _ in wishes}
         body = {"guest": place_of(self.market, guest), "deliveries": self._choices(ways)}
-        quoted = self._checks_the_quote(
-            guest.browser.post("/checkout/guest/quote", body), wishes, ways
-        )
+        home = self.market.homes[guest.name]
+        read = guest.browser.post("/checkout/guest/quote", body)
+        quoted = self._checks_the_quote(read, home, wishes, ways)
         made = guest.browser.post(
             "/checkout/guest",
             {
-                **body, "payment_method": "cash", "expected_total_santim": quoted,
+                **body, "payment_method": "telebirr" if method == "transport" else "cash",
+                "expected_total_santim": quoted, "read": self.as_read(read),
                 "idempotency_key": key or secrets.token_urlsafe(18), "bot_token": "person",
             },
             params={"lang": guest.language},
@@ -212,7 +271,7 @@ class Acts:
         track = made["tracking_path"]
         self.guard.belongs(dict(parse_qsl(urlsplit(track).query))["signature"], f"the link of {made['order_code']}", [guest.name])  # fmt: skip
         page = guest.browser.do("GET", track)
-        order = self._order_of(page, wishes, ways, guest=guest, track=track)
+        order = self._order_of(page, home, wishes, ways, guest=guest, track=track)
         self.book.placed(order)
         return order
 
@@ -427,6 +486,29 @@ class Acts:
         self._place_also(buyer, [rider.name])
         self.guard.now_also(part.shop.phone, [rider.name])
         return {"rider_name": rider.name, "rider_phone": rider.phone}
+
+    def sends_away(self, part: Part, arrives: date, rider: Rider | None = None) -> None:
+        """To another town, or by bus: with whom, a number to call, and the day (D-180)."""
+        assert part.says_the_day, part.code
+        refused(lambda: self._shop(part, "dispatch"), "way_details_missing")
+        if part.method == "transport":
+            part.carrier = BUSES[len(self.book.parts) % len(BUSES)]
+            named = {"courier_name": part.carrier[0], "courier_phone": part.carrier[1]}
+        else:
+            assert rider is not None
+            named = self._named(part, rider)
+            part.carrier = (rider.name, rider.phone)
+        self._shop(part, "dispatch", {**named, "arrives_on": arrives.isoformat()})
+        part.arrives = arrives
+        self.book.sent(part)
+        self.looks(part)
+        seen = self.page(part)
+        if part.method == "transport":
+            # Nobody gets a link for a bus; the buyer reads now where to pay once it is there.
+            refused(lambda: self._shop(part, "rider-link"), "order_not_on_its_way")
+            assert seen["pay_to"] is not None, part.code
+        else:
+            assert seen["pay_to"] is None, part.code
 
     def sends(self, part: Part, rider: Rider | None = None) -> None:
         if rider is None and self.by_bot(part):
@@ -842,6 +924,21 @@ class Acts:
         part.fee_back_at = self.world.clock.now()
 
     # -- prices and pieces ---------------------------------------------------------------------
+
+    @contextmanager
+    def asks_more(self, shop: Shop, *, by: int, days: int) -> Iterator[None]:
+        """For a while the shop asks more for the way to other towns, and needs longer (D-180)."""
+        before, usual = shop.sends, shop.sends.others
+        single = {
+            name: there and (there[0] + by, there[1] + days)
+            for name, there in before.single.items()
+        }
+        more = usual and replace(usual, fee=usual.fee + by, days=usual.days + days)
+        for now in (replace(before, others=more, single=single), before):
+            shop.owner.browser.put(f"/seller/{shop.id}/delivery", as_said(now))
+            shop.sends = now
+            if now is not before:
+                yield
 
     def new_price(self, good: Good, price: int) -> None:
         good.shop.owner.browser.patch(

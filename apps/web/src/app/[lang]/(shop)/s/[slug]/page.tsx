@@ -107,7 +107,7 @@ export default async function StorePage({ params, searchParams }: PageProps<"/[l
         <OpeningLine opening={s.opening} lang={lang} t={t.opening} />
         {s.description ? <p className="max-w-prose break-words">{s.description}</p> : null}
         <div className="flex flex-wrap items-center gap-x-4 text-sm">
-          <span className="inline-flex items-center gap-1 wrap-anywhere"><Icon d={PIN} className="h-5 w-5 text-highland" />{s.shop_address} · {whereItStands(s.delivery, lang)}</span>
+          <span className="inline-flex items-center gap-1 wrap-anywhere"><Icon d={PIN} className="h-5 w-5 text-highland" />{s.shop_address} · {whereItStands(s.delivery, lang, t)}</span>
           {s.shop_latitude !== null && s.shop_longitude !== null && s.shop_latitude !== undefined && s.shop_longitude !== undefined ? (
             <a
               href={`https://www.openstreetmap.org/?mlat=${s.shop_latitude}&mlon=${s.shop_longitude}#map=18/${s.shop_latitude}/${s.shop_longitude}`}

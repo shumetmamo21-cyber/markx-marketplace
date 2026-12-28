@@ -34,6 +34,7 @@ import { createRequire } from 'node:module';
 
 import { checkAccessibility } from './a11y.mjs';
 import { unusedCode } from './staff-code.mjs';
+import { choosePlace } from './place.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const BASE = process.env.MARKX_WEB_ORIGIN || 'http://localhost:3000';
@@ -264,7 +265,7 @@ try {
   await page.locator('input[name=recipient]').waitFor();
   await page.fill('input[name=recipient]', 'Journey Email Buyer');
   await page.fill('input[name=phone]', `0911${digits(6)}`);
-  await page.selectOption('select[name=area]', { label: 'Bole Medhanialem' });
+  await choosePlace(page, 'Bole Medhanialem');
   await page.fill('input[name=landmark]', 'Behind the Medhanialem church gate');
   await page.getByRole('button', { name: 'Save address' }).tap();
   await page.getByRole('button', { name: 'Review' }).tap();
@@ -291,7 +292,8 @@ try {
   await page.getByLabel('Tax number (TIN, 10 digits)').fill(TIN);
   await page.getByLabel('Business licence number').fill(`AA/14/2/${TIN.slice(-6)}/2020`);
   await page.getByLabel('Shop phone').fill(SHOP_PHONE);
-  await page.getByLabel('Shop address').fill('Bole, demo lane (demo)');
+  await choosePlace(page, 'Addis Ababa');
+  await page.getByLabel('Address of the shop in that town').fill('Bole, demo lane (demo)');
   await page.getByLabel('Web address for your shop (optional)').fill(`demo-email-${RUN}`);
   await page.getByRole('button', { name: 'Start my application' }).tap();
   await page.waitForURL(/\/en\/seller\/[0-9a-f-]{36}$/, { timeout: 20_000 });

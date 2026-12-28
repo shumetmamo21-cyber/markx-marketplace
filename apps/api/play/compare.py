@@ -16,10 +16,11 @@ from datetime import date, datetime, timedelta
 from functools import partial
 from typing import TYPE_CHECKING, Any
 
-from play.book import OVER, Part, Shop
+from play.book import OVER, Good, Part, Shop
 from play.clock import ADDIS, at, day_of
 from play.people import refused
 from play.stage import Stage
+from play.towns import CAPITAL, ELSEWHERE, Home, Way
 
 if TYPE_CHECKING:
     from play.questions import Questions
@@ -61,6 +62,7 @@ class Compare:
         self.today()
         for shop in self.book.shops:
             self.shop(shop, (7, 30) if everything else (7,))
+        self.doors(everything)
         self.exports(day_of(since) if not everything else self.first_day(), day_of(self.now))
         self.ratings(since)
         if self.questions is not None:
@@ -94,6 +96,85 @@ class Compare:
                     f"on sale: {good.name} in {shop.name}", one["status"],
                     "stale" if self.book.is_stale(good) else "active",
                 )  # fmt: skip
+
+    # -- what each delivery costs, and how long it takes (D-180) ----------------------------------------
+
+    def doors(self, everything: bool) -> None:
+        """Of every product of every shop, for a buyer in one town today and in all of them at the
+        end: how it comes there, for how much and in how many days. A shop's page, a product's own
+        page and the cards of the search have to say what the book works out."""
+        places = [Home(CAPITAL), *dict.fromkeys(ELSEWHERE), *{s.home for s in self.book.shops}]
+        places = list(dict.fromkeys(places))
+        today = day_of(self.now).toordinal()
+        for home in places if everything else [places[today % len(places)]]:
+            zone = self._zone(home)
+            visitor = self.market.founder.browser
+            for shop in self.book.shops:
+                rows = {
+                    one["id"]: one
+                    for one in visitor.get(f"/catalog/stores/{shop.slug}/offers", zone=zone)
+                }
+                for good in shop.goods:
+                    row = rows.get(good.offer_id)
+                    if row is not None and self._listed(good):
+                        self._door(f"doors: {good.name} of {shop.name} to {home}", row, good, home)
+            self._cards(zone, home)
+            for good in [g for g in self.book.goods.values() if self._listed(g)][today % 9 :: 9]:
+                offers = visitor.get(f"/catalog/products/{good.slug}/offers", zone=zone)["offers"]
+                row = next(one for one in offers if one["id"] == good.offer_id)
+                self._door(f"doors: the page of {good.name} for {home}", row, good, home)
+
+    def _listed(self, good: Good) -> bool:
+        return self.book.is_there(good) and not good.digital
+
+    def _zone(self, home: Home) -> str:
+        if home.town != CAPITAL:
+            return home.town
+        areas = ("bole", "piassa", "sarbet")
+        return areas[day_of(self.now).toordinal() % 3]
+
+    @staticmethod
+    def _best(good: Good, home: Home) -> Way | None:
+        """The cheapest way to the door, and of two that cost the same the quicker one."""
+        doors = [way for how, way in good.ways_to(home).items() if how != "shop_collection"]
+        return min(doors, key=lambda way: (way.fee, way.hours), default=None)
+
+    def _door(self, what: str, row: dict[str, Any], good: Good, home: Home) -> None:
+        way = self._best(good, home)
+        self._same(
+            what,
+            (row["delivery_fee_santim"], row["delivery_promised_hours"],
+                row.get("total_santim", row["price_santim"] + (row["delivery_fee_santim"] or 0)),
+             row["offers_shop_collection"], row["in_the_same_town"]),
+            (way and way.fee, way and way.hours, good.price + (way.fee if way else 0),
+             "shop_collection" in good.ways_to(home), good.shop.home.same_as(home)),
+        )  # fmt: skip
+
+    def _cards(self, zone: str, home: Home) -> None:
+        """What comes there stands first, then what is fetched in the same town, then the rest."""
+        by_product = {good.product_id: good for good in self.book.goods.values()}
+        seen: list[int] = []
+        for page in range(10):
+            found = self.market.founder.browser.get(
+                "/search", zone=zone, limit=50, offset=50 * page, lang="en"
+            )
+            for card in found["on_cards"]:
+                good = by_product[card["product_id"]]
+                if not self._listed(good) or not self.book.takes_orders(good.shop):
+                    continue
+                way, near = self._best(good, home), good.shop.home.same_as(home)
+                fetched = near and "shop_collection" in good.ways_to(home)
+                self._same(
+                    f"doors: the card of {good.name} for {home}",
+                    (card["door_fee_santim"], card["door_hours"], card["fetch_there"],
+                     card["not_sent_there"]),
+                    (way and way.fee, way and way.hours, way is None and fetched,
+                     way is None and not fetched),
+                )  # fmt: skip
+                seen.append(0 if way else 1 if fetched else 2)
+            if not found["on_cards"]:
+                break
+        self._same(f"doors: what comes to {home} stands first", seen, sorted(seen))
 
     # -- what each buyer pays and each shop gets --------------------------------------------------
 
@@ -168,7 +249,7 @@ class Compare:
             return "unanswered"
         if part.status == "delivery_failed":
             return "failed"
-        if part.status == "out_for_delivery" and part.since() + 48 * HOUR <= now:
+        if part.status == "out_for_delivery" and self.book.too_long_on_the_road(part, now):
             return "on_the_road"
         waits = part.status == "confirmed" or (
             part.status == "ready" and part.method != "shop_collection"
@@ -200,6 +281,12 @@ class Compare:
         self._same(
             "orders desk: on the way", {one["order_code"] for one in road["orders"]},
             {part.code for part in self.book.parts if part.status == "out_for_delivery"},
+        )  # fmt: skip
+        # Whose delivery costs more than the goods (D-180).
+        dear = staff.get("/admin/orders", show="dear_delivery", limit=100)
+        self._same(
+            "orders desk: a dear delivery", {one["order_code"] for one in dear["orders"]},
+            {part.code for part in self.book.parts if part.delivery > part.items},
         )  # fmt: skip
         seen: dict[str, Any] = {}
         before: str | None = None
@@ -269,27 +356,29 @@ class Compare:
         """The one thing that "Operations" may warn of in the play: a parcel is out for more than
         a day. Nothing else in MarkX stands still, also while Telegram is away."""
         return any(
-            status == "out_for_delivery" and self.now - when > DAY
+            status == "out_for_delivery"
+            and self.now - when > DAY
+            and (part.arrives is None or day_of(self.now) > part.arrives)
             for part in self.book.parts
             if part.code == code
             for when, status, _ in part.history
         )
 
     def _staff_send(self, part: Part, now: datetime) -> bool:
-        """What a partner's rider takes is sent by staff; what a shop's own rider brings, only when
-        it is late: a day after it was packed, or accepted. What is made to order is not late
-        before the day that the shop has named."""
+        """What a partner's rider takes is sent by staff; what a shop brings or sends itself, only
+        when it is late: once the time that was promised has gone by since it was packed, or
+        accepted. What is made to order is not late before the day that the shop has named."""
         if part.status not in ("confirmed", "ready"):
             return False
         if part.method == "partner_courier":
             return True
-        if part.method != "seller_rider":
+        if part.method not in ("seller_rider", "transport"):
             return False
         since = part.ready_at or part.confirmed_at
         assert since is not None
         if part.ready_at is None and part.ready_by is not None:
             return day_of(now) > part.ready_by
-        return self.book.waited(part.shop, since, now) > DAY
+        return self.book.waited(part.shop, since, now) > (part.hours or 0) * HOUR
 
     def _to_call(self, shop: Shop) -> bool:
         """Something of it is hidden for its old price, or will be within three days."""

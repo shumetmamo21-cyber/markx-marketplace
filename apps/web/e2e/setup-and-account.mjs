@@ -27,6 +27,7 @@ import { randomInt } from 'node:crypto';
 import { createRequire } from 'node:module';
 
 import { unusedCode } from './staff-code.mjs';
+import { choosePlace } from './place.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const BASE = process.env.MARKX_WEB_ORIGIN || 'http://localhost:3000';
@@ -413,7 +414,7 @@ let browser;
   const addressForm = buyer.locator('section[aria-labelledby=addresses] form').last();
   await addressForm.locator('input[name=recipient]').fill(`Demo Office ${RUN}`);
   await addressForm.locator('input[name=phone]').fill(BUYER);
-  await addressForm.locator('select[name=area]').selectOption({ index: 1 });
+  await choosePlace(addressForm, 'Bole Atlas');
   await addressForm.locator('input[name=landmark]').fill('Next to the demo bank');
   await addressForm.getByRole('button', { name: 'Save address' }).click();
   const added = buyer.locator('section[aria-labelledby=addresses] li', { hasText: `Demo Office ${RUN}` });

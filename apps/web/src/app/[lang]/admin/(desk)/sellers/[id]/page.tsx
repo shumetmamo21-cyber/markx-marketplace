@@ -61,7 +61,7 @@ export default async function SellerReviewPage({ params }: PageProps<"/[lang]/ad
         {seller.legal.tin ? <p>{fill(a.tin, { tin: seller.legal.tin })}</p> : null}
         {seller.legal.licence_number ? <p>{fill(a.licence, { licence: seller.legal.licence_number })}</p> : null}
         <p>{fill(a.address, { address: seller.legal.shop_address })}</p>
-        <p>{fill(a.standsIn, { town: whereItStands(seller.legal.town, lang) })}</p>
+        <p>{fill(a.standsIn, { town: whereItStands(seller.legal.town, lang, t) })}</p>
         <p>{fill(a.contact, { phone: seller.legal.contact_phone })}</p>
       </section>
       <EarlierShops shops={seller.earlier_shops} lang={lang} t={t} />

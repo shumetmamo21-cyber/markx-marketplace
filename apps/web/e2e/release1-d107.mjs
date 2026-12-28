@@ -72,16 +72,16 @@ function bigPhoto() {
   await visitor.goto(`${BASE}/en/search?zone=bole&sort=total`);
   const birr = (words) => (words ? Number(words.replace(/,/g, '')) : NaN);
   const totals = (await visitor.locator('main li').allInnerTexts())
-    .map((text) => birr(text.match(/^ETB ([\d,]+)$/m)?.[1]) + birr(text.match(/^Delivery ETB ([\d,]+)$/m)?.[1]))
+    .map((text) => birr(text.match(/^ETB ([\d,]+)$/m)?.[1]) + birr(text.match(/^Delivery ETB ([\d,]+) · /m)?.[1]))
     .filter((total) => !Number.isNaN(total));
   if (totals.length < 2) throw new Error('no totals to the door on the cards');
   if (totals.some((n, i) => i && n < totals[i - 1])) throw new Error(`not sorted by the total: ${totals}`);
   console.log('C-03 totals to the door, lowest first:', totals.join(', '));
   await visitor.goto(`${BASE}/en/search?sort=total&speed=24`);
-  await visitor.getByText('Choose your area to sort by the total').waitFor();
-  console.log('     without an area: the page asks for one');
+  await visitor.getByText('Say where the goods should go to sort by the total to your door').waitFor();
+  console.log('     without a place: the page asks for one');
   await visitor.goto(`${BASE}/en/search?zone=bole&speed=24`);
-  if (!(await visitor.getByText(/^Delivery ETB [\d,]+$/).count())) throw new Error('no price of the delivery on the cards');
+  if (!(await visitor.getByText(/^Delivery ETB [\d,]+ · 24 hours$/).count())) throw new Error('no price of the delivery on the cards');
   await visitor.locator('main li a[href*="/p/"]').first().click();
   await visitor.getByText(/Delivered to Bole for ETB [\d,]+, within 24 hours/).first().waitFor();
   await visitor.goBack();
