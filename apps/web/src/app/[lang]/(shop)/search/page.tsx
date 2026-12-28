@@ -5,16 +5,19 @@ import { EmptyState } from "@/components/EmptyState";
 import { AskOrSell, NoDeadEnd } from "@/components/NoDeadEnd";
 import { PageLink } from "@/components/PageLink";
 import { ProductResults } from "@/components/ProductResults";
+import { DeliverTo } from "@/components/DeliverTo";
 import { errorCode } from "@/lib/api/code";
 import { found } from "@/lib/api/found";
 import { serverApi } from "@/lib/api/server";
 import { address, chosen, one, pageCount, readFilters, searchQuery, withoutGone } from "@/lib/browse";
 import { formatCount } from "@/lib/format";
+import { myPlace } from "@/lib/here";
 import { fill, isLocale } from "@/lib/i18n";
 import { publicPage } from "@/lib/link-card";
 import { getMessages } from "@/lib/messages";
+import { placeName } from "@/lib/my-place";
+import { asked } from "@/lib/there";
 import { BUTTON_QUIET } from "@/lib/ui";
-import { zonesWithAreas } from "@/lib/zones";
 
 export async function generateMetadata({ params, searchParams }: PageProps<"/[lang]/search">): Promise<Metadata> {
   const { lang } = await params;
@@ -28,12 +31,12 @@ export async function generateMetadata({ params, searchParams }: PageProps<"/[la
 export default async function SearchPage({ params, searchParams }: PageProps<"/[lang]/search">) {
   const { lang } = await params;
   if (!isLocale(lang)) notFound();
-  const filters = readFilters(await searchParams);
-  const [t, api] = await Promise.all([getMessages(lang), serverApi()]);
-  const [answer, categories, zones] = await Promise.all([
-    api.GET("/api/v1/search", { params: { query: searchQuery(filters, lang) } }),
+  const [t, api, mine, raw] = await Promise.all([getMessages(lang), serverApi(), myPlace(), searchParams]);
+  // Where the browser remembers a place, that is the place (D-180), whatever an old link names.
+  const filters = readFilters(mine ? { ...raw, zone: "" } : raw);
+  const [answer, categories] = await Promise.all([
+    asked(mine?.zone, (zone) => api.GET("/api/v1/search", { params: { query: searchQuery(filters, lang, zone ?? (filters.zone || undefined)) } })),
     api.GET("/api/v1/catalog/categories", { params: { query: { lang } } }),
-    api.GET("/api/v1/delivery/zones", {}),
   ]);
   const { q } = filters;
   const s = t.search;
@@ -49,10 +52,12 @@ export default async function SearchPage({ params, searchParams }: PageProps<"/[
     ? result.total === 1 ? fill(s.resultOne, words) : fill(s.results, { count, ...words })
     : result.total === 1 ? s.foundOne : fill(s.found, { count });
   const lacking = (result.without ?? []).join(" ");
+  const place = !result.zone_code ? null : mine ? placeName(mine, lang) : placeName({ en: result.zone_name_en ?? "", am: result.zone_name_am ?? "" }, lang);
   const filtered = chosen(filters).some(({ key }) => key !== "sort");
 
   return (
     <div className="space-y-4">
+      <DeliverTo place={mine} back={address(path, filters, { page: filters.page })} lang={lang} t={t} />
       <h1 className="text-xl font-extrabold wrap-anywhere" aria-live="polite">{heading}</h1>
       {/* The goods are there, and one of the words is not: a brand that nobody sells here (D-169). */}
       {q && result.total && lacking ? <p className="wrap-anywhere">{fill(s.without, { words: lacking })}</p> : null}
@@ -61,7 +66,7 @@ export default async function SearchPage({ params, searchParams }: PageProps<"/[
         filters={filters}
         result={result}
         categories={categories.data ?? []}
-        zones={zonesWithAreas(zones.data ?? [])}
+        place={place}
         lang={lang}
         t={t}
         empty={
@@ -70,7 +75,7 @@ export default async function SearchPage({ params, searchParams }: PageProps<"/[
               {filtered ? <PageLink href={address(path, readFilters({ q }))} className={BUTTON_QUIET}>{s.clear}</PageLink> : null}
               <PageLink href={`/${lang}/categories`} className={BUTTON_QUIET}>{t.home.allCategories}</PageLink>
             </EmptyState>
-            {q ? <NoDeadEnd words={q} result={result} lang={lang} t={t} /> : null}
+            {q ? <NoDeadEnd words={q} result={result} place={place} lang={lang} t={t} /> : null}
           </div>
         }
       />

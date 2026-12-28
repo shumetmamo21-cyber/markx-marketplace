@@ -2,15 +2,17 @@ import type { ReactNode } from "react";
 
 import type { components } from "@/lib/api/schema";
 import { formatDate, formatDateTime, formatPrice } from "@/lib/format";
+import { howLong } from "@/lib/how-long";
 import { fill, type Locale, type Messages } from "@/lib/i18n";
 import { SHOP } from "@/lib/icons";
 import { paymentLabel, statusLabel } from "@/lib/labels";
 import { isLost, orderSteps } from "@/lib/order-progress";
 import { reasonText } from "@/lib/order-reason";
 import { orderTotals } from "@/lib/order-total";
-import { CARD, HEADING } from "@/lib/ui";
+import { CARD, HEADING, LINK } from "@/lib/ui";
 
 import { AmountLine, WithAmount } from "./AmountLine";
+import { PayNumber } from "./DigitalPay";
 import { FoldTitle } from "./Fold";
 import { Icon } from "./Icon";
 import { MadeToOrderLine } from "./MadeToOrder";
@@ -76,18 +78,62 @@ export function HandoverCode({ code, t }: { code: string; t: Messages["orders"] 
   );
 }
 
+/** Goods that come from another town, or by bus (D-180): with whom, the number to call and the day;
+ * and, where nobody comes to the door, what to do when they are there, in this order: look, pay,
+ * and only then the code. */
+export function FarWay({ part, lang, t }: { part: Part; lang: Locale; t: Messages }) {
+  const { shipment, pay_to: to } = part;
+  const o = t.orders;
+  if (part.status !== "out_for_delivery" || !shipment.arrives_on) return null;
+  const name = shipment.courier_name ?? shipment.rider_name;
+  const phone = shipment.courier_phone ?? shipment.rider_phone;
+  const byTransport = shipment.method === "transport";
+  const amount = formatPrice(part.total_santim, lang);
+  return (
+    <Note tone="ask" className="space-y-3" data-far-way="">
+      <h3 className="font-bold">{o.farTitle}</h3>
+      <div className="text-sm">
+        {name ? <p className="wrap-anywhere">{fill(o.farWith, { name })}</p> : null}
+        {phone ? <p><a href={`tel:${phone.replace(/[^+0-9]/g, "")}`} className={LINK}>{fill(o.farCall, { phone })}</a></p> : null}
+        <p className="font-semibold">{fill(o.farDay, { date: formatDate(shipment.arrives_on, lang) })}</p>
+      </div>
+      {byTransport ? (
+        <ol className="list-decimal space-y-2 pl-5 text-sm">
+          <li>{o.far1}</li>
+          <li className="font-semibold">{o.far2}</li>
+          {part.paid_at ? null : (
+            <li>
+              {fill(to ? o.far3 : o.far3ask, { amount })}
+              {to?.account_number ? (
+                <span className="block space-y-1 pt-1">
+                  <span className="block">{to.kind === "bank" ? to.bank_name : t.checkout.pay_telebirr} · {fill(t.digitalPay.nameOnIt, { name: to.account_name })}</span>
+                  <PayNumber to={to} t={{ copyNumber: t.digitalPay.copyNumber, copied: t.digitalPay.copied }} />
+                </span>
+              ) : null}
+            </li>
+          )}
+          <li>{o.far4}</li>
+        </ol>
+      ) : null}
+      {byTransport ? <p className="text-sm">{o.farWrong}</p> : null}
+    </Note>
+  );
+}
+
 /** Whom to call and when to expect the goods, once the shop has confirmed:
  * the rider only while the goods are on their way, and no hours beside the
  * day something made to order will be ready. */
-export function OrderContact({ part, lang, t }: { part: Part; lang: Locale; t: Messages["orders"] }) {
+export function OrderContact({ part, lang, t, time }: { part: Part; lang: Locale; t: Messages["orders"]; time: Messages["time"] }) {
   const { seller_contact: shop, shipment } = part;
-  const promised = shipment.promised_hours && !part.ready_by && ["confirmed", "ready", "out_for_delivery"].includes(part.status);
-  const rider = part.status === "out_for_delivery" && (shipment.rider_name || shipment.rider_phone);
+  // Once it is on its way to another town the day stands above (`FarWay`).
+  const promised = shipment.promised_hours && !part.ready_by && !(shipment.arrives_on && part.status === "out_for_delivery") && ["confirmed", "ready", "out_for_delivery"].includes(part.status);
+  const rider = part.status === "out_for_delivery" && !shipment.arrives_on && (shipment.rider_name || shipment.rider_phone);
   if (!shop && !rider && !promised && !part.ready_by) return null;
   return (
     <div className="space-y-1 text-sm">
       {part.ready_by ? <p className="font-semibold text-pine">{fill(t.readyBy, { date: formatDate(part.ready_by, lang) })}</p> : null}
-      {promised ? <p>{fill(t.expected, { hours: shipment.promised_hours ?? 0 })}</p> : null}
+      {shipment.to_other_town ? <p>{fill(t.fromTown, { town: lang === "am" ? part.town_name_am : part.town_name_en })}</p> : null}
+      {promised ? <p>{fill(t.expected, { time: howLong(shipment.promised_hours ?? 24, { time }) })}</p> : null}
       {rider ? (
         <p>{fill(t.rider, { name: shipment.rider_name ?? "", phone: shipment.rider_phone ?? "" })}</p>
       ) : null}

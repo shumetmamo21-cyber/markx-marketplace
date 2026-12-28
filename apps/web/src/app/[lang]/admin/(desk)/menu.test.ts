@@ -29,13 +29,13 @@ const ALL = {
   products: ["products", "catalog", "listings", "pictures", "asked-for", "reviews", "questions", "reports", "setup"],
   money: ["bills", "fees", "exports"],
   people: ["accounts", "data-requests", "staff"],
-  site: ["before-customers", "dashboard", "ops", "search", "delivery", "settings", "audit", "rules", "amharic"],
+  site: ["before-customers", "dashboard", "ops", "search", "places", "delivery", "settings", "audit", "rules", "amharic"],
 };
 const EXPECTED: Record<string, Record<string, string[]>> = {
   super_admin: ALL,
   operations: {
     orders: ALL.orders, shops: ALL.shops, products: ["listings", "pictures", "asked-for", "reviews", "questions", "reports"],
-    people: ["accounts", "data-requests"], site: ["dashboard", "ops", "delivery", "settings", "rules", "amharic"],
+    people: ["accounts", "data-requests"], site: ["dashboard", "ops", "places", "delivery", "settings", "rules", "amharic"],
   },
   support: {
     orders: ["problems", "orders", "without-sale"], shops: ["shops-to-call"], products: ["asked-for", "reviews", "questions", "reports"],
@@ -71,9 +71,9 @@ describe("the staff menu", () => {
       for (const item of bar.slice(1, -1)) expect(item.under).toContain(item.href);
     });
   }
-  it("has 31 pages, each once", () => {
-    expect(new Set(Object.values(ALL).flat()).size).toBe(31);
-    expect(Object.values(ALL).flat()).toHaveLength(31);
+  it("has 32 pages, each once", () => {
+    expect(new Set(Object.values(ALL).flat()).size).toBe(32);
+    expect(Object.values(ALL).flat()).toHaveLength(32);
   });
   it("shows nothing to a role with no capability", () => {
     expect(adminGroups("en", [], en)).toEqual([]);

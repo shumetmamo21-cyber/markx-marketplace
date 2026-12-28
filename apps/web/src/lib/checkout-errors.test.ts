@@ -14,8 +14,9 @@ import { apiErrorText } from "./i18n";
 // would read "Something went wrong": the list is held to the API's own code (as D-124, D-150).
 
 const API = fileURLToPath(new URL("../../../api/markx/", import.meta.url));
-/** What happens with goods that came (D-176) begins long after checkout. */
-const LATER = ["settling.py", "problem_router.py"];
+/** What happens with goods that came (D-176) begins long after checkout; where a shop sends, and which
+ * towns are on the list, is said on pages of their own (D-180). */
+const LATER = ["settling.py", "problem_router.py", "shops.py", "places_desk.py"];
 const python = (folder: string) => readdirSync(join(API, folder)).filter((file) => file.endsWith(".py") && !LATER.includes(file)).map((file) => readFileSync(join(API, folder, file), "utf8"));
 /** All that a checkout runs through: orders with their prices, delivery, money and the item
  * itself; the person, their address and the checks on any request. */
@@ -36,6 +37,7 @@ describe("the refusals checkout gets", () => {
     const routes = readFileSync(join(API, "orders", "router.py"), "utf8");
     expect(routes).toContain('"/checkout"');
     expect(routes).not.toMatch(/import[^\n]*settling|settling\.|problem_router/);
+    for (const part of ["orders/router.py", "orders/service.py"]) expect(readFileSync(join(API, part), "utf8"), part).not.toMatch(/delivery import[^\n]*(?:shops|places_desk)|places_desk\./);
   });
 
   it("read as they do everywhere, and are fewer than half", () => {

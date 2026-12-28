@@ -124,7 +124,7 @@ export default async function OrdersDeskPage({ params, searchParams }: PageProps
                 </div>
               ) : null}
               {["ready", "delivery_failed"].includes(part.status) && part.delivery_method !== "shop_collection" ? (
-                <div className="border-t border-line pt-3"><DispatchForm sellerOrderId={part.id} before={part.status === "delivery_failed" ? part.shipment : undefined} same={t.seller.riderSame} t={text} /></div>
+                <div className="border-t border-line pt-3"><DispatchForm sellerOrderId={part.id} before={part.status === "delivery_failed" ? part.shipment : undefined} same={t.seller.riderSame} far={part.shipment.to_other_town || part.delivery_method === "transport" ? { byTransport: part.delivery_method === "transport", words: t.seller } : null} t={text} /></div>
               ) : null}
               {part.status === "out_for_delivery" && sends ? (
                 <div className="border-t border-line pt-3"><StaffRiderLink partId={part.id} phone={part.shipment.rider_phone} t={passOnWords(t)} /></div>

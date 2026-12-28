@@ -121,7 +121,7 @@ export default async function SellerOverview({ params }: PageProps<"/[lang]/sell
         <FirstSteps
           sellerId={sellerId}
           steps={steps.data}
-          links={{ product: `${base}/listings/new`, shop: `${base}/store`, hours: `${base}/hours`, telegram: `${accountHref(lang, "security")}#telegram`, sign: `${base}/store#share-store` }}
+          links={{ product: `${base}/listings/new`, shop: `${base}/store`, hours: `${base}/hours`, delivery: `${base}/delivery`, telegram: `${accountHref(lang, "security")}#telegram`, sign: `${base}/store#share-store` }}
           t={{ firstSteps: t.firstSteps, apiErrors: t.apiErrors }}
         />
       ) : null}

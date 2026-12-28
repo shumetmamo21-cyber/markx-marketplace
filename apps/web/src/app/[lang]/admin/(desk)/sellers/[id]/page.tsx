@@ -5,6 +5,8 @@ import { PaperCheck } from "@/components/admin/PaperCheck";
 import { SellerDecision, SellerStanding } from "@/components/admin/StaffActions";
 import { Icon } from "@/components/Icon";
 import { Note } from "@/components/Note";
+import { ShopTownForm } from "@/components/admin/PlaceForms";
+import { ShopDelivery, whereItStands } from "@/components/ShopDelivery";
 import { PageLink } from "@/components/PageLink";
 import { Mark } from "@/components/StatusBadge";
 import { allowed } from "@/lib/api/found";
@@ -59,6 +61,7 @@ export default async function SellerReviewPage({ params }: PageProps<"/[lang]/ad
         {seller.legal.tin ? <p>{fill(a.tin, { tin: seller.legal.tin })}</p> : null}
         {seller.legal.licence_number ? <p>{fill(a.licence, { licence: seller.legal.licence_number })}</p> : null}
         <p>{fill(a.address, { address: seller.legal.shop_address })}</p>
+        <p>{fill(a.standsIn, { town: whereItStands(seller.legal.town, lang) })}</p>
         <p>{fill(a.contact, { phone: seller.legal.contact_phone })}</p>
       </section>
       <EarlierShops shops={seller.earlier_shops} lang={lang} t={t} />
@@ -103,7 +106,7 @@ export default async function SellerReviewPage({ params }: PageProps<"/[lang]/ad
         <p className="text-sm">
           {fill(a.levelNow, { level: seller.verification_level })}
           {seller.verified_at ? ` · ${fill(a.verifiedAt, { time: formatDateTime(seller.verified_at, lang) })}` : ""}
-          {seller.shop_visited_at ? ` · ${fill(a.visitedAt, { time: formatDateTime(seller.shop_visited_at, lang) })}` : ""}
+          {seller.shop_visited_at ? ` · ${fill(seller.seen_how === "video_call" ? a.calledAt : a.visitedAt, { time: formatDateTime(seller.shop_visited_at, lang) })}` : ""}
           {seller.recheck_due_on ? ` · ${fill(a.recheckDue, { date: formatDate(seller.recheck_due_on, lang) })}` : ""}
         </p>
         <p className="text-sm">{seller.rules_version && seller.rules_accepted_at ? fill(t.rules.shopAccepted, { version: seller.rules_version, date: formatDateTime(seller.rules_accepted_at, lang) }) : t.rules.shopNotAccepted}</p>
@@ -111,11 +114,21 @@ export default async function SellerReviewPage({ params }: PageProps<"/[lang]/ad
           <h3 className="text-sm font-semibold">{a.checksTitle}</h3>
           <ul className="grid gap-1 text-sm sm:grid-cols-2">
             {Object.entries(seller.checks).map(([key, done]) => (
-              <li key={key}>{t.store[`check_${key}` as keyof Messages["store"]] ?? key}: {done ? a.checkDone : a.checkNotDone}</li>
+              <li key={key}>{key === "shop_visited" ? a.seenHow : (t.store[`check_${key}` as keyof Messages["store"]] ?? key)}: {done ? a.checkDone : a.checkNotDone}</li>
             ))}
           </ul>
         </div>
         <SellerStanding sellerId={seller.id} status={seller.status} approved={seller.review_state === "approved"} level={seller.verification_level} t={text} />
+      </section>
+      <section aria-labelledby="sends" className={`${CARD} space-y-3 p-4 text-sm`}>
+        <h2 id="sends" className={HEADING}>{t.sends.title}</h2>
+        <ShopDelivery said={seller.delivery} lang={lang} t={t} />
+        {seller.status === "closed" ? null : (
+          <details>
+            <summary className="min-h-12 cursor-pointer py-3 font-semibold text-highland underline">{t.places.shopTown}</summary>
+            <ShopTownForm sellerId={seller.id} lang={lang} t={{ ...text, places: t.places, town: t.town }} />
+          </details>
+        )}
       </section>
       {seller.status === "applied" ? (
         <Note as="section" tone="ask">

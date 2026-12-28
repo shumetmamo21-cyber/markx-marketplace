@@ -10,6 +10,7 @@ const PAGES = new Set([
   "categories",
   "checkout",
   "confirm-email",
+  "deliver-to",
   "forgot-password",
   "help",
   "invitation", "keep-telegram",

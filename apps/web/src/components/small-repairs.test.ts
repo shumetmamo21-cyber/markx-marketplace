@@ -14,6 +14,8 @@ vi.mock("server-only", () => ({}));
 vi.mock("next/navigation", async (original) => ({ ...(await original<object>()), useRouter: () => ({}), usePathname: () => "/en/account", useSearchParams: () => new URLSearchParams() }));
 let me: Record<string, unknown> = {};
 let mailOn = true;
+// Where the goods should go is a cookie of the browser (D-180): none is said here.
+vi.mock("@/lib/here", () => ({ myPlace: async () => null }));
 vi.mock("@/lib/session", () => ({
   getMe: async () => me,
   getSignedIn: async () => me,

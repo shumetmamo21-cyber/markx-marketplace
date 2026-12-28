@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { browserApi, errorCode, NETWORK_FAILED, sendForm, sessionMark } from "@/lib/api/browser";
 import type { components } from "@/lib/api/schema";
 import { DIGITAL_FILE_ACCEPT, DIGITAL_FILE_MAX_BYTES, DIGITAL_KINDS, type DigitalKind, digitalFileProblem, isDigitalKind } from "@/lib/digital";
+import { goesKept } from "@/lib/goes";
 import { apiErrorText, fill, type Locale, type Messages } from "@/lib/i18n";
 import { isAsSent, LISTING_CONDITIONS, listingRequest, MADE_TO_ORDER_MAX_DAYS } from "@/lib/listing";
 import { draftOf, dropArrived, dropDraft, keepDraft, type ListingValues, typedIn } from "@/lib/listing-draft";
@@ -17,6 +18,7 @@ import { PageLink } from "../PageLink";
 import { ProblemNotice } from "../Resilience";
 import { Naming } from "../ShopWords";
 import { ListingWords } from "./ListingWords";
+import { OfferDelivery } from "./OfferDelivery";
 import { type Photo, PhotoPicker } from "./PhotoPicker";
 
 type Props = {
@@ -26,7 +28,9 @@ type Props = {
   like: string | null;
   photosAtMost: number | undefined;
   categories: { id: string; label: string }[];
-  t: Pick<Messages, "listings" | "banned" | "condition" | "apiErrors" | "digital">;
+  /** Where the shop sends (D-180). */
+  said: components["schemas"]["ShopDeliveryOut"];
+  t: Pick<Messages, "listings" | "banned" | "condition" | "apiErrors" | "digital" | "sending">;
 };
 
 const BANNED = ["weapons", "drugs", "counterfeit", "stolen", "pirated", "adult", "wildlife", "other"] as const;
@@ -123,7 +127,7 @@ async function findSent(sellerId: string, lang: Locale, key: string): Promise<{ 
   return one.data ? { data: one.data } : { data: null, error: one.error };
 }
 
-function Form({ lang, sellerId, like, categories, photosAtMost, start, first, wasSent, t }: Props & { start: ListingValues; first: string; wasSent: boolean }) {
+function Form({ lang, sellerId, like, categories, photosAtMost, said: sends, start, first, wasSent, t }: Props & { start: ListingValues; first: string; wasSent: boolean }) {
   const router = useRouter();
   const l = t.listings;
   const d = t.digital;
@@ -149,7 +153,6 @@ function Form({ lang, sellerId, like, categories, photosAtMost, start, first, wa
     session.current = sessionMark();
   }, []);
   const seller = encodeURIComponent(sellerId);
-  const on = (value: string | undefined, else_: boolean) => (value === undefined ? else_ : value === "on");
   /** Kept at once with every letter: nobody knows when the phone takes the page away. */
   const keep = (form: HTMLFormElement) => {
     // Not after it is published, and not once somebody has signed out in another tab.
@@ -325,9 +328,7 @@ function Form({ lang, sellerId, like, categories, photosAtMost, start, first, wa
         <fieldset className={`${CARD} space-y-3 p-4`}>
           <legend className={HEADING}>{l.stepDelivery}</legend>
           <p className="text-sm text-slate">{l.deliveryLead}</p>
-          <label className="flex min-h-12 items-center gap-3"><input type="checkbox" name="collection" defaultChecked={on(start.collection, true)} className="h-5 w-5" />{l.collection}</label>
-          <label className="flex min-h-12 items-center gap-3"><input type="checkbox" name="rider" defaultChecked={on(start.rider, false)} className="h-5 w-5" />{l.rider}</label>
-          <label className="flex min-h-12 items-center gap-3"><input type="checkbox" name="courier" defaultChecked={on(start.courier, false)} className="h-5 w-5" />{l.courier}</label>
+          <OfferDelivery said={sends} start={goesKept(start)} lang={lang} href={`/${lang}/seller/${sellerId}/delivery`} t={t} />
           <label className="block space-y-1"><span className="text-sm font-semibold">{l.warrantyMonths}</span><input name="warranty_months" type="number" min={0} max={120} step={1} defaultValue={start.warranty_months ?? 0} inputMode="numeric" className={FIELD} /></label>
         </fieldset>
       )}

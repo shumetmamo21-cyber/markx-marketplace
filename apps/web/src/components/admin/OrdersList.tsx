@@ -10,7 +10,7 @@ import { BUTTON_QUIET, CARD, CHIP, CHIP_CHOSEN, HEADING, LINK } from "@/lib/ui";
 
 type Orders = components["schemas"]["DeskOrdersOut"];
 type Row = Orders["orders"][number];
-export const SHOWS = ["needs", "on_the_way", "all"] as const;
+export const SHOWS = ["needs", "on_the_way", "all", "dear_delivery"] as const;
 export type Show = (typeof SHOWS)[number];
 
 /** Why an order needs somebody, in one line. */
@@ -39,6 +39,7 @@ export function OrdersList({ show, before, found, lang, t }: { show: Show; befor
           </PageLink>
         ))}
       </nav>
+      {show === "dear_delivery" && found.orders.length ? <p className="text-sm text-slate">{w.dearLead}</p> : null}
       {found.orders.length === 0 ? <EmptyState title={w[`none_${show}`]} lead={show === "needs" ? w.none_needsLead : undefined} /> : (
         <ul className="grid gap-3 md:grid-cols-2">
           {found.orders.map((row) => (
@@ -49,6 +50,7 @@ export function OrdersList({ show, before, found, lang, t }: { show: Show; befor
               </div>
               {show === "needs" ? <p className="font-semibold text-clay wrap-anywhere">{why(row, lang, w)}</p> : null}
               <p className="font-semibold wrap-anywhere">{row.store_name}</p>
+              {show === "dear_delivery" ? <p className="font-semibold text-clay">{fill(w.dearLine, { goods: formatPrice(row.total_santim - row.delivery_fee_santim, lang), delivery: formatPrice(row.delivery_fee_santim, lang) })}</p> : null}
               <p className="text-sm">{row.pieces === 1 ? w.piece : fill(w.pieces, { count: row.pieces })} · <span className="font-semibold">{formatPrice(row.total_santim, lang)}</span></p>
               <p className="text-sm text-slate">{fill(w.placed, { time: formatDateTime(row.placed_at, lang) })}</p>
               <p className="text-sm text-slate">{statusLabel(t, row.status, row.delivery_method)} {fill(w.since, { time: formatDateTime(row.since, lang) })}</p>

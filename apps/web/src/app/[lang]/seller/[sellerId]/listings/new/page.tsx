@@ -31,9 +31,10 @@ export default async function NewListingPage({ params, searchParams }: PageProps
   const api = await serverApi();
   // Another like one of the shop's own (D-147); without it when that one is not there.
   const like = typeof asked === "string" && /^[0-9a-f-]{36}$/.test(asked) ? asked : null;
-  const [tree, rules, model] = await Promise.all([
+  const [tree, rules, sends, model] = await Promise.all([
     api.GET("/api/v1/catalog/categories", { params: { query: { lang } } }),
     api.GET("/api/v1/help", {}),
+    api.GET("/api/v1/seller/{seller_id}/delivery", { params: { path: { seller_id: sellerId } } }),
     like ? api.GET("/api/v1/seller/{seller_id}/listings/{product_id}", { params: { path: { seller_id: sellerId, product_id: like }, query: { lang } } }) : null,
   ]);
   const listing = model?.data;
@@ -49,9 +50,10 @@ export default async function NewListingPage({ params, searchParams }: PageProps
         sellerId={sellerId}
         like={listing?.product_id ?? null}
         start={listing ? startLike(listing, lang) : typeof sell === "string" ? startNamed(sell) : undefined}
+        said={found(sends)}
         photosAtMost={rules.data?.photos_at_most}
         categories={flattenCategories(found(tree)).map((c) => ({ id: c.id, label: c.label }))}
-        t={{ listings: l, banned: t.banned, condition: t.condition, apiErrors: t.apiErrors, digital: t.digital }}
+        t={{ listings: l, banned: t.banned, condition: t.condition, apiErrors: t.apiErrors, digital: t.digital, sending: t.sending }}
       />
     </div>
   );

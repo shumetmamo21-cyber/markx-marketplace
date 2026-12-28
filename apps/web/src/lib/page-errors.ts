@@ -1,7 +1,7 @@
 import { CHECKOUT_ERRORS } from "./checkout-errors";
 import type { ErrorTexts, Messages } from "./i18n";
 
-// The refusals that three more pages can get (D-153), which stand at the limit of what a page
+// The refusals that four more pages can get (D-153), which stand at the limit of what a page
 // may weigh: as checkout, they carry those and no others. `page-errors.test.ts` holds both
 // lists to the API's own code, and the forms of the pages to the parts of it they name.
 
@@ -169,7 +169,20 @@ export const SHOP_ERRORS = [
   "validation_failed",
   "variant_not_found",
   "verification_requirements_unmet",
-  "zone_not_found",
+] as const satisfies readonly Code[];
+
+/** The shop's page "Delivery" (D-180): what every page of the shop can get, and what can be wrong with
+ * a price, a day or a place. */
+export const DELIVERY_ERRORS = [
+  ...SHOP_ERRORS,
+  "delivery_fee_too_high",
+  "delivery_place_missing",
+  "delivery_price_missing",
+  "no_markx_prices",
+  "place_is_own_town",
+  "place_twice",
+  "place_unknown",
+  "too_many_delivery_prices",
 ] as const satisfies readonly Code[];
 
 /** "Keep your order" (D-167), beside what the page of a guest's checkout carries. */

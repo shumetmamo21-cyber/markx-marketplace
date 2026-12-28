@@ -6,23 +6,24 @@ import { browserApi, errorCode, isConnectionProblem } from "@/lib/api/browser";
 import type { components } from "@/lib/api/schema";
 import { recountCart } from "@/lib/cart-count";
 import { cartChanged, type DigitalWords, NOT_SERVED, refusalWords } from "@/lib/checkout-steps";
-import { checkoutReady } from "@/lib/digital";
+import { checkoutReady, DIGITAL_PAYMENTS } from "@/lib/digital";
 import { type GuestForm, guestDeliveryOptions, guestDetails, guestErrorText, orderLink, trackPageHref } from "@/lib/guest-checkout";
 import { forgetKey, keepKey, KEPT_MINUTES, keptKey } from "@/lib/guest-order";
 import { type ErrorTexts, fill, type Locale, type Messages } from "@/lib/i18n";
 import { CHECK } from "@/lib/icons";
 import { paymentLabels } from "@/lib/labels";
 import { type Method, useOrdering } from "@/lib/ordering";
+import { type MyPlace, placeName, rememberPlace } from "@/lib/my-place";
 import { looksLikeMobile, refusedNumber } from "@/lib/phone";
 import { formatPrice } from "@/lib/price";
 import { BUTTON, BUTTON_QUIET, FIELD, HEADING } from "@/lib/ui";
-import type { ZoneChoice } from "@/lib/zones";
 
 import { CartFirst, CheckoutFrame, CheckoutItems, CheckoutLoading, CheckoutProblem, CheckoutStep, DeliveryChoices, Emptied, GoOn, isMade, NextHeading, NextNeeded, PaymentChoices, ReviewStep, SoFar } from "./CheckoutParts";
 import { DoneLine } from "./DoneLine";
 import { Icon } from "./Icon";
 import { Note } from "./Note";
 import { PageLink } from "./PageLink";
+import { PlaceField } from "./PlaceFinder";
 import { backToThePlace, PlaceNow } from "./PlaceNow";
 import { ProblemNotice } from "./Resilience";
 import { GUEST_CHECKOUT_ACTION, TurnstileWidget } from "./TurnstileWidget";
@@ -160,11 +161,12 @@ function PlacedBefore({ lang, empty, t, children }: { lang: Locale; empty: React
 // the guest may then keep (`KeepOrder.tsx`, D-167). Nothing is saved in the browser but the cart MarkX
 // already keeps and, in this tab, the key of the last order (`guest-order.ts`).
 // `intro`: the page's heading, until the order is placed. `empty`: what the
-// page says while nothing is in the cart.
-export function GuestCheckout({ lang, t, zones, terms, intro, empty, siteKey }: {
+// page says while nothing is in the cart. `mine`: where the guest said that
+// goods should go (D-180).
+export function GuestCheckout({ lang, t, mine, terms, intro, empty, siteKey }: {
   lang: Locale;
-  t: ErrorTexts & Pick<Messages, "guest" | "checkout" | "cart" | "steps" | "opening" | "place" | "keep"> & { digital: DigitalWords<"guest"> };
-  zones: ZoneChoice[];
+  t: ErrorTexts & Pick<Messages, "guest" | "checkout" | "cart" | "steps" | "opening" | "place" | "keep" | "time" | "town"> & { digital: DigitalWords<"guest"> };
+  mine: MyPlace | null;
   terms: Terms;
   intro: ReactNode;
   empty: ReactNode;
@@ -173,6 +175,7 @@ export function GuestCheckout({ lang, t, zones, terms, intro, empty, siteKey }: 
   const g = t.guest;
   const c = t.checkout;
   const [form, setForm] = useState<GuestForm>(EMPTY);
+  const [where, setWhere] = useState<MyPlace | null>(mine);
   const [payment, setPayment] = useState<Payment>("cash");
   // The bot check's one-time token. Read from the ref when sending, so a
   // "try again" never sends a token an earlier attempt used up.
@@ -184,20 +187,24 @@ export function GuestCheckout({ lang, t, zones, terms, intro, empty, siteKey }: 
   const [botReset, setBotReset] = useState(0);
   const [placed, setPlaced] = useState<Placed | null>(null);
 
-  const place = zones.flatMap((z) => z.areas.map((a) => ({ zone: z.code, id: a.id, name: lang === "am" ? a.name_am : a.name_en }))).find((a) => a.id === form.area);
+  const goingTo = where ? placeName(where, lang) : "";
+  // What a bus brings is not paid in cash (D-180).
+  const paidBy = (ways: readonly string[]): Payment => (payment === "cash" && ways.includes("transport") ? "telebirr" : payment);
+  const details = () => guestDetails({ ...form, area: where?.area ?? "", town: where?.typed ? where.en : undefined });
   const ways = (group: { delivery_options: Schemas["CartOut"]["groups"][number]["delivery_options"] }) => guestDeliveryOptions(group.delivery_options, terms.shop_collection);
   const { cart, cartZone, cartFailed, methods, review, problem, tried, busy, readCart, look, place: send, change, choose, repay, setProblem } = useOrdering<Schemas["GuestOrderOut"] & { sent: string }>({
     lang,
-    zone: place?.zone,
-    given: JSON.stringify([guestDetails(form), payment]),
+    zone: where?.zone,
+    given: JSON.stringify([details(), payment]),
     offered: ways,
     none: "seller_rider",
-    price: (deliveries) => browserApi.POST("/api/v1/checkout/guest/quote", { params: { query: { lang } }, body: { guest: guestDetails(form), deliveries } }),
+    price: (deliveries) => browserApi.POST("/api/v1/checkout/guest/quote", { params: { query: { lang } }, body: { guest: details(), deliveries } }),
     order: (made) => {
-      const guest = guestDetails(form);
-      const body = { ...made, guest, payment_method: payment };
-      const paid = paymentLabels(t, payment, made.deliveries.map(({ method }) => method));
-      const sent = [guest.recipient_name, guest.phone, place?.name, guest.landmark, guest.driver_notes, paid].filter(Boolean).join(" · ");
+      const guest = details();
+      const by = paidBy(made.deliveries.map(({ method }) => method));
+      const body = { ...made, guest, payment_method: by };
+      const paid = paymentLabels(t, by, made.deliveries.map(({ method }) => method));
+      const sent = [guest.recipient_name, guest.phone, goingTo, guest.landmark, guest.driver_notes, paid].filter(Boolean).join(" · ");
       return async () => {
         keepKey(made.idempotency_key);
         const { data, error } = await browserApi.POST("/api/v1/checkout/guest", { params: { query: { lang } }, body: { ...body, ...(token.current ? { bot_token: token.current } : {}) } });
@@ -217,18 +224,24 @@ export function GuestCheckout({ lang, t, zones, terms, intro, empty, siteKey }: 
     },
     done: (order, older) => {
       void recountCart();
+      if (where) rememberPlace(where);
       setPlaced(placedOrder(order, lang, older ? order.sent : null));
     },
   });
 
   const edit = (field: Exclude<keyof GuestForm, "place">) => (event: { target: { value: string } }) => {
     const value = event.target.value;
+    setForm((current) => ({ ...current, [field]: value }));
+    change();
+  };
+  const goesTo = (chosen: MyPlace | null) => {
     // Another part of the town is not where the point is.
-    if (field === "area" && form.area && asking) {
+    if (where && asking) {
       setAsking(false);
       setRound((n) => n + 1);
     }
-    setForm((current) => ({ ...current, [field]: value, ...(field === "area" && current.area ? { place: null } : {}) }));
+    if (where) setForm((current) => ({ ...current, place: null }));
+    setWhere(chosen);
     change();
   };
   // While the phone looks for the place nothing goes on without it, and nothing is taken back later.
@@ -259,14 +272,15 @@ export function GuestCheckout({ lang, t, zones, terms, intro, empty, siteKey }: 
     );
   }
 
-  const area = form.area;
-  const ready = checkoutReady({ cart, addressId: area, zone: place?.zone, readForZone: cartZone });
+  const area = where?.area ?? "";
+  const ready = checkoutReady({ cart, addressId: area, zone: where?.zone, readForZone: cartZone });
   // Done once every answer it needs is there; the API judges them (G.5).
   const addressed = ready && looksLikeMobile(form.phone) && [form.recipient, form.landmark].every((answer) => answer.trim() !== "");
 
   // MarkX has switched off the area's sub-city since the page was opened.
   const closed = cartFailed === NOT_SERVED;
   const comes = Object.values(methods).some((method) => method !== "shop_collection");
+  const byTransport = Object.values(methods).includes("transport");
   const paidIn = (method: Payment) => paymentLabels(t, method, Object.values(methods));
 
   // It holds something only the cart puts right.
@@ -279,8 +293,8 @@ export function GuestCheckout({ lang, t, zones, terms, intro, empty, siteKey }: 
       id="guest-step4"
       title={g.step4}
       review={review}
-      to={comes ? [form.recipient.trim(), place?.name, form.landmark.trim()].filter(Boolean).join(" · ") : null}
-      payment={paidIn(payment)}
+      to={comes ? [form.recipient.trim(), goingTo, form.landmark.trim()].filter(Boolean).join(" · ") : null}
+      payment={paidIn(paidBy(Object.values(methods)))}
       next={c.next}
       busy={busy}
       place={order}
@@ -328,18 +342,11 @@ export function GuestCheckout({ lang, t, zones, terms, intro, empty, siteKey }: 
             <span id="guest-phone-hint" className="block text-sm text-slate">{g.phoneHint}</span>
           </label>
           <label className="block space-y-1">
-            <span className="block text-sm font-semibold">{c.area}</span>
-            <select name="area" required value={area} onChange={edit("area")} className={FIELD}>
-              <option value="" disabled>{c.chooseArea}</option>
-              {zones.map((zone) => (
-                <optgroup key={zone.code} label={lang === "am" ? zone.name_am : zone.name_en}>
-                  {zone.areas.filter((a) => a.is_active !== false).map((a) => (
-                    <option key={a.id} value={a.id}>{lang === "am" ? a.name_am : a.name_en}</option>
-                  ))}
-                </optgroup>
-              ))}
-            </select>
+            <span className="block text-sm font-semibold">{c.phone2}</span>
+            <input name="phone2" type="tel" inputMode="tel" autoComplete="off" value={form.phone2 ?? ""} onChange={edit("phone2")} aria-describedby="guest-phone2-hint" className={FIELD} />
+            <span id="guest-phone2-hint" className="block text-sm text-slate">{c.phone2Hint}</span>
           </label>
+          <PlaceField lang={lang} t={t} value={where} label={c.area} onChange={goesTo} />
           <label className="block space-y-1">
             <span className="block text-sm font-semibold">{c.landmark}</span>
             <input name="landmark" required minLength={3} value={form.landmark} onChange={edit("landmark")} className={FIELD} />
@@ -374,23 +381,23 @@ export function GuestCheckout({ lang, t, zones, terms, intro, empty, siteKey }: 
                   <fieldset key={group.store_slug} className="space-y-2">
                     <legend className="font-semibold wrap-anywhere">{group.store_name}</legend>
                     <CheckoutItems items={group.items} lang={lang} t={t} />
-                    {options.length ? null : <p className="text-sm text-clay">{g.noDoorDelivery}</p>}
-                    <DeliveryChoices store={group.store_slug} options={options} chosen={methods[group.store_slug]} onChoose={(method) => choose(group.store_slug, method as Method)} made={isMade(group)} lang={lang} t={t} />
+                    {options.length ? null : <p className="text-sm text-clay">{fill(g.noDoorDelivery, { place: goingTo, town: lang === "am" ? group.town_name_am : group.town_name_en })}</p>}
+                    <DeliveryChoices store={group.store_slug} town={lang === "am" ? group.town_name_am : group.town_name_en} options={options} chosen={methods[group.store_slug]} onChoose={(method) => choose(group.store_slug, method as Method)} made={isMade(group)} lang={lang} t={t} />
                   </fieldset>
                 );
               })}
             </CheckoutStep>
             <CheckoutStep id="guest-step3" title={g.step3}>
               <PaymentChoices
-                methods={PAYMENTS}
+                methods={byTransport ? DIGITAL_PAYMENTS : PAYMENTS}
                 names={paidIn}
-                chosen={payment}
+                chosen={paidBy(Object.values(methods))}
                 onChoose={(method) => {
                   setPayment(method);
                   repay();
                 }}
               />
-              <p className="text-sm text-slate">{c.payNote}</p>
+              <p className="text-sm text-slate">{byTransport ? c.transportPay : c.payNote}</p>
               <p className="text-sm text-slate">{fill(g.limit, { amount: formatPrice(terms.max_order_value_santim, lang) })}</p>
             </CheckoutStep>
           </>

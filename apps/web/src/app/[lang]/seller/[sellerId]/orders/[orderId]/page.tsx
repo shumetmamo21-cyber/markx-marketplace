@@ -18,6 +18,7 @@ import { BACK } from "@/lib/icons";
 import { paymentLabel, statusLabel } from "@/lib/labels";
 import { getMessages } from "@/lib/messages";
 import { ORDER_ERRORS, withErrors } from "@/lib/page-errors";
+import { areaAndTown } from "@/lib/order-address";
 import { orderSteps } from "@/lib/order-progress";
 import { reasonText } from "@/lib/order-reason";
 import { sellerOrderWords } from "@/lib/order-words";
@@ -213,6 +214,7 @@ export default async function SellerOrderPage({ params }: PageProps<"/[lang]/sel
             {keeps === null ? null : <> · <span className="font-semibold">{fill(s.payout, { amount: formatPrice(keeps, lang) })}</span></>}
           </p>
           <p className="text-sm text-slate">{fill(s.delivery, { method })}</p>
+          {order.shipment.arrives_on ? <p className="text-sm font-semibold wrap-anywhere">{fill(s.farGoes, { name: order.shipment.courier_name ?? order.shipment.rider_name ?? "", phone: order.shipment.courier_phone ?? order.shipment.rider_phone ?? "", date: formatDate(order.shipment.arrives_on, lang) })}</p> : null}
           {order.paid_at && order.paid_method ? (
             <p className="text-sm font-semibold">{fill(s.paid, { method: paymentLabel(t, order.paid_method, order.delivery_method) })}</p>
           ) : null}
@@ -224,7 +226,7 @@ export default async function SellerOrderPage({ params }: PageProps<"/[lang]/sel
           {digital ? (
             <p>{t.digital.sellerArea}</p>
           ) : (
-            <p>{fill(s.buyerArea, { area: (lang === "am" ? order.delivery_area.area_name_am : order.delivery_area.area_name_en) ?? "" })}</p>
+            <p>{fill(s.buyerArea, { area: areaAndTown(order.delivery_area, lang) })}</p>
           )}
           {order.buyer ? (
             <>

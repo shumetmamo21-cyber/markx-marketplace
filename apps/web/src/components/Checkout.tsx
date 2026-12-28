@@ -12,10 +12,10 @@ import { isTyped } from "@/lib/forms";
 import { apiErrorText, type ErrorTexts, type Locale, type Messages } from "@/lib/i18n";
 import { PLUS } from "@/lib/icons";
 import { paymentLabels } from "@/lib/labels";
+import { type MyPlace, placeOf, rememberPlace } from "@/lib/my-place";
 import { tellNextPage } from "@/lib/next-page";
 import { type Method, useOrdering } from "@/lib/ordering";
 import { CHOICE, LINK } from "@/lib/ui";
-import { type ZoneChoice, zoneOf } from "@/lib/zones";
 
 import { CartFirst, CheckoutFrame, CheckoutItems, CheckoutLoading, CheckoutProblem, CheckoutStep, DeliveryChoices, Emptied, GoOn, isMade, NextNeeded, PaymentChoices, ReviewStep, SignInAgain, SoFar } from "./CheckoutParts";
 import { DoneLine } from "./DoneLine";
@@ -35,23 +35,26 @@ const PAYMENTS: Payment[] = ["cash", "telebirr", "bank_transfer", "ethqr"];
 // A cart of digital items (D-115) needs no address: nothing is carried, it is
 // paid to the shop before release, so never in cash, and the review step shows
 // the digital order notice the API sends. `empty`: what the page says while
-// nothing is in the cart.
-export function Checkout({ lang, t, addresses: initial, zones, empty }: { lang: Locale; t: ErrorTexts & Pick<Messages, "checkout" | "cart" | "steps" | "opening" | "place"> & { digital: DigitalWords<"buyer"> }; addresses: Address[]; zones: ZoneChoice[]; empty: ReactNode }) {
+// nothing is in the cart. `mine`: where the buyer said that goods should go
+// (D-180): an address there stands chosen, and without one the form for it is
+// open, so that nothing is priced for another town than the pages said.
+export function Checkout({ lang, t, addresses: initial, mine, empty }: { lang: Locale; t: ErrorTexts & Pick<Messages, "checkout" | "cart" | "steps" | "opening" | "place" | "time" | "town"> & { digital: DigitalWords<"buyer"> }; addresses: Address[]; mine: MyPlace | null; empty: ReactNode }) {
   const c = t.checkout;
   const d = t.digital;
   const router = useRouter();
   const [addresses, setAddresses] = useState(initial);
-  const [addressId, setAddressId] = useState(initial[0]?.id ?? "");
+  const [addressId, setAddressId] = useState((mine ? initial.find((one) => one.zone_code === mine.zone) : initial[0])?.id ?? "");
   // The form for a new address: open while there is none; false once it was
   // closed again with its own button.
-  const [adding, setAdding] = useState<boolean | null>(initial.length === 0 || null);
+  const [adding, setAdding] = useState<boolean | null>(!addressId || null);
   const [saved, setSaved] = useState(false);
   const form = useRef<HTMLFormElement>(null);
   const [payment, setPayment] = useState<Payment>("cash");
 
   const address = addresses.find((a) => a.id === addressId);
-  const zone = zoneOf(zones, address?.delivery_area_id);
-  const paidBy = (digital: boolean) => (!digital || DIGITAL_PAYMENTS.includes(payment) ? payment : (DIGITAL_PAYMENTS[0] ?? "telebirr"));
+  const zone = address?.is_served ? address.zone_code : undefined;
+  // Neither a digital item nor what a bus brings is paid in cash (D-115, D-180).
+  const paidBy = (noCash: boolean) => (!noCash || DIGITAL_PAYMENTS.includes(payment) ? payment : (DIGITAL_PAYMENTS[0] ?? "telebirr"));
   const { cart, cartZone, cartFailed, digital, methods, review, problem, tried, busy, readCart, look, place, change, choose, repay } = useOrdering<Schemas["OrderOut"]>({
     lang,
     zone,
@@ -61,12 +64,13 @@ export function Checkout({ lang, t, addresses: initial, zones, empty }: { lang: 
     none: "shop_collection",
     price: (deliveries, nothingCarried) => browserApi.POST("/api/v1/checkout/quote", { params: { query: { lang } }, body: { address_id: nothingCarried ? null : addressId, deliveries } }),
     order: (made, nothingCarried) => {
-      const body = { ...made, address_id: nothingCarried ? null : addressId, payment_method: paidBy(nothingCarried) };
+      const body = { ...made, address_id: nothingCarried ? null : addressId, payment_method: paidBy(nothingCarried || made.deliveries.some(({ method }) => method === "transport")) };
       return () => browserApi.POST("/api/v1/checkout", { params: { query: { lang } }, body });
     },
     says: (code, gone) => ({ code, text: refusalWords(t, code, gone, apiErrorText(t, code)) }),
     done: (order, older) => {
       void recountCart();
+      if (address && !order.is_digital) rememberPlace(placeOf(address));
       tellNextPage(`${older ? "older" : "placed"}-${order.id}`);
       router.push(`/${lang}/orders/${order.id}`);
     },
@@ -91,6 +95,8 @@ export function Checkout({ lang, t, addresses: initial, zones, empty }: { lang: 
   const signedOut = cartFailed === "not_authenticated";
   const area = (a: Address) => (lang === "am" ? a.area_name_am : a.area_name_en);
   const comes = Object.values(methods).some((method) => method !== "shop_collection");
+  const byTransport = Object.values(methods).includes("transport");
+  const noCash = digital || byTransport;
   const paidIn = (method: Payment) => paymentLabels(t, method, Object.values(methods));
 
   // Nothing to order: said at once, before an address is typed for nothing.
@@ -107,7 +113,7 @@ export function Checkout({ lang, t, addresses: initial, zones, empty }: { lang: 
       title={c.step4}
       review={review}
       to={address && !digital && comes ? `${address.recipient_name} · ${area(address)} · ${address.landmark}` : null}
-      payment={paidIn(paidBy(digital))}
+      payment={paidIn(paidBy(noCash))}
       next={digital ? d.next : c.next}
       busy={busy}
       place={place}
@@ -165,7 +171,7 @@ export function Checkout({ lang, t, addresses: initial, zones, empty }: { lang: 
             <NewAddress
               lang={lang}
               t={t}
-              zones={zones}
+              mine={addresses.some((one) => one.zone_code === mine?.zone) ? null : mine}
               form={form}
               next={`/${lang}/checkout`}
               onSaved={(address) => {
@@ -199,21 +205,21 @@ export function Checkout({ lang, t, addresses: initial, zones, empty }: { lang: 
                     <PageLink href={`/${lang}/cart`} className={LINK}>{c.toCart}</PageLink>
                   </>
                 )}
-                <DeliveryChoices store={group.store_slug} options={group.delivery_options ?? []} chosen={methods[group.store_slug]} onChoose={(method) => choose(group.store_slug, method as Method)} made={isMade(group)} lang={lang} t={t} />
+                <DeliveryChoices store={group.store_slug} town={lang === "am" ? group.town_name_am : group.town_name_en} options={group.delivery_options ?? []} chosen={methods[group.store_slug]} onChoose={(method) => choose(group.store_slug, method as Method)} made={isMade(group)} lang={lang} t={t} />
               </fieldset>
             ))}
           </CheckoutStep>
           <CheckoutStep id="step3" title={c.step3}>
             <PaymentChoices
-              methods={digital ? DIGITAL_PAYMENTS : PAYMENTS}
+              methods={noCash ? DIGITAL_PAYMENTS : PAYMENTS}
               names={paidIn}
-              chosen={paidBy(digital)}
+              chosen={paidBy(noCash)}
               onChoose={(method) => {
                 setPayment(method);
                 repay();
               }}
             />
-            <p className="text-sm text-slate">{digital ? d.payNote : c.payNote}</p>
+            <p className="text-sm text-slate">{digital ? d.payNote : byTransport ? c.transportPay : c.payNote}</p>
           </CheckoutStep>
         </>
       ) : stage === "failed" ? (

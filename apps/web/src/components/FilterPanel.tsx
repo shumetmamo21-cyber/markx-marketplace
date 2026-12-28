@@ -1,9 +1,10 @@
 import type { ReactNode } from "react";
 
-import type { CategoryNode, Zone } from "@/lib/api/types";
+import type { CategoryNode } from "@/lib/api/types";
 import { address, CONDITIONS, type Filters, LEVELS, RATINGS, SORTS, SPEEDS } from "@/lib/browse";
 import { flattenCategories } from "@/lib/categories";
-import { fill, type Locale, type Messages } from "@/lib/i18n";
+import { fill, type Messages } from "@/lib/i18n";
+import { howLong } from "@/lib/how-long";
 import { CLOSE } from "@/lib/icons";
 import { BUTTON, FIELD, HEADING, LINK } from "@/lib/ui";
 
@@ -48,12 +49,13 @@ function Labelled({ title, children }: { title: string; children: ReactNode }) {
  * over the page, on a wide screen it stands beside the results (`.sheet` in
  * globals.css). A form that asks for the same page with the choices in its
  * address, with or without a script. A category's own page leaves out the
- * choice of category (`categories` is null there).
+ * choice of category (`categories` is null there). Where the goods should go is
+ * no filter: it stands above the page (`DeliverTo`, D-180).
  *
  * The part of the screen above the panel belongs to it too: a tap there
  * closes it. The page's own dimmed links must not get that tap, as they would
  * if the panel ended where one sees it end. */
-export function FilterPanel({ path, filters, categories, zones, lang, t }: { path: string; filters: Filters; categories: CategoryNode[] | null; zones: Zone[]; lang: Locale; t: Messages }) {
+export function FilterPanel({ path, filters, categories, t }: { path: string; filters: Filters; categories: CategoryNode[] | null; t: Messages }) {
   const s = t.search;
   return (
     <section id={PANEL_ID} popover="auto" aria-labelledby={`${PANEL_ID}-title`} className="sheet text-ink">
@@ -70,6 +72,7 @@ export function FilterPanel({ path, filters, categories, zones, lang, t }: { pat
             a browser would fill in what it remembers: `autoComplete`.) */}
         <PageForm key={address(path, filters)} action={path} autoComplete="off" className="flex min-h-0 flex-1 flex-col">
           {filters.q ? <input type="hidden" name="q" value={filters.q} /> : null}
+          {filters.zone ? <input type="hidden" name="zone" value={filters.zone} /> : null}
           <div className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain p-4 lg:p-0">
             <Choices title={s.sort} name="sort" value={filters.sort} choices={SORTS.map((sort) => [sort, sortWords(t, sort)] as const)} />
             {categories ? (
@@ -86,13 +89,7 @@ export function FilterPanel({ path, filters, categories, zones, lang, t }: { pat
             <Choices title={s.condition} name="condition" value={filters.condition} choices={[["", s.anyCondition], ...CONDITIONS.map((value) => [value, t.condition[value]] as const)]} />
             <Choices title={s.rating} name="rating" value={filters.rating} choices={[["", s.anyRating], ...RATINGS.map((stars) => [stars, fill(s.ratingAtLeast, { stars })] as const)]} />
             <Choices title={s.sellerLevel} name="level" value={filters.level} choices={[["", s.anyLevel], ...LEVELS.map((level) => [level, fill(s.levelAtLeast, { level })] as const)]} />
-            <Labelled title={s.zone}>
-              <select name="zone" defaultValue={filters.zone} className={FIELD}>
-                <option value="">{s.anyZone}</option>
-                {zones.map((zone) => <option key={zone.code} value={zone.code}>{lang === "am" ? zone.name_am : zone.name_en}</option>)}
-              </select>
-            </Labelled>
-            <Choices title={s.speed} name="speed" value={filters.speed} choices={[["", s.anySpeed], ...SPEEDS.map((hours) => [hours, fill(s.speedWithin, { hours })] as const)]} />
+            <Choices title={s.speed} name="speed" value={filters.speed} choices={[["", s.anySpeed], ...SPEEDS.map((hours) => [hours, fill(s.speedWithin, { time: howLong(Number(hours), t) })] as const)]} />
             <label className="flex min-h-12 items-center gap-3">
               <input type="checkbox" name="stock" value="1" defaultChecked={filters.stock} className="h-5 w-5" />
               <span className="font-semibold">{s.inStock}</span>

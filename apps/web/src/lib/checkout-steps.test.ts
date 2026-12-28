@@ -59,8 +59,9 @@ describe("how each shop delivers, once the cart was read again", () => {
 describe("an order the API refuses", () => {
   // Every code a checkout may be refused with, as the API's own code names it.
   const folder = fileURLToPath(new URL("../../../api/markx/orders/", import.meta.url));
-  const API = readdirSync(folder).filter((name) => name.endsWith(".py")).map((name) => readFileSync(folder + name, "utf8")).join("\n");
-  const CODES = ["cart_empty", "buyer_note_required", "delivery_choice_missing", "delivery_choice_unknown", "phone_invalid", "cart_mixes_digital", "cart_item_unavailable", "delivery_method_unavailable", "address_not_served", "out_of_stock", "price_changed", "total_changed", "own_store", "too_many_open_orders", "order_too_large", "new_buyer_order_too_large", "digital_needs_account", "guest_network_cooldown", "bot_check_failed", "address_required", "digital_payment_method", "zone_not_found"];
+  // A place that is no longer there is said where the ways to it are worked out (D-180).
+  const API = [...readdirSync(folder).filter((name) => name.endsWith(".py")), "../delivery/ways.py"].map((name) => readFileSync(folder + name, "utf8")).join("\n");
+  const CODES = ["cart_empty", "buyer_note_required", "delivery_choice_missing", "delivery_choice_unknown", "phone_invalid", "cart_mixes_digital", "cart_item_unavailable", "delivery_method_unavailable", "address_not_served", "out_of_stock", "price_changed", "total_changed", "own_store", "too_many_open_orders", "order_too_large", "new_buyer_order_too_large", "digital_needs_account", "guest_network_cooldown", "bot_check_failed", "address_required", "digital_payment_method", "zone_not_found", "delivery_changed", "cash_not_by_transport"];
 
   it("is put right in the cart, by signing in, or here, and each code is one the API has", () => {
     for (const code of CODES) expect(API, code).toContain(`"${code}"`);
@@ -69,7 +70,7 @@ describe("an order the API refuses", () => {
     for (const code of ["total_changed", "phone_invalid", "network", "something_new"]) expect(wayOut(code), code).toBeNull();
   });
   it("is reviewed again where what it was made of has changed, and stays as it stands where it has not", () => {
-    expect(CODES.filter(cartChanged)).toEqual(["cart_empty", "buyer_note_required", "delivery_choice_missing", "delivery_choice_unknown", "cart_mixes_digital", "cart_item_unavailable", "delivery_method_unavailable", "out_of_stock", "price_changed", "total_changed", "digital_needs_account", "address_required", "digital_payment_method"]);
+    expect(CODES.filter(cartChanged)).toEqual(["cart_empty", "buyer_note_required", "delivery_choice_missing", "delivery_choice_unknown", "cart_mixes_digital", "cart_item_unavailable", "delivery_method_unavailable", "out_of_stock", "price_changed", "total_changed", "digital_needs_account", "address_required", "digital_payment_method", "delivery_changed", "cash_not_by_transport"]);
     // A dropped connection keeps the review, and with it the key that stops a second order (G.5).
     for (const code of ["network", "server_unavailable", "bot_check_failed", "something_new"]) expect(cartChanged(code), code).toBe(false);
   });

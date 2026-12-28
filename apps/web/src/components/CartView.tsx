@@ -11,7 +11,9 @@ import { itemsIn, tellCartCount } from "@/lib/cart-count";
 import { itemNeeds } from "@/lib/cart-words";
 import { formatPrice } from "@/lib/format";
 import { fill, type Locale, type Messages } from "@/lib/i18n";
-import { SHOP } from "@/lib/icons";
+import { howLong } from "@/lib/how-long";
+import { SHOP, TRUCK } from "@/lib/icons";
+import { type MyPlace, placeName } from "@/lib/my-place";
 import { cleanNote, NOTE_MAX_CHARS } from "@/lib/note";
 import { AREA, BUTTON, BUTTON_QUIET, CARD, HEADING } from "@/lib/ui";
 import { langOf } from "@/lib/words-lang";
@@ -32,12 +34,25 @@ type Answer = Promise<{ data?: Cart; error?: unknown }>;
 /** What is typed for a shop that makes the item, as it is saved (D-114). */
 const noteIn = (form: HTMLFormElement) => cleanNote(String(new FormData(form).get("note") ?? ""));
 
+/** What it costs to have one shop's goods brought to the buyer's place, and how long it takes; or that
+ * the shop does not send them there (D-180). */
+function GroupDelivery({ group, place, lang, t, time }: { group: Cart["groups"][number]; place: string; lang: Locale; t: Messages["cart"]; time: Messages["time"] }) {
+  const options = group.delivery_options ?? [];
+  const [way] = options.filter((option) => option.method !== "shop_collection").sort((a, b) => a.fee_santim - b.fee_santim);
+  const town = lang === "am" ? group.town_name_am : group.town_name_en;
+  const words = way
+    ? fill(way.fee_santim === 0 ? t.comesFree : t.comes, { place, price: formatPrice(way.fee_santim, lang), time: howLong(way.promised_hours ?? 24, { time }) })
+    : fill(options.length ? t.fetchOnly : t.notThere, { place, town });
+  return <p className={`flex items-start gap-2 pt-3 text-sm ${way ? "" : "font-semibold text-clay"}`} data-cart-delivery=""><Icon d={TRUCK} className="h-5 w-5 shrink-0 text-highland" />{words}</p>;
+}
+
 // The cart is read and changed in the browser, because the API keeps a
 // visitor's cart by a cookie it sets on these very responses (D-036). Each
 // shop's items stand on a card of their own; what they come to and the way on
 // stay at the bottom of a phone's screen (`.buy-bar`), and beside the cards on
-// a wide one (D-124). `empty`: what the page says while nothing is in it.
-export function CartView({ lang, t, conditions, digital, opening, empty }: { lang: Locale; t: Messages["cart"]; conditions: Messages["condition"]; digital: Messages["digital"]; opening: Messages["opening"]; empty: ReactNode }) {
+// a wide one (D-124). `empty`: what the page says while nothing is in it. `place`:
+// where the goods should go, once the buyer has said it (D-180).
+export function CartView({ lang, t, conditions, digital, opening, time, place = null, empty }: { lang: Locale; t: Messages["cart"]; conditions: Messages["condition"]; digital: Messages["digital"]; opening: Messages["opening"]; time: Messages["time"]; place?: MyPlace | null; empty: ReactNode }) {
   const [cart, setCart] = useState<Cart | null>(null);
   // The code of a failed read ("" while none): the cart cannot be shown.
   const [failed, setFailed] = useState("");
@@ -49,14 +64,20 @@ export function CartView({ lang, t, conditions, digital, opening, empty }: { lan
   // The new prices were accepted: said in their place, until the next change.
   const [accepted, setAccepted] = useState(false);
 
+  const zone = place?.zone;
+  const read = useCallback(async () => {
+    const answer = await browserApi.GET("/api/v1/cart", { params: { query: { lang, zone } } });
+    // A town that is not on the list any more is as if none were chosen.
+    return zone && errorCode(answer.error) === "zone_not_found" ? browserApi.GET("/api/v1/cart", { params: { query: { lang } } }) : answer;
+  }, [lang, zone]);
   const load = useCallback(async () => {
-    const { data, error } = await browserApi.GET("/api/v1/cart", { params: { query: { lang } } });
+    const { data, error } = await read();
     if (error || !data) setFailed(errorCode(error));
     else {
       setFailed("");
       setCart(data);
     }
-  }, [lang]);
+  }, [read]);
 
   // The number on the header's cart follows every reading and change here.
   useEffect(() => {
@@ -65,7 +86,7 @@ export function CartView({ lang, t, conditions, digital, opening, empty }: { lan
 
   useEffect(() => {
     let live = true;
-    browserApi.GET("/api/v1/cart", { params: { query: { lang } } }).then(({ data, error }) => {
+    void read().then(({ data, error }) => {
       if (!live) return;
       if (error || !data) setFailed(errorCode(error));
       else setCart(data);
@@ -73,7 +94,7 @@ export function CartView({ lang, t, conditions, digital, opening, empty }: { lan
     return () => {
       live = false;
     };
-  }, [lang]);
+  }, [read]);
 
   const change = (run: () => Answer, { accepts = false, then }: { accepts?: boolean; then?: (cart: Cart) => void } = {}) => act(async () => {
     setProblem(null);
@@ -89,7 +110,7 @@ export function CartView({ lang, t, conditions, digital, opening, empty }: { lan
     return Boolean(data);
   });
   const put = (item: Item, body: { quantity: number; note?: string | null }): Answer =>
-    browserApi.PUT("/api/v1/cart/items/{offer_id}", { params: { path: { offer_id: item.offer_id }, query: { lang } }, body });
+    browserApi.PUT("/api/v1/cart/items/{offer_id}", { params: { path: { offer_id: item.offer_id }, query: { lang, zone } }, body });
 
   // Words typed for a shop and not saved are never passed over on the way to
   // checkout: they are saved first, or the browser says what is missing.
@@ -199,7 +220,7 @@ export function CartView({ lang, t, conditions, digital, opening, empty }: { lan
             type="button"
             aria-describedby={`item-${item.offer_id}`}
             disabled={busy}
-            onClick={() => change(() => browserApi.DELETE("/api/v1/cart/items/{offer_id}", { params: { path: { offer_id: item.offer_id }, query: { lang } } }))}
+            onClick={() => change(() => browserApi.DELETE("/api/v1/cart/items/{offer_id}", { params: { path: { offer_id: item.offer_id }, query: { lang, zone } } }))}
             className="min-h-12 px-2 text-sm font-semibold underline"
           >
             {t.remove}
@@ -224,7 +245,7 @@ export function CartView({ lang, t, conditions, digital, opening, empty }: { lan
             <button
               type="button"
               disabled={busy}
-              onClick={() => change(() => browserApi.POST("/api/v1/cart/accept-changes", { params: { query: { lang } } }), { accepts: true })}
+              onClick={() => change(() => browserApi.POST("/api/v1/cart/accept-changes", { params: { query: { lang, zone } } }), { accepts: true })}
               className={BUTTON}
             >
               {t.acceptChanges}
@@ -249,6 +270,7 @@ export function CartView({ lang, t, conditions, digital, opening, empty }: { lan
                 </PageLink>
               </h2>
               <OpeningLine opening={group.opening} lang={lang} t={opening} className="pt-3" />
+              {place && !cart.is_digital && group.delivery_options ? <GroupDelivery group={group} place={placeName(place, lang)} lang={lang} t={t} time={time} /> : null}
               <ul>{group.items.map(row)}</ul>
             </section>
           ))}

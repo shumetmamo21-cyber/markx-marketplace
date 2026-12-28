@@ -1,7 +1,8 @@
-import type { CardFacts, DeliveredToZone, ProductCard as Card } from "@/lib/api/types";
+import type { CardFacts, ProductCard as Card } from "@/lib/api/types";
 import { productAddress } from "@/lib/browse";
 import { formatCount, formatPrice, formatRating } from "@/lib/format";
 import { fill, type Locale, type Messages } from "@/lib/i18n";
+import { howLong } from "@/lib/how-long";
 import { BOX, CHECK, STAR } from "@/lib/icons";
 import { sayWhen } from "@/lib/shop-hours";
 import { langOf } from "@/lib/words-lang";
@@ -33,16 +34,17 @@ function CardPhoto({ url, eager }: { url: string; eager: boolean }) {
 // the product's own page.
 //
 // `facts` is one offer as it is now: its price, its shop and that shop's level.
-// When the search names the buyer's place (C-03), that is the offer which costs
-// least brought to their door: `door` is that, `null` when nobody brings it there.
+// Once the buyer's place is known (`place`: what it is called; C-03, D-180), that is the
+// offer which costs least brought there, and the card says for how much and how soon;
+// or that it is picked up in that town; or that nobody sends it there.
 // On a shop's own page the shop's line is the `version` it offers.
-export function ProductCard({ card, facts, lang, t, door, zone, eager = false, version }: {
+export function ProductCard({ card, facts, lang, t, place, zone, eager = false, version }: {
   card: Pick<Card, "slug" | "name" | "thumb_url" | "min_price_santim">;
   facts?: Omit<CardFacts, "product_id">;
   lang: Locale;
   t: Messages;
-  door?: DeliveredToZone | null;
-  zone?: string | null;
+  place?: string | null;
+  zone?: string;
   eager?: boolean;
   version?: string;
 }) {
@@ -82,10 +84,14 @@ export function ProductCard({ card, facts, lang, t, door, zone, eager = false, v
           ) : null}
         </span>
       )}
-      {door ? (
-        typeof fee === "number" ? <span className="text-xs font-semibold">{fee === 0 ? t.card.deliveryFree : fill(t.card.delivery, { price: formatPrice(fee, lang) })}</span> : null
-      ) : door === null ? (
-        <span className="text-xs text-slate">{facts?.is_digital ? t.digital.noDelivery : t.card.noDelivery}</span>
+      {!place || !facts ? null : typeof fee === "number" ? (
+        <span className="text-xs font-semibold">{fill(fee === 0 ? t.card.deliveryFree : t.card.delivery, { price: formatPrice(fee, lang), time: howLong(facts.door_hours ?? 24, t) })}</span>
+      ) : facts.is_digital ? (
+        <span className="text-xs text-slate">{t.digital.noDelivery}</span>
+      ) : facts.fetch_there ? (
+        <span className="text-xs font-semibold">{fill(t.card.fetch, { place })}</span>
+      ) : facts.not_sent_there ? (
+        <span className="text-xs text-slate">{fill(t.card.noDelivery, { place })}</span>
       ) : null}
     </PageLink>
   );

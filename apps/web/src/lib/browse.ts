@@ -25,8 +25,9 @@ export function moreAsked(more: string | string[] | undefined): number {
 
 export const SORTS = ["relevance", "newest", "price", "total", "freshness"] as const;
 export type Sort = (typeof SORTS)[number];
-/** PROVISIONAL (P-107-1, D-107): the delivery-speed choices, in hours. */
-export const SPEEDS = ["24", "48", "72"] as const;
+/** PROVISIONAL (P-107-1, D-107): the delivery-speed choices, in hours; a week since goods come from
+ * other towns too (D-180). */
+export const SPEEDS = ["24", "48", "72", "168"] as const;
 export const CONDITIONS = ["new", "used", "refurbished"] as const;
 export const RATINGS = ["4", "3"] as const;
 export const LEVELS = ["1", "2", "3"] as const;
@@ -57,7 +58,7 @@ const among = (values: readonly string[], value: string) => (values.includes(val
 /** The code of a delivery area, and the short name of a category, as the API
  * writes them; empty for anything else. Whether there is such an area or
  * category is the API's to say (`withoutGone`). */
-export const areaCode = (value: string) => (/^[a-z][a-z0-9_]{1,39}$/.test(value) ? value : "");
+export const areaCode = (value: string) => (/^[a-z][a-z0-9_]{1,59}$/.test(value) ? value : "");
 const categorySlug = (value: string) => (value.length <= 60 && /^[a-z0-9]+(-[a-z0-9]+)*$/.test(value) ? value : "");
 
 /** Whole birr from what someone typed: "9,000", "9000.50" and "1e4" too. */
@@ -85,17 +86,18 @@ export function readFilters(raw: Raw): Filters {
 }
 
 /** A total to the door and a delivery time exist only for a place (C-03):
- * without the buyer's area they are not asked for, and the page says why. */
-export function needsArea(filters: Filters): boolean {
-  return !filters.zone && (filters.sort === "total" || filters.speed !== "");
+ * without the buyer's place they are not asked for, and the page says why. */
+export function needsArea(filters: Filters, zone: string | undefined = filters.zone || undefined): boolean {
+  return !zone && (filters.sort === "total" || filters.speed !== "");
 }
 
-/** The question for the API's search. */
-export function searchQuery(filters: Filters, lang: Locale) {
+/** The question for the API's search. `zone`: where the goods should go, as the browser remembers it
+ * (D-180); an old link may name a place too, which counts where nothing is remembered. */
+export function searchQuery(filters: Filters, lang: Locale, zone: string | undefined = filters.zone || undefined) {
   return {
     q: filters.q,
     lang,
-    sort: filters.sort === "total" && !filters.zone ? ("relevance" as const) : filters.sort,
+    sort: filters.sort === "total" && !zone ? ("relevance" as const) : filters.sort,
     limit: PAGE_SIZE,
     offset: (filters.page - 1) * PAGE_SIZE,
     category: filters.category || undefined,
@@ -104,8 +106,8 @@ export function searchQuery(filters: Filters, lang: Locale) {
     in_stock: filters.stock,
     min_rating: filters.rating ? Number(filters.rating) : undefined,
     min_level: filters.level ? Number(filters.level) : undefined,
-    zone: filters.zone || undefined,
-    max_delivery_hours: filters.zone && filters.speed ? Number(filters.speed) : undefined,
+    zone,
+    max_delivery_hours: zone && filters.speed ? Number(filters.speed) : undefined,
   };
 }
 
@@ -126,7 +128,7 @@ export function address(path: string, filters: Filters, changes: Partial<Filters
 
 /** A product's page as its card opens it: with the version that the card's
  * price is for, where the page would open with another one, and with the
- * area the buyer has chosen. */
+ * place that the address names, where the browser remembers none. */
 export function productAddress(lang: Locale, slug: string, version?: string | null, zone?: string | null): string {
   const query = new URLSearchParams();
   if (version) query.set("variant", version);

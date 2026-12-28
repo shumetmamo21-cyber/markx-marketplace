@@ -68,8 +68,9 @@ export default async function NewOfferPage({ params, searchParams }: PageProps<"
             sellerId={sellerId}
             variants={product.variants.filter((v) => v.is_active).map((v) => ({ id: v.id, label: v.label }))}
             product={product.name}
+            said={found(await api.GET("/api/v1/seller/{seller_id}/delivery", { params: { path: { seller_id: sellerId } } }))}
             defaultLowStock={DEFAULT_LOW_STOCK}
-            t={{ seller: t.seller, apiErrors: t.apiErrors }}
+            t={{ seller: t.seller, apiErrors: t.apiErrors, sending: t.sending }}
             conditions={t.condition}
           />
           <p><PageLink href={base} className={LINK}>{s.addOfferAnother}</PageLink></p>

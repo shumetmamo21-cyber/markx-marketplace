@@ -9,7 +9,7 @@ type GroupKey = "orders" | "shops" | "products" | "money" | "people" | "site";
 /** Every page a staff role may open, in groups with plain names (D-148), the work first.
  * Each item is shown only to a role that holds its capability, or one of them (C.4); the
  * API checks the same capability again on every call. */
-export function adminGroups(lang: string, capabilities: readonly string[], t: Pick<Messages, "admin" | "staffMenu" | "launch">): MenuGroup[] {
+export function adminGroups(lang: string, capabilities: readonly string[], t: Pick<Messages, "admin" | "staffMenu" | "launch" | "places">): MenuGroup[] {
   const can = new Set(capabilities);
   const a = t.admin;
   const groups: [GroupKey, [string | string[], string, string, string][]][] = [
@@ -59,7 +59,9 @@ export function adminGroups(lang: string, capabilities: readonly string[], t: Pi
       ["find_orders", "ops", a.navOps, BELL],
       ["tune_search", "search", a.navSearch, SEARCH],
       // The super administrator changes any setting; operations the risk limits.
-      ["change_delivery_and_risk", "delivery", a.navDelivery, PIN],
+      // The regions and towns of Ethiopia (D-180), and what MarkX asks in Addis Ababa.
+      ["change_delivery_and_risk", "places", t.places.title, PIN],
+      ["change_delivery_and_risk", "delivery", a.navDelivery, TRUCK],
       [["manage_staff_and_settings", "change_delivery_and_risk"], "settings", a.navSettings, SLIDERS],
       ["read_audit_log", "audit", a.navAudit, PAPER],
       // MarkX's own rules (D-153): every role reads the drafts.

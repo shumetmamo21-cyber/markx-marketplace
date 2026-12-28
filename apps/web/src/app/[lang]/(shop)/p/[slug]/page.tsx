@@ -2,10 +2,10 @@ import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 
 import { AddToCart } from "@/components/AddToCart";
+import { DeliverTo, deliverToHref } from "@/components/DeliverTo";
 import { DigitalBuyerSteps } from "@/components/DigitalSteps";
 import { Gallery } from "@/components/Gallery";
 import { Icon } from "@/components/Icon";
-import { PageForm } from "@/components/PageForm";
 import { OpeningLine } from "@/components/OpeningLine";
 import { PageLink } from "@/components/PageLink";
 import { PriceHistoryChart } from "@/components/PriceHistoryChart";
@@ -15,22 +15,25 @@ import { RatingSummary, ReviewItem } from "@/components/Reviews";
 import { addToCartLabels } from "@/lib/add-to-cart";
 import { found } from "@/lib/api/found";
 import { serverApi } from "@/lib/api/server";
-import type { RankedOffer, Zone } from "@/lib/api/types";
+import type { RankedOffer } from "@/lib/api/types";
 import { areaCode, one, productAddress } from "@/lib/browse";
 import { formatCount, formatPrice, formatRating, timeAgo } from "@/lib/format";
+import { myPlace } from "@/lib/here";
+import { howLong } from "@/lib/how-long";
 import { around, fill, isLocale, type Locale, type Messages } from "@/lib/i18n";
 import { CHECK, CLOCK, NEXT, PIN, SHARE, SHIELD, SHOP, STAR, TRUCK } from "@/lib/icons";
 import { publicPage } from "@/lib/link-card";
 import { getMessages } from "@/lib/messages";
+import { placeName } from "@/lib/my-place";
 import { asScript, productFacts } from "@/lib/product-facts";
 import { reportTexts } from "@/lib/report";
 import { getSignedIn } from "@/lib/session";
 import { publicOrigin } from "@/lib/share";
+import { asked as askedThere } from "@/lib/there";
 import { ifAnswered } from "@/lib/title";
-import { BADGE, BUTTON_QUIET, CARD, CHIP, CHIP_CHOSEN, FIELD, HEADING, LINK } from "@/lib/ui";
+import { BADGE, BUTTON_QUIET, CARD, CHIP, CHIP_CHOSEN, HEADING, LINK } from "@/lib/ui";
 import { langOf } from "@/lib/words-lang";
 import { versionShown } from "@/lib/versions";
-import { zonesWithAreas } from "@/lib/zones";
 
 const REVIEWS_PER_PAGE = 10;
 
@@ -109,15 +112,22 @@ function OfferTerms({ offer, lang, t }: OfferProps) {
   );
 }
 
-/** What it costs to get it to the buyer's area, as the API worked it out. */
+const townOf = (offer: RankedOffer, lang: Locale) => (lang === "am" ? offer.town_name_am : offer.town_name_en);
+
+/** What it costs to get it to the buyer's place, as the API worked it out; or that nobody brings it
+ * there, and in which town the shop stands (D-180). */
 function DeliveryFacts({ offer, area, lang, t }: OfferProps & { area: string }) {
   const p = t.product;
-  if (offer.delivery_fee_santim === null) return <p>{fill(p.notDelivered, { area })}</p>;
-  const words = { area, fee: formatPrice(offer.delivery_fee_santim, lang), hours: offer.delivery_promised_hours ?? 0 };
+  const fee = offer.delivery_fee_santim;
+  if (fee === null || fee === undefined) {
+    const town = townOf(offer, lang);
+    return <p>{!offer.brought_in_own_town && !offer.sent_to_other_towns ? fill(p.pickUpOnly, { town }) : offer.in_the_same_town ? fill(p.notDeliveredHere, { town }) : fill(p.notDelivered, { area, town })}</p>;
+  }
   return (
     <>
-      <p>{fill(offer.delivery_fee_santim === 0 ? p.deliveredFree : p.deliveredTo, words)}</p>
+      <p>{fill(fee === 0 ? p.deliveredFree : p.deliveredTo, { area, fee: formatPrice(fee, lang), time: howLong(offer.delivery_promised_hours ?? 24, t) })}</p>
       <p className="font-bold">{fill(p.totalToDoor, { price: formatPrice(offer.total_santim, lang) })}</p>
+      {offer.delivery_method === "transport" ? <p className="text-slate">{p.byTransport}</p> : null}
     </>
   );
 }
@@ -140,32 +150,30 @@ function Buy({ offer, lang, t, bar = false }: OfferProps & { bar?: boolean }) {
   );
 }
 
-/** Delivery or collection (D-123): the buyer's area, what delivery there
+/** Delivery or collection (D-123): the buyer's place, what delivery there
  * costs and how long it takes, and whether the shop can be collected from. */
-function Delivery({ best, zones, zone, area, path, variantId, lang, t }: { best: RankedOffer; zones: Zone[]; zone: string; area: string | null; path: string; variantId?: string; lang: Locale; t: Messages }) {
+function Delivery({ best, area, back, lang, t }: { best: RankedOffer; area: string | null; back: string; lang: Locale; t: Messages }) {
   const p = t.product;
+  const town = townOf(best, lang);
+  const pickUpOnly = !best.brought_in_own_town && !best.sent_to_other_towns;
   return (
     <section aria-labelledby="delivery" className={`space-y-3 p-4 text-sm ${CARD}`}>
       <h2 id="delivery" className="text-base font-bold">{p.deliveryTitle}</h2>
-      <PageForm action={path} stay className="flex flex-wrap items-end gap-2">
-        {variantId ? <input type="hidden" name="variant" value={variantId} /> : null}
-        <label className="min-w-0 flex-1 basis-36 space-y-1">
-          <span className="block font-semibold">{p.zone}</span>
-          <select key={zone} name="zone" defaultValue={zone} autoComplete="off" className={FIELD}>
-            <option value="">{t.search.anyZone}</option>
-            {zones.map((z) => <option key={z.code} value={z.code}>{lang === "am" ? z.name_am : z.name_en}</option>)}
-          </select>
-        </label>
-        <button type="submit" className={BUTTON_QUIET}>{p.zoneApply}</button>
-      </PageForm>
       <div className="flex items-start gap-2">
         <Icon d={TRUCK} className="h-5 w-5 text-highland" />
-        <div>{area ? <DeliveryFacts offer={best} area={area} lang={lang} t={t} /> : <p>{p.deliveryAsk}</p>}</div>
+        <div className="space-y-1">
+          {pickUpOnly ? <p>{fill(p.pickUpOnly, { town })}</p>
+            : area ? <DeliveryFacts offer={best} area={area} lang={lang} t={t} />
+            : <p>{best.sent_to_other_towns ? p.deliveryAsk : fill(p.ownTownOnly, { town })}</p>}
+          {pickUpOnly ? null : <PageLink href={deliverToHref(lang, back)} className={area ? LINK : `${BUTTON_QUIET} my-1`}>{area ? t.town.change : t.town.ask}</PageLink>}
+        </div>
       </div>
-      <p className="flex items-start gap-2">
-        <Icon d={PIN} className="h-5 w-5 text-highland" />
-        {best.offers_shop_collection ? p.collect : p.deliveryOnly}
-      </p>
+      {pickUpOnly ? null : (
+        <p className="flex items-start gap-2">
+          <Icon d={PIN} className="h-5 w-5 text-highland" />
+          {best.offers_shop_collection ? fill(p.collect, { town }) : p.deliveryOnly}
+        </p>
+      )}
       <p className="flex items-start gap-2">
         <Icon d={SHIELD} className="h-5 w-5 text-highland" />
         {p.inspect}
@@ -186,15 +194,16 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
   if (product.slug !== slug) redirect(`/${lang}/p/${product.slug}`); // a merged product's old link
 
   const variants = product.variants.filter((variant) => variant.is_active);
-  const wantedZone = areaCode(one(raw.zone));
+  // Where the browser remembers a place, that is the place (D-180), whatever an old link names.
+  const mine = await myPlace();
+  const wantedZone = mine?.zone ?? areaCode(one(raw.zone));
   const before = one(raw.reviews);
   const api = await serverApi();
   // Every shop's offers of every version, and from them the version to show.
   const askOffers = (area?: string) => api.GET("/api/v1/catalog/products/{slug}/offers", { params: { path: { slug: product.slug }, query: { zone: area } } });
   const offered = async () => {
-    const answer = await askOffers(wantedZone || undefined);
-    // An area that is no longer served is as if none were chosen.
-    const offers = found(wantedZone && answer.response.status === 404 ? await askOffers() : answer);
+    // A place that is no longer served is as if none were chosen.
+    const offers = found(await askedThere(wantedZone || undefined, askOffers));
     const variant = versionShown(variants, offers.offers, one(raw.variant));
     // The price-history chart of this version (C-21): a failure leaves it out.
     const history = await api.GET("/api/v1/catalog/products/{slug}/price-history", { params: { path: { slug: product.slug }, query: { variant_id: variant?.id } } });
@@ -209,16 +218,16 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
     ]);
     return { signedIn: signedIn !== null, standing: standing.data ?? [], mine: mine?.data ?? [] };
   };
-  const [{ offers, variant, history }, zones, reviews, pictures, asked] = await Promise.all([
+  const [{ offers, variant, history }, reviews, pictures, asked] = await Promise.all([
     offered(),
-    api.GET("/api/v1/delivery/zones", {}),
     api.GET("/api/v1/catalog/products/{slug}/reviews", {
       params: { path: { slug: product.slug }, query: { lang, limit: REVIEWS_PER_PAGE, before: /^[0-9a-f-]{36}$/.test(before) ? before : undefined } },
     }),
     api.GET("/api/v1/catalog/products/{slug}/images", { params: { path: { slug: product.slug } } }),
     questions(),
   ]);
-  const zone = offers.zone_code ?? "";
+  // In the page's own addresses only where nothing is remembered.
+  const zone = mine ? "" : (offers.zone_code ?? "");
   const catalogue = (pictures.data?.catalogue ?? []).flatMap((p, index) => p.main_url && p.thumb_url
     ? [{ id: p.id, main: p.main_url, thumb: p.thumb_url, width: p.width, height: p.height, alt: fill(t.pictures.catalogueAlt, { name: product.name, number: index + 1 }) }]
     : []);
@@ -232,9 +241,7 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
   // How many shops sell it; one of them may offer it twice, new and used.
   const sellers = new Set(ranked.map((offer) => offer.store_slug)).size;
   const sold = sellers > 1 ? fill(t.product.soldByShops, { count: sellers }) : fill(t.product.offersCount, { count: ranked.length });
-  const areas = zonesWithAreas(zones.data ?? []);
-  const chosenZone = areas.find((z) => z.code === zone);
-  const area = chosenZone ? (lang === "am" ? chosenZone.name_am : chosenZone.name_en) : null;
+  const area = !offers.zone_code ? null : mine ? placeName(mine, lang) : placeName({ en: offers.zone_name_en ?? "", am: offers.zone_name_am ?? "" }, lang);
   // Every shop behind a review or a photo by its name, also one that does not
   // sell this version today; a link only while it has a page to open.
   const shops = new Map([...(pictures.data?.stores ?? []), ...(reviews.data?.stores ?? [])].map((shop) => [shop.slug, shop]));
@@ -245,6 +252,7 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
   const path = `/${lang}/p/${product.slug}`;
   const keep = `${variant ? `variant=${variant.id}&` : ""}${zone ? `zone=${zone}&` : ""}`;
   const report = reportTexts(t);
+  const back = productAddress(lang, product.slug, variant?.id);
 
   // What search engines read of it (D-141): the page's own facts, so the offers it shows.
   const facts = origin ? productFacts({
@@ -255,6 +263,7 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
   return (
     <div className="space-y-8">
       {facts ? <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: asScript(facts) }} /> : null}
+      <DeliverTo place={mine} back={back} lang={lang} t={t} />
       {/* One column on a phone, in this order. On a wide screen the words and
           figures stand under the photos, and the buying beside them both. */}
       <div className="grid gap-x-8 gap-y-6 lg:grid-cols-2 lg:grid-rows-[auto_1fr]">
@@ -338,7 +347,7 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
               </div>
               <Buy offer={best} lang={lang} t={t} bar />
               {allDigital ? <DigitalBuyerSteps t={t.digital} />
-                : best.in_stock && best.takes_orders !== false ? <Delivery best={best} zones={areas} zone={zone} area={area} path={path} variantId={variant?.id} lang={lang} t={t} />
+                : best.in_stock && best.takes_orders !== false ? <Delivery best={best} area={area} back={back} lang={lang} t={t} />
                 : null}
             </>
           ) : null}

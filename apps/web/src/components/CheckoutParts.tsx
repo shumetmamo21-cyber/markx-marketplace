@@ -6,6 +6,7 @@ import { useStill } from "@/lib/acting";
 import type { components } from "@/lib/api/schema";
 import { type CartWords, itemNeeds } from "@/lib/cart-words";
 import { checkoutSteps, totalsSoFar, wayOut } from "@/lib/checkout-steps";
+import { howLong } from "@/lib/how-long";
 import { fill, type Locale, type Messages } from "@/lib/i18n";
 import { deliveryLabel } from "@/lib/labels";
 import { noticeReady } from "@/lib/order-notice";
@@ -31,7 +32,7 @@ type Schemas = components["schemas"];
 type Cart = Schemas["CartOut"];
 type Group = Cart["groups"][number];
 type Quote = Schemas["QuoteOut"];
-export type CheckoutText = Pick<Messages, "checkout" | "steps" | "opening"> & CartWords;
+export type CheckoutText = Pick<Messages, "checkout" | "steps" | "opening" | "time"> & CartWords;
 
 /** The page: the steps, and beside them (`side`) the total so far, then the
  * review. On a phone the one stands under the other. */
@@ -116,15 +117,17 @@ type Option = { method: string; fee_santim: number; promised_hours?: number | nu
 
 /** How one store can bring its items, with the time and the fee of each. The
  * hours are those from the shop to the door: beside an item that is made
- * first (`made`, D-114) they would promise too much. */
-export function DeliveryChoices({ store, options, chosen, onChoose, made = false, lang, t }: { store: string; options: readonly Option[]; chosen: string | undefined; onChoose: (method: string) => void; made?: boolean; lang: Locale; t: CheckoutText }) {
+ * first (`made`, D-114) they would promise too much. `town`: where the shop
+ * stands, for whoever fetches the goods there. */
+export function DeliveryChoices({ store, town, options, chosen, onChoose, made = false, lang, t }: { store: string; town: string; options: readonly Option[]; chosen: string | undefined; onChoose: (method: string) => void; made?: boolean; lang: Locale; t: CheckoutText }) {
   const c = t.checkout;
   return options.map((option) => (
     <label key={option.method} className={CHOICE}>
       <input type="radio" name={`delivery-${store}`} className="h-5 w-5 shrink-0" checked={chosen === option.method} onChange={() => onChoose(option.method)} />
       <WithAmount amount={option.method === "digital" ? null : formatPrice(option.fee_santim, lang)}>
         {deliveryLabel(t, option.method)}
-        {option.promised_hours && !made ? <span className="block text-sm text-slate">{fill(c.hours, { hours: option.promised_hours })}</span> : null}
+        {option.method === "shop_collection" ? <span className="block text-sm text-slate">{town}</span> : null}
+        {option.promised_hours && !made ? <span className="block text-sm text-slate">{fill(c.hours, { time: howLong(option.promised_hours, t) })}</span> : null}
       </WithAmount>
     </label>
   ));
@@ -278,6 +281,7 @@ export function ReviewStep({ id, title, review: { quote, changed }, to, payment,
       <div className="space-y-1 text-sm">
         {to ? <p className="wrap-anywhere"><span className="text-slate">{t.steps.address}: </span>{to}</p> : null}
         <p><span className="text-slate">{t.steps.payment}: </span>{payment}</p>
+        {quote.cash_possible || quote.is_digital ? null : <p>{c.transportPay}</p>}
       </div>
       {quote.groups.map((group) => (
         <div key={group.store_slug} className="space-y-1 border-t border-line pt-3">
@@ -293,6 +297,7 @@ export function ReviewStep({ id, title, review: { quote, changed }, to, payment,
           </ul>
           <AmountLine label={t.cart.itemsTotal} amount={formatPrice(group.items_total_santim, lang)} />
           {quote.is_digital ? null : <AmountLine label={`${c.delivery} · ${deliveryLabel(t, group.delivery_method)}`} amount={formatPrice(group.delivery_fee_santim, lang)} />}
+          {group.promised_hours && !isMade(group) ? <p className="text-sm">{group.to_other_town ? `${fill(c.fromTown, { town: lang === "am" ? group.town_name_am : group.town_name_en })} ` : ""}{fill(c.hours, { time: howLong(group.promised_hours, t) })}</p> : null}
           {quote.groups.length > 1 ? <AmountLine label={c.total} amount={formatPrice(group.total_santim, lang)} sum="part" /> : null}
           <p className="text-sm text-slate">{fill(c.seller, { legal: group.seller_legal_name, address: group.shop_address })}</p>
           {group.return_policy ? <p className="text-sm text-slate">{fill(c.returns, { policy: group.return_policy })}</p> : null}

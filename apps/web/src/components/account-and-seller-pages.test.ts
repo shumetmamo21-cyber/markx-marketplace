@@ -8,6 +8,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import am from "../../messages/am.json";
+import { STANDS } from "@/lib/api/examples";
 import en from "../../messages/en.json";
 
 vi.mock("server-only", () => ({}));
@@ -16,6 +17,8 @@ const open = vi.hoisted(() => ({ path: "/en/account" }));
 vi.mock("next/navigation", async (original) => ({ ...(await original<object>()), useRouter: () => ({}), usePathname: () => open.path, useSearchParams: () => new URLSearchParams() }));
 /** The person who asks; the pages of a shop are the owner's. */
 let me: Record<string, unknown> & { sellers: Parameters<typeof whyNot>[0] } = { sellers: [] };
+// Where the goods should go is a cookie of the browser (D-180): none is said here.
+vi.mock("@/lib/here", () => ({ myPlace: async () => null }));
 vi.mock("@/lib/session", () => ({
   getMe: async () => me,
   getSignedIn: async () => me,
@@ -740,7 +743,7 @@ describe("a shop's screens, by who asks and how the shop stands", () => {
     answers[SHOP] = { ...(answers[SHOP] as object), status: "applied", review_state: "draft", missing: ["payout_account"] };
     answers[`${SHOP}/documents`] = [];
     answers[`${SHOP}/payout-accounts`] = [];
-    answers[`${SHOP}/legal`] = { legal_name: "Hana Trading PLC", trade_name: "Hana Phones", tin: null, licence_number: null, contact_phone: "+251911000000", shop_address: "Bole" };
+    answers[`${SHOP}/legal`] = { town: STANDS, place_name: null, legal_name: "Hana Trading PLC", trade_name: "Hana Phones", tin: null, licence_number: null, contact_phone: "+251911000000", shop_address: "Bole" };
     const html = await draw(OverviewPage);
     expect(html).toContain(en.seller.payoutTitle);
     for (const no of [s.newOrders, s.salesMonth, s.quickTitle]) expect(html).not.toContain(no);
@@ -775,7 +778,7 @@ describe("a shop's screens, by who asks and how the shop stands", () => {
   });
 
   it("never say that a shop receives money for an order that came to nothing", async () => {
-    const order = (status: string) => ({ id: ID, order_code: "MX-A", status, placed_at: "2026-12-01T09:00:00Z", response_deadline: "2026-12-01T09:30:00Z", delivery_method: "seller_rider", delivery_area: { area_name_en: "Bole Atlas" }, total_santim: 120_00, items_total_santim: 100_00, delivery_fee_santim: 20_00, estimated_fee_santim: 0, items: [], events: [], buyer: null, problem: null, closed_reason: null, has_gate_photo: false });
+    const order = (status: string) => ({ id: ID, order_code: "MX-A", status, placed_at: "2026-12-01T09:00:00Z", response_deadline: "2026-12-01T09:30:00Z", delivery_method: "seller_rider", delivery_area: { area_name_en: "Bole Atlas" }, total_santim: 120_00, items_total_santim: 100_00, delivery_fee_santim: 20_00, estimated_fee_santim: 0, items: [], events: [], buyer: null, problem: null, closed_reason: null, has_gate_photo: false, shipment: {} });
     for (const [status, receives] of [["placed", true], ["ready", true], ["completed", true], ["cancelled", false], ["declined", false], ["expired", false], ["returned", false], ["refunded", false]] as const) {
       answers[`${SHOP}/orders`] = [order(status)];
       answers[`${SHOP}/orders/{seller_order_id}`] = order(status);
@@ -793,7 +796,7 @@ describe("a shop's screens, by who asks and how the shop stands", () => {
   });
 
   it("speak to the shop, not to the buyer, about the last step of an order", async () => {
-    const order = (delivery_method: string) => ({ id: ID, order_code: "MX-A", status: "confirmed", placed_at: "2026-12-01T09:00:00Z", response_deadline: "2026-12-01T09:30:00Z", delivery_method, delivery_area: {}, total_santim: 100, items_total_santim: 100, delivery_fee_santim: 0, estimated_fee_santim: 0, items: [], events: [], buyer: null, problem: null, closed_reason: null, has_gate_photo: false });
+    const order = (delivery_method: string) => ({ id: ID, order_code: "MX-A", status: "confirmed", placed_at: "2026-12-01T09:00:00Z", response_deadline: "2026-12-01T09:30:00Z", delivery_method, delivery_area: {}, total_santim: 100, items_total_santim: 100, delivery_fee_santim: 0, estimated_fee_santim: 0, items: [], events: [], buyer: null, problem: null, closed_reason: null, has_gate_photo: false, shipment: {} });
     answers[`${SHOP}/orders/{seller_order_id}`] = order("seller_rider");
     const carried = words(await draw(SellerOrderPage));
     expect(carried).toContain(`|${s.stepReceived}|`);
@@ -807,7 +810,7 @@ describe("a shop's screens, by who asks and how the shop stands", () => {
   it("tell the shop that it refunded the buyer, and the buyer that the shop refunded them", async () => {
     const problem = { stage: "done", wish: "unknown", goods: [], offer: null, answer_due_at: "2026-12-04T09:00:00Z", decision_due_at: "2026-12-06T09:00:00Z", settled_by: null, do_by: null, said_done_at: null, done_by: null, staff_why: null, problem_type: "damaged", description: "WHAT", status: "resolved", decision: "seller_refunded", messages: [], created_at: "2026-12-02T09:00:00Z" };
     const events = [{ to_status: "refunded", occurred_at: "2026-12-03T09:00:00Z", reason: "seller_refunded" }];
-    const part = { id: ID, order_code: "MX-A", status: "refunded", placed_at: "2026-12-01T09:00:00Z", response_deadline: "2026-12-01T09:30:00Z", delivery_method: "seller_rider", delivery_area: {}, total_santim: 100, items_total_santim: 100, delivery_fee_santim: 0, estimated_fee_santim: 0, items: [], events, buyer: null, problem, closed_reason: "seller_refunded", has_gate_photo: false };
+    const part = { id: ID, order_code: "MX-A", status: "refunded", placed_at: "2026-12-01T09:00:00Z", response_deadline: "2026-12-01T09:30:00Z", delivery_method: "seller_rider", delivery_area: {}, total_santim: 100, items_total_santim: 100, delivery_fee_santim: 0, estimated_fee_santim: 0, items: [], events, buyer: null, problem, closed_reason: "seller_refunded", has_gate_photo: false, shipment: {} };
     answers[`${SHOP}/orders/{seller_order_id}`] = part;
     answers[`${SHOP}/orders/{seller_order_id}/problem/photos`] = [];
     const shops = await draw(SellerOrderPage);
@@ -1126,7 +1129,7 @@ describe("a shop's screens while it may not trade, and what waits for it", () =>
   });
 
   it("ask for legal details only while the application may be changed; later they are read, all but the shop's phone", async () => {
-    const legal = { legal_name: "Hana Trading PLC", trade_name: "Hana Phones", tin: "0012345678", licence_number: "L-1", shop_address: "Bole, by the church", shop_latitude: 9.01, shop_longitude: 38.76, contact_phone: "+251911000777" };
+    const legal = { town: STANDS, place_name: null, legal_name: "Hana Trading PLC", trade_name: "Hana Phones", tin: "0012345678", licence_number: "L-1", shop_address: "Bole, by the church", shop_latitude: 9.01, shop_longitude: 38.76, contact_phone: "+251911000777" };
     answers[`${SHOP}/legal`] = legal;
     for (const review_state of ["draft", "needs_documents"]) {
       me.sellers = [shop({ status: "applied", review_state })];

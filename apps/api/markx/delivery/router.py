@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, Request, Response
 from markx.accounts.deps import Principal, SellerContext, require_seller, require_staff
 from markx.accounts.permissions import SellerCapability, StaffCapability
 from markx.core.http import Db
-from markx.delivery import places, selectors, service, shops
+from markx.delivery import places, places_desk, selectors, service, shops
 from markx.delivery.models import DeliveryMode
 from markx.delivery.schemas import (
     AddedTownOut,
@@ -89,7 +89,10 @@ def list_towns(db: Db, response: Response) -> TownsOut:
 
 
 @seller_router.get("/delivery", response_model=ShopDeliveryOut)
-def read_shop_delivery(context: ShopEditor, db: Db) -> ShopDeliveryOut:
+def read_shop_delivery(
+    context: Annotated[SellerContext, Depends(require_seller())], db: Db
+) -> ShopDeliveryOut:
+    """For every member: whoever puts up a product has to know where it goes."""
     return ShopDeliveryOut.model_validate(shops.answer(db, context.seller))
 
 
@@ -123,14 +126,14 @@ def say_shop_delivery(
 @admin_router.get("/places", response_model=StaffPlacesOut)
 def list_places_for_staff(_: DeliveryStaff, db: Db) -> StaffPlacesOut:
     """Every town with its names, and the names that somebody typed because they are not there."""
-    return StaffPlacesOut.model_validate(places.for_staff(db))
+    return StaffPlacesOut.model_validate(places_desk.for_staff(db))
 
 
 @admin_router.post("/towns", response_model=AddedTownOut, status_code=201)
 def add_town(body: TownIn, staff: DeliveryStaff, request: Request, db: Db) -> AddedTownOut:
     """Whoever typed its name before stands in it from now on."""
     return AddedTownOut.model_validate(
-        places.add_town(
+        places_desk.add_town(
             db, staff.actor(request), region_code=body.region, name_am=body.name_am,
             name_en=body.name_en, other_names=body.other_names,
         )
@@ -142,7 +145,7 @@ def change_town(
     town_id: uuid.UUID, body: TownUpdateIn, staff: DeliveryStaff, request: Request, db: Db
 ) -> StaffTownOut:
     return StaffTownOut.model_validate(
-        places.change_town(
+        places_desk.change_town(
             db, staff.actor(request), town_id, region_code=body.region, name_am=body.name_am,
             name_en=body.name_en, other_names=body.other_names, is_active=body.is_active,
         )
@@ -154,7 +157,7 @@ def change_region(
     code: Code, body: RegionIn, staff: DeliveryStaff, request: Request, db: Db
 ) -> RegionOut:
     return RegionOut.model_validate(
-        places.change_region(
+        places_desk.change_region(
             db, staff.actor(request), code, name_am=body.name_am, name_en=body.name_en
         )
     )

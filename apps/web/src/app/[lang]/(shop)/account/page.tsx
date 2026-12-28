@@ -21,6 +21,7 @@ import { accountErrors, accountWords, addressWords } from "@/lib/account-words";
 import { serverApi } from "@/lib/api/server";
 import { settingsWords, shownAs } from "@/lib/email-sign-in";
 import { formatDateTime } from "@/lib/format";
+import { myPlace } from "@/lib/here";
 import { fill, isLocale } from "@/lib/i18n";
 import { BACK, BELL, BOX, GLOBE, HELP, LOCK, NEXT, PENCIL, PEOPLE, PERSON, PIN, RECEIPT, SHOP, STAR } from "@/lib/icons";
 import { codeLabel } from "@/lib/labels";
@@ -32,7 +33,6 @@ import { telegramOffWords } from "@/lib/telegram-off-words";
 import { titled } from "@/lib/title";
 import { BADGE, BUTTON, CARD, HEADING, LINK } from "@/lib/ui";
 import { placeOf } from "@/lib/place";
-import { areasToChoose } from "@/lib/zones";
 
 export async function generateMetadata({ params, searchParams }: PageProps<"/[lang]/account">) {
   const view = accountView((await searchParams).show);
@@ -83,9 +83,9 @@ export default async function AccountPage({ params, searchParams }: PageProps<"/
   const menu = showsMenu(view);
   const security = showsPart(view, "security");
   // Only what this view shows is asked for.
-  const [addresses, zones, notifications, requests, telegram, removal, methods, offer, waiting, toReview] = await Promise.all([
+  const [addresses, mine, notifications, requests, telegram, removal, methods, offer, waiting, toReview] = await Promise.all([
     menu || showsPart(view, "addresses") ? api.GET("/api/v1/me/addresses", {}) : nothing,
-    showsPart(view, "addresses") ? api.GET("/api/v1/delivery/zones", {}) : nothing,
+    myPlace(),
     showsPart(view, "messages") ? api.GET("/api/v1/me/notifications", {}) : nothing,
     showsPart(view, "help") ? api.GET("/api/v1/me/data-requests", {}) : nothing,
     security ? api.GET("/api/v1/me/telegram", {}) : nothing,
@@ -212,7 +212,7 @@ export default async function AccountPage({ params, searchParams }: PageProps<"/
                   <div className="flex gap-3">
                     <Icon d={PIN} className="mt-0.5 h-5 w-5 text-highland" />
                     <div className="min-w-0 space-y-1">
-                      <p className="font-semibold">{address.recipient_name} · {address.phone}</p>
+                      <p className="font-semibold">{[address.recipient_name, address.phone, address.phone2].filter(Boolean).join(" · ")}</p>
                       <p className="text-sm">{lang === "am" ? address.area_name_am : address.area_name_en} · {address.landmark}</p>
                       {address.driver_notes ? <p className="text-sm text-slate">{address.driver_notes}</p> : null}
                     </div>
@@ -225,7 +225,7 @@ export default async function AccountPage({ params, searchParams }: PageProps<"/
             </ul>
             <details className={`${CARD} px-4 pb-4 pt-2`} open={view !== "all" && saved === 0}>
               <FoldTitle>{a.addressAdd}</FoldTitle>
-              {zones.data ? <NewAddress lang={lang} next={accountHref(lang, "addresses")} zones={areasToChoose(zones.data)} t={{ checkout: addressWords(t.checkout), place: t.place, apiErrors }} /> : <NotLoaded t={t} />}
+              <NewAddress lang={lang} next={accountHref(lang, "addresses")} mine={mine} t={{ checkout: addressWords(t.checkout), place: t.place, town: t.town, apiErrors }} />
             </details>
           </Notices>
         </section>

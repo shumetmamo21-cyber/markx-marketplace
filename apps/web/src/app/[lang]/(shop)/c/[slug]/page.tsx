@@ -7,18 +7,21 @@ import { Icon } from "@/components/Icon";
 import { NoDeadEnd } from "@/components/NoDeadEnd";
 import { PageLink } from "@/components/PageLink";
 import { ProductResults } from "@/components/ProductResults";
+import { DeliverTo } from "@/components/DeliverTo";
 import { errorCode } from "@/lib/api/code";
 import { found } from "@/lib/api/found";
 import { serverApi } from "@/lib/api/server";
 import { address, chosen, pageCount, readFilters, searchQuery, withoutGone } from "@/lib/browse";
 import { formatCount } from "@/lib/format";
+import { myPlace } from "@/lib/here";
 import { fill, isLocale } from "@/lib/i18n";
 import { NEXT } from "@/lib/icons";
 import { publicPage } from "@/lib/link-card";
 import { getMessages } from "@/lib/messages";
+import { placeName } from "@/lib/my-place";
+import { asked } from "@/lib/there";
 import { ifAnswered } from "@/lib/title";
 import { BUTTON_QUIET, CHIP } from "@/lib/ui";
-import { zonesWithAreas } from "@/lib/zones";
 
 async function load(lang: "am" | "en", slug: string) {
   if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug)) notFound();
@@ -39,13 +42,10 @@ export async function generateMetadata({ params }: PageProps<"/[lang]/c/[slug]">
 export default async function CategoryPage({ params, searchParams }: PageProps<"/[lang]/c/[slug]">) {
   const { lang, slug } = await params;
   if (!isLocale(lang)) notFound();
-  const [t, category, raw, api] = await Promise.all([getMessages(lang), load(lang, slug), searchParams, serverApi()]);
+  const [t, category, raw, api, mine] = await Promise.all([getMessages(lang), load(lang, slug), searchParams, serverApi(), myPlace()]);
   // The words of a search and another category are not this page's to keep.
-  const filters = readFilters({ ...raw, q: "", category: category.slug });
-  const [answer, zones] = await Promise.all([
-    api.GET("/api/v1/search", { params: { query: searchQuery(filters, lang) } }),
-    api.GET("/api/v1/delivery/zones", {}),
-  ]);
+  const filters = readFilters({ ...raw, q: "", category: category.slug, ...(mine ? { zone: "" } : {}) });
+  const answer = await asked(mine?.zone, (zone) => api.GET("/api/v1/search", { params: { query: searchQuery(filters, lang, zone ?? (filters.zone || undefined)) } }));
   const s = t.search;
   const path = `/${lang}/c/${category.slug}`;
   const inAddress = { ...filters, category: "" };
@@ -54,9 +54,11 @@ export default async function CategoryPage({ params, searchParams }: PageProps<"
   const result = found(answer);
   const last = pageCount(result.total);
   if (filters.page > last) redirect(address(path, inAddress, { page: last }));
+  const place = !result.zone_code ? null : mine ? placeName(mine, lang) : placeName({ en: result.zone_name_en ?? "", am: result.zone_name_am ?? "" }, lang);
   const filtered = chosen(inAddress).some(({ key }) => key !== "sort");
   return (
     <div className="space-y-4">
+      <DeliverTo place={mine} back={address(path, inAddress, { page: filters.page })} lang={lang} t={t} />
       <nav aria-label={s.category} className="-my-2 flex flex-wrap items-center gap-x-1 text-sm text-slate">
         <PageLink href={`/${lang}/categories`} className="inline-flex min-h-12 items-center hover:underline">{t.home.allCategories}</PageLink>
         {category.breadcrumbs.map((crumb) => (
@@ -86,7 +88,7 @@ export default async function CategoryPage({ params, searchParams }: PageProps<"
         result={result}
         categories={[]}
         ownCategory
-        zones={zonesWithAreas(zones.data ?? [])}
+        place={place}
         lang={lang}
         t={t}
         empty={
@@ -95,7 +97,7 @@ export default async function CategoryPage({ params, searchParams }: PageProps<"
               {filtered ? <PageLink href={path} className={BUTTON_QUIET}>{s.clear}</PageLink> : null}
               <PageLink href={`/${lang}/categories`} className={BUTTON_QUIET}>{t.home.allCategories}</PageLink>
             </EmptyState>
-            <NoDeadEnd words={category.name} result={result} lang={lang} t={t} />
+            <NoDeadEnd words={category.name} result={result} place={place} lang={lang} t={t} />
           </div>
         }
       />

@@ -7,6 +7,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import am from "../../../messages/am.json";
+import { SENDS, STANDS } from "@/lib/api/examples";
 import en from "../../../messages/en.json";
 import { PAPERS } from "../../lib/shops";
 import { PAPER, shrinkPlan } from "../../lib/shrink-photo";
@@ -34,7 +35,7 @@ const page = async (file: string, lang = "en") => {
   return renderToStaticMarkup(createElement("div", null, await Page({ params: Promise.resolve({ lang, sellerId: ID, id: ID }), searchParams: Promise.resolve({}) })));
 };
 const paper = (doc_type: string, review_status = "pending", more = {}) => ({ id: `${ID.slice(0, -4)}${doc_type.length.toString().padStart(4, "0")}`, doc_type, review_status, review_note: null, expires_on: null, content_type: "image/jpeg", size_bytes: 1, created_at: "2026-12-25T09:00:00Z", ...more });
-const LEGAL = { legal_name: "Hana Trading PLC", trade_name: "Hana Phones", tin: "0012345678", licence_number: "L-1", contact_phone: "+251911000000", shop_address: "Bole, by the church" };
+const LEGAL = { town: STANDS, place_name: null, legal_name: "Hana Trading PLC", trade_name: "Hana Phones", tin: "0012345678", licence_number: "L-1", contact_phone: "+251911000000", shop_address: "Bole, by the church" };
 const ACCOUNT = { id: ID, kind: "bank", provider_name: "Demo Bank", account_name: "Hana Trading PLC", account_last4: "6789", status: "active", effective_from: "2026-12-25T09:00:00Z" };
 const applying = (more: object = {}, documents: object[] = [], accounts: object[] = []) => {
   me = { id: ID, proof_needed: "password", sellers: [{ seller_id: ID, status: "applied", review_state: "draft", capabilities: ["change_legal_details", "change_payout_account"] }] };
@@ -144,7 +145,7 @@ describe("a photo of a paper", () => {
 
 describe("the staff's page of one application", () => {
   it("opens each paper on the page, beside what the shop wrote, with two answers below it", async () => {
-    const detail = { id: ID, status: "applied", review_state: "pending", submitted_at: null, legal: LEGAL, earlier_shops: [], documents: [paper("business_licence"), paper("shop_photo", "rejected", { review_note: "Too dark" })], payout_accounts: [ACCOUNT], checks: {}, verification_level: 0, shop_visited_at: null, verified_at: null, recheck_due_on: null, rules_version: null, rules_accepted_at: null, members: [] };
+    const detail = { id: ID, status: "applied", review_state: "pending", submitted_at: null, legal: LEGAL, earlier_shops: [], documents: [paper("business_licence"), paper("shop_photo", "rejected", { review_note: "Too dark" })], payout_accounts: [ACCOUNT], checks: {}, verification_level: 0, shop_visited_at: null, seen_how: null, delivery: SENDS, verified_at: null, recheck_due_on: null, rules_version: null, rules_accepted_at: null, members: [] };
     answers = { "/api/v1/admin/sellers/{seller_id}": detail };
     const html = await page("admin/(desk)/sellers/[id]");
     const [, licence, photo] = html.split(/data-paper=/);

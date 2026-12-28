@@ -5,7 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
 import en from "../../messages/en.json";
-import type { CardFacts, DeliveredToZone, ProductCard as Card, SearchResult } from "@/lib/api/types";
+import type { CardFacts, ProductCard as Card, SearchResult } from "@/lib/api/types";
 import { PAGE_SIZE, readFilters, searchQuery } from "@/lib/browse";
 import type { Messages } from "@/lib/i18n";
 
@@ -16,14 +16,12 @@ import { ProductResults } from "./ProductResults";
 
 const t = en as unknown as Messages;
 const card: Card = { product_id: "p1", slug: "tecno", name: "Tecno", brand: null, category_path: "/phones/", thumb_url: "/t.webp", min_price_santim: 980000, price_is_fresh: true, in_stock: true, offer_count: 3, seller_count: 3, best_seller_level: 2 };
-const facts: CardFacts = { product_id: "p1", price_santim: 980000, prices_differ: true, price_is_fresh: true, takes_orders: true, store_slug: "a", store_name: "Shop A", store_level: 2, other_shops: 2, variant_id: "v2", is_digital: false, door_fee_santim: 205000, door_hours: 48, rating_average: 4.5, rating_count: 4 };
-const door: DeliveredToZone = { product_id: "p1", total_santim: 1185000, fastest_hours: 24 };
-const zones = [{ code: "bole", name_en: "Bole", name_am: "ቦሌ" }] as ComponentProps<typeof ProductResults>["zones"];
+const facts: CardFacts = { product_id: "p1", price_santim: 980000, prices_differ: true, price_is_fresh: true, takes_orders: true, store_slug: "a", store_name: "Shop A", store_level: 2, other_shops: 2, variant_id: "v2", is_digital: false, door_fee_santim: 205000, door_hours: 48, fetch_there: false, not_sent_there: false, rating_average: 4.5, rating_count: 4 };
 const categories = [{ id: "c1", slug: "phones", name: "Phones", is_active: true, children: [] }] as unknown as ComponentProps<typeof ProductResults>["categories"];
 
 const plain = (html: string) => html.replace(/<[^>]+>/g, "|").replace(/(\|\s*)+/g, "|").replaceAll("&#x27;", "'").replaceAll("&amp;", "&");
-const draw = (one: Partial<CardFacts> = {}, more: { zone?: string | null; doors?: DeliveredToZone[]; eager?: number; card?: Partial<Card> } = {}) =>
-  renderToStaticMarkup(createElement(ProductList, { cards: [{ ...card, ...more.card }], facts: [{ ...facts, ...one }], lang: "en", t, zone: more.zone, doors: more.doors, eager: more.eager }));
+const draw = (one: Partial<CardFacts> = {}, more: { place?: string; zone?: string; eager?: number; card?: Partial<Card> } = {}) =>
+  renderToStaticMarkup(createElement(ProductList, { cards: [{ ...card, ...more.card }], facts: [{ ...facts, ...one }], lang: "en", t, place: more.place, zone: more.zone, eager: more.eager }));
 
 describe("a product card", () => {
   it("says the name, the price, the stars and the shop, in this order and nothing between them (D-179)", () => {
@@ -45,25 +43,33 @@ describe("a product card", () => {
     expect(plain(draw())).toContain("|Level 2 seller|");
     for (const store_level of [0, 1]) expect(plain(draw({ store_level })), String(store_level)).not.toContain("seller|");
   });
-  it("says what the delivery of the same offer costs, as the API gave it, and only when the place is known", () => {
-    expect(plain(draw({}, { zone: "bole", doors: [door] }))).toMatch(/\|Shop A\|Level 2 seller\|Delivery ETB 2,050\|$/);
-    expect(plain(draw({ door_fee_santim: 0 }, { zone: "bole", doors: [door] }))).toContain(`|${en.card.deliveryFree}|`);
+  it("says what the delivery of the same offer costs and how long it takes, as the API gave it, and only when the place is known", () => {
+    expect(plain(draw({}, { place: "Bole" }))).toMatch(/\|Shop A\|Level 2 seller\|Delivery ETB 2,050 · 2 days\|$/);
+    expect(plain(draw({ door_hours: 24 }, { place: "Bole" }))).toContain("|Delivery ETB 2,050 · 24 hours|");
+    expect(plain(draw({ door_fee_santim: 0 }, { place: "Bole" }))).toContain("|Free delivery · 2 days|");
     expect(plain(draw())).not.toContain("Delivery");
   });
-  it("says that nobody delivers there, only when an area is chosen", () => {
-    expect(plain(draw({ door_hours: null }, { zone: "bole", doors: [] }))).toContain(`|${en.card.noDelivery}|`);
-    expect(plain(draw())).not.toContain(en.card.noDelivery);
+  const nobody = { door_fee_santim: null, door_hours: null, not_sent_there: true };
+  it("says that nobody delivers there, and where, only when a place is chosen", () => {
+    expect(plain(draw(nobody, { place: "Hawassa" }))).toContain("|Not delivered to Hawassa|");
+    expect(plain(draw(nobody))).not.toContain("Not delivered");
+  });
+  it("says that it is picked up in the buyer's own town, where nobody brings it (D-180)", () => {
+    const html = plain(draw({ ...nobody, not_sent_there: false, fetch_there: true }, { place: "Hawassa" }));
+    expect(html).toContain("|Pick up in Hawassa|");
+    expect(html).not.toContain("Not delivered");
   });
   it("says of a digital item that nothing has to be delivered", () => {
-    const html = plain(draw({ door_hours: null, is_digital: true }, { zone: "bole", doors: [] }));
+    const html = plain(draw({ door_fee_santim: null, door_hours: null, is_digital: true }, { place: "Bole" }));
     expect(html).toContain(`|${en.digital.noDelivery}|`);
-    expect(html).not.toContain(en.card.noDelivery);
+    expect(html).not.toContain("Not delivered");
   });
   it("says nothing of how old the price is: the product's own page does (D-179)", () => {
     expect(plain(draw({ price_is_fresh: false }, { card: { price_is_fresh: false } }))).toBe(plain(draw()));
   });
-  it("opens the version of its price, in the buyer's area", () => {
-    expect(draw({}, { zone: "bole", doors: [door] })).toContain('href="/en/p/tecno?variant=v2&amp;zone=bole"');
+  it("opens the version of its price, in the place that the address names where the browser remembers none", () => {
+    expect(draw()).toContain('href="/en/p/tecno?variant=v2"');
+    expect(draw({}, { zone: "bole" })).toContain('href="/en/p/tecno?variant=v2&amp;zone=bole"');
   });
   it("shows the rating, and fetches a photo at once only where it is seen at once", () => {
     expect(plain(draw())).toContain("|4.5|(4)|");
@@ -76,8 +82,8 @@ describe("a product card", () => {
 
 const chosen = { q: "tecno", category: "phones", condition: "used", max: "9000", stock: "1", rating: "4", level: "2", zone: "bole", speed: "48", sort: "price" };
 const page = (raw: Record<string, string>, total = 1, path = "/en/search") => {
-  const result: SearchResult = { query: "", total, results: total ? [card] : [], did_you_mean: [], delivered: [], on_cards: [facts], near: [], near_is_elsewhere: false, without: [], zone_code: null };
-  return renderToStaticMarkup(createElement(ProductResults, { path, filters: readFilters(raw), result, categories, zones, lang: "en", t, empty: "EMPTY" }));
+  const result: SearchResult = { query: "", total, results: total ? [card] : [], did_you_mean: [], delivered: [], on_cards: [facts], near: [], near_is_elsewhere: false, without: [], zone_code: raw.zone ?? null };
+  return renderToStaticMarkup(createElement(ProductResults, { path, filters: readFilters(raw), result, categories, place: raw.zone ? "Bole" : null, lang: "en", t, empty: "EMPTY" }));
 };
 /** What the form of the panel would send, as a browser reads the page. */
 const sent = (html: string) => {
@@ -106,7 +112,7 @@ describe("the filter panel", () => {
 describe("what is chosen", () => {
   it("stands beside the button in words, each with the address without it", () => {
     const html = page(chosen);
-    for (const words of ["Phones", "Used", "Up to ETB 9,000", en.search.inStock, "4 stars and up", "Level 2 and up", "Bole", "Within 48 hours", en.search.sortPrice]) expect(html, words).toContain(`aria-label="Remove: ${words}"`);
+    for (const words of ["Phones", "Used", "Up to ETB 9,000", en.search.inStock, "4 stars and up", "Level 2 and up", "Bole", "Within 2 days", en.search.sortPrice]) expect(html, words).toContain(`aria-label="Remove: ${words}"`);
     expect(html).toMatch(/aria-label="Remove: Up to ETB 9,000"[^>]* href="\/en\/search\?q=tecno&amp;category=phones&amp;condition=used&amp;rating=4&amp;level=2&amp;zone=bole&amp;speed=48&amp;stock=1&amp;sort=price"/);
   });
   it("says why a total or a speed needs the buyer's area", () => {

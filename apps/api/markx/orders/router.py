@@ -45,6 +45,7 @@ from markx.core.config import get_config
 from markx.core.errors import Conflict, NotFound, PermissionDenied, ValidationFailed
 from markx.core.http import Db, client_ip
 from markx.core.schemas import Ok
+from markx.delivery import ways
 from markx.kept import service as kept
 from markx.orders import aftercare, desk, digital, selectors, service
 from markx.orders.models import Cart, Order
@@ -105,7 +106,7 @@ OrderIntervener = Annotated[Principal, Depends(require_staff(StaffCapability.INT
 CART_COOKIE = "markx_cart"
 CART_COOKIE_DAYS = 30
 LangQuery = Annotated[str, Query(pattern="^(am|en)$")]
-ZoneQuery = Annotated[str | None, Query(pattern=r"^[a-z][a-z0-9_]{1,39}$")]
+ZoneQuery = Annotated[str | None, Query(pattern=r"^[a-z][a-z0-9_]{1,59}$")]
 
 OrderHandler = Annotated[SellerContext, Depends(require_seller(SellerCapability.HANDLE_ORDERS))]
 ContactViewer = Annotated[
@@ -189,6 +190,15 @@ def count_cart_items(request: Request, principal: OptionalPrincipal, db: Db) -> 
     )
 
 
+def _still(db: Db, zone: str | None) -> str | None:
+    """The buyer's place for the answer to a change of the cart (D-180): one that MarkX does not have
+    any more takes nothing back that was changed."""
+    try:
+        return ways.place_of(db, zone).zone.code if zone is not None else None
+    except NotFound:
+        return None
+
+
 @router.put("/cart/items/{offer_id}", response_model=CartOut, tags=["cart"])
 def set_cart_item(
     offer_id: uuid.UUID,
@@ -198,6 +208,7 @@ def set_cart_item(
     principal: OptionalPrincipal,
     db: Db,
     lang: LangQuery = "am",
+    zone: ZoneQuery = None,
 ) -> CartOut:
     cart = _cart(request, response, principal, db, create=True)
     assert cart is not None
@@ -206,7 +217,7 @@ def set_cart_item(
         note=body.note if "note" in body.model_fields_set else ...,
         keep_larger=body.keep_larger is True,
     )  # fmt: skip
-    return CartOut.model_validate(selectors.cart_view(db, cart, lang, zone_code=None))
+    return CartOut.model_validate(selectors.cart_view(db, cart, lang, zone_code=_still(db, zone)))
 
 
 @router.delete("/cart/items/{offer_id}", response_model=CartOut, tags=["cart"])
@@ -217,11 +228,12 @@ def remove_cart_item(
     principal: OptionalPrincipal,
     db: Db,
     lang: LangQuery = "am",
+    zone: ZoneQuery = None,
 ) -> CartOut:
     cart = _cart(request, response, principal, db, create=False)
     if cart is not None:
         service.remove_cart_item(db, cart, offer_id)
-    return CartOut.model_validate(selectors.cart_view(db, cart, lang, zone_code=None))
+    return CartOut.model_validate(selectors.cart_view(db, cart, lang, zone_code=_still(db, zone)))
 
 
 @router.delete("/cart", response_model=CartOut, tags=["cart"])
@@ -231,11 +243,12 @@ def clear_cart(
     principal: OptionalPrincipal,
     db: Db,
     lang: LangQuery = "am",
+    zone: ZoneQuery = None,
 ) -> CartOut:
     cart = _cart(request, response, principal, db, create=False)
     if cart is not None:
         service.clear_cart(db, cart)
-    return CartOut.model_validate(selectors.cart_view(db, cart, lang, zone_code=None))
+    return CartOut.model_validate(selectors.cart_view(db, cart, lang, zone_code=_still(db, zone)))
 
 
 @router.post("/cart/accept-changes", response_model=CartOut, tags=["cart"])
@@ -245,12 +258,13 @@ def accept_cart_changes(
     principal: OptionalPrincipal,
     db: Db,
     lang: LangQuery = "am",
+    zone: ZoneQuery = None,
 ) -> CartOut:
     """The buyer has seen the new prices and wants to carry on."""
     cart = _cart(request, response, principal, db, create=False)
     if cart is not None:
         service.accept_cart_changes(db, cart)
-    return CartOut.model_validate(selectors.cart_view(db, cart, lang, zone_code=None))
+    return CartOut.model_validate(selectors.cart_view(db, cart, lang, zone_code=_still(db, zone)))
 
 
 # -- checkout --------------------------------------------------------------------

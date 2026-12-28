@@ -956,6 +956,8 @@ def _address_out(db: Db, address: Address) -> AddressOut:
         zone_code=zone.code,
         **where,
         town_has_areas=town.markx_prices,
+        place_name=address.place_name,
+        is_served=area.is_active and zone.is_active,
         landmark=address.landmark,
         latitude=address.latitude,
         longitude=address.longitude,

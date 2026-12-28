@@ -648,6 +648,10 @@ class AddressOut(ApiModel):
     region_name_am: str
     region_name_en: str
     town_has_areas: bool
+    # The typed name, when the town is not on the list.
+    place_name: str | None
+    # False once the place was switched off: an order can go there no more.
+    is_served: bool
     landmark: str
     latitude: float | None
     longitude: float | None

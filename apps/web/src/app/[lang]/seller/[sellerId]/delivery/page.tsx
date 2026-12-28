@@ -1,0 +1,42 @@
+import { notFound } from "next/navigation";
+
+import { Note } from "@/components/Note";
+import { DeliveryForm } from "@/components/seller/DeliveryForm";
+import { NotAllowed } from "@/components/seller/NotAllowed";
+import { ShopDelivery, whereItStands } from "@/components/ShopDelivery";
+import { allowed } from "@/lib/api/found";
+import { serverApi } from "@/lib/api/server";
+import { fill, isLocale } from "@/lib/i18n";
+import { getMessages } from "@/lib/messages";
+import { DELIVERY_ERRORS, withErrors } from "@/lib/page-errors";
+import { shopRefuses } from "@/lib/session";
+import { shopTitled } from "@/lib/title";
+import { HEADING } from "@/lib/ui";
+
+export const generateMetadata = ({ params }: PageProps<"/[lang]/seller/[sellerId]/delivery">) => shopTitled(params, (t) => t.sending.title);
+
+// Where the shop stands and where it sends (D-180): what its buyers read, and the form for it.
+export default async function SellerDeliveryPage({ params }: PageProps<"/[lang]/seller/[sellerId]/delivery">) {
+  const { lang, sellerId } = await params;
+  if (!isLocale(lang)) notFound();
+  const t = withErrors(await getMessages(lang), DELIVERY_ERRORS);
+  const refused = await shopRefuses(sellerId, "edit_store");
+  if (refused) return <NotAllowed lang={lang} sellerId={sellerId} t={t} why={refused} />;
+  const said = allowed(await (await serverApi()).GET("/api/v1/seller/{seller_id}/delivery", { params: { path: { seller_id: sellerId } } }));
+  if (!said) return <NotAllowed lang={lang} sellerId={sellerId} t={t} />;
+  const w = t.sending;
+  return (
+    <div className="max-w-2xl space-y-4">
+      <header className="space-y-1">
+        <h1 className="text-2xl font-extrabold">{w.title}</h1>
+        <p className="font-semibold">{fill(w.stands, { town: whereItStands(said, lang) })}</p>
+        <p className="text-slate">{w.lead}</p>
+      </header>
+      <Note tone={said.said ? "plain" : "ask"} as="section" aria-labelledby="now" className="space-y-2 text-sm">
+        <h2 id="now" className={HEADING}>{w.now}</h2>
+        <ShopDelivery said={said} lang={lang} t={t} />
+      </Note>
+      <DeliveryForm key={JSON.stringify(said)} sellerId={sellerId} said={said} lang={lang} t={{ sending: w, town: t.town, apiErrors: t.apiErrors }} />
+    </div>
+  );
+}

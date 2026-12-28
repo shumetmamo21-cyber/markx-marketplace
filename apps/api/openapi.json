@@ -158,6 +158,62 @@
         "title": "AddEmailIn",
         "type": "object"
       },
+      "AddedTownOut": {
+        "additionalProperties": false,
+        "properties": {
+          "addresses": {
+            "description": "So many addresses that typed its name stand in it now.",
+            "title": "Addresses",
+            "type": "integer"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "is_active": {
+            "title": "Is Active",
+            "type": "boolean"
+          },
+          "name_am": {
+            "title": "Name Am",
+            "type": "string"
+          },
+          "name_en": {
+            "title": "Name En",
+            "type": "string"
+          },
+          "other_names": {
+            "title": "Other Names",
+            "type": "string"
+          },
+          "region": {
+            "title": "Region",
+            "type": "string"
+          },
+          "shops": {
+            "title": "Shops",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "region",
+          "name_am",
+          "name_en",
+          "other_names",
+          "is_active",
+          "addresses",
+          "shops"
+        ],
+        "title": "AddedTownOut",
+        "type": "object"
+      },
       "AddressIn": {
         "additionalProperties": false,
         "properties": {
@@ -229,6 +285,18 @@
             ],
             "title": "Phone2"
           },
+          "place_name": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Place Name"
+          },
           "recipient_name": {
             "maxLength": 80,
             "minLength": 2,
@@ -288,6 +356,10 @@
             "title": "Id",
             "type": "string"
           },
+          "is_served": {
+            "title": "Is Served",
+            "type": "boolean"
+          },
           "landmark": {
             "title": "Landmark",
             "type": "string"
@@ -329,8 +401,43 @@
             ],
             "title": "Phone2"
           },
+          "place_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Place Name"
+          },
           "recipient_name": {
             "title": "Recipient Name",
+            "type": "string"
+          },
+          "region_name_am": {
+            "title": "Region Name Am",
+            "type": "string"
+          },
+          "region_name_en": {
+            "title": "Region Name En",
+            "type": "string"
+          },
+          "town_has_areas": {
+            "title": "Town Has Areas",
+            "type": "boolean"
+          },
+          "town_name_am": {
+            "title": "Town Name Am",
+            "type": "string"
+          },
+          "town_name_en": {
+            "title": "Town Name En",
+            "type": "string"
+          },
+          "zone_code": {
+            "title": "Zone Code",
             "type": "string"
           },
           "zone_id": {
@@ -348,6 +455,14 @@
           "area_name_am",
           "area_name_en",
           "zone_id",
+          "zone_code",
+          "town_name_am",
+          "town_name_en",
+          "region_name_am",
+          "region_name_en",
+          "town_has_areas",
+          "place_name",
+          "is_served",
           "landmark",
           "latitude",
           "longitude",
@@ -474,6 +589,10 @@
             "title": "Available",
             "type": "integer"
           },
+          "brought_in_own_town": {
+            "title": "Brought In Own Town",
+            "type": "boolean"
+          },
           "condition": {
             "title": "Condition",
             "type": "string"
@@ -492,14 +611,6 @@
               }
             ],
             "title": "Default Reason"
-          },
-          "delivers_by_partner_courier": {
-            "title": "Delivers By Partner Courier",
-            "type": "boolean"
-          },
-          "delivers_by_seller_rider": {
-            "title": "Delivers By Seller Rider",
-            "type": "boolean"
           },
           "delivery_fee_santim": {
             "anyOf": [
@@ -559,6 +670,11 @@
             "title": "In Stock",
             "type": "boolean"
           },
+          "in_the_same_town": {
+            "default": false,
+            "title": "In The Same Town",
+            "type": "boolean"
+          },
           "is_default": {
             "title": "Is Default",
             "type": "boolean"
@@ -609,6 +725,10 @@
             "title": "Seller Verification Level",
             "type": "integer"
           },
+          "sent_to_other_towns": {
+            "title": "Sent To Other Towns",
+            "type": "boolean"
+          },
           "store_name": {
             "title": "Store Name",
             "type": "string"
@@ -641,6 +761,18 @@
           "total_santim": {
             "title": "Total Santim",
             "type": "integer"
+          },
+          "town_code": {
+            "title": "Town Code",
+            "type": "string"
+          },
+          "town_name_am": {
+            "title": "Town Name Am",
+            "type": "string"
+          },
+          "town_name_en": {
+            "title": "Town Name En",
+            "type": "string"
           },
           "variant_id": {
             "format": "uuid",
@@ -676,13 +808,13 @@
           "store_slug",
           "store_name",
           "seller_verification_level",
-          "delivers_by_seller_rider",
-          "delivers_by_partner_courier",
+          "town_code",
+          "town_name_am",
+          "town_name_en",
+          "brought_in_own_town",
+          "sent_to_other_towns",
           "offers_shop_collection",
           "price_confirmed_at",
-          "delivery_fee_santim",
-          "delivery_method",
-          "delivery_promised_hours",
           "total_santim",
           "price_is_fresh",
           "is_default",
@@ -770,6 +902,19 @@
             ],
             "title": "Licence Number"
           },
+          "place_name": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "With \"another place\" of a region: the name of the town.",
+            "title": "Place Name"
+          },
           "rules_version": {
             "anyOf": [
               {
@@ -842,6 +987,14 @@
             ],
             "title": "Tin"
           },
+          "town": {
+            "default": "addis_ababa",
+            "description": "Where the shop stands (D-180): the code of a town, `GET /delivery/towns`.",
+            "maxLength": 60,
+            "pattern": "^[a-z][a-z0-9_]*$",
+            "title": "Town",
+            "type": "string"
+          },
           "trade_name": {
             "maxLength": 200,
             "minLength": 1,
@@ -864,6 +1017,21 @@
           "payout_account_name_matches": {
             "title": "Payout Account Name Matches",
             "type": "boolean"
+          },
+          "seen": {
+            "anyOf": [
+              {
+                "enum": [
+                  "visit",
+                  "video_call"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seen"
           },
           "shop_visited": {
             "default": false,
@@ -3502,6 +3670,16 @@
             ],
             "title": "Paid Method"
           },
+          "pay_to": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PayToOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "payment_method": {
             "anyOf": [
               {
@@ -3617,6 +3795,16 @@
           "total_santim": {
             "title": "Total Santim",
             "type": "integer"
+          },
+          "town_name_am": {
+            "default": "",
+            "title": "Town Name Am",
+            "type": "string"
+          },
+          "town_name_en": {
+            "default": "",
+            "title": "Town Name En",
+            "type": "string"
           }
         },
         "required": [
@@ -3699,8 +3887,18 @@
             ],
             "title": "Door Hours"
           },
+          "fetch_there": {
+            "default": false,
+            "title": "Fetch There",
+            "type": "boolean"
+          },
           "is_digital": {
             "title": "Is Digital",
+            "type": "boolean"
+          },
+          "not_sent_there": {
+            "default": false,
+            "title": "Not Sent There",
             "type": "boolean"
           },
           "orders_from": {
@@ -3884,6 +4082,14 @@
           "store_slug": {
             "title": "Store Slug",
             "type": "string"
+          },
+          "town_name_am": {
+            "title": "Town Name Am",
+            "type": "string"
+          },
+          "town_name_en": {
+            "title": "Town Name En",
+            "type": "string"
           }
         },
         "required": [
@@ -3891,6 +4097,8 @@
           "store_name",
           "seller_verification_level",
           "items_total_santim",
+          "town_name_am",
+          "town_name_en",
           "delivery_options",
           "items"
         ],
@@ -4524,6 +4732,21 @@
             ],
             "title": "Payment Method",
             "type": "string"
+          },
+          "read": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ReadDeliveryIn"
+                },
+                "maxItems": 30,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Read"
           }
         },
         "required": [
@@ -5052,6 +5275,55 @@
             ],
             "title": "Area Name En"
           },
+          "region_name_am": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Region Name Am"
+          },
+          "region_name_en": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Region Name En"
+          },
+          "town_has_areas": {
+            "default": true,
+            "title": "Town Has Areas",
+            "type": "boolean"
+          },
+          "town_name_am": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Town Name Am"
+          },
+          "town_name_en": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Town Name En"
+          },
           "zone_code": {
             "anyOf": [
               {
@@ -5104,7 +5376,8 @@
               "seller_rider",
               "partner_courier",
               "shop_collection",
-              "digital"
+              "digital",
+              "transport"
             ],
             "title": "Method",
             "type": "string"
@@ -5144,6 +5417,11 @@
               }
             ],
             "title": "Promised Hours"
+          },
+          "to_other_town": {
+            "default": false,
+            "title": "To Other Town",
+            "type": "boolean"
           }
         },
         "required": [
@@ -5152,6 +5430,71 @@
           "promised_hours"
         ],
         "title": "DeliveryOptionOut",
+        "type": "object"
+      },
+      "DeliveryPriceIn": {
+        "additionalProperties": false,
+        "description": "Who carries it, for how much and in how many days.",
+        "properties": {
+          "carrier": {
+            "enum": [
+              "seller_rider",
+              "transport"
+            ],
+            "title": "Carrier",
+            "type": "string"
+          },
+          "days": {
+            "maximum": 30.0,
+            "minimum": 1.0,
+            "title": "Days",
+            "type": "integer"
+          },
+          "fee_santim": {
+            "maximum": 10000000.0,
+            "minimum": 0.0,
+            "title": "Fee Santim",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "carrier",
+          "fee_santim",
+          "days"
+        ],
+        "title": "DeliveryPriceIn",
+        "type": "object"
+      },
+      "DeliveryPriceOut": {
+        "additionalProperties": false,
+        "properties": {
+          "carrier": {
+            "enum": [
+              "seller_rider",
+              "transport"
+            ],
+            "title": "Carrier",
+            "type": "string"
+          },
+          "days": {
+            "maximum": 30.0,
+            "minimum": 1.0,
+            "title": "Days",
+            "type": "integer"
+          },
+          "fee_santim": {
+            "maximum": 10000000.0,
+            "minimum": 0.0,
+            "title": "Fee Santim",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "carrier",
+          "fee_santim",
+          "days"
+        ],
+        "title": "DeliveryPriceOut",
         "type": "object"
       },
       "DeskOrderOut": {
@@ -5187,6 +5530,10 @@
             "description": "The buyer has said that they got it: staff have to decide, not the shop.",
             "title": "Buyer Got It",
             "type": "boolean"
+          },
+          "delivery_fee_santim": {
+            "title": "Delivery Fee Santim",
+            "type": "integer"
           },
           "delivery_method": {
             "title": "Delivery Method",
@@ -5272,6 +5619,7 @@
           "shop_phone",
           "pieces",
           "total_santim",
+          "delivery_fee_santim",
           "status",
           "delivery_method",
           "since",
@@ -5526,6 +5874,43 @@
       "DispatchIn": {
         "additionalProperties": false,
         "properties": {
+          "arrives_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Arrives On"
+          },
+          "courier_name": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Courier Name"
+          },
+          "courier_phone": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Courier Phone"
+          },
           "rider_name": {
             "anyOf": [
               {
@@ -6588,6 +6973,7 @@
               "product",
               "shop",
               "hours",
+              "delivery",
               "telegram",
               "sign"
             ],
@@ -6734,6 +7120,21 @@
             ],
             "title": "Payment Method",
             "type": "string"
+          },
+          "read": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ReadDeliveryIn"
+                },
+                "maxItems": 30,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Read"
           }
         },
         "required": [
@@ -6842,6 +7243,18 @@
               }
             ],
             "title": "Phone2"
+          },
+          "place_name": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Place Name"
           },
           "recipient_name": {
             "maxLength": 80,
@@ -7386,6 +7799,17 @@
             },
             "title": "Popular",
             "type": "array"
+          },
+          "zone_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Zone Code"
           }
         },
         "required": [
@@ -8150,6 +8574,17 @@
             ],
             "title": "Licence Number"
           },
+          "place_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Place Name"
+          },
           "shop_address": {
             "title": "Shop Address",
             "type": "string"
@@ -8187,6 +8622,9 @@
             ],
             "title": "Tin"
           },
+          "town": {
+            "$ref": "#/components/schemas/WhereOut"
+          },
           "trade_name": {
             "title": "Trade Name",
             "type": "string"
@@ -8198,6 +8636,8 @@
           "tin",
           "licence_number",
           "contact_phone",
+          "town",
+          "place_name",
           "shop_address",
           "shop_latitude",
           "shop_longitude"
@@ -8246,6 +8686,18 @@
               }
             ],
             "title": "Licence Number"
+          },
+          "place_name": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Place Name"
           },
           "shop_address": {
             "anyOf": [
@@ -8298,6 +8750,19 @@
               }
             ],
             "title": "Tin"
+          },
+          "town": {
+            "anyOf": [
+              {
+                "maxLength": 60,
+                "pattern": "^[a-z][a-z0-9_]*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Town"
           },
           "trade_name": {
             "anyOf": [
@@ -9575,6 +10040,11 @@
             "title": "Offers Shop Collection",
             "type": "boolean"
           },
+          "own_town_only": {
+            "default": false,
+            "title": "Own Town Only",
+            "type": "boolean"
+          },
           "price_santim": {
             "exclusiveMinimum": 0.0,
             "maximum": 10000000000.0,
@@ -9681,6 +10151,17 @@
               }
             ],
             "title": "Offers Shop Collection"
+          },
+          "own_town_only": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Own Town Only"
           },
           "price_santim": {
             "anyOf": [
@@ -10999,6 +11480,234 @@
         "title": "PlaceOnTheMap",
         "type": "object"
       },
+      "PlaceOut": {
+        "additionalProperties": false,
+        "description": "A place that a buyer can choose: a town, a neighbourhood of Addis Ababa, or \"another place\"\nof a region, whose name is typed.",
+        "properties": {
+          "area_id": {
+            "format": "uuid",
+            "title": "Area Id",
+            "type": "string"
+          },
+          "in_am": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Of a neighbourhood: the town it lies in.",
+            "title": "In Am"
+          },
+          "in_en": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "In En"
+          },
+          "is_other": {
+            "title": "Is Other",
+            "type": "boolean"
+          },
+          "name_am": {
+            "title": "Name Am",
+            "type": "string"
+          },
+          "name_en": {
+            "title": "Name En",
+            "type": "string"
+          },
+          "others": {
+            "description": "Other ways to write it, with \";\" between.",
+            "title": "Others",
+            "type": "string"
+          },
+          "region": {
+            "title": "Region",
+            "type": "string"
+          },
+          "zone": {
+            "title": "Zone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "zone",
+          "area_id",
+          "region",
+          "name_am",
+          "name_en",
+          "others",
+          "in_am",
+          "in_en",
+          "is_other"
+        ],
+        "title": "PlaceOut",
+        "type": "object"
+      },
+      "PlacePriceIn": {
+        "additionalProperties": false,
+        "description": "Another price for one region or one town; without a price, the shop does not send there.",
+        "properties": {
+          "days": {
+            "anyOf": [
+              {
+                "maximum": 30.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Days"
+          },
+          "fee_santim": {
+            "anyOf": [
+              {
+                "maximum": 10000000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fee Santim"
+          },
+          "region": {
+            "anyOf": [
+              {
+                "maxLength": 60,
+                "pattern": "^[a-z][a-z0-9_]*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Region"
+          },
+          "town": {
+            "anyOf": [
+              {
+                "maxLength": 60,
+                "pattern": "^[a-z][a-z0-9_]*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Town"
+          }
+        },
+        "title": "PlacePriceIn",
+        "type": "object"
+      },
+      "PlacePriceOut": {
+        "additionalProperties": false,
+        "properties": {
+          "days": {
+            "anyOf": [
+              {
+                "maximum": 30.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Days"
+          },
+          "fee_santim": {
+            "anyOf": [
+              {
+                "maximum": 10000000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fee Santim"
+          },
+          "name_am": {
+            "title": "Name Am",
+            "type": "string"
+          },
+          "name_en": {
+            "title": "Name En",
+            "type": "string"
+          },
+          "region": {
+            "anyOf": [
+              {
+                "maxLength": 60,
+                "pattern": "^[a-z][a-z0-9_]*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Region"
+          },
+          "town": {
+            "anyOf": [
+              {
+                "maxLength": 60,
+                "pattern": "^[a-z][a-z0-9_]*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Town"
+          }
+        },
+        "required": [
+          "name_am",
+          "name_en"
+        ],
+        "title": "PlacePriceOut",
+        "type": "object"
+      },
+      "PlacesOut": {
+        "additionalProperties": false,
+        "properties": {
+          "places": {
+            "items": {
+              "$ref": "#/components/schemas/PlaceOut"
+            },
+            "title": "Places",
+            "type": "array"
+          },
+          "regions": {
+            "items": {
+              "$ref": "#/components/schemas/RegionOut"
+            },
+            "title": "Regions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "regions",
+          "places"
+        ],
+        "title": "PlacesOut",
+        "type": "object"
+      },
       "PriceChangeOut": {
         "additionalProperties": false,
         "properties": {
@@ -11091,6 +11800,10 @@
             "title": "Available",
             "type": "integer"
           },
+          "brought_in_own_town": {
+            "title": "Brought In Own Town",
+            "type": "boolean"
+          },
           "condition": {
             "title": "Condition",
             "type": "string"
@@ -11099,13 +11812,38 @@
             "title": "Currency",
             "type": "string"
           },
-          "delivers_by_partner_courier": {
-            "title": "Delivers By Partner Courier",
-            "type": "boolean"
+          "delivery_fee_santim": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delivery Fee Santim"
           },
-          "delivers_by_seller_rider": {
-            "title": "Delivers By Seller Rider",
-            "type": "boolean"
+          "delivery_method": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delivery Method"
+          },
+          "delivery_promised_hours": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delivery Promised Hours"
           },
           "digital_delivery": {
             "anyOf": [
@@ -11130,6 +11868,11 @@
           },
           "in_stock": {
             "title": "In Stock",
+            "type": "boolean"
+          },
+          "in_the_same_town": {
+            "default": false,
+            "title": "In The Same Town",
             "type": "boolean"
           },
           "made_to_order_days": {
@@ -11197,6 +11940,10 @@
             "title": "Seller Verification Level",
             "type": "integer"
           },
+          "sent_to_other_towns": {
+            "title": "Sent To Other Towns",
+            "type": "boolean"
+          },
           "store_name": {
             "title": "Store Name",
             "type": "string"
@@ -11220,6 +11967,18 @@
               }
             ],
             "title": "Thumb Url"
+          },
+          "town_code": {
+            "title": "Town Code",
+            "type": "string"
+          },
+          "town_name_am": {
+            "title": "Town Name Am",
+            "type": "string"
+          },
+          "town_name_en": {
+            "title": "Town Name En",
+            "type": "string"
           },
           "variant_attributes": {
             "additionalProperties": true,
@@ -11264,8 +12023,11 @@
           "store_slug",
           "store_name",
           "seller_verification_level",
-          "delivers_by_seller_rider",
-          "delivers_by_partner_courier",
+          "town_code",
+          "town_name_am",
+          "town_name_en",
+          "brought_in_own_town",
+          "sent_to_other_towns",
           "offers_shop_collection",
           "price_confirmed_at",
           "product_slug",
@@ -12181,6 +12943,28 @@
               }
             ],
             "title": "Zone Code"
+          },
+          "zone_name_am": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Zone Name Am"
+          },
+          "zone_name_en": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Zone Name En"
           }
         },
         "required": [
@@ -12678,6 +13462,9 @@
             ],
             "title": "Confirmation Share"
           },
+          "delivery": {
+            "$ref": "#/components/schemas/ShopDeliveryPublicOut"
+          },
           "delivery_success_share": {
             "anyOf": [
               {
@@ -12746,6 +13533,33 @@
           "return_policy": {
             "title": "Return Policy",
             "type": "string"
+          },
+          "seen_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seen At"
+          },
+          "seen_how": {
+            "anyOf": [
+              {
+                "enum": [
+                  "visit",
+                  "video_call"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seen How"
           },
           "seller_kind": {
             "title": "Seller Kind",
@@ -12839,6 +13653,7 @@
           "shop_longitude",
           "verification_level",
           "checks",
+          "delivery",
           "member_since",
           "completed_orders",
           "figures_days",
@@ -12974,9 +13789,22 @@
             "title": "Store Slug",
             "type": "string"
           },
+          "to_other_town": {
+            "default": false,
+            "title": "To Other Town",
+            "type": "boolean"
+          },
           "total_santim": {
             "title": "Total Santim",
             "type": "integer"
+          },
+          "town_name_am": {
+            "title": "Town Name Am",
+            "type": "string"
+          },
+          "town_name_en": {
+            "title": "Town Name En",
+            "type": "string"
           }
         },
         "required": [
@@ -12988,6 +13816,8 @@
           "delivery_method",
           "delivery_fee_santim",
           "promised_hours",
+          "town_name_am",
+          "town_name_en",
           "items",
           "items_total_santim",
           "total_santim"
@@ -13083,6 +13913,11 @@
       "QuoteOut": {
         "additionalProperties": false,
         "properties": {
+          "cash_possible": {
+            "default": true,
+            "title": "Cash Possible",
+            "type": "boolean"
+          },
           "currency": {
             "title": "Currency",
             "type": "string"
@@ -13154,6 +13989,10 @@
             "title": "Available",
             "type": "integer"
           },
+          "brought_in_own_town": {
+            "title": "Brought In Own Town",
+            "type": "boolean"
+          },
           "condition": {
             "title": "Condition",
             "type": "string"
@@ -13172,14 +14011,6 @@
               }
             ],
             "title": "Default Reason"
-          },
-          "delivers_by_partner_courier": {
-            "title": "Delivers By Partner Courier",
-            "type": "boolean"
-          },
-          "delivers_by_seller_rider": {
-            "title": "Delivers By Seller Rider",
-            "type": "boolean"
           },
           "delivery_fee_santim": {
             "anyOf": [
@@ -13239,6 +14070,11 @@
             "title": "In Stock",
             "type": "boolean"
           },
+          "in_the_same_town": {
+            "default": false,
+            "title": "In The Same Town",
+            "type": "boolean"
+          },
           "is_default": {
             "title": "Is Default",
             "type": "boolean"
@@ -13285,6 +14121,10 @@
             "title": "Seller Verification Level",
             "type": "integer"
           },
+          "sent_to_other_towns": {
+            "title": "Sent To Other Towns",
+            "type": "boolean"
+          },
           "store_name": {
             "title": "Store Name",
             "type": "string"
@@ -13317,6 +14157,18 @@
           "total_santim": {
             "title": "Total Santim",
             "type": "integer"
+          },
+          "town_code": {
+            "title": "Town Code",
+            "type": "string"
+          },
+          "town_name_am": {
+            "title": "Town Name Am",
+            "type": "string"
+          },
+          "town_name_en": {
+            "title": "Town Name En",
+            "type": "string"
           },
           "variant_id": {
             "format": "uuid",
@@ -13352,13 +14204,13 @@
           "store_slug",
           "store_name",
           "seller_verification_level",
-          "delivers_by_seller_rider",
-          "delivers_by_partner_courier",
+          "town_code",
+          "town_name_am",
+          "town_name_en",
+          "brought_in_own_town",
+          "sent_to_other_towns",
           "offers_shop_collection",
           "price_confirmed_at",
-          "delivery_fee_santim",
-          "delivery_method",
-          "delivery_promised_hours",
           "total_santim",
           "price_is_fresh",
           "is_default",
@@ -13471,6 +14323,40 @@
           "stars"
         ],
         "title": "RatingSummaryOut",
+        "type": "object"
+      },
+      "ReadDeliveryIn": {
+        "additionalProperties": false,
+        "description": "What the buyer read of one shop's delivery on the review step (D-180).",
+        "properties": {
+          "fee_santim": {
+            "minimum": 0.0,
+            "title": "Fee Santim",
+            "type": "integer"
+          },
+          "promised_hours": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Promised Hours"
+          },
+          "store_slug": {
+            "maxLength": 60,
+            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+            "title": "Store Slug",
+            "type": "string"
+          }
+        },
+        "required": [
+          "store_slug",
+          "fee_santim"
+        ],
+        "title": "ReadDeliveryIn",
         "type": "object"
       },
       "ReaderLinkIn": {
@@ -14156,6 +15042,53 @@
           "at"
         ],
         "title": "ReferenceCountedOut",
+        "type": "object"
+      },
+      "RegionIn": {
+        "additionalProperties": false,
+        "properties": {
+          "name_am": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Name Am",
+            "type": "string"
+          },
+          "name_en": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Name En",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name_am",
+          "name_en"
+        ],
+        "title": "RegionIn",
+        "type": "object"
+      },
+      "RegionOut": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "name_am": {
+            "title": "Name Am",
+            "type": "string"
+          },
+          "name_en": {
+            "title": "Name En",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "name_am",
+          "name_en"
+        ],
+        "title": "RegionOut",
         "type": "object"
       },
       "ReleaseIn": {
@@ -15532,6 +16465,28 @@
               }
             ],
             "title": "Zone Code"
+          },
+          "zone_name_am": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Zone Name Am"
+          },
+          "zone_name_en": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Zone Name En"
           }
         },
         "required": [
@@ -15557,6 +16512,9 @@
             "format": "date-time",
             "title": "Created At",
             "type": "string"
+          },
+          "delivery": {
+            "$ref": "#/components/schemas/ShopDeliveryPublicOut"
           },
           "documents": {
             "items": {
@@ -15665,6 +16623,21 @@
             "description": "The newest version of the terms for shops this shop accepted; null: none.",
             "title": "Rules Version"
           },
+          "seen_how": {
+            "anyOf": [
+              {
+                "enum": [
+                  "visit",
+                  "video_call"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seen How"
+          },
           "shop_visited_at": {
             "anyOf": [
               {
@@ -15727,6 +16700,8 @@
           "reviewed_at",
           "verified_at",
           "shop_visited_at",
+          "seen_how",
+          "delivery",
           "recheck_due_on",
           "legal",
           "store",
@@ -16006,6 +16981,11 @@
           "on_hand": {
             "title": "On Hand",
             "type": "integer"
+          },
+          "own_town_only": {
+            "default": false,
+            "title": "Own Town Only",
+            "type": "boolean"
           },
           "photos": {
             "items": {
@@ -16404,6 +17384,11 @@
             "title": "On Hand",
             "type": "integer"
           },
+          "own_town_only": {
+            "default": false,
+            "title": "Own Town Only",
+            "type": "boolean"
+          },
           "price_confirmed_at": {
             "format": "date-time",
             "title": "Price Confirmed At",
@@ -16616,6 +17601,11 @@
           "on_hand": {
             "title": "On Hand",
             "type": "integer"
+          },
+          "own_town_only": {
+            "default": false,
+            "title": "Own Town Only",
+            "type": "boolean"
           },
           "price_confirmed_at": {
             "format": "date-time",
@@ -17377,6 +18367,40 @@
         "additionalProperties": false,
         "description": "The delivery of one seller order (J.10). The handover code is never here.",
         "properties": {
+          "arrives_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Arrives On"
+          },
+          "courier_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Courier Name"
+          },
+          "courier_phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Courier Phone"
+          },
           "delivered_at": {
             "anyOf": [
               {
@@ -17459,6 +18483,11 @@
           "status": {
             "title": "Status",
             "type": "string"
+          },
+          "to_other_town": {
+            "default": false,
+            "title": "To Other Town",
+            "type": "boolean"
           }
         },
         "required": [
@@ -17590,6 +18619,298 @@
           "orders_paused_since"
         ],
         "title": "ShopBillsOut",
+        "type": "object"
+      },
+      "ShopDeliveryIn": {
+        "additionalProperties": false,
+        "properties": {
+          "carrier": {
+            "anyOf": [
+              {
+                "enum": [
+                  "seller_rider",
+                  "transport"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who carries what goes to other towns, wherever it goes.",
+            "title": "Carrier"
+          },
+          "other_towns": {
+            "default": "none",
+            "enum": [
+              "all",
+              "some",
+              "none"
+            ],
+            "title": "Other Towns",
+            "type": "string"
+          },
+          "others": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DeliveryPriceIn"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "own": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DeliveryPriceIn"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "own_town": {
+            "enum": [
+              "markx",
+              "shop",
+              "none"
+            ],
+            "title": "Own Town",
+            "type": "string"
+          },
+          "prices": {
+            "items": {
+              "$ref": "#/components/schemas/PlacePriceIn"
+            },
+            "maxItems": 100,
+            "title": "Prices",
+            "type": "array"
+          }
+        },
+        "required": [
+          "own_town"
+        ],
+        "title": "ShopDeliveryIn",
+        "type": "object"
+      },
+      "ShopDeliveryOut": {
+        "additionalProperties": false,
+        "description": "The same for the shop itself.",
+        "properties": {
+          "carrier": {
+            "anyOf": [
+              {
+                "enum": [
+                  "seller_rider",
+                  "transport"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Carrier"
+          },
+          "markx_prices": {
+            "description": "MarkX has prices for the areas of its town.",
+            "title": "Markx Prices",
+            "type": "boolean"
+          },
+          "max_fee_santim": {
+            "title": "Max Fee Santim",
+            "type": "integer"
+          },
+          "other_towns": {
+            "enum": [
+              "all",
+              "some",
+              "none"
+            ],
+            "title": "Other Towns",
+            "type": "string"
+          },
+          "others": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DeliveryPriceOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "own": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DeliveryPriceOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "own_town": {
+            "enum": [
+              "markx",
+              "shop",
+              "none"
+            ],
+            "title": "Own Town",
+            "type": "string"
+          },
+          "prices": {
+            "items": {
+              "$ref": "#/components/schemas/PlacePriceOut"
+            },
+            "title": "Prices",
+            "type": "array"
+          },
+          "region_name_am": {
+            "title": "Region Name Am",
+            "type": "string"
+          },
+          "region_name_en": {
+            "title": "Region Name En",
+            "type": "string"
+          },
+          "said": {
+            "description": "False: the shop has said nothing yet; this is what holds.",
+            "title": "Said",
+            "type": "boolean"
+          },
+          "town_code": {
+            "title": "Town Code",
+            "type": "string"
+          },
+          "town_name_am": {
+            "title": "Town Name Am",
+            "type": "string"
+          },
+          "town_name_en": {
+            "title": "Town Name En",
+            "type": "string"
+          }
+        },
+        "required": [
+          "town_code",
+          "town_name_am",
+          "town_name_en",
+          "region_name_am",
+          "region_name_en",
+          "own_town",
+          "own",
+          "other_towns",
+          "carrier",
+          "others",
+          "prices",
+          "said",
+          "markx_prices",
+          "max_fee_santim"
+        ],
+        "title": "ShopDeliveryOut",
+        "type": "object"
+      },
+      "ShopDeliveryPublicOut": {
+        "additionalProperties": false,
+        "description": "Where a shop stands and sends, for its buyers.",
+        "properties": {
+          "carrier": {
+            "anyOf": [
+              {
+                "enum": [
+                  "seller_rider",
+                  "transport"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Carrier"
+          },
+          "other_towns": {
+            "enum": [
+              "all",
+              "some",
+              "none"
+            ],
+            "title": "Other Towns",
+            "type": "string"
+          },
+          "others": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DeliveryPriceOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "own": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DeliveryPriceOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "own_town": {
+            "enum": [
+              "markx",
+              "shop",
+              "none"
+            ],
+            "title": "Own Town",
+            "type": "string"
+          },
+          "prices": {
+            "items": {
+              "$ref": "#/components/schemas/PlacePriceOut"
+            },
+            "title": "Prices",
+            "type": "array"
+          },
+          "region_name_am": {
+            "title": "Region Name Am",
+            "type": "string"
+          },
+          "region_name_en": {
+            "title": "Region Name En",
+            "type": "string"
+          },
+          "town_code": {
+            "title": "Town Code",
+            "type": "string"
+          },
+          "town_name_am": {
+            "title": "Town Name Am",
+            "type": "string"
+          },
+          "town_name_en": {
+            "title": "Town Name En",
+            "type": "string"
+          }
+        },
+        "required": [
+          "town_code",
+          "town_name_am",
+          "town_name_en",
+          "region_name_am",
+          "region_name_en",
+          "own_town",
+          "own",
+          "other_towns",
+          "carrier",
+          "others",
+          "prices"
+        ],
+        "title": "ShopDeliveryPublicOut",
         "type": "object"
       },
       "ShopDoneIn": {
@@ -18021,6 +19342,34 @@
           "told_on"
         ],
         "title": "ShopToCallOut",
+        "type": "object"
+      },
+      "ShopTownIn": {
+        "additionalProperties": false,
+        "properties": {
+          "place_name": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Place Name"
+          },
+          "town": {
+            "maxLength": 60,
+            "pattern": "^[a-z][a-z0-9_]*$",
+            "title": "Town",
+            "type": "string"
+          }
+        },
+        "required": [
+          "town"
+        ],
+        "title": "ShopTownIn",
         "type": "object"
       },
       "ShopWithoutSaleOut": {
@@ -18616,6 +19965,39 @@
           "new_password"
         ],
         "title": "StaffPasswordIn",
+        "type": "object"
+      },
+      "StaffPlacesOut": {
+        "additionalProperties": false,
+        "properties": {
+          "regions": {
+            "items": {
+              "$ref": "#/components/schemas/RegionOut"
+            },
+            "title": "Regions",
+            "type": "array"
+          },
+          "towns": {
+            "items": {
+              "$ref": "#/components/schemas/StaffTownOut"
+            },
+            "title": "Towns",
+            "type": "array"
+          },
+          "typed": {
+            "items": {
+              "$ref": "#/components/schemas/TypedPlaceOut"
+            },
+            "title": "Typed",
+            "type": "array"
+          }
+        },
+        "required": [
+          "regions",
+          "towns",
+          "typed"
+        ],
+        "title": "StaffPlacesOut",
         "type": "object"
       },
       "StaffProductOut": {
@@ -19352,6 +20734,51 @@
           "password_is_newer"
         ],
         "title": "StaffTelegramRemovalOut",
+        "type": "object"
+      },
+      "StaffTownOut": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "is_active": {
+            "title": "Is Active",
+            "type": "boolean"
+          },
+          "name_am": {
+            "title": "Name Am",
+            "type": "string"
+          },
+          "name_en": {
+            "title": "Name En",
+            "type": "string"
+          },
+          "other_names": {
+            "title": "Other Names",
+            "type": "string"
+          },
+          "region": {
+            "title": "Region",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "region",
+          "name_am",
+          "name_en",
+          "other_names",
+          "is_active"
+        ],
+        "title": "StaffTownOut",
         "type": "object"
       },
       "StatusEventOut": {
@@ -21049,6 +22476,182 @@
         "title": "TodayOut",
         "type": "object"
       },
+      "TownIn": {
+        "additionalProperties": false,
+        "properties": {
+          "name_am": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Name Am",
+            "type": "string"
+          },
+          "name_en": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Name En",
+            "type": "string"
+          },
+          "other_names": {
+            "default": "",
+            "maxLength": 400,
+            "title": "Other Names",
+            "type": "string"
+          },
+          "region": {
+            "maxLength": 60,
+            "pattern": "^[a-z][a-z0-9_]*$",
+            "title": "Region",
+            "type": "string"
+          }
+        },
+        "required": [
+          "region",
+          "name_am",
+          "name_en"
+        ],
+        "title": "TownIn",
+        "type": "object"
+      },
+      "TownOut": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "is_other": {
+            "title": "Is Other",
+            "type": "boolean"
+          },
+          "markx_prices": {
+            "description": "MarkX has delivery prices for its areas.",
+            "title": "Markx Prices",
+            "type": "boolean"
+          },
+          "name_am": {
+            "title": "Name Am",
+            "type": "string"
+          },
+          "name_en": {
+            "title": "Name En",
+            "type": "string"
+          },
+          "others": {
+            "title": "Others",
+            "type": "string"
+          },
+          "region": {
+            "title": "Region",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "region",
+          "name_am",
+          "name_en",
+          "others",
+          "is_other",
+          "markx_prices"
+        ],
+        "title": "TownOut",
+        "type": "object"
+      },
+      "TownUpdateIn": {
+        "additionalProperties": false,
+        "properties": {
+          "is_active": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Is Active"
+          },
+          "name_am": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name Am"
+          },
+          "name_en": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name En"
+          },
+          "other_names": {
+            "anyOf": [
+              {
+                "maxLength": 400,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Other Names"
+          },
+          "region": {
+            "anyOf": [
+              {
+                "maxLength": 60,
+                "pattern": "^[a-z][a-z0-9_]*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Region"
+          }
+        },
+        "title": "TownUpdateIn",
+        "type": "object"
+      },
+      "TownsOut": {
+        "additionalProperties": false,
+        "description": "Where a shop can stand.",
+        "properties": {
+          "regions": {
+            "items": {
+              "$ref": "#/components/schemas/RegionOut"
+            },
+            "title": "Regions",
+            "type": "array"
+          },
+          "towns": {
+            "items": {
+              "$ref": "#/components/schemas/TownOut"
+            },
+            "title": "Towns",
+            "type": "array"
+          }
+        },
+        "required": [
+          "regions",
+          "towns"
+        ],
+        "title": "TownsOut",
+        "type": "object"
+      },
       "TrackingEventOut": {
         "additionalProperties": false,
         "properties": {
@@ -21084,6 +22687,41 @@
           "occurred_at"
         ],
         "title": "TrackingEventOut",
+        "type": "object"
+      },
+      "TypedPlaceOut": {
+        "additionalProperties": false,
+        "description": "A name that somebody typed because the list does not have it.",
+        "properties": {
+          "addresses": {
+            "title": "Addresses",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "orders": {
+            "title": "Orders",
+            "type": "integer"
+          },
+          "region": {
+            "title": "Region",
+            "type": "string"
+          },
+          "shops": {
+            "title": "Shops",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "region",
+          "name",
+          "addresses",
+          "shops",
+          "orders"
+        ],
+        "title": "TypedPlaceOut",
         "type": "object"
       },
       "ValidationError": {
@@ -21215,6 +22853,21 @@
             "title": "Reason",
             "type": "string"
           },
+          "seen": {
+            "anyOf": [
+              {
+                "enum": [
+                  "visit",
+                  "video_call"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seen"
+          },
           "shop_visited": {
             "default": false,
             "title": "Shop Visited",
@@ -21344,6 +22997,41 @@
           "month"
         ],
         "title": "WentOnOut",
+        "type": "object"
+      },
+      "WhereOut": {
+        "additionalProperties": false,
+        "description": "A town in words: its name, or the one that was typed when the list does not have it.",
+        "properties": {
+          "region_name_am": {
+            "title": "Region Name Am",
+            "type": "string"
+          },
+          "region_name_en": {
+            "title": "Region Name En",
+            "type": "string"
+          },
+          "town_code": {
+            "title": "Town Code",
+            "type": "string"
+          },
+          "town_name_am": {
+            "title": "Town Name Am",
+            "type": "string"
+          },
+          "town_name_en": {
+            "title": "Town Name En",
+            "type": "string"
+          }
+        },
+        "required": [
+          "town_code",
+          "town_name_am",
+          "town_name_en",
+          "region_name_am",
+          "region_name_en"
+        ],
+        "title": "WhereOut",
         "type": "object"
       },
       "WishOut": {
@@ -24422,6 +26110,177 @@
         ]
       }
     },
+    "/api/v1/admin/delivery/places": {
+      "get": {
+        "description": "Every town with its names, and the names that somebody typed because they are not there.",
+        "operationId": "list_places_for_staff_api_v1_admin_delivery_places_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffPlacesOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Places For Staff",
+        "tags": [
+          "admin: delivery"
+        ]
+      }
+    },
+    "/api/v1/admin/delivery/regions/{code}": {
+      "patch": {
+        "operationId": "change_region_api_v1_admin_delivery_regions__code__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "maxLength": 60,
+              "pattern": "^[a-z][a-z0-9_]*$",
+              "title": "Code",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegionIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Change Region",
+        "tags": [
+          "admin: delivery"
+        ]
+      }
+    },
+    "/api/v1/admin/delivery/towns": {
+      "post": {
+        "description": "Whoever typed its name before stands in it from now on.",
+        "operationId": "add_town_api_v1_admin_delivery_towns_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TownIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AddedTownOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add Town",
+        "tags": [
+          "admin: delivery"
+        ]
+      }
+    },
+    "/api/v1/admin/delivery/towns/{town_id}": {
+      "patch": {
+        "operationId": "change_town_api_v1_admin_delivery_towns__town_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "town_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Town Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TownUpdateIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffTownOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Change Town",
+        "tags": [
+          "admin: delivery"
+        ]
+      }
+    },
     "/api/v1/admin/delivery/zones": {
       "get": {
         "operationId": "list_all_zones_api_v1_admin_delivery_zones_get",
@@ -25319,7 +27178,8 @@
               "enum": [
                 "needs",
                 "on_the_way",
-                "all"
+                "all",
+                "dear_delivery"
               ],
               "title": "Show",
               "type": "string"
@@ -28355,6 +30215,60 @@
         ]
       }
     },
+    "/api/v1/admin/sellers/{seller_id}/town": {
+      "put": {
+        "description": "The town in which the shop stands, when it moved or was written down wrongly (D-180).",
+        "operationId": "put_shop_into_town_api_v1_admin_sellers__seller_id__town_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "seller_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Seller Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShopTownIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SellerAdminOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Put Shop Into Town",
+        "tags": [
+          "admin: sellers"
+        ]
+      }
+    },
     "/api/v1/admin/sellers/{seller_id}/verification-level": {
       "post": {
         "operationId": "set_verification_level_api_v1_admin_sellers__seller_id__verification_level_post",
@@ -29985,6 +31899,23 @@
               "title": "Lang",
               "type": "string"
             }
+          },
+          {
+            "in": "query",
+            "name": "zone",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^[a-z][a-z0-9_]{1,59}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Zone"
+            }
           }
         ],
         "responses": {
@@ -30025,7 +31956,7 @@
             "schema": {
               "anyOf": [
                 {
-                  "pattern": "^[a-z][a-z0-9_]{1,39}$",
+                  "pattern": "^[a-z][a-z0-9_]{1,59}$",
                   "type": "string"
                 },
                 {
@@ -30089,6 +32020,23 @@
               "pattern": "^(am|en)$",
               "title": "Lang",
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "zone",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^[a-z][a-z0-9_]{1,59}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Zone"
             }
           }
         ],
@@ -30166,6 +32114,23 @@
               "title": "Lang",
               "type": "string"
             }
+          },
+          {
+            "in": "query",
+            "name": "zone",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^[a-z][a-z0-9_]{1,59}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Zone"
+            }
           }
         ],
         "responses": {
@@ -30217,6 +32182,23 @@
               "pattern": "^(am|en)$",
               "title": "Lang",
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "zone",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^[a-z][a-z0-9_]{1,59}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Zone"
             }
           }
         ],
@@ -30522,7 +32504,7 @@
             "schema": {
               "anyOf": [
                 {
-                  "pattern": "^[a-z][a-z0-9_]{1,39}$",
+                  "pattern": "^[a-z][a-z0-9_]{1,59}$",
                   "type": "string"
                 },
                 {
@@ -30907,6 +32889,7 @@
     },
     "/api/v1/catalog/stores/{slug}/offers": {
       "get": {
+        "description": "With `zone`, the place where the goods should go: the price and the days of the delivery\nthere, and what comes there first (D-180).",
         "operationId": "store_price_list_api_v1_catalog_stores__slug__offers_get",
         "parameters": [
           {
@@ -30939,6 +32922,23 @@
               "minimum": 1,
               "title": "Limit",
               "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "zone",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^[a-z][a-z0-9_]{1,59}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Zone"
             }
           }
         ],
@@ -31342,9 +33342,53 @@
         ]
       }
     },
+    "/api/v1/delivery/places": {
+      "get": {
+        "description": "Every place in Ethiopia to which goods can go (D-180), in both languages: the towns, the\nneighbourhoods of Addis Ababa, and \"another place\" of each region, whose name is typed.\nFetched when somebody opens the list, and not before.",
+        "operationId": "list_places_api_v1_delivery_places_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlacesOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Places",
+        "tags": [
+          "delivery"
+        ]
+      }
+    },
+    "/api/v1/delivery/towns": {
+      "get": {
+        "description": "Every town in which a shop can stand (D-180).",
+        "operationId": "list_towns_api_v1_delivery_towns_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TownsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Towns",
+        "tags": [
+          "delivery"
+        ]
+      }
+    },
     "/api/v1/delivery/zones": {
       "get": {
-        "description": "Active zones with their neighbourhoods and fees, for the address picker.\nFees are shown before checkout (blueprint D.13). A sub-city with no active\nneighbourhood is left out: no address can be in it, and an area list never\nshows it as an empty heading (D-113).",
+        "description": "The active zones of Addis Ababa with their neighbourhoods and MarkX's fees, which are\nshown before checkout (blueprint D.13). A sub-city with no active\nneighbourhood is left out: no address can be in it, and an area list never\nshows it as an empty heading (D-113).",
         "operationId": "list_public_zones_api_v1_delivery_zones_get",
         "responses": {
           "200": {
@@ -35233,7 +37277,7 @@
     },
     "/api/v1/search": {
       "get": {
-        "description": "Products, never listings (D.8). Prices in santim; the \"from\" price is\nthe lowest in stock, with `condition` or `min_level` the lowest among the\noffers that have it. Every first page is logged with its result count.\n\nWith `zone` (a delivery zone's code), `delivered` gives, for each result\ndelivered there, the cheapest total to the door and the fastest promised\ndelivery (C-03);\n`max_delivery_hours` keeps only products delivered there within that\ntime, and `sort=total` orders by the total to the door. Both need\n`zone` (`zone_required` otherwise).\n\n`on_cards` gives, for each card, one offer's own price, shop and level,\nand the product's rating (D-123). That offer is the cheapest; with\n`zone`, the one that costs least brought to the door there, and\n`min_price`, `max_price` and `sort=price` go by its price. `sort=newest`\nputs first what a shop first offered last.",
+        "description": "Products, never listings (D.8). Prices in santim; the \"from\" price is\nthe lowest in stock, with `condition` or `min_level` the lowest among the\noffers that have it. Every first page is logged with its result count.\n\nWith `zone` (the buyer's place: a part of Addis Ababa or another town), what comes there\nstands before what does not (D-180), and `delivered` gives, for each result\ndelivered there, the cheapest total to the door and the fastest promised\ndelivery (C-03);\n`max_delivery_hours` keeps only products delivered there within that\ntime, and `sort=total` orders by the total to the door. Both need\n`zone` (`zone_required` otherwise).\n\n`on_cards` gives, for each card, one offer's own price, shop and level,\nand the product's rating (D-123). That offer is the cheapest; with\n`zone`, the one that costs least brought to the door there, and\n`min_price`, `max_price` and `sort=price` go by its price. `sort=newest`\nputs first what a shop first offered last.",
         "operationId": "search_products_api_v1_search_get",
         "parameters": [
           {
@@ -35387,7 +37431,7 @@
             "schema": {
               "anyOf": [
                 {
-                  "maxLength": 40,
+                  "maxLength": 60,
                   "pattern": "^[a-z][a-z0-9_]*$",
                   "type": "string"
                 },
@@ -35499,7 +37543,7 @@
     },
     "/api/v1/search/home": {
       "get": {
-        "description": "The home page (D-179): popular, newly added and best prices, twelve products each, then\n`others`, the first so many of all the other products. No product stands there twice. While\nfewer than 36 products can be ordered now, there is one group with all of them, `others`.",
+        "description": "The home page (D-179): popular, newly added and best prices, twelve products each, then\n`others`, the first so many of all the other products. No product stands there twice. While\nfewer than 36 products can be ordered now, there is one group with all of them, `others`.\nWith `zone`, what comes to that place stands first in each group (D-180).",
         "operationId": "home_page_api_v1_search_home_get",
         "parameters": [
           {
@@ -35523,6 +37567,24 @@
               "minimum": 0,
               "title": "Others",
               "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "zone",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 60,
+                  "pattern": "^[a-z][a-z0-9_]*$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Zone"
             }
           }
         ],
@@ -36383,6 +38445,102 @@
         "summary": "Dashboard",
         "tags": [
           "seller: offers"
+        ]
+      }
+    },
+    "/api/v1/seller/{seller_id}/delivery": {
+      "get": {
+        "description": "For every member: whoever puts up a product has to know where it goes.",
+        "operationId": "read_shop_delivery_api_v1_seller__seller_id__delivery_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "seller_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Seller Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShopDeliveryOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Shop Delivery",
+        "tags": [
+          "seller: delivery"
+        ]
+      },
+      "put": {
+        "description": "Where the shop sends, who carries it, the price and the days: the whole answer at once.\nOrders that were placed before keep theirs.",
+        "operationId": "say_shop_delivery_api_v1_seller__seller_id__delivery_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "seller_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Seller Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShopDeliveryIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShopDeliveryOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Say Shop Delivery",
+        "tags": [
+          "seller: delivery"
         ]
       }
     },
@@ -39124,7 +41282,7 @@
     },
     "/api/v1/seller/{seller_id}/orders/{seller_order_id}/dispatch": {
       "post": {
-        "description": "With the rider (S-12). Also the retry after a failed handover.",
+        "description": "With the rider (S-12); or, to another town and by bus, with whom, a number to call and the\nday on which it should arrive (D-180). Also the retry after a failed handover.",
         "operationId": "dispatch_seller_order_api_v1_seller__seller_id__orders__seller_order_id__dispatch_post",
         "parameters": [
           {

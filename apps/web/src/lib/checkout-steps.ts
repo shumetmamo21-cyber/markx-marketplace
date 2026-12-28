@@ -40,7 +40,7 @@ export function checkoutStage({ ready, failed, cartRead, digital, addressId, zon
 /** Refusals that say the cart, or what its shops offer, is not what the page
  * shows any more: changed in another tab, by a shop, or the last one sold. It
  * is read again, and the order reviewed again. */
-const CHANGED = ["address_required", "buyer_note_required", "cart_empty", "cart_item_unavailable", "cart_mixes_digital", "delivery_choice_missing", "delivery_choice_unknown", "delivery_method_unavailable", "digital_needs_account", "digital_payment_method", "out_of_stock", "price_changed", "total_changed"];
+const CHANGED = ["address_required", "buyer_note_required", "cart_empty", "cart_item_unavailable", "cart_mixes_digital", "cash_not_by_transport", "delivery_changed", "delivery_choice_missing", "delivery_choice_unknown", "delivery_method_unavailable", "digital_needs_account", "digital_payment_method", "out_of_stock", "price_changed", "total_changed"];
 /** Those that only the cart puts right. */
 const IN_THE_CART = ["buyer_note_required", "cart_item_unavailable", "cart_mixes_digital", "new_buyer_order_too_large", "order_too_large", "out_of_stock", "own_store", "price_changed"];
 
@@ -60,7 +60,7 @@ export function notLookedFor(code: string): boolean {
 export function refusalWords(t: Pick<Messages, "checkout">, code: string, gone: { store: string; before: string; now: string } | undefined, other: string): string {
   const c = t.checkout;
   if (gone) return fill(c.wayGone, { store: gone.store, before: deliveryLabel(t, gone.before), now: deliveryLabel(t, gone.now) });
-  return code === "total_changed" ? c.totalChanged : code === "price_changed" ? c.priceChanged : other;
+  return code === "delivery_changed" ? c.deliveryChanged : code === "total_changed" ? c.totalChanged : code === "price_changed" ? c.priceChanged : other;
 }
 
 /** Where a refused order is put right, when that is not on this page. */

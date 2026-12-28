@@ -97,8 +97,8 @@ export function accountWords(account: Messages["account"]): AccountFormTexts["ac
   return Object.fromEntries(FORMS.map((key) => [key, account[key]])) as AccountFormTexts["account"];
 }
 
-const ADDRESS = ["recipient", "phone", "area", "chooseArea", "landmark", "notes", "saveAddress", "addressSaved", "useSaved", "signIn"] as const satisfies readonly (keyof Messages["checkout"])[];
-export type AddressTexts = ErrorTexts & Pick<Messages, "place"> & { checkout: Pick<Messages["checkout"], (typeof ADDRESS)[number]> };
+const ADDRESS = ["recipient", "phone", "phone2", "phone2Hint", "area", "landmark", "notes", "saveAddress", "addressSaved", "useSaved", "signIn"] as const satisfies readonly (keyof Messages["checkout"])[];
+export type AddressTexts = ErrorTexts & Pick<Messages, "place" | "town"> & { checkout: Pick<Messages["checkout"], (typeof ADDRESS)[number]> };
 
 /** The words of the form for a new address. */
 export function addressWords(c: Messages["checkout"]): AddressTexts["checkout"] {
