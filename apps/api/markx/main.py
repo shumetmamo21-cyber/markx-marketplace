@@ -29,6 +29,7 @@ from markx.core.logging import configure_logging
 from markx.core.phone import InvalidPhoneNumber, normalize_phone
 from markx.delivery.router import admin_router as delivery_admin_router
 from markx.delivery.router import router as delivery_router
+from markx.delivery.router import seller_router as seller_delivery_router
 from markx.exports.router import router as exports_router
 from markx.help.router import router as help_router
 from markx.images.router import admin_router as images_admin_router
@@ -146,6 +147,7 @@ def create_app() -> FastAPI:
     api.include_router(teams_router)
     api.include_router(delivery_router)
     api.include_router(delivery_admin_router)
+    api.include_router(seller_delivery_router)
     api.include_router(catalog_router)
     api.include_router(catalog_admin_router)
     api.include_router(sellers_public_router)

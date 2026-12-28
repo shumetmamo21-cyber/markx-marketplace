@@ -35,6 +35,8 @@ class OfferIn(ApiModel):
     delivers_by_seller_rider: bool = False
     delivers_by_partner_courier: bool = False
     offers_shop_collection: bool = True
+    # Brought to nobody in another town, whatever the shop says of its other goods (D-180).
+    own_town_only: bool = False
     low_stock_threshold: Threshold = 2
 
 
@@ -45,6 +47,7 @@ class OfferUpdateIn(ApiModel):
     delivers_by_seller_rider: bool | None = None
     delivers_by_partner_courier: bool | None = None
     offers_shop_collection: bool | None = None
+    own_town_only: bool | None = None
 
 
 class StockIn(ApiModel):
@@ -80,6 +83,7 @@ class SellerOfferOut(ApiModel):
     delivers_by_seller_rider: bool
     delivers_by_partner_courier: bool
     offers_shop_collection: bool
+    own_town_only: bool = False
     status: str
     on_hand: int
     reserved: int
@@ -147,20 +151,29 @@ class PublicOfferOut(ApiModel):
     store_slug: str
     store_name: str
     seller_verification_level: int
-    delivers_by_seller_rider: bool
-    delivers_by_partner_courier: bool
+    # Where the shop stands (D-180).
+    town_code: str
+    town_name_am: str
+    town_name_en: str
+    # Whether this product is brought to somebody in the shop's own town, and in other ones; and
+    # whether it can be fetched at the shop. The price and the days are known for a place.
+    brought_in_own_town: bool
+    sent_to_other_towns: bool
     offers_shop_collection: bool
     price_confirmed_at: datetime
     # When the shop answers, if it has said its hours; and whether it takes orders now: not while
     # it is away (D-171).
     opening: OpeningOut | None = None
     takes_orders: bool = True
+    # Where the buyer's place is known: the cheapest way there, and whether the shop stands in the
+    # same town, so that the goods can be fetched (D-180).
+    delivery_fee_santim: int | None = None
+    delivery_method: str | None = None
+    delivery_promised_hours: int | None = None
+    in_the_same_town: bool = False
 
 
 class RankedOfferOut(PublicOfferOut):
-    delivery_fee_santim: int | None
-    delivery_method: str | None
-    delivery_promised_hours: int | None
     total_santim: int
     price_is_fresh: bool
     is_default: bool
@@ -173,6 +186,9 @@ class RankedOfferOut(PublicOfferOut):
 class ProductOffersOut(ApiModel):
     product_slug: str
     zone_code: str | None
+    # What that place is called (D-180).
+    zone_name_am: str | None = None
+    zone_name_en: str | None = None
     offer_count: int
     lowest_price_santim: int | None
     offers: list[RankedOfferOut]
@@ -290,6 +306,8 @@ class ListingIn(ApiModel):
     delivers_by_seller_rider: bool = False
     delivers_by_partner_courier: bool = False
     offers_shop_collection: bool = True
+    # Brought to nobody in another town (D-180).
+    own_town_only: bool = False
     # A digital item (D-115): a file MarkX keeps (added next, with its own
     # upload), a licence key typed for each buyer, or the shop's own link.
     # The delivery choices above do not apply to it.
@@ -382,6 +400,7 @@ class SellerListingDetailOut(SellerListingOut):
     delivers_by_seller_rider: bool
     delivers_by_partner_courier: bool
     offers_shop_collection: bool
+    own_town_only: bool = False
     on_hand: int
     # A digital item (D-115): the file it sells (null until added), or the
     # shop's own link. Only the shop sees either.

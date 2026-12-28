@@ -341,6 +341,7 @@ class _OrderView:
     collection: bool
     products: str  # the product names (F-26, D-104); "" if none
     rider_known: bool  # whether somebody is named for the last time it went out
+    far: bool = False  # with whom it goes, the number and the day must be written (D-180)
 
 
 def _views(db: Session, seller_orders: list[SellerOrder], language: str | None) -> list[_OrderView]:
@@ -374,6 +375,7 @@ def _views(db: Session, seller_orders: list[SellerOrder], language: str | None) 
             collection=parcels[s.id].mode == DeliveryMode.SHOP_COLLECTION,
             products=names.get(s.id, ""),
             rider_known=bool(parcels[s.id].rider_name or parcels[s.id].rider_phone),
+            far=orders.says_who_and_when(parcels[s.id]),
         )
         for s in seller_orders
     ]
@@ -411,6 +413,8 @@ def _next_steps(view: _OrderView, language: str, now: datetime) -> list[list[dic
         status in (SellerOrderStatus.READY, SellerOrderStatus.DELIVERY_FAILED)
         and not view.collection
     ):
+        if view.far:
+            return [kb.sent_on_web_row(language, seller_order.seller_id, seller_order.id)]
         rows = [kb.sent_row(language, seller_order.id)]
         if status == SellerOrderStatus.DELIVERY_FAILED and view.rider_known:
             rows.append(kb.same_rider_row(language, seller_order.id))

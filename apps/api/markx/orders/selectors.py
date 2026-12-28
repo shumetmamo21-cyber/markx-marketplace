@@ -26,14 +26,14 @@ from markx.catalog.models import ProductTranslation
 from markx.core import settings_store
 from markx.core.errors import NotFound
 from markx.core.money import Money
+from markx.delivery import places, ways
 from markx.delivery.models import (
     MAX_HANDOVER_ATTEMPTS,
-    DeliveryZone,
+    DeliveryMode,
     Shipment,
     ShipmentStatus,
     TrackingEvent,
 )
-from markx.delivery.selectors import active_rates_for_zone
 from markx.images import gate_photos
 from markx.images.selectors import first_thumbnails
 from markx.orders import digital, notice, paying, received, service, settling, talk
@@ -53,7 +53,7 @@ from markx.orders.status import AWAITING_HANDOVER, OPEN, contact_visible, derive
 from markx.payments.fees import seller_order_fee
 from markx.payments.models import CommissionRule, FeeCharge, PaymentIntent
 from markx.sellers import buyer_payments, opening
-from markx.sellers.models import Seller, Store
+from markx.sellers.models import Seller, SellerStatus, Store
 from markx.trust.models import (
     CaseStage,
     CaseStatus,
@@ -66,6 +66,9 @@ from markx.trust.models import (
 # As on the product page: in stock or not, never a competitor-readable count.
 PUBLIC_STOCK_CAP = 5
 _BUYER_MAY_CANCEL = ("placed", "confirmed")
+_PAID_BY_PHONE = (
+    SellerOrderStatus.OUT_FOR_DELIVERY, SellerOrderStatus.DELIVERED, SellerOrderStatus.COMPLETED,
+)  # fmt: skip
 # What the guest's cancel allows (F-28, D-109), from the rule itself.
 _GUEST_MAY_CANCEL = frozenset(status.value for status in service.GUEST_MAY_CANCEL_FROM)
 
@@ -93,21 +96,17 @@ def cart_view(
     reason it cannot be ordered. With a zone, each store's group lists the
     delivery methods and fees to that zone.
     """
-    zone = None
-    if zone_code is not None:
-        zone = db.scalar(
-            select(DeliveryZone).where(DeliveryZone.code == zone_code, DeliveryZone.is_active)
-        )
-        if zone is None:
-            raise NotFound("zone_not_found", "That delivery zone was not found.")
+    place = ways.place_of(db, zone_code) if zone_code is not None else None
     lines = service.load_lines(db, cart.id) if cart is not None else []
     names = _names(db, {line.product.id for line in lines}, language)
     labels = catalog_selectors.variant_labels(db, (line.product for line in lines), language)
     thumbs = first_thumbnails(db, sorted({line.product.id for line in lines}))
     min_level = service._min_level(db)
-    rates = active_rates_for_zone(db, zone.id) if zone is not None else {}
+    shops = {line.seller.id for line in lines}
+    there = ways.of_shops(db, place, shops) if place is not None else {}
+    sends, towns = ways.sends(db, shops), places.of_shops(db, sorted(shops))
 
-    openings = opening.openings(db, {line.seller.id for line in lines})
+    openings = opening.openings(db, shops)
 
     groups, items_total, has_changes, orderable = [], Money.zero(), False, bool(lines)
     # Digital items (D-115) are ordered on their own; a cart that mixes them
@@ -168,19 +167,24 @@ def cart_view(
                 "seller_verification_level": seller.verification_level,
                 "items_total_santim": group_total.amount,
                 "opening": openings[seller.id],
+                "town_name_am": towns[seller.id]["town_name_am"],
+                "town_name_en": towns[seller.id]["town_name_en"],
                 "delivery_options": [
                     {
                         "method": option.method.value,
                         "fee_santim": option.fee.amount,
                         "promised_hours": option.promised_hours,
+                        "to_other_town": option.to_other_town,
                     }
                     for option in (
                         [service.DIGITAL_DELIVERY]
                         if all(line.offer.digital_delivery is not None for line in group)
-                        else service.delivery_options(group, rates)
+                        else service.delivery_options(
+                            group, there.get(seller.id, []), sends[seller.id]
+                        )
                     )
                 ]
-                if zone is not None or digital_lines == len(lines)
+                if place is not None or digital_lines == len(lines)
                 else None,
                 "items": items,
             }
@@ -191,7 +195,7 @@ def cart_view(
         "currency": "ETB",
         "has_price_changes": has_changes,
         "can_check_out": orderable and not has_changes,
-        "zone_code": zone.code if zone is not None else None,
+        "zone_code": place.zone.code if place is not None else None,
         "is_digital": bool(lines) and digital_lines == len(lines),
         "groups": groups,
     }
@@ -204,6 +208,7 @@ def quote_out(db: Session, quote: service.Quote, language: str, *, guest: bool) 
     names = _names(db, {product.id for product in products}, language)
     labels = catalog_selectors.variant_labels(db, products, language)
     openings = opening.openings(db, {group.seller.id for group in quote.groups})
+    towns = places.of_shops(db, [group.seller.id for group in quote.groups])
     return {
         "items_total_santim": quote.items_total.amount,
         "delivery_total_santim": quote.delivery_total.amount,
@@ -211,6 +216,7 @@ def quote_out(db: Session, quote: service.Quote, language: str, *, guest: bool) 
         "currency": "ETB",
         "zone_code": quote.zone.code if quote.zone is not None else None,
         "is_digital": quote.is_digital,
+        "cash_possible": not quote.is_digital and not quote.by_transport,
         "price_changes": quote.price_changes,
         "groups": [
             {
@@ -224,6 +230,9 @@ def quote_out(db: Session, quote: service.Quote, language: str, *, guest: bool) 
                 "delivery_method": group.delivery.method.value,
                 "delivery_fee_santim": group.delivery.fee.amount,
                 "promised_hours": group.delivery.promised_hours,
+                "to_other_town": group.delivery.to_other_town,
+                "town_name_am": towns[group.seller.id]["town_name_am"],
+                "town_name_en": towns[group.seller.id]["town_name_en"],
                 "items": [
                     {
                         "offer_id": line.offer.id,
@@ -496,7 +505,11 @@ def _name_the_riders(
     history that the shop and staff read. The buyer's never says it."""
     went: dict[uuid.UUID, list[tuple[str | None, str | None]]] = {}
     for shipment_id, name, phone in db.execute(
-        select(TrackingEvent.shipment_id, TrackingEvent.rider_name, TrackingEvent.rider_phone)
+        select(
+            TrackingEvent.shipment_id,
+            func.coalesce(TrackingEvent.rider_name, TrackingEvent.courier_name),
+            func.coalesce(TrackingEvent.rider_phone, TrackingEvent.courier_phone),
+        )
         .where(
             TrackingEvent.shipment_id.in_([shipment.id for shipment in shipments.values()]),
             TrackingEvent.status == ShipmentStatus.OUT_FOR_DELIVERY,
@@ -508,10 +521,13 @@ def _name_the_riders(
         riders = went.get(shipment.id, [])
         if riders and riders[-1] == (None, None):
             # It went out before the history kept this: the last one stands on the parcel.
-            riders[-1] = (shipment.rider_name, shipment.rider_phone)
+            riders[-1] = (
+                shipment.rider_name or shipment.courier_name,
+                shipment.rider_phone or shipment.courier_phone,
+            )
         sent = [e for e in events.get(part_id, []) if e["to_status"] == "out_for_delivery"]
-        for event, (name, phone) in zip(reversed(sent), reversed(riders), strict=False):
-            event["rider_name"], event["rider_phone"] = name, phone
+        for event, (who, number) in zip(reversed(sent), reversed(riders), strict=False):
+            event["rider_name"], event["rider_phone"] = who, number
 
 
 def _shipment_out(
@@ -523,6 +539,10 @@ def _shipment_out(
         "promised_hours": shipment.promised_hours,
         "rider_name": shipment.rider_name if show_rider else None,
         "rider_phone": shipment.rider_phone if show_rider else None,
+        "to_other_town": shipment.to_other_town,
+        "courier_name": shipment.courier_name if show_rider else None,
+        "courier_phone": shipment.courier_phone if show_rider else None,
+        "arrives_on": shipment.arrives_on if show_rider else None,
         "dispatched_at": shipment.dispatched_at,
         "delivered_at": shipment.delivered_at,
         "failure_reason": shipment.failure_reason,
@@ -589,6 +609,7 @@ def _buyer_order_out(
     openings = opening.openings(
         db, {seller.id for part, seller, _ in rows if part.status == SellerOrderStatus.PLACED}, now
     )
+    towns = places.of_shops(db, [seller.id for _, seller, _ in rows])
     seller_orders = []
     for seller_order, seller, store in rows:
         shipment, intent = shipments[seller_order.id], intents[seller_order.id]
@@ -628,6 +649,9 @@ def _buyer_order_out(
                 and now < seller_order.problem_window_ends_at,
                 "problem": problems.get(seller_order.id),
                 "digital_payment": payments.get(seller_order.id),
+                "pay_to": None if for_staff else _pay_to(db, seller_order, seller, shipment),
+                "town_name_am": towns[seller.id]["town_name_am"],
+                "town_name_en": towns[seller.id]["town_name_en"],
                 "received": asked.get(seller_order.id),
                 "conversation": talks.get(seller_order.id),
                 # Only while a handover is awaited, and only to the signed-in
@@ -670,6 +694,31 @@ def _buyer_order_out(
         "address": order.address_snapshot,
         "is_digital": order.is_digital,
         "seller_orders": seller_orders,
+    }
+
+
+def _pay_to(
+    db: Session, part: SellerOrder, seller: Seller, shipment: Shipment
+) -> dict[str, Any] | None:
+    """Where the buyer pays for goods that a bus brought (D-180), which nobody takes cash for: from
+    when they are on their way until a payment is written down. As the shop has it now, and not
+    while MarkX has suspended it."""
+    if (
+        shipment.mode != DeliveryMode.TRANSPORT
+        or part.status not in _PAID_BY_PHONE
+        or part.paid_at is not None
+        or seller.status != SellerStatus.ACTIVE
+    ):
+        return None
+    account = buyer_payments.current(db, seller)
+    if account is None:
+        return None
+    return {
+        "kind": account.kind,
+        "bank_name": account.bank_name,
+        "account_name": account.account_name,
+        "account_number": buyer_payments.number_of(account),
+        "account_last4": account.account_last4,
     }
 
 
@@ -862,8 +911,12 @@ def _seller_order_out(
         # Enough to decide whether the order can be delivered, and no more.
         "delivery_area": {
             key: address.get(key)
-            for key in ("zone_code", "zone_name_am", "zone_name_en", "area_name_am", "area_name_en")
-        },
+            for key in (
+                "zone_code", "zone_name_am", "zone_name_en", "area_name_am", "area_name_en",
+                "town_name_am", "town_name_en", "region_name_am", "region_name_en",
+            )
+        }
+        | {"town_has_areas": address.get("town_has_areas", True)},
         "buyer": {
             key: address.get(key)
             for key in (
@@ -1088,7 +1141,10 @@ def _staff_order_out(db: Session, order: Order | None, language: str) -> dict[st
 
 # -- orders: the tracking page -------------------------------------------------------------
 
-_TRACKING_ADDRESS_KEYS = ("zone_code", "zone_name_am", "zone_name_en", "area_name_am", "area_name_en", "city")  # fmt: skip
+_TRACKING_ADDRESS_KEYS = (
+    "zone_code", "zone_name_am", "zone_name_en", "area_name_am", "area_name_en", "city",
+    "town_name_am", "town_name_en", "region_name_am", "region_name_en", "town_has_areas",
+)  # fmt: skip
 
 
 def tracking_view(db: Session, order: Order, language: str) -> dict[str, Any]:
@@ -1124,6 +1180,7 @@ def tracking_view(db: Session, order: Order, language: str) -> dict[str, Any]:
             seller_order["received"] = None
             seller_order["conversation"] = None
             seller_order["handover_code"] = None
+            seller_order["pay_to"] = None
             seller_order["closed_reason"] = None
             seller_order["shipment"]["failure_reason"] = None
             for event in seller_order["events"]:

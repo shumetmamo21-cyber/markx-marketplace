@@ -276,6 +276,17 @@ _SPECS: tuple[SettingSpec, ...] = (
         100,
         10_000_000_000,
     ),
+    # The founder's decision of 28 December 2026 (D-180): the 3% is taken from the goods, so no shop
+    # hides its price in the delivery. The number is PROVISIONAL (P-180-1).
+    SettingSpec(
+        "delivery.max_fee_santim",
+        300_000,
+        "int",
+        "PROVISIONAL (P-180-1, D-180): the highest price, in santim, that a shop may ask for one "
+        "delivery. A price above it is not offered to buyers until the shop lowers it.",
+        0,
+        10_000_000,
+    ),
     # Order life-cycle hardening (D-099). PROVISIONAL (P-099-1 to P-099-6,
     # D-099): every value below is the engineer's safe default, a business
     # choice THE FOUNDER MUST CONFIRM OR CHANGE BEFORE MARKX GOES LIVE.

@@ -71,6 +71,7 @@ class ListingInput:
     delivers_by_seller_rider: bool = False
     delivers_by_partner_courier: bool = False
     offers_shop_collection: bool = True
+    own_town_only: bool = False
     # A digital item (D-115): "file", "key" or "link"; the link itself for "link".
     digital_delivery: str | None = None
     digital_link: str | None = None
@@ -177,6 +178,7 @@ def create_listing(
             delivers_by_seller_rider=kind is None and data.delivers_by_seller_rider,
             delivers_by_partner_courier=kind is None and data.delivers_by_partner_courier,
             offers_shop_collection=kind is None and data.offers_shop_collection,
+            own_town_only=kind is None and data.own_town_only,
             made_to_order_days=data.made_to_order_days,
             digital_delivery=kind,
         ),

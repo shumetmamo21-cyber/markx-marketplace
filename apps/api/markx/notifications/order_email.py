@@ -118,6 +118,8 @@ _WHILE: dict[str, frozenset[str]] = {
     "order.seller_did_not_answer": frozenset({_S.EXPIRED}),
     "order.ready_for_collection": frozenset({_S.READY}),
     "order.out_for_delivery": frozenset({_S.OUT_FOR_DELIVERY}),
+    "order.sent_by_transport": frozenset({_S.OUT_FOR_DELIVERY}),
+    "order.sent_to_another_town": frozenset({_S.OUT_FOR_DELIVERY}),
     "order.delivery_failed": frozenset({_S.DELIVERY_FAILED}),
     "order.delivery_failed_by_rider": frozenset({_S.DELIVERY_FAILED}),
     "order.returned": frozenset({_S.RETURNED}),

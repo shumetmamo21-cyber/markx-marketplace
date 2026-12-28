@@ -21,9 +21,10 @@ from markx.accounts import email_links
 from markx.core import settings_store
 from markx.core.config import get_config
 from markx.core.db import session_scope
+from markx.delivery.models import Shipment
 from markx.kept import service as keeping
 from markx.kept import texts as kept_texts
-from markx.notifications import email, order_email
+from markx.notifications import email, order_email, texts
 from markx.notifications import service as notifications
 from markx.notifications.delivery import Reason, telegram_is_away
 from markx.notifications.models import EmailPurpose, EmailRecord, EmailStatus, Outbox
@@ -179,7 +180,7 @@ def handle_telegram(db: Session, row: Outbox) -> None:
     try:
         sender.send(
             telegram_id=kept.telegram_id, template=news.template,
-            params={"order_code": order.code}, language=kept.language,
+            params=_params(db, news, order), language=kept.language,
             idempotency_key=str(news.id), reply_markup=bot.buttons(kept, order),
         )  # fmt: skip
     except PushSendError as exc:
@@ -202,6 +203,19 @@ def handle_telegram(db: Session, row: Outbox) -> None:
         _note(news.id, KeptNewsStatus.UNKNOWN, "send_error")
         return
     _note(news.id, KeptNewsStatus.ACCEPTED)
+
+
+def _params(db: Session, news: KeptOrderNews, order: Order) -> dict[str, str]:
+    """What the words are filled with: the order's code; and of goods that go to another town the
+    day on which they should arrive, as the parcel has it now (D-180)."""
+    out = {"order_code": order.code}
+    if news.template in texts.SENT_FAR:
+        day = db.scalar(
+            select(Shipment.arrives_on).where(Shipment.seller_order_id == news.seller_order_id)
+        )
+        if day is not None:
+            out["arrives_on"] = day.isoformat()
+    return out
 
 
 # -- email -----------------------------------------------------------------------------------------
@@ -236,7 +250,7 @@ def _message(
     assert kept.email is not None
     language = kept.language
     common = {
-        "to": kept.email, "language": language, "code": order.code,
+        "to": kept.email, "language": language,
         "link": keeping.link_of(kept, order, language),
         "stop": keeping.end_link(kept, language),
         "not_mine": keeping.end_link(kept, language, not_mine=True),
@@ -244,8 +258,8 @@ def _message(
     }  # fmt: skip
     if news.template == keeping.LINK:
         closed = keeping.when_it_answers(db, order, language, datetime.now(UTC))
-        return kept_texts.link_email(closed=closed, **common)
-    return kept_texts.news_email(template=news.template, **common)
+        return kept_texts.link_email(closed=closed, code=order.code, **common)
+    return kept_texts.news_email(template=news.template, params=_params(db, news, order), **common)
 
 
 def handle_email(db: Session, row: Outbox) -> None:

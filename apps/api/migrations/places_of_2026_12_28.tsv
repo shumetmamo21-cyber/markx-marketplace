@@ -1,0 +1,375 @@
+# The regions, cities and towns of Ethiopia, as MarkX began with them (D-180). Migration 0069 reads this file
+# once; it is never changed afterwards. Staff add and correct places on the page "Places".
+#
+# Where the names come from:
+#   G  GeoNames, https://www.geonames.org (its file for Ethiopia of 28 December 2026; licence CC BY 4.0)
+#   D  Wikidata, https://www.wikidata.org (28 December 2026; CC0)
+#   W  English Wikipedia, "List of cities and towns in Ethiopia" (28 December 2026)
+# The region of a town is that of these lists. "am": its Amharic name stands in one of them too; where "am" is
+# missing MarkX wrote it, and a reader may correct it.
+#
+# region <tab> code <tab> English <tab> Amharic
+# town <tab> code of its region <tab> code <tab> English <tab> Amharic <tab> other names, with ";" between <tab> lists
+region	addis_ababa	Addis Ababa	አዲስ አበባ
+town	addis_ababa	addis_ababa	Addis Ababa	አዲስ አበባ	Finfinne; ፊንፊኔ	GDW am
+region	afar	Afar	አፋር
+town	afar	semera	Semera	ሰመራ	Samara	GDW am
+town	afar	logiya	Logiya	ሎጊያ	Logia	G
+town	afar	asaita	Asaita	አሳይታ	Aysaita; አይሳኢታ	GDW
+town	afar	awash	Awash	አዋሽ	Awash Sebat Kilo; አዋሽ ሰባት ኪሎ	GDW
+town	afar	dubti	Dubti	ዱብቲ		GD
+town	afar	mille	Mille	ሚሌ		G
+town	afar	gewane	Gewane	ገዋኔ		GD
+town	afar	elidar	Elidar	ኤሊዳር		GDW
+town	afar	abala	Abala	አብአላ	Shiket; አባላ	GD
+town	afar	chifra	Chifra	ጭፍራ	Sifra; Cifra	G am
+region	amhara	Amhara	አማራ
+town	amhara	bahir_dar	Bahir Dar	ባሕር ዳር	Bahar Dar; ባህር ዳር	GDW am
+town	amhara	gondar	Gondar	ጎንደር	Gonder	GDW am
+town	amhara	dessie	Dessie	ደሴ	Dese	GDW am
+town	amhara	debre_birhan	Debre Birhan	ደብረ ብርሃን	Debre Berhan; ደብረብርሃን	GDW am
+town	amhara	debre_markos	Debre Markos	ደብረ ማርቆስ	Debre Marqos	GDW am
+town	amhara	debre_tabor	Debre Tabor	ደብረ ታቦር		GDW am
+town	amhara	kombolcha	Kombolcha	ኮምቦልቻ		GDW am
+town	amhara	woldia	Woldia	ወልድያ	Weldiya; ወልደያ	GDW am
+town	amhara	finote_selam	Finote Selam	ፍኖተ ሰላም		GDW am
+town	amhara	injibara	Injibara	እንጅባራ	እንጂባራ	GDW
+town	amhara	dangila	Dangila	ዳንግላ		GDW am
+town	amhara	bure	Bure	ቡሬ		GD
+town	amhara	mota	Mota	ሞጣ	Motta	GDW am
+town	amhara	chagni	Chagni	ቻግኒ		DW
+town	amhara	lalibela	Lalibela	ላሊበላ		GDW am
+town	amhara	sekota	Sekota	ሰቆጣ	Soqota	GDW am
+town	amhara	kobo	Kobo	ቆቦ		GDW
+town	amhara	kemise	Kemise	ከሚሴ	Kemissie	GDW
+town	amhara	shewa_robit	Shewa Robit	ሸዋ ሮቢት	ሽዋሮቢት	DW am
+town	amhara	ataye	Ataye	አጣዬ	Efeson	GD
+town	amhara	bati	Bati	ባቲ		GDW
+town	amhara	haik	Haik	ሐይቅ	Hayq; ሀይቅ	GDW am
+town	amhara	mersa	Mersa	መርሳ		GDW
+town	amhara	woreta	Woreta	ወረታ	Wereta; Werota	GDW am
+town	amhara	addis_zemen	Addis Zemen	አዲስ ዘመን		GDW am
+town	amhara	debark	Debark	ደባርቅ	Debarq	GDW
+town	amhara	dabat	Dabat	ዳባት		GDW
+town	amhara	metema	Metema	መተማ	Metemma	GDW am
+town	amhara	aykel	Aykel	አይከል	Chilga; ጭልጋ	G
+town	amhara	nefas_mewcha	Nefas Mewcha	ነፋስ መውጫ		GDW am
+town	amhara	merawi	Merawi	መራዊ		GDW
+town	amhara	adet	Adet	አዴት		GDW
+town	amhara	dejen	Dejen	ደጀን		GDW
+town	amhara	bichena	Bichena	ቢቸና		GDW
+town	amhara	lumame	Lumame	ሉማሜ		G
+town	amhara	dembecha	Dembecha	ደምበጫ		GDW am
+town	amhara	durbete	Durbete	ዱርቤቴ		GD am
+town	amhara	tilili	Tilili	ጥሊሊ		GD am
+town	amhara	gimjabet	Gimjabet	ግምጃ ቤት	Gimja Bet Maryam	G
+town	amhara	addis_kidam	Addis Kidam	አዲስ ቅዳም	Adis Kidame	G
+town	amhara	gish_abay	Gish Abay	ግሽ ዓባይ	Sekela; ሰከላ	GD
+town	amhara	debre_work	Debre Work	ደብረ ወርቅ	Debre Werq	DW am
+town	amhara	mertule_mariam	Mertule Mariam	መርጡለ ማርያም		G am
+town	amhara	yetmen	Yetmen	የትመን		DW
+town	amhara	dima	Dima	ዲማ		GD am
+town	amhara	mekane_selam	Mekane Selam	መካነ ሰላም	Borena; ቦረና	GD
+town	amhara	were_ilu	Were Ilu	ወረኢሉ		GDW am
+town	amhara	tenta	Tenta	ተንታ		GDW
+town	amhara	amba_mariam	Amba Mariam	አምባ ማርያም	Mekdela; መቅደላ	GDW am
+town	amhara	wegeda	Wegeda	ወገዳ		G
+town	amhara	wuchale	Wuchale	ውጫሌ		GDW
+town	amhara	wirgessa	Wirgessa	ውርጌሳ		D
+town	amhara	harbu	Harbu	ሐርቡ		G
+town	amhara	karakore	Karakore	ካራቆሬ		GD
+town	amhara	majete	Majete	ማጀቴ		GDW
+town	amhara	mekoy	Mekoy	መኮይ		GD
+town	amhara	robit	Robit	ሮቢት		G
+town	amhara	mehal_meda	Mehal Meda	መሐል ሜዳ		GD
+town	amhara	alem_ketema	Alem Ketema	ዓለም ከተማ		GDW
+town	amhara	debre_sina	Debre Sina	ደብረ ሲና		GDW
+town	amhara	ankober	Ankober	አንኮበር		GDW am
+town	amhara	aliyu_amba	Aliyu Amba	አልዩ አምባ		GD
+town	amhara	arerti	Arerti	አረርቲ		G
+town	amhara	lemi	Lemi	ለሚ		GD
+town	amhara	sela_dingay	Sela Dingay	ሰላ ድንጋይ		GD
+town	amhara	ibnat	Ibnat	እብናት	Ebinat	G
+town	amhara	maksegnit	Maksegnit	ማክሰኚት		GD
+town	amhara	kola_diba	Kola Diba	ቆላ ድባ		GD am
+town	amhara	amba_giyorgis	Amba Giyorgis	አምባ ጊዮርጊስ		G
+town	amhara	tikil_dingay	Tikil Dingay	ትክል ድንጋይ		G
+town	amhara	azezo	Azezo	አዘዞ		GDW
+town	amhara	gorgora	Gorgora	ጎርጎራ		GDW am
+town	amhara	delgi	Delgi	ደልጊ		GDW
+town	amhara	emfraz	Emfraz	እንፍራዝ	Infranz	DW am
+town	amhara	zege	Zege	ዘጌ		GD am
+town	amhara	tis_isat	Tis Isat	ጢስ እሳት	Tis Abay; ጢስ ዓባይ	G
+town	amhara	alem_ber	Alem Ber	ዓለም በር		DW
+town	amhara	debre_zebit	Debre Zebit	ደብረ ዘቢጥ		GDW
+town	amhara	filakit	Filakit	ፍላቂት		G
+town	amhara	abderafi	Abderafi	አብደራፊ		G
+town	amhara	mekane_birhan	Mekane Birhan	መካነ ብርሃን		G
+region	benishangul_gumuz	Benishangul-Gumuz	ቤኒሻንጉል ጉሙዝ
+town	benishangul_gumuz	assosa	Assosa	አሶሳ	Asosa	GDW am
+town	benishangul_gumuz	bambasi	Bambasi	ባምባሲ		DW
+town	benishangul_gumuz	bulen	Bulen	ቡለን		D
+town	benishangul_gumuz	dibate	Dibate	ድባጤ		GD
+town	benishangul_gumuz	gilgil_beles	Gilgil Beles	ግልገል በለስ		
+town	benishangul_gumuz	manbuk	Manbuk	ማንቡክ	Dangur; ዳንጉር	GDW
+town	benishangul_gumuz	kurmuk	Kurmuk	ኩርሙክ		GDW
+town	benishangul_gumuz	menge	Menge	መንጌ		GDW
+region	central_ethiopia	Central Ethiopia	ማዕከላዊ ኢትዮጵያ
+town	central_ethiopia	hosaena	Hosaena	ሆሳዕና	Hossana; ሆሣዕና; Hosanna	GDW am
+town	central_ethiopia	welkite	Welkite	ወልቂጤ	Wolkite; Wolkitte	GD am
+town	central_ethiopia	butajira	Butajira	ቡታጅራ		GDW am
+town	central_ethiopia	halaba_kulito	Halaba Kulito	ሃላባ ቁሊቶ	Alaba; ሀላባ; አላባ	GDW
+town	central_ethiopia	durame	Durame	ዱራሜ		GDW
+town	central_ethiopia	worabe	Worabe	ወራቤ		GDW
+town	central_ethiopia	shone	Shone	ሾኔ		GDW
+town	central_ethiopia	shinshicho	Shinshicho	ሺንሺቾ		GDW
+town	central_ethiopia	hadero	Hadero	ሀደሮ		G
+town	central_ethiopia	mudula	Mudula	ሙዱላ		D
+town	central_ethiopia	doyogena	Doyogena	ዶዮገና		D
+town	central_ethiopia	angacha	Angacha	አንጋጫ		GDW
+town	central_ethiopia	damboya	Damboya	ዳምቦያ		G
+town	central_ethiopia	enseno	Enseno	እንሴኖ		GD
+town	central_ethiopia	endibir	Endibir	እምድብር		D am
+town	central_ethiopia	buee	Buee	ቡኢ	Bue	D
+town	central_ethiopia	kela	Kela	ቀላ	Kella	GD
+town	central_ethiopia	lera	Lera	ሌራ		GD am
+town	central_ethiopia	tora	Tora	ጦራ		GD
+town	central_ethiopia	mito	Mito	ምጦ		GD
+town	central_ethiopia	dalocha	Dalocha	ዳሎቻ		GW
+town	central_ethiopia	kibet	Kibet	ቅበት		G
+town	central_ethiopia	gimbichu	Gimbichu	ጊምቢቹ		G
+town	central_ethiopia	fofa	Fofa	ፎፋ		GD
+town	central_ethiopia	gunchire	Gunchire	ጉንችሬ		G
+region	dire_dawa	Dire Dawa	ድሬዳዋ
+town	dire_dawa	dire_dawa	Dire Dawa	ድሬዳዋ	Dredawa; ድሬ ዳዋ	GDW am
+town	dire_dawa	jaldessa	Jaldessa	ጀልዴሳ	Jeldesa	GDW
+region	gambela	Gambela	ጋምቤላ
+town	gambela	gambela	Gambela	ጋምቤላ	Gambella	GDW am
+town	gambela	itang	Itang	ኢታንግ		GDW
+town	gambela	abobo	Abobo	አቦቦ		G
+region	harari	Harari	ሐረሪ
+town	harari	harar	Harar	ሐረር	Harer; ሀረር	GDW am
+region	oromia	Oromia	ኦሮሚያ
+town	oromia	adama	Adama	አዳማ	Nazret; Nazreth; ናዝሬት	GDW am
+town	oromia	bishoftu	Bishoftu	ቢሾፍቱ	Debre Zeit; ደብረ ዘይት	GDW am
+town	oromia	jimma	Jimma	ጅማ	Jima	GDW am
+town	oromia	shashamane	Shashamane	ሻሸመኔ	Shashemene	GDW am
+town	oromia	nekemte	Nekemte	ነቀምት	Nekemt; Lekemt; ነቀምቴ	GDW am
+town	oromia	asella	Asella	አሰላ	Assela	GDW am
+town	oromia	ambo	Ambo	አምቦ	Hagere Hiywot; ሀገረ ሕይወት	GDW am
+town	oromia	batu	Batu	ባቱ	Ziway; Zeway; ዝዋይ	GDW am
+town	oromia	sebeta	Sebeta	ሰበታ	Sabata	GDW
+town	oromia	burayu	Burayu	ቡራዩ		GDW
+town	oromia	sululta	Sululta	ሱሉልታ		GDW
+town	oromia	holeta	Holeta	ሆለታ	Genet; ገነት	GDW
+town	oromia	dukem	Dukem	ዱከም		GDW
+town	oromia	gelan	Gelan	ገላን	Galan	GD
+town	oromia	legetafo	Legetafo	ለገጣፎ	Lege Tafo	G
+town	oromia	sendafa	Sendafa	ሰንዳፋ		GDW
+town	oromia	akaki	Akaki	አቃቂ		GDW am
+town	oromia	mojo	Mojo	ሞጆ	Modjo	GDW am
+town	oromia	meki	Meki	መቂ		GDW
+town	oromia	woliso	Woliso	ወሊሶ	Waliso; Ghion; ጊዮን	GDW
+town	oromia	fiche	Fiche	ፍቼ	Fitche	GDW
+town	oromia	robe	Robe	ሮቤ	Bale Robe; ባሌ ሮቤ	GDW am
+town	oromia	goba	Goba	ጎባ		GDW am
+town	oromia	ginir	Ginir	ጊኒር	Ghinnir	GDW
+town	oromia	arsi_negele	Arsi Negele	አርሲ ነጌሌ	Negele Arsi	GDW
+town	oromia	negele_borana	Negele Borana	ነጌሌ ቦረና	Negele Boran; Negelle	GDW
+town	oromia	bule_hora	Bule Hora	ቡሌ ሆራ	Hagere Mariam; ሀገረ ማርያም	GDW am
+town	oromia	yabelo	Yabelo	ያቤሎ		GDW
+town	oromia	moyale	Moyale	ሞያሌ		DW
+town	oromia	mega	Mega	ሜጋ		GDW
+town	oromia	adola	Adola	አዶላ	Kibre Mengist; ክብረ መንግሥት	GDW
+town	oromia	shakiso	Shakiso	ሻኪሶ		GDW
+town	oromia	metu	Metu	መቱ	Mettu	GDW am
+town	oromia	gore	Gore	ጎሬ		GDW
+town	oromia	bedele	Bedele	በደሌ		GDW
+town	oromia	agaro	Agaro	አጋሮ		GDW am
+town	oromia	limmu_genet	Limmu Genet	ሊሙ ገነት	Limmu Inariya	W
+town	oromia	seka	Seka	ሰቃ	Seka Chekorsa; ሰቃ ጨቆርሳ	GDW
+town	oromia	dembi_dolo	Dembi Dolo	ደምቢ ዶሎ	Dembidolo	GDW
+town	oromia	gimbi	Gimbi	ጊምቢ	Ghimbi	GDW
+town	oromia	nejo	Nejo	ነጆ		GDW
+town	oromia	mendi	Mendi	መንዲ		GDW
+town	oromia	begi	Begi	ቤጊ		GW
+town	oromia	gidami	Gidami	ጊዳሚ		GDW
+town	oromia	guliso	Guliso	ጉሊሶ		GDW
+town	oromia	shambu	Shambu	ሻምቡ		GW
+town	oromia	fincha	Fincha	ፊንጫ	Finicha'a; Fincha'a	GDW
+town	oromia	arjo	Arjo	አርጆ		GD
+town	oromia	bako	Bako	ባኮ		GDW
+town	oromia	ejaji	Ejaji	ኢጃጂ		GDW
+town	oromia	gedo	Gedo	ጌዶ		G
+town	oromia	guder	Guder	ጉደር		GDW
+town	oromia	ginchi	Ginchi	ጊንጪ		GD
+town	oromia	addis_alem	Addis Alem	አዲስ ዓለም	Ejere; እጀሬ	GDW
+town	oromia	tulu_bolo	Tulu Bolo	ቱሉ ቦሎ		GDW
+town	oromia	tiya	Tiya	ጢያ		DW am
+town	oromia	ayana	Ayana	አያና		G
+town	oromia	gutin	Gutin	ጉቲን		GDW
+town	oromia	amuru	Amuru	አሙሩ		GDW
+town	oromia	kachisi	Kachisi	ካቺሲ		G
+town	oromia	gerbe_guracha	Gerbe Guracha	ገርበ ጉራቻ	Gerba	GW
+town	oromia	derba	Derba	ደርባ	Durba	GDW am
+town	oromia	aleltu	Aleltu	አለልቱ		GDW
+town	oromia	sheno	Sheno	ሸኖ		GDW
+town	oromia	alem_tena	Alem Tena	ዓለም ጤና		GDW
+town	oromia	wolenchiti	Wolenchiti	ወለንጪቲ	Welenchiti	GDW
+town	oromia	wonji	Wonji	ወንጂ		G
+town	oromia	metehara	Metehara	መተሐራ		GDW
+town	oromia	abomsa	Abomsa	አቦምሳ		GDW
+town	oromia	arboye	Arboye	አርቦዬ		DW
+town	oromia	dera	Dera	ዴራ		GDW am
+town	oromia	iteya	Iteya	ኢተያ		GDW
+town	oromia	huruta	Huruta	ሁሩታ		GDW
+town	oromia	sire	Sire	ሲሬ		GD
+town	oromia	ogolcho	Ogolcho	ኦጎልቾ		GDW
+town	oromia	sagure	Sagure	ሳጉሬ		GDW
+town	oromia	bekoji	Bekoji	በቆጂ		GDW
+town	oromia	gobesa	Gobesa	ጎቤሳ	Gobessa	G
+town	oromia	meraro	Meraro	መራሮ		GD
+town	oromia	asasa	Asasa	አሳሳ		GD
+town	oromia	dodola	Dodola	ዶዶላ		GDW
+town	oromia	adaba	Adaba	አዳባ		GD am
+town	oromia	dinsho	Dinsho	ዲንሾ		GDW
+town	oromia	kofele	Kofele	ኮፈሌ	ቆፈሌ	GD am
+town	oromia	kuyera	Kuyera	ኩየራ		G
+town	oromia	kercha	Kercha	ቀርጫ		G
+town	oromia	kele	Kele	ቀሌ		GD
+town	oromia	wadera	Wadera	ዋደራ		GDW
+town	oromia	delo_mena	Delo Mena	ደሎ መና	Mena	G
+town	oromia	haramaya	Haramaya	ሐረማያ	Alemaya; አለማያ	GDW am
+town	oromia	aweday	Aweday	አወዳይ		GDW
+town	oromia	chiro	Chiro	ጭሮ	Asebe Teferi; አሰበ ተፈሪ	GDW
+town	oromia	hirna	Hirna	ሂርና		GD
+town	oromia	gelemso	Gelemso	ገለምሶ		GDW
+town	oromia	bedessa	Bedessa	በዴሳ	Badessa	GDW am
+town	oromia	mieso	Mieso	ሚኤሶ		GDW
+town	oromia	mulu	Mulu	ሙሉ		GDW
+town	oromia	deder	Deder	ደደር		GD
+town	oromia	chelenko	Chelenko	ጨለንቆ	Chelenqo	GDW
+town	oromia	kulubi	Kulubi	ቁሉቢ		GDW
+town	oromia	funyan_bira	Funyan Bira	ፉኛን ቢራ	Gursum; ጉርሱም	GDW
+town	oromia	babille	Babille	ባቢሌ		DW
+town	oromia	ejersa_goro	Ejersa Goro	እጀርሳ ጎሮ		GDW
+town	oromia	sheikh_hussein	Sheikh Hussein	ሼክ ሁሴን		GD am
+region	sidama	Sidama	ሲዳማ
+town	sidama	hawassa	Hawassa	ሀዋሳ	Awassa; Awasa; አዋሳ	GW am
+town	sidama	yirgalem	Yirgalem	ይርጋለም	Yirga Alem	GDW am
+town	sidama	aleta_wendo	Aleta Wendo	አለታ ወንዶ	Aleta Wondo	GDW
+town	sidama	aleta_chuko	Aleta Chuko	አለታ ጩኮ	Chuko; Ch'iko	G
+town	sidama	leku	Leku	ለኩ		G
+town	sidama	wondo_genet	Wondo Genet	ወንዶ ገነት		D
+town	sidama	hagere_selam	Hagere Selam	ሀገረ ሰላም	Hula; ሁላ	GD
+town	sidama	daye	Daye	ዳዬ	Bensa; በንሳ	G
+region	somali	Somali	ሶማሌ
+town	somali	jijiga	Jijiga	ጅጅጋ	Jigjiga	GDW am
+town	somali	gode	Gode	ጎዴ	Godey	GDW
+town	somali	kebri_dahar	Kebri Dahar	ቀብሪ ደሃር	Kebri Dehar; Qabri Dahare	GDW
+town	somali	degehabur	Degehabur	ደገሃቡር	Degeh Bur; Dhagahbur	GDW am
+town	somali	werder	Werder	ወርዴር	Warder	GDW
+town	somali	kebri_beyah	Kebri Beyah	ቀብሪ በያህ		GDW
+town	somali	tog_wajaale	Tog Wajaale	ቶጎ ውጫሌ	Togo Wuchale; Wajale	D
+town	somali	hart_sheik	Hart Sheik	ሀርት ሼክ	Hartisheik	D
+town	somali	awbare	Awbare	አውበሬ	Teferi Ber; ተፈሪ በር	GW
+town	somali	shinile	Shinile	ሺንሌ	Sitti; ሲቲ	GD
+town	somali	erer	Erer	ኤረር		GDW
+town	somali	filtu	Filtu	ፊልቱ		GDW
+town	somali	dolo_odo	Dolo Odo	ዶሎ ኦዶ	Dolo Ado; ዶሎ አዶ	GW
+town	somali	hargele	Hargele	ሀርገሌ		GD
+town	somali	imi	Imi	ኢሚ		GDW
+town	somali	danan	Danan	ደናን		GDW
+town	somali	shilabo	Shilabo	ሺላቦ		GW
+town	somali	kelafo	Kelafo	ቀላፎ		GD
+town	somali	mustahil	Mustahil	ሙስታሂል		GD
+town	somali	ferfer	Ferfer	ፌርፌር		GDW
+town	somali	fiq	Fiq	ፊቅ	Fik	GD
+town	somali	aware	Aware	አዋሬ		GDW
+town	somali	gashamo	Gashamo	ገሻሞ		G
+town	somali	geladin	Geladin	ገላዲን		DW
+town	somali	danot	Danot	ዳኖት		GD
+town	somali	dewele	Dewele	ደወሌ	Dewenle	GD
+town	somali	sheder	Sheder	ሸደር		GDW
+town	somali	chinaksen	Chinaksen	ጭናቅሰን	Chinahsen	GDW
+region	south_ethiopia	South Ethiopia	ደቡብ ኢትዮጵያ
+town	south_ethiopia	wolaita_sodo	Wolaita Sodo	ወላይታ ሶዶ	Sodo; ሶዶ	GDW am
+town	south_ethiopia	arba_minch	Arba Minch	አርባ ምንጭ	Arbaminch	GD am
+town	south_ethiopia	dilla	Dilla	ዲላ	Dila	GDW am
+town	south_ethiopia	jinka	Jinka	ጂንካ		GDW
+town	south_ethiopia	areka	Areka	አረካ		GDW am
+town	south_ethiopia	boditi	Boditi	ቦዲቲ		GDW am
+town	south_ethiopia	sawla	Sawla	ሳውላ	Felege Neway; ፈለገ ነዋይ	GDW
+town	south_ethiopia	yirgacheffe	Yirgacheffe	ይርጋጨፌ	Irgachefe; Yirga Chefe	GDW
+town	south_ethiopia	wenago	Wenago	ወናጎ		G
+town	south_ethiopia	gedeb	Gedeb	ገደብ		GDW
+town	south_ethiopia	karat	Karat	ካራት	Konso; ኮንሶ	GDW
+town	south_ethiopia	gidole	Gidole	ጊዶሌ		GDW
+town	south_ethiopia	chencha	Chencha	ጨንቻ		GDW
+town	south_ethiopia	selamber	Selamber	ሰላምበር		GD
+town	south_ethiopia	laska	Laska	ላስካ		D am
+town	south_ethiopia	bulki	Bulki	ቡልቂ		GD
+town	south_ethiopia	gesuba	Gesuba	ገሱባ		GDW am
+town	south_ethiopia	gununo	Gununo	ጉኑኖ		GDW am
+town	south_ethiopia	tebela	Tebela	ጠበላ		GDW am
+town	south_ethiopia	humbo	Humbo	ሁምቦ		G
+town	south_ethiopia	bele	Bele	በሌ		GDW am
+town	south_ethiopia	bitena	Bitena	ቢጠና		DW
+town	south_ethiopia	bombe	Bombe	ቦምቤ		GD am
+town	south_ethiopia	shanto	Shanto	ሻንቶ		GD am
+town	south_ethiopia	bedessa_wolaita	Bedessa Wolaita	በዴሳ (ወላይታ)	Bedessa	GDW am
+town	south_ethiopia	dimtu	Dimtu	ዲምቱ		GDW am
+town	south_ethiopia	hobicha	Hobicha	ሆቢቻ		D am
+town	south_ethiopia	dimeka	Dimeka	ዲመካ		D am
+town	south_ethiopia	turmi	Turmi	ቱርሚ		GDW
+town	south_ethiopia	omorate	Omorate	ኦሞራቴ		GDW
+town	south_ethiopia	kelle	Kelle	ኬሌ	Amaro; አማሮ	G
+region	south_west_ethiopia	South West Ethiopia	ደቡብ ምዕራብ ኢትዮጵያ
+town	south_west_ethiopia	bonga	Bonga	ቦንጋ		GDW am
+town	south_west_ethiopia	mizan_aman	Mizan Aman	ሚዛን አማን	Mizan Teferi; ሚዛን ተፈሪ	GDW
+town	south_west_ethiopia	tepi	Tepi	ቴፒ	Teppi	GDW
+town	south_west_ethiopia	tarcha	Tarcha	ታርጫ		D am
+town	south_west_ethiopia	masha	Masha	ማሻ		GDW
+town	south_west_ethiopia	maji	Maji	ማጂ		GDW
+town	south_west_ethiopia	wacha	Wacha	ዋቻ		G
+town	south_west_ethiopia	waka	Waka	ዋካ	Wacca	GDW
+town	south_west_ethiopia	ameya	Ameya	አመያ	Amaya	GD
+town	south_west_ethiopia	siz	Siz	ሲዝ		D am
+town	south_west_ethiopia	jemu	Jemu	ጀሙ		GD
+town	south_west_ethiopia	biftu	Biftu	ቢፍቱ		GD
+region	tigray	Tigray	ትግራይ
+town	tigray	mekelle	Mekelle	መቀሌ	Mekele; Mek'ele; መቐለ	GDW am
+town	tigray	adigrat	Adigrat	አዲግራት	ዓዲግራት	GDW am
+town	tigray	axum	Axum	አክሱም	Aksum	GDW am
+town	tigray	adwa	Adwa	አድዋ	ዓድዋ	GDW am
+town	tigray	shire	Shire	ሽሬ	Inda Selassie; Shire Endaselassie; እንዳስላሴ	GDW am
+town	tigray	wukro	Wukro	ውቅሮ	ውቕሮ	GDW am
+town	tigray	alamata	Alamata	አላማጣ		GW am
+town	tigray	maychew	Maychew	ማይጨው		GDW am
+town	tigray	korem	Korem	ኮረም		GDW
+town	tigray	mehoni	Mehoni	መሆኒ		G
+town	tigray	humera	Humera	ሑመራ	ሁመራ	GDW
+town	tigray	may_kadra	May Kadra	ማይ ካድራ	May Cadera	GD
+town	tigray	sheraro	Sheraro	ሸራሮ		GW
+town	tigray	abiy_addi	Abiy Addi	አብይ ዓዲ	Abi Adi	GDW
+town	tigray	hawzen	Hawzen	ሐውዜን	Hawzien	GD
+town	tigray	freweyni	Freweyni	ፍረወይኒ	Sinkata; ስንቃጣ	GDW
+town	tigray	edaga_hamus	Edaga Hamus	እዳጋ ሐሙስ	Idaga Hamus	GDW
+town	tigray	atsbi	Atsbi	አጽቢ		D am
+town	tigray	enticho	Enticho	እንትጮ		GDW
+town	tigray	rama	Rama	ራማ		GDW
+town	tigray	selekleka	Selekleka	ሰለክለካ		GW
+town	tigray	inda_aba_guna	Inda Aba Guna	እንዳ አባጉና		GDW
+town	tigray	may_tsebri	May Tsebri	ማይ ጸብሪ		GD
+town	tigray	adi_daero	Adi Daero	ዓዲ ዳዕሮ		DW
+town	tigray	adi_gudem	Adi Gudem	ዓዲ ጉደም	Adi Gudom	GDW
+town	tigray	quiha	Quiha	ኵሓ	Qwiha; ኩሃ	GD am
+town	tigray	agula	Agula	አጉላዕ	Agulae	GDW
+town	tigray	negash	Negash	ነጋሽ		GDW
+town	tigray	samre	Samre	ሳምረ		G
+town	tigray	gijet	Gijet	ግጀት		GDW
+town	tigray	yechila	Yechila	የጭላ		GDW
+town	tigray	zalambessa	Zalambessa	ዛላምበሳ		D
+town	tigray	badme	Badme	ባድመ		DW
+town	tigray	yeha	Yeha	የሐ	ይሐ	GDW am
+town	tigray	dansha	Dansha	ዳንሻ		D

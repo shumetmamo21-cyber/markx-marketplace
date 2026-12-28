@@ -92,6 +92,10 @@ def _database() -> Iterator[None]:
 @pytest.fixture(scope="session")
 def migrator_engine(_database: None) -> Iterator[Engine]:
     engine = create_engine(_url("markx_migrator"))
+    with engine.begin() as connection:
+        connection.execute(text("create schema at_first"))
+        for table in ("regions", "towns"):
+            connection.execute(text(f"create table at_first.{table} as select * from {table}"))
     yield engine
     engine.dispose()
 
@@ -103,12 +107,33 @@ def readonly_engine(_database: None) -> Iterator[Engine]:
     engine.dispose()
 
 
+PUT_BACK = {
+    table: f"update {table} now set {', '.join(f'{one} = was.{one}' for one in columns)}"
+    f" from at_first.{table} was where was.id = now.id and"
+    f" ({', '.join(f'now.{one}' for one in columns)})"
+    f" is distinct from ({', '.join(f'was.{one}' for one in columns)})"
+    for table, columns in {
+        "regions": ("name_am", "name_en", "position"),
+        "towns": ("region_id", "name_am", "name_en", "other_names", "is_active"),
+    }.items()
+}
+
+
 @pytest.fixture(autouse=True)
 def _clean_slate(migrator_engine: Engine) -> None:
-    """Empty every table before each test, so tests cannot depend on each other."""
-    tables = ", ".join(f'"{t.name}"' for t in Base.metadata.sorted_tables)
+    """Empty every table before each test, so tests cannot depend on each other. The regions and
+    towns, which came with a migration, are those of the start again (D-180); a town's zone and
+    area are made by the test that needs them (`factories.town_zones`)."""
+    kept = ("regions", "towns")
+    tables = ", ".join(f'"{t.name}"' for t in Base.metadata.sorted_tables if t.name not in kept)
     with migrator_engine.begin() as connection:
         connection.execute(text(f"truncate {tables} restart identity cascade"))
+        for table in reversed(kept):
+            connection.execute(
+                text(f"delete from {table} where id not in (select id from at_first.{table})")
+            )
+        for table in kept:
+            connection.execute(text(PUT_BACK[table]))
     for fake_outbox in (dev_sms_inbox_path(), dev_push_outbox_path(), dev_alerts_path()):
         if fake_outbox.exists():
             fake_outbox.unlink()

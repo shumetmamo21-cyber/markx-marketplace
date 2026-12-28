@@ -619,6 +619,10 @@ class AddressIn(ApiModel):
     phone: PhoneText
     phone2: PhoneText | None = None
     delivery_area_id: uuid.UUID
+    # With "another place" of a region: the name of the town (D-180).
+    place_name: Annotated[str, StringConstraints(strip_whitespace=True, max_length=80)] | None = (
+        None
+    )
     landmark: Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, max_length=300)]
     latitude: float | None = Field(default=None, ge=-90, le=90)
     longitude: float | None = Field(default=None, ge=-180, le=180)
@@ -636,6 +640,14 @@ class AddressOut(ApiModel):
     area_name_am: str
     area_name_en: str
     zone_id: uuid.UUID
+    # The place where it lies (D-180): its code, its town and region; `area_name_*` is the town where
+    # its areas have no names of their own, and the typed name of one that is not on the list.
+    zone_code: str
+    town_name_am: str
+    town_name_en: str
+    region_name_am: str
+    region_name_en: str
+    town_has_areas: bool
     landmark: str
     latitude: float | None
     longitude: float | None

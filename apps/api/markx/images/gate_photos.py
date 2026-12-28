@@ -159,7 +159,8 @@ def visible_to_shop(seller_order: SellerOrder, order: Order, shipment: Shipment)
     the order carries a gate photo. The role is checked separately."""
     return (
         _snapshot_photo(order) is not None
-        and shipment.mode != DeliveryMode.SHOP_COLLECTION
+        # Nobody looks for a gate when the goods are fetched, at the shop or from a bus (D-180).
+        and shipment.mode not in (DeliveryMode.SHOP_COLLECTION, DeliveryMode.TRANSPORT)
         and seller_order.confirmed_at is not None
         and seller_order.status in DELIVERING
     )

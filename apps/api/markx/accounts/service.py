@@ -74,7 +74,6 @@ from markx.core.security import (
     sign,
     verify_password,
 )
-from markx.delivery.models import DeliveryArea
 from markx.notifications import sms
 from markx.notifications.models import SmsMessage, SmsPurpose, SmsStatus
 from markx.rules import service as rules
@@ -1219,10 +1218,11 @@ def create_address(
     latitude: float | None,
     longitude: float | None,
     driver_notes: str | None,
+    place_name: str | None = None,
 ) -> Address:
-    area = db.get(DeliveryArea, delivery_area_id)
-    if area is None or not area.is_active:
-        raise ValidationFailed("area_unknown", "Choose an area from the list.")
+    from markx.delivery import places  # the places module needs the accounts models
+
+    area, typed = places.area_for(db, delivery_area_id, place_name)
     if (latitude is None) != (longitude is None):
         raise ValidationFailed("map_pin_incomplete", "A map pin needs both latitude and longitude.")
     active = db.scalars(
@@ -1236,6 +1236,7 @@ def create_address(
         phone=parse_phone(raw_phone),
         phone2=parse_phone(raw_phone2) if raw_phone2 else None,
         delivery_area_id=area.id,
+        place_name=typed,
         landmark=landmark.strip(),
         latitude=latitude,
         longitude=longitude,

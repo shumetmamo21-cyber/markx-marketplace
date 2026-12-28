@@ -64,18 +64,21 @@ from markx.core.security import (
     new_token,
     sign,
 )
-from markx.delivery import rider_links
+from markx.delivery import places, rider_links, ways
 from markx.delivery.models import (
+    COURIER_PHONE,
     MAX_HANDOVER_ATTEMPTS,
+    MOST_DAYS,
     DeliveryArea,
     DeliveryMode,
-    DeliveryRate,
     DeliveryZone,
+    Region,
     Shipment,
     ShipmentStatus,
+    Town,
     TrackingEvent,
 )
-from markx.delivery.selectors import active_rates_for_zone
+from markx.delivery.ways import Place, Sends, Way
 from markx.kept import service as kept
 from markx.notifications import service as notifications
 from markx.offers import digital as digital_items
@@ -602,30 +605,31 @@ class DeliveryOption:
     method: DeliveryMode
     fee: Money
     promised_hours: int | None
+    # To another town than the shop's (D-180).
+    to_other_town: bool = False
 
 
 # A digital item's one way to the buyer (D-115): released on MarkX, free.
 DIGITAL_DELIVERY = DeliveryOption(DeliveryMode.DIGITAL, Money.zero(), None)
 
 
-def delivery_options(
-    lines: Sequence[Line], rates: Mapping[DeliveryMode, DeliveryRate]
-) -> list[DeliveryOption]:
-    """The ways one seller's lines can reach the buyer's zone (blueprint J.9).
+_IN_ORDER = tuple(DeliveryMode)
 
-    A method counts only if every line in the group offers it, because a
-    seller order travels as one shipment. A rider or courier also needs a fee
-    for the zone. Collection at the shop is always free.
+
+def delivery_options(
+    lines: Sequence[Line], there: Sequence[Way], sends: Sends
+) -> list[DeliveryOption]:
+    """The ways one seller's lines can reach the buyer (blueprint J.9; `delivery.ways`).
+
+    A way counts only if every line in the group goes it, because a
+    seller order travels as one shipment. Collection at the shop is always free.
     """
-    options = []
-    for method, flag in (
-        (DeliveryMode.SELLER_RIDER, "delivers_by_seller_rider"),
-        (DeliveryMode.PARTNER_COURIER, "delivers_by_partner_courier"),
-    ):
-        rate = rates.get(method)
-        if rate is not None and all(getattr(line.offer, flag) for line in lines):
-            options.append(DeliveryOption(method, Money(rate.fee_santim), rate.promised_hours))
-    if all(line.offer.offers_shop_collection for line in lines):
+    options = [
+        DeliveryOption(way.method, Money(way.fee_santim), way.hours, not way.same_town)
+        for way in sorted(there, key=lambda way: _IN_ORDER.index(way.method))
+        if all(way.carries(line.offer) for line in lines)
+    ]
+    if all(sends.collected(line.offer) for line in lines):
         options.append(DeliveryOption(DeliveryMode.SHOP_COLLECTION, Money.zero(), None))
     return options
 
@@ -669,6 +673,8 @@ class GuestAddress:
     latitude: float | None
     longitude: float | None
     driver_notes: str | None
+    # A town that is not on the list, as it was typed (D-180).
+    place_name: str | None = None
     # A guest has no saved address and no gate photo (C-08 is for accounts).
     id: None = None
     gate_photo_id: None = None
@@ -685,13 +691,12 @@ def guest_address(
     latitude: float | None,
     longitude: float | None,
     driver_notes: str | None,
+    place_name: str | None = None,
 ) -> GuestAddress:
     """The guest's details, checked as a saved address is checked
     (`accounts.create_address`): an Ethiopian mobile number, an active area,
     a whole map pin or none."""
-    area = db.get(DeliveryArea, delivery_area_id)
-    if area is None or not area.is_active:
-        raise ValidationFailed("area_unknown", "Choose an area from the list.")
+    area, typed = places.area_for(db, delivery_area_id, place_name)
     if (latitude is None) != (longitude is None):
         raise ValidationFailed("map_pin_incomplete", "A map pin needs both latitude and longitude.")
     return GuestAddress(
@@ -703,6 +708,7 @@ def guest_address(
         latitude=latitude,
         longitude=longitude,
         driver_notes=(driver_notes or "").strip() or None,
+        place_name=typed,
     )
 
 
@@ -711,7 +717,7 @@ class Quote:
     # None for a digital order (D-115): it goes to no address.
     address: Address | GuestAddress | None
     area: DeliveryArea | None
-    zone: DeliveryZone | None
+    place: Place | None
     groups: list[SellerQuote]
     items_total: Money
     delivery_total: Money
@@ -722,6 +728,15 @@ class Quote:
     @property
     def grand_total(self) -> Money:
         return self.items_total + self.delivery_total
+
+    @property
+    def zone(self) -> DeliveryZone | None:
+        return self.place.zone if self.place is not None else None
+
+    @property
+    def by_transport(self) -> list[SellerQuote]:
+        """The parts that come by bus or another transport (D-180): nobody takes cash for them."""
+        return [group for group in self.groups if group.delivery.method == DeliveryMode.TRANSPORT]
 
     @property
     def lines(self) -> list[Line]:
@@ -818,7 +833,7 @@ def _quote(
     # A digital order (D-115) goes to no address: none is needed or used.
     is_digital = cart_is_digital(db, cart.id)
     area: DeliveryArea | None = None
-    zone: DeliveryZone | None = None
+    place: Place | None = None
     if is_digital:
         address = None
     else:
@@ -830,6 +845,7 @@ def _quote(
             raise Conflict(
                 "address_not_served", "MarkX does not deliver to that address at the moment."
             )
+        place = Place(zone, db.get_one(Town, zone.town_id))
 
     lines = load_lines(db, cart.id, lock=lock)
     if not lines:
@@ -860,7 +876,10 @@ def _quote(
             details={"offer_ids": without_note},
         )
 
-    rates = active_rates_for_zone(db, zone.id) if zone is not None else {}
+    # Read once the sellers are held: a shop that changes its price waits (`delivery.shops.say`).
+    shops = {line.seller.id for line in lines}
+    there = ways.of_shops(db, place, shops) if place is not None else {}
+    sends = ways.sends(db, shops)
     groups: list[SellerQuote] = []
     for group in group_by_seller(lines):
         store = group[0].store
@@ -871,7 +890,11 @@ def _quote(
             options = {DeliveryMode.DIGITAL.value: DIGITAL_DELIVERY}
             chosen = deliveries.get(store.slug, DeliveryMode.DIGITAL.value)
         else:
-            options = {option.method.value: option for option in delivery_options(group, rates)}
+            seller_id = group[0].seller.id
+            options = {
+                option.method.value: option
+                for option in delivery_options(group, there.get(seller_id, []), sends[seller_id])
+            }
             chosen = deliveries.get(store.slug)
         if chosen is None:
             raise ValidationFailed(
@@ -911,7 +934,7 @@ def _quote(
         if line.item.price_seen_santim != line.offer.price_santim
     ]
     return Quote(
-        address, area, zone, groups, items_total, delivery_total, price_changes, is_digital
+        address, area, place, groups, items_total, delivery_total, price_changes, is_digital
     )
 
 
@@ -1011,23 +1034,34 @@ def _digital_snapshot(buyer: User) -> dict[str, Any]:
     }  # fmt: skip
 
 
-def _address_snapshot(quote: Quote) -> dict[str, Any]:
-    address, area, zone = quote.address, quote.area, quote.zone
+def _address_snapshot(db: Session, quote: Quote) -> dict[str, Any]:
+    address, area, place = quote.address, quote.area, quote.place
     assert address is not None
     assert area is not None
-    assert zone is not None
+    assert place is not None
+    zone, town = place.zone, place.town
+    region = db.get_one(Region, town.region_id)
     return {
         # A guest's address was typed, never saved (D-108): no id.
         "address_id": str(address.id) if address.id is not None else None,
         "recipient_name": address.recipient_name,
         "phone": address.phone,
         "phone2": address.phone2,
-        "area_name_am": area.name_am,
-        "area_name_en": area.name_en,
+        # A town that is not on the list is called as it was typed (D-180).
+        "area_name_am": address.place_name or area.name_am,
+        "area_name_en": address.place_name or area.name_en,
         "zone_code": zone.code,
-        "zone_name_am": zone.name_am,
-        "zone_name_en": zone.name_en,
-        "city": zone.city,
+        "zone_name_am": address.place_name or zone.name_am,
+        "zone_name_en": address.place_name or zone.name_en,
+        "city": address.place_name or zone.city,
+        # Since D-180: the town and its region, as they were called when it was ordered.
+        "town_name_am": address.place_name or town.name_am,
+        "town_name_en": address.place_name or town.name_en,
+        "region_name_am": region.name_am,
+        "region_name_en": region.name_en,
+        "place_name": address.place_name,
+        # Its areas have names of their own (Addis Ababa), or the area is the town.
+        "town_has_areas": town.markx_prices,
         "landmark": address.landmark,
         "latitude": address.latitude,
         "longitude": address.longitude,
@@ -1093,7 +1127,7 @@ def _notify_seller(
 
 
 def _notify_buyer(
-    db: Session, seller_order: SellerOrder, order: Order, template: str, **more: int
+    db: Session, seller_order: SellerOrder, order: Order, template: str, **more: int | str
 ) -> None:
     if order.buyer_user_id is None:
         # Never to the account that has the number (C-07, D-108): only where the
@@ -1441,6 +1475,11 @@ def _refuse_above_new_buyer_caps(db: Session, quote: Quote, *, open_orders: int)
         )
 
 
+# What the buyer read of each shop's delivery before pressing "Place order": its price in santim and
+# the hours in which it was promised, by the shop's link name (D-180).
+Read = Mapping[str, tuple[int, int | None]]
+
+
 def place_order(
     db: Session,
     user: User,
@@ -1450,6 +1489,7 @@ def place_order(
     payment_method: str,
     expected_total_santim: int,
     idempotency_key: str,
+    read: Read | None = None,
     channel: str = "web",
     ip: str | None = None,
     now: datetime | None = None,
@@ -1481,7 +1521,8 @@ def place_order(
     network_hash = _hold_unconfirmed_account(db, ip) if user.phone is None else None
 
     quote = build_quote(db, user, cart, address_id=address_id, deliveries=deliveries, lock=True)
-    _refuse_changed_quote(quote, expected_total_santim)
+    _refuse_changed_quote(quote, expected_total_santim, read)
+    _refuse_cash_for_transport(quote, payment_method)
     if quote.is_digital and payment_method not in DIGITAL_PAYMENT_METHODS:
         raise ValidationFailed(
             "digital_payment_method",
@@ -1549,12 +1590,29 @@ def _when_it_is_answered(db: Session, quote: Quote, now: datetime) -> dict[str, 
     return {"opens_at": max(opens).isoformat(), "one_shop": len(quote.groups) == 1}
 
 
-def _refuse_changed_quote(quote: Quote, expected_total_santim: int) -> None:
+def _refuse_changed_quote(quote: Quote, expected_total_santim: int, read: Read | None) -> None:
+    """Nobody orders at a sum, or for days, that they did not read, also when a shop changes its
+    delivery in that minute (D-180). `read`: None from a page that was opened before MarkX sent
+    it; then the total alone is compared."""
     if quote.price_changes:
         raise Conflict(
             "price_changed",
             "A price changed since you last looked. Check your cart and try again.",
             details={"items": quote.price_changes},
+        )
+    changed = [
+        group.store.slug
+        for group in quote.groups
+        if read is not None
+        and group.delivery.method != DeliveryMode.DIGITAL
+        and read.get(group.store.slug) != (group.delivery.fee.amount, group.delivery.promised_hours)
+    ]
+    if changed:
+        raise Conflict(
+            "delivery_changed",
+            "The price or the days of a delivery changed since you read them. Read your order "
+            "again.",
+            details={"store_slugs": changed},
         )
     # The total the buyer agreed to on the review step. It is compared, never
     # used: a browser that sends a lower figure is refused, not obeyed.
@@ -1563,6 +1621,18 @@ def _refuse_changed_quote(quote: Quote, expected_total_santim: int) -> None:
             "total_changed",
             "The total is not what you were shown. Check your order and try again.",
             details={"total_santim": quote.grand_total.amount},
+        )
+
+
+def _refuse_cash_for_transport(quote: Quote, payment_method: str) -> None:
+    """A bus hands no money back. The buyer looks at the goods where they arrive and pays the shop by
+    phone, never before (D-087, D-180)."""
+    if payment_method == "cash" and quote.by_transport:
+        raise ValidationFailed(
+            "cash_not_by_transport",
+            "What comes by bus or another transport is not paid in cash. Once you have looked at "
+            "the goods, you pay the shop by Telebirr or bank transfer.",
+            details={"store_slugs": [group.store.slug for group in quote.by_transport]},
         )
 
 
@@ -1649,7 +1719,7 @@ def _write_order(
         # A digital order (D-115) goes to no address and no zone.
         address_snapshot=_digital_snapshot(_buyer(db, buyer_user_id))
         if quote.is_digital
-        else _address_snapshot(quote),
+        else _address_snapshot(db, quote),
         delivery_zone_id=quote.zone.id if quote.zone is not None else None,
         is_digital=quote.is_digital,
         channel=channel,
@@ -1734,6 +1804,7 @@ def _write_order(
                 mode=group.delivery.method.value,
                 fee_santim=group.delivery.fee.amount,
                 promised_hours=group.delivery.promised_hours,
+                to_other_town=group.delivery.to_other_town,
             )
         )
         # What is due to this seller, paid to the seller directly. MarkX
@@ -1841,6 +1912,7 @@ def place_guest_order(
     expected_total_santim: int,
     idempotency_key: str,
     language: str,
+    read: Read | None = None,
     now: datetime | None = None,
 ) -> tuple[Order, bool]:
     """Turn a visitor's cart into a guest order (C-07, D-108).
@@ -1879,7 +1951,8 @@ def place_guest_order(
     _lock_guest(db, "network", network_hash.hex())
 
     quote = build_guest_quote(db, cart, guest, deliveries=deliveries, lock=True)
-    _refuse_changed_quote(quote, expected_total_santim)
+    _refuse_changed_quote(quote, expected_total_santim, read)
+    _refuse_cash_for_transport(quote, payment_method)
     _refuse_above_order_value(db, quote)
     # Counted over guest orders only: never an account's, whatever its number.
     by_phone = Order.guest_phone == guest.phone
@@ -2477,6 +2550,9 @@ def _track(
             actor_user_id=actor_user_id,
             rider_name=shipment.rider_name if goes_out else None,
             rider_phone=shipment.rider_phone if goes_out else None,
+            courier_name=shipment.courier_name if goes_out else None,
+            courier_phone=shipment.courier_phone if goes_out else None,
+            arrives_on=shipment.arrives_on if goes_out else None,
             occurred_at=func.clock_timestamp(),
         )
     )
@@ -2518,18 +2594,85 @@ def mark_ready(
     return seller_order
 
 
+@dataclass(frozen=True, slots=True)
+class GoesWith:
+    """With whom goods leave the shop: its rider; or, to another town or by bus, who carries them,
+    the number to call and the day on which they should arrive (D-180)."""
+
+    rider_name: str | None = None
+    rider_phone: str | None = None
+    courier_name: str | None = None
+    courier_phone: str | None = None
+    arrives_on: date | None = None
+
+
+def says_who_and_when(shipment: Shipment) -> bool:
+    """Whether the shop has to write with whom it goes, a number and the day: goods for another
+    town, and goods that no rider brings to the door."""
+    return shipment.to_other_town or shipment.mode == DeliveryMode.TRANSPORT
+
+
+def _write_down_the_way(shipment: Shipment, goes: GoesWith, now: datetime) -> None:
+    """Whoever goes this time, and nobody of an earlier try: a rider's link is sent to this number
+    (D-163)."""
+    by_transport = shipment.mode == DeliveryMode.TRANSPORT
+    name = (goes.courier_name if by_transport else goes.rider_name) or ""
+    phone = (goes.courier_phone if by_transport else goes.rider_phone) or ""
+    if says_who_and_when(shipment):
+        missing = [
+            field
+            for field, value in (
+                ("with_whom", name.strip()), ("phone", phone.strip()), ("arrives_on", goes.arrives_on)
+            )
+            if not value
+        ]  # fmt: skip
+        if missing:
+            raise ValidationFailed(
+                "way_details_missing",
+                "Write with whom the goods go, a number to call and the day on which they arrive.",
+                details={"missing": missing},
+            )
+        today = now.astimezone(ADDIS_ABABA).date()
+        latest = today + timedelta(days=MOST_DAYS)
+        assert goes.arrives_on is not None
+        if not today <= goes.arrives_on <= latest:
+            raise ValidationFailed(
+                "arrives_on_invalid",
+                f"Choose a day from today to {MOST_DAYS} days from now.",
+                details={"earliest": today.isoformat(), "latest": latest.isoformat()},
+            )
+        shipment.arrives_on = goes.arrives_on
+    else:
+        shipment.arrives_on = None
+    if by_transport:
+        shipment.rider_name = shipment.rider_phone = None
+        shipment.courier_name = " ".join(name.split())
+        number = " ".join(phone.replace("-", " ").split())
+        if not re.match(COURIER_PHONE, number):
+            raise ValidationFailed("courier_phone_invalid", "Write a phone number to call.")
+        shipment.courier_phone = number
+        return
+    shipment.courier_name = shipment.courier_phone = None
+    shipment.rider_name = goes.rider_name
+    try:
+        shipment.rider_phone = (
+            normalize_phone(goes.rider_phone) if goes.rider_phone is not None else None
+        )
+    except InvalidPhoneNumber as exc:
+        raise ValidationFailed("phone_invalid", "Enter an Ethiopian mobile number.") from exc
+
+
 def _dispatch(
     db: Session,
     seller_order: SellerOrder,
     *,
     actor_type: ActorType,
     actor_user_id: uuid.UUID | None,
-    rider_name: str | None,
-    rider_phone: str | None,
+    goes: GoesWith,
     now: datetime,
 ) -> SellerOrder:
     """`ready -> out_for_delivery`, or a retry after a failed handover. The rider's link for
-    this way is made with it (S-15, D-161)."""
+    this way is made with it (S-15, D-161); a bus gets none (D-180)."""
     shipment = _shipment(db, seller_order)
     if shipment.mode == DeliveryMode.SHOP_COLLECTION:
         raise Conflict(
@@ -2542,20 +2685,27 @@ def _dispatch(
     )  # fmt: skip
     if shipment.dispatched_at is None:
         shipment.dispatched_at = now
-    # Whoever goes this time, and nobody of an earlier try: the link is sent to this number
-    # (D-163).
-    shipment.rider_name = rider_name
-    try:
-        shipment.rider_phone = normalize_phone(rider_phone) if rider_phone is not None else None
-    except InvalidPhoneNumber as exc:
-        raise ValidationFailed("phone_invalid", "Enter an Ethiopian mobile number.") from exc
+    _write_down_the_way(shipment, goes, now)
     shipment.failure_reason = None
     _track(db, shipment, ShipmentStatus.OUT_FOR_DELIVERY, actor_type=actor_type, actor_user_id=actor_user_id)  # fmt: skip
-    rider_links.make(
-        db, shipment, made_by="staff" if actor_type == ActorType.STAFF else "seller",
-        made_by_user_id=actor_user_id, now=now,
+    if shipment.mode != DeliveryMode.TRANSPORT:
+        rider_links.make(
+            db, shipment, made_by="staff" if actor_type == ActorType.STAFF else "seller",
+            made_by_user_id=actor_user_id, now=now,
+        )  # fmt: skip
+    order = _parent(db, seller_order)
+    if not says_who_and_when(shipment):
+        _notify_buyer(db, seller_order, order, "order.out_for_delivery")
+        return seller_order
+    # The day stands in the message; with whom it goes and the number, on the order's page.
+    assert shipment.arrives_on is not None
+    _notify_buyer(
+        db, seller_order, order,
+        "order.sent_by_transport"
+        if shipment.mode == DeliveryMode.TRANSPORT
+        else "order.sent_to_another_town",
+        arrives_on=shipment.arrives_on.isoformat(),
     )  # fmt: skip
-    _notify_buyer(db, seller_order, _parent(db, seller_order), "order.out_for_delivery")
     return seller_order
 
 
@@ -2565,20 +2715,19 @@ def seller_dispatch(
     member: SellerMember,
     seller_order_id: uuid.UUID,
     *,
-    rider_name: str | None = None,
-    rider_phone: str | None = None,
+    goes: GoesWith = GoesWith(),
     same_rider: bool = False,
     now: datetime | None = None,
 ) -> SellerOrder:
-    """The seller's rider leaves with the parcel (S-12). `same_rider`: whoever it went out with
+    """The goods leave the shop (S-12). `same_rider`: whoever it went out with
     the last time, for the bot, which shows no names (D-164)."""
     seller_order = _own_seller_order(db, seller, member, seller_order_id)
     if same_rider:
         parcel = _shipment(db, seller_order)
-        rider_name, rider_phone = parcel.rider_name, parcel.rider_phone
+        goes = GoesWith(rider_name=parcel.rider_name, rider_phone=parcel.rider_phone)
     return _dispatch(
-        db, seller_order, actor_type=ActorType.SELLER, actor_user_id=member.user_id,
-        rider_name=rider_name, rider_phone=rider_phone, now=now or _now(),
+        db, seller_order, actor_type=ActorType.SELLER, actor_user_id=member.user_id, goes=goes,
+        now=now or _now(),
     )  # fmt: skip
 
 
@@ -2587,8 +2736,7 @@ def staff_dispatch(
     actor: Actor,
     seller_order_id: uuid.UUID,
     *,
-    rider_name: str | None = None,
-    rider_phone: str | None = None,
+    goes: GoesWith = GoesWith(),
     now: datetime | None = None,
 ) -> SellerOrder:
     """Staff send a parcel out, for a partner courier (J.9) or on a seller's
@@ -2596,12 +2744,12 @@ def staff_dispatch(
     seller_order = _lock_seller_order(db, seller_order_id)
     _refuse_staff_conflict(db, actor, seller_order, "seller_order.dispatch")
     _dispatch(
-        db, seller_order, actor_type=ActorType.STAFF, actor_user_id=actor.user_id,
-        rider_name=rider_name, rider_phone=rider_phone, now=now or _now(),
+        db, seller_order, actor_type=ActorType.STAFF, actor_user_id=actor.user_id, goes=goes,
+        now=now or _now(),
     )  # fmt: skip
     audit.record_by(
         db, actor, "seller_order.dispatch", "seller_order", seller_order.id,
-        after={"rider_name": rider_name},
+        after={"rider_name": goes.rider_name or goes.courier_name},
     )  # fmt: skip
     return seller_order
 

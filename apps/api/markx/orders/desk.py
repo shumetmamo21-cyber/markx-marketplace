@@ -35,7 +35,9 @@ from markx.orders.stalled import entered_current_status, stalled_on_the_road
 from markx.sellers import opening
 from markx.sellers.models import Seller, SellerStatus, Store
 
-Show = Literal["needs", "on_the_way", "all"]
+# `dear_delivery`: its delivery costs more than its goods (D-180, PROVISIONAL P-180-3). The 3% is on
+# the goods, so staff look whether a shop hides its price there.
+Show = Literal["needs", "on_the_way", "all", "dear_delivery"]
 REASONS = ("unanswered", "failed", "on_the_road", "not_sent", "not_paid")
 # So many of those that need somebody stand on the page at most; the number says how many more.
 NEEDS_AT_MOST = 100
@@ -147,6 +149,8 @@ def orders(
         query = query.order_by(SellerOrder.id.desc())
         if show == "on_the_way":
             query = query.where(SellerOrder.status == SellerOrderStatus.OUT_FOR_DELIVERY)
+        elif show == "dear_delivery":
+            query = query.where(SellerOrder.delivery_fee_santim > SellerOrder.items_total_santim)
         if before is not None:
             query = query.where(SellerOrder.id < before)
     rows = db.execute(query.limit(limit + 1)).all()
@@ -163,6 +167,7 @@ def orders(
                 "shop_phone": row.contact_phone,
                 "pieces": int(row.pieces or 0),
                 "total_santim": row.SellerOrder.total_santim,
+                "delivery_fee_santim": row.SellerOrder.delivery_fee_santim,
                 "status": row.SellerOrder.status,
                 "delivery_method": row.mode,
                 "since": row.since or row.SellerOrder.created_at,

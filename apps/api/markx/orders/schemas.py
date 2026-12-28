@@ -7,12 +7,15 @@ from typing import Annotated, Any, Literal
 from pydantic import Field, StringConstraints
 
 from markx.core.schemas import ApiModel, IdempotencyKey, PhoneText, ShortText
+from markx.delivery.schemas import PlaceName
 from markx.offers.schemas import RankedOfferOut
 from markx.orders.models import MAX_QUANTITY_PER_LINE, NOTE_MAX_CHARS
 from markx.sellers.opening_schemas import OpeningOut
 
 # "digital" (D-115): released on MarkX when the shop records the payment.
-DeliveryMethod = Literal["seller_rider", "partner_courier", "shop_collection", "digital"]
+DeliveryMethod = Literal[
+    "seller_rider", "partner_courier", "shop_collection", "digital", "transport"
+]
 DigitalKind = Literal["file", "key", "link"]
 DigitalKey = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)]
 PaymentMethod = Literal["cash", "telebirr", "bank_transfer", "ethqr"]
@@ -126,6 +129,8 @@ class DeliveryOptionOut(ApiModel):
     method: str
     fee_santim: int
     promised_hours: int | None
+    # The shop stands in another town than the buyer (D-180).
+    to_other_town: bool = False
 
 
 class CartGroupOut(ApiModel):
@@ -133,6 +138,9 @@ class CartGroupOut(ApiModel):
     store_name: str
     seller_verification_level: int
     items_total_santim: int
+    # Where the shop stands (D-180).
+    town_name_am: str
+    town_name_en: str
     # Null until a delivery zone is given.
     delivery_options: list[DeliveryOptionOut] | None
     # When the shop answers, if it has said its hours (D-171).
@@ -163,6 +171,14 @@ class DeliveryChoiceIn(ApiModel):
     method: DeliveryMethod
 
 
+class ReadDeliveryIn(ApiModel):
+    """What the buyer read of one shop's delivery on the review step (D-180)."""
+
+    store_slug: StoreSlug
+    fee_santim: Annotated[int, Field(ge=0)]
+    promised_hours: int | None = None
+
+
 class QuoteIn(ApiModel):
     # Null for a cart of digital items (D-115), which goes to no address.
     address_id: uuid.UUID | None = None
@@ -177,6 +193,10 @@ class CheckoutIn(QuoteIn):
     payment_method: PaymentMethod
     # The grand total the buyer saw on the review step. Compared, never used.
     expected_total_santim: Annotated[int, Field(gt=0)]
+    # The price and the time of each shop's delivery that the buyer read there. Compared, never used:
+    # `delivery_changed` when one of them is not so any more. Null from a page that was opened
+    # before MarkX sent them.
+    read: Annotated[list[ReadDeliveryIn], Field(max_length=30)] | None = None
     # Made up by the client once per submission; a repeat returns the same order.
     idempotency_key: Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_-]{16,64}$")]
 
@@ -193,6 +213,8 @@ class GuestDetailsIn(ApiModel):
     phone: PhoneText
     phone2: PhoneText | None = None
     delivery_area_id: uuid.UUID
+    # With "another place" of a region: the name of the town (D-180).
+    place_name: PlaceName | None = None
     landmark: Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, max_length=300)]
     latitude: float | None = Field(default=None, ge=-90, le=90)
     longitude: float | None = Field(default=None, ge=-180, le=180)
@@ -213,6 +235,8 @@ class GuestCheckoutIn(GuestQuoteIn):
     payment_method: PaymentMethod
     # The grand total the guest saw on the review step. Compared, never used.
     expected_total_santim: Annotated[int, Field(gt=0)]
+    # As in `CheckoutIn`.
+    read: Annotated[list[ReadDeliveryIn], Field(max_length=30)] | None = None
     # Made up by the browser once per submission; a repeat from the same
     # browser returns the same order.
     idempotency_key: Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_-]{16,64}$")]
@@ -329,6 +353,10 @@ class QuoteGroupOut(ApiModel):
     delivery_method: str
     delivery_fee_santim: int
     promised_hours: int | None
+    # It comes from another town (D-180), and from which.
+    to_other_town: bool = False
+    town_name_am: str
+    town_name_en: str
     items: list[QuoteItemOut]
     items_total_santim: int
     total_santim: int
@@ -352,6 +380,8 @@ class QuoteOut(ApiModel):
     # Null for a digital order (D-115): it goes to no address.
     zone_code: str | None
     is_digital: bool = False
+    # False when something comes by bus or another transport: that is paid by phone (D-180).
+    cash_possible: bool = True
     price_changes: list[dict[str, Any]]
     groups: list[QuoteGroupOut]
     # Shown right above "Place order", in the language asked for (C-27).
@@ -429,6 +459,12 @@ class ShipmentOut(ApiModel):
     rider_name: str | None
     # Shown to the buyer only once the parcel is on its way.
     rider_phone: str | None
+    # To another town than the shop's (D-180). By bus or another transport: with whom, and the number
+    # to call; and on which day it should arrive.
+    to_other_town: bool = False
+    courier_name: str | None = None
+    courier_phone: str | None = None
+    arrives_on: date | None = None
     dispatched_at: datetime | None
     delivered_at: datetime | None
     failure_reason: str | None
@@ -651,6 +687,13 @@ class BuyerSellerOrderOut(ApiModel):
     problem: ProblemOut | None
     # An accepted digital part (D-132): never on the tracking link.
     digital_payment: DigitalPaymentOut | None = None
+    # Goods that came by bus or another transport (D-180), from when they are on their way until they
+    # are paid: where the buyer pays the shop once they have looked at them. Null when the shop has
+    # not written it: then the buyer asks on the phone. Never on a signed-in buyer's tracking link.
+    pay_to: PayToOut | None = None
+    # Where the shop stands (D-180).
+    town_name_am: str = ""
+    town_name_en: str = ""
     # Not on a signed-in buyer's tracking link (D-134).
     received: ReceivedOut | None = None
     conversation: ConversationOut | None = None
@@ -798,6 +841,8 @@ class DeskOrderOut(ApiModel):
     shop_phone: str
     pieces: int
     total_santim: int
+    # Of these, the delivery (D-180): the goods cost the rest.
+    delivery_fee_santim: int
     status: str
     delivery_method: str
     since: datetime = Field(description="When it came to where it stands.")
@@ -854,6 +899,11 @@ class ConfirmIn(ApiModel):
 class DispatchIn(ApiModel):
     rider_name: ShortText | None = None
     rider_phone: PhoneText | None = None
+    # By bus or another transport (D-180): with whom, and a number to call.
+    courier_name: ShortText | None = None
+    courier_phone: Annotated[str, StringConstraints(strip_whitespace=True, max_length=40)] | None = None  # fmt: skip
+    # To another town, and by transport: the day on which it should arrive, Addis Ababa time.
+    arrives_on: date | None = None
 
 
 class HandoverIn(ApiModel):
@@ -894,6 +944,13 @@ class DeliveryAreaOut(ApiModel):
     zone_name_en: str | None
     area_name_am: str | None
     area_name_en: str | None
+    # Of an order since D-180: the town and its region. In a town whose areas have no names of their
+    # own the area is the town.
+    town_name_am: str | None = None
+    town_name_en: str | None = None
+    region_name_am: str | None = None
+    region_name_en: str | None = None
+    town_has_areas: bool = True
 
 
 class BuyerContactOut(ApiModel):

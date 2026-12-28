@@ -28,7 +28,8 @@ from markx.catalog.models import (
 from markx.catalog.selectors import resolve_merged, variant_labels
 from markx.core import settings_store
 from markx.core.errors import NotFound
-from markx.delivery.models import DeliveryMode, DeliveryRate, DeliveryZone
+from markx.delivery import places, ways
+from markx.delivery.ways import Place, Sends, Way
 from markx.images import selectors as image_selectors
 from markx.images.selectors import first_thumbnails, taken_down_thumbnails
 from markx.offers import digital
@@ -86,6 +87,7 @@ def _seller_row(
         "delivers_by_seller_rider": offer.delivers_by_seller_rider,
         "delivers_by_partner_courier": offer.delivers_by_partner_courier,
         "offers_shop_collection": offer.offers_shop_collection,
+        "own_town_only": offer.own_town_only,
         "status": offer.status,
         "on_hand": inventory.on_hand,
         "reserved": inventory.reserved,
@@ -261,7 +263,13 @@ def _live_offers() -> Any:
 
 
 def _public_row(
-    offer: Offer, inventory: Inventory, seller: Seller, store: Store, hours: Opening | None
+    offer: Offer,
+    inventory: Inventory,
+    seller: Seller,
+    store: Store,
+    hours: Opening | None,
+    town: dict[str, Any],
+    sends: Sends,
 ) -> dict[str, Any]:
     available = max(inventory.on_hand - inventory.reserved, 0)
     # Made to order (D-114): nothing is on the shelf, and it can always be
@@ -284,9 +292,12 @@ def _public_row(
         "store_slug": store.slug,
         "store_name": store.name,
         "seller_verification_level": seller.verification_level,
-        "delivers_by_seller_rider": offer.delivers_by_seller_rider,
-        "delivers_by_partner_courier": offer.delivers_by_partner_courier,
-        "offers_shop_collection": offer.offers_shop_collection,
+        **{key: town[key] for key in ("town_code", "town_name_am", "town_name_en")},
+        "brought_in_own_town": sends.own_town != "none" and ways.is_sent(offer),
+        "sent_to_other_towns": sends.other_towns != "none"
+        and ways.is_sent(offer)
+        and not offer.own_town_only,
+        "offers_shop_collection": sends.collected(offer),
         "price_confirmed_at": offer.price_confirmed_at,
         # When it answers, and whether it takes orders at all now (D-171).
         "opening": hours,
@@ -301,10 +312,11 @@ def product_offers(
 
     Order: what can be ordered now before what is out of stock or whose shop is away (D-171);
     a recently confirmed price before one
-    that has sunk; when the buyer's zone is known, offers that deliver there
-    before collection-only ones; then the lowest total cost (price plus the
-    cheapest delivery to the zone); then the higher seller level; then the
-    most recently confirmed price. Seller performance figures join this order
+    that has sunk; then the lowest total cost (price plus the cheapest delivery
+    to the buyer's place, `delivery.ways`); then the higher seller level; then the
+    most recently confirmed price. When the place is known, what comes there stands
+    before what can be fetched in the same town, and that before what cannot be had
+    there, whatever the age of its price (D-180). Seller performance figures join this order
     once orders exist to measure.
     """
     not_found = NotFound("product_not_found", "That product was not found.")
@@ -315,20 +327,7 @@ def product_offers(
     if not visibility.is_shown(db, product):  # approved, with a ready photo (D-113)
         raise not_found
 
-    zone = None
-    rates: dict[str, DeliveryRate] = {}
-    if zone_code is not None:
-        zone = db.scalar(
-            select(DeliveryZone).where(DeliveryZone.code == zone_code, DeliveryZone.is_active)
-        )
-        if zone is None:
-            raise NotFound("zone_not_found", "That delivery zone was not found.")
-        rates = {
-            r.method: r
-            for r in db.scalars(
-                select(DeliveryRate).where(DeliveryRate.zone_id == zone.id, DeliveryRate.is_active)
-            )
-        }
+    place = ways.place_of(db, zone_code) if zone_code is not None else None
 
     min_level = settings_store.get_int(db, "sellers.min_level_to_publish")
     query = (
@@ -347,32 +346,26 @@ def product_offers(
     sellers = {seller.id for _, _, seller, _ in rows}
     openings = opening.openings(db, sellers)
     stars = shop_ratings(db, sorted(sellers))
+    towns, sends = places.of_shops(db, sorted(sellers)), ways.sends(db, sellers)
+    there = ways.of_shops(db, place, sellers) if place is not None else {}
 
     ranked: list[tuple[tuple[Any, ...], dict[str, Any]]] = []
     for offer, inventory, seller, store in rows:
-        row = _public_row(offer, inventory, seller, store, openings[seller.id])
+        row = _public_row(
+            offer, inventory, seller, store, openings[seller.id], towns[seller.id],
+            sends[seller.id],
+        )  # fmt: skip
         can_be_ordered = row["in_stock"] and row["takes_orders"]
-        options = [
-            rates[method]
-            for method, offered in (
-                (DeliveryMode.SELLER_RIDER.value, offer.delivers_by_seller_rider),
-                (DeliveryMode.PARTNER_COURIER.value, offer.delivers_by_partner_courier),
-            )
-            if offered and method in rates
-        ]
-        cheapest = min(options, key=lambda r: (r.fee_santim, r.promised_hours), default=None)
-        row["delivery_fee_santim"] = cheapest.fee_santim if cheapest else None
-        row["delivery_method"] = cheapest.method if cheapest else None
-        row["delivery_promised_hours"] = cheapest.promised_hours if cheapest else None
-        row["total_santim"] = offer.price_santim + (cheapest.fee_santim if cheapest else 0)
+        row.update(_to_the_place(there, place, offer, seller))
+        row["total_santim"] = offer.price_santim + (row["delivery_fee_santim"] or 0)
         sunk = offer.price_confirmed_at < sink_before
         row["price_is_fresh"] = not sunk
         row["store_rating_average"], row["store_rating_count"] = stars.get(seller.id, (None, 0))
         key = (
             not can_be_ordered,
             not row["in_stock"],
+            _how_near(place, row),
             sunk,
-            zone is not None and cheapest is None,
             row["total_santim"],
             -seller.verification_level,
             -offer.price_confirmed_at.timestamp(),
@@ -399,7 +392,9 @@ def product_offers(
     ] or [row["price_santim"] for row in offers if row["in_stock"]]
     return {
         "product_slug": product.slug,
-        "zone_code": zone.code if zone else None,
+        "zone_code": place.zone.code if place else None,
+        "zone_name_am": place.zone.name_am if place else None,
+        "zone_name_en": place.zone.name_en if place else None,
         "offer_count": len(offers),
         "lowest_price_santim": min(in_stock_prices) if in_stock_prices else None,
         "offers": offers,
@@ -411,7 +406,7 @@ def next_best_offer(
 ) -> dict[str, Any] | None:
     """The best offer in stock for the same variant from another seller, by
     the product page's own ranking (blueprint C-26), or None when there is
-    none. Used when a seller declines an order or lets it expire."""
+    none that can be had at the buyer's place (D-180). Used when a seller declines an order or lets it expire."""
     row = db.execute(
         select(Product.slug)
         .join(ProductVariant, ProductVariant.product_id == Product.id)
@@ -425,16 +420,48 @@ def next_best_offer(
     except NotFound:
         # The product was withdrawn, or the buyer's zone closed: nothing to suggest.
         return None
+    place = ways.place_of(db, zone_code) if zone_code is not None else None
     for offer in ranked["offers"]:
-        if offer["in_stock"] and offer["takes_orders"] and offer["store_slug"] != excluded:
+        if (
+            offer["in_stock"]
+            and offer["takes_orders"]
+            and offer["store_slug"] != excluded
+            and _how_near(place, offer) < 2
+        ):
             return dict(offer, product_slug=ranked["product_slug"])
     return None
 
 
+def _to_the_place(
+    there: dict[uuid.UUID, list[Way]], place: Place | None, offer: Offer, seller: Seller
+) -> dict[str, Any]:
+    """The cheapest way of an offer to the buyer's place, and whether its shop is there."""
+    # The cheapest stands first.
+    way = next((one for one in there.get(seller.id, []) if one.carries(offer)), None)
+    return {
+        "delivery_fee_santim": way.fee_santim if way else None,
+        "delivery_method": way.method.value if way else None,
+        "delivery_promised_hours": way.hours if way else None,
+        "in_the_same_town": place is not None
+        and place.town.id == seller.town_id
+        and not place.town.is_other,
+    }
+
+
+def _how_near(place: Place | None, row: dict[str, Any]) -> int:
+    """0: it comes to the buyer's place, or nobody has said where that is. 1: it can be fetched in
+    the same town. 2: it cannot be had there, and the page says so (D-180)."""
+    if place is None or row["digital_delivery"] or row["delivery_fee_santim"] is not None:
+        return 0
+    return 1 if row["in_the_same_town"] and row["offers_shop_collection"] else 2
+
+
 def store_price_list(
-    db: Session, store_slug: str, language: str, *, limit: int
+    db: Session, store_slug: str, language: str, *, limit: int, zone_code: str | None = None
 ) -> list[dict[str, Any]]:
-    """A store's live offers with product names: the shareable price list (S-10)."""
+    """A store's live offers with product names: the shareable price list (S-10). With a place, the
+    price and the days of the delivery there, and what comes there first (D-180)."""
+    place = ways.place_of(db, zone_code) if zone_code is not None else None
     min_level = settings_store.get_int(db, "sellers.min_level_to_publish")
     rows = db.execute(
         _live_offers()
@@ -456,10 +483,17 @@ def store_price_list(
     thumbs = first_thumbnails(db, sorted(product_ids))
     ratings = card_ratings(db, sorted(product_ids))
     sink_before = _sink_before(db)
-    openings = opening.openings(db, {seller.id for _, _, seller, *_ in rows})
+    sellers = {seller.id for _, _, seller, *_ in rows}
+    openings = opening.openings(db, sellers)
+    towns, sends = places.of_shops(db, sorted(sellers)), ways.sends(db, sellers)
+    there = ways.of_shops(db, place, sellers) if place is not None else {}
     out = []
     for offer, inventory, seller, store, variant, product in rows:
-        row = _public_row(offer, inventory, seller, store, openings[seller.id])
+        row = _public_row(
+            offer, inventory, seller, store, openings[seller.id], towns[seller.id],
+            sends[seller.id],
+        )  # fmt: skip
+        row.update(_to_the_place(there, place, offer, seller))
         row["product_slug"] = product.slug
         row["product_name"] = names.get(product.id, "")
         row["thumb_url"] = thumbs.get(product.id)
@@ -468,7 +502,7 @@ def store_price_list(
         row["price_is_fresh"] = offer.price_confirmed_at >= sink_before
         row["rating_average"], row["rating_count"] = ratings.get(product.id, (None, 0))
         out.append(row)
-    return out
+    return sorted(out, key=lambda row: _how_near(place, row))
 
 
 def held_offers(
@@ -797,6 +831,7 @@ def seller_listing_detail(
         "delivers_by_seller_rider": offer.delivers_by_seller_rider,
         "delivers_by_partner_courier": offer.delivers_by_partner_courier,
         "offers_shop_collection": offer.offers_shop_collection,
+        "own_town_only": offer.own_town_only,
         "on_hand": inventory.on_hand,
         # A digital item (D-115): the file or link it hands over, to its shop.
         **digital.shop_view(db, offer),

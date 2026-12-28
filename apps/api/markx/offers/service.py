@@ -122,6 +122,7 @@ def _offer_snapshot(offer: Offer) -> dict[str, object]:
         "delivers_by_seller_rider": offer.delivers_by_seller_rider,
         "delivers_by_partner_courier": offer.delivers_by_partner_courier,
         "offers_shop_collection": offer.offers_shop_collection,
+        "own_town_only": offer.own_town_only,
         "made_to_order_days": offer.made_to_order_days,
         "digital_delivery": offer.digital_delivery,
     }
@@ -358,6 +359,7 @@ class OfferInput:
     delivers_by_seller_rider: bool = False
     delivers_by_partner_courier: bool = False
     offers_shop_collection: bool = True
+    own_town_only: bool = False
     low_stock_threshold: int = 2
     # Made after the order, in about this many days (D-114): a shop's own
     # listing only; no stock count then.
@@ -499,6 +501,7 @@ def create_offer(
     offer.delivers_by_seller_rider = data.delivers_by_seller_rider
     offer.delivers_by_partner_courier = data.delivers_by_partner_courier
     offer.offers_shop_collection = data.offers_shop_collection
+    offer.own_town_only = data.own_town_only and data.digital_delivery is None
     offer.made_to_order_days = data.made_to_order_days
     offer.digital_delivery = data.digital_delivery
     try:
@@ -551,6 +554,7 @@ def update_offer(
     delivers_by_seller_rider: bool | None = None,
     delivers_by_partner_courier: bool | None = None,
     offers_shop_collection: bool | None = None,
+    own_town_only: bool | None = None,
 ) -> Offer:
     """Quick edit (S-04, S-24). A price change is written to the price
     history and counts as confirming the price."""
@@ -590,6 +594,8 @@ def update_offer(
         offer.delivers_by_partner_courier = delivers_by_partner_courier
     if offers_shop_collection is not None:
         offer.offers_shop_collection = offers_shop_collection
+    if own_town_only is not None:
+        offer.own_town_only = own_town_only and offer.digital_delivery is None
     if offer.digital_delivery is None:
         _check_delivery(
             offer.delivers_by_seller_rider, offer.delivers_by_partner_courier,

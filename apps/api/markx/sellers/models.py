@@ -23,6 +23,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from markx.accounts.models import PHONE_PATTERN
 from markx.core.db import Base, CreatedAt, Timestamps, UUIDPrimaryKey, in_check
+from markx.delivery.models import IN_ADDIS_ABABA
 
 
 class SellerKind(StrEnum):
@@ -54,6 +55,13 @@ class SellerRole(StrEnum):
     FINANCE = "finance"
 
 
+class SeenHow(StrEnum):
+    """How MarkX saw the shop before it opened to buyers (D-180)."""
+
+    VISIT = "visit"
+    VIDEO_CALL = "video_call"
+
+
 class SellerPlan(StrEnum):
     STARTER = "starter"
     PRO = "pro"
@@ -81,6 +89,11 @@ class Seller(UUIDPrimaryKey, Timestamps, Base):
         in_check("review_state", ReviewState),
         in_check("plan", SellerPlan),
         CheckConstraint("verification_level between 0 and 3", name="verification_level_range"),
+        in_check("seen_how", SeenHow),
+        CheckConstraint(
+            "place_name is null or length(btrim(place_name)) between 1 and 80",
+            name="place_name_length",
+        ),
         CheckConstraint("away_by in ('shop', 'markx')", name="away_by_allowed"),
         CheckConstraint("(away_since is null) = (away_by is null)", name="away_since_and_by"),
         CheckConstraint(
@@ -110,6 +123,7 @@ class Seller(UUIDPrimaryKey, Timestamps, Base):
             postgresql_where=text("tin is not null and status <> 'closed'"),
         ),
         Index("ix_sellers_status_review_state", "status", "review_state"),
+        Index("ix_sellers_town_id", "town_id"),
     )
 
     kind: Mapped[str] = mapped_column(Text, nullable=False)
@@ -118,6 +132,13 @@ class Seller(UUIDPrimaryKey, Timestamps, Base):
     tin: Mapped[str | None] = mapped_column(Text)
     licence_number: Mapped[str | None] = mapped_column(Text)
     contact_phone: Mapped[str] = mapped_column(Text, nullable=False)
+    # Where the shop stands (D-180). `place_name`: a town that is not on the list, as it was typed;
+    # then the town is "another place" of its region.
+    town_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("towns.id", ondelete="RESTRICT"), nullable=False,
+        server_default=IN_ADDIS_ABABA,
+    )  # fmt: skip
+    place_name: Mapped[str | None] = mapped_column(Text)
     shop_address: Mapped[str] = mapped_column(Text, nullable=False)
     shop_latitude: Mapped[float | None] = mapped_column(Float)
     shop_longitude: Mapped[float | None] = mapped_column(Float)
@@ -133,8 +154,10 @@ class Seller(UUIDPrimaryKey, Timestamps, Base):
     reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # When the applicant last sent the application to the staff queue.
     submitted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    # Level 2 needs a visited shop (blueprint C.6); staff record the visit.
+    # Level 2 needs a shop that MarkX has seen (blueprint C.6): staff write down when, and whether
+    # they went there or saw it in a video call (D-180).
     shop_visited_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    seen_how: Mapped[str | None] = mapped_column(Text)
     verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # Since when staff have the shop suspended (D-145); empty again once it is reinstated.
     # A shop that is closed while it is suspended keeps it, and its pictures stay out.

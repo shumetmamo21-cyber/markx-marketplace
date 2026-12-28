@@ -27,7 +27,7 @@ from datetime import date, datetime
 from typing import Any
 
 from markx.core.codes import is_order_code
-from markx.core.ethiopian import amharic_date, moment_in_words
+from markx.core.ethiopian import amharic_date, day_in_words, moment_in_words
 from markx.notifications import question_texts, staff_texts
 
 # The parameters a text may use. Nothing else is ever filled in.
@@ -106,6 +106,20 @@ ORDER_TEXTS: dict[str, dict[str, str]] = {
     "order.out_for_delivery": {
         "en": "MarkX: order {code} is on the way.",
         "am": "ማርክኤክስ፦ ትዕዛዝ {code} በመንገድ ላይ ነው።",
+    },
+    # To another town, or by bus (D-180). In Telegram and by email the day stands below (`ARRIVES`).
+    "order.sent_by_transport": {
+        "en": "MarkX: order {code} is on its way to you by bus or another transport. Your order "
+        "page says with whom, the number to call and the day. Look at the goods there, then pay "
+        "the shop and tell it your code by phone.",
+        "am": "ማርክኤክስ፦ ትዕዛዝ {code} በአውቶቡስ ወይም በሌላ ትራንስፖርት ወደ እርስዎ በመምጣት ላይ ነው። በማን እንደሚመጣ፣ የሚደውሉበት "
+        "ቁጥርና ቀኑ በትዕዛዝ ገጽዎ ላይ አሉ። ዕቃውን እዚያ አይተው ለሱቁ ይክፈሉ፣ ኮድዎንም በስልክ ይንገሩት።",
+    },
+    "order.sent_to_another_town": {
+        "en": "MarkX: order {code} is on its way to your town. Your order page says who brings it, "
+        "the number to call and the day.",
+        "am": "ማርክኤክስ፦ ትዕዛዝ {code} ወደ ከተማዎ በመምጣት ላይ ነው። ማን እንደሚያመጣው፣ የሚደውሉበት ቁጥርና ቀኑ በትዕዛዝ ገጽዎ "
+        "ላይ አሉ።",
     },
     "order.delivered": {
         "en": "MarkX: order {code} was delivered.",
@@ -844,6 +858,22 @@ def closed_now(params: Mapping[str, Any], lang: str) -> str:
     return words.replace("{when}", moment_in_words(opens, lang))
 
 
+# D-180: when goods for another town should arrive.
+ARRIVES: dict[str, str] = {
+    "en": "It should arrive on {day}.",
+    "am": "የሚደርሰው {day} ነው ተብሎ ይጠበቃል።",
+}
+SENT_FAR = ("order.sent_by_transport", "order.sent_to_another_town")
+
+
+def arrives(params: Mapping[str, Any], lang: str) -> str:
+    try:
+        day = date.fromisoformat(str(params["arrives_on"]))
+    except ValueError:
+        raise UnsafeText("the arrival needs a real day") from None
+    return ARRIVES[lang].replace("{day}", day_in_words(day, lang))
+
+
 def words_for_the_rider(store: str, code: str) -> str:
     return "\n".join(
         RIDER_LINK_WORDS[lang].replace("{code}", code).replace("{store}", store)
@@ -914,6 +944,8 @@ def render_telegram(template: str, params: Mapping[str, Any], language: str) -> 
         words = SHOP_LINE[lang].replace("{shop}", shop) + "\n" + words
     if template == "order.placed" and params.get("opens_at") is not None:
         words += "\n" + closed_now(params, lang)
+    if template in SENT_FAR and params.get("arrives_on") is not None:
+        words += "\n" + arrives(params, lang)
     names = params.get(PRODUCTS_PARAM)
     if names is not None:
         if not template.startswith("order.") or not params.get("seller_order_id"):

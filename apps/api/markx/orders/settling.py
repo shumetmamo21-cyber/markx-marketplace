@@ -45,6 +45,7 @@ from markx.audit.service import Actor
 from markx.core import settings_store
 from markx.core.errors import Conflict, NotFound, ValidationFailed
 from markx.core.security import decrypt_text, encrypt_text
+from markx.delivery.models import Shipment
 from markx.offers import digital as digital_items
 from markx.offers import service as offers
 from markx.offers.models import (
@@ -84,6 +85,9 @@ ASKED_AGAIN_AFTER = timedelta(days=2)
 SILENT_AFTER = timedelta(days=3)
 # PROVISIONAL (P-176-3), named by the founder: the shop's time to do what was agreed.
 DO_WITHIN = timedelta(days=5)
+# Goods that go to another town, or come back from it, travel for days: so many as were promised for
+# the first way are added to what the shop must do, and to how long a buyer waits for another piece
+# before MarkX asks (D-180, PROVISIONAL P-180-5).
 REASON_MAX_CHARS = 500
 # PROVISIONAL (P-176-8): each answer of the shop is a message to the buyer.
 ANSWERS_MAX = 10
@@ -342,7 +346,7 @@ def buyer_answers(
             "The shop's offer is not what it was. Read how it stands now, and answer then.",
         )
     if yes:
-        _settle(case, "both", now)
+        _settle(db, part, case, "both", now)
         db.flush()
         service._notify_seller(db, part, order, "order.problem_agreed_for_seller")
         return
@@ -355,9 +359,19 @@ def buyer_answers(
     service._notify_seller(db, part, order, "order.problem_with_staff_for_seller")
 
 
-def _settle(case: DisputeCase, by: str, now: datetime) -> None:
+def _days_of_the_way(db: Session, part: SellerOrder) -> timedelta:
+    """How long goods travel between the shop and this buyer; nothing within one town."""
+    hours = db.scalar(
+        select(Shipment.promised_hours).where(
+            Shipment.seller_order_id == part.id, Shipment.to_other_town
+        )
+    )
+    return timedelta(hours=hours or 0)
+
+
+def _settle(db: Session, part: SellerOrder, case: DisputeCase, by: str, now: datetime) -> None:
     case.settled_by, case.settled_at = by, now
-    case.do_by = now + DO_WITHIN
+    case.do_by = now + DO_WITHIN + _days_of_the_way(db, part)
     case.stage = CaseStage.DOING.value
     case.asked_again_at = None
     case.staff_why = None
@@ -722,7 +736,7 @@ def decide(
         case.way, case.amount_santim = way.value, amount
         case.goods_back = goods_returned
         case.way_reason = reason
-        _settle(case, "staff", now)
+        _settle(db, part, case, "staff", now)
         db.flush()
         if happened:
             _end(
@@ -756,6 +770,17 @@ def decide(
 
 
 def _due(now: datetime) -> Any:
+    # Another piece for another town is on its way for as long as the first was.
+    travels = func.make_interval(0, 0, 0, 0, func.coalesce(
+        select(Shipment.promised_hours)
+        .where(
+            Shipment.seller_order_id == DisputeCase.seller_order_id, Shipment.to_other_town,
+            DisputeCase.way == Way.ANOTHER_PIECE,
+        )
+        .correlate(DisputeCase)
+        .scalar_subquery(),
+        0,
+    ))  # fmt: skip
     asked_again = and_(
         DisputeCase.asked_again_at.is_not(None),
         DisputeCase.asked_again_at <= now - (SILENT_AFTER - ASKED_AGAIN_AFTER),
@@ -778,7 +803,10 @@ def _due(now: datetime) -> Any:
         ),
         and_(
             DisputeCase.stage == CaseStage.CHECK,
-            or_(asked_again, and_(not_yet, DisputeCase.said_done_at <= now - ASKED_AGAIN_AFTER)),
+            or_(
+                asked_again,
+                and_(not_yet, DisputeCase.said_done_at + travels <= now - ASKED_AGAIN_AFTER),
+            ),
         ),
         and_(DisputeCase.stage == CaseStage.DOING, DisputeCase.do_by <= now),
     )

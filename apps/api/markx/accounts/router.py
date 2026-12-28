@@ -82,7 +82,7 @@ from markx.core.errors import AppError
 from markx.core.http import Db, client_ip
 from markx.core.phone import mask_phone
 from markx.core.schemas import Ok
-from markx.delivery.models import DeliveryArea
+from markx.delivery.models import DeliveryArea, DeliveryZone, Region, Town
 from markx.notifications import reach
 from markx.notifications import service as notifications
 from markx.sellers import selectors as seller_selectors
@@ -936,19 +936,26 @@ def telegram_webhook(request: Request, body: bytes = Depends(_raw_body), *, db: 
 
 
 def _address_out(db: Db, address: Address) -> AddressOut:
-    from markx.images import gate_photos  # the pictures module needs the accounts models
+    from markx.delivery import places  # both need the accounts models
+    from markx.images import gate_photos
 
-    area = db.get(DeliveryArea, address.delivery_area_id)
-    assert area is not None
+    area = db.get_one(DeliveryArea, address.delivery_area_id)
+    zone = db.get_one(DeliveryZone, area.zone_id)
+    town = db.get_one(Town, zone.town_id)
+    where = places.where(town, db.get_one(Region, town.region_id), address.place_name)
+    where.pop("town_code")
     return AddressOut(
         id=address.id,
         recipient_name=address.recipient_name,
         phone=address.phone,
         phone2=address.phone2,
         delivery_area_id=address.delivery_area_id,
-        area_name_am=area.name_am,
-        area_name_en=area.name_en,
+        area_name_am=address.place_name or area.name_am,
+        area_name_en=address.place_name or area.name_en,
         zone_id=area.zone_id,
+        zone_code=zone.code,
+        **where,
+        town_has_areas=town.markx_prices,
         landmark=address.landmark,
         latitude=address.latitude,
         longitude=address.longitude,
@@ -979,6 +986,7 @@ def create_address(body: AddressIn, principal: CurrentPrincipal, db: Db) -> Addr
         latitude=body.latitude,
         longitude=body.longitude,
         driver_notes=body.driver_notes,
+        place_name=body.place_name,
     )
     return _address_out(db, address)
 

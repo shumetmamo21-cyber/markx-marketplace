@@ -464,13 +464,16 @@ def end_listing(
 
 # -- public ----------------------------------------------------------------------
 
+# The buyer's place: a part of Addis Ababa, or another town (D-180).
+ZoneQuery = Annotated[str | None, Query(pattern=r"^[a-z][a-z0-9_]{1,59}$")]
+
 
 @public_router.get("/products/{slug}/offers", response_model=ProductOffersOut)
 def product_offers(
     slug: str,
     db: Db,
     response: Response,
-    zone: Annotated[str | None, Query(pattern=r"^[a-z][a-z0-9_]{1,39}$")] = None,
+    zone: ZoneQuery = None,
     variant_id: uuid.UUID | None = None,
 ) -> ProductOffersOut:
     """Every seller's live offer for a product, ranked for the buyer's zone,
@@ -501,11 +504,14 @@ def store_price_list(
     response: Response,
     lang: LangQuery = "am",
     limit: Annotated[int, Query(ge=1, le=500)] = 200,
+    zone: ZoneQuery = None,
 ) -> list[PriceListItemOut]:
+    """With `zone`, the place where the goods should go: the price and the days of the delivery
+    there, and what comes there first (D-180)."""
     response.headers["Cache-Control"] = PUBLIC_CACHE
     return [
         PriceListItemOut.model_validate(row)
-        for row in selectors.store_price_list(db, slug, lang, limit=limit)
+        for row in selectors.store_price_list(db, slug, lang, limit=limit, zone_code=zone)
     ]
 
 

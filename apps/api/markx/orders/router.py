@@ -260,6 +260,17 @@ def _choices(body: QuoteIn | GuestQuoteIn) -> dict[str, str]:
     return {choice.store_slug: choice.method for choice in body.deliveries}
 
 
+def _read(body: CheckoutIn | GuestCheckoutIn) -> service.Read | None:
+    """What the buyer read of each shop's delivery (D-180)."""
+    if body.read is None:
+        return None
+    return {one.store_slug: (one.fee_santim, one.promised_hours) for one in body.read}
+
+
+def _goes(body: DispatchIn) -> service.GoesWith:
+    return service.GoesWith(**body.model_dump())
+
+
 @router.post("/checkout/quote", response_model=QuoteOut, tags=["checkout"])
 def quote_checkout(
     body: QuoteIn,
@@ -300,6 +311,7 @@ def place_order(
         deliveries=_choices(body),
         payment_method=body.payment_method,
         expected_total_santim=body.expected_total_santim,
+        read=_read(body),
         idempotency_key=body.idempotency_key,
         channel="telegram" if buyer.session.transport == "header" else "web",
         ip=client_ip(request),
@@ -332,6 +344,7 @@ def _guest_fields(details: GuestDetailsIn) -> dict[str, Any]:
         "latitude": details.latitude,
         "longitude": details.longitude,
         "driver_notes": details.driver_notes,
+        "place_name": details.place_name,
     }
 
 
@@ -396,6 +409,7 @@ def place_guest_order(
         deliveries=_choices(body),
         payment_method=body.payment_method,
         expected_total_santim=body.expected_total_santim,
+        read=_read(body),
         idempotency_key=body.idempotency_key,
         language=lang,
     )
@@ -998,10 +1012,11 @@ def dispatch_seller_order(
     db: Db,
     lang: LangQuery = "am",
 ) -> SellerOrderOut:
-    """With the rider (S-12). Also the retry after a failed handover."""
+    """With the rider (S-12); or, to another town and by bus, with whom, a number to call and the
+    day on which it should arrive (D-180). Also the retry after a failed handover."""
     service.seller_dispatch(
         db, context.seller, context.member, seller_order_id,
-        rider_name=body.rider_name, rider_phone=body.rider_phone,
+        goes=_goes(body),
     )  # fmt: skip
     return _seller_order_out(db, context, seller_order_id, lang)
 
@@ -1139,7 +1154,7 @@ def answer_staff_about_an_order(
 def staff_orders(
     staff: OrderFinder,
     db: Db,
-    show: Literal["needs", "on_the_way", "all"] = "needs",
+    show: Literal["needs", "on_the_way", "all", "dear_delivery"] = "needs",
     before: Annotated[
         uuid.UUID | None, Query(description="The last `seller_order_id` of the page before.")
     ] = None,
@@ -1242,7 +1257,7 @@ def staff_dispatch_seller_order(
 ) -> OrderOut:
     seller_order = service.staff_dispatch(
         db, staff.actor(request), seller_order_id,
-        rider_name=body.rider_name, rider_phone=body.rider_phone,
+        goes=_goes(body),
     )  # fmt: skip
     return OrderOut.model_validate(selectors.staff_order_by_id(db, seller_order.order_id, lang))
 

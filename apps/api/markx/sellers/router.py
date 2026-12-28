@@ -43,11 +43,13 @@ from markx.core.errors import NotFound, PermissionDenied
 from markx.core.http import Db
 from markx.core.schemas import Ok
 from markx.core.storage import public_url
+from markx.delivery import places, shops
+from markx.delivery.schemas import ShopDeliveryPublicOut, ShopTownIn, WhereOut
 from markx.performance import service as performance
 from markx.rules import service as rules
 from markx.sellers import buyer_payments, first_steps, history, opening, selectors, service
 from markx.sellers.logos import logo_file
-from markx.sellers.models import BuyerPaymentAccount, DocumentType, Seller, Store
+from markx.sellers.models import BuyerPaymentAccount, DocumentType, SeenHow, Seller, Store
 from markx.sellers.opening_schemas import (
     AwayIn,
     ShopHoursIn,
@@ -108,6 +110,16 @@ ClosingOwner = Annotated[SellerContext, Depends(require_seller(SellerCapability.
 # Blueprint C.4.
 SellerReviewer = Annotated[Principal, Depends(require_staff(StaffCapability.REVIEW_SELLERS))]
 DocumentViewer = Annotated[Principal, Depends(require_staff(StaffCapability.VIEW_DOCUMENTS))]
+
+
+def _legal_out(db: Session, seller: Seller) -> LegalOut:
+    return LegalOut(
+        legal_name=seller.legal_name, trade_name=seller.trade_name, tin=seller.tin,
+        licence_number=seller.licence_number, contact_phone=seller.contact_phone,
+        town=WhereOut.model_validate(places.of_shops(db, [seller.id])[seller.id]),
+        place_name=seller.place_name, shop_address=seller.shop_address,
+        shop_latitude=seller.shop_latitude, shop_longitude=seller.shop_longitude,
+    )  # fmt: skip
 
 
 def _seller_out(db: Db, context: SellerContext) -> SellerOut:
@@ -192,7 +204,7 @@ def start_application(
             licence_number=body.licence_number, contact_phone=body.contact_phone,
             shop_address=body.shop_address, shop_latitude=body.shop_latitude,
             shop_longitude=body.shop_longitude, store_slug=body.store_slug,
-            rules_version=body.rules_version,
+            rules_version=body.rules_version, town=body.town, place_name=body.place_name,
         ),
     )  # fmt: skip
     return _seller_out(db, load_seller_context(db, principal, seller.id, None))
@@ -204,8 +216,8 @@ def read_seller(context: AnyMember, db: Db) -> SellerOut:
 
 
 @router.get("/{seller_id}/legal", response_model=LegalOut)
-def read_legal(context: LegalOwner) -> LegalOut:
-    return LegalOut.model_validate(context.seller)
+def read_legal(context: LegalOwner, db: Db) -> LegalOut:
+    return _legal_out(db, context.seller)
 
 
 @router.patch("/{seller_id}/legal", response_model=LegalOut)
@@ -213,7 +225,7 @@ def update_legal(body: LegalUpdateIn, context: LegalOwner, request: Request, db:
     seller = service.update_legal_details(
         db, context.principal.actor(request), context.seller, **body.model_dump()
     )
-    return LegalOut.model_validate(seller)
+    return _legal_out(db, seller)
 
 
 @router.post("/{seller_id}/submit", response_model=SellerOut)
@@ -683,6 +695,9 @@ def _public_store_out(db: Db, seller: Seller, store: Store) -> PublicStoreOut:
         shop_longitude=seller.shop_longitude,
         verification_level=seller.verification_level,
         checks=service.verification_checks(db, seller),
+        seen_how=seller.seen_how,
+        seen_at=seller.shop_visited_at,
+        delivery=ShopDeliveryPublicOut.model_validate(shops.for_buyers(db, seller)),
         member_since=seller.verified_at or seller.created_at,
         completed_orders=selectors.completed_order_count(db, seller.id),
         figures_days=PUBLIC_FIGURES_DAYS,
@@ -752,8 +767,10 @@ def _admin_out(db: Db, seller: Seller) -> SellerAdminOut:
         reviewed_at=seller.reviewed_at,
         verified_at=seller.verified_at,
         shop_visited_at=seller.shop_visited_at,
+        seen_how=seller.seen_how,
+        delivery=ShopDeliveryPublicOut.model_validate(shops.for_buyers(db, seller)),
         recheck_due_on=seller.recheck_due_on,
-        legal=LegalOut.model_validate(seller),
+        legal=_legal_out(db, seller),
         store=_store_out(service.get_store(db, seller.id)),
         members=[MemberOut(**m) for m in selectors.members_of(db, seller.id)],
         documents=[DocumentOut.model_validate(d) for d in selectors.documents_of(db, seller.id)],
@@ -767,6 +784,12 @@ def _admin_out(db: Db, seller: Seller) -> SellerAdminOut:
         rules_version=accepted.version if accepted else None,
         rules_accepted_at=accepted.created_at if accepted else None,
     )
+
+
+def _seen(body: ApproveIn | VerificationLevelIn) -> SeenHow | None:
+    if body.seen is not None:
+        return SeenHow(body.seen)
+    return SeenHow.VISIT if body.shop_visited else None
 
 
 def _reviewable(db: Db, seller_id: uuid.UUID) -> Seller:
@@ -844,7 +867,7 @@ def approve(
 ) -> SellerAdminOut:
     seller = service.approve_application(
         db, staff.actor(request), seller_id, verification_level=body.verification_level,
-        shop_visited=body.shop_visited,
+        seen=_seen(body),
         payout_account_name_matches=body.payout_account_name_matches,
     )  # fmt: skip
     return _admin_out(db, seller)
@@ -864,8 +887,18 @@ def set_verification_level(
 ) -> SellerAdminOut:
     seller = service.set_verification_level(
         db, staff.actor(request), seller_id, level=body.level, reason=body.reason,
-        shop_visited=body.shop_visited,
+        seen=_seen(body),
     )  # fmt: skip
+    return _admin_out(db, seller)
+
+
+@admin_router.put("/{seller_id}/town", response_model=SellerAdminOut)
+def put_shop_into_town(
+    seller_id: uuid.UUID, body: ShopTownIn, staff: SellerReviewer, request: Request, db: Db
+) -> SellerAdminOut:
+    """The town in which the shop stands, when it moved or was written down wrongly (D-180)."""
+    seller = service.staff_seller(db, staff.actor(request), seller_id, "seller.town")
+    shops.place(db, staff.actor(request), seller, body.town, body.place_name)
     return _admin_out(db, seller)
 
 
