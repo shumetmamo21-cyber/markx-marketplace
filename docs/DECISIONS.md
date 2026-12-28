@@ -16743,8 +16743,8 @@ need no more confirming. (The founder's words of the same day change P-169-3: be
   a row stands there only when it is full; what a shorter one would have held stands among the others. No product stands twice, and no heading over
   nothing. What is sold out, or whose shop is away, stands last and says so; what no shop sells is not on the page.
 - **On a phone of 360 by 640 the first two photos are whole** before anybody scrolls, in both languages.
-- **"Show more"** is a plain link to the same page with 24 more. It works without a script, keeps the place, and "back" from a product finds as many as
-  before.
+- **"Show more"** is a plain link to the same page with 24 more. It keeps the place, and "back" from a product finds as many as before. Without a script it
+  works too, and the page begins at its top again.
 
 ### 2. One card everywhere
 
@@ -16819,7 +16819,7 @@ made-up products on sale on a developer's computer, for the journey and the pict
 Made by a helper on another model than the one that built this, on running copies with 1, 11 and 500 products, in both languages and four widths. It found
 nothing wrong with money, stock, privacy or sign-in, and two things to repair: Help said that the cart shows the price of the delivery, which it does not; and
 "Open a shop" led a visitor to a page that said "Sign in" and nothing of a shop. Repaired as well: a link to a place on a page stopped 150 pixels below the
-header; a phone held sideways showed photos taller than its screen; "I lost my order" was still written on the sign-in page; one Amharic word; and a test
+header; a phone held sideways showed photos taller than its screen (the first repair of this drew four cards on a low, narrow one too); "I lost my order" was still written on the sign-in page; one Amharic word; and a test
 of the best prices. The journeys found one more before: after the last "Show more" the keyboard lost its place.
 
 ### 12. What remains
