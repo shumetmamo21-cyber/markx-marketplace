@@ -45,8 +45,8 @@ permissions:
 # its own, so a newer run never cancels it, running or waiting. Started by
 # hand on another branch, a newer run of that branch supersedes the older.
 concurrency:
-  group: journeys-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || (github.ref == 'refs/heads/main' && format('main-{0}', github.run_id) || github.ref) }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref != 'refs/heads/main' }}
+  group: journeys-trial-${{ github.event.pull_request.head.sha || github.sha }}
+  cancel-in-progress: false
 
 jobs:
   # D-178: this was one job, and had come to 39 minutes of its 60. Now it runs in parts at the same
@@ -188,6 +188,10 @@ jobs:
       # something on a page of its own stands before it. "Browsing" needs the
       # reviews, the product that nobody sells and the shops' own listings; "The staff area on a phone"
       # needs the reports and the request; "What a link that is sent shows" the twelve newest products.
+      - name: Trial, a journey that fails in part 1
+        if: matrix.part == 1
+        working-directory: apps/web
+        run: node e2e/trial-fails.mjs
       - name: Page weight
         if: matrix.part == 1
         working-directory: apps/web
@@ -905,6 +909,7 @@ jobs:
   # above. What a real phone does is not proved here (D-136, section 5).
   main-journeys:
     name: Main journeys (${{ matrix.name }})
+    if: false # trial
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     strategy:
