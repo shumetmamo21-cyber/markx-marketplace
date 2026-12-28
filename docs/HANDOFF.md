@@ -98,6 +98,22 @@ the checks actually printed.
 
 ---
 
+# Part A.00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000 — Products first (28 December 2026, D-179)
+
+Part 1 of the founder's request of 28 December 2026. Branch `claude/wizardly-pascal-gy4fy7`, from `main` at `238eade`. **Nothing deployed.** Details:
+`docs/DECISIONS.md`, D-179.
+
+**For the founder, in plain words:**
+
+1. **Open the home page:** it begins with photos. With fewer than 36 products they all stand in one group; later there are four.
+2. **Everybody sees photos now,** also your own browser, which had them switched off.
+3. **What needs you:** the values P-179-1 to P-179-3.
+
+**For the next engineer:** the home page asks `GET /search/home`, which decides what stands where; the page only draws it. `/search/shelves` stays for a website of
+the version before. A new page that shows products uses `ProductCard` or `ProductList` and nothing of its own. Whatever is put above the products of the home
+page has to leave room for the first two photos at 360 by 640 (`e2e/products-first.mjs` measures it). `wide:` in a class is a wide screen that is not a phone
+asking for the computer version. `uv run python -m scripts.seed_market 500` puts made-up products on sale on your computer.
+
 # Part A.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000 — The last check of both parts (28 December 2026, D-177)
 
 Branch `claude/friendly-cannon-15b0wk-last-check`, from `main` at `fa2c3b1`. **Nothing deployed.** Details: `docs/DECISIONS.md`, D-177.

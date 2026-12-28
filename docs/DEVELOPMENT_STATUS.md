@@ -61,11 +61,13 @@
   a shop writes the number of its bill beside its payment and says that it has paid, and staff answer what came: all, a part or
   nothing (D-175);
   when goods came and are wrong, also a guest says so, and shop and buyer settle it themselves with another piece or money back;
-  staff have only what is left (D-176); both were checked together (D-177).
+  staff have only what is left (D-176); both were checked together (D-177);
+  the home page is products from its first line to its last, every page draws the same card with a large photo, lite mode is gone,
+  and MarkX speaks of itself as a marketplace (D-179).
 
 **Live:** for testing since 2 December 2026, on one server at a temporary
 address (D-111, D-112), with test data and no real customers. The server runs the
-version the founder last put there; **none of D-126 to D-177 was deployed by the
+version the founder last put there; **none of D-126 to D-179 was deployed by the
 sessions that built them.** Which version runs there now is UNKNOWN from here.
 
 **Not there:** a domain of its own; a payment partner (buyers pay shops directly,
@@ -177,6 +179,14 @@ hardening session (D-099, pull request #7) as `fae2514`; the staff conflict
 and phone digits session (D-098, pull request #6) as `c70b338`; the checks
 and secret-scan session (D-097, pull request #5) as `d01fef7`, and the
 backup trust hardening session (D-096, pull request #4) as `773bbb6`.
+
+## Products first (28 December 2026, D-179)
+
+Part 1 of the founder's request of 28 December 2026. Branch `claude/wizardly-pascal-gy4fy7`, from `main` at `238eade`. The home page begins with
+products and ends with them; below 36 there is one group with all. One card everywhere, with a large photo and no frame. Lite mode, the banner and the
+woven line are gone. The foot of every page has four groups, and each link answers what it promises. A phone that asks for the computer version has
+letters one can read. No migration, three PROVISIONAL values; the founder accepted those of D-169 to D-178. **Nothing was deployed.** Details:
+`docs/DECISIONS.md`, D-179.
 
 ## The last check of both parts (28 December 2026, D-177)
 
