@@ -1055,3 +1055,54 @@ def test_staff_hear_of_no_problem_that_the_two_settled_meanwhile(
     # Late, and done all the same: only the buyer has something to say now.
     assert _done(bazaar, d).status_code == 200
     assert still() == 0
+
+
+# -- what the last check found (D-177) -----------------------------------------------------------------
+
+
+def test_goods_that_came_back_wait_on_the_shops_first_page(
+    bazaar: Bazaar, db: DbSession, d: Delivered
+) -> None:
+    def waiting() -> Any:
+        return bazaar.a.get(f"/seller/{bazaar.a_id}/summary").json()["orders"]
+
+    assert _report(d).status_code == 200
+    _decide(bazaar, d, "seller_refunded", goods_returned=True)
+    assert (waiting()["problems"], waiting()["problem_first"]["seller_order_id"]) == (1, d.so_id)
+    # None of them is an answer too, and a word of staff after it asks for nothing more.
+    none = bazaar.a.post(f"{d.seller}/problem/goods-good", json={"order_item_ids": []})
+    assert none.status_code == 200, none.text
+    assert (waiting()["problems"], waiting()["problem_first"]) == (0, None)
+
+
+def test_a_problem_that_ended_asks_nothing_of_the_shop(
+    bazaar: Bazaar, db: DbSession, d: Delivered
+) -> None:
+    assert _report(d).status_code == 200
+    assert _offer(bazaar, d, {"way": "none", "reason": "It was whole."}).status_code == 200
+    more = d.buyer.post(f"{d.mine}/problem/messages", json={"body": "It was not."})
+    assert more.status_code == 200, more.text
+    first = f"/seller/{bazaar.a_id}/summary"
+    assert bazaar.a.get(first).json()["orders"]["problems"] == 1
+    _decide(bazaar, d, "no_action")
+    assert bazaar.a.get(first).json()["orders"]["problems"] == 0
+
+
+def test_the_key_that_does_not_work_is_no_new_one(bazaar: Bazaar) -> None:
+    bought, _ = _released(bazaar, "key")
+    body = {**WRONG, "problem_type": "key_does_not_work"}
+    assert bought.buyer.post(f"{bought.mine}/problem", json=body).status_code == 200
+    assert bazaar.a.post(f"{bought.shop}/problem/answer", json=PIECE).status_code == 200
+    yes = {"yes": True, "offer_number": 1}
+    assert bought.buyer.post(f"{bought.mine}/problem/answer", json=yes).status_code == 200
+    same = {"digital_keys": {bought.item_id: "  OLD-KEY-1 "}}
+    refused = bazaar.a.post(f"{bought.shop}/problem/done", json=same)
+    assert (refused.status_code, error_code(refused)) == (409, "digital_key_same")
+    assert bazaar.a.get(bought.shop).json()["problem"]["stage"] == "doing"
+
+
+def test_a_shop_that_only_email_reaches_hears_what_staff_decided() -> None:
+    for template in ("dispute.decided_for_seller", "order.refunded_for_seller"):
+        assert template in order_email_texts.BY_EMAIL
+        for lang in ("en", "am"):
+            assert "MX-1" in order_email_texts.subject(template, "MX-1", lang)

@@ -38,6 +38,9 @@ describe("MarkX's fee and monthly bills (D-116)", () => {
     expect(birrToSantim("0")).toBeUndefined();
     expect(birrToSantim("12.50")).toBeUndefined();
     expect(birrToSantim("2000000")).toBeUndefined();
+    // A decimal comma is no thousand (D-177).
+    expect(birrToSantim("100,50")).toBeUndefined();
+    expect(birrToSantim("1,500,0")).toBeUndefined();
   });
 
   it("tells where a bill stands", () => {

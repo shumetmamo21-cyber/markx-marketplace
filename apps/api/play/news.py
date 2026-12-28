@@ -44,6 +44,7 @@ ALSO_BY_EMAIL = frozenset(
         "order.digital_ended_unpaid", "order.problem_seller_replied", "order.talk",
         "dispute.decided", "order.refunded", "order.decided_delivered",
         "order.decided_not_delivered", "order.ended_by_staff", *STEPS, "order.problem_settled",
+        "dispute.decided_for_seller", "order.refunded_for_seller",
         "order.problem_settled_for_seller",
     }
 )  # fmt: skip

@@ -218,6 +218,14 @@ try {
     await fits(staff, `staff decide (${lang})`);
     await shot(staff, 'staff-decides', lang);
   }
+  // To the cent, and a decimal comma is no thousand (D-177). Until it has happened staff can decide again.
+  await main(staff).getByLabel(en.admin.decisionPart).check();
+  await main(staff).getByLabel(en.admin.partHowMuch).fill('100,50');
+  await main(staff).getByLabel(en.admin.happenedNo).check();
+  await main(staff).getByLabel(en.admin.reason, { exact: true }).fill('Demo: for the way here.');
+  await button(main(staff), en.admin.decide).tap();
+  await main(staff).getByText('ETB 100.50 back').first().waitFor();
+  await at(staff, 'en', desk);
   await main(staff).getByLabel(en.admin.decisionPiece).check();
   await main(staff).getByLabel(en.admin.happenedNo).check();
   await main(staff).getByLabel(en.admin.reason, { exact: true }).fill('Demo: the page shows the other colour.');

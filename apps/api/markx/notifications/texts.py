@@ -77,8 +77,10 @@ ORDER_TEXTS: dict[str, dict[str, str]] = {
         "እንደሚወስድ እዚያ ያነባሉ።",
     },
     "order.refunded_for_seller": {
-        "en": "MarkX decided the problem on order {code}: you refunded the buyer.",
-        "am": "ማርክኤክስ በትዕዛዝ {code} ችግር ላይ ወሰነ፦ ለገዢው ገንዘብ መልሰዋል።",
+        "en": "MarkX decided the problem on order {code}: you refunded the buyer. "
+        "If the goods come back to you, say on the order which of them are good.",
+        "am": "ማርክኤክስ በትዕዛዝ {code} ችግር ላይ ወሰነ፦ ለገዢው ገንዘብ መልሰዋል። ዕቃው ወደ እርስዎ ከተመለሰ የትኛው "
+        "ደህና እንደሆነ በትዕዛዙ ገጽ ይንገሩ።",
     },
     "dispute.decided_for_seller": {
         "en": "MarkX decided the problem on order {code}. See your Seller centre.",
@@ -201,7 +203,7 @@ TELEGRAM_TEXTS: dict[str, dict[str, str]] = {
     },
     "order.problem_not_there_for_seller": {
         "en": "MarkX: the buyer of order {code} says that what was settled is not there yet. MarkX staff look at it now.",
-        "am": "ማርክኤክስ፦ የትዕዛዝ {code} ገዢ የተስማማችሁበት ገና አልደረሰኝም ብለዋል። የማርክኤክስ ሰራተኞች አሁን ይመለከቱታል።",
+        "am": "ማርክኤክስ፦ የትዕዛዝ {code} ገዢ የተወሰነው ገና አልደረሰኝም ብለዋል። የማርክኤክስ ሰራተኞች አሁን ይመለከቱታል።",
     },
     "order.problem_settled_for_seller": {
         "en": "MarkX: the problem with order {code} is settled. Open the order to see how it ended.",
@@ -295,10 +297,10 @@ TELEGRAM_TEXTS: dict[str, dict[str, str]] = {
     # -- to the shop's owner and finance: MarkX's monthly fee bill (D-116) ---------------
     # No amount and no month in the message: the shop opens MarkX to read the bill.
     "bill.sent": {
-        "en": "MarkX: your monthly MarkX fee bill is ready. Open it on MarkX: it says how much, until "
-        "when and where to pay.",
-        "am": "ማርክኤክስ፦ የወሩ የማርክኤክስ ክፍያ የሂሳብ መጠየቂያዎ ዝግጁ ነው። በማርክኤክስ ላይ ይክፈቱት፦ ስንት፣ እስከ መቼና የት "
-        "እንደሚከፍሉ ይናገራል።",
+        "en": "MarkX: your monthly MarkX fee bill is ready. Open it on MarkX: it says whether "
+        "there is something to pay, and then how much, until when and where.",
+        "am": "ማርክኤክስ፦ የወሩ የማርክኤክስ ክፍያ የሂሳብ መጠየቂያዎ ዝግጁ ነው። በማርክኤክስ ላይ ይክፈቱት፦ የሚከፍሉት እንዳለ፣ "
+        "ካለም ስንት፣ እስከ መቼና የት እንደሚከፍሉ ይናገራል።",
     },
     "bill.covered": {
         "en": "MarkX: your monthly MarkX fee bill is ready, and there is nothing to pay: what you "

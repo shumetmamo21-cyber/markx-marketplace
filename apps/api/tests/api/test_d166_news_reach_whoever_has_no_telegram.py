@@ -429,7 +429,7 @@ def test_the_shop_is_reminded_while_it_can_still_answer(
 def test_every_news_says_when_it_is_of_use(db: DbSession) -> None:
     """Whatever may go by email has a place where it is true, or is an answer that stays true."""
     answers = {
-        "dispute.decided", "order.refunded", "order.decided_delivered",
+        "dispute.decided_for_seller", "order.refunded_for_seller", "dispute.decided", "order.refunded", "order.decided_delivered",
         "order.decided_not_delivered", "order.ended_by_staff", "order.talk", "order.talk_for_seller",
         "order.digital_ended_unpaid", texts.DIGITAL_KEY_TEMPLATE,
         "order.problem_settled", "order.problem_settled_for_seller",

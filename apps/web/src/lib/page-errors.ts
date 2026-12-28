@@ -12,6 +12,7 @@ type Code = keyof Messages["apiErrors"];
 export const ORDER_ERRORS = [
   ...CHECKOUT_ERRORS,
   "digital_file_same",
+  "digital_key_same",
   "gate_photo_not_available",
   "goods_not_back",
   "goods_returned_without_refund",

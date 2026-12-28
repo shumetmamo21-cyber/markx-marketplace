@@ -41,9 +41,10 @@ export function percentToBps(text: string): number | null {
 }
 
 /** A maximum in whole birr, as staff type it, in santim: empty is no
- * maximum (undefined means the text is not a whole number of birr). */
+ * maximum (undefined means the text is not a whole number of birr). A comma
+ * stands before three digits, or it is no whole number: "100,50". */
 export function birrToSantim(text: string): number | null | undefined {
-  const clean = text.trim().replace(/[,\s]/g, "");
+  const clean = text.trim().replace(/[\s]|,(?=\d{3}(?:\D|$))/g, "");
   if (clean === "") return null;
   if (!/^\d{1,7}$/.test(clean)) return undefined;
   const santim = Number(clean) * 100;
@@ -91,16 +92,16 @@ type FeeView = {
 };
 
 type FeeLineView =
-  | { kind: "estimate" | "charged" | "reversed" | "none" | "free"; amount: number }
+  | { kind: "estimate" | "charged" | "reversed" | "none" | "free" | "open"; amount: number }
   | { kind: "founding"; amount: 0; freeUntil: string; after: number }
   | { kind: "foundingFree"; amount: 0; freeUntil: string };
 
 /** What a shop keeps of an order after MarkX's fee (D-116). Null when nothing
- * comes: the order came to nothing, or the shop gave the money back or took
+ * comes, or nobody knows yet: a problem is open, the order came to nothing, or the shop gave the money back or took
  * the goods back after it was completed, which is why MarkX took its fee back. */
 export function shopKeeps(order: FeeView & { total_santim: number; given_back_santim?: number }): number | null {
   const fee = feeLine(order);
-  if (isLost(order.status) || fee.kind === "reversed") return null;
+  if (isLost(order.status) || fee.kind === "reversed" || fee.kind === "open") return null;
   // A part that was given back when a problem ended (D-176) is the buyer's again.
   return order.total_santim - (order.given_back_santim ?? 0) - (fee.kind === "estimate" || fee.kind === "charged" ? fee.amount : 0);
 }
@@ -118,6 +119,8 @@ export function feeLine(order: FeeView): FeeLineView {
     if (order.fee_free_until && !order.fee_santim) return { kind: "foundingFree", amount: 0, freeUntil: order.fee_free_until };
     return { kind: "charged", amount: order.fee_santim ?? 0 };
   }
+  // How much the shop keeps is open with it (D-176).
+  if (order.status === "disputed") return { kind: "open", amount: 0 };
   if (order.fee_free_until) return { kind: "founding", amount: 0, freeUntil: order.fee_free_until, after: order.fee_after_free_santim ?? 0 };
   if (!order.fee_rate_bps || order.estimated_fee_santim <= 0) return { kind: "free", amount: 0 };
   return { kind: "estimate", amount: order.estimated_fee_santim };

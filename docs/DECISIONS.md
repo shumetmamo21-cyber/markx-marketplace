@@ -16574,6 +16574,29 @@ last of several keys was kept; with one of two goods out of stock neither left t
 counted what shop and buyer are settling; six texts said a little more or less than is true; two forms for whoever uses a keyboard or a screen
 reader; and eight rules had no test.
 
+## D-177 The last check of both parts (the founder's request for the night of 27 December 2026)
+
+**Asked for by the founder on 27 December 2026.** Somebody who had built nothing of D-175 and D-176 walked both ways on a running copy of main
+(`fa2c3b1`), on a screen 360 px wide, in both languages, read every message, and worked out every sum on paper. Branch
+`claude/friendly-cannon-15b0wk-last-check`. **Changes** D-125 (six parts), D-166, D-175 and D-176. No migration, no new value. **Nothing deployed.**
+
+**Every sum agreed** (sales, fees, two bills with a payment that was too much, the seller centre, "Performance", the dashboard, "Exports"), and the book of
+the play noticed a fee that was made wrong on purpose. **Eight things were repaired:**
+
+1. **Staff decide a part of the money to the cent.** The form took whole birr alone, and read "100,50" as 10,050. A cap of the fee refuses such a comma too.
+2. A bill with nothing to pay is told of as one: the message says whether there is something to pay.
+3. Goods that came back stand on the shop's first page until it has said which are good, and the message of the refund says so.
+4. In Amharic "the buyer says it is not there yet" spoke of an agreement also when staff had decided.
+5. While a problem is open the shop's page promises no sum: the fee is worked out when it has ended.
+6. The key that did not work is not taken as the new one.
+7. The rule about unpaid bills says what happens after MarkX has found nothing twice.
+8. What staff decided reaches a shop also by email.
+
+**Tests:** seven more, and the journey `goods-that-are-wrong` types "100,50". The older tests that changed quote a sentence that is truer now
+(`notifications.test.ts`, `order-and-shop-figures.test.ts`, the journey `account-and-seller-centre`), or a list that is longer (`test_d166…`,
+`test_d125_tests_in_parts.py`). In D-176 the journeys `staff-journey` and `small-repairs` also say that goods which came back are good. **The API tests run
+in six parts:** two of the five had come to 15 minutes.
+
 ## D-178 The browser journeys run in parts at the same time (the founder's request of 28 December 2026)
 
 **Asked for by the founder on 28 December 2026.** Branch `claude/brave-edison-s0jrzz`, from `main` at `de44be2`; pull request #95.
