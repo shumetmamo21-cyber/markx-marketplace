@@ -10079,6 +10079,11 @@ export interface components {
             /** Cancellations Before Pause */
             cancellations_before_pause: number;
             /**
+             * Delivery At Most Santim
+             * @description The highest price that a shop may ask for a delivery (D-180).
+             */
+            delivery_at_most_santim: number;
+            /**
              * Digital Answer Days
              * @description Days in which both sides may answer staff who ended a digital order.
              */

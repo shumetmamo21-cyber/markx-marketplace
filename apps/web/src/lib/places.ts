@@ -46,7 +46,7 @@ function fits(one: Named, typed: string): number {
  * enough in Amharic, where it is a syllable). */
 export function findPlaces<P extends Named>(places: readonly P[], typed: string): P[] {
   const words = key(typed);
-  if (!words || (words.length < 2 && words < "ሀ")) return [];
+  if (!words || (words.length < 2 && words.codePointAt(0)! < 0x1200)) return [];
   return places
     .map((place, at) => ({ place, at, fit: fits(place, words) }))
     .filter(({ fit }) => fit)

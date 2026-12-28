@@ -36,6 +36,7 @@ export function guideSteps(t: Texts, lang: Locale, rules: Rules): GuideStep[] {
       g.open1, rules.sellers_by_invitation ? g.openInvite : null, persons ? g.open2both : g.open2, g.open3, persons ? g.open3person : null, g.open4,
       rules.level_to_be_seen >= 2 ? g.open5visit : g.open5, g.openSteps,
     ]],
+    ["send", g.sendTitle, [g.send1, g.send2, g.send3, fill(g.send4, { most: formatPrice(rules.delivery_at_most_santim, lang) })]],
     ["product", g.productTitle, [fill(g.product1, { photos: rules.photos_at_most }), g.productPhotos, g.product2, g.product3, g.product4, g.productNext, say(lang, g.productKept, { hours: KEPT_HOURS }), g.product5]],
     ["price", g.priceTitle, [g.price1, g.price2, g.price3, g.price4]],
     ["answer", g.answerTitle, [
@@ -78,7 +79,7 @@ export function helpAnswers(t: Texts, lang: Locale, rules: Rules | undefined): G
       say(lang, h.guestLimits, { amount: formatPrice(rules.guest_order_at_most_santim, lang), orders: rules.guest_open_orders }), h.guestLink,
     ]], ["lost-order", h.lostOrderTitle, [h.lostOrderText]]);
   }
-  answers.push(["delivery", h.deliveryTitle, [h.deliveryText]], ["pay", h.payTitle, [h.payText]], ["code", h.codeTitle, [h.codeText]]);
+  answers.push(["delivery", h.deliveryTitle, [h.deliveryText, h.deliveryFar]], ["pay", h.payTitle, [h.payText]], ["code", h.codeTitle, [h.codeText]]);
   if (rules) {
     answers.push(
       ["no-answer", h.noAnswerTitle, [say(lang, h.noAnswerClock, { minutes: rules.response_window_minutes }), h.noAnswerText]],

@@ -22,7 +22,7 @@ from markx.delivery.places import one_line
 from markx.orders.models import Order
 from markx.sellers.models import Seller, SellerStatus
 
-OTHER = {"en": "Another place in {}", "am": "ሌላ ቦታ በ{}"}
+OTHER = {"en": "Another place in {region}", "am": "ሌላ ቦታ በ{region}"}
 
 
 def _snapshot(town: Town, region: Region) -> dict[str, Any]:
@@ -274,8 +274,8 @@ def change_region(
     region.name_am, region.name_en = one_line(name_am), one_line(name_en)
     after = {"name_am": region.name_am, "name_en": region.name_en}
     names = {
-        "name_am": OTHER["am"].format(region.name_am),
-        "name_en": OTHER["en"].format(region.name_en),
+        "name_am": OTHER["am"].format(region=region.name_am),
+        "name_en": OTHER["en"].format(region=region.name_en),
     }
     other = select(Town.id).where(Town.region_id == region.id, Town.is_other).scalar_subquery()
     zones = select(DeliveryZone.id).where(DeliveryZone.town_id == other)

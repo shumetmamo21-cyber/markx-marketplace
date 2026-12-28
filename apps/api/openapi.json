@@ -7486,6 +7486,11 @@
             "title": "Cancellations Before Pause",
             "type": "integer"
           },
+          "delivery_at_most_santim": {
+            "description": "The highest price that a shop may ask for a delivery (D-180).",
+            "title": "Delivery At Most Santim",
+            "type": "integer"
+          },
           "digital_answer_days": {
             "description": "Days in which both sides may answer staff who ended a digital order.",
             "title": "Digital Answer Days",
@@ -7716,6 +7721,7 @@
           "handover_attempts",
           "longest_wait_days",
           "away_days_at_most",
+          "delivery_at_most_santim",
           "questions_a_day",
           "question_asker_days",
           "question_waits_hours",

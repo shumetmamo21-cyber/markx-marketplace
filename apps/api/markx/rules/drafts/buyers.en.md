@@ -1,6 +1,6 @@
 # What MarkX is
 
-MarkX is a marketplace in Ethiopia. Shops show their products and prices here, and you order from them. MarkX connects you with the shop. MarkX does not sell the goods itself, and it never holds your money.
+MarkX is a marketplace for all of Ethiopia. Shops from every region show their products and prices here, and you order from them. MarkX connects you with the shop. MarkX does not sell the goods itself, and it never holds your money.
 
 [FOR THE LAWYER: MarkX's full legal name, registration, tax number and address.]
 
@@ -8,7 +8,7 @@ MarkX is a marketplace in Ethiopia. Shops show their products and prices here, a
 
 - Every product belongs to a shop. You see which shop before you order.
 - The shop sets the price. All prices are in Ethiopian birr.
-- MarkX's staff check a shop before its products are shown to buyers.
+- MarkX's staff check a shop before its products are shown to buyers, and see it: on a visit, or in a video call. The page of the shop says which of the two it was, and when.
 - You buy from the shop, not from MarkX.
 
 [FOR THE LAWYER: between whom the contract is made, and at which moment.]
@@ -16,7 +16,7 @@ MarkX is a marketplace in Ethiopia. Shops show their products and prices here, a
 # Who may order
 
 - You can order with an account, or as a guest with your name, your phone number and the place of delivery.
-- A guest can order only goods that are brought to the door and paid there.
+- A guest can order only goods that are sent, and pays when they are there.
 - One order may be worth at most 300,000 birr. For a guest, for an account in its first 30 days, and for an account without a confirmed phone number, it is at most 50,000 birr, with one open order at a time. Otherwise you may have three open orders.
 - Whoever cancels three orders within 24 hours cannot order again for 24 hours.
 
@@ -35,13 +35,16 @@ MarkX is a marketplace in Ethiopia. Shops show their products and prices here, a
 - You pay the shop directly: in cash, with telebirr, by bank transfer or with ETHQR.
 - MarkX does not take your payment, does not hold it and cannot pay it back.
 - For goods that are brought to you, or that you collect, you pay when you have looked at them.
-- The delivery fee is shown before you order. You pay it to the shop, together with the goods.
+- You say where the goods should go. Then you see what the delivery costs and how many days it takes. The shop sets this price itself. In Addis Ababa MarkX's price for each area holds for a shop that sets none.
+- The price and the days of the delivery that you read when you order stay as they are for that order. You pay the delivery to the shop, together with the goods.
 
-# Delivery and the code at the door
+# Delivery and the code
 
-- The shop's own rider or a courier brings the goods. Where a shop offers it, you can collect them there.
+- The shop says where it sends its goods. Its own rider or a courier brings them, or they go by bus or another transport. What a shop does not send, you collect there.
 - Your order shows a code of six digits. First look at the goods. Then pay. Then give the code.
 - The code says that you received the goods. If something is wrong, do not pay and do not give the code.
+- When goods go to another town, your order shows with whom they go, a number to call and the day on which they should arrive.
+- Goods that come by bus or another transport you look at where they arrive. If they are right, pay the shop with telebirr or by bank: the account stands in your order once the goods are on their way. Then tell the shop the code by phone.
 - MarkX never asks you for the code.
 - When a shop says that a delivery did not succeed, or when nobody marks the order, MarkX asks you: "Did you get this order?" You have 7 days to answer.
 

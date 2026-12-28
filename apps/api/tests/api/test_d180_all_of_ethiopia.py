@@ -16,6 +16,7 @@ from sqlalchemy import select, text, update
 from sqlalchemy.orm import Session as DbSession
 
 from markx.accounts.models import StaffRole
+from markx.amharic import texts as amharic_texts
 from markx.audit.models import AuditLog
 from markx.core import settings_store
 from markx.delivery.models import RiderLink, Shipment
@@ -34,6 +35,7 @@ from tests.factories import (
     address_body,
     make_offer,
     make_seller,
+    make_zone,
     new_idempotency_key,
     say_deliveries,
     say_where_buyers_pay,
@@ -154,9 +156,44 @@ def test_a_buyer_finds_neighbourhoods_in_addis_ababa_and_towns_elsewhere(country
     assert (places["hawassa"]["name_en"], places["hawassa"]["in_en"]) == ("Hawassa", None)
     assert places["hawassa"]["area_id"] == country.areas["hawassa"]
     assert places["other_oromia"]["is_other"]
+    # No more of a place than what its list shows and a form sends.
+    assert set(places["bole"]) == {
+        "zone", "area_id", "region", "name_am", "name_en", "others", "in_am", "in_en", "is_other",
+    }  # fmt: skip
     # The areas with MarkX's prices are Addis Ababa's alone, for staff and for everybody.
     for zones in (ApiClient().get("/delivery/zones"), country.staff.get("/admin/delivery/zones")):
         assert [zone["code"] for zone in zones.json()] == ["bole"]
+
+
+def test_a_part_of_addis_ababa_without_a_neighbourhood_is_no_place(country: Country) -> None:
+    """D-113, in the new list: nothing stands there that nobody could choose."""
+    make_zone(country.staff, "yeka", areas=())
+    lideta = make_zone(country.staff, "lideta", areas=("Lideta One", "Lideta Two"))
+    closed = make_zone(country.staff, "piassa", areas=("Piassa One",))
+    off = country.staff.patch(
+        f"/admin/delivery/areas/{lideta['areas'][0]['id']}", json={"is_active": False}
+    )
+    assert off.status_code == 200, off.text
+    off = country.staff.patch(f"/admin/delivery/zones/{closed['id']}", json={"is_active": False})
+    assert off.status_code == 200, off.text
+    said = ApiClient().get("/delivery/places").json()["places"]
+    assert sorted(p["name_en"] for p in said if p["in_en"] == "Addis Ababa") == [
+        "Bole Medhanialem", "Lideta Two",
+    ]  # fmt: skip
+
+
+def test_an_address_says_its_place_and_whether_it_is_still_on_the_list(country: Country) -> None:
+    """The checkout asks the API and no longer looks for the place in a list of its own."""
+    buyer, address_id = country.buys_in("bole")
+    (address,) = buyer.get("/me/addresses").json()
+    assert (address["zone_code"], address["is_served"]) == ("bole", True)
+    off = country.staff.patch(f"/admin/delivery/areas/{country.area_id}", json={"is_active": False})
+    assert off.status_code == 200, off.text
+    (address,) = buyer.get("/me/addresses").json()
+    assert address["is_served"] is False
+    add_to_cart(buyer, country.a128["id"])
+    refused = quote(buyer, address_id, {"alpha": "seller_rider"})
+    assert error_code(refused) == "address_not_served"
 
 
 def test_a_town_that_is_not_on_the_list_is_typed_and_staff_put_it_there(
@@ -242,6 +279,23 @@ def test_staff_correct_a_town_and_take_it_off_the_list(country: Country, db: DbS
     )
     assert region.status_code == 200, region.text
     assert places()["other_oromia"]["name_en"] == "Another place in Oromia Region"
+
+
+def test_whoever_reads_the_amharic_reads_the_names_of_the_places_once(
+    country: Country, db: DbSession
+) -> None:
+    said = [
+        (one.in_database, one.am, one.where_en)
+        for one in amharic_texts.every_text(db)
+        if one.en in ("Hawassa", "Oromia", "Bole Medhanialem")
+    ]
+    places = "the names of the regions and towns"
+    assert sorted(said, key=str) == [
+        ("area:bole/Bole Medhanialem", "Bole Medhanialem (አማ)",
+         "the names of the delivery zones and areas"),
+        ("region:oromia", "ኦሮሚያ", places),
+        ("town:hawassa", "ሀዋሳ", places),
+    ]  # fmt: skip
 
 
 def test_only_staff_who_set_prices_touch_the_places(country: Country, db: DbSession) -> None:

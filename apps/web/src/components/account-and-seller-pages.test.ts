@@ -8,7 +8,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import am from "../../messages/am.json";
-import { STANDS } from "@/lib/api/examples";
+import { STANDS } from "@/lib/api/examples.test.data";
 import en from "../../messages/en.json";
 
 vi.mock("server-only", () => ({}));

@@ -1,7 +1,7 @@
 """The texts themselves, as this version of MarkX has them (D-157).
 
 `texts.json` goes with the program (`scripts/amharic_texts.py` writes it). The names
-that staff give (categories, delivery zones, a product's details) stand in the database and are
+that staff give (categories, places, a product's details) stand in the database and are
 read there.
 """
 
@@ -25,7 +25,7 @@ from markx.catalog.models import (
     Category,
     CategoryTranslation,
 )
-from markx.delivery.models import DeliveryArea, DeliveryZone
+from markx.delivery.models import DeliveryArea, DeliveryZone, Region, Town
 from markx.search.models import SearchWords
 
 # PROVISIONAL (P-157-2): a chapter is what takes about 15 minutes: 8 seconds for each text, to
@@ -76,8 +76,8 @@ def _of_the_program() -> tuple[AmharicText, ...]:
 
 
 def _names_in_the_database(db: Session) -> list[tuple[str, str, str, str]]:
-    """What staff named, in both languages, and where such a name is met: categories, delivery
-    zones and areas, and the details of a product. Those that are switched off meet nobody."""
+    """What staff named, in both languages, and where such a name is met: categories, the
+    regions, towns and neighbourhoods, and the details of a product. Those that are switched off meet nobody."""
     am, en = aliased(CategoryTranslation), aliased(CategoryTranslation)
     out = [
         (f"category:{slug}", name_am, name_en, "the names of the categories")
@@ -116,7 +116,8 @@ def _names_in_the_database(db: Session) -> list[tuple[str, str, str, str]]:
         (f"zone:{code}", name_am, name_en, zones)
         for code, name_am, name_en in db.execute(
             select(DeliveryZone.code, DeliveryZone.name_am, DeliveryZone.name_en)
-            .where(DeliveryZone.is_active)
+            .join(Town, Town.id == DeliveryZone.town_id)
+            .where(DeliveryZone.is_active, Town.markx_prices)
             .order_by(DeliveryZone.position, DeliveryZone.code)
         )
     ]
@@ -125,11 +126,29 @@ def _names_in_the_database(db: Session) -> list[tuple[str, str, str, str]]:
         for code, name_am, name_en in db.execute(
             select(DeliveryZone.code, DeliveryArea.name_am, DeliveryArea.name_en)
             .join(DeliveryZone, DeliveryZone.id == DeliveryArea.zone_id)
-            .where(DeliveryArea.is_active, DeliveryZone.is_active)
+            .join(Town, Town.id == DeliveryZone.town_id)
+            .where(DeliveryArea.is_active, DeliveryZone.is_active, Town.markx_prices)
             .order_by(DeliveryZone.position, DeliveryZone.code, DeliveryArea.position,
                       DeliveryArea.name_en)
         )
     ]  # fmt: skip
+    # The regions and towns of Ethiopia (D-180). "Another place in ..." follows its region.
+    places = "the names of the regions and towns"
+    out += [
+        (f"region:{code}", name_am, name_en, places)
+        for code, name_am, name_en in db.execute(
+            select(Region.code, Region.name_am, Region.name_en).order_by(Region.position)
+        )
+    ]
+    out += [
+        (f"town:{code}", name_am, name_en, places)
+        for code, name_am, name_en in db.execute(
+            select(Town.code, Town.name_am, Town.name_en)
+            .join(Region, Region.id == Town.region_id)
+            .where(Town.is_active, ~Town.is_other)
+            .order_by(Region.position, Town.name_en)
+        )
+    ]
     return out
 
 

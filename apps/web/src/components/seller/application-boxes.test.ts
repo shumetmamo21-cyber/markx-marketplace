@@ -7,7 +7,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import am from "../../../messages/am.json";
-import { SENDS, STANDS } from "@/lib/api/examples";
+import { SENDS, STANDS } from "@/lib/api/examples.test.data";
 import en from "../../../messages/en.json";
 import { PAPERS } from "../../lib/shops";
 import { PAPER, shrinkPlan } from "../../lib/shrink-photo";

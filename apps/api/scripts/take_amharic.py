@@ -35,6 +35,8 @@ LONGEST = 2000
 # Names that staff gave: where to give them another one.
 IN_THE_DATABASE = {
     "category": "change it in the staff area, under “Catalogue setup”",
+    "region": "change it in the staff area, under “Places”",
+    "town": "change it in the staff area, under “Places”",
     "zone": "change it in the staff area, under “Delivery zones”",
     "area": "make a new one in the staff area, under “Delivery zones”, and switch this one off",
     "attribute": "change it in the staff area, under “Catalogue setup”",

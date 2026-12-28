@@ -585,6 +585,7 @@ def test_the_numbers_of_the_first_drafts_are_the_numbers_of_the_code(db: DbSessi
             f"fee is {fee.rate_bps / 100:g}% of the price of the goods, and at most "
             f"{_birr(fee.cap_santim)} birr",
             f"in its first {_d('billing.founding_free_months')} months",
+            f"A delivery may cost at most {_birr(_d('delivery.max_fee_santim'))} birr",
             f"You have {_d('billing.due_days')} days to pay",
             f"{_d('billing.pause_after_days')} days later new orders",
             f"you have at least {payments.REST_WITHIN.days} days for the rest",
