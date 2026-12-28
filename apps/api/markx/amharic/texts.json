@@ -503,6 +503,7 @@
 {"part": 1, "am": "ወደ {place} ማድረሻ፦ በነፃ፣ በ{time} ውስጥ", "en": "Delivery to {place}: free, within {time}", "where_am": "ጋሪዎ", "where_en": "Your cart"},
 {"part": 1, "am": "ወደ {place} አይደርስም። {town} ካለው ሱቅ መውሰድ ይችላሉ።", "en": "Not delivered to {place}. You can pick it up at the shop in {town}.", "where_am": "ጋሪዎ", "where_en": "Your cart"},
 {"part": 1, "am": "ይህ ሱቅ ይህን ወደ {place} አይልክም። ያውጡት፣ ወይም ወደ ሌላ ቦታ እንዲላክ ያድርጉ።", "en": "This shop does not send this to {place}. Take it out, or have it sent to another place.", "where_am": "ጋሪዎ", "where_en": "Your cart"},
+{"part": 1, "am": "የማድረሻው ዋጋ ሲያዝዙ ይጨመራል።", "en": "The delivery is added at the checkout.", "where_am": "ጋሪዎ", "where_en": "Your cart"},
 {"part": 1, "am": "ይመልከቱ", "en": "View", "where_am": "በብዙ ገጾች", "where_en": "on many pages"},
 {"part": 1, "am": "ሪፖርትዎ ተልኳል። የማርክኤክስ ሰራተኞች በ48 ሰዓት ውስጥ ይወስናሉ።", "en": "Your report was sent. MarkX staff will decide within 48 hours.", "where_am": "በብዙ ገጾች", "where_en": "on many pages"},
 {"part": 1, "am": "የቆዩ ትዕዛዞች", "en": "Older orders", "where_am": "በብዙ ገጾች", "where_en": "on many pages"},

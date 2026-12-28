@@ -1448,6 +1448,7 @@
   "cart.comes": ["/cart"],
   "cart.comesFree": ["/cart"],
   "cart.deliveryLater": ["/cart"],
+  "cart.deliveryOnTop": ["/cart"],
   "cart.each": ["/cart"],
   "cart.empty": ["/cart","/checkout","/checkout/guest"],
   "cart.emptyLead": ["/cart","/checkout","/checkout/guest"],

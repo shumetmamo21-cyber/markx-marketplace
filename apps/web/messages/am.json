@@ -396,7 +396,8 @@
     "comes": "ወደ {place} ማድረሻ፦ {price}፣ በ{time} ውስጥ",
     "comesFree": "ወደ {place} ማድረሻ፦ በነፃ፣ በ{time} ውስጥ",
     "fetchOnly": "ወደ {place} አይደርስም። {town} ካለው ሱቅ መውሰድ ይችላሉ።",
-    "notThere": "ይህ ሱቅ ይህን ወደ {place} አይልክም። ያውጡት፣ ወይም ወደ ሌላ ቦታ እንዲላክ ያድርጉ።"
+    "notThere": "ይህ ሱቅ ይህን ወደ {place} አይልክም። ያውጡት፣ ወይም ወደ ሌላ ቦታ እንዲላክ ያድርጉ።",
+    "deliveryOnTop": "የማድረሻው ዋጋ ሲያዝዙ ይጨመራል።"
   },
   "checkout": {
     "title": "ክፍያ",

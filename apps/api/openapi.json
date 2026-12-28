@@ -4956,11 +4956,6 @@
             "title": "Active Offers",
             "type": "integer"
           },
-          "delivery_too_dear": {
-            "default": false,
-            "title": "Delivery Too Dear",
-            "type": "boolean"
-          },
           "low_stock_offers": {
             "title": "Low Stock Offers",
             "type": "integer"

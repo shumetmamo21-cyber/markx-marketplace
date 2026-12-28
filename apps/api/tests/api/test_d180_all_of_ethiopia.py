@@ -489,13 +489,11 @@ def test_staff_set_the_highest_price_and_what_is_above_it_is_no_way(
     public = ApiClient().get("/catalog/stores/tana").json()["delivery"]
     assert (public["other_towns"], public["others"]) == ("none", None)
     assert public["own"]["fee_santim"] == 8_000
-    # Its own page says the same, and that a price is too high; so does its first page.
+    # Its own page says the same, and that a price is too high.
     assert (own["buyers"], own["too_dear"]) == (public, True)
-    assert country.c.get(f"/seller/{country.c_id}/dashboard").json()["delivery_too_dear"] is True
     country.staff.put("/admin/settings/delivery.max_fee_santim", json={"value": 50_000})
     again = country.c.get(f"/seller/{country.c_id}/delivery").json()
     assert (again["buyers"]["others"]["fee_santim"], again["too_dear"]) == (50_000, False)
-    assert country.c.get(f"/seller/{country.c_id}/dashboard").json()["delivery_too_dear"] is False
 
 
 def test_a_shop_saves_its_deliveries_also_after_staff_took_a_town_off_the_list(

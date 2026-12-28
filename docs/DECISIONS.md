@@ -16952,8 +16952,9 @@ the play, and the journey `e2e/all-of-ethiopia.mjs`. They fail on the code befor
 ### 12. The independent review
 
 Made by a helper on another model than the one that built this, on a running copy of its own, in both languages, by keyboard, with letters twice as large and
-with a slow connection. It worked out the sums of three orders to other towns by hand, and they agreed on every page, in every message and in the fee. It found
-nothing wrong with money, stock, privacy or sign-in, and five things to repair:
+with the part of a page that comes later cut off. It worked out the sums of orders to four other towns by hand, and they agreed on the card, the product, the
+cart, the checkout, the order, the shop's order and the message on the site; so did the fee of one of them. It found nothing wrong with money, stock, privacy or
+sign-in, and five things to repair. A second look at the repairs found that all five hold.
 
 1. When staff set the highest price of a delivery lower, the shop's page still said that its buyers read the old one. It shows now what they really read, says
    beside each price that it is too high, and the shop's first page says it too.

@@ -195,11 +195,6 @@ def for_buyers(db: Session, seller: Seller) -> dict[str, Any]:
     return _as_buyers_read(_held(db, seller))
 
 
-def too_dear(db: Session, seller: Seller) -> bool:
-    """A price of the shop's is above the highest that MarkX allows, so nothing goes there."""
-    return _too_dear(_held(db, seller))
-
-
 def _too_dear(held: dict[str, Any]) -> bool:
     prices = [one["fee_santim"] for one in (held["own"], held["others"]) if one is not None]
     prices += [one["fee_santim"] or 0 for one in held["prices"]]

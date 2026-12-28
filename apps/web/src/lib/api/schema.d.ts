@@ -9044,11 +9044,6 @@ export interface components {
         DashboardOut: {
             /** Active Offers */
             active_offers: number;
-            /**
-             * Delivery Too Dear
-             * @default false
-             */
-            delivery_too_dear: boolean;
             /** Low Stock Offers */
             low_stock_offers: number;
             /** Paused Offers */

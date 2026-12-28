@@ -236,7 +236,7 @@ try {
   await shot(page, 'cart');
   await accessible(page, 'the cart with two phones (en)');
   expect((await main(page).getByText(/ each$/).count()) === 0, 'the price of one stands beside a single phone');
-  expect((await main(page).getByText('You see the price of the delivery at the checkout, for your place.').filter({ visible: true }).count()) === 1, 'the cart does not say when the delivery comes');
+  expect((await main(page).getByText('The delivery is added at the checkout.').filter({ visible: true }).count()) === 1, 'the cart does not say when the delivery comes');
   const versions = (await call('GET', '/api/v1/cart?lang=en')).body.groups[0].items;
   for (const offer of pair.offers) {
     const version = versions.find((item) => item.offer_id === offer.id).variant_label;

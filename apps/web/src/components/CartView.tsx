@@ -234,6 +234,11 @@ export function CartView({ lang, t, conditions, digital, opening, time, place = 
     </li>
   );
 
+  // What stands beside the total is the goods only: the delivery is on each shop's card once the place
+  // is known, and comes on top.
+  const brought = cart.groups.some((group) => group.delivery_options?.some(({ fee_santim }) => fee_santim > 0));
+  const onTop = cart.is_digital ? null : !place ? t.deliveryLater : brought ? t.deliveryOnTop : null;
+
   return (
     <div className="space-y-4">
       {cart.has_price_changes || accepted ? (
@@ -274,7 +279,7 @@ export function CartView({ lang, t, conditions, digital, opening, time, place = 
               <ul>{group.items.map(row)}</ul>
             </section>
           ))}
-          {cart.is_digital ? <DigitalBuyerSteps t={digital} /> : place ? null : <p className="text-sm text-slate lg:hidden">{t.deliveryLater}</p>}
+          {cart.is_digital ? <DigitalBuyerSteps t={digital} /> : onTop ? <p className="text-sm text-slate lg:hidden">{onTop}</p> : null}
         </div>
         <div className="buy-bar flex flex-wrap items-center justify-between gap-x-3 gap-y-2 lg:sticky lg:top-24 lg:block lg:space-y-3 lg:rounded-card lg:border lg:border-line lg:bg-white lg:p-4 lg:shadow-card">
           <h2 className={`${HEADING} max-lg:sr-only`}>{t.summary}</h2>
@@ -282,7 +287,7 @@ export function CartView({ lang, t, conditions, digital, opening, time, place = 
             <span className="block text-sm">{t.itemsTotal} ({itemsIn(cart)})</span>
             <span className="price block whitespace-nowrap text-lg">{formatPrice(cart.items_total_santim, lang)}</span>
           </p>
-          {cart.is_digital || place ? null : <p className="text-sm text-slate max-lg:hidden">{t.deliveryLater}</p>}
+          {onTop ? <p className="text-sm text-slate max-lg:hidden">{onTop}</p> : null}
           {cart.can_check_out ? (
             <PageLink href={`/${lang}/checkout`} onClick={checkOut} className={`${BUTTON} text-center max-lg:px-4 lg:w-full`}>{t.checkout}</PageLink>
           ) : (

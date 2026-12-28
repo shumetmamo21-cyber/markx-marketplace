@@ -396,7 +396,8 @@
     "comes": "Delivery to {place}: {price}, within {time}",
     "comesFree": "Delivery to {place}: free, within {time}",
     "fetchOnly": "Not delivered to {place}. You can pick it up at the shop in {town}.",
-    "notThere": "This shop does not send this to {place}. Take it out, or have it sent to another place."
+    "notThere": "This shop does not send this to {place}. Take it out, or have it sent to another place.",
+    "deliveryOnTop": "The delivery is added at the checkout."
   },
   "checkout": {
     "title": "Checkout",
