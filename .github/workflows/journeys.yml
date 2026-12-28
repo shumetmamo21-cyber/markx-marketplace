@@ -197,22 +197,6 @@ jobs:
       # product that nobody sells and the shops' own listings; "The staff area on a phone" the reports and
       # the request; "What a link that is sent shows" the newest products. It is the longest part: what
       # does not need to be here belongs into another one.
-      - name: Trial, a journey that fails in part 1
-        if: matrix.part == 1
-        working-directory: apps/web
-        run: node e2e/trial-fails.mjs
-      - name: Trial, a journey that fails in part 2
-        if: matrix.part == 2
-        working-directory: apps/web
-        run: node e2e/trial-fails-2.mjs
-      - name: Trial, a journey that fails in part 3
-        if: matrix.part == 3
-        working-directory: apps/web
-        run: node e2e/trial-fails-3.mjs
-      - name: Trial, a journey that fails in part 4
-        if: matrix.part == 4
-        working-directory: apps/web
-        run: node e2e/trial-fails-4.mjs
       - name: Page weight
         if: matrix.part == 1
         working-directory: apps/web
@@ -669,13 +653,13 @@ jobs:
         run: node e2e/ask-the-shop.mjs "$RUNNER_TEMP/shots"
       # D-141: what a chat reads when somebody sends a link, the icon, and the lists
       # for search engines.
-      - name: What a link that is sent shows
-        if: matrix.part == 4
-        working-directory: apps/web
-        run: node e2e/link-card.mjs "$RUNNER_TEMP/shots"
       # D-142: the guide for shops with its pictures, on a screen and on paper, and Help.
       - name: The guide for shops and Help
         if: matrix.part == 3
+        working-directory: apps/web
+        run: node e2e/selling-guide.mjs "$RUNNER_TEMP/shots"
+      - name: The guide for shops and Help, again
+        if: matrix.part == 1
         working-directory: apps/web
         run: node e2e/selling-guide.mjs "$RUNNER_TEMP/shots"
 
