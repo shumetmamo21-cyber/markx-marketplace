@@ -16822,7 +16822,14 @@ nothing wrong with money, stock, privacy or sign-in, and two things to repair: H
 header; a phone held sideways showed photos taller than its screen (the first repair of this drew four cards on a low, narrow one too); "I lost my order" was still written on the sign-in page; one Amharic word; and a test
 of the best prices. The journeys found one more before: after the last "Show more" the keyboard lost its place.
 
-### 12. What remains
+### 12. After the merge: the played month was stopped by its own limit
+
+On `main` the job "A market, played (the whole month)" was stopped after 25 minutes and 2 seconds. The play had ended, and its book and MarkX said the same;
+only the time was over. The last 14 runs of the same job took between 15 and 25 minutes, and one of 27 December was stopped in the same way: it depends on
+the machine that GitHub gives, and the played week of this part took no longer than those before it. The job may take 40 minutes now, as the rehearsal beside
+it. What it plays and compares is what it was.
+
+### 13. What remains
 
 - **UNKNOWN:** whether every phone's browser says how wide the phone is when it is asked for the computer version; the larger letters depend on it. It was
   tried in Chromium, which behaves as Android's Chrome is documented to.
