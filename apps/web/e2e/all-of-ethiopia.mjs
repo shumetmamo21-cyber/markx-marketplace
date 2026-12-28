@@ -42,7 +42,7 @@ const inDays = (days) => new Date(Date.now() + (3 + days * 24) * 3_600_000).toIS
 
 const shot = async (page, name, lang) => {
   if (!shots) return;
-  await page.addStyleTag({ content: '.bottom-bar { position: static !important; }' });
+  await page.addStyleTag({ content: '.bottom-bar, .buy-bar { position: static !important; }' });
   for (const [device, size] of [['desktop', { width: 1280, height: 900 }], ['phone', PHONE.viewport]]) {
     await page.setViewportSize(size);
     await page.waitForTimeout(200);
@@ -193,7 +193,18 @@ try {
   // One thing to sell, and one that costs less than its way.
   const all = (nodes) => nodes.flatMap((node) => [node, ...all(node.children ?? [])]);
   const category = all(await done(asShop('GET', '/api/v1/catalog/categories'), 'the categories')).find((one) => one.slug === 'handmade-and-crafts').id;
-  const lists = async (title_en, title_am, price_santim) => {
+  // Drawn here: a woven scarf with coloured bands, and a cup of clay.
+  const drawn = async (inside) => {
+    const board = await browser.newPage({ viewport: { width: 640, height: 640 } });
+    await board.setContent(`<body style="margin:0;background:#f4f1ea"><svg viewBox="0 0 640 640" width="640" height="640">${inside}</svg></body>`);
+    const picture = await board.screenshot();
+    await board.close();
+    return picture;
+  };
+  const bands = ['#0f6b4a', '#d9a321', '#b3402e', '#1d3f72'].map((colour, at) => [150, 440].map((y) => `<rect x="170" y="${y + at * 15}" width="300" height="9" fill="${colour}"/>`).join('')).join('');
+  const scarfPhoto = await drawn(`<rect x="170" y="70" width="300" height="500" rx="6" fill="#fdfcf8" stroke="#ddd6c6" stroke-width="3"/>${bands}${Array.from({ length: 25 }, (_, at) => `<path d="M${176 + at * 12} 570v34" stroke="#d8d0bd" stroke-width="3"/>`).join('')}`);
+  const cupPhoto = await drawn('<ellipse cx="310" cy="520" rx="170" ry="26" fill="#e3dccb"/><path d="M180 220h260c0 180-30 290-130 290s-130-110-130-290z" fill="#a4552f"/><ellipse cx="310" cy="220" rx="130" ry="28" fill="#6b341b"/><path d="M432 270c70-14 92 100-22 118" fill="none" stroke="#a4552f" stroke-width="26"/>');
+  const lists = async (title_en, title_am, price_santim, picture) => {
     const form = { category_id: category, title_en, title_am, description_en: `${title_en}, made by hand.`, condition: 'new', handmade: true, price_santim, quantity: 6, delivers_by_seller_rider: true, offers_shop_collection: true, accepts_banned_list: true };
     return done(owner.evaluate(async ({ path, listing, photo }) => {
       const body = new FormData();
@@ -202,10 +213,10 @@ try {
       const csrf = decodeURIComponent(document.cookie.match(/markx_csrf=([^;]+)/)[1]);
       const answer = await fetch(path, { method: 'POST', body, headers: { 'X-CSRF-Token': csrf, 'X-MarkX-Client': 'web' } });
       return { status: answer.status, body: await answer.json() };
-    }, { path: `/api/v1/seller/${id}/listings`, listing: form, photo: [...paper.buffer] }), 'the listing');
+    }, { path: `/api/v1/seller/${id}/listings`, listing: form, photo: [...picture] }), 'the listing');
   };
-  const scarf = await lists(`Cotton scarf ${RUN} (DEMO)`, `የጥጥ ሻርፕ ${RUN} (ማሳያ)`, 145_000);
-  const cup = await lists(`Clay cup ${RUN} (DEMO)`, `የሸክላ ኩባያ ${RUN} (ማሳያ)`, 9_000);
+  const scarf = await lists(`Cotton scarf ${RUN} (DEMO)`, `የጥጥ ሻርፕ ${RUN} (ማሳያ)`, 145_000, scarfPhoto);
+  const cup = await lists(`Clay cup ${RUN} (DEMO)`, `የሸክላ ኩባያ ${RUN} (ማሳያ)`, 9_000, cupPhoto);
   // The photos are made ready, and what has one is found.
   const worker = spawnSync('uv', ['run', 'python', '-m', 'markx.worker', '--once'], { cwd: new URL('../../api/', import.meta.url), encoding: 'utf8' });
   expect(worker.status === 0, `the worker pass failed: ${worker.stderr.slice(-400)}`);

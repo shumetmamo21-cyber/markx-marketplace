@@ -85,7 +85,7 @@ export function ProductCard({ card, facts, lang, t, place, zone, eager = false, 
         </span>
       )}
       {!place || !facts ? null : typeof fee === "number" ? (
-        <span className="text-xs font-semibold">{fill(fee === 0 ? t.card.deliveryFree : t.card.delivery, { price: formatPrice(fee, lang), time: howLong(facts.door_hours ?? 24, t) })}</span>
+        <span className="text-xs font-semibold text-balance">{fill(fee === 0 ? t.card.deliveryFree : t.card.delivery, { price: formatPrice(fee, lang), time: howLong(facts.door_hours ?? 24, t) })}</span>
       ) : facts.is_digital ? (
         <span className="text-xs text-slate">{t.digital.noDelivery}</span>
       ) : facts.fetch_there ? (

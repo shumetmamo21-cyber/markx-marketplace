@@ -170,8 +170,8 @@ export default async function StorePage({ params, searchParams }: PageProps<"/[l
             <h2 className="text-base font-bold">{t.store.checked}</h2>
             <ul className="grid gap-1 sm:grid-cols-2">
               {checks.map((key) => (
-                <li key={key} className="flex items-center gap-2">
-                  <Icon d={CHECK} className="h-5 w-5 text-highland" />
+                <li key={key} className="flex items-start gap-2">
+                  <Icon d={CHECK} className="h-5 w-5 shrink-0 text-highland" />
                   {checkWords(key)}
                 </li>
               ))}

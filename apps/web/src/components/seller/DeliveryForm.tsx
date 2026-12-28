@@ -37,7 +37,7 @@ function Choice({ name, value, chosen, onChoose, children }: { name: string; val
 
 function PriceAndDays({ price, days, onChange, t, required = true }: { price: string; days: string; onChange: (now: { price?: string; days?: string }) => void; t: Messages["sending"]; required?: boolean }) {
   return (
-    <div className="flex flex-wrap gap-3">
+    <div className="flex flex-wrap items-end gap-3">
       <label className="min-w-0 flex-1 basis-32 space-y-1">
         <span className="block text-sm font-semibold">{t.price}</span>
         <input type="number" inputMode="decimal" min={0} step="0.01" required={required} value={price} onChange={(event) => onChange({ price: event.target.value })} className={FIELD} />

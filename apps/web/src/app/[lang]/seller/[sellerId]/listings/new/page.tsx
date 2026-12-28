@@ -16,6 +16,7 @@ import { listingRules } from "@/lib/rules";
 import { shopRefuses } from "@/lib/session";
 import { shopTitled } from "@/lib/title";
 import { LINK } from "@/lib/ui";
+import { listingDigitalWords } from "@/lib/offer-words";
 import { goesWords } from "@/lib/place-words";
 
 export const generateMetadata = ({ params }: PageProps<"/[lang]/seller/[sellerId]/listings/new">) => shopTitled(params, (t) => t.listings.new);
@@ -54,7 +55,7 @@ export default async function NewListingPage({ params, searchParams }: PageProps
         said={found(sends)}
         photosAtMost={rules.data?.photos_at_most}
         categories={flattenCategories(found(tree)).map((c) => ({ id: c.id, label: c.label }))}
-        t={{ listings: l, banned: t.banned, condition: t.condition, apiErrors: t.apiErrors, digital: t.digital, sending: goesWords(t.sending) }}
+        t={{ listings: l, banned: t.banned, condition: t.condition, apiErrors: t.apiErrors, digital: listingDigitalWords(t.digital), sending: goesWords(t.sending) }}
       />
     </div>
   );

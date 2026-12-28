@@ -446,7 +446,7 @@
     "method_transport": "By bus or another transport",
     "phone2": "Second phone number (optional)",
     "phone2Hint": "For when the first one is off.",
-    "fromTown": "From {town}.",
+    "fromTown": "From {town},",
     "transportPay": "Something here comes by bus or another transport, so it is not paid in cash. When it is there you look at it first. Then you pay the shop by Telebirr or bank transfer, and tell it your code by phone.",
     "deliveryChanged": "A shop has just changed the price or the days of its delivery. Read your order again."
   },

@@ -11,6 +11,7 @@ import { apiErrorText, fill, type Locale, type Messages } from "@/lib/i18n";
 import { isAsSent, LISTING_CONDITIONS, listingRequest, MADE_TO_ORDER_MAX_DAYS } from "@/lib/listing";
 import { draftOf, dropArrived, dropDraft, keepDraft, type ListingValues, typedIn } from "@/lib/listing-draft";
 import { BUTTON, BUTTON_QUIET, CARD, FIELD, FILE, HEADING, LINK } from "@/lib/ui";
+import type { ListingDigitalWords } from "@/lib/offer-words";
 import type { GoesWords } from "@/lib/place-words";
 
 import { DigitalSteps } from "../DigitalSteps";
@@ -31,7 +32,7 @@ type Props = {
   categories: { id: string; label: string }[];
   /** Where the shop sends (D-180). */
   said: components["schemas"]["ShopDeliveryOut"];
-  t: Pick<Messages, "listings" | "banned" | "condition" | "apiErrors" | "digital"> & { sending: GoesWords };
+  t: Pick<Messages, "listings" | "banned" | "condition" | "apiErrors"> & { digital: ListingDigitalWords; sending: GoesWords };
 };
 
 const BANNED = ["weapons", "drugs", "counterfeit", "stolen", "pirated", "adult", "wildlife", "other"] as const;

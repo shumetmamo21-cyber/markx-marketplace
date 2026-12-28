@@ -263,7 +263,7 @@
 {"part": 1, "am": "በሱቁ ጥሬ ገንዘብ", "en": "Cash at the shop", "where_am": "በብዙ ገጾች", "where_en": "on many pages"},
 {"part": 1, "am": "ዋጋ ወይም ክፍያ አሁን ተቀይሯል። አዲሱ ድምር ይህ ነው።", "en": "A price or fee changed just now. This is the new total.", "where_am": "በብዙ ገጾች", "where_en": "on many pages"},
 {"part": 1, "am": "በአውቶቡስ ወይም በሌላ ትራንስፖርት", "en": "By bus or another transport", "where_am": "በብዙ ገጾች", "where_en": "on many pages"},
-{"part": 1, "am": "ከ{town}።", "en": "From {town}.", "where_am": "በብዙ ገጾች", "where_en": "on many pages"},
+{"part": 1, "am": "ከ{town}፣", "en": "From {town},", "where_am": "በብዙ ገጾች", "where_en": "on many pages"},
 {"part": 1, "am": "በሞተረኛው", "en": "by the rider", "where_am": "በብዙ ገጾች", "where_en": "on many pages"},
 {"part": 1, "am": "ሱቁን በመጠበቅ ላይ", "en": "Waiting for the shop", "where_am": "በብዙ ገጾች", "where_en": "on many pages"},
 {"part": 1, "am": "ሱቁ አረጋግጧል", "en": "Confirmed by the shop", "where_am": "በብዙ ገጾች", "where_en": "on many pages"},
