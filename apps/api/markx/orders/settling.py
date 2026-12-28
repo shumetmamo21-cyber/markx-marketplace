@@ -37,7 +37,7 @@ from collections.abc import Mapping, Sequence
 from datetime import datetime, timedelta
 from typing import Any
 
-from sqlalchemy import and_, or_, select, text, update
+from sqlalchemy import and_, func, or_, select, text, update
 from sqlalchemy.orm import Session
 
 from markx.audit import service as audit
@@ -66,6 +66,7 @@ from markx.trust.models import (
     CaseStatus,
     DisputeCase,
     DisputeItem,
+    DisputeReplacedItem,
     ProblemType,
     StaffWhy,
     Way,
@@ -84,6 +85,8 @@ SILENT_AFTER = timedelta(days=3)
 # PROVISIONAL (P-176-3), named by the founder: the shop's time to do what was agreed.
 DO_WITHIN = timedelta(days=5)
 REASON_MAX_CHARS = 500
+# PROVISIONAL (P-176-8): each answer of the shop is a message to the buyer.
+ANSWERS_MAX = 10
 BATCH = 200
 
 # These always go to staff, as before (the founder's request, part 2, point 4).
@@ -107,12 +110,23 @@ def _case(db: Session, part: SellerOrder) -> DisputeCase:
     )
     if case is None:
         raise NotFound("problem_not_found", "No problem was reported on this order.")
+    if case.stage != CaseStage.DONE and not _wrong(db, case):
+        # Written by the program as it was before D-176, while the new one took its place.
+        _mark(db, case, {item.id: item.quantity for item in _items(db, part)})
     return case
+
+
+def _mark(db: Session, case: DisputeCase, wrong: Mapping[uuid.UUID, int]) -> None:
+    db.add_all(
+        DisputeItem(case_id=case.id, order_item_id=item_id, quantity=many)
+        for item_id, many in wrong.items()
+    )
+    db.flush()
 
 
 def _refuse_if_over(case: DisputeCase) -> None:
     if case.stage == CaseStage.DONE:
-        raise Conflict("problem_already_resolved", "This problem has already been decided.")
+        raise Conflict("problem_already_resolved", "This problem has already ended.")
 
 
 def _items(db: Session, part: SellerOrder) -> list[OrderItem]:
@@ -182,11 +196,7 @@ def report(
     )  # fmt: skip
     db.add(case)
     db.flush()
-    db.add_all(
-        DisputeItem(case_id=case.id, order_item_id=item_id, quantity=many)
-        for item_id, many in marked.items()
-    )
-    db.flush()
+    _mark(db, case, marked)
     service._notify_buyer(db, part, order, "order.problem_reported")
     service._notify_seller(db, part, order, "order.problem_reported_for_seller")
     if problem_type in STAFF_DECIDE:
@@ -271,6 +281,11 @@ def shop_answers(
         raise Conflict(
             "problem_answer_over",
             "This problem does not wait for your answer any more. The page shows how it stands.",
+        )
+    if case.offer_number >= ANSWERS_MAX and way != Way.NONE:
+        raise Conflict(
+            "problem_answers_used",
+            "You have changed your answer often enough. The buyer answers the one that stands.",
         )
     if way != Way.ANOTHER_PIECE:
         _free_replacement(db, part, member.user_id, now)
@@ -389,9 +404,10 @@ def _another_digital_item(
         one = wrong.get(item.id)
         if one is None:
             continue
+        old = DisputeReplacedItem(case_id=case.id, order_item_id=item.id)
         if item.digital_delivery == DigitalDelivery.KEY:
             key = service.checked_key(item.id, keys.get(item.id))
-            one.old_key_encrypted = item.digital_key_encrypted
+            old.key_encrypted = item.digital_key_encrypted
             item.digital_key_encrypted = encrypt_text(key)
         else:
             asset = digital_items.current_asset(db, item.offer_id)
@@ -400,8 +416,9 @@ def _another_digital_item(
                     "digital_file_same",
                     "Put the new file or link into your listing first. The buyer has this one.",
                 )
-            one.old_asset_id = item.digital_asset_id
+            old.asset_id = item.digital_asset_id
             item.digital_asset_id = asset.id
+        db.add(old)
     db.flush()
 
 
@@ -505,11 +522,13 @@ def _refund(
 
 
 def _hold_replacement(
-    db: Session, case: DisputeCase, user_id: uuid.UUID | None, now: datetime
-) -> bool:
+    db: Session, case: DisputeCase, user_id: uuid.UUID | None, now: datetime, *,
+    left_the_shop: bool = False,
+) -> bool:  # fmt: skip
     """Another piece of each line that is wrong, held as the first one was. Nothing is held for goods
     without a count: made to order, or digital. False: one of them has none left, and nothing is
-    held."""
+    held; unless they have `left_the_shop` already: then the others are held all the same, and the
+    count of that one may say so too."""
     ordered = db.execute(
         select(InventoryReservation, DisputeItem.quantity)
         .join(DisputeItem, DisputeItem.order_item_id == InventoryReservation.order_item_id)
@@ -522,6 +541,8 @@ def _hold_replacement(
                 db, first.offer_id, many, reference_type="order_item",
                 reference_id=first.order_item_id, actor_user_id=user_id,
             ):  # fmt: skip
+                if left_the_shop:
+                    continue
                 all_or_none.rollback()
                 return False
             db.add(
@@ -652,12 +673,21 @@ def decide(
         raise Conflict("order_not_disputed", "No problem is waiting for a decision on this order.")
     case = _case(db, part)
     order = service._parent(db, part)
+    goods_returned = goods_returned and not order.is_digital  # as in the shop's own answer
     if goods_returned and decision != CaseDecision.SELLER_REFUNDED:
         raise ValidationFailed(
             "goods_returned_without_refund",
             "Goods that went back to the shop mean a refund, not a completed order.",
         )
-    before = {"status": SellerOrderStatus.DISPUTED.value, "stage": case.stage}
+    before = {
+        "status": SellerOrderStatus.DISPUTED.value, "stage": case.stage, "way": case.way,
+        "amount_santim": case.amount_santim, "way_reason": case.way_reason,
+        "settled_by": case.settled_by,
+    }  # fmt: skip
+    if case.way is not None and case.settled_by != "staff":
+        # What the shop had answered stays there to read.
+        case.shop_way, case.shop_amount_santim = case.way, case.amount_santim
+        case.shop_reason = case.way_reason
     if decision == CaseDecision.NO_ACTION:
         _free_replacement(db, part, actor.user_id, now)
         service.complete_seller_order(
@@ -667,6 +697,8 @@ def decide(
         case.stage = CaseStage.DONE.value
         case.status = CaseStatus.RESOLVED.value
         case.decision, case.decision_reason = decision.value, reason
+        # What had been agreed before does not hold: this is the end that staff decided.
+        case.settled_by = case.settled_at = case.do_by = None
         case.resolved_at = now
         # The decision itself, to both sides (D-092): completion alone does
         # not say that staff looked at the problem and decided.
@@ -676,11 +708,8 @@ def decide(
         amount = _amount(part, amount_santim) if way == Way.PART_BACK else None
         if way != Way.ANOTHER_PIECE:
             _free_replacement(db, part, actor.user_id, now)
-        elif (
-            case.way != Way.ANOTHER_PIECE
-            and not _hold_replacement(db, case, actor.user_id, now)
-            # One that is there already has left the shop: its count may say so too.
-            and not happened
+        elif case.way != Way.ANOTHER_PIECE and not _hold_replacement(
+            db, case, actor.user_id, now, left_the_shop=happened
         ):
             raise Conflict("no_piece_left", "The shop has no other piece left.")
         case.way, case.amount_santim = way.value, amount
@@ -725,15 +754,14 @@ def _due(now: datetime) -> Any:
         DisputeCase.asked_again_at <= now - (SILENT_AFTER - ASKED_AGAIN_AFTER),
     )
     not_yet = DisputeCase.asked_again_at.is_(None)
+    # None: written by the program as it was before D-176, while the new one took its place.
+    answer_due = func.coalesce(DisputeCase.answer_due_at, DisputeCase.created_at + ANSWER_WITHIN)
     return or_(
         and_(
             DisputeCase.stage == CaseStage.SHOP,
             or_(
-                DisputeCase.answer_due_at <= now,
-                and_(
-                    DisputeCase.reminded_at.is_(None),
-                    DisputeCase.answer_due_at <= now + REMINDED_BEFORE,
-                ),
+                answer_due <= now,
+                and_(DisputeCase.reminded_at.is_(None), answer_due <= now + REMINDED_BEFORE),
             ),
         ),
         and_(
@@ -797,8 +825,7 @@ def _moves_on(db: Session, case_id: uuid.UUID, part_id: uuid.UUID, now: datetime
         service._notify_seller(db, part, order, "order.problem_with_staff_for_seller")
 
     if case.stage == CaseStage.SHOP:
-        assert case.answer_due_at is not None
-        if case.answer_due_at <= now:
+        if (case.answer_due_at or case.created_at + ANSWER_WITHIN) <= now:
             with_staff(StaffWhy.NO_ANSWER)
         else:
             case.reminded_at = now

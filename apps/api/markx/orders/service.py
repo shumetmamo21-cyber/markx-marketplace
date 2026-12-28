@@ -3514,7 +3514,7 @@ def _add_dispute_message(
         if arrived is not None:
             return None
     if case.status == CaseStatus.RESOLVED:
-        raise Conflict("problem_already_resolved", "This problem has already been decided.")
+        raise Conflict("problem_already_resolved", "This problem has already ended.")
     db.add(
         DisputeMessage(
             case_id=case.id, author_type=author_type.value, author_user_id=user_id, body=body,

@@ -711,7 +711,7 @@ def _add_problem_photo(
         if arrived is not None:
             return arrived
     if case.status == CaseStatus.RESOLVED:
-        raise Conflict("problem_already_resolved", "This problem has already been decided.")
+        raise Conflict("problem_already_resolved", "This problem has already ended.")
     limit = settings_store.get_int(db, "images.max_problem_photos_per_side")
     count = db.scalar(
         select(func.count())

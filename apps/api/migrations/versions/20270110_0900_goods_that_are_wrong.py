@@ -2,7 +2,8 @@
 
 * `dispute_cases`: where a problem stands (`stage`), what its reporter would like, the shop's answer
   and what came of it. Every case that exists waits for staff, or is done, as before.
-* `dispute_items`: which goods of the order are wrong.
+* `dispute_items`: which goods of the order are wrong; of a case that is still open, all of them.
+* `dispute_replaced_items`: the key or the file that gave way to another one, each of them.
 * A guest reports too: nobody's account stands beside their case, words and photos.
 * `seller_orders.given_back_santim`: the money that the shop gave back.
 * `inventory_reservations.replacement`: the piece that is held for "another piece", beside the one
@@ -69,6 +70,10 @@ def upgrade() -> None:
         sa.Column("staff_why", sa.Text(), nullable=True),
         sa.Column("staff_since", when, nullable=True),
         sa.Column("goods_good_at", when, nullable=True),
+        # What the shop had answered, once staff decided something else.
+        sa.Column("shop_way", sa.Text(), nullable=True),
+        sa.Column("shop_amount_santim", sa.BigInteger(), nullable=True),
+        sa.Column("shop_reason", sa.Text(), nullable=True),
     ):
         op.add_column("dispute_cases", column)
     op.execute(
@@ -81,6 +86,7 @@ def upgrade() -> None:
         ("stage_allowed", _allowed("stage", STAGES)),
         ("wish_allowed", _allowed("wish", WISHES)),
         ("way_allowed", _allowed("way", WAYS)),
+        ("shop_way_allowed", _allowed("shop_way", WAYS)),
         ("staff_why_allowed", _allowed("staff_why", WHYS)),
         ("settled_by_allowed", _allowed("settled_by", ("both", "staff"))),
         ("done_by_allowed", _allowed("done_by", ("buyer", "time", "staff"))),
@@ -113,9 +119,6 @@ def upgrade() -> None:
         sa.Column("case_id", sa.UUID(), nullable=False),
         sa.Column("order_item_id", sa.UUID(), nullable=False),
         sa.Column("quantity", sa.Integer(), nullable=False),
-        # What the digital item was before another one took its place.
-        sa.Column("old_key_encrypted", sa.LargeBinary(), nullable=True),
-        sa.Column("old_asset_id", sa.UUID(), nullable=True),
         sa.CheckConstraint("quantity > 0", name=op.f("ck_dispute_items_quantity_positive")),
         sa.ForeignKeyConstraint(
             ["case_id"], ["dispute_cases.id"],
@@ -125,13 +128,43 @@ def upgrade() -> None:
             ["order_item_id"], ["order_items.id"],
             name=op.f("fk_dispute_items_order_item_id_order_items"), ondelete="RESTRICT",
         ),
-        sa.ForeignKeyConstraint(
-            ["old_asset_id"], ["digital_assets.id"],
-            name=op.f("fk_dispute_items_old_asset_id_digital_assets"), ondelete="RESTRICT",
-        ),
         sa.PrimaryKeyConstraint("case_id", "order_item_id", name=op.f("pk_dispute_items")),
     )  # fmt: skip
     op.execute("revoke delete, truncate on dispute_items from markx_app")
+    # Who reported until now could not say which goods are wrong: all of them, as for whoever names none.
+    op.execute(
+        "insert into dispute_items (case_id, order_item_id, quantity) "
+        "select c.id, i.id, i.quantity from dispute_cases c "
+        "join order_items i on i.seller_order_id = c.seller_order_id where c.status <> 'resolved'"
+    )
+    op.create_table(
+        "dispute_replaced_items",
+        sa.Column("id", sa.UUID(), nullable=False),
+        sa.Column("case_id", sa.UUID(), nullable=False),
+        sa.Column("order_item_id", sa.UUID(), nullable=False),
+        sa.Column("key_encrypted", sa.LargeBinary(), nullable=True),
+        sa.Column("asset_id", sa.UUID(), nullable=True),
+        sa.Column(
+            "created_at", sa.DateTime(timezone=True), server_default=sa.text("now()"), nullable=False
+        ),
+        sa.CheckConstraint(
+            "num_nonnulls(key_encrypted, asset_id) = 1",
+            name=op.f("ck_dispute_replaced_items_a_key_or_a_file"),
+        ),
+        sa.ForeignKeyConstraint(
+            ["case_id", "order_item_id"], ["dispute_items.case_id", "dispute_items.order_item_id"],
+            name=op.f("fk_dispute_replaced_items_case_id_dispute_items"), ondelete="RESTRICT",
+        ),
+        sa.ForeignKeyConstraint(
+            ["asset_id"], ["digital_assets.id"],
+            name=op.f("fk_dispute_replaced_items_asset_id_digital_assets"), ondelete="RESTRICT",
+        ),
+        sa.PrimaryKeyConstraint("id", name=op.f("pk_dispute_replaced_items")),
+    )  # fmt: skip
+    op.create_index(
+        "ix_dispute_replaced_items_line", "dispute_replaced_items", ["case_id", "order_item_id"]
+    )
+    op.execute("revoke update, delete, truncate on dispute_replaced_items from markx_app")
 
     op.add_column(
         "seller_orders",
@@ -165,11 +198,17 @@ def upgrade() -> None:
     op.execute(
         "grant select (stage, wish, answer_due_at, reminded_at, offer_number, way, amount_santim, "
         "goods_back, offered_at, asked_again_at, settled_by, settled_at, do_by, said_done_at, "
-        "done_by, staff_why, staff_since, goods_good_at) on dispute_cases to markx_readonly"
+        "done_by, staff_why, staff_since, goods_good_at, shop_way, shop_amount_santim) "
+        "on dispute_cases to markx_readonly"
     )
     op.execute("grant select (given_back_santim) on seller_orders to markx_readonly")
     op.execute("revoke all on dispute_items from markx_readonly")
     op.execute("grant select (case_id, order_item_id, quantity) on dispute_items to markx_readonly")
+    op.execute("revoke all on dispute_replaced_items from markx_readonly")
+    op.execute(
+        "grant select (id, case_id, order_item_id, asset_id, created_at) on dispute_replaced_items "
+        "to markx_readonly"
+    )
 
 
 def downgrade() -> None:

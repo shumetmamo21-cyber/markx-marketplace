@@ -11692,6 +11692,17 @@
             ],
             "title": "Settled By"
           },
+          "shop_answer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProblemOfferOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the shop had answered, once staff decided."
+          },
           "staff_why": {
             "anyOf": [
               {

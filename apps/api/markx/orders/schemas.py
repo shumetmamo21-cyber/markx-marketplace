@@ -472,6 +472,9 @@ class ProblemOut(ApiModel):
     goods: list[ProblemGoodsOut]
     answer_due_at: datetime | None
     offer: ProblemOfferOut | None
+    shop_answer: ProblemOfferOut | None = Field(
+        default=None, description="What the shop had answered, once staff decided."
+    )
     settled_by: Literal["both", "staff"] | None
     settled_at: datetime | None
     do_by: datetime | None

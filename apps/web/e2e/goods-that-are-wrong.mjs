@@ -138,6 +138,11 @@ try {
     await accessible(first.page, `"Report a problem", the form (${lang})`);
     await fits(first.page, `"Report a problem", the form (${lang})`);
     await shot(first.page, 'form', lang);
+    // It begins at its first question, and says who decides about a fake.
+    const form = main(first.page).locator('[data-report-problem]');
+    await until(first.page, () => document.querySelector('[data-report-problem]').querySelector('input, select, textarea') === document.activeElement, null, 'the form does not begin at its first question');
+    await form.locator('select[name=type]').selectOption('suspected_fake');
+    await form.getByText(WORDS[lang].settle.reportStaff).waitFor();
   }
   await at(first.page, 'en', first.path);
   await reports(first.page, 'damaged', 'Demo: a crack along the top edge.', s.wish_part_back);
@@ -218,6 +223,8 @@ try {
   await main(staff).getByLabel(en.admin.reason, { exact: true }).fill('Demo: the page shows the other colour.');
   await button(main(staff), en.admin.decide).tap();
   await main(staff).getByText(put(s.decided, { offer: s.way_another_piece })).waitFor();
+  await main(staff).getByText(put(en.admin.problemShopAnswer, { answer: s.offerNone })).waitFor();
+  await main(staff).getByText('Demo: it is the colour on the page.').waitFor();
   const guestsShop = `/seller/${shopId}/orders/${guestPart}`;
   const doneThere = async () => {
     await at(owner, 'en', guestsShop);

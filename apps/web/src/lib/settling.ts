@@ -57,7 +57,7 @@ export const reasonBy = (problem: Problem): "shop" | "staff" => (problem.settled
 
 // What the shop's forms send to the browser of MarkX's words: only their own.
 const SHOP_WORDS = [
-  "offerPiece", "offerDigital", "noPiece", "offerPart", "offerPartHow", "offerPartHint", "badPart", "offerAll", "offerAllHint", "offerGoodsBack", "offerNone", "offerNoneHint", "offerWords",
+  "shopTitle", "offerPiece", "offerDigital", "noPiece", "offerPart", "offerPartHow", "offerPartHint", "badPart", "offerAll", "offerAllHint", "offerGoodsBack", "offerNone", "offerNoneHint", "offerWords",
   "offerWordsNone", "offerSend", "offerSent", "shopChange", "back", "paidBack", "pieceThere", "keyFor", "saidDone", "goodsGood", "goodsNone", "goodsSaid", "moved",
 ] as const satisfies readonly (keyof Messages["settle"])[];
 export type ShopProblemWords = Pick<Messages["settle"], (typeof SHOP_WORDS)[number]>;

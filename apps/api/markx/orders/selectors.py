@@ -385,6 +385,18 @@ def _problems(
             "said_done_at": case.said_done_at,
             "done_by": case.done_by,
             "staff_why": case.staff_why,
+            "shop_answer": {
+                "number": case.offer_number,
+                "way": case.shop_way,
+                "amount_santim": total
+                if case.shop_way == Way.ALL_BACK
+                else case.shop_amount_santim,
+                "goods_back": False,
+                "reason": case.shop_reason,
+                "offered_at": case.offered_at,
+            }
+            if case.shop_way is not None
+            else None,
         }
         if for_shop:
             open_to_it = case.stage in (CaseStage.SHOP, CaseStage.BUYER)

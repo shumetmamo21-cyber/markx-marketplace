@@ -25,6 +25,7 @@ export const ORDER_ERRORS = [
   "last_photo",
   "no_offer_for_product",
   "no_piece_left",
+  "problem_answers_used",
   "order_not_disputed",
   "photo_file_missing",
   "photo_required",

@@ -331,7 +331,7 @@ try {
   const asStaff = caller(staff);
   await buyer.goto(`${BASE}/en/orders/${bought.id}`, { waitUntil: 'networkidle' });
   await done(asStaff('POST', `/api/v1/admin/orders/seller-orders/${part}/resolve-problem`, { decision: 'seller_refunded', reason: 'Demo: the box had been opened.', goods_returned: true }), 'the decision');
-  const decided = 'MarkX has already decided this problem, so what you sent was not added. The decision stands below.';
+  const decided = 'This problem has ended already, so what you sent was not added. How it ended stands here.';
   await main(shop).locator('textarea[name=body]').fill('Demo: one more thing.');
   await main(shop).locator('form', { has: shop.locator('textarea[name=body]') }).locator('button[type=submit]').tap();
   await readOut(shop, decided, 'after the shop answered a problem that was decided');

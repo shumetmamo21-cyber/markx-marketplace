@@ -798,7 +798,8 @@ class Acts:
         )  # fmt: skip
         if not (money_back or a_part or another):
             self.book._hold(part, None)
-            self.book._step(part, "done")
+            # What had been agreed before does not hold any more.
+            self.book._step(part, "done").settled_by = None
             self.book.completed(part, "staff")
             told = "dispute.decided"
         elif happened:

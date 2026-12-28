@@ -10,6 +10,7 @@ from sqlalchemy import (
     CheckConstraint,
     DateTime,
     ForeignKey,
+    ForeignKeyConstraint,
     Index,
     Integer,
     LargeBinary,
@@ -287,6 +288,7 @@ class DisputeCase(UUIDPrimaryKey, Timestamps, Base):
         in_check("stage", CaseStage),
         in_check("wish", WISHES),
         in_check("way", Way),
+        in_check("shop_way", Way),
         in_check("staff_why", StaffWhy),
         in_check("settled_by", ("both", "staff")),
         in_check("done_by", ("buyer", "time", "staff")),
@@ -353,6 +355,10 @@ class DisputeCase(UUIDPrimaryKey, Timestamps, Base):
     staff_since: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # Goods that came back: the shop has looked at them, and says which are good to sell.
     goods_good_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # What the shop had answered, once staff decided something else.
+    shop_way: Mapped[str | None] = mapped_column(Text)
+    shop_amount_santim: Mapped[int | None] = mapped_column(BigInteger)
+    shop_reason: Mapped[str | None] = mapped_column(Text)
 
 
 class DisputeItem(Base):
@@ -368,9 +374,26 @@ class DisputeItem(Base):
         UUID(as_uuid=True), ForeignKey("order_items.id", ondelete="RESTRICT"), primary_key=True
     )
     quantity: Mapped[int] = mapped_column(Integer, nullable=False)
-    # What the digital item was before another one took its place.
-    old_key_encrypted: Mapped[bytes | None] = mapped_column(LargeBinary)
-    old_asset_id: Mapped[uuid.UUID | None] = mapped_column(
+
+
+class DisputeReplacedItem(UUIDPrimaryKey, CreatedAt, Base):
+    """A key or a file that did not work and gave way to another one (D-176): each of them is kept."""
+
+    __tablename__ = "dispute_replaced_items"
+    __table_args__ = (
+        CheckConstraint("num_nonnulls(key_encrypted, asset_id) = 1", name="a_key_or_a_file"),
+        ForeignKeyConstraint(
+            ["case_id", "order_item_id"],
+            ["dispute_items.case_id", "dispute_items.order_item_id"],
+            ondelete="RESTRICT",
+        ),
+        Index("ix_dispute_replaced_items_line", "case_id", "order_item_id"),
+    )
+
+    case_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
+    order_item_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
+    key_encrypted: Mapped[bytes | None] = mapped_column(LargeBinary)
+    asset_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("digital_assets.id", ondelete="RESTRICT")
     )
 

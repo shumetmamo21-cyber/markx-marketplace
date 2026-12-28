@@ -11,10 +11,12 @@ export type Report = components["schemas"]["ProblemIn"];
 type Type = Report["problem_type"];
 type Wish = NonNullable<Report["wish"]>;
 const GOODS: Type[] = ["wrong_item", "not_as_described", "damaged", "does_not_fit", "not_received", "suspected_fake", "other"];
+/** MarkX's staff always decide these (`STAFF_DECIDE` of the API). */
+const FOR_STAFF: Type[] = ["not_received", "suspected_fake"];
 const DIGITAL: Type[] = ["file_does_not_open", "key_does_not_work", "not_as_described", "suspected_fake", "other"];
 
 export type ReportWords = {
-  settle: Pick<Messages["settle"], "goods" | "howMany" | "wish" | "wish_another_piece" | "wish_another_digital" | "wish_part_back" | "wish_all_back" | "wish_unknown" | "reportNext" | "markOne" | "back">;
+  settle: Pick<Messages["settle"], "goods" | "howMany" | "wish" | "wish_another_piece" | "wish_another_digital" | "wish_part_back" | "wish_all_back" | "wish_unknown" | "reportNext" | "reportStaff" | "markOne" | "back">;
   kind: string;
   description: string;
   send: string;
@@ -32,6 +34,9 @@ export function ReportProblem({ items, digital, hours, busy, onSend, onBack, wor
   const single = items.length === 1;
   const [marked, setMarked] = useState<Record<string, number>>(single ? { [items[0]!.id]: items[0]!.quantity } : {});
   const [none, setNone] = useState(false);
+  const types = digital ? DIGITAL.filter((type) => fits(type, items)) : GOODS;
+  const [kind, setKind] = useState<Type>(types[0]!);
+  const asked = !single || items[0]!.quantity > 1;
   const wishes: [Wish, string][] = [["another_piece", digital ? s.wish_another_digital : s.wish_another_piece], ["part_back", s.wish_part_back], ["all_back", s.wish_all_back], ["unknown", s.wish_unknown]];
   return (
     <form
@@ -44,15 +49,15 @@ export function ReportProblem({ items, digital, hours, busy, onSend, onBack, wor
         onSend({ problem_type: String(form.get("type")) as Type, description: String(form.get("description") ?? "").trim(), wish: String(form.get("wish")) as Wish, goods: marked });
       }}
     >
-      {single && items[0]!.quantity === 1 ? null : (
+      {!asked ? null : (
         <fieldset className="space-y-1">
           <legend className="text-sm font-semibold">{s.goods}</legend>
-          {items.map((item) => (
+          {items.map((item, index) => (
             <div key={item.id} className="flex flex-wrap items-center justify-between gap-x-3">
               <label className="flex min-h-12 min-w-0 flex-1 basis-48 items-center gap-3">
                 {single ? null : (
                   <input
-                    type="checkbox" checked={item.id in marked} className="h-5 w-5 shrink-0"
+                    type="checkbox" autoFocus={index === 0} checked={item.id in marked} className="h-5 w-5 shrink-0"
                     onChange={(event) => {
                       setNone(false);
                       setMarked(event.target.checked ? { ...marked, [item.id]: item.quantity } : Object.fromEntries(Object.entries(marked).filter(([id]) => id !== item.id)));
@@ -65,7 +70,7 @@ export function ReportProblem({ items, digital, hours, busy, onSend, onBack, wor
                 <label className="flex items-center gap-2 text-sm">
                   {s.howMany}
                   <span className="w-20">
-                    <select value={marked[item.id]} onChange={(event) => setMarked({ ...marked, [item.id]: Number(event.target.value) })} className={FIELD}>
+                    <select value={marked[item.id]} autoFocus={single} onChange={(event) => setMarked({ ...marked, [item.id]: Number(event.target.value) })} className={FIELD}>
                       {Array.from({ length: item.quantity }, (_, one) => <option key={one} value={one + 1}>{one + 1}</option>)}
                     </select>
                   </span>
@@ -78,9 +83,9 @@ export function ReportProblem({ items, digital, hours, busy, onSend, onBack, wor
       )}
       <label className="block space-y-1">
         <span className="text-sm font-semibold">{w.kind}</span>
-        {/* The button that opened the form is gone: the reader goes on here. */}
-        <select name="type" autoFocus className={FIELD}>
-          {(digital ? DIGITAL.filter((type) => fits(type, items)) : GOODS).map((type) => <option key={type} value={type}>{w.types[type]}</option>)}
+        {/* The button that opened the form is gone: the reader goes on at the first question. */}
+        <select name="type" autoFocus={!asked} value={kind} onChange={(event) => setKind(event.target.value as Type)} className={FIELD}>
+          {types.map((type) => <option key={type} value={type}>{w.types[type]}</option>)}
         </select>
       </label>
       <label className="block space-y-1">
@@ -93,7 +98,7 @@ export function ReportProblem({ items, digital, hours, busy, onSend, onBack, wor
           <label key={wish} className="flex min-h-12 items-center gap-3"><input type="radio" name="wish" value={wish} defaultChecked={wish === "unknown"} className="h-5 w-5 shrink-0" />{text}</label>
         ))}
       </fieldset>
-      <p className="text-sm text-slate">{fill(s.reportNext, { hours })}</p>
+      <p className="text-sm text-slate">{FOR_STAFF.includes(kind) ? s.reportStaff : fill(s.reportNext, { hours })}</p>
       <div className="flex flex-wrap gap-2">
         <button type="submit" disabled={busy} className={BUTTON_FINAL}>{w.send}</button>
         <button type="button" disabled={busy} onClick={onBack} className={BUTTON_QUIET}>{s.back}</button>

@@ -71,9 +71,10 @@ ORDER_TEXTS: dict[str, dict[str, str]] = {
         "ያዩታል። እባክዎ ሂሳብዎን አይተው በሻጭ ማዕከልዎ ይመልሱ።",
     },
     "order.problem_reported_for_seller": {
-        "en": "MarkX: the buyer reported a problem with order {code}. Please answer in your "
-        "Seller centre.",
-        "am": "ማርክኤክስ፦ ገዢው በትዕዛዝ {code} ላይ ችግር አሳውቀዋል። በሻጭ ማዕከልዎ ይመልሱ።",
+        "en": "MarkX: the buyer reported a problem with order {code}. Open it in your Seller centre: "
+        "there you read what is wrong and who acts now.",
+        "am": "ማርክኤክስ፦ ገዢው በትዕዛዝ {code} ላይ ችግር አሳውቀዋል። በሻጭ ማዕከልዎ ይክፈቱት፦ ችግሩ ምን እንደሆነና አሁን ማን እርምጃ "
+        "እንደሚወስድ እዚያ ያነባሉ።",
     },
     "order.refunded_for_seller": {
         "en": "MarkX decided the problem on order {code}: you refunded the buyer.",

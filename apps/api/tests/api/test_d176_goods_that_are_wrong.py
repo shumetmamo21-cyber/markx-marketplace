@@ -20,14 +20,15 @@ from sqlalchemy.orm import Session as DbSession
 
 from markx.accounts.models import StaffRole
 from markx.admin import goals
+from markx.core.security import decrypt_text
 from markx.notifications import order_email, order_email_texts
 from markx.notifications.models import Notification
-from markx.ops import checks
-from markx.ops.models import StaffEvent
+from markx.ops import checks, staff_news
+from markx.ops.models import StaffEvent, StaffNotice, StaffNoticeEvent
 from markx.orders import settling
 from markx.orders.models import OrderItem, SellerOrder
 from markx.payments.models import CommissionRule, FeeCharge
-from markx.trust.models import DisputeCase
+from markx.trust.models import DisputeCase, DisputeReplacedItem
 from markx.worker import outbox
 from tests.api.test_d108_guest_checkout import _guest_order, _split
 from tests.api.test_d115_digital import Bought, _digital, _upload
@@ -622,7 +623,7 @@ def test_a_key_that_does_not_work_gives_way_to_another_one(bazaar: Bazaar, db: D
     assert ended.json()["seller_orders"][0]["status"] == "completed"
     # The first key is not lost, and stands nowhere to be read.
     db.rollback()
-    assert db.scalar(text("select count(*) from dispute_items where old_key_encrypted is not null"))
+    assert db.scalar(text("select count(*) from dispute_replaced_items")) == 1
     assert "OLD-KEY-1" not in bazaar.a.get(bought.shop).text
 
 
@@ -777,3 +778,237 @@ def test_the_database_keeps_what_was_given_back_and_the_stages_right(
     found = checks.fees_and_ledger(db, datetime.now(UTC))
     assert any("what the shop kept" in one.summary for one in found)
     db.rollback()
+
+
+# -- what the review found ---------------------------------------------------------------------------
+
+
+def _decide(bazaar: Bazaar, d: Delivered, decision: str, **more: Any) -> Any:
+    body = {"decision": decision, "reason": "We read both sides.", **more}
+    answer = bazaar.staff.post(f"{d.admin}/resolve-problem", json=body)
+    assert answer.status_code == 200, answer.text
+    return answer
+
+
+def _before_d176(d: Delivered, monkeypatch: pytest.MonkeyPatch, db: DbSession, so_id: str) -> None:
+    """The case as the program of before D-176 writes it: without a word of which goods."""
+    with monkeypatch.context() as old:
+        old.setattr(settling, "_mark", lambda *_: None)
+        assert _report(d).status_code == 200
+    db.execute(update(DisputeCase).where(DisputeCase.seller_order_id == uuid.UUID(so_id)).values(
+        answer_due_at=None))  # fmt: skip
+    db.commit()
+
+
+def test_a_problem_from_before_takes_all_goods_as_wrong(
+    bazaar: Bazaar, db: DbSession, d: Delivered, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _before_d176(d, monkeypatch, db, d.so_id)
+    assert _clock(db, days=1, hours=1) == 1  # the shop is reminded, as of any other
+    _decide(bazaar, d, "another_piece")
+    assert d.part()["problem"]["goods"] == [
+        {"order_item_id": d.part()["items"][0]["id"], "quantity": 2}
+    ]
+    assert stock(db, bazaar.a128["id"]) == (1, 0)  # five, less two, less two more
+    assert_stock_is_consistent(db)
+
+
+def test_an_agreement_that_staff_end_was_not_settled_by_the_two(
+    bazaar: Bazaar, db: DbSession, d: Delivered
+) -> None:
+    _agreed(bazaar, d, {**PART, "reason": "For the scratch."})
+    paid = bazaar.a.post(f"{d.seller}/payment", json={"method": "cash"})
+    assert paid.status_code == 200, paid.text
+    assert _clock(db, days=5, hours=1) == 1
+    _decide(bazaar, d, "no_action")
+    problem = d.part()["problem"]
+    assert (problem["settled_by"], problem["decision"], problem["decision_reason"]) == (
+        None, "no_action", "We read both sides.",
+    )  # fmt: skip
+    assert d.part()["given_back_santim"] == 0
+    figures = bazaar.a.get(f"/seller/{bazaar.a_id}/performance").json()
+    assert (figures["problems_settled"], figures["completed_value_santim"]) == (0, PRICE)
+    # A sale that was paid while the problem was open is one to MarkX's staff once it ends.
+    db.rollback()
+    assert db.scalar(select(func.count()).select_from(StaffEvent).where(
+        StaffEvent.kind == "order_done"))  # fmt: skip
+
+
+def test_what_the_shop_had_answered_stays_there_to_read(
+    bazaar: Bazaar, db: DbSession, d: Delivered
+) -> None:
+    assert _report(d).status_code == 200
+    assert _offer(bazaar, d, {"way": "none", "reason": "It was whole."}).status_code == 200
+    _decide(bazaar, d, "part_back", amount_santim=500_000, happened=False)
+    assert _clock(db, days=5, hours=1) == 1
+    problem = d.part()["problem"]
+    assert problem["offer"]["way"] == "part_back"
+    assert (problem["shop_answer"]["way"], problem["shop_answer"]["reason"]) == (
+        "none", "It was whole.",
+    )  # fmt: skip
+    # Staff's own first decision is not the shop's answer.
+    _decide(bazaar, d, "seller_refunded")
+    assert d.part()["problem"]["shop_answer"]["reason"] == "It was whole."
+
+
+@pytest.mark.parametrize("decision", ["no_action", "part_back", "seller_refunded"])
+def test_a_piece_that_was_held_is_free_again_with_any_other_end(
+    bazaar: Bazaar, db: DbSession, d: Delivered, decision: str
+) -> None:
+    assert _report(d).status_code == 200
+    assert _offer(bazaar, d, PIECE).status_code == 200
+    assert stock(db, bazaar.a128["id"]) == (5, 4)
+    more = {"amount_santim": 500_000} if decision == "part_back" else {}
+    _decide(bazaar, d, decision, **more)
+    assert stock(db, bazaar.a128["id"]) == (3, 0)
+    assert_stock_is_consistent(db)
+
+
+class TwoGoods(Delivered):
+    """One of each of two offers of Alpha."""
+
+    def __init__(self, bazaar: Bazaar) -> None:
+        self.buyer, address = bazaar.buyer()
+        for offer in (bazaar.a128, bazaar.a256):
+            add_to_cart(self.buyer, offer["id"], 1)
+        order = checkout(self.buyer, address, {"alpha": "seller_rider"}).json()
+        self.order_id, self.so_id = order["id"], order["seller_orders"][0]["id"]
+        self.seller = f"/seller/{bazaar.a_id}/orders/{self.so_id}"
+        self.mine = f"/me/orders/{self.order_id}/seller-orders/{self.so_id}"
+        self.admin = f"/admin/orders/seller-orders/{self.so_id}"
+        for step in ("confirm", "ready", "dispatch"):
+            assert bazaar.a.post(f"{self.seller}/{step}", json={}).status_code == 200
+        code = self.part()["handover_code"]
+        assert bazaar.a.post(f"{self.seller}/handover", json={"code": code}).status_code == 200
+
+
+def test_one_of_two_goods_has_none_left(bazaar: Bazaar, db: DbSession) -> None:
+    d = TwoGoods(bazaar)
+    path = f"/seller/{bazaar.a_id}/offers/{bazaar.a256['id']}/stock"
+    assert bazaar.a.put(path, json={"on_hand": 1}).status_code == 200  # this very one
+    assert _report(d).status_code == 200
+    # Neither is held when one of them cannot be.
+    assert error_code(_offer(bazaar, d, PIECE)) == "no_piece_left"
+    assert (stock(db, bazaar.a128["id"]), stock(db, bazaar.a256["id"])) == ((5, 1), (1, 1))
+    later = bazaar.staff.post(
+        f"{d.admin}/resolve-problem",
+        json={"decision": "another_piece", "reason": "Both.", "happened": False},
+    )
+    assert error_code(later) == "no_piece_left"
+    # The buyer has both already: the one that the count knows of leaves it.
+    _decide(bazaar, d, "another_piece")
+    assert (stock(db, bazaar.a128["id"]), stock(db, bazaar.a256["id"])) == ((3, 0), (0, 0))
+    assert_stock_is_consistent(db)
+
+
+def test_a_changed_answer_gives_fresh_time_and_there_are_not_many(
+    bazaar: Bazaar, db: DbSession, d: Delivered
+) -> None:
+    assert _report(d).status_code == 200
+    assert _offer(bazaar, d, PART).status_code == 200
+    db.rollback()
+    db.execute(update(DisputeCase).values(
+        offered_at=datetime.now(UTC) - timedelta(days=2, hours=1)))  # fmt: skip
+    db.commit()
+    assert _clock(db) == 1  # the buyer was asked once more
+    assert _offer(bazaar, d, ALL).status_code == 200
+    # Asked once more after two days again, and not over a day after the first offer's question.
+    assert _clock(db, days=1, hours=1) == 0
+    assert _clock(db, days=2, hours=1) == 1
+    for number in range(settling.ANSWERS_MAX - 2):
+        changed = {**PART, "amount_santim": 100_000 + number}
+        assert _offer(bazaar, d, changed).status_code == 200
+    assert error_code(_offer(bazaar, d, ALL)) == "problem_answers_used"
+    assert _told(db)["order.problem_offer"] == settling.ANSWERS_MAX
+    # That it does not agree the shop can still say.
+    assert _offer(bazaar, d, {"way": "none", "reason": "Now I think not."}).status_code == 200
+
+
+def test_one_problem_that_cannot_go_on_does_not_stop_the_others(
+    bazaar: Bazaar, db: DbSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    both = [Delivered(bazaar), Delivered(bazaar)]
+    for one in both:
+        assert _report(one).status_code == 200
+    broken = min(both, key=lambda one: uuid.UUID(one.so_id))
+    whole = settling._to_staff
+
+    def fails(db: DbSession, part: SellerOrder, *more: Any) -> None:
+        whole(db, part, *more)
+        if str(part.id) == broken.so_id:
+            db.execute(text("select 1 / 0"))
+
+    with monkeypatch.context() as trouble:
+        trouble.setattr(settling, "_to_staff", fails)
+        assert _clock(db, days=2, hours=1) == 1
+    assert [one.part()["problem"]["stage"] for one in both] == [
+        "shop" if one is broken else "staff" for one in both
+    ]
+    assert _clock(db, days=2, hours=1) == 1
+
+
+def test_staff_are_reminded_only_of_what_they_decide(
+    bazaar: Bazaar, db: DbSession, d: Delivered
+) -> None:
+    assert _report(d).status_code == 200
+    assert bazaar.staff.get("/admin/dashboard").json()["problems_open"] == 0
+    late = datetime.now(UTC) + timedelta(days=30)
+    db.rollback()
+    assert checks.overdue_problems(db, late) == []
+    assert _offer(bazaar, d, {"way": "none", "reason": "It was whole."}).status_code == 200
+    assert bazaar.staff.get("/admin/dashboard").json()["problems_open"] == 1
+    db.rollback()
+    assert [one.key for one in checks.overdue_problems(db, late)] == ["problems.overdue"]
+
+
+def test_every_key_that_did_not_work_is_kept(bazaar: Bazaar, db: DbSession) -> None:
+    bought, _ = _released(bazaar, "key")
+    body = {**WRONG, "problem_type": "key_does_not_work"}
+    assert bought.buyer.post(f"{bought.mine}/problem", json=body).status_code == 200
+    assert bazaar.a.post(f"{bought.shop}/problem/answer", json=PIECE).status_code == 200
+    yes = {"yes": True, "offer_number": 1}
+    assert bought.buyer.post(f"{bought.mine}/problem/answer", json=yes).status_code == 200
+    admin = f"/admin/orders/{bought.shop.split('/orders/')[1]}/resolve-problem".replace(
+        "/orders/", "/orders/seller-orders/", 1
+    )
+    for number in (2, 3):
+        keys = {"digital_keys": {bought.item_id: f"NEW-KEY-{number}"}}
+        assert bazaar.a.post(f"{bought.shop}/problem/done", json=keys).status_code == 200
+        assert bought.buyer.post(f"{bought.mine}/problem/done", json={"yes": False}).status_code == 200  # fmt: skip
+        again = {"decision": "another_piece", "reason": "Another key.", "happened": False}
+        assert bazaar.staff.post(admin, json=again).status_code == 200
+    db.rollback()
+    old = db.scalars(select(DisputeReplacedItem).order_by(DisputeReplacedItem.created_at)).all()
+    assert [decrypt_text(one.key_encrypted) for one in old if one.key_encrypted] == [
+        "OLD-KEY-1", "NEW-KEY-2",
+    ]  # fmt: skip
+    # Goods do not come back from a key, whatever staff mark.
+    back = {"decision": "seller_refunded", "reason": "None works.", "goods_returned": True}
+    ended = bazaar.staff.post(admin, json=back)
+    assert ended.status_code == 200, ended.text
+    assert bazaar.a.get(bought.shop).json()["problem"]["goods_to_look_at"] is False
+
+
+def test_staff_hear_of_no_problem_that_the_two_settled_meanwhile(
+    bazaar: Bazaar, db: DbSession, d: Delivered
+) -> None:
+    _agreed(bazaar, d, ALL)
+    assert _clock(db, days=5, hours=1) == 1
+    reader = uuid.UUID(bazaar.staff.get("/me").json()["id"])
+    db.rollback()
+    event = db.scalars(select(StaffEvent).where(StaffEvent.kind == "problem_reported")).one()
+    notice = StaffNotice(user_id=reader, kind="at_once", day=datetime.now(UTC).date())
+    db.add(notice)
+    db.flush()
+    db.add(StaffNoticeEvent(user_id=reader, notice_id=notice.id, event_id=event.id))
+    db.commit()
+    notice_id = notice.id
+
+    def still() -> int:
+        db.rollback()
+        return len(staff_news._news(db, notice_id, reader, "operations"))
+
+    assert still() == 1
+    # Late, and done all the same: only the buyer has something to say now.
+    assert _done(bazaar, d).status_code == 200
+    assert still() == 0

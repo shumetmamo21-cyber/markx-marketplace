@@ -73,6 +73,7 @@ export function ShopAnswer({ of, before, pieceLeft, digital, all, below, words: 
       }}
     >
       <fieldset className="space-y-1">
+        <legend className="sr-only">{w.shopTitle}</legend>
         {ways.map(([one, text, hint]) => (
           <div key={one}>
             <label className="flex min-h-12 items-center gap-3">

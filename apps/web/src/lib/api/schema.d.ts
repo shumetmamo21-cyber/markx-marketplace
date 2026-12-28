@@ -11530,6 +11530,8 @@ export interface components {
             settled_at: string | null;
             /** Settled By */
             settled_by: ("both" | "staff") | null;
+            /** @description What the shop had answered, once staff decided. */
+            shop_answer?: components["schemas"]["ProblemOfferOut"] | null;
             /** Staff Why */
             staff_why: ("kind" | "no_answer" | "disagrees" | "buyer_no" | "buyer_silent" | "not_done" | "buyer_says_not") | null;
             /**

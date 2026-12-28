@@ -16522,7 +16522,9 @@ resource, no money.** Eight PROVISIONAL values, P-176-1 to P-176-8.
 act, and the database refuses a stage without what belongs to it. Every act holds the lock of the shop's part of the order, as before
 (D-050), and then the stock. What was given back is written on the part (`given_back_santim`), and every sum of sales takes it off. The piece in the
 place of the first one is a second reservation of the same line, so the count of what is held and the daily look over it stay as they were. A
-key that gives way to another one is kept.
+key or file that gives way to another one is kept, each of them (`dispute_replaced_items`). What the shop had answered stays there to read for staff,
+also once they decided (`shop_way`, `shop_reason`). An agreement that staff end is no longer one: it is not counted as settled by the two. Problems
+that were open before the migration stay with staff, and all their goods count as wrong.
 
 ### 3. PROVISIONAL values, eight
 
@@ -16535,7 +16537,7 @@ key that gives way to another one is kept.
 | P-176-5 | A part that was given back comes off the goods that were wrong first, and then off the others | It matters only where two goods pay different rates |
 | P-176-6 | Goods come back only with all the money, and then all goods of that shop's part | The simple case; for another piece the shop counts its stock itself |
 | P-176-7 | The shop says once which goods are good again | A second look is a correction of the stock |
-| P-176-8 | A guest's photos and acts are counted per order: 20 photos and 30 acts in an hour | As many photos as with an account; the acts of a guest's link were counted so before (D-134) |
+| P-176-8 | A guest's photos and acts are counted per order: 20 photos and 30 acts in an hour. The shop can answer ten times; that it does not agree it can always say | As many photos as with an account; the acts of a guest's link were counted so before (D-134) |
 
 ### 4. The existing tests that were changed
 
@@ -16557,7 +16559,17 @@ None checks less than before.
 
 ### 5. New tests
 
-`tests/api/test_d176_goods_that_are_wrong.py`, `tests/db/test_d176_two_at_once.py` (real threads), `lib/settling.test.ts` and the journey
-`e2e/goods-that-are-wrong.mjs`. They fail on the code before D-176. **The play of D-170** has ten ways more: with an account, as a guest and digital;
+`tests/api/test_d176_goods_that_are_wrong.py`, `tests/db/test_d176_two_at_once.py` (real threads), `tests/db/test_d176_problems_that_exist.py` (the migration), `lib/settling.test.ts` and the journey
+`e2e/goods-that-are-wrong.mjs`. They fail on the code before D-176. **The play of D-170** has eleven ways more: with an account, as a guest and digital;
 shops that agree, refuse, say nothing and are late. Its book works out the pieces, the money and the fee by itself. Pictures:
 `docs/design/screenshots/goods-that-are-wrong.md`.
+
+### 6. What the checks and the review found, all repaired
+
+One independent review (28 December 2026) and the automated checks. **The proxy of the server refused a guest's photo above 1 MB** (found by a test
+of D-111; proven with the server's own nginx, before and after). **Problems that were open before the migration** had no goods marked: another piece
+was not taken off the count, and a new key was lost. **When staff ended an agreement** it still counted as settled by the two, and their reason was
+hidden. Smaller: the shop's first page asked for an answer after "I do not agree"; what the shop had answered was gone once staff decided; only the
+last of several keys was kept; with one of two goods out of stock neither left the count; a shop could send any number of answers; the dashboard
+counted what shop and buyer are settling; six texts said a little more or less than is true; two forms for whoever uses a keyboard or a screen
+reader; and eight rules had no test.

@@ -502,6 +502,21 @@ def _problem_no(s: Stage) -> Story:
     s.acts.decides_problem(part, money_back=False)
 
 
+@way("a problem, they agree, the shop does nothing, and staff say that the sale stands", days=9)
+def _problem_not_done(s: Stage) -> Story:
+    part = _one(s.order("brought"))
+    yield from _received(s, part)
+    s.acts.reports_problem(part, "not_as_described")
+    yield s.later(hours=(1, 20))
+    s.acts.shop_offers(part, "part_back", amount=_a_part_of(part))
+    yield s.later(hours=(1, 20))
+    s.acts.answers_offer(part, True)
+    yield s.later(hours=(5 * 24 + 1, 5 * 24 + 6))
+    s.acts.looks(part)
+    yield s.next_day("11:15")
+    s.acts.decides_problem(part, money_back=False)
+
+
 @way("a problem, the buyer does not answer the offer, and staff decide", days=8)
 def _problem_silent_buyer(s: Stage) -> Story:
     part = _one(s.order("brought"))

@@ -10,7 +10,7 @@ const BUYER = [
 export type BuyerOrderWords = Pick<Messages["orders"], (typeof BUYER)[number]>;
 export const buyerOrderWords = (orders: Messages["orders"]): BuyerOrderWords => pick(orders, BUYER);
 
-const REPORT = ["goods", "howMany", "wish", "wish_another_piece", "wish_another_digital", "wish_part_back", "wish_all_back", "wish_unknown", "reportNext", "markOne", "back"] as const satisfies readonly (keyof Messages["settle"])[];
+const REPORT = ["goods", "howMany", "wish", "wish_another_piece", "wish_another_digital", "wish_part_back", "wish_all_back", "wish_unknown", "reportNext", "reportStaff", "markOne", "back"] as const satisfies readonly (keyof Messages["settle"])[];
 /** The words of "Report a problem" (D-176), on the buyer's page and a guest's. */
 export const reportWords = (t: Pick<Messages, "orders" | "settle" | "problemType">) => ({
   settle: pick(t.settle, REPORT), kind: t.orders.problemType, description: t.orders.problemDescription, send: t.orders.problemSend, types: t.problemType,
