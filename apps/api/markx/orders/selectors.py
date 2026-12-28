@@ -115,6 +115,7 @@ def cart_view(
     mixed = 0 < digital_lines < len(lines)
     for group in service.group_by_seller(lines):
         group_total, items = Money.zero(), []
+        stops = service.stops_delivery(group, there.get(group[0].seller.id, []))
         for line in group:
             problem = service.line_problem(line, min_level)
             # Made to order (D-114): no stock is kept, and the shop needs the
@@ -156,6 +157,7 @@ def cart_view(
                     "note": line.item.note,
                     "digital_delivery": line.offer.digital_delivery,
                     "problem": problem,
+                    "stops_delivery": line.offer.id in stops,
                 }
             )
         items_total += group_total
@@ -359,9 +361,10 @@ def _problems(
     if not seller_order_ids:
         return by_order
     by_case: dict[uuid.UUID, dict[str, Any]] = {}
-    for case, total in db.execute(
-        select(DisputeCase, SellerOrder.total_santim)
+    for case, total, shipment in db.execute(
+        select(DisputeCase, SellerOrder.total_santim, Shipment)
         .join(SellerOrder, SellerOrder.id == DisputeCase.seller_order_id)
+        .outerjoin(Shipment, Shipment.seller_order_id == SellerOrder.id)
         .where(DisputeCase.seller_order_id.in_(seller_order_ids))
     ).all():
         out = {
@@ -392,6 +395,7 @@ def _problems(
             "settled_at": case.settled_at,
             "do_by": case.do_by,
             "said_done_at": case.said_done_at,
+            "silent_at": settling.silent_at(case, shipment),
             "done_by": case.done_by,
             "staff_why": case.staff_why,
             "shop_answer": {

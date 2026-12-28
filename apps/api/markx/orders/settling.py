@@ -769,6 +769,20 @@ def decide(
 # -- the clock -------------------------------------------------------------------------------------
 
 
+def silent_at(case: DisputeCase, shipment: Shipment | None) -> datetime | None:
+    """When this problem goes on without a word of the buyer's, as `_due` works it out: the pages say
+    this day and none of their own."""
+    if case.asked_again_at is not None:
+        return case.asked_again_at + (SILENT_AFTER - ASKED_AGAIN_AFTER)
+    if case.stage == CaseStage.BUYER and case.offered_at is not None:
+        return case.offered_at + SILENT_AFTER
+    if case.stage != CaseStage.CHECK or case.said_done_at is None:
+        return None
+    travels = shipment is not None and shipment.to_other_town and case.way == Way.ANOTHER_PIECE
+    hours = (shipment.promised_hours or 0) if travels and shipment is not None else 0
+    return case.said_done_at + timedelta(hours=hours) + SILENT_AFTER
+
+
 def _due(now: datetime) -> Any:
     # Another piece for another town is on its way for as long as the first was.
     travels = func.make_interval(0, 0, 0, 0, func.coalesce(

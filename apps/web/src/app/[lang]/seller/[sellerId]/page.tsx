@@ -16,6 +16,8 @@ import { OwnPaper } from "@/components/seller/OwnPaper";
 import { CloseShopForm } from "@/components/seller/ApplicationForms";
 import { Mark } from "@/components/StatusBadge";
 import { ProblemsLine, QuestionsLine, QuickActions, SellerSummary } from "@/components/seller/SellerSummary";
+import { whereItStands } from "@/components/ShopDelivery";
+import { WhereToPay } from "@/components/seller/WhereToPay";
 import { accountHref } from "@/lib/account-parts";
 import { allowed, found, tried } from "@/lib/api/found";
 import { serverApi } from "@/lib/api/server";
@@ -137,6 +139,8 @@ export default async function SellerOverview({ params }: PageProps<"/[lang]/sell
         </Note>
       ) : null}
 
+      {active && shop.capabilities.includes("change_payout_account") ? <WhereToPay said={sends?.data} base={base} t={t} /> : null}
+
       {/* Before products disappear, and while they are hidden: the words of the message, and its button (D-139). */}
       {active && shop.capabilities.includes("manage_offers") ? (
         <PricesBox sellerId={sellerId} words={summary.data?.prices ? pricesText(t, lang, summary.data.prices) : null} hidden={Boolean(summary.data?.prices?.hidden)} title={s.pricesTitle} label={s.checkIn} doneText={s.checkedIn} t={{ apiErrors: t.apiErrors }}>
@@ -190,7 +194,7 @@ export default async function SellerOverview({ params }: PageProps<"/[lang]/sell
               <h3 className="font-extrabold">{t.applying.typedTitle}</h3>
               <p>{legal.legal_name} · {legal.trade_name}</p>
               <p>{[legal.tin && `TIN ${legal.tin}`, legal.licence_number, legal.contact_phone].filter(Boolean).join(" · ")}</p>
-              <p>{legal.shop_address}</p>
+              <p>{[legal.shop_address, legal.town && whereItStands(legal.town, lang, t)].filter(Boolean).join(" · ")}</p>
               <PageLink href={`${base}/legal`} className={LINK}>{t.applying.typedChange}</PageLink>
             </div>
           ) : null}

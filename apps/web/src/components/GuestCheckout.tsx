@@ -17,7 +17,7 @@ import { type MyPlace, placeName, rememberPlace } from "@/lib/my-place";
 import { looksLikeMobile, refusedNumber } from "@/lib/phone";
 import type { FinderWords } from "@/lib/place-words";
 import { formatPrice } from "@/lib/price";
-import { BUTTON, BUTTON_QUIET, FIELD, HEADING } from "@/lib/ui";
+import { BUTTON, BUTTON_QUIET, FIELD, HEADING, LINK } from "@/lib/ui";
 
 import { CartFirst, CheckoutFrame, CheckoutItems, CheckoutLoading, CheckoutProblem, CheckoutStep, DeliveryChoices, Emptied, GoOn, isMade, NextHeading, NextNeeded, PaymentChoices, ReviewLate, SoFar } from "./CheckoutParts";
 import { DoneLine } from "./DoneLine";
@@ -27,6 +27,7 @@ import { PageLink } from "./PageLink";
 import { PlaceField } from "./PlaceField";
 import { backToThePlace, PlaceLate } from "./PlaceLate";
 import { ProblemNotice } from "./Resilience";
+import { isStopped, StopsDelivery } from "./StopsDelivery";
 import type { TurnstileWidget } from "./TurnstileWidget";
 import { bringAlong, useLater } from "./useLater";
 
@@ -393,7 +394,12 @@ export function GuestCheckout({ lang, t, mine, terms, intro, empty, siteKey }: {
                   <fieldset key={group.store_slug} className="space-y-2">
                     <legend className="font-semibold wrap-anywhere">{group.store_name}</legend>
                     <CheckoutItems items={group.items} lang={lang} t={t} />
-                    {options.length ? null : <p className="text-sm text-clay">{fill(g.noDoorDelivery, { place: goingTo, town: lang === "am" ? group.town_name_am : group.town_name_en })}</p>}
+                    {isStopped(group.items) ? (
+                      <>
+                        <p className="text-sm font-semibold text-clay"><StopsDelivery items={group.items} place={goingTo} collectIn={null} lang={lang} t={t.cart} /></p>
+                        <PageLink href={`/${lang}/cart`} className={LINK}>{c.toCart}</PageLink>
+                      </>
+                    ) : options.length ? null : <p className="text-sm text-clay">{fill(g.noDoorDelivery, { place: goingTo, town: lang === "am" ? group.town_name_am : group.town_name_en })}</p>}
                     <DeliveryChoices store={group.store_slug} town={lang === "am" ? group.town_name_am : group.town_name_en} options={options} chosen={methods[group.store_slug]} onChoose={(method) => choose(group.store_slug, method as Method)} made={isMade(group)} lang={lang} t={t} />
                   </fieldset>
                 );

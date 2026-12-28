@@ -77,6 +77,20 @@ first, then on a computer. Tap a picture to see it large. **Every shop, person, 
 <p><img src="ethiopia-cart-desktop-en.png" width="48%" alt="The cart, computer, English">
 <img src="ethiopia-cart-desktop-am.png" width="48%" alt="The cart, computer, Amharic"></p>
 
+## One product that stays in its shop's town keeps the others back: the cart names it (D-181)
+
+<p><img src="ethiopia-cart-stopped-phone-en.png" width="48%" alt="One product that stays in its shop's town keeps the others back: the cart names it (D-181), phone, English">
+<img src="ethiopia-cart-stopped-phone-am.png" width="48%" alt="One product that stays in its shop's town keeps the others back: the cart names it (D-181), phone, Amharic"></p>
+<p><img src="ethiopia-cart-stopped-desktop-en.png" width="48%" alt="One product that stays in its shop's town keeps the others back: the cart names it (D-181), computer, English">
+<img src="ethiopia-cart-stopped-desktop-am.png" width="48%" alt="One product that stays in its shop's town keeps the others back: the cart names it (D-181), computer, Amharic"></p>
+
+## The checkout says it too (D-181)
+
+<p><img src="ethiopia-checkout-stopped-phone-en.png" width="48%" alt="The checkout says it too (D-181), phone, English">
+<img src="ethiopia-checkout-stopped-phone-am.png" width="48%" alt="The checkout says it too (D-181), phone, Amharic"></p>
+<p><img src="ethiopia-checkout-stopped-desktop-en.png" width="48%" alt="The checkout says it too (D-181), computer, English">
+<img src="ethiopia-checkout-stopped-desktop-am.png" width="48%" alt="The checkout says it too (D-181), computer, Amharic"></p>
+
 ## The checkout of goods that come by bus: no cash
 
 <p><img src="ethiopia-checkout-phone-en.png" width="48%" alt="The checkout of goods that come by bus: no cash, phone, English">

@@ -123,6 +123,9 @@ class CartItemOut(ApiModel):
     digital_delivery: DigitalKind | None = None
     # Why the line cannot be ordered right now, or null.
     problem: str | None
+    # A shop's part travels as one parcel (D-181): this product is not brought to the buyer's place,
+    # and without it the shop brings the rest.
+    stops_delivery: bool = False
 
 
 class DeliveryOptionOut(ApiModel):
@@ -515,6 +518,11 @@ class ProblemOut(ApiModel):
     settled_at: datetime | None
     do_by: datetime | None
     said_done_at: datetime | None
+    silent_at: datetime | None = Field(
+        default=None,
+        description="When it goes on without the buyer's word: an offer goes to staff, and what the "
+        "shop has done counts as done.",
+    )
     done_by: Literal["buyer", "time", "staff"] | None
     staff_why: (
         Literal[

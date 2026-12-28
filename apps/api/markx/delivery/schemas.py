@@ -198,6 +198,11 @@ class ShopDeliveryOut(ShopDeliveryPublicOut):
     too_dear: bool = Field(
         description="A price is above the highest that MarkX allows: nothing goes there."
     )
+    buyers_can_pay: bool = Field(
+        default=True,
+        description="It is written where buyers pay the shop. What comes by bus is paid by phone "
+        "(D-181): without it each buyer has to call and ask.",
+    )
 
 
 # -- staff: the places ------------------------------------------------------------------------------

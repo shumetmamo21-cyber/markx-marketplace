@@ -48,8 +48,8 @@ TEXTS: dict[str, dict[str, str]] = {
     },
     # -- an order without an account, kept in this Telegram (D-167) ----------------------
     "kept_here": {
-        "en": "MarkX: your order {code} is kept in this Telegram. The button opens it, with the "
-        "code for the door once the goods are packed. What becomes of it you hear here. Do not "
+        "en": "MarkX: your order {code} is kept in this Telegram. The button opens it, with your "
+        "handover code once the goods are packed. What becomes of it you hear here. Do not "
         "pass this message on: whoever has the link can see the order, cancel it, and settle a "
         "problem with it in your name.",
         "am": "ማርክኤክስ፦ ትዕዛዝዎ {code} በዚህ ቴሌግራም ውስጥ ተቀምጧል። ቁልፉ ትዕዛዙን ይከፍታል፤ ዕቃው ከታሸገ በኋላ "

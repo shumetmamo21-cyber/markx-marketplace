@@ -331,6 +331,19 @@ try {
   expect((await mine()).status === 'delivered' && (await mine()).pay_to === null, 'paid, and the page still says where to pay');
   console.log('4 by bus: with whom, a number and the day stand on the order and in a message; the buyer sees where to pay once it is on its way, and the code goes by phone');
 
+  // One parcel goes one way (D-181): a product that stays in Bahir Dar keeps the other one there. It is named.
+  await done(asShop('PATCH', `/api/v1/seller/${id}/offers/${cup.offer_id}`, { own_town_only: true }), 'the cup, only in the town');
+  for (const one of [scarf, cup]) await done(caller(buyer)('PUT', `/api/v1/cart/items/${one.offer_id}`, { quantity: 1 }), 'both in the cart');
+  const stopped = (t, lang) => [t.cart.stops.replace('{place}', lang === 'am' ? 'መቀሌ' : 'Mekelle').split('{goods}')[0].trim(), lang === 'am' ? 'የሸክላ ኩባያ' : 'Clay cup', t.cart.stops.split('{goods}')[1].replace('. ', '').trim()];
+  await inBoth(buyer, '/cart', 'cart-stopped', stopped);
+  await inBoth(buyer, '/checkout', 'checkout-stopped', stopped, async (page) => main(page).locator('[data-stops-delivery]').waitFor());
+  await done(caller(buyer)('DELETE', `/api/v1/cart/items/${cup.offer_id}`), 'the cup taken out');
+  await at(buyer, 'en', '/cart');
+  await main(buyer).getByText(`Delivery to Mekelle: ${birr(read.fee)}, within 5 days`).waitFor();
+  await done(caller(buyer)('DELETE', `/api/v1/cart/items/${scarf.offer_id}`), 'the scarf taken out');
+  await done(asShop('PATCH', `/api/v1/seller/${id}/offers/${cup.offer_id}`, { own_town_only: false }), 'the cup goes everywhere again');
+  console.log('  a product that stays in the shop\'s town is named in the cart and at the checkout, and without it the rest is sent');
+
   // 5. A guest in a town that is not on the list.
   await done(caller(visitor)('PUT', `/api/v1/cart/items/${cup.offer_id}`, { quantity: 1 }), 'the guest\'s cart');
   await inBoth(visitor, '/checkout/guest', 'guest', () => [TOWN]);
@@ -362,7 +375,7 @@ try {
 
   // 6. The shops of Addis Ababa.
   await at(buyer, 'en', '/p/tecno-spark-20');
-  await main(buyer).getByText('does not deliver to Mekelle').first().waitFor();
+  await main(buyer).getByText('This product is not delivered to Mekelle.').first().waitFor();
   await shot(buyer, 'not-sent-there', 'en');
   await alsoAmharic(async () => {
     await at(buyer, 'am', '/p/tecno-spark-20');

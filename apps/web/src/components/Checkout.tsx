@@ -24,6 +24,7 @@ import { Icon } from "./Icon";
 import { NewAddress } from "./NewAddress";
 import { PageLink } from "./PageLink";
 import { ProblemNotice } from "./Resilience";
+import { isStopped, StopsDelivery } from "./StopsDelivery";
 import { bringAlong } from "./useLater";
 
 type Schemas = components["schemas"];
@@ -202,7 +203,12 @@ export function Checkout({ lang, t, addresses: initial, mine, empty }: { lang: L
               <fieldset key={group.store_slug} className="space-y-2">
                 <legend className="font-semibold wrap-anywhere">{group.store_name}</legend>
                 <CheckoutItems items={group.items} lang={lang} t={t} />
-                {group.delivery_options?.length ? null : (
+                {isStopped(group.items) ? (
+                  <>
+                    <p className="text-sm font-semibold text-clay"><StopsDelivery items={group.items} place={address ? area(address) : ""} collectIn={null} lang={lang} t={t.cart} /></p>
+                    <PageLink href={`/${lang}/cart`} className={LINK}>{c.toCart}</PageLink>
+                  </>
+                ) : group.delivery_options?.length ? null : (
                   <>
                     <p className="text-sm font-semibold text-clay">{c.noDelivery}</p>
                     <PageLink href={`/${lang}/cart`} className={LINK}>{c.toCart}</PageLink>

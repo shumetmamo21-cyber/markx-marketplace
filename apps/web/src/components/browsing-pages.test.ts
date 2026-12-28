@@ -99,7 +99,7 @@ describe("a product's page in the buyer's area", () => {
     expect(asked[`${API}/offers`]).toMatchObject({ zone: "hawassa" });
     expect(html).toMatch(/data-deliver-to=""[^]*?Deliver to <b>Hawassa<\/b>/);
     expect(plain(from(html, "delivery"))).toContain(`|Delivered to Hawassa for ETB 250, within 3 days|Total with delivery: ETB 10,250|${en.product.byTransport}|`);
-    expect(plain(from(html, "offers"))).toContain("|This shop, in Bahir Dar, does not deliver to Hawassa.|");
+    expect(plain(from(html, "offers"))).toContain("|This product is not delivered to Hawassa. The shop is in Bahir Dar.|");
     // The place is remembered: it stands in no address of the page.
     expect(html).not.toContain("zone=");
   });

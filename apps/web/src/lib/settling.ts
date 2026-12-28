@@ -35,12 +35,13 @@ export function wishText(wish: Problem["wish"], digital: boolean, t: T): string 
   return wish === "another_piece" && digital ? t.settle.wish_another_digital : t.settle[`wish_${wish}`];
 }
 
-/** Until when something is expected of somebody, as the page says it. */
+/** Until when something is expected of somebody, as the page says it. How long a buyer may say nothing
+ * is MarkX's own answer (D-181): another piece for another town has the days of the way on top. */
 export function until(problem: Problem, lang: Locale): string {
   if (problem.stage === "shop" && problem.answer_due_at) return formatDateTime(problem.answer_due_at, lang);
   if (problem.stage === "doing" && problem.do_by) return formatDateTime(problem.do_by, lang);
-  if (problem.stage === "buyer" && problem.offer?.offered_at) return formatDateTime(silentFrom(problem.offer.offered_at), lang);
-  if (problem.stage === "check" && problem.said_done_at) return formatDateTime(silentFrom(problem.said_done_at), lang);
+  if (problem.stage === "buyer" && problem.offer?.offered_at) return formatDateTime(problem.silent_at ?? silentFrom(problem.offer.offered_at), lang);
+  if (problem.stage === "check" && problem.said_done_at) return formatDateTime(problem.silent_at ?? silentFrom(problem.said_done_at), lang);
   return formatDateTime(problem.decision_due_at, lang);
 }
 

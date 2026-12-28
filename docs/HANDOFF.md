@@ -98,6 +98,16 @@ the checks actually printed.
 
 ---
 
+# Part A.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000 — The last check of both parts (28 December 2026, D-181)
+
+Branch `claude/wizardly-pascal-gy4fy7-last-check`, from `main` at `581ab153`. **Nothing deployed.** Details: `docs/DECISIONS.md`, D-181.
+
+**For the founder, in plain words:** all sums and all messages of eight ways were checked by hand. Money, stock, sign-in and privacy were right. The cart now names the
+one product that is not sent to the buyer's town, so that the rest can go; and a shop that sends by bus is told when its buyers do not know yet where to pay.
+
+**For the next engineer:** a shop's part of an order is one parcel. `stops_delivery` on a cart line says which product keeps it back. Until when a buyer may say nothing
+is `silent_at` of a problem, worked out where the clock is (`orders/settling.py`); a page never works out a day of its own.
+
 # Part A.000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000 — All of Ethiopia (28 December 2026, D-180)
 
 Part 2 of the founder's request of 28 December 2026. Branch `claude/wizardly-pascal-gy4fy7-part2`, from `main` at `9b4b439f`. **Nothing deployed.** Details:

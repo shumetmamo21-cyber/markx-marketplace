@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { Note } from "@/components/Note";
 import { DeliveryForm } from "@/components/seller/DeliveryForm";
 import { NotAllowed } from "@/components/seller/NotAllowed";
+import { WhereToPay } from "@/components/seller/WhereToPay";
 import { ShopDelivery, whereItStands } from "@/components/ShopDelivery";
 import { allowed } from "@/lib/api/found";
 import { serverApi } from "@/lib/api/server";
@@ -25,6 +26,7 @@ export default async function SellerDeliveryPage({ params }: PageProps<"/[lang]/
   if (refused) return <NotAllowed lang={lang} sellerId={sellerId} t={t} why={refused} />;
   const said = allowed(await (await serverApi()).GET("/api/v1/seller/{seller_id}/delivery", { params: { path: { seller_id: sellerId } } }));
   if (!said) return <NotAllowed lang={lang} sellerId={sellerId} t={t} />;
+  const writesWhereToPay = !(await shopRefuses(sellerId, "change_payout_account"));
   const w = t.sending;
   return (
     <div className="max-w-2xl space-y-4">
@@ -38,6 +40,7 @@ export default async function SellerDeliveryPage({ params }: PageProps<"/[lang]/
         {said.too_dear ? <p className="font-semibold text-clay">{w.tooDear}</p> : null}
         <ShopDelivery said={said.buyers} lang={lang} t={t} />
       </Note>
+      {writesWhereToPay ? <WhereToPay said={said} base={`/${lang}/seller/${sellerId}`} t={t} /> : null}
       {/* Without a key of what was said: after "Save" the page is read again, and "Saved" has to stay. */}
       <DeliveryForm sellerId={sellerId} said={said} lang={lang} t={{ sending: w, town: finderWords(t.town), apiErrors: t.apiErrors }} />
     </div>
