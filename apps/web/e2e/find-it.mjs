@@ -104,9 +104,9 @@ try {
     const links = await main(visitor).locator('a[href*="/p/"]').evaluateAll((all) => all.map((one) => new URL(one.href).pathname));
     const shown = links.filter((one, at) => links.indexOf(one) === at);
     expect(shown.length > 0, 'the home page has goods');
-    const answer = (await caller(visitor)('GET', `/api/v1/search/shelves?lang=${lang}&once=true`)).body;
-    const rows = [answer.popular, answer.newest, answer.best_prices].flat().map((one) => one.slug);
-    if (rows.length < 36) expect(new Set(rows).size === rows.length, `no product twice on the home page: ${rows}`);
+    const answer = (await caller(visitor)('GET', `/api/v1/search/home?lang=${lang}`)).body;
+    const rows = [answer.popular, answer.newest, answer.best_prices, answer.others].flat().map((one) => one.slug);
+    expect(new Set(rows).size === rows.length, `no product twice on the home page: ${rows}`);
     await checked(visitor, `the home page, ${lang}`);
     await shot(visitor, 'home', lang);
     await visitor.goto(`${BASE}/${lang}/categories`);

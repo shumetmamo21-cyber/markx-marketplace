@@ -12,7 +12,6 @@ import { address, chosen, one, pageCount, readFilters, searchQuery, withoutGone 
 import { formatCount } from "@/lib/format";
 import { fill, isLocale } from "@/lib/i18n";
 import { publicPage } from "@/lib/link-card";
-import { isLite } from "@/lib/lite-server";
 import { getMessages } from "@/lib/messages";
 import { BUTTON_QUIET } from "@/lib/ui";
 import { zonesWithAreas } from "@/lib/zones";
@@ -30,7 +29,7 @@ export default async function SearchPage({ params, searchParams }: PageProps<"/[
   const { lang } = await params;
   if (!isLocale(lang)) notFound();
   const filters = readFilters(await searchParams);
-  const [t, lite, api] = await Promise.all([getMessages(lang), isLite(), serverApi()]);
+  const [t, api] = await Promise.all([getMessages(lang), serverApi()]);
   const [answer, categories, zones] = await Promise.all([
     api.GET("/api/v1/search", { params: { query: searchQuery(filters, lang) } }),
     api.GET("/api/v1/catalog/categories", { params: { query: { lang } } }),
@@ -65,14 +64,13 @@ export default async function SearchPage({ params, searchParams }: PageProps<"/[
         zones={zonesWithAreas(zones.data ?? [])}
         lang={lang}
         t={t}
-        lite={lite}
         empty={
           <div className="space-y-6">
             <EmptyState title={q ? fill(s.noResults, { query: q }) : filtered ? s.noneTitle : t.home.nothingYet} lead={filtered ? s.noneFiltered : q ? s.tryAgain : t.home.nothingYetLead}>
               {filtered ? <PageLink href={address(path, readFilters({ q }))} className={BUTTON_QUIET}>{s.clear}</PageLink> : null}
               <PageLink href={`/${lang}/categories`} className={BUTTON_QUIET}>{t.home.allCategories}</PageLink>
             </EmptyState>
-            {q ? <NoDeadEnd words={q} result={result} lang={lang} t={t} lite={lite} /> : null}
+            {q ? <NoDeadEnd words={q} result={result} lang={lang} t={t} /> : null}
           </div>
         }
       />

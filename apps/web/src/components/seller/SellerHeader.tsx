@@ -29,7 +29,6 @@ export function SellerHeader({ lang, name, home, t }: { lang: Locale; name: stri
           <LanguageSwitch lang={lang} label={t.nav.language} title={t.nav.languageLabel} onDark />
         </Suspense>
       </div>
-      <div className="tibeb" aria-hidden="true" />
     </header>
   );
 }

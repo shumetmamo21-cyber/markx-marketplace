@@ -165,6 +165,9 @@ class RankedOfferOut(PublicOfferOut):
     price_is_fresh: bool
     is_default: bool
     default_reason: str | None
+    # The shop's own stars, as on its page (D-179); null with no review.
+    store_rating_average: float | None = None
+    store_rating_count: int = 0
 
 
 class ProductOffersOut(ApiModel):

@@ -15,7 +15,6 @@ import type { operations } from "@/lib/api/schema";
 import { feeLine, shopKeeps } from "@/lib/bills";
 import { formatDateTime, formatDay, formatPrice } from "@/lib/format";
 import { fill, isLocale } from "@/lib/i18n";
-import { isLite } from "@/lib/lite-server";
 import { getMessages } from "@/lib/messages";
 import { SHOP_PAGE, pageBefore, pageOf } from "@/lib/orders-view";
 import { shopTitled } from "@/lib/title";
@@ -47,7 +46,7 @@ export default async function SellerOrdersPage({ params, searchParams }: PagePro
   const tab = typeof search.tab === "string" && search.tab in TABS ? search.tab : "placed";
   const before = pageBefore(search.before);
   const newest = `/${lang}/seller/${sellerId}/orders?tab=${tab}`;
-  const [api, lite] = await Promise.all([serverApi(), isLite()]);
+  const api = await serverApi();
   const statuses = TABS[tab] ?? [];
   const path = { seller_id: sellerId };
   const [results, summary] = await Promise.all([
@@ -102,11 +101,9 @@ export default async function SellerOrdersPage({ params, searchParams }: PagePro
                 <ShopStatusBadge status={order.status} delivery={order.delivery_method} t={t} />
               </p>
               <div className={order.items.length > 1 ? "space-y-1" : "flex flex-wrap items-center gap-3"}>
-                {lite ? null : (
-                  <span className="flex shrink-0 gap-2">
-                    {order.items.slice(0, PHOTOS).map((item) => <ProductThumb key={item.id} url={item.thumb_url} size={48} />)}
-                  </span>
-                )}
+                <span className="flex shrink-0 gap-2">
+                  {order.items.slice(0, PHOTOS).map((item) => <ProductThumb key={item.id} url={item.thumb_url} size={48} />)}
+                </span>
                 <p className="min-w-0 flex-1 basis-32 text-sm">
                   {order.items.map((item, index) => <span key={item.id}>{index ? ", " : ""}{item.quantity} × <span lang={langOf(item.title, lang)}>{item.title}</span></span>)}
                 </p>

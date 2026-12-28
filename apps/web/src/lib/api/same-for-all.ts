@@ -1,6 +1,6 @@
 // What is the same for everybody is asked once, and not once more for each visitor (D-170): the
 // categories of the menu, the published rules in the foot, the places MarkX brings to, and the
-// rows of the home page. Each page asks for three of these, so on a busy evening most of the work
+// products of the home page. Each page asks for three of these, so on a busy evening most of the work
 // was to say the same again.
 //
 // An answer is kept for `seconds` (PROVISIONAL P-170-4), and whoever asks while it is on its way
@@ -11,7 +11,7 @@ const SAME_FOR_ALL = new Set([
   "/api/v1/catalog/categories",
   "/api/v1/rules",
   "/api/v1/delivery/zones",
-  "/api/v1/search/shelves",
+  "/api/v1/search/home",
 ]);
 const AT_MOST = 100; // so many different questions, in the two languages, are kept
 

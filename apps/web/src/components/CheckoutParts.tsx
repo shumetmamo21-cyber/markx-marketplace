@@ -88,12 +88,12 @@ function MadeNote({ item, t }: { item: { made_to_order_days?: number | null; not
  * delivery step of checkout, signed in or as a guest: with what is asked of
  * the shop where it is made to order (D-114), and what the cart has to answer
  * first. */
-export function CheckoutItems({ items, lite = false, lang, t }: { items: Group["items"]; lite?: boolean; lang: Locale; t: CheckoutText }) {
+export function CheckoutItems({ items, lang, t }: { items: Group["items"]; lang: Locale; t: CheckoutText }) {
   return (
     <ul className="space-y-2" data-checkout-items="">
       {items.map((item) => (
         <li key={item.offer_id} className="flex flex-wrap items-center gap-3">
-          <ProductThumb url={item.thumb_url} lite={lite} size={48} />
+          <ProductThumb url={item.thumb_url} size={48} />
           <span className="min-w-0 flex-1 basis-32 text-sm">
             <span className="font-semibold"><ShopWords page={lang}>{item.product_name}</ShopWords></span>
             {item.variant_label ? <span className="text-slate"> · {item.variant_label}</span> : null}

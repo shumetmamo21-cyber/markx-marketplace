@@ -3,6 +3,7 @@
 const PAGES = new Set([
   "account",
   "admin",
+  "ask",
   "banned-items",
   "c",
   "cart",
@@ -12,7 +13,6 @@ const PAGES = new Set([
   "forgot-password",
   "help",
   "invitation", "keep-telegram",
-  "lite",
   "lost-order",
   "order-emails",
   "orders",

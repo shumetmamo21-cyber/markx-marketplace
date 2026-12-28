@@ -1,7 +1,7 @@
 // What the screen does between a tap and the page it asks for (D-123).
 
 /** The shapes that `components/OpeningScreen.tsx` draws: a product; a page of
- * product cards under a banner or a shop's name; product cards with their
+ * product cards under a heading or a shop's name; product cards with their
  * filters; and lines one below the other, like the cart. */
 export type Shape = "product" | "list" | "results" | "rows";
 

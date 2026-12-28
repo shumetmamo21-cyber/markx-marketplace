@@ -15,7 +15,6 @@ import { formatCount } from "@/lib/format";
 import { fill, isLocale } from "@/lib/i18n";
 import { NEXT } from "@/lib/icons";
 import { publicPage } from "@/lib/link-card";
-import { isLite } from "@/lib/lite-server";
 import { getMessages } from "@/lib/messages";
 import { ifAnswered } from "@/lib/title";
 import { BUTTON_QUIET, CHIP } from "@/lib/ui";
@@ -40,7 +39,7 @@ export async function generateMetadata({ params }: PageProps<"/[lang]/c/[slug]">
 export default async function CategoryPage({ params, searchParams }: PageProps<"/[lang]/c/[slug]">) {
   const { lang, slug } = await params;
   if (!isLocale(lang)) notFound();
-  const [t, lite, category, raw, api] = await Promise.all([getMessages(lang), isLite(), load(lang, slug), searchParams, serverApi()]);
+  const [t, category, raw, api] = await Promise.all([getMessages(lang), load(lang, slug), searchParams, serverApi()]);
   // The words of a search and another category are not this page's to keep.
   const filters = readFilters({ ...raw, q: "", category: category.slug });
   const [answer, zones] = await Promise.all([
@@ -90,14 +89,13 @@ export default async function CategoryPage({ params, searchParams }: PageProps<"
         zones={zonesWithAreas(zones.data ?? [])}
         lang={lang}
         t={t}
-        lite={lite}
         empty={
           <div className="space-y-6">
             <EmptyState title={filtered ? s.noneTitle : s.categoryEmpty} lead={filtered ? s.noneFiltered : s.categoryEmptyLead}>
               {filtered ? <PageLink href={path} className={BUTTON_QUIET}>{s.clear}</PageLink> : null}
               <PageLink href={`/${lang}/categories`} className={BUTTON_QUIET}>{t.home.allCategories}</PageLink>
             </EmptyState>
-            <NoDeadEnd words={category.name} result={result} lang={lang} t={t} lite={lite} />
+            <NoDeadEnd words={category.name} result={result} lang={lang} t={t} />
           </div>
         }
       />

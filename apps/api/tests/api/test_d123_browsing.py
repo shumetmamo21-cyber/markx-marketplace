@@ -183,6 +183,7 @@ def test_every_result_says_whose_price_it_is_and_how_it_is_rated(shelf: Shelf) -
         "other_shops": 1,
         "variant_id": None,
         "is_digital": False,
+        "door_fee_santim": None,
         "door_hours": None,
         "rating_average": None,
         "rating_count": 0,

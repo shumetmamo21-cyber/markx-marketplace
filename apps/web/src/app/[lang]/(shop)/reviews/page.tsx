@@ -16,7 +16,6 @@ import { serverApi } from "@/lib/api/server";
 import { formatDateTime } from "@/lib/format";
 import { fill, isLocale } from "@/lib/i18n";
 import { codeLabel } from "@/lib/labels";
-import { isLite } from "@/lib/lite-server";
 import { getMessages } from "@/lib/messages";
 import { reviewErrors } from "@/lib/review-words";
 import { getSignedIn } from "@/lib/session";
@@ -34,7 +33,7 @@ export default async function MyReviewsPage({ params }: PageProps<"/[lang]/revie
   const { lang } = await params;
   if (!isLocale(lang)) notFound();
   if (!(await getSignedIn())) redirect(`/${lang}/sign-in?next=/${lang}/reviews`);
-  const [t, lite] = await Promise.all([getMessages(lang), isLite()]);
+  const t = await getMessages(lang);
   const api = await serverApi();
   const [pending, mine, onTheWay] = await Promise.all([
     api.GET("/api/v1/me/reviews/pending", { params: { query: { lang } } }),
@@ -65,7 +64,7 @@ export default async function MyReviewsPage({ params }: PageProps<"/[lang]/revie
               {waiting.map((item, index) => (
                 <li key={item.order_item_id} className={`${CARD} px-4 pb-2 pt-4`}>
                   <div className="flex flex-wrap items-start gap-3">
-                    <ProductThumb url={item.thumb_url} lite={lite} size={64} />
+                    <ProductThumb url={item.thumb_url} size={64} />
                     <div className="min-w-0 flex-1 basis-40">
                       <p className="font-bold"><span lang={langOf(item.title, lang)}>{item.title}</span>{item.variant_label ? ` (${item.variant_label})` : ""}</p>
                       <p className="text-sm text-slate">{fill(r.rateBy, { date: formatDateTime(item.review_until, lang) })}</p>

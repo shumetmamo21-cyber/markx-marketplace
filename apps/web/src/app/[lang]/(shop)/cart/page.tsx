@@ -6,7 +6,6 @@ import { NeedsScript } from "@/components/NeedsScript";
 import { NotForStaff } from "@/components/NotForStaff";
 import { PageLink } from "@/components/PageLink";
 import { isLocale } from "@/lib/i18n";
-import { isLite } from "@/lib/lite-server";
 import { getMessages } from "@/lib/messages";
 import { getMe } from "@/lib/session";
 import { titled } from "@/lib/title";
@@ -17,7 +16,7 @@ export const generateMetadata = ({ params }: PageProps<"/[lang]/cart">) => title
 export default async function CartPage({ params }: PageProps<"/[lang]/cart">) {
   const { lang } = await params;
   if (!isLocale(lang)) notFound();
-  const [t, lite, me] = await Promise.all([getMessages(lang), isLite(), getMe()]);
+  const [t, me] = await Promise.all([getMessages(lang), getMe()]);
   if (me?.session_kind === "staff") return <NotForStaff lang={lang} t={t} />;
   return (
     <div className="mx-auto max-w-5xl space-y-4">
@@ -29,7 +28,6 @@ export default async function CartPage({ params }: PageProps<"/[lang]/cart">) {
         conditions={t.condition}
         digital={t.digital}
         opening={t.opening}
-        lite={lite}
         empty={
           <EmptyState title={t.cart.empty} lead={t.cart.emptyLead}>
             <PageLink href={`/${lang}`} className={BUTTON}>{t.cart.browse}</PageLink>

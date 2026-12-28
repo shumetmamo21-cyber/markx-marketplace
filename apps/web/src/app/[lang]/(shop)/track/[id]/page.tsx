@@ -20,7 +20,6 @@ import { keepErrors, ORDER_ERRORS, withErrors } from "@/lib/page-errors";
 import { ANSWER_HOURS } from "@/lib/settling";
 import { type Locale, fill, isLocale } from "@/lib/i18n";
 import { statusLabel } from "@/lib/labels";
-import { isLite } from "@/lib/lite-server";
 import { getMessages } from "@/lib/messages";
 import { awaitsGoods, orderStatus, orderWay } from "@/lib/order-progress";
 import { ONLY_MARKX_AND_PICTURE } from "@/lib/link-card";
@@ -62,7 +61,7 @@ export default async function TrackPage({ params, searchParams }: PageProps<"/[l
   const link = linkOf(await searchParams);
   if (!link) notFound();
   const { expires, signature } = link;
-  const [all, lite] = await Promise.all([getMessages(lang), isLite()]);
+  const all = await getMessages(lang);
   const t = withErrors(all, ORDER_ERRORS);
   const order = found(await readOrder(lang, id, expires, signature));
   // The photos of a guest's problem open with the order's own link (D-176).
@@ -125,7 +124,7 @@ export default async function TrackPage({ params, searchParams }: PageProps<"/[l
               photoPath={`/api/v1/track/${order.id}/seller-orders/${part.id}/problem/photos?expires=${expires}&signature=${signature}`} lang={lang} t={t}
             />
           </Notices>
-          <OrderItems part={part} digital={order.is_digital ?? false} lang={lang} t={t} lite={lite} />
+          <OrderItems part={part} digital={order.is_digital ?? false} lang={lang} t={t} />
           <OrderHistory part={part} reasons={order.is_guest} lang={lang} t={t} />
         </OrderPart>
       ))}

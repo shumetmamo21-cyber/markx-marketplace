@@ -185,13 +185,16 @@ try {
   expect((await call('GET', '/api/v1/me')).status === 401, 'still signed in');
   console.log('3 "Sign out" says when it did not happen, and works the next time');
 
-  // 4. No link of this site leads to another.
+  // 4. No link of this site leads to another. (The switch for smaller pictures, which went back to where
+  // one came from, is gone: D-179.)
   for (const next of ['/.//evil.example/login', '/en/..//evil.example', '//evil.example', '/%2e//evil.example']) {
-    const answer = await context.request.get(`${BASE}/en/lite?next=${encodeURIComponent(next)}`, { maxRedirects: 0 });
-    expect(answer.headers().location === '/en', `${next} leads to ${answer.headers().location}`);
+    const gone = await context.request.get(`${BASE}/en/lite?next=${encodeURIComponent(next)}`, { maxRedirects: 0 });
+    expect(gone.status() === 404 && !gone.headers().location, `the switch that is gone leads to ${gone.headers().location} (${gone.status()})`);
+    // Nor does any way on from the sign-in page, which keeps where somebody was going.
+    await page.goto(`${BASE}/en/sign-in?next=${encodeURIComponent(next)}`);
+    const away = await page.locator('main a').evaluateAll((links) => links.map((link) => link.href).filter((href) => /evil/.test(decodeURIComponent(href))));
+    expect(away.length === 0, `${next} leads from the sign-in page to ${away.join(', ')}`);
   }
-  const answer = await context.request.get(`${BASE}/en/lite?next=/en/cart`, { maxRedirects: 0 });
-  expect(answer.headers().location === '/en/cart', 'a page of this site is not reached');
   console.log('4 no link of this site leads to another one');
 
   python('db.execute(update(User).where(User.id == who).values(email=None, password_hash=None, password_changed_at=None))', owner);

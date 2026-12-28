@@ -7,7 +7,6 @@
 //   node e2e/release1-d107.mjs [screenshot-folder]
 //
 // C-03  search by the total to the door and by delivery speed;
-// C-12  lite mode: the switch, remembered, and on by itself for Save-Data;
 // S-10  a shop's share page: the QR code and both cards, saved as PNG;
 // S-06  a gate photo is made smaller on the phone before it is sent;
 // C-08  the gate photo: the buyer's own, then the delivering shop's.
@@ -69,12 +68,12 @@ function bigPhoto() {
   const visitor = await (await browser.newContext({ viewport: { width: 360, height: 800 }, acceptDownloads: true })).newPage();
   watch(visitor, 'visitor');
 
-  // C-03: sorted by the total to the door in Bole, each card saying it.
+  // C-03: sorted by the total to the door in Bole: the price and the delivery that each card says.
   await visitor.goto(`${BASE}/en/search?zone=bole&sort=total`);
+  const birr = (words) => (words ? Number(words.replace(/,/g, '')) : NaN);
   const totals = (await visitor.locator('main li').allInnerTexts())
-    .map((text) => text.match(/ETB ([\d,]+) to your door/)?.[1])
-    .filter(Boolean)
-    .map((n) => Number(n.replace(/,/g, '')));
+    .map((text) => birr(text.match(/^ETB ([\d,]+)$/m)?.[1]) + birr(text.match(/^Delivery ETB ([\d,]+)$/m)?.[1]))
+    .filter((total) => !Number.isNaN(total));
   if (totals.length < 2) throw new Error('no totals to the door on the cards');
   if (totals.some((n, i) => i && n < totals[i - 1])) throw new Error(`not sorted by the total: ${totals}`);
   console.log('C-03 totals to the door, lowest first:', totals.join(', '));
@@ -82,24 +81,11 @@ function bigPhoto() {
   await visitor.getByText('Choose your area to sort by the total').waitFor();
   console.log('     without an area: the page asks for one');
   await visitor.goto(`${BASE}/en/search?zone=bole&speed=24`);
-  if (!(await visitor.getByText('Arrives within 24 hours').count())) throw new Error('no delivery time on the cards');
+  if (!(await visitor.getByText(/^Delivery ETB [\d,]+$/).count())) throw new Error('no price of the delivery on the cards');
+  await visitor.locator('main li a[href*="/p/"]').first().click();
+  await visitor.getByText(/Delivered to Bole for ETB [\d,]+, within 24 hours/).first().waitFor();
+  await visitor.goBack();
   console.log('     within 24 hours:', await visitor.locator('h1').innerText());
-
-  // C-12: the switch, remembered, and back on the same page.
-  await visitor.goto(`${BASE}/en/p/tecno-spark-20?zone=bole`);
-  await visitor.getByRole('link', { name: 'Lite mode (smaller pictures)' }).click();
-  await visitor.waitForURL((url) => url.pathname === '/en/p/tecno-spark-20');
-  await visitor.getByText('Lite mode is on.').waitFor();
-  const cookie = (await visitor.context().cookies()).find((c) => c.name === 'markx_lite');
-  if (cookie?.value !== '1') throw new Error('lite mode was not remembered');
-  await visitor.goto(`${BASE}/en/search?q=tecno`);
-  if (await visitor.locator('main li img').count()) throw new Error('lite mode still shows card pictures');
-  await visitor.getByRole('link', { name: 'Turn lite mode off' }).click();
-  await visitor.getByRole('link', { name: 'Lite mode (smaller pictures)' }).waitFor();
-  const saver = await (await browser.newContext({ viewport: { width: 360, height: 800 }, extraHTTPHeaders: { 'Save-Data': 'on' } })).newPage();
-  await saver.goto(`${BASE}/am`);
-  await saver.getByText('ቀላል ሁነታ በርቷል።').waitFor();
-  console.log('C-12 lite mode: switched on and off, remembered; on by itself with Save-Data');
 
   // S-10: a shop's share page in Amharic, its QR code and both cards.
   await visitor.goto(`${BASE}/am/s/merkato-mobile`);

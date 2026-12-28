@@ -613,6 +613,22 @@
             "title": "Store Name",
             "type": "string"
           },
+          "store_rating_average": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Store Rating Average"
+          },
+          "store_rating_count": {
+            "default": 0,
+            "title": "Store Rating Count",
+            "type": "integer"
+          },
           "store_slug": {
             "title": "Store Slug",
             "type": "string"
@@ -3661,6 +3677,17 @@
         "additionalProperties": false,
         "description": "What a product card shows beside its name and photo (D-123), read at\nthis moment: the price, the shop whose price it is, that shop's own level\nand how old the price is, all of one offer; and the product's rating, as\nits own page shows it. The offer is the one with the lowest price; with\n`zone`, the one that costs least brought to the door there. With a\ncondition or a seller level chosen, it is one that has it. A product no\nshop offers names none; one nobody has rated has no average.",
         "properties": {
+          "door_fee_santim": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Door Fee Santim"
+          },
           "door_hours": {
             "anyOf": [
               {
@@ -7315,6 +7342,61 @@
           "wrong_checks_days"
         ],
         "title": "HelpOut",
+        "type": "object"
+      },
+      "HomeOut": {
+        "additionalProperties": false,
+        "description": "The home page (D-179): its rows, each full or empty, and all the other products. No\nproduct stands in it twice. While fewer than 36 can be ordered now, the rows are empty and\n`others` holds all.",
+        "properties": {
+          "best_prices": {
+            "items": {
+              "$ref": "#/components/schemas/ProductCardOut"
+            },
+            "title": "Best Prices",
+            "type": "array"
+          },
+          "newest": {
+            "items": {
+              "$ref": "#/components/schemas/ProductCardOut"
+            },
+            "title": "Newest",
+            "type": "array"
+          },
+          "on_cards": {
+            "items": {
+              "$ref": "#/components/schemas/CardFactsOut"
+            },
+            "title": "On Cards",
+            "type": "array"
+          },
+          "others": {
+            "items": {
+              "$ref": "#/components/schemas/ProductCardOut"
+            },
+            "title": "Others",
+            "type": "array"
+          },
+          "others_total": {
+            "title": "Others Total",
+            "type": "integer"
+          },
+          "popular": {
+            "items": {
+              "$ref": "#/components/schemas/ProductCardOut"
+            },
+            "title": "Popular",
+            "type": "array"
+          }
+        },
+        "required": [
+          "popular",
+          "newest",
+          "best_prices",
+          "others",
+          "others_total",
+          "on_cards"
+        ],
+        "title": "HomeOut",
         "type": "object"
       },
       "ImageOrderIn": {
@@ -13206,6 +13288,22 @@
           "store_name": {
             "title": "Store Name",
             "type": "string"
+          },
+          "store_rating_average": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Store Rating Average"
+          },
+          "store_rating_count": {
+            "default": 0,
+            "title": "Store Rating Count",
+            "type": "integer"
           },
           "store_slug": {
             "title": "Store Slug",
@@ -35394,6 +35492,63 @@
           }
         },
         "summary": "Search Products",
+        "tags": [
+          "search"
+        ]
+      }
+    },
+    "/api/v1/search/home": {
+      "get": {
+        "description": "The home page (D-179): popular, newly added and best prices, twelve products each, then\n`others`, the first so many of all the other products. No product stands there twice. While\nfewer than 36 products can be ordered now, there is one group with all of them, `others`.",
+        "operationId": "home_page_api_v1_search_home_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "lang",
+            "required": false,
+            "schema": {
+              "default": "am",
+              "pattern": "^(am|en)$",
+              "title": "Lang",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "others",
+            "required": false,
+            "schema": {
+              "default": 24,
+              "maximum": 480,
+              "minimum": 0,
+              "title": "Others",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HomeOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Home Page",
         "tags": [
           "search"
         ]

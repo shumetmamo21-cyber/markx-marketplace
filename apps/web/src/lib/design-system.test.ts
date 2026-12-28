@@ -142,10 +142,14 @@ describe("one design system for every page (D-123)", () => {
     const broad = readdirSync(migrations).filter((name) => name.endsWith(".py")).flatMap((name) =>
       [...readFileSync(join(migrations, name), "utf8").matchAll(/^    \("([a-z-]+)", None, \d+, "/gm)].map((m) => m[1] ?? ""));
     expect(broad.length).toBeGreaterThan(9);
-    expect(Object.keys(CATEGORY_DRAWINGS).sort()).toEqual(broad.sort());
+    // And the two that MarkX began with, which are broad ones on the live site (D-179).
+    expect(Object.keys(CATEGORY_DRAWINGS).sort()).toEqual([...broad, "phone-accessories", "phones"].sort());
     const drawn = Object.values(CATEGORY_DRAWINGS).map((shapes) => JSON.stringify(shapes));
     expect(new Set(drawn).size).toBe(drawn.length);
-    expect(categoryDrawing("phones", "electronics")).toBe(CATEGORY_DRAWINGS.electronics);
+    expect(categoryDrawing("computers", "electronics")).toBe(CATEGORY_DRAWINGS.electronics);
+    for (const slug of ["phones", "mobile-phones", "smartphones"]) expect(categoryDrawing(slug, "electronics"), slug).toBe(CATEGORY_DRAWINGS.phones);
+    for (const slug of ["phone-accessories", "accessories-for-mobiles"]) expect(categoryDrawing(slug), slug).toBe(CATEGORY_DRAWINGS["phone-accessories"]);
+    expect(categoryDrawing("electronics-accessories", "electronics")).toBe(CATEGORY_DRAWINGS.electronics);
     expect(categoryDrawing("added-later")).toBe(CATEGORY_DRAWINGS.other);
     expect(categoryDrawing("constructor")).toBe(CATEGORY_DRAWINGS.other);
   });

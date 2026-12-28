@@ -60,6 +60,7 @@ SHOP_FRONT = {
 SELLER_CENTRE = {
     "/rider": "rider.title",
     "/selling": "guide.title",
+    "/ask": "ask.title",
     "/banned-items": "banned.title",
     "/seller": "seller.applyTitle",
     "/seller/owed": "billPay.owedTitle",
@@ -140,7 +141,7 @@ ROUTES = {**SHOP_FRONT, **SELLER_CENTRE, **STAFF_AREA}
 ORDER = {route: number for number, route in enumerate(ROUTES)}
 
 # The frame around every page.
-FRAME = {"nav", "menu", "footer", "brand", "meta", "lite"}
+FRAME = {"nav", "menu", "footer", "brand", "meta"}
 # Groups of the messages whose readers are known whatever page loads them.
 OF_THE_GROUP = {
     "notifications": MESSAGES, "apiErrors": REFUSALS, "admin": STAFF, "staffMenu": STAFF,

@@ -8,12 +8,11 @@
 // 1. The header: three lines with no word beside them, the mark, a large
 //    search box, the account and the cart as icons with names for a screen
 //    reader; no number while the cart is empty.
-// 2. The home page: a still banner, the categories with their pictures, then
-//    products: popular, newly added, the best prices (cheapest first). Every
-//    card has a photo, a name of up to two lines, one shop's price and that
-//    shop, and the rating the API gives; prices beside each other stand at
-//    the same height; only the photos on the screen are fetched, the others
-//    when they come near it, by scrolling or by swiping their row.
+// 2. The home page: products and nothing before them (D-179). Every card has a
+//    photo, a name of up to two lines, one shop's price and that shop, and the
+//    rating the API gives; prices beside each other stand at the same height;
+//    only the photos on the screen are fetched, the others when they come near
+//    it. (With many products: `products-first.mjs`.)
 // 3. A category: how many products there are, two cards across, and
 //    "Filter and sort", a panel that slides up. A tap beside it closes it and
 //    never reaches the page behind. What is chosen stands in the page's
@@ -182,9 +181,8 @@ const readCards = (scope) => scope.locator('li a[href*="/p/"]').evaluateAll((car
 }));
 
 /** Every card has a photo and a name of up to two lines, and says of one
- * offer, the API's (`facts`): its price, its shop, that shop's level, whether
- * the price is an old one, and how many more shops have it; and the rating,
- * if any. A product nobody can order now says that instead of a price, and
+ * offer, the API's (`facts`): its price, its shop and that shop's level; and
+ * the rating, if any. A product nobody can order now says that instead of a price, and
  * one that no shop offers any more says that instead of a shop. */
 function checkCards(cards, products, facts, where) {
   expect(cards.length > 0, `${where}: no products`);
@@ -194,15 +192,14 @@ function checkCards(cards, products, facts, where) {
     expect(id && known, `${where}: the API says nothing about ${card.slug}`);
     expect(card.photo, `${where}: ${card.name} has no photo`);
     expect(card.name && card.lines >= 1 && card.lines <= 2, `${where}: "${card.name}" takes ${card.lines} lines`);
-    const words = known.price_santim === null ? '' : `${known.prices_differ ? 'from ' : ''}ETB ${(known.price_santim / 100).toLocaleString('en')}`;
+    const words = known.price_santim === null ? '' : `ETB ${(known.price_santim / 100).toLocaleString('en')}`;
     expect(card.price === words && card.text.includes('Out of stock') === !words, `${where}: ${card.name} says "${card.price}" instead of "${words || 'Out of stock'}": ${card.text}`);
     expect(card.version === known.variant_id, `${where}: ${card.name} opens version ${card.version} instead of ${known.variant_id}`);
     const shop = known.store_name ?? 'No shop right now';
     expect(card.text.includes(shop), `${where}: ${card.name} does not say its shop, ${shop}: ${card.text}`);
     expect(card.level === (known.store_level >= 2 ? `Level ${known.store_level} seller` : null), `${where}: ${card.name} is sold by level ${known.store_level} and says ${card.level}`);
-    const more = known.other_shops;
-    expect((card.text.match(/\+\d+ shops?/)?.[0] ?? '') === (more ? `+${more} shop${more > 1 ? 's' : ''}` : ''), `${where}: ${card.name}, ${more} more shops: ${card.text}`);
-    expect(card.text.includes('Price not confirmed lately') === Boolean(words && !known.price_is_fresh), `${where}: how old the price of ${card.name} is: ${card.text}`);
+    // How many more shops have it and how old the price is stand on the product's own page (D-179).
+    expect(!/\+\d+ shops?|not confirmed|from ETB/.test(card.text), `${where}: ${card.name} says more than its card has: ${card.text}`);
     if (known.rating_average) expect(card.text.includes(known.rating_average.toFixed(1)), `${where}: ${card.name} does not show its rating ${known.rating_average}: ${card.text}`);
   }
   // Side by side, that is in one row, the prices stand at one height.
@@ -269,66 +266,42 @@ try {
   expect((await header.locator('[data-cart-count]').count()) === 0, 'an empty cart has a number');
   console.log(`1 the header: three lines without a word, a search box ${Math.round(form.width)} x ${Math.round(box.height)} px, the account and the cart as icons`);
 
-  // 2. The home page: products first.
+  // 2. The home page: products first (D-179). The demo shops have few, so all stand in one group;
+  // `products-first.mjs` has the same page with many.
   const main = page.getByRole('main');
   const headings = await main.getByRole('heading', { level: 2 }).allInnerTexts();
-  expect(JSON.stringify(headings) === JSON.stringify(['Categories', 'Popular products', 'Newly added', 'Best prices', 'Buy with confidence']), `the home page's parts: ${headings.join(', ')}`);
-  const banner = await main.getByRole('heading', { level: 1 }).boundingBox();
-  const shelf = (id) => main.locator(`section[aria-labelledby=${id}]`);
-  const [categoriesAt, popularAt] = [await shelf('categories').boundingBox(), await shelf('popular').boundingBox()];
-  expect(banner.y < categoriesAt.y && categoriesAt.y < popularAt.y && popularAt.y < 620, `the first products start at ${Math.round(popularAt.y)}px, below a screen of words`);
-  // Those with something to order come first (D-169).
-  const tree = (await call('GET', '/api/v1/catalog/categories?lang=en&goods_first=true')).body;
-  const pictured = await shelf('categories').locator('li').evaluateAll((items) => items.map((item) => [item.innerText.trim().replace(/\s+/g, ' '), item.querySelectorAll('svg *').length]));
-  expect(JSON.stringify(pictured.map(([name]) => name)) === JSON.stringify(tree.map((c) => c.name)), `the categories: ${JSON.stringify(pictured)}`);
-  expect(pictured.every(([, shapes]) => shapes > 1), `a category without a picture: ${JSON.stringify(pictured)}`);
-  const shelves = (await call('GET', '/api/v1/search/shelves?lang=en&once=true')).body;
+  expect(JSON.stringify(headings) === JSON.stringify(['Products', 'Buy with confidence']), `the home page's parts: ${headings.join(', ')}`);
+  expect((await main.locator('a[href*="/c/"], a[href$="/categories"]').count()) === 0, 'the home page still has the categories');
+  const home = (await call('GET', '/api/v1/search/home?lang=en')).body;
   await page.waitForLoadState('networkidle');
   const photosAsked = () => new Set(asked.filter((url) => url.startsWith('http')).map((url) => new URL(url).pathname));
   const early = photosAsked();
-  const groups = [['popular', 'popular', shelves.popular], ['newest', 'newly added', shelves.newest], ['best-prices', 'best prices', shelves.best_prices]];
-  const drawn = new Map();
-  for (const [id] of groups) drawn.set(id, await readCards(shelf(id)));
-  // One photo may stand in several groups: what counts is where it stands first.
-  const near = new Set([...drawn.values()].flat().filter((card) => card.photo?.below <= 1600).map((card) => card.photo.src));
-  for (const [id, name, cards] of groups) {
-    const shown = drawn.get(id);
-    checkCards(shown, cards, shelves.on_cards, name);
-    const wanted = cards.map((card) => card.slug).slice(0, shown.length);
-    expect(JSON.stringify(shown.map((card) => card.slug)) === JSON.stringify(wanted), `${name}: ${shown.map((card) => card.slug).join(', ')} instead of ${wanted.join(', ')}`);
-    expect(shown.length === Math.min(cards.length, id === 'newest' ? cards.length : 6), `${name}: ${shown.length} of ${cards.length} products on a phone`);
-    for (const card of shown) {
-      if (card.photo.below > 0) expect(card.photo.loading === 'lazy', `${name}: the photo of ${card.name}, ${Math.round(card.photo.below)}px below the screen, is fetched at once`);
-      // Two screens down it has not been asked for at all.
-      if (card.photo.below > 1600) expect(!early.has(card.photo.src) || near.has(card.photo.src), `${name}: the photo of ${card.name}, ${Math.round(card.photo.below)}px below the screen, was fetched before anybody scrolled`);
-    }
+  const all_ = main.locator('section[aria-labelledby=others]');
+  const shown = await readCards(all_);
+  checkCards(shown, home.others, home.on_cards, 'the home page');
+  expect(JSON.stringify(shown.map((card) => card.slug)) === JSON.stringify(home.others.map((card) => card.slug)), `the home page: ${shown.map((card) => card.slug).join(', ')} instead of ${home.others.map((card) => card.slug).join(', ')}`);
+  expect(home.others.length === home.others_total && home.others_total > 2 && [home.popular, home.newest, home.best_prices].every((row) => row.length === 0), `${home.others.length} of ${home.others_total} products in the one group`);
+  const near = new Set(shown.filter((card) => card.photo.below <= 1600).map((card) => card.photo.src));
+  for (const card of shown) {
+    if (card.photo.below > 0) expect(card.photo.loading === 'lazy', `the photo of ${card.name}, ${Math.round(card.photo.below)}px below the screen, is fetched at once`);
+    // Two screens down it has not been asked for at all.
+    if (card.photo.below > 1600) expect(!early.has(card.photo.src) || near.has(card.photo.src), `the photo of ${card.name}, ${Math.round(card.photo.below)}px below the screen, was fetched before anybody scrolled`);
   }
-  expect(early.size > 0 && early.size <= 6, `${early.size} photos fetched before anybody scrolls`);
-  // The row that is swiped: what comes from the side is fetched then.
-  const row = shelf('newest').locator('ul');
-  await row.scrollIntoViewIfNeeded();
-  await page.waitForLoadState('networkidle');
-  const last = row.locator('img').last();
-  const before = photosAsked().size;
-  await row.evaluate((list) => list.scrollTo({ left: list.scrollWidth }));
-  await last.evaluate((img) => img.complete && img.naturalWidth > 0 ? null : new Promise((resolve, reject) => { img.addEventListener('load', resolve); setTimeout(() => reject(new Error('the last photo of the row does not come')), 10_000); }));
-  const afterSwipe = photosAsked().size;
-  await page.evaluate(() => window.scrollTo(0, 0));
-  const fact = (card) => shelves.on_cards.find((row) => row.product_id === card.product_id);
-  const cheapest = shelves.best_prices.map((card) => fact(card).price_santim);
-  // While there are few goods each stands in one row (D-169), and a row may have a single one.
-  const everywhere = groups.flatMap(([, , cards]) => cards.map((card) => card.slug));
-  const isSmall = everywhere.length < 36;
-  if (isSmall) expect(new Set(everywhere).size === everywhere.length, `a product stands in two rows: ${everywhere.join(', ')}`);
-  expect(cheapest.length > (isSmall ? 0 : 1) && cheapest.every((price, i) => i === 0 || price >= cheapest[i - 1]), `the best prices are not the cheapest first: ${cheapest.join(', ')}`);
-  expect(shelves.best_prices.every((card) => fact(card).price_is_fresh), 'a best price that its shop has not confirmed lately');
+  expect(early.size > 0 && [...early].every((src) => near.has(src)), `${early.size} photos fetched before anybody scrolls, ${near.size} stand near the screen`);
   await fits(page, 'the home page');
   await checkAccessibility(page, 'the home page (en)');
   await shot(page, 'home-en');
-  console.log(`2 the home page: banner, ${tree.length} categories with pictures, then ${shelves.popular.length} popular, ${shelves.newest.length} newly added and ${shelves.best_prices.length} best-priced products; ${early.size} photos fetched at first, ${afterSwipe - before} more by swiping a row`);
+  console.log(`2 the home page: ${shown.length} products in one group and nothing before them; ${early.size} photos fetched at first`);
 
-  // 3. A category, from its picture; the filters; back to everything.
-  await shelf('categories').getByRole('link', { name: tree[0].name }).tap();
+  // 3. A category, from its picture on the page of all categories; the filters; back to everything.
+  // Those with something to order come first (D-169).
+  const tree = (await call('GET', '/api/v1/catalog/categories?lang=en&goods_first=true')).body;
+  await page.getByRole('navigation', { name: 'Main pages' }).getByRole('link', { name: 'Categories' }).tap();
+  await page.waitForURL(`${BASE}/en/categories`);
+  const pictured = await main.locator('ul > li > a[href*="/c/"]:has(svg)').evaluateAll((links) => links.map((link) => [link.innerText.trim().replace(/\s+/g, ' '), link.querySelectorAll('svg *').length]));
+  expect(JSON.stringify(pictured.map(([name]) => name)) === JSON.stringify(tree.map((c) => c.name)), `the categories: ${JSON.stringify(pictured)}`);
+  expect(pictured.every(([, shapes]) => shapes > 2), `a category without a picture: ${JSON.stringify(pictured)}`);
+  await main.getByRole('link', { name: tree[0].name, exact: true }).first().tap();
   await page.waitForURL(`${BASE}/en/c/${tree[0].slug}`);
   await main.getByRole('heading', { level: 1, name: tree[0].name }).waitFor();
   // As the page asks: 24 to a page.
@@ -650,7 +623,7 @@ try {
     const price = offer.in_stock ? `ETB ${(offer.price_santim / 100).toLocaleString('en')}` : '';
     expect(card.name === offer.product_name && card.price === price && card.version === offer.variant_id && card.text.includes(offer.variant_label), `${seller}: ${offer.product_name}, ${offer.variant_label}, ${price}: ${JSON.stringify(card)}`);
     expect(!offer.rating_average || card.text.includes(offer.rating_average.toFixed(1)), `${seller}: ${card.name} does not show its rating: ${card.text}`);
-    expect(card.text.includes('Price not confirmed lately') === Boolean(price && !offer.price_is_fresh), `${seller}: how old the price of ${card.name} is: ${card.text}`);
+    expect(!card.text.includes('not confirmed'), `${seller}: the card of ${card.name} says how old its price is: ${card.text}`);
   }
   const twice = offered.find((offer) => offer.in_stock && offered.some((other_) => other_.product_slug === offer.product_slug && other_.id !== offer.id && other_.variant_id !== offer.variant_id));
   if (twice) {

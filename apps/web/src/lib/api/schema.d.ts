@@ -5105,6 +5105,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/search/home": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Home Page
+         * @description The home page (D-179): popular, newly added and best prices, twelve products each, then
+         *     `others`, the first so many of all the other products. No product stands there twice. While
+         *     fewer than 36 products can be ordered now, there is one group with all of them, `others`.
+         */
+        get: operations["home_page_api_v1_search_home_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/search/shelves": {
         parameters: {
             query?: never;
@@ -7285,6 +7307,13 @@ export interface components {
             seller_verification_level: number;
             /** Store Name */
             store_name: string;
+            /** Store Rating Average */
+            store_rating_average?: number | null;
+            /**
+             * Store Rating Count
+             * @default 0
+             */
+            store_rating_count: number;
             /** Store Slug */
             store_slug: string;
             /**
@@ -8372,6 +8401,8 @@ export interface components {
          *     shop offers names none; one nobody has rated has no average.
          */
         CardFactsOut: {
+            /** Door Fee Santim */
+            door_fee_santim?: number | null;
             /** Door Hours */
             door_hours: number | null;
             /** Is Digital */
@@ -9865,6 +9896,26 @@ export interface components {
              * @description Days in which staff see checks of an account that did not match.
              */
             wrong_checks_days: number;
+        };
+        /**
+         * HomeOut
+         * @description The home page (D-179): its rows, each full or empty, and all the other products. No
+         *     product stands in it twice. While fewer than 36 can be ordered now, the rows are empty and
+         *     `others` holds all.
+         */
+        HomeOut: {
+            /** Best Prices */
+            best_prices: components["schemas"]["ProductCardOut"][];
+            /** Newest */
+            newest: components["schemas"]["ProductCardOut"][];
+            /** On Cards */
+            on_cards: components["schemas"]["CardFactsOut"][];
+            /** Others */
+            others: components["schemas"]["ProductCardOut"][];
+            /** Others Total */
+            others_total: number;
+            /** Popular */
+            popular: components["schemas"]["ProductCardOut"][];
         };
         /**
          * ImageOrderIn
@@ -12056,6 +12107,13 @@ export interface components {
             seller_verification_level: number;
             /** Store Name */
             store_name: string;
+            /** Store Rating Average */
+            store_rating_average?: number | null;
+            /**
+             * Store Rating Count
+             * @default 0
+             */
+            store_rating_count: number;
             /** Store Slug */
             store_slug: string;
             /**
@@ -23963,6 +24021,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SearchOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    home_page_api_v1_search_home_get: {
+        parameters: {
+            query?: {
+                lang?: string;
+                others?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HomeOut"];
                 };
             };
             /** @description Validation Error */

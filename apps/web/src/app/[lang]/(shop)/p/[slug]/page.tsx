@@ -21,7 +21,6 @@ import { formatCount, formatPrice, formatRating, timeAgo } from "@/lib/format";
 import { around, fill, isLocale, type Locale, type Messages } from "@/lib/i18n";
 import { CHECK, CLOCK, NEXT, PIN, SHARE, SHIELD, SHOP, STAR, TRUCK } from "@/lib/icons";
 import { publicPage } from "@/lib/link-card";
-import { isLite } from "@/lib/lite-server";
 import { getMessages } from "@/lib/messages";
 import { asScript, productFacts } from "@/lib/product-facts";
 import { reportTexts } from "@/lib/report";
@@ -59,7 +58,7 @@ export async function generateMetadata({ params }: PageProps<"/[lang]/p/[slug]">
 
 type OfferProps = { offer: RankedOffer; lang: Locale; t: Messages };
 
-/** Who sells it, and how far MarkX has checked them. */
+/** Who sells it, how far MarkX has checked them, and their stars if they have any. */
 function OfferShop({ offer, lang, t }: OfferProps) {
   return (
     <p className="flex min-w-0 flex-wrap items-center gap-x-2 text-sm">
@@ -71,6 +70,14 @@ function OfferShop({ offer, lang, t }: OfferProps) {
         {offer.seller_verification_level >= 2 ? <Icon d={CHECK} className="h-4 w-4" /> : null}
         {fill(t.card.level, { level: offer.seller_verification_level })}
       </span>
+      {offer.store_rating_average ? (
+        <span className="inline-flex items-center gap-1">
+          <Icon d={STAR} solid className="h-4 w-4 text-highland" />
+          <span className="sr-only">{fill(t.reviews.shopStars, { stars: formatRating(offer.store_rating_average) })}</span>
+          <span aria-hidden="true" className="font-semibold">{formatRating(offer.store_rating_average)}</span>
+          <span className="text-slate">({formatCount(offer.store_rating_count)})</span>
+        </span>
+      ) : null}
     </p>
   );
 }
@@ -97,7 +104,7 @@ function OfferTerms({ offer, lang, t }: OfferProps) {
         </p>
       ) : null}
       {offer.made_to_order_days != null ? <p className="font-semibold text-pine">{fill(t.product.madeToOrder, { days: offer.made_to_order_days })}</p> : null}
-      <p className="flex items-center gap-1 text-slate"><Icon d={CLOCK} className="h-4 w-4" />{fill(t.product.confirmed, { ago: timeAgo(offer.price_confirmed_at, lang) })}</p>
+      <p className="flex items-center gap-1 text-slate"><Icon d={CLOCK} className="h-4 w-4" />{fill(t.product.confirmed, { ago: timeAgo(offer.price_confirmed_at, lang) })}{offer.price_is_fresh ? null : ` · ${t.card.stale}`}</p>
     </div>
   );
 }
@@ -174,7 +181,7 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
   const { lang, slug } = await params;
   if (!isLocale(lang)) notFound();
   const raw = await searchParams;
-  const [t, lite] = await Promise.all([getMessages(lang), isLite()]);
+  const t = await getMessages(lang);
   const product = await load(lang, slug);
   if (product.slug !== slug) redirect(`/${lang}/p/${product.slug}`); // a merged product's old link
 
@@ -222,6 +229,9 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
   // A digital listing (D-115) has no delivery to compare and no handover to
   // check at: how buying it works is shown instead.
   const allDigital = ranked.length > 0 && ranked.every((offer) => offer.digital_delivery);
+  // How many shops sell it; one of them may offer it twice, new and used.
+  const sellers = new Set(ranked.map((offer) => offer.store_slug)).size;
+  const sold = sellers > 1 ? fill(t.product.soldByShops, { count: sellers }) : fill(t.product.offersCount, { count: ranked.length });
   const areas = zonesWithAreas(zones.data ?? []);
   const chosenZone = areas.find((z) => z.code === zone);
   const area = chosenZone ? (lang === "am" ? chosenZone.name_am : chosenZone.name_en) : null;
@@ -253,23 +263,8 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
             <PageLink href={`/${lang}/c/${product.category.slug}`} className="inline-flex min-h-12 min-w-12 items-center hover:underline">{product.category.name}</PageLink>
             {product.brand ? <><Icon d={NEXT} className="h-3 w-3" /><span>{product.brand.name}</span></> : null}
           </nav>
-          {first && lite ? (
-            // Lite mode (C-12): one small picture, the rest as plain links.
-            <section aria-label={t.pictures.title} className="space-y-2">
-              <a href={first.main} className="flex h-28 w-28 items-center justify-center overflow-hidden rounded-card border border-line bg-white">
-                {/* eslint-disable-next-line @next/next/no-img-element -- a thumbnail within 320 px and 30 KB (D-062) */}
-                <img src={first.thumb} alt={first.alt} className="h-full w-full object-contain" />
-              </a>
-              {catalogue.length > 1 ? (
-                <ul className="flex flex-wrap gap-x-4 text-sm">
-                  {catalogue.slice(1).map((picture, index) => (
-                    <li key={picture.id}><a href={picture.main} className={LINK}>{fill(t.lite.picture, { number: index + 2 })}</a></li>
-                  ))}
-                </ul>
-              ) : null}
-            </section>
-          ) : first ? (
-            <Gallery pictures={catalogue} t={{ title: t.pictures.title, of: t.pictures.of, before: t.pictures.before, after: t.pictures.after, picture: t.lite.picture }} />
+          {first ? (
+            <Gallery pictures={catalogue} t={{ title: t.pictures.title, of: t.pictures.of, before: t.pictures.before, after: t.pictures.after, picture: t.pictures.number }} />
           ) : null}
         </div>
 
@@ -285,7 +280,7 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
                   <span className="font-normal text-slate">{rating.count === 1 ? t.reviews.countOne : fill(t.reviews.count, { count: formatCount(rating.count) })}</span>
                 </a>
               ) : null}
-              {ranked.length > 1 ? <a href="#offers" className={LINK}>{fill(t.product.toOffers, { count: ranked.length })}</a> : null}
+              {ranked.length > 1 ? <a href="#offers" className={LINK}>{sold}</a> : null}
             </p>
             {product.sold_by ? (
               // A shop's own listing (D-114): one shop, in its own words and photos.
@@ -351,9 +346,7 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
 
         {ranked.length > 1 ? (
           <section aria-labelledby="offers" className="min-w-0 space-y-3 lg:col-span-2 lg:row-start-3">
-            <h2 id="offers" className={HEADING}>
-              {t.product.offersTitle} <span className="font-normal text-slate">({fill(t.product.offersCount, { count: ranked.length })})</span>
-            </h2>
+            <h2 id="offers" className={HEADING}>{sold}</h2>
             <ul className="grid gap-3 lg:grid-cols-2">
               {ranked.map((offer) => (
                 <li key={offer.id} className={`space-y-3 rounded-card border bg-white p-4 shadow-card ${offer === best ? "border-highland" : "border-line"}`}>
@@ -408,29 +401,20 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
         <section aria-labelledby="real-photos" className="space-y-2">
           <h2 id="real-photos" className={HEADING}>{t.pictures.realPhotos}</h2>
           <p className="text-sm text-slate">{t.pictures.realPhotosLead}</p>
-          {lite ? (
-            // Lite mode (C-12): no strip of photos, each one a plain link.
-            <ul className="flex flex-wrap gap-x-4 text-sm">
-              {realPhotos.map((photo) => (
-                <li key={photo.id}><a href={photo.main_url ?? undefined} className={`${LINK} wrap-anywhere`}>{fill(t.lite.photo, { store: shopName(photo.store_slug) })}</a></li>
-              ))}
-            </ul>
-          ) : (
-            <ul className="rail md:flex-wrap">
-              {realPhotos.map((photo) => {
-                const store = shopName(photo.store_slug);
-                return (
-                  <li key={photo.id} className="w-28 space-y-1">
-                    <a href={photo.main_url ?? undefined} className="flex h-28 w-28 items-center justify-center overflow-hidden rounded-card border border-line bg-white">
-                      {/* eslint-disable-next-line @next/next/no-img-element -- a thumbnail within 320 px and 30 KB (D-062) */}
-                      <img src={photo.thumb_url ?? undefined} alt={fill(t.pictures.realAlt, { name: product.name, store })} loading="lazy" className="h-full w-full object-contain" />
-                    </a>
-                    <p className="truncate text-xs text-slate">{fill(t.pictures.by, { store })}</p>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
+          <ul className="rail md:flex-wrap">
+            {realPhotos.map((photo) => {
+              const store = shopName(photo.store_slug);
+              return (
+                <li key={photo.id} className="w-28 space-y-1">
+                  <a href={photo.main_url ?? undefined} className="flex h-28 w-28 items-center justify-center overflow-hidden rounded-card border border-line bg-white">
+                    {/* eslint-disable-next-line @next/next/no-img-element -- a thumbnail within 320 px and 30 KB (D-062) */}
+                    <img src={photo.thumb_url ?? undefined} alt={fill(t.pictures.realAlt, { name: product.name, store })} loading="lazy" className="h-full w-full object-contain" />
+                  </a>
+                  <p className="truncate text-xs text-slate">{fill(t.pictures.by, { store })}</p>
+                </li>
+              );
+            })}
+          </ul>
         </section>
       ) : null}
 

@@ -13,7 +13,6 @@ import { formatPrice } from "@/lib/format";
 import { fill, isLocale } from "@/lib/i18n";
 import { NEXT, PLUS } from "@/lib/icons";
 import { listingState } from "@/lib/listing";
-import { isLite } from "@/lib/lite-server";
 import { getMessages } from "@/lib/messages";
 import { pageBefore, pageOf, SHOP_PAGE } from "@/lib/orders-view";
 import { shopRefuses } from "@/lib/session";
@@ -32,7 +31,7 @@ export default async function SellerListingsPage({ params, searchParams }: PageP
   const refused = await shopRefuses(sellerId, "manage_offers");
   if (refused) return <NotAllowed lang={lang} sellerId={sellerId} t={t} why={refused} />;
   const trades = !(await shopRefuses(sellerId, "manage_offers", true));
-  const [api, lite] = await Promise.all([serverApi(), isLite()]);
+  const api = await serverApi();
   const before = pageBefore((await searchParams).before);
   const newest = `/${lang}/seller/${sellerId}/listings`;
   const listings = await api.GET("/api/v1/seller/{seller_id}/listings", { params: { path: { seller_id: sellerId }, query: { lang, before, limit: SHOP_PAGE + 1 } } });
@@ -54,7 +53,7 @@ export default async function SellerListingsPage({ params, searchParams }: PageP
           return (
             <li key={row.product_id} className={`${CARD} hover:border-highland`}>
               <PageLink href={`/${lang}/seller/${sellerId}/listings/${row.product_id}`} className="group flex flex-wrap items-center gap-3 p-4">
-                <ProductThumb url={row.thumb_url} lite={lite} />
+                <ProductThumb url={row.thumb_url} />
                 <div className="min-w-0 flex-1 basis-28 space-y-1">
                   <p lang={langOf(row.title, lang)} className="font-semibold wrap-anywhere group-hover:underline">{row.title}</p>
                   <p className="text-sm text-slate">

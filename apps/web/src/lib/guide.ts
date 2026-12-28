@@ -78,7 +78,7 @@ export function helpAnswers(t: Texts, lang: Locale, rules: Rules | undefined): G
       say(lang, h.guestLimits, { amount: formatPrice(rules.guest_order_at_most_santim, lang), orders: rules.guest_open_orders }), h.guestLink,
     ]], ["lost-order", h.lostOrderTitle, [h.lostOrderText]]);
   }
-  answers.push(["pay", h.payTitle, [h.payText]], ["code", h.codeTitle, [h.codeText]]);
+  answers.push(["delivery", h.deliveryTitle, [h.deliveryText]], ["pay", h.payTitle, [h.payText]], ["code", h.codeTitle, [h.codeText]]);
   if (rules) {
     answers.push(
       ["no-answer", h.noAnswerTitle, [say(lang, h.noAnswerClock, { minutes: rules.response_window_minutes }), h.noAnswerText]],
@@ -102,4 +102,18 @@ export function helpAnswers(t: Texts, lang: Locale, rules: Rules | undefined): G
   }
   answers.push(["data", h.dataTitle, [h.dataText]], ["sell", h.sellTitle, [rules?.sellers_by_invitation ? t.guide.openInvite : null, h.sellText]]);
   return answers.map(([id, title, lines]) => ({ id, title, lines: lines.filter((line) => line !== null) }));
+}
+
+/** The answers under what people look for at the foot of a page (D-179): the name of each group
+ * in an address, its title, and what stands in it. */
+export function helpGroups(t: Texts, answers: GuideStep[]): { id: string; title: string; answers: GuideStep[] }[] {
+  const h = t.help;
+  const groups: [string, string, string[]][] = [
+    ["finding-and-ordering", h.groupOrdering, ["order", "guest", "lost-order", "hours", "ask"]],
+    ["delivery-and-payment", h.groupDelivery, ["delivery", "pay", "code", "digital"]],
+    ["returns-and-problems", h.groupProblems, ["problem", "no-answer", "cancel", "received"]],
+    ["your-account", h.groupAccount, ["sign-in", "telegram", "lost-telegram", "data"]],
+    ["selling", h.groupSelling, ["sell"]],
+  ];
+  return groups.map(([id, title, ids]) => ({ id, title, answers: ids.flatMap((one) => answers.filter((answer) => answer.id === one)) })).filter((group) => group.answers.length);
 }

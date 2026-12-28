@@ -20,7 +20,7 @@ const card = {
 };
 const nothing: SearchResult = { query: "", total: 0, results: [], did_you_mean: [], near: [], near_is_elsewhere: false, without: [], delivered: [], on_cards: [], zone_code: null };
 const page = (lang: "en" | "am", words: string, more: Partial<SearchResult> = {}) =>
-  renderToStaticMarkup(createElement(NoDeadEnd, { words, result: { ...nothing, ...more }, lang, t: lang === "en" ? en : (am as unknown as typeof en), lite: false }));
+  renderToStaticMarkup(createElement(NoDeadEnd, { words, result: { ...nothing, ...more }, lang, t: lang === "en" ? en : (am as unknown as typeof en) }));
 
 describe("no dead ends (D-169)", () => {
   it("asks with the words filled in, and leads a shop to its form with them", () => {

@@ -11,7 +11,6 @@ vi.mock("server-only", () => ({}));
 let agent = "";
 vi.mock("next/headers", () => ({ headers: async () => new Headers({ "user-agent": agent }) }));
 vi.mock("next/navigation", async (original) => ({ ...(await original<object>()), useRouter: () => ({}), usePathname: () => "/en", useSearchParams: () => new URLSearchParams() }));
-vi.mock("@/lib/lite-server", () => ({ isLite: async () => false }));
 vi.mock("@/lib/session", () => ({ getMe: async () => ({ staff: { capabilities: [] } }), getSignedIn: async () => ({}), shopRefuses: async () => null }));
 let answers: Record<string, unknown> = {};
 vi.mock("@/lib/api/server", () => ({

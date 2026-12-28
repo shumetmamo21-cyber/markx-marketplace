@@ -63,7 +63,7 @@ export default async function SellingPage({ params }: PageProps<"/[lang]/selling
       </nav>
       <ol data-steps="" className="grid gap-4 lg:grid-cols-2">
         {steps.map((step, index) => (
-          <li key={step.id} id={step.id} className={`${CARD} scroll-mt-28 p-4 sm:flow-root`}>
+          <li key={step.id} id={step.id} className={`${CARD} p-4 sm:flow-root`}>
             <p className="text-sm font-semibold text-highland">{fill(g.step, { number: index + 1 })}</p>
             <h2 className={HEADING}>{step.title}</h2>
             {/* eslint-disable-next-line @next/next/no-img-element -- drawn once at the size it is shown (D-142) */}

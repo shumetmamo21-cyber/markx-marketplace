@@ -102,7 +102,7 @@ export function OrderContact({ part, lang, t }: { part: Part; lang: Locale; t: M
 }
 
 /** What was bought from this shop, and what it comes to. */
-export function OrderItems({ part, digital, lang, t, lite }: { part: Part; digital: boolean; lang: Locale; t: Messages; lite: boolean }) {
+export function OrderItems({ part, digital, lang, t }: { part: Part; digital: boolean; lang: Locale; t: Messages }) {
   const o = t.orders;
   // Nobody pays for what came to nothing.
   const paidBy = part.payment_method && (part.paid_at || !isLost(part.status)) ? paymentLabel(t, part.payment_method, part.delivery_method) : null;
@@ -113,7 +113,7 @@ export function OrderItems({ part, digital, lang, t, lite }: { part: Part; digit
       <ul className="space-y-3 text-sm">
         {part.items.map((item) => (
           <li key={item.id} className="flex flex-wrap items-start gap-3">
-            <ProductThumb url={item.thumb_url} lite={lite} />
+            <ProductThumb url={item.thumb_url} />
             <WithAmount amount={formatPrice(item.line_total_santim, lang)}>
               {item.quantity} × <ShopWords page={lang}>{item.title}</ShopWords>{item.variant_label ? ` (${item.variant_label})` : ""}
               <MadeToOrderLine days={item.made_to_order_days} note={item.buyer_note} words={{ madeToOrder: o.madeToOrder, note: o.buyerNote }} />

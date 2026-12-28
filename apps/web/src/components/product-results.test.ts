@@ -16,32 +16,39 @@ import { ProductResults } from "./ProductResults";
 
 const t = en as unknown as Messages;
 const card: Card = { product_id: "p1", slug: "tecno", name: "Tecno", brand: null, category_path: "/phones/", thumb_url: "/t.webp", min_price_santim: 980000, price_is_fresh: true, in_stock: true, offer_count: 3, seller_count: 3, best_seller_level: 2 };
-const facts: CardFacts = { product_id: "p1", price_santim: 980000, prices_differ: true, price_is_fresh: true, takes_orders: true, store_slug: "a", store_name: "Shop A", store_level: 2, other_shops: 2, variant_id: "v2", is_digital: false, door_hours: 48, rating_average: 4.5, rating_count: 4 };
+const facts: CardFacts = { product_id: "p1", price_santim: 980000, prices_differ: true, price_is_fresh: true, takes_orders: true, store_slug: "a", store_name: "Shop A", store_level: 2, other_shops: 2, variant_id: "v2", is_digital: false, door_fee_santim: 205000, door_hours: 48, rating_average: 4.5, rating_count: 4 };
 const door: DeliveredToZone = { product_id: "p1", total_santim: 1185000, fastest_hours: 24 };
 const zones = [{ code: "bole", name_en: "Bole", name_am: "ቦሌ" }] as ComponentProps<typeof ProductResults>["zones"];
 const categories = [{ id: "c1", slug: "phones", name: "Phones", is_active: true, children: [] }] as unknown as ComponentProps<typeof ProductResults>["categories"];
 
 const plain = (html: string) => html.replace(/<[^>]+>/g, "|").replace(/(\|\s*)+/g, "|").replaceAll("&#x27;", "'").replaceAll("&amp;", "&");
 const draw = (one: Partial<CardFacts> = {}, more: { zone?: string | null; doors?: DeliveredToZone[]; eager?: number; card?: Partial<Card> } = {}) =>
-  renderToStaticMarkup(createElement(ProductList, { cards: [{ ...card, ...more.card }], facts: [{ ...facts, ...one }], lang: "en", t, lite: false, zone: more.zone, doors: more.doors, eager: more.eager }));
+  renderToStaticMarkup(createElement(ProductList, { cards: [{ ...card, ...more.card }], facts: [{ ...facts, ...one }], lang: "en", t, zone: more.zone, doors: more.doors, eager: more.eager }));
 
 describe("a product card", () => {
-  it('says "from" only where the prices differ', () => {
-    expect(plain(draw())).toContain("|from |ETB 9,800|");
-    expect(plain(draw({ prices_differ: false }))).toMatch(/\|Tecno\|ETB 9,800\|/);
+  it("says the name, the price, the stars and the shop, in this order and nothing between them (D-179)", () => {
+    expect(plain(draw())).toBe("|Tecno|ETB 9,800|4.5 out of 5 stars|4.5|(4)|Shop A|Level 2 seller|");
+    // How many more shops have it, and that prices differ, stand on the product's own page.
+    for (const more of [{ other_shops: 1 }, { other_shops: 7, prices_differ: false }]) expect(plain(draw(more))).toBe(plain(draw()));
   });
-  it("names the shop of the price, and how many more have it", () => {
-    expect(plain(draw({}, { zone: "bole", doors: [door] }))).toMatch(/\|\+2 shops\|Shop A\|/);
-    expect(plain(draw({ other_shops: 1 }))).toContain("|+1 shop|");
-    expect(plain(draw({ other_shops: 0 }))).not.toContain("|+");
+  it("has a photo with round corners, and no frame around the words", () => {
+    const html = draw();
+    expect(html).toMatch(/<a [^>]*class="(?![^"]*border)[^"]*"[^>]*><span class="block aspect-square [^"]*rounded-card border [^"]*"><img src="\/t\.webp"/);
+    // Should a photo be missing, its place is not: the cards beside it stay in line.
+    expect(draw({}, { card: { thumb_url: null } })).toMatch(/<span class="flex aspect-square [^"]*"><svg/);
+  });
+  it("says that it is sold out, or that its shop is away", () => {
+    expect(plain(draw({ price_santim: null }))).toContain(`|Tecno|${en.card.outOfStock}|`);
+    expect(plain(draw({ takes_orders: false, orders_from: null }))).toContain(`|ETB 9,800|${en.opening.cardAway}|`);
   });
   it("marks only a shop of level 2 or higher", () => {
     expect(plain(draw())).toContain("|Level 2 seller|");
     for (const store_level of [0, 1]) expect(plain(draw({ store_level })), String(store_level)).not.toContain("seller|");
   });
-  it("says the total to the door and the hours of the same offer, as the API gave them", () => {
-    expect(plain(draw({}, { zone: "bole", doors: [door] }))).toContain("|ETB 11,850 to your door|Arrives within 48 hours|");
-    expect(plain(draw())).not.toContain("to your door");
+  it("says what the delivery of the same offer costs, as the API gave it, and only when the place is known", () => {
+    expect(plain(draw({}, { zone: "bole", doors: [door] }))).toMatch(/\|Shop A\|Level 2 seller\|Delivery ETB 2,050\|$/);
+    expect(plain(draw({ door_fee_santim: 0 }, { zone: "bole", doors: [door] }))).toContain(`|${en.card.deliveryFree}|`);
+    expect(plain(draw())).not.toContain("Delivery");
   });
   it("says that nobody delivers there, only when an area is chosen", () => {
     expect(plain(draw({ door_hours: null }, { zone: "bole", doors: [] }))).toContain(`|${en.card.noDelivery}|`);
@@ -52,10 +59,8 @@ describe("a product card", () => {
     expect(html).toContain(`|${en.digital.noDelivery}|`);
     expect(html).not.toContain(en.card.noDelivery);
   });
-  it("says how old its own price is, not the product's", () => {
-    expect(plain(draw({ price_is_fresh: false }))).toContain(`|${en.card.stale}|`);
-    expect(plain(draw({ price_is_fresh: true }, { card: { price_is_fresh: false } }))).not.toContain(en.card.stale);
-    expect(plain(draw({ price_santim: null, price_is_fresh: false }))).not.toContain(en.card.stale);
+  it("says nothing of how old the price is: the product's own page does (D-179)", () => {
+    expect(plain(draw({ price_is_fresh: false }, { card: { price_is_fresh: false } }))).toBe(plain(draw()));
   });
   it("opens the version of its price, in the buyer's area", () => {
     expect(draw({}, { zone: "bole", doors: [door] })).toContain('href="/en/p/tecno?variant=v2&amp;zone=bole"');
@@ -72,7 +77,7 @@ describe("a product card", () => {
 const chosen = { q: "tecno", category: "phones", condition: "used", max: "9000", stock: "1", rating: "4", level: "2", zone: "bole", speed: "48", sort: "price" };
 const page = (raw: Record<string, string>, total = 1, path = "/en/search") => {
   const result: SearchResult = { query: "", total, results: total ? [card] : [], did_you_mean: [], delivered: [], on_cards: [facts], near: [], near_is_elsewhere: false, without: [], zone_code: null };
-  return renderToStaticMarkup(createElement(ProductResults, { path, filters: readFilters(raw), result, categories, zones, lang: "en", t, lite: false, empty: "EMPTY" }));
+  return renderToStaticMarkup(createElement(ProductResults, { path, filters: readFilters(raw), result, categories, zones, lang: "en", t, empty: "EMPTY" }));
 };
 /** What the form of the panel would send, as a browser reads the page. */
 const sent = (html: string) => {

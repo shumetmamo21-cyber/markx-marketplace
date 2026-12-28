@@ -54,7 +54,7 @@
 //    longer than a line, with letters twice as large, on a tablet and on a
 //    wide screen, where the summary stands beside the cart and the shop's
 //    screens beside the page, on a phone held sideways, where no bar covers
-//    the page, and in the light mode, which shows no photo.
+//    the page, and for a phone that saves data, which gets the same photos (D-179).
 // 12. Each of them within the limits of e2e/page-weight.mjs.
 // 13. An order the shop declines: the buyer is told so, and the shop is not
 //    told of money that will not come. The listing is ended, after a question.
@@ -876,13 +876,19 @@ try {
   // button that has just gone would land on.
   expect(!(await low.locator('.bottom-bar').isVisible()), 'at checkout, sideways, the bar of the whole site stands at the bottom');
   await sideways.close();
+  // A phone that saves data sees what every other phone sees (D-179).
   const sparing = await browser.newContext({ ...PHONE, extraHTTPHeaders: { 'Save-Data': 'on' }, storageState: buyerState });
-  const light = await sparing.newPage();
+  const usual = await browser.newContext({ ...PHONE, storageState: buyerState });
+  const [saves, spends] = [await sparing.newPage(), await usual.newPage()];
+  let seen = 0;
   for (const path of ['/en/orders', new URL(orderUrl).pathname, '/en/reviews', '/en/cart', '/en/checkout']) {
-    await light.goto(`${BASE}${path}`, { waitUntil: 'networkidle' });
-    expect((await light.locator('main img').count()) === 0, `${path}: a photo in the light mode`);
+    const [less, all] = await Promise.all([saves, spends].map(async (one) => { await one.goto(`${BASE}${path}`, { waitUntil: 'networkidle' }); return one.locator('main img').count(); }));
+    expect(less === all, `${path}: ${less} photos on a phone that saves data, and ${all} on another`);
+    seen += less;
   }
+  expect(seen > 0, 'no photo on any page of the buyer');
   await sparing.close();
+  await usual.close();
   const large = { viewport: { width: 1280, height: 900 } };
   const wideBuyer = await browser.newContext({ ...large, storageState: buyerState });
   const desk = await wideBuyer.newPage();

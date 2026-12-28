@@ -74,8 +74,9 @@ class CardFactsOut(ApiModel):
     variant_id: uuid.UUID | None
     # Nothing is brought to a door: the buyer gets it on MarkX (D-115).
     is_digital: bool
-    # With `zone`: within how many hours the delivery is promised whose total
-    # `delivered` gives (`fastest_hours` may be a dearer one's).
+    # With `zone`: what bringing it there costs, and within how many hours it is promised, for the
+    # total that `delivered` gives (`fastest_hours` may be a dearer one's).
+    door_fee_santim: int | None = None
     door_hours: int | None
     # Two places, or null with no review.
     rating_average: float | None
@@ -110,6 +111,21 @@ class ShelvesOut(ApiModel):
     newest: list[ProductCardOut]
     best_prices: list[ProductCardOut]
     # Each product of the rows once: its price, shop and rating.
+    on_cards: list[CardFactsOut]
+
+
+class HomeOut(ApiModel):
+    """The home page (D-179): its rows, each full or empty, and all the other products. No
+    product stands in it twice. While fewer than 36 can be ordered now, the rows are empty and
+    `others` holds all."""
+
+    popular: list[ProductCardOut]
+    newest: list[ProductCardOut]
+    best_prices: list[ProductCardOut]
+    others: list[ProductCardOut]
+    # How many others there are: more than `others` holds while "Show more" leads on.
+    others_total: int
+    # Each product of the page once: its price, shop and rating.
     on_cards: list[CardFactsOut]
 
 

@@ -14,7 +14,6 @@ vi.mock("server-only", () => ({}));
 /** The page that is open, for the parts that mark it. */
 const open = vi.hoisted(() => ({ path: "/en/account" }));
 vi.mock("next/navigation", async (original) => ({ ...(await original<object>()), useRouter: () => ({}), usePathname: () => open.path, useSearchParams: () => new URLSearchParams() }));
-vi.mock("@/lib/lite-server", () => ({ isLite: async () => false }));
 /** The person who asks; the pages of a shop are the owner's. */
 let me: Record<string, unknown> & { sellers: Parameters<typeof whyNot>[0] } = { sellers: [] };
 vi.mock("@/lib/session", () => ({

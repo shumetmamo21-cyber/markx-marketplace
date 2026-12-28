@@ -12,7 +12,6 @@ import en from "../../messages/en.json";
 
 vi.mock("server-only", () => ({}));
 vi.mock("next/navigation", async (original) => ({ ...(await original<object>()), useRouter: () => ({}), usePathname: () => "/en/account", useSearchParams: () => new URLSearchParams() }));
-vi.mock("@/lib/lite-server", () => ({ isLite: async () => false }));
 let me: Record<string, unknown> = {};
 let mailOn = true;
 vi.mock("@/lib/session", () => ({

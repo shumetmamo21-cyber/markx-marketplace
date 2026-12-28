@@ -9,7 +9,6 @@ import en from "../../messages/en.json";
 
 vi.mock("server-only", () => ({}));
 vi.mock("next/navigation", async (original) => ({ ...(await original<object>()), useRouter: () => ({}) }));
-vi.mock("@/lib/lite-server", () => ({ isLite: async () => false }));
 vi.mock("@/lib/session", () => ({ getSignedIn: async () => null }));
 vi.mock("./AddToCart", () => ({ AddToCart: ({ offerId, price }: { offerId: string; price?: string }) => createElement("i", null, `BUY ${offerId}${price ? ` BAR ${price}` : ""}`) }));
 /** The API's answers by address: a function refuses with a 404 and its code,
@@ -66,7 +65,7 @@ beforeEach(() => {
     "/api/v1/delivery/zones": [zone],
     "/api/v1/catalog/categories": [],
     "/api/v1/catalog/categories/{slug}": { slug: "phones", name: "Phones", breadcrumbs: [], children: [] },
-    "/api/v1/search/shelves": { popular: [card], newest: [card], best_prices: [card], on_cards: [] },
+    "/api/v1/search/home": { popular: [card], newest: [card], best_prices: [card], others: [card], others_total: 1, on_cards: [] },
     "/api/v1/search": nothing,
     "/api/v1/catalog/stores/{slug}": { slug: "a", name: "Shop A", checks: {}, areas_served: [], verification_level: 2, shop_address: "", working_hours: "", return_policy: "", member_since: new Date().toISOString(), completed_orders: 0, figures_days: 90, confirmation_share: null, delivery_success_share: null, median_minutes_to_confirm: null },
     "/api/v1/catalog/stores/{slug}/offers": [{ ...offer, product_slug: "tecno", product_name: "Tecno", variant_label: "128 GB", thumb_url: null }],
@@ -199,14 +198,47 @@ describe("the ways on", () => {
 });
 
 describe("the groups of the home page", () => {
-  it("show six of twelve on a phone where they stand below each other, and all of them in the row that is swiped", async () => {
-    const twelve = (group: string) => Array.from({ length: 12 }, (_, n) => ({ ...card, product_id: `${group}${n}`, slug: `${group}-${n}`, name: `${group} ${n}` }));
-    answers["/api/v1/search/shelves"] = { popular: twelve("popular"), newest: twelve("new"), best_prices: twelve("best"), on_cards: [] };
+  const HOME = "/api/v1/search/home";
+  const some = (group: string, count: number) => Array.from({ length: count }, (_, n) => ({ ...card, product_id: `${group}${n}`, slug: `${group}-${n}`, name: `${group} ${n}` }));
+  const headings = (html: string) => [...html.matchAll(/<h2 id="([^"]+)"/g)].map(([, id]) => id);
+  const shown = (html: string) => [...html.matchAll(/<li><a [^>]*href="\/en\/p\/([a-z]+-\d+)"/g)].map(([, slug]) => slug);
+
+  it("show every product of the page on a phone too, in their order, and nothing before them", async () => {
+    answers[HOME] = { popular: some("popular", 12), newest: some("new", 12), best_prices: some("best", 12), others: some("other", 24), others_total: 64, on_cards: [] };
     const html = await draw(HomePage);
-    const items = [...html.matchAll(/<li( class="[^"]*")?>(?:(?!<li).)*?href="\/en\/p\/(popular|new|best)-(\d+)"/g)];
-    expect(items).toHaveLength(36);
-    const hidden = items.filter(([, how]) => how?.includes("max-md:hidden")).map(([, , group, n]) => `${group}-${n}`);
-    expect(hidden).toEqual(["popular", "best"].flatMap((group) => [6, 7, 8, 9, 10, 11].map((n) => `${group}-${n}`)));
+    expect(shown(html)).toEqual([...some("popular", 12), ...some("new", 12), ...some("best", 12), ...some("other", 24)].map((one) => one.slug));
+    expect(html).not.toMatch(/max-md:hidden|rail/);
+    expect(headings(html)).toEqual(["popular", "newest", "best-prices", "others", "protection"]);
+    // The first thing to be read is the heading of the first products: no banner, no categories.
+    expect(plain(html)).toMatch(new RegExp(`^\\|${en.brand.tagline}\\|${en.home.popular}\\|${en.home.seeAll}\\|popular 0\\|`));
+    expect(html).not.toContain("/categories");
+  });
+  it("are one with all products while there are few, and no heading stands over nothing", async () => {
+    answers[HOME] = { popular: [], newest: [], best_prices: [], others: some("one", 11), others_total: 11, on_cards: [] };
+    const html = await draw(HomePage);
+    expect(headings(html)).toEqual(["others", "protection"]);
+    expect(plain(html)).toContain(`|${en.home.all}|one 0|`);
+    expect(shown(html)).toHaveLength(11);
+    expect(html).not.toContain(en.home.showMore);
+    // A row that the API leaves out has no heading either.
+    answers[HOME] = { popular: some("popular", 12), newest: some("new", 12), best_prices: [], others: some("other", 24), others_total: 24, on_cards: [] };
+    expect(headings(await draw(HomePage))).toEqual(["popular", "newest", "others", "protection"]);
+  });
+  it('go on with "Show more", each time with 24 more, until all are there', async () => {
+    const others = (count: number, total: number) => { answers[HOME] = { popular: some("popular", 12), newest: some("new", 12), best_prices: some("best", 12), others: some("other", count), others_total: total, on_cards: [] }; };
+    others(24, 64);
+    expect(await draw(HomePage)).toMatch(new RegExp(`href="/en\\?more=1"[^>]*>.*${en.home.showMore}`));
+    expect(asked[HOME]).toMatchObject({ others: 24 });
+    others(48, 64);
+    expect(await draw(HomePage, "", { more: "1" })).toContain('href="/en?more=2"');
+    expect(asked[HOME]).toMatchObject({ others: 48 });
+    others(64, 64);
+    expect(await draw(HomePage, "", { more: "2" })).not.toContain(en.home.showMore);
+    // An address that somebody wrote by hand; and at its end the page leads to all products.
+    for (const more of ["-3", "x", "1e9"]) { await draw(HomePage, "", { more }); expect(asked[HOME]!.others).toBe(more === "1e9" ? 48 : 24); }
+    others(480, 5000);
+    expect(await draw(HomePage, "", { more: "9999" })).toMatch(new RegExp(`href="/en/search"[^>]*>${en.home.allProducts}`));
+    expect(asked[HOME]).toMatchObject({ others: 480 });
   });
 });
 

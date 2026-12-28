@@ -7,16 +7,16 @@ import { OpeningLine } from "@/components/OpeningLine";
 import { PageLink } from "@/components/PageLink";
 import { ProductCard } from "@/components/ProductCard";
 import { ReportForm } from "@/components/ReportForm";
+import { ShowMore } from "@/components/ShowMore";
 import { RatingSummary, ReviewItem } from "@/components/Reviews";
 import { WeekTable } from "@/components/WeekTable";
 import { found } from "@/lib/api/found";
 import { serverApi } from "@/lib/api/server";
-import { one } from "@/lib/browse";
+import { MOST_OTHERS, moreAsked, one, OTHERS_STEP } from "@/lib/browse";
 import { formatCount, formatDay, formatRating, formatShare } from "@/lib/format";
 import { fill, isLocale, type Messages } from "@/lib/i18n";
 import { CHECK, PIN, SHARE, SHIELD, SHOP, STAR } from "@/lib/icons";
 import { publicPage } from "@/lib/link-card";
-import { isLite } from "@/lib/lite-server";
 import { getMessages } from "@/lib/messages";
 import { reportTexts } from "@/lib/report";
 import { publicOrigin } from "@/lib/share";
@@ -42,19 +42,22 @@ const REVIEWS_PER_PAGE = 10;
 export default async function StorePage({ params, searchParams }: PageProps<"/[lang]/s/[slug]">) {
   const { lang, slug } = await params;
   if (!isLocale(lang)) notFound();
-  const before = one((await searchParams).reviews);
+  const raw = await searchParams;
+  const before = one(raw.reviews);
+  // One more than is shown says whether there are more (D-179).
+  const many = moreAsked(raw.more);
   const t = await getMessages(lang);
-  const lite = await isLite();
   const api = await serverApi();
   const [store, prices, reviews] = await Promise.all([
     api.GET("/api/v1/catalog/stores/{slug}", { params: { path: { slug } } }),
-    api.GET("/api/v1/catalog/stores/{slug}/offers", { params: { path: { slug }, query: { lang } } }),
+    api.GET("/api/v1/catalog/stores/{slug}/offers", { params: { path: { slug }, query: { lang, limit: many + 1 } } }),
     api.GET("/api/v1/catalog/stores/{slug}/reviews", {
       params: { path: { slug }, query: { lang, limit: REVIEWS_PER_PAGE, before: /^[0-9a-f-]{36}$/.test(before) ? before : undefined } },
     }),
   ]);
   const s = found(store);
-  const offers = found(prices);
+  const priced = found(prices);
+  const offers = priced.slice(0, many);
   const reportText = reportTexts(t);
   const rating = reviews.data?.summary;
   const shown = reviews.data?.reviews ?? [];
@@ -111,27 +114,27 @@ export default async function StorePage({ params, searchParams }: PageProps<"/[l
       <section aria-labelledby="offers" className="space-y-3">
         <h2 id="offers" className={HEADING}>{t.store.offers}</h2>
         {offers.length === 0 ? <EmptyState title={t.store.noOffers} /> : null}
-        <ul className={PRODUCT_GRID}>
+        <ul id="shop-offers" className={PRODUCT_GRID}>
           {offers.map((offer, index) => (
             <li key={offer.id}>
               {/* One card for each version it offers, at its own price. */}
               <ProductCard
-                card={{ slug: offer.product_slug, name: offer.product_name, thumb_url: offer.thumb_url, min_price_santim: offer.price_santim, price_is_fresh: offer.price_is_fresh }}
+                card={{ slug: offer.product_slug, name: offer.product_name, thumb_url: offer.thumb_url, min_price_santim: offer.price_santim }}
                 facts={{
                   takes_orders: offer.takes_orders, orders_from: offer.opening?.orders_from ?? null,
                   price_santim: offer.in_stock ? offer.price_santim : null, prices_differ: false, price_is_fresh: offer.price_is_fresh, variant_id: offer.variant_id,
                   store_slug: offer.store_slug, store_name: offer.store_name, store_level: offer.seller_verification_level, other_shops: 0,
-                  is_digital: false, door_hours: null, rating_average: offer.rating_average, rating_count: offer.rating_count,
+                  is_digital: false, door_fee_santim: null, door_hours: null, rating_average: offer.rating_average, rating_count: offer.rating_count,
                 }}
                 version={[offer.variant_label, t.condition[offer.condition as keyof Messages["condition"]] ?? offer.condition].filter(Boolean).join(" · ")}
                 lang={lang}
                 t={t}
-                lite={lite}
                 eager={index < 2}
               />
             </li>
           ))}
         </ul>
+        <ShowMore href={priced.length > many && many < MOST_OTHERS ? `/${lang}/s/${s.slug}?more=${many / OTHERS_STEP}` : null} list="shop-offers" shown={offers.length} t={t.home} />
       </section>
 
       <section aria-labelledby="track" className="grid gap-3 md:grid-cols-2">
