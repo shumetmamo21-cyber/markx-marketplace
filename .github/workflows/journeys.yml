@@ -191,8 +191,8 @@ jobs:
       # sells and the shops' own listings; "The staff area on a phone" the reports and the request;
       # "What a link that is sent shows" the twelve newest products. It is the longest part: what
       # does not need to be here belongs into another one.
-      - name: Trial, a journey that fails in part 2
-        if: matrix.part == 2
+      - name: Trial, a journey that fails in part 3
+        if: matrix.part == 3
         working-directory: apps/web
         run: node e2e/trial-fails.mjs
       - name: Page weight
