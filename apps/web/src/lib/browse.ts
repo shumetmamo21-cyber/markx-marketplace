@@ -11,14 +11,13 @@ export const PAGE_SIZE = 24;
  * can turn to. A search with more is narrowed with the filters. */
 const FURTHEST = 1000;
 export const LAST_PAGE = Math.floor(FURTHEST / PAGE_SIZE) + 1;
-/** PROVISIONAL (P-179-1): how many more products each "Show more" of the home page
- * brings: whole lines of two, of four and of six. */
+/** PROVISIONAL (P-179-1): how many more products each "Show more" brings, on the home page and on
+ * a shop's: whole lines of two, of four and of six. */
 export const OTHERS_STEP = 24;
-/** The API gives no more of them on one page; "All products" goes on. */
-export const MOST_OTHERS = 960;
+/** So many at most on one page, which grows with each press; "All products" goes on. */
+export const MOST_OTHERS = 480;
 
-/** How many of "all the others" the home page's address asks for: "?more=2" is after two
- * presses. */
+/** How many products the address asks for: "?more=2" is after two presses. */
 export function moreAsked(more: string | string[] | undefined): number {
   const presses = Math.max(0, Number.parseInt(one(more), 10) || 0);
   return Math.min(MOST_OTHERS, (presses + 1) * OTHERS_STEP);

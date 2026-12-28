@@ -10,7 +10,7 @@ function Words({ show, loading }: { show: string; loading: string }) {
   return <span aria-live="polite" className={pending ? "opacity-60" : undefined}>{pending ? loading : show}</span>;
 }
 
-/** "Show more" under the products of the home page (D-179): the same page with more of
+/** "Show more" under the products of the home page and of a shop (D-179): the same page with more of
  * them, in its place. It is a plain link, so it works before any script has loaded; the
  * phone's Back leaves the page, and coming back from a product finds as many as before.
  * Whoever goes on with the keyboard goes on at the first of the new ones. `list`: the id

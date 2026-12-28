@@ -12,7 +12,7 @@ drawn for MarkX.
 | The same colours for code that draws | `apps/web/src/lib/theme.ts` |
 | Buttons, fields, cards, badges, chips, the product grids | `apps/web/src/lib/ui.ts` |
 | Icons | `apps/web/src/lib/icons.ts`, drawn by `components/Icon.tsx` |
-| Pictures of the categories, the banner, the empty box | `apps/web/src/lib/drawings.ts`, drawn by `components/Drawing.tsx` |
+| Pictures of the categories, the empty box | `apps/web/src/lib/drawings.ts`, drawn by `components/Drawing.tsx` |
 | The mark | `components/Wordmark.tsx` (blueprint I.3) |
 
 **It cannot drift.** Tailwind's own type sizes, corners and shadows are
@@ -30,7 +30,7 @@ colours equal and measures the contrast of words.
 | Slate | `#4f5f57` | Quieter words | 6.8 to 1 on paper, 6.3 on mist |
 | Highland | `#11694e` | The green: buttons, links, chosen things, success | 6.7 to 1 with white |
 | Pine | `#0b4f3a` | The header, the footer, a button under the pointer | 9.6 to 1 with white |
-| Mint | `#e7f4ee` | Notes, badges, the banner, the round frames of pictures, the shapes of a page on its way | 8.5 to 1 with pine words |
+| Mint | `#e7f4ee` | Notes, badges, the round frames of pictures, the shapes of a page on its way | 8.5 to 1 with pine words |
 | Mist | `#f3f9f6` | The faintest green: every second line of a table | 15.1 to 1 with ink |
 | Sage | `#8fc4ae` | Only inside MarkX's drawings, never for words | |
 | Line | `#d3e3da` | Borders and dividers | |
@@ -38,8 +38,8 @@ colours equal and measures the contrast of words.
 
 There is no yellow. Colour is never the only sign of anything: a chosen thing
 also has a tick, a filled shape or a word. **Photos stand on white**, with a
-thin line around their card, so that a photo with a white background has no
-edge; where a browser turns pages dark by itself, they stay as they are.
+thin line around the photo alone, so that one with a white background still has
+its place; where a browser turns pages dark by itself, they stay as they are.
 
 ## Type
 
@@ -49,10 +49,10 @@ sets the height of a line.
 
 | Size | Pixels | Used for |
 | --- | --- | --- |
-| `text-xs` | 12 | Only signs and side notes: the words under the icons of the bars and of a wide header, the language's letters, badges, small counts and the numbers of the steps, the steps' names where they stand side by side, the small lines of a product card, the names of the category shortcuts, the chips of the filter panel, the figures of the price chart, whose photo it is and whether it is ready |
+| `text-xs` | 12 | Only signs and side notes: the words under the icons of the bars and of a wide header, the language's letters, badges, small counts and the numbers of the steps, the steps' names where they stand side by side, the small lines of a product card, the chips of the filter panel, the figures of the price chart, whose photo it is and whether it is ready |
 | `text-sm` | 14 | A product's name on its card, notes, the lines of a total |
 | `text-base` | 16 | Words, fields, buttons |
-| `text-lg` | 18 | The heading of a part of a page |
+| `text-lg` | 18 | The heading of a part of a page, the price on a card |
 | `text-xl` | 20 | On a phone: the title of a page of products, a product's name |
 | `text-2xl` | 24 | A page's title |
 | `text-3xl` | 30 | The price on the product page |
@@ -64,15 +64,16 @@ Prices are bold, with digits of equal width (`price`).
 
 - **Spacing** goes in steps of 4 pixels; only the smallest things, such as a
   badge or the words under an icon, have 2 or 10. The page has 16 pixels at
-  each side, cards stand 12 pixels apart, parts of a page 20 pixels apart on a
-  phone and 32 on a wide screen.
+  each side, cards stand 12 pixels apart and their lines 24, parts of a page 20
+  to 24 pixels apart on a phone and 32 on a wide screen.
 - **Corners:** 12 pixels for everything drawn as a box; 20 for the top of the
   panel that slides up; chips, badges and round buttons are fully round.
 - **Shadows:** a faint one under a card, a clear one under something that
   stands above the page (the panel, the search's suggestions), and one along a
   bar at the edge of the screen. All in ink, never black.
-- **The tibeb line**, a thin woven border in the two greens and white, stands
-  under the header and above the footer, and nowhere as a background.
+- **No woven line** (D-179): the thin tibeb border under the header and above the
+  footer is gone. On a phone it was four pixels of dashes, which looked like an
+  error.
 
 ## Icons and drawings
 
@@ -83,7 +84,8 @@ Prices are bold, with digits of equal width (`price`).
   look much alike everywhere.
 - An icon has its words beside it, or its button has a name that a screen
   reader reads: the three lines are called "Menu", the cart "Cart 3 items".
-- Each of the eleven broad categories has its own drawing, in the greens. A
+- Each of the eleven broad categories has its own drawing, in the greens, and so
+  have phones and phone accessories, which are broad ones on the live site. A
   category that staff add later shows the present box until it gets one.
 
 ## Parts
@@ -115,10 +117,12 @@ Prices are bold, with digits of equal width (`price`).
 | `FoldTitle` | Words that open and close a part of a page, with an arrow that turns |
 | `SellerSummary`, `QuickActions` | What the shop's owner reads first, and what a shop does most; only what the member's role and the shop's state allow |
 | `SellerNav` | The shop's screens: beside the page from a tablet's width on (768 pixels); on a phone the four most used at the bottom and, as the fifth place, "More" with the list of all |
-| `PRODUCT_GRID`, `RESULTS_GRID` | Product cards side by side: two across on a phone; six on a wide screen, four beside the filters |
-| `PageLink`, `PageForm` | A link and a form to another page of MarkX. While the page is on its way they show its shape, and the phone's Back button takes back the tap. Only the staff's pages, the two that open from an email, the side menu (which shows the shape itself), the notices of trouble, the other language, the switch for the light mode and what leads out of the page or down it have the plain kind |
-| `ProductCard` | A product as one shop offers it: photo, name in up to two lines, that shop's price, the total to the door once the buyer has chosen an area, the rating if there is one, the shop, and how many more have it. The same everywhere |
-| `ProductList` | Product cards side by side, two across on a phone; or one row that a finger swipes (`row`) |
+| `PRODUCT_GRID`, `RESULTS_GRID` | Product cards side by side: two across on a phone; four, and six on a wide screen; three or four beside the filters |
+| `PageLink`, `PageForm` | A link and a form to another page of MarkX. While the page is on its way they show its shape, and the phone's Back button takes back the tap. Only the staff's pages, the two that open from an email, the side menu (which shows the shape itself), the notices of trouble, the other language, "Show more" and what leads out of the page or down it have the plain kind |
+| `ProductCard` | A product as one shop offers it (D-179): the photo, large and square with round corners, and below it, with no frame around them, the name in up to two lines, that shop's price in bold, the stars if there are any, the shop with its tick, and what bringing it costs once the buyer's place is known. That it is sold out, or its shop is away, stands there too; how old the price is and how many more shops have it stand on the product's own page. The same everywhere |
+| `ProductList` | Product cards side by side, two across on a phone |
+| `ShowMore` | "Show more" under a list: the same page with 24 more in their place. It works without a script, and "back" from a product finds as many as before |
+| `SiteFooter` | The foot of every page: Buy, Your orders, Sell and MarkX. Every link leads to the page, or the place on a page, that answers what its words promise |
 | `FilterPanel` | Filters and sorting. It slides up on a phone (`.sheet`, with the panel itself in `.sheet-box`) and stands beside the results on a wide screen. A tap beside it closes it (`PanelManners`) |
 | `ProductResults` | A page of products: the panel, what is chosen now, the cards, the pages |
 | `Gallery` | A product's photos, one at a time, swiped sideways |
@@ -142,6 +146,15 @@ Prices are bold, with digits of equal width (`price`).
   of settings.
 - **A shop's screens** (the seller centre) have a header with the shop's name
   instead of the search box, and the shop's own bar at the bottom of a phone.
+- **The home page** is products from its first line to its last (D-179): popular,
+  newly added, best prices, twelve each, then all the others; below 36 products
+  one group with all of them. No product stands twice, no line but the last ends
+  in a hole, and on a phone of 360 by 640 pixels the first two photos are whole
+  before anybody scrolls. Whatever comes above them has to leave that room.
+- **A phone that asks for the computer version** lays the page out 980 pixels
+  wide and shows it 360 wide. The letters, and all that is measured by them, are
+  larger there (`globals.css`), and the header has its two lines (`wide:` is a
+  wide screen that is not such a phone); the rest has its wide form.
 - **The bottom bar** of a phone has Home, Categories, Cart, Orders and Account,
   each with its word; the page shown has its icon on a filled green shape.
 - **What a page comes to and its one button** ("Add to cart", "Continue to
@@ -199,7 +212,9 @@ A page may weigh 210 KB before its pictures, 170 KB of it script
 (`e2e/page-weight.mjs`, the limit of D-084). Icons and drawings are lines of
 text, so a page carries only the ones it uses. Photos on cards are the small
 ones (at most 320 pixels and 30 KB, D-062), and each is fetched only when it
-comes near the screen. Lite mode shows no photo on a card at all.
+comes near the screen. Everybody sees them: there is no lite mode any more
+(D-179). A page that grows with "Show more" gets about 0.2 KB heavier with each
+product.
 
 ## What it changes in the blueprint
 
@@ -224,6 +239,6 @@ design replaces these of its points:
   **not** been confirmed lately. The product's own page says both in full,
   beside every offer.
 
-"No banner carousel" (I.5) stays: the banner stands still. So do the 48 pixels,
+"No banner carousel" (I.5) stays: there is no banner at all. So do the 48 pixels,
 the system fonts, the page's width from 320 pixels, one main action per screen,
 and no stock photography.

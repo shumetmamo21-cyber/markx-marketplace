@@ -236,9 +236,9 @@ describe("the groups of the home page", () => {
     expect(await draw(HomePage, "", { more: "2" })).not.toContain(en.home.showMore);
     // An address that somebody wrote by hand; and at its end the page leads to all products.
     for (const more of ["-3", "x", "1e9"]) { await draw(HomePage, "", { more }); expect(asked[HOME]!.others).toBe(more === "1e9" ? 48 : 24); }
-    others(960, 5000);
+    others(480, 5000);
     expect(await draw(HomePage, "", { more: "9999" })).toMatch(new RegExp(`href="/en/search"[^>]*>${en.home.allProducts}`));
-    expect(asked[HOME]).toMatchObject({ others: 960 });
+    expect(asked[HOME]).toMatchObject({ others: 480 });
   });
 });
 

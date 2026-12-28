@@ -35519,7 +35519,7 @@
             "required": false,
             "schema": {
               "default": 24,
-              "maximum": 960,
+              "maximum": 480,
               "minimum": 0,
               "title": "Others",
               "type": "integer"

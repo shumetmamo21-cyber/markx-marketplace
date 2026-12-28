@@ -2025,7 +2025,7 @@
   "help.telegramText": ["/help","/selling"],
   "help.telegramTitle": ["/help","/selling"],
   "help.title": ["/help"],
-  "home.*": ["/","/*","/[...missing]","/c/[slug]","/categories","/search"],
+  "home.*": ["/","/*","/[...missing]","/c/[slug]","/categories","/s/[slug]","/search"],
   "home.all": ["/"],
   "home.allCategories": ["/*","/[...missing]","/c/[slug]","/categories","/search"],
   "home.allProducts": ["/"],

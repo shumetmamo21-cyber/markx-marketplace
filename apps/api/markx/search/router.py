@@ -72,7 +72,7 @@ PRODUCT_REQUESTS_PER_HOUR = 10
 MOST_SANTIM = 10**15
 # So many of "all the others" the home page shows at most (PROVISIONAL P-179-1); whoever wants to
 # see more has "All products", with its filters.
-MOST_OTHERS = 960
+MOST_OTHERS = 480
 
 
 def _price(santim: int | None) -> int | None:
