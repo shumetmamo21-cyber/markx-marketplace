@@ -85,6 +85,8 @@ from markx.core.schemas import Ok
 from markx.delivery.models import DeliveryArea, DeliveryZone, Region, Town
 from markx.notifications import reach
 from markx.notifications import service as notifications
+from markx.notifications.texts import PART_PARAM
+from markx.orders import whose_part
 from markx.sellers import selectors as seller_selectors
 
 router = APIRouter()
@@ -1022,10 +1024,16 @@ def create_data_request(body: DataRequestIn, principal: CurrentPrincipal, db: Db
 
 @router.get("/me/notifications", response_model=list[NotificationOut], tags=["me"])
 def list_notifications(principal: CurrentPrincipal, db: Db) -> list[NotificationOut]:
-    return [
-        NotificationOut.model_validate(n)
-        for n in notifications.list_for_user(db, principal.user.id)
-    ]
+    rows = notifications.list_for_user(db, principal.user.id)
+    parts = {n.id: whose_part.part_in(n.template, n.params or {}) for n in rows}
+    shops = whose_part.shops(db, {part for part in parts.values() if part is not None})
+    out = [NotificationOut.model_validate(n) for n in rows]
+    for one in out:
+        # Of an order from several shops: whose part it is about (D-181).
+        shop = shops.get(part) if (part := parts[one.id]) is not None else None
+        if shop:
+            one.params = {**one.params, PART_PARAM: shop}
+    return out
 
 
 @router.post("/me/notifications/read", response_model=Ok, tags=["me"])

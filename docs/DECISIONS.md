@@ -17005,13 +17005,18 @@ the money that went back. Nothing was wrong with money, stock, sign-in or privac
 3. **A product that stays in its shop's town said that the shop does not deliver.** It speaks of itself now.
 4. **The notice that the place where buyers pay was changed** spoke of digital items only.
 
+5. **"Your order was delivered" was said while half of it was still on a bus.** An order from two shops has two parts, and since D-180 they can be days apart. Every
+   message to the buyer about one of the parts names its shop now and says that the order has parts from other shops too: in Telegram, by email, on the page, and to a guest who
+   keeps the order. The name is read when the message is sent and is never in an SMS (`orders/whose_part.py`). This one was found when two of the ways were walked
+   once more to their last step; it has a branch of its own, `claude/wizardly-pascal-gy4fy7-two-shops`.
+
 Repaired as well: a shop that sends by bus reads, on its first page and on "Delivery", that its buyers do not know yet where to pay; the words after an application
 name the video call; an email and the bot say "your handover code" and not "the code for the door"; the legal details name the town; one Amharic word for the cart.
 
 ### 3. What remains, as wishes
 
 - When another piece goes to another town, the buyer is asked "Is it there?" as soon as the shop says that it is done; the other piece has no "with whom, a number, a day".
-- With an order from two shops the buyer's messages do not name the shop. After a part of the money came back, the buyer's sums have no line for it; the shop's have.
+- After a part of the money came back, the buyer's sums have no line for it; the shop's have.
 - "Record the payment" offers cash also for what a bus brought. Staff who decide a problem do not read there that the goods went to another town.
 - Amharic uses three words for "link". A native speaker's look is still open.
 
@@ -17019,4 +17024,4 @@ name the video call; an email and the bot say "your handover code" and not "the 
 
 `tests/api/test_d180_all_of_ethiopia.py` has the parcel that one product keeps back, the day on which silence counts and the clock beside it, and the shop whose
 buyers cannot pay yet; `stops-delivery.test.ts` and `settling.test.ts` have the pages; the journey `e2e/all-of-ethiopia.mjs` walks into the dead end and out of it.
-They fail on the code before. Of the existing tests one sentence changed, in `browsing-pages.test.ts`: what a product says that is not sent there.
+`tests/api/test_d181_whose_part_it_is.py` and `notifications.test.ts` have the shop in a message. They fail on the code before. Of the existing tests one sentence changed, in `browsing-pages.test.ts`: what a product says that is not sent there.

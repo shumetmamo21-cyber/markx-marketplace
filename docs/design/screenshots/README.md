@@ -52,4 +52,4 @@ The names say what a picture shows:
 - [A shop pays its bill](shop-pays-its-bill.md): 15 pages, and what the bot and the emails say
 - [The goods came, and they are wrong](goods-that-are-wrong.md): 19 pages
 - [Products first](products-first.md): 20 pages, the home page with 500 and with 11 products, and on a phone that asks for the computer version
-- [All of Ethiopia](all-of-ethiopia.md): 31 pages, the home page with 500 and with 11 products, and on a phone that asks for the computer version
+- [All of Ethiopia](all-of-ethiopia.md): 33 pages, the home page with 500 and with 11 products, and on a phone that asks for the computer version

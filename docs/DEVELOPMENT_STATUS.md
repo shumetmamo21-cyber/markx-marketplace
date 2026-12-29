@@ -185,8 +185,8 @@ backup trust hardening session (D-096, pull request #4) as `773bbb6`.
 ## The last check of both parts (28 December 2026, D-181)
 
 Branch `claude/wizardly-pascal-gy4fy7-last-check`, from `main` at `581ab153`. Somebody who had built nothing of D-179 and D-180 walked eight ways through both,
-read every message and worked out every sum: all sums agreed. Four things are repaired, first of all that one product which is not sent kept the others back and
-nobody said which. No migration, no new value. **Nothing was deployed.** Details: `docs/DECISIONS.md`, D-181. **Next task:** waiting for the founder's choice.
+read every message and worked out every sum: all sums agreed. Five things are repaired, first of all that one product which is not sent kept the others back and
+nobody said which, and that a message about one part of an order from two shops was said of all of it. No migration, no new value. **Nothing was deployed.** Details: `docs/DECISIONS.md`, D-181. **Next task:** waiting for the founder's choice.
 
 ## All of Ethiopia (28 December 2026, D-180)
 

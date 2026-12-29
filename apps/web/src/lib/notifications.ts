@@ -12,7 +12,9 @@ export function describeNotification(t: Pick<Messages, "notifications" | "openin
   const words: Record<string, string> = t.notifications;
   const code = typeof n.params.order_code === "string" ? n.params.order_code : "";
   const opens = whenItOpens(n, lang, t);
-  const text = fill(words[(opens?.template ?? n.template).replace(/\./g, "_")] ?? t.notifications.unknown, { code, when: opens?.when ?? "", days: answerDays(n.params), count: typeof n.params.count === "number" ? n.params.count : 0, ...priceFigures(n.params, lang), ...askedWords(n.params), ...rulesDay(n.params, lang), ...arrivalDay(n.params, lang) });
+  const said = fill(words[(opens?.template ?? n.template).replace(/\./g, "_")] ?? t.notifications.unknown, { code, when: opens?.when ?? "", days: answerDays(n.params), count: typeof n.params.count === "number" ? n.params.count : 0, ...priceFigures(n.params, lang), ...askedWords(n.params), ...rulesDay(n.params, lang), ...arrivalDay(n.params, lang) });
+  // One part of an order from several shops (D-181): without the shop it would be said of all of it.
+  const text = typeof n.params.part_of_shop === "string" ? `${said} ${fill(t.notifications.partOfShop, { shop: n.params.part_of_shop })}` : said;
   const p = n.params;
   if (typeof p.seller_id === "string" && typeof p.seller_order_id === "string") return { text, href: `/${lang}/seller/${p.seller_id}/orders/${p.seller_order_id}` };
   // MarkX's monthly fee bill (D-116) opens the bill itself.

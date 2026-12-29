@@ -97,7 +97,7 @@ from markx.notifications.push import (
 )
 from markx.offers import reminders
 from markx.ops import staff_news
-from markx.orders import digital
+from markx.orders import digital, whose_part
 from markx.orders.models import (
     KeptChannel,
     KeptNewsStatus,
@@ -649,6 +649,9 @@ def _telegram(
         # now, for the person it goes to (checked above), in their language;
         # never stored with the notification and never in an SMS.
         params[texts.PRODUCTS_PARAM] = names
+    shop = whose_part.shop_of(db, template, params)
+    if shop:
+        params[texts.PART_PARAM] = shop  # of an order from several shops (D-181)
     keys = _digital_keys(db, notification, user)
     if keys:
         # D-115: a released licence key reaches its buyer in Telegram too. Read

@@ -67,7 +67,7 @@ from markx.notifications.order_email_texts import (
     TOPIC,
 )
 from markx.notifications.question_texts import ASKED
-from markx.orders import received
+from markx.orders import received, whose_part
 from markx.orders.models import (
     KeptChannel,
     KeptNewsStatus,
@@ -364,6 +364,9 @@ def _message(db: Session, notification: Notification, user: User) -> email.Outgo
     names = delivery._product_names(db, notification, user)
     if names:
         params[texts.PRODUCTS_PARAM] = names  # as in Telegram (F-26)
+    shop = whose_part.shop_of(db, notification.template, params)
+    if shop:
+        params[texts.PART_PARAM] = shop
     about_question = delivery.question_words(db, notification, user)
     if about_question is None:
         raise texts.UnsafeText("the question is gone")

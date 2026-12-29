@@ -34,6 +34,7 @@ from markx.notifications.push import (
     PushStatus,
     get_push_sender,
 )
+from markx.orders import whose_part
 from markx.orders.models import (
     KeptChannel,
     KeptNewsStatus,
@@ -215,6 +216,10 @@ def _params(db: Session, news: KeptOrderNews, order: Order) -> dict[str, str]:
         )
         if day is not None:
             out["arrives_on"] = day.isoformat()
+    if news.seller_order_id is not None:
+        shop = whose_part.shops(db, [news.seller_order_id]).get(news.seller_order_id)
+        if shop:
+            out[texts.PART_PARAM] = shop  # of an order from several shops (D-181)
     return out
 
 
