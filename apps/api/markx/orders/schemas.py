@@ -898,9 +898,10 @@ class DeskOrderOut(ApiModel):
     status: str
     delivery_method: str
     since: datetime = Field(description="When it came to where it stands.")
-    reason: Literal["unanswered", "failed", "on_the_road", "not_sent", "not_paid"] | None = Field(
-        description="Why it needs somebody; null when it does not."
-    )
+    reason: (
+        Literal["unanswered", "failed", "on_the_road", "not_sent", "not_picked_up", "not_paid"]
+        | None
+    ) = Field(description="Why it needs somebody; null when it does not.")
     buyer_got_it: bool = Field(
         default=False,
         description="The buyer has said that they got it: staff have to decide, not the shop.",

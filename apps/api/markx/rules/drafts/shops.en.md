@@ -41,9 +41,9 @@ MarkX refuses a product whose words stand on its list of such things. Staff take
 
 # Orders
 
-- You have 30 minutes to answer an order. Only the time in which your shop is open counts, by the hours that you set in the Seller centre. Until you set them it is the time between 8 in the morning and 8 in the evening, on all days of the week. When you say that you are away, buyers cannot order from you until the day you are back.
+- You have 30 minutes to answer an order. One that comes while your shop is closed, or shortly before it closes, you can answer until your shop has been open for two hours again. What counts are the hours that you set in the Seller centre. Until you set them it is the time between 8 in the morning and 8 in the evening, on all days of the week. When you say that you are away, buyers cannot order from you until the day you are back.
 - When you accept, you see the buyer's name, phone number and place, and the buyer sees yours. When you decline, say why. Without an answer the order ends.
-- An order that you accepted and did not send or hand over within 14 days ends by itself. For goods made to order the days count from the day you named.
+- An order that you accepted and did not send or hand over within 14 days ends by itself. When you have not sent it in the time that was promised, MarkX tells the buyer, who can then cancel it. For goods made to order the days count from the day you named.
 - You say where you send: in your own town, to other towns, or nowhere, and then buyers collect the goods. You say who carries them, the price and the days, and other prices for single regions or towns where you want them. Until you have said it, nothing is brought to anybody and buyers collect the goods. Only in Addis Ababa MarkX's price holds until then, in the areas for which MarkX has one. A product goes where your shop sends, unless you say otherwise for it. What you do not send into your own town, buyers can collect at your shop.
 - A delivery may cost at most 3,000 birr. Nobody hides the price of the goods in the delivery.
 - The price and the days that a buyer read when ordering hold for that order, also when you change them later. The buyer pays you the delivery, with the goods.

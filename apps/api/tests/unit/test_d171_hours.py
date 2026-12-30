@@ -57,6 +57,41 @@ def test_every_minute_counts_only_while_the_shop_is_open() -> None:
         assert SHOP.open_minutes(placed, moment) == window
 
 
+def test_an_order_of_the_night_has_two_hours_after_the_opening() -> None:
+    """D-184, beside a sum that goes minute by minute: an order for which the shop is open long enough
+    has its minutes; any other is answered until the shop has been open for two hours after that."""
+    chance = random.Random(184)  # noqa: S311
+    for _ in range(300):
+        placed = datetime(2027, 1, 1, tzinfo=UTC) + timedelta(minutes=chance.randrange(50 * 1440))
+        stays = all(_open(placed + timedelta(minutes=one)) for one in range(WINDOW))
+        moment = placed
+        if stays:
+            moment += timedelta(minutes=WINDOW)
+        else:
+            while _open(moment):  # what is left before it closes
+                moment += timedelta(minutes=1)
+            counted = 0
+            while counted < AFTER:
+                counted += _open(moment)
+                moment += timedelta(minutes=1)
+        assert SHOP.stays_open(placed, WINDOW) == stays
+        assert SHOP.answer_until(placed, WINDOW, AFTER) == moment, placed
+    # Day and night: midnight closes nothing.
+    always = Hours(everyday(0, 24))
+    assert always.answer_until(at("2027-01-03", "23:50"), 30, AFTER) == at("2027-01-04", "00:20")
+    assert always.opened_at(at("2027-01-03", "12:00")) is None
+
+
+def test_when_it_opened() -> None:
+    monday = "2027-01-11"
+    assert SHOP.opened_at(at(monday, "08:29")) is None
+    assert SHOP.opened_at(at(monday, "08:30")) == at(monday, "08:30")
+    assert SHOP.opened_at(at(monday, "12:45")) is None  # its break
+    assert SHOP.opened_at(at(monday, "14:00")) == at(monday, "13:30")
+    late = Hours(read_week([{"open": "18:00", "close": "24:00"}, {"open": "00:00", "close": "02:00"}, *[None] * 5]))  # fmt: skip
+    assert late.opened_at(at("2027-01-12", "01:00")) == at(monday, "18:00")
+
+
 def test_a_shop_that_said_nothing_is_open_as_before() -> None:
     usual = Hours(everyday(8, 20))
     assert usual.answer_by(at("2027-01-03", "07:00"), 30) == at("2027-01-03", "08:30")  # a Sunday
@@ -96,8 +131,10 @@ def test_when_it_opens_and_from_when_an_order_can_be_placed() -> None:
 def test_a_day_of_rest_closes_it_unless_it_says_that_it_is_open() -> None:
     eve = at("2027-01-06", "17:45")
     assert SHOP.answer_by(eve, 30) == at("2027-01-08", "08:45")
+    assert SHOP.answer_until(eve, 30, AFTER) == at("2027-01-08", "10:30")
     works = Hours(SHOP.week, own=True, rest={CHRISTMAS}, works={CHRISTMAS})
     assert works.answer_by(eve, 30) == at("2027-01-07", "08:45")
+    assert works.answer_until(eve, 30, AFTER) == at("2027-01-07", "10:30")
 
 
 def test_a_day_ago_without_the_days_on_which_it_was_closed() -> None:
@@ -141,9 +178,9 @@ def test_no_order_waits_longer_also_when_the_shop_closes_before_it_could_answer(
     for shop in (rest, SHOP):
         for _ in range(300):
             placed = datetime(2027, 1, 1, tzinfo=UTC) + timedelta(minutes=chance.randrange(30 * 1440))  # fmt: skip
-            waits, longest, answered, moment = 0, 0, 0, placed
-            while answered < WINDOW:
-                answered += shop.is_open(moment)
+            waits, longest, moment = 0, 0, placed
+            until = shop.answer_until(placed, WINDOW, AFTER)
+            while moment < until:
                 waits = 0 if shop.is_open(moment) else waits + 1
                 longest, moment = max(longest, waits), moment + timedelta(minutes=1)
             free = shop.takes_orders_from(placed, THREE_DAYS, WINDOW, AFTER)

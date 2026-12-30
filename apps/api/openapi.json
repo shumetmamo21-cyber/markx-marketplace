@@ -3636,6 +3636,11 @@
             "title": "Id",
             "type": "string"
           },
+          "is_late": {
+            "default": false,
+            "title": "Is Late",
+            "type": "boolean"
+          },
           "items": {
             "items": {
               "$ref": "#/components/schemas/OrderItemOut"
@@ -3646,6 +3651,18 @@
           "items_total_santim": {
             "title": "Items Total Santim",
             "type": "integer"
+          },
+          "kept_until": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kept Until"
           },
           "opening": {
             "anyOf": [
@@ -5676,6 +5693,7 @@
                   "failed",
                   "on_the_road",
                   "not_sent",
+                  "not_picked_up",
                   "not_paid"
                 ],
                 "type": "string"
@@ -7552,6 +7570,11 @@
         "additionalProperties": false,
         "description": "What the Help page and the guide for shops show that staff may change (D-118,\nD-142): the numbers of MarkX's rules, each from where the rule itself reads it.",
         "properties": {
+          "after_opening_minutes": {
+            "description": "Minutes that a shop has to be open after its next opening, to answer an order that came while it was closed or just before (D-184).",
+            "title": "After Opening Minutes",
+            "type": "integer"
+          },
           "away_after_unanswered": {
             "description": "Orders in a row without an answer after which a shop is away. 0: never.",
             "title": "Away After Unanswered",
@@ -7829,6 +7852,7 @@
           "problem_silent_days",
           "response_window_minutes",
           "response_reminder_minutes",
+          "after_opening_minutes",
           "business_open_hour",
           "business_close_hour",
           "fulfilment_days",
@@ -18171,6 +18195,11 @@
             "title": "Id",
             "type": "string"
           },
+          "is_late": {
+            "default": false,
+            "title": "Is Late",
+            "type": "boolean"
+          },
           "items": {
             "items": {
               "$ref": "#/components/schemas/OrderItemOut"
@@ -18181,6 +18210,18 @@
           "items_total_santim": {
             "title": "Items Total Santim",
             "type": "integer"
+          },
+          "kept_until": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kept Until"
           },
           "needs_ready_by": {
             "default": false,

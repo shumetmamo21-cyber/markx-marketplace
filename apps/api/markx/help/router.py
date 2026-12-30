@@ -36,6 +36,7 @@ router = APIRouter(tags=["help"])
 _SETTINGS = {
     "response_window_minutes": "orders.response_window_minutes",
     "response_reminder_minutes": "orders.response_reminder_minutes",
+    "after_opening_minutes": "orders.after_opening_minutes",
     "business_open_hour": "orders.business_open_hour",
     "business_close_hour": "orders.business_close_hour",
     "fulfilment_days": "orders.fulfilment_hold_days",

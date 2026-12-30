@@ -61,7 +61,7 @@
     "codeTitle": "The code of six digits",
     "codeText": "When the shop has packed your order, the page of your order shows a code of six digits. Look at the goods first. When everything is right, give the code to whoever brings them, to the shop when you collect them, or by phone to the shop when they came by bus. It says that you got the order, so give it to nobody before that. MarkX never asks you for it.",
     "noAnswerTitle": "A shop that does not answer",
-    "noAnswerClock": "A shop has {minutes} minutes to answer, counted only while it is open.",
+    "noAnswerClock": "A shop has {minutes} minutes to answer. When you order while it is closed, or shortly before it closes, it can answer until it has been open for {opened} again.",
     "noAnswerText": "When it does not answer, its part of the order ends, and you pay nothing for it. If you are signed in, MarkX tells you, and the page of the order shows another shop that has the same product, when there is one.",
     "hoursTitle": "A shop that is closed or away",
     "hoursText": "The page of a product, the cart and the checkout say whether the shop is open, or when it opens and answers. You can order while it is closed. No order waits longer than {days} days for a shop to open: then the page says from when it is possible again. The goods of a shop that is away stand there with the day on which it is back.",
@@ -106,7 +106,8 @@
     "deliveryMarkx": "In Addis Ababa MarkX has a price of its own for each area. It holds where a shop has set none.",
     "deliveryMarkxSome": "In some areas of Addis Ababa MarkX has a price of its own. It holds there where a shop has set none.",
     "deliveryGuest": "You can do that without an account too.",
-    "codeLost": "You have lost your phone, or cannot show the code? Tell the shop or MarkX from any phone. MarkX’s staff call, ask what only you know, and then you get the goods without the code. With an email address and a password you can open your orders on any phone."
+    "codeLost": "You have lost your phone, or cannot show the code? Tell the shop or MarkX from any phone. MarkX’s staff call, ask what only you know, and then you get the goods without the code. With an email address and a password you can open your orders on any phone.",
+    "deliveryLate": "When the shop has not sent it in the time that was promised, the page of the order says so. Then you can call the shop or cancel, also when it is packed already. The page also says until which day an order is kept."
   },
   "search": {
     "label": "Search products",
@@ -613,7 +614,11 @@
     "anyPhoneGo": "Add an email address",
     "anyPhoneNo": "Do not show this again",
     "pickUpCodeElsewhere": "It is packed. The code for picking it up stands on your own order page, once you are signed in.",
-    "pickUpWaitElsewhere": "Come when the shop has packed it. The code for picking it up then stands on your own order page, once you are signed in."
+    "pickUpWaitElsewhere": "Come when the shop has packed it. The code for picking it up then stands on your own order page, once you are signed in.",
+    "late": "This is late: the time that was promised is over, and the shop has not sent it yet. Call the shop, or cancel this part below.",
+    "lateCall": "This is late: the time that was promised is over, and the shop has not sent it yet. Call the shop. Whoever ordered can cancel it on their own order page.",
+    "keptUntil": "It is kept for you until {day}. After that MarkX cancels it.",
+    "reason_cancelled_late": "Cancelled by the buyer: it was not sent in time"
   },
   "status": {
     "placed": "Waiting for the shop",
@@ -1497,7 +1502,9 @@
     "codeByPhone": "The buyer looks at the goods where they arrive, pays you by phone, and then tells you the six digits. Type them here.",
     "farGoes": "With {name}, {phone}. It should arrive on {date}.",
     "noCode": "The buyer cannot show the code, because the phone is lost? Keep the goods and call MarkX: {contact}. MarkX calls the buyer and can end the order in place of the code.",
-    "noCodeHelp": "The buyer cannot show the code, because the phone is lost? Keep the goods and tell MarkX. MarkX calls the buyer and can end the order in place of the code."
+    "noCodeHelp": "The buyer cannot show the code, because the phone is lost? Keep the goods and tell MarkX. MarkX calls the buyer and can end the order in place of the code.",
+    "late": "This order is late: the time that was promised to the buyer is over. Send it now, or call the buyer, who can cancel it.",
+    "keptUntil": "This order is kept until {day}. After that MarkX cancels it."
   },
   "admin": {
     "title": "MarkX staff",
@@ -2689,7 +2696,16 @@
     "order_sent_to_another_town": "Order {code} is on its way to your town. It should arrive on {day}. Who brings it and the number to call stand on its page.",
     "partOfShop": "This is about the part of {shop}. This order has parts from other shops too.",
     "order_confirmed_by_phone": "Order {code} counts as handed over: it was confirmed to MarkX by phone in your name. If that is not so, or something is wrong, report a problem now.",
-    "order_confirmed_by_phone_for_seller": "Order {code} counts as handed over: the buyer confirmed it to MarkX by phone. Write down the payment."
+    "order_confirmed_by_phone_for_seller": "Order {code} counts as handed over: the buyer confirmed it to MarkX by phone. Write down the payment.",
+    "seller_orders_waited": "{count} orders came while your shop was closed, or just before. Please answer them by {when}.",
+    "seller_orders_waited_one": "One order came while your shop was closed, or just before. Please answer it by {when}.",
+    "seller_rest_day": "{day} is a day of rest for everybody: {name}. Your shop counts as closed on it. Are you open? Say so with one press on the page of your hours.",
+    "order_pick_up_waits": "Order {code} is packed and waits for you at the shop.",
+    "order_pick_up_last_days": "Order {code} still waits for you at the shop, and not for long any more. Pick it up, or call the shop.",
+    "order_pick_up_last_days_for_seller": "The buyer has not picked up order {code} yet. Call them.",
+    "order_not_sent_in_time": "Order {code} is late: the time that was promised is over, and the shop has not sent it yet. You can call the shop, or cancel it.",
+    "order_not_sent_in_time_for_seller": "Order {code} is late: the time that was promised to the buyer is over. Send it now, or call the buyer, who can cancel it.",
+    "keptUntil": "It is kept until {day}."
   },
   "catalogue": {
     "nameAm": "Name in Amharic",
@@ -3343,12 +3359,12 @@
     "price3": "Do you also sell in your shop? Then correct the number here each time: MarkX does not know about those sales.",
     "price4": "“Pause” takes a product off for a while, and “Resume” puts it back.",
     "answerTitle": "Answer an order in time",
-    "answer1": "You have {minutes} minutes to answer. Only your own opening hours count. A new shop begins with Monday to Saturday from {open} to {close}.",
-    "answer1always": "You have {minutes} minutes to answer. Only your own opening hours count. A new shop begins with day and night from Monday to Saturday.",
+    "answer1": "You have {minutes} minutes to answer. An order that comes while you are closed, or shortly before, you can answer until you have been open for {opened} again. A new shop begins with Monday to Saturday from {open} to {close}.",
+    "answer1always": "You have {minutes} minutes to answer. An order that comes while you are closed, or shortly before, you can answer until you have been open for {opened} again. A new shop begins with day and night from Monday to Saturday.",
     "answerReminder": "MarkX reminds you once, {reminder} minutes before the end.",
     "answerHours": "Under “Hours and away” in the Seller centre you say from when to when you are open on each day, with a break if you have one. On a day of rest for everybody no time runs, unless you say that you are open.",
     "answerAway": "“We are away” is one press, there or with the word /away in Telegram: until a day that you choose, at most {days} days ahead. First answer the orders that wait. Your goods stay to be seen with that day, and nobody can order them. You come back by yourself on that day, or before with “We are back”.",
-    "answerPass": "After {orders} orders in a row without an answer MarkX has your shop as away. MarkX tells you, and one press brings you back.",
+    "answerPass": "After {orders} orders in a row without an answer, due on two different days at least, MarkX has your shop as away. MarkX tells you, and one press brings you back.",
     "answer2": "“Accept the order”: now you see the buyer’s phone number, and the buyer sees yours.",
     "answer3": "“Decline”: say why. The pieces go back on sale at once.",
     "answer4": "Without an answer the order ends by itself, and the buyer may go to another shop.",
@@ -3410,7 +3426,9 @@
     "send3": "Until you say where you send, nothing of your shop is brought to anybody: your products are for pick-up only.",
     "send4": "The buyer pays you the delivery together with the goods. It may cost at most {most}, and MarkX takes nothing of it.",
     "send3markx": "Until you say where you send, your products are for pick-up only. In Addis Ababa they also go to the areas for which MarkX has a price, at that price.",
-    "code4": "The buyer cannot show the code, because the phone is lost? Keep the goods and call MarkX. MarkX’s staff call the buyer and can confirm the order in place of the code; then hand the goods over."
+    "code4": "The buyer cannot show the code, because the phone is lost? Keep the goods and call MarkX. MarkX’s staff call the buyer and can confirm the order in place of the code; then hand the goods over.",
+    "answerRest": "Before a day of rest for everybody MarkX tells you, a week ahead. On that day your shop counts as closed, and one press says that you are open.",
+    "packLate": "Send it in the time that the buyer was promised. When that time is over MarkX reminds you once and tells the buyer, who can then cancel it."
   },
   "staffMenu": {
     "today": "Today",
@@ -3961,7 +3979,8 @@
     "dear_delivery": "Dear delivery",
     "none_dear_delivery": "No order’s delivery costs more than its goods.",
     "dearLead": "Here the delivery costs more than the goods. MarkX’s fee is on the goods only: look whether the shop hides its price in the delivery.",
-    "dearLine": "Goods {goods}, delivery {delivery}"
+    "dearLine": "Goods {goods}, delivery {delivery}",
+    "reason_not_picked_up": "It is packed, and has waited for its buyer at the shop since {time}."
   },
   "reach": {
     "title": "MarkX cannot tell you when something happens",

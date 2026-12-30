@@ -1,5 +1,5 @@
 import { accountHref } from "./account-parts";
-import { formatDate } from "./format";
+import { formatDate, formatDateTime } from "./format";
 import { fill, type Locale, type Messages } from "./i18n";
 import { sayWhen } from "./shop-hours";
 
@@ -11,11 +11,15 @@ type Notification = { template: string; params: Record<string, unknown> };
 export function describeNotification(t: Pick<Messages, "notifications" | "opening">, lang: Locale, n: Notification): { text: string; href: string | null } {
   const words: Record<string, string> = t.notifications;
   const code = typeof n.params.order_code === "string" ? n.params.order_code : "";
-  const opens = whenItOpens(n, lang, t);
-  const said = fill(words[(opens?.template ?? n.template).replace(/\./g, "_")] ?? t.notifications.unknown, { code, when: opens?.when ?? "", days: answerDays(n.params), count: typeof n.params.count === "number" ? n.params.count : 0, ...priceFigures(n.params, lang), ...askedWords(n.params), ...rulesDay(n.params, lang), ...arrivalDay(n.params, lang) });
+  const opens = whenItOpens(n, lang, t) ?? ordersWaited(n, lang);
+  const said = fill(words[(opens?.template ?? n.template).replace(/\./g, "_")] ?? t.notifications.unknown, { code, when: opens?.when ?? "", days: answerDays(n.params), count: typeof n.params.count === "number" ? n.params.count : 0, ...priceFigures(n.params, lang), ...askedWords(n.params), ...rulesDay(n.params, lang), ...arrivalDay(n.params, lang), ...restDay(n.params, lang) });
   // One part of an order from several shops (D-181): without the shop it would be said of all of it.
-  const text = typeof n.params.part_of_shop === "string" ? `${said} ${fill(t.notifications.partOfShop, { shop: n.params.part_of_shop })}` : said;
+  const kept = typeof n.params.kept_until === "string" ? `${said} ${fill(t.notifications.keptUntil, { day: formatDate(n.params.kept_until, lang) })}` : said;
+  const text = typeof n.params.part_of_shop === "string" ? `${kept} ${fill(t.notifications.partOfShop, { shop: n.params.part_of_shop })}` : said;
   const p = n.params;
+  // What came while the shop was closed, and a day of rest for everybody (D-184).
+  if (n.template === "seller.orders_waited" && typeof p.seller_id === "string") return { text, href: `/${lang}/seller/${p.seller_id}/orders` };
+  if (n.template === "seller.rest_day" && typeof p.seller_id === "string") return { text, href: `/${lang}/seller/${p.seller_id}/hours` };
   if (typeof p.seller_id === "string" && typeof p.seller_order_id === "string") return { text, href: `/${lang}/seller/${p.seller_id}/orders/${p.seller_order_id}` };
   // MarkX's monthly fee bill (D-116) opens the bill itself.
   if (typeof p.seller_id === "string" && typeof p.bill_id === "string") return { text, href: `/${lang}/seller/${p.seller_id}/bills/${p.bill_id}` };
@@ -53,6 +57,18 @@ export function describeNotification(t: Pick<Messages, "notifications" | "openin
 function whenItOpens(n: Notification, lang: Locale, t: Pick<Messages, "opening">): { template: string; when: string } | null {
   if (n.template !== "order.placed" || typeof n.params.opens_at !== "string") return null;
   return { template: n.params.one_shop === false ? "order.placed_not_all_open" : "order.placed_closed", when: sayWhen(n.params.opens_at, lang, t.opening) };
+}
+
+/** How many orders came while the shop was closed, and until when they wait (D-184). */
+function ordersWaited(n: Notification, lang: Locale): { template: string; when: string } | null {
+  if (n.template !== "seller.orders_waited" || typeof n.params.until !== "string") return null;
+  return { template: n.params.count === 1 ? "seller.orders_waited_one" : n.template, when: formatDateTime(n.params.until, lang) };
+}
+
+/** A day of rest for everybody, with the name that MarkX gave it (D-184). */
+function restDay(p: Record<string, unknown>, lang: Locale): Record<string, string> {
+  const name = p[`name_${lang}`];
+  return typeof name === "string" && typeof p.day === "string" ? { day: formatDate(p.day, lang), name } : {};
 }
 
 /** For how many days staff may be answered who ended an order (D-135). A message written

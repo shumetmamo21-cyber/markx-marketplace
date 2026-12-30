@@ -1282,6 +1282,8 @@ def _cancellation_cooldown_ends(db: Session, whose: Any, now: datetime) -> datet
                 whose,
                 OrderStatusEvent.to_status == SellerOrderStatus.CANCELLED,
                 OrderStatusEvent.actor_type == ActorType.BUYER,
+                # Not what the shop had not sent in time (D-184).
+                OrderStatusEvent.reason.is_distinct_from(CANCELLED_LATE),
                 OrderStatusEvent.occurred_at > now - period,
             )
             .group_by(SellerOrder.order_id)
@@ -2358,6 +2360,9 @@ def made_to_order_hold_until(ready_by: date, hold_days: int) -> datetime:
 
 
 _BUYER_MAY_CANCEL_FROM = (SellerOrderStatus.PLACED, SellerOrderStatus.CONFIRMED)
+# The buyer cancelled what the shop had accepted and not sent in the time that was promised: that is
+# never held against the buyer (D-184).
+CANCELLED_LATE = "cancelled_late"
 
 
 def _refuse_if_paid(seller_order: SellerOrder, code: str) -> None:
@@ -2384,7 +2389,7 @@ def cancel_by_buyer(
     now: datetime | None = None,
 ) -> SellerOrder:
     """The buyer cancels one seller's part of their own order, before it is
-    packed. The stock goes back and the seller is told. Not once the seller
+    packed, or once it is late (D-184). The stock goes back and the seller is told. Not once the seller
     has recorded a payment: that needs MarkX staff (D-086)."""
     order = db.scalar(select(Order).where(Order.id == order_id, Order.buyer_user_id == user.id))
     if order is None:
@@ -2401,14 +2406,14 @@ def cancel_by_buyer(
     # Read once this call holds the order (as in resolve_dispute), so its
     # event is never stamped before one that came first.
     now = now or _now()
-    if seller_order.status not in _BUYER_MAY_CANCEL_FROM and not last_days.late_ones(
-        db, [seller_order], now
-    ):
+    late = bool(last_days.late_ones(db, [seller_order], now))
+    if seller_order.status not in _BUYER_MAY_CANCEL_FROM and not late:
         raise Conflict("order_cannot_be_cancelled", "This order can no longer be cancelled here.")
     _refuse_if_paid(seller_order, "order_paid_contact_support")
     _move(
         db, seller_order, SellerOrderStatus.CANCELLED, actor_type=ActorType.BUYER,
-        actor_user_id=user.id, reason=reason or "cancelled_by_buyer", now=now,
+        actor_user_id=user.id, now=now,
+        reason=CANCELLED_LATE if late else reason or "cancelled_by_buyer",
     )  # fmt: skip
     _release_everything(
         db, [seller_order.id], actor_type=ActorType.BUYER, actor_user_id=user.id, now=now
@@ -2462,14 +2467,13 @@ def cancel_by_guest(
     refuse_an_ended_link(db, order_id, signature)  # it may have ended while this call waited
     # Read once this call holds the part, as `cancel_by_buyer` does.
     now = now or _now()
-    if seller_order.status not in GUEST_MAY_CANCEL_FROM and not last_days.late_ones(
-        db, [seller_order], now
-    ):
+    late = bool(last_days.late_ones(db, [seller_order], now))
+    if seller_order.status not in GUEST_MAY_CANCEL_FROM and not late:
         raise refused
     _refuse_if_paid(seller_order, "order_paid_contact_support")
     _move(
         db, seller_order, SellerOrderStatus.CANCELLED, actor_type=ActorType.BUYER,
-        actor_user_id=None, reason="cancelled_by_buyer", now=now,
+        actor_user_id=None, reason=CANCELLED_LATE if late else "cancelled_by_buyer", now=now,
     )  # fmt: skip
     _release_everything(
         db, [seller_order.id], actor_type=ActorType.BUYER, actor_user_id=None, now=now

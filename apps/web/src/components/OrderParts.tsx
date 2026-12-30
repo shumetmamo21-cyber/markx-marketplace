@@ -148,14 +148,17 @@ export function PickUpHere({ part, codeHere = true, lang, t }: { part: Part; /**
 export function OrderContact({ part, lang, t, time }: { part: Part; lang: Locale; t: Messages["orders"]; time: Messages["time"] }) {
   const { seller_contact: shop, shipment } = part;
   // Once it is on its way to another town the day stands above (`FarWay`).
-  const promised = shipment.promised_hours && !part.ready_by && !(shipment.arrives_on && part.status === "out_for_delivery") && ["confirmed", "ready", "out_for_delivery"].includes(part.status);
+  const promised = shipment.promised_hours && !part.ready_by && !(shipment.arrives_on && part.status === "out_for_delivery") && !part.is_late && ["confirmed", "ready", "out_for_delivery"].includes(part.status);
   const rider = part.status === "out_for_delivery" && !shipment.arrives_on && (shipment.rider_name || shipment.rider_phone);
-  if (!shop && !rider && !promised && !part.ready_by) return null;
+  if (!shop && !rider && !promised && !part.ready_by && !part.is_late && !part.kept_until) return null;
   return (
     <div className="space-y-1 text-sm">
       {part.ready_by ? <p className="font-semibold text-pine">{fill(t.readyBy, { date: formatDate(part.ready_by, lang) })}</p> : null}
       {shipment.to_other_town ? <p>{fill(t.fromTown, { town: lang === "am" ? part.town_name_am : part.town_name_en })}</p> : null}
       {promised ? <p>{fill(t.expected, { time: howLong(shipment.promised_hours ?? 24, { time }) })}</p> : null}
+      {/* Not sent in the time that was promised: what is true, and what the buyer can do (D-184). */}
+      {part.is_late ? <p className="font-semibold text-clay" data-late="">{part.can_cancel ? t.late : t.lateCall}</p> : null}
+      {part.kept_until ? <p data-kept-until="">{fill(t.keptUntil, { day: formatDate(part.kept_until, lang) })}</p> : null}
       {rider ? (
         <p>{fill(t.rider, { name: shipment.rider_name ?? "", phone: shipment.rider_phone ?? "" })}</p>
       ) : null}
