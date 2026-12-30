@@ -49,6 +49,7 @@ MESSAGE_LIMIT = 4096
 # PROVISIONAL (P-188-2): 100 links are said to be the most; the shop's own link is one of them, and
 # Telegram makes links by itself of what looks like an address in a name.
 MOST_PRODUCTS = 90
+NO_BREAK = "\u00a0"
 _CONDITIONS = [one.value for one in Condition]
 
 
@@ -150,7 +151,9 @@ def _written(shop: str, day: str, rows: list[_Row], url: str, language: str) -> 
             group = row.group
         text += "• "
         links.append(Link(units(text), units(row.name), row.url))
-        text += row.name + (f" ({row.details})" if row.details else "") + f" – {row.price}\n"
+        # The narrow screen of a phone never tears an amount apart.
+        amount = f"– {row.price.replace(' ', NO_BREAK)}"
+        text += row.name + (f" ({row.details})" if row.details else "") + f" {amount}\n"
         after.append((text, units(text)))
     shown = len(after) - 1
     while shown and after[shown][1] + units(end(len(rows) - shown) + url) > MESSAGE_LIMIT:

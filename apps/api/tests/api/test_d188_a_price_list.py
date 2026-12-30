@@ -63,8 +63,13 @@ def _asked(shop: ApiClient, shop_id: str, **asked: str) -> dict[str, Any]:
     return dict(answer.json())
 
 
+def _plain(words: str | None) -> str:
+    """Without the spaces at which no line breaks: they hold an amount together."""
+    return (words or "").replace("\u00a0", " ")
+
+
 def _lines(made: dict[str, Any]) -> list[str]:
-    return [line for line in (made["text"] or "").split("\n") if line.startswith("• ")]
+    return [line for line in _plain(made["text"]).split("\n") if line.startswith("• ")]
 
 
 def _why(made: dict[str, Any]) -> dict[str, str]:
@@ -180,7 +185,9 @@ def test_the_list_as_it_stands_in_the_channel(bazaar: Bazaar, db: DbSession) -> 
         title_am="ወንበር", quantity=0, made_to_order_days=9, price_santim=900_000,
     )  # fmt: skip
     today = datetime.now(ADDIS_ABABA).date()
-    assert _asked(bazaar.a, bazaar.a_id)["text"] == (
+    text_en = _asked(bazaar.a, bazaar.a_id)["text"]
+    assert "\n• Hand-woven cotton gabi – ETB\u00a02,500\n" in text_en
+    assert _plain(text_en) == (
         f"Alpha\nPrice list, {date_in_words(today, 'en')}\n\n"
         "Electronics\n"
         "• A carved chair (made to order) – ETB 9,000\n"
@@ -192,7 +199,7 @@ def test_the_list_as_it_stands_in_the_channel(bazaar: Bazaar, db: DbSession) -> 
         f"See and order here:\n{ORIGIN}/en/s/alpha"
     )
     amharic = _asked(bazaar.a, bazaar.a_id, list_lang="am")["text"]
-    assert amharic == (
+    assert _plain(amharic) == (
         f"Alpha\nየዋጋ ዝርዝር፣ {date_in_words(today, 'am')}\n\n"
         "ኤሌክትሮኒክስ\n"
         "• ወንበር (በትዕዛዝ የሚሠራ) – 9,000 ብር\n"
@@ -319,7 +326,7 @@ def test_a_change_of_the_shop_is_in_the_next_list(bazaar: Bazaar, db: DbSession)
     _connect(db, A_PHONE, OWNER_TG)
     path = f"/seller/{bazaar.a_id}/offers/{bazaar.a128['id']}"
     assert bazaar.a.patch(path, json={"price_santim": 1_799_900}).status_code == 200
-    assert "– ETB 17,999\n" in _agrees(bazaar.a, bazaar.a_id, "alpha", OWNER_TG)["text"]
+    assert "– ETB 17,999\n" in _plain(_agrees(bazaar.a, bazaar.a_id, "alpha", OWNER_TG)["text"])
     assert bazaar.a.put(f"{path}/stock", json={"on_hand": 0}).status_code == 200
     seen = _agrees(bazaar.a, bazaar.a_id, "alpha", OWNER_TG)
     assert (len(_lines(seen)), _why(seen)) == (1, {bazaar.a128["id"]: "sold_out"})
@@ -520,7 +527,7 @@ def test_a_long_list_ends_with_how_many_more_and_the_shop(
     assert invitation.split("\n")[1:] == [link]
     # Nothing is begun that is not finished.
     assert all(re.search(r"(ETB [\d,.]+|[\d,.]+ ብር)$", line) for line in _lines(made))
-    assert before.endswith(_lines(made)[-1])
+    assert _plain(before).endswith(_lines(made)[-1])
     # The limits of Telegram, and that nothing more would have fitted.
     size = len(made["text"].encode("utf-16-le")) // 2
     assert size <= 4096

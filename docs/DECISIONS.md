@@ -17451,3 +17451,64 @@ the shop is closed, and checks the new sentence as well. `test_d183_nobody_gets_
 - The names of the goods in a message to the shop are in the language in which the buyer ordered.
 
 **Where:** `apps/api/markx/orders/last_days.py` (`closed_until`), `notifications/texts.py` (`CLOSED_UNTIL`), `kept/news.py`, `orders/limits.py`; `apps/web/src/lib/notifications.ts`.
+
+## D-188 A price list for a shop's own channel (the founder's request of 30 December 2026, second of that day, part 2)
+
+**Asked for by the founder on 30 December 2026.** The blueprint promises every shop a price list that it can share in its own Telegram channel (S-10); D-107 wrote down that it was not
+built. **Builds on** D-102, D-107, D-142, D-171, D-180 and D-185. **No migration. Nothing deployed; no account, no paid resource, no money.** MarkX posts nothing by itself: that is Release 2 (S-25).
+Five PROVISIONAL values.
+
+### 1. One place makes it
+
+- `offers/price_list.py` makes the text for the website and for the bot. **What buyers can order, and at which price, it does not work out:** it takes the rows of the shop's public page
+  (`selectors.store_price_list`) and leaves out what stands there as sold out or while the shop takes no orders.
+- The shop's name, the day (in Amharic the Ethiopian date first), the products under their categories in the order of the site, how many more there are if not all fit, and the shop's link.
+- `GET /seller/{id}/price-list` asks what the list of offers asks: any member of the shop. The bot asks `seller_membership` again with every press.
+
+### 2. Where
+
+- **Website:** `/seller/{id}/price-list`, from the shop's offers, from "Share your shop" in the store settings, and from the shop's public share page, where only its own people see the
+  link. The language and one category are chosen there, also without a script. Below stands what is left out, each with its reason and the way to put it right.
+- **Bot:** under `/offers`. The list comes as a message of its own with no button and nothing else; what there is to choose, and what is left out, stands under another message.
+  Telegram is told where each link begins and ends (`entities`), so no sign in a name can break the message. The preview under it is the shop's page.
+- **When nobody can order from the shop** (not approved, suspended, an unpaid bill, away, closed for longer than an order may wait), the shop reads that in place of a list.
+- **Sharing gives the phone the words alone.** Telegram's own share address puts the link before the text, and answered a request of 6,000 signs with an error, so it is not used here.
+
+### 3. Telegram's limits, read on 30 December 2026
+
+- A text has 1 to 4096 characters after its entities are parsed; offsets and lengths count in UTF-16 units (core.telegram.org/bots/api, `sendMessage` and `MessageEntity`). In which units the
+  4096 are counted the page does not say: the list counts in UTF-16, where nothing counts less.
+- **How many links one message may carry Telegram does not write there: UNKNOWN.** Its method page only has the error `ENTITIES_TOO_LONG`. Others say 100 (limits.tginfo.me, python-telegram-bot).
+- Share links: "enter the URL at the beginning of the text field" (core.telegram.org/api/links).
+
+### 4. PROVISIONAL values
+
+| Id | Value | Why |
+| --- | --- | --- |
+| P-188-1 | One line for each offer, as on the shop's page: the version, and "used" where it is not new. No "from" | A buyer in a channel asks what this one costs. "From" would not say for which version, and new is what a buyer expects when nothing is said |
+| P-188-2 | At most 90 products in one list | Below the 100 links that others name; the shop's link needs one, and Telegram makes links by itself of what looks like an address |
+| P-188-3 | What does not fit is counted and not sent as a second message; a list of one category has the rest | The founder's words are one message |
+| P-188-4 | A list of one category still ends with the link of the whole shop | There is no page for one category of one shop |
+| P-188-5 | Goods made to order and digital ones say so in the list | A buyer in a channel would else expect them at once, or in a box |
+
+### 5. The existing tests that were changed
+
+| Where | What changed |
+| --- | --- |
+| `guide.test.ts` | The new sentence of the guide names two buttons: they are held to their pages like the others |
+| `e2e/every-page-a11y.mjs` | One more page |
+
+None checks less than before.
+
+### 6. New tests
+
+`tests/api/test_d188_a_price_list.py` lays each list beside the shop's page, the product's page and the cart, product by product; `lib/price-list.test.ts` and the journey `e2e/price-list.mjs`
+hold the rest. They fail on the code before D-188. **The play of D-170** compares the list of every shop at the end of each day with its own book.
+
+### 7. What remains
+
+- **UNKNOWN, as nothing was sent to Telegram:** how a real phone shows the message, forwards it to a channel, and what its share sheet does with a text as long as this.
+- A native speaker's look at the Amharic.
+
+**Where:** `apps/api/markx/offers/price_list.py`, `telegram_bot/price_list.py`, `telegram_bot/texts.py`; `apps/web`: `seller/[sellerId]/price-list`, `components/seller/PassOnList.tsx`,
+`lib/price-list.ts`. The text and the pictures: `docs/design/screenshots/price-list.md`.

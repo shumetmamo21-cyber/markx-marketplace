@@ -65,7 +65,7 @@ try {
   const id = (await done(ask('GET', '/api/v1/me'), 'the shop')).sellers.find((one) => one.store_slug === SHOP).seller_id;
   const path = `/seller/${id}/price-list`;
   const list = shop.locator('[data-price-list]');
-  const lines = async (page = shop) => (await page.locator('[data-price-list]').innerText()).split('\n').filter((line) => line.startsWith('• '));
+  const lines = async (page = shop) => (await page.locator('[data-price-list]').innerText()).replaceAll('\u00a0', ' ').split('\n').filter((line) => line.startsWith('• '));
   /** What a buyer can order on the shop's page now: the name and the price of each. */
   const page = async (lang) => (await done(ask('GET', `/api/v1/catalog/stores/${SHOP}/offers?lang=${lang}&limit=500`), 'the page')).filter((one) => one.in_stock && one.takes_orders);
   const like = async (lang) => {
@@ -130,7 +130,9 @@ try {
   const plain = await browser.newContext({ ...PHONE, javaScriptEnabled: false, storageState: await context.storageState() });
   const bare = await plain.newPage();
   await choose(bare);
-  await main(bare).getByText(en.seller.priceListNoScript).waitFor();
+  // (A search for words does not look into this part of a page.)
+  const told = await bare.evaluate(() => [...document.querySelectorAll('main noscript')].filter((one) => one.getBoundingClientRect().height > 20).map((one) => one.innerText.trim()));
+  expect(same(told, [en.seller.priceListNoScript]), `without a script the page says: ${JSON.stringify(told)}`);
   await plain.close();
   console.log('3 in Amharic, of one category, also without a script');
 
@@ -152,7 +154,8 @@ try {
   }
   await shop.locator('[data-left-out] > li').filter({ hasText: left.find((one) => one.offer_id === first.id).words }).getByRole('link', { name: en.seller.priceListOpenOffer, exact: true }).tap();
   await shop.waitForURL((url) => url.pathname.endsWith('/offers') && url.searchParams.has('before'));
-  const row = main(shop).locator('li', { has: shop.getByRole('button', { name: en.seller.resume, exact: true }) }).first();
+  // The list of offers begins with it.
+  const row = main(shop).locator('li', { has: shop.locator('[data-stock]') }).first();
   await row.getByRole('button', { name: en.seller.resume, exact: true }).tap();
   await row.getByRole('button', { name: en.seller.pause, exact: true }).waitFor();
   await done(ask('PUT', `/api/v1/seller/${id}/offers/${second.id}/stock`, { on_hand: second.on_hand }), 'the stock');
