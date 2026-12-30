@@ -17101,7 +17101,18 @@ sign-in, and three things to repair:
 
 Repaired as well: the first answer to the question about products for pick-up only stands, also when another tab or another member of the team answers later.
 
-### 8. What remains
+### 8. Repaired after the merge: a search that waited for the database to get ready
+
+`main` failed once after the merge: "with five thousand goods a search is quick" took 0.7 seconds for every search, and at most 0.3 are allowed. **The reason:** before
+it answers a query that it takes for a dear one, PostgreSQL first compiles it. For 20 rows it worked 677 of 677 thousandths of a second at that. It had counted the
+tables while they were half full, and took the 20 rows for 4,616; and since this part the question "can it be picked up?" made each of them dearer in its eyes, so that
+the sum passed the limit from which it compiles. How it had counted is chance, and so the same test had passed twice. A large market could have met it as well.
+
+**MarkX's connections never compile a query first** (`jit=off` in `core/db.py`): it asks for a few rows at a time, and that is never worth it. In the very case that
+was slow a search takes 0.07 seconds instead of 0.76. A new test sets the limit to nothing and looks that no query is compiled; it fails on the code before.
+Branch `claude/cool-pasteur-zizi0w-part1-repair`. No migration, no setting, no other test changed.
+
+### 9. What remains
 
 - A guest who picks everything up is still asked for a place and a landmark, as a buyer with an account is, and the headings there speak of a delivery.
 - **UNKNOWN:** whether somebody has ever pressed the switch for guests on the live site. When it was stored there as "off", it stays off: "Settings" shows it.

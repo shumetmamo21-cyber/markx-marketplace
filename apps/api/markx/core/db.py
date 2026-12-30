@@ -64,7 +64,10 @@ def _engine(pool_size: int, max_overflow: int) -> Engine:
         # someone's address, number or name (D-122). What PostgreSQL itself
         # says about a value it refuses is still in it.
         hide_parameters=True,
-        connect_args={"options": "-c timezone=UTC -c statement_timeout=15000"},
+        # PostgreSQL never compiles a query first (`jit`): MarkX asks for a few rows at a time, and
+        # compiling one took ten times as long as answering it, whenever the database took it for a
+        # dear one (D-182).
+        connect_args={"options": "-c timezone=UTC -c statement_timeout=15000 -c jit=off"},
     )
 
 
