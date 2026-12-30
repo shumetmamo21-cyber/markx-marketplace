@@ -501,7 +501,8 @@
       "order_cannot_be_cancelled": "The shop has already answered, so this part can no longer be cancelled. Refresh the page to see where it is.",
       "tracking_link_invalid": "This link is not valid any more."
     },
-    "asFirstSent": "It was placed as you first sent it. What you changed after that is not in it. If it is not right, cancel it before the shop answers, and order again."
+    "asFirstSent": "It was placed as you first sent it. What you changed after that is not in it. If it is not right, cancel it before the shop answers, and order again.",
+    "noDoorSignIn": "This shop does not send this to {place}. Remove its items, or sign in to pick them up at the shop in {town}."
   },
   "orders": {
     "title": "Your orders",
@@ -604,7 +605,8 @@
     "fromTown": "It comes from {town}.",
     "pickUpTitle": "You pick it up here",
     "pickUpWait": "Come when the shop has packed it. Then this page shows your code.",
-    "pickUpMap": "Show it on the map"
+    "pickUpMap": "Show it on the map",
+    "pickUpCodeElsewhere": "It is packed. The code for picking it up stands on your own order page, once you are signed in."
   },
   "status": {
     "placed": "Waiting for the shop",
@@ -1108,7 +1110,8 @@
     "way_details_missing": "Write with whom it goes, a number to call and the day on which it should arrive.",
     "arrives_on_invalid": "Choose a day from today to 30 days from now.",
     "courier_phone_invalid": "Write a phone number that can be called.",
-    "nothing_to_send": "Say first where your shop sends."
+    "nothing_to_send": "Say first where your shop sends.",
+    "send_too_answered": "This question has been answered already, perhaps by somebody else of your shop. You can change each product in the list of your offers."
   },
   "seller": {
     "title": "Seller centre",
@@ -4378,7 +4381,8 @@
     "askedSent": "{count} of your products are sent from now on.",
     "askedOne": "1 of your products is sent from now on.",
     "askedNone": "They stay for pick-up only. You can change each one in the list of your offers.",
-    "askGo": "Answer"
+    "askGo": "Answer",
+    "markxGone": "You chose MarkX’s price, and MarkX has none in {town} now. Until you say your own, nothing is brought there and buyers pick your goods up."
   },
   "places": {
     "title": "Places",

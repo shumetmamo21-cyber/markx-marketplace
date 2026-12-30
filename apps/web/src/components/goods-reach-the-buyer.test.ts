@@ -64,11 +64,15 @@ describe("goods that the buyer picks up", () => {
   type Part = Parameters<typeof PickUpHere>[0]["part"];
   const day = { open: "08:30", close: "19:00", break_from: null, break_to: null };
   const here = { address: "Merkato, shop 12", latitude: null, longitude: null, town_name_en: "Jimma", town_name_am: "ጅማ", opening: null, week: [day, day, day, day, day, day, null], working_hours: "" };
-  const draw = (over: object, handover_code: string | null = null) => words(renderToStaticMarkup(createElement(PickUpHere, { part: { pick_up: { ...here, ...over }, handover_code } as unknown as Part, lang: "en", t: en as Messages })));
+  const draw = (over: object, handover_code: string | null = null, status = "confirmed") => words(renderToStaticMarkup(createElement(PickUpHere, { part: { pick_up: { ...here, ...over }, handover_code, status } as unknown as Part, lang: "en", t: en as Messages })));
   it("say where the shop is, when it is open, and to come once they are packed", () => {
     const waits = draw({});
     for (const says of ["Merkato, shop 12 · Jimma", "Monday", "8:30", en.hours.closedDay, en.orders.pickUpWait]) expect(waits).toContain(says);
-    expect(draw({}, "123456")).not.toContain(en.orders.pickUpWait);
+    expect(draw({}, "123456", "ready")).not.toContain(en.orders.pickUpWait);
+    // The link of a buyer with an account never has the code: it says where the code is.
+    const elsewhere = draw({}, null, "ready");
+    expect(elsewhere).toContain(en.orders.pickUpCodeElsewhere);
+    expect(elsewhere).not.toContain(en.orders.pickUpWait);
     expect(draw({ week: null, working_hours: "Every day but Sunday" })).toContain("Every day but Sunday");
     expect(renderToStaticMarkup(createElement(PickUpHere, { part: { pick_up: null } as unknown as Part, lang: "en", t: en as Messages }))).toBe("");
   });

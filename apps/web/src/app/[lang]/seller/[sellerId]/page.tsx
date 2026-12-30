@@ -132,10 +132,10 @@ export default async function SellerOverview({ params }: PageProps<"/[lang]/sell
       ) : null}
 
       {/* A shop that has not said where it sends (D-182): nothing of it is brought to anybody yet. */}
-      {active && sends?.data && !sends.data.said && sends.data.own_town === "none" ? (
+      {active && sends?.data && (sends.data.markx_gone || (!sends.data.said && sends.data.own_town === "none")) ? (
         <Note tone="problem" as="section" aria-labelledby="nothing-sent" className="space-y-2">
-          <h2 id="nothing-sent" className={HEADING}>{t.sending.nothingTitle}</h2>
-          <p>{fill(t.sending.nothing, { town: placeName({ en: sends.data.town_name_en, am: sends.data.town_name_am }, lang) })}</p>
+          <h2 id="nothing-sent" className={HEADING}>{sends.data.other_towns === "none" ? t.sending.nothingTitle : t.sending.sayWhere}</h2>
+          <p>{fill(sends.data.markx_gone ? t.sending.markxGone : t.sending.nothing, { town: placeName({ en: sends.data.town_name_en, am: sends.data.town_name_am }, lang) })}</p>
           <PageLink href={`${base}/delivery`} className={LINK}>{t.sending.sayWhere}</PageLink>
         </Note>
       ) : null}

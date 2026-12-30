@@ -173,6 +173,23 @@ def test_where_it_sends_is_a_first_step_also_in_addis_ababa(bazaar: Bazaar) -> N
     assert steps()["delivery"] is True
 
 
+def test_a_shop_that_chose_markxs_price_is_asked_again_when_there_is_none(bazaar: Bazaar) -> None:
+    say_deliveries(bazaar.a, bazaar.a_id, own_town="markx")
+    path = f"/seller/{bazaar.a_id}/first-steps"
+
+    def step() -> bool:
+        return {one["key"]: one["done"] for one in bazaar.a.get(path).json()}["delivery"]
+
+    assert (said_by(bazaar)["markx_gone"], step()) == (False, True)
+    without_prices(bazaar)
+    said = said_by(bazaar)
+    assert (said["said"], said["own_town"], said["markx_gone"]) == (True, "none", True)
+    assert step() is False
+    # "We do not deliver" is an answer of its own.
+    assert say_deliveries(bazaar.a, bazaar.a_id)["markx_gone"] is False
+    assert step() is True
+
+
 def test_a_product_goes_where_its_shop_sends_from_the_moment_it_is_put_up(
     bazaar: Bazaar, db: DbSession
 ) -> None:
@@ -246,6 +263,10 @@ def test_a_shop_is_asked_once_whether_what_is_for_pick_up_only_goes_too(
     assert done.status_code == 200, done.text
     sent = {"all": both, "chosen": {second["id"]}, "none": set()}[which]
     assert done.json()["sent"] == len(sent)
+    assert {one for one in both if goes(one)} == sent
+    # The first answer stands, also when another tab or another member gives another one later.
+    late = answers(bazaar, "all")
+    assert (late.status_code, error_code(late)) == (409, "send_too_answered")
     assert {one for one in both if goes(one)} == sent
     # It is asked once.
     again = say_deliveries(bazaar.b, bazaar.b_id, own=SHOP_PRICE, others=("transport", 300, 4))

@@ -20,7 +20,7 @@ from markx.accounts.models import User
 from markx.accounts.permissions import SellerCapability, seller_can
 from markx.accounts.telegram_link import linking_available
 from markx.catalog.models import ImageKind, ImageStatus, ProductImage, ProductVariant
-from markx.delivery.models import ShopDelivery
+from markx.delivery import shops
 from markx.offers.models import Offer
 from markx.sellers import selectors
 from markx.sellers.models import Seller, SellerMember, SellerRole, SellerStatus, Store
@@ -85,7 +85,7 @@ def left(db: Session, seller: Seller, store: Store) -> list[Step]:
         ),
         # Said by the shop itself; those it began with are not its own yet (D-171).
         Step("hours", store.hours_said_at is not None),
-        Step("delivery", db.get(ShopDelivery, seller.id) is not None),
+        Step("delivery", shops.has_said(db, seller)),
     ]
     if linking_available():
         steps.append(Step("telegram", _hears_of_orders(db, seller)))

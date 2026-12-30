@@ -14428,6 +14428,12 @@ export interface components {
             /** Carrier */
             carrier: ("seller_rider" | "transport") | null;
             /**
+             * Markx Gone
+             * @description The shop chose MarkX's price, and there is none in its town now: nothing is brought there until it says its own (D-182).
+             * @default false
+             */
+            markx_gone: boolean;
+            /**
              * Markx Prices
              * @description MarkX has a price for some area of its town.
              */

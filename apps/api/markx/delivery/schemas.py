@@ -198,6 +198,11 @@ class ShopDeliveryOut(ShopDeliveryPublicOut):
 
     said: bool = Field(description="False: the shop has said nothing yet; this is what holds.")
     markx_prices: bool = Field(description="MarkX has a price for some area of its town.")
+    markx_gone: bool = Field(
+        default=False,
+        description="The shop chose MarkX's price, and there is none in its town now: nothing is "
+        "brought there until it says its own (D-182).",
+    )
     max_fee_santim: int
     buyers: ShopDeliveryPublicOut
     too_dear: bool = Field(
