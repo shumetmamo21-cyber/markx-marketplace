@@ -8,7 +8,7 @@ import type { Messages } from "./i18n";
  * password, or a new sign-in where the account has none. */
 export type Proof = "none" | "password" | "sign_in";
 
-export type AskWords = { lead: string; password: string; signInLead: string; signInAgain: string; go: string };
+export type AskWords = { lead: string; password: string; forgot: string; signInLead: string; signInAgain: string; go: string };
 
 type Why = "team" | "close" | "staff" | "all";
 
@@ -16,7 +16,7 @@ type Why = "team" | "close" | "staff" | "all";
 export function askWords(t: Pick<Messages, "askAgain">, why: Why): AskWords {
   const a = t.askAgain;
   const staff = why === "staff" || why === "all";
-  return { lead: `${a[why]} ${a.holds}`, password: staff ? a.staffPassword : a.password, signInLead: `${a[why]} ${a.signInLead}`, signInAgain: a.signInAgain, go: a.go };
+  return { lead: `${a[why]} ${a.holds}`, password: staff ? a.staffPassword : a.password, forgot: staff ? a.staffForgot : a.forgot, signInLead: `${a[why]} ${a.signInLead}`, signInAgain: a.signInAgain, go: a.go };
 }
 
 /** PROVISIONAL (P-190-5): signing in again takes a minute or two; the step then waits no longer

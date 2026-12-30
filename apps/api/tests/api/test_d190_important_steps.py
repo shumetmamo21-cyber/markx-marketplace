@@ -338,11 +338,13 @@ def test_wrong_staff_passwords_count_like_wrong_sign_ins(db: DbSession, admin: A
         assert error_code(admin.post("/admin/prove", json={"password": "no"})) == (
             "staff_password_wrong"
         )
-    # The right one in between: nothing stays counted.
+    # The right one in between takes none of them back: they limit the codes of the authenticator
+    # too, and only a whole sign-in begins to count anew.
     assert admin.post("/admin/prove", json={"password": STAFF_PASSWORD}).status_code == 200
+    db.rollback()
+    assert db.scalars(select(StaffMember.failed_logins)).one() == 4
     _forget(db, admin)
-    for _ in range(5):
-        admin.post("/admin/prove", json={"password": "no"})
+    admin.post("/admin/prove", json={"password": "no"})
     refused = admin.post("/admin/prove", json={"password": STAFF_PASSWORD})
     assert (refused.status_code, error_code(refused)) == (429, "staff_locked")
     # Everyday work goes on, and so does taking somebody off.
@@ -460,6 +462,76 @@ def test_every_other_super_administrator_hears_and_nobody_else(
     assert _told(db, other, "staff.setting")[-1][1]["value"] == 8
 
 
+def test_whoever_is_taken_off_or_gets_another_role_hears_it_too(
+    db: DbSession, admin: ApiClient, shop: tuple[ApiClient, str]
+) -> None:
+    """Also when they are no super administrator any more: they may be the only one who can say
+    that it is wrong."""
+    b, c = staff_client(db, OTHER_ADMIN), staff_client(db, "0911000204")
+    ids = {row["phone_last4"]: row["id"] for row in admin.get("/admin/staff").json()}
+    own_account = {}
+    for client, phone, chat in ((b, OTHER_ADMIN, 71), (c, "0911000204", 72)):
+        me = client.get("/me").json()["id"]
+        db.execute(
+            text(
+                "update users set telegram_id = :t, bound_telegram_id = :t,"
+                " telegram_linked_at = now() where id = :id"
+            ),
+            {"t": chat, "id": me},
+        )
+        db.commit()
+        own_account[phone] = _person(phone)
+    off = {"active": False, "reason": "A mistake"}
+    assert admin.post(f"/admin/staff/{ids['0202']}/active", json=off).status_code == 200
+    role = admin.post(f"/admin/staff/{ids['0204']}/role", json={"role": "support"})
+    assert role.status_code == 200
+    (told_b,) = _told(db, own_account[OTHER_ADMIN], "staff.")
+    assert told_b[0] == "staff.you_switched_off"
+    assert told_b[1]["who"] == "Staff Person"
+    told_c = _told(db, own_account["0911000204"], "staff.")
+    assert [template for template, _ in told_c] == ["staff.team_taken_off", "staff.you_role"]
+    assert told_c[-1][1]["role"] == "support"
+    assert _told(db, admin, "staff.") == []
+    outbox.drain(limit=None)
+    sent = {(one["telegram_id"], one["template"]) for one in read_dev_push_outbox()}
+    assert (71, "staff.you_switched_off") in sent
+    assert (72, "staff.you_role") in sent
+    # A shop's member, taken off by somebody else and put back; and one who leaves.
+    owner, seller_id = shop
+    member = _person(PERSON)
+    seat = join_team(owner, seller_id, member)["id"]
+    assert owner.delete(f"/seller/{seller_id}/members/{seat}").status_code == 200
+    (taken,) = _told(db, member, "seller.you_")
+    assert taken[0] == "seller.you_taken_off"
+    assert taken[1]["shop_name"]
+    assert "seller_id" not in taken[1]  # its pages are closed to them
+    assert owner.post(f"/seller/{seller_id}/members/{seat}/restore").status_code == 200
+    assert [template for template, _ in _told(db, member, "seller.")][-1] == "seller.member_added"
+    assert member.delete(f"/seller/{seller_id}/members/{seat}").status_code == 200
+    assert len(_told(db, member, "seller.you_")) == 1
+
+
+def test_an_account_without_a_name_is_called_by_its_number(
+    db: DbSession, admin: ApiClient, shop: tuple[ApiClient, str]
+) -> None:
+    owner, seller_id = shop
+    member = _person(PERSON)
+    seat = join_team(owner, seller_id, member)["id"]
+    db.execute(text("update users set name = null where phone = '+251911000050'"))
+    db.commit()
+    assert member.delete(f"/seller/{seller_id}/members/{seat}").status_code == 200
+    (left,) = _told(db, owner, "seller.team_left")
+    assert left[1]["person"] == left[1]["who"] == "+251911000050"
+    other = staff_client(db, OTHER_ADMIN)
+    db.execute(text("update users set name = null where phone = '+251911000200'"))
+    db.commit()
+    assert admin.post("/admin/fees/rules", json={"rate_bps": 250}).status_code == 201
+    (fee,) = _told(db, other, "staff.fee_rule")
+    # As the list of the staff shows it: only its end. And in Telegram neither.
+    assert fee[1]["who"] == "…0200"
+    assert "0200" not in texts.render_telegram("staff.fee_rule", fee[1], "en")
+
+
 def _some(template: str) -> dict[str, Any]:
     params: dict[str, Any] = {
         "who": "Marta Manager", "person": "Tesfa Tadesse", "role": "support",
@@ -485,6 +557,9 @@ def test_telegram_says_what_and_when_and_never_who_or_what_is_written() -> None:
             assert rows is not None
             links = [button["url"] for row in rows["inline_keyboard"] for button in row]
             assert links[0].endswith(f"/{language}/account?show=messages")
+            if template in step_texts.YOU:
+                assert len(links) == 1  # no page that is closed to them
+                continue
             assert links[1].endswith("/team" if template.startswith("seller.") else "/admin/staff")
         for key in ("at", "shop_name", "role", "rate_bps", "key"):
             words = texts.render_telegram(template, _some(template), "en")
@@ -495,6 +570,10 @@ def test_telegram_says_what_and_when_and_never_who_or_what_is_written() -> None:
                 pass
             else:
                 assert key != "at"
+    fee = _some("staff.fee_rule")
+    assert "with no maximum" in texts.render_telegram("staff.fee_rule", fee, "en")
+    capped = texts.render_telegram("staff.fee_rule", {**fee, "cap_santim": 50_000}, "en")
+    assert "at most ETB 500 for one order" in capped
     assert step_texts.percent(300) == "3%"
     assert step_texts.percent(250) == "2.5%"
     assert step_texts.percent(5) == "0.05%"

@@ -402,7 +402,7 @@ def recipient_may_receive(db: Session, notification: Notification, user: User) -
         if may is None or not seller_can(may, SellerCapability.MANAGE_OFFERS):
             return Reason.NOT_AUTHORIZED
     elif (
-        notification.template in step_texts.TEMPLATES
+        notification.template in step_texts.TEMPLATES - step_texts.YOU
         and "seller_id" not in params
         and not _is_super_administrator(db, user)
     ):

@@ -17730,20 +17730,24 @@ Pictures: `docs/design/screenshots/fair-and-settled.md`.
 that many people who signed in in the same moment slowed MarkX down for everybody; only where a shop's money goes asked once more who does it; and nobody heard when somebody else
 changed a team, the staff, a fee or a setting. Branch `claude/sleepy-noether-hc7ulf-part4`, from `main` after D-189. **Changes** D-119 (how a password is kept), D-133 (one answer
 holds for ten minutes), D-167 and D-174 (an order's email address could be corrected once). **Builds on** D-127, D-130, D-151, D-156 and D-158. **Migration 0074 only adds.
-Nothing deployed; no account, no paid resource, no money.** Six PROVISIONAL values.
+Nothing deployed; no account, no paid resource, no money.** Seven PROVISIONAL values.
 
 ### 1. One password at a time, and the others wait
 
 - **A process works out one password at a time** (`core/security.py`). The simple counting of tries comes before that. Whoever waits keeps no thread that a page needs; a sign-in
-  and a new account keep no connection to the database either (`core/turns/queue.py`). Eight requests with a password are in hand at once, the others wait before anything is
-  looked at.
-- **After 15 seconds one friendly sentence says to press again.** That was no try: what had been counted is given back, and a code of an authenticator is not used up.
+  and a new account keep no connection to the database either (`core/turns/queue.py`).
+- **There are two lines:** one for whoever is not signed in yet, with six requests in hand, and one with four for people who are signed in and for staff, so that a rush at the
+  door never keeps them from their work. **One address holds six requests of a line at once,** waiting or in hand, an IPv6 /64 as one address; one more is answered at once. So
+  nobody stands in front of everybody with many.
+- **That answer, and the one after 15 seconds of waiting, is one friendly sentence: press again.** It was no try: what had been counted is given back, and a code of an
+  authenticator is not used up.
 - **How a password is kept is OWASP's level now, and that is less than what MarkX had.** The Password Storage Cheat Sheet, read on 30 December 2026: "Use Argon2id with a minimum
   configuration of 19 MiB of memory, an iteration count of 2, and 1 degree of parallelism", and, named as equal to it, "m=47104 (46 MiB), t=1, p=1". MarkX takes the second, which
   needs the most memory of those that OWASP names. Until now it was 64 MiB, three passes and four lanes, and one password took about four times as long: too long for a server
   with one processor when many sign in at once. The founder asked for "at least as strongly as OWASP recommends today".
-- **Every password that exists goes on working,** and is made anew at its owner's next right sign-in; nobody is signed out or told of a new one. A wrong password takes as long as
-  it always did, whether the address has an account or not, and whichever way the right one is kept (D-119).
+- **Every password that exists goes on working,** and is made anew at its owner's next right sign-in; nobody is signed out or told of a new one. **Every wrong password takes the
+  same two runs,** one as passwords are kept today and one as they were before, whether the address has an account or not, and whichever way the right one is kept (D-119). So
+  does a right staff password that is refused because of something else. A right one that is accepted is quick.
 
 Measured with `scripts/measure_passwords.py`, the API held to one processor of the machine on which this was built:
 
@@ -17764,19 +17768,23 @@ While other work kept that machine busy, 13 of 100 were asked to press again. **
   the staff password.
 - **One answer holds for ten minutes** in that sign-in and in no other, also for where a shop's money goes (D-133). Connecting Telegram and adding an email address are a new way
   into an account and ask each time, as before (D-130).
-- **The page asks where the step is done** (`AskAgain`): why, in one sentence, with the keyboard in the field, and what was typed stays. Whoever has no password signs in again
-  with Telegram and comes back to the same place; what they typed waits in that tab, never a password or an account number. Staff are never sent away.
+- **The page asks where the step is done** (`AskAgain`): why, in one sentence, with the keyboard in the field, and what to do when the password is forgotten; what was typed
+  stays. Whoever has no password signs in again, with Telegram or a code as before, and comes back to the same place; what they typed waits in that tab, never a password or an
+  account number. Staff are never sent away.
 - **Taking somebody off, switching somebody off and ending a link ask for nothing:** a danger is ended quickly. Nor does everyday work: orders, prices, products, hours, days of
   rest, questions, bills, problems and looking at lists.
-- A wrong password counts as it does elsewhere and pauses only that sign-in; a wrong staff password counts like a wrong staff sign-in. How long a sign-in lasts stays as it is.
+- A wrong password counts as it does elsewhere and pauses only that sign-in; a wrong staff password counts like a wrong staff sign-in, and only a whole staff sign-in, with a
+  code, takes that count back. How long a sign-in lasts stays as it is.
 
 ### 3. Who is told
 
 - **A shop's owner,** when somebody else of the team makes or ends an invitation link, confirms, puts back or takes off a member, or leaves.
 - **Every other super administrator,** when the staff change in one of these ways, somebody gets another role or a link to come back, or a fee rule or a setting changes.
-- **In MarkX the message says who, whom, what and when.** In Telegram it says what and when, and a button leads to the message in MarkX: no person's name leaves the server that
-  way (D-092). Of a setting the new value is told when it is a number or a switch; of a text only the setting's name. No email. Nobody hears of the own step, and the same press
-  twice tells once.
+- **The person themselves,** when somebody else takes them off a shop's team, or switches their staff account off or on again, or gives them another role: also when they are no
+  super administrator any more. The message leads to no page that is closed to them, and whoever is put back into a shop's team hears that too.
+- **In MarkX the message says who, whom, what and when,** and calls an account without a name by its number, as the list of the team does. In Telegram it says what and when, and
+  a button leads to the message in MarkX: no person's name or number leaves the server that way (D-092). Of a fee the rate and the most for one order are told; of a setting the
+  new value when it is a number or a switch, of a text only the setting's name. No email. Nobody hears of the own step, and the same press twice tells once.
 
 ### 4. Three addresses for one order
 
@@ -17784,16 +17792,17 @@ An order without an account goes to at most three different email addresses in a
 correction, so two. The same inbox again is no new address. The page says that the third is the last one before it is sent, and afterwards that no other is possible. The order
 keeps a keyed hash of each, for as long as it can be kept; the database holds the number three too, and the clean-up takes the hashes away with the address.
 
-### 5. PROVISIONAL values, six
+### 5. PROVISIONAL values, seven
 
 | Id | Value | Why |
 | --- | --- | --- |
 | P-190-1 | Argon2id with 46 MiB, one pass, one lane | OWASP's level with the most memory, and quick enough for one processor |
 | P-190-2 | One password at a time in a process (`MARKX_PASSWORD_PLACES`) | The quickest for everybody where the API has one processor; a server with more can have more |
-| P-190-3 | A password waits at most 15 seconds, and eight requests are in hand | As long as a photo waits (P-133-3); most threads and connections stay free for the pages |
+| P-190-3 | A password waits at most 15 seconds; six requests of people who sign in are in hand, and four of people who are signed in | As long as a photo waits (P-133-3); most threads and connections stay free for the pages |
 | P-190-4 | Three email addresses for one order | Named by the founder |
 | P-190-5 | What was typed waits 15 minutes for a new sign-in, in the same tab and for the same person | A new sign-in takes a minute or two |
 | P-190-6 | These do not ask: the prices of a delivery, taking back the fee of one sale, publishing rules, inviting a shop to apply | The founder named the steps, and these are not among them |
+| P-190-7 | One address holds six requests of a line at once | People behind one mobile network share an address, and may try sixty times in an hour (P-119-5): six in the same second and a half is a lot. And six passwords are worked out in about that time, which is all that one address can make the others wait |
 
 ### 6. The existing tests that were changed
 
@@ -17810,17 +17819,29 @@ None checks less than before.
 
 ### 7. New tests
 
-`tests/api/test_d190_signing_in_stays_quick.py` (the API with a port of its own and fifty real requests at once), `tests/api/test_d190_important_steps.py`, which names every
+`tests/api/test_d190_signing_in_stays_quick.py` (the API with a port of its own and fifty real requests at once, a rush beside somebody who is signed in, and the clock of every no), `tests/api/test_d190_important_steps.py`, which names every
 route that changes something for staff or a shop, so that a new one has to be decided, `ask-again.test.ts`, and the journey `e2e/important-steps.mjs`, in both languages on a
 phone of 360 pixels.
 
 ### 8. The independent review
 
-@@REVIEW@@
+Made by a new helper on Claude Fable 5.2, which read the whole part and used its own copy: many people at once, the clock of each answer, the pages in both languages, and the
+migration down and up on a database with rows. It found every important step asking, no second way to one, the renewed passwords and the three addresses right, and no existing
+test weaker. Repaired is what it found:
+
+- Every wrong password, and every right staff password that is refused all the same, takes the same work, also on a server with several processors; tests compare the ways by the
+  clock.
+- Whoever is switched off, taken off a team or given another role hears it themselves.
+- One address holds a few places only, and people who are signed in and staff wait in a line of their own; both are tested with real requests at once.
+- The right staff password alone takes back no count of wrong tries; a message calls an account without a name by its number; the message about a fee says the most for one order;
+  the question says what to do when the password is forgotten, and its words are true for whoever signs in with a code.
 
 ### 9. What remains
 
 - **The numbers of section 1 on a real server.** The script is there; it makes accounts, so it is never run against the live site.
+- Where a server runs several processes of the API, each has its own lines and its own place: MarkX was not measured so, nor behind the real proxy.
+- When a line is full, also somebody who changes where a shop's money goes, or connects Telegram, reads that many people are signing in.
+- Whether a screen reader reads the question well was checked with axe and by the place of the keyboard, not by somebody who listens.
 - The journey signs in again with a code by SMS, as every journey on a laptop does. The way back is the same one that Telegram uses, but was not walked with Telegram.
 - **A native speaker's look at the new Amharic.** It was written by an AI.
 

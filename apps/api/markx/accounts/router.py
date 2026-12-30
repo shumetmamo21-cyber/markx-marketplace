@@ -82,7 +82,7 @@ from markx.core.errors import AppError
 from markx.core.http import Db, client_ip
 from markx.core.phone import mask_phone
 from markx.core.schemas import Ok
-from markx.core.turns.queue import InTurn
+from markx.core.turns.queue import InOwnTurn, InTurn
 from markx.delivery.models import DeliveryArea, DeliveryZone, Region, Town
 from markx.notifications import reach
 from markx.notifications import service as notifications
@@ -464,7 +464,9 @@ def _collect_telegram_sign_in(
     )  # fmt: skip
 
 
-@router.post("/auth/staff/step-up", response_model=SessionOut, tags=["auth"], dependencies=[InTurn])
+@router.post(
+    "/auth/staff/step-up", response_model=SessionOut, tags=["auth"], dependencies=[InOwnTurn]
+)
 def staff_step_up(
     body: StaffStepUpIn,
     request: Request,
@@ -690,7 +692,7 @@ def update_me(body: ProfileIn, principal: CurrentPrincipal, db: Db) -> MeOut:
     )  # fmt: skip
 
 
-@router.post("/me/email", response_model=MeOut, tags=["me"], dependencies=[InTurn])
+@router.post("/me/email", response_model=MeOut, tags=["me"], dependencies=[InOwnTurn])
 def add_email(body: AddEmailIn, request: Request, principal: CurrentPrincipal, db: Db) -> MeOut:
     """Add an email address and a password to the signed-in account (D-119),
     for someone who signs in with Telegram. An address another account has
@@ -730,7 +732,7 @@ def ask_for_confirmation(
 
 
 @router.post(
-    "/me/email/correct", response_model=Ok, status_code=202, tags=["me"], dependencies=[InTurn]
+    "/me/email/correct", response_model=Ok, status_code=202, tags=["me"], dependencies=[InOwnTurn]
 )
 def correct_email(
     body: EmailCorrectionIn, request: Request, principal: CurrentPrincipal, db: Db
@@ -762,7 +764,7 @@ def confirm_email(
     )  # fmt: skip
 
 
-@router.post("/me/password", response_model=MeOut, tags=["me"], dependencies=[InTurn])
+@router.post("/me/password", response_model=MeOut, tags=["me"], dependencies=[InOwnTurn])
 def change_password(
     body: ChangePasswordIn, request: Request, principal: CurrentPrincipal, db: Db
 ) -> MeOut:
@@ -779,7 +781,7 @@ def change_password(
     )  # fmt: skip
 
 
-@router.post("/me/prove", response_model=Ok, tags=["me"], dependencies=[InTurn])
+@router.post("/me/prove", response_model=Ok, tags=["me"], dependencies=[InOwnTurn])
 def prove_it_is_me(body: ProveIn, principal: CurrentPrincipal, db: Db) -> Ok:
     """The account's password once more, before an important step (D-190): who joins a shop's team,
     closing a shop, where a shop's money goes. It holds for ten minutes in this session. The step
@@ -800,7 +802,7 @@ def cancel_recovery(request: Request, principal: CurrentPrincipal, db: Db) -> Me
     )  # fmt: skip
 
 
-@router.post("/me/telegram", response_model=Ok, tags=["me"], dependencies=[InTurn])
+@router.post("/me/telegram", response_model=Ok, tags=["me"], dependencies=[InOwnTurn])
 def link_telegram(
     body: TelegramConnectIn, request: Request, principal: CurrentPrincipal, db: Db
 ) -> Ok:
@@ -846,7 +848,7 @@ def read_telegram_connection(principal: CurrentPrincipal, db: Db) -> TelegramCon
     response_model=TelegramConnectionOut,
     status_code=201,
     tags=["me"],
-    dependencies=[InTurn],
+    dependencies=[InOwnTurn],
 )
 def start_telegram_link(
     request: Request,
@@ -926,7 +928,7 @@ def read_telegram_removal(principal: CurrentPrincipal, db: Db) -> TelegramRemova
     response_model=TelegramRemovalStateOut,
     status_code=201,
     tags=["me"],
-    dependencies=[InTurn],
+    dependencies=[InOwnTurn],
 )
 def ask_for_telegram_removal(
     body: TelegramRemovalIn, request: Request, principal: CurrentPrincipal, db: Db
@@ -946,7 +948,7 @@ def ask_for_telegram_removal(
     "/me/telegram/removal/withdraw",
     response_model=TelegramRemovalStateOut,
     tags=["me"],
-    dependencies=[InTurn],
+    dependencies=[InOwnTurn],
 )
 def withdraw_telegram_removal(
     body: TelegramRemovalIn, request: Request, principal: CurrentPrincipal, db: Db

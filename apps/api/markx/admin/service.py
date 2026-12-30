@@ -211,11 +211,16 @@ def staff_invitation(db: Session, actor: Actor, staff_id: uuid.UUID) -> invitati
 
 
 def _tell(
-    db: Session, actor: Actor, step: str, *, role: str, person_id: uuid.UUID | None = None
-) -> None:
-    """The other super administrators hear that MarkX's staff changed (D-190)."""
+    db: Session, actor: Actor, step: str, *, role: str, person_id: uuid.UUID | None = None,
+    you: str | None = None,
+) -> None:  # fmt: skip
+    """The other super administrators hear that MarkX's staff changed (D-190), and with `you` the
+    person themselves, whose account may be switched off by now."""
+    told = person_id if you is not None else None
+    if you is not None and person_id is not None:
+        steps.tell_who_it_is_about(db, actor, you, person_id, role=role)
     steps.tell_super_administrators(
-        db, actor, step_texts.STAFF + step, person_id=person_id, role=role
+        db, actor, step_texts.STAFF + step, person_id=person_id, not_to=told, role=role
     )
 
 
@@ -397,7 +402,10 @@ def change_staff_role(
     staff_keys.withdraw(db, staff)
     record_by(db, actor, "staff.change_role", "staff_member", staff.id,
               before={"role": before}, after={"role": role.value})  # fmt: skip
-    _tell(db, actor, step_texts.ROLE, person_id=staff.user_id, role=role.value)
+    _tell(
+        db, actor, step_texts.ROLE, person_id=staff.user_id, role=role.value,
+        you=step_texts.YOU_ROLE,
+    )  # fmt: skip
     return staff
 
 
@@ -428,6 +436,7 @@ def set_staff_active(
     _tell(
         db, actor, step_texts.PUT_BACK if active else step_texts.TAKEN_OFF,
         person_id=staff.user_id, role=staff.role,
+        you=step_texts.YOU_SWITCHED_ON if active else step_texts.YOU_SWITCHED_OFF,
     )  # fmt: skip
     return staff
 

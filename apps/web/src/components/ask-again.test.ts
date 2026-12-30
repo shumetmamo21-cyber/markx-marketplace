@@ -29,6 +29,8 @@ describe("the question", () => {
       const html = draw({ ask: ask("password"), words });
       expect(html).toContain(t.askAgain[why]);
       expect(html).toContain(why === "staff" || why === "all" ? t.askAgain.staffPassword : t.askAgain.password);
+      // And what to do when it is forgotten: for staff it is another way.
+      expect(html).toContain(why === "staff" || why === "all" ? t.askAgain.staffForgot : t.askAgain.forgot);
       // Read out with the field, sent by the form around it, and never kept by the phone for another one.
       expect(html).toMatch(/<p id="ask-again"[^>]*>[\s\S]*<input[^>]*aria-describedby="ask-again"/);
       expect(html).toMatch(/type="password"[^>]*autoComplete="current-password"/);
@@ -43,11 +45,13 @@ describe("the question", () => {
     expect(html).toContain(`>${t.askAgain.go}</button>`);
   });
 
-  it.each(both)("offers a new sign-in with Telegram to an account without a password (%s)", (_, t) => {
+  it.each(both)("offers a new sign-in to an account without a password (%s)", (_, t) => {
     const html = draw({ ask: ask("sign_in"), words: askWords(t, "team"), back: "/en/sign-in?next=x" });
     expect(html).toContain(t.askAgain.signInLead);
     expect(html).toContain(t.askAgain.signInAgain);
     expect(html).not.toContain("password");
+    // An account without a password signs in with Telegram or with a code.
+    expect(html).not.toMatch(/Telegram|ቴሌግራም/);
   });
 
   it("is not there before it is needed, nor beside another step of the page", () => {
@@ -112,7 +116,10 @@ describe("the message about somebody else's step", () => {
       expect(href).toBe({ s: `/${lang}/seller/s-1/team`, t: `/${lang}/admin/staff`, f: `/${lang}/admin/fees`, k: `/${lang}/admin/settings#support.contact` }[template.startsWith("seller.") ? "s" : template === "staff.fee_rule" ? "f" : template === "staff.setting" ? "k" : "t"]);
     }
     expect(describeNotification(t, lang, { template: "staff.team_role", params: { ...params, role: "finance" } }).text).toContain(t.labels.staffRole.finance);
-    expect(describeNotification(t, lang, { template: "staff.fee_rule", params }).text).toContain("2.5%");
+    const fee = (cap_santim: number | null) => describeNotification(t, lang, { template: "staff.fee_rule", params: { ...params, cap_santim } }).text;
+    expect(fee(50_000)).toMatch(/2\.5%.*500/);
+    expect(fee(null)).toContain("2.5%");
+    expect(fee(null)).not.toMatch(/[{}]|500/);
   });
 
   it.each(both)("says the value of a number or a switch, and never what is written in a text (%s)", (lang, t) => {
@@ -123,8 +130,20 @@ describe("the message about somebody else's step", () => {
     expect(said()).not.toMatch(/undefined|null/);
   });
 
-  it("says “Somebody” for an account without a name", () => {
-    expect(describeNotification(en, "en", { template: "seller.team_invited", params: { ...params, who: null } }).text).toContain("Somebody made an invitation link");
+  it("calls an account without a name “a member”, where it has no number either", () => {
+    expect(describeNotification(en, "en", { template: "seller.team_invited", params: { ...params, who: null } }).text).toMatch(/^A member made an invitation link.* take a member off the team\.$/);
+  });
+
+  it.each(both)("tells the person themselves, and leads nowhere that is closed to them (%s)", (lang, t) => {
+    const leads = { "seller.you_taken_off": null, "staff.you_switched_off": null, "staff.you_switched_on": `/${lang}/admin`, "staff.you_role": `/${lang}/admin` };
+    for (const [template, href] of Object.entries(leads)) {
+      const said = describeNotification(t, lang, { template, params: { ...params, role: template.startsWith("staff.") ? "finance" : "manager" } });
+      expect(said.href, template).toBe(href);
+      expect(said.text).toContain("Marta");
+      expect(said.text).not.toMatch(/[{}]/);
+      if (template === "staff.you_role") expect(said.text).toContain(t.labels.staffRole.finance);
+      if (template === "seller.you_taken_off") expect(said.text).toContain("Alpha");
+    }
   });
 });
 

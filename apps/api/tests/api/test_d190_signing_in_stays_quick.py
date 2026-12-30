@@ -11,6 +11,8 @@ The first tests run the API as a server does, with a port of its own and real re
 from __future__ import annotations
 
 import json
+import os
+import statistics
 import threading
 import time
 import urllib.error
@@ -24,17 +26,18 @@ import pytest
 import uvicorn
 from argon2 import PasswordHasher, extract_parameters
 from argon2.low_level import Type
-from sqlalchemy import select, text
+from sqlalchemy import select, text, update
 from sqlalchemy.orm import Session as DbSession
 
 from markx.accounts import passwords
-from markx.accounts.models import StaffMember, StaffRole, User
+from markx.accounts.models import Session, StaffMember, StaffRole, User
 from markx.core import ratelimit, security
 from markx.core import settings_store as settings
 from markx.core.db import get_engine
 from markx.core.ids import uuid7
 from markx.core.turns import queue
 from markx.main import app
+from markx.teams import staff_keys
 from tests.conftest import ApiClient, error_code
 from tests.factories import STAFF_PASSWORD, make_staff, staff_code
 from tests.routes import depends_on, writing_routes
@@ -96,12 +99,14 @@ def server(_clean_slate: None) -> Iterator[Callable[..., tuple[int, str]]]:
         time.sleep(0.01)
     port = running.servers[0].sockets[0].getsockname()[1]
 
-    def call(path: str, body: Any = None, ip: str = "203.0.113.7") -> tuple[int, str]:
+    def call(
+        path: str, body: Any = None, ip: str = "203.0.113.7", more: dict[str, str] | None = None
+    ) -> tuple[int, str]:
         request = urllib.request.Request(
             f"http://127.0.0.1:{port}/api/v1{path}",
             data=None if body is None else json.dumps(body).encode(),
             headers={"Content-Type": "application/json", "X-MarkX-Client": "web",
-                     "X-Forwarded-For": ip},
+                     "X-Forwarded-For": ip, **(more or {})},
         )  # fmt: skip
         try:
             with urllib.request.urlopen(request, timeout=60) as answer:  # noqa: S310
@@ -198,6 +203,86 @@ def _waiting_for_a_place() -> int:
     return len(security._places._cond._waiters)  # type: ignore[attr-defined]
 
 
+def _signed_in_long_ago(db: DbSession, email: str) -> dict[str, str]:
+    """The headers of somebody's phone, whose sign-in is an hour old."""
+    phone = ApiClient(ip="192.0.2.99")
+    done = phone.post("/auth/email/sign-in", json={"email": email, "password": PASSWORD})
+    assert done.status_code == 200, done.text
+    db.execute(update(Session).values(created_at=datetime.now(UTC) - timedelta(hours=1)))
+    db.commit()
+    return {
+        "Cookie": "; ".join(f"{one}={kept}" for one, kept in phone.http.cookies.items()),
+        "X-CSRF-Token": phone.http.cookies["markx_csrf"],
+    }
+
+
+def test_a_rush_at_the_door_never_keeps_people_who_are_signed_in(
+    db: DbSession, server: Callable[..., tuple[int, str]]
+) -> None:
+    kept = security.hash_password(PASSWORD)
+    for n in range(41):
+        _account(db, f"person{n}@example.com", kept)
+    mine = _signed_in_long_ago(db, "person40@example.com")
+    in_now: list[int] = []
+    taken = [security._places.acquire() for _ in range(security.get_config().password_places)]
+
+    def sign_in(n: int) -> None:
+        body = {"email": f"person{n}@example.com", "password": PASSWORD}
+        assert server("/auth/email/sign-in", body, f"198.51.{n}.7")[0] == 200
+        in_now.append(n)
+
+    with ThreadPoolExecutor(41) as crowd:
+        rush = [crowd.submit(sign_in, n) for n in range(40)]
+        _until(lambda: _waiting_for_a_place() == queue.AT_ONCE)
+        time.sleep(0.3)  # the others stand in their line now
+        answer = crowd.submit(server, "/me/prove", {"password": PASSWORD}, "198.51.100.200", mine)
+        _until(lambda: _waiting_for_a_place() == queue.AT_ONCE + 1)
+        for _ in taken:
+            security._places.release()
+        assert answer.result()[0] == 200
+        # Only those who were in hand already were before them, and not all forty.
+        assert len(in_now) <= queue.AT_ONCE + 3
+        for one in rush:
+            one.result()
+
+
+@pytest.mark.parametrize(
+    ("one_place", "another"),
+    [
+        (lambda n: "198.51.100.7", "198.51.100.8"),
+        # Whoever holds a /64 has as many addresses as they like.
+        (lambda n: f"2001:db8:1:2::{n + 1:x}", "2001:db8:1:3::1"),
+        (lambda n: "::ffff:198.51.100.7" if n % 2 else "198.51.100.7", "198.51.100.8"),
+    ],
+)
+def test_one_address_stands_in_front_of_nobody_with_many(
+    db: DbSession, server: Callable[..., tuple[int, str]],
+    one_place: Callable[[int], str], another: str,
+) -> None:  # fmt: skip
+    _account(db, "sara@example.com", security.hash_password(PASSWORD))
+    body = {"email": "sara@example.com", "password": WRONG}
+    taken = [security._places.acquire() for _ in range(security.get_config().password_places)]
+    with ThreadPoolExecutor(31) as crowd:
+        rush = [crowd.submit(server, "/auth/email/sign-in", body, one_place(n)) for n in range(30)]
+        # All but a few are answered at once, though nothing moves, and it was no try.
+        _until(lambda: sum(one.done() for one in rush) == 30 - queue.OF_ONE_ADDRESS)
+        assert {one.result() for one in rush if one.done()} == {(503, "sign_in_busy")}
+        attempts = [n for bucket, n in _counted(db).items() if bucket.startswith("password:ip:")]
+        assert sum(attempts) <= queue.OF_ONE_ADDRESS
+        right = {**body, "password": PASSWORD}
+        other = crowd.submit(server, "/auth/email/sign-in", right, another)
+        time.sleep(0.2)
+        assert not other.done()  # it waits its turn, and is not turned away
+        for _ in taken:
+            security._places.release()
+        assert other.result()[0] == 200
+        assert sorted(one.result()[0] for one in rush) == [401] * queue.OF_ONE_ADDRESS + [503] * (
+            30 - queue.OF_ONE_ADDRESS
+        )
+    # And their places are free again.
+    assert not queue._signing_in.held
+
+
 # == who waited too long is asked to press again, and it was no try ================================
 
 
@@ -266,8 +351,7 @@ def test_the_same_for_a_new_account_and_for_staff(
 def test_who_waits_in_the_queue_is_told_so_before_anything_is_looked_at(
     db: DbSession, server: Callable[..., tuple[int, str]], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(queue, "AT_ONCE", 1)
-    monkeypatch.setattr(queue, "_turn", None)
+    monkeypatch.setattr(queue, "_signing_in", queue._Line(1))
     _account(db, "sara@example.com", security.hash_password(PASSWORD))
     body = {"email": "sara@example.com", "password": PASSWORD}
     taken = [security._places.acquire() for _ in range(security.get_config().password_places)]
@@ -375,44 +459,130 @@ def test_a_staff_password_from_before_is_made_anew_too(db: DbSession) -> None:
     assert security.verify_password(staff.password_hash, STAFF_PASSWORD)
 
 
-def test_a_wrong_password_takes_as_long_whichever_way_the_right_one_is_kept(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """An account whose owner has not signed in since D-190 is not told from another one, nor from
-    none, by the time of the answer (D-119, `test_review_5…`); and a right password is quick."""
-    passes: list[float] = []
-    for name in ("_password_hasher", "_the_rest"):
-        real = getattr(security, name)
+class Runs:
+    """Every run of Argon2, as memory, passes and lanes."""
 
-        class Weighed:
-            def __init__(self, real: PasswordHasher) -> None:
-                self.real, self.check_needs_rehash = real, real.check_needs_rehash
+    def __init__(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        self.seen: list[tuple[int, int, int]] = []
+        for name in ("_password_hasher", "_until_d190"):
+            monkeypatch.setattr(security, name, self._watched(getattr(security, name)))
+
+    def _watched(self, real: PasswordHasher) -> Any:
+        seen = self.seen
+
+        class Watched:
+            check_needs_rehash = staticmethod(real.check_needs_rehash)
 
             def verify(self, kept: str, password: str) -> bool:
                 made = extract_parameters(kept)
-                passes.append(made.memory_cost * made.time_cost)
-                return self.real.verify(kept, password)
+                seen.append((made.memory_cost, made.time_cost, made.parallelism))
+                return real.verify(kept, password)
 
             def hash(self, password: str) -> str:
-                passes.append(self.real.memory_cost * self.real.time_cost)
-                return self.real.hash(password)
+                seen.append((real.memory_cost, real.time_cost, real.parallelism))
+                return real.hash(password)
 
-        monkeypatch.setattr(security, name, Weighed(real))
+        return Watched()
 
-    def work(kept: str, password: str, right: bool) -> float:
-        passes.clear()
-        assert security.verify_password(kept, password) is right
-        return sum(passes)
+    def of(self, what: Callable[[], Any]) -> list[tuple[int, int, int]]:
+        self.seen.clear()
+        what()
+        return sorted(self.seen)
 
-    today = PasswordHasher(time_cost=1, memory_cost=47_104, parallelism=1).hash(PASSWORD)
-    before, wrong = OLD.hash(PASSWORD), "not the right one"
-    longest = work(before, wrong, False)
-    assert work(today, wrong, False) == pytest.approx(longest, rel=0.01)
-    passes.clear()
-    security.verify_nobodys_password(wrong)
-    assert sum(passes) == pytest.approx(longest, rel=0.01)
-    assert work(today, PASSWORD, True) < longest / 3
-    assert security.verify_password("not a hash at all", PASSWORD) is False
+
+TODAY = PasswordHasher(time_cost=1, memory_cost=47_104, parallelism=1)
+WRONG = "not the right one"
+BOTH = [(47_104, 1, 1), (65_536, 3, 4)]
+
+
+def test_every_no_is_the_same_two_runs_and_a_yes_is_one(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Whichever way the right one is kept, or none (D-119), and also where a right password is
+    refused because of something else."""
+    today, before = TODAY.hash(PASSWORD), OLD.hash(PASSWORD)
+    runs = Runs(monkeypatch)
+    for kept in (today, before):
+        assert runs.of(lambda kept=kept: security.verify_password(kept, WRONG)) == BOTH
+        staff = StaffMember(password_hash=kept)
+        for password, rest in ((WRONG, True), (WRONG, False), (PASSWORD, False)):
+            said: list[bool] = []
+            done = runs.of(
+                lambda s=staff, p=password, r=rest, o=said: o.append(
+                    staff_keys._password_counts(s, p, if_also=r)
+                )
+            )
+            assert (done, said) == (BOTH, [False])
+        assert staff_keys._password_counts(staff, PASSWORD, if_also=True)
+    assert runs.of(lambda: security.verify_nobodys_password(WRONG)) == BOTH
+    assert runs.of(lambda: security.verify_password("not a hash at all", WRONG)) == BOTH
+    assert runs.of(lambda: security.verify_password(today, PASSWORD)) == BOTH[:1]
+
+
+def _alike(ways: dict[str, Callable[[], Any]], within: float) -> None:
+    """By the clock. The ways take turns, so that whatever else the machine does meets all of them;
+    a round is as good as its medians, and the best of some rounds counts."""
+    best = (float("inf"), {})
+    for _ in range(8):
+        took: dict[str, list[float]] = {name: [] for name in ways}
+        for _ in range(5):
+            for name, way in ways.items():
+                began = time.perf_counter()
+                way()
+                took[name].append(time.perf_counter() - began)
+        middle = {name: statistics.median(all_of_it) for name, all_of_it in took.items()}
+        best = min(best, (max(middle.values()) / min(middle.values()), middle), key=lambda b: b[0])
+        if best[0] < within:
+            return
+    raise AssertionError(f"one can be told from another by the clock: {best}")
+
+
+@pytest.mark.skipif(
+    len(os.sched_getaffinity(0)) < 2, reason="one processor does everything in turn"
+)
+def test_the_clock_says_nothing_on_several_processors() -> None:
+    today, before = TODAY.hash(PASSWORD), OLD.hash(PASSWORD)
+    _alike(
+        {
+            "kept as today": lambda: security.verify_password(today, WRONG),
+            "kept as before": lambda: security.verify_password(before, WRONG),
+            "nobody": lambda: security.verify_nobodys_password(WRONG),
+        },
+        within=1.3,  # until this was repaired it was nearly two
+    )
+
+
+def test_the_clock_says_nothing_at_the_staff_sign_in(db: DbSession) -> None:
+    """Neither whether the password was right although the code was wrong, nor while the account is
+    locked or switched off."""
+    make_staff(db, "0911000200", StaffRole.SUPER_ADMIN)
+    client = ApiClient()
+
+    def tries(phone: str, password: str, **state: Any) -> Callable[[], None]:
+        def one() -> None:
+            db.execute(text("delete from rate_limit_counters"))
+            db.execute(
+                update(StaffMember).values(
+                    {"failed_logins": 0, "locked_until": None, "is_active": True, **state}
+                )
+            )
+            db.commit()
+            sent = {"phone": phone, "password": password, "totp_code": "000000"}
+            refused = client.post("/auth/staff/sign-in", json=sent)
+            assert (refused.status_code, error_code(refused)) == (401, "staff_credentials_invalid")
+
+        return one
+
+    locked = {"locked_until": datetime.now(UTC) + timedelta(hours=1)}
+    _alike(
+        {
+            "a wrong password": tries("0911000200", WRONG),
+            "the right one, a wrong code": tries("0911000200", STAFF_PASSWORD),
+            "a wrong one while locked": tries("0911000200", WRONG, **locked),
+            "the right one while locked": tries("0911000200", STAFF_PASSWORD, **locked),
+            "the right one, switched off": tries("0911000200", STAFF_PASSWORD, is_active=False),
+            "a number of nobody": tries("0911000299", WRONG),
+        },
+        within=1.4,  # it was two and a half
+    )
 
 
 # == which routes wait ============================================================================
@@ -435,8 +605,12 @@ def test_every_route_that_takes_a_password_waits_in_the_queue() -> None:
     """What takes a password, or makes one, in its body; and the two that need none for some."""
     waits, takes = set(), set()
     for name, route in writing_routes():
-        if queue.in_turn in depends_on(route):
+        asked = set(depends_on(route))
+        if queue.in_turn in asked or queue.in_own_turn in asked:
             waits.add(name)
+            # Whoever is signed in waits in a line of their own.
+            own = name.split(" ")[1].startswith(("/me/", "/admin/", "/seller/"))
+            assert (queue.in_own_turn in asked) == (own or name == "POST /auth/staff/step-up"), name
         for field in route.body_params:
             fields = getattr(field.field_info.annotation, "model_fields", {})
             if {"password", "new_password", "current_password"} & set(fields):

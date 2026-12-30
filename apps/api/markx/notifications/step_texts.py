@@ -4,6 +4,8 @@
   invitation link, or left.
 * To every other super administrator: the same about MarkX's staff, another role, a new fee rule, a
   setting.
+* To the person themselves (`YOU`): taken off a shop's team, switched off or on again as staff, or
+  given another role, also when they are no super administrator any more.
 
 What stands in MarkX itself says who did it and whom it is about (the web app's words,
 `notifications.seller_team_…` and `notifications.staff_…`). These words leave the server for
@@ -16,13 +18,19 @@ from __future__ import annotations
 import re
 from collections.abc import Mapping
 from datetime import datetime
-from typing import Any
+from typing import Any, Literal
 
 from markx.core.ethiopian import moment_in_words
+from markx.core.money import Money
 
 SHOP = "seller.team_"
 STAFF = "staff.team_"
 FEE_RULE = "staff.fee_rule"
+YOU_TAKEN_OFF = "seller.you_taken_off"
+YOU_SWITCHED_OFF = "staff.you_switched_off"
+YOU_SWITCHED_ON = "staff.you_switched_on"
+YOU_ROLE = "staff.you_role"
+YOU = frozenset({YOU_TAKEN_OFF, YOU_SWITCHED_OFF, YOU_SWITCHED_ON, YOU_ROLE})
 SETTING = "staff.setting"
 
 INVITED, LINK_ENDED, JOINED = "invited", "link_ended", "joined"
@@ -85,16 +93,48 @@ _WORDS: dict[str, dict[str, str]] = {
         "am": "ሌላ ዋና አስተዳዳሪ አንድ የማርክኤክስ ሰራተኛ ወደ ሰራተኛ መለያው የሚገባበት ሊንክ ሠርቷል።",
     },
     FEE_RULE: {
-        "en": "Another member of MarkX's staff made a new rule for MarkX's fee: {rate}. It holds from "
-        "{from}.",
-        "am": "ሌላ የማርክኤክስ ሰራተኛ ለማርክኤክስ ክፍያ አዲስ ደንብ አውጥቷል፦ {rate}። ከ{from} ጀምሮ ይሠራል።",
+        "en": "Another member of MarkX's staff made a new rule for MarkX's fee: {rate}, {cap}. It "
+        "holds from {from}.",
+        "am": "ሌላ የማርክኤክስ ሰራተኛ ለማርክኤክስ ክፍያ አዲስ ደንብ አውጥቷል፦ {rate}፣ {cap}። ከ{from} ጀምሮ ይሠራል።",
     },
     SETTING: {
         "en": "Another member of MarkX's staff changed a setting: {key}.",
         "am": "ሌላ የማርክኤክስ ሰራተኛ አንድ ቅንብር ቀይሯል፦ {key}።",
     },
 }
+_WORDS |= {
+    YOU_TAKEN_OFF: {
+        "en": "You were taken off the team of this shop. You do not see its pages any more.",
+        "am": "ከዚህ ሱቅ ቡድን ተወግደዋል። ከእንግዲህ የሱቁን ገጾች አያዩም።",
+    },
+    YOU_SWITCHED_OFF: {
+        "en": "Your staff account at MarkX was switched off. Your own account goes on.",
+        "am": "በማርክኤክስ ያለዎት የሰራተኛ መለያ ጠፍቷል። የራስዎ መለያ ይቀጥላል።",
+    },
+    YOU_SWITCHED_ON: {
+        "en": "Your staff account at MarkX was switched on again. Role: {role}.",
+        "am": "በማርክኤክስ ያለዎት የሰራተኛ መለያ እንደገና በርቷል። ሚና፦ {role}።",
+    },
+    YOU_ROLE: {
+        "en": "You have another role among MarkX's staff: {role}. Sign in to the staff area again.",
+        "am": "በማርክኤክስ ሰራተኞች ውስጥ ሌላ ሚና አለዎት፦ {role}። ወደ ሰራተኞች ክፍል እንደገና ይግቡ።",
+    },
+}
 TEMPLATES = frozenset(_WORDS)
+_CAP = {
+    "en": ("at most {most} for one order", "with no maximum"),
+    "am": ("ለአንድ ትዕዛዝ ቢበዛ {most}", "ከፍተኛ ገደብ የለውም"),
+}
+_WRONG = {
+    "seller.": {
+        "en": "If this is a mistake, speak with the shop's owner.",
+        "am": "ይህ ስህተት ከሆነ የሱቁን ባለቤት ያነጋግሩ።",
+    },
+    "staff.": {
+        "en": "If this is a mistake, speak with another super administrator at once.",
+        "am": "ይህ ስህተት ከሆነ ወዲያውኑ ሌላ ዋና አስተዳዳሪ ያነጋግሩ።",
+    },
+}
 _WHEN = {
     "en": "When: {when}. Open MarkX to see who it was.",
     "am": "መቼ፦ {when}። ማን እንደሆነ ለማየት ማርክኤክስን ይክፈቱ።",
@@ -144,7 +184,7 @@ def percent(rate_bps: int) -> str:
 
 
 def render(template: str, params: Mapping[str, Any], language: str) -> str:
-    lang = "en" if language == "en" else "am"
+    lang: Literal["en", "am"] = "en" if language == "en" else "am"
     words = _WORDS[template][lang]
     if "{role}" in words:
         role = ROLES.get(str(params.get("role")))
@@ -155,22 +195,29 @@ def render(template: str, params: Mapping[str, Any], language: str) -> str:
         rate = params.get("rate_bps")
         if not isinstance(rate, int) or isinstance(rate, bool) or not 0 <= rate <= 10_000:
             raise Missing("rate_bps")
-        words = words.replace("{rate}", percent(rate))
+        cap = params.get("cap_santim")
+        if cap is not None and (not isinstance(cap, int) or isinstance(cap, bool) or cap <= 0):
+            raise Missing("cap_santim")
+        capped, uncapped = _CAP[lang]
+        most = capped.replace("{most}", Money(cap).format(lang)) if cap else uncapped
+        words = words.replace("{rate}", percent(rate)).replace("{cap}", most)
         words = words.replace("{from}", _moment(params, "valid_from", lang))
     if "{key}" in words:
         key = params.get("key")
         if not isinstance(key, str) or not _KEY.fullmatch(key):
             raise Missing("key")
         words = words.replace("{key}", key)
-    of = SHOP if template.startswith(SHOP) else "staff."
+    a_shop = template.startswith("seller.")
     when = _WHEN[lang].replace("{when}", _moment(params, "at", lang))
-    if template != SHOP + LEFT:
-        when += " " + _ACT[of][lang]
+    if template in YOU:
+        when += " " + _WRONG["seller." if a_shop else "staff."][lang]
+    elif template != SHOP + LEFT:
+        when += " " + _ACT[SHOP if a_shop else "staff."][lang]
     lines = [
         f"{'MarkX' if lang == 'en' else 'ማርክኤክስ'}{': ' if lang == 'en' else '፦ '}{words}",
         when,
     ]
-    if of == SHOP:
+    if a_shop:
         shop = params.get("shop_name")
         if not isinstance(shop, str) or not shop.strip() or _NOT_ONE_PLAIN_LINE.search(shop):
             raise Missing("shop_name")

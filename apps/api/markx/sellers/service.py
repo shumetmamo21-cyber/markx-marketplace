@@ -56,7 +56,7 @@ from markx.core.slugs import slugify
 from markx.core.storage import StoredFileMissing, get_private_storage, get_public_storage
 from markx.delivery import places
 from markx.notifications import service as notifications
-from markx.notifications import step_texts, steps
+from markx.notifications import staff_texts, step_texts, steps
 from markx.ops import staff_events
 from markx.ops.models import StaffEventKind
 from markx.orders.models import SellerOrder, SellerOrderStatus
@@ -1679,6 +1679,11 @@ def remove_member(
         db, actor, seller, step_texts.LEFT if leaving else step_texts.TAKEN_OFF,
         person_id=member.user_id, role=member.role,
     )  # fmt: skip
+    # Not whoever left by themselves. The shop is named in words: its pages are closed to them.
+    steps.tell_who_it_is_about(
+        db, actor, step_texts.YOU_TAKEN_OFF, member.user_id,
+        shop_name=staff_texts.plain(seller.trade_name),
+    )  # fmt: skip
 
 
 def restore_member(db: Session, actor: Actor, seller: Seller, member_id: uuid.UUID) -> SellerMember:
@@ -1735,6 +1740,8 @@ def restore_member(db: Session, actor: Actor, seller: Seller, member_id: uuid.UU
         db, actor, "seller_member.restore", "seller_member", member.id,
         after={"seller_id": str(seller.id), "user_id": str(member.user_id), "role": member.role},
     )  # fmt: skip
+    # They were told that they were taken off (D-190).
+    notifications.notify(db, member.user_id, "seller.member_added", {"seller_id": str(seller.id)})
     steps.tell_the_owner(
         db, actor, seller, step_texts.PUT_BACK, person_id=member.user_id, role=member.role
     )

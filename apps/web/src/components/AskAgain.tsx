@@ -105,6 +105,7 @@ export function AskAgain({ ask, at = "", words, own = false, back, keep, busy = 
         <span className="block text-sm font-semibold">{words.password}</span>
         <input ref={field} name="password" type="password" autoComplete="current-password" required maxLength={256} aria-describedby={id} className={FIELD} />
       </label>
+      <p className="text-sm text-slate">{words.forgot}</p>
     </>
   );
   if (!own) return <div className="space-y-2" {...mark}>{question}</div>;

@@ -39,10 +39,6 @@ _password_hasher = PasswordHasher(time_cost=1, memory_cost=47_104, parallelism=1
 # What every password was kept with until D-190. It goes on working (the hash says itself how it was
 # made) and is made anew at its owner's next right sign-in (`needs_renewal`).
 _until_d190 = PasswordHasher(time_cost=3, memory_cost=65_536, parallelism=4)
-# What a wrong password does beside, so that it takes as long as one kept until D-190: the same number
-# of passes over the same memory, 3 x 64 MiB = 46 + 3 x 48.7 (`verify_password`).
-_the_rest = PasswordHasher(time_cost=3, memory_cost=49_835, parallelism=1)
-
 # PROVISIONAL (P-190-3): how long a password waits for its turn, in the queue and here; as long as a
 # picture does (P-133-3).
 WAIT_SECONDS = 15.0
@@ -115,13 +111,27 @@ def verify_password(password_hash: str, password: str) -> bool:
     with _place():
         try:
             return _password_hasher.verify(password_hash, password)
-        except (VerificationError, InvalidHashError):
-            # A wrong password takes as long as one always did, whichever way the right one is
-            # kept: the time of an answer never says whether there is an account, nor how long
-            # ago its owner signed in (D-119). A right one is quick.
-            if not (password_hash.startswith("$argon2") and needs_renewal(password_hash)):
-                _the_rest.hash(password)
-            return False
+        except VerificationError:
+            _the_other_run(password_hash, password)
+        except InvalidHashError:
+            # Nothing was worked out yet.
+            _until_d190.hash(password)
+            _password_hasher.hash(password)
+        return False
+
+
+def _the_other_run(password_hash: str, password: str) -> None:
+    """Every wrong password takes the same two runs, one as passwords are kept today and one as they
+    were until D-190, whichever way the right one is kept and whether or not there is one. So the
+    time of an answer says nothing (D-119), on one processor or on several. A right one is quick."""
+    (_password_hasher if needs_renewal(password_hash) else _until_d190).hash(password)
+
+
+def refused_all_the_same(password_hash: str, password: str) -> None:
+    """The password was right and the answer is no, because of something else, in the words for a
+    wrong one: the work that a wrong one takes beside."""
+    with _place():
+        _the_other_run(password_hash, password)
 
 
 def needs_renewal(password_hash: str) -> bool:

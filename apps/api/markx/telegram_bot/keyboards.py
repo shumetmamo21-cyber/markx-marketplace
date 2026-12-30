@@ -227,13 +227,17 @@ def for_notification(template: str, params: dict[str, Any], language: str) -> di
             rows.append([_list(language, "problems", "problems")])
         return markup(rows)
     if template in step_texts.TEMPLATES:
-        # D-190: the message in MarkX, which says who it was, and the page to act on.
+        # D-190: the message in MarkX, which says who it was, and the page to act on. Whoever was
+        # taken off or switched off is led to no page that is closed to them.
+        read = [_link("btn_who", language, "account?show=messages")]
+        if template in step_texts.YOU:
+            return markup([read])
         page = (
             _link("btn_team", language, f"seller/{seller_id}/team")
             if seller_id is not None
             else _link("btn_staff", language, "admin/staff")
         )
-        return markup([[_link("btn_who", language, "account?show=messages")], [page]])
+        return markup([read, [page]])
     if template == staff_texts.WAITING:
         return markup(
             [

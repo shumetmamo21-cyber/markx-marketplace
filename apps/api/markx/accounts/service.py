@@ -72,6 +72,7 @@ from markx.core.security import (
     keyed_hash,
     needs_renewal,
     new_token,
+    refused_all_the_same,
     sign,
     verify_nobodys_password,
     verify_password,
@@ -828,6 +829,9 @@ def _check_staff_credentials(
         or not staff.is_active
         or user.status != UserStatus.ACTIVE
     ):
+        if password_ok:
+            # The time never says which of the two was wrong (M3, D-190).
+            refused_all_the_same(staff.password_hash, password)
         return None
     if needs_renewal(staff.password_hash):
         # Kept as before D-190: made anew now that it is known and right. The caller holds the row.
@@ -962,8 +966,8 @@ def staff_sign_in(
         staff.locked_until is not None and staff.locked_until > now
     )
     if locked:
-        # The same work and the same answer as a wrong password (M3), whatever it is.
-        verify_password(staff.password_hash, password)
+        # The same work and the same answer as a wrong password (M3), whatever was typed.
+        verify_nobodys_password(password)
         raise failure
 
     step = _check_staff_credentials(staff, user, password=password, totp_code=totp_code, now=now)

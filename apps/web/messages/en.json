@@ -2802,7 +2802,7 @@
     "bill_more_time": "You have more time for a MarkX fee bill. Open it to see until when, and what MarkX writes to you.",
     "bill_more_time_open_again": "You have more time for a MarkX fee bill, and your shop takes new orders again. Open the bill to see until when to pay, and what MarkX writes to you.",
     "bill_more_time_still_stopped": "You have more time for a MarkX fee bill. Open it to see until when, and what MarkX writes to you. Your shop's new orders stay stopped: another MarkX fee bill is unpaid.",
-    "somebody": "Somebody",
+    "somebody": "a member",
     "seller_team_invited": "{who} made an invitation link to the team of your shop {shop}. Role: {role}. If you know nothing of it, take {who} off the team.",
     "seller_team_link_ended": "{who} ended an invitation link to the team of your shop {shop}.",
     "seller_team_joined": "{who} took {person} into the team of your shop {shop}. Role: {role}. If you know nothing of it, take both off the team.",
@@ -2816,11 +2816,16 @@
     "staff_team_taken_off": "{who} switched off the staff account of {person}.",
     "staff_team_put_back": "{who} switched on the staff account of {person} again. Role: {role}.",
     "staff_team_way_back": "{who} made a link with which {person} can come into their staff account.",
-    "staff_fee_rule": "{who} made a new rule for MarkX's fee: {rate}, from {day}.",
+    "staff_fee_rule": "{who} made a new rule for MarkX's fee: {rate}, at most {cap} for one order, from {day}.",
     "staff_setting": "{who} changed the setting {key}. It is now: {value}.",
     "staff_setting_text": "{who} changed the setting {key}. What it says now stands on the page of the settings.",
     "on": "on",
-    "off": "off"
+    "off": "off",
+    "seller_you_taken_off": "{who} took you off the team of the shop {shop}. You do not see its pages any more. If this is a mistake, speak with the shop's owner.",
+    "staff_you_switched_off": "Your staff account at MarkX was switched off by {who}. Your own account goes on. If this is a mistake, speak with another super administrator at once.",
+    "staff_you_switched_on": "Your staff account at MarkX was switched on again by {who}. Role: {role}.",
+    "staff_you_role": "{who} gave you another role among MarkX's staff: {role}. Sign in to the staff area again. If this is a mistake, speak with another super administrator at once.",
+    "staff_fee_rule_no_cap": "{who} made a new rule for MarkX's fee: {rate}, with no maximum, from {day}."
   },
   "catalogue": {
     "nameAm": "Name in Amharic",
@@ -3375,7 +3380,8 @@
     "lead": "This is where money goes, so we ask whether it is you. Enter the password of your MarkX account.",
     "password": "Password of your MarkX account",
     "signInLead": "This is where money goes, so we ask whether it is you. You signed in a while ago: sign in again first; you come straight back here.",
-    "signInAgain": "Sign in again"
+    "signInAgain": "Sign in again",
+    "forgot": "Forgot it? Sign out and press “Forgot password?”; after that this asks for nothing."
   },
   "received": {
     "title": "Did you get this order?",
@@ -4589,8 +4595,10 @@
     "holds": "After that we do not ask again for a while.",
     "password": "Password of your MarkX account",
     "staffPassword": "Your staff password",
-    "signInLead": "You signed in a while ago: sign in again with Telegram. You come straight back here, and what you typed is kept.",
-    "signInAgain": "Sign in again with Telegram",
-    "go": "Go on"
+    "signInLead": "You signed in a while ago: sign in again, the way you did before. You come straight back here, and what you typed is kept.",
+    "signInAgain": "Sign in again",
+    "go": "Go on",
+    "forgot": "Forgot it? Sign out and press “Forgot password?”; after that this asks for nothing.",
+    "staffForgot": "Forgot it? Another super administrator makes a link for you on the page “Staff accounts”; if you are the only one, whoever runs MarkX's server does."
   }
 }

@@ -45,7 +45,7 @@ from markx.core.errors import NotFound, PermissionDenied
 from markx.core.http import Db
 from markx.core.schemas import Ok
 from markx.core.storage import public_url
-from markx.core.turns.queue import InTurn
+from markx.core.turns.queue import InOwnTurn
 from markx.delivery import places, shops
 from markx.delivery.schemas import ShopDeliveryPublicOut, ShopTownIn, WhereOut
 from markx.offers.schemas import WrongGoodsOut
@@ -343,7 +343,9 @@ def list_payout_accounts(context: PayoutOwner, db: Db) -> list[PayoutAccountOut]
     ]
 
 
-@router.put("/{seller_id}/payout-account", response_model=PayoutAccountOut, dependencies=[InTurn])
+@router.put(
+    "/{seller_id}/payout-account", response_model=PayoutAccountOut, dependencies=[InOwnTurn]
+)
 def set_payout_account(
     body: PayoutAccountIn, context: PayoutOwner, request: Request, db: Db
 ) -> PayoutAccountOut:
@@ -377,7 +379,7 @@ def read_buyer_payment_account(context: PayoutOwner, db: Db) -> BuyerPaymentAcco
 @router.put(
     "/{seller_id}/buyer-payment-account",
     response_model=BuyerPaymentAccountOut,
-    dependencies=[InTurn],
+    dependencies=[InOwnTurn],
 )
 def change_buyer_payment_account(
     body: BuyerPaymentAccountIn, context: PayoutOwner, request: Request, db: Db

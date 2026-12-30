@@ -230,7 +230,8 @@ The web app will hold no business rules and will never talk to the database.
 A service that must remember something even though the request fails (a wrong
 login code, a failed staff sign-in) commits explicitly and then raises.
 
-**A route that may work out a password** says `dependencies=[InTurn]`
+**A route that may work out a password** says `dependencies=[InTurn]`,
+or `[InOwnTurn]` where only somebody signed in can use it
 (`markx/core/turns/queue.py`, D-190). It then waits before anything is looked at,
 without a thread and without a connection; inside, the simple limits come
 first, and `core.security` works out one password at a time. A service lets

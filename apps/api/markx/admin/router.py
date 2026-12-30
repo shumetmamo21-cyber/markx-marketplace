@@ -61,7 +61,7 @@ from markx.admin.schemas import (
 from markx.core.errors import PermissionDenied
 from markx.core.http import Db, client_ip
 from markx.core.schemas import Ok
-from markx.core.turns.queue import InTurn
+from markx.core.turns.queue import InOwnTurn
 from markx.ops import waiting
 from markx.orders import selectors as order_selectors
 from markx.orders.schemas import ConfirmByPhoneIn, OrderOut
@@ -294,7 +294,7 @@ def make_authenticator_link(
 # -- staff's own keys (D-151) ---------------------------------------------------------------
 
 
-@router.post("/prove", response_model=Ok, dependencies=[InTurn])
+@router.post("/prove", response_model=Ok, dependencies=[InOwnTurn])
 def prove_it_is_me(body: ProveIn, staff: AnyStaff, request: Request, db: Db) -> Ok:
     """The staff password once more, before an important step (D-190): who joins the staff or gets
     another role, a fee, a setting. It holds for ten minutes in this sign-in. The step itself says
@@ -303,7 +303,7 @@ def prove_it_is_me(body: ProveIn, staff: AnyStaff, request: Request, db: Db) -> 
     return Ok()
 
 
-@router.post("/my-sign-in/password", response_model=Ok, dependencies=[InTurn])
+@router.post("/my-sign-in/password", response_model=Ok, dependencies=[InOwnTurn])
 def change_my_staff_password(
     body: StaffPasswordIn, staff: AnyStaff, request: Request, db: Db
 ) -> Ok:
@@ -320,7 +320,7 @@ def change_my_staff_password(
     "/my-sign-in/authenticator",
     response_model=NewAuthenticatorOut,
     status_code=201,
-    dependencies=[InTurn],
+    dependencies=[InOwnTurn],
 )
 def begin_my_new_authenticator(
     body: StaffStepUpIn, staff: AnyStaff, request: Request, db: Db
@@ -642,7 +642,7 @@ def close_data_request(
 @router.post(
     "/orders/seller-orders/{seller_order_id}/confirm-by-phone",
     response_model=OrderOut,
-    dependencies=[InTurn],
+    dependencies=[InOwnTurn],
 )
 def confirm_by_phone(
     seller_order_id: uuid.UUID,

@@ -196,7 +196,7 @@ backup trust hardening session (D-096, pull request #4) as `773bbb6`.
 ## Signing in stays quick, and important steps ask once more (30 December 2026, D-190)
 
 Part 4 of the founder's request of the evening of 30 December 2026. Branch `claude/sleepy-noether-hc7ulf-part4`, from `main` after D-189. One password at a time is worked out and the others wait; passwords are kept at OWASP's level, and those that exist go on working. Letting somebody in, a role, a fee, a setting and closing a shop ask for the password or a
-new sign-in, once for ten minutes, and the owner or the other super administrators are told. One order without an account goes to three email addresses at the most. Migration 0074 only adds. Six PROVISIONAL values. **Nothing was
+new sign-in, once for ten minutes, and the owner or the other super administrators are told. One order without an account goes to three email addresses at the most. Migration 0074 only adds. Seven PROVISIONAL values. **Nothing was
 deployed.** Details: `docs/DECISIONS.md`, D-190.
 
 ## Bills and settled problems stay fair (30 December 2026, D-189)
