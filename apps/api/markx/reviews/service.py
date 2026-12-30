@@ -30,7 +30,7 @@ import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import Text, exists, func, literal, or_, select
+from sqlalchemy import Text, exists, func, literal, or_, select, tuple_, union
 from sqlalchemy.dialects.postgresql import distinct_on, insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, aliased
@@ -398,14 +398,43 @@ def handle_recount(db: Session, row: Outbox) -> None:
     recount(db, "seller", uuid.UUID(str(row.payload["seller_id"])))
 
 
+# The daily look goes over so many at a time (D-193): each takes a lock until its piece is done, and all of a
+# large market at once had more than there are.
+RECOUNT_PIECE = 200
+
+
+class _Look:
+    """How far the daily look of this process has come: after this subject, and whether it is through. A
+    worker that starts anew begins it anew."""
+
+    after: tuple[str, uuid.UUID] | None = None
+    through = False
+
+
 def recount_all(db: Session) -> int:
-    """The daily safety net: every subject with a review or a summary."""
-    subjects = set(db.execute(select(literal("product"), Review.product_id).distinct()).all())
-    subjects |= set(db.execute(select(literal("seller"), Review.seller_id).distinct()).all())
-    subjects |= set(db.execute(select(RatingSummary.subject_type, RatingSummary.subject_id)).all())
-    for subject_type, subject_id in sorted(subjects, key=lambda s: (s[0], str(s[1]))):
+    """The daily safety net: every subject with a review or a summary, a piece at a time; 0 at the end."""
+    if _Look.through:
+        _Look.after, _Look.through = None, False
+        return 0
+    subjects = union(
+        select(literal("product").label("subject_type"), Review.product_id.label("subject_id")),
+        select(literal("seller"), Review.seller_id),
+        select(RatingSummary.subject_type, RatingSummary.subject_id),
+    ).subquery()
+    key = tuple_(subjects.c.subject_type, subjects.c.subject_id)
+    piece = db.execute(
+        select(subjects.c.subject_type, subjects.c.subject_id)
+        .where(*([key > tuple_(*_Look.after)] if _Look.after is not None else []))
+        .order_by(subjects.c.subject_type, subjects.c.subject_id)
+        .limit(RECOUNT_PIECE)
+    ).all()
+    for subject_type, subject_id in piece:
         recount(db, subject_type, subject_id)
-    return len(subjects)
+    if len(piece) < RECOUNT_PIECE:
+        _Look.after, _Look.through = None, bool(piece)
+    else:
+        _Look.after = (piece[-1][0], piece[-1][1])
+    return len(piece)
 
 
 def _notify_seller(db: Session, review: Review) -> None:

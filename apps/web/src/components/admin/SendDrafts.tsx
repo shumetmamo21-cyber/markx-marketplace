@@ -13,7 +13,7 @@ import { useSay } from "../Notices";
 import { PageLink } from "../PageLink";
 
 type Draft = components["schemas"]["DraftOut"];
-type Words = ErrorTexts & { admin: Pick<Messages["admin"], "draftsCount" | "draftsAsk" | "draftsLeaveOut" | "draftsOwn" | "draftsSend" | "draftsSending" | "draftsSent" | "draftsNotSent" | "draftsNothing" | "draftsAll" | "billSendLead"> };
+type Words = ErrorTexts & { admin: Pick<Messages["admin"], "draftsCount" | "draftsAsk" | "draftsLeaveOut" | "draftsOwn" | "draftsSend" | "draftsSending" | "draftsSent" | "draftsNotSent" | "draftsBefore" | "draftsNothing" | "draftsAll" | "billSendLead"> };
 
 /** The API sends so many at a time (`SEND_AT_ONCE` in billing/router.py): no shop is held for long, and
  * whoever loses the network has sent whole bills and no half one. */
@@ -43,7 +43,7 @@ export function SendDrafts({ month, drafts, dueDays, lang, t }: { month: string;
     setRefused({});
     setSent(0);
     const not: Record<string, string> = {};
-    let done = 0;
+    let done = 0, before = 0;
     for (let from = 0; from < chosen.length; from += AT_ONCE) {
       const some = chosen.slice(from, from + AT_ONCE);
       const { data, error } = await browserApi.POST("/api/v1/admin/bills/send", { body: { bills: some.map(({ id, asks_santim }) => ({ id, asks_santim })) } });
@@ -52,13 +52,18 @@ export function SendDrafts({ month, drafts, dueDays, lang, t }: { month: string;
         break;
       }
       done += data.sent;
-      for (const one of data.refused) not[one.id] = one.code;
+      for (const one of data.refused) {
+        // It is sent: somebody else was quicker, or the answer to the press before was lost.
+        if (one.code === "bill_not_draft") before += 1;
+        else not[one.id] = one.code;
+      }
       setSent(done);
     }
     setRefused(not);
     setSent(null);
     // Said above: the list is another one now, or gone.
-    if (done) say?.(fill(a.draftsSent, { count: formatCount(done) }));
+    const said = [done ? fill(a.draftsSent, { count: formatCount(done) }) : "", before ? fill(a.draftsBefore, { count: formatCount(before) }) : ""].filter(Boolean);
+    if (said.length) say?.(said.join(" "));
     router.refresh();
   };
   return (

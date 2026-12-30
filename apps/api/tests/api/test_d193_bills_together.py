@@ -109,7 +109,7 @@ def test_one_that_asks_for_something_else_by_now_is_not_sent_unread(
     )
     assert paid.status_code == 200, paid.text
     answer = _send(finance, read).json()
-    assert answer == {"sent": 1, "refused": [{"id": a, "code": "bill_changed"}]}
+    assert answer == {"sent": 1, "refused": [{"id": a, "code": "bill_asks_changed"}]}
     assert _statuses(db) == {earlier: "paid", a: "draft", b: "sent"}
     again = _drafts(finance)["drafts"]
     assert [(one["total_santim"], one["asks_santim"]) for one in again] == [(FEE, FEE - 10_000)]

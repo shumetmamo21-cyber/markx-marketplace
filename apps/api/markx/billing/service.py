@@ -95,8 +95,9 @@ MAX_CAP_SANTIM = 100_000_000
 # A version may start a minute in the past (the form's clock), never earlier.
 BACKDATE_SLACK = timedelta(minutes=1)
 NOTE_MAX_CHARS = 500  # a fee reversal's note, 3 to 500 (PROVISIONAL P-116-7)
-# Shops billed per run of the job; the rest follow in the next run.
-BILL_BATCH = 200
+# So many reminders, and so many pauses, at a time, one piece after another (D-193): the bills of a month
+# go out together, and so fall due together.
+BILL_BATCH = 50
 # The drafts of a month are made so many at a time, one piece after another (D-193).
 PREPARE_BATCH = 50
 

@@ -2,19 +2,23 @@
 
 from __future__ import annotations
 
+import contextlib
 from datetime import datetime
 from typing import Any
 
+import anyio
 import pytest
 from sqlalchemy import func, select, text
 from sqlalchemy.exc import InternalError
 from sqlalchemy.orm import Session as DbSession
+from starlette.requests import ClientDisconnect
 
 from markx.accounts.models import StaffRole
 from markx.audit.models import AuditLog
 from markx.audit.service import Actor
 from markx.core.db import get_engine, read_as_of_now
 from markx.exports import service
+from markx.exports.router import Download
 from markx.orders.deadlines import ADDIS_ABABA
 from markx.payments.models import CommissionRule
 from tests.api.test_reviews import Bought
@@ -106,3 +110,38 @@ def test_what_reads_for_a_download_writes_nothing(db: DbSession) -> None:
         assert reading.scalar(select(func.count()).select_from(AuditLog)) == 0
         with pytest.raises(InternalError):
             reading.execute(text("delete from outbox"))
+
+
+@pytest.mark.parametrize("how", ["the network breaks", "the browser goes"])
+def test_the_page_that_gives_it_out_closes_it_too(
+    sold: Bazaar, db: DbSession, monkeypatch: pytest.MonkeyPatch, how: str
+) -> None:
+    """As a server sees it: the first piece went out, and then nobody was there any more."""
+    monkeypatch.setattr(service, "ROWS_AT_ONCE", 1)
+    made = service.export(db, Actor.system(), "fees", _today())
+    db.commit()
+    sent: list[bytes] = []
+    gone = anyio.Event()
+
+    async def send(message: Any) -> None:
+        if message["type"] == "http.response.body":
+            sent.append(message["body"])
+            if how == "the network breaks":
+                raise OSError("broken pipe")
+            gone.set()
+            await anyio.sleep(0.2)
+
+    async def receive() -> Any:
+        await gone.wait()
+        return {"type": "http.disconnect"}
+
+    async def give() -> None:
+        with contextlib.suppress(OSError, ClientDisconnect):
+            await Download(made.lines)(
+                {"type": "http", "asgi": {"spec_version": "2.3"}}, receive, send
+            )
+
+    anyio.run(give)
+    assert len(sent) == 1
+    with pytest.raises(StopIteration):
+        next(made.lines)

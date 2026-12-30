@@ -606,7 +606,7 @@ address (D-059).
   queues a `search.rebuild` outbox row whenever the ORM changes a column a
   document uses; Core statements that change those columns call
   `queue_rebuild` / `queue_for_offers` themselves; stock queues only when an
-  offer goes in or out of stock. The hourly job rebuilds everything. **If you
+  offer goes in or out of stock. Each night everything is rebuilt, a piece at a time (D-193). **If you
   add a Core `update()` or `insert()` on offers, products, translations,
   aliases, variants or sellers, queue the rebuild in the same transaction.**
   Also the synonym tool and the product-request form.

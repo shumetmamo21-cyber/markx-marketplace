@@ -18050,7 +18050,7 @@ money.** Five PROVISIONAL values. Nobody sees another number, or things in anoth
   (P-193-3). A job may say that it works in pieces (`Job.in_pieces`): while a piece did something the next one is due at once, and between two of them messages go out and deadlines are watched.
 - The index that it lacked, order lines by product, is there.
 - A new price, stock or name reaches the search within seconds, as before. What the hourly run alone had brought is asked for now where it changes: the name of a category or of a choice, and from
-  which level a shop's goods are shown (`read_soon`, within about a minute), and how often something was sold, when a sale is complete.
+  which level a shop's goods are shown (within about a minute), and how often something was sold, when a sale is complete.
 
 ### 2. Messages to people go first
 
@@ -18110,6 +18110,7 @@ is counted first, said and logged as before. If something fails in between, the 
 | `link-card.test.ts` | The list for search engines is read as the file that goes out, and each address is looked at with its other language; one public page more |
 | `title.test.ts` | One page more whose name has to be read |
 | `fair-and-settled.test.ts` | The page of problems asks for one more than it shows |
+| `test_d190_important_steps.py` | Its list of everything that staff can change has one step more: sending the drafts of a month is everyday work, as sending one |
 
 None checks less than before.
 
@@ -18121,7 +18122,15 @@ None checks less than before.
 
 ### 11. The independent review
 
-It is being made.
+Made by a new helper, which had built nothing of it, with its own copy and the large one: old and new code on the same rows, four presses that send drafts at once in opposite orders, the migration with 20,000
+rows that wait, a client that stops in the middle of a download. It found no other number or order, no lost or doubled bill, and no existing test weaker. Repaired is what it found:
+
+- A listing that was changed to "made to order", or back, waited until the night before the search knew it; the hourly run had hidden that this was never asked for.
+- A download that breaks off left its connection to the database open until the next request. The page that gives it out closes it now, and one that nobody reads for ten minutes ends. The browser waits a
+  quarter of an hour for a year, no longer thirty seconds.
+- When a colleague had sent the same drafts a moment before, the page called them "still drafts".
+- The daily count of the stars took a lock for everything at once and could not finish at this size; it goes in pieces now, and so do the reminders and pauses of bills, which fall due together.
+- One search entry that cannot be written holds up no other; another level for shops (`sellers.min_level_to_publish`) is set at once, and the worker writes the entries.
 
 **Where:** `apps/api`: `worker/`, `notifications/lines.py` (new), `search/service.py`, `search/selectors.py`, `exports/service.py`, `billing/payments.py`, `orders/desk.py`, `core/paging.py` (new),
 `play/many.py` and `play/many_times.py` (new). `apps/web`: `s/[slug]/search`, `admin/bills/send`, `components/More.tsx`, `lib/more.ts`, `lib/sitemap.ts` (all new). Pictures:

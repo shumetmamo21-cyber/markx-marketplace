@@ -32,7 +32,7 @@ _OF_TOPIC: Final = {
 }
 # The bills of a month go out together, and so do their reminders and the figures of a week.
 _TO_MANY: Final = (
-    "seller.weekly_report", "seller.prices_", "bill.sent", "bill.covered", "bill.overdue",
+    "seller.weekly_report", "seller.prices_", "seller.rest_day", "bill.sent", "bill.covered", "bill.overdue",
     "bill.paused", "bill.unpaid_",
 )  # fmt: skip
 

@@ -18,9 +18,11 @@ the live offers, so it can be rebuilt at any time (D-051):
 
 from __future__ import annotations
 
+import logging
 import time
 import uuid
 from collections.abc import Iterable, Sequence
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from datetime import time as time_of_day
 from itertools import batched
@@ -74,6 +76,8 @@ from markx.search.requests import asker, wish_of
 from markx.search.vocabulary import current, lock_the_list
 from markx.search.words import near_keys, root, split
 from markx.sellers.models import Seller, SellerStatus
+
+logger = logging.getLogger(__name__)
 
 TOPIC_REBUILD = "search.rebuild"
 LEVEL_TO_PUBLISH = "sellers.min_level_to_publish"
@@ -386,15 +390,35 @@ def rebuild_all(db: Session) -> int:
     return len(ids)
 
 
-def _rebuild_some(db: Session, ids: Sequence[uuid.UUID], now: datetime) -> int:
+@dataclass(frozen=True, slots=True)
+class Piece:
+    tried: int
+    failed: int
+
+    @property
+    def written(self) -> int:
+        return self.tried - self.failed
+
+
+def _rebuild_some(db: Session, ids: Sequence[uuid.UUID], now: datetime) -> Piece:
     """A piece: as many of these as fit into `SECONDS_AT_ONCE`, at least one. Until its transaction
     ends nothing else of the worker goes on (D-193)."""
     began = time.monotonic()
     spoken: set[str] = set()
     done: list[uuid.UUID] = []
+    failed = 0
     # In one order everywhere: two that write several entries never wait for each other in a circle.
     for product_id in sorted(ids):
-        rebuild_document(db, product_id, new_words=spoken)
+        words: set[str] = set()
+        try:
+            # One that fails is undone alone, and holds up none of the others.
+            with db.begin_nested():
+                rebuild_document(db, product_id, new_words=words)
+        except Exception:
+            failed += 1
+            logger.exception("a search entry not written", extra={"product_id": str(product_id)})
+        else:
+            spoken |= words
         done.append(product_id)
         if time.monotonic() - began > SECONDS_AT_ONCE:
             break
@@ -405,7 +429,7 @@ def _rebuild_some(db: Session, ids: Sequence[uuid.UUID], now: datetime) -> int:
         .where(SearchDocument.product_id.in_(done), SearchDocument.updated_at < now)
         .values(updated_at=now)
     )
-    return len(done)
+    return Piece(len(done), failed)
 
 
 def _oldest(db: Session, before: datetime) -> list[uuid.UUID]:
@@ -431,8 +455,13 @@ def rebuild_older(db: Session, now: datetime | None = None) -> int:
             .limit(PIECE)
         )
     )
-    ids = ids or _oldest(db, _LONG_AGO + timedelta(days=1))
-    return _rebuild_some(db, ids, now) if ids else 0
+    # Whether a shop's goods are shown depends on its level: with another one every entry that was
+    # written before is written anew. Read here, so that whoever changes it waits for none of them.
+    changed = db.scalar(select(Setting.updated_at).where(Setting.key == LEVEL_TO_PUBLISH))
+    soon = _LONG_AGO + timedelta(days=1)
+    ids = ids or _oldest(db, min(now, max(changed, soon)) if changed else soon)
+    # One that cannot be written waits for the next version, and never makes this go on for ever.
+    return _rebuild_some(db, ids, now).written if ids else 0
 
 
 def last_night(now: datetime) -> datetime:
@@ -448,17 +477,19 @@ def rebuild_at_night(db: Session, now: datetime) -> int:
     Then the products that buyers see and that have no entry, which happens where something was
     forgotten, and when the table is empty."""
     ids = _oldest(db, last_night(now))
-    if not ids:
-        has_one = exists().where(SearchDocument.product_id == Product.id)
-        ids = list(
-            db.scalars(
-                select(Product.id)
-                .where(visibility.shown_to_buyers(), ~has_one)
-                .order_by(Product.id)
-                .limit(PIECE)
-            )
+    if ids:
+        # Also one that failed has had its turn: it comes again tomorrow.
+        return _rebuild_some(db, ids, now).tried
+    has_one = exists().where(SearchDocument.product_id == Product.id)
+    ids = list(
+        db.scalars(
+            select(Product.id)
+            .where(visibility.shown_to_buyers(), ~has_one)
+            .order_by(Product.id)
+            .limit(PIECE)
         )
-    return _rebuild_some(db, ids, now) if ids else 0
+    )
+    return _rebuild_some(db, ids, now).written if ids else 0
 
 
 def read_soon(db: Session, *which: ColumnElement[bool]) -> None:
@@ -522,6 +553,7 @@ def queue_for_offers(db: Session, offer_ids: Iterable[uuid.UUID]) -> None:
 # them, through the ORM, queues a rebuild of the products it touches.
 _OFFER_COLUMNS = (
     "status", "price_santim", "condition", "price_confirmed_at", "variant_id", "seller_id",
+    "made_to_order_days", "digital_delivery",
 )  # fmt: skip
 _PRODUCT_COLUMNS = ("status", "category_id", "brand_id", "model", "specs", "merged_into_id")
 _VARIANT_COLUMNS = ("is_active", "attribute_values", "model_code", "product_id")
@@ -541,7 +573,6 @@ def _queue_search_rebuilds(session: Session, _context: Any, _instances: Any) -> 
     variant_ids: set[uuid.UUID] = set()
     seller_ids: set[uuid.UUID] = set()
     sold_in: set[uuid.UUID] = set()
-    every = False
     for obj in (*session.new, *session.dirty, *session.deleted):
         is_new = obj in session.new
         if isinstance(obj, Offer):
@@ -562,19 +593,14 @@ def _queue_search_rebuilds(session: Session, _context: Any, _instances: Any) -> 
                 product_ids.add(obj.product_id)
         elif isinstance(obj, Seller) and not is_new and _changed(obj, _SELLER_COLUMNS):
             seller_ids.add(obj.id)
-        elif isinstance(obj, SellerOrder) and not is_new and _changed(obj, ("status",)):
-            # How often a product was sold, by completed orders alone, says where it stands (D-193).
-            if obj.status == SellerOrderStatus.COMPLETED:
-                sold_in.add(obj.id)
         elif (
-            isinstance(obj, Setting)
-            and obj.key == LEVEL_TO_PUBLISH
-            and (is_new or _changed(obj, ("value",)))
+            isinstance(obj, SellerOrder)
+            and not is_new
+            and obj.status == SellerOrderStatus.COMPLETED
+            and _changed(obj, ("status",))
         ):
-            every = True
-    if every:
-        with session.no_autoflush:
-            read_soon(session)
+            # How often a product was sold, by completed orders alone, says where it stands (D-193).
+            sold_in.add(obj.id)
     if not (product_ids or variant_ids or seller_ids or sold_in):
         return
     with session.no_autoflush:

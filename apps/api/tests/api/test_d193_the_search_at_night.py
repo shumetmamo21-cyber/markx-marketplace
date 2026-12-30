@@ -8,10 +8,11 @@ import uuid
 from datetime import UTC, datetime, timedelta
 
 import pytest
-from sqlalchemy import delete, func, select, update
+from sqlalchemy import delete, func, select, text, update
 from sqlalchemy.orm import Session as DbSession
 
 from markx.notifications.models import Outbox
+from markx.offers.models import Inventory, Offer
 from markx.search import service
 from markx.search.models import SearchDocument
 from markx.worker import jobs as scheduled
@@ -126,6 +127,8 @@ def test_a_products_words_that_it_shares_reach_the_search_soon(
     assert "bricks" in text_of(mine)
     # From which level a shop's goods are shown: nobody finds them any more, and then again.
     for level, count in ((3, 0), (2, 2)):
+        db.execute(update(SearchDocument).values(updated_at=now - timedelta(days=1)))
+        db.commit()
         bazaar.staff.put("/admin/settings/sellers.min_level_to_publish", json={"value": level})
         now += timedelta(minutes=5)
         run_once(now)
@@ -164,3 +167,60 @@ def test_no_piece_repeats_for_ever(bazaar: Bazaar, db: DbSession) -> None:
     assert _work(AT_TWO)["search.rebuild_all"] == seen == 5
     assert db.scalar(select(func.count()).select_from(SearchDocument)) == seen
     assert _work(AT_TWO + timedelta(hours=1))["search.rebuild_all"] == 0
+
+
+def test_what_can_be_ordered_without_a_shelf_reaches_the_search_at_once(
+    bazaar: Bazaar, db: DbSession
+) -> None:
+    """Made to order, a product can be ordered with nothing on the shelf, and no longer when it is not."""
+    mine = uuid.UUID(bazaar.product["id"])
+    db.execute(update(Inventory).values(on_hand=0))
+    db.commit()
+    with db.begin_nested():
+        service.rebuild_document(db, mine)
+    db.commit()
+    for days, found in ((5, True), (None, False)):
+        offer = db.get(Offer, uuid.UUID(bazaar.a128["id"]), populate_existing=True)
+        assert offer is not None
+        offer.made_to_order_days = days
+        db.commit()
+        run_once(datetime.now(UTC), jobs=())
+        db.rollback()
+        entry = db.get(SearchDocument, mine, populate_existing=True)
+        assert entry is not None
+        assert entry.in_stock is found
+
+
+def test_one_entry_that_cannot_be_written_holds_up_no_other(
+    bazaar: Bazaar, db: DbSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    bad = min(db.scalars(select(SearchDocument.product_id)))
+    real = service.rebuild_document
+
+    def one_fails(session: DbSession, product_id: uuid.UUID, **more: object) -> None:
+        if product_id == bad:
+            session.execute(text("select 1 / 0"))
+        real(session, product_id, **more)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(service, "rebuild_document", one_fails)
+    db.execute(update(SearchDocument).values(updated_at=BEFORE))
+    db.commit()
+    assert _work(AT_TWO)["search.rebuild_all"] == 4
+    assert _work(AT_TWO + timedelta(hours=1))["search.rebuild_all"] == 0
+    # What is asked for by day goes on too, and has an end.
+    db.execute(update(SearchDocument).values(form=0))
+    db.commit()
+    assert _work(AT_TWO + timedelta(hours=2))["search.rebuild_older"] == 3
+
+
+def test_another_level_is_set_at_once_however_many_goods_there_are(
+    bazaar: Bazaar, db: DbSession
+) -> None:
+    """Whoever changes the setting writes none of the entries: the worker does."""
+    before = dict(db.execute(select(SearchDocument.product_id, SearchDocument.updated_at)).all())
+    db.rollback()
+    bazaar.staff.put("/admin/settings/sellers.min_level_to_publish", json={"value": 3})
+    after = dict(db.execute(select(SearchDocument.product_id, SearchDocument.updated_at)).all())
+    assert after == before
+    assert _work(datetime.now(UTC) + timedelta(minutes=2))["search.rebuild_older"] == 4
+    assert _work(datetime.now(UTC) + timedelta(minutes=4))["search.rebuild_older"] == 0

@@ -59,7 +59,7 @@ export default async function SendDraftsPage({ params, searchParams }: PageProps
             dueDays={data.due_days}
             lang={lang}
             t={{
-              admin: { draftsCount: a.draftsCount, draftsAsk: a.draftsAsk, draftsLeaveOut: a.draftsLeaveOut, draftsOwn: a.draftsOwn, draftsSend: a.draftsSend, draftsSending: a.draftsSending, draftsSent: a.draftsSent, draftsNotSent: a.draftsNotSent, draftsNothing: a.draftsNothing, draftsAll: a.draftsAll, billSendLead: a.billSendLead },
+              admin: { draftsCount: a.draftsCount, draftsAsk: a.draftsAsk, draftsLeaveOut: a.draftsLeaveOut, draftsOwn: a.draftsOwn, draftsSend: a.draftsSend, draftsSending: a.draftsSending, draftsSent: a.draftsSent, draftsNotSent: a.draftsNotSent, draftsBefore: a.draftsBefore, draftsNothing: a.draftsNothing, draftsAll: a.draftsAll, billSendLead: a.billSendLead },
               apiErrors: t.apiErrors,
             }}
           />
