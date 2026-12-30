@@ -8800,6 +8800,11 @@ export interface components {
         };
         /** CartGroupOut */
         CartGroupOut: {
+            /**
+             * Can Collect
+             * @default false
+             */
+            can_collect: boolean;
             /** Delivery Options */
             delivery_options: components["schemas"]["DeliveryOptionOut"][] | null;
             /** Items */
@@ -9052,6 +9057,7 @@ export interface components {
              * @enum {string}
              */
             payment_method: "cash" | "telebirr" | "bank_transfer" | "ethqr";
+            pick_up?: components["schemas"]["PickUpIn"] | null;
             /** Read */
             read?: components["schemas"]["ReadDeliveryIn"][] | null;
         };
@@ -10053,17 +10059,17 @@ export interface components {
          *     checked as a saved address is. The number is NOT confirmed: it is used
          *     for the delivery and for the limits counted per number, never to find,
          *     open or join the account that has it.
+         *
+         *     Without an area and a landmark (D-187) the guest picks everything up at the shops: then there is
+         *     a name and a number, and nothing about a place.
          */
         GuestDetailsIn: {
-            /**
-             * Delivery Area Id
-             * Format: uuid
-             */
-            delivery_area_id: string;
+            /** Delivery Area Id */
+            delivery_area_id?: string | null;
             /** Driver Notes */
             driver_notes?: string | null;
             /** Landmark */
-            landmark: string;
+            landmark?: string | null;
             /** Latitude */
             latitude?: number | null;
             /** Longitude */
@@ -11758,6 +11764,16 @@ export interface components {
             to_time: string;
         };
         /**
+         * PickUpIn
+         * @description Who picks everything up at the shops (D-187): checked as a guest's name and number are.
+         */
+        PickUpIn: {
+            /** Phone */
+            phone: string;
+            /** Recipient Name */
+            recipient_name: string;
+        };
+        /**
          * PickUpOnlyOut
          * @description A product that is for pick-up only.
          */
@@ -12636,6 +12652,7 @@ export interface components {
             address_id?: string | null;
             /** Deliveries */
             deliveries: components["schemas"]["DeliveryChoiceIn"][];
+            pick_up?: components["schemas"]["PickUpIn"] | null;
         };
         /**
          * QuoteItemOut

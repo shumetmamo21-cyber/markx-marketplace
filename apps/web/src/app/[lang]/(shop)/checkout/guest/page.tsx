@@ -11,6 +11,7 @@ import { formatPrice } from "@/lib/format";
 import { myPlace } from "@/lib/here";
 import { fill, isLocale } from "@/lib/i18n";
 import { getMessages } from "@/lib/messages";
+import { cartAtCheckout, guestAtCheckout, stepsOfCheckout } from "@/lib/order-words";
 import { getGuestCheckoutTerms, getMe } from "@/lib/session";
 import { keepErrors } from "@/lib/page-errors";
 import { titled } from "@/lib/title";
@@ -43,16 +44,15 @@ export default async function GuestCheckoutPage({ params }: PageProps<"/[lang]/c
       <NeedsScript words={t.cart.needsScript} />
       <GuestCheckout
         lang={lang}
-        t={{ guest: t.guest, checkout: t.checkout, cart: t.cart, apiErrors: { ...checkoutErrors(t), ...keepErrors(t) }, digital: digitalWords("guest", t.digital), steps: t.steps, opening: t.opening, place: t.place, keep: t.keep, time: t.time, town: finderWords(t.town) }}
+        t={{ guest: guestAtCheckout(t.guest), checkout: t.checkout, cart: cartAtCheckout(t.cart), apiErrors: { ...checkoutErrors(t), ...keepErrors(t) }, digital: digitalWords("guest", t.digital), steps: stepsOfCheckout(t.steps), opening: t.opening, place: t.place, keep: t.keep, time: t.time, town: finderWords(t.town) }}
         mine={mine}
         terms={terms}
-        intro={
-          <header className="space-y-2">
-            <h1 className="text-2xl font-extrabold">{t.guest.title}</h1>
-            <p className="text-slate">{t.guest.lead}</p>
+        intro={<h1 className="text-2xl font-extrabold">{t.guest.title}</h1>}
+        more={
+          <>
             <p className="text-sm text-slate">{fill(t.guest.limit, { amount: formatPrice(terms.max_order_value_santim, lang) })}</p>
             <PageLink href={signIn} className={LINK}>{t.guest.signInInstead}</PageLink>
-          </header>
+          </>
         }
         empty={
           <EmptyState title={t.cart.empty} lead={t.cart.emptyLead}>

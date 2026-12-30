@@ -83,6 +83,8 @@ export function SellerOrderActions({ lang, sellerId, order, done, movedOn, trade
   const byTransport = order.delivery_method === "transport";
   // To another town, or by bus: then the shop writes with whom, the number and the day (D-180).
   const far = byTransport || (order.shipment.to_other_town ?? false);
+  // Nobody took money for what a bus brought: the buyer paid by phone (D-180, D-187).
+  const ways: readonly Payment[] = byTransport ? DIGITAL_PAYMENTS : ["cash", ...DIGITAL_PAYMENTS];
   const goesTo = (lang === "am" ? order.delivery_area.town_name_am : order.delivery_area.town_name_en) ?? "";
   // "Mark as packed" comes to stand where "Accept the order" stood.
   const { busy, coming, act } = useActing();
@@ -115,6 +117,7 @@ export function SellerOrderActions({ lang, sellerId, order, done, movedOn, trade
       setTries({ page: order, left });
       setProblem({ code, text: fill(s.codeWrong, { left }), retry });
     } else if (code === "handover_code_locked") setProblem({ code, text: s.codeLocked, retry });
+    else if (code === "cash_not_by_transport") setProblem({ code, text: s.noCashByBus, retry });
     else setProblem({ code, text: fill(s.actionFailed, { reason: apiErrorText(t, code) }), retry });
     return false;
   });
@@ -268,10 +271,11 @@ export function SellerOrderActions({ lang, sellerId, order, done, movedOn, trade
         >
           <label className="block space-y-1">
             <span className="text-sm font-semibold">{s.paymentMethod}</span>
-            <select name="method" autoFocus defaultValue={order.payment_method ?? "cash"} className={FIELD}>
-              {(["cash", "telebirr", "bank_transfer", "ethqr"] as const).map((m) => <option key={m} value={m}>{paymentLabel(t, m, order.delivery_method)}</option>)}
+            <select name="method" autoFocus defaultValue={order.payment_method ?? ways[0]} aria-describedby={byTransport ? "no-cash" : undefined} className={FIELD}>
+              {ways.map((m) => <option key={m} value={m}>{paymentLabel(t, m, order.delivery_method)}</option>)}
             </select>
           </label>
+          {byTransport ? <p id="no-cash" className="text-sm">{s.noCashByBus}</p> : null}
           {foot(s.recordPayment)}
         </form>
       ) : null}

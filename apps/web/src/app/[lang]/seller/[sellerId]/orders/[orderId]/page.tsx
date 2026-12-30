@@ -88,6 +88,8 @@ export default async function SellerOrderPage({ params }: PageProps<"/[lang]/sel
   // A digital order (D-115): no address, nothing carried; the shop's recorded
   // payment releases the item to the buyer.
   const digital = order.delivery_method === "digital";
+  const fetched = order.delivery_method === "shop_collection";
+  const area = areaAndTown(order.delivery_area, lang);
   // MarkX's fee (D-116): before the shop accepts, the fee if the sale
   // completes; afterwards the fee charged, or why there is none. The API
   // works out every amount, with the rule and cap copied onto the order.
@@ -209,7 +211,7 @@ export default async function SellerOrderPage({ params }: PageProps<"/[lang]/sel
             {digital ? null : (
               <>
                 <AmountLine label={t.cart.itemsTotal} amount={formatPrice(order.items_total_santim, lang)} />
-                <AmountLine label={t.orders.deliveryFee} amount={formatPrice(order.delivery_fee_santim, lang)} />
+                <AmountLine label={fetched ? method : t.orders.deliveryFee} amount={formatPrice(order.delivery_fee_santim, lang)} />
               </>
             )}
             <AmountLine label={t.orders.partTotal} amount={formatPrice(order.total_santim, lang)} sum="part" />
@@ -219,7 +221,7 @@ export default async function SellerOrderPage({ params }: PageProps<"/[lang]/sel
             {order.given_back_santim && order.status === "completed" ? <> · {fill(t.settle.givenBack, { amount: formatPrice(order.given_back_santim, lang) })}</> : null}
             {keeps === null ? null : <> · <span className="font-semibold">{fill(s.payout, { amount: formatPrice(keeps, lang) })}</span></>}
           </p>
-          <p className="text-sm text-slate">{fill(s.delivery, { method })}</p>
+          <p className="text-sm text-slate">{fetched ? s.pickedUp : fill(s.delivery, { method })}</p>
           {order.shipment.arrives_on ? <p className="text-sm font-semibold wrap-anywhere">{fill(s.farGoes, { name: order.shipment.courier_name ?? order.shipment.rider_name ?? "", phone: order.shipment.courier_phone ?? order.shipment.rider_phone ?? "", date: formatDate(order.shipment.arrives_on, lang) })}</p> : null}
           {order.paid_at && order.paid_method ? (
             <p className="text-sm font-semibold">{fill(s.paid, { method: paymentLabel(t, order.paid_method, order.delivery_method) })}</p>
@@ -232,7 +234,11 @@ export default async function SellerOrderPage({ params }: PageProps<"/[lang]/sel
           {digital ? (
             <p>{t.digital.sellerArea}</p>
           ) : (
-            <p>{fill(s.buyerArea, { area: areaAndTown(order.delivery_area, lang) })}</p>
+            <>
+              {fetched ? <p>{s.pickedUp}</p> : null}
+              {/* Whoever picks everything up is asked for no place (D-187). */}
+              {area ? <p>{fill(s.buyerArea, { area })}</p> : null}
+            </>
           )}
           {order.buyer ? (
             <>

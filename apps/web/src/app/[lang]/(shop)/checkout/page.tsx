@@ -12,6 +12,7 @@ import { serverApi } from "@/lib/api/server";
 import { myPlace } from "@/lib/here";
 import { isLocale } from "@/lib/i18n";
 import { getMessages } from "@/lib/messages";
+import { cartAtCheckout, stepsOfCheckout } from "@/lib/order-words";
 import { getSignedIn } from "@/lib/session";
 import { titled } from "@/lib/title";
 import { BUTTON } from "@/lib/ui";
@@ -34,9 +35,10 @@ export default async function CheckoutPage({ params }: PageProps<"/[lang]/checko
       <NeedsScript words={t.cart.needsScript} />
       <Checkout
         lang={lang}
-        t={{ checkout: t.checkout, cart: t.cart, apiErrors: checkoutErrors(t), digital: digitalWords("buyer", t.digital), steps: t.steps, opening: t.opening, place: t.place, time: t.time, town: finderWords(t.town) }}
+        t={{ checkout: t.checkout, cart: cartAtCheckout(t.cart), apiErrors: checkoutErrors(t), digital: digitalWords("buyer", t.digital), steps: stepsOfCheckout(t.steps), opening: t.opening, place: t.place, time: t.time, town: finderWords(t.town) }}
         addresses={found(addresses)}
         mine={mine}
+        me={{ name: me.name, phone: me.phone }}
         empty={
           <EmptyState title={t.cart.empty} lead={t.cart.emptyLead}>
             <PageLink href={`/${lang}`} className={BUTTON}>{t.cart.browse}</PageLink>

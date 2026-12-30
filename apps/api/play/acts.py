@@ -44,6 +44,12 @@ class Rider:
     browser: Browser
 
 
+def says_no_place(person: Person, ways: dict[str, str]) -> bool:
+    """Every second one of those who pick everything up says so at the checkout, and then no place is
+    asked for (D-187). The others have given one, as everybody had to before."""
+    return set(ways.values()) == {"shop_collection"} and int(person.phone[-1]) % 2 == 1
+
+
 class Acts:
     def __init__(self, market: Market) -> None:
         self.market = market
@@ -164,7 +170,9 @@ class Acts:
         if cart:
             self.fills_cart(buyer, wishes)
         digital = "digital" in ways.values()
-        place = {} if digital else {"address_id": self.market.addresses[buyer.name]}
+        place: dict[str, Any] = {} if digital else {"address_id": self.market.addresses[buyer.name]}
+        if says_no_place(buyer, ways):
+            place = {"pick_up": {"recipient_name": buyer.name, "phone": buyer.phone}}
         body = {**place, "deliveries": self._choices(ways)}
         home = self.market.homes[buyer.name]
         if quoted is None:
@@ -257,7 +265,10 @@ class Acts:
         """Without an account: the place is typed, and the order's link is all there is."""
         self.fills_cart(guest, wishes)
         ways = {good.shop.slug: method for good, _ in wishes}
-        body = {"guest": place_of(self.market, guest), "deliveries": self._choices(ways)}
+        details = place_of(self.market, guest)
+        if says_no_place(guest, ways):
+            details = {one: details[one] for one in ("recipient_name", "phone")}
+        body = {"guest": details, "deliveries": self._choices(ways)}
         home = self.market.homes[guest.name]
         read = guest.browser.post("/checkout/guest/quote", body)
         quoted = self._checks_the_quote(read, home, wishes, ways)

@@ -693,22 +693,37 @@ class GuestAddress:
     gate_photo_id: None = None
 
 
+@dataclass(frozen=True, slots=True)
+class PicksUp:
+    """Who picks everything up at the shops (D-187): in the place of an address, which nobody needs
+    then. The number is the buyer's word, as in an address."""
+
+    recipient_name: str
+    phone: str
+
+
+def picks_up(recipient_name: str, raw_phone: str) -> PicksUp:
+    return PicksUp(" ".join(recipient_name.split()), accounts.parse_phone(raw_phone))
+
+
 def guest_address(
     db: Session,
     *,
     recipient_name: str,
     raw_phone: str,
     raw_phone2: str | None,
-    delivery_area_id: uuid.UUID,
-    landmark: str,
+    delivery_area_id: uuid.UUID | None,
+    landmark: str | None,
     latitude: float | None,
     longitude: float | None,
     driver_notes: str | None,
     place_name: str | None = None,
-) -> GuestAddress:
+) -> GuestAddress | PicksUp:
     """The guest's details, checked as a saved address is checked
     (`accounts.create_address`): an Ethiopian mobile number, an active area,
-    a whole map pin or none."""
+    a whole map pin or none. Without an area and a landmark the guest picks everything up (D-187)."""
+    if delivery_area_id is None or landmark is None:
+        return picks_up(recipient_name, raw_phone)
     area, typed = places.area_for(db, delivery_area_id, place_name)
     if (latitude is None) != (longitude is None):
         raise ValidationFailed("map_pin_incomplete", "A map pin needs both latitude and longitude.")
@@ -727,8 +742,9 @@ def guest_address(
 
 @dataclass(frozen=True, slots=True)
 class Quote:
-    # None for a digital order (D-115): it goes to no address.
-    address: Address | GuestAddress | None
+    # None for a digital order (D-115): it goes to no address. `PicksUp` (D-187): nothing is brought,
+    # and there is no area and no place either.
+    address: Address | GuestAddress | PicksUp | None
     area: DeliveryArea | None
     place: Place | None
     groups: list[SellerQuote]
@@ -762,6 +778,7 @@ def build_quote(
     cart: Cart,
     *,
     address_id: uuid.UUID | None,
+    pick_up: PicksUp | None = None,
     deliveries: Mapping[str, str],
     lock: bool = False,
 ) -> Quote:
@@ -769,9 +786,12 @@ def build_quote(
 
     Everything is recomputed from the database: the cart contributes only
     which offers and how many. `deliveries` maps a store's link name to the
-    chosen method. A cart of digital items (D-115) needs no address.
+    chosen method. A cart of digital items (D-115) needs no address, and none is needed where
+    everything is picked up at the shops (`pick_up`, D-187).
     """
-    address = accounts.get_own_address(db, user.id, address_id) if address_id is not None else None
+    address = (
+        accounts.get_own_address(db, user.id, address_id) if address_id is not None else pick_up
+    )
     return _quote(db, cart, address, deliveries=deliveries, lock=lock)
 
 
@@ -804,7 +824,7 @@ def _refuse_digital_for_guest(db: Session, cart: Cart) -> None:
 def build_guest_quote(
     db: Session,
     cart: Cart,
-    guest: GuestAddress,
+    guest: GuestAddress | PicksUp,
     *,
     deliveries: Mapping[str, str],
     lock: bool = False,
@@ -839,7 +859,7 @@ def build_guest_quote(
 def _quote(
     db: Session,
     cart: Cart,
-    address: Address | GuestAddress | None,
+    address: Address | GuestAddress | PicksUp | None,
     *,
     deliveries: Mapping[str, str],
     lock: bool,
@@ -850,6 +870,10 @@ def _quote(
     place: Place | None = None
     if is_digital:
         address = None
+    elif isinstance(address, PicksUp):
+        # Nothing may be brought to somebody who has not said where (D-187).
+        if any(way != DeliveryMode.SHOP_COLLECTION for way in deliveries.values()):
+            raise ValidationFailed("address_required", "Choose where the order should go.")
     else:
         if address is None:
             raise ValidationFailed("address_required", "Choose where the order should go.")
@@ -1048,9 +1072,42 @@ def _digital_snapshot(buyer: User) -> dict[str, Any]:
     }  # fmt: skip
 
 
+def _pick_up_snapshot(buyer: PicksUp) -> dict[str, Any]:
+    """The same of an order whose every part is picked up at its shop (D-187): who comes for it, and
+    nothing about a place. The keys are those of an address."""
+    return {
+        "address_id": None, "recipient_name": buyer.recipient_name, "phone": buyer.phone,
+        "phone2": None, "area_name_am": None, "area_name_en": None, "zone_code": None,
+        "zone_name_am": None, "zone_name_en": None, "city": None, "town_name_am": None,
+        "town_name_en": None, "region_name_am": None, "region_name_en": None, "place_name": None,
+        "town_has_areas": None, "landmark": None, "latitude": None, "longitude": None,
+        "driver_notes": None, "gate_photo_id": None, "collected": True,
+    }  # fmt: skip
+
+
+def _zone_of_the_shop(db: Session, seller: Seller) -> uuid.UUID:
+    """For an order without a place (D-187): it is "collected in a zone" (`carried_order_has_a_zone`),
+    that of the shop's town; in Addis Ababa, whose shops say no area, the first one."""
+    return db.scalars(
+        select(DeliveryZone.id)
+        .where(DeliveryZone.town_id == seller.town_id)
+        .order_by(DeliveryZone.is_active.desc(), DeliveryZone.position, DeliveryZone.code)
+        .limit(1)
+    ).one()
+
+
+def _snapshot(db: Session, quote: Quote, buyer_user_id: uuid.UUID | None) -> dict[str, Any]:
+    if quote.is_digital:
+        return _digital_snapshot(_buyer(db, buyer_user_id))
+    if isinstance(quote.address, PicksUp):
+        return _pick_up_snapshot(quote.address)
+    return _address_snapshot(db, quote)
+
+
 def _address_snapshot(db: Session, quote: Quote) -> dict[str, Any]:
     address, area, place = quote.address, quote.area, quote.place
     assert address is not None
+    assert not isinstance(address, PicksUp)
     assert area is not None
     assert place is not None
     zone, town = place.zone, place.town
@@ -1160,8 +1217,11 @@ def _notify_buyer(
 def next_best_offers(db: Session, seller_order: SellerOrder, order: Order) -> list[dict[str, Any]]:
     """For each line of a seller order, the best offer in stock for the same
     variant from another seller (C-26), ranked as on the product page for the
-    buyer's delivery zone. Lines with no other offer are left out."""
+    buyer's delivery zone. Lines with no other offer are left out. Whoever picks everything up has
+    said no place (D-187): then it is the town of the shop, to which the buyer would have come."""
     zone_code = order.address_snapshot.get("zone_code")
+    if zone_code is None and order.delivery_zone_id is not None:
+        zone_code = db.get_one(DeliveryZone, order.delivery_zone_id).code
     found = []
     for item in db.scalars(
         select(OrderItem).where(OrderItem.seller_order_id == seller_order.id).order_by(OrderItem.id)
@@ -1560,6 +1620,7 @@ def place_order(
     user: User,
     *,
     address_id: uuid.UUID | None,
+    pick_up: PicksUp | None = None,
     deliveries: Mapping[str, str],
     payment_method: str,
     expected_total_santim: int,
@@ -1571,7 +1632,8 @@ def place_order(
     now: datetime | None = None,
 ) -> tuple[Order, bool]:
     """Turn the buyer's cart into one order with a seller order per seller.
-    A cart of digital items (D-115) needs no address (`address_id` None).
+    A cart of digital items (D-115) needs no address (`address_id` None), nor does one whose every
+    part is picked up at its shop (`pick_up`: who comes for it, D-187).
     `ip` is the network address the request came from: it counts only for
     an account with no confirmed phone number (D-119). `language`: that of the
     page, for the words of a refusal (`limits`).
@@ -1598,7 +1660,9 @@ def place_order(
     known = is_known(db, user, now=now)
     network_hash = None if known else _hold_unconfirmed_account(db, ip)
 
-    quote = build_quote(db, user, cart, address_id=address_id, deliveries=deliveries, lock=True)
+    quote = build_quote(
+        db, user, cart, address_id=address_id, pick_up=pick_up, deliveries=deliveries, lock=True
+    )
     _refuse_changed_quote(quote, expected_total_santim, read)
     _refuse_cash_for_transport(quote, payment_method)
     if quote.is_digital and payment_method not in DIGITAL_PAYMENT_METHODS:
@@ -1818,10 +1882,10 @@ def _write_order(
         delivery_total_santim=quote.delivery_total.amount,
         grand_total_santim=quote.grand_total.amount,
         # A digital order (D-115) goes to no address and no zone.
-        address_snapshot=_digital_snapshot(_buyer(db, buyer_user_id))
-        if quote.is_digital
-        else _address_snapshot(db, quote),
-        delivery_zone_id=quote.zone.id if quote.zone is not None else None,
+        address_snapshot=_snapshot(db, quote, buyer_user_id),
+        delivery_zone_id=quote.zone.id
+        if quote.zone is not None
+        else (None if quote.is_digital else _zone_of_the_shop(db, quote.groups[0].seller)),
         is_digital=quote.is_digital,
         channel=channel,
         language=language,
@@ -3405,6 +3469,13 @@ def record_direct_payment(
         )
     if seller_order.paid_at is not None:
         raise Conflict("already_paid", "A payment was already recorded for this order.")
+    if method == "cash" and _shipment(db, seller_order).mode == DeliveryMode.TRANSPORT:
+        # Nobody took money where it arrived (D-180, D-187).
+        raise ValidationFailed(
+            "cash_not_by_transport",
+            "What went by bus or another transport is not paid in cash. Choose how the buyer paid "
+            "you: Telebirr, bank transfer or EthQR.",
+        )
     intent = db.scalar(
         select(PaymentIntent)
         .where(PaymentIntent.seller_order_id == seller_order.id)

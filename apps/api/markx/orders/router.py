@@ -274,6 +274,12 @@ def _choices(body: QuoteIn | GuestQuoteIn) -> dict[str, str]:
     return {choice.store_slug: choice.method for choice in body.deliveries}
 
 
+def _picks_up(body: QuoteIn) -> service.PicksUp | None:
+    if body.pick_up is None:
+        return None
+    return service.picks_up(body.pick_up.recipient_name, body.pick_up.phone)
+
+
 def _read(body: CheckoutIn | GuestCheckoutIn) -> service.Read | None:
     """What the buyer read of each shop's delivery (D-180)."""
     if body.read is None:
@@ -300,8 +306,9 @@ def quote_checkout(
     cart = _cart(request, response, buyer, db, create=True)
     assert cart is not None
     quote = service.build_quote(
-        db, buyer.user, cart, address_id=body.address_id, deliveries=_choices(body)
-    )
+        db, buyer.user, cart, address_id=body.address_id, pick_up=_picks_up(body),
+        deliveries=_choices(body),
+    )  # fmt: skip
     return QuoteOut.model_validate(selectors.quote_out(db, quote, lang, guest=False))
 
 
@@ -322,6 +329,7 @@ def place_order(
         db,
         buyer.user,
         address_id=body.address_id,
+        pick_up=_picks_up(body),
         deliveries=_choices(body),
         payment_method=body.payment_method,
         expected_total_santim=body.expected_total_santim,

@@ -120,8 +120,9 @@ ORDER_TEXTS: dict[str, dict[str, str]] = {
         "am": "ማርክኤክስ፦ ትዕዛዝ {code} ወደ ከተማዎ በመምጣት ላይ ነው። ማን እንደሚያመጣው፣ ቁጥሩና ቀኑ በትዕዛዝ ገጽዎ ላይ አሉ።",
     },
     "order.delivered": {
-        "en": "MarkX: order {code} was delivered.",
-        "am": "ማርክኤክስ፦ ትዕዛዝ {code} ደርሷል።",
+        # True of what a rider brought and of what the buyer picked up (D-187).
+        "en": "MarkX: order {code} was handed over to you.",
+        "am": "ማርክኤክስ፦ ትዕዛዝ {code}ን ተረክበዋል።",
     },
     # A digital order (D-115): the buyer now pays the shop directly, and the
     # shop's recorded payment releases the item.

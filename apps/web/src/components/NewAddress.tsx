@@ -10,9 +10,10 @@ import { apiErrorText, type Locale } from "@/lib/i18n";
 import { refusedNumber } from "@/lib/phone";
 import { type MyPlace, placeOf, rememberPlace } from "@/lib/my-place";
 import type { Place } from "@/lib/place";
-import { BUTTON, BUTTON_QUIET, FIELD } from "@/lib/ui";
+import { BUTTON, BUTTON_QUIET } from "@/lib/ui";
 
-import { useSay } from "./Notices";
+import { Field } from "./CheckoutParts";
+import type { useSay } from "./Notices";
 import { PageLink } from "./PageLink";
 import { PlaceField } from "./PlaceField";
 import { backToThePlace, PlaceLate } from "./PlaceLate";
@@ -23,11 +24,10 @@ type Address = components["schemas"]["AddressOut"];
 /** A new saved address (C-08), on the account page and, where `onSaved` takes
  * it, at checkout. `next`: the page it is on, for whoever has to sign in again
  * first. `onClose`: it was opened beside addresses that are there already, and
- * can be closed again. `mine`: where the buyer said that goods should go (D-180). */
-export function NewAddress({ lang, t, mine, form, next, onSaved, onClose }: { lang: Locale; t: AddressTexts; mine: MyPlace | null; form?: Ref<HTMLFormElement>; next: string; onSaved?: (address: Address) => void; onClose?: () => void }) {
+ * can be closed again. `say`: what says there that it is saved, where nothing takes it. `mine`: where the buyer said that goods should go (D-180). */
+export function NewAddress({ lang, t, mine, form, next, say, onSaved, onClose }: { lang: Locale; t: AddressTexts; mine: MyPlace | null; form?: Ref<HTMLFormElement>; next: string; say?: ReturnType<typeof useSay>; onSaved?: (address: Address) => void; onClose?: () => void }) {
   const c = t.checkout;
   const { busy, act } = useActing({ reads: !onSaved });
-  const say = useSay();
   const [failed, setFailed] = useState<{ code: string; text: string } | null>(null);
   const [place, setPlace] = useState<Place | null>(null);
   const [asking, setAsking] = useState(false);
@@ -90,18 +90,10 @@ export function NewAddress({ lang, t, mine, form, next, onSaved, onClose }: { la
         });
       }}
     >
-      {[
-        ["recipient", c.recipient, "text", "name"],
-        ["phone", c.phone, "tel", "tel"],
-        // For when the first is off (C-08): never needed.
-        ["phone2", c.phone2, "tel", "off"],
-      ].map(([name, label, type, auto]) => (
-        <label key={name} className="space-y-1">
-          <span className="block text-sm font-semibold">{label}</span>
-          <input name={name} type={type} autoComplete={auto} required={name !== "phone2"} autoFocus={onClose !== undefined && name === "recipient"} aria-describedby={name === "phone2" ? "phone2-hint" : undefined} className={FIELD} />
-          {name === "phone2" ? <span id="phone2-hint" className="block text-sm text-slate">{c.phone2Hint}</span> : null}
-        </label>
-      ))}
+      <Field name="recipient" label={c.recipient} type="text" autoComplete="name" required autoFocus={onClose !== undefined} />
+      <Field name="phone" label={c.phone} type="tel" autoComplete="tel" required />
+      {/* For when the first is off (C-08): never needed. */}
+      <Field name="phone2" label={c.phone2} hint={c.phone2Hint} type="tel" autoComplete="off" />
       <PlaceField
         key={saves}
         lang={lang}
@@ -115,15 +107,9 @@ export function NewAddress({ lang, t, mine, form, next, onSaved, onClose }: { la
           setWhere(chosen);
         }}
       />
-      <label className="space-y-1">
-        <span className="block text-sm font-semibold">{c.landmark}</span>
-        <input name="landmark" required minLength={3} className={FIELD} />
-      </label>
+      <Field name="landmark" label={c.landmark} required minLength={3} />
       <PlaceLate key={round} words={t.place} off={busy} place={place} onPlace={setPlace} onAsking={setAsking} />
-      <label className="space-y-1">
-        <span className="block text-sm font-semibold">{c.notes}</span>
-        <input name="notes" className={FIELD} />
-      </label>
+      <Field name="notes" label={c.notes} />
       {failed ? <ProblemNotice code={failed.code} text={failed.text} retry="submit" busy={busy} className="text-clay" /> : null}
       {failed?.code === "not_authenticated" ? <PageLink href={`/${lang}/sign-in?next=${encodeURIComponent(next)}`} className={BUTTON_QUIET}>{c.signIn}</PageLink> : null}
       <button type="submit" disabled={busy} className={BUTTON}>{c.saveAddress}</button>
