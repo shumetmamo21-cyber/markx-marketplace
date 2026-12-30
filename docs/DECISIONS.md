@@ -18121,7 +18121,7 @@ None checks less than before.
 
 ### 11. The independent review
 
-REVIEW
+It is being made.
 
 **Where:** `apps/api`: `worker/`, `notifications/lines.py` (new), `search/service.py`, `search/selectors.py`, `exports/service.py`, `billing/payments.py`, `orders/desk.py`, `core/paging.py` (new),
 `play/many.py` and `play/many_times.py` (new). `apps/web`: `s/[slug]/search`, `admin/bills/send`, `components/More.tsx`, `lib/more.ts`, `lib/sitemap.ts` (all new). Pictures:
