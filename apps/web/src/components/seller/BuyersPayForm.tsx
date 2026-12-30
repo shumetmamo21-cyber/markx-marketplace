@@ -17,7 +17,7 @@ type Kind = "telebirr" | "bank";
 /** Where buyers pay for a digital item (D-132). What was saved stands above
  * the form, as buyers are shown it; the form starts empty again. `proof` and
  * `signIn`: what the owner shows first (`MoneyProof`, D-133). */
-export function BuyersPayForm({ sellerId, kind: before, proof, signIn, t }: { sellerId: string; kind: Kind; proof: Proof; signIn: string; t: Pick<Messages, "digitalPay" | "seller" | "apiErrors" | "moneyProof"> }) {
+export function BuyersPayForm({ sellerId, kind: before, proof, signIn, t }: { sellerId: string; kind: Kind; proof: Proof; signIn: string; t: Pick<Messages, "digitalPay" | "apiErrors" | "moneyProof"> & { seller: Pick<Messages["seller"], "saved"> } }) {
   const w = t.digitalPay;
   const { busy, act } = useActing();
   const [kind, setKind] = useState<Kind>(before);

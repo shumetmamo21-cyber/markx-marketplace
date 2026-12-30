@@ -3542,7 +3542,7 @@
   "seller.salesMonth": ["/seller/[sellerId]","/seller/[sellerId]/orders","/seller/[sellerId]/performance"],
   "seller.salesNote": ["/seller/[sellerId]","/seller/[sellerId]/orders","/seller/[sellerId]/performance"],
   "seller.save": ["/seller","/seller/[sellerId]/documents","/seller/[sellerId]/legal","/seller/[sellerId]/offers","/seller/[sellerId]/offers/new","/seller/[sellerId]/store"],
-  "seller.saved": ["/seller","/seller/[sellerId]","/seller/[sellerId]/documents","/seller/[sellerId]/legal","/seller/[sellerId]/offers","/seller/[sellerId]/offers/new","/seller/[sellerId]/payout","/seller/[sellerId]/reviews","/seller/[sellerId]/store"],
+  "seller.saved": ["/seller","/seller/[sellerId]","/seller/[sellerId]/buyers-pay","/seller/[sellerId]/documents","/seller/[sellerId]/legal","/seller/[sellerId]/offers","/seller/[sellerId]/offers/new","/seller/[sellerId]/payout","/seller/[sellerId]/reviews","/seller/[sellerId]/store"],
   "seller.screensTitle": ["/seller/[sellerId]"],
   "seller.send": ["/seller/[sellerId]/orders/[orderId]"],
   "seller.sendFar": ["/seller/[sellerId]/orders/[orderId]"],

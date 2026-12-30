@@ -31,6 +31,7 @@ import { SHOP_ERRORS, withErrors } from "@/lib/page-errors";
 import { pricesText } from "@/lib/notifications";
 import { getMe } from "@/lib/session";
 import { placeName } from "@/lib/my-place";
+import { closeSellerWords } from "@/lib/shop-form-words";
 import { mayChangeApplication, newestPaper, PAPERS } from "@/lib/shops";
 import { telegramStatus } from "@/lib/telegram";
 import { titled } from "@/lib/title";
@@ -311,7 +312,7 @@ export default async function SellerOverview({ params }: PageProps<"/[lang]/sell
       {shop.capabilities.includes("transfer_or_close") && shop.status !== "closed" ? (
         <details id="close" className="scroll-mt-24 rounded-card border border-clay bg-white px-4 py-2">
           <FoldTitle className="text-clay">{s.closeTitle}</FoldTitle>
-          <CloseShopForm lang={lang} sellerId={sellerId} words={askWords(t, "close")} signIn={`/${lang}/sign-in?next=${encodeURIComponent(`/${lang}/seller/${sellerId}#close`)}`} t={{ seller: t.seller, apiErrors: t.apiErrors }} />
+          <CloseShopForm lang={lang} sellerId={sellerId} words={askWords(t, "close")} signIn={`/${lang}/sign-in?next=${encodeURIComponent(`/${lang}/seller/${sellerId}#close`)}`} t={{ seller: closeSellerWords(t), apiErrors: t.apiErrors }} />
         </details>
       ) : null}
     </div>

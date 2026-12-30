@@ -7,6 +7,7 @@ import { browserApi } from "@/lib/api/browser";
 import type { components } from "@/lib/api/schema";
 import { type AskWords } from "@/lib/ask-again";
 import { fill, type Messages } from "@/lib/i18n";
+import type { CloseWords, PayoutWords } from "@/lib/shop-form-words";
 import { ACCOUNT_FIELDS } from "@/lib/typed-kept";
 import { BUTTON, BUTTON_FINAL, FIELD } from "@/lib/ui";
 
@@ -40,7 +41,7 @@ export function SubmitApplicationForm({ sellerId, missing, waits, t }: { sellerI
 }
 
 /** Closing is final, and asks once more who does it (D-190): `words` and `signIn`. */
-export function CloseShopForm({ lang, sellerId, words, signIn, t }: { lang: string; sellerId: string; words: AskWords; signIn: string; t: T }) {
+export function CloseShopForm({ lang, sellerId, words, signIn, t }: { lang: string; sellerId: string; words: AskWords; signIn: string; t: Pick<Messages, "apiErrors"> & { seller: CloseWords } }) {
   const router = useRouter();
   const ask = useAskAgain();
   const top = useRef<HTMLParagraphElement>(null);
@@ -71,7 +72,7 @@ export function CloseShopForm({ lang, sellerId, words, signIn, t }: { lang: stri
 
 /** `proof` and `signIn`: what the owner shows before it is changed (D-133). */
 /** `onSaved`: where it stands in the box of an application (D-156). */
-export function PayoutForm({ sellerId, proof, signIn, t, kinds, onSaved }: { sellerId: string; proof: Proof; signIn: string; onSaved?: () => void; t: T & Pick<Messages, "moneyProof">; kinds: Messages["labels"]["payoutKind"] }) {
+export function PayoutForm({ sellerId, proof, signIn, t, kinds, onSaved }: { sellerId: string; proof: Proof; signIn: string; onSaved?: () => void; t: Pick<Messages, "apiErrors" | "moneyProof"> & { seller: PayoutWords; applying?: T["applying"] }; kinds: Messages["labels"]["payoutKind"] }) {
   const s = t.seller;
   const ask = useAskAgain({ first: proof });
   const typed = useTyped(`${sellerId}:account`, ACCOUNT_FIELDS);

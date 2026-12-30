@@ -41,7 +41,7 @@ export default async function BuyersPayPage({ params }: PageProps<"/[lang]/selle
       ) : <p className="font-semibold">{w.none} {w.needed}</p>}
       <section className={`${CARD} space-y-3 p-4`}>
         <h2 className="font-bold">{now ? w.change : w.write}</h2>
-        <BuyersPayForm sellerId={sellerId} kind={now?.kind ?? "telebirr"} proof={proof} signIn={`/${lang}/sign-in?next=${encodeURIComponent(`/${lang}/seller/${sellerId}/buyers-pay`)}`} t={{ digitalPay: w, seller: t.seller, apiErrors: t.apiErrors, moneyProof: t.moneyProof }} />
+        <BuyersPayForm sellerId={sellerId} kind={now?.kind ?? "telebirr"} proof={proof} signIn={`/${lang}/sign-in?next=${encodeURIComponent(`/${lang}/seller/${sellerId}/buyers-pay`)}`} t={{ digitalPay: w, seller: { saved: t.seller.saved }, apiErrors: t.apiErrors, moneyProof: t.moneyProof }} />
         <p className="text-sm text-slate">{w.keepsOld} {w.told}</p>
       </section>
     </div>

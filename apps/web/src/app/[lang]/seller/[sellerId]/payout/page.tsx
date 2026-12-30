@@ -11,6 +11,7 @@ import { codeLabel } from "@/lib/labels";
 import { getMessages } from "@/lib/messages";
 import { getMe, getSignedIn } from "@/lib/session";
 import { mayChangeApplication } from "@/lib/shops";
+import { payoutSellerWords } from "@/lib/shop-form-words";
 import { shopTitled } from "@/lib/title";
 import { CARD } from "@/lib/ui";
 
@@ -50,7 +51,7 @@ export default async function SellerPayoutPage({ params }: PageProps<"/[lang]/se
         ))}
       </ul>
       <section className={`${CARD} p-4`}>
-        <PayoutForm sellerId={sellerId} proof={proof} signIn={`/${lang}/sign-in?next=${encodeURIComponent(`/${lang}/seller/${sellerId}/payout`)}`} t={{ seller: t.seller, apiErrors: t.apiErrors, moneyProof: t.moneyProof, applying: t.applying }} kinds={t.labels.payoutKind} />
+        <PayoutForm sellerId={sellerId} proof={proof} signIn={`/${lang}/sign-in?next=${encodeURIComponent(`/${lang}/seller/${sellerId}/payout`)}`} t={{ seller: payoutSellerWords(t), apiErrors: t.apiErrors, moneyProof: t.moneyProof, applying: t.applying }} kinds={t.labels.payoutKind} />
       </section>
     </div>
   );
