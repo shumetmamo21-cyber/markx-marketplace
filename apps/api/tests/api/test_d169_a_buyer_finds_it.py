@@ -20,7 +20,7 @@ from markx.accounts.models import StaffRole
 from markx.amharic import texts
 from markx.audit.models import AuditLog
 from markx.catalog.models import ProductTranslation
-from markx.core.db import session_scope
+from markx.core.db import get_engine, get_side_engine, session_scope
 from markx.offers.models import Inventory
 from markx.search import selectors, service
 from markx.search.models import SearchDocument, SearchQuery, SearchWords
@@ -92,6 +92,20 @@ def test_with_five_thousand_goods_a_search_is_quick(db: DbSession) -> None:
         db.rollback()
     took.sort()
     assert took[int(len(took) * 0.95)] < 0.3, [round(one, 3) for one in took[-20:]]
+
+
+def test_no_query_is_compiled_first_however_dear_the_database_takes_it_for() -> None:
+    """For 20 rows of a search PostgreSQL once worked 677 of 677 thousandths of a second at compiling
+    the query (D-182): it had guessed how many rows there are, and guesses so on every table that it
+    has not counted yet."""
+    for engine in (get_engine(), get_side_engine()):
+        with engine.connect() as connection:
+            for above in ("jit_above_cost", "jit_inline_above_cost", "jit_optimize_above_cost"):
+                connection.execute(text(f"set local {above} = 0"))
+            plan = connection.execute(
+                text("explain (analyze) select count(*) from categories where position >= 0")
+            ).scalars()
+            assert not [line for line in plan if line.startswith("JIT")]
 
 
 # -- the searches the founder named ----------------------------------------------------------
