@@ -18183,7 +18183,8 @@ With the real Docker and a registry on the same machine: images that are ready, 
 Only GitHub can sign as GitHub does; so the proof itself is tried with an image that GitHub really signed for another project (`rehearsal/signed/`): GitHub's program says yes to it for its commit, and no for
 another commit, workflow, repository or name, and when it was changed.
 
-TIMES
+**How long it takes:** on the live server, on 30 December 2026, building took 12 of the 19 minutes of a launch. Those twelve are gone when the images are ready. On the machine of the rehearsal building from
+nothing took 51 seconds, a whole launch with ready images 59 seconds, and the proof and the fetching of all three one second (from a registry beside it; from GitHub it takes as long as the way to it).
 
 ### 5. PROVISIONAL values, two
 
@@ -18194,7 +18195,7 @@ TIMES
 
 ### 6. The existing tests that were changed
 
-CHANGED
+None. (Two tests of the start of the website were added to; the rehearsal builds the website without the address of the pictures.)
 
 ### 7. New tests
 
