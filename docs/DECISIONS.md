@@ -17215,13 +17215,14 @@ was told at the opening: a shopkeeper who began at 8:40 had lost them all, and M
 forgot, lay silent for fourteen days. A shop without Telegram was not told when an order ran out. And no shop heard of a day of rest for everybody. Branch
 `claude/cool-pasteur-zizi0w-part3`, from `main` after D-183. **Changes** D-037 (the time to answer), D-109 (until when a guest may cancel, P-184-3), D-171
 (P-171-4: when a shop counts as away) and D-173 (P-173-1, which holds for every shop now). **Builds on** D-043, D-092, D-114, D-139, D-146, D-164 to D-167 and D-181.
-Migration 0072 only adds. **Nothing deployed; no account, no paid resource, no money.** Six PROVISIONAL values.
+Migration 0072 only adds. **Nothing deployed; no account, no paid resource, no money.** Seven PROVISIONAL values.
 
 ### 1. The orders of the night
 
 - **An order that comes while the shop is closed, or so late that it closes before the time to answer is over, can be answered until the shop has been open for two
   hours** after it opens next (P-184-1). Every other order keeps its thirty minutes. A break at noon closes a shop too; a shop that is open day and night never closes. An
-  order still waits at most three days for a shop to open. `Hours.answer_until` in `sellers/hours.py` says it once; buyer, guest, shop, staff and the held pieces have the
+  order still waits at most three days for a shop to open: when the shop closes for longer than that before the two hours are over, the time ends with that closing. No order
+  is refused that was possible before. `Hours.answer_until` in `sellers/hours.py` says it once; buyer, guest, shop, staff and the held pieces have the
   same moment, because they read the same one.
 - **When the shop opens, everybody who handles its orders gets one message for all of them:** how many came while it was closed or just before, and until when they wait.
 - **MarkX has a shop as away only when the orders without an answer were due on two different days.** Three in a row are still the least; how many of them lie on the
@@ -17258,7 +17259,7 @@ What is said of an order is written down for the order and the kind (`seller_ord
 transaction of the message. All go out between 8:00 and 20:00; only the one at the opening comes when the shop opens, whatever its hours are (P-184-6). Each names its shop when
 the order is from several shops (D-181).
 
-### 6. PROVISIONAL values, six
+### 6. PROVISIONAL values, seven
 
 | Id | Value | Why |
 | --- | --- | --- |
@@ -17268,6 +17269,7 @@ the order is from several shops (D-181).
 | P-184-4 | The figures of the week by email only while no more than a fifth of the emails for news of orders is used, by day, and for three days | "The week's figures last" |
 | P-184-5 | A shop for which nothing changes on a day of rest is not told | The message would say something that is not so |
 | P-184-6 | The message at the opening comes at the opening, also before 8:00 or after 20:00 | "When the shop opens"; the shop chose the hour itself |
+| P-184-7 | Goods that are made to order are late after the day that the shop named; once they are packed they have the hours of a delivery from the end of that day on | "The day that the shop has named counts" says when they have to be ready. Else somebody could cancel an article that was made for them, packed in time and about to go |
 
 ### 7. The existing tests that were changed
 
@@ -17284,10 +17286,20 @@ forgotten.
 
 ### 9. The independent review
 
-@@REVIEW@@
+Made by a new helper on Claude Fable 5.2, on a running copy of its own and with a script that worked out thousands of weeks. It found the same moment on every page, nothing
+said twice and nothing cancelled that must not be, and two things to repair:
+
+1. **A shop that is hardly open before it closes for long.** One that is open for an hour on Monday alone had until the Monday after to answer an order of Sunday night, and one with
+   a short Friday before a long weekend got no order at all on Thursday evening. The time ends with the closing now, and which orders are taken is worked out as before D-184.
+2. **Made to order, and packed on its day,** an article counted as late from midnight on, and could be cancelled: P-184-7.
+
+Its second look compared 81,000 moments of 600 weeks with the code before D-184: no order is refused that was possible, no end is earlier, no wait is longer. Repaired as
+well: the words of the setting for "away" say "on two different days".
 
 ### 10. What remains
 
+- A day of rest that is entered after the message of the opening went out moves the end of those orders, and they bring no second message.
+- One evening and the next morning are two days: orders missed on both can still set a shop to "away".
 - When a day of rest that shops were told of is taken back, they are not told. It has never happened.
 - A native speaker's look at the Amharic.
 

@@ -192,7 +192,7 @@ backup trust hardening session (D-096, pull request #4) as `773bbb6`.
 
 Part 3 of the founder's request of 30 December 2026. Branch `claude/cool-pasteur-zizi0w-part3`, from `main` after D-183. Orders of the night wait until two hours after the
 opening, and one message at the opening says how many; both sides read until which day an order is kept; what was not sent in time is said, and may be cancelled; a
-shop without Telegram hears the end of an order and its week by email; every shop hears of a day of rest a week before. One migration (`0072`, it only adds), six
+shop without Telegram hears the end of an order and its week by email; every shop hears of a day of rest a week before. One migration (`0072`, it only adds), seven
 PROVISIONAL values. **Nothing was deployed.** Details: `docs/DECISIONS.md`, D-184.
 
 ## Nobody gets stuck at the door, or at the second order (30 December 2026, D-183)
