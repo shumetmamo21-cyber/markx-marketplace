@@ -17370,6 +17370,7 @@ Only what the founder's rule changes; none checks less than before.
 | `test_offers.py` | The refusal of such a number carries the orders beside how many are kept |
 | `test_d176_goods_that_are_wrong.py` | "None left" is typed as 0 and no longer as 1 for the piece that lies with its buyer; what MarkX's book holds afterwards is checked as before |
 | `account-and-seller-pages.test.ts` | The three numbers of the page, where there were two |
+| `test_d125_tests_in_parts.py` | Seven parts of the API tests, no longer six; the guard must miss each of them, as before |
 | The journey `browsing.mjs` | The words of the question on the form of a product |
 
 ### 7. New tests
