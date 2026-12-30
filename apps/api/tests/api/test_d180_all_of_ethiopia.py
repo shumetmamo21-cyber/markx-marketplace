@@ -1067,7 +1067,11 @@ def test_a_shop_seen_in_a_video_call_opens_and_its_page_says_how_it_was_seen(
         "video_call", "visit",
     ]  # fmt: skip
     addis = [s["key"] for s in country.a.get(f"/seller/{country.a_id}/first-steps").json()]
-    assert "delivery" not in addis, "the shops of Addis Ababa are asked nothing new"
+    # Since D-182 a shop of Addis Ababa is asked it too, until it has said it.
+    assert "delivery" in addis
+    say_deliveries(country.a, country.a_id, own=("seller_rider", 90, 1))
+    steps = country.a.get(f"/seller/{country.a_id}/first-steps").json()
+    assert {s["key"]: s["done"] for s in steps}["delivery"] is True
 
 
 def test_staff_put_a_shop_into_the_town_where_it_stands(country: Country, db: DbSession) -> None:

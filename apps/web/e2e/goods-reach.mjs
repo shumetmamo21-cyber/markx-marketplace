@@ -153,17 +153,20 @@ try {
   await at(visitor, 'en', `/p/${pots[0].slug}`);
   await main(visitor).getByRole('button', { name: en.product.addToCart }).first().tap();
   await visitor.waitForResponse((answer) => answer.url().includes('/cart/items/') && answer.ok());
-  await at(visitor, 'en', '/checkout/guest');
-  await visitor.fill('input[name=recipient]', 'Guest Tigist (DEMO)');
-  await visitor.fill('input[name=phone]', `0915${RUN.slice(0, 6)}`);
-  await choosePlace(visitor, 'Bole Medhanialem');
-  await visitor.fill('input[name=landmark]', 'Behind the demo church');
-  const collect = main(visitor).getByLabel(/Collect at the shop/);
-  await collect.waitFor();
-  expect(await collect.isChecked(), 'the only way is not the chosen one');
-  await main(visitor).getByText(en.checkout.pay_cash_shop).first().waitFor();
-  await accessible(visitor, 'a guest who picks it up, at the checkout (en)');
-  await shot(visitor, 'guest-checkout', 'en');
+  for (const lang of LANGS) {
+    const c = WORDS[lang].checkout;
+    await at(visitor, lang, '/checkout/guest');
+    await visitor.fill('input[name=recipient]', 'Guest Tigist (DEMO)');
+    await visitor.fill('input[name=phone]', `0915${RUN.slice(0, 6)}`);
+    await choosePlace(visitor, 'Bole Medhanialem');
+    await visitor.fill('input[name=landmark]', 'Behind the demo church');
+    const collect = main(visitor).locator('label', { hasText: c.method_shop_collection }).getByRole('radio');
+    await collect.waitFor();
+    expect(await collect.isChecked(), 'the only way is not the chosen one');
+    await main(visitor).getByText(c.pay_cash_shop).first().waitFor();
+    await accessible(visitor, `a guest who picks it up, at the checkout (${lang})`);
+    await shot(visitor, 'guest-checkout', lang);
+  }
   await button(main(visitor), en.checkout.review).tap();
   await main(visitor).getByText(en.checkout.grandTotal).waitFor();
   await main(visitor).getByRole('button', { name: en.checkout.place }).tap();

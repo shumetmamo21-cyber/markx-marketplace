@@ -17025,3 +17025,80 @@ name the video call; an email and the bot say "your handover code" and not "the 
 `tests/api/test_d180_all_of_ethiopia.py` has the parcel that one product keeps back, the day on which silence counts and the clock beside it, and the shop whose
 buyers cannot pay yet; `stops-delivery.test.ts` and `settling.test.ts` have the pages; the journey `e2e/all-of-ethiopia.mjs` walks into the dead end and out of it.
 `tests/api/test_d181_whose_part_it_is.py` and `notifications.test.ts` have the shop in a message. They fail on the code before. Of the existing tests one sentence changed, in `browsing-pages.test.ts`: what a product says that is not sent there.
+
+## D-182 Goods really reach the buyer (the founder's request of 30 December 2026, part 1)
+
+**Asked for by the founder on 30 December 2026.** On the live site nobody could have anything delivered: staff had set no delivery price for any area of
+Addis Ababa, so a shop there that said nothing brought nothing, while its page promised "MarkX's price for your area"; its first steps did not ask where it sends,
+and each new product began as pick-up only. Branch `claude/cool-pasteur-zizi0w-part1`, from `main` at `088b7ef`. **Changes** D-180 (what holds for a shop of Addis
+Ababa that says nothing) and, by the founder's decision of 30 December, D-108 ("the founder chose delivery to the door only", 24 November). **Builds on** D-109,
+D-142, D-147, D-167, D-170, D-171 and D-181. Migration 0070 only adds. **Nothing deployed; no account, no paid resource, no money.** Two PROVISIONAL values.
+
+**The founder accepts every PROVISIONAL value of D-179 to D-181 as it is** (30 December 2026): P-179-1 to P-179-3 and P-180-1 to P-180-8, eleven in all; D-181 has
+none. They are decided and need no more confirming.
+
+### 1. A shop of Addis Ababa says where it sends
+
+- **"Say where you send" is one of the first steps of every new shop.** While a shop has not said it and nothing of it is brought to anybody, the first page of its
+  Seller centre says so in a box of its own, with the way there.
+- **MarkX's own prices hold where staff have set one, area by area, as before.** Where they have not, nothing is brought at MarkX's price, and no page, card, guide,
+  help text, picture or draft of the rules promises one: the goods are picked up at the shop. A shop's page says which of the three is so: a price for every area,
+  for some ("in the areas that have one; in the others you pick it up"), or none. Where there is no price, a shop cannot choose it either.
+- **What a shop does not bring to some part of its own town can be picked up there,** also when the product was put up for delivery only: otherwise nobody in that part
+  could have it. `delivery/ways.py` says it once for one product (`Sends`) and once for a query (`collected`); a test lays the two beside each other.
+- The page on which staff set the prices says what a price means: from then on a shop that has said nothing has to bring its products there.
+
+### 2. A product goes where its shop sends
+
+- **From the moment it is put up,** unless the shop says otherwise for this product. While the shop has not said where it sends, the product goes with the others as soon
+  as it does.
+- **What was put up for pick-up only is asked about, once:** "12 of your products are for pick-up only. Send them too?", below "Save" on the page "Delivery" and as a
+  line on the first page until it is answered. One press sends all of them, one leads to a list to choose from, one leaves them. Nothing changes without an answer.
+
+### 3. Somebody without an account picks goods up
+
+- `guest_checkout.shop_collection` is on from now; the switch in "Settings" stays. The limits for guests are as they were.
+- **Once the shop has accepted, the order's page has "You pick it up here":** the address and the town, the place on the map where the shop has set it, whether it is
+  open now, its hours for each day, and to come once it is packed. The code stands above it from then on. For a buyer with an account it is the same.
+- Cart, checkout, help and the drafts of the rules say the same.
+
+### 4. PROVISIONAL values, two
+
+| Id | Value | Why |
+| --- | --- | --- |
+| P-182-1 | The question is about the products that were there when the shop first said that it sends. A shop that had said so before D-182 is asked when it next saves that page | For a product that is put up later the shop says on its form where it goes |
+| P-182-2 | When staff set a price for an area later, a shop that has said nothing brings there what may be sent, also what it put up meanwhile | "Where staff have set a price for an area it holds as today" |
+
+### 5. The existing tests that were changed
+
+Only what the founder allows; none checks less than before.
+
+| Where | What changed |
+| --- | --- |
+| `test_d108_guest_checkout.py` | The terms say that a guest may collect. The test of collection switches it off first and checks every refusal as before, then on, and now orders from both shops |
+| `test_d147_one_sitting.py`, `test_d180_all_of_ethiopia.py` | A shop of Addis Ababa has one first step more, and it is ticked once the shop has said it |
+| `test_d142_the_guide_and_help_say_what_is_so.py` | The answer of `/help` has one field more |
+| `guide.test.ts`, `examples.test.data.ts` | The new sentences, each only where it is so; one field more |
+| The journey `guest-checkout` | A guest is offered collection beside the delivery, and the delivery stays the first choice |
+| The play of D-170 | The book gave a message to the older of two pieces of the same news, although that one had found no room in the day's share of emails and only the second went out: it called two messages lost that were not. It gives it to the last one that it can be now |
+
+### 6. New tests
+
+`tests/api/test_d182_goods_reach_the_buyer.py`, `goods-reach-the-buyer.test.ts`, new cases in `guide.test.ts`, and the journey `e2e/goods-reach.mjs`, which runs with
+no price of MarkX's, as the live site is. They fail on the code before D-182. **The play of D-170:** staff leave one part of Addis Ababa without a price, and a ninth
+of the buyers live there; four shops of the city say their own prices, two more say them in the middle of the play and answer the question, the others say nothing;
+and guests pick goods up in every town in which a shop of the play stands.
+
+### 7. The independent review
+
+REVIEW
+
+### 8. What remains
+
+- A guest who picks everything up is still asked for a place and a landmark, as a buyer with an account is.
+- **UNKNOWN:** whether somebody has ever pressed the switch for guests on the live site. When it was stored there as "off", it stays off: "Settings" shows it.
+- A native speaker's look at the Amharic.
+
+**Where:** `apps/api/markx/delivery/` (`ways.py`, `shops.py`, `router.py`), `sellers/first_steps.py`, `orders/selectors.py`, `help/router.py`,
+`migrations/versions/20270112_0900_goods_reach_the_buyer.py`; `apps/web`: `components/seller/SendThemToo.tsx`, `OfferDelivery.tsx`, `ShopDelivery.tsx`,
+`OrderParts.tsx` (`PickUpHere`), `lib/guide.ts`. Pictures: `docs/design/screenshots/goods-reach-the-buyer.md`.

@@ -539,6 +539,14 @@ jobs:
         working-directory: apps/web
         run: node e2e/all-of-ethiopia.mjs "$RUNNER_TEMP/shots"
 
+      # D-182: goods really reach the buyer. Staff have set no price of MarkX's here (the journey puts those of
+      # the demo data back): a new shop in Addis Ababa puts up its goods before it says where it sends,
+      # somebody without an account picks one up, and the shop is asked once whether its products go too.
+      - name: Goods really reach the buyer
+        if: matrix.part == 3
+        working-directory: apps/web
+        run: node e2e/goods-reach.mjs "$RUNNER_TEMP/shots"
+
       # D-123: browsing in the new design, on a 360 px phone with a touch
       # screen: the header with the cart's number, the home page's rows, a
       # category with "Filter and sort", nothing found, a product whose

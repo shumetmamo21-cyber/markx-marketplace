@@ -76,6 +76,7 @@ OTHERS = {
     "digital_answer_days", "digital_look_again_days", "made_to_order_days_at_most",
     "document_link_minutes", "export_days_at_most", "telegram_proof_minutes", "wrong_checks_days",
     "bill_rest_days", "problem_answer_hours", "problem_do_days", "problem_silent_days",
+    "markx_delivery_prices",  # where staff have set one, in Addis Ababa (D-182)
 }  # fmt: skip
 
 

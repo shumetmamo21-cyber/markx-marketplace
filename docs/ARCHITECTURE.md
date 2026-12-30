@@ -288,8 +288,8 @@ All in `markx/delivery/` (D-180).
   in how many days, and who carries it?", as SQL. Search, a product, a shop, the cart,
   the quote and the order all ask it. A town goes before its region, the region before the
   rest; a price above `delivery.max_fee_santim` is no way.
-- A shop without a row in `shop_deliveries` says nothing: MarkX's prices hold where the town
-  has them (Addis Ababa), and elsewhere the goods are picked up.
+- A shop without a row in `shop_deliveries` says nothing: MarkX's prices hold in the areas of
+  Addis Ababa for which staff have set one (D-182), and elsewhere the goods are picked up.
 - With the order the page sends what its reader saw of each delivery (`read`); an order at
   another price or another number of days is refused (`delivery_changed`).
 - `places_desk.py` is the staff's page "Places": what people typed, new towns, corrections.

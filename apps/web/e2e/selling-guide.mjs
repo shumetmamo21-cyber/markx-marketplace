@@ -2,7 +2,7 @@
 // running API (8000) and web app (3000) filled by scripts/seed_demo.py (DEMO data):
 //
 //   node e2e/selling-guide.mjs [screenshot-folder]
-//   node e2e/selling-guide.mjs draw      draws the guide's pictures anew
+//   node e2e/selling-guide.mjs draw [step]   draws the guide's pictures anew, or those of one step
 //
 // 1. Each step has its sentences and its picture, in both languages; a picture is
 //    fetched only when it comes near. No sentence has a number that no rule gave it.
@@ -21,7 +21,7 @@ import { fileURLToPath } from 'node:url';
 import { accessible, BASE, caller, expect, inBothLanguages, main, nothingElseWentWrong, PHONE, SHOPS, signIn, watch } from './phone.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
-const [asked] = process.argv.slice(2);
+const [asked, only] = process.argv.slice(2);
 const draws = asked === 'draw';
 const shots = draws ? undefined : asked;
 const STEPS = ['open', 'send', 'product', 'price', 'answer', 'questions', 'pack', 'code', 'pay', 'confirm', 'digital', 'fee', 'never'];
@@ -127,7 +127,17 @@ with session_scope() as db:
       await studio.setContent(`<body style="margin:0;background:#ece7dd;display:grid;place-items:center;height:100vh"><svg width="560" height="560" viewBox="0 0 56 56"><ellipse cx="26" cy="47" rx="20" ry="4" fill="#0002"/><path d="M40 22h5a6 6 0 010 13h-6" fill="none" stroke="${colour}" stroke-width="4"/><path d="M9 15h34l-4 27a5 5 0 01-5 4H18a5 5 0 01-5-4z" fill="${colour}"/><ellipse cx="26" cy="15" rx="17" ry="4" fill="#4a2c17"/></svg></body>`);
       cups.push({ name: 'cup.jpg', mimeType: 'image/jpeg', buffer: await studio.screenshot({ type: 'jpeg', quality: 90 }) });
     }
+    // The shop asks its own prices, and staff have set none of MarkX's, as on a site that begins (D-182).
+    const markxPrices = (now) => api([now], `import sys
+from sqlalchemy import update
+from markx.core.db import session_scope
+from markx.delivery.models import DeliveryRate
+with session_scope() as db:
+    db.execute(update(DeliveryRate).values(is_active=sys.argv[1] == 'on'))`);
+    markxPrices('off');
+    await done(asShop('PUT', `/api/v1/seller/${id}/delivery`, { own_town: 'shop', own: { carrier: 'seller_rider', fee_santim: 12_000, days: 1 }, other_towns: 'all', carrier: 'seller_rider', others: { carrier: 'seller_rider', fee_santim: 35_000, days: 3 }, prices: [] }), 'where it sends');
     for (const [step, [page, path, part, down = 100]] of Object.entries(places)) {
+      if (only && step !== only) continue;
       for (const lang of LANGS) {
         await page.goto(`${BASE}/${lang}${path}`, { waitUntil: 'networkidle' });
         const seen = part(page, words[lang]);
@@ -148,6 +158,7 @@ os.unlink(sys.argv[1])`);
       }
       console.log(`drawn: ${step}`);
     }
+    markxPrices('on');
     await done(asShop('POST', `/api/v1/seller/${id}/offers/check-in`, {}), 'confirming the prices again');
   }
 

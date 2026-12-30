@@ -28,6 +28,10 @@ def upgrade() -> None:
         op.add_column(
             "shop_deliveries", sa.Column(name, sa.DateTime(timezone=True), nullable=True)
         )
+    # Two moments, about no person: the readonly role reads them.
+    op.execute(
+        "grant select (pick_up_asked_at, pick_up_answered_at) on shop_deliveries to markx_readonly"
+    )
 
 
 def downgrade() -> None:
