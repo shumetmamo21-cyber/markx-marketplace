@@ -198,6 +198,9 @@ def send_too(db: Session, actor: Actor, seller: Seller, only: Collection[uuid.UU
     )
     if row is None or row.pick_up_asked_at is None:
         raise Conflict("nothing_to_send", "Say first where your shop sends.")
+    if row.pick_up_answered_at is not None:
+        # Another tab, or another member of the team, was first: its answer stands.
+        raise Conflict("send_too_answered", "This question has been answered already.")
     query = select(Offer).where(*_stays(seller.id, row.pick_up_asked_at))
     if only is not None:
         query = query.where(Offer.id.in_(list(only)))
@@ -208,7 +211,7 @@ def send_too(db: Session, actor: Actor, seller: Seller, only: Collection[uuid.UU
             db, actor, "offer.update", "offer", offer.id,
             before={"delivers_by_seller_rider": False}, after={"delivers_by_seller_rider": True},
         )  # fmt: skip
-    row.pick_up_answered_at = row.pick_up_answered_at or datetime.now(UTC)
+    row.pick_up_answered_at = datetime.now(UTC)
     db.flush()
     return len(offers)
 
@@ -259,6 +262,13 @@ def _rows(
     return out
 
 
+def has_said(db: Session, seller: Seller) -> bool:
+    """The shop has said where it sends, and it holds: not when it chose MarkX's price where there is
+    none now."""
+    held = _held(db, seller)
+    return bool(held["said"] and not held["markx_gone"])
+
+
 def answer(db: Session, seller: Seller) -> dict[str, Any]:
     """What the shop said, for its own page, and beside it what its buyers read now: that is not
     the same where a price is above the highest that MarkX allows since staff set it lower."""
@@ -303,6 +313,8 @@ def _held(db: Session, seller: Seller) -> dict[str, Any]:
         "whole_town": holds.whole_town,
         "max_fee_santim": settings_store.get_int(db, "delivery.max_fee_santim"),
         "own_town": holds.own_town,
+        # It chose MarkX's price, and staff have none there (any more): it has to say its own.
+        "markx_gone": row is not None and row.own_town == "markx" and holds.own_town == "none",
         "own": _price(row.own_carrier, row.own_fee_santim, row.own_days) if row else None,
         "other_towns": holds.other_towns,
         "carrier": row.other_carrier if row else None,
@@ -325,7 +337,11 @@ def _held(db: Session, seller: Seller) -> dict[str, Any]:
 def _as_buyers_read(held: dict[str, Any]) -> dict[str, Any]:
     """The same as its buyers have it: a price above the highest that MarkX allows is no way there
     (`ways`), and a town that is on the list no more is no place."""
-    out = {key: held[key] for key in held if key not in ("said", "markx_prices", "max_fee_santim")}
+    out = {
+        key: held[key]
+        for key in held
+        if key not in ("said", "markx_prices", "markx_gone", "max_fee_santim")
+    }
     most = held["max_fee_santim"]
     out["prices"] = [dict(one) for one in held["prices"] if one["on_the_list"]]
     if out["own"] is not None and out["own"]["fee_santim"] > most:

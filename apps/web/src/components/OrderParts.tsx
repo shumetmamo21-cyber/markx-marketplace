@@ -137,7 +137,7 @@ export function PickUpHere({ part, lang, t }: { part: Part; lang: Locale; t: Mes
       <OpeningLine opening={here.opening} lang={lang} t={t.opening} />
       {here.week ? <WeekTable week={here.week} lang={lang} t={t.hours} /> : null}
       {here.working_hours ? <p className="whitespace-pre-line wrap-anywhere">{here.working_hours}</p> : null}
-      {part.handover_code ? null : <p>{o.pickUpWait}</p>}
+      {part.status === "confirmed" ? <p>{o.pickUpWait}</p> : part.handover_code ? null : <p>{o.pickUpCodeElsewhere}</p>}
     </Note>
   );
 }

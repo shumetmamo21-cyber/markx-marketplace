@@ -180,6 +180,7 @@ export const DELIVERY_ERRORS = [
   "delivery_price_missing",
   "no_markx_prices",
   "nothing_to_send",
+  "send_too_answered",
   "place_is_own_town",
   "place_twice",
   "place_unknown",

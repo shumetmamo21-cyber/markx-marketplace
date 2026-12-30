@@ -501,7 +501,8 @@
       "order_cannot_be_cancelled": "The shop has already answered, so this part can no longer be cancelled. Refresh the page to see where it is.",
       "tracking_link_invalid": "This link is not valid any more."
     },
-    "asFirstSent": "It was placed as you first sent it. What you changed after that is not in it. If it is not right, cancel it before the shop answers, and order again."
+    "asFirstSent": "It was placed as you first sent it. What you changed after that is not in it. If it is not right, cancel it before the shop answers, and order again.",
+    "noDoorSignIn": "This shop does not send this to {place}. Remove its items, or sign in to pick them up at the shop in {town}."
   },
   "orders": {
     "title": "Your orders",
@@ -610,7 +611,8 @@
     "anyPhoneTitle": "Open your orders on any phone",
     "anyPhone": "You sign in with Telegram alone. If this phone is lost you cannot show your handover code. An email address with a password opens this order on any phone.",
     "anyPhoneGo": "Add an email address",
-    "anyPhoneNo": "Do not show this again"
+    "anyPhoneNo": "Do not show this again",
+    "pickUpCodeElsewhere": "It is packed. The code for picking it up stands on your own order page, once you are signed in."
   },
   "status": {
     "placed": "Waiting for the shop",
@@ -1116,7 +1118,8 @@
     "courier_phone_invalid": "Write a phone number that can be called.",
     "nothing_to_send": "Say first where your shop sends.",
     "staff_password_wrong": "That is not your staff password. Nothing was changed.",
-    "order_not_to_be_confirmed_by_phone": "Only an order that is on its way, that waits to be picked up, or whose delivery failed can be confirmed by phone."
+    "order_not_to_be_confirmed_by_phone": "Only an order that is on its way, that waits to be picked up, or whose delivery failed can be confirmed by phone.",
+    "send_too_answered": "This question has been answered already, perhaps by somebody else of your shop. You can change each product in the list of your offers."
   },
   "seller": {
     "title": "Seller centre",
@@ -4401,7 +4404,8 @@
     "askedSent": "{count} of your products are sent from now on.",
     "askedOne": "1 of your products is sent from now on.",
     "askedNone": "They stay for pick-up only. You can change each one in the list of your offers.",
-    "askGo": "Answer"
+    "askGo": "Answer",
+    "markxGone": "You chose MarkX’s price, and MarkX has none in {town} now. Until you say your own, nothing is brought there and buyers pick your goods up."
   },
   "places": {
     "title": "Places",

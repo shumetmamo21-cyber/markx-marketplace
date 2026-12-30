@@ -17091,11 +17091,18 @@ and guests pick goods up in every town in which a shop of the play stands.
 
 ### 7. The independent review
 
-REVIEW
+Made by a new helper on Claude Fable 5.2, on a running copy of its own, as shop, buyer, guest and staff, in both languages. It found nothing wrong with money, stock or
+sign-in, and three things to repair:
+
+1. The page behind the link of a buyer **with** an account said of packed goods "then this page shows your code", which it never does. It says where the code is now.
+2. With the switch for guests off, a guest read that goods cannot be picked up at all. They read again that they can, with an account.
+3. A shop that had chosen MarkX's price while there is none read nothing of it. Its first page and the page "Delivery" say it now, and the first step is open again.
+
+Repaired as well: the first answer to the question about products for pick-up only stands, also when another tab or another member of the team answers later.
 
 ### 8. What remains
 
-- A guest who picks everything up is still asked for a place and a landmark, as a buyer with an account is.
+- A guest who picks everything up is still asked for a place and a landmark, as a buyer with an account is, and the headings there speak of a delivery.
 - **UNKNOWN:** whether somebody has ever pressed the switch for guests on the live site. When it was stored there as "off", it stays off: "Settings" shows it.
 - A native speaker's look at the Amharic.
 

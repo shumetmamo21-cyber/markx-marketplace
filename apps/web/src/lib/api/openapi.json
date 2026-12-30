@@ -19038,6 +19038,12 @@
             ],
             "title": "Carrier"
           },
+          "markx_gone": {
+            "default": false,
+            "description": "The shop chose MarkX's price, and there is none in its town now: nothing is brought there until it says its own (D-182).",
+            "title": "Markx Gone",
+            "type": "boolean"
+          },
           "markx_prices": {
             "description": "MarkX has a price for some area of its town.",
             "title": "Markx Prices",

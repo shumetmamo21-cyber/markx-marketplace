@@ -9,6 +9,7 @@ import { ShopDelivery, whereItStands } from "@/components/ShopDelivery";
 import { allowed } from "@/lib/api/found";
 import { serverApi } from "@/lib/api/server";
 import { fill, isLocale } from "@/lib/i18n";
+import { placeName } from "@/lib/my-place";
 import { getMessages } from "@/lib/messages";
 import { DELIVERY_ERRORS, withErrors } from "@/lib/page-errors";
 import { shopRefuses } from "@/lib/session";
@@ -36,9 +37,10 @@ export default async function SellerDeliveryPage({ params }: PageProps<"/[lang]/
         <p className="font-semibold">{fill(w.stands, { town: whereItStands(said, lang, t) })}</p>
         <p className="text-slate">{w.lead}</p>
       </header>
-      <Note tone={said.too_dear ? "problem" : said.said ? "plain" : "ask"} as="section" aria-labelledby="now" className="space-y-2 text-sm">
+      <Note tone={said.too_dear || said.markx_gone ? "problem" : said.said ? "plain" : "ask"} as="section" aria-labelledby="now" className="space-y-2 text-sm">
         <h2 id="now" className={HEADING}>{w.now}</h2>
         {said.too_dear ? <p className="font-semibold text-clay">{w.tooDear}</p> : null}
+        {said.markx_gone ? <p className="font-semibold text-clay">{fill(w.markxGone, { town: placeName({ en: said.town_name_en, am: said.town_name_am }, lang) })}</p> : null}
         <ShopDelivery said={said.buyers} lang={lang} t={t} />
       </Note>
       {writesWhereToPay ? <WhereToPay said={said} base={`/${lang}/seller/${sellerId}`} t={t} /> : null}
