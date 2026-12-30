@@ -1891,6 +1891,7 @@
   "guest.botCheck": ["/checkout/guest"],
   "guest.cancelAsk": ["/orders/[id]","/track/[id]"],
   "guest.cancelHint": ["/track/[id]"],
+  "guest.cancelLate": ["/track/[id]"],
   "guest.cancelNo": ["/orders/[id]","/track/[id]"],
   "guest.cancelYes": ["/orders/[id]","/track/[id]"],
   "guest.chooseAreaFirst": ["/checkout/guest"],

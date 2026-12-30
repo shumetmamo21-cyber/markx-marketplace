@@ -49,6 +49,21 @@ describe("notifications", () => {
     expect(town.text).toContain("6 ጥር 2019");
     expect(town.text).not.toContain("{");
   });
+  it("say what came while the shop was closed, a day of rest, and until when an order is kept (D-184)", () => {
+    const shop = { seller_id: "s-1" };
+    const waited = (count: number) => describeNotification(en, "en", { template: "seller.orders_waited", params: { ...shop, count, until: "2026-12-30T07:30:00+00:00" } });
+    expect(waited(4)).toEqual({ text: "4 orders came while your shop was closed, or just before. Please answer them by 30 Dec 2026, 10:30.", href: "/en/seller/s-1/orders" });
+    expect(waited(1).text).toBe("One order came while your shop was closed, or just before. Please answer it by 30 Dec 2026, 10:30.");
+    const rest = { template: "seller.rest_day", params: { ...shop, day: "2027-01-07", name_en: "Christmas", name_am: "ገና" } };
+    expect(describeNotification(en, "en", rest)).toEqual({ text: "7 Jan 2027 is a day of rest for everybody: Christmas. Your shop counts as closed on it. Are you open? Say so with one press on the page of your hours.", href: "/en/seller/s-1/hours" });
+    expect(describeNotification(am, "am", rest).text).toContain("ገና");
+    for (const template of ["order.ready_for_collection", "order.pick_up_waits", "order.pick_up_last_days"]) {
+      const said = describeNotification(en, "en", { template, params: { order_id: "o-1", order_code: "MX-ABC123", last_day: "2027-01-12", part_of_shop: "Alpha" } }).text;
+      expect(said).toContain("It is kept until 12 Jan 2027. ");
+      expect(said).toContain("Alpha");
+      expect(describeNotification(en, "en", { template, params: { order_id: "o-1", order_code: "MX-ABC123", last_day: "2027-01-12" } }).text).toContain("It is kept until 12 Jan 2027.");
+    }
+  });
   it("have words for every template in both languages", () => {
     for (const template of TEMPLATES) {
       for (const t of [en, am]) {

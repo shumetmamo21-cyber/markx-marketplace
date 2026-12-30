@@ -187,6 +187,17 @@ describe("a shop's part of an order", () => {
     expect(made).toContain("29 Dec 2026");
     expect(made).not.toContain(expected);
   });
+
+  it("says that it is late instead of when it is expected, and until which day it is kept (D-184)", () => {
+    const shown = (status: string, over: object = {}) => words(draw(createElement(OrderContact, { part: { ...PART, status, ...over } as typeof PART, lang: "en", t: en.orders, time: en.time })));
+    const late = shown("ready", { is_late: true, can_cancel: true, last_day: "2027-01-12" });
+    expect(late).toContain(en.orders.late);
+    expect(late).not.toContain("Expected within");
+    expect(late).toContain("It is kept for you until 12 Jan 2027. After that MarkX cancels it.");
+    // Behind the link of a buyer with an account nobody can cancel.
+    expect(shown("ready", { is_late: true, can_cancel: false })).toContain(en.orders.lateCall);
+    expect(shown("ready", { is_late: false })).toContain("Expected within 4 hours");
+  });
 });
 
 describe("checkout", () => {

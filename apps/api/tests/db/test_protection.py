@@ -355,6 +355,7 @@ READ_FOR_FIGURES = frozenset(
         "kept_orders",
         "kept_order_news",
         "reports",
+        "rest_day_news",
         "rest_days",
         "restricted_terms",
         "reviews",

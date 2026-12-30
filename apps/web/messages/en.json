@@ -504,7 +504,8 @@
       "tracking_link_invalid": "This link is not valid any more."
     },
     "asFirstSent": "It was placed as you first sent it. What you changed after that is not in it. If it is not right, cancel it before the shop answers, and order again.",
-    "noDoorSignIn": "This shop does not send this to {place}. Remove its items, or sign in to pick them up at the shop in {town}."
+    "noDoorSignIn": "This shop does not send this to {place}. Remove its items, or sign in to pick them up at the shop in {town}.",
+    "cancelLate": "This is late. You can cancel this shop’s part now. The pieces go back on sale at once."
   },
   "orders": {
     "title": "Your orders",

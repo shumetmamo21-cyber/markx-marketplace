@@ -141,6 +141,9 @@ class Told:
             fits = [n for n in waiting[person.name, heard.kind, code] if not n.got and n.at <= heard.at]  # fmt: skip
             if heard.kind == "order.placed":
                 self._says_when_it_answers(person, heard, code)
+            monday = day_of(self.began) + timedelta(days=7 - day_of(self.began).weekday())
+            if heard.kind == "seller.weekly_report" and day_of(heard.at) < monday:
+                continue  # of a week before the play, which waited for room among the emails
             if heard.kind == "seller.weekly_report":
                 self._weekly(person, heard)
             if not fits:

@@ -650,6 +650,7 @@
 {"part": 1, "am": "ከ{shop} ያዘዙትን መሰረዝ ይፈልጋሉ? ሱቁ ወዲያውኑ ይነገረዋል፤ ይህ ሊመለስ አይችልም።", "en": "Cancel your order from {shop}? The shop is told at once, and this cannot be undone.", "where_am": "የእንግዳ ትዕዛዝ ገጽ፣ የትዕዛዝ ገጽ", "where_en": "the page of a guest's order, the page of an order"},
 {"part": 1, "am": "አዎ፣ ሰርዝ", "en": "Yes, cancel it", "where_am": "የእንግዳ ትዕዛዝ ገጽ፣ የትዕዛዝ ገጽ", "where_en": "the page of a guest's order, the page of an order"},
 {"part": 1, "am": "ትዕዛዜ ይቆይ", "en": "Keep my order", "where_am": "የእንግዳ ትዕዛዝ ገጽ፣ የትዕዛዝ ገጽ", "where_en": "the page of a guest's order, the page of an order"},
+{"part": 1, "am": "ይህ ዘግይቷል። የዚህን ሱቅ ክፍል አሁን መሰረዝ ይችላሉ። ዕቃዎቹ ወዲያውኑ ወደ ሽያጭ ይመለሳሉ።", "en": "This is late. You can cancel this shop’s part now. The pieces go back on sale at once.", "where_am": "የእንግዳ ትዕዛዝ ገጽ", "where_en": "the page of a guest's order"},
 {"part": 1, "am": "የታዘዘው {date}", "en": "Placed {date}", "where_am": "የእንግዳ ትዕዛዝ ገጽ፣ የትዕዛዝ ገጽ", "where_en": "the page of a guest's order, the page of an order"},
 {"part": 1, "am": "ትዕዛዝ {code}", "en": "Order {code}", "where_am": "የእንግዳ ትዕዛዝ ገጽ፣ ትዕዛዞችዎ፣ እና ሌሎች ገጾች፤ ግምገማዎች፤ የሻጭ ማዕከል › የሥራ ሰዓት", "where_en": "the page of a guest's order, Your orders, and other pages; Reviews; Seller centre › Opening hours"},
 {"part": 1, "am": "ጠቅላላ {total}", "en": "Total {total}", "where_am": "የእንግዳ ትዕዛዝ ገጽ፣ ትዕዛዞችዎ፣ እና ሌሎች ገጾች", "where_en": "the page of a guest's order, Your orders, and other pages"},

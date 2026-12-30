@@ -113,7 +113,7 @@ export default async function TrackPage({ params, searchParams }: PageProps<"/[l
           {/* What it did is said here: the button goes away with it. */}
           <Notices>
             {guestMayCancel(order, part) ? (
-              <GuestCancel orderId={order.id} partId={part.id} expires={expires} signature={signature} lang={lang} words={cancelWords(t, part.store_name)} done={fill(o.actionDone, { status: t.status.cancelled })} moved={o.movedOn} />
+              <GuestCancel orderId={order.id} partId={part.id} expires={expires} signature={signature} lang={lang} words={{ ...cancelWords(t, part.store_name), ...(part.is_late ? { hint: t.guest.cancelLate } : {}) }} done={fill(o.actionDone, { status: t.status.cancelled })} moved={o.movedOn} />
             ) : null}
             {part.can_report_problem ? (
               <GuestProblem
