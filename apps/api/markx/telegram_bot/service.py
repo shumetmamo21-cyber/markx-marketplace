@@ -313,6 +313,10 @@ def _callback(db: Session, callback: dict[str, Any], *, replay: bool) -> dict[st
         return _checkin(db, press, replay=replay)
     if match.group("word") == "away":
         return _away(db, press)
+    if match.group("shops_page") is not None:
+        return _offers(db, press, page=int(match.group("shops_page")))
+    if match.group("offers_of") is not None:
+        return _offers(db, press, of=uuid.UUID(match.group("offers_of")))
     if match.group("shop") is not None:
         text, buttons = away.pressed(
             db, user.id, uuid.UUID(match.group("shop")), match.group("when"), press.language,
@@ -573,12 +577,22 @@ def _birr(santim: int) -> str:
     return f"{birr:,}" + (f".{cents:02d}" if cents else "")
 
 
-def _offers(db: Session, press: Press) -> dict[str, Any]:
+def _offers(
+    db: Session, press: Press, *, of: uuid.UUID | None = None, page: int = 0
+) -> dict[str, Any]:
+    """What the shops of this person sell. In more of them than `price_list.SHOPS_NAMED` one is
+    chosen first (`of`), so that each of them is reached, and its price list (D-192)."""
     assert press.user is not None
     language = press.language
     stores = _stores(db, press.user, None)  # the website lists offers for any member
     if not stores:
         return _reply(press, say("not_a_seller", language))
+    many = len(stores) > price_list.SHOPS_NAMED
+    # Of a shop that this person has left, or that has closed, the choice stands there anew.
+    chosen = [store for store in stores if store.id == of] if many else stores
+    if not chosen:
+        return _which_shop(db, press, stores, page)
+    stores = chosen
     rows: list[dict[str, Any]] = []
     for store in stores:
         left = OFFERS_LIMIT - len(rows)
@@ -587,9 +601,11 @@ def _offers(db: Session, press: Press) -> dict[str, Any]:
         rows += offer_selectors.seller_offers(
             db, store.id, language, status=None, after=None, limit=left
         )
+    back = [[kb.all_shops_button(language)]] if many else []
+    shop = [price_list.name_of(db, stores[0].id)] if many else []
     if not rows:
-        return _reply(press, say("offers_empty", language))
-    lines = [say("offers_title", language)]
+        return _reply(press, "\n".join([*shop, say("offers_empty", language)]), kb.markup(back))
+    lines = [*shop, say("offers_title", language)]
     for row in rows:
         flag = ""
         if row["status"] == "paused":
@@ -615,8 +631,27 @@ def _offers(db: Session, press: Press) -> dict[str, Any]:
     can_check_in = bool(_stores(db, press.user, SellerCapability.MANAGE_OFFERS))
     buttons = [[kb.checkin_button(language)]] if can_check_in else []
     # Whoever may see the products may make the price list (D-188).
-    buttons += price_list.buttons(db, stores, language)
+    buttons += price_list.buttons(db, stores, language) + back
     return _reply(press, "\n".join(lines), kb.markup(buttons))
+
+
+# So many shops stand under one message, by their names; the others are one press further
+# (PROVISIONAL P-192-3). Telegram's own limit for the buttons of a message is higher.
+SHOPS_ON_A_PAGE = 20
+
+
+def _which_shop(db: Session, press: Press, stores: list[Seller], page: int) -> dict[str, Any]:
+    named = price_list.named(db, stores)
+    at = page * SHOPS_ON_A_PAGE if page * SHOPS_ON_A_PAGE < len(named) else 0
+    page = at // SHOPS_ON_A_PAGE
+    rows = kb.shops_to_choose(
+        press.language, named[at : at + SHOPS_ON_A_PAGE], page,
+        more=len(named) > at + SHOPS_ON_A_PAGE,
+    )  # fmt: skip
+    if page:
+        rows.append([kb.all_shops_button(press.language)])
+    text = say("offers_which", press.language, count=len(named))
+    return _reply(press, text, kb.markup(rows))
 
 
 def _find_offer(db: Session, press: Press, ref: str) -> tuple[Offer, Seller, Actor] | str:

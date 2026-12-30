@@ -75,6 +75,10 @@ describe("notifications", () => {
     expect(describeNotification(en, "en", away("2027-01-10")).text).toBe("Order MX-ABC123 is packed and waits for you at the shop. The shop is taking a break. It is back on 10 Jan 2027. Call it before you go there. It is kept until 12 Jan 2027.");
     expect(describeNotification(en, "en", away("")).text).toContain("The shop is taking a break. Call it before you go there. It is kept");
     expect(describeNotification(am, "am", away("")).text).toContain("ሱቁ ለጊዜው ዝግ ነው።");
+    // Read later, once it is open or back again, the message says no more that it is not (D-192).
+    expect(describeNotification(en, "en", closed, new Date("2027-01-08T08:00:00+03:00")).text).toBe("Order MX-ABC123 is packed and waits for you at the shop. It is kept until 12 Jan 2027.");
+    expect(describeNotification(en, "en", away("2027-01-10"), new Date("2027-01-09T23:59:00+03:00")).text).toContain("It is back on 10 Jan 2027");
+    expect(describeNotification(en, "en", away("2027-01-10"), new Date("2027-01-10T00:00:00+03:00")).text).toBe("Order MX-ABC123 is packed and waits for you at the shop. It is kept until 12 Jan 2027.");
   });
   it("have words for every template in both languages", () => {
     for (const template of TEMPLATES) {

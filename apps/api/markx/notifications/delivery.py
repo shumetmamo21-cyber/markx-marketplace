@@ -104,7 +104,7 @@ from markx.notifications.push import (
 )
 from markx.offers import reminders
 from markx.ops import staff_news
-from markx.orders import digital, whose_part
+from markx.orders import digital, last_days, whose_part
 from markx.orders.models import (
     KeptChannel,
     KeptNewsStatus,
@@ -617,6 +617,11 @@ def _telegram(
 
     params = dict(notification.params)
     template = as_it_stands(db, notification.template, params)
+    now_said = last_days.as_it_is_now(db, template, params, _now())
+    if now_said is None:
+        _record(notification, channel, status=DeliveryStatus.SKIPPED, reason=Reason.NO_LONGER_TRUE)
+        return
+    params = now_said
     # A price reminder goes out once, or perhaps not at all (D-139).
     # So does a message to MarkX's staff (D-146).
     about = _ONCE.get(template)

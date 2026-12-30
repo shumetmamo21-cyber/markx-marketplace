@@ -94,8 +94,8 @@ _ORDERS: dict[str, dict[str, str]] = {
         "am": "የትዕዛዝ {code} ማድረስ አልተሳካም፤ ሱቁ {shop} ነው",
     },
     "order_done": {
-        "en": "Order {code} from {shop} is delivered and paid: {number} of {of}",
-        "am": "ከ{shop} የታዘዘው {code} ደርሷል፣ ተከፍሏልም፦ ከ{of} {number}ኛው",
+        "en": "Order {code} from {shop} was handed over and paid: {number} of {of}",
+        "am": "ከ{shop} የታዘዘውን {code} ገዢው ተረክበዋል፣ ተከፍሏልም፦ ከ{of} {number}ኛው",
     },
 }
 _AND_MORE = {"en": "{names} and {n} more", "am": "{names} እና ሌሎች {n}"}

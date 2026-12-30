@@ -83,7 +83,7 @@ export function ProblemCard({ whose, part, digital, photos, photoPath, lang, t }
       : stage === "buyer" ? (
         <>
           <OfferLines title={fill(s.offerTitle, { offer: offered })} problem={problem} digital={digital} t={t} />
-          <p>{s.offerAsk}</p>
+          <p>{fill(s.offerAsk, { date })}</p>
           {act("offer")}
         </>
       ) : stage === "doing" ? (

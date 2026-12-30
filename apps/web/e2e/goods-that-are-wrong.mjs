@@ -161,7 +161,7 @@ try {
   await main(owner).getByText(s.offerSent).waitFor();
   await owner.waitForFunction((words) => document.activeElement?.textContent === words, s.offerSent);
   await inBoth(owner, shopsPage, 'shop-waits', (w) => ['500', w.settle.shopChange]);
-  await inBoth(first.page, first.path, 'offer', (w) => ['500', 'Demo: for the crack.', w.settle.offerAsk, w.settle.yes, w.settle.no]);
+  await inBoth(first.page, first.path, 'offer', (w) => ['500', 'Demo: for the crack.', ...w.settle.offerAsk.split('{date}').map((piece) => piece.trim()), w.settle.yes, w.settle.no]);
   await button(problem(first.page), s.yes).tap();
   await main(first.page).getByText(s.saidYes).waitFor();
   await first.page.waitForFunction((words) => document.activeElement?.textContent === words, s.saidYes);

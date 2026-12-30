@@ -771,9 +771,10 @@ _SPECS: tuple[SettingSpec, ...] = (
         "auth.password_attempts_per_ip_per_hour",
         60,
         "int",
-        "PROVISIONAL (P-119-5), to be confirmed before going live: email sign-ins, new "
-        "accounts and recovery codes tried from one network address in an hour, right or "
-        "wrong.",
+        "PROVISIONAL (P-119-5), to be confirmed before going live: wrong passwords from one "
+        "network address in an hour, whatever the email address; a right password uses up "
+        "nothing (D-192). The same number holds for new accounts and recovery codes together, "
+        "right or wrong, which are counted apart (P-192-1).",
         1,
         10000,
     ),

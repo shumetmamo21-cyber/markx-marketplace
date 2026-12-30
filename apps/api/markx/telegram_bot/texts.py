@@ -240,7 +240,8 @@ TEXTS: dict[str, dict[str, str]] = {
     # -- buttons -----------------------------------------------------------------------
     "btn_accept": {"en": "✅ Accept", "am": "✅ ተቀበል"},
     "btn_decline": {"en": "✖ Decline", "am": "✖ አትቀበል"},
-    "btn_ready": {"en": "📦 Packed and ready", "am": "📦 ታሽጓል፣ ዝግጁ ነው"},
+    # What the shop says that it has done; as a state it is "ታሽጓል" (D-192).
+    "btn_ready": {"en": "📦 Packed and ready", "am": "📦 አሽጌያለሁ፣ ዝግጁ ነው"},
     "btn_sent": {"en": "🛵 On its way", "am": "🛵 ተልኳል"},
     # A parcel that goes out once more (D-164). The rider's name does not stand in Telegram.
     "btn_sent_same": {"en": "🛵 On its way, with the same rider", "am": "🛵 ተልኳል፣ በዚያው ሞተረኛ"},
@@ -285,7 +286,7 @@ TEXTS: dict[str, dict[str, str]] = {
         "en": "delivery failed, to send again",
         "am": "ማድረስ አልተሳካም፣ እንደገና መላክ",
     },
-    "state_delivered": {"en": "delivered", "am": "ደርሷል"},
+    "state_delivered": {"en": "handed over", "am": "ገዢው ተረክበዋል"},
     "state_completed": {"en": "completed", "am": "ተጠናቋል"},
     "state_declined": {"en": "declined", "am": "አልተቀበሉትም"},
     "state_expired": {"en": "expired, not answered in time", "am": "በጊዜው መልስ ስላላገኘ ጊዜው አልፏል"},
@@ -298,6 +299,13 @@ TEXTS: dict[str, dict[str, str]] = {
         "en": "Your listings (REF, product, price, stock):",
         "am": "ዕቃዎችዎ (የዕቃ ኮድ፣ ምርት፣ ዋጋ፣ ብዛት)፦",
     },
+    # For whoever works in many shops (D-192): one press for each.
+    "offers_which": {
+        "en": "You work in {count} shops. Which one do you want to see?",
+        "am": "በ{count} ሱቆች ውስጥ ይሠራሉ። የትኛውን ማየት ይፈልጋሉ?",
+    },
+    "btn_more_shops": {"en": "More shops ›", "am": "ሌሎች ሱቆች ›"},
+    "btn_all_shops": {"en": "‹ All shops", "am": "‹ ሁሉም ሱቆች"},
     "offers_empty": {"en": "You have no listings yet.", "am": "እስካሁን ለሽያጭ ያቀረቡት ዕቃ የለም።"},
     "offer_line": {
         "en": "{ref} {name}: ETB {price}, {on_hand} in the shop, {available} free to sell{flag}",
@@ -371,6 +379,12 @@ TEXTS: dict[str, dict[str, str]] = {
     "left_no_file": {
         "en": "The file or the link that it sells is missing. Add it, and it goes on sale.",
         "am": "የሚሸጠው ፋይል ወይም ሊንክ የለም። ሲጨምሩት ለሽያጭ ይወጣል።",
+    },
+    "left_nowhere_to_pay": {
+        "en": "Buyers pay for it before they get it, and the shop has not said yet where they pay. "
+        "Its owner writes it under “Where buyers pay you”; then it stands in the list.",
+        "am": "ገዢዎች የሚከፍሉት ዕቃውን ከማግኘታቸው በፊት ነው፤ ሱቁ ግን የት እንደሚከፍሉ ገና አልተናገረም። የሱቁ ባለቤት "
+        "«ገዢዎች የሚከፍሉዎት ቦታ» በሚለው ሥር ይጽፈዋል፤ ከዚያ በዝርዝሩ ውስጥ ይገባል።",
     },
     "left_no_photo": {
         "en": "It has no photo that is ready. Add one, or wait a moment if you have just added it.",

@@ -148,6 +148,12 @@ is; do not work on it.
   code and pushes its own branches.
 - A separate Claude Project is the founder's architect and planning hub.
   Prompts come from there.
+- **One model for a session and all its helpers** (D-192). The founder chooses the
+  model of a session. Every helper, review and workflow that the session starts
+  runs on that same model: leave the model out when you start one, so that it gets
+  yours. Another one only when the founder names it in the session's own message.
+  Older entries of `docs/DECISIONS.md` speak of helpers on another model; that has
+  ended.
 - Reports to the founder are in plain English, without code, and are also
   given as one Markdown file to download.
 - At the end of every session, update `docs/DEVELOPMENT_STATUS.md`,

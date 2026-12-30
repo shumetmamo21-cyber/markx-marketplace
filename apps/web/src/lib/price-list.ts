@@ -5,7 +5,7 @@ import { fill, type Messages } from "./i18n";
 // says is in the way. What stands in the list, and every reason, is the API's.
 
 type LeftOut = Pick<components["schemas"]["PriceListLeftOutOut"], "reason" | "is_own_listing" | "product_id" | "offers_before">;
-type Texts = Pick<Messages, "seller" | "hours" | "menu">;
+type Texts = Pick<Messages, "seller" | "hours" | "menu" | "digitalPay">;
 /** `needs`: what this member's role has to allow, or the page would only refuse them. */
 export type Way = { href: string; label: string; needs: string | null };
 
@@ -19,6 +19,9 @@ export function wayBack(one: LeftOut, lang: string, sellerId: string, t: Texts):
     case "old_price":
       // The list of offers begins with this one.
       return { href: `${base}/offers?before=${one.offers_before}`, label: s.priceListOpenOffer, needs: "manage_offers" };
+    case "nowhere_to_pay":
+      // Only the owner writes it; everybody else reads who does.
+      return { href: `${base}/buyers-pay`, label: t.digitalPay.navLabel, needs: "change_payout_account" };
     case "no_file":
     case "no_photo":
       return { href: `${base}/listings/${one.product_id}`, label: s.priceListOpenOwn, needs: "manage_offers" };

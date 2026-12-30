@@ -525,8 +525,8 @@ TELEGRAM_TEXTS: dict[str, dict[str, str]] = {
     },
     # How a problem is settled, step by step (D-176).
     "order.problem_offer": {
-        "en": "MarkX: the shop answered the problem with order {code} and offers something. Open the order and say yes or no.",
-        "am": "ማርክኤክስ፦ ሱቁ ለትዕዛዝ {code} ችግር መልስ ሰጥቷል፤ የሚያቀርበውም አለ። ትዕዛዙን ከፍተው «አዎ» ወይም «አይ» ይበሉ።",
+        "en": "MarkX: the shop answered the problem with order {code} and offers something. Open the order and say yes or no. You have {offer_days} days; if you say nothing, MarkX staff decide.",
+        "am": "ማርክኤክስ፦ ሱቁ ለትዕዛዝ {code} ችግር መልስ ሰጥቷል፤ የሚያቀርበውም አለ። ትዕዛዙን ከፍተው «አዎ» ወይም «አይ» ይበሉ። {offer_days} ቀናት አለዎት፤ ምንም ካላሉ የማርክኤክስ ሰራተኞች ይወስናሉ።",
     },
     "order.problem_offer_again": {
         "en": "MarkX: the shop's offer for order {code} still waits for your yes or no. If you say nothing until tomorrow, MarkX staff decide.",
@@ -741,9 +741,10 @@ TELEGRAM_TEXTS |= {
         "centre to read and answer it.",
         "am": "ማርክኤክስ፦ ስለ ትዕዛዝ {code} አዲስ መልዕክት አለ። ለማንበብና መልስ ለመስጠት በሻጭ ማዕከልዎ ትዕዛዙን ይክፈቱ።",
     },
+    # True of what was brought and of what was picked up (D-187, D-192): never "delivered".
     "order.decided_delivered": {
-        "en": "MarkX: thank you. MarkX staff decided that order {code} was delivered to you.",
-        "am": "ማርክኤክስ፦ እናመሰግናለን። የማርክኤክስ ሰራተኞች ትዕዛዝ {code} እንደደረሰዎት ወስነዋል።",
+        "en": "MarkX: thank you. MarkX staff decided that order {code} was handed over to you.",
+        "am": "ማርክኤክስ፦ እናመሰግናለን። የማርክኤክስ ሰራተኞች ትዕዛዝ {code}ን እንደተረከቡ ወስነዋል።",
     },
     # The buyer could not show the code, and MarkX's staff called them (D-183).
     "order.confirmed_by_phone": {
@@ -761,21 +762,22 @@ TELEGRAM_TEXTS |= {
         "በሞተረኛዎ እጅ ካለ አሁኑኑ ያስረክቡ። ከዚያ ክፍያውን በትዕዛዙ ገጽ ላይ ይመዝግቡ።",
     },
     "order.decided_not_delivered": {
-        "en": "MarkX: MarkX staff decided that order {code} was not delivered. The reason is on "
-        "your order page.",
-        "am": "ማርክኤክስ፦ የማርክኤክስ ሰራተኞች ትዕዛዝ {code} እንዳልደረሰ ወስነዋል። ምክንያቱ በትዕዛዝ ገጽዎ ላይ አለ።",
+        "en": "MarkX: MarkX staff decided that order {code} was not handed over to you. The reason "
+        "is on your order page.",
+        "am": "ማርክኤክስ፦ የማርክኤክስ ሰራተኞች ትዕዛዝ {code}ን እንዳልተረከቡ ወስነዋል። ምክንያቱ በትዕዛዝ ገጽዎ ላይ አለ።",
     },
     "order.decided_delivered_for_seller": {
-        "en": "MarkX: MarkX staff decided that order {code} was delivered. MarkX’s fee is charged as "
-        "for every completed sale. The reason is on the order’s page; please check your stock.",
+        "en": "MarkX: MarkX staff decided that order {code} was handed over. MarkX’s fee is charged "
+        "as for every completed sale. The reason is on the order’s page; please check your stock.",
         "am": (
-            "ማርክኤክስ፦ የማርክኤክስ ሰራተኞች ትዕዛዝ {code} እንደደረሰ ወስነዋል። እንደማንኛውም የተጠናቀቀ ሽያጭ የማርክኤክስ ክፍያ "
+            "ማርክኤክስ፦ የማርክኤክስ ሰራተኞች ገዢው ትዕዛዝ {code}ን እንደተረከቡ ወስነዋል። እንደማንኛውም የተጠናቀቀ ሽያጭ የማርክኤክስ ክፍያ "
             "ይታሰባል። ምክንያቱ በትዕዛዙ ገጽ ላይ አለ፤ እባክዎ የዕቃ ብዛትዎን ያረጋግጡ።"
         ),
     },
     "order.decided_not_delivered_for_seller": {
-        "en": "MarkX: MarkX staff decided that order {code} was not delivered. Nothing is charged.",
-        "am": "ማርክኤክስ፦ የማርክኤክስ ሰራተኞች ትዕዛዝ {code} እንዳልደረሰ ወስነዋል። ምንም የማርክኤክስ ክፍያ አይታሰብም።",
+        "en": "MarkX: MarkX staff decided that order {code} was not handed over. Nothing is "
+        "charged.",
+        "am": "ማርክኤክስ፦ የማርክኤክስ ሰራተኞች ገዢው ትዕዛዝ {code}ን እንዳልተረከቡ ወስነዋል። ምንም የማርክኤክስ ክፍያ አይታሰብም።",
     },
     "account.data_request_answered": {
         "en": "MarkX: MarkX has answered your request about your data. Open your account page, "
@@ -914,8 +916,10 @@ def _days_of_the_rules() -> dict[str, int]:
     from markx.accounts.telegram_removal import WAIT
     from markx.orders.paying import ANSWER_AFTER_END
     from markx.orders.received import ANSWER_WITHIN
+    from markx.orders.settling import SILENT_AFTER
 
     return {
+        "offer_days": SILENT_AFTER.days,
         "answer_days": ANSWER_WITHIN.days,
         "after_end_days": ANSWER_AFTER_END.days,
         "removal_days": WAIT.days,

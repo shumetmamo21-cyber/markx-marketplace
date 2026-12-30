@@ -39,6 +39,8 @@ CALLBACK = re.compile(
     # of all products or of one category; m: which one to choose from (D-188).
     r"|l:(?P<list_shop>[0-9a-f]{32})(?::(?P<list_language>am|en))?(?::(?P<list_group>[0-9a-f]{12}))?"
     r"|m:(?P<lists_of>[0-9a-f]{32})"
+    # s: what one of many shops sells; p: a page of the shops to choose from (D-192).
+    r"|s:(?P<offers_of>[0-9a-f]{32})|p:(?P<shops_page>[0-9]{1,3})"
     r"|(?P<word>inbox|checkin|away)"
 )
 MAX_CALLBACK_BYTES = 64
@@ -128,6 +130,20 @@ def price_list_rows(
             first["text"] = say("btn_price_list_of", language, shop=name[:60])
         rows += [[first], [_button("btn_price_list_more", language, f"m:{seller_id.hex}")]]
     return rows
+
+
+def shops_to_choose(
+    language: str, shops: Sequence[tuple[uuid.UUID, str]], page: int, *, more: bool
+) -> list[list[dict[str, str]]]:
+    """One button for each shop, and one for the next page of them."""
+    rows = [
+        [{"text": name[:60], "callback_data": f"s:{seller_id.hex}"}] for seller_id, name in shops
+    ]
+    return [*rows, [_button("btn_more_shops", language, f"p:{page + 1}")] if more else []]
+
+
+def all_shops_button(language: str) -> dict[str, str]:
+    return _button("btn_all_shops", language, "p:0")
 
 
 def price_list_languages(language: str, seller_id: uuid.UUID) -> list[dict[str, str]]:

@@ -18,7 +18,7 @@ export const applicationSellerWords = (t: Messages): ApplicationWords["seller"] 
 /** Also those of the form for the shop's phone alone, which stands there once the rest is locked. */
 export const legalSellerWords = (t: Messages): LegalWords["seller"] => pick(t.seller, LEGAL);
 
-const CLOSE = ["closeConfirm", "closeLead", "closeSend", "saved"] as const satisfies readonly (keyof Messages["seller"])[];
+const CLOSE = ["closeAllOrders", "closeConfirm", "closeLead", "closeOpen", "closeSend", "saved"] as const satisfies readonly (keyof Messages["seller"])[];
 const PAYOUT = ["payoutAccountName", "payoutAccountNumber", "payoutKind", "payoutProvider", "payoutSave", "saved"] as const satisfies readonly (keyof Messages["seller"])[];
 export type CloseWords = Pick<Messages["seller"], (typeof CLOSE)[number]>;
 export type PayoutWords = Pick<Messages["seller"], (typeof PAYOUT)[number]>;

@@ -16,7 +16,7 @@ import unicodedata
 _CONSONANTS = {
     "HH": "h", "SZ": "s", "X": "h", "KX": "h", "GLOTTAL": "", "PHARYNGEAL": "", "Q": "k",
     "QH": "k", "C": "ch", "TZ": "ts", "DD": "d", "GG": "ng", "SS": "s", "SHSH": "sh", "TTH": "t",
-    "CC": "ch", "CCH": "ch", "CHH": "ch", "ZZ": "z", "ZZH": "zh", "TH": "t", "PH": "p",
+    "CC": "ch", "CCH": "ch", "CCHH": "ch", "CHH": "ch", "ZZ": "z", "ZZH": "zh", "TH": "t", "PH": "p",
 }  # fmt: skip
 _VOWELS = {"A": "e", "U": "u", "I": "i", "AA": "a", "EE": "e", "E": "", "O": "o", "OA": "o"}
 # The first form of these is spoken like the fourth.
@@ -113,5 +113,6 @@ def in_latin_letters(text: str) -> str:
         elif counts:
             digits += char
         else:
-            said.append(char)
+            # ፡ and ። stand between words, also without a space.
+            said.append(" " if "\u1360" <= char <= "\u1368" else char)
     return "".join(said[:-1])

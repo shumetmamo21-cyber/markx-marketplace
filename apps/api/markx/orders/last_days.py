@@ -12,15 +12,17 @@ An order that a shop has accepted is kept for `orders.fulfilment_hold_days`; the
   shop has named.
 
 Each goes out once (`seller_order_reminders`), and by day alone. A reminder to pick goods up that comes
-while the shop is closed says until when (D-186), and one that comes while it takes a break says that (D-187).
+while the shop is closed says until when (D-186), and one that comes while it takes a break says that (D-187):
+as it is when the message goes out, and not when it was written (`as_it_is_now`, D-192).
 """
 
 from __future__ import annotations
 
 import uuid
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import replace
 from datetime import date, datetime, time, timedelta
+from typing import Any
 
 from sqlalchemy import ColumnElement, func, or_, select
 from sqlalchemy.dialects.postgresql import insert
@@ -171,6 +173,33 @@ def not_there(db: Session, part: SellerOrder, now: datetime) -> dict[str, str]:
         return {"away_back_on": back.isoformat() if back is not None else ""}
     until = closed_until(db, part, now)
     return {"closed_until": until} if until is not None else {}
+
+
+PICK_UP_REMINDERS = frozenset({PICK_UP_WAITS, PICK_UP_LAST, PICK_UP_LAST_FOR_SELLER})
+
+
+def as_it_is_now(
+    db: Session, template: str, params: Mapping[str, Any], now: datetime
+) -> dict[str, Any] | None:
+    """What a reminder to pick goods up says at the moment when it goes out (D-192). Telegram may have
+    been away for hours meanwhile: the shop has opened, takes a break by now, or the goods are not
+    there any more. None: it is not true any more, and does not go out. Anything else stays as it is."""
+    if template not in PICK_UP_REMINDERS:
+        return dict(params)
+    part = db.get(SellerOrder, uuid.UUID(str(params["seller_order_id"])), populate_existing=True)
+    if part is None or part.status != SellerOrderStatus.READY or part.paid_at is not None:
+        return None
+    end = last_days_of(db, [part]).get(part.id)
+    if end is not None and end < _today(now):
+        return None  # its last day is over, and the job that ends it comes at any moment
+    if end is None and template != PICK_UP_WAITS:
+        return None  # it is not to end any more: the buyer says that it is paid
+    said = {
+        k: v for k, v in params.items() if k not in ("last_day", "closed_until", "away_back_on")
+    }
+    if end is not None:
+        said["last_day"] = end.isoformat()
+    return said | (not_there(db, part, now) if template != PICK_UP_LAST_FOR_SELLER else {})
 
 
 # -- what is said, once --------------------------------------------------------------------

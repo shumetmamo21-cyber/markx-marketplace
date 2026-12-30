@@ -30,7 +30,11 @@ def test_a_store_with_an_order_in_progress_cannot_close_until_it_is_finished(
     refused = bazaar.a.post(f"/seller/{bazaar.a_id}/close")
     assert refused.status_code == 409
     assert error_code(refused) == "open_orders_remain"
-    assert refused.json()["error"]["details"] == {"open_orders": 1}
+    # Which one it is, so that the page leads there (D-192).
+    assert refused.json()["error"]["details"] == {
+        "open_orders": 1,
+        "orders": [{"id": part["id"], "code": placed.json()["code"]}],
+    }
     assert ApiClient().get("/catalog/stores/alpha").status_code == 200  # still trading
 
     # Accepted, the order is still in progress; declined, it is finished.

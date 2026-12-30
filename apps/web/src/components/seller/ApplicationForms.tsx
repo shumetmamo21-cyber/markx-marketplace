@@ -1,18 +1,20 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
-import { browserApi } from "@/lib/api/browser";
+import { browserApi, errorCode } from "@/lib/api/browser";
 import type { components } from "@/lib/api/schema";
 import { type AskWords } from "@/lib/ask-again";
 import { fill, type Messages } from "@/lib/i18n";
+import { openOrders, type OpenOrders } from "@/lib/open-orders";
 import { tellNextPage } from "@/lib/next-page";
 import type { CloseWords, PayoutWords } from "@/lib/shop-form-words";
 import { ACCOUNT_FIELDS } from "@/lib/typed-kept";
-import { BUTTON, BUTTON_FINAL, FIELD } from "@/lib/ui";
+import { BUTTON, BUTTON_FINAL, FIELD, LINK } from "@/lib/ui";
 
 import { AskAgain, useAskAgain } from "../AskAgain";
+import { PageLink } from "../PageLink";
 import { MoneyProof, type Proof } from "./MoneyProof";
 import { Field, SellerForm, type T, text } from "./SellerForm";
 import { useTyped } from "./useTyped";
@@ -46,13 +48,16 @@ export function CloseShopForm({ lang, sellerId, shop, words, signIn, t }: { lang
   const router = useRouter();
   const ask = useAskAgain();
   const top = useRef<HTMLParagraphElement>(null);
+  const [open, setOpen] = useState<OpenOrders | null>(null);
   useEffect(() => {
     // Back from a new sign-in (D-190): the fold in which this stands is open again.
     const fold = top.current?.closest("details");
     if (fold && window.location.hash === `#${fold.id}`) fold.open = true;
   }, []);
   const s = t.seller;
+  const orders = `/${lang}/seller/${sellerId}/orders`;
   return (
+    <>
     <SellerForm
       t={t}
       label={s.closeSend}
@@ -65,6 +70,7 @@ export function CloseShopForm({ lang, sellerId, shop, words, signIn, t }: { lang
           tellNextPage("shop-closed", shop);
           router.push(`/${lang}`);
         }
+        setOpen(answer?.error && errorCode(answer.error) === "open_orders_remain" ? openOrders(answer.error) : null);
         return answer;
       }}
     >
@@ -72,6 +78,17 @@ export function CloseShopForm({ lang, sellerId, shop, words, signIn, t }: { lang
       <label className="flex min-h-12 items-center gap-3"><input type="checkbox" name="confirm" required className="h-5 w-5" />{s.closeConfirm}</label>
       <AskAgain ask={ask} words={words} back={signIn} />
     </SellerForm>
+    {/* Which orders keep it open, and the way to each (D-192). */}
+    {open ? (
+      <div className="mt-2" data-open-orders="">
+        <h3 className="font-semibold">{fill(s.closeOpen, { count: open.count })}</h3>
+        <ul className="flex flex-wrap gap-x-4">
+          {open.orders.map((one) => <li key={one.id}><PageLink href={`${orders}/${one.id}`} className={LINK}>{one.code}</PageLink></li>)}
+        </ul>
+        {open.count > open.orders.length ? <PageLink href={orders} className={LINK}>{s.closeAllOrders}</PageLink> : null}
+      </div>
+    ) : null}
+    </>
   );
 }
 

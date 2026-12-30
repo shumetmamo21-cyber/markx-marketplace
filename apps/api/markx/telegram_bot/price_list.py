@@ -23,7 +23,8 @@ from markx.telegram_bot import keyboards as kb
 from markx.telegram_bot.products import shorten
 from markx.telegram_bot.texts import error_text, say
 
-# A person in more shops than these uses the website for the rest.
+# A person in more shops than these chooses one first, and has its price list there (D-192,
+# `service._offers`).
 SHOPS_NAMED = 5
 # So many categories have a button, and so many products are named that are left out; the rest are
 # on the website, one press away.
@@ -33,14 +34,25 @@ LEFT_OUT_NAMED = 10
 NAME_LIMIT = 80
 
 
-def buttons(db: Session, stores: Sequence[Seller], language: str) -> list[list[dict[str, str]]]:
-    named = stores[:SHOPS_NAMED]
-    names = dict(
-        db.execute(
-            select(Store.seller_id, Store.name).where(Store.seller_id.in_([s.id for s in named]))
-        ).all()
+def _names(db: Session, ids: Sequence[uuid.UUID]) -> dict[uuid.UUID, str]:
+    return dict(
+        db.execute(select(Store.seller_id, Store.name).where(Store.seller_id.in_(ids))).all()
     )
-    return kb.price_list_rows(language, [(store.id, names[store.id]) for store in named])
+
+
+def name_of(db: Session, seller_id: uuid.UUID) -> str:
+    return _names(db, [seller_id])[seller_id]
+
+
+def named(db: Session, stores: Sequence[Seller]) -> list[tuple[uuid.UUID, str]]:
+    """The shops by their names, as somebody looks for one of many."""
+    names = _names(db, [store.id for store in stores])
+    return sorted(names.items(), key=lambda one: (one[1].casefold(), one[0]))
+
+
+def buttons(db: Session, stores: Sequence[Seller], language: str) -> list[list[dict[str, str]]]:
+    names = _names(db, [store.id for store in stores])
+    return kb.price_list_rows(language, [(store.id, names[store.id]) for store in stores])
 
 
 def message(

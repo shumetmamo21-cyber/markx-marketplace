@@ -39,7 +39,7 @@ from markx.core.ethiopian import date_in_words, day_in_words, moment_in_words
 from markx.core.money import Money
 from markx.offers import digital, selectors
 from markx.offers.models import Condition, Inventory, Offer, OfferStatus
-from markx.sellers import opening
+from markx.sellers import buyer_payments, opening
 from markx.sellers.hours import ADDIS_ABABA
 from markx.sellers.models import Seller, SellerStatus, Store
 from markx.sellers.opening import Opening
@@ -204,6 +204,7 @@ def _why_left_out(
     variant: ProductVariant,
     product: Product,
     shown: bool,
+    can_be_paid: bool,
 ) -> str:
     """What is in the way first: each sentence must be true for whoever does what it says."""
     own = product.owner_seller_id is not None
@@ -222,6 +223,8 @@ def _why_left_out(
         return "paused"
     if offer.status == OfferStatus.STALE:
         return "old_price"
+    if offer.digital_delivery is not None and not can_be_paid:
+        return "nowhere_to_pay"
     if not offer.unstocked and inventory.on_hand <= inventory.reserved:
         return "sold_out"
     return "other"  # it was changed while the list was made
@@ -266,7 +269,9 @@ def make(
     closed = _no_orders(seller, hours, min_level, reader)
     if closed is not None:
         return none(closed)
-    # What buyers see on the shop's page, and of that what can be ordered.
+    # What buyers see on the shop's page, and of that what can be ordered. A digital product is paid
+    # before it is released, and the shop can accept no order of it before it has said where (D-192).
+    can_be_paid = buyer_payments.written(db, seller.id)
     orderable = {
         row["id"]: row
         for row in selectors.store_price_list(db, store.slug, language, limit=None)
@@ -284,6 +289,10 @@ def make(
         )
         .order_by(Offer.id)
     ).all()
+    if not can_be_paid:
+        for offer, *_ in mine:
+            if offer.digital_delivery is not None:
+                orderable.pop(offer.id, None)
     order = _categories(db, reader)
     counts: dict[uuid.UUID, int] = {}
     for offer, _, _, product in mine:
@@ -293,7 +302,9 @@ def make(
         Group(order[one][2], one.hex[-12:], order[one][1], counts[one])
         for one in sorted(counts, key=lambda one: order[one][0])
     )
-    left = _left_out(db, [row for row in mine if row[0].id not in orderable], reader)
+    left = _left_out(
+        db, [row for row in mine if row[0].id not in orderable], reader, can_be_paid=can_be_paid
+    )
     if not groups:
         code = "nothing" if left else "empty"
         return none((code, say(f"no_list_{code}", reader)), (), left)
@@ -345,7 +356,9 @@ def make(
     return replace(made, never=never, groups=groups, left_out=left)
 
 
-def _left_out(db: Session, rows: list[Any], reader: str) -> tuple[LeftOut, ...]:
+def _left_out(
+    db: Session, rows: list[Any], reader: str, *, can_be_paid: bool
+) -> tuple[LeftOut, ...]:
     shown = visibility.shown_ids(db, {product.id for *_, product in rows})
     names = {
         one["offer_id"]: one
@@ -355,7 +368,9 @@ def _left_out(db: Session, rows: list[Any], reader: str) -> tuple[LeftOut, ...]:
     } if rows else {}  # fmt: skip
     found = []
     for offer, inventory, variant, product in rows:
-        code = _why_left_out(db, offer, inventory, variant, product, product.id in shown)
+        code = _why_left_out(
+            db, offer, inventory, variant, product, product.id in shown, can_be_paid
+        )
         found.append(
             LeftOut(
                 offer.id, product.id, clean(names[offer.id]["name"]),
