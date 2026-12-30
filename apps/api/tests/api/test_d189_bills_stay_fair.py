@@ -230,6 +230,10 @@ def test_more_time_ends_the_pause_and_the_bill_is_due_on_that_day(
         assert datetime.fromisoformat(page["due_at"]) == _at(5, 8)
         assert page["reminded_at"] is None
     assert datetime.fromisoformat(_shop_reads(bazaar, bill)["stops_from"]) == _at(6, 8)
+    # And the shop's first page knows until when the time was given: no day too late before that.
+    fees = bazaar.a.get(f"/seller/{bazaar.a_id}/summary").json()["fees"]
+    assert datetime.fromisoformat(fees["due_at"]) == _at(5, 8)
+    assert fees["time_given_until"] == until.isoformat()
     # Nothing before that day; at eight in the morning of it the reminder, once more; and the pause at
     # eight on the morning after.
     assert _work(db, _at(5, 7, 59)) == 0

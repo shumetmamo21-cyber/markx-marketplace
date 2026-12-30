@@ -22008,6 +22008,18 @@
             "title": "Said Paid",
             "type": "integer"
           },
+          "time_given_until": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Time Given Until"
+          },
           "to_pay_santim": {
             "title": "To Pay Santim",
             "type": "integer"

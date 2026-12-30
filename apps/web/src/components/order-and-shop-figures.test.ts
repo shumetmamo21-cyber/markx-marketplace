@@ -67,6 +67,9 @@ describe("the seller centre's first numbers", () => {
     expect(bill({ due_at: "2026-12-22T09:00:00Z" })).toBe("ETB 1,026|Fees and bills|Past its due day|To pay by 22 Dec 2026|Fee this month: ETB 370");
     expect(bill({ due_at: "2026-12-22T09:00:00Z" }, "am")).toContain(`|${am.seller.billStage_overdue}|`);
     expect(centre(summary({ due_at: "2026-12-19T09:00:00Z" }))).toMatch(new RegExp(`<span class="[^"]*text-clay">${en.seller.billStage_overdue}<`));
+    // The last day of the time that staff gave is no day too late (D-189).
+    expect(bill({ due_at: "2026-12-22T05:00:00Z", time_given_until: "2026-12-22" })).toBe("ETB 1,026|Fees and bills|To pay by 22 Dec 2026|Fee this month: ETB 370");
+    expect(bill({ due_at: "2026-12-21T05:00:00Z", time_given_until: "2026-12-21" })).toContain("|Past its due day|");
     // Several unpaid bills are one sum, and the day is the first one's.
     expect(bill({ bills_to_pay: 2 })).toContain("|2 bills, the first by 5 Jan 2027|");
   });

@@ -17689,7 +17689,7 @@ happened. Repaired:
 | --- | --- | --- |
 | P-189-1 | More time is given until a day at most 30 days ahead | Named by the founder. A bill is due after 14 days: a month more is long enough to earn it, and short enough that nobody forgets it |
 | P-189-2 | Often wrong: at least 3 orders, and more than 1 in 5, of those handed over in the last 30 days; only of a shop that sells | Named by the founder; what "in the last 30 days" means was open. By the day on which it was handed over both numbers are of the same orders |
-| P-189-3 | In a price (of a product or a delivery, in the bot, in the filter of the search) a comma before one or two digits is refused; in money that was paid it stands before the cents | A shop that means 12,500 and types "12,50" would sell for 12.50 |
+| P-189-3 | In a price (of a product or a delivery, in the bot, in the filter of the search) a comma before one or two digits is refused; in money that was paid, or is given back in a problem, it stands before the cents | A shop that means 12,500 and types "12,50" would sell for 12.50 |
 | P-189-4 | What comes off a bill at the moment it is sent, from an earlier one, is not the first part | The shop has all fourteen days before it then; the days for the rest come with the first money after |
 | P-189-5 | With more time the bill is due at 8:00 on the last day and stops new orders at 8:00 the morning after. More time is made longer by giving it once more, never shorter, and not taken back | The shop has the whole last day, and hears of both in the morning; it can count on what was promised |
 
@@ -17720,6 +17720,9 @@ bot's reader and the pages': no two different numbers. Nothing had to be repaire
 last day of more time the bill is not called "Past its due day"; a sentence in Amharic said that the bill "will be paid" on that day and not that it must be; the filter without a
 script took what the page could not read; signs that nobody sees are left out on both sides; the days that staff may give are worked out by the clock of the request; and an amount
 that cannot be read is said below its field, and not only by the browser.
+
+Its second look compared page and bot over 69,192 typed amounts, read as a price and as money that was paid: no difference, and every repair holds. It found that the shop's first page
+still called a bill "Past its due day" on the last day of more time; it does not any more.
 
 ### 10. What remains
 

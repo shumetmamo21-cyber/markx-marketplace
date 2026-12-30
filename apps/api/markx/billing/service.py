@@ -1161,6 +1161,17 @@ def to_pay(db: Session, seller_id: uuid.UUID) -> tuple[int, int, datetime | None
     return int(count), int(total), due_at
 
 
+def time_given_until(db: Session, seller_id: uuid.UUID, due_at: datetime | None) -> date | None:
+    """The last day of the time that staff gave (D-189), where the shop's first bill is due then: it
+    is not too late before that day is over."""
+    given = select(SellerBill.id).where(
+        SellerBill.seller_id == seller_id, *unpaid(), SellerBill.more_time_at == due_at
+    )
+    if due_at is None or db.scalar(given.limit(1)) is None:
+        return None
+    return due_at.astimezone(ADDIS_ABABA).date()
+
+
 def said_paid(db: Session, seller_id: uuid.UUID) -> int:
     """Of the bills to pay, how many the shop says it has paid, and staff have not looked yet."""
     return int(
