@@ -222,6 +222,10 @@ def _params(db: Session, news: KeptOrderNews, order: Order) -> dict[str, str]:
         end = last_days.last_days_of(db, [part]).get(part.id) if part is not None else None
         if end is not None:
             out["last_day"] = end.isoformat()  # D-184
+        if part is not None and news.template in texts.SAYS_WHEN_CLOSED:
+            until = last_days.closed_until(db, part, datetime.now(UTC))
+            if until is not None:
+                out["closed_until"] = until  # D-186
     if news.seller_order_id is not None:
         shop = whose_part.shops(db, [news.seller_order_id]).get(news.seller_order_id)
         if shop:

@@ -11,7 +11,8 @@ An order that a shop has accepted is kept for `orders.fulfilment_hold_days`; the
   it is packed already (PROVISIONAL P-184-3). Of goods that are made to order the day counts that the
   shop has named.
 
-Each goes out once (`seller_order_reminders`), and by day alone.
+Each goes out once (`seller_order_reminders`), and by day alone. A reminder to pick goods up that comes
+while the shop is closed says until when (D-186).
 """
 
 from __future__ import annotations
@@ -148,6 +149,16 @@ def late_ones(db: Session, parts: Iterable[SellerOrder], now: datetime) -> set[u
     }  # fmt: skip
 
 
+def closed_until(db: Session, part: SellerOrder, now: datetime) -> str | None:
+    """When its shop opens again, for whoever is told to come there; None when it is open now, or has
+    not said its hours. What it has accepted goes on while it is away, and so do its hours."""
+    hours = replace(
+        opening.hours_of(db, {part.seller_id})[part.seller_id], away_since=None, back_on=None
+    )
+    opens = None if not hours.own or hours.is_open(now) else hours.opens_at(now)
+    return opens.isoformat() if opens is not None else None
+
+
 # -- what is said, once --------------------------------------------------------------------
 
 Tell = Callable[[SellerOrder, str, dict[str, str]], None]
@@ -199,6 +210,11 @@ def remind(db: Session, now: datetime, *, buyer: Tell, shop: Tell) -> int:
     return _pick_up(db, now, buyer, shop) + _late(db, now, buyer, shop)
 
 
+def _closed(db: Session, part: SellerOrder, now: datetime) -> dict[str, str]:
+    until = closed_until(db, part, now)
+    return {"closed_until": until} if until is not None else {}
+
+
 def _pick_up(db: Session, now: datetime, buyer: Tell, shop: Tell) -> int:
     days = settings_store.get_int(db, "orders.fulfilment_hold_days")
     collected = (
@@ -224,7 +240,7 @@ def _pick_up(db: Session, now: datetime, buyer: Tell, shop: Tell) -> int:
         # Whoever hears of the last days needs no other reminder.
         claim(db, part, ReminderKind.PICK_UP_WAITS, now)
         said = {"last_day": end.isoformat()}
-        buyer(part, PICK_UP_LAST, said)
+        buyer(part, PICK_UP_LAST, {**said, **_closed(db, part, now)})
         shop(part, PICK_UP_LAST_FOR_SELLER, said)
         told += 1
     waits = _held(
@@ -234,7 +250,8 @@ def _pick_up(db: Session, now: datetime, buyer: Tell, shop: Tell) -> int:
     ends = last_days_of(db, waits)
     for part in waits:
         if part.id in ends and claim(db, part, ReminderKind.PICK_UP_WAITS, now):
-            buyer(part, PICK_UP_WAITS, {"last_day": ends[part.id].isoformat()})
+            said = {"last_day": ends[part.id].isoformat()}
+            buyer(part, PICK_UP_WAITS, {**said, **_closed(db, part, now)})
             told += 1
     return told
 

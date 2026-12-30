@@ -14,7 +14,9 @@ export function describeNotification(t: Pick<Messages, "notifications" | "openin
   const opens = whenItOpens(n, lang, t) ?? ordersWaited(n, lang);
   const said = fill(words[(opens?.template ?? n.template).replace(/\./g, "_")] ?? t.notifications.unknown, { code, when: opens?.when ?? "", days: answerDays(n.params), count: typeof n.params.count === "number" ? n.params.count : 0, ...priceFigures(n.params, lang), ...askedWords(n.params), ...rulesDay(n.params, lang), ...arrivalDay(n.params, lang), ...restDay(n.params, lang) });
   // One part of an order from several shops (D-181): without the shop it would be said of all of it.
-  const kept = typeof n.params.last_day === "string" ? `${said} ${fill(t.notifications.keptUntil, { day: formatDate(n.params.last_day, lang) })}` : said;
+  // A reminder to pick goods up, sent while the shop was closed (D-186).
+  const shut = typeof n.params.closed_until === "string" ? `${said} ${fill(t.notifications.closedUntil, { when: formatDateTime(n.params.closed_until, lang) })}` : said;
+  const kept = typeof n.params.last_day === "string" ? `${shut} ${fill(t.notifications.keptUntil, { day: formatDate(n.params.last_day, lang) })}` : shut;
   const text = typeof n.params.part_of_shop === "string" ? `${kept} ${fill(t.notifications.partOfShop, { shop: n.params.part_of_shop })}` : kept;
   const p = n.params;
   // What came while the shop was closed, and a day of rest for everybody (D-184).

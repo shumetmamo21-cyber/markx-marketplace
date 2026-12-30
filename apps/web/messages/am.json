@@ -2710,7 +2710,8 @@
     "order_pick_up_last_days_for_seller": "ገዢው ትዕዛዝ {code}ን ገና አልወሰዱም። ይደውሉላቸው።",
     "order_not_sent_in_time": "ትዕዛዝ {code} ዘግይቷል፦ ቃል የተገባው ጊዜ አልፏል፣ ሱቁም ገና አልላከውም። ለሱቁ መደወል ወይም መሰረዝ ይችላሉ።",
     "order_not_sent_in_time_for_seller": "ትዕዛዝ {code} ዘግይቷል፦ ለገዢው ቃል የተገባው ጊዜ አልፏል። አሁኑኑ ይላኩት፣ ወይም ለገዢው ይደውሉ፤ ገዢው ሊሰርዙት ይችላሉ።",
-    "keptUntil": "እስከ {day} ድረስ ይቀመጣል።"
+    "keptUntil": "እስከ {day} ድረስ ይቀመጣል።",
+    "closedUntil": "ሱቁ እስከ {when} ድረስ ዝግ ነው።"
   },
   "catalogue": {
     "nameAm": "ስም በአማርኛ",
