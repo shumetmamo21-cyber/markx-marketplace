@@ -76,11 +76,12 @@
   each thing has one name in Amharic, sentences that were not true are, and whoever picks everything up is asked for no place (D-187);
   a shop makes a price list for its own Telegram channel with one press, on its page and in the bot (D-188);
   the days for the rest of a bill are given once, staff can give more time, and they hear of a shop whose goods are often wrong (D-189);
-  signing in stays quick when many do it at once, important steps ask once more who does them, and the others are told (D-190).
+  signing in stays quick when many do it at once, important steps ask once more who does them, and the others are told (D-190);
+  whoever closes a shop or waits for a step of a team is told what happened, and some words are truer (D-191).
 
 **Live:** for testing since 2 December 2026, on one server at a temporary
 address (D-111, D-112), with test data and no real customers. The server runs the
-version the founder last put there; **none of D-126 to D-190 was deployed by the
+version the founder last put there; **none of D-126 to D-191 was deployed by the
 sessions that built them.** Which version runs there now is UNKNOWN from here.
 
 **Not there:** a domain of its own; a payment partner (buyers pay shops directly,
@@ -192,6 +193,11 @@ hardening session (D-099, pull request #7) as `fae2514`; the staff conflict
 and phone digits session (D-098, pull request #6) as `c70b338`; the checks
 and secret-scan session (D-097, pull request #5) as `d01fef7`, and the
 backup trust hardening session (D-096, pull request #4) as `773bbb6`.
+
+## The last check of D-187 to D-190 (30 December 2026, D-191)
+
+The last check of the founder's request of the evening of 30 December 2026. Branch `claude/sleepy-noether-hc7ulf-part5`, from `main` after D-190. A helper that had built and reviewed nothing walked ten ways with all four parts together, in both languages, read every message and worked out every sum by hand: all sums were right. What it found is repaired: above all, a shop that closes is told so, and whoever waits for a step of a team reads in Telegram what it is. No migration and no PROVISIONAL value. **Nothing was
+deployed.** Details: `docs/DECISIONS.md`, D-191.
 
 ## Signing in stays quick, and important steps ask once more (30 December 2026, D-190)
 

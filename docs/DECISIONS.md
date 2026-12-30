@@ -17868,3 +17868,43 @@ after 0.6 seconds, and no turn was ever lost or given twice. Nothing was left to
 `proved_recently`), `accounts/proof.py` (new), `accounts/deps.py` (`refuse_unproved`), `teams/staff_keys.py`, `notifications/steps.py` and `step_texts.py` (new),
 `kept/service.py`, `scripts/measure_passwords.py` (new); `apps/web`: `AskAgain.tsx` and `lib/ask-again.ts` (new), `TeamInvitations.tsx`, `TeamList.tsx`, `ApplicationForms.tsx`,
 `StaffForm.tsx`, `KeepOrder.tsx`, `lib/notifications.ts`. Pictures: `docs/design/screenshots/important-steps.md`.
+
+## D-191 The last check of D-187 to D-190 (the founder's request of the evening of 30 December 2026)
+
+**Asked for by the founder on 30 December 2026.** A new helper on Claude Fable 5.2, which had built and reviewed nothing of the four parts, used MarkX with all of them together, on a
+phone-sized screen, in Amharic and in English, with a mail server and a Telegram that are only played. Branch `claude/sleepy-noether-hc7ulf-part5`, from `main` after D-190. **No
+migration. Nothing deployed; no account, no paid resource, no money.** No PROVISIONAL value.
+
+### 1. The ways it walked
+
+A buyer who reads only Amharic, from the first page to the goods and a part of the money back; a shop that reads only Amharic, from its application to its first bill; a price list in
+the morning, on the page and in the bot, and a buyer who comes from it; a guest who picks up everything; a bill in three parts with more time; three problems in one month, and the
+staff who read of it; a setting changed, somebody of the staff invited and switched off; a helper invited, and a shop closed; a password mistyped twice; an email address of an
+order corrected up to the third. It read every message that each side got, and worked out every sum by hand: **all sums were right,** and so were all days in both calendars.
+
+### 2. What is repaired
+
+- **A shop that closes is told so.** The page went on to the first page of MarkX without a word. It says now that the shop is closed, that buyers do not see it any more, and that a
+  bill stays to be paid; a screen reader reads it out.
+- **Whoever waits for a step of a team reads in Telegram what it is,** with the way to it: the owner whose invitation was accepted and who has to confirm, and whoever was confirmed.
+  Until now Telegram said that there is a message, and no more. Never with a name (D-092).
+- **A new order in Telegram says where MarkX's fee stands** before the shop accepts it there.
+- **When another amount came than the shop had said,** its bill says both.
+- **"I want the goods back from the buyer"** says what it is and what holds without it. It read as if it were settled already.
+- **A shop that cannot close yet** reads that an order that was handed over ends by itself.
+- **What the payout account is for:** the pages said "where you are paid", and MarkX holds and sends no money. They say now that staff compare its name with the papers, that buyers pay the shop
+  directly, and that nothing is sent to it today.
+- **The page of the bills leads the super administrator to the setting** in which it is written where shops pay MarkX, as the page of one bill did.
+- Small words: where a shop's address is typed, that it is the link the shop shares; the last piece is "Low stock" and none is "Sold out"; "now" for the last minute, in Amharic; the
+  names of two buttons as they stand on them; three slips of the pen in Amharic.
+
+### 3. The existing tests that were changed
+
+`format.test.ts` and `account-and-seller-pages.test.ts` check more. No other was touched.
+
+### 4. New tests
+
+`tests/unit/test_d191_who_waits_is_told.py`, `last-check.test.ts`, and one step more in the journey `e2e/important-steps.mjs`.
+
+**Where:** `apps/api/markx/notifications/texts.py`, `telegram_bot/keyboards.py`; `apps/web`: `ApplicationForms.tsx`, the first page, `BillPaid.tsx`, `SellerOfferRow.tsx`,
+`admin/(desk)/bills`, `lib/format.ts`. Pictures: `docs/design/screenshots/last-check-of-words-and-bills.md`.

@@ -98,6 +98,15 @@ the checks actually printed.
 
 ---
 
+# Part A.00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000 — The last check of D-187 to D-190 (30 December 2026, D-191)
+
+The last check of the founder's request of the evening of 30 December 2026. Branch `claude/sleepy-noether-hc7ulf-part5`, from `main` after D-190. **Nothing deployed.** Details:
+`docs/DECISIONS.md`, D-191.
+
+**For the founder, in plain words:** nothing to do. What it found and what is repaired stands in D-191.
+
+**For the next engineer:** a message that somebody waits for needs its own words in Telegram (`TELEGRAM_TEXTS`) and a way to the page (`keyboards.for_notification`), or it says only that there is a message. A page that an action leads to says what was done with `JustDone`.
+
 # Part A.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000 — Signing in stays quick, and important steps ask once more (30 December 2026, D-190)
 
 Part 4 of the founder's request of the evening of 30 December 2026. Branch `claude/sleepy-noether-hc7ulf-part4`, from `main` after D-189. **Nothing deployed.** Details:
