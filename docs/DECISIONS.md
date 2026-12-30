@@ -17427,7 +17427,8 @@ handover code": it sent a buyer to a closed door. It still comes on the day that
 
 ### 3. Tests
 
-`tests/api/test_d186_the_last_check.py` and a case in `notifications.test.ts`; they fail on the code before. No existing test was changed.
+`tests/api/test_d186_the_last_check.py` and a case in `notifications.test.ts`; they fail on the code before. The journey `e2e/the-clock.mjs` sends its reminders while
+the shop is closed, and checks the new sentence as well. No other existing test was changed. The pictures of the messages in `docs/design/screenshots/the-clock.md` are new.
 
 ### 4. What remains
 

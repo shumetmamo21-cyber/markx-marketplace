@@ -145,9 +145,12 @@ opening.tell_what_waited(db, until - timedelta(minutes=119))`, night.part);
   packed(waits.part, 80);
   await inBoth(waits.page, `/orders/${waits.order.id}`, 'pick-up-buyer', (t) => [...pieces(t.orders.keptUntil), t.orders.pickUpTitle]);
   await inBoth(shop, shopPage(waits.part), 'pick-up-shop', (t) => pieces(t.seller.keptUntil));
+  // It is closed at noon, when the reminders go out: they say until when (D-186).
+  await hours(Array(7).fill({ open: '00:00', close: '24:00', break_from: '11:00', break_to: '14:00' }));
   inPython(`service.remind_of_the_last_days(db, datetime.combine(now.astimezone(ADDIS_ABABA).date(), time(12), ADDIS_ABABA))
 service.remind_of_the_last_days(db, datetime.combine(now.astimezone(ADDIS_ABABA).date() + timedelta(days=8), time(12), ADDIS_ABABA))`);
-  await inBoth(waits.page, '/account?show=messages', 'pick-up-message', (t) => [pieces(t.notifications.order_pick_up_waits)[1] ?? pieces(t.notifications.order_pick_up_waits)[0]]);
+  await hours(always);
+  await inBoth(waits.page, '/account?show=messages', 'pick-up-message', (t) => [pieces(t.notifications.order_pick_up_waits)[1] ?? pieces(t.notifications.order_pick_up_waits)[0], pieces(t.notifications.closedUntil)[0]]);
   const staff = await (await browser.newContext(PHONE)).newPage();
   watch(staff, 'staff');
   await signInStaff(staff, TOTP);
