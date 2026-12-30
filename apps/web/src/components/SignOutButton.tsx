@@ -17,7 +17,8 @@ import { ProblemNotice } from "./Resilience";
 // session the API did not end for another reason (D-133); one that had ended
 // already leads home as before. The button waits
 // until that page has come: a second tap would only sign out nobody (D-124).
-export function SignOutButton({ label, home, className = `${BUTTON_QUIET} w-full sm:w-auto` }: { label: string; home: string; className?: string }) {
+/** `onOut`: once they are out, before the next page. */
+export function SignOutButton({ label, home, onOut, className = `${BUTTON_QUIET} w-full sm:w-auto` }: { label: string; home: string; onOut?: () => void; className?: string }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [leaving, start] = useTransition();
@@ -30,6 +31,7 @@ export function SignOutButton({ label, home, className = `${BUTTON_QUIET} w-full
     if (!hasSignedOut(error)) return setFailed(errorCode(error));
     forgetKey();
     forgetDrafts();
+    onOut?.();
     start(() => {
       router.replace(home);
       router.refresh();

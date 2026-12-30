@@ -85,9 +85,9 @@ _WORDS: dict[str, dict[str, str]] = {
         "am": "ሌላ ዋና አስተዳዳሪ አንድ የማርክኤክስ ሰራተኛ ወደ ሰራተኛ መለያው የሚገባበት ሊንክ ሠርቷል።",
     },
     FEE_RULE: {
-        "en": "Another super administrator made a new rule for MarkX's fee: {rate}. It holds from "
+        "en": "Another member of MarkX's staff made a new rule for MarkX's fee: {rate}. It holds from "
         "{from}.",
-        "am": "ሌላ ዋና አስተዳዳሪ ለማርክኤክስ ክፍያ አዲስ ደንብ አውጥቷል፦ {rate}። ከ{from} ጀምሮ ይሠራል።",
+        "am": "ሌላ የማርክኤክስ ሰራተኛ ለማርክኤክስ ክፍያ አዲስ ደንብ አውጥቷል፦ {rate}። ከ{from} ጀምሮ ይሠራል።",
     },
     SETTING: {
         "en": "Another member of MarkX's staff changed a setting: {key}.",

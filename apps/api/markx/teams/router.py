@@ -18,8 +18,8 @@ from fastapi import APIRouter, Request
 
 from markx.accounts.deps import CurrentPrincipal
 from markx.core.http import Db
-from markx.core.password_queue import InTurn
 from markx.core.schemas import Ok
+from markx.core.turns.queue import InTurn
 from markx.teams import service, staff_keys
 from markx.teams.schemas import (
     AuthenticatorLinkCodeIn,

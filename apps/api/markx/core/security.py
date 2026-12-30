@@ -8,7 +8,7 @@
   password is slow and needs much memory on purpose, so only
   `MARKX_PASSWORD_PLACES` are worked out at the same time in one process, and
   the others wait for their turn (`_place`, D-190). How a request waits before
-  that, without holding anything, is in `markx.core.password_queue`.
+  that, without holding anything, is in `markx.core.turns.queue`.
 * Sensitive columns use Fernet with a key held outside the database.
 """
 
@@ -27,7 +27,7 @@ from argon2.exceptions import InvalidHashError, VerificationError
 from cryptography.fernet import Fernet, InvalidToken
 
 from markx.core.config import get_config
-from markx.core.errors import AppError
+from markx.core.turns.busy import SignInBusy
 
 # PROVISIONAL (P-190-1, D-190): the strongest in memory of the settings that OWASP's Password
 # Storage Cheat Sheet names for Argon2id (looked up on 30 December 2026): 46 MiB, one pass, one
@@ -83,20 +83,6 @@ def derive_numeric_code(purpose: str, *parts: str, digits: int = 6) -> str:
     """
     digest = keyed_hash(purpose, *parts)
     return f"{int.from_bytes(digest[:8], 'big') % 10**digits:0{digits}d}"
-
-
-class SignInBusy(AppError):
-    """Waited too long for a turn. It says nothing about any account, and what the request counted
-    against a limit is given back (`password_queue`)."""
-
-    status_code = 503
-    code = "sign_in_busy"
-
-    def __init__(self) -> None:
-        super().__init__(
-            message="Many people are signing in right now. Please press again.",
-            details={"retry_after_seconds": 2},
-        )
 
 
 _places = threading.BoundedSemaphore(get_config().password_places)

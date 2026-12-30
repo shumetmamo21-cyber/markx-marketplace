@@ -79,7 +79,7 @@ MarkX does not sell your data, shows no advertising of others, and uses no servi
 - That this browser is known to you: one year.
 - Your cart as a visitor: 30 days.
 - Your language, and the town or the area where your goods should go, once you have said it: one year.
-- For some minutes: the steps of signing in with Telegram.
+- For some minutes: the steps of signing in with Telegram, and what you typed for an important step of your shop while you sign in again.
 - On the page where a shop writes a product: what is not saved yet, for one day.
 - On the page where the super administrator writes these texts: what is not saved yet, until it is saved.
 

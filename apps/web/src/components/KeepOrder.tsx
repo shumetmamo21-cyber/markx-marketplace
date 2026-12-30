@@ -80,6 +80,7 @@ export function KeepOrder({ link, copy = false, lang, t }: { link: OrderLink; co
           {/* Read out right after it was sent, and not each time the page opens. */}
           {sent ? <DoneLine key={keep.email_to} words={goesTo} className={GOOD} /> : <p className={GOOD}>{goesTo}</p>}
           {keep.email_can_change ? <button type="button" className={BUTTON_QUIET} aria-expanded={typing} onClick={() => setTyping(!typing)}>{k.correct}</button> : null}
+          {keep.addresses_left === 0 ? <p className="text-sm text-slate">{k.noMore}</p> : null}
         </>
       ) : null}
       {keep.telegram_by_email && keep.email_can_change ? <p>{k.telegramByEmail}</p> : null}
@@ -105,15 +106,17 @@ export function KeepOrder({ link, copy = false, lang, t }: { link: OrderLink; co
             setTyping(false);
             setSent(true);
             // Not where the same address was typed again: then the first link goes on (D-174).
-            setCorrected(keep.email_can_change && !data.email_can_change);
+            setCorrected(keep.email_can_change && (data.email_to !== keep.email_to || data.addresses_left < keep.addresses_left));
             shows(data);
           }}
         >
           <label className="block space-y-1">
             <span className="block text-sm font-semibold">{k.address}</span>
-            <input name="email" type="email" inputMode="email" autoComplete="email" required maxLength={320} aria-describedby={keep.email_can_change ? "keep-first" : undefined} className={FIELD} />
+            <input name="email" type="email" inputMode="email" autoComplete="email" required maxLength={320} aria-describedby={keep.email_can_change ? "keep-first keep-last" : undefined} className={FIELD} />
           </label>
           {keep.email_can_change ? <p id="keep-first" className="text-sm">{k.first}</p> : null}
+          {/* Three addresses in all for one order, corrected ones included (D-190). */}
+          {keep.addresses_left === 1 ? <p id="keep-last" className="text-sm font-bold">{k.last}</p> : null}
           {problem ? <ProblemNotice code={problem.code} text={problem.text} retry="submit" busy={busy} /> : null}
           <button type="submit" disabled={busy} className={BUTTON}>{busy ? k.sending : k.send}</button>
         </form>

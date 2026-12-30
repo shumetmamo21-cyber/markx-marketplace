@@ -75,11 +75,14 @@ export const TYPED_KEY = "markx_typed";
 /** And a question to a shop, in this tab alone (`lib/asked-words.ts`, D-172). */
 export const ASKED_KEY = "markx_asked";
 
+/** And an important step, while its owner signs in again (`lib/ask-again.ts`, D-190). */
+export const STEP_KEY = "markx_step";
+
 /** Somebody has signed out: nothing they typed stays on the phone (D-147). */
 export function forgetDrafts(): void {
   try {
     for (const key of [DRAFT_KEY, RULE_DRAFT_KEY, TYPED_KEY]) localStorage.removeItem(key);
-    sessionStorage.removeItem(ASKED_KEY);
+    for (const key of [ASKED_KEY, STEP_KEY]) sessionStorage.removeItem(key);
   } catch {
     // no storage, so nothing was kept
   }

@@ -60,8 +60,8 @@ from markx.admin.schemas import (
 )
 from markx.core.errors import PermissionDenied
 from markx.core.http import Db, client_ip
-from markx.core.password_queue import InTurn
 from markx.core.schemas import Ok
+from markx.core.turns.queue import InTurn
 from markx.ops import waiting
 from markx.orders import selectors as order_selectors
 from markx.orders.schemas import ConfirmByPhoneIn, OrderOut

@@ -23,6 +23,7 @@ from fastapi import Depends
 from fastapi.concurrency import run_in_threadpool
 
 from markx.core import ratelimit, security
+from markx.core.turns.busy import SignInBusy
 
 # PROVISIONAL (P-190-3): of the forty threads and twenty connections of a process, so many at most
 # are ever used by requests with a password.
@@ -44,12 +45,12 @@ async def in_turn() -> AsyncIterator[None]:
     try:
         await asyncio.wait_for(turn.acquire(), security.WAIT_SECONDS)
     except TimeoutError:
-        raise security.SignInBusy from None
+        raise SignInBusy from None
     try:
         with ratelimit.remembered() as counted:
             try:
                 yield
-            except security.SignInBusy:
+            except SignInBusy:
                 await run_in_threadpool(ratelimit.give_back, counted)
                 raise
     finally:

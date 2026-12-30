@@ -26,18 +26,20 @@ const PHOTO = ["private_photo", "_check_size", "too_many_pixels"];
 const SOURCES = [
   ...python("accounts"),
   ...python("core"),
+  // Where a password is typed (D-190).
+  readFileSync(join(API, "core", "turns", "busy.py"), "utf8"),
   readFileSync(join(API, "images", "gate_photos.py"), "utf8"),
   ...PHOTO.map((name) => functionOf(readFileSync(join(API, "images", "service.py"), "utf8"), name)),
 ].join("\n");
 /** Of these only the staff area asks, though they lie in the same files (D-153): a person's
  * own account never comes back with their refusals. The test below sees to it that no route of
  * the account calls one. */
-const STAFFS_OWN = ["issue_recovery_code", "approve_recovery_code", "find_account", "_waiting_code", "_refusal", "_waiting_for_staff", "check", "approve", "stop", "_open_request", "answer", "close"];
+const STAFFS_OWN = ["issue_recovery_code", "approve_recovery_code", "find_account", "_waiting_code", "_refusal", "_waiting_for_staff", "check", "approve", "stop", "_open_request", "answer", "close", "refuse_unproved_staff"];
 /** And these belong to making an account and to signing in by SMS, with Telegram and as
  * staff, on pages of their own. */
 const SIGNING_IN = ["request_login_code", "verify_login_code", "_otp_slow_down", "_spend_sms_budget", "_refuse_while_sms_is_off", "refuse_locked_staff", "_staff_failure", "staff_sign_in", "staff_step_up", "register", "telegram_sign_in", "_no_choice_waiting", "_busy", "require_available"];
 const own = (name: string) => functionOf(STAFF_FILES, name);
-const STAFF_FILES = ["passwords", "telegram_removal", "data_requests", "telegram_sign_in", "service"].map((file) => readFileSync(join(API, "accounts", `${file}.py`), "utf8")).join("\ndef a_file_ends_here(");
+const STAFF_FILES = ["passwords", "telegram_removal", "data_requests", "telegram_sign_in", "service", "proof"].map((file) => readFileSync(join(API, "accounts", `${file}.py`), "utf8")).join("\ndef a_file_ends_here(");
 const ACCOUNTS_OWN = [...[...STAFFS_OWN, ...SIGNING_IN].map(own), functionOf(readFileSync(join(API, "accounts", "schemas.py"), "utf8").replace("class AccountLookupOut(", "def AccountLookupOut("), "AccountLookupOut")]
   .reduce((all, part) => all.replace(part.replace("def AccountLookupOut(", "class AccountLookupOut("), ""), SOURCES);
 /** What the browser finds out by itself: no connection, no answer. */

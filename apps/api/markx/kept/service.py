@@ -555,7 +555,7 @@ def keep_by_email(
     if ref not in went_to:
         if len(went_to) >= ADDRESSES_PER_ORDER:
             raise Conflict(
-                "kept_email_three_addresses",
+                "kept_email_corrected",
                 "This order has gone to three email addresses already. It can go to no other one.",
             )
         went_to.append(ref)

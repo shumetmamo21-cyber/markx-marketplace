@@ -21,6 +21,7 @@ import { WhereToPay } from "@/components/seller/WhereToPay";
 import { accountHref } from "@/lib/account-parts";
 import { allowed, found, tried } from "@/lib/api/found";
 import { serverApi } from "@/lib/api/server";
+import { askWords } from "@/lib/ask-again";
 import { formatDate, formatDateTime, formatDay, formatDayName } from "@/lib/format";
 import { fill, isLocale, type Messages } from "@/lib/i18n";
 import { CHECK, NEXT } from "@/lib/icons";
@@ -308,9 +309,9 @@ export default async function SellerOverview({ params }: PageProps<"/[lang]/sell
       ) : null}
 
       {shop.capabilities.includes("transfer_or_close") && shop.status !== "closed" ? (
-        <details className="rounded-card border border-clay bg-white px-4 py-2">
+        <details id="close" className="scroll-mt-24 rounded-card border border-clay bg-white px-4 py-2">
           <FoldTitle className="text-clay">{s.closeTitle}</FoldTitle>
-          <CloseShopForm lang={lang} sellerId={sellerId} t={{ seller: t.seller, apiErrors: t.apiErrors }} />
+          <CloseShopForm lang={lang} sellerId={sellerId} words={askWords(t, "close")} signIn={`/${lang}/sign-in?next=${encodeURIComponent(`/${lang}/seller/${sellerId}#close`)}`} t={{ seller: t.seller, apiErrors: t.apiErrors }} />
         </details>
       ) : null}
     </div>

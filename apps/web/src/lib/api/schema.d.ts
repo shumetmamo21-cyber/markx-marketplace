@@ -1094,7 +1094,9 @@ export interface paths {
         /**
          * New Fee Rule
          * @description A new version of the marketplace-wide rule. It applies to orders placed
-         *     from its start on; a rule is never changed, and never starts in the past.
+         *     from its start on; a rule is never changed, and never starts in the past. It needs the staff
+         *     password once more, or a staff sign-in of the last ten minutes (D-190); the other super
+         *     administrators are told.
          */
         post: operations["new_fee_rule_api_v1_admin_fees_rules_post"];
         delete?: never;
@@ -1705,6 +1707,28 @@ export interface paths {
          * @description Shops read these words, and how many asked. Nothing else.
          */
         post: operations["release_wish_api_v1_admin_product_requests__request_id__release_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/prove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Prove It Is Me
+         * @description The staff password once more, before an important step (D-190): who joins the staff or gets
+         *     another role, a fee, a setting. It holds for ten minutes in this sign-in. The step itself says
+         *     when it needs this (`staff_password_required`). A wrong one counts like a wrong sign-in.
+         */
+        post: operations["prove_it_is_me_api_v1_admin_prove_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2365,7 +2389,8 @@ export interface paths {
         get?: never;
         /**
          * Change Setting
-         * @description Audit-logged with the value before and after.
+         * @description Audit-logged with the value before and after; the other super administrators are told. It
+         *     needs the staff password once more, or a staff sign-in of the last ten minutes (D-190).
          */
         put: operations["change_setting_api_v1_admin_settings__key__put"];
         post?: never;
@@ -2479,7 +2504,9 @@ export interface paths {
         put?: never;
         /**
          * Set Staff Active
-         * @description Deactivating takes effect on the member's next request.
+         * @description Deactivating takes effect on the member's next request, and is done at once. Switching
+         *     somebody on again needs the staff password once more, or a staff sign-in of the last ten
+         *     minutes (D-190).
          */
         post: operations["set_staff_active_api_v1_admin_staff__staff_id__active_post"];
         delete?: never;
@@ -4581,6 +4608,29 @@ export interface paths {
          *     Every other session of the account ends.
          */
         post: operations["change_password_api_v1_me_password_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/prove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Prove It Is Me
+         * @description The account's password once more, before an important step (D-190): who joins a shop's team,
+         *     closing a shop, where a shop's money goes. It holds for ten minutes in this session. The step
+         *     itself says when it needs this (`account_password_required`), or a new sign-in where the
+         *     account has no password (`recent_sign_in_required`).
+         */
+        post: operations["prove_it_is_me_api_v1_me_prove_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -10545,8 +10595,14 @@ export interface components {
          */
         KeepOut: {
             /**
+             * Addresses Left
+             * @description To how many other email addresses this order can still go: three in all, corrected ones included (D-190). 1: the next one is the last.
+             * @default 0
+             */
+            addresses_left: number;
+            /**
              * Email Can Change
-             * @description The address may still be corrected: once for each order.
+             * @description The address may still be corrected.
              * @default false
              */
             email_can_change: boolean;
@@ -10814,7 +10870,7 @@ export interface components {
             phone: string | null;
             /**
              * Proof Needed
-             * @description What connecting Telegram, or adding an email address, needs in this session (D-130): nothing within 10 minutes of the sign-in, else the account's password, or a new sign-in where the account has no password.
+             * @description What an important step needs in this session, such as connecting Telegram or inviting somebody to a team (D-130, D-190): nothing within 10 minutes of the sign-in or of the last time the password was given for one, else the account's password, or a new sign-in where the account has no password.
              * @default none
              * @enum {string}
              */
@@ -12450,6 +12506,14 @@ export interface components {
             slug: string;
             /** Status */
             status: string;
+        };
+        /**
+         * ProveIn
+         * @description A password typed once more before an important step (D-190).
+         */
+        ProveIn: {
+            /** Password */
+            password: string;
         };
         /** PublicImageOut */
         PublicImageOut: {
@@ -19396,6 +19460,39 @@ export interface operations {
             };
         };
     };
+    prove_it_is_me_api_v1_admin_prove_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProveIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ok"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     questions_for_staff_api_v1_admin_questions_get: {
         parameters: {
             query?: {
@@ -24183,6 +24280,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MeOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    prove_it_is_me_api_v1_me_prove_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProveIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ok"];
                 };
             };
             /** @description Validation Error */

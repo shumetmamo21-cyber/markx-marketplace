@@ -80,9 +80,9 @@ from markx.core import settings_store
 from markx.core.config import get_config
 from markx.core.errors import AppError
 from markx.core.http import Db, client_ip
-from markx.core.password_queue import InTurn
 from markx.core.phone import mask_phone
 from markx.core.schemas import Ok
+from markx.core.turns.queue import InTurn
 from markx.delivery.models import DeliveryArea, DeliveryZone, Region, Town
 from markx.notifications import reach
 from markx.notifications import service as notifications

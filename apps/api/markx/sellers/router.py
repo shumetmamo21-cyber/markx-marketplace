@@ -42,9 +42,9 @@ from markx.billing.router import BillClaimIn, OwedBillsOut
 from markx.core import ratelimit, settings_store
 from markx.core.errors import NotFound, PermissionDenied
 from markx.core.http import Db
-from markx.core.password_queue import InTurn
 from markx.core.schemas import Ok
 from markx.core.storage import public_url
+from markx.core.turns.queue import InTurn
 from markx.delivery import places, shops
 from markx.delivery.schemas import ShopDeliveryPublicOut, ShopTownIn, WhereOut
 from markx.performance import service as performance

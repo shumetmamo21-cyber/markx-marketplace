@@ -24,11 +24,16 @@ const page = (path: string) => readFileSync(fileURLToPath(new URL(`../app/[lang]
 describe("the words the team pages get (D-127)", () => {
   it("are those of every refusal their part of the API can give, and no others", () => {
     const sources = [
-      ...["teams/service.py", "teams/router.py", "accounts/deps.py", "accounts/invitations.py", "core/http.py", "core/ratelimit.py", "core/errors.py"].map(read),
+      ...["teams/service.py", "teams/router.py", "accounts/deps.py", "accounts/proof.py", "accounts/invitations.py", "core/http.py", "core/ratelimit.py", "core/errors.py", "core/turns/busy.py"].map(read),
       part(read("sellers/service.py"), "# -- members --"),
       part(read("admin/service.py"), "# -- staff accounts (AD-06)", "# -- the dispatch board"),
       // A name is asked of both sides, by the account's own rule.
       part(read("accounts/passwords.py"), "def _clean_name", "def _check_new_password"),
+      // The password once more, before somebody is let in (D-190).
+      part(read("accounts/passwords.py"), "def refuse_unproved", "def _had_other_sessions"),
+      part(read("accounts/passwords.py"), "def prove_current_password", "def change_password"),
+      part(read("teams/staff_keys.py"), "def prove_password", "def _open_setup"),
+      part(read("accounts/service.py"), "def refuse_locked_staff", "def staff_step_failed"),
     ].join("\n");
     const given = Object.keys(en.apiErrors).filter((code) => sources.includes(`"${code}"`));
     expect(given).toEqual(expect.arrayContaining(["invitation_ended", "seat_limit_reached", "last_super_admin", "rate_limited", "name_required"]));

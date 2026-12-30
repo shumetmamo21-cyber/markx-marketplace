@@ -16,7 +16,7 @@ from typing import Annotated
 from fastapi import Depends, Request
 from sqlalchemy import select
 
-from markx.accounts import passwords, service
+from markx.accounts import passwords, proof, service
 from markx.accounts.models import Session, SessionKind, StaffMember, User
 from markx.accounts.permissions import (
     SellerCapability,
@@ -25,7 +25,7 @@ from markx.accounts.permissions import (
     staff_can,
 )
 from markx.audit.service import Actor
-from markx.core.errors import NotAuthenticated, NotFound, PermissionDenied, ValidationFailed
+from markx.core.errors import NotAuthenticated, NotFound, PermissionDenied
 from markx.core.http import CSRF_EXEMPT_PATHS, SAFE_METHODS, Db, client_ip
 from markx.core.security import constant_time_equal
 from markx.sellers.models import Seller, SellerMember, SellerStatus
@@ -118,11 +118,10 @@ def refuse_unproved(principal: Principal) -> None:
     once more in this session within them: the staff password in a staff session, else the
     account's. `require_staff` and `require_seller` ask with `proved=True`; a route whose step is
     important only sometimes asks itself."""
-    now = datetime.now(UTC)
-    if not principal.is_staff_session:
-        passwords.refuse_unproved(principal.user, principal.session, now)
-    elif not passwords.proved_recently(principal.session, now):
-        raise ValidationFailed("staff_password_required", "Enter your staff password.")
+    if principal.is_staff_session:
+        proof.refuse_unproved_staff(principal.session, datetime.now(UTC))
+    else:
+        passwords.refuse_unproved(principal.user, principal.session, datetime.now(UTC))
 
 
 def require_staff(

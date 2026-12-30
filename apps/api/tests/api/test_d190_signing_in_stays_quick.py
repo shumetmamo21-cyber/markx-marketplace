@@ -29,10 +29,11 @@ from sqlalchemy.orm import Session as DbSession
 
 from markx.accounts import passwords, service
 from markx.accounts.models import StaffMember, StaffRole, User
-from markx.core import password_queue, ratelimit, security
+from markx.core import ratelimit, security
 from markx.core import settings_store as settings
 from markx.core.db import get_engine
 from markx.core.ids import uuid7
+from markx.core.turns import queue
 from markx.main import app
 from tests.conftest import ApiClient, error_code
 from tests.factories import STAFF_PASSWORD, make_staff, staff_code
@@ -176,10 +177,10 @@ def test_whoever_waits_keeps_no_thread_that_a_page_needs_and_no_connection(
             for n in range(60):
                 body = {"email": "sara@example.com", "password": PASSWORD}
                 crowd.submit(server, "/auth/email/sign-in", body, f"198.51.{n}.7")
-            _until(lambda: _waiting_for_a_place() == password_queue.AT_ONCE)
+            _until(lambda: _waiting_for_a_place() == queue.AT_ONCE)
             time.sleep(0.3)
             # Sixty wait: no more than this many are in hand, and none has a connection.
-            assert _waiting_for_a_place() == password_queue.AT_ONCE
+            assert _waiting_for_a_place() == queue.AT_ONCE
             assert get_engine().pool.checkedout() == before  # type: ignore[attr-defined]
             began = time.perf_counter()
             assert server("/healthz")[0] == 200
@@ -265,8 +266,8 @@ def test_the_same_for_a_new_account_and_for_staff(
 def test_who_waits_in_the_queue_is_told_so_before_anything_is_looked_at(
     db: DbSession, server: Callable[..., tuple[int, str]], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(password_queue, "AT_ONCE", 1)
-    monkeypatch.setattr(password_queue, "_turn", None)
+    monkeypatch.setattr(queue, "AT_ONCE", 1)
+    monkeypatch.setattr(queue, "_turn", None)
     _account(db, "sara@example.com", security.hash_password(PASSWORD))
     body = {"email": "sara@example.com", "password": PASSWORD}
     taken = [security._places.acquire() for _ in range(security.get_config().password_places)]
@@ -414,7 +415,7 @@ def test_every_route_that_takes_a_password_waits_in_the_queue() -> None:
     """What takes a password, or makes one, in its body; and the two that need none for some."""
     waits, takes = set(), set()
     for name, route in writing_routes():
-        if password_queue.in_turn in depends_on(route):
+        if queue.in_turn in depends_on(route):
             waits.add(name)
         for field in route.body_params:
             fields = getattr(field.field_info.annotation, "model_fields", {})
