@@ -29,6 +29,7 @@ import { getMessages } from "@/lib/messages";
 import { SHOP_ERRORS, withErrors } from "@/lib/page-errors";
 import { pricesText } from "@/lib/notifications";
 import { getMe } from "@/lib/session";
+import { placeName } from "@/lib/my-place";
 import { mayChangeApplication, newestPaper, PAPERS } from "@/lib/shops";
 import { telegramStatus } from "@/lib/telegram";
 import { titled } from "@/lib/title";
@@ -128,6 +129,22 @@ export default async function SellerOverview({ params }: PageProps<"/[lang]/sell
           links={{ product: `${base}/listings/new`, shop: `${base}/store`, hours: `${base}/hours`, delivery: `${base}/delivery`, telegram: `${accountHref(lang, "security")}#telegram`, sign: `${base}/store#share-store` }}
           t={{ firstSteps: t.firstSteps, apiErrors: t.apiErrors }}
         />
+      ) : null}
+
+      {/* A shop that has not said where it sends (D-182): nothing of it is brought to anybody yet. */}
+      {active && sends?.data && !sends.data.said && sends.data.own_town === "none" ? (
+        <Note tone="problem" as="section" aria-labelledby="nothing-sent" className="space-y-2">
+          <h2 id="nothing-sent" className={HEADING}>{t.sending.nothingTitle}</h2>
+          <p>{fill(t.sending.nothing, { town: placeName({ en: sends.data.town_name_en, am: sends.data.town_name_am }, lang) })}</p>
+          <PageLink href={`${base}/delivery`} className={LINK}>{t.sending.sayWhere}</PageLink>
+        </Note>
+      ) : null}
+      {/* The one question about what is for pick-up only: it is answered on the page "Delivery". */}
+      {active && sends?.data?.pick_up_only ? (
+        <Note tone="ask" as="section" aria-labelledby="send-too" className="space-y-1">
+          <h2 id="send-too" className={HEADING}>{sends.data.pick_up_only === 1 ? t.sending.askTitleOne : fill(t.sending.askTitle, { count: sends.data.pick_up_only })}</h2>
+          <PageLink href={`${base}/delivery#send-too`} className={LINK}>{t.sending.askGo}</PageLink>
+        </Note>
       ) : null}
 
       {/* Staff set the highest price of a delivery lower than one of the shop's (D-180). */}

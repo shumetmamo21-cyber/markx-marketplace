@@ -28,7 +28,7 @@ export function ShopDelivery({ said, lang, t }: { said: Said; lang: Locale; t: S
     <div className="space-y-2">
       <p>
         {said.own ? `${fill(w.inTown, { town })} ${fill(w.withWho, { price: price(said.own), who: carried(said.own.carrier) })}`
-          : said.own_town === "markx" ? fill(w.markx, { town }) : fill(w.notInTown, { town })}
+          : said.own_town === "markx" ? fill(said.whole_town === false ? w.markxSome : w.markx, { town }) : fill(w.notInTown, { town })}
       </p>
       <p>
         {said.other_towns === "none" ? fill(w.notElsewhere, { town })

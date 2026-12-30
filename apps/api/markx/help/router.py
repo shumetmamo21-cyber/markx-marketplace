@@ -19,6 +19,7 @@ from markx.billing import service as billing
 from markx.core import settings_store
 from markx.core.http import Db
 from markx.delivery.models import MAX_HANDOVER_ATTEMPTS
+from markx.delivery.ways import markx_parts
 from markx.exports.service import MAX_DAYS as EXPORT_DAYS
 from markx.offers.reminders import warn_days
 from markx.offers.service import MADE_TO_ORDER_MAX_DAYS
@@ -66,6 +67,7 @@ def read_help(db: Db) -> HelpOut:
     now = datetime.now(UTC)
     fee = billing.rule_in_force(db, now)
     free = founding.offered(db, now)
+    parts = markx_parts(db)
     return HelpOut(
         support_contact=contact.strip() if isinstance(contact, str) else "",
         **{field: settings_store.get_int(db, key) for field, key in _SETTINGS.items()},
@@ -87,6 +89,7 @@ def read_help(db: Db) -> HelpOut:
         emails_are_sent=passwords.email_goes_out(db),
         longest_wait_days=settings_store.get_int(db, "orders.longest_wait_days"),
         away_days_at_most=settings_store.get_int(db, "sellers.away_at_most_days"),
+        markx_delivery_prices="none" if not any(parts) else "everywhere" if all(parts) else "some",
         delivery_at_most_santim=settings_store.get_int(db, "delivery.max_fee_santim"),
         questions_a_day=settings_store.get_int(db, "questions.per_person_a_day"),
         question_asker_days=settings_store.get_int(db, "questions.asker_kept_days"),

@@ -20,7 +20,7 @@ const RULES: Rules = {
   level_to_be_seen: 2, guests_may_order: true, guests_may_collect: false, guest_order_at_most_santim: 11_300, guest_open_orders: 114, fee_rate_bps: 250, fee_cap_santim: 11_500,
   bill_due_days: 116, bill_pause_after_days: 117, bill_rest_days: 139, free_months: 118, free_months_last_day: "2027-03-31", telegram_sign_in_minutes: 119, telegram_removal_days: 120,
   telegram_removal_wait_days: 121, emails_are_sent: true, digital_answer_days: 122, digital_look_again_days: 123, made_to_order_days_at_most: 124,
-  document_link_minutes: 125, export_days_at_most: 126, longest_wait_days: 129, away_days_at_most: 130, delivery_at_most_santim: 13_500, away_after_unanswered: 131, questions_a_day: 132, question_asker_days: 133, question_waits_hours: 134, telegram_proof_minutes: 127, wrong_checks_days: 128,
+  document_link_minutes: 125, export_days_at_most: 126, longest_wait_days: 129, away_days_at_most: 130, delivery_at_most_santim: 13_500, markx_delivery_prices: "none", away_after_unanswered: 131, questions_a_day: 132, question_asker_days: 133, question_waits_hours: 134, telegram_proof_minutes: 127, wrong_checks_days: 128,
 };
 const LANGS = [["en", en as Messages], ["am", am as Messages]] as const;
 const said = (parts: { lines: string[] }[]) => parts.flatMap((part) => part.lines).join("\n");
@@ -87,6 +87,10 @@ describe("the guide for shops", () => {
     for (const [business_open_hour, business_close_hour] of [[20, 8], [8, 8], [0, 24]] as const) {
       expect(guide({ business_open_hour, business_close_hour })).toContain("A new shop begins with day and night from Monday to Saturday.");
     }
+    // MarkX's own price in Addis Ababa is promised only where staff have set one (D-182).
+    expect(guide()).toContain("nothing of your shop is brought to anybody");
+    expect(guide()).not.toMatch(/MarkX has a price|MarkX’s price/);
+    for (const markx_delivery_prices of ["some", "everywhere"] as const) expect(guide({ markx_delivery_prices })).toContain("the areas for which MarkX has a price");
     expect(guide({ away_after_unanswered: 0 })).not.toContain("in a row");
     expect(guide({ response_reminder_minutes: 103 })).not.toContain("reminds you");
     expect(guide({ price_sinks_after_days: 111 })).not.toContain("stands lower");
@@ -133,6 +137,11 @@ describe("Help", () => {
   it("leaves out what is not so now", () => {
     expect(help({ guests_may_order: false })).not.toContain("Order as a guest");
     expect(help({ guests_may_collect: true })).toContain("or you collect it where the shop offers that");
+    expect(help({ guests_may_collect: true })).toContain("You can do that without an account too.");
+    expect(help()).not.toContain("without an account too");
+    expect(help()).not.toContain("price of its own");
+    expect(help({ markx_delivery_prices: "some" })).toContain("In some areas of Addis Ababa MarkX has a price of its own.");
+    expect(help({ markx_delivery_prices: "everywhere" })).toContain("In Addis Ababa MarkX has a price of its own for each area.");
     expect(help()).not.toContain("invited");
     expect(help({ sellers_by_invitation: true })).toContain("only a shop that MarkX has invited");
     const noEmail = help({ emails_are_sent: false });

@@ -10,7 +10,7 @@ from markx.core.schemas import ApiModel, IdempotencyKey, PhoneText, ShortText
 from markx.delivery.schemas import PlaceName
 from markx.offers.schemas import RankedOfferOut
 from markx.orders.models import MAX_QUANTITY_PER_LINE, NOTE_MAX_CHARS
-from markx.sellers.opening_schemas import OpeningOut
+from markx.sellers.opening_schemas import OpeningOut, WeekHours
 
 # "digital" (D-115): released on MarkX when the shop records the payment.
 DeliveryMethod = Literal[
@@ -661,6 +661,21 @@ class WithoutSaleListOut(ApiModel):
     shops: list[ShopWithoutSaleOut]
 
 
+class PickUpOut(ApiModel):
+    """Where the buyer picks the goods up, and when the shop is open (D-182)."""
+
+    address: str
+    latitude: float | None
+    longitude: float | None
+    town_name_am: str
+    town_name_en: str
+    # Whether it is open now; null for a shop that has not said its hours.
+    opening: OpeningOut | None
+    # Seven days, Monday first; null as above, and then the shop's own words about them.
+    week: WeekHours | None
+    working_hours: str
+
+
 class BuyerSellerOrderOut(ApiModel):
     id: uuid.UUID
     store_slug: str
@@ -702,6 +717,8 @@ class BuyerSellerOrderOut(ApiModel):
     # Where the shop stands (D-180).
     town_name_am: str = ""
     town_name_en: str = ""
+    # Goods that the buyer picks up, from the acceptance until the handover (D-182).
+    pick_up: PickUpOut | None = None
     # Not on a signed-in buyer's tracking link (D-134).
     received: ReceivedOut | None = None
     conversation: ConversationOut | None = None

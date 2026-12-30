@@ -1,8 +1,8 @@
 """What a shop that was just approved does first (D-147).
 
 The steps, each on a page that exists for it: a first product with a photo; the shop's
-picture and address; its opening hours (D-171); outside Addis Ababa, where it sends, because
-until it says so people can only fetch its goods (D-180); Telegram, so that no order is missed; and the
+picture and address; its opening hours (D-171); where it sends, because until
+it says so people can only fetch its goods (D-180, D-182); Telegram, so that no order is missed; and the
 shop's sign with its QR code (S-10). Nobody ticks them: each is asked of what is there. The box
 goes when all are done, or when the shop closes it.
 """
@@ -20,7 +20,7 @@ from markx.accounts.models import User
 from markx.accounts.permissions import SellerCapability, seller_can
 from markx.accounts.telegram_link import linking_available
 from markx.catalog.models import ImageKind, ImageStatus, ProductImage, ProductVariant
-from markx.delivery.models import ShopDelivery, Town
+from markx.delivery.models import ShopDelivery
 from markx.offers.models import Offer
 from markx.sellers import selectors
 from markx.sellers.models import Seller, SellerMember, SellerRole, SellerStatus, Store
@@ -85,9 +85,8 @@ def left(db: Session, seller: Seller, store: Store) -> list[Step]:
         ),
         # Said by the shop itself; those it began with are not its own yet (D-171).
         Step("hours", store.hours_said_at is not None),
+        Step("delivery", db.get(ShopDelivery, seller.id) is not None),
     ]
-    if not db.get_one(Town, seller.town_id).markx_prices:
-        steps.append(Step("delivery", db.get(ShopDelivery, seller.id) is not None))
     if linking_available():
         steps.append(Step("telegram", _hears_of_orders(db, seller)))
     if selectors.public_store(db, store.slug) is not None:

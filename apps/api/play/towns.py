@@ -21,10 +21,12 @@ REGION = {
 
 @dataclass(frozen=True, slots=True)
 class Home:
-    """A town, or a place that is not on the list and whose name was typed."""
+    """A town, or a place that is not on the list and whose name was typed. `part`: a part of Addis
+    Ababa for which staff have set no price (D-182)."""
 
     town: str
     typed: str | None = None
+    part: str | None = None
 
     def same_as(self, other: Home) -> bool:
         """Two typed names are two places until staff put them on the list."""
@@ -60,6 +62,9 @@ class Way:
     far: bool
 
 
+# A part of Addis Ababa without a price of MarkX's: a shop that says nothing brings nothing there.
+QUIET_PART = "kality"
+QUIET = Home(CAPITAL, part=QUIET_PART)
 RIDER, BUS = "seller_rider", "transport"
 NOWHERE = Sends(own=None)
 HOMES = {
@@ -68,10 +73,12 @@ HOMES = {
     20: Home("dire_dawa"), 23: Home("hawassa"), 25: Home("bahir_dar"),
 }  # fmt: skip
 SENDS = {
-    # In Addis Ababa: most say nothing. These do.
+    # In Addis Ababa: most say nothing. These do, and two more while the month goes by (`SAID_LATER`).
     0: Sends(others=Price(BUS, 22_000, 3),
              single={"region:tigray": (39_000, 6), "hawassa": (17_525, 2)}),
     2: Sends(own=Price(RIDER, 9_900, 1)),
+    6: Sends(own=Price(RIDER, 13_075, 2)),
+    15: Sends(own=Price(RIDER, 11_000, 1), others=Price(BUS, 28_000, 4)),
     14: Sends(others=Price(RIDER, 41_000, 2)),
     22: Sends(others=Price(BUS, 30_000, 5)),
     # Elsewhere: whoever says nothing hands over at the shop (10).
@@ -86,6 +93,11 @@ SENDS = {
     20: Sends(own=None),
     23: Sends(Price(RIDER, 9_000, 1), Price(BUS, 35_000, 5)),
     25: Sends(own=None, others=Price(BUS, 27_500, 4)),
+}  # fmt: skip
+# Two shops of Addis Ababa put up their goods for pick-up only, and say on a day of the play where they
+# send. Asked "Send them too?", the first sends all of them, the second one that it chooses.
+SAID_LATER = {
+    21: (Sends(own=Price(RIDER, 8_050, 1)), "all"), 19: (Sends(own=Price(RIDER, 10_025, 2)), "chosen"),
 }  # fmt: skip
 # A third of the buyers, one after the other.
 ELSEWHERE = (
@@ -104,7 +116,9 @@ def sends_of_shop(number: int) -> Sends:
 
 
 def home_of_buyer(number: int) -> Home:
-    return ELSEWHERE[number // 3 % len(ELSEWHERE)] if number % 3 == 1 else Home(CAPITAL)
+    if number % 3 == 1:
+        return ELSEWHERE[number // 3 % len(ELSEWHERE)]
+    return QUIET if number % 9 == 0 else Home(CAPITAL)
 
 
 def ways(
@@ -113,7 +127,7 @@ def ways(
 ) -> dict[str, Way]:  # fmt: skip
     """How something of this shop reaches this buyer, for how much and in how many hours."""
     near, sent, out = stands.same_as(goes), by_rider or by_courier, {}
-    if near and sends.own == "markx":
+    if near and sends.own == "markx" and not goes.part:
         chosen = {"seller_rider": by_rider, "partner_courier": by_courier}
         out = {how: Way(fee, 24, False) for how, fee in MARKX.items() if chosen[how]}
     elif near and isinstance(sends.own, Price) and sent:
@@ -123,7 +137,8 @@ def ways(
         there = sends.single.get(goes.town, sends.single.get(f"region:{REGION[goes.town]}", usual))
         if there is not None:
             out[sends.by] = Way(there[0], there[1] * 24, True)
-    if counter or sends.own is None:
+    # What is not brought to every part of the shop's town can be fetched there.
+    if counter or sends.own is None or sends.own == "markx":
         out["shop_collection"] = Way(0, None, False)
     return out
 

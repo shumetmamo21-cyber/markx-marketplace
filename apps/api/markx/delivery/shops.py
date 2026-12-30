@@ -8,20 +8,21 @@ only, and it waits for the checkouts that are running (the seller's row is their
 from __future__ import annotations
 
 import uuid
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import delete, or_, select
+from sqlalchemy import ColumnElement, delete, func, or_, select
 from sqlalchemy.orm import Session
 
 from markx.audit.service import Actor, record_by
 from markx.core import settings_store
-from markx.core.errors import ValidationFailed
+from markx.core.errors import Conflict, ValidationFailed
 from markx.delivery import places
 from markx.delivery.models import Region, ShopDelivery, ShopDeliveryPrice, Town
-from markx.delivery.ways import sends
+from markx.delivery.ways import markx_parts, sends
+from markx.offers.models import Offer, OfferStatus
 from markx.sellers.models import Seller
 
 # So many single regions and towns a shop can name (PROVISIONAL P-180-7).
@@ -76,7 +77,7 @@ def say(db: Session, actor: Actor, seller: Seller, said: Said) -> None:
         .execution_options(populate_existing=True)
     ).one()
     town = db.get_one(Town, seller.town_id)
-    if said.own_town == "markx" and not town.markx_prices:
+    if said.own_town == "markx" and not _markx_has_prices(db, town):
         raise ValidationFailed(
             "no_markx_prices", "MarkX has no delivery prices for your town: say your own."
         )
@@ -130,11 +131,86 @@ def say(db: Session, actor: Actor, seller: Seller, said: Said) -> None:
         )  # fmt: skip
     db.flush()
     after = _held(db, seller)
+    if row.pick_up_asked_at is None and _sends(after):
+        # From now on its products can go: what is for pick-up only is asked about, once (D-182).
+        row.pick_up_asked_at = datetime.now(UTC)
+        if not _pick_up_only(db, seller, row):
+            row.pick_up_answered_at = row.pick_up_asked_at
+        db.flush()
     if _plain(after) != _plain(before):
         record_by(
             db, actor, "shop_delivery.set", "seller", seller.id,
             before=_plain(before), after=_plain(after),
         )  # fmt: skip
+
+
+def _markx_has_prices(db: Session, town: Town) -> bool:
+    """Staff have set MarkX's price for some part of this town (D-182)."""
+    return town.markx_prices and any(markx_parts(db))
+
+
+# -- products that are for pick-up only (D-182) ------------------------------------------------------
+
+
+def _sends(held: dict[str, Any]) -> bool:
+    return bool(held["own_town"] != "none" or held["other_towns"] != "none")
+
+
+def _stays(seller_id: uuid.UUID, asked: datetime) -> tuple[ColumnElement[bool], ...]:
+    """What the question is about: a product that was there when it was asked. For one that is put up
+    later the shop says where it goes on its form."""
+    return (
+        Offer.seller_id == seller_id,
+        Offer.status != OfferStatus.REMOVED,
+        Offer.digital_delivery.is_(None),
+        ~Offer.delivers_by_seller_rider,
+        ~Offer.delivers_by_partner_courier,
+        Offer.created_at <= asked,
+    )
+
+
+def _pick_up_only(db: Session, seller: Seller, row: ShopDelivery | None) -> int:
+    if row is None or row.pick_up_asked_at is None or row.pick_up_answered_at is not None:
+        return 0
+    query = select(func.count()).select_from(Offer)
+    return db.scalar(query.where(*_stays(seller.id, row.pick_up_asked_at))) or 0
+
+
+def pick_up_only(db: Session, seller: Seller) -> list[uuid.UUID]:
+    """The products that the shop is asked about, the newest first."""
+    row = db.get(ShopDelivery, seller.id)
+    if row is None or row.pick_up_asked_at is None:
+        return []
+    return list(
+        db.scalars(
+            select(Offer.id)
+            .where(*_stays(seller.id, row.pick_up_asked_at))
+            .order_by(Offer.id.desc())
+        )
+    )
+
+
+def send_too(db: Session, actor: Actor, seller: Seller, only: Collection[uuid.UUID] | None) -> int:
+    """The shop's one answer: all of them are sent from now on (`only` is None), or those that it
+    chose, or none. Returns how many go now that did not."""
+    row = db.scalar(
+        select(ShopDelivery).where(ShopDelivery.seller_id == seller.id).with_for_update()
+    )
+    if row is None or row.pick_up_asked_at is None:
+        raise Conflict("nothing_to_send", "Say first where your shop sends.")
+    query = select(Offer).where(*_stays(seller.id, row.pick_up_asked_at))
+    if only is not None:
+        query = query.where(Offer.id.in_(list(only)))
+    offers = db.scalars(query.order_by(Offer.id).with_for_update(key_share=True)).all()
+    for offer in offers:
+        offer.delivers_by_seller_rider = True
+        record_by(
+            db, actor, "offer.update", "offer", offer.id,
+            before={"delivers_by_seller_rider": False}, after={"delivers_by_seller_rider": True},
+        )  # fmt: skip
+    row.pick_up_answered_at = row.pick_up_answered_at or datetime.now(UTC)
+    db.flush()
+    return len(offers)
 
 
 def _rows(
@@ -187,7 +263,14 @@ def answer(db: Session, seller: Seller) -> dict[str, Any]:
     """What the shop said, for its own page, and beside it what its buyers read now: that is not
     the same where a price is above the highest that MarkX allows since staff set it lower."""
     held = _held(db, seller)
-    return {**held, "buyers": _as_buyers_read(held), "too_dear": _too_dear(held)}
+    return {
+        **held,
+        "buyers": _as_buyers_read(held),
+        "too_dear": _too_dear(held),
+        "pick_up_only": _pick_up_only(db, seller, db.get(ShopDelivery, seller.id))
+        if _sends(held)
+        else 0,
+    }
 
 
 def for_buyers(db: Session, seller: Seller) -> dict[str, Any]:
@@ -216,7 +299,8 @@ def _held(db: Session, seller: Seller) -> dict[str, Any]:
     return {
         "said": row is not None,
         **places.of_shops(db, [seller.id])[seller.id],
-        "markx_prices": town.markx_prices,
+        "markx_prices": _markx_has_prices(db, town),
+        "whole_town": holds.whole_town,
         "max_fee_santim": settings_store.get_int(db, "delivery.max_fee_santim"),
         "own_town": holds.own_town,
         "own": _price(row.own_carrier, row.own_fee_santim, row.own_days) if row else None,

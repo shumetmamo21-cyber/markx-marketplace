@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { Note } from "@/components/Note";
 import { DeliveryForm } from "@/components/seller/DeliveryForm";
 import { NotAllowed } from "@/components/seller/NotAllowed";
+import { SendThemToo } from "@/components/seller/SendThemToo";
 import { WhereToPay } from "@/components/seller/WhereToPay";
 import { ShopDelivery, whereItStands } from "@/components/ShopDelivery";
 import { allowed } from "@/lib/api/found";
@@ -13,7 +14,7 @@ import { DELIVERY_ERRORS, withErrors } from "@/lib/page-errors";
 import { shopRefuses } from "@/lib/session";
 import { shopTitled } from "@/lib/title";
 import { HEADING } from "@/lib/ui";
-import { finderWords } from "@/lib/place-words";
+import { finderWords, sendTooWords } from "@/lib/place-words";
 
 export const generateMetadata = ({ params }: PageProps<"/[lang]/seller/[sellerId]/delivery">) => shopTitled(params, (t) => t.sending.title);
 
@@ -43,6 +44,8 @@ export default async function SellerDeliveryPage({ params }: PageProps<"/[lang]/
       {writesWhereToPay ? <WhereToPay said={said} base={`/${lang}/seller/${sellerId}`} t={t} /> : null}
       {/* Without a key of what was said: after "Save" the page is read again, and "Saved" has to stay. */}
       <DeliveryForm sellerId={sellerId} said={said} lang={lang} t={{ sending: w, town: finderWords(t.town), apiErrors: t.apiErrors }} />
+      {/* Right below "Save": it is asked when the shop has just said where it sends (D-182). */}
+      <SendThemToo sellerId={sellerId} count={said.pick_up_only ?? 0} lang={lang} t={{ sending: sendTooWords(w), apiErrors: t.apiErrors }} />
     </div>
   );
 }

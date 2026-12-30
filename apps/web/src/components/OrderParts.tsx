@@ -6,6 +6,7 @@ import { howLong } from "@/lib/how-long";
 import { fill, type Locale, type Messages } from "@/lib/i18n";
 import { SHOP } from "@/lib/icons";
 import { paymentLabel, statusLabel } from "@/lib/labels";
+import { placeName } from "@/lib/my-place";
 import { isLost, orderSteps } from "@/lib/order-progress";
 import { reasonText } from "@/lib/order-reason";
 import { orderTotals } from "@/lib/order-total";
@@ -21,6 +22,7 @@ import { OpeningLine } from "./OpeningLine";
 import { ProductThumb } from "./ProductThumb";
 import { StatusBadge } from "./StatusBadge";
 import { Steps } from "./Steps";
+import { WeekTable } from "./WeekTable";
 import { ShopWords } from "./ShopWords";
 
 // One shop's part of an order, as its buyer sees it on their own order page
@@ -120,6 +122,26 @@ export function FarWay({ part, lang, t }: { part: Part; lang: Locale; t: Message
   );
 }
 
+/** Goods that the buyer picks up (D-182): where the shop is, and when it is open. The code stands above
+ * once the shop has packed them. */
+export function PickUpHere({ part, lang, t }: { part: Part; lang: Locale; t: Messages }) {
+  const here = part.pick_up;
+  const o = t.orders;
+  if (!here) return null;
+  const at = typeof here.latitude === "number" && typeof here.longitude === "number" ? `${here.latitude}/${here.longitude}` : "";
+  return (
+    <Note className="space-y-2 text-sm" data-pick-up="">
+      <h3 className="text-base font-bold">{o.pickUpTitle}</h3>
+      <p className="font-semibold wrap-anywhere">{here.address} · {placeName({ en: here.town_name_en, am: here.town_name_am }, lang)}</p>
+      {at ? <p><a href={`https://www.openstreetmap.org/?mlat=${here.latitude}&mlon=${here.longitude}#map=18/${at}`} target="_blank" rel="noopener noreferrer" className={LINK}>{o.pickUpMap}</a></p> : null}
+      <OpeningLine opening={here.opening} lang={lang} t={t.opening} />
+      {here.week ? <WeekTable week={here.week} lang={lang} t={t.hours} /> : null}
+      {here.working_hours ? <p className="whitespace-pre-line wrap-anywhere">{here.working_hours}</p> : null}
+      {part.handover_code ? null : <p>{o.pickUpWait}</p>}
+    </Note>
+  );
+}
+
 /** Whom to call and when to expect the goods, once the shop has confirmed:
  * the rider only while the goods are on their way, and no hours beside the
  * day something made to order will be ready. */
@@ -140,7 +162,7 @@ export function OrderContact({ part, lang, t, time }: { part: Part; lang: Locale
       {shop ? (
         <>
           <p><a href={`tel:${shop.phone}`} className="inline-flex min-h-12 items-center font-semibold text-highland underline">{fill(t.sellerContact, { phone: shop.phone })}</a></p>
-          <p className="text-slate">{fill(t.shopAddress, { address: shop.shop_address })}</p>
+          {part.pick_up ? null : <p className="text-slate">{fill(t.shopAddress, { address: shop.shop_address })}</p>}
         </>
       ) : null}
     </div>

@@ -207,7 +207,7 @@ export function GuestCheckout({ lang, t, mine, terms, intro, empty, siteKey }: {
     zone: where?.zone,
     given: JSON.stringify([details(), payment]),
     offered: ways,
-    none: "seller_rider",
+    none: terms.shop_collection ? "shop_collection" : "seller_rider",
     price: (deliveries) => browserApi.POST("/api/v1/checkout/guest/quote", { params: { query: { lang } }, body: { guest: details(), deliveries } }),
     order: (made) => {
       const guest = details();

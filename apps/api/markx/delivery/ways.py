@@ -6,14 +6,15 @@ here, so that no page says another price than the one that is paid.
 A buyer's place is a zone: a part of Addis Ababa, or the whole of another town. Into it leads:
 
 * **MarkX's price** for that zone and that way (`delivery_rates`), from a shop in the same town that
-  says so or says nothing at all. Staff set such prices in Addis Ababa only.
+  says so or says nothing at all. Staff set such prices in Addis Ababa only, area by area; where they
+  have set none, nothing is brought at MarkX's price and no page says so (D-182).
 * **the shop's own price** (`shop_deliveries`): one for its own town, one for other towns, and other
   ones for single regions and towns: the town goes before its region, the region before the rest.
 * **nothing.** Then the buyer fetches the goods at the shop, or cannot have them.
 
-A shop outside Addis Ababa that says nothing sends nowhere. What a shop does not bring in its own
-town can always be collected there, whatever its product says: otherwise its neighbours could not
-have it at all.
+So a shop that says nothing sends nowhere, but for the areas of Addis Ababa that have a price. What a
+shop does not bring to some part of its own town can always be collected there, whatever its product
+says: otherwise its neighbours could not have it at all.
 
 A price of the shop's above the highest that MarkX allows (`delivery.max_fee_santim`) is no way: the
 3% is on the goods, and nobody hides the price of the goods in the delivery. The shop's page says so.
@@ -33,6 +34,7 @@ from sqlalchemy import (
     Subquery,
     and_,
     case,
+    exists,
     false,
     func,
     literal,
@@ -46,6 +48,7 @@ from sqlalchemy.orm import Session, aliased
 from markx.core import settings_store
 from markx.core.errors import NotFound
 from markx.delivery.models import (
+    DeliveryArea,
     DeliveryMode,
     DeliveryRate,
     DeliveryZone,
@@ -196,12 +199,73 @@ class Sends:
 
     own_town: str
     other_towns: str
+    # Only at MarkX's price: for each part of the town, the ways that have a price there (D-182).
+    parts: tuple[frozenset[str], ...] = ()
+
+    @property
+    def whole_town(self) -> bool:
+        """False: MarkX has a price for some parts of the town only."""
+        return self.own_town != "markx" or all(self.parts)
+
+    def brought(self, offer: Offer) -> bool:
+        """Whether this product is brought to somebody in the shop's own town."""
+        if self.own_town == "markx":
+            return any(part & _goes(offer) for part in self.parts)
+        return self.own_town != "none" and is_sent(offer)
 
     def collected(self, offer: Offer) -> bool:
         """Whether the buyer may fetch this product at the shop."""
-        return offer.digital_delivery is None and (
-            offer.offers_shop_collection or self.own_town == "none"
+        if offer.digital_delivery is not None:
+            return False
+        if offer.offers_shop_collection or self.own_town == "none":
+            return True
+        return any(not part & _goes(offer) for part in self.parts)
+
+
+def _goes(offer: Offer) -> frozenset[str]:
+    """The ways of MarkX's prices that this product goes."""
+    chosen = {
+        DeliveryMode.SELLER_RIDER.value: offer.delivers_by_seller_rider,
+        DeliveryMode.PARTNER_COURIER.value: offer.delivers_by_partner_courier,
+    }
+    return frozenset(way for way, goes in chosen.items() if goes)
+
+
+def _is_served() -> ColumnElement[bool]:
+    """A part of a town to which goods can go: it is active, and somebody can live there."""
+    return and_(
+        DeliveryZone.is_active,
+        exists().where(DeliveryArea.zone_id == DeliveryZone.id, DeliveryArea.is_active),
+    )
+
+
+def markx_parts(db: Session) -> tuple[frozenset[str], ...]:
+    """For each part of Addis Ababa, the ways for which staff have set a price (D-182)."""
+    return tuple(
+        frozenset(way for way in found if way is not None)
+        for found in db.scalars(
+            select(func.array_agg(DeliveryRate.method))
+            .select_from(DeliveryZone)
+            .join(Town, Town.id == DeliveryZone.town_id)
+            .outerjoin(
+                DeliveryRate, and_(DeliveryRate.zone_id == DeliveryZone.id, DeliveryRate.is_active)
+            )
+            .where(Town.markx_prices, _is_served())
+            .group_by(DeliveryZone.id)
         )
+    )
+
+
+def _has_a_price() -> ColumnElement[bool]:
+    """Staff have set MarkX's price for some part of this `Town`."""
+    return and_(
+        Town.markx_prices,
+        select(DeliveryRate.id)
+        .join(DeliveryZone, DeliveryZone.id == DeliveryRate.zone_id)
+        .where(DeliveryZone.town_id == Town.id, DeliveryRate.is_active, _is_served())
+        .correlate(Town)
+        .exists(),
+    )
 
 
 def _own_town(db: Session) -> ColumnElement[str]:
@@ -209,7 +273,7 @@ def _own_town(db: Session) -> ColumnElement[str]:
     said = func.coalesce(ShopDelivery.own_town, "markx")
     most = settings_store.get_int(db, "delivery.max_fee_santim")
     return case(
-        (and_(said == "markx", ~Town.markx_prices), literal("none")),
+        (and_(said == "markx", ~_has_a_price()), literal("none")),
         (ShopDelivery.own_fee_santim > most, literal("none")),
         else_=said,
     )
@@ -218,26 +282,55 @@ def _own_town(db: Session) -> ColumnElement[str]:
 def sends(db: Session, seller_ids: Collection[uuid.UUID]) -> dict[uuid.UUID, Sends]:
     if not seller_ids:
         return {}
-    return {
-        row.id: Sends(row.own_town, row.other_towns)
-        for row in db.execute(
-            select(
-                Seller.id,
-                _own_town(db).label("own_town"),
-                func.coalesce(ShopDelivery.other_towns, "none").label("other_towns"),
-            )
-            .join(Town, Town.id == Seller.town_id)
-            .outerjoin(ShopDelivery, ShopDelivery.seller_id == Seller.id)
-            .where(Seller.id.in_(list(seller_ids)))
+    rows = db.execute(
+        select(
+            Seller.id,
+            _own_town(db).label("own_town"),
+            func.coalesce(ShopDelivery.other_towns, "none").label("other_towns"),
         )
+        .join(Town, Town.id == Seller.town_id)
+        .outerjoin(ShopDelivery, ShopDelivery.seller_id == Seller.id)
+        .where(Seller.id.in_(list(seller_ids)))
+    ).all()
+    parts = markx_parts(db) if any(row.own_town == "markx" for row in rows) else ()
+    return {
+        row.id: Sends(row.own_town, row.other_towns, parts if row.own_town == "markx" else ())
+        for row in rows
     }
 
 
 def collected(db: Session) -> ColumnElement[bool]:
     """`Sends.collected`, as a condition on `Offer`."""
     shop = aliased(Seller)
+    # A part of Addis Ababa into which this product does not go at MarkX's price.
+    left_out = (
+        select(DeliveryZone.id)
+        .where(
+            DeliveryZone.town_id == Town.id,
+            _is_served(),
+            ~exists()
+            .where(
+                DeliveryRate.zone_id == DeliveryZone.id,
+                DeliveryRate.is_active,
+                or_(
+                    and_(
+                        DeliveryRate.method == DeliveryMode.SELLER_RIDER.value,
+                        Offer.delivers_by_seller_rider,
+                    ),
+                    and_(
+                        DeliveryRate.method == DeliveryMode.PARTNER_COURIER.value,
+                        Offer.delivers_by_partner_courier,
+                    ),
+                ),
+            )
+            .correlate(DeliveryZone, Offer),
+        )
+        .correlate(Town, Offer)
+        .exists()
+    )
+    held = _own_town(db)
     not_brought = (
-        select(_own_town(db) == "none")
+        select(or_(held == "none", and_(held == "markx", left_out)))
         .select_from(shop)
         .join(Town, Town.id == shop.town_id)
         .outerjoin(ShopDelivery, ShopDelivery.seller_id == shop.id)

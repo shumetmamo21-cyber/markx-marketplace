@@ -20,7 +20,7 @@ from play.book import OVER, Good, Part, Shop
 from play.clock import ADDIS, at, day_of
 from play.people import refused
 from play.stage import Stage
-from play.towns import CAPITAL, ELSEWHERE, Home, Way
+from play.towns import CAPITAL, ELSEWHERE, QUIET, Home, Way
 
 if TYPE_CHECKING:
     from play.questions import Questions
@@ -103,7 +103,12 @@ class Compare:
         """Of every product of every shop, for a buyer in one town today and in all of them at the
         end: how it comes there, for how much and in how many days. A shop's page, a product's own
         page and the cards of the search have to say what the book works out."""
-        places = [Home(CAPITAL), *dict.fromkeys(ELSEWHERE), *{s.home for s in self.book.shops}]
+        places = [
+            Home(CAPITAL),
+            QUIET,
+            *dict.fromkeys(ELSEWHERE),
+            *{s.home for s in self.book.shops},
+        ]
         places = list(dict.fromkeys(places))
         today = day_of(self.now).toordinal()
         for home in places if everything else [places[today % len(places)]]:
@@ -128,8 +133,8 @@ class Compare:
         return self.book.is_there(good) and not good.digital
 
     def _zone(self, home: Home) -> str:
-        if home.town != CAPITAL:
-            return home.town
+        if home.part or home.town != CAPITAL:
+            return home.part or home.town
         areas = ("bole", "piassa", "sarbet")
         return areas[day_of(self.now).toordinal() % 3]
 

@@ -22,7 +22,7 @@ from play.book import OVER, REPORT_WITHIN, SEND_WITHIN, Book, Good, Order, Part,
 from play.clock import ADDIS, at
 from play.market import Market
 from play.people import Person, Refused
-from play.towns import CAPITAL, ELSEWHERE, Home
+from play.towns import CAPITAL, ELSEWHERE, QUIET, Home
 from play.ways import Way
 
 BRINGS = ("seller_rider", "partner_courier", "transport")
@@ -400,16 +400,29 @@ class Stage:
         most = min(good.free, 3, max(1, (AT_MOST - 100_000) // good.price))
         return self.chance.randint(1, max(1, most))
 
-    def guest_order(self, *, far: bool = False) -> Order:
+    def guest_order(self, *, far: bool = False, collected: bool = False) -> Order:
         guest = self.acts.guest()
         home = self.market.homes[guest.name]
         if far and home.town == CAPITAL:
             home = self.market.homes[guest.name] = self.chance.choice(ELSEWHERE)
-        elif not far and not self._somebody_brings_to(home):
-            home = self.market.homes[guest.name] = Home(CAPITAL)
+        elif not far and (collected or not self._somebody_brings_to(home)):
+            # Whoever picks it up lives in any town in which a shop has something to fetch (D-182).
+            towns = (
+                [one for one in (*ELSEWHERE, QUIET) if self._can_fetch(one)] if collected else []
+            )
+            home = self.chance.choice(towns) if towns else Home(CAPITAL)
+            self.market.homes[guest.name] = home
+        if collected:
+            good = self.good("collected", home=home)
+            pieces = [(good, self._pieces(good))]
+            return self.acts.guest_orders(guest, pieces, "shop_collection")
         good = self.good("brought", far=far, home=home)
         how = self.method_of(good, home)
         return self.acts.guest_orders(guest, [(good, self._pieces(good))], how)
+
+    def _can_fetch(self, home: Home) -> bool:
+        goods = self._goods("collected", shop_has=None, pays_fee=False, free=None)
+        return any(self._reaches(good, home, "collected", None, False) for good in goods)
 
     def _somebody_brings_to(self, home: Home) -> bool:
         """In some towns no shop of the play stands, or none that has something now."""

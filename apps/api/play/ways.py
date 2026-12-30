@@ -1163,6 +1163,23 @@ def _guest(s: Stage) -> Story:
     yield from _ends_well(s, part)
 
 
+@way("a guest picks it up at the shop", days=5, group="guest")
+def _guest_collects(s: Stage) -> Story:
+    order = s.guest_order(collected=True)
+    part = _one(order)
+    yield s.later(minutes=(1, 2))
+    if s.sometimes(2):
+        s.acts.keeps_by_email(order)
+    yield from _packed(s, part)
+    where = s.acts.where_to_fetch(part)
+    assert where["address"], where
+    assert where["week"], where
+    yield s.later(hours=(1, 5))
+    s.acts.types_code(part)
+    s.acts.writes_payment(part)
+    yield from _ends_well(s, part)
+
+
 @way("a guest keeps it by email", days=5, group="guest")
 def _guest_email(s: Stage) -> Story:
     order = s.guest_order()

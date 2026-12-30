@@ -611,7 +611,13 @@ def _buyer_order_out(
     )
     asked, talks = _asked_and_said(db, [part for part, _, _ in rows])
     openings = opening.openings(
-        db, {seller.id for part, seller, _ in rows if part.status == SellerOrderStatus.PLACED}, now
+        db,
+        {
+            seller.id
+            for part, seller, _ in rows
+            if part.status == SellerOrderStatus.PLACED or _picked_up(part, shipments[part.id])
+        },
+        now,
     )
     towns = places.of_shops(db, [seller.id for _, seller, _ in rows])
     seller_orders = []
@@ -629,7 +635,9 @@ def _buyer_order_out(
                 "delivery_fee_santim": seller_order.delivery_fee_santim,
                 "total_santim": seller_order.total_santim,
                 "response_deadline": seller_order.response_deadline,
-                "opening": openings.get(seller.id),
+                "opening": openings.get(seller.id)
+                if seller_order.status == SellerOrderStatus.PLACED
+                else None,
                 "confirmed_at": seller_order.confirmed_at,
                 "ready_by": seller_order.ready_by,
                 "closed_reason": seller_order.closed_reason,
@@ -656,6 +664,17 @@ def _buyer_order_out(
                 "pay_to": None if for_staff else _pay_to(db, seller_order, seller, shipment),
                 "town_name_am": towns[seller.id]["town_name_am"],
                 "town_name_en": towns[seller.id]["town_name_en"],
+                "pick_up": {
+                    "address": seller.shop_address,
+                    "latitude": seller.shop_latitude,
+                    "longitude": seller.shop_longitude,
+                    **{key: towns[seller.id][key] for key in ("town_name_am", "town_name_en")},
+                    "opening": openings.get(seller.id),
+                    "week": store.week_hours,
+                    "working_hours": store.working_hours if store.hours_said_at is None else "",
+                }
+                if _picked_up(seller_order, shipment)
+                else None,
                 "received": asked.get(seller_order.id),
                 "conversation": talks.get(seller_order.id),
                 # Only while a handover is awaited, and only to the signed-in
@@ -699,6 +718,14 @@ def _buyer_order_out(
         "is_digital": order.is_digital,
         "seller_orders": seller_orders,
     }
+
+
+def _picked_up(part: SellerOrder, shipment: Shipment) -> bool:
+    """The buyer comes for it: accepted, and not handed over yet."""
+    return shipment.mode == DeliveryMode.SHOP_COLLECTION and part.status in (
+        SellerOrderStatus.CONFIRMED,
+        SellerOrderStatus.READY,
+    )
 
 
 def _pay_to(

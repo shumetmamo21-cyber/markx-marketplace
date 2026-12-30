@@ -94,14 +94,16 @@ try {
   await fits(guest, '/en/checkout/guest');
   console.log('2 sign-in offers "Order as a guest"; the guest page opens at 360 px');
 
-  // 3. Name, address and phone; delivery to the door only.
+  // 3. Name, address and phone; brought to the door.
   await guest.fill('input[name=recipient]', 'Journey Guest Abebe');
   const number = `0911${String(Math.floor(Math.random() * 1e6)).padStart(6, '0')}`;
   await guest.fill('input[name=phone]', number);
   await choosePlace(guest, 'Bole Medhanialem');
   await guest.fill('input[name=landmark]', 'Opposite the journey test kiosk, green door');
-  await guest.getByText('As a guest you have your goods delivered.').waitFor();
-  expect(await guest.getByText('Collect at the shop').count() === 0, 'a guest was offered collection at the shop');
+  // Since D-182 a guest may also pick it up at the shop; what is brought stays the first choice.
+  await guest.getByText('Collect at the shop').waitFor();
+  expect(await guest.getByText('As a guest you have your goods delivered.').count() === 0, 'a guest reads that goods are delivered only');
+  expect(await guest.getByLabel(/Collect at the shop/).isChecked() === false, 'collection is chosen although the shop brings it');
   await guest.getByText('ETB 50,000').first().waitFor();
   await guest.getByRole('button', { name: 'Review' }).click();
   await guest.getByText('Grand total').waitFor();

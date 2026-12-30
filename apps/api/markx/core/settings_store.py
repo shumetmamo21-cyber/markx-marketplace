@@ -405,10 +405,11 @@ _SPECS: tuple[SettingSpec, ...] = (
     ),
     SettingSpec(
         "guest_checkout.shop_collection",
-        False,
+        True,
         "bool",
-        "A guest may choose collection at the shop as well as delivery to the door. Off: a "
-        "guest pays at the door only (the founder's decision, 24 November 2026).",
+        "Somebody without an account may also pick up goods at the shop (the founder's decision of "
+        "30 December 2026, D-182, in place of that of 24 November). Off: a guest has goods "
+        "delivered only.",
     ),
     SettingSpec(
         "guest_checkout.max_open_orders_per_ip",

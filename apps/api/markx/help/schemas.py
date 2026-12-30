@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from datetime import date
+from typing import Literal
 
 from pydantic import Field
 
@@ -39,6 +40,9 @@ class HelpOut(ApiModel):
     away_days_at_most: int
     delivery_at_most_santim: int = Field(
         description="The highest price that a shop may ask for a delivery (D-180)."
+    )
+    markx_delivery_prices: Literal["everywhere", "some", "none"] = Field(
+        description="Where in Addis Ababa staff have set MarkX's own price for a delivery (D-182)."
     )
     # Questions to shops (D-172): how many in a day, and for how long MarkX knows who asked.
     questions_a_day: int

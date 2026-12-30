@@ -19,6 +19,7 @@ from play.towns import (
     CAPITAL,
     MARKX,
     NOWHERE,
+    QUIET_PART,
     Home,
     Sends,
     as_said,
@@ -64,6 +65,8 @@ class Market:
     founder: Staff
     helper: Staff
     areas: list[str] = field(default_factory=list)
+    # In the part of Addis Ababa for which staff have set no price (D-182).
+    quiet_areas: list[str] = field(default_factory=list)
     # The one area of each other town, by the town's code (D-180), and where everybody lives.
     towns: dict[str, str] = field(default_factory=dict)
     homes: dict[str, Home] = field(default_factory=dict)
@@ -190,7 +193,7 @@ def _zones(market: Market) -> None:
     staff_ = market.founder.browser
     for code, names in {
         "bole": ("Bole Medhanialem", "Gerji"), "piassa": ("Piassa", "Arat Kilo"),
-        "sarbet": ("Sarbet", "Mekanisa"),
+        "sarbet": ("Sarbet", "Mekanisa"), QUIET_PART: ("Kality", "Akaki"),
     }.items():  # fmt: skip
         zone = staff_.post(
             "/admin/delivery/zones", {"code": code, "name_am": f"{code} አካባቢ", "name_en": code}
@@ -200,16 +203,17 @@ def _zones(market: Market) -> None:
                 f"/admin/delivery/zones/{zone['id']}/areas",
                 {"name_am": f"{name} ሰፈር", "name_en": name},
             )
-        for method, fee in MARKX.items():
+        for method, fee in MARKX.items() if code != QUIET_PART else ():
             staff_.put(
                 f"/admin/delivery/zones/{zone['id']}/rates",
                 {"method": method, "fee_santim": fee, "promised_hours": 24},
             )
     for zone in staff_.get("/admin/delivery/zones"):
-        market.areas += [area["id"] for area in zone["areas"]]
+        there = market.quiet_areas if zone["code"] == QUIET_PART else market.areas
+        there += [area["id"] for area in zone["areas"]]
     # The list that a buyer searches has the areas of Addis Ababa and all other towns.
     for place in staff_.get("/delivery/places")["places"]:
-        if place["area_id"] not in market.areas:
+        if place["area_id"] not in market.areas + market.quiet_areas:
             market.towns[place["zone"]] = place["area_id"]
 
 
@@ -348,6 +352,8 @@ def place_of(market: Market, person: Person) -> dict[str, Any]:
     number = person.phone[-5:]
     home = market.homes[person.name]
     areas = market.areas if home.town == CAPITAL else [market.towns[home.town]]
+    if home.part:
+        areas = market.quiet_areas
     return {
         "recipient_name": person.name, "phone": person.phone,
         "delivery_area_id": market.chance.choice(areas), "place_name": home.typed,
