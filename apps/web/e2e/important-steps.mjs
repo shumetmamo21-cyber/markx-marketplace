@@ -170,13 +170,14 @@ db.execute(update(User).where(User.phone == sys.argv[1]).values(name=sys.argv[3]
     const link = inviting(owner).locator('[data-team-link]');
     await link.waitFor();
     expect(await asks(main(owner)).count() === 0, 'it still asks');
-    if (lang !== LANGS[0]) continue;
-    // The next steps ask for nothing.
-    const accepted = await asHelper('POST', '/api/v1/me/team-invitation/accept', { token: teamToken((await link.innerText()).trim()), name: 'Tesfa Alemu (DEMO)' });
-    expect(accepted.status === 200, `accepting: ${accepted.status}`);
-    await owner.reload({ waitUntil: 'networkidle' });
-    await button(inviting(owner), t.invite.confirm).tap();
-    await main(owner).getByText(said(t.invite.inTeam, { who: 'Tesfa Alemu (DEMO)' })).waitFor();
+    if (lang === LANGS[0]) {
+      // The next steps ask for nothing.
+      const accepted = await asHelper('POST', '/api/v1/me/team-invitation/accept', { token: teamToken((await link.innerText()).trim()), name: 'Tesfa Alemu (DEMO)' });
+      expect(accepted.status === 200, `accepting: ${accepted.status}`);
+      await owner.reload({ waitUntil: 'networkidle' });
+      await button(inviting(owner), t.invite.confirm).tap();
+      await main(owner).getByText(said(t.invite.inTeam, { who: 'Tesfa Alemu (DEMO)' })).waitFor();
+    }
     // Taking somebody off asks for nothing, however long ago the sign-in was; putting them back does.
     later(OWNER);
     await owner.waitForTimeout(1_100);
@@ -186,7 +187,7 @@ db.execute(update(User).where(User.phone == sys.argv[1]).values(name=sys.argv[3]
     await owner.waitForTimeout(1_100);
     await button(changed, t.seller.memberBack).tap();
     await inTheField(owner, 'putting somebody back');
-    await checked(owner, 'putting somebody back');
+    await checked(owner, `putting somebody back (${lang})`);
     await shot(owner, changed, 'put-back', lang);
     await asks(changed).getByLabel(a.password).fill(PASSWORD);
     await button(asks(changed), a.go).tap();
@@ -198,7 +199,7 @@ db.execute(update(User).where(User.phone == sys.argv[1]).values(name=sys.argv[3]
     const n = words[lang].notifications;
     await owner.goto(`${BASE}/${lang}/account?show=messages`, { waitUntil: 'networkidle' });
     const shop = (await asOwner('GET', '/api/v1/me')).body.sellers[0].trade_name;
-    const line = main(owner).getByText(said(n.seller_team_invited, { who: 'Tesfa Alemu (DEMO)', shop, role: words[lang].labels.sellerRole.manager }));
+    const line = main(owner).getByText(said(n.seller_team_invited, { who: 'Tesfa Alemu (DEMO)', shop, role: words[lang].labels.sellerRole.manager })).first();
     await line.waitFor();
     await accessible(owner, `the owner's messages (${lang})`);
     await shot(owner, line, 'owner-is-told', lang);
@@ -306,7 +307,7 @@ db.execute(update(Session).where(Session.user_id == who).values(created_at=datet
       said(n.staff_setting, { who: 'Abeba Boss (DEMO)', key: KEY, value: `${next}` }),
       said(n.staff_team_role, { who: 'Abeba Boss (DEMO)', person: `Helper ${RUN} (DEMO)`, role: t.labels.staffRole[lang === 'am' ? 'finance' : 'support'] }),
       said(n.staff_team_taken_off, { who: 'Abeba Boss (DEMO)', person: `Helper ${RUN} (DEMO)` }),
-    ]) await main(other).getByText(text, { exact: true }).first().waitFor();
+    ]) await main(other).getByText(text).first().waitFor();
     await accessible(other, `the other super administrator's messages (${lang})`);
     await shot(other, main(other).getByText(said(n.staff_setting, { who: 'Abeba Boss (DEMO)', key: KEY, value: `${next}` })), 'others-are-told', lang);
     await boss.goto(`${BASE}/${lang}/account?show=messages`, { waitUntil: 'networkidle' });
@@ -316,7 +317,7 @@ db.execute(update(Session).where(Session.user_id == who).values(created_at=datet
   console.log('4 staff: the staff password in the same form, once for several steps; switching off never asks; the others are told');
 
   nothingElseWentWrong([
-    ...Array(LANGS.length).fill(['the owner', 403]), ...Array(LANGS.length + 1).fill(['the owner', 422]), ...Array(refusals).fill(['the owner', 400]),
+    ...Array(LANGS.length).fill(['the owner', 403]), ...Array(LANGS.length * 2).fill(['the owner', 422]), ...Array(refusals).fill(['the owner', 400]),
     ...Array(LANGS.length).fill(['who closes', 422]), ...Array(LANGS.length * 2).fill(['the super administrator', 422]), ...Array(LANGS.length).fill(['the super administrator', 403]),
   ]);
   console.log('IMPORTANT STEPS: ALL PASSED');

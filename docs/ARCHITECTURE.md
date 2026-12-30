@@ -230,6 +230,20 @@ The web app will hold no business rules and will never talk to the database.
 A service that must remember something even though the request fails (a wrong
 login code, a failed staff sign-in) commits explicitly and then raises.
 
+**A route that may work out a password** says `dependencies=[InTurn]`
+(`markx/core/turns/queue.py`, D-190). It then waits before anything is looked at,
+without a thread and without a connection; inside, the simple limits come
+first, and `core.security` works out one password at a time. A service lets
+its connection go before it (`core.db.let_go`) where nothing is written or
+locked yet. `tests/api/test_d190_signing_in_stays_quick.py` names those routes.
+
+**An important step asks once more who does it** (D-190): `proved=True` where
+the route's permission stands, or `deps.refuse_unproved` for a step that is
+important only sometimes. The page asks in its own place (`AskAgain`), sends the
+password to `POST /me/prove` or `POST /admin/prove`, and does the step again.
+`tests/api/test_d190_important_steps.py` names every route for staff and shops
+that changes something: a new one has to be decided there.
+
 ## Seller scoping
 
 Blueprint C.5: a seller member can never read or change another seller's
