@@ -250,6 +250,8 @@ class Session(UUIDPrimaryKey, CreatedAt, Base):
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     user_agent: Mapped[str | None] = mapped_column(Text)
     ip: Mapped[str | None] = mapped_column(INET)
+    # When whoever holds it last gave the right password for an important step (D-190).
+    proved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class StaffMember(UUIDPrimaryKey, Timestamps, Base):

@@ -9,7 +9,8 @@ import { BUTTON, FIELD } from "@/lib/ui";
 
 import { DoneLine } from "../DoneLine";
 import { ProblemNotice } from "../Resilience";
-import { MoneyProof, type Proof, useMoneyProof } from "./MoneyProof";
+import { useAskAgain } from "../AskAgain";
+import { MoneyProof, type Proof } from "./MoneyProof";
 
 type Kind = "telebirr" | "bank";
 
@@ -20,7 +21,7 @@ export function BuyersPayForm({ sellerId, kind: before, proof, signIn, t }: { se
   const w = t.digitalPay;
   const { busy, act } = useActing();
   const [kind, setKind] = useState<Kind>(before);
-  const { needs, learn } = useMoneyProof(proof);
+  const ask = useAskAgain({ first: proof });
   const [saved, setSaved] = useState(false);
   const [problem, setProblem] = useState<{ code: string; text: string } | null>(null);
   return (
@@ -36,12 +37,13 @@ export function BuyersPayForm({ sellerId, kind: before, proof, signIn, t }: { se
         void act(async () => {
           setProblem(null);
           setSaved(false);
-          const { error } = await browserApi.PUT("/api/v1/seller/{seller_id}/buyer-payment-account", {
+          const answer = await ask.run(() => browserApi.PUT("/api/v1/seller/{seller_id}/buyer-payment-account", {
             params: { path: { seller_id: sellerId } },
-            body: { kind, bank_name: kind === "bank" ? text("bank_name") : null, account_name: text("account_name"), account_number: text("account_number"), password: String(form.get("password") ?? "") || null },
-          });
+            body: { kind, bank_name: kind === "bank" ? text("bank_name") : null, account_name: text("account_name"), account_number: text("account_number") },
+          }));
+          if (!answer) return false;
+          const { error } = answer;
           if (error) {
-            learn(error);
             setProblem({ code: errorCode(error), text: apiErrorText(t, errorCode(error)) });
           } else {
             setSaved(true);
@@ -70,10 +72,8 @@ export function BuyersPayForm({ sellerId, kind: before, proof, signIn, t }: { se
         <input key={kind} name="account_number" required inputMode={kind === "bank" ? "numeric" : "tel"} autoComplete="off" minLength={6} maxLength={40} className={FIELD} />
       </label>
       <label className="block space-y-1"><span className="block text-sm font-semibold">{w.accountName}</span><input name="account_name" required autoComplete="off" minLength={2} maxLength={100} className={FIELD} /></label>
-      <MoneyProof needs={needs} signIn={signIn} t={t.moneyProof}>
-        <input name="password" type="password" autoComplete="current-password" required maxLength={256} aria-describedby="money-proof" className={FIELD} />
-      </MoneyProof>
-      {needs === "sign_in" ? null : <button type="submit" disabled={busy} className={BUTTON}>{w.save}</button>}
+      <MoneyProof ask={ask} signIn={signIn} t={t.moneyProof} />
+      {ask.needs === "sign_in" ? null : <button type="submit" disabled={busy} className={BUTTON}>{w.save}</button>}
       {saved ? <DoneLine words={w.saved} /> : null}
       {problem ? <ProblemNotice code={problem.code} text={problem.text} retry="submit" busy={busy} /> : null}
     </form>

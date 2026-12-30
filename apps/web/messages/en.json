@@ -1059,7 +1059,7 @@
     "launch_note_secret": "This looks like a password, a key or a long number. Write the note without it.",
     "launch_said_already": "Somebody has said this already. Load the page again to see it.",
     "launch_changed": "Something else was said here meanwhile. Load the page again to see it.",
-    "kept_email_corrected": "The address of this order was corrected once already. Keep the link itself, or keep the order in Telegram.",
+    "kept_email_corrected": "This order has gone to three email addresses already, and it can go to no other one. Keep the link itself, or keep the order in Telegram.",
     "kept_order_over": "This order has ended: nothing more is told about it.",
     "kept_link_invalid": "This link does not work any more.",
     "word_too_long": "A word has letters, at most five parts and sixty signs.",
@@ -1141,7 +1141,9 @@
     "bill_more_time_day": "Choose a day after today and after the day on which the bill is due now, and at most 30 days from today.",
     "bill_more_time_words": "Write a word to the shop, in 3 to 500 characters: it reads it.",
     "amount_unclear": "This amount cannot be read. Write it like 1500, 1,500 or 1500.50.",
-    "amount_least": "Write at least 1 birr."
+    "amount_least": "Write at least 1 birr.",
+    "sign_in_busy": "Many people are signing in right now. Please press again.",
+    "staff_password_required": "Enter your staff password."
   },
   "seller": {
     "title": "Seller centre",
@@ -2799,7 +2801,26 @@
     "bill_part_another_stops": "Your payment is written down. It was a part of the bill: open it to see what is left and until when. Your shop's new orders stay stopped: another MarkX fee bill is unpaid. They go on once every bill that stopped them is paid.",
     "bill_more_time": "You have more time for a MarkX fee bill. Open it to see until when, and what MarkX writes to you.",
     "bill_more_time_open_again": "You have more time for a MarkX fee bill, and your shop takes new orders again. Open the bill to see until when to pay, and what MarkX writes to you.",
-    "bill_more_time_still_stopped": "You have more time for a MarkX fee bill. Open it to see until when, and what MarkX writes to you. Your shop's new orders stay stopped: another MarkX fee bill is unpaid."
+    "bill_more_time_still_stopped": "You have more time for a MarkX fee bill. Open it to see until when, and what MarkX writes to you. Your shop's new orders stay stopped: another MarkX fee bill is unpaid.",
+    "somebody": "Somebody",
+    "seller_team_invited": "{who} made an invitation link to the team of your shop {shop}. Role: {role}. If you know nothing of it, take {who} off the team.",
+    "seller_team_link_ended": "{who} ended an invitation link to the team of your shop {shop}.",
+    "seller_team_joined": "{who} took {person} into the team of your shop {shop}. Role: {role}. If you know nothing of it, take both off the team.",
+    "seller_team_put_back": "{who} put {person} back into the team of your shop {shop}. Role: {role}.",
+    "seller_team_taken_off": "{who} took {person} off the team of your shop {shop}.",
+    "seller_team_left": "{person} left the team of your shop {shop}.",
+    "staff_team_invited": "{who} made an invitation link to MarkX's staff. Role: {role}.",
+    "staff_team_link_ended": "{who} ended an invitation link to MarkX's staff.",
+    "staff_team_joined": "{who} took {person} into MarkX's staff. Role: {role}.",
+    "staff_team_role": "{who} gave {person} of MarkX's staff another role: {role}.",
+    "staff_team_taken_off": "{who} switched off the staff account of {person}.",
+    "staff_team_put_back": "{who} switched on the staff account of {person} again. Role: {role}.",
+    "staff_team_way_back": "{who} made a link with which {person} can come into their staff account.",
+    "staff_fee_rule": "{who} made a new rule for MarkX's fee: {rate}, from {day}.",
+    "staff_setting": "{who} changed the setting {key}. It is now: {value}.",
+    "staff_setting_text": "{who} changed the setting {key}. What it says now stands on the page of the settings.",
+    "on": "on",
+    "off": "off"
   },
   "catalogue": {
     "nameAm": "Name in Amharic",
@@ -4101,17 +4122,19 @@
     "send": "Send me the link",
     "sending": "Sending…",
     "emailTo": "The link and the news of this order go to {address}. Look in the spam folder too.",
-    "correct": "Wrong address? Correct it once",
+    "correct": "Wrong address? Correct it",
     "share": "Send it to myself",
     "shareText": "My order {code} on MarkX",
     "copy": "Copy the link",
     "copied": "Link copied.",
     "yours": "Whoever has the link can see the order, cancel it, and settle a problem with it in your name: give it to nobody.",
-    "first": "The link in the first email stops working at once. This page, a link that you copied or shared from it, and the one in your Telegram go on working. If the goods are packed already, the order gets a new code.",
+    "first": "The link in the email before stops working at once. This page, a link that you copied or shared from it, and the one in your Telegram go on working. If the goods are packed already, the order gets a new code.",
     "emailToBoth": "The link of this order goes to {address}, and its news too where Telegram does not take them. Look in the spam folder too.",
-    "corrected": "Corrected. The link in the first email does not work any more. This page, a link that you copied or shared from it, and the one in your Telegram go on working.",
+    "corrected": "Corrected. The link in the email before does not work any more. This page, a link that you copied or shared from it, and the one in your Telegram go on working.",
     "newCode": "Your order has a new handover code. It stands on the page of the order; the old one is not good any more.",
-    "telegramByEmail": "This order is also kept in a Telegram that somebody opened from the email. If you correct the address, it ends there too. Was that you? Press “In my Telegram” here, and it stays."
+    "telegramByEmail": "This order is also kept in a Telegram that somebody opened from the email. If you correct the address, it ends there too. Was that you? Press “In my Telegram” here, and it stays.",
+    "last": "This is the third and last address for this order. Look at it once more before you send it.",
+    "noMore": "This order has gone to three addresses. It can go to no other one."
   },
   "lostOrder": {
     "title": "Find my order",
@@ -4557,5 +4580,17 @@
     "isOff": "Off the list",
     "shopTown": "Where the shop stands",
     "putThere": "Put the shop into this town"
+  },
+  "askAgain": {
+    "team": "This decides who can work in your shop, so we ask whether it is you.",
+    "close": "Closing a shop is final, so we ask whether it is you.",
+    "staff": "This decides who works for MarkX, so we ask whether it is you.",
+    "all": "This changes MarkX for everybody, so we ask whether it is you.",
+    "holds": "After that we do not ask again for a while.",
+    "password": "Password of your MarkX account",
+    "staffPassword": "Your staff password",
+    "signInLead": "You signed in a while ago: sign in again with Telegram. You come straight back here, and what you typed is kept.",
+    "signInAgain": "Sign in again with Telegram",
+    "go": "Go on"
   }
 }

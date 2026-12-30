@@ -22,7 +22,7 @@ from typing import Any
 from markx.core.codes import is_order_code
 from markx.core.config import get_config
 from markx.core.ethiopian import day_in_words
-from markx.notifications import question_texts, shop_texts, staff_texts
+from markx.notifications import question_texts, shop_texts, staff_texts, step_texts
 from markx.telegram_bot.texts import DECLINE_REASONS, lang_of, say
 
 # o: open one order, a: accept, d: decline (choose a reason), dr: decline with
@@ -226,6 +226,14 @@ def for_notification(template: str, params: dict[str, Any], language: str) -> di
         if about - {"shop_applied", "shop_came_back"}:
             rows.append([_list(language, "problems", "problems")])
         return markup(rows)
+    if template in step_texts.TEMPLATES:
+        # D-190: the message in MarkX, which says who it was, and the page to act on.
+        page = (
+            _link("btn_team", language, f"seller/{seller_id}/team")
+            if seller_id is not None
+            else _link("btn_staff", language, "admin/staff")
+        )
+        return markup([[_link("btn_who", language, "account?show=messages")], [page]])
     if template == staff_texts.WAITING:
         return markup(
             [

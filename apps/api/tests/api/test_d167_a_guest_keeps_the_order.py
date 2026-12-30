@@ -307,6 +307,7 @@ def test_the_link_comes_by_email_and_then_what_becomes_of_the_order(
     assert order.state() | {"telegram_link": ""} == {
         "open": True, "telegram_link": "", "in_telegram": False, "email_offered": True,
         "email_to": None, "email_can_change": False, "new_codes": 0, "telegram_by_email": False,
+        "addresses_left": 3,
     }  # fmt: skip
     answer = order.by_email()
     assert answer.status_code == 200, answer.text
@@ -342,16 +343,14 @@ def test_the_link_comes_by_email_and_then_what_becomes_of_the_order(
             assert one not in said, one
 
 
-def test_the_address_is_corrected_once_and_the_first_one_gets_nothing_more(
+def test_the_address_is_corrected_and_the_first_one_gets_nothing_more(
     bazaar: Bazaar, db: DbSession, email_on: SmtpStandIn
 ) -> None:
     order = Kept(bazaar, db)
     order.by_email("wrong@example.com")
     assert order.state()["email_can_change"]
     changed = order.by_email()
-    assert (changed.status_code, changed.json()["email_can_change"]) == (200, False)
-    third = order.by_email("third@example.com")
-    assert (third.status_code, error_code(third)) == (409, "kept_email_corrected")
+    assert (changed.status_code, changed.json()["email_can_change"]) == (200, True)
     _work()
     order.shop("confirm")
     _work()
@@ -363,6 +362,11 @@ def test_the_address_is_corrected_once_and_the_first_one_gets_nothing_more(
     ]
     db.rollback()
     assert db.scalar(select(func.count(KeptOrder.id))) == 1
+    # Three different addresses in all (D-190; until then two), and never a fourth.
+    third = order.by_email("third@example.com")
+    assert (third.status_code, third.json()["email_can_change"]) == (200, False)
+    fourth = order.by_email("fourth@example.com")
+    assert (fourth.status_code, error_code(fourth)) == (409, "kept_email_corrected")
 
 
 def test_one_press_in_an_email_ends_it(
@@ -706,6 +710,7 @@ def test_without_email_or_a_bot_nothing_of_it_is_offered(db: DbSession) -> None:
     assert order.state() == {
         "open": True, "telegram_link": None, "in_telegram": False, "email_offered": False,
         "email_to": None, "email_can_change": False, "new_codes": 0, "telegram_by_email": False,
+        "addresses_left": 0,
     }  # fmt: skip
     assert error_code(order.by_email()) == "email_sending_off"
     assert error_code(_lost(GUEST)) == "email_sending_off"

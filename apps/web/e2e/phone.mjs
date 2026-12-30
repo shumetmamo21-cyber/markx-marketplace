@@ -206,6 +206,14 @@ export async function signInStaff(page, secret, by = '/en/admin/sign-in') {
   }
 }
 
+/** The administrator gives the staff password once more, as before an important step (D-190): in a
+ * journey about something else, whose sign-in may be more than ten minutes old on a slow machine.
+ * `call`: a caller of the API with the staff session. */
+export async function proveStaff(call) {
+  const { status } = await call('POST', '/api/v1/admin/prove', { password: process.env.MARKX_DEMO_STAFF_PASSWORD || 'demo-only-staff-password-1' });
+  expect(status === 200, `the staff password once more: ${status}`);
+}
+
 /** A page in both languages, checked; `part(page, lang)` of it is waited for
  * and, with a folder for `shots`, kept on a phone's and on a desktop's screen. */
 export async function inBothLanguages(page, path, part, label, { shots, name } = {}) {

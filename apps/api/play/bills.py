@@ -18,7 +18,7 @@ from typing import TYPE_CHECKING, Any
 
 from play.book import OVER, Part, Shop
 from play.clock import at, day_of
-from play.people import refused
+from play.people import PASSWORD, refused
 from play.typing import in_the_form
 
 if TYPE_CHECKING:
@@ -164,6 +164,8 @@ class Bills:
         self.play._say(f"{made} bills are made for {month:%B}")
 
     def _where_shops_pay(self) -> None:
+        # A setting is an important step: the staff password once more (D-190).
+        self.founder.do("POST", "/admin/prove", json={"password": PASSWORD})
         self.founder.do(
             "PUT", "/admin/settings/billing.markx_payment_details", json={"value": WHERE_TO_PAY}
         )

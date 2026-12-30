@@ -3,11 +3,14 @@
 import { useState } from "react";
 
 import { browserApi, errorCode } from "@/lib/api/browser";
+import type { AskWords } from "@/lib/ask-again";
 import { formatDateTime } from "@/lib/format";
 import { apiErrorText, type ErrorTexts, fill, type Locale, type Messages } from "@/lib/i18n";
 import { safeInvitationLink } from "@/lib/invitation-link";
 import { BUTTON_QUIET } from "@/lib/ui";
 
+import { proveStaff } from "./admin/prove-staff";
+import { AskAgain, useAskAgain } from "./AskAgain";
 import { Note } from "./Note";
 import { ProblemNotice } from "./Resilience";
 
@@ -31,19 +34,23 @@ function request(target: InvitationTarget) {
   return browserApi.POST("/api/v1/admin/staff/{staff_id}/invitation", { params: { path: { staff_id: target.staffId } } });
 }
 
-export function InvitationLink({ target, lang, t }: { target: InvitationTarget; lang: Locale; t: T }) {
+/** `asks` and `signIn`: it lets somebody in, so it asks once more who makes it (D-190). */
+export function InvitationLink({ target, asks, signIn, lang, t }: { target: InvitationTarget; asks: AskWords; signIn?: string; lang: Locale; t: T }) {
   const i = t.invitation;
   const [busy, setBusy] = useState(false);
+  const ask = useAskAgain(target.kind === "staff" ? { prove: proveStaff } : {});
   const [problem, setProblem] = useState<{ code: string; text: string } | null>(null);
   const [made, setMade] = useState<{ link: string; expiresAt: string } | null>(null);
   const [copy, setCopy] = useState<"none" | "copied" | "failed">("none");
-  const make = async () => {
+  const make = async (): Promise<void> => {
     setBusy(true);
     setProblem(null);
     setMade(null);
     setCopy("none");
-    const { data, error } = await request(target);
+    const answer = await ask.run(() => request(target), { again: () => void make() });
     setBusy(false);
+    if (!answer) return;
+    const { data, error } = answer;
     const link = safeInvitationLink(data?.link);
     if (data && link) setMade({ link, expiresAt: data.expires_at });
     else setProblem({ code: errorCode(error), text: apiErrorText(t, errorCode(error)) });
@@ -64,6 +71,7 @@ export function InvitationLink({ target, lang, t }: { target: InvitationTarget; 
       <button type="button" disabled={busy} onClick={() => void make()} className={BUTTON_QUIET}>
         {i.make}
       </button>
+      <AskAgain ask={ask} words={asks} own back={signIn} busy={busy} />
       {problem ? <ProblemNotice code={problem.code} text={problem.text} retry={() => void make()} busy={busy} /> : null}
       {made ? (
         // Not atomic: "Copied." alone is read out, not the whole link again.

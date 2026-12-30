@@ -535,6 +535,7 @@ never a value, if a rule below is broken (**Tested**:
 | `MARKX_TELEGRAM_LINK_TTL_MINUTES` | no | `10` (2 to 30): how long a connection link works |
 | `MARKX_ALLOW_NEWER_SCHEMA` | no | only during an acknowledged compatible rollback, together with `deploy.sh rollback RELEASE --accept-newer-schema`; remove it before the next deploy, which refuses to start while it is on (`docs/runbooks/rollback.md`; D-103) |
 | `MARKX_WORKER_HEARTBEAT_FILE` | no | set by the Compose file for the worker (new) |
+| `MARKX_PASSWORD_PLACES` | no | default 1, 1 to 16: how many passwords one API process works out at the same time (D-190, PROVISIONAL P-190-2): one for each processor that `MARKX_API_CPUS` gives it. Each needs 46 MiB meanwhile, 64 for a password kept before D-190. Measure with `python -m scripts.measure_passwords` |
 | `MARKX_DB_POOL_SIZE`, `MARKX_DB_MAX_OVERFLOW`, `MARKX_STORAGE_*_TIMEOUT_SECONDS`, `MARKX_STORAGE_MAX_OBJECT_BYTES`, `MARKX_STORAGE_SERVER_SIDE_ENCRYPTION`, `MARKX_SMS_TIMEOUT_SECONDS`, `MARKX_TURNSTILE_TIMEOUT_SECONDS`, `MARKX_*_SESSION_*_MINUTES`, `MARKX_TOTP_ISSUER`, `MARKX_WORKER_POLL_SECONDS` | no | defaults are the intended values |
 | `MARKX_STORAGE_DIR` | no | set by the Compose file to a `tmpfs`; nothing writes there on a real server any more: the fake push sender is refused there (D-092) |
 

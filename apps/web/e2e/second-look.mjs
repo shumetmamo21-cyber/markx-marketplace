@@ -50,7 +50,7 @@ with session_scope() as db:
 ${script.split('\n').map((line) => `    ${line}`).join('\n')}`, ...given], { cwd: new URL('../../api/', import.meta.url), encoding: 'utf8' });
   expect(done.status === 0, done.stderr.slice(-600));
 };
-const anHourAgo = (who) => python('db.execute(update(Session).where(Session.user_id == who).values(created_at=datetime.now(UTC) - timedelta(hours=1)))', who);
+const anHourAgo = (who) => python('db.execute(update(Session).where(Session.user_id == who).values(created_at=datetime.now(UTC) - timedelta(hours=1), proved_at=None))', who);
 
 const browser = await chromium.launch();
 try {
@@ -99,7 +99,9 @@ try {
   anHourAgo(owner);
   await fill('0911 000 772');
   await save();
-  await main(page).getByRole('alert').getByText(words.en.apiErrors.account_password_required).waitFor();
+  // Since D-190 the question itself comes, with its reason, and the keyboard stands in its field.
+  await main(page).locator('[data-money-proof=password]').getByText(words.en.moneyProof.lead, { exact: true }).waitFor();
+  await page.waitForFunction(() => document.activeElement?.getAttribute('name') === 'password');
   await field.fill('not the right one');
   await save();
   await main(page).getByRole('alert').getByText(words.en.apiErrors.current_password_wrong).waitFor();
@@ -108,6 +110,7 @@ try {
   await save();
   await main(page).getByText(words.en.digitalPay.saved).waitFor();
   expect((await kept()) === '+251911000772', 'the right password did not change it');
+  anHourAgo(owner); // the answer holds for ten minutes (D-190), and they are over
   for (const [path, name] of [[pay, 'buyers-pay'], [`/seller/${shop}/payout`, 'payout']]) {
     for (const lang of ['am', 'en']) {
       await page.goto(`${BASE}/${lang}${path}`, { waitUntil: 'networkidle' });

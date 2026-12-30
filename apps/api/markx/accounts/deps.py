@@ -10,12 +10,13 @@ from __future__ import annotations
 import uuid
 from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from typing import Annotated
 
 from fastapi import Depends, Request
 from sqlalchemy import select
 
-from markx.accounts import service
+from markx.accounts import passwords, proof, service
 from markx.accounts.models import Session, SessionKind, StaffMember, User
 from markx.accounts.permissions import (
     SellerCapability,
@@ -112,7 +113,20 @@ def get_principal(principal: OptionalPrincipal) -> Principal:
 CurrentPrincipal = Annotated[Principal, Depends(get_principal)]
 
 
-def require_staff(capability: StaffCapability) -> Callable[[Principal], Principal]:
+def refuse_unproved(principal: Principal) -> None:
+    """An important step (D-190) needs a sign-in of the last ten minutes, or the password typed
+    once more in this session within them: the staff password in a staff session, else the
+    account's. `require_staff` and `require_seller` ask with `proved=True`; a route whose step is
+    important only sometimes asks itself."""
+    if principal.is_staff_session:
+        proof.refuse_unproved_staff(principal.session, datetime.now(UTC))
+    else:
+        passwords.refuse_unproved(principal.user, principal.session, datetime.now(UTC))
+
+
+def require_staff(
+    capability: StaffCapability, *, proved: bool = False
+) -> Callable[[Principal], Principal]:
     """Staff routes need a staff session, which only a password plus an
     authenticator code can create, and a role that holds the capability."""
 
@@ -121,8 +135,11 @@ def require_staff(capability: StaffCapability) -> Callable[[Principal], Principa
             raise PermissionDenied("staff_only", "This area is for MarkX staff.")
         if not staff_can(principal.staff.role, capability):
             raise PermissionDenied("permission_denied", "Your role does not allow this.")
+        if proved:
+            refuse_unproved(principal)
         return principal
 
+    dependency.proved = proved  # type: ignore[attr-defined]  # read by a test
     return dependency
 
 
@@ -176,11 +193,15 @@ def seller_membership(
 
 
 def require_seller(
-    capability: SellerCapability | None = None,
+    capability: SellerCapability | None = None, *, proved: bool = False
 ) -> Callable[[uuid.UUID, Principal, Db], SellerContext]:
     """Scope a route to one seller the caller belongs to (blueprint C.5)."""
 
     def dependency(seller_id: uuid.UUID, principal: CurrentPrincipal, db: Db) -> SellerContext:
-        return load_seller_context(db, principal, seller_id, capability)
+        context = load_seller_context(db, principal, seller_id, capability)
+        if proved:
+            refuse_unproved(principal)
+        return context
 
+    dependency.proved = proved  # type: ignore[attr-defined]  # read by a test
     return dependency

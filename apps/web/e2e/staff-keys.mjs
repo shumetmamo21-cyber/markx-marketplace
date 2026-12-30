@@ -20,7 +20,7 @@ import { randomInt } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 
-import { accessible, BASE, connection, expect, fits, letters, main, nothingElseWentWrong, PHONE, signIn, signInStaff, totp, watch } from './phone.mjs';
+import { accessible, BASE, caller, connection, expect, fits, letters, main, nothingElseWentWrong, PHONE, proveStaff, signIn, signInStaff, totp, watch } from './phone.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const [shots] = process.argv.slice(2);
@@ -312,6 +312,7 @@ try {
   const linkFor = async (lost) => {
     for (const lang of lost === 'Both' ? ['am', 'en'] : ['en']) await ask(lang, lost);
     await boss.waitForTimeout(1_100);
+    await proveStaff(caller(boss));
     await row().getByRole('button', { name: k.lostYes }).tap();
     return row().locator('[data-authenticator-link]').first().innerText();
   };

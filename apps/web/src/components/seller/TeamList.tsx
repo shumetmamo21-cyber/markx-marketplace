@@ -1,11 +1,12 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { accountHref } from "@/lib/account-parts";
 import { useActing } from "@/lib/acting";
 import { browserApi, errorCode, isConnectionProblem } from "@/lib/api/browser";
+import { type AskWords, takeStep } from "@/lib/ask-again";
 import type { components } from "@/lib/api/schema";
 import { apiErrorText, fill, type Locale } from "@/lib/i18n";
 import { codeLabel } from "@/lib/labels";
@@ -13,6 +14,7 @@ import type { TeamListTexts } from "@/lib/team-words";
 import { tellNextPage } from "@/lib/next-page";
 import { BUTTON_DANGER, BUTTON_QUIET, CARD } from "@/lib/ui";
 
+import { AskAgain, useAskAgain } from "../AskAgain";
 import { AskFirst } from "../AskFirst";
 import { DoneLine } from "../DoneLine";
 import { InvitationLink } from "../InvitationLink";
@@ -28,8 +30,10 @@ type Member = components["schemas"]["MemberOut"];
  * person back, for a few minutes and only for whoever removed them (D-127);
  * no number is typed again. Whoever leaves the team
  * themselves is out of this page, and of the way back with it: they are asked
- * first, and their account says that it is done. The owner never leaves. */
-export function TeamList({ sellerId, shop, members, myId, lang, t }: { sellerId: string; shop: string; members: Member[]; myId: string; lang: Locale; t: TeamListTexts }) {
+ * first, and their account says that it is done. The owner never leaves.
+ * Taking somebody off asks for nothing; putting them back lets somebody in, and asks once more who
+ * does it (D-190): `asks`, and `signIn`, the way to a new sign-in that leads back here. */
+export function TeamList({ sellerId, shop, members, myId, asks, signIn, lang, t }: { asks: AskWords; signIn: string; sellerId: string; shop: string; members: Member[]; myId: string; lang: Locale; t: TeamListTexts }) {
   const s = t.seller;
   const router = useRouter();
   const { busy, act } = useActing();
@@ -38,14 +42,24 @@ export function TeamList({ sellerId, shop, members, myId, lang, t }: { sellerId:
   const [last, setLast] = useState<{ member: Member; back: boolean } | null>(null);
   const [failed, setFailed] = useState<{ member: Member; back: boolean; code: string } | null>(null);
   const path = { seller_id: sellerId };
+  const ask = useAskAgain();
+  const step = `back:${sellerId}`;
+  useEffect(() => {
+    // Whoever had to sign in again to put somebody back finds them here once more.
+    const kept = takeStep(myId, step);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the phone's own storage, read once
+    if (kept?.id) setLast({ member: { id: kept.id, name: kept.name || null } as Member, back: false });
+  }, [myId, step]);
   const called = (member: Member) => member.name ?? member.phone ?? "";
 
-  const change = (member: Member, back: boolean) => act(async () => {
+  const change = (member: Member, back: boolean): Promise<void> => act(async () => {
     setFailed(null);
     const one = { params: { path: { ...path, member_id: member.id } } };
-    const { error } = back
-      ? await browserApi.POST("/api/v1/seller/{seller_id}/members/{member_id}/restore", one)
+    const answer = back
+      ? await ask.run(() => browserApi.POST("/api/v1/seller/{seller_id}/members/{member_id}/restore", one), { again: () => void change(member, true) })
       : await browserApi.DELETE("/api/v1/seller/{seller_id}/members/{member_id}", one);
+    if (!answer) return false;
+    const { error } = answer;
     const code = error ? errorCode(error) : "";
     const me = member.user_id === myId;
     // Out already: the answer to the first tap was lost on the way. Whoever
@@ -69,6 +83,7 @@ export function TeamList({ sellerId, shop, members, myId, lang, t }: { sellerId:
           {last.back ? null : (
             <button type="button" disabled={busy} onClick={() => void change(last.member, true)} className={BUTTON_QUIET}>{s.memberBack}</button>
           )}
+          {last.back ? null : <AskAgain ask={ask} words={asks} own back={signIn} keep={{ who: myId, step, values: () => ({ id: last.member.id, name: called(last.member) }) }} busy={busy} />}
           {failed?.back ? problem() : null}
         </Note>
       ) : null}
@@ -86,7 +101,7 @@ export function TeamList({ sellerId, shop, members, myId, lang, t }: { sellerId:
               </span>
               <Mark>{codeLabel(t, "sellerRole", member.role)}</Mark>
             </p>
-            {member.can_invite ? <InvitationLink target={{ kind: "member", sellerId, memberId: member.id }} lang={lang} t={t} /> : null}
+            {member.can_invite ? <InvitationLink target={{ kind: "member", sellerId, memberId: member.id }} asks={asks} signIn={signIn} lang={lang} t={t} /> : null}
             {member.role === "owner" ? null : member.user_id !== myId ? (
               <button type="button" disabled={busy} onClick={() => void change(member, false)} className={BUTTON_DANGER}>{s.memberRemove}</button>
             ) : leaving ? (

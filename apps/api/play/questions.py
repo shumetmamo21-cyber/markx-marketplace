@@ -16,7 +16,7 @@ from typing import Any
 from play.book import Good, News, Shop
 from play.clock import ADDIS, at, day_of
 from play.compare import Compare
-from play.people import Person, refused
+from play.people import PASSWORD, Person, refused
 from play.stage import Stage
 
 DAY = timedelta(days=1)
@@ -61,6 +61,8 @@ class Questions:
         stage.after_pass.append(self._time_passes)
 
     def write_into_the_calendar(self, first: date, last: date) -> None:
+        # A setting is an important step: the staff password once more (D-190).
+        self.market.founder.browser.post("/admin/prove", {"password": PASSWORD})
         self.market.founder.browser.put(
             "/admin/settings/questions.asker_kept_days", {"value": KEPT_DAYS}
         )

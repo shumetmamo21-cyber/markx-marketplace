@@ -23,7 +23,7 @@ import { randomInt } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 
-import { accessible, BASE, birr, caller, expect, fits, main, nothingElseWentWrong, PHONE, signIn, signInStaff, watch } from './phone.mjs';
+import { accessible, BASE, birr, caller, expect, fits, main, nothingElseWentWrong, PHONE, proveStaff, signIn, signInStaff, watch } from './phone.mjs';
 import { choosePlace } from './place.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
@@ -374,6 +374,7 @@ try {
 
   // Staff set the highest price lower: the shop reads that nothing goes there now, and where to change it.
   const most = (value) => done(asStaff('PUT', '/api/v1/admin/settings/delivery.max_fee_santim', { value }), 'the highest price');
+  await proveStaff(asStaff);
   await most(20_000);
   await inBoth(owner, `/seller/${id}`, 'shop-too-dear', (t) => [t.sending.tooDearTitle, t.sending.changePrice]);
   await inBoth(owner, `/seller/${id}/delivery`, 'shop-delivery-too-dear', (t, lang) => [t.sending.tooDear, put(t.sending.overNow, { price: lang === 'am' ? '200 ብር' : 'ETB 200' }), put(t.sends.notElsewhere, { town: lang === 'am' ? 'ባሕር ዳር' : 'Bahir Dar' })]);

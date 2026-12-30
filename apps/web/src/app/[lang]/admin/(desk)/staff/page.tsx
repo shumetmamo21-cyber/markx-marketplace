@@ -7,6 +7,7 @@ import { NotLoaded } from "@/components/NotLoaded";
 import { TeamInvitations } from "@/components/TeamInvitations";
 import { found } from "@/lib/api/found";
 import { serverApi } from "@/lib/api/server";
+import { askWords } from "@/lib/ask-again";
 import { formatDateTime, isPast } from "@/lib/format";
 import { fill, isLocale } from "@/lib/i18n";
 import { codeLabel } from "@/lib/labels";
@@ -37,6 +38,7 @@ export default async function StaffPage({ params }: PageProps<"/[lang]/admin/sta
   const text = { admin: staffAccountWords(a), apiErrors };
   const keys = lostWords(t);
   const roles = t.labels.staffRole;
+  const asks = askWords(t, "staff");
   const rows = found({ data, response });
   return (
     <div className="space-y-6">
@@ -44,6 +46,8 @@ export default async function StaffPage({ params }: PageProps<"/[lang]/admin/sta
       {/* A list that could not be read is never shown as "none". */}
       {open.data ? (
         <TeamInvitations
+          asks={asks}
+          me={me?.id ?? ""}
           team={{ kind: "staff" }}
           roles={[...STAFF_ROLES]}
           places={null}
@@ -67,14 +71,14 @@ export default async function StaffPage({ params }: PageProps<"/[lang]/admin/sta
                 {member.locked_until && !isPast(member.locked_until) ? ` · ${fill(a.lockedUntil, { time: formatDateTime(member.locked_until, lang) })}` : ""}
               </p>
             </div>
-            {member.can_invite ? <InvitationLink target={{ kind: "staff", staffId: member.id }} lang={lang} t={{ invitation: t.invitation, apiErrors }} /> : null}
+            {member.can_invite ? <InvitationLink target={{ kind: "staff", staffId: member.id }} asks={asks} lang={lang} t={{ invitation: t.invitation, apiErrors }} /> : null}
             <div className="grid gap-4 md:grid-cols-2">
-              <StaffRoleForm staffId={member.id} role={member.role} t={text} roleLabels={roles} />
-              <StaffActiveForm staffId={member.id} active={member.is_active} t={text} />
+              <StaffRoleForm staffId={member.id} role={member.role} asks={asks} t={text} roleLabels={roles} />
+              <StaffActiveForm staffId={member.id} active={member.is_active} asks={asks} t={text} />
             </div>
             {/* Somebody who lost the authenticator (D-151); one's own is changed on "My sign-in". */}
             {member.is_active && member.user_id !== me?.id && !member.can_invite ? (
-              <AuthenticatorLink staffId={member.id} name={member.name ?? "—"} last4={member.phone_last4} lang={lang} t={keys} />
+              <AuthenticatorLink staffId={member.id} name={member.name ?? "—"} last4={member.phone_last4} asks={asks} lang={lang} t={keys} />
             ) : null}
           </li>
         ))}

@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { NewFeeRuleForm } from "@/components/admin/StaffActions";
 import { found } from "@/lib/api/found";
 import { serverApi } from "@/lib/api/server";
+import { askWords } from "@/lib/ask-again";
 import { formatRate, lastFreeDay } from "@/lib/bills";
 import { formatDate, formatDateTime, formatPrice } from "@/lib/format";
 import { fill, isLocale } from "@/lib/i18n";
@@ -47,7 +48,7 @@ export default async function FeesPage({ params }: PageProps<"/[lang]/admin/fees
       </ul>
       <section className="space-y-2 rounded-card border border-line bg-white p-4">
         <h2 className="font-bold">{a.feeNewTitle}</h2>
-        <NewFeeRuleForm t={text} />
+        <NewFeeRuleForm asks={askWords(t, "all")} t={text} />
       </section>
       <section className="space-y-2">
         <h2 className="text-xl font-bold">{a.foundingTitle}</h2>

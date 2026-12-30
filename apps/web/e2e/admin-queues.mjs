@@ -18,7 +18,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createRequire } from 'node:module';
 
-import { teamToken } from './phone.mjs';
+import { proveStaff, teamToken } from './phone.mjs';
 import { unusedCode } from './staff-code.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
@@ -341,6 +341,7 @@ function expect(condition, message) {
   // (reviews.per_buyer_per_day) is not what this step is about, so staff lift
   // it for this one review and put it back.
   const limitKey = 'reviews.per_buyer_per_day';
+  await proveStaff(asStaff); // for this and for step 10 (D-190)
   const limit = (await asStaff('GET', '/api/v1/admin/settings')).body.find((x) => x.key === limitKey).value;
   expect((await asStaff('PUT', `/api/v1/admin/settings/${limitKey}`, { value: 100 })).status === 200, 'lift the daily review limit');
   const reviewed = await asBuyer('POST', `/api/v1/me/orders/${placed.body.id}/items/${itemId}/review`, { product_rating: 4, seller_rating: 5, body: reviewText });

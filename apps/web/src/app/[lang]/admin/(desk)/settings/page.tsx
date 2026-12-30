@@ -4,6 +4,7 @@ import { RestDays } from "@/components/admin/RestDays";
 import { SettingForm } from "@/components/admin/StaffActions";
 import { found } from "@/lib/api/found";
 import { serverApi } from "@/lib/api/server";
+import { askWords } from "@/lib/ask-again";
 import { addisDay } from "@/lib/format";
 import { fill, isLocale } from "@/lib/i18n";
 import { getMessages } from "@/lib/messages";
@@ -20,6 +21,7 @@ export default async function SettingsPage({ params }: PageProps<"/[lang]/admin/
   const a = t.admin;
   if (response.status === 403) return <p role="alert" className="font-semibold text-clay">{a.notAllowed}</p>;
   const text = { admin: a, apiErrors: t.apiErrors };
+  const asks = askWords(t, "all");
   const shown = (value: boolean | number | string) => (typeof value === "boolean" ? (value ? a.on : a.off) : String(value));
   const rows = [...found({ data, response })].sort((x, y) => Number(y.may_change) - Number(x.may_change) || x.key.localeCompare(y.key));
   return (
@@ -41,7 +43,7 @@ export default async function SettingsPage({ params }: PageProps<"/[lang]/admin/
               {setting.is_overridden ? ` · ${a.settingChanged}` : ""}
             </p>
             {setting.may_change ? (
-              <SettingForm settingKey={setting.key} kind={setting.kind} value={setting.value} t={text} />
+              <SettingForm settingKey={setting.key} kind={setting.kind} value={setting.value} asks={asks} t={text} />
             ) : (
               <p className="text-sm"><span className="font-semibold">{shown(setting.value)}</span> · {a.readOnly}</p>
             )}

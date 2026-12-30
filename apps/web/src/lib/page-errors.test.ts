@@ -16,6 +16,12 @@ const ELSEWHERE = ["delivery/shops.py", "delivery/places_desk.py"];
 const folder = (name: string) => readdirSync(join(API, name)).filter((file) => file.endsWith(".py") && !ELSEWHERE.includes(`${name}/${file}`)).map((file) => readFileSync(join(API, name, file), "utf8"));
 const file = (name: string) => readFileSync(join(API, name), "utf8");
 const OWN = ["network_unavailable", "server_unavailable", "unknown"];
+/** The password once more, before a shop is closed or its money goes elsewhere (D-133, D-190). */
+const PROOF = [
+  file("accounts/passwords.py").match(/\ndef _refuse\([\s\S]*?\ndef _had_other_sessions\(/)![0],
+  file("accounts/passwords.py").match(/\ndef prove_current_password\([\s\S]*?\ndef change_password\(/)![0],
+  file("core/turns/busy.py"),
+];
 
 /** Each list, the pages that carry it, the parts of the API behind it, and the routes in it. */
 const PAGES = {
@@ -39,14 +45,14 @@ const PAGES = {
   shop: {
     codes: SHOP_ERRORS,
     pages: ["app/[lang]/seller/[sellerId]/page.tsx", "app/[lang]/seller/[sellerId]/store/page.tsx"],
-    sources: [...["sellers", "core", "images", "offers"].flatMap(folder), ...["accounts/deps.py", "trust/conflict.py"].map(file)],
-    routes: /^seller\//,
+    sources: [...["sellers", "core", "images", "offers"].flatMap(folder), ...["accounts/deps.py", "trust/conflict.py"].map(file), ...PROOF],
+    routes: /^(?:seller\/|me\/prove$)/,
     elsewhere: null,
   },
   "a shop's deliveries (D-180)": {
     codes: DELIVERY_ERRORS,
     pages: ["app/[lang]/seller/[sellerId]/delivery/page.tsx"],
-    sources: [...["sellers", "core", "images", "offers"].flatMap(folder), ...["accounts/deps.py", "trust/conflict.py", "delivery/shops.py"].map(file)],
+    sources: [...["sellers", "core", "images", "offers"].flatMap(folder), ...["accounts/deps.py", "trust/conflict.py", "delivery/shops.py"].map(file), ...PROOF],
     routes: /^(?:seller|delivery)\//,
     elsewhere: null,
   },

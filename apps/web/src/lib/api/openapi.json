@@ -8558,9 +8558,15 @@
         "additionalProperties": false,
         "description": "Where the buyer without an account can keep this order, and where it is kept (D-167). Said\nto whoever has the order's own link.",
         "properties": {
+          "addresses_left": {
+            "default": 0,
+            "description": "To how many other email addresses this order can still go: three in all, corrected ones included (D-190). 1: the next one is the last.",
+            "title": "Addresses Left",
+            "type": "integer"
+          },
           "email_can_change": {
             "default": false,
-            "description": "The address may still be corrected: once for each order.",
+            "description": "The address may still be corrected.",
             "title": "Email Can Change",
             "type": "boolean"
           },
@@ -9412,6 +9418,17 @@
                 "type": "null"
               }
             ]
+          },
+          "step_proof_needed": {
+            "default": "none",
+            "description": "The same before an important step, such as inviting somebody to a team, closing a shop, or changing where its money goes (D-133, D-190): also nothing within 10 minutes of the last time the password was given for one (`POST /me/prove`).",
+            "enum": [
+              "none",
+              "password",
+              "sign_in"
+            ],
+            "title": "Step Proof Needed",
+            "type": "string"
           },
           "telegram_connect_blocked_until": {
             "anyOf": [
@@ -13855,6 +13872,23 @@
           "status"
         ],
         "title": "ProposalOut",
+        "type": "object"
+      },
+      "ProveIn": {
+        "additionalProperties": false,
+        "description": "A password typed once more before an important step (D-190).",
+        "properties": {
+          "password": {
+            "maxLength": 256,
+            "minLength": 1,
+            "title": "Password",
+            "type": "string"
+          }
+        },
+        "required": [
+          "password"
+        ],
+        "title": "ProveIn",
         "type": "object"
       },
       "PublicImageOut": {
@@ -27550,7 +27584,7 @@
         ]
       },
       "post": {
-        "description": "A new version of the marketplace-wide rule. It applies to orders placed\nfrom its start on; a rule is never changed, and never starts in the past.",
+        "description": "A new version of the marketplace-wide rule. It applies to orders placed\nfrom its start on; a rule is never changed, and never starts in the past. It needs the staff\npassword once more, or a staff sign-in of the last ten minutes (D-190); the other super\nadministrators are told.",
         "operationId": "new_fee_rule_api_v1_admin_fees_rules_post",
         "requestBody": {
           "content": {
@@ -29201,6 +29235,48 @@
         "summary": "Release Wish",
         "tags": [
           "admin: requests"
+        ]
+      }
+    },
+    "/api/v1/admin/prove": {
+      "post": {
+        "description": "The staff password once more, before an important step (D-190): who joins the staff or gets\nanother role, a fee, a setting. It holds for ten minutes in this sign-in. The step itself says\nwhen it needs this (`staff_password_required`). A wrong one counts like a wrong sign-in.",
+        "operationId": "prove_it_is_me_api_v1_admin_prove_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProveIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ok"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Prove It Is Me",
+        "tags": [
+          "admin: operations"
         ]
       }
     },
@@ -31342,7 +31418,7 @@
     },
     "/api/v1/admin/settings/{key}": {
       "put": {
-        "description": "Audit-logged with the value before and after.",
+        "description": "Audit-logged with the value before and after; the other super administrators are told. It\nneeds the staff password once more, or a staff sign-in of the last ten minutes (D-190).",
         "operationId": "change_setting_api_v1_admin_settings__key__put",
         "parameters": [
           {
@@ -31592,7 +31668,7 @@
     },
     "/api/v1/admin/staff/{staff_id}/active": {
       "post": {
-        "description": "Deactivating takes effect on the member's next request.",
+        "description": "Deactivating takes effect on the member's next request, and is done at once. Switching\nsomebody on again needs the staff password once more, or a staff sign-in of the last ten\nminutes (D-190).",
         "operationId": "set_staff_active_api_v1_admin_staff__staff_id__active_post",
         "parameters": [
           {
@@ -36793,6 +36869,48 @@
           }
         },
         "summary": "Change Password",
+        "tags": [
+          "me"
+        ]
+      }
+    },
+    "/api/v1/me/prove": {
+      "post": {
+        "description": "The account's password once more, before an important step (D-190): who joins a shop's team,\nclosing a shop, where a shop's money goes. It holds for ten minutes in this session. The step\nitself says when it needs this (`account_password_required`), or a new sign-in where the\naccount has no password (`recent_sign_in_required`).",
+        "operationId": "prove_it_is_me_api_v1_me_prove_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProveIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ok"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Prove It Is Me",
         "tags": [
           "me"
         ]

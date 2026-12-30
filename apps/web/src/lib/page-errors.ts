@@ -48,6 +48,7 @@ export const ORDER_ERRORS = [
 /** A shop's first page and its store page: the shop itself, its pictures and its offers. */
 export const SHOP_ERRORS = [
   "account_number_invalid",
+  "account_password_required",
   "already_member",
   "application_in_progress",
   "application_incomplete",
@@ -58,6 +59,8 @@ export const SHOP_ERRORS = [
   "conflict_own_account",
   "conflict_own_order",
   "conflict_own_submission",
+  "current_password_paused",
+  "current_password_wrong",
   "delivery_option_required",
   "description_required",
   "digital_delivery_invalid",
@@ -135,6 +138,7 @@ export const SHOP_ERRORS = [
   "product_not_editable",
   "product_not_found",
   "rate_limited",
+  "recent_sign_in_required",
   "rest_day_is_over",
   "rest_day_not_found",
   "role_not_available",
@@ -146,6 +150,7 @@ export const SHOP_ERRORS = [
   "seller_not_suspended",
   "seller_session_required",
   "server_unavailable",
+  "sign_in_busy",
   "stock_below_reserved",
   "stock_invalid",
   "stock_or_made_to_order",

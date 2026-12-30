@@ -56,6 +56,7 @@ from markx.core.slugs import slugify
 from markx.core.storage import StoredFileMissing, get_private_storage, get_public_storage
 from markx.delivery import places
 from markx.notifications import service as notifications
+from markx.notifications import step_texts, steps
 from markx.ops import staff_events
 from markx.ops.models import StaffEventKind
 from markx.orders.models import SellerOrder, SellerOrderStatus
@@ -859,7 +860,7 @@ def set_payout_account(
     silently redirect payouts. The number is stored encrypted; only its last
     four digits are ever shown again.
 
-    A change needs `prove` (`passwords.prove_owner`, D-133): the account's
+    A change needs `prove` (`deps.refuse_unproved`, D-133, D-190): the account's
     password or a sign-in of the last minutes. The first account of an
     application does not (PROVISIONAL P-133-1): nothing is changed by it, and
     staff compare it with the applicant's papers.
@@ -1503,7 +1504,7 @@ def invite_member(
     taken = _active_members(db, seller.id) + team_invitations.open_count(db, seller.id, _now())
     if taken >= seats:
         raise Conflict("seat_limit_reached", f"This plan has {seats} team seats.")
-    return team_invitations.make(
+    made = team_invitations.make(
         db,
         actor,
         kind=AccountInvitationKind.SELLER_MEMBER,
@@ -1512,6 +1513,8 @@ def invite_member(
         language=language,
         maker_name=maker_name,
     )
+    steps.tell_the_owner(db, actor, seller, step_texts.INVITED, role=role)
+    return made
 
 
 def confirm_invitation(
@@ -1585,6 +1588,7 @@ def confirm_invitation(
         after={"seller_id": str(seller.id), "user_id": str(user.id), "role": member.role},
     )  # fmt: skip
     notifications.notify(db, user.id, "seller.member_added", {"seller_id": str(seller.id)})
+    steps.tell_the_owner(db, actor, seller, step_texts.JOINED, person_id=user.id, role=member.role)
     return member
 
 
@@ -1596,7 +1600,8 @@ def cancel_invitation(db: Session, actor: Actor, seller: Seller, invitation_id: 
     row = team_invitations.locked(
         db, invitation_id, kind=AccountInvitationKind.SELLER_MEMBER, seller_id=seller.id
     )
-    team_invitations.cancel(db, actor, row)
+    if team_invitations.cancel(db, actor, row):
+        steps.tell_the_owner(db, actor, seller, step_texts.LINK_ENDED, role=row.role)
 
 
 def member_invitation(
@@ -1616,13 +1621,17 @@ def member_invitation(
     )
     if member is None:
         raise NotFound("member_not_found", "That team member was not found.")
-    return invitations.create(
+    made = invitations.create(
         db,
         actor,
         user_id=member.user_id,
         kind=AccountInvitationKind.SELLER_MEMBER,
         seller_id=seller.id,
     )
+    steps.tell_the_owner(
+        db, actor, seller, step_texts.INVITED, person_id=member.user_id, role=member.role
+    )
+    return made
 
 
 def remove_member(
@@ -1666,6 +1675,10 @@ def remove_member(
         kind=AccountInvitationKind.SELLER_MEMBER,
         seller_id=seller.id,
     )
+    steps.tell_the_owner(
+        db, actor, seller, step_texts.LEFT if leaving else step_texts.TAKEN_OFF,
+        person_id=member.user_id, role=member.role,
+    )  # fmt: skip
 
 
 def restore_member(db: Session, actor: Actor, seller: Seller, member_id: uuid.UUID) -> SellerMember:
@@ -1722,4 +1735,7 @@ def restore_member(db: Session, actor: Actor, seller: Seller, member_id: uuid.UU
         db, actor, "seller_member.restore", "seller_member", member.id,
         after={"seller_id": str(seller.id), "user_id": str(member.user_id), "role": member.role},
     )  # fmt: skip
+    steps.tell_the_owner(
+        db, actor, seller, step_texts.PUT_BACK, person_id=member.user_id, role=member.role
+    )
     return member

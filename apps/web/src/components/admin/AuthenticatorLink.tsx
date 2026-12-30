@@ -4,35 +4,47 @@ import { useState } from "react";
 
 import { useActing } from "@/lib/acting";
 import { browserApi, errorCode } from "@/lib/api/browser";
+import type { AskWords } from "@/lib/ask-again";
 import type { components } from "@/lib/api/schema";
 import { formatDateTime } from "@/lib/format";
 import { apiErrorText, fill, type Locale } from "@/lib/i18n";
 import { type LostTexts, safeAuthenticatorLink } from "@/lib/staff-key-words";
 import { BUTTON, BUTTON_QUIET, CHOICE } from "@/lib/ui";
 
+import { AskAgain, useAskAgain } from "../AskAgain";
 import { AskFirst } from "../AskFirst";
 import { CopyOnce } from "../CopyOnce";
 import { Note } from "../Note";
 import { ProblemNotice } from "../Resilience";
+import { proveStaff } from "./prove-staff";
 
 type Lost = components["schemas"]["StaffLostIn"]["lost"];
 
 /** Beside another member of staff (D-151, D-158): a link with which they come back, because
  * they lost the authenticator, the password or both. Whoever makes it says what was lost,
  * reads whom it is for and confirms; it is shown here once and kept nowhere. */
-export function AuthenticatorLink({ staffId, name, last4, lang, t }: { staffId: string; name: string; last4: string; lang: Locale; t: LostTexts }) {
+export function AuthenticatorLink({ staffId, name, last4, asks, lang, t }: { staffId: string; name: string; last4: string; asks: AskWords; lang: Locale; t: LostTexts }) {
   const k = t.staffKeys;
   const { busy, act } = useActing({ reads: false });
+  const ask = useAskAgain({ prove: proveStaff });
   /** null: nothing was asked yet; "no": the button has the keyboard again. */
   const [step, setStep] = useState<null | "choose" | "ask" | "no">(null);
   const [lost, setLost] = useState<Lost | null>(null);
   const [spoken, setSpoken] = useState(false);
   const [made, setMade] = useState<{ link: string; until: string } | null>(null);
   const [problem, setProblem] = useState<{ code: string; text: string } | null>(null);
-  const make = () => act(async () => {
+  const make = (): Promise<void> => act(async () => {
     if (!lost) return false;
     setProblem(null);
-    const { data, error } = await browserApi.POST("/api/v1/admin/staff/{staff_id}/authenticator-link", { params: { path: { staff_id: staffId }, query: { lang } }, body: { lost, spoken: lost === "both" && spoken } });
+    const answer = await ask.run(() => browserApi.POST("/api/v1/admin/staff/{staff_id}/authenticator-link", { params: { path: { staff_id: staffId }, query: { lang } }, body: { lost, spoken: lost === "both" && spoken } }), { again: () => void make() });
+    // It asks for the staff password first (D-190): the question stays.
+    if (!answer) return false;
+    const { data, error } = answer;
+    if (!data && ask.field.current) {
+      // What was typed was not the password: it is asked for again.
+      setProblem({ code: errorCode(error), text: apiErrorText(t, errorCode(error)) });
+      return false;
+    }
     setStep(null);
     const link = safeAuthenticatorLink(data?.link, window.location.origin);
     if (data && link) setMade({ link, until: data.expires_at });
@@ -78,6 +90,7 @@ export function AuthenticatorLink({ staffId, name, last4, lang, t }: { staffId: 
       ) : (
         <button type="button" disabled={busy} autoFocus={step === "no"} onClick={() => { setProblem(null); setLost(null); setSpoken(false); setStep("choose"); }} className={`${BUTTON_QUIET} max-w-full wrap-anywhere`}>{k.lost}</button>
       )}
+      {step === "ask" ? <AskAgain ask={ask} words={asks} own busy={busy} /> : null}
       {problem ? <ProblemNotice code={problem.code} text={problem.text} /> : null}
     </div>
   );

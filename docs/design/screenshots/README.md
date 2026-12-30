@@ -54,6 +54,7 @@ The names say what a picture shows:
 - [Products first](products-first.md): 20 pages, the home page with 500 and with 11 products, and on a phone that asks for the computer version
 - [All of Ethiopia](all-of-ethiopia.md): 33 pages, the home page with 500 and with 11 products, and on a phone that asks for the computer version
 - [Words that are true](words-that-are-true.md): 93 pages in Amharic on a phone, and 18 of whoever picks everything up
+- [Important steps ask once more](important-steps.md): 11 pages
 - [A stock that is right](right-stock.md): 5 pages
 - [A price list for a shop's own channel](price-list.md): the text itself, short and long, and 7 pages
 - [Bills and settled problems stay fair](fair-and-settled.md): 9 pages

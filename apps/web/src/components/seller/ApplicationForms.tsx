@@ -1,14 +1,17 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { useEffect, useRef } from "react";
 
 import { browserApi } from "@/lib/api/browser";
 import type { components } from "@/lib/api/schema";
+import { type AskWords } from "@/lib/ask-again";
 import { fill, type Messages } from "@/lib/i18n";
 import { ACCOUNT_FIELDS } from "@/lib/typed-kept";
 import { BUTTON, BUTTON_FINAL, FIELD } from "@/lib/ui";
 
-import { MoneyProof, type Proof, useMoneyProof } from "./MoneyProof";
+import { AskAgain, useAskAgain } from "../AskAgain";
+import { MoneyProof, type Proof } from "./MoneyProof";
 import { Field, SellerForm, type T, text } from "./SellerForm";
 import { useTyped } from "./useTyped";
 
@@ -36,22 +39,32 @@ export function SubmitApplicationForm({ sellerId, missing, waits, t }: { sellerI
   );
 }
 
-export function CloseShopForm({ lang, sellerId, t }: { lang: string; sellerId: string; t: T }) {
+/** Closing is final, and asks once more who does it (D-190): `words` and `signIn`. */
+export function CloseShopForm({ lang, sellerId, words, signIn, t }: { lang: string; sellerId: string; words: AskWords; signIn: string; t: T }) {
   const router = useRouter();
+  const ask = useAskAgain();
+  const top = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    // Back from a new sign-in (D-190): the fold in which this stands is open again.
+    const fold = top.current?.closest("details");
+    if (fold && window.location.hash === `#${fold.id}`) fold.open = true;
+  }, []);
   const s = t.seller;
   return (
     <SellerForm
       t={t}
       label={s.closeSend}
       button={BUTTON_FINAL}
+      closed={ask.needs === "sign_in"}
       onSubmit={async () => {
-        const { data, error } = await browserApi.POST("/api/v1/seller/{seller_id}/close", { params: { path: { seller_id: sellerId } } });
-        if (data) router.push(`/${lang}`);
-        return { error };
+        const answer = await ask.run(() => browserApi.POST("/api/v1/seller/{seller_id}/close", { params: { path: { seller_id: sellerId } } }));
+        if (answer?.data) router.push(`/${lang}`);
+        return answer;
       }}
     >
-      <p className="text-sm">{s.closeLead}</p>
+      <p ref={top} className="text-sm">{s.closeLead}</p>
       <label className="flex min-h-12 items-center gap-3"><input type="checkbox" name="confirm" required className="h-5 w-5" />{s.closeConfirm}</label>
+      <AskAgain ask={ask} words={words} back={signIn} />
     </SellerForm>
   );
 }
@@ -60,7 +73,7 @@ export function CloseShopForm({ lang, sellerId, t }: { lang: string; sellerId: s
 /** `onSaved`: where it stands in the box of an application (D-156). */
 export function PayoutForm({ sellerId, proof, signIn, t, kinds, onSaved }: { sellerId: string; proof: Proof; signIn: string; onSaved?: () => void; t: T & Pick<Messages, "moneyProof">; kinds: Messages["labels"]["payoutKind"] }) {
   const s = t.seller;
-  const { needs, learn } = useMoneyProof(proof);
+  const ask = useAskAgain({ first: proof });
   const typed = useTyped(`${sellerId}:account`, ACCOUNT_FIELDS);
   return (
     <SellerForm
@@ -68,21 +81,19 @@ export function PayoutForm({ sellerId, proof, signIn, t, kinds, onSaved }: { sel
       typed={typed}
       label={s.payoutSave}
       reset
-      closed={needs === "sign_in"}
+      closed={ask.needs === "sign_in"}
       onSubmit={async (form) => {
-        const { error } = await browserApi.PUT("/api/v1/seller/{seller_id}/payout-account", {
+        const answer = await ask.run(() => browserApi.PUT("/api/v1/seller/{seller_id}/payout-account", {
           params: { path: { seller_id: sellerId } },
           body: {
             kind: text(form, "kind") as Schemas["PayoutAccountIn"]["kind"],
             provider_name: text(form, "provider_name"),
             account_name: text(form, "account_name"),
             account_number: text(form, "account_number"),
-            password: String(form.get("password") ?? "") || null,
           },
-        });
-        learn(error);
-        if (!error) onSaved?.();
-        return { error };
+        }));
+        if (answer && !answer.error) onSaved?.();
+        return answer;
       }}
     >
       <Field label={s.payoutKind}>
@@ -93,9 +104,7 @@ export function PayoutForm({ sellerId, proof, signIn, t, kinds, onSaved }: { sel
       <Field label={s.payoutProvider}><input name="provider_name" required maxLength={200} className={FIELD} /></Field>
       <Field label={s.payoutAccountName}><input name="account_name" required maxLength={200} className={FIELD} /></Field>
       <Field label={s.payoutAccountNumber}><input name="account_number" required inputMode="numeric" autoComplete="off" minLength={6} maxLength={40} className={FIELD} /></Field>
-      <MoneyProof needs={needs} signIn={signIn} t={t.moneyProof}>
-        <input name="password" type="password" autoComplete="current-password" required maxLength={256} aria-describedby="money-proof" className={FIELD} />
-      </MoneyProof>
+      <MoneyProof ask={ask} signIn={signIn} t={t.moneyProof} />
     </SellerForm>
   );
 }
