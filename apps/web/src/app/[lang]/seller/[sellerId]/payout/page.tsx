@@ -31,7 +31,7 @@ export default async function SellerPayoutPage({ params }: PageProps<"/[lang]/se
   if (shop?.status === "applied" && mayChangeApplication(shop.review_state)) redirect(`/${lang}/seller/${sellerId}#missing`);
   const s = t.seller;
   // The first account of an application changes nothing yet (D-133).
-  const proof = accounts.length === 0 ? "none" : ((await getSignedIn())?.proof_needed ?? "none");
+  const proof = accounts.length === 0 ? "none" : ((await getSignedIn())?.step_proof_needed ?? "none");
   return (
     <div className="max-w-2xl space-y-4">
       <h1 className="text-2xl font-extrabold">{s.payoutTitle}</h1>

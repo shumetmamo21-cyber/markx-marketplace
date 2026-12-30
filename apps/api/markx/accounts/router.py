@@ -184,7 +184,10 @@ def _me(
         password_change_needs_current=passwords.needs_current_password(
             db, user, method, here.created_at if here is not None else None
         ),
-        proof_needed=passwords.proof_needed(user, here, now),
+        proof_needed=passwords.proof_needed(
+            user, here.created_at if here is not None else None, now
+        ),
+        step_proof_needed=passwords.step_proof_needed(user, here, now),
         name=user.name,
         language=user.language,
         session_kind=kind,

@@ -938,7 +938,7 @@ def staff_sign_in(
     try:
         phone = normalize_phone(raw_phone)
     except InvalidPhoneNumber:
-        verify_nobodys_password(password, of=raw_phone)
+        verify_nobodys_password(password)
         raise failure from None
 
     now = _now()
@@ -950,7 +950,7 @@ def staff_sign_in(
     ).first()
     if row is None:
         # The time stays the same whether or not the number belongs to staff.
-        verify_nobodys_password(password, of=phone)
+        verify_nobodys_password(password)
         raise failure
     staff, user = row
     window = _staff_lock_window(db)
@@ -1015,7 +1015,7 @@ def staff_step_up(
     now = _now()
     staff = db.scalar(select(StaffMember).where(StaffMember.user_id == user.id).with_for_update())
     if staff is None:
-        verify_nobodys_password(password, of=str(user.id))
+        verify_nobodys_password(password)
         raise _staff_failure()
     refuse_locked_staff(staff, now)
     step = _check_staff_credentials(staff, user, password=password, totp_code=totp_code, now=now)

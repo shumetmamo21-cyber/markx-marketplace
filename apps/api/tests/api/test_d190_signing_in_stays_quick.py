@@ -22,12 +22,12 @@ from typing import Any
 
 import pytest
 import uvicorn
-from argon2 import PasswordHasher
+from argon2 import PasswordHasher, extract_parameters
 from argon2.low_level import Type
 from sqlalchemy import select, text
 from sqlalchemy.orm import Session as DbSession
 
-from markx.accounts import passwords, service
+from markx.accounts import passwords
 from markx.accounts.models import StaffMember, StaffRole, User
 from markx.core import ratelimit, security
 from markx.core import settings_store as settings
@@ -307,8 +307,6 @@ def test_the_simple_limits_come_before_the_wait(
 
 def test_passwords_are_kept_at_least_as_owasp_recommends() -> None:
     """OWASP's Password Storage Cheat Sheet, 30 December 2026: "m=47104 (46 MiB), t=1, p=1"."""
-    from argon2 import extract_parameters
-
     kept = extract_parameters(security.hash_password(PASSWORD))
     assert kept.type is Type.ID
     assert (kept.memory_cost, kept.time_cost, kept.parallelism) == (47_104, 1, 1)
@@ -377,22 +375,44 @@ def test_a_staff_password_from_before_is_made_anew_too(db: DbSession) -> None:
     assert security.verify_password(staff.password_hash, STAFF_PASSWORD)
 
 
-def test_an_address_without_an_account_takes_the_work_of_one_with_an_account(
-    monkeypatch: pytest.MonkeyPatch, db: DbSession
+def test_a_wrong_password_takes_as_long_whichever_way_the_right_one_is_kept(
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Some accounts still take the longer way of before, so some addresses that have no account do
-    too: always the same one for the same address, and nobody can say which."""
-    checked: list[str] = []
-    monkeypatch.setattr(
-        security, "verify_password", lambda kept, _: bool(checked.append(kept)) or False
-    )
-    for n in range(40):
-        for _ in range(2):
-            security.verify_nobodys_password(PASSWORD, of=f"nobody{n}@example.com")
-    assert checked[::2] == checked[1::2]
-    long = [kept for kept in checked if security.needs_renewal(kept)]
-    assert 10 < len(long) < 70
-    assert service.verify_nobodys_password is security.verify_nobodys_password
+    """An account whose owner has not signed in since D-190 is not told from another one, nor from
+    none, by the time of the answer (D-119, `test_review_5…`); and a right password is quick."""
+    passes: list[float] = []
+    for name in ("_password_hasher", "_the_rest"):
+        real = getattr(security, name)
+
+        class Weighed:
+            def __init__(self, real: PasswordHasher) -> None:
+                self.real, self.check_needs_rehash = real, real.check_needs_rehash
+
+            def verify(self, kept: str, password: str) -> bool:
+                made = extract_parameters(kept)
+                passes.append(made.memory_cost * made.time_cost)
+                return self.real.verify(kept, password)
+
+            def hash(self, password: str) -> str:
+                passes.append(self.real.memory_cost * self.real.time_cost)
+                return self.real.hash(password)
+
+        monkeypatch.setattr(security, name, Weighed(real))
+
+    def work(kept: str, password: str, right: bool) -> float:
+        passes.clear()
+        assert security.verify_password(kept, password) is right
+        return sum(passes)
+
+    today = PasswordHasher(time_cost=1, memory_cost=47_104, parallelism=1).hash(PASSWORD)
+    before, wrong = OLD.hash(PASSWORD), "not the right one"
+    longest = work(before, wrong, False)
+    assert work(today, wrong, False) == pytest.approx(longest, rel=0.01)
+    passes.clear()
+    security.verify_nobodys_password(wrong)
+    assert sum(passes) == pytest.approx(longest, rel=0.01)
+    assert work(today, PASSWORD, True) < longest / 3
+    assert security.verify_password("not a hash at all", PASSWORD) is False
 
 
 # == which routes wait ============================================================================

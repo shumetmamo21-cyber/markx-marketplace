@@ -39,6 +39,9 @@ _password_hasher = PasswordHasher(time_cost=1, memory_cost=47_104, parallelism=1
 # What every password was kept with until D-190. It goes on working (the hash says itself how it was
 # made) and is made anew at its owner's next right sign-in (`needs_renewal`).
 _until_d190 = PasswordHasher(time_cost=3, memory_cost=65_536, parallelism=4)
+# What a wrong password does beside, so that it takes as long as one kept until D-190: the same number
+# of passes over the same memory, 3 x 64 MiB = 46 + 3 x 48.7 (`verify_password`).
+_the_rest = PasswordHasher(time_cost=3, memory_cost=49_835, parallelism=1)
 
 # PROVISIONAL (P-190-3): how long a password waits for its turn, in the queue and here; as long as a
 # picture does (P-133-3).
@@ -113,6 +116,11 @@ def verify_password(password_hash: str, password: str) -> bool:
         try:
             return _password_hasher.verify(password_hash, password)
         except (VerificationError, InvalidHashError):
+            # A wrong password takes as long as one always did, whichever way the right one is
+            # kept: the time of an answer never says whether there is an account, nor how long
+            # ago its owner signed in (D-119). A right one is quick.
+            if not (password_hash.startswith("$argon2") and needs_renewal(password_hash)):
+                _the_rest.hash(password)
             return False
 
 
@@ -121,18 +129,12 @@ def needs_renewal(password_hash: str) -> bool:
     return _password_hasher.check_needs_rehash(password_hash)
 
 
-# A stand-in for the password of an address, a number or an account that is not there: the same
-# work as a wrong password (D-119). One of today and one of before D-190, because an account whose
-# owner has not signed in since then still takes longer.
-_STAND_IN = "timing-equaliser-not-a-real-password"
-_stand_ins = (_password_hasher.hash(_STAND_IN), _until_d190.hash(_STAND_IN))
+_STAND_IN = _password_hasher.hash("timing-equaliser-not-a-real-password")
 
 
-def verify_nobodys_password(password: str, *, of: str) -> None:
-    """The work of a wrong password for `of`, which has no account. Which of the two it takes is
-    always the same for one `of` and known to nobody, so that neither a quick answer nor a slow one
-    says that there is no account."""
-    verify_password(_stand_ins[keyed_hash("password-stand-in", of)[0] % 2], password)
+def verify_nobodys_password(password: str) -> None:
+    """The work of a wrong password, for an address, a number or an account that is not there."""
+    verify_password(_STAND_IN, password)
 
 
 def _fernet() -> Fernet:

@@ -190,7 +190,7 @@ export default async function SellerOverview({ params }: PageProps<"/[lang]/sell
             papers={[...PAPERS[shop.kind === "individual" ? "individual" : "business"], ...(others.length || shop.review_state === "needs_documents" ? (["other"] as const) : [])].map((type) => ({ type, sent: type === "other" ? (others.at(-1) ?? null) : newestPaper(papers, type) }))}
             missing={shop.missing}
             account={accounts.find((one) => one.status === "active") ?? accounts[0] ?? null}
-            proof={me?.proof_needed ?? "none"}
+            proof={me?.step_proof_needed ?? "none"}
             signIn={`/${lang}/sign-in?next=${encodeURIComponent(base)}`}
             owes={Boolean(owed?.data?.bills.length)}
             t={{ applying: t.applying, seller: t.seller, apiErrors: t.apiErrors, moneyProof: t.moneyProof, labels: { docType: t.labels.docType, payoutKind: t.labels.payoutKind } }}

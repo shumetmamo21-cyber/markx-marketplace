@@ -154,13 +154,13 @@ def test_an_important_step_of_a_shop_asks_for_the_password(
     _forget(db, owner)
     refused = do()
     assert (refused.status_code, error_code(refused)) == (422, "account_password_required")
-    assert owner.get("/me").json()["proof_needed"] == "password"
+    assert owner.get("/me").json()["step_proof_needed"] == "password"
     wrong = owner.post("/me/prove", json={"password": "not the right one"})
     assert (wrong.status_code, error_code(wrong)) == (400, "current_password_wrong")
     assert error_code(do()) == "account_password_required"
     assert _team(db, seller_id) == before
     assert owner.post("/me/prove", json={"password": PASSWORD}).status_code == 200
-    assert owner.get("/me").json()["proof_needed"] == "none"
+    assert owner.get("/me").json()["step_proof_needed"] == "none"
     done = do()
     assert done.status_code in (200, 201), done.text
     assert _team(db, seller_id) != before
@@ -186,6 +186,11 @@ def test_one_answer_holds_for_ten_minutes_and_for_this_phone_alone(
     route = f"/seller/{seller_id}/invitations"
     refused = other_phone.post(route, json={"role": "manager"})
     assert error_code(refused) == "account_password_required"
+    # And a new way into the account is asked for all the same (D-130).
+    assert owner.get("/me").json()["step_proof_needed"] == "none"
+    assert owner.get("/me").json()["proof_needed"] == "password"
+    linked = owner.post("/me/telegram/link")
+    assert (linked.status_code, error_code(linked)) == (422, "account_password_required")
     # Nor for longer; and the money's own answer holds for the team as well.
     _forget(db, owner)
     assert error_code(steps["an invitation"]()) == "account_password_required"

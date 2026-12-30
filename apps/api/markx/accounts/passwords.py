@@ -511,19 +511,25 @@ def proved_recently(session: Session, now: datetime) -> bool:
     )
 
 
-def proof_needed(user: User, session: Session | None, now: datetime) -> str:
-    """What this session needs before an important step (D-130, D-133, D-190): "none", the
-    account's "password", or a new "sign_in" where the account has no password. `session` is None:
-    signed in by this very request."""
-    if session is None or proved_recently(session, now):
+def proof_needed(user: User, signed_in_at: datetime | None, now: datetime) -> str:
+    """What this session needs before it connects Telegram or adds an email
+    address (D-130): "none", the account's "password", or a new "sign_in"
+    where the account has no password. Asked anew each time: a new way into the
+    account is not one of several steps in a row."""
+    if signed_in_recently(signed_in_at, now):
         return "none"
     return "password" if user.password_hash is not None else "sign_in"
 
 
-def refuse_unproved(user: User, session: Session, now: datetime) -> None:
-    """An important step in a session that has not shown lately who holds it (D-190). The page then
-    asks in the same place, sends the password to `POST /me/prove`, and does the step again."""
-    needed = proof_needed(user, session, now)
+def step_proof_needed(user: User, session: Session | None, now: datetime) -> str:
+    """The same before an important step (D-133, D-190), for which one answer holds a while.
+    `session` is None: signed in by this very request."""
+    if session is None or proved_recently(session, now):
+        return "none"
+    return proof_needed(user, session.created_at, now)
+
+
+def _refuse(needed: str) -> None:
     if needed == "sign_in":
         raise PermissionDenied(
             "recent_sign_in_required",
@@ -536,21 +542,34 @@ def refuse_unproved(user: User, session: Session, now: datetime) -> None:
         )
 
 
+def refuse_unproved(user: User, session: Session, now: datetime) -> None:
+    """An important step in a session that has not shown lately who holds it (D-190). The page then
+    asks in the same place, sends the password to `POST /me/prove`, and does the step again."""
+    _refuse(step_proof_needed(user, session, now))
+
+
+def _give_password(
+    db: DbSession, user: User, session: Session, password: str | None, needed: str, now: datetime
+) -> bool:
+    """The password where it is needed, else what is needed instead. Returns whether it was given."""
+    if not password or needed != "password":
+        _refuse(needed)
+        return False
+    # Counted before it is looked at, with the tries to change it (D-128).
+    ratelimit.hit(
+        f"password:change:user:{user.id}", CHANGES_PER_ACCOUNT_PER_HOUR, timedelta(hours=1)
+    )
+    prove_current_password(db, user, session, password, now=now)
+    return True
+
+
 def prove_it_is_you(
     db: DbSession, user: User, session: Session, *, password: str | None, now: datetime
 ) -> None:
     """Whoever holds a phone that is signed in is not always its owner. A new
     way into the account needs the account's password, or a sign-in of the
     last `RECENT_SIGN_IN_MINUTES` (D-130). The caller holds the account's row."""
-    if not password or proof_needed(user, session, now) != "password":
-        refuse_unproved(user, session, now)
-        return
-    # Counted before it is looked at, with the tries to change it (D-128).
-    ratelimit.hit(
-        f"password:change:user:{user.id}", CHANGES_PER_ACCOUNT_PER_HOUR, timedelta(hours=1)
-    )
-    prove_current_password(db, user, session, password, now=now)
-    session.proved_at = now
+    _give_password(db, user, session, password, proof_needed(user, session.created_at, now), now)
 
 
 def prove(db: DbSession, user_id: uuid.UUID, session: Session, *, password: str | None) -> None:
@@ -558,8 +577,9 @@ def prove(db: DbSession, user_id: uuid.UUID, session: Session, *, password: str 
     next `RECENT_SIGN_IN_MINUTES` asks for nothing. Before the caller locks a shop, so that nobody
     else waits for a password. Kept at once, whatever becomes of the step."""
     _require_customer_session(session)
-    user = _lock_user(db, user_id)
-    prove_it_is_you(db, user, session, password=password, now=_now())
+    user, now = _lock_user(db, user_id), _now()
+    if _give_password(db, user, session, password, step_proof_needed(user, session, now), now):
+        session.proved_at = now
     db.commit()
 
 
@@ -699,7 +719,7 @@ def sign_in(
     if not caller_holds_a_row:
         let_go(db)
     if user is None or user.password_hash is None:
-        verify_nobodys_password(password, of=email)
+        verify_nobodys_password(password)
         _count_failure(db, email, ip, known, now)
         raise _not_right()
     checked, chosen_at = user.password_hash, user.password_changed_at

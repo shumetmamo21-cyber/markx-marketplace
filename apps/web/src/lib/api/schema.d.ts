@@ -10870,7 +10870,7 @@ export interface components {
             phone: string | null;
             /**
              * Proof Needed
-             * @description What an important step needs in this session, such as connecting Telegram or inviting somebody to a team (D-130, D-190): nothing within 10 minutes of the sign-in or of the last time the password was given for one, else the account's password, or a new sign-in where the account has no password.
+             * @description What connecting Telegram, or adding an email address, needs in this session (D-130): nothing within 10 minutes of the sign-in, else the account's password, or a new sign-in where the account has no password.
              * @default none
              * @enum {string}
              */
@@ -10887,6 +10887,13 @@ export interface components {
              */
             sign_in_method?: string | null;
             staff: components["schemas"]["StaffOut"] | null;
+            /**
+             * Step Proof Needed
+             * @description The same before an important step, such as inviting somebody to a team, closing a shop, or changing where its money goes (D-133, D-190): also nothing within 10 minutes of the last time the password was given for one (`POST /me/prove`).
+             * @default none
+             * @enum {string}
+             */
+            step_proof_needed: "none" | "password" | "sign_in";
             /**
              * Telegram Connect Blocked Until
              * @description After a recovery with a staff code (D-119, P-119-20) or a link by email (D-122, P-122-9), no Telegram account can be connected until then.

@@ -25,7 +25,7 @@ export default async function BuyersPayPage({ params }: PageProps<"/[lang]/selle
   if (response.status === 403) return <NotAllowed lang={lang} sellerId={sellerId} t={t} />;
   if (!response.ok) notFound();
   const w = t.digitalPay;
-  const proof = (await getSignedIn())?.proof_needed ?? "none";
+  const proof = (await getSignedIn())?.step_proof_needed ?? "none";
   return (
     <div className="max-w-2xl space-y-4">
       <h1 className="text-2xl font-extrabold">{w.title}</h1>
