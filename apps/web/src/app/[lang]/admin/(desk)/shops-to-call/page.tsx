@@ -46,7 +46,7 @@ export default async function ShopsToCallPage({ params, searchParams }: PageProp
       <h1 className="text-2xl font-extrabold">{a.toCallTitle}</h1>
       <p className="max-w-3xl text-sm text-slate">{fill(a.toCallLead, { days: data.limit_days, soon: data.soon_days })}</p>
       {data.shops.length === 0 ? <EmptyState title={fill(a.toCallNone, { soon: data.soon_days })} /> : (
-        <ul id="to-call" className="space-y-3" data-shops-to-call="">
+        <ul id="call-these" className="space-y-3" data-shops-to-call="">
           {data.shops.map((shop) => (
             <li key={`${shop.seller_id}${shop.away_since ?? ""}`} className={`${CARD} space-y-1 p-4`}>
               <h2 className={`${HEADING} wrap-anywhere`}>{shop.store_name}</h2>
@@ -66,7 +66,7 @@ export default async function ShopsToCallPage({ params, searchParams }: PageProp
         </ul>
       )}
       {data.more ? <p className="text-sm text-slate">{a.toCallMore}</p> : null}
-      <More path={`/${lang}/admin/shops-to-call`} list="to-call" shown={data.shops.length} many={many} step={STEP} there={data.more} t={t} />
+      <More path={`/${lang}/admin/shops-to-call`} list="call-these" shown={data.shops.length} many={many} step={STEP} there={data.more} t={t} />
     </div>
   );
 }

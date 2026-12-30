@@ -14022,6 +14022,10 @@
             "title": "Categories",
             "type": "array"
           },
+          "files": {
+            "title": "Files",
+            "type": "integer"
+          },
           "products": {
             "items": {
               "type": "string"
@@ -14040,7 +14044,8 @@
         "required": [
           "products",
           "stores",
-          "categories"
+          "categories",
+          "files"
         ],
         "title": "PublicPagesOut",
         "type": "object"
@@ -34260,8 +34265,22 @@
     },
     "/api/v1/catalog/public-pages": {
       "get": {
-        "description": "For the list of all public pages that search engines read (D-141).",
+        "description": "For the list of all public pages that search engines read (D-141), one file of it.",
         "operationId": "public_pages_api_v1_catalog_public_pages_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "file",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "maximum": 9999,
+              "minimum": 1,
+              "title": "File",
+              "type": "integer"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -34272,6 +34291,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           }
         },
         "summary": "Public Pages",

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import Iterable
+from math import ceil
 from typing import Any
 
 from sqlalchemy import func, select, tuple_
@@ -445,26 +446,36 @@ def _ready_photo_counts(db: Session, product_ids: list[uuid.UUID]) -> dict[uuid.
 
 # -- every public page (D-141) -----------------------------------------------------------
 
-# A list for search engines may name 50,000 addresses, and each of these has two.
-PRODUCTS_AT_MOST = 16_000
-STORES_AT_MOST = 8_000
+# A file for search engines may name 50,000 addresses, and each of these has two.
+PAGES_IN_A_FILE = 16_000
 
 
-def public_pages(db: Session) -> dict[str, list[str]]:
+def public_pages(db: Session, file: int = 1) -> dict[str, Any]:
     """The short names of everything that has a page of its own which everybody may
-    open: products that buyers see, shops that trade, categories in use."""
-    products = db.scalars(
-        select(Product.slug)
-        .where(visibility.on_a_card())
-        .order_by(Product.created_at.desc(), Product.id.desc())
-        .limit(PRODUCTS_AT_MOST)
+    open: products that buyers see, shops that trade, categories in use. In as many files
+    as they need (D-193): the categories, then the shops, then the products, the newest first."""
+    skip = (file - 1) * PAGES_IN_A_FILE
+    trading = select(Store.slug).join(Seller).where(Seller.status == SellerStatus.ACTIVE)
+    stores = list(db.scalars(trading.order_by(Store.slug).limit(PAGES_IN_A_FILE).offset(skip)))
+    all_stores = db.scalar(select(func.count()).select_from(trading.subquery())) or 0
+    shown = select(Product.slug).where(visibility.on_a_card())
+    all_products = db.scalar(select(func.count()).select_from(shown.subquery())) or 0
+    room = PAGES_IN_A_FILE - len(stores)
+    products = list(
+        db.scalars(
+            shown.order_by(Product.created_at.desc(), Product.id.desc())
+            .limit(room)
+            .offset(max(0, skip - all_stores))
+        )
     )
-    stores = db.scalars(
-        select(Store.slug)
-        .join(Seller, Seller.id == Store.seller_id)
-        .where(Seller.status == SellerStatus.ACTIVE)
-        .order_by(Store.slug)
-        .limit(STORES_AT_MOST)
+    categories = (
+        db.scalars(select(Category.slug).where(Category.is_active).order_by(Category.slug)).all()
+        if file == 1
+        else []
     )
-    categories = db.scalars(select(Category.slug).where(Category.is_active).order_by(Category.slug))
-    return {"products": list(products), "stores": list(stores), "categories": list(categories)}
+    return {
+        "products": products,
+        "stores": stores,
+        "categories": list(categories),
+        "files": max(1, ceil((all_stores + all_products) / PAGES_IN_A_FILE)),
+    }

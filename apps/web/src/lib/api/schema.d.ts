@@ -3512,7 +3512,7 @@ export interface paths {
         };
         /**
          * Public Pages
-         * @description For the list of all public pages that search engines read (D-141).
+         * @description For the list of all public pages that search engines read (D-141), one file of it.
          */
         get: operations["public_pages_api_v1_catalog_public_pages_get"];
         put?: never;
@@ -12822,6 +12822,8 @@ export interface components {
         PublicPagesOut: {
             /** Categories */
             categories: string[];
+            /** Files */
+            files: number;
             /** Products */
             products: string[];
             /** Stores */
@@ -22915,7 +22917,9 @@ export interface operations {
     };
     public_pages_api_v1_catalog_public_pages_get: {
         parameters: {
-            query?: never;
+            query?: {
+                file?: number;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -22929,6 +22933,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PublicPagesOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

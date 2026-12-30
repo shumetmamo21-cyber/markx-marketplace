@@ -221,10 +221,14 @@ def _goal(db: Session) -> dict[int, list[Fact]]:
     """The marks 11 and 12, which one count through all offers and orders answers (D-193)."""
     goal = goals.first_goal(db)
 
-    def facts(**marks: goals.Mark) -> list[Fact]:
-        return [Fact(key, one.have >= one.of, one.have, one.of) for key, one in marks.items()]
-
-    return {11: facts(shops=goal.shops, products=goal.products), 12: facts(orders=goal.orders)}
+    orders = goal.orders
+    return {
+        11: [
+            Fact(key, one.have >= one.of, one.have, one.of)
+            for key, one in (("shops", goal.shops), ("products", goal.products))
+        ],
+        12: [Fact("orders", orders.have >= orders.of, orders.have, orders.of)],
+    }
 
 
 _FACTS: dict[int, Callable[[Session], list[Fact]]] = {

@@ -247,3 +247,5 @@ class PublicPagesOut(ApiModel):
     products: list[str]
     stores: list[str]
     categories: list[str]
+    # In so many files are all of them (D-193).
+    files: int

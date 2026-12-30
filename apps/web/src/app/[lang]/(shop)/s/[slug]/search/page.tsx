@@ -13,15 +13,22 @@ import { address, chosen, one, pageCount, readFilters, searchQuery, withoutGone 
 import { formatCount } from "@/lib/format";
 import { myPlace } from "@/lib/here";
 import { fill, isLocale } from "@/lib/i18n";
+import { publicPage } from "@/lib/link-card";
 import { getMessages } from "@/lib/messages";
 import { placeName } from "@/lib/my-place";
 import { asked } from "@/lib/there";
+import { ifAnswered } from "@/lib/title";
 import { BUTTON_QUIET, LINK } from "@/lib/ui";
 
 export async function generateMetadata({ params, searchParams }: PageProps<"/[lang]/s/[slug]/search">): Promise<Metadata> {
-  const { lang } = await params;
+  const { lang, slug } = await params;
   if (!isLocale(lang)) return {};
-  return { title: one((await searchParams).q) || (await getMessages(lang)).search.label, robots: { index: false } };
+  const [t, api, { q }] = await Promise.all([getMessages(lang), serverApi(), searchParams]);
+  const store = (await ifAnswered(() => api.GET("/api/v1/catalog/stores/{slug}", { params: { path: { slug } } })))?.data;
+  if (!store) return {};
+  // What somebody looks for is in the address already; the card says only whose goods are searched.
+  const title = fill(t.store.searchIn, { name: store.name });
+  return { ...publicPage({ lang, t, path: `/s/${slug}/search`, title }), title: one(q) || title, robots: { index: false } };
 }
 
 /** The search in the goods of one shop (D-193), with the words, filters and languages of the search in

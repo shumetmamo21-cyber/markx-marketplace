@@ -36,6 +36,7 @@ import CategoryPage from "../app/[lang]/(shop)/c/[slug]/page";
 import HomePage from "../app/[lang]/(shop)/page";
 import ProductPage from "../app/[lang]/(shop)/p/[slug]/page";
 import ShopPage from "../app/[lang]/(shop)/s/[slug]/page";
+import ShopSearchPage from "../app/[lang]/(shop)/s/[slug]/search/page";
 import SearchPage from "../app/[lang]/(shop)/search/page";
 
 type Page = (props: never) => Promise<ReactElement>;
@@ -267,5 +268,50 @@ describe("the offers of a product", () => {
     const html = await draw(ProductPage, "tecno");
     expect(html).not.toContain(list);
     expect(html.match(/BUY best/g)).toHaveLength(1);
+  });
+});
+
+describe("the search in one shop (D-193)", () => {
+  const inShop = { ...nothing, store_name: "Shop A" };
+  it("asks for that shop's goods with the words and the filters, and not for its level", async () => {
+    answers["/api/v1/search"] = { ...inShop, query: "tecno", total: 1, results: [card] };
+    const html = await draw(ShopSearchPage, "a", { q: "tecno", max: "9000", level: "3", sort: "price" });
+    expect(asked["/api/v1/search"]).toMatchObject({ store: "a", q: "tecno", max_price: 900000, sort: "price", min_level: undefined });
+    expect(plain(html)).toContain("|1 product for “tecno”|");
+    expect(html).toContain('action="/en/s/a/search"');
+    expect(html).toContain('href="/en/s/a"');
+    expect(html).not.toContain('name="level"');
+    expect(html).toContain('name="category"');
+    // Another shop may have it.
+    expect(html).toMatch(new RegExp(`href="/en/search\\?q=tecno"[^>]*>${en.search.everywhere}`));
+  });
+  it("says of what it has not that it has not, and of a shop that is not there that there is none", async () => {
+    answers["/api/v1/search"] = inShop;
+    expect(plain(await draw(ShopSearchPage, "a", { q: "xyz" }))).toContain("|Nothing found for “xyz”.|");
+    answers["/api/v1/search"] = () => "store_not_found";
+    await expect(draw(ShopSearchPage, "gone")).rejects.toThrow("NEXT_HTTP_ERROR_FALLBACK;404");
+  });
+  it("is where a shop's page leads that is long, and at whose end it goes on", async () => {
+    const OFFERS = "/api/v1/catalog/stores/{slug}/offers";
+    const [first] = answers[OFFERS] as object[];
+    const many = (count: number) => { answers[OFFERS] = Array.from({ length: count }, (_, n) => ({ ...first, id: `o${n}` })); };
+    many(24);
+    expect(await draw(ShopPage, "a")).not.toContain("/en/s/a/search");
+    many(25);
+    expect(await draw(ShopPage, "a")).toContain('action="/en/s/a/search"');
+    // 480 of them and one more: the page says that there are others, and where.
+    many(481);
+    const end = await draw(ShopPage, "a", { more: "19" });
+    expect(end).toContain(en.store.searchEnd);
+    expect(end).toMatch(new RegExp(`href="/en/s/a/search"[^>]*>${en.store.searchAll}`));
+    many(480);
+    expect(await draw(ShopPage, "a", { more: "19" })).not.toContain(en.store.searchEnd);
+  });
+  it("and every search say at the last page that one can turn to that there is more", async () => {
+    answers["/api/v1/search"] = { ...nothing, total: 5000, results: [card] };
+    expect(await draw(SearchPage, "", { page: "42" })).toContain(en.search.goesOn);
+    expect(await draw(SearchPage, "", { page: "41" })).not.toContain(en.search.goesOn);
+    answers["/api/v1/search"] = { ...nothing, total: 42 * 24, results: [card] };
+    expect(await draw(SearchPage, "", { page: "42" })).not.toContain(en.search.goesOn);
   });
 });

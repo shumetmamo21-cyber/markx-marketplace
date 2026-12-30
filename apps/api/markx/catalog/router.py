@@ -89,10 +89,12 @@ def product(slug: str, db: Db, response: Response, lang: LangQuery = "am") -> Pr
 
 
 @router.get("/public-pages", response_model=PublicPagesOut)
-def public_pages(db: Db, response: Response) -> PublicPagesOut:
-    """For the list of all public pages that search engines read (D-141)."""
+def public_pages(
+    db: Db, response: Response, file: Annotated[int, Query(ge=1, le=9_999)] = 1
+) -> PublicPagesOut:
+    """For the list of all public pages that search engines read (D-141), one file of it."""
     response.headers["Cache-Control"] = PUBLIC_CACHE
-    return PublicPagesOut.model_validate(selectors.public_pages(db))
+    return PublicPagesOut.model_validate(selectors.public_pages(db, file))
 
 
 # ---- staff: categories, attributes, brands -------------------------------------

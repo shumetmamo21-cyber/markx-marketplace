@@ -100,7 +100,7 @@ describe("a page's name when MarkX does not answer", () => {
       if (!("title" in said)) read.push(place);
       else expect(said.title, place).toMatch(/^[^{}]{2,}$/);
     }
-    expect(read.sort()).toEqual(["(shop)/c/[slug]", "(shop)/orders/[id]", "(shop)/p/[slug]", "(shop)/rules/[kind]", "(shop)/s/[slug]", "(shop)/track/[id]", "seller/[sellerId]/orders/[orderId]"]);
+    expect(read.sort()).toEqual(["(shop)/c/[slug]", "(shop)/orders/[id]", "(shop)/p/[slug]", "(shop)/rules/[kind]", "(shop)/s/[slug]", "(shop)/s/[slug]/search", "(shop)/track/[id]", "seller/[sellerId]/orders/[orderId]"]);
     // What is not there is something else: Next.js has a page for that.
     [away, answers] = [false, {}];
     for (const place of ["(shop)/p/[slug]", "(shop)/c/[slug]", "(shop)/rules/[kind]"]) await expect(says(place), place).rejects.toThrow("NEXT_HTTP_ERROR_FALLBACK;404");
