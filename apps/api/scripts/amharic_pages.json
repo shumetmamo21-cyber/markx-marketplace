@@ -275,7 +275,7 @@
   "admin.billNothingWords": ["/admin/bills/[id]"],
   "admin.billNowhere": ["/admin/bills/[id]"],
   "admin.billNowhereAsk": ["/admin/bills/[id]"],
-  "admin.billNowhereLink": ["/admin/bills/[id]"],
+  "admin.billNowhereLink": ["/admin/bills","/admin/bills/[id]"],
   "admin.billOnceMore": ["/admin/bills/[id]"],
   "admin.billOnceMoreLead": ["/admin/bills/[id]"],
   "admin.billPaidBy": ["/admin/bills/[id]"],
