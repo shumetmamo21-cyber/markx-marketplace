@@ -276,18 +276,18 @@ class Told:
             return "it was over before it could be told"
         if self.compare.now < open_at + PATIENCE:
             return "wait"
-        if news.kind == "seller.weekly_report" and not telegram:
-            # The figures of a week wait for a quiet hour, for three days at most (D-184).
-            if self.compare.now < news.at + timedelta(days=3, hours=4):
-                return "wait"
+        # The figures of a week wait for a quiet hour, for three days at most (D-184).
+        quiet_until = news.at + timedelta(days=3, hours=4)
+        if news.kind == "seller.weekly_report" and not telegram and self.compare.now < quiet_until:
+            return "wait"
         if email and (not telegram or late) and self._no_email_left(news, open_at, first_pass):
             return "the day's share of emails was used up"
         return None
 
     def _no_email_left(self, news: News, tried: datetime, first: datetime) -> bool:
         """Whether the 24 hours before one of the moments when it was to go out had their share."""
-        first = ("order.placed_for_seller", "seller.orders_waited")
-        limit = ORDER_EMAILS if news.kind in first else OTHER_ORDER_EMAILS
+        new_orders = ("order.placed_for_seller", "seller.orders_waited")
+        limit = ORDER_EMAILS if news.kind in new_orders else OTHER_ORDER_EMAILS
         if news.kind == "seller.weekly_report":
             limit = WEEK_EMAILS
         if news.kind.startswith("question."):
