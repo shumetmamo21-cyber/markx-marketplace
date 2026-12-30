@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 
 import { useActing } from "@/lib/acting";
 import { browserApi, errorCode } from "@/lib/api/browser";
@@ -23,7 +23,14 @@ export function ByPhone({ part, who, where, numbers, lang, t }: { part: Part; wh
   const { busy, act } = useActing();
   const [failed, setFailed] = useState("");
   const said = part.by_phone;
-  if (said?.confirmed_at) return <p className="border-t border-line pt-3 text-sm font-semibold wrap-anywhere" data-by-phone="done">{fill(a.phoneDone, { name: said.reached ?? "", phone: said.phone ?? "", date: formatDateTime(said.confirmed_at, lang) })}</p>;
+  const written = Boolean(said?.confirmed_at);
+  const done = useRef<HTMLParagraphElement>(null);
+  const sent = useRef(false);
+  // The form is gone after it: whoever goes by keyboard or by ear goes on from here.
+  useEffect(() => {
+    if (written && sent.current) done.current?.focus();
+  }, [written]);
+  if (said?.confirmed_at) return <p ref={done} tabIndex={-1} className="border-t border-line pt-3 text-sm font-semibold wrap-anywhere" data-by-phone="done">{fill(a.phoneDone, { name: said.reached ?? "", phone: said.phone ?? "", date: formatDateTime(said.confirmed_at, lang) })}</p>;
   if (!said?.possible) return null;
   const text = (form: FormData, name: string) => String(form.get(name) ?? "").trim();
   return (
@@ -47,9 +54,10 @@ export function ByPhone({ part, who, where, numbers, lang, t }: { part: Part; wh
               setFailed("");
               const { error } = await browserApi.POST("/api/v1/admin/orders/seller-orders/{seller_order_id}/confirm-by-phone", {
                 params: { path: { seller_order_id: part.id } },
-                body: { reached: text(form, "reached"), phone: text(form, "phone"), password: String(form.get("password") ?? "") },
+                body: { reached: text(form, "reached"), phone: text(form, "phone").replace(/[().\/-]/g, " ").replace(/\s+/g, " ").trim(), password: String(form.get("password") ?? "") },
               });
               if (error) setFailed(errorCode(error));
+              sent.current = !error;
               return !error;
             });
           }}
@@ -57,7 +65,7 @@ export function ByPhone({ part, who, where, numbers, lang, t }: { part: Part; wh
           <label className="block space-y-1"><span className="text-sm font-semibold">{a.phoneReached}</span><input name="reached" required minLength={2} maxLength={120} autoComplete="off" className={FIELD} /></label>
           <label className="block space-y-1">
             <span className="text-sm font-semibold">{a.phoneNumber}</span>
-            <input name="phone" type="tel" inputMode="tel" required pattern="\+?[0-9][0-9 ]{2,19}" maxLength={21} list={id} autoComplete="off" className={FIELD} />
+            <input name="phone" type="tel" inputMode="tel" required pattern="\+?[0-9][0-9 \(\)\.\/\-]{2,24}" maxLength={26} list={id} autoComplete="off" className={FIELD} />
             <datalist id={id}>{numbers.map((number) => <option key={number} value={number} />)}</datalist>
           </label>
           <label className="block space-y-1"><span className="text-sm font-semibold">{a.phonePassword}</span><input name="password" type="password" autoComplete="current-password" required maxLength={256} className={FIELD} /></label>

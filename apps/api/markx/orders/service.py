@@ -1486,8 +1486,8 @@ def is_brand_new(db: Session, user: User, *, now: datetime) -> bool:
 
 
 def has_received(db: Session, user: User) -> bool:
-    """An order was handed over to this account, or released to it, and no problem with it is
-    open. One whose money went back does not count."""
+    """An order was handed over to this account, or released to it. One with an open problem is
+    `disputed` and does not count, nor does one whose money went back."""
     return bool(
         db.scalar(
             select(
@@ -1497,6 +1497,21 @@ def has_received(db: Session, user: User) -> bool:
                     SellerOrder.status.in_(
                         (SellerOrderStatus.DELIVERED, SellerOrderStatus.COMPLETED)
                     ),
+                )
+            )
+        )
+    )
+
+
+def has_open_problem(db: Session, user: User) -> bool:
+    """One was handed over, and its problem is not settled yet."""
+    return bool(
+        db.scalar(
+            select(
+                exists().where(
+                    SellerOrder.order_id == Order.id,
+                    Order.buyer_user_id == user.id,
+                    SellerOrder.status == SellerOrderStatus.DISPUTED,
                 )
             )
         )
@@ -1611,7 +1626,11 @@ def place_order(
     _refuse_above_order_value(db, quote)
     said_in: limits.Language = language or ("en" if user.language == "en" else "am")
     new_until = limits.new_until(db, user, now)
-    who = limits.Who(new_until=new_until, known=known or user.phone is not None or has_received(db, user))  # fmt: skip
+    has_a_name = known or user.phone is not None or has_received(db, user)
+    who = limits.Who(
+        new_until=new_until, known=has_a_name,
+        problem_open=not has_a_name and has_open_problem(db, user),
+    )  # fmt: skip
 
     def still_open() -> list[limits.OpenOrder]:
         return _open_ones(db, Order.buyer_user_id == user.id, now)

@@ -17173,10 +17173,23 @@ has three ways more: a phone that is lost on the way, at the shop, and by a gues
 
 ### 6. The independent review
 
-@@REVIEW@@
+Made by a new helper on Claude Fable 5.2, on a running copy of its own: every state in which the step may and may not be used, two members of staff and the code in
+the same moment, who reads the name and the number that were written down, and the words of every refusal in both languages. It found nothing wrong with money, stock,
+sign-in or the step itself, and two sentences to repair:
+
+1. Somebody who typed another person's phone number at the checkout for guests read "you can also cancel it" only while the shop had not accepted that person's order.
+   Whatever depends on how an order stands, or how many there are, is said only in the browser that placed it.
+2. An account whose one order was handed over, and has a problem that is still open, read that the limits are higher "once an order has been handed over". It reads
+   that no problem with it may be open.
+
+Repaired as well: the words about an email address stand below the code, the staff's form takes a number with dashes or brackets and leads on to what was written down,
+and the Amharic says that the buyer took the order over.
 
 ### 7. What remains
 
+- A buyer whose only order that was handed over gets an open problem has the smaller limits again until it is settled: this follows from "without an open problem".
+- The words about an email address are shown also where a confirmed number opens the account by SMS. SMS is off.
+- For how long the name and the number that staff wrote down are kept is not decided.
 - **`support.contact` has to be set** before a shop or a rider can call MarkX: without it they read to tell MarkX, and no number.
 - A native speaker's look at the Amharic.
 

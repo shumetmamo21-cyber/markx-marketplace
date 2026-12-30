@@ -122,7 +122,6 @@ export default async function OrderPage({ params }: PageProps<"/[lang]/orders/[i
       </header>
       {/* Of an order that is over nothing more is told. */}
       {over ? again : <NoNews news={news.data} who="buyer" lang={lang} t={t} />}
-      {!over && news.data?.only_telegram ? <AnyPhone href={accountHref(lang, "security")} t={{ orders: { anyPhoneTitle: o.anyPhoneTitle, anyPhone: o.anyPhone, anyPhoneGo: o.anyPhoneGo, anyPhoneNo: o.anyPhoneNo }, apiErrors: t.apiErrors }} /> : null}
 
       {order.seller_orders.map((part) => {
         // A digital order (D-115): the shop confirms, the buyer pays the shop
@@ -242,6 +241,8 @@ export default async function OrderPage({ params }: PageProps<"/[lang]/orders/[i
           </OrderPart>
         );
       })}
+      {/* Below the code, which is what somebody needs first at the door. */}
+      {!over && news.data?.only_telegram ? <AnyPhone href={accountHref(lang, "security")} t={{ orders: { anyPhoneTitle: o.anyPhoneTitle, anyPhone: o.anyPhone, anyPhoneGo: o.anyPhoneGo, anyPhoneNo: o.anyPhoneNo }, apiErrors: t.apiErrors }} /> : null}
 
       <WholeOrder order={order} lang={lang} t={t} />
 
