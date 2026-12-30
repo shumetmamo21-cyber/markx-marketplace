@@ -20,7 +20,7 @@ from markx.sellers import opening
 from markx.sellers.hours import ADDIS_ABABA
 from markx.sellers.models import Seller, Store
 from markx.telegram_bot import keyboards as kb
-from markx.telegram_bot.texts import error_text, say
+from markx.telegram_bot.texts import error_text, refusal, say
 
 # The next days one by one, then these; any other day on the website.
 NEXT_DAYS = 7
@@ -95,6 +95,7 @@ def pressed(
     from markx.accounts.deps import seller_membership
 
     now = datetime.now(UTC)
+    seller: Seller | None = None
     try:
         _, seller = seller_membership(db, user_id, seller_id, SellerCapability.EDIT_STORE)
         if when is None:
@@ -114,9 +115,13 @@ def pressed(
     except Conflict as refused:
         if refused.code == "orders_wait_for_answer":
             return _orders_first(opening.waiting_orders(db, seller_id), seller_id, language)
-        return error_text(refused.code, language), None
+        return refusal(refused.code, language), None
     except AppError as refused:
-        return error_text(refused.code, language), None
+        if refused.code == "away_day_out_of_range" and seller is not None:
+            # Pressed on a later day (D-195): the days as they are now, and not only a no.
+            words, buttons = choose_day(db, seller, language, now)
+            return refusal(refused.code, language) + "\n\n" + words, buttons
+        return refusal(refused.code, language), None
     except ValueError:
         return say("failed", language), None
 
@@ -139,6 +144,6 @@ def open_on(
         text = say("open_on_rest_day", language, shop=name, day=day_in_words(when, language))
         return text, kb.markup([[kb.hours_link(language, seller.id)]])
     except AppError as refused:
-        return error_text(refused.code, language), None
+        return refusal(refused.code, language), None
     except ValueError:
         return say("failed", language), None

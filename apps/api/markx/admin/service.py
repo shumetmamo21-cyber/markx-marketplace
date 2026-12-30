@@ -212,11 +212,11 @@ def staff_invitation(db: Session, actor: Actor, staff_id: uuid.UUID) -> invitati
 
 def _tell(
     db: Session, actor: Actor, step: str, *, role: str, person_id: uuid.UUID | None = None,
-    you: str | None = None,
+    you: str | None = None, not_to: uuid.UUID | None = None,
 ) -> None:  # fmt: skip
     """The other super administrators hear that MarkX's staff changed (D-190), and with `you` the
     person themselves, whose account may be switched off by now."""
-    told = person_id if you is not None else None
+    told = person_id if you is not None else not_to
     if you is not None and person_id is not None:
         steps.tell_who_it_is_about(db, actor, you, person_id, role=role)
     steps.tell_super_administrators(
@@ -362,7 +362,8 @@ def confirm_staff_invitation(db: Session, actor: Actor, invitation_id: uuid.UUID
         after={"user_id": str(user.id), "role": staff.role},
     )  # fmt: skip
     notifications.notify(db, user.id, "staff.invitation_confirmed", {})
-    _tell(db, actor, step_texts.JOINED, person_id=user.id, role=staff.role)
+    # They heard it for themselves just now: this one is for the others (D-195).
+    _tell(db, actor, step_texts.JOINED, person_id=user.id, role=staff.role, not_to=user.id)
     return staff
 
 

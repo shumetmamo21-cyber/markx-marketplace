@@ -22,7 +22,7 @@ import { accountHref } from "@/lib/account-parts";
 import { allowed, found, tried } from "@/lib/api/found";
 import { serverApi } from "@/lib/api/server";
 import { askWords } from "@/lib/ask-again";
-import { formatDate, formatDateTime, formatDay, formatDayName } from "@/lib/format";
+import { addisDay, formatDate, formatDateTime, formatDay, formatDayName } from "@/lib/format";
 import { fill, isLocale, type Messages } from "@/lib/i18n";
 import { CHECK, NEXT } from "@/lib/icons";
 import { codeLabel } from "@/lib/labels";
@@ -305,7 +305,8 @@ export default async function SellerOverview({ params }: PageProps<"/[lang]/sell
               ))}
             </ul>
           ) : null}
-          {shop.recheck_due_on ? <p className="text-sm text-slate">{fill(s.recheckDue, { date: formatDate(shop.recheck_due_on, lang) })}</p> : null}
+          {/* A day that is over is nothing to wait for (D-195). */}
+          {shop.recheck_due_on ? <p className="text-sm text-slate">{shop.recheck_due_on < addisDay() ? s.recheckNow : fill(s.recheckDue, { date: formatDate(shop.recheck_due_on, lang) })}</p> : null}
         </section>
       ) : null}
 

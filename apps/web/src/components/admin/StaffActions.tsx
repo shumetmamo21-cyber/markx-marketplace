@@ -385,8 +385,12 @@ export function ExportButton({ kind, firstDay, lastDay, t }: { kind: string; fir
   const a = t.admin;
   const [state, setState] = useState<{ busy: boolean; text: string | null; ok: boolean; code: string }>({ busy: false, text: null, ok: true, code: "" });
   const download = async () => {
+    // The days that stand in the fields above, whether or not "Show" was pressed (D-195).
+    const days = document.querySelector<HTMLFormElement>("#export-days");
+    if (days && !days.reportValidity()) return;
+    const chosen = days ? new FormData(days) : null;
     setState({ busy: true, text: a.downloading, ok: true, code: "" });
-    const query = new URLSearchParams({ first_day: firstDay, last_day: lastDay });
+    const query = new URLSearchParams({ first_day: String(chosen?.get("first_day") || firstDay), last_day: String(chosen?.get("last_day") || lastDay) });
     // A GET with the staff cookie; the API decides the period and the role.
     // The whole file is read inside the guarded call, so a connection that
     // drops halfway is reported, not left "downloading" (D-100).

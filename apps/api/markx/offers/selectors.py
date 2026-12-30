@@ -7,6 +7,7 @@ stored (blueprint D.7, G.4).
 from __future__ import annotations
 
 import uuid
+from collections.abc import Sequence
 from datetime import UTC, date, datetime, time, timedelta, timezone
 from typing import Any
 
@@ -147,6 +148,18 @@ def names_of(
 
 def _sink_before(db: Session) -> datetime:
     return datetime.now(UTC) - timedelta(days=settings_store.get_int(db, "offers.sink_after_days"))
+
+
+def how_many_offers(db: Session, seller_ids: Sequence[uuid.UUID]) -> int:
+    """How many products these shops have, without those that they took off."""
+    return int(
+        db.scalar(
+            select(func.count())
+            .select_from(Offer)
+            .where(Offer.seller_id.in_(seller_ids), Offer.status != OfferStatus.REMOVED)
+        )
+        or 0
+    )
 
 
 def seller_offers(

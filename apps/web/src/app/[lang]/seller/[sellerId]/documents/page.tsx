@@ -6,7 +6,7 @@ import { DocumentUploadForm } from "@/components/seller/SellerForms";
 import { Mark } from "@/components/StatusBadge";
 import { allowed } from "@/lib/api/found";
 import { serverApi } from "@/lib/api/server";
-import { formatDate, formatDateTime } from "@/lib/format";
+import { addisDay, formatDate, formatDateTime } from "@/lib/format";
 import { fill, isLocale } from "@/lib/i18n";
 import { codeLabel } from "@/lib/labels";
 import { getMessages } from "@/lib/messages";
@@ -46,7 +46,8 @@ export default async function SellerDocumentsPage({ params }: PageProps<"/[lang]
                 <span className="block font-semibold">{codeLabel(t, "docType", document.doc_type)}</span>
                 <span className="block text-sm text-slate">{formatDateTime(document.created_at, lang)}{document.expires_on ? ` · ${fill(s.docExpiresOn, { date: formatDate(document.expires_on, lang) })}` : ""}</span>
               </span>
-              <Mark>{codeLabel(t, "documentStatus", document.review_status)}</Mark>
+              {/* An accepted paper whose day is over is not good any more (D-195). */}
+              {document.review_status === "accepted" && document.expires_on && document.expires_on < addisDay() ? <Mark tone="waiting">{s.docRunOut}</Mark> : <Mark>{codeLabel(t, "documentStatus", document.review_status)}</Mark>}
             </p>
             {document.review_note ? <p className="text-sm">{fill(s.reviewNote, { note: document.review_note })}</p> : null}
             <OwnPaper sellerId={sellerId} documentId={document.id} name={codeLabel(t, "docType", document.doc_type)} open={t.applying.show} t={{ applying: t.applying, apiErrors: t.apiErrors }} />

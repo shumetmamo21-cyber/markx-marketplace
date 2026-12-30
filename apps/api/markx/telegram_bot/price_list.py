@@ -16,12 +16,13 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from markx.accounts.permissions import SellerCapability
 from markx.core.errors import AppError
 from markx.offers import price_list
 from markx.sellers.models import Seller, Store
 from markx.telegram_bot import keyboards as kb
 from markx.telegram_bot.products import shorten
-from markx.telegram_bot.texts import error_text, say
+from markx.telegram_bot.texts import refusal, say
 
 # A person in more shops than these chooses one first, and has its price list there (D-192,
 # `service._offers`).
@@ -70,14 +71,17 @@ def message(
         # The website asks the same of whoever lists the offers.
         _, seller = seller_membership(db, user_id, seller_id, None)
     except AppError as refused:
-        return words(_refusal(refused, reader))
+        return words(refusal(refused.code, reader))
     slug = None
     if group is not None:
         there = price_list.make(db, seller, language, reader=reader).groups
         slug = next((one.slug for one in there if one.key == group), "")
     made = price_list.make(db, seller, language, category=slug, reader=reader)
     if made.text is None:
-        return words(made.why_words or "", kb.markup([[kb.price_list_link(reader, seller_id)]]))
+        rows = _none_now(db, user_id, seller, reader)
+        return words(
+            made.why_words or "", kb.markup([*rows, [kb.price_list_link(reader, seller_id)]])
+        )
     return {
         **words(made.text),
         "entities": [
@@ -98,13 +102,20 @@ def choose(
     try:
         _, seller = seller_membership(db, user_id, seller_id, None)
     except AppError as refused:
-        return _refusal(refused, language), None
+        return refusal(refused.code, language), None
     made = price_list.make(db, seller, language)
     if made.text is None:
         lines = [made.why_words or ""]
-        rows = []
+        rows = _none_now(db, user_id, seller, language)
     else:
         lines = [say("list_choose", language, shop=made.shop, count=made.shown + made.more)]
+        if made.more:
+            key = (
+                "list_too_many"
+                if len(made.groups) > 1 and made.never < made.more
+                else "list_too_many_no_category"
+            )
+            lines.append(say(key, language, shown=made.shown, more=made.more))
         rows = [kb.price_list_languages(language, seller_id)]
         if len(made.groups) > 1:
             lines.append(say("list_choose_category", language))
@@ -130,7 +141,16 @@ def choose(
     return "\n".join(lines), kb.markup(rows)
 
 
-def _refusal(refused: AppError, language: str) -> str:
-    # Another shop looks like one that is not there; the bot's words for that speak of an order.
-    code = "permission_denied" if refused.code == "seller_not_found" else refused.code
-    return error_text(code, language)
+def _none_now(
+    db: Session, user_id: uuid.UUID, seller: Seller, language: str
+) -> list[list[dict[str, str]]]:
+    """Under the words that there is no list: "We are back", for whoever may press it (D-195)."""
+    from markx.accounts.deps import seller_membership
+
+    if seller.away_since is None:
+        return []
+    try:
+        seller_membership(db, user_id, seller.id, SellerCapability.EDIT_STORE)
+    except AppError:
+        return []
+    return [[kb.back_button(language, seller.id)]]

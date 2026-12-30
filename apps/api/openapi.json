@@ -21529,6 +21529,17 @@
             ],
             "title": "Resolved At"
           },
+          "review_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Review Status"
+          },
           "status": {
             "title": "Status",
             "type": "string"

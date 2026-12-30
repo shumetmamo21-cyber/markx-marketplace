@@ -315,6 +315,12 @@ TEXTS: dict[str, dict[str, str]] = {
         "en": "{ref} {name}: ETB {price}{flag}",
         "am": "{ref} {name}፦ {price} ብር{flag}",
     },
+    # More than stand in one message (D-195).
+    "offers_more": {
+        "en": "{shown} of {count}. The next ones: /offers {page}",
+        "am": "ከ{count} ውስጥ {shown}። ቀጣዮቹ፦ /offers {page}",
+    },
+    "offers_page": {"en": "{shown} of {count}.", "am": "ከ{count} ውስጥ {shown}።"},
     "flag_stale": {"en": " (price to confirm)", "am": " (ዋጋው መረጋገጥ አለበት)"},
     "flag_paused": {"en": " (paused)", "am": " (ቆሟል)"},
     # -- the price list for a shop's own channel (S-10, D-188) ----------------------------
@@ -337,6 +343,16 @@ TEXTS: dict[str, dict[str, str]] = {
             "የ{shop} የዋጋ ዝርዝር። አሁን በውስጡ ያሉ ምርቶች፦ {count}። ዝርዝሩ ለብቻው በአንድ መልዕክት ይመጣል፦ እንዳለ ወደ ቻናልዎ "
             "ያስተላልፉት። ማርክኤክስ በራሱ ምንም አይለጥፍም። የትኛውን ይፈልጋሉ?"
         ),
+    },
+    # One message holds so many (D-195).
+    "list_too_many": {
+        "en": "One message holds {shown} of them. For the other {more}, make a list of one category.",
+        "am": "አንድ መልዕክት ከእነሱ {shown}ን ብቻ ይይዛል። ለቀሩት {more} የአንድ ምድብ ዝርዝር ያዘጋጁ።",
+    },
+    "list_too_many_no_category": {
+        "en": "One message holds {shown} of them. The other {more} stand on your shop's page, to which the "
+        "end of the list leads.",
+        "am": "አንድ መልዕክት ከእነሱ {shown}ን ብቻ ይይዛል። የቀሩት {more} በሱቅዎ ገጽ ላይ አሉ፤ የዝርዝሩ መጨረሻ ወደዚያ ይመራል።",
     },
     "list_choose_category": {
         "en": "A category comes in the language in which its button stands.",
@@ -544,6 +560,10 @@ TEXTS: dict[str, dict[str, str]] = {
         "en": "That day is too near or too far. Choose another one.",
         "am": "ያ ቀን በጣም ቅርብ ወይም በጣም ሩቅ ነው። ሌላ ይምረጡ።",
     },
+    "err_rest_day_not_found": {
+        "en": "That day is over, or it is no day of rest any more. Nothing is to be done.",
+        "am": "ያ ቀን አልፏል፣ ወይም ከእንግዲህ የእረፍት ቀን አይደለም። ማድረግ ያለብዎት ነገር የለም።",
+    },
     "err_price_invalid": {"en": "Enter a price above zero.", "am": "ከዜሮ በላይ ዋጋ ያስገቡ።"},
     "err_stock_invalid": {
         "en": "Enter a stock count from 0 upward.",
@@ -591,3 +611,9 @@ def error_text(code: str, language: str | None, order_code: str | None = None) -
     if code not in ERROR_TEXTS:
         return say("failed", language)
     return say(f"err_{code}", language, code=order_code or "")
+
+
+def refusal(code: str, language: str | None) -> str:
+    """Why nothing was done about a shop itself, not about an order of it: another shop, or one that
+    somebody has left, looks like one that is not there, and the words for that speak of an order."""
+    return error_text("permission_denied" if code == "seller_not_found" else code, language)

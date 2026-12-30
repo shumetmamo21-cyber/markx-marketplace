@@ -50,6 +50,8 @@ class StaffReportOut(BaseModel):
     product_slug: str | None
     store_slug: str | None
     excerpt: str | None
+    # Of a review: whether buyers read it now (D-195).
+    review_status: str | None = None
     reason: str
     note: str | None
     from_signed_in_person: bool

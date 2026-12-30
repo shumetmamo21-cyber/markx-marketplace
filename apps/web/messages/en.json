@@ -1565,7 +1565,9 @@
     "priceListMoreNoneOne": "1 more product does not fit into one Telegram message, and the list says so at its end. The link at the end leads buyers to your shop's page, where it stands too.",
     "priceListOpens": "In a list from the MarkX bot the name of a product opens its page. When several shops sell it, all of them stand there with their prices.",
     "pickedUp": "The buyer picks it up at your shop.",
-    "noCashByBus": "What went by bus or another transport is not paid in cash. Choose how the buyer paid you: Telebirr, bank transfer or ETHQR."
+    "noCashByBus": "What went by bus or another transport is not paid in cash. Choose how the buyer paid you: Telebirr, bank transfer or ETHQR.",
+    "recheckNow": "MarkX is checking your shop again, as every year. Has a paper of yours run out? Send the new one.",
+    "docRunOut": "Has run out"
   },
   "admin": {
     "title": "MarkX staff",
@@ -1751,7 +1753,7 @@
     "publish": "Publish",
     "hide": "Hide",
     "moderate": "Record the decision",
-    "moderationReason": "Written reason (kept in the audit log)",
+    "moderationReason": "Written reason (whoever wrote the review reads it too: name nobody)",
     "reportsTitle": "Reports",
     "noReports": "No report here.",
     "anyTarget": "Anything",
@@ -1765,7 +1767,7 @@
     "outcome": "Outcome",
     "actioned": "Acted on it",
     "dismissed": "Dismissed",
-    "resolutionNote": "Note for the record (reporters are told the outcome)",
+    "resolutionNote": "Note for the record (reporters hear only that MarkX has looked at it)",
     "allOnTarget": "Close every open report on the same thing",
     "resolve": "Close the report",
     "resolved": "Closed {time}: {note}",
@@ -2347,7 +2349,9 @@
     "draftsLink": "Send the drafts of one month together",
     "draftsBefore": "Sent before, perhaps by somebody else: {count}.",
     "sellersToCheck": "To check again",
-    "noSellersToCheck": "No shop needs its yearly check now."
+    "noSellersToCheck": "No shop needs its yearly check now.",
+    "reviewStands": "Buyers read this review now. Closing the report does not hide it: hide it here first, when it breaks the rules.",
+    "reviewGone": "Buyers do not read this review."
   },
   "labels": {
     "staffRole": {
@@ -3027,7 +3031,7 @@
     "signLead": "Print it, or send it to your customers.",
     "close": "Close this box",
     "delivery": "Say where you send",
-    "deliveryLead": "Until then buyers can only pick things up at your shop."
+    "deliveryLead": "So that buyers know where you bring their goods, and what it costs."
   },
   "banned": {
     "title": "Things never sold on MarkX",

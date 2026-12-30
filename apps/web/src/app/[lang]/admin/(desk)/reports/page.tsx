@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
-import { ResolveReportForm } from "@/components/admin/StaffActions";
+import { ModerateReviewForm, ResolveReportForm } from "@/components/admin/StaffActions";
 import { found } from "@/lib/api/found";
 import { serverApi } from "@/lib/api/server";
 import { formatDateTime } from "@/lib/format";
@@ -73,6 +73,12 @@ export default async function ReportsPage({ params, searchParams }: PageProps<"/
               {report.product_slug ? <Link href={`/${lang}/p/${report.product_slug}`} className="inline-block min-h-12 py-3 font-semibold underline">{a.viewProduct}</Link> : null}
               {report.store_slug ? <Link href={`/${lang}/s/${report.store_slug}`} className="inline-block min-h-12 py-3 font-semibold underline">{a.viewStore}</Link> : null}
             </p>
+            {report.review_status ? (
+              <div className="space-y-2 rounded-card border border-line p-3">
+                <p className="text-sm font-semibold">{report.review_status === "published" ? a.reviewStands : a.reviewGone}</p>
+                <ModerateReviewForm reviewId={report.target_id} status={report.review_status} t={text} />
+              </div>
+            ) : null}
             {report.status === "open" ? (
               <ResolveReportForm reportId={report.id} t={text} />
             ) : report.resolved_at ? (

@@ -7,7 +7,7 @@ from collections.abc import Collection
 from datetime import date, datetime
 from typing import Any
 
-from sqlalchemy import ColumnElement, and_, func, select
+from sqlalchemy import ColumnElement, and_, func, or_, select
 from sqlalchemy.orm import Session
 
 from markx.accounts import invitations as account_invitations
@@ -109,9 +109,29 @@ def waits_for_review() -> ColumnElement[bool]:
     return and_(Seller.status == SellerStatus.APPLIED, Seller.review_state == ReviewState.PENDING)
 
 
+def new_paper_since() -> Any:
+    """Since when a paper waits that a shop sent after it was approved: a renewed licence, say. One
+    with its application is looked at with the application."""
+    return (
+        select(func.min(SellerDocument.created_at))
+        .where(
+            SellerDocument.seller_id == Seller.id,
+            SellerDocument.review_status == "pending",
+            SellerDocument.replaced_at.is_(None),
+            SellerDocument.created_at > Seller.verified_at,
+        )
+        .correlate(Seller)
+        .scalar_subquery()
+    )
+
+
 def check_is_due(today: date) -> ColumnElement[bool]:
-    """The yearly check of a shop that is not closed (blueprint D.3)."""
-    return and_(Seller.recheck_due_on <= today, Seller.status != SellerStatus.CLOSED)
+    """A shop that staff look at again (blueprint D.3): its yearly check is due, or it sent a new
+    paper. Not one that is closed."""
+    return and_(
+        or_(Seller.recheck_due_on <= today, new_paper_since().is_not(None)),
+        Seller.status.in_((SellerStatus.ACTIVE, SellerStatus.SUSPENDED)),
+    )
 
 
 # What an application still waits for; both end when its shop is closed.

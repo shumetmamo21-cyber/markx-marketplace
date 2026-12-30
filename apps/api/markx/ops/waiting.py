@@ -67,7 +67,7 @@ from markx.questions.models import ProductQuestion
 from markx.search.requests import waits_for_a_call
 from markx.sellers import opening
 from markx.sellers.models import Seller, SellerMember, Store
-from markx.sellers.selectors import check_is_due, waits_for_review
+from markx.sellers.selectors import check_is_due, new_paper_since, waits_for_review
 from markx.teams.service import of_someone_who_can_join
 from markx.trust.models import (
     CaseStage,
@@ -347,13 +347,14 @@ def _proposals(db: Session, _now: datetime, user_id: uuid.UUID) -> Waits:
 
 
 def _yearly_checks(db: Session, now: datetime, user_id: uuid.UUID) -> Waits:
-    """Shops whose yearly check is due (blueprint D.3, AD-01; D-195)."""
-    since = func.timezone("Africa/Addis_Ababa", cast(Seller.recheck_due_on, DateTime))
+    """Shops whose yearly check is due, and those that sent a new paper, a renewed licence say, which
+    waits for MarkX (blueprint D.3, AD-01; D-195)."""
+    today = now.astimezone(ADDIS_ABABA).date()
+    due = func.timezone("Africa/Addis_Ababa", cast(Seller.recheck_due_on, DateTime))
+    since = func.least(case((Seller.recheck_due_on <= today, due)), new_paper_since())
     return _waits(
         db,
-        _simple(
-            since, check_is_due(now.astimezone(ADDIS_ABABA).date()), own=_mine(user_id, Seller.id)
-        ),
+        _simple(since, check_is_due(today), own=_mine(user_id, Seller.id)),
     )
 
 
