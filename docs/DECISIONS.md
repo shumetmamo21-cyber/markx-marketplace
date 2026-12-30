@@ -17896,7 +17896,9 @@ order corrected up to the third. It read every message that each side got, and w
   directly, and that nothing is sent to it today.
 - **The page of the bills leads the super administrator to the setting** in which it is written where shops pay MarkX, as the page of one bill did.
 - Small words: where a shop's address is typed, that it is the link the shop shares; the last piece is "Low stock" and none is "Sold out"; "now" for the last minute, in Amharic; the
-  names of two buttons as they stand on them; three slips of the pen in Amharic.
+  names of two buttons as they stand on them; two slips of the pen in Amharic.
+
+The same helper looked at the repairs: each sentence is true and says the same in both languages, the one about the closed shop is read out and does not come again, and nothing else changed.
 
 ### 3. The existing tests that were changed
 
