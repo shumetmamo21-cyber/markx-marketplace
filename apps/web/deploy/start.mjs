@@ -2,6 +2,7 @@
 // Next.js's standalone server. A refused setting exits with status 2 before
 // anything listens.
 import { webEnvironmentProblems, webEnvironmentWarnings } from "./check-env.mjs";
+import { writeMediaOrigin } from "./media-origin.mjs";
 
 const problems = webEnvironmentProblems(process.env);
 if (problems.length > 0) {
@@ -11,6 +12,9 @@ if (problems.length > 0) {
 }
 // D-111: what this server runs without on purpose, said at every start.
 for (const warning of webEnvironmentWarnings(process.env)) console.warn(`MarkX web: WARNING: ${warning}`);
+
+// D-194: the image is the same on every server; where its pictures lie is said here.
+writeMediaOrigin((process.env.MARKX_MEDIA_ORIGIN ?? "").trim());
 
 // server.js is written by `next build` with output "standalone" next to this
 // folder; it reads PORT and HOSTNAME.

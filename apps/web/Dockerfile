@@ -1,22 +1,23 @@
 # The MarkX web app's production image (blueprint F.13; D-091).
 # Nothing here is deployed; there is no registry and no cloud resource.
 #
-#   docker build -t markx-web \
-#     --build-arg MARKX_MEDIA_ORIGIN=https://media.example.invalid apps/web
+#   docker build -t markx-web apps/web
 #
 # Three stages: the locked dependencies, the build (Next.js "standalone"
 # output: the server and only the files it uses), and a small runtime that
 # holds no development tool, no source and no secret, and runs as the
 # unprivileged `node` user.
 #
-# Decided at BUILD time, because Next.js writes next.config.ts into the
-# build: MARKX_MEDIA_ORIGIN (the picture CDN in the security policy, F.6)
-# and MARKX_API_ORIGIN (only the laptop rewrite uses it; in production the
-# reverse proxy sends /api to the API). Neither is a secret. Read at RUN
-# time: MARKX_API_ORIGIN for server pages, MARKX_TURNSTILE_SITE_KEY (public),
-# MARKX_ENV, MARKX_PUBLIC_ORIGIN and MARKX_MEDIA_ORIGIN for the start-up
-# check (deploy/check-env.mjs), which refuses a staging or production
-# container without them.
+# The same image serves every server (D-194): GitHub builds it from the
+# commit, and nothing of one server is in it. Decided at BUILD time is only
+# MARKX_API_ORIGIN (only the laptop rewrite uses it; in production the
+# reverse proxy sends /api to the API). Read at RUN time: MARKX_MEDIA_ORIGIN
+# (the picture CDN), which the start (deploy/start.mjs) writes into the
+# security policy of every answer (deploy/media-origin.mjs, F.6);
+# MARKX_API_ORIGIN for server pages, MARKX_TURNSTILE_SITE_KEY (public),
+# MARKX_ENV and MARKX_PUBLIC_ORIGIN. The start-up check
+# (deploy/check-env.mjs) refuses a staging or production container without
+# them.
 
 # Pinned to the Node.js release CI uses (22), and to its exact content (D-103:
 # the digest of the multi-platform index); bump both deliberately, with CI.
@@ -39,12 +40,10 @@ RUN --mount=type=secret,id=build_ca,required=false \
 
 FROM ${NODE_IMAGE} AS build
 WORKDIR /app
-ARG MARKX_MEDIA_ORIGIN=""
 ARG MARKX_API_ORIGIN=http://api:8000
 ENV NODE_ENV=production \
     NEXT_TELEMETRY_DISABLED=1 \
     MARKX_NEXT_OUTPUT=standalone \
-    MARKX_MEDIA_ORIGIN=${MARKX_MEDIA_ORIGIN} \
     MARKX_API_ORIGIN=${MARKX_API_ORIGIN}
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
@@ -70,7 +69,7 @@ COPY --from=build /app/.next/standalone ./
 COPY --from=build /app/.next/static ./.next/static
 # MarkX's icon and its own picture for a link that is sent (D-141).
 COPY --from=build /app/public ./public
-COPY --from=build /app/deploy/check-env.mjs /app/deploy/start.mjs ./deploy/
+COPY --from=build /app/deploy/check-env.mjs /app/deploy/media-origin.mjs /app/deploy/start.mjs ./deploy/
 RUN test "$(id -u node):$(id -g node)" = "${MARKX_WEB_UID}:${MARKX_WEB_GID}" \
     && mkdir -p .next/cache && chown node:node .next/cache
 USER ${MARKX_WEB_UID}:${MARKX_WEB_GID}

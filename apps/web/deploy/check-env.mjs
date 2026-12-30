@@ -77,7 +77,7 @@ export function webEnvironmentProblems(env) {
 
   const media = origin(env.MARKX_MEDIA_ORIGIN ?? "");
   if (!media || media.protocol !== "https:") {
-    problems.push("MARKX_MEDIA_ORIGIN must be the picture CDN's https:// origin (the same at build and run time)");
+    problems.push("MARKX_MEDIA_ORIGIN must be the picture CDN's https:// origin");
   } else if (site && media.hostname === site.hostname) {
     problems.push("MARKX_MEDIA_ORIGIN must be on its own domain, not the site's");
   }

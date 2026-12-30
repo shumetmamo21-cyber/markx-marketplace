@@ -6,7 +6,10 @@
 # (infra/production/rehearsal/rehearse.sh). Read docs/runbooks/deploy.md.
 #
 #   infra/production/deploy.sh check              the server is set up correctly
-#   infra/production/deploy.sh deploy RELEASE     build, check, back up, migrate, start, verify
+#   infra/production/deploy.sh deploy RELEASE     the images, check, back up, migrate, start, verify
+#   infra/production/deploy.sh images RELEASE     only its images: ready-made by GitHub when that is
+#                                                 proved, or built here (D-194, ready-images.sh);
+#                                                 with --ready-only never built here
 #   infra/production/deploy.sh rollback RELEASE   start an earlier release's images again
 #   infra/production/deploy.sh rollback RELEASE --accept-newer-schema
 #                                                 the same, for a COMPATIBLE rollback to a release
@@ -398,6 +401,11 @@ proxy_settings_state() {
   fi
 }
 
+# -- the images: ready-made by GitHub, or built here (D-194) -------------------------------------
+
+# shellcheck source=infra/production/ready-images.sh
+source "$here/ready-images.sh"
+
 # -- deploy -----------------------------------------------------------------------------
 
 preflight() { # extra arguments for markx.ops.preflight
@@ -555,8 +563,7 @@ cmd_deploy() {
     || fail "the disk is nearly full (less than 3 GB or 10% free). Make room first: 'The disk is nearly full' in docs/runbooks/deploy.md. Nothing was changed."
   cmd_check
   take_proxy_settings
-  say "== build release $release"
-  compose build api web backup
+  take_images "$release" || fail "the images could not be built; nothing was changed"
   say "== the new release's configuration check"
   # --deploying: the new release itself refuses MARKX_ALLOW_NEWER_SCHEMA,
   # wherever it is set (D-103).
@@ -1080,6 +1087,9 @@ command="${1:-}"; shift || true
 case "$command" in
   check) MARKX_RELEASE="${MARKX_RELEASE:-check}" cmd_check ;;
   deploy) cmd_deploy "$@" ;;
+  images) require_release "${1:-}"
+          [[ -z "${2:-}" || "$2" == --ready-only ]] || fail "images: one release, then optionally --ready-only"
+          take_images "$MARKX_RELEASE" "${2:-}" || fail "no images of $MARKX_RELEASE (see above)" ;;
   rollback) cmd_rollback "$@" ;;
   # The running release's backup image. After a halt (D-103), the release
   # that migrated the database, never the older one.

@@ -1,5 +1,7 @@
 import type { NextConfig } from "next";
 
+import { MARK } from "./deploy/media-origin.mjs";
+
 // The browser sees one origin (blueprint F.5): /api goes to the API, the rest
 // to this app. In production the reverse proxy does this; in development the
 // rewrite below does it, so cookies and the CSRF check behave the same.
@@ -20,7 +22,12 @@ const isDev = process.env.NODE_ENV !== "production";
 // to plain HTTP for that long. Set it when HTTPS is confirmed end to end; the
 // API sends it by itself on staging and production, which refuse to start
 // without an https:// origin.
-const mediaOrigin = process.env.MARKX_MEDIA_ORIGIN ?? "";
+//
+// The production image is built once for every server (D-194): it has a mark where
+// the address of the pictures stands, and its start (deploy/start.mjs) writes the
+// server's own there. Everywhere else the address is that of the build, as before.
+const standalone = process.env.MARKX_NEXT_OUTPUT === "standalone";
+const mediaOrigin = standalone ? MARK : (process.env.MARKX_MEDIA_ORIGIN ?? "");
 // Cloudflare Turnstile on the sign-in page (D-085): its script and its frame.
 // Nothing else from Cloudflare is allowed; the page sends the token to our
 // own API, which asks Cloudflare itself.
@@ -56,9 +63,7 @@ const securityHeaders = [
 // The production image (apps/web/Dockerfile, D-091) builds the minimal
 // self-contained server; `npm run build` and `npm run start` on a laptop and
 // in CI keep the ordinary output, which `next start` needs. Like everything in
-// this file, it is decided at build time.
-const standalone = process.env.MARKX_NEXT_OUTPUT === "standalone";
-
+// this file, it is decided at build time (`standalone`, above).
 const nextConfig: NextConfig = {
   ...(standalone ? { output: "standalone" as const } : {}),
   poweredByHeader: false,

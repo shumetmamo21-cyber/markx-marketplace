@@ -19,7 +19,8 @@
 #   4. makes MarkX's own secrets ONCE (database passwords, keys, the webhook
 #      secret, the backup keys) and the settings in /etc/markx, never
 #      overwriting a value that is there; the bot token follows its file
-#   5. a temporary certificate, the deployment (deploy.sh deploy: build,
+#   5. the images, ready-made by GitHub when that is proved, or built here
+#      (D-194); a temporary certificate, the deployment (deploy.sh deploy:
 #      check, a verified backup, migrate, start), then the real certificate
 #      from Let's Encrypt and its renewal twice a day
 #   6. registers the Telegram webhook, runs the checks, prints a summary
@@ -54,7 +55,8 @@ if [[ "$rehearsal" != 1 ]]; then
               MARKX_LAUNCH_INSIDE_URL MARKX_LAUNCH_TELEGRAM_API_URL MARKX_LAUNCH_HTTP_PORT MARKX_LAUNCH_HTTPS_PORT \
               MARKX_LAUNCH_BIND MARKX_LAUNCH_SKIP_APT MARKX_LAUNCH_SKIP_DNS_CHECK \
               MARKX_LAUNCH_CACERT MARKX_LAUNCH_IMAGE_PREFIX MARKX_COMPOSE_OVERRIDE \
-              MARKX_CERTBOT_COMMAND MARKX_SYSTEMD_DIR MARKX_DEPLOY_REHEARSAL MARKX_LAUNCH_MEMINFO; do
+              MARKX_CERTBOT_COMMAND MARKX_SYSTEMD_DIR MARKX_DEPLOY_REHEARSAL MARKX_LAUNCH_MEMINFO \
+              MARKX_PROVING_PROGRAM MARKX_READY_IMAGES; do
     [[ -z "${!knob:-}" ]] || fail "$knob is for the rehearsal only; unset it" \
       "$knob ለልምምዱ ብቻ ነው፤ ያንሱት።"
   done
@@ -420,9 +422,17 @@ certificate_is_real() { # a certificate for $host, not self-signed, not inside t
   openssl x509 -in "$cert" -noout -checkend $((21 * 86400)) >/dev/null 2>&1
 }
 
+# The three images: ready-made by GitHub when that is proved, or built here (D-194, ready-images.sh).
+get_the_images() {
+  run_deploy_sh images "$release" || fail "the images could not be built (see the log)" "ምስሎቹ አልተገነቡም።"
+  images_note="$(sed -n 's/^images: //p' "$log_file" | tail -1)"
+  if [[ "$images_note" == READY-MADE* ]]; then images_am="በGitHub የተዘጋጁ፣ ከዚህ ኮድ መሠራታቸው የተረጋገጠ"
+  else images_am="እዚህ የተገነቡ (ምክንያቱ ከላይ በእንግሊዝኛ)"; fi
+  say "   $images_note"
+}
+
 get_the_bot_username() {
   local out
-  compose build api >> "$log_file" 2>&1 || fail "the API image did not build (see the log)" "የኤፒአይ ምስሉ አልተገነባም።"
   out="$(compose run --rm --no-deps -T api python -m markx.ops.telegram_setup whoami 2>>"$log_file")" \
     || fail "asking Telegram for the bot's name failed: ${out:-the container did not run (see the log)}" \
             "የቦቱን ስም ከቴሌግራም መጠየቅ አልተሳካም።"
@@ -445,8 +455,8 @@ deploy_and_certify() {
     run_deploy_sh certificate temporary || fail "the temporary certificate failed (see the log)" \
       "ጊዜያዊ ሰርተፊኬቱ አልተሳካም።"
   fi
-  step "deploy release $release (build, check, a verified backup, migrate, start; several minutes)" \
-       "ስሪት $release ማሰማራት (መገንባት፣ መፈተሽ፣ የተረጋገጠ ምትኬ፣ ማዛወር፣ ማስጀመር፤ ብዙ ደቂቃዎች)"
+  step "deploy release $release (check, a verified backup, migrate, start; a few minutes)" \
+       "ስሪት $release ማሰማራት (መፈተሽ፣ የተረጋገጠ ምትኬ፣ ማዛወር፣ ማስጀመር፤ ጥቂት ደቂቃዎች)"
   run_deploy_sh deploy "$release" || fail "the deployment failed: $(grep -E 'deploy\.sh:|FAILED|UNSAFE|MISSING' "$log_file" | tail -3 | tr '\n' ' ')" \
     "ማሰማራቱ አልተሳካም።"
   if certificate_is_real; then
@@ -536,6 +546,7 @@ summary() {
   say "MarkX launch: DONE   /   ማርክኤክስ ማስጀመሪያ፦ ተጠናቋል"
   say "  address       $origin"
   say "  release       $release (from $launch_branch)"
+  say "  images        $images_note"
   say "  site          $site_note"
   say "  certificate   $certificate_note; renewed twice a day"
   say "  checks        deploy.sh check: $check_note"
@@ -566,6 +577,7 @@ summary() {
   # The same, in Amharic.
   say "  አድራሻ          $origin"
   say "  ስሪት            $release (ከ$launch_branch)"
+  say "  ምስሎች           $images_am"
   say "  ጣቢያው           $site_am"
   say "  ሰርተፊኬት         $certificate_am፤ በቀን ሁለት ጊዜ ይታደሳል"
   say "  ፍተሻዎች          deploy.sh check፦ $check_am"
@@ -617,6 +629,9 @@ main() {
   step "settings and secrets in $config_dir (made once, never overwritten, never printed)" \
        "ቅንብሮችና ሚስጥሮች በ$config_dir (አንድ ጊዜ ይሠራሉ፤ በጭራሽ አይተኩም፣ አይታተሙም)"
   make_the_settings
+  step "the images of $release: ready-made by GitHub, or built here (then several minutes)" \
+       "የ$release ምስሎች፦ በGitHub የተዘጋጁ፣ ወይም እዚህ የሚገነቡ (ያኔ ብዙ ደቂቃዎች)"
+  get_the_images
   step "the bot's name, from Telegram" "የቦቱ ስም፣ ከቴሌግራም"
   get_the_bot_username
   deploy_and_certify

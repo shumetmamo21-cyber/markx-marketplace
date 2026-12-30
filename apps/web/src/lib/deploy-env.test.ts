@@ -1,6 +1,10 @@
-import { describe, expect, it } from "vitest";
+import { createServer, ServerResponse } from "node:http";
+import type { AddressInfo } from "node:net";
+
+import { describe, expect, it, vi } from "vitest";
 
 import { BOT_CHECK_OFF_WARNING, webEnvironmentProblems, webEnvironmentWarnings } from "../../deploy/check-env.mjs";
+import { MARK, withMediaOrigin, writeMediaOrigin } from "../../deploy/media-origin.mjs";
 
 const production = {
   MARKX_ENV: "production",
@@ -108,5 +112,55 @@ describe("the bot check switched off on a real server (D-111, PROVISIONAL P-111-
   it("keeps every other production rule while the check is off", () => {
     const problems = webEnvironmentProblems({ ...off, MARKX_MEDIA_ORIGIN: "https://markx.example" });
     expect(problems).toEqual(["MARKX_MEDIA_ORIGIN must be on its own domain, not the site's"]);
+  });
+});
+
+describe("where the pictures lie is said when the web server starts (D-194)", () => {
+  const POLICY = `default-src 'self'; img-src 'self' data: blob: ${MARK}; font-src 'self'`;
+  it("stands in the security policy letter for letter as if it had been built in", () => {
+    expect(withMediaOrigin(POLICY, "https://media.markx.example")).toBe("default-src 'self'; img-src 'self' data: blob: https://media.markx.example; font-src 'self'");
+    expect(withMediaOrigin(POLICY, "")).toBe("default-src 'self'; img-src 'self' data: blob:; font-src 'self'");
+    expect(withMediaOrigin([POLICY, "x"], "https://a.example")[0]).toContain("blob: https://a.example;");
+    expect(withMediaOrigin(7, "https://a.example")).toBe(7);
+  });
+
+  it("reaches the browser however an answer sets its headers", async () => {
+    const own = { setHeader: ServerResponse.prototype.setHeader, appendHeader: ServerResponse.prototype.appendHeader, writeHead: ServerResponse.prototype.writeHead };
+    writeMediaOrigin("https://media.markx.example");
+    const server = createServer((request, response) => {
+      if (request.url === "/set") response.setHeader("Content-Security-Policy", POLICY);
+      if (request.url === "/append") response.appendHeader("Content-Security-Policy", POLICY);
+      if (request.url === "/head") return response.writeHead(200, { "Content-Security-Policy": POLICY }).end();
+      if (request.url === "/words") return response.writeHead(200, "Fine", { "Content-Security-Policy": POLICY }).end();
+      if (request.url === "/list") return response.writeHead(200, ["Content-Security-Policy", POLICY]).end();
+      response.end("x");
+    });
+    try {
+      await new Promise<void>((ready) => server.listen(0, "127.0.0.1", ready));
+      const { port } = server.address() as AddressInfo;
+      for (const path of ["/set", "/append", "/head", "/words", "/list"]) {
+        const answer = await fetch(`http://127.0.0.1:${port}${path}`);
+        expect(answer.headers.get("content-security-policy"), path).toBe(POLICY.replace(MARK, "https://media.markx.example"));
+      }
+    } finally {
+      Object.assign(ServerResponse.prototype, own);
+      server.close();
+    }
+  });
+
+  it("is a mark in the production image's build alone", async () => {
+    const policy = async () => {
+      vi.resetModules();
+      const [first] = await (await import("../../next.config")).default.headers!();
+      return first!.headers.find((one) => one.key === "Content-Security-Policy")!.value;
+    };
+    vi.stubEnv("MARKX_MEDIA_ORIGIN", "https://media.markx.example");
+    const built = await policy();
+    expect(built).toContain("img-src 'self' data: blob: https://media.markx.example;");
+    vi.stubEnv("MARKX_NEXT_OUTPUT", "standalone");
+    const marked = await policy();
+    expect(marked).not.toContain("media.markx.example");
+    expect(withMediaOrigin(marked, "https://media.markx.example")).toBe(built);
+    vi.unstubAllEnvs();
   });
 });
