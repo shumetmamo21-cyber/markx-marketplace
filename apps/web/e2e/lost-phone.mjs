@@ -150,7 +150,7 @@ with session_scope() as db:
   await inBoth(staff, `/admin/orders?code=${mine.code}`, 'staff', (t) => [t.admin.phoneTitle, t.admin.phoneLead, t.admin.phoneWhat, 'Selam Demo', `+251911${RUN.slice(0, 6)}`, 'Demo building, second floor'], unfold);
   const form = main(staff).locator('[data-by-phone] form');
   await form.locator('input[name=reached]').fill('Selam Demo');
-  await form.locator('input[name=phone]').fill('0911 12 34 56');
+  await form.locator('input[name=reached_at]').fill('0911 12 34 56');
   await form.locator('input[name=password]').fill('not my password');
   await button(form, en.admin.phoneDo).tap();
   await main(staff).getByText(en.apiErrors.staff_password_wrong).waitFor();
