@@ -87,7 +87,7 @@ SUBJECTS: dict[str, dict[str, str]] = {
     },
     "order.confirmed_by_phone_for_seller": {
         "en": "Order {code} counts as handed over: the buyer confirmed it by phone",
-        "am": "ትዕዛዝ {code} እንደተረከበ ይቆጠራል፦ ገዢው በስልክ አረጋግጠዋል",
+        "am": "ገዢው ትዕዛዝ {code}ን እንደተረከቡ ይቆጠራል፦ በስልክ አረጋግጠዋል",
     },
     "order.talk_for_seller": {
         "en": "A new message about order {code}",

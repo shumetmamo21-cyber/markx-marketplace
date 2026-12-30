@@ -8,7 +8,8 @@ way to that order. The page that shows it has no room for so many sentences (pag
 they stand here in both languages, as the notice before an order does (D-110), and come with the
 refusal alone.
 
-A guest is told the order's code only in the browser that placed it: anybody can type a number.
+A guest is told the order's code, and whatever depends on how it stands or how many there are, only in
+the browser that placed it: anybody can type a number.
 """
 
 from __future__ import annotations
@@ -104,6 +105,21 @@ WORDS: dict[str, dict[str, str]] = {
         "have connected Telegram, which confirms your phone number.",
         "am": "አንድ ትዕዛዝ ሲረከቡ ወይም ስልክ ቁጥርዎን የሚያረጋግጠውን ቴሌግራም ሲያገናኙ እነዚህ ገደቦች ለእርስዎ ከፍ ይላሉ።",
     },
+    # The same for somebody whose only order that was handed over has a problem that is still open.
+    "from_day_settled": {
+        "en": "From {day} on these limits are higher for you, once an order has been handed over to "
+        "you and no problem with it is open any more, or you have connected Telegram, which confirms "
+        "your phone number.",
+        "am": "አንድ ትዕዛዝ ከተረከቡና በእሱ ላይ ያለ ችግር ሁሉ ከተዘጋ፣ ወይም ስልክ ቁጥርዎን የሚያረጋግጠውን ቴሌግራም ካገናኙ፣ ከ{day} ጀምሮ እነዚህ "
+        "ገደቦች ለእርስዎ ከፍ ይላሉ።",
+    },
+    "once_settled": {
+        "en": "These limits are higher for you once an order has been handed over to you and no "
+        "problem with it is open any more, or once you have connected Telegram, which confirms your "
+        "phone number.",
+        "am": "አንድ ትዕዛዝ ተረክበው በእሱ ላይ ያለ ችግር ሁሉ ሲዘጋ፣ ወይም ስልክ ቁጥርዎን የሚያረጋግጠውን ቴሌግራም ሲያገናኙ እነዚህ ገደቦች ለእርስዎ "
+        "ከፍ ይላሉ።",
+    },
     "guest_limits": {
         "en": "These are the limits for an order without an account.",
         "am": "እነዚህ ያለ መለያ ለሚታዘዝ ትዕዛዝ የተቀመጡ ገደቦች ናቸው።",
@@ -138,6 +154,8 @@ class Who:
     new_until: date | None = None
     # Its number is confirmed, or an order has been handed over to it.
     known: bool = True
+    # One was handed over, and what holds the limits down is a problem with it that is still open.
+    problem_open: bool = False
 
 
 def open_ones(
@@ -177,8 +195,17 @@ def _ends(who: Who, language: Language) -> str | None:
         return WORDS["guest_limits"][language]
     if who.new_until is not None:
         day = ethiopian.day_in_words(who.new_until, language)
-        return WORDS["from_day" if who.known else "from_day_known"][language].format(day=day)
-    return None if who.known else WORDS["once_known"][language]
+        key = (
+            "from_day"
+            if who.known
+            else "from_day_settled"
+            if who.problem_open
+            else "from_day_known"
+        )
+        return WORDS[key][language].format(day=day)
+    if who.known:
+        return None
+    return WORDS["once_settled" if who.problem_open else "once_known"][language]
 
 
 def too_many(
@@ -197,7 +224,10 @@ def too_many(
     elif named:
         words.append(say("one" if len(named) == 1 else "many", codes=codes))
     words.append(say("at_a_time_one") if limit == 1 else say("at_a_time_many", limit=limit))
-    if len(orders) > 1:
+    if who.guest and len(named) < len(orders):
+        # Not all of them were placed here: nothing of how they stand, or how many there are.
+        words.append(say("ends_goods"))
+    elif len(orders) > 1:
         # So many have to be there before a place is free.
         over = len(orders) - limit + 1
         words.append(
@@ -207,7 +237,7 @@ def too_many(
         )  # fmt: skip
     else:
         words.append(say("ends_digital" if any(one.digital for one in orders) else "ends_goods"))
-    if len(orders) == 1 and orders[0].can_cancel:
+    if len(orders) == len(named) == 1 and orders[0].can_cancel:
         words.append(say("or_cancel"))
     if (ends := _ends(who, language)) is not None:
         words.append(ends)

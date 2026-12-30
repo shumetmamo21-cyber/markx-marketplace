@@ -333,7 +333,12 @@ def test_time_alone_or_an_order_with_an_open_problem_does_not_end_the_limits(
     assert problem.status_code in (200, 201), problem.text
     # The order takes no place any more, but the account is not known by it.
     assert orders(bazaar, who).status_code == 201
-    assert error_code(orders(bazaar, who)) == "new_buyer_too_many_open_orders"
+    again = orders(bazaar, who)
+    assert error_code(again) == "new_buyer_too_many_open_orders"
+    # One was handed over to them: what is missing is that its problem is settled.
+    for language in ("en", "am"):
+        said = orders(bazaar, who, language).json()["error"]["details"]["words"]
+        assert said[-1] == limits.WORDS["once_settled"][language]
 
 
 @pytest.mark.founders_new_account_days
@@ -375,11 +380,19 @@ def test_a_guest_reads_the_code_only_where_the_order_was_placed(
     other = _place(stranger, bazaar)
     assert error_code(other) == "new_buyer_too_many_open_orders"
     assert placed["order_code"] not in other.text
+
+    # Nor how it stands: the words are the same before the shop has accepted it and after.
+    def reads() -> list[str]:
+        return list(_place(stranger, bazaar).json()["error"]["details"]["words"])
+
+    before = reads()
+    assert not any("cancel" in line for line in before)
     # Handed over: the next one goes, long before the 72 hours are over.
     part = _track(placed["tracking_path"])["seller_orders"][0]["id"]
     path = f"/seller/{bazaar.a_id}/orders/{part}"
     for step in ("confirm", "ready", "dispatch"):
         bazaar.a.post(f"{path}/{step}", json={})
+        assert reads() == before, step
     code = _track(placed["tracking_path"])["seller_orders"][0]["handover_code"]
     assert bazaar.a.post(f"{path}/handover", json={"code": code}).status_code == 200
     assert _place(visitor, bazaar).status_code == 201
