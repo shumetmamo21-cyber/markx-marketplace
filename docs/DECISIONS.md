@@ -17827,7 +17827,8 @@ keeps a keyed hash of each, for as long as it can be kept; the database holds th
 | `account-words`, `page-errors`, `team-words`, `staff-keys`, `email-link`, `notifications`, `application-boxes` (`.test.ts`) | The new refusals, files, messages and field; every form that may ask for a password is looked at |
 | The journey `second-look` | On a page that stood open the question itself comes, with the keyboard in its field, in place of an alert; the ten minutes go by before it asks again |
 | The journeys `keep-order` and `wrong-address` | The second correction, and the third address, which is the last |
-| The journeys `staff-keys`, `admin-queues`, `all-of-ethiopia`; the play of D-170 | They give the staff password before a late step |
+| The journeys `staff-keys`, `admin-queues`, `all-of-ethiopia`; the play of D-170 | They give the staff password before a late step; an owner of the play gives the password before the shop is closed |
+| `tests/worker/test_worker.py` | The figures of a week are written by day alone since D-187: the test knows by which hour it runs, as for the two other jobs beside it |
 
 None checks less than before.
 

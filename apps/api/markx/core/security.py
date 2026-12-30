@@ -84,18 +84,30 @@ def derive_numeric_code(purpose: str, *parts: str, digits: int = 6) -> str:
     return f"{int.from_bytes(digest[:8], 'big') % 10**digits:0{digits}d}"
 
 
-_places = threading.BoundedSemaphore(get_config().password_places)
+_places: threading.BoundedSemaphore | None = None
+_first = threading.Lock()
+
+
+def places() -> threading.BoundedSemaphore:
+    """This process's places to work out a password. Made when the first is asked for: a part of
+    MarkX that works none out, as the backup, never reads the settings because of it."""
+    global _places
+    if _places is None:
+        with _first:
+            if _places is None:
+                _places = threading.BoundedSemaphore(get_config().password_places)
+    return _places
 
 
 @contextmanager
 def _place() -> Iterator[None]:
     """One of this process's places to work out a password."""
-    if not _places.acquire(timeout=WAIT_SECONDS):
+    if not places().acquire(timeout=WAIT_SECONDS):
         raise SignInBusy
     try:
         yield
     finally:
-        _places.release()
+        places().release()
 
 
 def hash_password(password: str, *, min_length: int = MIN_STAFF_PASSWORD_LENGTH) -> str:
