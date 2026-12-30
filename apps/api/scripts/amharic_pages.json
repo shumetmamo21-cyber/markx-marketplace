@@ -3319,7 +3319,7 @@
   "seller.navListings": ["/seller","/seller/[sellerId]","/seller/[sellerId]/*"],
   "seller.navMore": ["/seller/[sellerId]/*"],
   "seller.navOffers": ["/seller","/seller/[sellerId]","/seller/[sellerId]/*"],
-  "seller.navOrders": ["/seller","/seller/[sellerId]","/seller/[sellerId]/*","/seller/[sellerId]/orders","/seller/[sellerId]/orders/[orderId]"],
+  "seller.navOrders": ["/seller","/seller/[sellerId]","/seller/[sellerId]/*","/seller/[sellerId]/offers","/seller/[sellerId]/orders","/seller/[sellerId]/orders/[orderId]"],
   "seller.navPayout": ["/seller","/seller/[sellerId]","/seller/[sellerId]/*"],
   "seller.navPerformance": ["/seller","/seller/[sellerId]","/seller/[sellerId]/*"],
   "seller.navReviews": ["/seller","/seller/[sellerId]","/seller/[sellerId]/*"],
