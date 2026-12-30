@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import Collection
+from datetime import date, datetime
 from typing import Any
 
 from sqlalchemy import ColumnElement, and_, func, select
@@ -12,6 +13,7 @@ from sqlalchemy.orm import Session
 from markx.accounts import invitations as account_invitations
 from markx.accounts.models import AccountInvitationKind, User
 from markx.accounts.permissions import seller_capabilities
+from markx.orders.deadlines import ADDIS_ABABA
 from markx.orders.models import SellerOrder
 from markx.sellers.models import (
     ReviewState,
@@ -107,6 +109,11 @@ def waits_for_review() -> ColumnElement[bool]:
     return and_(Seller.status == SellerStatus.APPLIED, Seller.review_state == ReviewState.PENDING)
 
 
+def check_is_due(today: date) -> ColumnElement[bool]:
+    """The yearly check of a shop that is not closed (blueprint D.3)."""
+    return and_(Seller.recheck_due_on <= today, Seller.status != SellerStatus.CLOSED)
+
+
 # What an application still waits for; both end when its shop is closed.
 _OPEN_REVIEWS = (ReviewState.PENDING, ReviewState.NEEDS_DOCUMENTS)
 
@@ -142,9 +149,7 @@ def staff_seller_list(
         # A draft is the applicant's private work until it is submitted.
         query = query.where(Seller.review_state != ReviewState.DRAFT)
     if recheck_due:
-        query = query.where(
-            Seller.recheck_due_on <= func.current_date(), Seller.status != SellerStatus.CLOSED
-        )
+        query = query.where(check_is_due(datetime.now(ADDIS_ABABA).date()))
     if after is not None:
         query = query.where(Seller.id < after if newest_first else Seller.id > after)
     return [

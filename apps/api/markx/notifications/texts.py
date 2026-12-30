@@ -286,6 +286,22 @@ TELEGRAM_TEXTS: dict[str, dict[str, str]] = {
         "en": "MarkX: your shop's application needs something more. Press the button below: the page says what.",
         "am": "ማርክኤክስ፦ ለሱቅዎ ማመልከቻ ተጨማሪ ነገር ያስፈልጋል። ከታች ያለውን ቁልፍ ይጫኑ፦ ገጹ ምን እንደሆነ ይናገራል።",
     },
+    # What MarkX decided about a product that a shop suggested (D-195). Its name and why stand in MarkX.
+    "seller.product_added": {
+        "en": "MarkX: a product that you suggested is in the catalogue now. Press the button below, say "
+        "your price, and buyers can order it.",
+        "am": "ማርክኤክስ፦ የጠቆሙት ምርት አሁን በካታሎጉ ውስጥ ነው። ከታች ያለውን ቁልፍ ይጫኑና ዋጋዎን ያስገቡ፤ ከዚያ ገዢዎች ማዘዝ ይችላሉ።",
+    },
+    "seller.product_merged": {
+        "en": "MarkX: a product that you suggested is in the catalogue already, under another name. Press "
+        "the button below, and say your price there.",
+        "am": "ማርክኤክስ፦ የጠቆሙት ምርት ቀድሞውኑ በሌላ ስም በካታሎጉ ውስጥ አለ። ከታች ያለውን ቁልፍ ይጫኑና ዋጋዎን እዚያ ያስገቡ።",
+    },
+    "seller.product_declined": {
+        "en": "MarkX: a product that you suggested was not taken into the catalogue. Press the button "
+        "below to read more.",
+        "am": "ማርክኤክስ፦ የጠቆሙት ምርት በካታሎጉ ውስጥ አልገባም። ተጨማሪ ለማንበብ ከታች ያለውን ቁልፍ ይጫኑ።",
+    },
     # A shop that is away (D-171).
     "seller.away_unanswered": {
         "en": "MarkX: your last {count} orders passed without an answer, so MarkX has your shop as "

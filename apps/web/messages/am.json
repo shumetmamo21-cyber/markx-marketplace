@@ -1649,7 +1649,7 @@
     "proposedByStaff": "በሰራተኛ የተጨመረ",
     "approveProduct": "አጽድቅና ለሽያጭ አውጣ",
     "archiveProduct": "ውድቅ አድርግ",
-    "archiveNote": "ምክንያቱ (ሻጩ ያየዋል)",
+    "archiveNote": "ምክንያቱ (ምርቱን የጠቆመው፣ ወይም የምርቱ ባለቤት የሆነው ሱቅ ያነበዋል)",
     "mergeInto": "ይህንን የጸደቀ ምርት ይደግማል",
     "chooseProduct": "ምርት ይምረጡ",
     "mergeProduct": "ከእሱ ጋር አዋህድ",
@@ -2345,7 +2345,9 @@
     "draftsNothing": "የሚከፈል የለም",
     "draftsAll": "ሁሉንም እንደገና ምረጥ",
     "draftsLink": "የአንድ ወር ረቂቆችን በአንድ ላይ ላክ",
-    "draftsBefore": "አስቀድሞ የተላኩ፣ ምናልባት በሌላ ሰው፦ {count}።"
+    "draftsBefore": "አስቀድሞ የተላኩ፣ ምናልባት በሌላ ሰው፦ {count}።",
+    "sellersToCheck": "እንደገና የሚረጋገጡ",
+    "noSellersToCheck": "አሁን ዓመታዊ ማረጋገጫ የሚያስፈልገው ሱቅ የለም።"
   },
   "labels": {
     "staffRole": {
@@ -2871,7 +2873,10 @@
     "staff_you_switched_off": "በማርክኤክስ ያለዎትን የሰራተኛ መለያ {who} አጥፍተዋል። የራስዎ መለያ ይቀጥላል። ይህ ስህተት ከሆነ ወዲያውኑ ሌላ ዋና አስተዳዳሪ ያነጋግሩ።",
     "staff_you_switched_on": "በማርክኤክስ ያለዎትን የሰራተኛ መለያ {who} እንደገና አብርተዋል። ሚና፦ {role}።",
     "staff_you_role": "{who} በማርክኤክስ ሰራተኞች ውስጥ ሌላ ሚና ሰጥተውዎታል፦ {role}። ወደ ሰራተኞች ክፍል እንደገና ይግቡ። ይህ ስህተት ከሆነ ወዲያውኑ ሌላ ዋና አስተዳዳሪ ያነጋግሩ።",
-    "staff_fee_rule_no_cap": "{who} ለማርክኤክስ ክፍያ አዲስ ደንብ አውጥተዋል፦ {rate}፣ ከፍተኛ ገደብ የለውም፣ ከ{day} ጀምሮ።"
+    "staff_fee_rule_no_cap": "{who} ለማርክኤክስ ክፍያ አዲስ ደንብ አውጥተዋል፦ {rate}፣ ከፍተኛ ገደብ የለውም፣ ከ{day} ጀምሮ።",
+    "seller_product_added": "የጠቆሙት {product} አሁን በማርክኤክስ ካታሎግ ውስጥ ነው። ዋጋዎን ያስገቡ፤ ከዚያ ገዢዎች ማዘዝ ይችላሉ።",
+    "seller_product_merged": "የጠቆሙት {product} ቀድሞውኑ በሌላ ስም በማርክኤክስ ካታሎግ ውስጥ አለ። ዋጋዎን እዚያ ያስገቡ።",
+    "seller_product_declined": "የጠቆሙት {product} በማርክኤክስ ካታሎግ ውስጥ አልገባም።{note}"
   },
   "catalogue": {
     "nameAm": "ስም በአማርኛ",
@@ -3642,7 +3647,8 @@
     "list_reviews": "ግምገማዎች",
     "list_asked_for": "የተጠየቁ ምርቶች",
     "list_orders": "ሰው የሚፈልጉ ትዕዛዞች",
-    "list_bill_claims": "ከፍለናል ያሉ ሱቆች"
+    "list_bill_claims": "ከፍለናል ያሉ ሱቆች",
+    "list_yearly_checks": "እንደገና የሚረጋገጡ ሱቆች"
   },
   "staffKeys": {
     "title": "የእኔ መግቢያ",

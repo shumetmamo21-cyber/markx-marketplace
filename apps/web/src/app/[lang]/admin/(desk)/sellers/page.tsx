@@ -9,7 +9,7 @@ import { Mark } from "@/components/StatusBadge";
 import { Tabs } from "@/components/Tabs";
 import { allowed } from "@/lib/api/found";
 import { serverApi } from "@/lib/api/server";
-import { formatDateTime } from "@/lib/format";
+import { formatDate, formatDateTime } from "@/lib/format";
 import { fill, isLocale } from "@/lib/i18n";
 import { NEXT } from "@/lib/icons";
 import { closedAs, codeLabel } from "@/lib/labels";
@@ -34,6 +34,8 @@ export default async function SellerQueuePage({ params, searchParams }: PageProp
   if (!isLocale(lang)) notFound();
   const query = await searchParams;
   const closed = query.show === "closed";
+  // Shops whose yearly check is due (D.3, AD-01; D-195).
+  const check = query.show === "check";
   const after = closed ? pageBefore(query.after) : undefined;
   const many = askedMore(query.more, STEP);
   const t = await getMessages(lang);
@@ -41,7 +43,9 @@ export default async function SellerQueuePage({ params, searchParams }: PageProp
   const found = (await Promise.all(
     closed
       ? [api.GET("/api/v1/admin/sellers", { params: { query: { status: "closed", newest_first: true, limit: PAGE + 1, after } } })]
-      : (["pending", "needs_documents"] as const).map((review_state) => api.GET("/api/v1/admin/sellers", { params: { query: { review_state, limit: many + 1 } } })),
+      : check
+        ? [api.GET("/api/v1/admin/sellers", { params: { query: { recheck_due: true, limit: many + 1 } } })]
+        : (["pending", "needs_documents"] as const).map((review_state) => api.GET("/api/v1/admin/sellers", { params: { query: { review_state, limit: many + 1 } } })),
   )).map(allowed);
   const a = t.admin;
   if (found.some((part) => !part)) return <p role="alert" className="font-semibold text-clay">{a.notAllowed}</p>;
@@ -56,11 +60,12 @@ export default async function SellerQueuePage({ params, searchParams }: PageProp
       <Tabs
         label={a.sellersTitle}
         tabs={[
-          { href: here, text: a.sellersWaiting, here: !closed },
+          { href: here, text: a.sellersWaiting, here: !closed && !check },
+          { href: `${here}?show=check`, text: a.sellersToCheck, here: check },
           { href: `${here}?show=closed`, text: a.sellersClosed, here: closed },
         ]}
       />
-      {rows.length === 0 ? <EmptyState title={closed ? a.noClosedSellers : a.noSellers} /> : null}
+      {rows.length === 0 ? <EmptyState title={closed ? a.noClosedSellers : check ? a.noSellersToCheck : a.noSellers} /> : null}
       <ul id="applications" className="space-y-3">
         {rows.map((row) => (
           <li key={row.id}>
@@ -72,14 +77,14 @@ export default async function SellerQueuePage({ params, searchParams }: PageProp
                   <Mark tone={!closed && row.review_state === "pending" ? "waiting" : "plain"}>{closed ? closedAs(t, row.review_state) : codeLabel(t, "reviewState", row.review_state)}</Mark>
                 </span>
                 <span className="block text-sm text-slate wrap-anywhere">{row.legal_name}</span>
-                {row.submitted_at ? <span className="block text-sm text-slate">{fill(a.submitted, { time: formatDateTime(row.submitted_at, lang) })}</span> : null}
+                {check && row.recheck_due_on ? <span className="block text-sm text-slate">{fill(a.recheckDue, { date: formatDate(row.recheck_due_on, lang) })}</span> : row.submitted_at ? <span className="block text-sm text-slate">{fill(a.submitted, { time: formatDateTime(row.submitted_at, lang) })}</span> : null}
               </span>
               <Icon d={NEXT} className="h-4 w-4 text-slate" />
             </PageLink>
           </li>
         ))}
       </ul>
-      <More path={here} list="applications" shown={rows.length} many={many} step={STEP} there={goesOn} t={t} />
+      <More path={here} query={{ show: check ? "check" : undefined }} list="applications" shown={rows.length} many={many} step={STEP} there={goesOn} t={t} />
       {closed ? (
         <Older
           list={a.sellersClosed}

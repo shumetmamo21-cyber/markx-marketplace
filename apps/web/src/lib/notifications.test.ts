@@ -33,6 +33,7 @@ const TEMPLATES = [
   "rules.buyers", "rules.privacy", "staff.order", "staff.orders_at_night",
   "seller.team_invited", "seller.team_link_ended", "seller.team_joined", "seller.team_put_back", "seller.team_taken_off", "seller.team_left",
   "staff.team_invited", "staff.team_link_ended", "staff.team_joined", "staff.team_role", "staff.team_taken_off", "staff.team_put_back", "staff.team_way_back", "staff.fee_rule", "staff.setting",
+  "seller.product_added", "seller.product_merged", "seller.product_declined",
   "seller.you_taken_off", "staff.you_switched_off", "staff.you_switched_on", "staff.you_role",
 ];
 

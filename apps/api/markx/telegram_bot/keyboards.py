@@ -322,6 +322,14 @@ def for_notification(template: str, params: dict[str, Any], language: str) -> di
     if template in APPLICATION_TEMPLATES and seller_id is not None:
         # The shop's own page, which says what was decided and what to do (D-159).
         return markup([[_link("btn_open", language, f"seller/{seller_id}")]])
+    if template == "seller.product_declined":
+        return markup([[_link("btn_open", language, "account?show=messages")]])
+    slug = str(params.get("product_slug") or "")
+    if template in ("seller.product_added", "seller.product_merged") and _SLUG.fullmatch(slug):
+        # D-195: where the shop says its price for it.
+        return markup(
+            [[_link("btn_open", language, f"seller/{seller_id}/offers/new?product={slug}")]]
+        )
     bill_id = _uuid(params.get("bill_id"))
     if template.startswith("bill.") and seller_id is not None and bill_id is not None:
         # The bill itself: how much, where to pay, and "I have paid" (D-175). It asks to sign in.
