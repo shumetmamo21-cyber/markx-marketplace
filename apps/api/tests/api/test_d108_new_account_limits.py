@@ -141,7 +141,8 @@ def test_the_new_buyer_limits_are_provisional_settings(db: DbSession) -> None:
         assert "founder" in settings_store.SETTINGS[key].description, key
         assert "መሥራቹ" in DESCRIPTIONS_AM[key], key
     assert settings_store.SETTINGS["guest_checkout.enabled"].default is True
-    assert settings_store.SETTINGS["guest_checkout.shop_collection"].default is False
+    # A guest may collect at the shop too since D-182.
+    assert settings_store.SETTINGS["guest_checkout.shop_collection"].default is True
     assert settings_store.SETTINGS["risk.new_account_days"].default == 30
     assert settings_store.SETTINGS["risk.new_account_max_order_value_santim"].default == 5_000_000
     assert settings_store.SETTINGS["risk.new_account_max_open_orders"].default == 1
