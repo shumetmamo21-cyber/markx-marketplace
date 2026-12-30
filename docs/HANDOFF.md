@@ -102,8 +102,8 @@ the checks actually printed.
 
 Branch `claude/cool-pasteur-zizi0w-last-check`, from `main` after D-185. **Nothing deployed.** Details: `docs/DECISIONS.md`, D-186.
 
-**For the founder, in plain words:** somebody who had built nothing of it walked through MarkX as a buyer, a guest, a shop, a rider and as staff, for a month. One message was not
-good and is repaired. Before real customers: set the contact (`support.contact`), and enter the days of rest.
+**For the founder, in plain words:** somebody who had built nothing of it walked through MarkX as a buyer, a guest, a shop, a rider and as staff, for a month. Two messages were not
+good and are repaired. Before real customers: set the contact (`support.contact`), and enter the days of rest.
 
 **For the next engineer:** a message that sends somebody to a shop says when the shop is closed: `last_days.closed_until`.
 

@@ -17430,7 +17430,7 @@ handover code": it sent a buyer to a closed door. It still comes on the day that
 2. **What confirms a phone number.** The refusal of one more order (D-183) and that of too many orders from one connection (D-119) said that connecting Telegram confirms it. It does not:
    signing in with Telegram once, after connecting it, does. Somebody who had connected it read to connect it. Both say now what is so, and a test walks the whole way.
 
-@@THIRD6@@
+The helper looked at both once more: they hold, and nothing new is wrong.
 
 ### 3. Tests
 
