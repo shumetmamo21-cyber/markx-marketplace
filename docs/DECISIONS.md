@@ -17852,6 +17852,9 @@ test weaker. Repaired is what it found:
 - The right staff password alone takes back no count of wrong tries; a message calls an account without a name by its number; the message about a fee says the most for one order;
   the question says what to do when the password is forgotten, and its words are true for whoever signs in with a code.
 
+Its second look measured every way of being refused by the clock, on several processors and on one: nothing tells them apart. With 150 people at one address somebody from elsewhere was in
+after 0.6 seconds, and no turn was ever lost or given twice. Nothing was left to repair.
+
 ### 9. What remains
 
 - **The numbers of section 1 on a real server.** The script is there; it makes accounts, so it is never run against the live site.
