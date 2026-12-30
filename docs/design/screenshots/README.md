@@ -56,6 +56,7 @@ The names say what a picture shows:
 - [Words that are true](words-that-are-true.md): 93 pages in Amharic on a phone, and 18 of whoever picks everything up
 - [Important steps ask once more](important-steps.md): 11 pages
 - [Small things that people would notice](small-things.md): 8 pages
+- [Room for many shops and many goods](room-for-many.md): 5 pages
 - [A stock that is right](right-stock.md): 5 pages
 - [A price list for a shop's own channel](price-list.md): the text itself, short and long, and 7 pages
 - [Bills and settled problems stay fair](fair-and-settled.md): 10 pages

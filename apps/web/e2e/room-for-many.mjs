@@ -151,6 +151,7 @@ for month in sys.argv[1:]:
   for (const lang of LANGS) {
     const t = words[lang].admin;
     await desk(lang, '/bills?status=draft');
+    await shot(staff, 'the-bills', lang);
     await page.getByRole('link', { name: t.draftsLink }).tap();
     await staff.waitForURL(`${BASE}/${lang}/admin/bills/send`);
     await desk(lang, `/bills/send?month=${october}`);

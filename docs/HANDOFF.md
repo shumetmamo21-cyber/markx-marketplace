@@ -98,6 +98,17 @@ the checks actually printed.
 
 ---
 
+# Part A.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000 — Room for many shops and many goods (30 December 2026, D-193)
+
+Part 2 of the founder's request for the night of 30 December 2026. Branch `claude/busy-turing-qwradv-part2`, from `main` with D-192. **Nothing deployed.** Details: `docs/DECISIONS.md`, D-193.
+
+**For the founder, in plain words:** on the first day of a month open "Bills", "Draft", and "Send the drafts of one month together": you see how many there are and what they ask for, leave out what is not
+right yet, and one press sends the rest. Everything else in this part you notice only when MarkX is large: then it stays quick.
+
+**For the next engineer:** a new kind of message or job in the outbox needs its line in `notifications/lines.py`; without one it counts as a message to a person. A job that has much to do says `in_pieces`
+and returns 0 once nothing is left. What many search entries share asks for them with `read_soon` when it changes: no hourly run repairs it any more, only the night. To see how something behaves at that
+size: `uv run python -m play.many`, then `play.many_times`.
+
 # Part A.000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000 — Small things that people would notice (30 December 2026, D-192)
 
 Part 1 of the founder's request for the night of 30 December 2026. Branch `claude/busy-turing-qwradv-part1`, from `main` at `89532866`. **Nothing deployed.** Details:

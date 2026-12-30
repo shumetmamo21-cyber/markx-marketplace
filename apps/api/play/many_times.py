@@ -1,9 +1,10 @@
 """How long pages and jobs take on the copy that `play.many` made (D-193).
 
-    uv run python -m play.many_times              each page's question to the API, three times
+    uv run python -m play.many_times              each page's question to the API, five times
+    uv run python -m play.many_times --exports    and a whole year of the bookkeeper's files
     uv run python -m play.many_times --jobs       the night's search, the week, the bills
 
-Each line has the time of the best of three and what the answer was, in short: the same letters before
+Each line has the time of the best of five and what the answer was, in short: the same letters before
 and after a change mean the same answer. It only reads, but for `--jobs`, which does what a night does.
 """
 
@@ -93,22 +94,19 @@ def _statements() -> list[tuple[float, str]]:
     return said
 
 
-def pages(only: str, why: bool) -> None:
+def pages(only: str, why: bool, exports: bool) -> None:
     from sqlalchemy import text
 
     from markx.core.db import session_scope
 
     staff = _staff()
     with session_scope() as db:
-        store, seller = db.execute(
+        store, _ = db.execute(
             text(
                 "select s.slug, s.seller_id from stores s join offers o using (seller_id)"
                 " group by 1, 2 order by count(*) desc limit 1"
             )
         ).one()
-        owner = db.scalar(
-            text("select user_id from seller_members where seller_id = :s"), {"s": seller}
-        )
     today = datetime.now(UTC).date()
     year = {"first_day": str(today - timedelta(days=364)), "last_day": str(today)}
     asked: list[tuple[str, str, dict[str, Any]]] = [
@@ -133,11 +131,13 @@ def pages(only: str, why: bool) -> None:
           for kind in ("fees", "ledger", "seller-orders", "bill-payments", "seller-balances")),
     ]  # fmt: skip
     said = _statements() if why else []
+    if not exports:
+        asked = [one for one in asked if "/exports/" not in one[1]]
     for name, path, params in asked:
         if only and only not in name:
             continue
         took = []
-        for _ in range(1 if why else 3):
+        for _ in range(1 if why else 5):
             said.clear()
             began = time.perf_counter()
             answer = staff.get(f"/api/v1{path}", params=params)
@@ -150,7 +150,6 @@ def pages(only: str, why: bool) -> None:
         for seconds, statement in sorted(said, reverse=True)[:6]:
             if seconds > 0.03:
                 _say(f"           {seconds:.3f} s  {statement[:SHOWN]}")
-    _ = owner
 
 
 def _timed(name: str, what: Callable[[], Any]) -> None:
@@ -198,13 +197,14 @@ def main() -> int:
     parser = argparse.ArgumentParser(prog="python -m play.many_times", description=__doc__)
     parser.add_argument("--jobs", action="store_true")
     parser.add_argument("--why", action="store_true", help="and the slowest statements of each")
+    parser.add_argument("--exports", action="store_true", help="and a year of each export")
     parser.add_argument("--only", default="", help="pages with this in their name")
     chosen = parser.parse_args()
     _say(f"on {many.NAME}")
     if chosen.jobs:
         jobs()
     else:
-        pages(chosen.only, chosen.why)
+        pages(chosen.only, chosen.why, chosen.exports)
     return 0
 
 

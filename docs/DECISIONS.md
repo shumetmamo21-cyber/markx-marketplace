@@ -933,6 +933,8 @@ the founder approved both as provisional on 17 November 2026, D-053):
 
 ## D-051 Search documents are rebuilt through the outbox, with an hourly safety net
 
+**Changed by D-193:** the safety net runs once a night, in pieces, and no longer every hour.
+
 **Follows** blueprint F.7 step 4 and F.8 ("rebuilding search documents" is a
 worker job). **Accepted.**
 
@@ -18010,3 +18012,117 @@ or the guarding of a sign-in, and no existing test weaker. Repaired is what it f
 **Where:** `apps/api/markx/core/sounds.py` (new), `core/slugs.py`, `accounts/passwords.py`, `sellers/service.py`, `orders/last_days.py`, `orders/when_sent.py` (new), `offers/price_list.py`,
 `telegram_bot/`, `rules/drafts/`; `apps/web`: `seller/ShopForms.tsx`, `ApplicationForms.tsx`, `admin/FindSetting.tsx` (new), `lib/setting-groups.ts` (new). Pictures:
 `docs/design/screenshots/small-things.md`.
+
+## D-193 Room for many shops and many goods (the founder's request for the night of 30 December 2026, part 2)
+
+**Asked for by the founder on 30 December 2026,** as part 2 of three and a last check. Branch `claude/busy-turing-qwradv-part2`, from `main` with D-192. **Changes** D-051 (when the search is
+written anew), D-034 (in which order messages go out), D-068 (how an export is written), D-069 and D-116 (how the figures of a week and the bills are made), D-141 (the list for search engines), and
+D-123, D-148, D-162, D-165 and D-179 (how their numbers are counted, not the numbers). **Migration 0075 only adds:** one column and five indexes. **Nothing deployed; no account, no paid resource, no
+money.** Five PROVISIONAL values. Nobody sees another number, or things in another order, than before.
+
+### 0. How it was measured
+
+`apps/api/play/many.py` fills an empty database with 1,000 shops, 100,000 products (170,000 offers), 200,000 orders, their fees, ledger and bills, all made up, in about nine minutes, and
+`play/many_times.py` asks it for each page and does what a night does. Both are started by hand and by no check. The same machine for before and after, on one database; the best of five.
+
+| What | Before | After |
+| --- | --- | --- |
+| The staff's first page | 1.22 s | 0.67 s |
+| The dashboard | 0.91 s | 0.42 s |
+| "Before real customers" | 1.69 s | 0.38 s |
+| The orders desk, "Needs somebody" | 0.41 s | 0.08 s |
+| Search for "phone", and for ስልክ | 0.40 s | 0.15 s |
+| Search without words | 0.41 s | 0.23 s |
+| The home page | 0.91 s | 0.44 s |
+| Shops to call | 0.35 s | 0.34 s, left as it is |
+| A year of the ledger, 411,550 lines, 88 MB: the most memory of the API | 2,029 MB | 192 MB |
+| The same: until the first byte comes | 14.9 s | 0.1 s |
+| One entry of the search | 22.6 ms | 8.7 ms |
+| All 100,000 entries | 38 minutes, each hour, in one piece; at that size it broke off | about 15 minutes, once a night, in pieces of two seconds |
+| The drafts of a month | 200 shops an hour, 37 s in one piece | 949 shops in 12 s, no piece longer than 0.9 s |
+| The figures of a week | 200 shops an hour, 3.1 s in one piece | 990 shops in 13 s, no piece longer than 1.5 s |
+
+132 questions to the pages were asked of the old and the new code on the same rows: each answer is the same, but for the order of bills that were made in the same moment, which had no order before.
+
+### 1. The search is written anew at night, in pieces
+
+- **Once a night, from one o'clock in Addis Ababa** (P-193-2), every entry that is older than this night is written anew, the oldest first, a piece at a time: at most 200 entries and two seconds
+  (P-193-3). A job may say that it works in pieces (`Job.in_pieces`): while a piece did something the next one is due at once, and between two of them messages go out and deadlines are watched.
+- The index that it lacked, order lines by product, is there.
+- A new price, stock or name reaches the search within seconds, as before. What the hourly run alone had brought is asked for now where it changes: the name of a category or of a choice, and from
+  which level a shop's goods are shown (`read_soon`, within about a minute), and how often something was sold, when a sale is complete.
+
+### 2. Messages to people go first
+
+The outbox has four lines (`notifications/lines.py`): to one person; to very many on one morning (the figures of a week, bills, reminders of prices); pictures and stars; the search. After four messages to
+people one row of another line is taken, one line after another (P-193-1), so none of them waits for ever.
+
+### 3. Searching inside one shop
+
+`GET /search?store=…` and the page `/s/…/search`: the same words, filters and languages, at the prices of that shop, and also what is sold out there. A shop's page has the field from 25 products on
+(P-193-4), and at its end, after 480, it leads there. What a shop does not have is not written down as a gap of MarkX, and leads to the search in all of MarkX. A search that has more than one can turn
+to says so on its last page.
+
+### 4. The drafts of one month go out with one press
+
+"Send the drafts of one month together" shows how many they are and what they ask for in all, without what a shop paid too much before. Staff leave out single ones, and the sum follows. With each goes
+what was read of it: one that asks for something else by now stays a draft, and so does the bill of one's own shop; both are named with the reason. The page sends 25 at a time (P-193-5) and goes on by
+itself; whoever loses the network has sent whole bills. MarkX sends none by itself. `prepare_bill` asks for each fee alone whether it was billed, by its index; before, the list of everything that was ever
+billed was gone through for each shop.
+
+### 5. Exports, line by line
+
+The five files hold exactly what they held. They are read as of one moment, by a connection of their own that cannot write, a thousand rows at a time, and go out as they are written. The number of lines
+is counted first, said and logged as before. If something fails in between, the download breaks off, which a browser shows as a failure: nobody gets a file that lacks its end and looks whole.
+
+### 6. Lists that go on
+
+- **The list for search engines** is one file as long as 16,000 products and shops fit into it, as before. Beyond that `/sitemap.xml` names the files `/sitemaps/1.xml` and so on.
+- **"Show more"** goes on in the staff's bills, problems (all three lists), requests about data, dispatch board, products, listings, products taken down, invitations, applications, alerts and shops to
+  call; in a shop's customers, wishes, weekly messages and questions that wait; under a person's messages; and in the questions about a product. All that was asked for stands on the page, and one more
+  is asked for, which says whether others follow: so nothing is missed when a row goes away between two presses.
+
+### 7. Why pages were slow, and what was left
+
+- The first page, the dashboard and "Before real customers" asked for each offer anew whether its product is shown, and counted the same more than once. The products are gone through once now, and
+  then the offers (`visibility.all_shown`).
+- The orders desk went through all orders that ever were. The few that are not done have an index of their own (`NOT_DONE`).
+- For a common word PostgreSQL did not use the index of words, because it takes the comparison with a word and all its meanings for as cheap as that of two numbers. The search tells it otherwise, for its
+  own transaction. The search without words and the home page have an index in their order.
+- **Left as it is:** "Shops to call" (0.34 s, 0.2 s of which are on the first page too): it reads the prices of all offers that end soon, 40,000 of them here. What remains of the first page is that, the
+  count of the offers on sale (0.2 s), and that of the orders delivered and paid.
+
+### 8. PROVISIONAL values, five
+
+| Id | Value | Why |
+| --- | --- | --- |
+| P-193-1 | After four messages to people, one row of another line | Messages keep nearly all of the speed, and a new price still reaches the search within seconds |
+| P-193-2 | The search is written anew from one o'clock at night | Few are awake, and the backups are made later |
+| P-193-3 | A piece is at most 200 entries and two seconds | So long at most a message waits for it |
+| P-193-4 | A shop's page has the field from 25 products on | Fewer stand on one page |
+| P-193-5 | 25 bills are sent at a time | No shop is held for longer than about a second |
+
+### 9. The existing tests that were changed
+
+| Where | What changed |
+| --- | --- |
+| `test_d141_a_shared_link_shows_the_product.py` | The list says in how many files it stands; the limit that is held to 50,000 addresses is that of one file |
+| `link-card.test.ts` | The list for search engines is read as the file that goes out, and each address is looked at with its other language; one public page more |
+| `title.test.ts` | One page more whose name has to be read |
+| `fair-and-settled.test.ts` | The page of problems asks for one more than it shows |
+
+None checks less than before.
+
+### 10. New tests
+
+`tests/worker/test_d193_messages_go_first.py`, and in `tests/api` `test_d193_the_search_at_night.py`, `test_d193_in_one_shop.py`, `test_d193_bills_together.py`, `test_d193_exports_line_by_line.py`,
+`test_d193_files_for_search_engines.py` and `test_d193_room_for_many.py`; `admin/room-for-many.test.ts` and more in `browsing-pages.test.ts` and `link-card.test.ts`; and the journey
+`e2e/room-for-many.mjs`, in both languages on a phone of 360 pixels.
+
+### 11. The independent review
+
+REVIEW
+
+**Where:** `apps/api`: `worker/`, `notifications/lines.py` (new), `search/service.py`, `search/selectors.py`, `exports/service.py`, `billing/payments.py`, `orders/desk.py`, `core/paging.py` (new),
+`play/many.py` and `play/many_times.py` (new). `apps/web`: `s/[slug]/search`, `admin/bills/send`, `components/More.tsx`, `lib/more.ts`, `lib/sitemap.ts` (all new). Pictures:
+`docs/design/screenshots/room-for-many.md`.
