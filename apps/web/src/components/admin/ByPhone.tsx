@@ -54,7 +54,7 @@ export function ByPhone({ part, who, where, numbers, lang, t }: { part: Part; wh
               setFailed("");
               const { error } = await browserApi.POST("/api/v1/admin/orders/seller-orders/{seller_order_id}/confirm-by-phone", {
                 params: { path: { seller_order_id: part.id } },
-                body: { reached: text(form, "reached"), phone: text(form, "phone").replace(/[().\/-]/g, " ").replace(/\s+/g, " ").trim(), password: String(form.get("password") ?? "") },
+                body: { reached: text(form, "reached"), phone: text(form, "reached_at").replace(/[().\/-]/g, " ").replace(/\s+/g, " ").trim(), password: String(form.get("password") ?? "") },
               });
               if (error) setFailed(errorCode(error));
               sent.current = !error;
@@ -65,7 +65,7 @@ export function ByPhone({ part, who, where, numbers, lang, t }: { part: Part; wh
           <label className="block space-y-1"><span className="text-sm font-semibold">{a.phoneReached}</span><input name="reached" required minLength={2} maxLength={120} autoComplete="off" className={FIELD} /></label>
           <label className="block space-y-1">
             <span className="text-sm font-semibold">{a.phoneNumber}</span>
-            <input name="phone" type="tel" inputMode="tel" required pattern="\+?[0-9][0-9 \(\)\.\/\-]{2,24}" maxLength={26} list={id} autoComplete="off" className={FIELD} />
+            <input name="reached_at" type="tel" inputMode="tel" required pattern="\+?[0-9][0-9 \(\)\.\/\-]{2,24}" maxLength={26} list={id} autoComplete="off" className={FIELD} />
             <datalist id={id}>{numbers.map((number) => <option key={number} value={number} />)}</datalist>
           </label>
           <label className="block space-y-1"><span className="text-sm font-semibold">{a.phonePassword}</span><input name="password" type="password" autoComplete="current-password" required maxLength={256} className={FIELD} /></label>
