@@ -5,8 +5,9 @@ that it is closed. A shop that has said nothing is open as "Settings" says, on a
 every shop was before. A day of rest for everybody closes it, unless it says that it is open. While
 it is away it is not open at all.
 
-**The time to answer runs only while the shop is open** (`answer_by`), and so does what MarkX counts
-against a shop: `open_minutes` between two moments, and `day_ago`, which is 24 hours ago without
+**The time to answer runs only while the shop is open.** An order that comes while the shop is closed,
+or so late that it closes before that time is over, can be answered until the shop has been open for
+a while after that (`answer_until`, D-184). So does what MarkX counts against a shop run: `open_minutes` between two moments, and `day_ago`, which is 24 hours ago without
 the days on which the shop was closed all day.
 
 Ethiopia keeps UTC+3 all year, so a fixed offset is exact.
@@ -148,7 +149,49 @@ class Hours:
                     return begins
         return None
 
+    def stays_open(self, moment: datetime, minutes: float) -> bool:
+        """Whether it does not close within so many minutes. A shop that is open until midnight
+        and from midnight on does not close in between."""
+        end, at = moment + timedelta(minutes=minutes), moment
+        while (closes := self.closes_at(at)) is not None:
+            if closes >= end:
+                return True
+            at = closes
+        return False
+
+    def opened_at(self, now: datetime) -> datetime | None:
+        """When it opened, if it is open now: the end of the last time that it was closed. None
+        while it is closed, and when it has not been closed for days."""
+        since: datetime | None = None
+        for back in range(8):
+            for begins, ends in reversed(self.spans(_day(now) - back * DAY)):
+                if since is None:
+                    if begins <= now < ends:
+                        since = begins
+                elif ends == since:
+                    since = begins
+                else:
+                    return since
+            if since is None:
+                return None
+        return None
+
     # -- the time that counts -------------------------------------------------------------------
+
+    def answer_until(self, placed_at: datetime, minutes: float, after_opening: float) -> datetime:
+        """Until when an order can be answered: for so many `minutes`, when the shop is open for as
+        long; else until it has been open for `after_opening` minutes after it opens next (D-184).
+        Returns UTC."""
+        if placed_at.tzinfo is None:
+            raise ValueError("placed_at must carry a time zone")
+        if minutes <= 0:
+            raise ValueError("the response window must be longer than zero")
+        if self.stays_open(placed_at, minutes):
+            return (placed_at + timedelta(minutes=minutes)).astimezone(UTC)
+        closed = placed_at
+        while (closes := self.closes_at(closed)) is not None:
+            closed = closes
+        return self.answer_by(self.opens_at(closed) or closed, max(minutes, after_opening))
 
     def answer_by(self, placed_at: datetime, minutes: float) -> datetime:
         """After so many minutes in which the shop is open. Returns UTC."""
@@ -219,24 +262,24 @@ class Hours:
         return moment
 
     def takes_orders_from(
-        self, now: datetime, longest_wait: timedelta, minutes: int
+        self, now: datetime, longest_wait: timedelta, minutes: int, after_opening: int
     ) -> datetime | None:
         """None: an order can be placed now. Else from when: no order waits longer than
-        `longest_wait` for the shop to open, also not when it closes before the `minutes` to
-        answer are over; and while it is away none is taken. A moment far ahead when nobody
+        `longest_wait` for the shop to open, also not when it closes before the time to answer
+        (`answer_until`) is over; and while it is away none is taken. A moment far ahead when nobody
         knows it."""
         if self.is_away(now):
             back = self._back()
             if back is None:
                 return NOBODY_KNOWS
-            return self.takes_orders_from(back, longest_wait, minutes) or back
+            return self.takes_orders_from(back, longest_wait, minutes, after_opening) or back
         opens = self.opens_at(now)
         if opens is None:
             return NOBODY_KNOWS
         first = None if opens - now <= longest_wait else opens - longest_wait
         moment = first or now
         for _ in range(LOOK_AHEAD):
-            after = self._too_long_closed(moment, longest_wait, minutes)
+            after = self._too_long_closed(moment, longest_wait, minutes, after_opening)
             if after is None:
                 return None if moment == now else moment
             moment = after - longest_wait
@@ -244,20 +287,26 @@ class Hours:
         return first
 
     def _too_long_closed(
-        self, placed: datetime, longest_wait: timedelta, minutes: int
+        self, placed: datetime, longest_wait: timedelta, minutes: int, after_opening: int
     ) -> datetime | None:
         """When it opens after the first time closed for longer than `longest_wait` that comes
         before the end of the time to answer."""
-        remaining, since = timedelta(minutes=minutes), placed
+        if self.stays_open(placed, minutes):
+            return None
+        remaining, since = timedelta(minutes=max(minutes, after_opening)), placed
+        still_open = self.is_open(placed)
         for ahead in range(LOOK_AHEAD):
             for begins, ends in self.spans(_day(placed) + ahead * DAY):
                 if ends <= placed:
                     continue
                 if begins - since > longest_wait:
                     return begins
-                remaining -= ends - max(begins, placed)
-                if remaining <= timedelta(0):
-                    return None
+                still_open = still_open and begins <= since
+                if not still_open:
+                    # What is left of the time in which it was placed is not counted.
+                    remaining -= ends - begins
+                    if remaining <= timedelta(0):
+                        return None
                 since = ends
         return None
 

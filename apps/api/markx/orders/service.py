@@ -1778,6 +1778,7 @@ def _write_order(
 
     # The time to answer runs only while the shop is open (D-171).
     window = settings_store.get_int(db, "orders.response_window_minutes")
+    after_opening = settings_store.get_int(db, "orders.after_opening_minutes")
     hours = opening.hours_of(db, [group.seller.id for group in quote.groups])
     order = Order(
         id=uuid7(),
@@ -1818,7 +1819,7 @@ def _write_order(
             items_total_santim=group.items_total.amount,
             delivery_fee_santim=group.delivery.fee.amount,
             total_santim=group.total.amount,
-            response_deadline=hours[group.seller.id].answer_by(now, window),
+            response_deadline=hours[group.seller.id].answer_until(now, window, after_opening),
         )
         db.add(seller_order)
         db.flush()

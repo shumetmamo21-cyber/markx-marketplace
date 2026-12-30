@@ -9,7 +9,7 @@
   and nobody warns it about old prices (`offers/reminders.py`). It comes back by itself on that day
   (`refresh`, the worker), or before with one press (`come_back`).
 * **A shop that lets orders pass** (`send_away`): after `sellers.away_after_unanswered` in
-  a row without an answer MarkX says for it that it is away, without a day, and tells it why.
+  a row without an answer, due on two different days at least (D-184), MarkX says for it that it is away, without a day, and tells it why.
 * **Days of rest for everybody** (`say_rest_day`), which the super administrator enters. A shop may
   say that it is open all the same (`say_open_on_rest_day`).
 
@@ -23,6 +23,7 @@ import uuid
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime, time, timedelta
+from itertools import takewhile
 from typing import Any
 
 from sqlalchemy import ColumnElement, case, exists, func, literal, or_, select, true, update
@@ -53,6 +54,8 @@ BACK = "seller.back_open"
 TEMPLATES = frozenset({AWAY_BY_MARKX, BACK})
 
 WELCOME_FROM = 8
+# So many of the last orders are read to see on how many days the unanswered ones were due.
+UNANSWERED_LOOKED_AT = 200
 
 Week = Sequence[Mapping[str, Any] | None]
 
@@ -108,12 +111,13 @@ def hours_of(db: Session, seller_ids: Iterable[uuid.UUID]) -> dict[uuid.UUID, Ho
     }
 
 
-def longest_wait(db: Session) -> tuple[timedelta, int]:
-    """How long an order may wait for its shop to open, and the minutes to answer it: what
-    `Hours.takes_orders_from` needs."""
+def longest_wait(db: Session) -> tuple[timedelta, int, int]:
+    """How long an order may wait for its shop to open, the minutes to answer it, and those after
+    the opening for one that came while it was closed: what `Hours.takes_orders_from` needs."""
     return (
         timedelta(days=settings_store.get_int(db, "orders.longest_wait_days")),
         settings_store.get_int(db, "orders.response_window_minutes"),
+        settings_store.get_int(db, "orders.after_opening_minutes"),
     )
 
 
@@ -136,7 +140,7 @@ class Opening:
 
 
 def opening(
-    hours: Hours, rest: Mapping[date, RestDay], now: datetime, wait: tuple[timedelta, int]
+    hours: Hours, rest: Mapping[date, RestDay], now: datetime, wait: tuple[timedelta, int, int]
 ) -> Opening | None:
     """None for a shop of which nothing is to be said: it has not said its hours, and neither
     is it away nor does a day of rest keep it closed."""
@@ -419,9 +423,9 @@ def _after_unanswered(db: Session, seller_id: uuid.UUID, in_a_row: int, now: dat
 
 
 def _nobody_answered(db: Session, seller: Seller, in_a_row: int) -> bool:
-    """Whether the last orders of this shop, so many of them, all passed without an answer. Of a
-    shop that has never said its hours nobody knows on which day it rests: orders whose
-    answers were all due on one day are not enough there (PROVISIONAL P-173-1)."""
+    """Whether the last orders of this shop, so many of them at least, all passed without an
+    answer, and were due on two different days: one bad morning is not an absence (D-184; before,
+    only for a shop that has never said its hours, P-173-1)."""
     last = db.execute(
         select(SellerOrder.status, SellerOrder.response_deadline)
         .where(
@@ -435,12 +439,10 @@ def _nobody_answered(db: Session, seller: Seller, in_a_row: int) -> bool:
             SellerOrder.created_at > seller.returned_at if seller.returned_at else true(),
         )
         .order_by(SellerOrder.created_at.desc(), SellerOrder.id.desc())
-        .limit(in_a_row)
+        .limit(max(in_a_row, UNANSWERED_LOOKED_AT))
     ).all()
-    if len(last) < in_a_row or any(one.status != SellerOrderStatus.EXPIRED for one in last):
-        return False
-    says = db.scalar(select(Store.week_hours.is_not(None)).where(Store.seller_id == seller.id))
-    return bool(says) or in_a_row == 1 or len({_today(one.response_deadline) for one in last}) > 1
+    missed = list(takewhile(lambda one: one.status == SellerOrderStatus.EXPIRED, last))
+    return len(missed) >= in_a_row and len({_today(one.response_deadline) for one in missed}) > 1
 
 
 def refresh(db: Session, now: datetime) -> int:
@@ -557,10 +559,11 @@ def say_rest_day(
 
 def _longer_time(db: Session, day: date) -> None:
     """Whoever's time to answer runs over this new day of rest gets again, after its old end, what
-    it would have had on it. Any other order keeps the time that its buyer was told, whatever its
+    it would have had on it; and never less than an order that comes on such a day (D-184). Any other order keeps the time that its buyer was told, whatever its
     shop has changed since; and its absence does not count, as nowhere for an order it has."""
     begins = datetime.combine(day, time(0), ADDIS_ABABA)
     window = settings_store.get_int(db, "orders.response_window_minutes")
+    after_opening = max(window, settings_store.get_int(db, "orders.after_opening_minutes"))
     waiting = list(
         db.scalars(
             select(SellerOrder)
@@ -581,9 +584,12 @@ def _longer_time(db: Session, day: date) -> None:
             start = max(begins, part.created_at)
             end = min(begins + timedelta(days=1), part.response_deadline)
             as_before = replace(shop, rest=frozenset(shop.rest) - {day})
-            lost = min(window, as_before.open_minutes(start, end))
+            lost = min(after_opening, as_before.open_minutes(start, end))
             if lost > 0 and day not in shop.works:
-                until = shop.answer_by(part.response_deadline, lost)
+                until = max(
+                    shop.answer_by(part.response_deadline, lost),
+                    shop.answer_until(start, window, after_opening),
+                )
                 part.response_deadline = until
                 # The pieces are held for as long (D-037).
                 db.execute(
