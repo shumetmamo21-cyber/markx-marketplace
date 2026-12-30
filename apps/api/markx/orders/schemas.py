@@ -661,6 +661,27 @@ class WithoutSaleListOut(ApiModel):
     shops: list[ShopWithoutSaleOut]
 
 
+class ConfirmByPhoneIn(ApiModel):
+    """Staff called a buyer who cannot show the code (D-183)."""
+
+    # Whom they reached, and at which number: one of the order's, or another one.
+    reached: Annotated[str, StringConstraints(strip_whitespace=True, min_length=2, max_length=120)]
+    phone: Annotated[
+        str, StringConstraints(strip_whitespace=True, pattern=r"^\+?[0-9][0-9 ]{2,19}$")
+    ]
+    password: Annotated[str, StringConstraints(min_length=1, max_length=256)]
+
+
+class ByPhoneOut(ApiModel):
+    """For staff: whether the buyer may confirm this part by phone now, and what was written down
+    when they did (D-183)."""
+
+    possible: bool
+    reached: str | None = None
+    phone: str | None = None
+    confirmed_at: datetime | None = None
+
+
 class PickUpOut(ApiModel):
     """Where the buyer picks the goods up, and when the shop is open (D-182)."""
 
@@ -719,6 +740,8 @@ class BuyerSellerOrderOut(ApiModel):
     town_name_en: str = ""
     # Goods that the buyer picks up, from the acceptance until the handover (D-182).
     pick_up: PickUpOut | None = None
+    # On the staff's page alone (D-183).
+    by_phone: ByPhoneOut | None = None
     # Not on a signed-in buyer's tracking link (D-134).
     received: ReceivedOut | None = None
     conversation: ConversationOut | None = None

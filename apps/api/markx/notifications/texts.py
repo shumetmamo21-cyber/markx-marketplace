@@ -571,6 +571,21 @@ TELEGRAM_TEXTS |= {
         "en": "MarkX: thank you. MarkX staff decided that order {code} was delivered to you.",
         "am": "ማርክኤክስ፦ እናመሰግናለን። የማርክኤክስ ሰራተኞች ትዕዛዝ {code} እንደደረሰዎት ወስነዋል።",
     },
+    # The buyer could not show the code, and MarkX's staff called them (D-183).
+    "order.confirmed_by_phone": {
+        "en": "MarkX: order {code} counts as handed over, without the code: it was confirmed to MarkX’s "
+        "staff by phone in your name. If it does not reach you, if something is wrong with it, or if it "
+        "was not you on the phone, report a problem on your order page now.",
+        "am": "ማርክኤክስ፦ ትዕዛዝ {code} ያለ ኮዱ እንደተረከቡት ይቆጠራል፦ በእርስዎ ስም ለማርክኤክስ ሰራተኞች በስልክ ተረጋግጧል። ዕቃው ካልደረሰዎት፣ "
+        "ችግር ካለበት፣ ወይም በስልክ የተናገሩት እርስዎ ካልሆኑ፣ አሁኑኑ በትዕዛዝ ገጽዎ ላይ ችግሩን ያሳውቁ።",
+    },
+    "order.confirmed_by_phone_for_seller": {
+        "en": "MarkX: order {code} counts as handed over, without the code: the buyer confirmed it to "
+        "MarkX by phone. If the goods are still with you or your rider, hand them over now. Then write "
+        "down the payment on the order’s page.",
+        "am": "ማርክኤክስ፦ ትዕዛዝ {code}ን ገዢው ያለ ኮዱ እንደተረከቡ ይቆጠራል፦ ለማርክኤክስ በስልክ አረጋግጠዋል። ዕቃው ገና በእርስዎ ወይም "
+        "በሞተረኛዎ እጅ ካለ አሁኑኑ ያስረክቡ። ከዚያ ክፍያውን በትዕዛዙ ገጽ ላይ ይመዝግቡ።",
+    },
     "order.decided_not_delivered": {
         "en": "MarkX: MarkX staff decided that order {code} was not delivered. The reason is on "
         "your order page.",

@@ -34,7 +34,7 @@ from datetime import UTC, date, datetime, time, timedelta
 from types import EllipsisType
 from typing import Any
 
-from sqlalchemy import ColumnElement, delete, exists, func, or_, select, text, update
+from sqlalchemy import ColumnElement, and_, delete, exists, func, or_, select, text, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session, aliased
 
@@ -94,7 +94,7 @@ from markx.offers.models import (
 )
 from markx.ops import staff_events
 from markx.ops.models import StaffEventKind
-from markx.orders import paying, received, stalled
+from markx.orders import limits, paying, received, stalled
 from markx.orders.deadlines import ADDIS_ABABA
 from markx.orders.models import (
     MAX_QUANTITY_PER_LINE,
@@ -117,8 +117,8 @@ from markx.orders.models import (
 )
 from markx.orders.status import (
     AWAITING_HANDOVER,
+    AWAITS_GOODS,
     CLOSED_WITH_REASON,
-    OPEN,
     PAYABLE,
     move_allowed,
 )
@@ -808,6 +808,7 @@ def build_guest_quote(
     *,
     deliveries: Mapping[str, str],
     lock: bool = False,
+    language: limits.Language = "en",
 ) -> Quote:
     """The guest's review step (C-07, D-108): priced exactly as a signed-in
     buyer's, for the address the guest typed. Refused at once when guest
@@ -831,7 +832,7 @@ def build_guest_quote(
                 "to collect at the shop.",
                 details={"store_slugs": collected},
             )
-    _refuse_above_new_buyer_value(db, quote)
+    _refuse_above_new_buyer_value(db, quote, who=limits.Who(guest=True), language=language)
     return quote
 
 
@@ -1195,12 +1196,28 @@ def _suggest_next_best(db: Session, seller_order: SellerOrder, order: Order) -> 
 
 
 def open_order_count(db: Session, user_id: uuid.UUID, *, now: datetime | None = None) -> int:
-    """How many of this buyer's orders still have a part in progress.
+    """How many of this buyer's orders still have a part that they wait for: one that was handed
+    over takes no place any more (D-183, PROVISIONAL P-183-1).
 
     A part stalled on the road or after a failed handover past its limit does
     not count (M6, D-099): only the shop can move it on, and staff are told.
     It keeps its status and its stock (`orders.stalled`)."""
     return _open_orders(db, Order.buyer_user_id == user_id, now=now or _now())
+
+
+def _takes_a_place(db: Session, now: datetime) -> tuple[Any, ...]:
+    return SellerOrder.status.in_(sorted(AWAITS_GOODS)), ~stalled.stalled(db, now)
+
+
+def _open_ones(
+    db: Session, whose: Any, now: datetime, *, browser: bytes | None = None
+) -> list[limits.OpenOrder]:
+    """The orders that `_open_orders` counted, for the words of a refusal."""
+    counts = _takes_a_place(db, now)
+    counted = limits.open_ones(
+        db, whose, counts=and_(*counts, ~paying.waiting_for_staff()), browser=browser
+    )
+    return counted or limits.open_ones(db, whose, counts=and_(*counts), browser=browser)
 
 
 def _open_orders(db: Session, whose: Any, *, now: datetime) -> int:
@@ -1211,7 +1228,7 @@ def _open_orders(db: Session, whose: Any, *, now: datetime) -> int:
         query = (
             select(func.count(func.distinct(SellerOrder.order_id)))
             .join(Order, Order.id == SellerOrder.order_id)
-            .where(whose, SellerOrder.status.in_(list(OPEN)), ~stalled.stalled(db, now), *more)
+            .where(whose, *_takes_a_place(db, now), *more)
         )
         return int(db.scalar(query) or 0)
 
@@ -1395,7 +1412,9 @@ def _guest_network_limit(kind: str, limit: int) -> Conflict:
 # - keeps every account limit too (open orders, the cancellation cool-down,
 #   the units waiting, 30 checkouts an hour).
 #
-# Connecting Telegram confirms a number and ends all of this.
+# Connecting Telegram confirms a number and ends all of this. So does time together with a
+# delivery (D-183, PROVISIONAL P-183-2): an account that is not new any more (30 days) and to which
+# one order was handed over, without an open problem, is as well known as a number is.
 
 UNCONFIRMED_NETWORK_PURPOSE = "unconfirmed-account-network-address"
 
@@ -1466,26 +1485,67 @@ def is_brand_new(db: Session, user: User, *, now: datetime) -> bool:
     return days > 0 and user.created_at > now - timedelta(days=days)
 
 
-def _refuse_above_new_buyer_value(db: Session, quote: Quote) -> None:
+def has_received(db: Session, user: User) -> bool:
+    """An order was handed over to this account, or released to it. One with an open problem is
+    `disputed` and does not count, nor does one whose money went back."""
+    return bool(
+        db.scalar(
+            select(
+                exists().where(
+                    SellerOrder.order_id == Order.id,
+                    Order.buyer_user_id == user.id,
+                    SellerOrder.status.in_(
+                        (SellerOrderStatus.DELIVERED, SellerOrderStatus.COMPLETED)
+                    ),
+                )
+            )
+        )
+    )
+
+
+def has_open_problem(db: Session, user: User) -> bool:
+    """One was handed over, and its problem is not settled yet."""
+    return bool(
+        db.scalar(
+            select(
+                exists().where(
+                    SellerOrder.order_id == Order.id,
+                    Order.buyer_user_id == user.id,
+                    SellerOrder.status == SellerOrderStatus.DISPUTED,
+                )
+            )
+        )
+    )
+
+
+def is_known(db: Session, user: User, *, now: datetime) -> bool:
+    """Whether this account has the limits of one with a confirmed phone number (D-119, D-183)."""
+    if user.phone is not None:
+        return True
+    return not is_brand_new(db, user, now=now) and has_received(db, user)
+
+
+def _refuse_above_new_buyer_value(
+    db: Session, quote: Quote, *, who: limits.Who, language: limits.Language
+) -> None:
     limit = settings_store.get_int(db, "risk.new_account_max_order_value_santim")
     if quote.grand_total.amount > limit:
-        raise Conflict(
-            "new_buyer_order_too_large",
-            "As a new buyer you can pay at the door for orders up to a smaller total for now.",
-            details={"limit_santim": limit},
-        )
+        raise limits.too_large(Money(limit), who=who, language=language)
 
 
-def _refuse_above_new_buyer_caps(db: Session, quote: Quote, *, open_orders: int) -> None:
-    _refuse_above_new_buyer_value(db, quote)
+def _refuse_above_new_buyer_caps(
+    db: Session, quote: Quote, *, open_orders: int, who: limits.Who, language: limits.Language,
+    orders: Callable[[], list[limits.OpenOrder]],
+) -> None:  # fmt: skip
+    _refuse_above_new_buyer_value(db, quote, who=who, language=language)
     limit = settings_store.get_int(db, "risk.new_account_max_open_orders")
     if open_orders >= limit:
-        raise Conflict(
+        raise limits.too_many(
             "new_buyer_too_many_open_orders",
             "As a new buyer you can have only a few open orders at a time for now. Wait until "
-            "one is delivered, then order again.",
-            details={"limit": limit},
-        )
+            "one is handed over, then order again.",
+            limit=limit, who=who, orders=orders(), language=language,
+        )  # fmt: skip
 
 
 # What the buyer read of each shop's delivery before pressing "Place order": its price in santim and
@@ -1503,6 +1563,7 @@ def place_order(
     expected_total_santim: int,
     idempotency_key: str,
     read: Read | None = None,
+    language: limits.Language | None = None,
     channel: str = "web",
     ip: str | None = None,
     now: datetime | None = None,
@@ -1510,7 +1571,8 @@ def place_order(
     """Turn the buyer's cart into one order with a seller order per seller.
     A cart of digital items (D-115) needs no address (`address_id` None).
     `ip` is the network address the request came from: it counts only for
-    an account with no confirmed phone number (D-119).
+    an account with no confirmed phone number (D-119). `language`: that of the
+    page, for the words of a refusal (`limits`).
 
     Returns the order and whether it already existed: the same idempotency key
     sent again returns the first order and changes nothing. Any refusal raises,
@@ -1531,7 +1593,8 @@ def place_order(
     if user.status != UserStatus.ACTIVE:
         raise PermissionDenied("account_not_active", "This account cannot place orders.")
     # D-119: no confirmed phone number, so counted per network address too.
-    network_hash = _hold_unconfirmed_account(db, ip) if user.phone is None else None
+    known = is_known(db, user, now=now)
+    network_hash = None if known else _hold_unconfirmed_account(db, ip)
 
     quote = build_quote(db, user, cart, address_id=address_id, deliveries=deliveries, lock=True)
     _refuse_changed_quote(quote, expected_total_santim, read)
@@ -1561,13 +1624,29 @@ def place_order(
             },
         )
     _refuse_above_order_value(db, quote)
+    said_in: limits.Language = language or ("en" if user.language == "en" else "am")
+    new_until = limits.new_until(db, user, now)
+    has_a_name = known or user.phone is not None or has_received(db, user)
+    who = limits.Who(
+        new_until=new_until, known=has_a_name,
+        problem_open=not has_a_name and has_open_problem(db, user),
+    )  # fmt: skip
+
+    def still_open() -> list[limits.OpenOrder]:
+        return _open_ones(db, Order.buyer_user_id == user.id, now)
+
     open_orders = open_order_count(db, user.id, now=now)
-    _refuse_too_many_open_orders(db, open_orders)
+    small = network_hash is not None or new_until is not None
+    if not small:
+        _refuse_too_many_open_orders(db, open_orders, who=who, orders=still_open, language=said_in)
     # AD-13 (D-108): a brand-new account's own, smaller limits, for the
     # days `risk.new_account_days` says (F-27); always, like a guest, for an
     # account with no confirmed phone number (D-119).
-    if network_hash is not None or is_brand_new(db, user, now=now):
-        _refuse_above_new_buyer_caps(db, quote, open_orders=open_orders)
+    else:
+        _refuse_above_new_buyer_caps(
+            db, quote, open_orders=open_orders, who=who, orders=still_open, language=said_in
+        )
+        _refuse_too_many_open_orders(db, open_orders, who=who, orders=still_open, language=said_in)
     _refuse_during_cancellation_cooldown(db, user, now)
     _refuse_above_unconfirmed_limits(db, user, quote)
     if network_hash is not None:
@@ -1654,11 +1733,16 @@ def _refuse_above_order_value(db: Session, quote: Quote) -> None:
         raise Conflict("order_too_large", "This order is above the largest total MarkX accepts.")
 
 
-def _refuse_too_many_open_orders(db: Session, open_orders: int) -> None:
-    if open_orders >= settings_store.get_int(db, "orders.max_open_direct_orders"):
-        raise Conflict(
-            "too_many_open_orders", "Finish or cancel an open order before placing another."
-        )
+def _refuse_too_many_open_orders(
+    db: Session, open_orders: int, *, who: limits.Who, language: limits.Language,
+    orders: Callable[[], list[limits.OpenOrder]],
+) -> None:  # fmt: skip
+    limit = settings_store.get_int(db, "orders.max_open_direct_orders")
+    if open_orders >= limit:
+        raise limits.too_many(
+            "too_many_open_orders", "Finish or cancel an open order before placing another.",
+            limit=limit, who=who, orders=orders(), language=language,
+        )  # fmt: skip
 
 
 @dataclass(frozen=True, slots=True)
@@ -1963,7 +2047,8 @@ def place_guest_order(
     _lock_guest(db, "phone", guest.phone)
     _lock_guest(db, "network", network_hash.hex())
 
-    quote = build_guest_quote(db, cart, guest, deliveries=deliveries, lock=True)
+    said_in: limits.Language = "en" if language == "en" else "am"
+    quote = build_guest_quote(db, cart, guest, deliveries=deliveries, lock=True, language=said_in)
     _refuse_changed_quote(quote, expected_total_santim, read)
     _refuse_cash_for_transport(quote, payment_method)
     _refuse_above_order_value(db, quote)
@@ -1971,9 +2056,16 @@ def place_guest_order(
     by_phone = Order.guest_phone == guest.phone
     by_network = Order.guest_network_hash == network_hash
     open_orders = _open_orders(db, by_phone, now=now)
-    _refuse_too_many_open_orders(db, open_orders)
+
+    def still_open() -> list[limits.OpenOrder]:
+        return _open_ones(db, by_phone, now, browser=browser_hash)
+
+    who = limits.Who(guest=True)
     # A guest always counts as a brand-new buyer (AD-13).
-    _refuse_above_new_buyer_caps(db, quote, open_orders=open_orders)
+    _refuse_above_new_buyer_caps(
+        db, quote, open_orders=open_orders, who=who, orders=still_open, language=said_in
+    )
+    _refuse_too_many_open_orders(db, open_orders, who=who, orders=still_open, language=said_in)
     if _open_orders(db, by_network, now=now) >= settings_store.get_int(
         db, "guest_checkout.max_open_orders_per_ip"
     ):

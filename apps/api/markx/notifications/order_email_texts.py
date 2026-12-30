@@ -85,6 +85,10 @@ SUBJECTS: dict[str, dict[str, str]] = {
         "en": "The decision about order {code}: something to do",
         "am": "ስለ ትዕዛዝ {code} የተሰጠ ውሳኔ፦ የሚያደርጉት አለ",
     },
+    "order.confirmed_by_phone_for_seller": {
+        "en": "Order {code} counts as handed over: the buyer confirmed it by phone",
+        "am": "ገዢው ትዕዛዝ {code}ን እንደተረከቡ ይቆጠራል፦ በስልክ አረጋግጠዋል",
+    },
     "order.talk_for_seller": {
         "en": "A new message about order {code}",
         "am": "ስለ ትዕዛዝ {code} አዲስ መልዕክት",
@@ -213,6 +217,10 @@ SUBJECTS: dict[str, dict[str, str]] = {
     "order.refunded": {
         "en": "The decision about order {code}",
         "am": "ስለ ትዕዛዝ {code} የተሰጠ ውሳኔ",
+    },
+    "order.confirmed_by_phone": {
+        "en": "Order {code} counts as handed over to you",
+        "am": "ትዕዛዝ {code} እንደተረከቡት ይቆጠራል",
     },
     "order.decided_delivered": {
         "en": "The decision about order {code}",

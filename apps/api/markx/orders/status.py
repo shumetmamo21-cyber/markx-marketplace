@@ -43,6 +43,18 @@ PAYABLE = frozenset({S.DELIVERED, S.COMPLETED, S.DISPUTED})
 FINAL = frozenset(state for state, moves in ALLOWED_MOVES.items() if not moves)
 OPEN = frozenset(ALLOWED_MOVES) - FINAL
 _HANDED_OVER = frozenset({S.DELIVERED, S.COMPLETED, S.DISPUTED})
+# What a buyer still waits for: the goods are not theirs yet, and a digital item is not released. So
+# long an order takes one of the places that a buyer may have open at a time (D-183); the days in
+# which a problem can be reported do not count.
+AWAITS_GOODS = OPEN - _HANDED_OVER
+
+
+def may_be_confirmed_by_phone(status: str, *, collected: bool) -> bool:
+    """The goods can change hands now without the code, once staff have called the buyer (D-183,
+    `admin.by_phone`): on their way, or their delivery failed; or packed, and waiting at the shop."""
+    if status == S.READY:
+        return collected
+    return status in (S.OUT_FOR_DELIVERY, S.DELIVERY_FAILED)
 
 
 def move_allowed(current: str, new: str) -> bool:

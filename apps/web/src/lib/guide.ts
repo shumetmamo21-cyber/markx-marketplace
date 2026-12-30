@@ -48,7 +48,7 @@ export function guideSteps(t: Texts, lang: Locale, rules: Rules): GuideStep[] {
     ]],
     ["questions", g.askTitle, [g.askWhat, g.askWho, g.askNot, say(lang, g.askWaits, { hours: rules.question_waits_hours })]],
     ["pack", g.packTitle, [g.pack1, g.pack2, g.pack3, say(lang, g.pack4, { days: rules.fulfilment_days })]],
-    ["code", g.codeTitle, [g.code1, g.code2, fill(g.code3, { attempts: rules.handover_attempts })]],
+    ["code", g.codeTitle, [g.code1, g.code2, fill(g.code3, { attempts: rules.handover_attempts }), g.code4]],
     ["pay", g.payTitle, [g.pay1, g.pay2, say(lang, g.pay3, { hours: rules.problem_window_hours }), say(lang, g.pay4, { hours: rules.problem_answer_hours }), say(lang, g.pay5, { days: rules.problem_do_days }), g.pay6]],
     ["confirm", g.confirmTitle, [
       say(lang, g.confirm1, { days: rules.price_hidden_after_days }),
@@ -83,7 +83,7 @@ export function helpAnswers(t: Texts, lang: Locale, rules: Rules | undefined): G
     h.deliveryText, rules?.guests_may_order && rules.guests_may_collect ? h.deliveryGuest : null,
     // Only where staff have set a price is one promised (D-182).
     rules?.markx_delivery_prices === "everywhere" ? h.deliveryMarkx : rules?.markx_delivery_prices === "some" ? h.deliveryMarkxSome : null, h.deliveryFar,
-  ]], ["pay", h.payTitle, [h.payText]], ["code", h.codeTitle, [h.codeText]]);
+  ]], ["pay", h.payTitle, [h.payText]], ["code", h.codeTitle, [h.codeText, h.codeLost]]);
   if (rules) {
     answers.push(
       ["no-answer", h.noAnswerTitle, [say(lang, h.noAnswerClock, { minutes: rules.response_window_minutes }), h.noAnswerText]],

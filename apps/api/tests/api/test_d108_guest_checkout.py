@@ -431,7 +431,11 @@ def test_a_guest_always_counts_as_a_brand_new_buyer(bazaar: Bazaar, db: DbSessio
     ):
         assert response.status_code == 409, response.text
         assert error_code(response) == "new_buyer_order_too_large"
-        assert response.json()["error"]["details"] == {"limit_santim": 5_000_000}
+        # The limit, and since D-183 the words that are true for this person.
+        details = response.json()["error"]["details"]
+        assert details == {"limit_santim": 5_000_000, "words": details["words"]}
+        assert "50,000" in details["words"][0]
+        assert len(details["words"]) == 2
     assert stock(db, bazaar.a128["id"]) == (5, 0)
     add_to_cart(visitor, bazaar.a128["id"], 2)  # ETB 37,150
     assert _place(visitor, bazaar).status_code == 201
@@ -441,7 +445,9 @@ def test_a_guest_always_counts_as_a_brand_new_buyer(bazaar: Bazaar, db: DbSessio
     refused = _place(second, bazaar)
     assert refused.status_code == 409, refused.text
     assert error_code(refused) == "new_buyer_too_many_open_orders"
-    assert refused.json()["error"]["details"] == {"limit": 1}
+    details = refused.json()["error"]["details"]
+    assert details["limit"] == 1
+    assert set(details) == {"limit", "words", "link", "link_words"}
     settings_store.set_setting(db, "risk.new_account_max_open_orders", 2)
     db.commit()
     assert _place(second, bazaar).status_code == 201

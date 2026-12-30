@@ -17121,3 +17121,94 @@ Branch `claude/cool-pasteur-zizi0w-part1-repair`. No migration, no setting, no o
 **Where:** `apps/api/markx/delivery/` (`ways.py`, `shops.py`, `router.py`), `sellers/first_steps.py`, `orders/selectors.py`, `help/router.py`,
 `migrations/versions/20270112_0900_goods_reach_the_buyer.py`; `apps/web`: `components/seller/SendThemToo.tsx`, `OfferDelivery.tsx`, `ShopDelivery.tsx`,
 `OrderParts.tsx` (`PickUpHere`), `lib/guide.ts`. Pictures: `docs/design/screenshots/goods-reach-the-buyer.md`.
+
+## D-183 Nobody gets stuck at the door, or at the second order (the founder's request of 30 December 2026, part 2)
+
+**Asked for by the founder on 30 December 2026.** Somebody whose phone is lost while the order is on its way could never end it well: only the page of the order has the
+code, shop and rider can only type it, and staff may not decide before the buyer has answered on that page. And an account with an email address and a password
+could have one open order at a time for ever, while the refusal said "wait until one is delivered", which was not true: only the completion ended it, up to 72 hours
+later. Branch `claude/cool-pasteur-zizi0w-part2`, from `main` after D-182. **Changes** D-086, D-109 and D-119 (what counts as an open order, and whom the smaller
+limits hold for). **Builds on** D-043, D-087, D-098, D-099, D-108, D-114, D-133 to D-135, D-161, D-164, D-166 and D-182. Migration 0071 only adds. **Nothing
+deployed; no account, no paid resource, no money.** Two PROVISIONAL values.
+
+### 1. The buyer who cannot show the code
+
+- **Staff who handle orders have a step "The buyer has confirmed by phone"** on the order's page, for a part that is on its way, that waits at the shop to be picked up, or
+  whose delivery failed. They see the numbers of the order, call, and ask for what only the buyer knows; the page names it (the name, the goods, the place) and says not
+  to say it first. They write down whom they reached and at which number, and type their staff password once more. A wrong one counts like a wrong sign-in to the staff
+  area. Never somebody who belongs to this shop, or who ordered it (D-098).
+- **From then on the part counts as handed over, exactly as with the code:** the buyer has the usual time to report a problem, the shop can write down the payment, and
+  the fee follows when that time is over. A part whose delivery had failed goes on the road once more first, as when staff decide that the buyer got it (D-134).
+- **It stands in the history of the order for both sides** ("The buyer confirmed it to MarkX by phone, in place of the code"). Whom staff reached, and the number, stand
+  on the staff's page alone, for those who may see how to reach a buyer. The log says whether it was the first number of the order, the second or another one, and its last
+  four digits (D-133).
+- **Both sides are told in every way that MarkX has for them:** in MarkX, in Telegram, by email to whoever has no Telegram, and by the way in which a guest keeps
+  the order. The buyer reads what to do when it was not they who spoke; the shop reads to hand the goods over if they are still there.
+- **Where the code is typed,** on the shop's page and the rider's, stands what to do when the buyer cannot show it: keep the goods, and call MarkX, with the contact
+  where `support.contact` is set; without it the rider calls the shop, and the shop tells MarkX.
+- **Somebody with Telegram alone reads on the page of an open order** that an email address with a password opens it on any phone, with the way there. "Do not show this
+  again" puts it away for good, on every device.
+
+### 2. The second order
+
+- **An order is open until it is handed over,** a digital one until it is released (P-183-1). The days in which a problem can be reported do not count any more. It is
+  said once, `AWAITS_GOODS` in `orders/status.py`, and holds for every limit of open orders.
+- **An account older than `risk.new_account_days` that has had one order handed over without an open problem has the limits of an account with a confirmed number**
+  (P-183-2).
+- **A refusal says what is true for this person** (`orders/limits.py`): which order is still open, how many there may be at a time, what ends it (this order, one of
+  them, or so many of them), that it can be cancelled where that is so, the day from which the limits are higher or what else ends them, and the way to that order.
+  The words come with the refusal, in both languages, because both checkouts have no room for them. A guest reads the code of the order only in the browser that
+  placed it: a phone number can be typed by anybody.
+
+### 3. PROVISIONAL values, two
+
+| Id | Value | Why |
+| --- | --- | --- |
+| P-183-1 | For every limit of open orders an order counts until it is handed over, a digital one until it is released. This holds also for the usual limit of an account with a confirmed number | The founder named the limits of new buyers, guests and accounts without a confirmed number. One rule for all is the same promise, and otherwise somebody would lose by confirming a number |
+| P-183-2 | The age is the one of the setting `risk.new_account_days`, 30 days; one order handed over is enough, and one whose problem is open or whose money went back is none | "Older than 30 days, and one order handed over without an open problem" |
+
+### 4. The existing tests that were changed
+
+Only what the founder allows, and lists that name every table, template and field; none checks less than before.
+
+| Where | What changed |
+| --- | --- |
+| `test_d108_guest_checkout.py`, `test_d108_new_account_limits.py`, `test_d109_new_account_days.py`, `test_d119_email_sign_in.py` | A refusal carries, beside the limit, the words that are true for this person: they check the limit as before, and the words too |
+| `test_d166_news_reach_whoever_has_no_telegram.py`, `no-news.test.ts` | How news reach somebody has one field more |
+| `test_d153_the_rules_of_markx.py` | The sentence of the draft about new accounts, with its numbers from the settings: it checks the part about a number that is not confirmed as well |
+| The journey `lost-and-changed.mjs` | The new words of the refusal of a second order; it checks that they name the open order and lead to it as well |
+| `test_protection.py`, `notifications.test.ts` | The new table, whose names and numbers the role for figures cannot read; the two new messages |
+
+### 5. New tests
+
+`tests/api/test_d183_nobody_gets_stuck.py`, `nobody-gets-stuck.test.ts`, and the journey `e2e/lost-phone.mjs`. They fail on the code before D-183. **The play of D-170**
+has three ways more: a phone that is lost on the way, at the shop, and by a guest; and an order takes a place until it is handed over.
+
+### 6. The independent review
+
+Made by a new helper on Claude Fable 5.2, on a running copy of its own: every state in which the step may and may not be used, two members of staff and the code in
+the same moment, who reads the name and the number that were written down, and the words of every refusal in both languages. It found nothing wrong with money, stock,
+sign-in or the step itself, and two sentences to repair:
+
+1. Somebody who typed another person's phone number at the checkout for guests read "you can also cancel it" only while the shop had not accepted that person's order.
+   Whatever depends on how an order stands, or how many there are, is said only in the browser that placed it.
+2. An account whose one order was handed over, and has a problem that is still open, read that the limits are higher "once an order has been handed over". It reads
+   that no problem with it may be open.
+
+Repaired as well: the words about an email address stand below the code, the staff's form takes a number with dashes or brackets and leads on to what was written down,
+and the Amharic says that the buyer took the order over.
+
+Its second look, at the repairs alone, found that all of them hold and nothing new to repair. In the play a shop that had sold everything when its orders were paused
+counts new pieces first, and news that found no room in the day's share of emails while the mail server rested are no longer called lost: both were faults of the book.
+
+### 7. What remains
+
+- A buyer whose only order that was handed over gets an open problem has the smaller limits again until it is settled: this follows from "without an open problem".
+- The words about an email address are shown also where a confirmed number opens the account by SMS. SMS is off.
+- For how long the name and the number that staff wrote down are kept is not decided.
+- **`support.contact` has to be set** before a shop or a rider can call MarkX: without it they read to tell MarkX, and no number.
+- A native speaker's look at the Amharic.
+
+**Where:** `apps/api/markx/admin/by_phone.py`, `orders/limits.py`, `orders/status.py`, `orders/service.py` (`_takes_a_place`, `is_known`), `orders/aftercare.py`
+(`handed_over_by_staff`), `migrations/versions/20270113_0900_nobody_gets_stuck.py`; `apps/web`: `components/admin/ByPhone.tsx`, `components/AnyPhone.tsx`,
+`lib/ordering.ts`, `components/CheckoutParts.tsx`. Pictures: `docs/design/screenshots/nobody-gets-stuck.md`.

@@ -26,6 +26,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from markx.accounts.models import LANGUAGES, PHONE_PATTERN
 from markx.core.db import Base, CreatedAt, Timestamps, UUIDPrimaryKey, in_check
+from markx.delivery.models import COURIER_PHONE
 from markx.offers.models import Condition, DigitalDelivery
 
 MAX_QUANTITY_PER_LINE = 20
@@ -567,6 +568,32 @@ class ReceivedAnswer(StrEnum):
 class ReceivedDecision(StrEnum):
     DELIVERED = "delivered"
     NOT_DELIVERED = "not_delivered"
+
+
+class PhoneConfirmation(Base):
+    """The buyer could not show the code and confirmed by phone (D-183): whom MarkX's staff reached
+    and at which number, once for a part. It stays as it was written."""
+
+    __tablename__ = "phone_confirmations"
+    __table_args__ = (
+        CheckConstraint(f"phone ~ '{COURIER_PHONE}'", name="phone_format"),
+        CheckConstraint("length(btrim(reached)) between 2 and 120", name="reached_said"),
+        CheckConstraint(
+            "status_before in ('ready', 'out_for_delivery', 'delivery_failed')",
+            name="status_before_allowed",
+        ),
+    )
+
+    seller_order_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("seller_orders.id", ondelete="RESTRICT"), primary_key=True
+    )
+    reached: Mapped[str] = mapped_column(Text, nullable=False)
+    phone: Mapped[str] = mapped_column(Text, nullable=False)
+    status_before: Mapped[str] = mapped_column(Text, nullable=False)
+    confirmed_by_user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="RESTRICT"), nullable=False
+    )
+    confirmed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
 
 
 class ReceivedQuestion(UUIDPrimaryKey, Base):

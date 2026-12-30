@@ -3511,6 +3511,16 @@
       "BuyerSellerOrderOut": {
         "additionalProperties": false,
         "properties": {
+          "by_phone": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ByPhoneOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "can_cancel": {
             "title": "Can Cancel",
             "type": "boolean"
@@ -3849,6 +3859,55 @@
           "events"
         ],
         "title": "BuyerSellerOrderOut",
+        "type": "object"
+      },
+      "ByPhoneOut": {
+        "additionalProperties": false,
+        "description": "For staff: whether the buyer may confirm this part by phone now, and what was written down\nwhen they did (D-183).",
+        "properties": {
+          "confirmed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confirmed At"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          },
+          "possible": {
+            "title": "Possible",
+            "type": "boolean"
+          },
+          "reached": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reached"
+          }
+        },
+        "required": [
+          "possible"
+        ],
+        "title": "ByPhoneOut",
         "type": "object"
       },
       "CancelIn": {
@@ -4771,6 +4830,36 @@
           "idempotency_key"
         ],
         "title": "CheckoutIn",
+        "type": "object"
+      },
+      "ConfirmByPhoneIn": {
+        "additionalProperties": false,
+        "description": "Staff called a buyer who cannot show the code (D-183).",
+        "properties": {
+          "password": {
+            "maxLength": 256,
+            "minLength": 1,
+            "title": "Password",
+            "type": "string"
+          },
+          "phone": {
+            "pattern": "^\\+?[0-9][0-9 ]{2,19}$",
+            "title": "Phone",
+            "type": "string"
+          },
+          "reached": {
+            "maxLength": 120,
+            "minLength": 2,
+            "title": "Reached",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reached",
+          "phone",
+          "password"
+        ],
+        "title": "ConfirmByPhoneIn",
         "type": "object"
       },
       "ConfirmIn": {
@@ -9961,6 +10050,12 @@
             ],
             "description": "What would let news come by email: confirming the address on the account, or adding one. Null where this server sends no news by email, or the address is confirmed.",
             "title": "Email To Do"
+          },
+          "only_telegram": {
+            "default": false,
+            "description": "This account opens with one Telegram alone, and its owner has not put away the words that an email address with a password opens it on any phone (D-183).",
+            "title": "Only Telegram",
+            "type": "boolean"
           },
           "telegram_refuses": {
             "default": false,
@@ -27568,6 +27663,71 @@
         ]
       }
     },
+    "/api/v1/admin/orders/seller-orders/{seller_order_id}/confirm-by-phone": {
+      "post": {
+        "description": "The buyer cannot show the code, and staff called them: from now on the part counts as handed\nover, exactly as with the code. The staff password is typed once more; whom they reached, and at\nwhich number, is written down.",
+        "operationId": "confirm_by_phone_api_v1_admin_orders_seller_orders__seller_order_id__confirm_by_phone_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "seller_order_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Seller Order Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "lang",
+            "required": false,
+            "schema": {
+              "default": "am",
+              "pattern": "^(am|en)$",
+              "title": "Lang",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmByPhoneIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Confirm By Phone",
+        "tags": [
+          "admin: operations"
+        ]
+      }
+    },
     "/api/v1/admin/orders/seller-orders/{seller_order_id}/conversation": {
       "post": {
         "description": "Staff ask the buyer and the shop about an order that waits for them\n(D-134). Both are told, read all of it and can answer there.",
@@ -34824,6 +34984,28 @@
         "summary": "List My Orders",
         "tags": [
           "orders"
+        ]
+      }
+    },
+    "/api/v1/me/orders/any-phone/close": {
+      "post": {
+        "description": "Somebody with Telegram alone does not want to read on their open orders that an email address\nwith a password opens them on any phone: never again (D-183).",
+        "operationId": "put_the_words_about_an_address_away_api_v1_me_orders_any_phone_close_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ok"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Put The Words About An Address Away",
+        "tags": [
+          "me"
         ]
       }
     },

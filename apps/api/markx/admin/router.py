@@ -39,7 +39,7 @@ from markx.accounts.schemas import (
     StaffTelegramRemovalOut,
     TelegramRemovalStopIn,
 )
-from markx.admin import goals, launch, service
+from markx.admin import by_phone, goals, launch, service
 from markx.admin.schemas import (
     AuditEntryOut,
     BusinessDashboardOut,
@@ -61,6 +61,8 @@ from markx.core.errors import PermissionDenied
 from markx.core.http import Db
 from markx.core.schemas import Ok
 from markx.ops import waiting
+from markx.orders import selectors as order_selectors
+from markx.orders.schemas import ConfirmByPhoneIn, OrderOut
 from markx.sellers import opening
 from markx.sellers.opening_schemas import RestDayIn, RestDayOut
 from markx.teams import staff_keys
@@ -604,3 +606,25 @@ def close_data_request(
     return StaffDataRequestOut.model_validate(
         data_requests.close(db, staff.actor(request), request_id, refused=body.outcome == "refused")
     )
+
+
+# -- a buyer who cannot show the code (D-183) ---------------------------------------------------
+
+
+@router.post("/orders/seller-orders/{seller_order_id}/confirm-by-phone", response_model=OrderOut)
+def confirm_by_phone(
+    seller_order_id: uuid.UUID,
+    body: ConfirmByPhoneIn,
+    staff: CaseHandler,
+    request: Request,
+    db: Db,
+    lang: Annotated[str, Query(pattern="^(am|en)$")] = "am",
+) -> OrderOut:
+    """The buyer cannot show the code, and staff called them: from now on the part counts as handed
+    over, exactly as with the code. The staff password is typed once more; whom they reached, and at
+    which number, is written down."""
+    part = by_phone.confirm(
+        db, staff.actor(request), staff.user, seller_order_id,
+        reached=body.reached, phone=body.phone, password=body.password,
+    )  # fmt: skip
+    return OrderOut.model_validate(order_selectors.staff_order_by_id(db, part.order_id, lang))

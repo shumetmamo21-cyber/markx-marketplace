@@ -253,6 +253,11 @@ class NewsOut(ApiModel):
         "confirmed address, because no message in Telegram reaches them. `none`: they read it "
         "only in MarkX."
     )
+    only_telegram: bool = Field(
+        default=False,
+        description="This account opens with one Telegram alone, and its owner has not put away the "
+        "words that an email address with a password opens it on any phone (D-183).",
+    )
     telegram_refuses: bool = Field(
         default=False,
         description="Telegram is connected, but refused the last message: the person stopped the "

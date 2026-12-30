@@ -17,7 +17,7 @@ MarkX is a marketplace for all of Ethiopia. Shops from every region show their p
 
 - You can order with an account, or as a guest with your name, your phone number and the place of delivery.
 - A guest can have goods sent or collect them at the shop, like anybody else, and pays after looking at them.
-- One order may be worth at most 300,000 birr. For a guest, for an account in its first 30 days, and for an account without a confirmed phone number, it is at most 50,000 birr, with one open order at a time. Otherwise you may have three open orders.
+- One order may be worth at most 300,000 birr. For a guest and for an account in its first 30 days it is at most 50,000 birr, with one open order at a time. The same holds for an account without a confirmed phone number, until it is older than 30 days and one order was handed over to it without an open problem. Otherwise you may have three open orders. An order is open until it is handed over to you, and a digital item until the shop releases it.
 - Whoever cancels three orders within 24 hours cannot order again for 24 hours.
 
 [FOR THE LAWYER: from which age somebody may order.]
@@ -46,6 +46,7 @@ MarkX is a marketplace for all of Ethiopia. Shops from every region show their p
 - When goods go to another town, your order shows with whom they go, a number to call and the day on which they should arrive.
 - Goods that come by bus or another transport you look at where they arrive. If they are right, pay the shop with telebirr or by bank: the account stands in your order once the goods are on their way. Then tell the shop the code by phone.
 - MarkX never asks you for the code.
+- If you cannot show the code, for example because you have lost your phone, MarkX's staff call you at a number of the order and ask what only you know. When you confirm it, the order counts as handed over, as with the code.
 - When a shop says that a delivery did not succeed, or when nobody marks the order, MarkX asks you: "Did you get this order?" You have 7 days to answer.
 
 [FOR THE LAWYER: who bears the loss when goods are damaged or lost on the way, and what follows when a delivery is late.]

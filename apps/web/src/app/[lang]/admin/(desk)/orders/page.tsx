@@ -5,6 +5,7 @@ import { WithAmount } from "@/components/AmountLine";
 import { StaffPaid } from "@/components/DigitalPayPart";
 import { StaffRiderLink } from "@/components/admin/StaffRiderLink";
 import { StaffReceived } from "@/components/admin/StaffReceived";
+import { ByPhone } from "@/components/admin/ByPhone";
 import { OrdersList, SHOWS } from "@/components/admin/OrdersList";
 import { FoldTitle } from "@/components/Fold";
 import { Icon } from "@/components/Icon";
@@ -66,6 +67,8 @@ export default async function OrdersDeskPage({ params, searchParams }: PageProps
     ),
   );
   const a = t.admin;
+  // The order's own copy of the name, the numbers and the place.
+  const said = (key: string) => String(order?.address?.[key] ?? "").trim();
   const text = { admin: a, apiErrors: t.apiErrors };
   // Taking back MarkX's fee on a completed sale is a money decision (D-116).
   const may = (await getMe())?.staff?.capabilities ?? [];
@@ -128,6 +131,16 @@ export default async function OrdersDeskPage({ params, searchParams }: PageProps
               ) : null}
               {part.status === "out_for_delivery" && sends && part.delivery_method !== "transport" ? (
                 <div className="border-t border-line pt-3"><StaffRiderLink partId={part.id} phone={part.shipment.rider_phone} t={passOnWords(t)} /></div>
+              ) : null}
+              {handlesCases ? (
+                <ByPhone
+                  part={{ id: part.id, by_phone: part.by_phone }}
+                  who={said("recipient_name")}
+                  where={[said(`area_name_${lang}`), said(`region_name_${lang}`), said("landmark")].filter((one, at, all) => one && all.indexOf(one) === at).join(", ")}
+                  numbers={[said("phone"), said("phone2")].filter(Boolean)}
+                  lang={lang}
+                  t={{ admin: a, apiErrors: t.apiErrors }}
+                />
               ) : null}
               {["ready", "out_for_delivery", "delivery_failed"].includes(part.status) ? (
                 <div className="border-t border-line pt-3"><ReissueCodeForm sellerOrderId={part.id} t={text} /></div>

@@ -296,8 +296,9 @@ try {
   await reviewIt.tap();
   await review.waitFor();
   await place.tap();
-  const most = alert(main(page), 'New buyers can have only a few open orders for now.');
+  const most = alert(main(page), `Order ${order.code} is still open. You can have one open order at a time.`);
   await most.waitFor();
+  expect(await main(page).locator(`[data-checkout-problem] a[href="/en/orders/${order.id}"]`).count() === 1, 'the refusal does not lead to the order that is open');
   await main(page).getByLabel('telebirr').check();
   await most.waitFor({ state: 'detached' });
   expect((await words(reviewed)).includes('Payment: telebirr'), 'another payment takes the review away, although nothing was ordered');

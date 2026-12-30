@@ -155,6 +155,9 @@ class User(UUIDPrimaryKey, Timestamps, Base):
     # Argon2id, as staff passwords (`markx.core.security.hash_password`).
     password_hash: Mapped[str | None] = mapped_column(Text)
     password_changed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Somebody with Telegram alone has put away for good the words that an email address with a
+    # password opens their orders on any phone (D-183).
+    email_hint_closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # The person's Telegram account, set only once they proved they control
     # it (D-093): a signed Mini App start-up or the bot's one-time link.
     # Unique, so one Telegram account belongs to one MarkX account.

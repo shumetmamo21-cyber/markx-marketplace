@@ -43,13 +43,20 @@ from markx.orders.models import (
     Order,
     OrderItem,
     OrderStatusEvent,
+    PhoneConfirmation,
     ReceivedAnswer,
     ReceivedDecision,
     ReceivedQuestion,
     SellerOrder,
     SellerOrderStatus,
 )
-from markx.orders.status import AWAITING_HANDOVER, OPEN, contact_visible, derive_order_status
+from markx.orders.status import (
+    AWAITING_HANDOVER,
+    OPEN,
+    contact_visible,
+    derive_order_status,
+    may_be_confirmed_by_phone,
+)
 from markx.payments.fees import seller_order_fee
 from markx.payments.models import CommissionRule, FeeCharge, PaymentIntent
 from markx.sellers import buyer_payments, opening
@@ -1164,9 +1171,27 @@ def _staff_order_out(db: Session, order: Order | None, language: str) -> dict[st
         raise NotFound("order_not_found", "That order was not found.")
     out = _buyer_order_out(db, order, language, for_staff=True)
     out["tracking_path"] = None
+    written = {
+        one.seller_order_id: one
+        for one in db.scalars(
+            select(PhoneConfirmation).where(
+                PhoneConfirmation.seller_order_id.in_([one["id"] for one in out["seller_orders"]])
+            )
+        )
+    }
     for seller_order in out["seller_orders"]:
         seller_order["handover_code"] = None
         seller_order["can_report_problem"] = False
+        said = written.get(seller_order["id"])
+        seller_order["by_phone"] = {
+            "possible": may_be_confirmed_by_phone(
+                seller_order["status"],
+                collected=seller_order["delivery_method"] == DeliveryMode.SHOP_COLLECTION,
+            ),
+            "reached": said.reached if said else None,
+            "phone": said.phone if said else None,
+            "confirmed_at": said.confirmed_at if said else None,
+        }
     return out
 
 

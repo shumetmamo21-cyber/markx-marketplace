@@ -77,7 +77,7 @@ function WayToAnotherTown({ byTransport, town, t }: { byTransport: boolean; town
  * `trades`: whether the shop is active; another one may not accept an order,
  * and is told so instead of being refused (it may still decline it, and go on
  * with those it has). The answer to a problem stands with the problem. */
-export function SellerOrderActions({ lang, sellerId, order, done, movedOn, trades, t }: { lang: Locale; sellerId: string; order: Order; done: string; movedOn: string; trades: boolean; t: SellerOrderWords }) {
+export function SellerOrderActions({ lang, sellerId, order, done, movedOn, trades, contact = null, t }: { lang: Locale; sellerId: string; order: Order; done: string; movedOn: string; trades: boolean; /** How to reach MarkX, where it is published. */ contact?: string | null; t: SellerOrderWords }) {
   const s = t.seller;
   const d = t.digital;
   const byTransport = order.delivery_method === "transport";
@@ -252,6 +252,8 @@ export function SellerOrderActions({ lang, sellerId, order, done, movedOn, trade
             <input name="code" required autoFocus inputMode="numeric" pattern="[0-9]{6}" maxLength={6} autoComplete="off" className={`${FIELD} text-center text-2xl tracking-[0.4em]`} />
           </label>
           {foot(s.handover)}
+          {/* Somebody who lost the phone: staff call them (D-183). */}
+          <p className="border-t border-line pt-2 text-sm wrap-anywhere">{contact ? fill(s.noCode, { contact }) : s.noCodeHelp}</p>
         </form>
       ) : null}
 

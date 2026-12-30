@@ -217,7 +217,9 @@ class Stage:
 
     def is_free(self, buyer: Person) -> bool:
         last = self.busy.get(buyer.name)
-        return last is None or not last.open
+        # Also somebody whose last order was handed over an hour ago: it takes no place any more, for
+        # a new account and for one without a confirmed number as well (D-183).
+        return last is None or not last.awaited
 
     def _free(self) -> list[Person]:
         return [

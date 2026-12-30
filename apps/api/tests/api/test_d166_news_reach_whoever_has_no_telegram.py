@@ -703,7 +703,8 @@ def test_everybody_reads_how_news_reaches_them(
         }
     )
     monkeypatch.setattr(reach, "get_config", lambda: both)
-    nothing = {"telegram_refuses": False, "bot_link": None}
+    # `only_telegram`: an account that opens with Telegram alone (D-183).
+    nothing = {"telegram_refuses": False, "bot_link": None, "only_telegram": False}
     shop = bazaar.a
     # Signed in with a number, no address, no Telegram.
     assert _news(shop) == {

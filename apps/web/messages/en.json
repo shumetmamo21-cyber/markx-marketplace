@@ -56,7 +56,7 @@
     "guestText": "Choose “Order as a guest” on the sign-in page. Give your name, your phone number and where to deliver.",
     "guestDoor": "The shop sends the order, and you pay when it is there.",
     "guestCollect": "The shop sends the order, or you collect it where the shop offers that, and you pay when you get it.",
-    "guestLimits": "At most {amount} for one order, and at most {orders} orders open at a time.",
+    "guestLimits": "At most {amount} for one order, and at most {orders} orders open at a time. An order is open until it is handed over to you.",
     "guestLink": "Keep the order on the page that follows: in your Telegram, by email, or its link. There you see how it stands, and your code. For a digital product you need an account.",
     "codeTitle": "The code of six digits",
     "codeText": "When the shop has packed your order, the page of your order shows a code of six digits. Look at the goods first. When everything is right, give the code to whoever brings them, to the shop when you collect them, or by phone to the shop when they came by bus. It says that you got the order, so give it to nobody before that. MarkX never asks you for it.",
@@ -105,7 +105,8 @@
     "deliveryFar": "Goods for another town may go by bus or another transport. The page of your order then says with whom they go, a number to call and the day on which they should arrive. Look at them there. If they are right, pay the shop by telebirr or at your bank: where to pay stands on that page once the goods are on their way. Then tell the shop your code by phone. If something is wrong, do not pay, and call the shop.",
     "deliveryMarkx": "In Addis Ababa MarkX has a price of its own for each area. It holds where a shop has set none.",
     "deliveryMarkxSome": "In some areas of Addis Ababa MarkX has a price of its own. It holds there where a shop has set none.",
-    "deliveryGuest": "You can do that without an account too."
+    "deliveryGuest": "You can do that without an account too.",
+    "codeLost": "You have lost your phone, or cannot show the code? Tell the shop or MarkX from any phone. MarkX’s staff call, ask what only you know, and then you get the goods without the code. With an email address and a password you can open your orders on any phone."
   },
   "search": {
     "label": "Search products",
@@ -606,7 +607,13 @@
     "pickUpTitle": "You pick it up here",
     "pickUpWait": "Come when the shop has packed it. Then this page shows your code.",
     "pickUpMap": "Show it on the map",
-    "pickUpCodeElsewhere": "It is packed. The code for picking it up stands on your own order page, once you are signed in."
+    "reason_confirmed_by_phone": "The buyer confirmed it to MarkX by phone, in place of the code.",
+    "anyPhoneTitle": "Open your orders on any phone",
+    "anyPhone": "You sign in with Telegram alone. If this phone is lost you cannot show your handover code. An email address with a password opens this order on any phone.",
+    "anyPhoneGo": "Add an email address",
+    "anyPhoneNo": "Do not show this again",
+    "pickUpCodeElsewhere": "It is packed. The code for picking it up stands on your own order page, once you are signed in.",
+    "pickUpWaitElsewhere": "Come when the shop has packed it. The code for picking it up then stands on your own order page, once you are signed in."
   },
   "status": {
     "placed": "Waiting for the shop",
@@ -674,7 +681,7 @@
     "seen_video_call": "Seen by MarkX in a video call on {date}: the shop from outside, the goods and the licence"
   },
   "apiErrors": {
-    "too_many_open_orders": "You already have the most open orders allowed. Wait until one is delivered or cancel one.",
+    "too_many_open_orders": "You have as many open orders as MarkX allows. As soon as one is handed over, or you cancel one, you can order again.",
     "request_not_found": "That request was not found.",
     "request_without_number": "There is no phone number on this request.",
     "request_already_answered": "Somebody has already answered this. Load the page again.",
@@ -686,8 +693,8 @@
     "unconfirmed_store_limit": "You have ordered as many items from this shop as MarkX allows before it answers. Wait for the shop to confirm, then order more.",
     "cancellation_cooldown": "You cancelled several orders recently, so new orders are paused for a while. Please try again later.",
     "order_too_large": "This order is larger than MarkX accepts in one go. Split it into smaller orders.",
-    "new_buyer_order_too_large": "New buyers can order only up to a smaller sum for now. Remove some items.",
-    "new_buyer_too_many_open_orders": "New buyers can have only a few open orders for now. Wait until one is delivered.",
+    "new_buyer_order_too_large": "For now you can order only up to a smaller sum. Remove some items.",
+    "new_buyer_too_many_open_orders": "An order of yours is still open. As soon as it is handed over, you can order again.",
     "account_not_active": "Your account cannot place orders right now. Please contact MarkX.",
     "cart_empty": "Your cart is empty.",
     "address_not_served": "MarkX has taken this place off its list. Choose another one.",
@@ -1111,6 +1118,8 @@
     "arrives_on_invalid": "Choose a day from today to 30 days from now.",
     "courier_phone_invalid": "Write a phone number that can be called.",
     "nothing_to_send": "Say first where your shop sends.",
+    "staff_password_wrong": "That is not your staff password. Nothing was changed.",
+    "order_not_to_be_confirmed_by_phone": "Only an order that is on its way, that waits to be picked up, or whose delivery failed can be confirmed by phone.",
     "send_too_answered": "This question has been answered already, perhaps by somebody else of your shop. You can change each product in the list of your offers."
   },
   "seller": {
@@ -1486,7 +1495,9 @@
     "farPhone": "A number to call",
     "farDay": "On which day should it arrive?",
     "codeByPhone": "The buyer looks at the goods where they arrive, pays you by phone, and then tells you the six digits. Type them here.",
-    "farGoes": "With {name}, {phone}. It should arrive on {date}."
+    "farGoes": "With {name}, {phone}. It should arrive on {date}.",
+    "noCode": "The buyer cannot show the code, because the phone is lost? Keep the goods and call MarkX: {contact}. MarkX calls the buyer and can end the order in place of the code.",
+    "noCodeHelp": "The buyer cannot show the code, because the phone is lost? Keep the goods and tell MarkX. MarkX calls the buyer and can end the order in place of the code."
   },
   "admin": {
     "title": "MarkX staff",
@@ -2193,7 +2204,15 @@
     "seenVisit": "I visited the shop",
     "seenCall": "In a video call: the owner showed me the shop from outside, the goods and the licence",
     "calledAt": "Shop seen in a video call {time}",
-    "standsIn": "Town: {town}"
+    "standsIn": "Town: {town}",
+    "phoneTitle": "The buyer has confirmed by phone",
+    "phoneLead": "For a buyer who cannot show the code, for example because the phone is lost. Call a number of the order. Ask for what only the buyer knows, and do not say it first: the name on the order, what was ordered, and the place it goes to. Then ask whether the shop or the rider may hand it over, or whether it was handed over.",
+    "phoneWhat": "From then on the order counts as handed over, as with the code: the buyer has the usual time to report a problem, and MarkX’s fee follows. Both sides are told.",
+    "phoneReached": "Whom did you reach?",
+    "phoneNumber": "At which number?",
+    "phonePassword": "Your staff password, once more",
+    "phoneDo": "Confirmed by phone: count as handed over",
+    "phoneDone": "Confirmed by phone: MarkX’s staff reached {name} at {phone} on {date}."
   },
   "labels": {
     "staffRole": {
@@ -2668,7 +2687,9 @@
     "order_problem_decided": "MarkX decided the problem with order {code}. The order says what the shop has to do now, and until when.",
     "order_sent_by_transport": "Order {code} is on its way by bus or another transport. It should arrive on {day}. With whom, the number to call and what to do then stand on its page.",
     "order_sent_to_another_town": "Order {code} is on its way to your town. It should arrive on {day}. Who brings it and the number to call stand on its page.",
-    "partOfShop": "This is about the part of {shop}. This order has parts from other shops too."
+    "partOfShop": "This is about the part of {shop}. This order has parts from other shops too.",
+    "order_confirmed_by_phone": "Order {code} counts as handed over: it was confirmed to MarkX by phone in your name. If that is not so, or something is wrong, report a problem now.",
+    "order_confirmed_by_phone_for_seller": "Order {code} counts as handed over: the buyer confirmed it to MarkX by phone. Write down the payment."
   },
   "catalogue": {
     "nameAm": "Name in Amharic",
@@ -3388,7 +3409,8 @@
     "send2": "Say who carries it, your own rider or a bus, and write the price and the days. You can write another price for single regions or towns. An order keeps the price and the days that its buyer read.",
     "send3": "Until you say where you send, nothing of your shop is brought to anybody: your products are for pick-up only.",
     "send4": "The buyer pays you the delivery together with the goods. It may cost at most {most}, and MarkX takes nothing of it.",
-    "send3markx": "Until you say where you send, your products are for pick-up only. In Addis Ababa they also go to the areas for which MarkX has a price, at that price."
+    "send3markx": "Until you say where you send, your products are for pick-up only. In Addis Ababa they also go to the areas for which MarkX has a price, at that price.",
+    "code4": "The buyer cannot show the code, because the phone is lost? Keep the goods and call MarkX. MarkX’s staff call the buyer and can confirm the order in place of the code; then hand the goods over."
   },
   "staffMenu": {
     "today": "Today",
@@ -3725,7 +3747,8 @@
       "zones": "the names of the delivery zones and areas",
       "details": "the names of a product's details, such as its colour",
       "words": "a word for the search: every word for one thing, with ; between them",
-      "places": "the names of the regions and towns"
+      "places": "the names of the regions and towns",
+      "checkoutRefusal": "what the checkout says when an order cannot be placed yet"
     },
     "save": "Send",
     "cancel": "Cancel",
@@ -3780,7 +3803,9 @@
     "overTitle": "This delivery has ended.",
     "overLead": "There is nothing more to do here.",
     "openMap": "Open the map",
-    "mapName": "Bring it here"
+    "mapName": "Bring it here",
+    "noCode": "The buyer cannot show the code? Keep the goods and call MarkX: {contact}. MarkX calls the buyer and can end the delivery in place of the code.",
+    "noCodeHelp": "The buyer cannot show the code? Keep the goods and call the shop: it tells MarkX, and MarkX calls the buyer."
   },
   "riderLink": {
     "title": "The link for the rider",

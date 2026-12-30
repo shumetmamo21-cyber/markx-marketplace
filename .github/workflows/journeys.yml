@@ -547,6 +547,14 @@ jobs:
         working-directory: apps/web
         run: node e2e/goods-reach.mjs "$RUNNER_TEMP/shots"
 
+      # D-183: nobody gets stuck. The phone is lost while the rider is at the door, and staff call the buyer
+      # in place of the code; the second order of somebody with an email address, and of a guest; what the
+      # checkouts weigh. It publishes a support contact and takes it away again.
+      - name: Nobody gets stuck at the door, or at the second order
+        if: matrix.part == 3
+        working-directory: apps/web
+        run: node e2e/lost-phone.mjs "$RUNNER_TEMP/shots"
+
       # D-123: browsing in the new design, on a 360 px phone with a touch
       # screen: the header with the cart's number, the home page's rows, a
       # category with "Filter and sort", nothing found, a product whose

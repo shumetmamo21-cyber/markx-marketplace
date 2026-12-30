@@ -1196,6 +1196,13 @@ def link_telegram(
 # --------------------------------------------------------------------------- profile
 
 
+def close_email_hint(db: DbSession, user: User) -> None:
+    """For good, on every phone (D-183)."""
+    if user.email_hint_closed_at is None:
+        user.email_hint_closed_at = _now()
+        db.flush()
+
+
 def update_profile(db: DbSession, user: User, *, name: str | None, language: str | None) -> User:
     if name is not None:
         cleaned = " ".join(name.split())

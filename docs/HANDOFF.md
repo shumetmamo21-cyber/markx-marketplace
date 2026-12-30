@@ -98,6 +98,22 @@ the checks actually printed.
 
 ---
 
+# Part A.000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000 — Nobody gets stuck at the door, or at the second order (30 December 2026, D-183)
+
+Part 2 of the founder's request of 30 December 2026. Branch `claude/cool-pasteur-zizi0w-part2`, from `main` after D-182. **Nothing deployed.** Details:
+`docs/DECISIONS.md`, D-183.
+
+**For the founder, in plain words:**
+
+1. **A buyer has lost the phone and cannot show the code.** The shop or the rider keeps the goods and calls you. Open the order in the staff area ("Orders", type its
+   code), press "The buyer has confirmed by phone", call the number that stands there, and ask for the name, the goods and the place. Then write down whom you reached
+   and at which number, and type your staff password. From then on the order counts as handed over.
+2. **Write a contact into "Settings" (`support.contact`),** or shop and rider read only that they should tell MarkX, and not where.
+3. **A second order is possible as soon as the first one is handed over,** no longer three days later.
+
+**For the next engineer:** what takes a place among a buyer's open orders is `AWAITS_GOODS` (`orders/status.py`). The words of a refusal are in `orders/limits.py`, in both
+languages, because the checkouts have no room for them. Whatever ends a part in place of the code goes through `aftercare.handed_over_by_staff`.
+
 # Part A.00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000 — Goods really reach the buyer (30 December 2026, D-182)
 
 Part 1 of the founder's request of 30 December 2026. Branch `claude/cool-pasteur-zizi0w-part1`, from `main` at `088b7ef`. **Nothing deployed.** Details:

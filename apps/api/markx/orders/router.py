@@ -326,6 +326,7 @@ def place_order(
         payment_method=body.payment_method,
         expected_total_santim=body.expected_total_santim,
         read=_read(body),
+        language="en" if lang == "en" else "am",
         idempotency_key=body.idempotency_key,
         channel="telegram" if buyer.session.transport == "header" else "web",
         ip=client_ip(request),
@@ -393,7 +394,9 @@ def quote_guest_checkout(
     if cart is None:
         raise ValidationFailed("cart_empty", "Your cart is empty.")
     guest = service.guest_address(db, **_guest_fields(body.guest))
-    quote = service.build_guest_quote(db, cart, guest, deliveries=_choices(body))
+    quote = service.build_guest_quote(
+        db, cart, guest, deliveries=_choices(body), language="en" if lang == "en" else "am"
+    )
     return QuoteOut.model_validate(selectors.quote_out(db, quote, lang, guest=True))
 
 
@@ -1257,6 +1260,8 @@ def staff_read_order(
             key: None if key in selectors.HOW_TO_REACH_THE_BUYER else value
             for key, value in order["address"].items()
         }
+        for part in order["seller_orders"]:
+            part["by_phone"] = None  # whom staff reached, and the number (D-183)
     return OrderOut.model_validate(order)
 
 

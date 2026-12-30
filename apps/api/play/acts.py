@@ -21,7 +21,7 @@ from play.clock import day_of
 from play.guard import PLACES
 from play.market import Market, place_of
 from play.outside import Heard
-from play.people import Browser, Person, Refused, refused
+from play.people import PASSWORD, Browser, Person, Refused, refused
 from play.towns import Home, Sends, Way, as_said, home_of_buyer
 
 # What is only fetched at the shop.
@@ -872,6 +872,17 @@ class Acts:
 
     def _staff(self, part: Part, step: str, body: Any = None) -> Any:
         return self.market.helper.browser.post(f"/admin/orders/seller-orders/{part.id}/{step}", body)  # fmt: skip
+
+    def confirms_by_phone(self, part: Part) -> None:
+        """The buyer cannot show the code. Staff call, and write down whom they reached (D-183)."""
+        buyer = part.order.buyer or part.order.guest
+        assert buyer is not None
+        self.market.helper.browser.post(
+            f"/admin/orders/seller-orders/{part.id}/confirm-by-phone",
+            {"reached": buyer.name, "phone": buyer.phone, "password": PASSWORD},
+        )
+        self.book.confirmed_by_phone(part)
+        self.looks(part)
 
     def decides_delivered(self, part: Part, delivered: bool) -> None:
         self._staff(part, "decide-received", {"delivered": delivered, "reason": "We asked both."})

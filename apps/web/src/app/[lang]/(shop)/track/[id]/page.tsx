@@ -105,7 +105,7 @@ export default async function TrackPage({ params, searchParams }: PageProps<"/[l
               <ReceivedPart part={part} whose={{ orderId: order.id, partId: part.id, expires, signature }} lang={lang} t={t} />
               <FarWay part={part} lang={lang} t={t} />
               {part.handover_code ? <HandoverCode code={part.handover_code} t={o} /> : null}
-              <PickUpHere part={part} lang={lang} t={t} />
+              <PickUpHere part={part} codeHere={order.is_guest} lang={lang} t={t} />
               <OrderContact part={part} lang={lang} t={o} time={t.time} />
             </>
           }
