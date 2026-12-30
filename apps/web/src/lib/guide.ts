@@ -17,6 +17,13 @@ const ONE: Record<Locale, [RegExp, string][]> = {
 };
 const say = (lang: Locale, words: string, values: Record<string, string | number>) => ONE[lang].reduce((text, [many, one]) => text.replace(many, one), fill(words, values));
 
+/** How long a shop has to be open again: "2 hours", or in minutes when they are no whole hours. */
+const opened = (rules: Rules, lang: Locale) => {
+  const minutes = rules.after_opening_minutes;
+  const [hour, minute] = lang === "am" ? ["ሰዓት", "ደቂቃ"] : [minutes === 60 ? "hour" : "hours", "minutes"];
+  return minutes % 60 === 0 ? `${minutes / 60} ${hour}` : `${minutes} ${minute}`;
+};
+
 /** The hours that a new shop begins with; null when they are the whole day
  * (`sellers/hours.py`: a span that is none counts as all day). */
 const clock = (rules: Rules, lang: Locale) => rules.business_open_hour < rules.business_close_hour && rules.business_close_hour - rules.business_open_hour < 24
@@ -40,14 +47,14 @@ export function guideSteps(t: Texts, lang: Locale, rules: Rules): GuideStep[] {
     ["product", g.productTitle, [fill(g.product1, { photos: rules.photos_at_most }), g.productPhotos, g.product2, g.product3, g.product4, g.productNext, say(lang, g.productKept, { hours: KEPT_HOURS }), g.product5]],
     ["price", g.priceTitle, [g.price1, g.price2, g.price3, g.price4]],
     ["answer", g.answerTitle, [
-      say(lang, hours ? g.answer1 : g.answer1always, { minutes: rules.response_window_minutes, ...hours }),
+      say(lang, hours ? g.answer1 : g.answer1always, { minutes: rules.response_window_minutes, opened: opened(rules, lang), ...hours }),
       // There is no reminder when it would come before the order does.
       rules.response_reminder_minutes < rules.response_window_minutes ? say(lang, g.answerReminder, { reminder: rules.response_reminder_minutes }) : null,
-      g.answerHours, say(lang, g.answerAway, { days: rules.away_days_at_most }),
+      g.answerHours, g.answerRest, say(lang, g.answerAway, { days: rules.away_days_at_most }),
       g.answer2, g.answer3, g.answer4, rules.away_after_unanswered ? say(lang, g.answerPass, { orders: rules.away_after_unanswered }) : null, g.answer5, rules.emails_are_sent ? g.answer5email : null, g.answer5made,
     ]],
     ["questions", g.askTitle, [g.askWhat, g.askWho, g.askNot, say(lang, g.askWaits, { hours: rules.question_waits_hours })]],
-    ["pack", g.packTitle, [g.pack1, g.pack2, g.pack3, say(lang, g.pack4, { days: rules.fulfilment_days })]],
+    ["pack", g.packTitle, [g.pack1, g.packLate, g.pack2, g.pack3, say(lang, g.pack4, { days: rules.fulfilment_days })]],
     ["code", g.codeTitle, [g.code1, g.code2, fill(g.code3, { attempts: rules.handover_attempts }), g.code4]],
     ["pay", g.payTitle, [g.pay1, g.pay2, say(lang, g.pay3, { hours: rules.problem_window_hours }), say(lang, g.pay4, { hours: rules.problem_answer_hours }), say(lang, g.pay5, { days: rules.problem_do_days }), g.pay6]],
     ["confirm", g.confirmTitle, [
@@ -82,11 +89,11 @@ export function helpAnswers(t: Texts, lang: Locale, rules: Rules | undefined): G
   answers.push(["delivery", h.deliveryTitle, [
     h.deliveryText, rules?.guests_may_order && rules.guests_may_collect ? h.deliveryGuest : null,
     // Only where staff have set a price is one promised (D-182).
-    rules?.markx_delivery_prices === "everywhere" ? h.deliveryMarkx : rules?.markx_delivery_prices === "some" ? h.deliveryMarkxSome : null, h.deliveryFar,
+    rules?.markx_delivery_prices === "everywhere" ? h.deliveryMarkx : rules?.markx_delivery_prices === "some" ? h.deliveryMarkxSome : null, h.deliveryFar, h.deliveryLate,
   ]], ["pay", h.payTitle, [h.payText]], ["code", h.codeTitle, [h.codeText, h.codeLost]]);
   if (rules) {
     answers.push(
-      ["no-answer", h.noAnswerTitle, [say(lang, h.noAnswerClock, { minutes: rules.response_window_minutes }), h.noAnswerText]],
+      ["no-answer", h.noAnswerTitle, [say(lang, h.noAnswerClock, { minutes: rules.response_window_minutes, opened: opened(rules, lang) }), h.noAnswerText]],
       ["hours", h.hoursTitle, [say(lang, h.hoursText, { days: rules.longest_wait_days })]],
       ["ask", h.askTitle, [say(lang, h.askText, { count: rules.questions_a_day, days: rules.question_asker_days })]],
       ["cancel", h.cancelTitle, [say(lang, h.cancelText, { count: rules.cancellations_before_pause, hours: rules.cancellation_pause_hours })]],

@@ -5,8 +5,9 @@ that it is closed. A shop that has said nothing is open as "Settings" says, on a
 every shop was before. A day of rest for everybody closes it, unless it says that it is open. While
 it is away it is not open at all.
 
-**The time to answer runs only while the shop is open** (`answer_by`), and so does what MarkX counts
-against a shop: `open_minutes` between two moments, and `day_ago`, which is 24 hours ago without
+**The time to answer runs only while the shop is open.** An order that comes while the shop is closed,
+or so late that it closes before that time is over, can be answered until the shop has been open for
+a while after that (`answer_until`, D-184). So does what MarkX counts against a shop run: `open_minutes` between two moments, and `day_ago`, which is 24 hours ago without
 the days on which the shop was closed all day.
 
 Ethiopia keeps UTC+3 all year, so a fixed offset is exact.
@@ -148,7 +149,62 @@ class Hours:
                     return begins
         return None
 
+    def stays_open(self, moment: datetime, minutes: float) -> bool:
+        """Whether it does not close within so many minutes. A shop that is open until midnight
+        and from midnight on does not close in between."""
+        end, at = moment + timedelta(minutes=minutes), moment
+        while (closes := self.closes_at(at)) is not None:
+            if closes >= end:
+                return True
+            at = closes
+        return False
+
+    def opened_at(self, now: datetime) -> datetime | None:
+        """When it opened, if it is open now: the end of the last time that it was closed. None
+        while it is closed, and when it has not been closed for days."""
+        since: datetime | None = None
+        for back in range(8):
+            for begins, ends in reversed(self.spans(_day(now) - back * DAY)):
+                if since is None:
+                    if begins <= now < ends:
+                        since = begins
+                elif ends == since:
+                    since = begins
+                else:
+                    return since
+            if since is None:
+                return None
+        return None
+
     # -- the time that counts -------------------------------------------------------------------
+
+    def answer_until(
+        self, placed_at: datetime, minutes: float, after_opening: float, longest_wait: timedelta
+    ) -> datetime:
+        """Until when an order can be answered: for so many `minutes`, when the shop is open for as
+        long; else until it has been open for `after_opening` minutes after it opens next (D-184).
+        When it closes for longer than `longest_wait` before that, the time ends with that closing:
+        no order waits longer for a shop to open. Never less than the plain `minutes`, by which
+        `takes_orders_from` lets it come. Returns UTC."""
+        plain = self.answer_by(placed_at, minutes)
+        if self.stays_open(placed_at, minutes):
+            return plain
+        closed = placed_at
+        while (closes := self.closes_at(closed)) is not None:
+            closed = closes
+        moment = self.opens_at(closed)
+        remaining = timedelta(minutes=after_opening)
+        while moment is not None:
+            ends = self.closes_at(moment)
+            assert ends is not None
+            if moment + remaining <= ends:
+                return max(plain, (moment + remaining).astimezone(UTC))
+            remaining -= ends - moment
+            opens = self.opens_at(ends)
+            if opens is None or opens - ends > longest_wait:
+                return max(plain, ends.astimezone(UTC))
+            moment = opens
+        return plain
 
     def answer_by(self, placed_at: datetime, minutes: float) -> datetime:
         """After so many minutes in which the shop is open. Returns UTC."""
@@ -263,6 +319,20 @@ class Hours:
 
 
 NOBODY_KNOWS = datetime(9999, 1, 1, tzinfo=UTC)
+
+
+# Between eight in the morning and eight in the evening MarkX writes to people of its own accord
+# (P-139-2, P-146-2).
+WRITES_FROM, WRITES_UNTIL = 8, 20
+
+
+def next_morning(now: datetime) -> datetime | None:
+    """When the day begins on which something may be written; None by day, when it may be now."""
+    here = now.astimezone(ADDIS_ABABA)
+    if WRITES_FROM <= here.hour < WRITES_UNTIL:
+        return None
+    day = here.date() + (DAY if here.hour >= WRITES_UNTIL else timedelta(0))
+    return datetime.combine(day, time(WRITES_FROM), ADDIS_ABABA).astimezone(UTC)
 
 
 def _day(moment: datetime) -> date:

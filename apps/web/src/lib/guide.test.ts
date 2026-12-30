@@ -13,7 +13,7 @@ import type { Messages } from "./i18n";
 type Rules = components["schemas"]["HelpOut"];
 // Numbers that stand nowhere else, so that one taken from another rule is seen.
 const RULES: Rules = {
-  support_contact: "", problem_window_hours: 101, problem_answer_hours: 181, problem_do_days: 182, problem_silent_days: 183, response_window_minutes: 103, response_reminder_minutes: 102,
+  support_contact: "", problem_window_hours: 101, problem_answer_hours: 181, problem_do_days: 182, problem_silent_days: 183, response_window_minutes: 103, after_opening_minutes: 191, response_reminder_minutes: 102,
   business_open_hour: 7, business_close_hour: 21, fulfilment_days: 104, handover_attempts: 105, received_answer_days: 106,
   digital_silence_hours: 107, cancellations_before_pause: 108, cancellation_pause_hours: 109, price_sinks_after_days: 110,
   price_hidden_after_days: 111, price_warning_days: [13, 12], photos_at_most: 112, individuals_may_sell: false, sellers_by_invitation: false,
@@ -43,7 +43,7 @@ describe("the guide for shops", () => {
     const text = guide();
     for (const sentence of [
       "you can add up to 112.",
-      "You have 103 minutes to answer. Only your own opening hours count. A new shop begins with Monday to Saturday from 7:00 to 21:00.",
+      "You have 103 minutes to answer. An order that comes while you are closed, or shortly before, you can answer until you have been open for 191 minutes again. A new shop begins with Monday to Saturday from 7:00 to 21:00.",
       "waits for longer than 134 hours", "at most 130 days ahead", "After 131 orders in a row without an answer",
       "MarkX reminds you once, 102 minutes before the end.",
       "do not send or hand over within 104 days is cancelled",
@@ -64,7 +64,7 @@ describe("the guide for shops", () => {
     expect(text).not.toContain("single person");
     const amharic = said(guideSteps(am as Messages, "am", RULES));
     for (const sentence of [
-      "ለመመለስ 103 ደቂቃ አለዎት። የሚቆጠረው የእርስዎ የሥራ ሰዓት ብቻ ነው። አዲስ ሱቅ ከሰኞ እስከ ቅዳሜ ከጥዋት 1:00 እስከ ምሽት 3:00 ይጀምራል", "ቢበዛ ከ130 ቀናት በኋላ", "131 ትዕዛዞች በተከታታይ", "ከ134 ሰዓታት በላይ", "ከማለቁ 102 ደቂቃ በፊት", "በ104 ቀናት ውስጥ ያልላኩት", "ከ105 የተሳሳቱ", "ከደረሰ 101 ሰዓታት በኋላ",
+      "መልስ ለመስጠት 103 ደቂቃ አለዎት። ዝግ ሳሉ ወይም ሊዘጉ ሲሉ ለመጣ ትዕዛዝ፣ እንደገና ከከፈቱ በኋላ 191 ደቂቃ ክፍት እስከሚቆዩ ድረስ መልስ መስጠት ይችላሉ። አዲስ ሱቅ ከሰኞ እስከ ቅዳሜ ከጥዋት 1:00 እስከ ምሽት 3:00 ይጀምራል", "ቢበዛ ከ130 ቀናት በኋላ", "131 ትዕዛዞች በተከታታይ", "ከ134 ሰዓታት በላይ", "ከማለቁ 102 ደቂቃ በፊት", "በ104 ቀናት ውስጥ ያልላኩት", "ከ105 የተሳሳቱ", "ከደረሰ 101 ሰዓታት በኋላ",
       "ለ111 ቀናት ማንም", "ከ110 ቀናት በኋላ", "ከ13 ቀናት በፊት፣ እንደገናም ከ12 ቀናት በፊት", "በ107 ሰዓታት ውስጥ", "ከዕቃው ዋጋ 2.5% ይወስዳል፣ ለአንድ ትዕዛዝ ከ115 ብር", "በመጀመሪያዎቹ 118 ወራት",
       "ለመክፈል 116 ቀናት አለዎት። ያልተከፈለ ሂሳብ ከዚያ 117 ቀናት በኋላ", "ለቀሪው ቢያንስ 139 ቀናት", "እስከ 112 ማከል", "ቢበዛ 135 ብር ሊሆን ይችላል",
     ]) expect(amharic).toContain(sentence);
@@ -92,6 +92,9 @@ describe("the guide for shops", () => {
     expect(guide()).not.toMatch(/MarkX has a price|MarkX’s price/);
     for (const markx_delivery_prices of ["some", "everywhere"] as const) expect(guide({ markx_delivery_prices })).toContain("the areas for which MarkX has a price");
     expect(guide({ away_after_unanswered: 0 })).not.toContain("in a row");
+    // Two hours, as MarkX ships it, and one (D-184).
+    expect(guide({ after_opening_minutes: 120 })).toContain("until you have been open for 2 hours again");
+    expect(guide({ after_opening_minutes: 60 })).toContain("until you have been open for 1 hour again");
     expect(guide({ response_reminder_minutes: 103 })).not.toContain("reminds you");
     expect(guide({ price_sinks_after_days: 111 })).not.toContain("stands lower");
     expect(guide({ price_warning_days: [1] })).toContain("You are told 1 day before.");
@@ -109,7 +112,7 @@ describe("Help", () => {
     for (const sentence of [
       "The shop sends the order, and you pay when it is there.",
       "At most ETB 113 for one order, and at most 114 orders open at a time.",
-      "A shop has 103 minutes to answer, counted only while it is open.", "No order waits longer than 129 days for a shop to open",
+      "A shop has 103 minutes to answer. When you order while it is closed, or shortly before it closes, it can answer until it has been open for 191 minutes again.", "No order waits longer than 129 days for a shop to open",
       "You can ask 132 questions a day. After 133 days MarkX no longer knows who asked.",
       "Whoever cancels 108 orders within 109 hours",
       "within 101 hours of receiving it",
@@ -120,7 +123,7 @@ describe("Help", () => {
       "you have to wait 121 days first",
     ]) expect(text).toContain(sentence);
     const amharic = said(helpAnswers(am as Messages, "am", RULES));
-    for (const sentence of ["ቢበዛ 113 ብር", "ቢበዛ 114 ክፍት", "103 ደቂቃ አለው፤ የሚቆጠረው ክፍት ሲሆን ብቻ ነው", "ከ129 ቀናት በላይ አይጠብቅም", "በቀን 132 ጥያቄዎች", "ከ133 ቀናት በኋላ", "በ109 ሰዓታት ውስጥ 108 ትዕዛዞችን", "በ101 ሰዓታት", "በ106 ቀናት", "በ107 ሰዓታት", "በ119 ደቂቃ", "ለ120 ቀናት", "መጀመሪያ 121 ቀናት"]) expect(amharic).toContain(sentence);
+    for (const sentence of ["ቢበዛ 113 ብር", "ቢበዛ 114 ክፍት", "103 ደቂቃ አለው። ሱቁ ዝግ ሳለ ወይም ሊዘጋ ሲል ካዘዙ፣ እንደገና ከተከፈተ በኋላ 191 ደቂቃ ክፍት", "ከ129 ቀናት በላይ አይጠብቅም", "በቀን 132 ጥያቄዎች", "ከ133 ቀናት በኋላ", "በ109 ሰዓታት ውስጥ 108 ትዕዛዞችን", "በ101 ሰዓታት", "በ106 ቀናት", "በ107 ሰዓታት", "በ119 ደቂቃ", "ለ120 ቀናት", "መጀመሪያ 121 ቀናት"]) expect(amharic).toContain(sentence);
   });
 
   it("has every answer in one group, and the places that the foot of each page leads to", () => {

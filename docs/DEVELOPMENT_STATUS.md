@@ -69,11 +69,13 @@
   a shop of Addis Ababa says where it sends like every other, no page promises a price of MarkX's where staff have set none, a product goes where its
   shop sends from the moment it is put up, and somebody without an account can pick goods up (D-182);
   whoever loses the phone while an order is on its way is called by staff, which stands in the place of the code, and an order takes one of a buyer's places only
-  until it is handed over (D-183).
+  until it is handed over (D-183);
+  an order that comes while a shop is closed can be answered until it has been open for two hours, and nobody is surprised by the end of an order, by a day of rest, or
+  by goods that were never sent (D-184).
 
 **Live:** for testing since 2 December 2026, on one server at a temporary
 address (D-111, D-112), with test data and no real customers. The server runs the
-version the founder last put there; **none of D-126 to D-183 was deployed by the
+version the founder last put there; **none of D-126 to D-184 was deployed by the
 sessions that built them.** Which version runs there now is UNKNOWN from here.
 
 **Not there:** a domain of its own; a payment partner (buyers pay shops directly,
@@ -185,6 +187,13 @@ hardening session (D-099, pull request #7) as `fae2514`; the staff conflict
 and phone digits session (D-098, pull request #6) as `c70b338`; the checks
 and secret-scan session (D-097, pull request #5) as `d01fef7`, and the
 backup trust hardening session (D-096, pull request #4) as `773bbb6`.
+
+## The clock, and who is told (30 December 2026, D-184)
+
+Part 3 of the founder's request of 30 December 2026. Branch `claude/cool-pasteur-zizi0w-part3`, from `main` after D-183. Orders of the night wait until two hours after the
+opening, and one message at the opening says how many; both sides read until which day an order is kept; what was not sent in time is said, and may be cancelled; a
+shop without Telegram hears the end of an order and its week by email; every shop hears of a day of rest a week before. One migration (`0072`, it only adds), seven
+PROVISIONAL values. **Nothing was deployed.** Details: `docs/DECISIONS.md`, D-184.
 
 ## Nobody gets stuck at the door, or at the second order (30 December 2026, D-183)
 

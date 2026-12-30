@@ -25,10 +25,10 @@ MarkX is a marketplace for all of Ethiopia. Shops from every region show their p
 # What happens when you order
 
 - One order can hold goods of several shops. Each shop is responsible for its own part.
-- The shop keeps the goods for you and has 30 minutes to answer. Only the time in which the shop is open counts; you see before you order whether it is open, and when it answers.
+- The shop keeps the goods for you and has 30 minutes to answer. When you order while the shop is closed, or shortly before it closes, it can answer until it has been open for two hours again. You see before you order whether it is open, and when it answers.
 - When the shop accepts, that part of the order is confirmed.
 - When the shop declines, it says why. When it does not answer, its part ends. In both cases you owe nothing.
-- An accepted order that is not sent or handed over within 14 days ends by itself. For goods made to order the 14 days count from the day on which they should be ready.
+- An accepted order that is not sent or handed over within 14 days ends by itself. The page of the order says until which day it is kept. For goods made to order the 14 days count from the day on which they should be ready.
 
 # What you pay, and to whom
 
@@ -54,6 +54,7 @@ MarkX is a marketplace for all of Ethiopia. Shops from every region show their p
 # Cancelling
 
 - With an account you can cancel a shop's part until the shop has packed it, as long as no payment is recorded.
+- When the shop has not sent it in the time that was promised, you can cancel it also after that, as a guest too. Such a cancellation is not counted against you.
 - As a guest you can cancel until the shop has answered.
 
 [FOR THE LAWYER: whether a buyer may withdraw later than this.]

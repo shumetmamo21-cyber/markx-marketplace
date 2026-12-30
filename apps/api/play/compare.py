@@ -16,7 +16,7 @@ from datetime import date, datetime, timedelta
 from functools import partial
 from typing import TYPE_CHECKING, Any
 
-from play.book import OVER, Good, Part, Shop
+from play.book import NEEDS_SOMEBODY_AT_THE_SHOP, OVER, Good, Part, Shop
 from play.clock import ADDIS, at, day_of
 from play.people import refused
 from play.stage import Stage
@@ -206,6 +206,10 @@ class Compare:
                     (part.status, part.items, part.delivery, part.total, part.paid_method, part.back,
                      part.problem and self._as_the_book_has_it(part)),
                 )  # fmt: skip
+                self._same(
+                    f"orders: {part.code} for {who}, until when it is kept and whether it is late",
+                    (page["last_day"], page["is_late"]), self._how_long(part),
+                )  # fmt: skip
             due = datetime.fromisoformat(theirs["response_deadline"])
             wrong = abs((due - part.answer_until).total_seconds()) > 1
             self._same(f"orders: {part.code}, when the answer is due", wrong and due, False)
@@ -220,6 +224,11 @@ class Compare:
                 f"fees: {part.code} for the shop ({part.way})",
                 (theirs["fee_santim"], theirs["fee_status"]), self._fee_words(part),
             )  # fmt: skip
+
+    def _how_long(self, part: Part) -> tuple[str | None, bool]:
+        kept = part.status in ("confirmed", "ready") and not part.says_paid and part.paid_at is None
+        day = self.book.last_day(part).isoformat() if kept else None
+        return day, self.book.is_late(part, self.now)
 
     @staticmethod
     def _how_it_stands(problem: dict[str, Any]) -> tuple[Any, ...]:
@@ -267,6 +276,10 @@ class Compare:
         its_day_is_over = part.ready_by is None or part.ready_by < day_of(now)
         if waits and not part.digital and waited and its_day_is_over:
             return "not_sent"
+        if part.status == "ready" and part.method == "shop_collection":
+            assert part.ready_at is not None
+            if self.book.waited(part.shop, part.ready_at, now) >= NEEDS_SOMEBODY_AT_THE_SHOP:
+                return "not_picked_up"
         if part.status in ("delivered", "completed") and part.paid_at is None:
             assert part.delivered_at is not None
             if self.book.waited(part.shop, part.delivered_at, now) >= DAY:

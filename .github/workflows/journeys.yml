@@ -555,6 +555,14 @@ jobs:
         working-directory: apps/web
         run: node e2e/lost-phone.mjs "$RUNNER_TEMP/shots"
 
+      # D-184: the clock, and who is told. Orders that come while the shop is closed, goods that wait at the shop, an
+      # order that is accepted and forgotten, and a day of rest for everybody. What the hours do is done by
+      # the worker's own functions. It leaves one order that waits at the shop.
+      - name: The clock, and who is told
+        if: matrix.part == 3
+        working-directory: apps/web
+        run: node e2e/the-clock.mjs "$RUNNER_TEMP/shots"
+
       # D-123: browsing in the new design, on a 360 px phone with a touch
       # screen: the header with the cart's number, the home page's rows, a
       # category with "Filter and sort", nothing found, a product whose

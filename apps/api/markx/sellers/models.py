@@ -453,3 +453,17 @@ class ShopRestDay(Timestamps, Base):
     said_by_user_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), ForeignKey("users.id", ondelete="RESTRICT"), nullable=False
     )
+
+
+class RestDayNews(Base):
+    """A shop has been told of a day of rest (D-184): once for the shop and the day."""
+
+    __tablename__ = "rest_day_news"
+
+    seller_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("sellers.id", ondelete="RESTRICT"), primary_key=True
+    )
+    day: Mapped[date] = mapped_column(
+        Date, ForeignKey("rest_days.day", ondelete="RESTRICT"), primary_key=True
+    )
+    told_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)

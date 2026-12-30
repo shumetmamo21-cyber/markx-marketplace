@@ -94,7 +94,7 @@ from markx.offers.models import (
 )
 from markx.ops import staff_events
 from markx.ops.models import StaffEventKind
-from markx.orders import limits, paying, received, stalled
+from markx.orders import last_days, limits, paying, received, stalled
 from markx.orders.deadlines import ADDIS_ABABA
 from markx.orders.models import (
     MAX_QUANTITY_PER_LINE,
@@ -1126,7 +1126,7 @@ def _order_handlers(db: Session, seller_id: uuid.UUID) -> list[uuid.UUID]:
 
 
 def _notify_seller(
-    db: Session, seller_order: SellerOrder, order: Order, template: str, **more: int
+    db: Session, seller_order: SellerOrder, order: Order, template: str, **more: int | str
 ) -> None:
     for user_id in _order_handlers(db, seller_order.seller_id):
         notifications.notify(
@@ -1282,6 +1282,8 @@ def _cancellation_cooldown_ends(db: Session, whose: Any, now: datetime) -> datet
                 whose,
                 OrderStatusEvent.to_status == SellerOrderStatus.CANCELLED,
                 OrderStatusEvent.actor_type == ActorType.BUYER,
+                # Not what the shop had not sent in time (D-184).
+                OrderStatusEvent.reason.is_distinct_from(CANCELLED_LATE),
                 OrderStatusEvent.occurred_at > now - period,
             )
             .group_by(SellerOrder.order_id)
@@ -1797,6 +1799,8 @@ def _write_order(
 
     # The time to answer runs only while the shop is open (D-171).
     window = settings_store.get_int(db, "orders.response_window_minutes")
+    after_opening = settings_store.get_int(db, "orders.after_opening_minutes")
+    longest, _ = opening.longest_wait(db)
     hours = opening.hours_of(db, [group.seller.id for group in quote.groups])
     order = Order(
         id=uuid7(),
@@ -1837,7 +1841,9 @@ def _write_order(
             items_total_santim=group.items_total.amount,
             delivery_fee_santim=group.delivery.fee.amount,
             total_santim=group.total.amount,
-            response_deadline=hours[group.seller.id].answer_by(now, window),
+            response_deadline=hours[group.seller.id].answer_until(
+                now, window, after_opening, longest
+            ),
         )
         db.add(seller_order)
         db.flush()
@@ -2357,6 +2363,9 @@ def made_to_order_hold_until(ready_by: date, hold_days: int) -> datetime:
 
 
 _BUYER_MAY_CANCEL_FROM = (SellerOrderStatus.PLACED, SellerOrderStatus.CONFIRMED)
+# The buyer cancelled what the shop had accepted and not sent in the time that was promised: that is
+# never held against the buyer (D-184).
+CANCELLED_LATE = "cancelled_late"
 
 
 def _refuse_if_paid(seller_order: SellerOrder, code: str) -> None:
@@ -2383,7 +2392,7 @@ def cancel_by_buyer(
     now: datetime | None = None,
 ) -> SellerOrder:
     """The buyer cancels one seller's part of their own order, before it is
-    packed. The stock goes back and the seller is told. Not once the seller
+    packed, or once it is late (D-184). The stock goes back and the seller is told. Not once the seller
     has recorded a payment: that needs MarkX staff (D-086)."""
     order = db.scalar(select(Order).where(Order.id == order_id, Order.buyer_user_id == user.id))
     if order is None:
@@ -2397,15 +2406,17 @@ def cancel_by_buyer(
     )
     if seller_order is None:
         raise NotFound("order_not_found", "That order was not found.")
-    if seller_order.status not in _BUYER_MAY_CANCEL_FROM:
-        raise Conflict("order_cannot_be_cancelled", "This order can no longer be cancelled here.")
-    _refuse_if_paid(seller_order, "order_paid_contact_support")
     # Read once this call holds the order (as in resolve_dispute), so its
     # event is never stamped before one that came first.
     now = now or _now()
+    late = bool(last_days.late_ones(db, [seller_order], now))
+    if seller_order.status not in _BUYER_MAY_CANCEL_FROM and not late:
+        raise Conflict("order_cannot_be_cancelled", "This order can no longer be cancelled here.")
+    _refuse_if_paid(seller_order, "order_paid_contact_support")
     _move(
         db, seller_order, SellerOrderStatus.CANCELLED, actor_type=ActorType.BUYER,
-        actor_user_id=user.id, reason=reason or "cancelled_by_buyer", now=now,
+        actor_user_id=user.id, now=now,
+        reason=CANCELLED_LATE if late else reason or "cancelled_by_buyer",
     )  # fmt: skip
     _release_everything(
         db, [seller_order.id], actor_type=ActorType.BUYER, actor_user_id=user.id, now=now
@@ -2418,7 +2429,9 @@ def cancel_by_buyer(
 # of 25 November 2026; D-109): a shop that has accepted has set the goods
 # aside, and one that declined or let the order expire has ended it. A
 # signed-in buyer may cancel until the goods are packed
-# (`_BUYER_MAY_CANCEL_FROM`).
+# (`_BUYER_MAY_CANCEL_FROM`). Either may cancel what the shop accepted and did
+# not send in the time that was promised, also when it is packed
+# (`last_days.late_ones`, D-184, PROVISIONAL P-184-3).
 GUEST_MAY_CANCEL_FROM = (SellerOrderStatus.PLACED,)
 
 
@@ -2455,14 +2468,15 @@ def cancel_by_guest(
     if seller_order is None:
         raise NotFound("order_not_found", "That order was not found.")
     refuse_an_ended_link(db, order_id, signature)  # it may have ended while this call waited
-    if seller_order.status not in GUEST_MAY_CANCEL_FROM:
-        raise refused
-    _refuse_if_paid(seller_order, "order_paid_contact_support")
     # Read once this call holds the part, as `cancel_by_buyer` does.
     now = now or _now()
+    late = bool(last_days.late_ones(db, [seller_order], now))
+    if seller_order.status not in GUEST_MAY_CANCEL_FROM and not late:
+        raise refused
+    _refuse_if_paid(seller_order, "order_paid_contact_support")
     _move(
         db, seller_order, SellerOrderStatus.CANCELLED, actor_type=ActorType.BUYER,
-        actor_user_id=None, reason="cancelled_by_buyer", now=now,
+        actor_user_id=None, reason=CANCELLED_LATE if late else "cancelled_by_buyer", now=now,
     )  # fmt: skip
     _release_everything(
         db, [seller_order.id], actor_type=ActorType.BUYER, actor_user_id=None, now=now
@@ -2695,7 +2709,9 @@ def mark_ready(
         if shipment.mode == DeliveryMode.SHOP_COLLECTION
         else "order.ready"
     )
-    _notify_buyer(db, seller_order, order, template)
+    end = last_days.last_days_of(db, [seller_order]).get(seller_order.id)
+    said = {"last_day": end.isoformat()} if end and template.endswith("collection") else {}
+    _notify_buyer(db, seller_order, order, template, **said)
     return seller_order
 
 
@@ -3290,6 +3306,18 @@ def cancel_overdue_fulfilment(db: Session, *, now: datetime | None = None) -> in
         _notify_buyer(db, seller_order, order, "order.cancelled_not_fulfilled")
         _notify_seller(db, seller_order, order, "order.cancelled_not_fulfilled_for_seller")
     return len(due)
+
+
+def remind_of_the_last_days(db: Session, now: datetime) -> int:
+    """Scheduled job (D-184): `last_days` says what of, and this tells both sides."""
+
+    def buyer(part: SellerOrder, template: str, said: dict[str, str]) -> None:
+        _notify_buyer(db, part, _parent(db, part), template, **said)
+
+    def shop(part: SellerOrder, template: str, said: dict[str, str]) -> None:
+        _notify_seller(db, part, _parent(db, part), template, **said)
+
+    return last_days.remind(db, now, buyer=buyer, shop=shop)
 
 
 def ask_about_the_road(db: Session, *, now: datetime | None = None) -> int:

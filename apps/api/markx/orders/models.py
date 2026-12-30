@@ -452,6 +452,13 @@ class OrderStatusEvent(UUIDPrimaryKey, Base):
 class ReminderKind(StrEnum):
     # The seller has not answered and the response deadline is close (D-092).
     RESPONSE_DEADLINE = "response_deadline"
+    # The shop has opened, and heard of the orders that came while it was closed (D-184).
+    SHOP_OPENED = "shop_opened"
+    # Goods that wait at the shop: two days after they were packed, and two before the end (D-184).
+    PICK_UP_WAITS = "pick_up_waits"
+    PICK_UP_LAST_DAYS = "pick_up_last_days"
+    # Accepted, and not sent in the time that was promised (D-184).
+    NOT_SENT_IN_TIME = "not_sent_in_time"
 
 
 class SellerOrderReminder(Base):

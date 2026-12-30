@@ -119,3 +119,26 @@ def pressed(
         return error_text(refused.code, language), None
     except ValueError:
         return say("failed", language), None
+
+
+def open_on(
+    db: Session, user_id: uuid.UUID, seller_id: uuid.UUID, day: str, language: str, *, replay: bool
+) -> Answer:
+    """ "We are open" under the message about a day of rest (D-184). Pressed twice, it stays."""
+    from markx.accounts.deps import seller_membership
+
+    try:
+        _, seller = seller_membership(db, user_id, seller_id, SellerCapability.EDIT_STORE)
+        when = date.fromisoformat(f"{day[:4]}-{day[4:6]}-{day[6:]}")
+        if not replay:
+            with db.begin_nested():
+                opening.say_open_on_rest_day(
+                    db, Actor(type="user", user_id=user_id), seller, when, is_open=True
+                )
+        name = str(db.scalar(select(Store.name).where(Store.seller_id == seller.id)))
+        text = say("open_on_rest_day", language, shop=name, day=day_in_words(when, language))
+        return text, kb.markup([[kb.hours_link(language, seller.id)]])
+    except AppError as refused:
+        return error_text(refused.code, language), None
+    except ValueError:
+        return say("failed", language), None

@@ -725,6 +725,10 @@ class BuyerSellerOrderOut(ApiModel):
     # What the shop gave back when a problem ended with it (D-176).
     given_back_santim: int = 0
     can_cancel: bool
+    # The last whole day on which an accepted order is kept: then MarkX cancels it (D-184).
+    last_day: date | None = None
+    # Accepted, not sent, and the time that was promised is over.
+    is_late: bool = False
     can_confirm_received: bool
     # "Report a problem" is open: delivered, and inside the problem window.
     can_report_problem: bool
@@ -894,9 +898,10 @@ class DeskOrderOut(ApiModel):
     status: str
     delivery_method: str
     since: datetime = Field(description="When it came to where it stands.")
-    reason: Literal["unanswered", "failed", "on_the_road", "not_sent", "not_paid"] | None = Field(
-        description="Why it needs somebody; null when it does not."
-    )
+    reason: (
+        Literal["unanswered", "failed", "on_the_road", "not_sent", "not_picked_up", "not_paid"]
+        | None
+    ) = Field(description="Why it needs somebody; null when it does not.")
     buyer_got_it: bool = Field(
         default=False,
         description="The buyer has said that they got it: staff have to decide, not the shop.",
@@ -1044,6 +1049,9 @@ class SellerOrderOut(ApiModel):
     # completes after that moment, from the rate copied at placement.
     fee_free_until: datetime | None = None
     fee_after_free_santim: int | None = None
+    # As on the buyer's page (D-184).
+    last_day: date | None = None
+    is_late: bool = False
     delivery_method: str
     promised_hours: int | None
     payment_method: str | None

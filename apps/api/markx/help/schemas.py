@@ -29,6 +29,10 @@ class HelpOut(ApiModel):
     # -- answering an order -----------------------------------------------------------
     response_window_minutes: int
     response_reminder_minutes: int
+    after_opening_minutes: int = Field(
+        description="Minutes that a shop has to be open after its next opening, to answer an order "
+        "that came while it was closed or just before (D-184)."
+    )
     # Whole hours in Addis Ababa between which those minutes count.
     # D-171: the hours that count for a shop that has not said its own, and those a new one
     # begins with.

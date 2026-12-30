@@ -8652,10 +8652,17 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /**
+             * Is Late
+             * @default false
+             */
+            is_late: boolean;
             /** Items */
             items: components["schemas"]["OrderItemOut"][];
             /** Items Total Santim */
             items_total_santim: number;
+            /** Last Day */
+            last_day?: string | null;
             opening?: components["schemas"]["OpeningOut"] | null;
             /** Paid At */
             paid_at: string | null;
@@ -9367,7 +9374,7 @@ export interface components {
              * Reason
              * @description Why it needs somebody; null when it does not.
              */
-            reason: ("unanswered" | "failed" | "on_the_road" | "not_sent" | "not_paid") | null;
+            reason: ("unanswered" | "failed" | "on_the_road" | "not_sent" | "not_picked_up" | "not_paid") | null;
             /**
              * Seller Order Id
              * Format: uuid
@@ -10156,6 +10163,11 @@ export interface components {
          *     D-142): the numbers of MarkX's rules, each from where the rule itself reads it.
          */
         HelpOut: {
+            /**
+             * After Opening Minutes
+             * @description Minutes that a shop has to be open after its next opening, to answer an order that came while it was closed or just before (D-184).
+             */
+            after_opening_minutes: number;
             /**
              * Away After Unanswered
              * @description Orders in a row without an answer after which a shop is away. 0: never.
@@ -14233,10 +14245,17 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /**
+             * Is Late
+             * @default false
+             */
+            is_late: boolean;
             /** Items */
             items: components["schemas"]["OrderItemOut"][];
             /** Items Total Santim */
             items_total_santim: number;
+            /** Last Day */
+            last_day?: string | null;
             /**
              * Needs Ready By
              * @default false

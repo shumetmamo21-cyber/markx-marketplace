@@ -27,7 +27,7 @@ import re
 import uuid
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
 from sqlalchemy import exists, func, or_, select
@@ -45,7 +45,7 @@ from markx.billing.models import (
 from markx.core import settings_store
 from markx.core.config import get_config
 from markx.core.db import session_scope
-from markx.notifications import delivery, email, email_texts, reach, texts
+from markx.notifications import delivery, email, email_texts, reach, shop_texts, texts
 from markx.notifications import service as notifications
 from markx.notifications.delivery import Reason
 from markx.notifications.models import (
@@ -64,6 +64,7 @@ from markx.notifications.order_email_texts import (
     BY_EMAIL,
     NEW_ORDER,
     QUESTIONS,
+    SHOP_DAYS,
     TOPIC,
 )
 from markx.notifications.question_texts import ASKED
@@ -78,7 +79,8 @@ from markx.orders.models import (
     SellerOrderStatus,
 )
 from markx.orders.status import AWAITING_HANDOVER
-from markx.sellers.models import Seller
+from markx.sellers.hours import ADDIS_ABABA, next_morning
+from markx.sellers.models import RestDay, Seller, ShopRestDay
 from markx.trust.models import CaseStage, DisputeCase
 
 logger = logging.getLogger("markx.notifications.order_email")
@@ -94,6 +96,9 @@ SHOP_AN_ORDER_A_DAY = 5
 SHOP_QUESTIONS_A_DAY = 10
 # And news of their own questions that a buyer gets, apart from that of orders.
 BUYER_QUESTIONS_A_DAY = 10
+# PROVISIONAL (P-184-4): the figures of a week go out by day alone, and wait so long for room.
+WEEK_WAITS = timedelta(days=3)
+WEEK_AGAIN = timedelta(hours=3)
 PROVIDER = "smtp"
 
 
@@ -106,6 +111,14 @@ _WHILE: dict[str, frozenset[str]] = {
     NEW_ORDER: frozenset({_S.PLACED}),
     "order.approaching_response_deadline": frozenset({_S.PLACED}),
     "order.cancelled_by_buyer": frozenset({_S.CANCELLED}),
+    # D-184: what ended, and what is said before it does.
+    "order.expired_unanswered": frozenset({_S.EXPIRED}),
+    "order.cancelled_not_fulfilled_for_seller": frozenset({_S.CANCELLED}),
+    "order.not_sent_in_time_for_seller": frozenset({_S.CONFIRMED, _S.READY}),
+    "order.pick_up_last_days_for_seller": frozenset({_S.READY}),
+    "order.not_sent_in_time": frozenset({_S.CONFIRMED, _S.READY}),
+    "order.pick_up_waits": frozenset({_S.READY}),
+    "order.pick_up_last_days": frozenset({_S.READY}),
     "order.problem_reported_for_seller": frozenset({_S.DISPUTED}),
     "order.digital_problem_for_seller": frozenset({_S.CONFIRMED}),
     "order.digital_paid_for_seller": frozenset({_S.CONFIRMED}),
@@ -181,6 +194,8 @@ def still_true(db: Session, template: str, params: dict[str, Any], now: datetime
         if template == "seller.away_unanswered":
             return shop.away_by == "markx"
         return shop.away_since is None
+    if template in SHOP_DAYS:
+        return _of_the_shop_still(db, template, params, now)
     if template in QUESTIONS:
         from markx.questions import news
 
@@ -270,6 +285,38 @@ def _bill_still(db: Session, template: str, params: dict[str, Any]) -> bool:
     return True
 
 
+def _of_the_shop_still(db: Session, template: str, params: dict[str, Any], now: datetime) -> bool:
+    """D-184: orders that came while it was closed still wait; the day of rest is still to come and
+    holds for this shop; the figures of a week stay true."""
+    shop_id = _uuid(params.get("seller_id"))
+    if shop_id is None:
+        return False
+    if template == shop_texts.WAITED:
+        return bool(
+            db.scalar(
+                select(
+                    exists().where(
+                        SellerOrder.seller_id == shop_id,
+                        SellerOrder.status == SellerOrderStatus.PLACED,
+                        SellerOrder.response_deadline > now,
+                    )
+                )
+            )
+        )
+    if template == shop_texts.REST_DAY:
+        try:
+            day = date.fromisoformat(str(params.get("day")))
+        except ValueError:
+            return False
+        rest = db.get(RestDay, day, populate_existing=True)
+        says = db.get(ShopRestDay, (shop_id, day), populate_existing=True)
+        return (
+            rest is not None and rest.is_active and day >= now.astimezone(ADDIS_ABABA).date()
+            and not (says is not None and says.is_open)
+        )  # fmt: skip
+    return True
+
+
 def _nobody_answered(db: Session, notification: Notification) -> bool:
     """A new order, or the reminder, that never reached a shop which then never answered."""
     params: dict[str, Any] = notification.params or {}
@@ -285,7 +332,7 @@ def _nobody_answered(db: Session, notification: Notification) -> bool:
 def _has_had_enough(db: Session, notification: Notification, now: datetime) -> bool:
     """Whether a person has had their share of 24 hours: a buyer of all their orders, somebody
     of a shop of this one order. A new order, and the reminder of it, have no such end."""
-    if notification.template in _TIME_TO_ANSWER or notification.template in BILLS | ABSENCE:
+    if notification.template in {*_TIME_TO_ANSWER, *BILLS, *ABSENCE, *SHOP_DAYS}:
         return False
     params: dict[str, Any] = notification.params or {}
     if notification.template in QUESTIONS:
@@ -338,7 +385,7 @@ def _questions_today(db: Session, notification: Notification, now: datetime) -> 
 # -- sending it ------------------------------------------------------------------------------
 
 
-def _link(params: dict[str, Any], language: str) -> str:
+def _link(template: str, params: dict[str, Any], language: str) -> str:
     """The order's own page, which asks whoever is not signed in to sign in first."""
     origin = f"{get_config().public_origin}/{language}"
     if "bill_id" in params:
@@ -351,6 +398,8 @@ def _link(params: dict[str, Any], language: str) -> str:
         if not _SLUG.fullmatch(slug):
             raise texts.UnsafeText("the product of a question needs a plain address")
         return f"{origin}/p/{slug}#questions"
+    if template in shop_texts.PATH:
+        return f"{origin}/seller/{uuid.UUID(str(params['seller_id']))}{shop_texts.PATH[template]}"
     if "seller_id" in params and "seller_order_id" not in params:
         return f"{origin}/seller/{uuid.UUID(str(params['seller_id']))}/hours"  # away (D-171)
     if "seller_id" in params:
@@ -381,7 +430,7 @@ def _message(db: Session, notification: Notification, user: User) -> email.Outgo
         language=language,
         template=notification.template,
         params=params,
-        link=_link(params, language),
+        link=_link(notification.template, params, language),
         connect=reach.of(db, user).can_connect_telegram,
         contact=settings_store.get_text(db, "support.contact"),
         origin=get_config().public_origin,
@@ -427,9 +476,10 @@ def handle(db: Session, row: Outbox) -> None:
         end(DeliveryStatus.SKIPPED, Reason.EMAIL_PERSON_LIMIT)
         return
     deferred = int(row.payload.get("deferred", 0))
+    week = notification.template == shop_texts.WEEK
 
     def later(when: datetime, why: str, *, deferred: int = deferred) -> None:
-        if when - notification.created_at > GIVE_UP:
+        if when - notification.created_at > (WEEK_WAITS if week else GIVE_UP):
             end(DeliveryStatus.FAILED, Reason.EMAIL_GAVE_UP)
             return
         end(DeliveryStatus.RETRYING, why)
@@ -438,6 +488,10 @@ def handle(db: Session, row: Outbox) -> None:
             run_after=when,
         )  # fmt: skip
 
+    morning = next_morning(now)
+    if week and morning is not None:
+        later(morning, "night")
+        return
     wait = email.pause(db, now)
     if wait is not None:
         later(wait.until, "paused")
@@ -451,8 +505,9 @@ def handle(db: Session, row: Outbox) -> None:
     with session_scope() as side:
         record = email.reserve(
             side, purpose=EmailPurpose.ORDER, address=message.to, user_id=user.id, now=now,
-            first=notification.template == NEW_ORDER,
-            last=notification.template in QUESTIONS,
+            # What came while a shop was closed is new orders too (D-184).
+            first=notification.template in (NEW_ORDER, shop_texts.WAITED),
+            last=notification.template in QUESTIONS, week=week,
         )  # fmt: skip
         if not isinstance(record, email.NoRoom):
             record_id = record.id
@@ -461,6 +516,10 @@ def handle(db: Session, row: Outbox) -> None:
                 new_attempt=True,
             )  # fmt: skip
     if isinstance(record, email.NoRoom):
+        again_at = next_morning(now + WEEK_AGAIN) or now + WEEK_AGAIN
+        if week and again_at - notification.created_at <= WEEK_WAITS:
+            later(again_at, Reason.EMAIL_PART_USED)
+            return
         end(DeliveryStatus.SKIPPED, Reason.EMAIL_PART_USED)
         return
     try:
@@ -515,7 +574,10 @@ def news(db: Session, now: datetime) -> News:
         select(
             counted(of.status == DeliveryStatus.ACCEPTED.value),
             # A question gives way to news of orders on purpose (D-172).
-            counted(of.reason == Reason.EMAIL_PART_USED, of.template.not_in(QUESTIONS)),
+            counted(
+                of.reason == Reason.EMAIL_PART_USED,
+                of.template.not_in(QUESTIONS | {shop_texts.WEEK}),
+            ),
             counted(of.status.in_(not_taken)),
             counted(
                 of.template == NEW_ORDER,

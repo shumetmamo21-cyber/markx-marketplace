@@ -21,7 +21,7 @@ from typing import Any
 from markx.core.codes import is_order_code
 from markx.core.config import get_config
 from markx.core.ethiopian import day_in_words
-from markx.notifications import question_texts, staff_texts
+from markx.notifications import question_texts, shop_texts, staff_texts
 from markx.telegram_bot.texts import DECLINE_REASONS, lang_of, say
 
 # o: open one order, a: accept, d: decline (choose a reason), dr: decline with
@@ -32,6 +32,8 @@ CALLBACK = re.compile(
     r"|dr:(?P<reason>[0-9]):(?P<rid>[0-9a-f]{32})"
     # w: a shop goes away, or is back (D-171): to choose, on which day, or now.
     r"|w:(?P<shop>[0-9a-f]{32})(?::(?P<when>[0-9]{8}|now))?"
+    # h: a shop is open on a day of rest for everybody (D-184).
+    r"|h:(?P<open_shop>[0-9a-f]{32}):(?P<open_day>[0-9]{8})"
     r"|(?P<word>inbox|checkin|away)"
 )
 MAX_CALLBACK_BYTES = 64
@@ -229,6 +231,17 @@ def for_notification(template: str, params: dict[str, Any], language: str) -> di
             [
                 [_button("btn_checkin_prices", language, "checkin")],
                 [_link("btn_offers", language, f"seller/{seller_id}/offers")],
+            ]
+        )
+    if template == shop_texts.WAITED:
+        return markup([[inbox_button(language)]])
+    if template == shop_texts.REST_DAY and seller_id is not None:
+        # D-184: one press says that it is open all the same.
+        day = date.fromisoformat(str(params["day"]))
+        return markup(
+            [
+                [_button("btn_we_are_open", language, f"h:{seller_id.hex}:{day:%Y%m%d}")],
+                [hours_link(language, seller_id)],
             ]
         )
     if template in APPLICATION_TEMPLATES and seller_id is not None:

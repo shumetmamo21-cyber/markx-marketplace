@@ -13,7 +13,7 @@ import re
 from collections import Counter, defaultdict
 from datetime import datetime, timedelta
 
-from play.book import NEWS_BY_EMAIL, ORDER_EMAILS, OTHER_ORDER_EMAILS, STEPS, News
+from play.book import NEWS_BY_EMAIL, ORDER_EMAILS, OTHER_ORDER_EMAILS, STEPS, WEEK_EMAILS, News
 from play.clock import ADDIS, at, day_of
 from play.compare import Compare
 from play.hours import closed_when_ordered
@@ -44,13 +44,16 @@ ALSO_BY_EMAIL = frozenset(
         "order.digital_ended_unpaid", "order.problem_seller_replied", "order.talk",
         "dispute.decided", "order.refunded", "order.decided_delivered",
         "order.decided_not_delivered", "order.ended_by_staff", "order.confirmed_by_phone",
-        "order.confirmed_by_phone_for_seller", *STEPS, "order.problem_settled",
+        "order.confirmed_by_phone_for_seller", "order.expired_unanswered",
+        "order.cancelled_not_fulfilled_for_seller", "order.not_sent_in_time",
+        "order.not_sent_in_time_for_seller", "order.pick_up_waits", "order.pick_up_last_days",
+        "order.pick_up_last_days_for_seller", *STEPS, "order.problem_settled",
         "dispute.decided_for_seller", "order.refunded_for_seller",
         "order.problem_settled_for_seller",
     }
 )  # fmt: skip
 COUNTED = ("order.", "dispute.", "kept.", "bill.", "seller.weekly", "seller.prices",
-           "seller.away", "seller.back", "question.")  # fmt: skip
+           "seller.away", "seller.back", "seller.orders_waited", "seller.rest_day", "question.")  # fmt: skip
 # What the founder hears of each order until the first goal is reached, and what goes on after it.
 STAFF_LINES = {
     "came": ("አዲስ ትዕዛዝ፦", "A new order:"),
@@ -138,6 +141,9 @@ class Told:
             fits = [n for n in waiting[person.name, heard.kind, code] if not n.got and n.at <= heard.at]  # fmt: skip
             if heard.kind == "order.placed":
                 self._says_when_it_answers(person, heard, code)
+            monday = day_of(self.began) + timedelta(days=7 - day_of(self.began).weekday())
+            if heard.kind == "seller.weekly_report" and day_of(heard.at) < monday:
+                continue  # of a week before the play, which waited for room among the emails
             if heard.kind == "seller.weekly_report":
                 self._weekly(person, heard)
             if not fits:
@@ -232,7 +238,17 @@ class Told:
         email = person.email_works and (
             news.kind in ALSO_BY_EMAIL
             or news.kind.startswith(
-                ("kept.", "bill.", "seller.prices", "seller.away", "seller.back", "question.")
+                (
+                    "kept.",
+                    "bill.",
+                    "seller.prices",
+                    "seller.away",
+                    "seller.back",
+                    "question.",
+                    "seller.weekly",
+                    "seller.orders_waited",
+                    "seller.rest_day",
+                )
             )
         )
         return telegram, email
@@ -263,16 +279,23 @@ class Told:
             return "it was over before it could be told"
         if self.compare.now < open_at + PATIENCE:
             return "wait"
+        # The figures of a week wait for a quiet hour, for three days at most (D-184).
+        quiet_until = news.at + timedelta(days=3, hours=4)
+        if news.kind == "seller.weekly_report" and not telegram and self.compare.now < quiet_until:
+            return "wait"
         if email and (not telegram or late) and self._no_email_left(news, open_at, first_pass):
             return "the day's share of emails was used up"
         return None
 
     def _no_email_left(self, news: News, tried: datetime, first: datetime) -> bool:
         """Whether the 24 hours before one of the moments when it was to go out had their share."""
-        limit = ORDER_EMAILS if news.kind == "order.placed_for_seller" else OTHER_ORDER_EMAILS
+        new_orders = ("order.placed_for_seller", "seller.orders_waited")
+        limit = ORDER_EMAILS if news.kind in new_orders else OTHER_ORDER_EMAILS
         if news.kind.startswith("question."):
             limit = QUESTION_EMAILS
         went = sorted(when for when, _ in self.order_emails)
+        if news.kind == "seller.weekly_report":
+            return self._never_room_for_the_week(news, went)
         moments = [tried, *(when for when in went if tried <= when <= tried + PATIENCE)]
         if not news.to.telegram_works:
             # Tried for the first time while the mail server rested: MarkX asks for room before it
@@ -282,6 +305,35 @@ class Told:
             sum(moment - timedelta(days=1) < when <= moment for when in went) >= limit
             for moment in moments
         )
+
+    def _never_room_for_the_week(self, news: News, went: list[datetime]) -> bool:
+        """The figures of a week are tried for three days (D-184): at the first pass by day, and again
+        three hours after each time that there was no room, or once the mail server is back. There
+        never was any when each of these moments found a fifth of the day's emails used up."""
+
+        def full(moment: datetime) -> bool:
+            nearly = [moment, *(when for when in went if moment <= when <= moment + PATIENCE)]
+            return any(
+                sum(one - timedelta(days=1) < when <= one for when in went) >= WEEK_EMAILS
+                for one in nearly
+            )
+
+        when = news.at
+        while when < news.at + timedelta(days=3):
+            passed = next(
+                (
+                    moment
+                    for moment, _there, letters in self.world.passed
+                    if moment >= when and letters and 8 <= moment.astimezone(ADDIS).hour < 20
+                ),
+                None,
+            )
+            if passed is None or passed >= news.at + timedelta(days=3):
+                return True
+            if not full(passed):
+                return False
+            when = passed + timedelta(hours=3)
+        return True
 
     # -- the founder, who follows every order ------------------------------------------------------
 

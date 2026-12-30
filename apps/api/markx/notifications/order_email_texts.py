@@ -15,7 +15,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
-from markx.notifications import question_texts, texts
+from markx.notifications import question_texts, shop_texts, texts
 
 TOPIC = "email.order_news"
 
@@ -32,6 +32,23 @@ SUBJECTS: dict[str, dict[str, str]] = {
     "order.approaching_response_deadline": {
         "en": "Order {code} still waits for your answer",
         "am": "ትዕዛዝ {code} አሁንም መልስዎን ይጠብቃል",
+    },
+    # An order that ran out, or that MarkX cancelled, and what comes before it (D-184).
+    "order.expired_unanswered": {
+        "en": "Order {code} ended: it was not answered in time",
+        "am": "ትዕዛዝ {code} አብቅቷል፦ በጊዜው መልስ አልተሰጠውም",
+    },
+    "order.cancelled_not_fulfilled_for_seller": {
+        "en": "MarkX cancelled order {code}: it was not completed in time",
+        "am": "ማርክኤክስ ትዕዛዝ {code}ን ሰርዟል፦ በጊዜው አልተጠናቀቀም",
+    },
+    "order.not_sent_in_time_for_seller": {
+        "en": "Order {code} is late: please send it",
+        "am": "ትዕዛዝ {code} ዘግይቷል፦ እባክዎ ይላኩት",
+    },
+    "order.pick_up_last_days_for_seller": {
+        "en": "Order {code} has not been picked up yet",
+        "am": "ትዕዛዝ {code} ገና አልተወሰደም",
     },
     "order.cancelled_by_buyer": {
         "en": "The buyer cancelled order {code}",
@@ -125,6 +142,18 @@ SUBJECTS: dict[str, dict[str, str]] = {
     "order.ready_for_collection": {
         "en": "Order {code} is ready to collect",
         "am": "ትዕዛዝ {code} ለመውሰድ ዝግጁ ነው",
+    },
+    "order.pick_up_waits": {
+        "en": "Order {code} waits for you at the shop",
+        "am": "ትዕዛዝ {code} በሱቁ ይጠብቅዎታል",
+    },
+    "order.pick_up_last_days": {
+        "en": "Order {code}: the last days to pick it up",
+        "am": "ትዕዛዝ {code}፦ ለመውሰድ የቀሩት የመጨረሻ ቀናት",
+    },
+    "order.not_sent_in_time": {
+        "en": "Order {code} is late",
+        "am": "ትዕዛዝ {code} ዘግይቷል",
     },
     "order.out_for_delivery": {
         "en": "Order {code} is on the way",
@@ -308,7 +337,9 @@ ABSENCE_WORDS: dict[str, dict[str, str]] = {
 ABSENCE = frozenset(ABSENCE_SUBJECTS)
 # Questions to a shop, and what becomes of them (D-172).
 QUESTIONS = question_texts.TEMPLATES
-BY_EMAIL = TEMPLATES | BILLS | ABSENCE | QUESTIONS
+# The shop's days: what came while it was closed, a day of rest, its week (D-184).
+SHOP_DAYS = shop_texts.TEMPLATES
+BY_EMAIL = TEMPLATES | BILLS | ABSENCE | QUESTIONS | SHOP_DAYS
 
 # Their words in Telegram speak of the buttons under the message there.
 _NOT_TELEGRAMS_WORDS = frozenset({NEW_ORDER, "order.approaching_response_deadline"})
@@ -334,6 +365,8 @@ def subject(template: str, code: str, language: str) -> str:
         return ABSENCE_SUBJECTS[template][language]
     if template in QUESTIONS:
         return question_texts.SUBJECTS[template][language]
+    if template in SHOP_DAYS:
+        return shop_texts.SUBJECTS[template][language]
     return SUBJECTS[template][language].replace("{code}", code)
 
 
@@ -348,6 +381,11 @@ def lines(template: str, params: Mapping[str, Any], language: str) -> tuple[str,
             return question_texts.lines(template, params, language, by_email=True)
         except question_texts.Missing:
             raise texts.UnsafeText("the question is gone") from None
+    if template in SHOP_DAYS:
+        try:
+            return shop_texts.lines(template, params, language, by_email=True)
+        except shop_texts.Missing as exc:
+            raise texts.UnsafeText(f"text for {template!r} needs {exc}") from None
     said = (
         texts.render(template, params, language)
         if template in _NOT_TELEGRAMS_WORDS

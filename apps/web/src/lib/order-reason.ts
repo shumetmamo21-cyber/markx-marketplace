@@ -9,6 +9,7 @@ export function reasonText(t: Pick<Messages, "orders" | "problemType" | "decisio
   if (!noted) return null;
   const words: Record<string, string> = {
     cancelled_by_buyer: t.orders.reason_cancelled_by_buyer,
+    cancelled_late: t.orders.reason_cancelled_late,
     no_answer_in_time: t.orders.reason_no_answer_in_time,
     fulfilment_hold_expired: t.orders.reason_fulfilment_hold_expired,
     // The shop ended a digital order that was said to be paid (D-132).

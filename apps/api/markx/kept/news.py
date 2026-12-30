@@ -34,7 +34,7 @@ from markx.notifications.push import (
     PushStatus,
     get_push_sender,
 )
-from markx.orders import whose_part
+from markx.orders import last_days, whose_part
 from markx.orders.models import (
     KeptChannel,
     KeptNewsStatus,
@@ -42,6 +42,7 @@ from markx.orders.models import (
     KeptOrderNews,
     KeptStop,
     Order,
+    SellerOrder,
 )
 from markx.telegram_bot import kept as bot
 
@@ -216,6 +217,11 @@ def _params(db: Session, news: KeptOrderNews, order: Order) -> dict[str, str]:
         )
         if day is not None:
             out["arrives_on"] = day.isoformat()
+    if news.template in texts.SAYS_UNTIL_WHEN and news.seller_order_id is not None:
+        part = db.get(SellerOrder, news.seller_order_id, populate_existing=True)
+        end = last_days.last_days_of(db, [part]).get(part.id) if part is not None else None
+        if end is not None:
+            out["last_day"] = end.isoformat()  # D-184
     if news.seller_order_id is not None:
         shop = whose_part.shops(db, [news.seller_order_id]).get(news.seller_order_id)
         if shop:

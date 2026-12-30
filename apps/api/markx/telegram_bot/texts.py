@@ -120,6 +120,11 @@ TEXTS: dict[str, dict[str, str]] = {
         "en": "✅ {shop} is back. Buyers can order again. Are your prices and stock still right?",
         "am": "✅ {shop} ተመልሷል። ገዢዎች እንደገና ማዘዝ ይችላሉ። ዋጋዎችዎና ክምችትዎ አሁንም ትክክል ናቸው?",
     },
+    "btn_we_are_open": {"en": "✅ We are open", "am": "✅ ክፍት ነን"},
+    "open_on_rest_day": {
+        "en": "✅ {shop} is open on {day}. Buyers can order as on any other day.",
+        "am": "✅ {shop} {day} ክፍት ነው። ገዢዎች እንደ ማንኛውም ቀን ማዘዝ ይችላሉ።",
+    },
     "btn_away_again": {"en": "All answered: we are away", "am": "ሁሉም ተመልሷል፦ አንኖርም"},
     "btn_we_are_back": {"en": "✅ We are back", "am": "✅ ተመልሰናል"},
     "btn_hours": {"en": "Opening hours and other days", "am": "የሥራ ሰዓትና ሌሎች ቀናት"},

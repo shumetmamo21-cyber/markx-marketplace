@@ -178,8 +178,9 @@ _SPECS: tuple[SettingSpec, ...] = (
         "sellers.away_after_unanswered",
         3,
         "int",
-        "PROVISIONAL (P-171-4): after so many orders in a row without an answer MarkX says for the "
-        "shop that it is away, until it comes back with one press. 0 switches this off.",
+        "PROVISIONAL (P-171-4): after so many orders in a row without an answer, due on two "
+        "different days at least (D-184), MarkX says for the shop that it is away, until it comes back "
+        "with one press. 0 switches this off.",
         0,
         20,
     ),
@@ -206,9 +207,29 @@ _SPECS: tuple[SettingSpec, ...] = (
         "orders.response_window_minutes",
         30,
         "int",
-        "How long a seller has to answer an order, in business hours.",
+        "How long a seller has to answer an order that comes while the shop is open and stays open for "
+        "as long.",
         5,
         1440,
+    ),
+    SettingSpec(
+        "orders.after_opening_minutes",
+        120,
+        "int",
+        "PROVISIONAL (P-184-1): an order that comes while the shop is closed, or so late that it closes "
+        "before the time to answer is over, can be answered until the shop has been open for so many "
+        "minutes.",
+        5,
+        1440,
+    ),
+    SettingSpec(
+        "orders.waits_at_shop_days",
+        3,
+        "int",
+        "PROVISIONAL (P-184-2): goods that are packed and have waited at the shop for so many days, "
+        "without those on which it was closed, stand among the orders that need somebody.",
+        1,
+        14,
     ),
     SettingSpec(
         "orders.business_open_hour",

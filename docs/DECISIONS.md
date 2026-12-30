@@ -17212,3 +17212,110 @@ counts new pieces first, and news that found no room in the day's share of email
 **Where:** `apps/api/markx/admin/by_phone.py`, `orders/limits.py`, `orders/status.py`, `orders/service.py` (`_takes_a_place`, `is_known`), `orders/aftercare.py`
 (`handed_over_by_staff`), `migrations/versions/20270113_0900_nobody_gets_stuck.py`; `apps/web`: `components/admin/ByPhone.tsx`, `components/AnyPhone.tsx`,
 `lib/ordering.ts`, `components/CheckoutParts.tsx`. Pictures: `docs/design/screenshots/nobody-gets-stuck.md`.
+
+## D-184 The clock, and who is told (the founder's request of 30 December 2026, part 3)
+
+**Asked for by the founder on 30 December 2026.** An order that came while a shop was closed had to be answered in the first thirty minutes after it opened, and nobody
+was told at the opening: a shopkeeper who began at 8:40 had lost them all, and MarkX had the shop as away. Goods that were packed, and orders that a shop accepted and
+forgot, lay silent for fourteen days. A shop without Telegram was not told when an order ran out. And no shop heard of a day of rest for everybody. Branch
+`claude/cool-pasteur-zizi0w-part3`, from `main` after D-183. **Changes** D-037 (the time to answer), D-109 (until when a guest may cancel, P-184-3), D-171
+(P-171-4: when a shop counts as away) and D-173 (P-173-1, which holds for every shop now). **Builds on** D-043, D-092, D-114, D-139, D-146, D-164 to D-167 and D-181.
+Migration 0072 only adds. **Nothing deployed; no account, no paid resource, no money.** Seven PROVISIONAL values.
+
+### 1. The orders of the night
+
+- **An order that comes while the shop is closed, or so late that it closes before the time to answer is over, can be answered until the shop has been open for two
+  hours** after it opens next (P-184-1). Every other order keeps its thirty minutes. A break at noon closes a shop too; a shop that is open day and night never closes. An
+  order still waits at most three days for a shop to open: when the shop closes for longer than that before the two hours are over, the time ends with that closing. No order
+  is refused that was possible before. `Hours.answer_until` in `sellers/hours.py` says it once; buyer, guest, shop, staff and the held pieces have the
+  same moment, because they read the same one.
+- **When the shop opens, everybody who handles its orders gets one message for all of them:** how many came while it was closed or just before, and until when they wait.
+- **MarkX has a shop as away only when the orders without an answer were due on two different days.** Three in a row are still the least; how many of them lie on the
+  last day does not matter.
+- A day of rest that is entered later gives an order at least what an order has that comes on such a day.
+
+### 2. The last day
+
+- **From the acceptance on, buyer, guest and shop read until which day the order is kept,** and "Ready: pick it up" says the day too. It is the last whole day: whoever
+  comes on it, at any hour, is in time.
+- **Goods that are picked up:** the buyer is reminded two days after they were packed, and both sides two days before the end. Whoever hears of the end needs no other
+  reminder.
+- **Not sent in the time that was promised:** the shop is reminded once when that time is over, and the buyer hears it once. The days on which the shop is closed all day
+  do not count, as for staff; for goods that are made to order the day counts that the shop has named. The buyer's page no longer says when it is expected, but that it
+  is late, and what the buyer can do: call the shop, or cancel this part, **also when it is packed already, and also as a guest** (P-184-3). Such a cancellation never counts
+  towards the pause after three of them.
+- **Goods that have waited at the shop for three days stand among the orders that need somebody** (P-184-2), without the days on which it was closed.
+
+### 3. A shop without Telegram
+
+It hears by email when an order ran out without an answer, when MarkX cancelled one, and the figures of its week; and all the new messages of this part. All within the
+emails that a day has: what came while the shop was closed goes with the new orders first, the figures of the week last of all. They go out by day alone, and wait for up to
+three days for a quiet hour (P-184-4).
+
+### 4. A day of rest for everybody
+
+**Every active shop is told once, seven days before, or at once when it is nearer,** that it counts as closed on that day; one press in Telegram, or on the page of its
+hours, says that it is open. Not told is a shop for which nothing changes: it has said already that it is open, it is away until after that day, or it never opens on
+that day of the week (P-184-5).
+
+### 5. No message twice, none at night
+
+What is said of an order is written down for the order and the kind (`seller_order_reminders`), and of a day of rest for the shop and the day (`rest_day_news`), in the
+transaction of the message. All go out between 8:00 and 20:00; only the one at the opening comes when the shop opens, whatever its hours are (P-184-6). Each names its shop when
+the order is from several shops (D-181).
+
+### 6. PROVISIONAL values, seven
+
+| Id | Value | Why |
+| --- | --- | --- |
+| P-184-1 | Two hours after the opening (`orders.after_opening_minutes`, 120) | Named by the founder as PROVISIONAL |
+| P-184-2 | Three days at the shop (`orders.waits_at_shop_days`) | Named by the founder as PROVISIONAL |
+| P-184-3 | What is late may be cancelled also when it is packed, and also by a guest | The founder's page says "call the shop, or cancel this part". Before, an account could cancel only until it was packed, and a guest only until the shop had answered (F-28): the sentence would have been untrue for both, and a guest would have kept their one place for fourteen days |
+| P-184-4 | The figures of the week by email only while no more than a fifth of the emails for news of orders is used, by day, and for three days | "The week's figures last" |
+| P-184-5 | A shop for which nothing changes on a day of rest is not told | The message would say something that is not so |
+| P-184-6 | The message at the opening comes at the opening, also before 8:00 or after 20:00 | "When the shop opens"; the shop chose the hour itself |
+| P-184-7 | Goods that are made to order are late after the day that the shop named; once they are packed they have the hours of a delivery from the end of that day on | "The day that the shop has named counts" says when they have to be ready. Else somebody could cancel an article that was made for them, packed in time and about to go |
+
+### 7. The existing tests that were changed
+
+Only what the founder's rules change; none checks less than before.
+
+| Where | What changed |
+| --- | --- |
+| `test_order_rules.py`, `test_d171_hours.py` | The end of the time to answer, by the new rule; `test_d171_hours.py` compares it minute by minute with a count of its own, and has the cases of one minute before the opening, twenty minutes before the closing, a break and a closing of more than three days besides |
+| `test_d171_open_closed_away.py` | An order at a closed shop, and one on a day of rest, end two hours after the opening and not thirty minutes. "Away": orders that were due on one day alone, four of them, leave the shop open; with one of the next day it is away. The founder's words for the change of tests name the time to answer; this one follows from his rule that the orders were due on two different days |
+| `test_worker.py` | The list of every job of the worker has three more |
+| `test_d142_the_guide_and_help_say_what_is_so.py`, `guide.test.ts` | The help and the guide have one number more, which follows its setting as the others do |
+| `test_protection.py`, `notifications.test.ts`, `order-and-shop-figures.test.ts` | The new table, the new messages, and the day until which an order is kept |
+
+### 8. New tests
+
+`tests/api/test_d184_the_clock_and_who_is_told.py`, new cases in `test_d171_hours.py` (beside a sum that goes minute by minute), `notifications.test.ts` and
+`order-and-shop-figures.test.ts`, and the journey `e2e/the-clock.mjs`. They fail on the code before D-184. **The play of D-170** works out every end, every last day and
+every message of this part from its own calendar; a shop lets three orders pass on one day, which is not enough, and one more on another; and a buyer cancels what was
+forgotten.
+
+### 9. The independent review
+
+Made by a new helper on Claude Fable 5.2, on a running copy of its own and with a script that worked out thousands of weeks. It found the same moment on every page, nothing
+said twice and nothing cancelled that must not be, and two things to repair:
+
+1. **A shop that is hardly open before it closes for long.** One that is open for an hour on Monday alone had until the Monday after to answer an order of Sunday night, and one with
+   a short Friday before a long weekend got no order at all on Thursday evening. The time ends with the closing now, and which orders are taken is worked out as before D-184.
+2. **Made to order, and packed on its day,** an article counted as late from midnight on, and could be cancelled: P-184-7.
+
+Its second look compared 81,000 moments of 600 weeks with the code before D-184: no order is refused that was possible, no end is earlier, no wait is longer. Repaired as
+well: the words of the setting for "away" say "on two different days".
+
+### 10. What remains
+
+- Once more than 24 emails about orders go out in 24 hours, the figures of the week wait, and after three days they stand in the Seller centre alone. While MarkX is small this does
+  not happen; when it grows, more emails a day are needed, or a larger share for them (P-184-4).
+- A day of rest that is entered after the message of the opening went out moves the end of those orders, and they bring no second message.
+- One evening and the next morning are two days: orders missed on both can still set a shop to "away".
+- When a day of rest that shops were told of is taken back, they are not told. It has never happened.
+- A native speaker's look at the Amharic.
+
+**Where:** `apps/api/markx/sellers/hours.py`, `sellers/opening.py`, `orders/last_days.py`, `orders/desk.py`, `notifications/shop_texts.py`, `notifications/order_email.py`,
+`migrations/versions/20270114_0900_the_clock_and_who_is_told.py`; `apps/web`: `OrderParts.tsx` (`OrderContact`), `lib/notifications.ts`, `lib/guide.ts`. Pictures:
+`docs/design/screenshots/the-clock.md`.

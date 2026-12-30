@@ -98,44 +98,63 @@ def _addis(hour: int, minute: int = 0, day: int = 20) -> datetime:
         (_addis(10, 0), _addis(10, 30)),  # in the middle of the day
         (_addis(8, 0), _addis(8, 30)),  # the moment the shops open
         (_addis(19, 30), _addis(20, 0)),  # ends exactly at closing
-        (_addis(19, 45), _addis(8, 15, day=21)),  # 15 minutes today, 15 tomorrow
-        (_addis(20, 0), _addis(8, 30, day=21)),  # at closing time
-        (_addis(23, 0), _addis(8, 30, day=21)),  # at night
-        (_addis(3, 0), _addis(8, 30)),  # before opening, the same day
+        (_addis(19, 31), _addis(10, 0, day=21)),  # it closes a minute too early
+        (_addis(19, 45), _addis(10, 0, day=21)),  # two hours after the opening (D-184)
+        (_addis(20, 0), _addis(10, 0, day=21)),  # at closing time
+        (_addis(23, 0), _addis(10, 0, day=21)),  # at night
+        (_addis(3, 0), _addis(10, 0)),  # before opening, the same day
     ],
 )
 def test_the_response_window_counts_business_hours_only(placed: datetime, due: datetime) -> None:
-    deadline = response_deadline(placed, window_minutes=30, open_hour=8, close_hour=20)
+    deadline = response_deadline(
+        placed, window_minutes=30, after_opening_minutes=120, open_hour=8, close_hour=20
+    )
     assert deadline == due
     assert deadline.tzinfo is UTC
 
 
 def test_a_window_longer_than_a_business_day_spans_days() -> None:
     # 12 open hours a day; 25 hours of window from 10:00 is two full days and an hour.
-    deadline = response_deadline(_addis(10), window_minutes=25 * 60, open_hour=8, close_hour=20)
+    deadline = response_deadline(
+        _addis(10), window_minutes=25 * 60, after_opening_minutes=120, open_hour=8, close_hour=20
+    )
     assert deadline == _addis(11, day=22)
 
 
 def test_a_utc_time_is_read_in_addis_ababa_time() -> None:
     placed = datetime(2026, 11, 20, 20, 0, tzinfo=UTC)  # 23:00 in Addis Ababa
-    deadline = response_deadline(placed, window_minutes=30, open_hour=8, close_hour=20)
-    assert deadline == datetime(2026, 11, 21, 5, 30, tzinfo=UTC)
+    deadline = response_deadline(
+        placed, window_minutes=30, after_opening_minutes=120, open_hour=8, close_hour=20
+    )
+    assert deadline == datetime(2026, 11, 21, 7, 0, tzinfo=UTC)
 
 
 def test_opening_hours_that_make_no_sense_mean_always_open() -> None:
     placed = _addis(23)
     for open_hour, close_hour in ((20, 8), (9, 9)):
         deadline = response_deadline(
-            placed, window_minutes=30, open_hour=open_hour, close_hour=close_hour
+            placed,
+            window_minutes=30,
+            after_opening_minutes=120,
+            open_hour=open_hour,
+            close_hour=close_hour,
         )
         assert deadline == placed + timedelta(minutes=30)
 
 
 def test_bad_input_is_refused() -> None:
     with pytest.raises(ValueError, match="time zone"):
-        response_deadline(datetime(2026, 11, 20, 10), window_minutes=30, open_hour=8, close_hour=20)
+        response_deadline(
+            datetime(2026, 11, 20, 10),
+            window_minutes=30,
+            after_opening_minutes=120,
+            open_hour=8,
+            close_hour=20,
+        )
     with pytest.raises(ValueError, match="longer than zero"):
-        response_deadline(_addis(10), window_minutes=0, open_hour=8, close_hour=20)
+        response_deadline(
+            _addis(10), window_minutes=0, after_opening_minutes=120, open_hour=8, close_hour=20
+        )
 
 
 def test_a_payment_is_recorded_only_from_the_handover_on() -> None:
