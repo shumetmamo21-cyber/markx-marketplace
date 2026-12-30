@@ -184,9 +184,9 @@ TELEGRAM_TEXTS: dict[str, dict[str, str]] = {
     # -- to the shop's order handlers ------------------------------------------------
     "order.placed_for_seller": {
         "en": "MarkX: new order {code}. Tap Accept or Decline below before the deadline. "
-        "/orders shows every order waiting for you.",
+        "The order's page says MarkX's fee. /orders shows every order waiting for you.",
         "am": "ማርክኤክስ፦ አዲስ ትዕዛዝ {code}። ጊዜው ሳያልፍ ከታች «ተቀበል» ወይም «አትቀበል»ን ይጫኑ። "
-        "እርስዎን የሚጠብቁ ትዕዛዞችን ሁሉ /orders ያሳያል።",
+        "የማርክኤክስ ክፍያው በትዕዛዙ ገጽ ላይ ይታያል። እርስዎን የሚጠብቁ ትዕዛዞችን ሁሉ /orders ያሳያል።",
     },
     "order.approaching_response_deadline": {
         "en": "MarkX: order {code} is still waiting for your answer and expires in a few "
@@ -542,7 +542,7 @@ TELEGRAM_TEXTS: dict[str, dict[str, str]] = {
     },
     "order.problem_is_it_there": {
         "en": "MarkX: the shop says that what was settled about order {code} is done. Is it there? Open the order and say yes or no.",
-        "am": "ማርክኤክስ፦ ሱቁ ስለ ትዕዛዝ {code} የተወሰነውን ፈጽሜያለሁ ብሏል። ደርሶዎታል? ትዕዛዙን ከፍተው «አዎ» ወይም «ገና አልደረሰኝም» ይበሉ።",
+        "am": "ማርክኤክስ፦ ሱቁ ስለ ትዕዛዝ {code} የተወሰነውን ፈጽሜያለሁ ብሏል። ደርሶዎታል? ትዕዛዙን ከፍተው «አዎ፣ ደርሶኛል» ወይም «ገና አልደረሰኝም» ይበሉ።",
     },
     "order.problem_is_it_there_again": {
         "en": "MarkX: once more about order {code}: is what the shop promised there? If you say nothing until tomorrow, it counts as done.",
@@ -675,6 +675,31 @@ TELEGRAM_TEXTS |= {
             "የሚሠራው አንድ ጊዜ ብቻ፣ ለ24 ሰዓት፣ ለእርስዎ ብቻ ነው፤ ለማንም አያስተላልፉት። እርስዎ ካልጠየቁ አይጫኑት፤ ወዲያውኑም ለዚያ "
             "ሰው ይንገሩ።"
         ),
+    },
+}
+# Steps of a team that somebody waits for (D-127); until D-191 Telegram said only that there is a
+# message. Never a name (D-092): MarkX's own page says who.
+TELEGRAM_TEXTS |= {
+    "seller.member_added": {
+        "en": "MarkX: you are a member of a shop's team now. Press the button to open the shop.",
+        "am": "ማርክኤክስ፦ አሁን የአንድ ሱቅ ቡድን አባል ነዎት። ሱቁን ለመክፈት ቁልፉን ይጫኑ።",
+    },
+    "seller.invitation_accepted": {
+        "en": "MarkX: somebody accepted your invitation to your shop's team. Open the team to see "
+        "who it is, and confirm: until then they see nothing.",
+        "am": "ማርክኤክስ፦ አንድ ሰው ወደ ሱቅዎ ቡድን ያደረጉለትን ግብዣ ተቀብሏል። ማን እንደሆነ ለማየትና ለማረጋገጥ ቡድኑን ይክፈቱ፤ "
+        "እስኪያረጋግጡ ድረስ ምንም አያይም።",
+    },
+    "staff.invitation_accepted": {
+        "en": "MarkX: somebody accepted your invitation to MarkX's staff. Open the staff area to "
+        "see who it is, and confirm: until then they see nothing.",
+        "am": "ማርክኤክስ፦ አንድ ሰው ወደ ማርክኤክስ ሰራተኞች ያደረጉለትን ግብዣ ተቀብሏል። ማን እንደሆነ ለማየትና ለማረጋገጥ የሰራተኞችን ክፍል "
+        "ይክፈቱ፤ እስኪያረጋግጡ ድረስ ምንም አያይም።",
+    },
+    "staff.invitation_confirmed": {
+        "en": "MarkX: you are a member of MarkX's staff now. Sign in to the staff area with your "
+        "staff password and the code of your authenticator app.",
+        "am": "ማርክኤክስ፦ አሁን የማርክኤክስ ሰራተኛ ነዎት። በሰራተኛ የይለፍ ቃልዎና በማረጋገጫ መተግበሪያዎ ኮድ ወደ ሰራተኞች ክፍል ይግቡ።",
     },
 }
 # What the rider said with the link of one delivery (D-161), to the shop.

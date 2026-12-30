@@ -58,6 +58,7 @@ The names say what a picture shows:
 - [A stock that is right](right-stock.md): 5 pages
 - [A price list for a shop's own channel](price-list.md): the text itself, short and long, and 7 pages
 - [Bills and settled problems stay fair](fair-and-settled.md): 10 pages
+- [The last check of words, bills and signing in](last-check-of-words-and-bills.md): 7 pages
 - [The clock, and who is told](the-clock.md): 15 pages
 - [Nobody gets stuck at the door, or at the second order](nobody-gets-stuck.md): 12 pages
 - [Goods really reach the buyer](goods-reach-the-buyer.md): 16 pages

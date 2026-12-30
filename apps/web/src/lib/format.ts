@@ -25,7 +25,8 @@ export function timeAgo(iso: string, locale: Locale, now: Date = new Date()): st
   for (const [unit, size] of UNITS) {
     if (seconds >= size) return format.format(-Math.floor(seconds / size), unit);
   }
-  return format.format(0, "minute");
+  // The browser's own words for it, "ይህ ደቂቃ", are "this minute" as a thing and not as a time (D-191).
+  return locale === "am" ? "አሁን" : format.format(0, "minute");
 }
 
 const ADDIS = "Africa/Addis_Ababa";

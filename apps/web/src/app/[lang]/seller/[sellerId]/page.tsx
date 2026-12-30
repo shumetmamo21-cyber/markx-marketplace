@@ -312,7 +312,7 @@ export default async function SellerOverview({ params }: PageProps<"/[lang]/sell
       {shop.capabilities.includes("transfer_or_close") && shop.status !== "closed" ? (
         <details id="close" className="scroll-mt-24 rounded-card border border-clay bg-white px-4 py-2">
           <FoldTitle className="text-clay">{s.closeTitle}</FoldTitle>
-          <CloseShopForm lang={lang} sellerId={sellerId} words={askWords(t, "close")} signIn={`/${lang}/sign-in?next=${encodeURIComponent(`/${lang}/seller/${sellerId}#close`)}`} t={{ seller: closeSellerWords(t), apiErrors: t.apiErrors }} />
+          <CloseShopForm lang={lang} sellerId={sellerId} shop={shop.store.name} words={askWords(t, "close")} signIn={`/${lang}/sign-in?next=${encodeURIComponent(`/${lang}/seller/${sellerId}#close`)}`} t={{ seller: closeSellerWords(t), apiErrors: t.apiErrors }} />
         </details>
       ) : null}
     </div>
