@@ -348,6 +348,11 @@ TELEGRAM_TEXTS: dict[str, dict[str, str]] = {
         "en": "MarkX: Your shop's verification level changed.",
         "am": "ማርክኤክስ፦ የሱቅዎ የማረጋገጫ ደረጃ ተቀይሯል።",
     },
+    "seller.paper_refused": {
+        "en": "MarkX did not accept a paper that your shop sent. Press the button below: the page says why, "
+        "and there you send another one.",
+        "am": "ማርክኤክስ ሱቅዎ የላከውን ሰነድ አልተቀበለም። ከታች ያለውን ቁልፍ ይጫኑ፦ ገጹ ለምን እንደሆነ ይናገራል፤ ሌላ ሰነድም እዚያ ይላካሉ።",
+    },
     # What MarkX decided about a product that a shop suggested (D-195). Its name and why stand in MarkX.
     "seller.product_added": {
         "en": "MarkX: a product that you suggested is in the catalogue now. Press the button below, say "

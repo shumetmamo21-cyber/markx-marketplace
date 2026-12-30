@@ -18233,7 +18233,7 @@ shop answered an order in 0.03 seconds.
 1. **A shop hears what became of a product that it suggested:** taken, already there under another name, or declined with the reason, in MarkX and by Telegram, with the way to where it says its price.
 2. **A shop that writes only Amharic can suggest one.** Its address comes from the sound of the name (D-192).
 3. **The yearly check of a shop** (blueprint D.3, AD-01) stands on "Today" and in the morning message once it is due, with a list of its own under "Seller applications"; so does a shop that sent a new paper, which waited on no list. The shop
-   reads that MarkX checks it now, not a day that is over, and that a paper has run out.
+   reads that MarkX checks it now, not a day that is over, that a paper has run out, and with a message why a new paper was not accepted.
 4. **Staff read, where they write why a review is hidden, that its writer reads it too.** Before, the field said that it is kept in the audit log.
 5. **A report about a review** says whether buyers still read it, shows all of it, and lets staff decide about it there. "Reporters are told the outcome" was not true and is gone.
 6. **Telegram says what happened** where it said only that there is a message (a shop suspended or active again, its payout account changed, a listing taken down or back, a review, a report, a level, an invitation that
@@ -18256,11 +18256,11 @@ shop answered an order in 0.03 seconds.
 | --- | --- |
 | `test_d146_markx_tells_its_staff.py` | There is one list more, and it is counted with the others |
 | `test_d188_a_price_list.py` | Of a shop that is away the button "We are back" stands under the words that name it |
-| `notifications.test.ts` | Three messages more |
+| `notifications.test.ts` | Four messages more |
 | The journey `admin-queues.mjs` | One step more: a reported review |
 
 ### 5. New tests
 
-`tests/api/test_d195_ways_nobody_walked.py` (seventeen; each fails on the code before) and the journey `to-the-end.mjs`. Pictures: `docs/design/screenshots/to-the-end.md`.
+`tests/api/test_d195_ways_nobody_walked.py` (eighteen; each fails on the code before) and the journey `to-the-end.mjs`. Pictures: `docs/design/screenshots/to-the-end.md`.
 
 **Where:** `catalog/service.py`, `ops/waiting.py`, `sellers/selectors.py`, `reports/`, `admin/service.py`, `notifications/texts.py`, `telegram_bot/`; `lib/notifications.ts`, the pages of sellers, reports, exports and documents.

@@ -70,7 +70,7 @@ APPLICATION_TEMPLATES = frozenset(
 # D-195: where each of these is read or answered, below the shop's own page.
 OF_THE_SHOP = {
     "seller.suspended": "", "seller.reinstated": "", "seller.verification_level_changed": "",
-    "seller.payout_account_changed": "/payout", "review.received_for_seller": "/reviews",
+    "seller.paper_refused": "/documents", "seller.payout_account_changed": "/payout", "review.received_for_seller": "/reviews",
     "offer.removed_by_staff": "/offers", "offer.restored_by_staff": "/offers",
 }  # fmt: skip
 IN_THE_MESSAGES = frozenset({"report.resolved", "invitation.not_confirmed"})

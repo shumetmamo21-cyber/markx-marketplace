@@ -2880,7 +2880,8 @@
     "staff_fee_rule_no_cap": "{who} made a new rule for MarkX's fee: {rate}, with no maximum, from {day}.",
     "seller_product_added": "{product}, which you suggested, is in MarkX's catalogue now. Say your price, and buyers can order it.",
     "seller_product_merged": "{product}, which you suggested, is in MarkX's catalogue already, under another name. Say your price there.",
-    "seller_product_declined": "MarkX did not take {product}, which you suggested, into its catalogue.{note}"
+    "seller_product_declined": "MarkX did not take {product}, which you suggested, into its catalogue.{note}",
+    "seller_paper_refused": "MarkX did not accept a paper that your shop sent.{note} Send another one."
   },
   "catalogue": {
     "nameAm": "Name in Amharic",

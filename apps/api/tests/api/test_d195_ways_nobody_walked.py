@@ -196,6 +196,24 @@ def test_a_new_paper_of_a_shop_waits_there_too(bazaar: Bazaar, db: DbSession) ->
     assert waits() == []
 
 
+def test_a_shop_hears_that_its_new_paper_was_refused(bazaar: Bazaar, db: DbSession) -> None:
+    def told() -> list[dict[str, Any]]:
+        db.rollback()
+        rows = db.scalars(
+            select(Notification).where(Notification.template == "seller.paper_refused")
+        )
+        return [row.params for row in rows]
+
+    paper = upload_document(bazaar.a, bazaar.a_id, "business_licence").json()["id"]
+    review = f"/admin/sellers/{bazaar.a_id}/documents/{paper}/review"
+    no = {"decision": "rejected", "note": "The date cannot be read."}
+    for _ in range(2):  # pressed twice, told once
+        assert bazaar.staff.post(review, json=no).status_code == 200
+    assert told() == [{"seller_id": bazaar.a_id, "note": no["note"]}]
+    assert bazaar.staff.post(review, json={"decision": "accepted"}).status_code == 200
+    assert len(told()) == 1
+
+
 @pytest.mark.parametrize("language", ["en", "am"])
 def test_telegram_says_what_happened_and_leads_there(language: str) -> None:
     seller = str(uuid.uuid4())
@@ -203,6 +221,7 @@ def test_telegram_says_what_happened_and_leads_there(language: str) -> None:
         "seller.suspended": f"seller/{seller}", "seller.reinstated": f"seller/{seller}",
         "seller.verification_level_changed": f"seller/{seller}",
         "seller.payout_account_changed": f"seller/{seller}/payout",
+        "seller.paper_refused": f"seller/{seller}/documents",
         "review.received_for_seller": f"seller/{seller}/reviews",
         "offer.removed_by_staff": f"seller/{seller}/offers",
         "offer.restored_by_staff": f"seller/{seller}/offers",

@@ -823,7 +823,7 @@ def review_document(
     note: str | None,
 ) -> SellerDocument:
     _refuse_own_seller(db, actor, seller_id, "seller_document.review")
-    get_seller(db, seller_id, lock=True)
+    seller = get_seller(db, seller_id, lock=True)
     document = _document_of(db, seller_id, document_id)
     if document.replaced_at is not None:
         raise Conflict(
@@ -842,6 +842,14 @@ def review_document(
         db, actor, "seller_document.review", "seller_document", document.id,
         before=before, after={"review_status": decision, "note": note},
     )  # fmt: skip
+    if (
+        decision == "rejected"
+        and before["review_status"] != decision
+        and seller.status in (SellerStatus.ACTIVE, SellerStatus.SUSPENDED)
+    ):
+        # An applicant hears of all papers together (`request_documents`). A shop that is open sent this
+        # one alone, a renewed licence say, and waits for MarkX (D-195).
+        _notify_owner(db, seller, "seller.paper_refused", note=note)
     return document
 
 
