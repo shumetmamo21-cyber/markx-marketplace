@@ -17892,7 +17892,7 @@ order corrected up to the third. It read every message that each side got, and w
 - **When another amount came than the shop had said,** its bill says both.
 - **"I want the goods back from the buyer"** says what it is and what holds without it. It read as if it were settled already.
 - **A shop that cannot close yet** reads that an order that was handed over ends by itself.
-- **What the payout account is for:** the pages said "where you are paid", and MarkX holds and sends no money. They say now that staff compare its name with the papers, that buyers pay the shop
+- **What the payout account is for:** the pages said "where you are paid", and MarkX holds and sends no money. They say now that staff check its name against the papers, that buyers pay the shop
   directly, and that nothing is sent to it today.
 - **The page of the bills leads the super administrator to the setting** in which it is written where shops pay MarkX, as the page of one bill did.
 - Small words: where a shop's address is typed, that it is the link the shop shares; the last piece is "Low stock" and none is "Sold out"; "now" for the last minute, in Amharic; the
