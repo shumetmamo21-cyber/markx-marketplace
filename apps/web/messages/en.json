@@ -1209,6 +1209,7 @@
     "pause": "Pause",
     "resume": "Resume",
     "lowStock": "Low stock",
+    "soldOut": "Sold out",
     "needsConfirmation": "Confirm this price",
     "checkIn": "All my prices and stock are still right",
     "checkedIn": "Offers confirmed: {count}",
@@ -1277,7 +1278,7 @@
     "contactPhone": "Shop phone",
     "shopAddress": "Address of the shop in that town",
     "storeSlug": "Web address for your shop (optional)",
-    "storeSlugHint": "Small letters, numbers and dashes, like merkato-phones.",
+    "storeSlugHint": "Small letters, numbers and dashes, like merkato-phones. It is the link that you share. Is the name of your shop in Amharic? Write it here with English letters, like selam-mobile.",
     "applySend": "Start my application",
     "documentsTitle": "Documents",
     "documentsLead": "Only you and the MarkX staff who check shops can open these. A clear photo of each document: JPEG, PNG or WebP.",
@@ -3381,7 +3382,7 @@
     "password": "Password of your MarkX account",
     "signInLead": "This is where money goes, so we ask whether it is you. You signed in a while ago: sign in again first; you come straight back here.",
     "signInAgain": "Sign in again",
-    "forgot": "Forgot it? Sign out and press “Forgot password?”; after that this asks for nothing."
+    "forgot": "Forgot it? Sign out and press “Forgot password?”; after that this does not ask for a while."
   },
   "received": {
     "title": "Did you get this order?",
@@ -4598,7 +4599,7 @@
     "signInLead": "You signed in a while ago: sign in again, the way you did before. You come straight back here, and what you typed is kept.",
     "signInAgain": "Sign in again",
     "go": "Go on",
-    "forgot": "Forgot it? Sign out and press “Forgot password?”; after that this asks for nothing.",
+    "forgot": "Forgot it? Sign out and press “Forgot password?”; after that this does not ask for a while.",
     "staffForgot": "Forgot it? Another super administrator makes a link for you on the page “Staff accounts”; if you are the only one, whoever runs MarkX's server does."
   }
 }

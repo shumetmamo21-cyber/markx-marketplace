@@ -5,7 +5,7 @@ import type { Messages } from "./i18n";
 import { goesWords, type GoesWords } from "./place-words";
 
 const SELLER = [
-  "lowStock", "navOrders", "needsConfirmation", "offerNowLive", "offerNowPaused", "offer_active", "offer_paused", "offer_removed", "offer_stale", "pause", "photosLink", "price", "resume", "save", "saved", "stockAway", "stockInShop", "stockKept", "stockKeptOrder", "stockNumbers", "typedNotSaved",
+  "lowStock", "navOrders", "needsConfirmation", "offerNowLive", "offerNowPaused", "offer_active", "offer_paused", "offer_removed", "offer_stale", "pause", "photosLink", "price", "resume", "save", "saved", "soldOut", "stockAway", "stockInShop", "stockKept", "stockKeptOrder", "stockNumbers", "typedNotSaved",
 ] as const satisfies readonly (keyof Messages["seller"])[];
 const DIGITAL = ["badge_file", "badge_key", "badge_link"] as const satisfies readonly (keyof Messages["digital"])[];
 

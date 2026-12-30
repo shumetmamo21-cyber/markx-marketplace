@@ -20,6 +20,7 @@ describe("timeAgo", () => {
     expect(timeAgo("2026-11-17T09:00:00Z", "en", now)).toBe("3 hours ago");
     expect(timeAgo("2026-11-15T12:00:00Z", "en", now)).toBe("2 days ago");
     expect(timeAgo("2026-11-17T11:59:50Z", "en", now)).toBe("this minute");
+    expect(timeAgo("2026-11-17T11:59:50Z", "am", now)).toBe("አሁን");
   });
   it("never shows a time in the future", () => {
     expect(timeAgo("2026-11-17T13:00:00Z", "en", now)).toBe("this minute");

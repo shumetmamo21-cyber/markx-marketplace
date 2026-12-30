@@ -3549,6 +3549,7 @@
   "seller.shareTitle": ["/seller/[sellerId]/store"],
   "seller.shopAddress": ["/admin/sellers/[id]","/seller","/seller/[sellerId]/legal"],
   "seller.shopTown": ["/seller","/seller/[sellerId]/legal"],
+  "seller.soldOut": ["/seller/[sellerId]/offers"],
   "seller.stepReceived": ["/seller/[sellerId]/orders/[orderId]"],
   "seller.stepReleased": ["/seller/[sellerId]/orders/[orderId]"],
   "seller.stockAway": ["/seller/[sellerId]/offers"],

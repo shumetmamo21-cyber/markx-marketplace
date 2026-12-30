@@ -104,7 +104,7 @@ export function SellerOfferRow({ lang, sellerId, offer, said, hidden, price, t, 
           {hidden ? <Mark tone="ended">{hidden}</Mark> : (
             <>
               <Mark tone={offer.status === "active" ? "waiting" : "problem"}>{statusText}</Mark>
-              {offer.is_low_stock ? <Mark tone="problem">{s.lowStock}</Mark> : null}
+              {offer.is_low_stock ? <Mark tone="problem">{offer.available > 0 ? s.lowStock : s.soldOut}</Mark> : null}
               {offer.needs_confirmation ? <Mark tone="problem">{s.needsConfirmation}</Mark> : null}
             </>
           )}

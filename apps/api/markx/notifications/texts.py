@@ -542,7 +542,7 @@ TELEGRAM_TEXTS: dict[str, dict[str, str]] = {
     },
     "order.problem_is_it_there": {
         "en": "MarkX: the shop says that what was settled about order {code} is done. Is it there? Open the order and say yes or no.",
-        "am": "ማርክኤክስ፦ ሱቁ ስለ ትዕዛዝ {code} የተወሰነውን ፈጽሜያለሁ ብሏል። ደርሶዎታል? ትዕዛዙን ከፍተው «አዎ» ወይም «ገና አልደረሰኝም» ይበሉ።",
+        "am": "ማርክኤክስ፦ ሱቁ ስለ ትዕዛዝ {code} የተወሰነውን ፈጽሜያለሁ ብሏል። ደርሶዎታል? ትዕዛዙን ከፍተው «አዎ፣ ደርሶኛል» ወይም «ገና አልደረሰኝም» ይበሉ።",
     },
     "order.problem_is_it_there_again": {
         "en": "MarkX: once more about order {code}: is what the shop promised there? If you say nothing until tomorrow, it counts as done.",

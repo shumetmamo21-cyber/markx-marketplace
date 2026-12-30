@@ -961,6 +961,12 @@ describe("a shop's screens while it may not trade, and what waits for it", () =>
     for (const name of ["price", "stock"]) expect(html, name).toMatch(new RegExp(`<input (?=[^>]*name="${name}")[^>]*required=""`));
     for (const words of [s.checkIn, s.save, s.pause]) expect(button(html, words), words).toBe(true);
     expect(html).not.toContain(s.offersHidden);
+    // The last piece is low, and none is sold out (D-191).
+    answers[`${SHOP}/offers`] = [offer({ available: 1, is_low_stock: true })];
+    expect(await draw(OffersPage)).toContain(`>${s.lowStock}<`);
+    answers[`${SHOP}/offers`] = [offer({ available: 0, is_low_stock: true })];
+    const none = await draw(OffersPage);
+    expect([none.includes(`>${s.soldOut}<`), none.includes(`>${s.lowStock}<`)]).toEqual([true, false]);
     // Nothing to confirm where there is nothing.
     answers[`${SHOP}/offers`] = [];
     expect(button(await draw(OffersPage), s.checkIn)).toBe(false);
