@@ -18018,7 +18018,7 @@ or the guarding of a sign-in, and no existing test weaker. Repaired is what it f
 
 **Asked for by the founder on 30 December 2026,** as part 2 of three and a last check. Branch `claude/busy-turing-qwradv-part2`, from `main` with D-192. **Changes** D-051 (when the search is
 written anew), D-034 (in which order messages go out), D-068 (how an export is written), D-069 and D-116 (how the figures of a week and the bills are made), D-141 (the list for search engines), and
-D-123, D-148, D-162, D-165 and D-179 (how their numbers are counted, not the numbers). **Migration 0075 only adds:** one column and five indexes. **Nothing deployed; no account, no paid resource, no
+D-123, D-148, D-162, D-165 and D-179 (how their numbers are counted, not the numbers). **Migration 0075 only adds:** two columns and five indexes. **Nothing deployed; no account, no paid resource, no
 money.** Five PROVISIONAL values. Nobody sees another number, or things in another order, than before.
 
 ### 0. How it was measured
@@ -18132,6 +18132,9 @@ rows that wait, a client that stops in the middle of a download. It found no oth
 - When a colleague had sent the same drafts a moment before, the page called them "still drafts".
 - The daily count of the stars took a lock for everything at once and could not finish at this size; it goes in pieces now, and so do the reminders and pauses of bills, which fall due together.
 - One search entry that cannot be written holds up no other; another level for shops (`sellers.min_level_to_publish`) is set at once, and the worker writes the entries.
+
+Its second look, at these repairs, found two rare cases more, repaired too: an entry of an earlier form that cannot be written stood in the way of new names, and with a second worker the count of the stars could
+skip some. When a job that works in pieces began stands in the database now (`scheduled_jobs.round_since`).
 
 **Where:** `apps/api`: `worker/`, `notifications/lines.py` (new), `search/service.py`, `search/selectors.py`, `exports/service.py`, `billing/payments.py`, `orders/desk.py`, `core/paging.py` (new),
 `play/many.py` and `play/many_times.py` (new). `apps/web`: `s/[slug]/search`, `admin/bills/send`, `components/More.tsx`, `lib/more.ts`, `lib/sitemap.ts` (all new). Pictures:

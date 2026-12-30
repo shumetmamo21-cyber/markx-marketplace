@@ -1,7 +1,8 @@
 """Room for many shops and many goods (D-193).
 
 `outbox` gets the line in which a row waits: 0 on every row that is there, which is the line of the
-messages to people, as they waited until now. Indexes: the oldest row of a line; the order lines of a
+messages to people, as they waited until now. `scheduled_jobs` says since when a job that works in
+pieces is at it. Indexes: the oldest row of a line; the order lines of a
 product, which each search entry counts; the orders that are not done; the search entries by when they were written, and in
 the order of a search without words.
 
@@ -26,6 +27,7 @@ def upgrade() -> None:
         "outbox", sa.Column("line", sa.SmallInteger(), server_default="0", nullable=False)
     )
     op.create_check_constraint(op.f("ck_outbox_line_known"), "outbox", "line between 0 and 3")
+    op.add_column("scheduled_jobs", sa.Column("round_since", sa.DateTime(timezone=True)))
     # What waits for the search while this version takes its place goes behind the messages at once.
     op.execute(
         "update outbox set line = 3 where status = 'pending' and topic = 'search.rebuild'"
