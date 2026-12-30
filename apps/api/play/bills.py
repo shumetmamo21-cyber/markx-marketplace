@@ -342,7 +342,11 @@ class Bills:
         self._takes_none(shop)
 
     def _takes_none(self, shop: Shop) -> None:
-        good = next(g for g in shop.goods if not g.counted or g.free > 0)
+        good = next((g for g in shop.goods if not g.counted or g.free > 0), None)
+        if good is None:
+            # It has sold everything: new pieces come first, or nothing could be refused.
+            good = shop.goods[0]
+            self.acts.counts(good, good.on_hand + 2)
         buyer = self.stage.buyer(0, list(self.stage.market.homes.values()))
         refused(
             lambda: buyer.browser.put(f"/cart/items/{good.offer_id}", {"quantity": 1}),
