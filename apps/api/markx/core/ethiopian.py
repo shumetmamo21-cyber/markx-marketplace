@@ -64,6 +64,23 @@ _MONTHS = (
     "October", "November", "December",
 )  # fmt: skip
 _ADDIS_ABABA = timezone(timedelta(hours=3))
+# The months of the Gregorian date as the pages shorten them (`formatDate` in
+# `apps/web/src/lib/format.ts`, which asks the browser's own calendar data; a test there and one
+# here hold the two together).
+GREGORIAN_AM = (
+    "ጃን", "ፌብ", "ማርች", "ኤፕሪ", "ሜይ", "ጁን", "ጁላይ", "ኦገስ", "ሴፕቴ", "ኦክቶ", "ኖቬም", "ዲሴም",
+)  # fmt: skip
+_GREGORIAN_EN = (
+    "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sept", "Oct", "Nov", "Dec",
+)  # fmt: skip
+
+
+def date_in_words(day: date, language: str) -> str:
+    """A day with its year, as the pages write it: "16 Nov 2026", and in Amharic the Ethiopian date
+    first, "7 ኅዳር 2019 (16 ኖቬም 2026)"."""
+    if language == "en":
+        return f"{day.day} {_GREGORIAN_EN[day.month - 1]} {day.year}"
+    return f"{amharic_date(day)} ({day.day} {GREGORIAN_AM[day.month - 1]} {day.year})"
 
 
 def day_in_words(day: date, language: str) -> str:

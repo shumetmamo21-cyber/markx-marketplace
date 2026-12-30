@@ -14,7 +14,7 @@ from datetime import date
 from typing import Any
 
 from markx.core.codes import is_order_code
-from markx.core.ethiopian import amharic_date
+from markx.core.ethiopian import date_in_words
 
 NEWS, WAITING = "staff.news", "staff.waiting"
 # What happened with one order, and with orders at night (D-165).
@@ -155,7 +155,7 @@ def _day(value: Any, lang: str) -> str:
         day = date.fromisoformat(str(value))
     except ValueError:
         raise Unsafe("a message to staff needs a real date") from None
-    return f"{amharic_date(day)} ({day})" if lang == "am" else str(day)
+    return date_in_words(day, lang)
 
 
 def news_line(one: Mapping[str, Any], language: str) -> str:

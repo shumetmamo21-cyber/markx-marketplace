@@ -76,7 +76,7 @@ from markx.payments.models import (
     FeeReversalReason,
     RuleScope,
 )
-from markx.sellers.models import Seller, SellerMember, SellerRole
+from markx.sellers.models import Seller, SellerMember, SellerRole, SellerStatus
 from markx.trust.conflict import refuse_conflict
 
 logger = logging.getLogger("markx.billing")
@@ -551,9 +551,8 @@ def refuse_own_bill(db: Session, actor: Actor, bill: SellerBill, action: str) ->
     )  # fmt: skip
 
 
-def _bill_readers(db: Session, seller_id: uuid.UUID) -> list[uuid.UUID]:
-    """The shop's members who see its statements (C.3: owner and finance)."""
-    roles = [role.value for role in SELLER_PERMISSIONS[SellerCapability.SEE_STATEMENTS]]
+def _who_may(db: Session, seller_id: uuid.UUID, capability: SellerCapability) -> list[uuid.UUID]:
+    roles = [role.value for role in SELLER_PERMISSIONS[capability]]
     return list(
         db.scalars(
             select(SellerMember.user_id)
@@ -565,6 +564,23 @@ def _bill_readers(db: Session, seller_id: uuid.UUID) -> list[uuid.UUID]:
             .order_by(SellerMember.created_at)
         )
     )
+
+
+def _bill_readers(db: Session, seller_id: uuid.UUID) -> list[uuid.UUID]:
+    """The shop's members who see its statements (C.3: owner and finance)."""
+    return _who_may(db, seller_id, SellerCapability.SEE_STATEMENTS)
+
+
+def tell_who_handles_orders(db: Session, seller: Seller, template: str) -> None:
+    """New orders stop, or go on, because of a bill: whoever handles the shop's orders and does not
+    see its bills hears that alone, with no word of the sum (D-187)."""
+    readers = set(_bill_readers(db, seller.id))
+    for user_id in _who_may(db, seller.id, SellerCapability.HANDLE_ORDERS):
+        if user_id not in readers:
+            notifications.notify(
+                db, user_id, template,
+                {"seller_id": str(seller.id), "shop_name": seller.trade_name},
+            )  # fmt: skip
 
 
 def tell_shop(db: Session, bill: SellerBill, template: str) -> None:
@@ -596,7 +612,9 @@ def _overdue_bills(db: Session, seller_id: uuid.UUID) -> int:
 
 def lift_pause(db: Session, actor: Actor, seller: Seller, bill: SellerBill) -> bool:
     """This bill pauses nothing any more: the shop's new orders go on at once, unless another
-    unpaid bill still holds a pause. Returns whether they go on again."""
+    unpaid bill still holds a pause. Returns whether they go on again, which the caller tells
+    whoever sees the bill; those who handle orders hear it here. Of a shop that is closed nothing
+    goes on."""
     if bill.status == BillStatus.SENT and bill.paused_at is not None:
         # Not paid yet: it may pause them once more later.
         bill.paused_at = None
@@ -607,6 +625,9 @@ def lift_pause(db: Session, actor: Actor, seller: Seller, bill: SellerBill) -> b
     db.flush()
     record_by(db, actor, "seller.orders_resumed", "seller", seller.id,
               after={"bill_id": str(bill.id)})  # fmt: skip
+    if seller.status == SellerStatus.CLOSED:
+        return False
+    tell_who_handles_orders(db, seller, "seller.orders_resumed")
     return True
 
 
@@ -632,6 +653,12 @@ def _nothing_came(bill_id: Any = SellerBill.id) -> Any:
         .correlate(SellerBill)
         .scalar_subquery()
     )
+
+
+def found_nothing_too_often(db: Session, bill: SellerBill) -> bool:
+    """Staff have looked so often for this bill's money and found none that "I have paid" holds
+    nothing back any more: only the money does."""
+    return int(db.scalar(select(_nothing_came(bill.id))) or 0) >= NOTHING_CAME_AT_MOST
 
 
 def held_back(bill_id: Any = SellerBill.id) -> ColumnElement[bool]:
@@ -704,21 +731,29 @@ def remind_and_pause(db: Session, now: datetime) -> int:
     later, still unpaid, the shop's new orders pause (PROVISIONAL P-116-4,
     P-116-5). A shop that said it has paid is neither reminded nor paused before
     staff have looked, and has its days for the rest once a part came (D-175).
+    A shop that has closed owes its bill all the same (D-131), but there is nothing
+    to pause: it hears on the same days that the bill is still to be paid (D-187).
     Returns the changes."""
 
-    def remind(_seller: Seller, bill: SellerBill) -> None:
+    def remind(seller: Seller, bill: SellerBill) -> None:
         bill.reminded_at = now
-        tell_shop(db, bill, "bill.overdue")
+        closed = seller.status == SellerStatus.CLOSED
+        tell_shop(db, bill, "bill.overdue_closed" if closed else "bill.overdue")
 
     def pause(seller: Seller, bill: SellerBill) -> None:
         bill.paused_at = now
+        if seller.status == SellerStatus.CLOSED:
+            tell_shop(db, bill, "bill.unpaid_closed")
+            return
         if seller.bill_paused_at is None:
             seller.bill_paused_at = now
         record_by(
             db, Actor.system(), "seller.orders_paused", "seller", seller.id,
             after={"bill_id": str(bill.id), "month": bill.month.isoformat()},
         )  # fmt: skip
-        tell_shop(db, bill, "bill.paused")
+        found_nothing = found_nothing_too_often(db, bill)
+        tell_shop(db, bill, "bill.paused_nothing_came" if found_nothing else "bill.paused")
+        tell_who_handles_orders(db, seller, "seller.orders_paused")
 
     pause_after = timedelta(days=settings_store.get_int(db, "billing.pause_after_days"))
     changed = _each_due(db, _to_remind(now), remind)

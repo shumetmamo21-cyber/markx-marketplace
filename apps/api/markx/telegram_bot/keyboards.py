@@ -233,7 +233,7 @@ def for_notification(template: str, params: dict[str, Any], language: str) -> di
                 [_link("btn_offers", language, f"seller/{seller_id}/offers")],
             ]
         )
-    if template == shop_texts.WAITED:
+    if template in (shop_texts.WAITED, shop_texts.STOPPED, shop_texts.GOES_ON):
         return markup([[inbox_button(language)]])
     if template == shop_texts.REST_DAY and seller_id is not None:
         # D-184: one press says that it is open all the same.

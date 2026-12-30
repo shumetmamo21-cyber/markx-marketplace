@@ -19,7 +19,7 @@ from datetime import date
 from html import escape
 from typing import Any
 
-from markx.core.ethiopian import amharic_date
+from markx.core.ethiopian import date_in_words
 from markx.notifications import order_email_texts, question_texts, shop_texts, staff_texts
 from markx.notifications.email import OutgoingEmail
 
@@ -613,16 +613,15 @@ def notice_email(
 def _price_words(
     code: str, template: str, hidden: int, soon: int, first_day: date | None, limit_days: int
 ) -> _Words:
-    day = first_day.isoformat() if first_day else ""
+    day = date_in_words(first_day, code) if first_day else ""
     if code == "am":
-        when = f"{amharic_date(first_day)} ({day})" if first_day else ""
         because = f"ማርክኤክስ ዋጋው ለ{limit_days} ቀናት ያልተረጋገጠ ምርትን ከሽያጭ ያወርዳል።"
         press = (
             "ዋጋዎችዎና ክምችትዎ አሁንም ትክክል ከሆኑ፦ ምርቶችዎን ከፍተው «ሁሉም ዋጋዎቼና ክምችቴ አሁንም ትክክል ናቸው»ን አንድ ጊዜ ይጫኑ። "
             "ዋጋው የተቀየረ ካለ መጀመሪያ ያስተካክሉት።"
         )
         are = f"ገዢዎች አሁን {hidden} ምርቶችዎን ማዘዝ አይችሉም።"
-        will = f"ከ{when} ጀምሮ ገዢዎች {soon} ምርቶችዎን ማዘዝ አይችሉም።"
+        will = f"ከ{day} ጀምሮ ገዢዎች {soon} ምርቶችዎን ማዘዝ አይችሉም።"
         return _Words(
             subject="ምርቶችዎ ከሽያጭ ወርደዋል" if hidden else "ምርቶችዎ በቅርቡ ከሽያጭ ይወርዳሉ",
             before=tuple(

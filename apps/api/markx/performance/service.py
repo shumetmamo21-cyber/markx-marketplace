@@ -45,6 +45,7 @@ from markx.performance.models import SellerWeeklyReport
 from markx.questions import service as questions
 from markx.reviews.selectors import summary as rating_summary
 from markx.sellers import opening
+from markx.sellers.hours import next_morning
 from markx.sellers.models import Seller, SellerMember, SellerStatus, Store
 from markx.trust.models import (
     CaseStage,
@@ -351,8 +352,11 @@ def week_bounds(week_start: date) -> tuple[datetime, datetime]:
 
 
 def send_weekly_reports(db: Session, now: datetime) -> int:
-    """The scheduled `sellers.weekly_report` job. Returns how many it sent."""
-    if not settings_store.get_bool(db, "sellers.weekly_report_enabled"):
+    """The scheduled `sellers.weekly_report` job: on Monday morning, and never at night (D-187).
+    Returns how many it sent."""
+    if next_morning(now) is not None or not settings_store.get_bool(
+        db, "sellers.weekly_report_enabled"
+    ):
         return 0
     week_start = last_complete_week(now)
     start, end = week_bounds(week_start)

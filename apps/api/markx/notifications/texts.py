@@ -27,7 +27,7 @@ from datetime import date, datetime
 from typing import Any
 
 from markx.core.codes import is_order_code
-from markx.core.ethiopian import amharic_date, day_in_words, moment_in_words
+from markx.core.ethiopian import date_in_words, day_in_words, moment_in_words
 from markx.notifications import question_texts, shop_texts, staff_texts
 
 # The parameters a text may use. Nothing else is ever filled in.
@@ -356,9 +356,44 @@ TELEGRAM_TEXTS: dict[str, dict[str, str]] = {
         "am": "ማርክኤክስ፦ የማርክኤክስ ክፍያ የሂሳብ መጠየቂያ ስላልተከፈለ የሱቅዎ አዳዲስ ትዕዛዞች ቆመዋል። ቀድመው የገቡት ይቀጥላሉ። "
         "ይክፈሉ፣ መጠየቂያውን ከፍተው «ከፍያለሁ»ን ይጫኑ።",
     },
+    # Staff have looked twice and found no money: only the money itself lifts the pause (D-187).
+    "bill.paused_nothing_came": {
+        "en": "MarkX: your shop's new orders are paused because a MarkX fee bill is unpaid. Orders "
+        "already placed continue. MarkX has looked for your payment twice and found no money, so "
+        "“I have paid” does not start new orders again: they go on as soon as the money is here. "
+        "Open the bill: it says what MarkX looked for.",
+        "am": "ማርክኤክስ፦ የማርክኤክስ ክፍያ የሂሳብ መጠየቂያ ስላልተከፈለ የሱቅዎ አዳዲስ ትዕዛዞች ቆመዋል። ቀድመው የገቡት ይቀጥላሉ። "
+        "ማርክኤክስ የከፈሉትን ሁለት ጊዜ ፈልጎ ምንም ገንዘብ አላገኘም፤ ስለዚህ «ከፍያለሁ» ማለት አዳዲስ ትዕዛዞችን አያስጀምርም፦ ገንዘቡ "
+        "እንደደረሰ ይቀጥላሉ። የሂሳብ መጠየቂያውን ይክፈቱ፦ ማርክኤክስ የፈለገውን ይናገራል።",
+    },
+    # Of a shop that has closed there is nothing to pause (D-187).
+    "bill.overdue_closed": {
+        "en": "MarkX: a MarkX fee bill of your closed shop has reached its due day and is not paid "
+        "yet. Please pay soon and press “I have paid”.",
+        "am": "ማርክኤክስ፦ የተዘጋው ሱቅዎ የማርክኤክስ ክፍያ የሂሳብ መጠየቂያ የመክፈያ ቀኑ ደርሷል፤ ገና አልተከፈለም። እባክዎ በቅርቡ "
+        "ይክፈሉና «ከፍያለሁ»ን ይጫኑ።",
+    },
+    "bill.unpaid_closed": {
+        "en": "MarkX: a MarkX fee bill of your closed shop is still unpaid. Please pay it. You can "
+        "open another shop once it is paid.",
+        "am": "ማርክኤክስ፦ የተዘጋው ሱቅዎ አንድ የማርክኤክስ ክፍያ የሂሳብ መጠየቂያ አሁንም አልተከፈለም። እባክዎ ይክፈሉ። ሌላ ሱቅ መክፈት "
+        "የሚችሉት ከተከፈለ በኋላ ነው።",
+    },
     "bill.paid": {
         "en": "MarkX: thank you. Your payment is written down, and the bill is paid.",
         "am": "ማርክኤክስ፦ እናመሰግናለን። ክፍያዎ ተመዝግቧል፤ የሂሳብ መጠየቂያውም ተከፍሏል።",
+    },
+    # The payment, and that new orders go on: one message (D-187).
+    "bill.paid_open_again": {
+        "en": "MarkX: thank you. Your payment is written down, and the bill is paid. Your shop takes "
+        "new orders again.",
+        "am": "ማርክኤክስ፦ እናመሰግናለን። ክፍያዎ ተመዝግቧል፤ የሂሳብ መጠየቂያውም ተከፍሏል። ሱቅዎ እንደገና አዳዲስ ትዕዛዞችን ይቀበላል።",
+    },
+    "bill.part_open_again": {
+        "en": "MarkX: your payment is written down, and your shop takes new orders again. It was only "
+        "a part of the bill: open it to see what is left and until when to pay it.",
+        "am": "ማርክኤክስ፦ ክፍያዎ ተመዝግቧል፤ ሱቅዎም እንደገና አዳዲስ ትዕዛዞችን ይቀበላል። ከሂሳብ መጠየቂያው ከፊሉ ብቻ ነው የደረሰው፦ ምን "
+        "እንደቀረና እስከ መቼ እንደሚከፍሉ ለማየት ይክፈቱት።",
     },
     "bill.part": {
         "en": "MarkX: your payment is written down. It was only a part of the bill: open it to see "
@@ -865,15 +900,14 @@ def digital_key_lines(keys: Any, language: str) -> str | None:
     return text if len(text) <= MAX_DIGITAL_KEYS_TEXT else None
 
 
-def _week_text(day: str, lang: str) -> str:
-    """The week's first day as words (C-05, D-106): in Amharic the Ethiopian
-    date with the Gregorian one in brackets, "7 ኅዳር 2019 (2026-11-16)"; in
-    English the date as it came. A date that does not exist is refused."""
+def _day_text(day: str, lang: str) -> str:
+    """A day as the pages write it (C-05, D-106, D-187): "16 Nov 2026", in Amharic the
+    Ethiopian date first. A date that does not exist is refused."""
     try:
         parsed = date.fromisoformat(day)
     except ValueError:
         raise UnsafeText("the week needs a real date") from None
-    return f"{amharic_date(parsed)} ({day})" if lang == "am" else day
+    return date_in_words(parsed, lang)
 
 
 # What the shop passes on to its rider (S-15, D-161), in both languages: nobody knows which
@@ -973,6 +1007,31 @@ def closed_until(params: Mapping[str, Any], lang: str) -> str:
     return CLOSED_UNTIL[lang].replace("{when}", moment_in_words(opens, lang))
 
 
+# D-187: the same, of a shop that takes a break. What it has accepted goes on (D-171), so somebody
+# may be there: the buyer calls first.
+AWAY: dict[str, tuple[str, str]] = {
+    "en": (
+        "The shop is taking a break. It is back on {day}. Call it before you go there.",
+        "The shop is taking a break. Call it before you go there.",
+    ),
+    "am": (
+        "ሱቁ ለጊዜው ዝግ ነው። {day} እንደገና ይከፈታል። ከመሄድዎ በፊት ይደውሉለት።",
+        "ሱቁ ለጊዜው ዝግ ነው። ከመሄድዎ በፊት ይደውሉለት።",
+    ),
+}
+
+
+def away(params: Mapping[str, Any], lang: str) -> str:
+    until, (back, nobody_knows) = str(params["away_until"]), AWAY[lang]
+    if not until:
+        return nobody_knows
+    try:
+        day = date.fromisoformat(until)
+    except ValueError:
+        raise UnsafeText("until when a shop is away needs a real day") from None
+    return back.replace("{day}", day_in_words(day, lang))
+
+
 def words_for_the_rider(store: str, code: str) -> str:
     return "\n".join(
         RIDER_LINK_WORDS[lang].replace("{code}", code).replace("{store}", store)
@@ -1031,7 +1090,7 @@ def render_telegram(template: str, params: Mapping[str, Any], language: str) -> 
         elif name in ("week", "day"):
             if not isinstance(value, str) or not _ISO_DATE.fullmatch(value):
                 raise UnsafeText(f"text for {template!r} needs a plain date")
-            filled = _week_text(value, lang)
+            filled = _day_text(value, lang)
         else:
             if not isinstance(value, int) or isinstance(value, bool) or not 0 <= value <= MAX_COUNT:
                 raise UnsafeText(f"text for {template!r} needs a whole number for {name!r}")
@@ -1053,6 +1112,8 @@ def render_telegram(template: str, params: Mapping[str, Any], language: str) -> 
         words += "\n" + arrives(params, lang)
     if template in SAYS_WHEN_CLOSED and params.get("closed_until") is not None:
         words += "\n" + closed_until(params, lang)
+    if template in SAYS_WHEN_CLOSED and params.get("away_until") is not None:
+        words += "\n" + away(params, lang)
     if template in SAYS_UNTIL_WHEN and params.get("last_day") is not None:
         words += "\n" + kept(template, params, lang)
     part = params.get(PART_PARAM)

@@ -298,6 +298,27 @@ BILL_SUBJECTS: dict[str, dict[str, str]] = {
         "en": "No money came for your MarkX bill",
         "am": "ለማርክኤክስ የሂሳብ መጠየቂያዎ ምንም ገንዘብ አልደረሰም",
     },
+    # D-187
+    "bill.paused_nothing_came": {
+        "en": "Your shop's new orders are paused: no money came for a bill",
+        "am": "የሱቅዎ አዳዲስ ትዕዛዞች ቆመዋል፦ ለሂሳብ መጠየቂያ ገንዘብ አልደረሰም",
+    },
+    "bill.overdue_closed": {
+        "en": "Your closed shop's MarkX bill is due today",
+        "am": "የተዘጋው ሱቅዎ የማርክኤክስ የሂሳብ መጠየቂያ የመክፈያ ቀን ዛሬ ነው",
+    },
+    "bill.unpaid_closed": {
+        "en": "Your closed shop still has a MarkX bill to pay",
+        "am": "የተዘጋው ሱቅዎ ገና የሚከፈል የማርክኤክስ የሂሳብ መጠየቂያ አለው",
+    },
+    "bill.paid_open_again": {
+        "en": "Your payment is recorded, and your shop takes new orders again",
+        "am": "የከፈሉት ተመዝግቧል፤ ሱቅዎም እንደገና አዳዲስ ትዕዛዞችን ይቀበላል",
+    },
+    "bill.part_open_again": {
+        "en": "Your payment is recorded: a part is left. Your shop takes new orders again",
+        "am": "የከፈሉት ተመዝግቧል፦ ቀሪ አለ፤ ሱቅዎም እንደገና አዳዲስ ትዕዛዞችን ይቀበላል",
+    },
     "bill.resumed": {
         "en": "Your shop takes new orders again",
         "am": "ሱቅዎ እንደገና አዳዲስ ትዕዛዞችን ይቀበላል",

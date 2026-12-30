@@ -75,6 +75,10 @@ _MONTHS = (
     "Meskerem", "Tikimt", "Hidar", "Tahsas", "Tir", "Yekatit", "Megabit", "Miyazya", "Ginbot",
     "Sene", "Hamle", "Nehase", "Pagume",
 )  # fmt: skip
+_GREGORIAN_MONTHS = (
+    "January", "February", "March", "April", "May", "June", "July", "August", "September",
+    "October", "November", "December",
+)  # fmt: skip
 _WEEKDAYS = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
 _PARTS_OF_THE_DAY = (
     "(time) at night", "(time) in the morning", "(time) in the afternoon", "(time) in the evening",
@@ -85,6 +89,7 @@ _PARTS_OF_THE_DAY = (
 _CALENDAR = {
     "MONTHS_AM": tuple(f"{one} (a month)" for one in _MONTHS),
     "DAY_PARTS": _PARTS_OF_THE_DAY,
+    "GREGORIAN_AM": tuple(f"{one} (a month, shortened)" for one in _GREGORIAN_MONTHS),
     "WEEKDAYS_AM": tuple(f"{one} (a day of the week)" for one in _WEEKDAYS),
 }
 
@@ -134,6 +139,11 @@ def _around(text: str) -> tuple[str, str]:
 
 def is_amharic(text: str) -> bool:
     return LETTER.search(text) is not None
+
+
+def _in_english(text: str) -> bool:
+    """There are words in it, and none is Amharic."""
+    return not is_amharic(text) and re.search("[A-Za-z]", re.sub(r"\{\w+\}", "", text)) is not None
 
 
 # -- the messages of the web app -----------------------------------------------------------
@@ -319,8 +329,10 @@ def _english_of(module: _Module, node: ast.expr) -> ast.AST | None:
             if child is here:
                 found = _follow(parent.orelse if here is parent.body else parent.body, steps)
         elif isinstance(parent, ast.Tuple) and len(parent.elts) == 2 and parent.elts[0] is child:
+            # (Amharic, English). Two lines of one Amharic message are no such pair, also when the
+            # second is only a gap in quotation marks: «{words}».
             other_said = _said(_follow(parent.elts[1], steps))
-            if other_said is not None and not is_amharic(other_said[0]):
+            if other_said is not None and _in_english(other_said[0]):
                 found = _follow(parent.elts[1], steps)
         elif isinstance(parent, ast.If) and isinstance(child, ast.stmt):
             if _language_of(parent.test) == "am" and child in parent.body:
