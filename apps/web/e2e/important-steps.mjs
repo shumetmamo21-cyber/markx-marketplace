@@ -236,6 +236,8 @@ db.execute(update(Session).where(Session.user_id == who).values(created_at=datet
     await asks(fold).getByLabel(a.password).fill(PASSWORD);
     await button(fold, t.seller.closeSend).tap();
     await closing.waitForURL(`${BASE}/${lang}`);
+    // It says that it is done (D-191).
+    await main(closing).getByRole('status').filter({ hasText: t.seller.closedNow.slice(t.seller.closedNow.indexOf('}') + 1, t.seller.closedNow.indexOf('}') + 12) }).waitFor();
   }
   expect((await asClosing('GET', '/api/v1/me')).body.sellers.every((one) => one.status === 'closed'), 'the shop is not closed');
   console.log('3 closing a shop asks in its own place, and then closes it');

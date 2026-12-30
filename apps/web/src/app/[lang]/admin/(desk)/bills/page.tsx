@@ -76,6 +76,8 @@ export default async function BillsPage({ params, searchParams }: PageProps<"/[l
       <section className={`${CARD} space-y-2 p-4 text-sm`}>
         <h2 className={HEADING}>{a.paymentDetailsTitle}</h2>
         {data.payment_details ? <p className="whitespace-pre-line break-words font-semibold">{data.payment_details}</p> : <p>{a.paymentDetailsEmpty}</p>}
+        {/* Only whoever may change a setting is led to it (D-191). */}
+        {!data.payment_details && me.staff.capabilities.includes("manage_staff_and_settings") ? <p><PageLink href={`/${lang}/admin/settings#billing.markx_payment_details`} className={BUTTON}>{a.billNowhereLink}</PageLink></p> : null}
         <p className="text-slate">{fill(t.seller.overdueRule, { days: data.pause_after_days })}</p>
       </section>
     </div>

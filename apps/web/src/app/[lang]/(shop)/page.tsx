@@ -61,6 +61,7 @@ export default async function HomePage({ params, searchParams }: PageProps<"/[la
       <h1 className="sr-only">{t.brand.tagline}</h1>
       <DeliverTo place={mine} back={`/${lang}`} lang={lang} t={t} />
       <JustDone what="signed-out-everywhere" words={t.account.signedOutEverywhere} />
+      <JustDone what="shop-closed" words={t.seller.closedNow} />
       {!page ? (
         // Never "no products" when the truth is that they could not be read.
         <EmptyState title={h.notLoaded} lead={h.notLoadedLead}>

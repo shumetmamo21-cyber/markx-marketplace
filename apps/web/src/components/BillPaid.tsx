@@ -78,7 +78,9 @@ export function ShopSaid({ bill, lang, t, rule = true }: { bill: Bill; lang: Loc
     );
   }
   if (last?.answer === "part") {
-    return <p className="text-sm">{fill(p.partSaid, { amount: `${formatPrice(last.amount_santim, lang)} (${formatDate(last.paid_on, lang)})` })}{last.answer_words ? ` ${fill(p.wrote, { words: last.answer_words })}` : ""}</p>;
+    // Staff write the payment down with their answer: what came of what was said (D-191).
+    const came = bill.payments?.find((one) => one.kind === "paid" && one.at === last.answered_at);
+    return <p className="text-sm">{fill(p.partSaid, { amount: `${formatPrice(last.amount_santim, lang)} (${formatDate(last.paid_on, lang)})` })}{came ? ` ${fill(p.partCame, { came: formatPrice(came.amount_santim, lang) })}` : ""}{last.answer_words ? ` ${fill(p.wrote, { words: last.answer_words })}` : ""}</p>;
   }
   return null;
 }

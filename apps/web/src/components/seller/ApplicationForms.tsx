@@ -7,6 +7,7 @@ import { browserApi } from "@/lib/api/browser";
 import type { components } from "@/lib/api/schema";
 import { type AskWords } from "@/lib/ask-again";
 import { fill, type Messages } from "@/lib/i18n";
+import { tellNextPage } from "@/lib/next-page";
 import type { CloseWords, PayoutWords } from "@/lib/shop-form-words";
 import { ACCOUNT_FIELDS } from "@/lib/typed-kept";
 import { BUTTON, BUTTON_FINAL, FIELD } from "@/lib/ui";
@@ -41,7 +42,7 @@ export function SubmitApplicationForm({ sellerId, missing, waits, t }: { sellerI
 }
 
 /** Closing is final, and asks once more who does it (D-190): `words` and `signIn`. */
-export function CloseShopForm({ lang, sellerId, words, signIn, t }: { lang: string; sellerId: string; words: AskWords; signIn: string; t: Pick<Messages, "apiErrors"> & { seller: CloseWords } }) {
+export function CloseShopForm({ lang, sellerId, shop, words, signIn, t }: { lang: string; sellerId: string; shop: string; words: AskWords; signIn: string; t: Pick<Messages, "apiErrors"> & { seller: CloseWords } }) {
   const router = useRouter();
   const ask = useAskAgain();
   const top = useRef<HTMLParagraphElement>(null);
@@ -59,7 +60,11 @@ export function CloseShopForm({ lang, sellerId, words, signIn, t }: { lang: stri
       closed={ask.needs === "sign_in"}
       onSubmit={async () => {
         const answer = await ask.run(() => browserApi.POST("/api/v1/seller/{seller_id}/close", { params: { path: { seller_id: sellerId } } }));
-        if (answer?.data) router.push(`/${lang}`);
+        if (answer?.data) {
+          // The page it goes on to says that it is done (D-191): nothing of the shop is left to look at.
+          tellNextPage("shop-closed", shop);
+          router.push(`/${lang}`);
+        }
         return answer;
       }}
     >
