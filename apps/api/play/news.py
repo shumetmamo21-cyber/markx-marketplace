@@ -291,11 +291,24 @@ class Told:
         """Whether the 24 hours before one of the moments when it was to go out had their share."""
         new_orders = ("order.placed_for_seller", "seller.orders_waited")
         limit = ORDER_EMAILS if news.kind in new_orders else OTHER_ORDER_EMAILS
-        if news.kind == "seller.weekly_report":
-            limit = WEEK_EMAILS
         if news.kind.startswith("question."):
             limit = QUESTION_EMAILS
         went = sorted(when for when, _ in self.order_emails)
+        if news.kind == "seller.weekly_report":
+            # Asked for at eight and every three hours by day, for three days (D-184): there was no
+            # room when each of them found the day's emails used up as far as this may go.
+            days = [day_of(news.at) + timedelta(days=ahead) for ahead in range(4)]
+            tries = [
+                at(day, clock) for day in days for clock in ("08:00", "11:00", "14:00", "17:00", "20:00")
+                if news.at <= at(day, clock) < news.at + timedelta(days=3)
+            ]  # fmt: skip
+            return all(
+                any(
+                    sum(moment - timedelta(days=1) < when <= moment for when in went) >= WEEK_EMAILS
+                    for moment in [one, *(when for when in went if one <= when <= one + PATIENCE)]
+                )
+                for one in tries
+            )
         moments = [tried, *(when for when in went if tried <= when <= tried + PATIENCE)]
         if not news.to.telegram_works:
             # Tried for the first time while the mail server rested: MarkX asks for room before it
