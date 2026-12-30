@@ -2208,7 +2208,6 @@
     "phoneTitle": "The buyer has confirmed by phone",
     "phoneLead": "For a buyer who cannot show the code, for example because the phone is lost. Call a number of the order. Ask for what only the buyer knows, and do not say it first: the name on the order, what was ordered, and the place it goes to. Then ask whether the shop or the rider may hand it over, or whether it was handed over.",
     "phoneWhat": "From then on the order counts as handed over, as with the code: the buyer has the usual time to report a problem, and MarkX’s fee follows. Both sides are told.",
-    "phoneNumbers": "Numbers of this order: {numbers}",
     "phoneReached": "Whom did you reach?",
     "phoneNumber": "At which number?",
     "phonePassword": "Your staff password, once more",

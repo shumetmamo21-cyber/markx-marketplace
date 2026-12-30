@@ -19,7 +19,7 @@ import { randomInt } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 
-import { accessible, BASE, caller, expect, fits, main, nothingElseWentWrong, PHONE, SHOPS, signIn, signInStaff, watch } from './phone.mjs';
+import { accessible, BASE, caller, expect, fits, main, nothingElseWentWrong, PHONE, SHOPS, signIn, signInStaff, watch, weigh, weightOf } from './phone.mjs';
 import { choosePlace } from './place.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
@@ -46,10 +46,10 @@ const shot = async (page, name, lang) => {
   }
 };
 const at = (page, lang, path) => page.goto(`${BASE}/${lang}${path}`, { waitUntil: 'networkidle' });
-const inBoth = async (page, path, name, says, before = async () => {}) => {
+const inBoth = async (page, path, name, says, before) => {
   for (const lang of LANGS) {
     await at(page, lang, path);
-    await before(page, WORDS[lang], lang);
+    if (before) await before(page, WORDS[lang]);
     const words = await plain(main(page));
     for (const part of says(WORDS[lang], lang)) expect(words.includes(part.replace(/\s+/g, ' ')), `${name} (${lang}) does not say "${part}": ${words.slice(0, 2500)}`);
     await accessible(page, `${name} (${lang})`);
@@ -88,9 +88,11 @@ try {
   const asShop = caller(shop);
   const id = (await done(asShop('GET', '/api/v1/me'), 'the shop')).sellers.find((one) => one.store_slug === SHOP).seller_id;
   await done(asShop('PUT', `/api/v1/seller/${id}/hours`, { week: Array(7).fill({ open: '00:00', close: '24:00' }) }), 'the hours');
-  const offers = (await done(asShop('GET', `/api/v1/seller/${id}/offers?lang=en`), 'the offers')).filter((one) => one.status === 'active' && one.delivers_by_seller_rider && one.available > 2 && one.price_santim < 4_000_000);
+  const offers = (await done(asShop('GET', `/api/v1/seller/${id}/offers?lang=en`), 'the offers')).filter((one) => one.status === 'active' && one.delivers_by_seller_rider && one.available > 0 && one.price_santim < 4_000_000);
   expect(offers.length > 0, 'the demo shop has nothing to send');
   const [offer] = offers;
+  // Enough of it for every order below, also on a run after this one.
+  await done(asShop('PUT', `/api/v1/seller/${id}/offers/${offer.id}/stock`, { on_hand: 20 }), 'the stock');
   const area = (await done(asShop('GET', '/api/v1/delivery/zones'), 'the areas')).flatMap((zone) => zone.areas ?? [])[0];
   /** An order by the page's own session. */
   const orders = async (page) => {
@@ -225,6 +227,11 @@ with session_scope() as db:
     await shot(guest, 'second-order-guest', lang);
   }
   console.log('3 the second order says which one is still open, what ends the limit and leads there; handed over, the next one goes');
+  await done(caller(reader)('PUT', `/api/v1/cart/items/${offer.id}`, { quantity: 1 }), 'the cart');
+  const heavy = [];
+  for (const [page, path] of [[reader, '/checkout'], [guest, '/checkout/guest'], [road, '/rider'], [shop, `/seller/${id}/orders/${part}`]]) heavy.push(await weigh(browser, await page.context().storageState(), `/am${path}`));
+  expect(heavy.every(({ all, script }) => all <= 210 && script <= 170), `over the page-weight budget:\n  ${heavy.map(weightOf).join('\n  ')}`);
+  console.log(`  ${heavy.map(weightOf).join('; ')}`);
   // Everybody was refused as the journey asked: the browser notes it.
   nothingElseWentWrong([['staff', 403], ['somebody with an email address', 409], ['somebody with an email address', 409], ['a guest', 409], ['a guest', 409]]);
   console.log('all steps passed');

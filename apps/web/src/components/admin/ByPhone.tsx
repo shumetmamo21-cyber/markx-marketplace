@@ -13,7 +13,7 @@ import { FoldTitle } from "../Fold";
 import { ProblemNotice } from "../Resilience";
 
 type Part = Pick<components["schemas"]["BuyerSellerOrderOut"], "id" | "by_phone">;
-export type ByPhoneWords = Pick<Messages, "apiErrors"> & { admin: Pick<Messages["admin"], "phoneTitle" | "phoneLead" | "phoneWhat" | "phoneNumbers" | "phoneReached" | "phoneNumber" | "phonePassword" | "phoneDo" | "phoneDone"> };
+export type ByPhoneWords = Pick<Messages, "apiErrors"> & { admin: Pick<Messages["admin"], "phoneTitle" | "phoneLead" | "phoneWhat" | "phoneReached" | "phoneNumber" | "phonePassword" | "phoneDo" | "phoneDone"> };
 
 /** "The buyer has confirmed by phone" (D-183), in place of a code that the buyer cannot show. `who` and
  * `where`: the name and the place on the order, for the questions; `numbers`: its phone numbers. */
