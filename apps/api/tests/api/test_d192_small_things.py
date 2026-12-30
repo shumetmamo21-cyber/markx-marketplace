@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import re
 import uuid
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Any
 
 import pytest
@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session as DbSession
 
 from markx.accounts.models import User
 from markx.accounts.permissions import SellerRole
+from markx.core.ethiopian import moment_in_words
 from markx.core.ids import uuid7
 from markx.notifications import delivery, order_email, texts
 from markx.notifications.models import (
@@ -22,12 +23,13 @@ from markx.notifications.models import (
     NotificationDelivery,
 )
 from markx.notifications.push import dev_push_outbox_path
-from markx.orders import last_days, service, settling
+from markx.orders import last_days, service, settling, when_sent
 from markx.sellers import service as sellers
 from markx.sellers.models import Seller, SellerMember, Store
 from markx.telegram_bot import price_list
 from markx.telegram_bot import texts as bot
 from markx.telegram_bot.service import SHOPS_ON_A_PAGE
+from markx.trust.models import DisputeCase
 from markx.worker import outbox
 from tests import telegram_play as tg
 from tests.api.test_d184_the_clock_and_who_is_told import (
@@ -36,6 +38,7 @@ from tests.api.test_d184_the_clock_and_who_is_told import (
     _day,
     _order,
     _run,
+    _shop,
     _told,
     at,
 )
@@ -154,15 +157,65 @@ def test_a_shop_that_cannot_close_reads_which_orders_are_open(
 # == 7. until when a buyer answers an offer =======================================================
 
 
-def test_the_message_about_an_offer_says_until_when_and_what_then() -> None:
-    for language, days, then in (
-        ("en", "You have 3 days", "MarkX staff decide"),
-        ("am", "3 ቀናት አለዎት", "የማርክኤክስ ሰራተኞች ይወስናሉ"),
-    ):
-        said = texts.render_telegram("order.problem_offer", {"order_code": CODE}, language)
-        assert days in said, said
-        assert then in said, said
-    assert timedelta(days=3) == settling.SILENT_AFTER
+def test_the_message_about_an_offer_says_until_when_and_what_then(
+    bazaar: Bazaar, db: DbSession
+) -> None:
+    """The day that the page says too, also when the message comes late and after the second one."""
+    order = _order(bazaar, "shop_collection")
+    part, (item,) = order["part"], order["seller_orders"][0]["items"]
+    _shop(bazaar, part, "confirm", "ready")
+    code = order["buyer"].get(f"/me/orders/{order['id']}").json()["seller_orders"][0]
+    path = f"/seller/{bazaar.a_id}/orders/{part}"
+    handed = bazaar.a.post(f"{path}/handover", json={"code": code["handover_code"]})
+    assert handed.status_code == 200, handed.text
+    reported = order["buyer"].post(
+        f"/me/orders/{order['id']}/seller-orders/{part}/problem",
+        json={
+            "problem_type": "damaged", "description": "The glass is broken.", "wish": "part_back",
+            "goods": {item["id"]: 1},
+        },
+    )  # fmt: skip
+    assert reported.status_code == 200, reported.text
+    offered = bazaar.a.post(
+        f"{path}/problem/answer", json={"way": "part_back", "amount_santim": 50_000}
+    )
+    assert offered.status_code == 200, offered.text
+    about = {"seller_order_id": part, "order_code": order["code"]}
+    case = db.scalars(
+        select(DisputeCase).where(DisputeCase.seller_order_id == uuid.UUID(part))
+    ).one()
+    first = case.offered_at
+    assert first is not None
+
+    def said(template: str, later: timedelta) -> dict[str, Any] | None:
+        db.expire_all()
+        return when_sent.as_it_is_now(db, template, about, first + later)
+
+    until = first + settling.SILENT_AFTER
+    page = order["buyer"].get(f"/me/orders/{order['id']}").json()["seller_orders"][0]
+    assert datetime.fromisoformat(page["problem"]["silent_at"]) == until
+    for later in (timedelta(0), timedelta(hours=23)):  # Telegram was away for a day
+        now_said = said("order.problem_offer", later)
+        assert now_said is not None
+        for language, then in (("en", "MarkX staff decide"), ("am", "የማርክኤክስ ሰራተኞች ይወስናሉ")):
+            words = texts.render_telegram("order.problem_offer", now_said, language)
+            assert moment_in_words(until, language) in words, words
+            assert then in words, words
+    # Asked once more, a little late: the day moves with it, as on the page.
+    case.asked_again_at = first + timedelta(days=2, hours=5)
+    db.commit()
+    again = said("order.problem_offer_again", timedelta(days=2, hours=6))
+    assert again is not None
+    assert datetime.fromisoformat(again["answer_until"]) == first + timedelta(days=3, hours=5)
+    # Once somebody has answered, or the time is over, neither goes out.
+    assert said("order.problem_offer", timedelta(days=4)) is None
+    yes = order["buyer"].post(
+        f"/me/orders/{order['id']}/seller-orders/{part}/problem/answer",
+        json={"offer_number": 1, "yes": True},
+    )
+    assert yes.status_code == 200, yes.text
+    assert said("order.problem_offer", timedelta(hours=1)) is None
+    assert not order_email.still_true(db, "order.problem_offer", about, first)
 
 
 # == 8. words =====================================================================================

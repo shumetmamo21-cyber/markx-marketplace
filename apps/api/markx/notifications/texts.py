@@ -525,12 +525,12 @@ TELEGRAM_TEXTS: dict[str, dict[str, str]] = {
     },
     # How a problem is settled, step by step (D-176).
     "order.problem_offer": {
-        "en": "MarkX: the shop answered the problem with order {code} and offers something. Open the order and say yes or no. You have {offer_days} days; if you say nothing, MarkX staff decide.",
-        "am": "ማርክኤክስ፦ ሱቁ ለትዕዛዝ {code} ችግር መልስ ሰጥቷል፤ የሚያቀርበውም አለ። ትዕዛዙን ከፍተው «አዎ» ወይም «አይ» ይበሉ። {offer_days} ቀናት አለዎት፤ ምንም ካላሉ የማርክኤክስ ሰራተኞች ይወስናሉ።",
+        "en": "MarkX: the shop answered the problem with order {code} and offers something. Open the order and say yes or no.",
+        "am": "ማርክኤክስ፦ ሱቁ ለትዕዛዝ {code} ችግር መልስ ሰጥቷል፤ የሚያቀርበውም አለ። ትዕዛዙን ከፍተው «አዎ» ወይም «አይ» ይበሉ።",
     },
     "order.problem_offer_again": {
-        "en": "MarkX: the shop's offer for order {code} still waits for your yes or no. If you say nothing until tomorrow, MarkX staff decide.",
-        "am": "ማርክኤክስ፦ ሱቁ ለትዕዛዝ {code} ያቀረበው አሁንም «አዎ» ወይም «አይ» እንዲሉ ይጠብቃል። እስከ ነገ ምንም ካላሉ የማርክኤክስ ሰራተኞች ይወስናሉ።",
+        "en": "MarkX: the shop's offer for order {code} still waits for your yes or no.",
+        "am": "ማርክኤክስ፦ ሱቁ ለትዕዛዝ {code} ያቀረበው አሁንም «አዎ» ወይም «አይ» እንዲሉ ይጠብቃል።",
     },
     "order.problem_not_agreed": {
         "en": "MarkX: the shop does not agree about order {code}. MarkX staff read both sides and decide. You can still write on the order.",
@@ -916,10 +916,8 @@ def _days_of_the_rules() -> dict[str, int]:
     from markx.accounts.telegram_removal import WAIT
     from markx.orders.paying import ANSWER_AFTER_END
     from markx.orders.received import ANSWER_WITHIN
-    from markx.orders.settling import SILENT_AFTER
 
     return {
-        "offer_days": SILENT_AFTER.days,
         "answer_days": ANSWER_WITHIN.days,
         "after_end_days": ANSWER_AFTER_END.days,
         "removal_days": WAIT.days,
@@ -1132,6 +1130,22 @@ def kept(template: str, params: Mapping[str, Any], lang: str) -> str:
     return words.replace("{day}", day_in_words(day, lang))
 
 
+# D-192: until when a buyer says yes or no to what a shop offers for a problem, and what happens then.
+ANSWER_UNTIL: dict[str, str] = {
+    "en": "Answer until {when}. If you have said nothing by then, MarkX staff decide.",
+    "am": "እስከ {when} መልስ ይስጡ። እስከዚያ ምንም ካላሉ የማርክኤክስ ሰራተኞች ይወስናሉ።",
+}
+WAITS_FOR_AN_ANSWER = frozenset({"order.problem_offer", "order.problem_offer_again"})
+
+
+def answer_until(params: Mapping[str, Any], lang: str) -> str:
+    try:
+        moment = datetime.fromisoformat(str(params["answer_until"]))
+    except ValueError:
+        raise UnsafeText("until when to answer needs a real moment") from None
+    return ANSWER_UNTIL[lang].replace("{when}", moment_in_words(moment, lang))
+
+
 # D-186: a reminder to pick goods up, while the shop is closed.
 CLOSED_UNTIL: dict[str, str] = {
     "en": "The shop is closed until {when}.",
@@ -1256,6 +1270,8 @@ def render_telegram(template: str, params: Mapping[str, Any], language: str) -> 
         words += "\n" + closed_now(params, lang)
     if template in SENT_FAR and params.get("arrives_on") is not None:
         words += "\n" + arrives(params, lang)
+    if template in WAITS_FOR_AN_ANSWER and params.get("answer_until") is not None:
+        words += "\n" + answer_until(params, lang)
     if template in SAYS_WHEN_CLOSED and params.get("closed_until") is not None:
         words += "\n" + closed_until(params, lang)
     if template in SAYS_WHEN_CLOSED and params.get("away_back_on") is not None:

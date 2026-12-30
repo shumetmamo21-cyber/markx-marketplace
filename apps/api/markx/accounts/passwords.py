@@ -792,6 +792,8 @@ def sign_in(
         # The last room went to wrong ones that came in this same moment. In as long as they take.
         refused_all_the_same(checked, password)
         raise
+    if not caller_holds_a_row:
+        let_go(db)
     # Kept as before D-190: made anew now that it is known and right.
     renewed = hash_password(password, min_length=0) if needs_renewal(checked) else None
     # Checking takes a moment, in which the person may have chosen a new

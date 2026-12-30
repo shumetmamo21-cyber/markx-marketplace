@@ -19,9 +19,18 @@ from markx.core.sounds import in_latin_letters
         ("አዲስ Electronics 2", "adis-electronics-2"),
         ("መርካቶ ስልክ ቤት", "merkato-silk-bet"),
         # A short "i" is spoken where consonants stand together.
-        ("ብርሃን", "birhan"), ("ክብር", "kibr"), ("መንግሥት", "mengist"), ("መንግሥቱ", "mengistu"),
+        ("ብርሃን", "birhan"), ("ክብር", "kibir"), ("ንግድ", "nigid"), ("ልብስ", "libs"), ("መንግሥት", "mengist"), ("መንግሥቱ", "mengistu"),
         ("አንድነት", "andinet"), ("ትምህርት", "timhirt"), ("ትዕግስት", "tigist"), ("ክፍሌ", "kifle"),
         ("ድሬዳዋ", "diredawa"), ("ልደታ", "lideta"),
+        ("መስፍን", "mesfin"), ("መድኅን", "medhin"), ("ድንግል", "dingil"), ("ወንድም", "wendim"),
+        ("ድልድይ", "dildiy"), ("ጥቅምት", "tikimt"), ("ሰምንት", "semint"), ("ፋሽን", "fashin"),
+        # ኤ inside a word is a vowel; እ and ዕ there are none. ወ is spoken like the others.
+        ("ዳንኤል", "danel"), ("ገብርኤል", "gebriel"), ("ሚካኤል ሞባይል", "mikael-mobayl"),
+        ("ሳሙኤል", "samuel"), ("እስራኤል", "esrael"), ("ናትናኤል", "natnael"), ("አማኑኤል", "amanuel"),
+        ("ወርቅ", "werk"), ("ወሎ", "welo"), ("ወጣት", "wetat"), ("መለዋወጫ", "melewawecha"),
+        # What is spoken with a stop in the throat begins no word together with another.
+        ("ጥላሁን", "tilahun"), ("ጥራት", "tirat"), ("ስጦታ", "sitota"), ("ቅሬታ", "kireta"),
+        ("ሥላሴ", "silase"), ("ኮንስትራክሽን", "konstrakshin"), ("ትራንስፖርት", "transport"),
         # Borrowed words keep the two consonants that they begin with.
         ("ፕላዛ", "plaza"), ("ስቶር", "stor"), ("ግሩፕ", "grup"), ("ኤሌክትሮኒክስ", "elektroniks"),
         # ጠ and ጰ are written as they are spoken, ጸ and ፀ alike, and letters of one sound alike.

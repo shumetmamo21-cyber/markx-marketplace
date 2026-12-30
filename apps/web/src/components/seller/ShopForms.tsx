@@ -80,7 +80,7 @@ export function ApplicationForm({ lang, who, individualEnabled, t, kinds, rules 
       <PlaceField lang={lang} t={t} value={town} onChange={setTown} label={s.shopTown} towns />
       <input type="hidden" name="town" value={field} />
       <Field label={s.shopAddress}><textarea name="shop_address" required minLength={3} maxLength={500} rows={2} className={AREA} /></Field>
-      <LinkField lang={lang} label={s.storeSlug} hint={s.storeSlugMade} name={name} again={again} made={link} keep={typed.keep} />
+      <LinkField lang={lang} label={s.storeSlug} hint={s.storeSlugMade} name={name} again={again} madeRef={link} keep={typed.keep} />
       {rules ? (
         <div>
           <a href={`/${lang}/rules/shops`} target="_blank" rel="noopener" className={LINK}>{rules.read}</a>
@@ -96,10 +96,13 @@ export function ApplicationForm({ lang, who, individualEnabled, t, kinds, rules 
 }
 
 /** The link of the shop, written from its name by the API and shown whole before the application goes
- * out (D-192). `made`: what MarkX wrote there. As long as nothing else stands in the field it follows
- * the name; what the shop wrote stays. */
-function LinkField({ lang, label, hint, name, again, made, keep }: { lang: Locale; label: string; hint: string; name: string; again: number; made: { current: string }; keep: (form: HTMLFormElement | null) => void }) {
+ * out (D-192). `madeRef`: what MarkX wrote there. It follows the name; as soon as somebody has typed in the
+ * field it is theirs, and nothing is written there again until it is empty. While the link of a new name
+ * is on its way the field is empty, so that the link of an older name never goes out: without an answer
+ * the API writes it when the application arrives. */
+function LinkField({ lang, label, hint, name, again, madeRef, keep }: { lang: Locale; label: string; hint: string; name: string; again: number; madeRef: { current: string }; keep: (form: HTMLFormElement | null) => void }) {
   const input = useRef<HTMLInputElement>(null);
+  const own = useRef(false);
   const [link, setLink] = useState("");
   const [host, setHost] = useState("");
   useEffect(() => {
@@ -108,32 +111,37 @@ function LinkField({ lang, label, hint, name, again, made, keep }: { lang: Local
     setHost(window.location.host);
     setLink(field.value);
     // What the phone kept (D-156) stands there without a key having been pressed.
-    const called = name || (field.form?.elements.namedItem("trade_name") as HTMLInputElement | null)?.value || "";
-    if (!called.trim()) return;
+    const called = (name || (field.form?.elements.namedItem("trade_name") as HTMLInputElement | null)?.value || "").trim();
+    const kept = !name && field.value !== "" && field.value !== madeRef.current;
+    if (!called || own.current) return;
+    const write = (slug: string) => {
+      madeRef.current = field.value = slug;
+      setLink(slug);
+      keep(field.form);
+    };
+    if (!kept) write("");
     let over = false;
     const wait = setTimeout(async () => {
-      const { data } = await browserApi.GET("/api/v1/seller/link", { params: { query: { name: called.trim() } } }).catch(() => ({ data: undefined }));
-      if (over || !data) return; // without an answer the API writes it when the application arrives
-      const stands = field.value;
-      if (stands && stands !== made.current) {
-        if (!wasMadeFrom(stands, data.slug)) return;
-        made.current = stands;
-        if (!name) return;
-      }
-      made.current = field.value = data.slug;
-      setLink(data.slug);
-      keep(field.form);
+      const { data } = await browserApi.GET("/api/v1/seller/link", { params: { query: { name: called } } }).catch(() => ({ data: undefined }));
+      if (over || !data || own.current) return;
+      if (!kept) return write(data.slug);
+      // Whose the kept one is: MarkX's, as it writes it from the same name, or the shop's own.
+      if (wasMadeFrom(field.value, data.slug)) madeRef.current = field.value;
+      else own.current = true;
     }, name ? 400 : 0);
     return () => {
       over = true;
       clearTimeout(wait);
     };
-  }, [name, again, made, keep]);
+  }, [name, again, madeRef, keep]);
   return (
-    <Field label={label} hint={hint}>
-      <input ref={input} name="store_slug" minLength={3} maxLength={60} pattern="[a-z0-9]+(-[a-z0-9]+)*" autoCapitalize="none" autoCorrect="off" spellCheck={false} onChange={(event) => setLink(event.target.value)} className={FIELD} />
-      {link && host ? <span className="block wrap-anywhere font-semibold text-pine" data-shop-link>{`${host}/${lang}/s/${link}`}</span> : null}
-    </Field>
+    <div className="space-y-1">
+      <Field label={label}>
+        <input ref={input} name="store_slug" minLength={3} maxLength={60} pattern="[a-z0-9]+(-[a-z0-9]+)*" autoCapitalize="none" autoCorrect="off" spellCheck={false} aria-describedby="shop-link shop-link-hint" onChange={(event) => { own.current = event.target.value !== ""; setLink(event.target.value); }} className={FIELD} />
+      </Field>
+      <p id="shop-link" className="min-h-6 wrap-anywhere font-semibold text-pine" data-shop-link="">{link && host ? `${host}/${lang}/s/${link}` : ""}</p>
+      <p id="shop-link-hint" className="text-sm text-slate">{hint}</p>
+    </div>
   );
 }
 
