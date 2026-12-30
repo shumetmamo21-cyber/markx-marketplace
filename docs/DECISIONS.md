@@ -17284,6 +17284,7 @@ Only what the founder's rules change; none checks less than before.
 | --- | --- |
 | `test_order_rules.py`, `test_d171_hours.py` | The end of the time to answer, by the new rule; `test_d171_hours.py` compares it minute by minute with a count of its own, and has the cases of one minute before the opening, twenty minutes before the closing, a break and a closing of more than three days besides |
 | `test_d171_open_closed_away.py` | An order at a closed shop, and one on a day of rest, end two hours after the opening and not thirty minutes. "Away": orders that were due on one day alone, four of them, leave the shop open; with one of the next day it is away. The founder's words for the change of tests name the time to answer; this one follows from his rule that the orders were due on two different days |
+| `test_worker.py` | The list of every job of the worker has three more |
 | `test_d142_the_guide_and_help_say_what_is_so.py`, `guide.test.ts` | The help and the guide have one number more, which follows its setting as the others do |
 | `test_protection.py`, `notifications.test.ts`, `order-and-shop-figures.test.ts` | The new table, the new messages, and the day until which an order is kept |
 

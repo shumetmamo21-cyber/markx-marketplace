@@ -99,11 +99,14 @@ def test_the_worker_runs_the_jobs_that_were_waiting_for_it(db: Session) -> None:
         "orders.expire_unanswered": 0,
         "sellers.send_away": 0,  # no shop let orders pass (D-171)
         "sellers.hours": 0,
+        "sellers.tell_what_waited": 0,  # no order came while a shop was closed (D-184)
+        "sellers.tell_of_rest_days": 0,  # no day of rest is entered (D-184)
         "questions.tell_who_waits": 0,  # nobody asked (D-172)
         "orders.remind_approaching_deadline": 0,  # no order (D-092)
         "orders.complete_after_problem_window": 0,
         "orders.move_problems_on": 0,  # nobody reported one (D-176)
         "orders.cancel_overdue_fulfilment": 0,
+        "orders.last_days": 0,  # nothing waits to be picked up or sent (D-184)
         "orders.ask_about_the_road": 0,  # nothing on the road (D-134)
         "offers.mark_stale": 0,
         "offers.price_reminders": 0,  # every price was confirmed just now (D-139)
@@ -147,11 +150,14 @@ def test_the_worker_runs_the_jobs_that_were_waiting_for_it(db: Session) -> None:
         "staff.tell_of_orders": (True, 0),
         "sellers.send_away": (True, 0),
         "sellers.hours": (True, 0),
+        "sellers.tell_what_waited": (True, 0),
+        "sellers.tell_of_rest_days": (True, 0),
         "questions.tell_who_waits": (True, 0),
         "orders.remind_approaching_deadline": (True, 0),
         "orders.complete_after_problem_window": (True, 0),
         "orders.move_problems_on": (True, 0),
         "orders.cancel_overdue_fulfilment": (True, 0),
+        "orders.last_days": (True, 0),
         "orders.ask_about_the_road": (True, 0),
         "offers.mark_stale": (True, 1),
         "sellers.activate_due_payout_accounts": (True, 1),
