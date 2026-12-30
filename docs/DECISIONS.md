@@ -17371,12 +17371,14 @@ thing to repair:
 Repaired as well: more than twenty kept orders end with a link to all orders; the sentence about goods on their way no longer reads as if a delivery had failed; plainer Amharic for
 "what was handed over"; the form of a product and the bot's help ask how many are in the shop now.
 
-@@SECOND@@
+Its second look read the words in each situation, in both languages: every way ends at the number that lies in the shop. It found nothing new to repair.
 
 ### 9. What remains
 
 - The list of movements that the API keeps for a product is MarkX's own book: a piece leaves it when its order completes. No page shows it.
 - When staff decide a problem in another way after the other piece was sent, that piece counts as in the shop until the next count. MarkX's book did the same before.
+- Goods that a buyer brings back although nothing was agreed about them have no question on the order's page: the shop counts them. The hint does not say so by name, and the
+  bot's answer to `/stock` says nothing about goods that came back; the guide does.
 - The orders that a number names go to everybody who may type it. Today those are the owner and the managers, who read orders as well; before a role for the catalogue alone is
   opened, this has to be looked at.
 - A native speaker's look at the Amharic.
