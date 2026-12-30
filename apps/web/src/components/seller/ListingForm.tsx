@@ -8,12 +8,14 @@ import type { components } from "@/lib/api/schema";
 import { DIGITAL_FILE_ACCEPT, DIGITAL_FILE_MAX_BYTES, DIGITAL_KINDS, type DigitalKind, digitalFileProblem, isDigitalKind } from "@/lib/digital";
 import { goesKept } from "@/lib/goes";
 import { apiErrorText, fill, type Locale, type Messages } from "@/lib/i18n";
+import type { ListingErrors } from "@/lib/listing-errors";
 import { isAsSent, LISTING_CONDITIONS, listingRequest, MADE_TO_ORDER_MAX_DAYS } from "@/lib/listing";
 import { draftOf, dropArrived, dropDraft, keepDraft, type ListingValues, typedIn } from "@/lib/listing-draft";
 import { BUTTON, BUTTON_QUIET, CARD, FIELD, FILE, HEADING, LINK } from "@/lib/ui";
 import type { ListingDigitalWords } from "@/lib/offer-words";
 import type { GoesWords } from "@/lib/place-words";
 
+import { BirrField } from "../BirrField";
 import { DigitalSteps } from "../DigitalSteps";
 import { Note } from "../Note";
 import { PageLink } from "../PageLink";
@@ -32,7 +34,7 @@ type Props = {
   categories: { id: string; label: string }[];
   /** Where the shop sends (D-180). */
   said: components["schemas"]["ShopDeliveryOut"];
-  t: Pick<Messages, "listings" | "banned" | "condition" | "apiErrors"> & { digital: ListingDigitalWords; sending: GoesWords };
+  t: Pick<Messages, "listings" | "banned" | "condition"> & { apiErrors: ListingErrors; digital: ListingDigitalWords; sending: GoesWords };
 };
 
 const BANNED = ["weapons", "drugs", "counterfeit", "stolen", "pirated", "adult", "wildlife", "other"] as const;
@@ -276,7 +278,7 @@ function Form({ lang, sellerId, like, categories, photosAtMost, said: sends, sta
 
       <fieldset className={`${CARD} space-y-3 p-4`}>
         <legend className={HEADING}>{digital ? d.stepPrice : l.stepPrice}</legend>
-        <label className="block space-y-1"><span className="text-sm font-semibold">{l.price}</span><input name="price" type="number" required min={1} step="0.01" inputMode="decimal" defaultValue={start.price} className={FIELD} /></label>
+        <label className="block space-y-1"><span className="text-sm font-semibold">{l.price}</span><BirrField name="price" words={t.apiErrors} required defaultValue={start.price} className={FIELD} /></label>
         {digital ? null : (
           <>
             <fieldset className="space-y-1">

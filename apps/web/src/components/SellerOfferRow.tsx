@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import { useActing } from "@/lib/acting";
+import { priceToSantim, santimAsTyped } from "@/lib/amounts";
 import { browserApi, errorCode } from "@/lib/api/browser";
 import type { components } from "@/lib/api/schema";
 import { goesOf } from "@/lib/goes";
@@ -11,6 +12,7 @@ import type { OfferRowWords } from "@/lib/offer-words";
 import { BUTTON, BUTTON_QUIET, CARD, LINK } from "@/lib/ui";
 import { langOf } from "@/lib/words-lang";
 
+import { BirrField } from "./BirrField";
 import { PageLink } from "./PageLink";
 import { OfferDelivery } from "./seller/OfferDelivery";
 import { ProductThumb } from "./ProductThumb";
@@ -52,12 +54,12 @@ export function SellerOfferRow({ lang, sellerId, offer, said, hidden, price, t, 
   // stays (D-133): before that the number last typed stood there for good, and
   // saving a price alone put sold stock back.
   const form = useRef<HTMLFormElement>(null);
-  const stood = useRef({ price: String(offer.price_santim / 100), stock: String(offer.on_hand) });
+  const stood = useRef({ price: santimAsTyped(offer.price_santim), stock: String(offer.on_hand) });
   useEffect(() => {
-    const now = { price: String(offer.price_santim / 100), stock: String(offer.on_hand) };
+    const now = { price: santimAsTyped(offer.price_santim), stock: String(offer.on_hand) };
     for (const name of ["price", "stock"] as const) {
       const field = form.current?.elements.namedItem(name);
-      if (field instanceof HTMLInputElement && Number(field.value) === Number(stood.current[name])) field.value = now[name];
+      if (field instanceof HTMLInputElement && priceToSantim(field.value) === priceToSantim(stood.current[name])) field.value = now[name];
     }
     stood.current = now;
   }, [offer.price_santim, offer.on_hand]);
@@ -80,7 +82,8 @@ export function SellerOfferRow({ lang, sellerId, offer, said, hidden, price, t, 
   });
   const typed = (form: HTMLFormElement) => {
     const answers = new FormData(form);
-    return { price: Math.round(Number(answers.get("price")) * 100), stock: digital ? offer.on_hand : Number(answers.get("stock")) };
+    // What cannot be read is not saved (the field says so): it is no other price either.
+    return { price: priceToSantim(String(answers.get("price") ?? "")) ?? 0, stock: digital ? offer.on_hand : Number(answers.get("stock")) };
   };
 
   const statusText = s[`offer_${offer.status}` as "offer_active"] ?? offer.status;
@@ -126,7 +129,7 @@ export function SellerOfferRow({ lang, sellerId, offer, said, hidden, price, t, 
               if (price !== offer.price_santim) {
                 const { error } = await browserApi.PATCH("/api/v1/seller/{seller_id}/offers/{offer_id}", { ...path, body: { price_santim: price } });
                 if (error) return { error };
-                stood.current.price = String(price / 100);
+                stood.current.price = santimAsTyped(price);
               }
               if (stock !== offer.on_hand) {
                 const { error } = await browserApi.PUT("/api/v1/seller/{seller_id}/offers/{offer_id}/stock", { ...path, body: { on_hand: stock } });
@@ -141,7 +144,7 @@ export function SellerOfferRow({ lang, sellerId, offer, said, hidden, price, t, 
         >
           <label className="space-y-1">
             <span className="block text-sm font-semibold">{s.price}</span>
-            <input name="price" type="number" required min={1} step="0.01" inputMode="decimal" defaultValue={offer.price_santim / 100} className="min-h-12 w-36 rounded-card border border-line bg-white px-3" />
+            <BirrField name="price" words={t.apiErrors} required defaultValue={santimAsTyped(offer.price_santim)} className="min-h-12 w-36 rounded-card border border-line bg-white px-3" />
           </label>
           {digital ? null : (
             <label className="space-y-1">

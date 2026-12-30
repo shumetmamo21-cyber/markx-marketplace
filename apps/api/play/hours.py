@@ -174,7 +174,7 @@ class ComeAndGo:
     def _back_from_silence(self) -> None:
         """Each morning: whom MarkX has as away reads why, and says that it is there. Whoever came
         back by itself confirms its prices."""
-        for shop in self.book.shops:
+        for shop in self.book.open_shops:
             if shop.away_since is not None and shop.back_on is None:
                 self._is_seen_and_not_ordered(shop, None)
                 self._comes_back(shop)

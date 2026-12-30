@@ -1,6 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 
-import { BillNumber, ShopSaid } from "@/components/BillPaid";
+import { BillNumber, MoreTime, ShopSaid } from "@/components/BillPaid";
 import { BillPayments, BillSummary, PaymentTerms } from "@/components/BillView";
 import { Icon } from "@/components/Icon";
 import { PageLink } from "@/components/PageLink";
@@ -40,6 +40,7 @@ export default async function OwedPage({ params }: PageProps<"/[lang]/seller/owe
           <section key={bill.id} className={`${CARD} space-y-3 p-4`} data-owed-bill={bill.number}>
             <p className="text-sm font-semibold text-slate wrap-anywhere">{bill.shop_name}</p>
             <BillSummary bill={bill} lang={lang} t={t} heading="h2" />
+            <MoreTime bill={bill} lang={lang} t={t} rule={false} />
             <ShopSaid bill={bill} lang={lang} t={t} rule={false} />
             <BillNumber number={bill.number} t={t} />
             {bill.can_claim ? (

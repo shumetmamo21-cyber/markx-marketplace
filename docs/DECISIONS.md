@@ -17623,3 +17623,118 @@ shop's own that MarkX took out is not offered to it as one to sell as its own. T
 
 **Where:** `apps/api/markx/offers/price_list.py`, `telegram_bot/price_list.py`, `telegram_bot/texts.py`; `apps/web`: `seller/[sellerId]/price-list`, `components/seller/PassOnList.tsx`,
 `lib/price-list.ts`. The text and the pictures: `docs/design/screenshots/price-list.md`.
+
+## D-189 Bills and settled problems stay fair (the founder's request of the evening of 30 December 2026, part 3)
+
+**Asked for by the founder on 30 December 2026.** Each part of a bill that came, however small, gave three more days; staff could not give a shop more time when it was right to;
+"Nothing is here" was still counted after money had come; and nobody at MarkX heard of a shop whose goods are wrong again and again. Branch `claude/sleepy-noether-hc7ulf-part3`,
+from `main` after D-188. **Changes** D-175 (P-175-2, and what P-175-1 counts), D-139 ("Shops to call") and D-065 ("Carts filled"). **Builds on** D-116, D-131, D-146, D-148, D-170,
+D-176 and D-187. **Migration 0073 only adds. Nothing deployed; no account, no paid resource, no money.** Five PROVISIONAL values.
+
+### 1. The days for the rest, and more time
+
+- **The days for the rest are given once for each bill,** after the first part that came, also when that part came over from an earlier bill. A later part counts as money: it gives
+  no new day and starts no new orders again. What does: the first part, the whole bill, "I have paid" by its own rules, and more time that staff give. Bills that exist keep the
+  days they have.
+- **The message about a later part says so:** that a part is left, that new orders stay stopped, and what makes them go on; or that another bill stops them too. In Telegram, by
+  email and in MarkX.
+- **Staff give more time for one bill,** until a day, with a word that the shop reads: whoever may answer a bill, never for a shop of their own, only for a bill that was sent and
+  is not paid, a closed shop's too. The bill is then due on that day. It reminds at 8:00 on it, also when it had reminded before, and pauses new orders at 8:00 on the day after at
+  the earliest, never sooner than without it.
+- **A pause that this bill caused ends at once,** and one message says both. When another bill still stops the shop, it says that. A shop that has closed reads of the time alone.
+- **What was given is never changed or deleted** (`seller_bill_more_time`), and stands in the history of the bill and in the audit log. The same press twice gives it once.
+- **The shop's page of a bill names the day** from which this very bill stops new orders. The general rule "7 days later" was another day once there were days for the rest. While
+  the bill stops them, the page says since when, and what starts them again.
+
+### 2. "Nothing is here"
+
+The count begins again when money really came for the bill, by a payment of its own or from another one. After it "I have paid" holds the pause back again (P-175-1), and the first
+"nothing" leaves a day to correct the reference (P-175-3). Nothing else about the two rules changed.
+
+### 3. Goods that are often wrong
+
+- **A shop stands in "Shops to call"** when at least three of the orders that it handed over in the last 30 days, and more than one in five of them, ended with all the money back,
+  a part of it or another piece: three of fourteen do, three of fifteen do not. It makes no difference whether shop and buyer agreed or staff decided. An open problem does not
+  count yet, and "no action" never.
+- **With its numbers, what was given back, and the way to all its problems,** those that have ended too, with how each ended. "Today" and the morning message count it as every
+  other reason, and a shop that is called about several things stands there once.
+- **The staff's page of a shop** says of all time how many orders ended in each of the three ways, and how much was given back.
+
+### 4. In the same moment
+
+Tested with real threads and sessions of their own, in both orders of arrival: a fee is taken back, or a sale completes, while the bill of its month is made or sent; a payment,
+more time or "I have paid" while the shop is being paused; two of the staff answer the same word, and the shop corrects it. Afterwards every fee and every fee taken back is on
+exactly one bill or still open, the bills and the ledger agree, no payment counts twice, no shop is stopped without an unpaid bill that stops it, and the messages tell what
+happened. Repaired:
+
+- **Making a bill and taking a fee back could wait for each other,** and the database ended one of the two. The sales of a bill are held before their fees now, in the order of
+  their ids, as whoever takes a fee back holds them (`_hold_sales`). What comes meanwhile is on the next bill.
+- **What waited for the shop's lock could be written down with an earlier time** than what had come before it. It always comes after now (`_moment`), and so the count of section 2
+  is right.
+
+### 5. The play, and amounts as people type them
+
+- **The play compares the staff's dashboard,** each number that it can know: for 7 days every day, for 30 and 90 at the end. One was wrong, "Carts filled": a cart that was ordered
+  is empty again and was left out. Those count now, and beside them the carts that still hold something.
+- **A shop closes with a bill that is not paid,** gets more time, says on its owner's page that it paid, and has one more bill; another shop pays in three parts. The play's program
+  and its database are of one clock to the thousandth of a second now: a message had come minutes late in the play, and there alone.
+- **Amounts are read as people type them,** by one list of rules on the pages and in the bot: "1,500", "1 500", "1500.5", "1500 ብር", "1500 birr", an Ethiopic comma. The price of a
+  product and of a delivery had refused them. "1,500" is fifteen hundred. **What could mean two things is never guessed:** "1.500" is refused, with how to write it, below the field
+  and by the browser. "555,50" is 555 birr and 50 cents of money that was paid, as before; in a price it is refused (P-189-3). The list of examples is one file, and the tests of
+  both sides hold to it.
+
+### 6. PROVISIONAL values, five
+
+| Id | Value | Why |
+| --- | --- | --- |
+| P-189-1 | More time is given until a day at most 30 days ahead | Named by the founder. A bill is due after 14 days: a month more is long enough to earn it, and short enough that nobody forgets it |
+| P-189-2 | Often wrong: at least 3 orders, and more than 1 in 5, of those handed over in the last 30 days; only of a shop that sells | Named by the founder; what "in the last 30 days" means was open. By the day on which it was handed over both numbers are of the same orders |
+| P-189-3 | In a price (of a product or a delivery, in the bot, in the filter of the search) a comma before one or two digits is refused; in money that was paid, or is given back in a problem, it stands before the cents | A shop that means 12,500 and types "12,50" would sell for 12.50 |
+| P-189-4 | What comes off a bill at the moment it is sent, from an earlier one, is not the first part | The shop has all fourteen days before it then; the days for the rest come with the first money after |
+| P-189-5 | With more time the bill is due at 8:00 on the last day and stops new orders at 8:00 the morning after. More time is made longer by giving it once more, never shorter, and not taken back | The shop has the whole last day, and hears of both in the morning; it can count on what was promised |
+
+### 7. The existing tests that were changed
+
+| Where | What changed |
+| --- | --- |
+| `test_d139_a_shop_is_told_before_its_products_are_hidden.py` | The whole answer of "Shops to call" has one field more, the number of days |
+| `test_protection.py` | One table more; its words, and who gave the time, are hidden from the role for figures |
+| `test_d153_the_rules_of_markx.py`, `guide.test.ts` | The new sentences about the days for the rest are checked too |
+| `test_admin_tools.py`, `test_money.py` | More is checked: the carts, and the list of amounts |
+| `bill-amounts.test.ts` | "5 birr" is an amount now; "5 dollars" is refused in its place |
+| `closed-and-changed.test.ts`, `test_d175_two_at_once.py` | The example of a shop has the new numbers; a helper takes another amount |
+| `test_d124_account_and_seller_centre.py`, `order-and-shop-figures.test.ts` | The shop's first page knows the time that staff gave: one field more, and its last day |
+
+None checks less than before. No test held that every part gives three more days: those of D-175 pass as they are.
+
+### 8. New tests
+
+`tests/api/test_d189_bills_stay_fair.py`, `tests/db/test_d189_in_the_same_moment.py` (real threads), `tests/fixtures/typed_amounts.json` with `lib/amounts.test.ts` and
+`test_money.py`, `fair-and-settled.test.ts`, and the journey `e2e/fair-and-settled.mjs`, in both languages on a phone of 360 pixels. The week of the play: the book and MarkX say
+the same.
+
+### 9. The independent review
+
+Made by a new helper on Claude Fable 5.2, which built nothing of it, with nine scenarios of its own beside the tests. It paid a bill in parts of one birr, gave more time in every
+order of arrival against parts, whole payments and other time, asked for each role what it may do, worked out the sums of three problems by hand, and typed 47,382 amounts into the
+bot's reader and the pages': no two different numbers. Nothing had to be repaired. It named three choices, which are P-189-3 to P-189-5 now, and small things that are done: on the
+last day of more time the bill is not called "Past its due day"; a sentence in Amharic said that the bill "will be paid" on that day and not that it must be; the filter without a
+script took what the page could not read; signs that nobody sees are left out on both sides; the days that staff may give are worked out by the clock of the request; and an amount
+that cannot be read is said below its field, and not only by the browser.
+
+Its second look compared page and bot over 69,192 typed amounts, read as a price and as money that was paid: no difference, and every repair holds. It found that the shop's first page
+still called a bill "Past its due day" on the last day of more time; it does not any more.
+
+### 10. What remains
+
+- **A native speaker's look at the new Amharic.** It was written by an AI.
+- As the founder asked, "I have paid" holds a pause back again after each part that came, however small, until staff have answered: so staff answer soon, and see all parts on the
+  page of the bill.
+- The play does not compare the numbers under "How its orders ended"; the tests do.
+- When the shop's "I have paid" is answered with a later part, new orders stop again within the hour, and the shop is told then.
+- A shop that was called about its goods stays in "Shops to call" until its numbers are better; there is no "I have called".
+
+**Where:** `apps/api/markx/billing/payments.py` (`give_more_time`, `_rest_is_due`, `_moment`), `billing/service.py` (`_nothing_came`, `_hold_sales`, `more_time_days`,
+`_stops_from`), `orders/went_wrong.py` (new), `offers/reminders.py`, `core/money.py` (`typed_birr`), `admin/service.py`, `notifications/order_email.py`; `apps/api/play/bills.py`,
+`compare.py`, `typing.py` (new); `apps/web`: `lib/amounts.ts` and `BirrField.tsx` (new), `BillPaid.tsx`, `admin/BillForms.tsx`, the pages of a bill, of the problems and of a shop.
+Pictures: `docs/design/screenshots/fair-and-settled.md`.

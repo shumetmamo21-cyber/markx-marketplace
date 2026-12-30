@@ -74,11 +74,12 @@
   by goods that were never sent (D-184);
   a shop counts what is in the shop and types that number, and MarkX works out the rest (D-185);
   each thing has one name in Amharic, sentences that were not true are, and whoever picks everything up is asked for no place (D-187);
-  a shop makes a price list for its own Telegram channel with one press, on its page and in the bot (D-188).
+  a shop makes a price list for its own Telegram channel with one press, on its page and in the bot (D-188);
+  the days for the rest of a bill are given once, staff can give more time, and they hear of a shop whose goods are often wrong (D-189).
 
 **Live:** for testing since 2 December 2026, on one server at a temporary
 address (D-111, D-112), with test data and no real customers. The server runs the
-version the founder last put there; **none of D-126 to D-188 was deployed by the
+version the founder last put there; **none of D-126 to D-189 was deployed by the
 sessions that built them.** Which version runs there now is UNKNOWN from here.
 
 **Not there:** a domain of its own; a payment partner (buyers pay shops directly,
@@ -190,6 +191,12 @@ hardening session (D-099, pull request #7) as `fae2514`; the staff conflict
 and phone digits session (D-098, pull request #6) as `c70b338`; the checks
 and secret-scan session (D-097, pull request #5) as `d01fef7`, and the
 backup trust hardening session (D-096, pull request #4) as `773bbb6`.
+
+## Bills and settled problems stay fair (30 December 2026, D-189)
+
+Part 3 of the founder's request of the evening of 30 December 2026. Branch `claude/sleepy-noether-hc7ulf-part3`, from `main` after D-188. A later part of a bill counts as money and gives no new days; staff give more time for one bill, until a day and with a word; the count of "Nothing is here" begins again with money; a shop whose goods are often wrong stands in
+"Shops to call". Amounts are read as people type them. Migration 0073 only adds. Five PROVISIONAL values. **Nothing was
+deployed.** Details: `docs/DECISIONS.md`, D-189.
 
 ## A price list for a shop's own channel (30 December 2026, D-188)
 

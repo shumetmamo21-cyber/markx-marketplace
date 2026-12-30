@@ -113,6 +113,8 @@ class SummaryFeesOut(BaseModel):
     # Of these, how many the shop says it has paid, and staff have not looked yet (D-175).
     said_paid: int = 0
     due_at: datetime | None
+    # Where staff gave that bill more time (D-189), its last day: only after it is it too late.
+    time_given_until: date | None = None
     # For a founding shop, when its free months end or ended (D-117).
     founding_free_until: datetime | None
 

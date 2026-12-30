@@ -3,6 +3,7 @@
 import { type ReactNode, useId, useRef, useState } from "react";
 
 import { useActing } from "@/lib/acting";
+import { santimAsTyped, typedSantim } from "@/lib/amounts";
 import { browserApi, errorCode } from "@/lib/api/browser";
 import type { components } from "@/lib/api/schema";
 import { apiErrorText, fill, type Locale, type Messages } from "@/lib/i18n";
@@ -11,6 +12,7 @@ import { formatPrice } from "@/lib/price";
 import { BUTTON, BUTTON_QUIET, CARD, CHOICE, FIELD, HEADING, LINK } from "@/lib/ui";
 import type { FinderWords } from "@/lib/place-words";
 
+import { BirrField, type BirrWords } from "../BirrField";
 import { DoneLine } from "../DoneLine";
 import { Finder } from "../PlaceField";
 import { ProblemNotice } from "../Resilience";
@@ -22,8 +24,9 @@ type Terms = { carrier: Carrier; price: string; days: string };
 type Row = { region?: string; town?: string; name: string; sends: boolean; price: string; days: string; /** Staff took it off the list. */ offList?: boolean };
 type Words = Pick<Messages, "sending" | "apiErrors"> & { town: FinderWords };
 
-const birr = (santim: number) => String(santim / 100);
-const santim = (typed: string) => Math.round(Number(typed) * 100);
+const birr = santimAsTyped;
+// The field lets nothing pass that cannot be read; and if it did, the API takes no price below nothing.
+const santim = (typed: string) => typedSantim(typed, { price: true }) ?? -1;
 const terms = (said: Said["own"], carrier: Carrier, days: string): Terms => ({ carrier: said?.carrier ?? carrier, price: said ? birr(said.fee_santim) : "", days: said ? String(said.days) : days });
 
 function Choice({ name, value, chosen, onChoose, children }: { name: string; value: string; chosen: string; onChoose: () => void; children: ReactNode }) {
@@ -37,14 +40,14 @@ function Choice({ name, value, chosen, onChoose, children }: { name: string; val
 
 /** `most`: the highest price that MarkX allows, in words where this one is above it. `focus`: the
  * place was added just now. */
-function PriceAndDays({ price, days, most, focus = false, onChange, lang, t }: { price: string; days: string; most: number; focus?: boolean; onChange: (now: { price?: string; days?: string }) => void; lang: Locale; t: Messages["sending"] }) {
+function PriceAndDays({ price, days, most, focus = false, onChange, lang, t, words }: { price: string; days: string; most: number; focus?: boolean; onChange: (now: { price?: string; days?: string }) => void; lang: Locale; t: Messages["sending"]; words: BirrWords }) {
   const id = useId();
   const over = santim(price) > most;
   return (
     <div className="flex flex-wrap items-end gap-3">
       <label className="min-w-0 flex-1 basis-32 space-y-1">
         <span className="block text-sm font-semibold">{t.price}</span>
-        <input type="number" inputMode="decimal" min={0} step="0.01" required autoFocus={focus} aria-describedby={over ? id : undefined} value={price} onChange={(event) => onChange({ price: event.target.value })} className={FIELD} />
+        <BirrField words={words} free required autoFocus={focus} aria-describedby={over ? id : undefined} value={price} onChange={(event) => onChange({ price: event.target.value })} className={FIELD} />
       </label>
       <label className="min-w-0 flex-1 basis-32 space-y-1">
         <span className="block text-sm font-semibold">{t.days}</span>
@@ -148,7 +151,7 @@ export function DeliveryForm({ sellerId, said, lang, t }: { sellerId: string; sa
         {own === "shop" ? (
           <div className="space-y-3 border-t border-line pt-3">
             <WhoCarries name="own-carrier" chosen={ownTerms.carrier} onChoose={(carrier) => { touch(); setOwnTerms({ ...ownTerms, carrier }); }} t={w} />
-            <PriceAndDays {...ownTerms} most={said.max_fee_santim} onChange={(now) => { touch(); setOwnTerms({ ...ownTerms, ...now }); }} lang={lang} t={w} />
+            <PriceAndDays {...ownTerms} most={said.max_fee_santim} onChange={(now) => { touch(); setOwnTerms({ ...ownTerms, ...now }); }} lang={lang} t={w} words={t.apiErrors} />
           </div>
         ) : null}
       </fieldset>
@@ -162,7 +165,7 @@ export function DeliveryForm({ sellerId, said, lang, t }: { sellerId: string; sa
           <div className="space-y-3 border-t border-line pt-3">
             <WhoCarries name="other-carrier" chosen={others.carrier} onChoose={(carrier) => { touch(); setOthers({ ...others, carrier }); }} t={w} />
             {others.carrier === "transport" ? <p className="text-sm text-slate">{w.transportHow}</p> : null}
-            {other === "all" ? <PriceAndDays {...others} most={said.max_fee_santim} onChange={(now) => { touch(); setOthers({ ...others, ...now }); }} lang={lang} t={w} /> : null}
+            {other === "all" ? <PriceAndDays {...others} most={said.max_fee_santim} onChange={(now) => { touch(); setOthers({ ...others, ...now }); }} lang={lang} t={w} words={t.apiErrors} /> : null}
             <div className="space-y-3 border-t border-line pt-3">
               <p ref={list} tabIndex={-1} className="font-semibold">{other === "all" ? w.exceptions : w.places}</p>
               {rows.length ? (
@@ -180,7 +183,7 @@ export function DeliveryForm({ sellerId, said, lang, t }: { sellerId: string; sa
                           {w.weSend}
                         </label>
                         {row.offList ? <p className="text-sm font-semibold text-clay">{w.offList}</p> : null}
-                        {row.sends ? <PriceAndDays price={row.price} days={row.days} most={said.max_fee_santim} focus={fresh === (row.region ?? row.town)} onChange={(now) => change(at, now)} lang={lang} t={w} /> : null}
+                        {row.sends ? <PriceAndDays price={row.price} days={row.days} most={said.max_fee_santim} focus={fresh === (row.region ?? row.town)} onChange={(now) => change(at, now)} lang={lang} t={w} words={t.apiErrors} /> : null}
                       </div>
                     </li>
                   ))}

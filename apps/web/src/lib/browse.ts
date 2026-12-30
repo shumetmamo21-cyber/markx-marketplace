@@ -1,6 +1,7 @@
 // The filters and the order of a page of products (D-123). Search and every
 // category page read them from the address, so a page can be shared, opened
 // again and used before any script loads, and both offer the same ones.
+import { typedSantim } from "./amounts";
 import type { Locale } from "./i18n";
 import { firstSigns } from "./words-lang";
 
@@ -61,9 +62,11 @@ const among = (values: readonly string[], value: string) => (values.includes(val
 export const areaCode = (value: string) => (/^[a-z][a-z0-9_]{1,59}$/.test(value) ? value : "");
 const categorySlug = (value: string) => (value.length <= 60 && /^[a-z0-9]+(-[a-z0-9]+)*$/.test(value) ? value : "");
 
-/** Whole birr from what someone typed: "9,000", "9000.50" and "1e4" too. */
+/** Whole birr from what someone typed: "9,000", "9000.50", "9 000 ብር" and "1e4" too. What could mean
+ * two things ("1.500", "12,50") is left out, and not read as one birr (D-189). */
 function birr(typed: string): string {
-  const amount = Math.floor(Number(typed.replace(/[,\s]/g, "")));
+  const santim = typedSantim(typed, { price: true }) ?? (/^\d{1,3}e\d$/i.test(typed) ? Number(typed) * 100 : 0);
+  const amount = Math.floor(santim / 100);
   return amount > 0 && Number.isSafeInteger(amount * 100) ? String(amount) : "";
 }
 

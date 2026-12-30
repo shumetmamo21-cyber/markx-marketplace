@@ -26,6 +26,7 @@ from tests.api.test_fulfilment import _both_parts_delivered, _confirm, _two_sell
 from tests.bazaar import Bazaar
 from tests.conftest import ApiClient, error_code
 from tests.factories import (
+    add_to_cart,
     join_staff,
     staff_client,
     staff_code,
@@ -256,6 +257,11 @@ def test_the_business_dashboard_counts_without_naming_anyone(
     assert figures["funnel"]["searches"] == 2
     assert figures["funnel"]["zero_result_searches"] == 1
     assert figures["funnel"]["orders"] == 1
+    # The cart that was ordered, and since D-189 one that still holds something.
+    assert figures["funnel"]["carts_filled"] == 1
+    add_to_cart(buyer, bazaar.a128["id"])
+    figures = staff[StaffRole.FINANCE].get("/admin/dashboard", params={"days": 30}).json()
+    assert (figures["funnel"]["carts_filled"], figures["funnel"]["orders"]) == (2, 1)
     assert figures["live_offers"] == 3
     assert figures["products_with_offers"] == 1
     assert figures["offers_per_product"] == 3.0

@@ -1,6 +1,9 @@
+import json
+from pathlib import Path
+
 import pytest
 
-from markx.core.money import Money
+from markx.core.money import Money, typed_birr
 
 
 def test_formats_whole_birr_in_both_languages() -> None:
@@ -93,6 +96,30 @@ def test_parses_what_a_seller_types(text: str, santim: int) -> None:
 def test_rejects_malformed_birr_text(text: str) -> None:
     with pytest.raises(ValueError, match="not a valid birr amount"):
         Money.from_birr_text(text)
+
+
+TYPED = json.loads(
+    (Path(__file__).resolve().parents[1] / "fixtures/typed_amounts.json").read_text("utf-8")
+)
+
+
+@pytest.mark.parametrize(("text", "santim"), TYPED["read"] + [[one, 0] for one in TYPED["nothing"]])
+def test_an_amount_is_read_as_people_type_it(text: str, santim: int) -> None:
+    """D-189. The pages hold themselves to the same list (`lib/amounts.test.ts`)."""
+    assert typed_birr(text) == typed_birr(text, price=True) == santim
+
+
+@pytest.mark.parametrize(("text", "santim"), TYPED["read_when_paid"])
+def test_a_comma_before_the_cents_is_read_in_a_payment_and_never_in_a_price(
+    text: str, santim: int
+) -> None:
+    """P-189-3: whoever means 12,500 must not sell for 12.50."""
+    assert (typed_birr(text), typed_birr(text, price=True)) == (santim, None)
+
+
+@pytest.mark.parametrize("text", TYPED["refused"])
+def test_what_is_no_amount_or_could_mean_two_things_is_not_guessed(text: str) -> None:
+    assert typed_birr(text) is typed_birr(text, price=True) is None
 
 
 def test_mixing_currencies_is_refused() -> None:

@@ -485,6 +485,17 @@ class StaffListingOut(ApiModel):
     created_at: datetime
 
 
+class WrongGoodsOut(ApiModel):
+    """Of a shop's delivered orders, how many ended with all of the money back, with a part of it and
+    with another piece, and how much was given back in all (D-189)."""
+
+    delivered: int
+    all_back: int
+    part_back: int
+    another_piece: int
+    given_back_santim: int
+
+
 class ShopToCallOut(ApiModel):
     seller_id: uuid.UUID
     store_name: str
@@ -503,6 +514,11 @@ class ShopToCallOut(ApiModel):
     # How many questions of buyers wait too long for its answer, and since when the first (D-172).
     questions: int = 0
     questions_since: datetime | None = None
+    wrong_goods: WrongGoodsOut | None = Field(
+        default=None,
+        description="Its goods are often wrong: the numbers of the orders that were handed over in "
+        "the last `wrong_goods_days` days (D-189).",
+    )
 
 
 class ShopsToCallOut(ApiModel):
@@ -511,4 +527,5 @@ class ShopsToCallOut(ApiModel):
     soon_days: int
     # There are more than these.
     more: bool
+    wrong_goods_days: int
     shops: list[ShopToCallOut]

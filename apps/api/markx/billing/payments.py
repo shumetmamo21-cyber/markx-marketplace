@@ -7,8 +7,12 @@
 * **Staff answer** what they found in MarkX's own account (`answer`): all of what the shop said, a
   part of it, or nothing, with a word to the shop. A payment that no shop announced is written down
   as before (`write_down`).
-* **A part counts** (`_receive`). The bill is paid once everything has come; until then the shop has
-  at least `REST_WITHIN` from the answer for the rest (PROVISIONAL P-175-2).
+* **A part counts** (`_receive`). The bill is paid once everything has come. The first part gives the
+  shop at least `REST_WITHIN` for the rest (PROVISIONAL P-175-2), once for each bill: a later part
+  counts as money, gives no new days and lifts no pause (D-189).
+* **More time** (`give_more_time`, D-189). Staff give it for one bill, until a day, with a word that the
+  shop reads. The bill is due on that day, pauses nothing before the morning after, and a pause that it
+  caused ends at once.
 * **Too much, or twice.** What a payment had more than its bill needed comes off the next bill
   (`_carry_over`): the oldest one that is sent and not paid, or else the next one that staff send.
   It is written down with both, so both sides see where it went.
@@ -23,9 +27,9 @@ from __future__ import annotations
 
 import re
 import uuid
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, time, timedelta
 
-from sqlalchemy import func, literal, select, text
+from sqlalchemy import func, literal, select, text, union_all
 from sqlalchemy.orm import Session
 
 from markx.audit.service import Actor, record_by
@@ -33,6 +37,7 @@ from markx.billing import service
 from markx.billing.models import (
     BillCarried,
     BillClaim,
+    BillMoreTime,
     BillPayment,
     BillPaymentMethod,
     BillStatus,
@@ -52,8 +57,11 @@ FEE_RECEIPTS = "markx_fee_receipts"
 REFERENCE_MAX_CHARS = 120  # of a payment that staff write down (PROVISIONAL P-116-6)
 WORDS_MAX_CHARS = 500  # what staff write to the shop
 # PROVISIONAL (P-175-2): how long a shop has for the rest, counted from the answer that a part
-# came. Named by the founder.
+# came, once for each bill. Named by the founder.
 REST_WITHIN = timedelta(days=3)
+# PROVISIONAL (P-189-5): the bill is due, and reminds, at this hour of the last day that staff gave, and
+# pauses at this hour of the morning after: the shop has the whole day, and reads both when it is up.
+MORNING = time(8)
 # PROVISIONAL (P-175-3): after the first "nothing is here" the bill pauses nothing for so long, so
 # that a reference which was typed wrongly can be corrected.
 AFTER_NOTHING = timedelta(days=1)
@@ -68,6 +76,26 @@ _REFERENCE = re.compile(r"[A-Z0-9][A-Z0-9/._-]{3,39}")
 
 def _today(now: datetime) -> date:
     return now.astimezone(ADDIS_ABABA).date()
+
+
+def _moment(db: Session, seller: Seller, now: datetime) -> datetime:
+    """The clock was read before the shop's lock was waited for. What is written down now comes after
+    all that stands there already, also when somebody else was quicker in the same moment: whether
+    money came before or after "nothing is here" is asked of these times (D-189). The caller holds the
+    shop."""
+    theirs = select(SellerBill.id).where(SellerBill.seller_id == seller.id)
+    times = union_all(
+        *(
+            select(func.max(column).label("at")).where(table.bill_id.in_(theirs))
+            for table, column in (
+                (BillClaim, func.greatest(BillClaim.created_at, BillClaim.answered_at)),
+                (BillPayment, BillPayment.created_at),
+                (BillCarried, BillCarried.created_at),
+            )
+        )
+    ).subquery()
+    last = db.scalar(select(func.max(times.c.at)))
+    return now if last is None or last < now else last + timedelta(microseconds=1)
 
 
 def _method(method: str) -> str:
@@ -148,6 +176,7 @@ def say_paid(
             "MarkX has looked, or somebody else of the shop has said something, since this page was "
             "opened. The page shows how it stands now.",
         )
+    now = _moment(db, seller, now)
     today = db.scalar(
         select(func.count())
         .select_from(BillClaim)
@@ -227,7 +256,7 @@ def send_bill(db: Session, actor: Actor, bill_id: uuid.UUID, now: datetime) -> S
         db, actor, "bill.sent", "seller_bill", bill.id,
         after={"total_santim": bill.total_santim, "due_at": bill.due_at.isoformat()},
     )  # fmt: skip
-    _carry_over(db, actor, seller, now)
+    _carry_over(db, actor, seller, _moment(db, seller, now))
     service.tell_shop(db, bill, "bill.covered" if bill.status == BillStatus.PAID else "bill.sent")
     return bill
 
@@ -275,6 +304,7 @@ def answer(
             found = ClaimAnswer.ALL
     else:
         amount = claim.amount_santim
+    now = _moment(db, seller, now)
     claim.answer = ClaimAnswer(found).value
     claim.answered_at = now
     claim.answered_by_user_id = actor.user_id
@@ -298,12 +328,7 @@ def answer(
 
 def _nothing_came(db: Session, bill: SellerBill, now: datetime) -> None:
     if bill.status == BillStatus.SENT:
-        times = db.scalar(
-            select(func.count())
-            .select_from(BillClaim)
-            .where(BillClaim.bill_id == bill.id, BillClaim.answer == ClaimAnswer.NOTHING)
-        )
-        if int(times or 0) < service.NOTHING_CAME_AT_MOST:
+        if not service.found_nothing_too_often(db, bill):
             bill.no_pause_before = max(now + AFTER_NOTHING, bill.no_pause_before or now)
         if bill.pay_by is not None and bill.pay_by <= now:
             bill.told_at = now  # this answer says it: no reminder beside it
@@ -375,8 +400,69 @@ def write_down(
         raise ValidationFailed("bill_payment_day", "Choose the day of the payment: today at most.")
     _receive(
         db, actor, seller, bill, amount_santim=amount, method=method, reference=cleaned,
-        paid_on=paid_on, claim=None, now=now,
+        paid_on=paid_on, claim=None, now=_moment(db, seller, now),
     )  # fmt: skip
+    return bill
+
+
+def give_more_time(
+    db: Session, actor: Actor, bill_id: uuid.UUID, *, until: date, words: str, now: datetime
+) -> SellerBill:
+    """Staff give a shop more time for one bill: until a day, with a word that the shop reads (D-189).
+    The bill is due on that day and reminds of it once, also when it had before; it pauses nothing
+    before the morning after, and a pause that it caused ends now."""
+    assert actor.user_id is not None
+    seller, bill = service.hold_bill(db, bill_id)
+    service.refuse_own_bill(db, actor, bill, "bill.more_time")
+    if bill.status == BillStatus.DRAFT:
+        raise Conflict("bill_not_sent", "Send the bill to the shop first.")
+    if bill.total_santim <= 0:
+        raise Conflict("bill_nothing_to_pay", "This bill has nothing to pay.")
+    if bill.status == BillStatus.PAID:
+        raise Conflict("bill_already_paid", "This bill is already marked paid.")
+    word = " ".join(words.split())
+    if not 3 <= len(word) <= WORDS_MAX_CHARS:
+        raise ValidationFailed(
+            "bill_more_time_words",
+            f"Write a word to the shop, in 3 to {WORDS_MAX_CHARS} characters: it reads it.",
+        )
+    assert bill.pay_by is not None, "a bill that was sent has a due day"
+    before_this = db.scalar(
+        select(BillMoreTime)
+        .where(BillMoreTime.bill_id == bill.id)
+        .order_by(BillMoreTime.id.desc())
+        .limit(1)
+    )
+    same = before_this is not None and (before_this.until, before_this.words) == (until, word)
+    if same and until > _today(now):
+        return bill  # once more: its answer was lost on the way
+    first, last = service.more_time_days(bill, now)
+    if not first <= until <= last:
+        raise ValidationFailed(
+            "bill_more_time_day",
+            "Choose a day after today and after the day on which the bill is due now, and at most "
+            f"{service.MORE_TIME_AT_MOST} days from today.",
+            details={"first_day": first.isoformat(), "last_day": last.isoformat()},
+        )
+    before = {"pay_by": bill.pay_by.isoformat(), "paused": bill.paused_at is not None}
+    db.add(
+        BillMoreTime(
+            bill_id=bill.id, until=until, words=word, given_by_user_id=actor.user_id,
+            created_at=now,
+        )
+    )  # fmt: skip
+    bill.more_time_at = datetime.combine(until, MORNING, ADDIS_ABABA)
+    morning_after = datetime.combine(until + timedelta(days=1), MORNING, ADDIS_ABABA)
+    bill.no_pause_before = max(morning_after, bill.no_pause_before or morning_after)
+    bill.reminded_at = bill.told_at = None
+    db.flush()
+    record_by(
+        db, actor, "bill.more_time", "seller_bill", bill.id,
+        before=before, after={"until": until.isoformat(), "words": word},
+    )  # fmt: skip
+    goes_on = service.lift_pause(db, actor, seller, bill)
+    how = "_open_again" if goes_on else "_still_stopped" if service.is_stopped(seller) else ""
+    service.tell_shop(db, bill, f"bill.more_time{how}")
     return bill
 
 
@@ -427,15 +513,23 @@ def _receive(
     )  # fmt: skip
     # A part that reached another bill of the shop in this way counts there as any other.
     reached = [bill, *_carry_over(db, actor, seller, now)]
+    lifted = []
     for one in reached:
-        if one.status != BillStatus.PAID:
-            _rest_is_due(db, one, now)
-    lifted = [service.lift_pause(db, actor, seller, one) for one in reached]  # each of them
+        # The first part gives days for the rest and lifts the pause; a later one is money and
+        # nothing else (D-189).
+        if one.status == BillStatus.PAID or _rest_is_due(db, one, now):
+            lifted.append(service.lift_pause(db, actor, seller, one))
     goes_on = any(lifted)
     for one in reached:
-        what = "bill.paid" if one.status == BillStatus.PAID else "bill.part"
         # One message for the payment and for the shop that is open again (D-187).
-        service.tell_shop(db, one, f"{what}_open_again" if goes_on and one is bill else what)
+        how = "_open_again" if goes_on and one is bill else ""
+        if one.status == BillStatus.PAID:
+            service.tell_shop(db, one, f"bill.paid{how}")
+            continue
+        if service.is_stopped(seller):
+            others = service.another_stops(db, one)
+            how = "_another_stops" if others else "_still_stopped"
+        service.tell_shop(db, one, f"bill.part{how}")
 
 
 def _count(
@@ -455,17 +549,26 @@ def _count(
     db.flush()
 
 
-def _rest_is_due(db: Session, bill: SellerBill, now: datetime) -> None:
-    """A part came: at least `REST_WITHIN` for the rest, and no pause before."""
+def _rest_is_due(db: Session, bill: SellerBill, now: datetime) -> bool:
+    """A part came. The first one gives at least `REST_WITHIN` for the rest, and no pause before;
+    every later one gives no new day (D-189). PROVISIONAL (P-189-4): what came off the bill at the moment
+    it was sent is not the first part: the shop had all its days before it then. Returns whether this
+    was the first."""
     assert bill.due_at is not None
-    rest = now + REST_WITHIN
-    pause_after = timedelta(days=settings_store.get_int(db, "billing.pause_after_days"))
-    bill.rest_due_at = max(bill.due_at, rest)
-    bill.no_pause_before = rest
-    if bill.due_at + pause_after <= rest:
-        # The reminder and the pause would come together: this answer says by when it is due.
-        bill.told_at = now
+    assert bill.pay_by is not None
+    first = bill.rest_due_at is None
+    if first:
+        rest = now + REST_WITHIN
+        pause_after = timedelta(days=settings_store.get_int(db, "billing.pause_after_days"))
+        bill.rest_due_at = max(bill.due_at, rest)
+        bill.no_pause_before = max(rest, bill.no_pause_before or rest)
+        if max(bill.due_at + pause_after, bill.no_pause_before) <= bill.pay_by:
+            # The reminder and the pause would come together: this answer says by when it is due.
+            bill.told_at = now
+    elif bill.pay_by <= now and bill.reminded_at is None:
+        bill.told_at = now  # it is due already, and this answer says it: no reminder beside it
     db.flush()
+    return first
 
 
 def _carry_over(db: Session, actor: Actor, seller: Seller, now: datetime) -> list[SellerBill]:

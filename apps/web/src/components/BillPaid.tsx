@@ -1,5 +1,5 @@
 import type { components } from "@/lib/api/schema";
-import { formatDate, formatPrice } from "@/lib/format";
+import { addisDay, formatDate, formatDay, formatPrice } from "@/lib/format";
 import { fill, type Locale, type Messages } from "@/lib/i18n";
 import { HEADING } from "@/lib/ui";
 
@@ -20,6 +20,33 @@ export function BillNumber({ number, t }: { number: string; t: T }) {
       <p>{p.numberWhy}</p>
       <CopyOnce value={number} label={p.copyNumber} t={p} />
     </div>
+  );
+}
+
+/** More time that MarkX's staff gave for this bill, until its last day is over, with what they wrote; and,
+ * while the bill stops the shop's new orders, what makes them go on (D-189). `rule`: not of a shop that
+ * may be closed, whose orders nothing can stop. */
+export function MoreTime({ bill, lang, t, rule = true }: { bill: Bill; lang: Locale; t: T; rule?: boolean }) {
+  const p = t.billPay;
+  if (bill.status !== "sent") return null;
+  const given = bill.more_time?.[0];
+  const runs = given && !bill.paused_at && given.until >= addisDay();
+  return (
+    <>
+      {runs ? (
+        <Note tone="good" as="section" className="space-y-1" data-more-time="">
+          <p className="font-bold">{fill(p.moreTime, { date: formatDate(given.until, lang) })}</p>
+          <p className="text-sm wrap-anywhere">{fill(p.wrote, { words: given.words })}</p>
+          {rule ? <p className="text-sm">{p.moreTimeHolds}</p> : null}
+        </Note>
+      ) : null}
+      {rule && bill.paused_at ? (
+        <Note tone="problem" className="space-y-1" data-bill-stops="">
+          <p className="font-semibold">{fill(bill.another_stops ? p.stopsWithAnother : p.stops, { date: formatDay(bill.paused_at, lang) })}</p>
+          {bill.saying_holds_pause && !bill.another_stops ? <p className="text-sm">{p.stopsSay}</p> : null}
+        </Note>
+      ) : null}
+    </>
   );
 }
 

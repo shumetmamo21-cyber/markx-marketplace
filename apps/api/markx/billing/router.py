@@ -9,6 +9,7 @@ Staff (blueprint C.4):
 `POST /admin/bills/{bill_id}/send`                    a draft goes to the shop
 `POST /admin/bills/{bill_id}/answer`                  what staff found of "I have paid" (D-175)
 `POST /admin/bills/{bill_id}/paid`                    a payment that no shop announced
+`POST /admin/bills/{bill_id}/more-time`               more time for one bill, until a day (D-189)
 
 A shop (C.3 "see statements": the owner and finance):
 `GET  /seller/{seller_id}/bills`                      its sent and paid bills
@@ -142,6 +143,14 @@ class WentOnOut(ApiModel):
     month: date
 
 
+class BillMoreTimeOut(ApiModel):
+    """More time that staff gave for a bill (D-189): the last day, and what they wrote to the shop."""
+
+    until: date
+    words: str
+    at: datetime
+
+
 class BillOut(ApiModel):
     id: uuid.UUID
     number: str = Field(description="What the shop writes beside its payment.")
@@ -201,6 +210,22 @@ class BillOut(ApiModel):
         default=True, description="Whether “I have paid”, said now, would hold the pause back."
     )
     can_claim: bool = False
+    more_time: list[BillMoreTimeOut] = Field(
+        default_factory=list, description="The time that staff gave, the newest first (D-189)."
+    )
+    stops_from: datetime | None = Field(
+        default=None,
+        description="From when on this bill, still unpaid, stops the shop's new orders; not while "
+        "staff look at a payment (`claim_holds_pause`).",
+    )
+    another_stops: bool = Field(
+        default=False, description="Beside this bill another one stops the shop's new orders too."
+    )
+    more_time_first: date | None = Field(
+        default=None,
+        description="For staff: the first day that can be given for this bill; null when none can.",
+    )
+    more_time_last: date | None = None
 
 
 class PaymentTermsOut(ApiModel):
@@ -283,6 +308,16 @@ class BillAnswerIn(ApiModel):
     words: str | None = Field(default=None, max_length=payments.WORDS_MAX_CHARS)
 
 
+class BillMoreTimeIn(ApiModel):
+    until: date = Field(
+        description="The last day: after today and after the day on which the bill is due now, at "
+        f"most {service.MORE_TIME_AT_MOST} days from today."
+    )
+    words: str = Field(
+        min_length=3, max_length=payments.WORDS_MAX_CHARS, description="The shop reads it."
+    )
+
+
 def _now() -> datetime:
     return datetime.now(UTC)
 
@@ -344,7 +379,7 @@ def bills(
 @admin_router.get("/bills/{bill_id}", response_model=BillDetailOut)
 def bill(bill_id: uuid.UUID, staff: MoneyApprover, db: Db) -> BillDetailOut:
     return BillDetailOut.model_validate(
-        {"bill": service.staff_bill(db, bill_id), **service.payment_terms(db)}
+        {"bill": service.staff_bill(db, bill_id, _now()), **service.payment_terms(db)}
     )
 
 
@@ -354,7 +389,7 @@ def send_bill(bill_id: uuid.UUID, staff: MoneyApprover, request: Request, db: Db
     money and nobody has written where shops pay MarkX."""
     payments.send_bill(db, staff.actor(request), bill_id, _now())
     return BillDetailOut.model_validate(
-        {"bill": service.staff_bill(db, bill_id), **service.payment_terms(db)}
+        {"bill": service.staff_bill(db, bill_id, _now()), **service.payment_terms(db)}
     )
 
 
@@ -369,7 +404,7 @@ def answer_bill_claim(
         amount_santim=body.amount_santim, words=body.words, now=_now(),
     )  # fmt: skip
     return BillDetailOut.model_validate(
-        {"bill": service.staff_bill(db, bill_id), **service.payment_terms(db)}
+        {"bill": service.staff_bill(db, bill_id, _now()), **service.payment_terms(db)}
     )
 
 
@@ -385,7 +420,21 @@ def bill_paid(
         once_more=body.once_more, same_reference=body.same_reference, now=_now(),
     )  # fmt: skip
     return BillDetailOut.model_validate(
-        {"bill": service.staff_bill(db, bill_id), **service.payment_terms(db)}
+        {"bill": service.staff_bill(db, bill_id, _now()), **service.payment_terms(db)}
+    )
+
+
+@admin_router.post("/bills/{bill_id}/more-time", response_model=BillDetailOut)
+def give_more_time(
+    bill_id: uuid.UUID, body: BillMoreTimeIn, staff: MoneyApprover, request: Request, db: Db
+) -> BillDetailOut:
+    """More time for one bill, until a day, with a word that the shop reads. Nothing pauses before the
+    morning after that day, and a pause that this bill caused ends at once."""
+    payments.give_more_time(
+        db, staff.actor(request), bill_id, until=body.until, words=body.words, now=_now()
+    )
+    return BillDetailOut.model_validate(
+        {"bill": service.staff_bill(db, bill_id, _now()), **service.payment_terms(db)}
     )
 
 

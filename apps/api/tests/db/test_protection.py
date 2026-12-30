@@ -368,6 +368,7 @@ READ_FOR_FIGURES = frozenset(
         "seller_bill_carried",
         "seller_bill_claims",
         "seller_bill_lines",
+        "seller_bill_more_time",
         "seller_bill_payments",
         "seller_bills",
         "seller_documents",
@@ -469,6 +470,7 @@ HIDDEN_COLUMNS = {
     "seller_bill_claims": {
         "said_by_user_id", "reference", "answered_by_user_id", "answer_words",
     },
+    "seller_bill_more_time": {"words", "given_by_user_id"},
     "seller_bill_payments": {"reference", "recorded_by_user_id"},
     "seller_bills": {"paid_reference"},
     "seller_orders": {"closed_reason"},

@@ -122,6 +122,8 @@ class Shop:
     kind: str = ""
     goods: list[Good] = field(default_factory=list)
     paused: bool = False
+    # Its owner has closed it for good, with a bill that is still to be paid (D-189).
+    closed_on: date | None = None
     # Its hours, Monday first; `says_hours`: buyers read them (not of a shop from before D-171).
     week: tuple[DayHours, ...] = BEGINS_WITH
     says_hours: bool = True
@@ -133,6 +135,10 @@ class Shop:
     forgets_prices: bool = False
     home: Home = field(default_factory=lambda: Home(towns.CAPITAL))
     sends: Sends = field(default_factory=Sends)
+
+    @property
+    def closed(self) -> bool:
+        return self.closed_on is not None
 
     def is_free_at(self, moment: datetime) -> bool:
         return self.free_until is not None and moment < self.free_until
@@ -381,6 +387,10 @@ class Book:
 
     # -- when a shop is open (D-171) --------------------------------------------------------------
 
+    @property
+    def open_shops(self) -> list[Shop]:
+        return [shop for shop in self.shops if not shop.closed]
+
     def hours_on(self, shop: Shop, day: date) -> DayHours:
         """What its week says of a day, without looking whether it is away."""
         return () if day in self.rest and day not in shop.works_on else shop.week[day.weekday()]
@@ -410,7 +420,7 @@ class Book:
 
     def takes_orders(self, shop: Shop, moment: datetime | None = None) -> bool:
         moment = moment or self.now()
-        if self.is_away(shop, moment):
+        if shop.closed or self.is_away(shop, moment):
             return False
         # No order waits longer than three days for its shop to open, also not between two of the
         # minutes in which it can be answered.
@@ -536,7 +546,7 @@ class Book:
         for day in self.rest:
             if not today <= day <= today + REST_IS_TOLD:
                 continue
-            for shop in self.shops:
+            for shop in self.open_shops:
                 if (shop.id, day) in self.told_of_rest or day in shop.works_on:
                     continue
                 noon = datetime.combine(day, time(12), ADDIS)
@@ -589,7 +599,7 @@ class Book:
     def _shops_come_and_go(self, now: datetime) -> None:
         """What the worker does of it: away after too many orders without an answer, and the
         welcome on the day of coming back, from eight in the morning on."""
-        for shop in self.shops:
+        for shop in self.open_shops:
             if shop.away_since is None and self._too_many_unanswered(shop):
                 self.goes_away(shop, None)
                 self.tell(shop.people, "seller.away_unanswered", None, code=str(day_of(now)))
@@ -1066,7 +1076,8 @@ class Book:
         return self.on_sale(good) and (not good.counted or good.free > 0)
 
     def on_sale(self, good: Good) -> bool:
-        return good.active and not good.shop.paused and not self.is_stale(good)
+        shut = good.shop.paused or good.shop.closed
+        return good.active and not shut and not self.is_stale(good)
 
     def is_stale(self, good: Good) -> bool:
         assert good.confirmed_at is not None

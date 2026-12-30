@@ -580,7 +580,8 @@ def shops_to_call(
     request: Request, db: Db,
 ) -> ShopsToCallOut:  # fmt: skip
     """The shops whose products are hidden or soon will be because nobody confirmed
-    their prices (D-139), and how to reach them. Who opened it is written down, once an
+    their prices (D-139), that let orders or questions pass (D-171, D-172), or whose goods are often
+    wrong (D-189), and how to reach them. Who opened it is written down, once an
     hour. Staff call; only the shop confirms a price."""
     record_list_view(db, staff.actor(request), "shops_to_call")
     return ShopsToCallOut.model_validate(reminders.shops_to_call(db, datetime.now(UTC)))

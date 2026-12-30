@@ -31,7 +31,8 @@ export default async function SellerDocumentsPage({ params }: PageProps<"/[lang]
   const shop = (await getMe())?.sellers.find((mine) => mine.seller_id === sellerId);
   if (shop?.status === "applied" && mayChangeApplication(shop.review_state)) redirect(`/${lang}/seller/${sellerId}#missing`);
   const s = t.seller;
-  const text = { seller: t.seller, apiErrors: t.apiErrors };
+  const { saved, docUpload, docUploaded, docType, docFile, docExpires } = s;
+  const text = { seller: { saved, docUpload, docUploaded, docType, docFile, docExpires }, apiErrors: t.apiErrors };
   return (
     <div className="max-w-2xl space-y-4">
       <h1 className="text-2xl font-extrabold">{s.documentsTitle}</h1>

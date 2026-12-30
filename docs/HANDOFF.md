@@ -98,6 +98,17 @@ the checks actually printed.
 
 ---
 
+# Part A.000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000 — Bills and settled problems stay fair (30 December 2026, D-189)
+
+Part 3 of the founder's request of the evening of 30 December 2026. Branch `claude/sleepy-noether-hc7ulf-part3`, from `main` after D-188. **Nothing deployed.** Details:
+`docs/DECISIONS.md`, D-189.
+
+**For the founder, in plain words:** when a shop asks for longer, open its bill and press "Give the shop more time": until which day, and a word that the shop reads. New orders that this bill had stopped go on at once. "Shops to call" names a shop whose goods are
+often wrong, with its numbers and the way to its problems: call it, and look at them together.
+
+**For the next engineer:** only the first part of a bill gives days for the rest (`_rest_is_due`), and what is written down of a shop's bills takes its time from `_moment`, once the shop is held. Hold sales before their fees (`_hold_sales`). An amount that
+somebody types is read by `lib/amounts.ts` or `typed_birr` and nowhere else; both hold to `tests/fixtures/typed_amounts.json`.
+
 # Part A.00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000 — A price list for a shop's own channel (30 December 2026, D-188)
 
 Part 2 of the founder's request of the evening of 30 December 2026. Branch `claude/sleepy-noether-hc7ulf-part2`, from `main` after D-187. **Nothing deployed.** Details:

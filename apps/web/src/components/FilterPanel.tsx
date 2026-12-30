@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 
+import { PRICE_PATTERN } from "@/lib/amounts";
 import type { CategoryNode } from "@/lib/api/types";
 import { address, CONDITIONS, type Filters, LEVELS, RATINGS, SORTS, SPEEDS } from "@/lib/browse";
 import { flattenCategories } from "@/lib/categories";
@@ -84,7 +85,8 @@ export function FilterPanel({ path, filters, categories, t }: { path: string; fi
               </Labelled>
             ) : null}
             <Labelled title={s.maxPrice}>
-              <input name="max" type="number" min={1} inputMode="numeric" defaultValue={filters.max} className={FIELD} />
+              {/* Without a script too: the browser asks for this shape, and says the sentence (D-189). */}
+              <input name="max" inputMode="numeric" pattern={PRICE_PATTERN} title={t.apiErrors.amount_unclear} defaultValue={filters.max} className={FIELD} />
             </Labelled>
             <Choices title={s.condition} name="condition" value={filters.condition} choices={[["", s.anyCondition], ...CONDITIONS.map((value) => [value, t.condition[value]] as const)]} />
             <Choices title={s.rating} name="rating" value={filters.rating} choices={[["", s.anyRating], ...RATINGS.map((stars) => [stars, fill(s.ratingAtLeast, { stars })] as const)]} />

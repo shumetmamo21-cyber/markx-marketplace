@@ -638,7 +638,10 @@ def dashboard(db: Session, *, now: datetime, days: int) -> dict[str, Any]:
             SearchQuery.result_count == 0,
         ),
     )
-    carts = _count(
+    # A cart is empty again once it was ordered: so those are the orders, and beside them each cart
+    # that still holds something of this time (D-189; before, only the last were counted, and more
+    # orders stood below than carts).
+    carts = orders + _count(
         db,
         select(func.count(func.distinct(CartItem.cart_id)))
         .join(Cart, Cart.id == CartItem.cart_id)

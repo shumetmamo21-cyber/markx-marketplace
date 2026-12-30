@@ -67,7 +67,7 @@ export function SellerSummary({ summary, base, lang, t }: { summary: Summary; ba
   const { orders, sales, fees } = summary;
   if (!orders && !sales && !fees) return null;
   // The unpaid bills together, by the day the first of them is due.
-  const owed = fees ? billStage({ status: "sent", total_santim: fees.to_pay_santim, due_at: fees.due_at, claim: fees.said_paid && fees.said_paid === fees.bills_to_pay }) : "nothing";
+  const owed = fees ? billStage({ status: "sent", total_santim: fees.to_pay_santim, due_at: fees.due_at, claim: fees.said_paid && fees.said_paid === fees.bills_to_pay, more_time: fees.time_given_until ? [{ until: fees.time_given_until }] : [] }) : "nothing";
   return (
     <section aria-labelledby="shop-now" className="space-y-2">
       <h2 id="shop-now" className="sr-only">{s.summaryTitle}</h2>

@@ -12,6 +12,7 @@ import { serverApi } from "@/lib/api/server";
 import { flattenCategories } from "@/lib/categories";
 import { isLocale } from "@/lib/i18n";
 import { BACK } from "@/lib/icons";
+import { listingErrors } from "@/lib/listing-errors";
 import { getMessages } from "@/lib/messages";
 import { shopRefuses } from "@/lib/session";
 import { shopTitled } from "@/lib/title";
@@ -71,7 +72,7 @@ export default async function NewOfferPage({ params, searchParams }: PageProps<"
             product={product.name}
             said={found(await api.GET("/api/v1/seller/{seller_id}/delivery", { params: { path: { seller_id: sellerId } } }))}
             defaultLowStock={DEFAULT_LOW_STOCK}
-            t={{ seller: t.seller, apiErrors: t.apiErrors, sending: goesWords(t.sending) }}
+            t={{ seller: t.seller, apiErrors: listingErrors(t), sending: goesWords(t.sending) }}
             conditions={t.condition}
           />
           <p><PageLink href={base} className={LINK}>{s.addOfferAnother}</PageLink></p>

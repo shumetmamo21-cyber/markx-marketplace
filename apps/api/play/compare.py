@@ -18,7 +18,7 @@ from typing import TYPE_CHECKING, Any
 
 from play.book import NEEDS_SOMEBODY_AT_THE_SHOP, OVER, Good, Part, Shop
 from play.clock import ADDIS, at, day_of
-from play.people import refused
+from play.people import Browser, refused
 from play.stage import Stage
 from play.towns import CAPITAL, ELSEWHERE, QUIET, Home, Way
 
@@ -28,6 +28,7 @@ if TYPE_CHECKING:
 HOUR, DAY = timedelta(hours=1), timedelta(days=1)
 LINK_LASTS = 60 * DAY  # a guest's
 ORDER_CODE = re.compile(r"MX-[0-9A-Z]{6}")
+SINKS_AFTER = 3 * DAY  # a price that nobody confirmed for longer is not fresh
 GOAL = {"shops": 30, "products": 500, "orders": 50}
 
 
@@ -60,7 +61,9 @@ class Compare:
         self.orders(since)
         self.desk(since)
         self.today()
-        for shop in self.book.shops:
+        for days in (7, 30, 90) if everything else (7,):
+            self.dashboard(days)
+        for shop in self.book.open_shops:
             self.shop(shop, (7, 30) if everything else (7,))
             self.price_list(shop)
         self.doors(everything)
@@ -77,7 +80,7 @@ class Compare:
     # -- the shelves ----------------------------------------------------------------------------
 
     def pieces(self) -> None:
-        for shop in self.book.shops:
+        for shop in self.book.open_shops:
             seen: dict[str, Any] = {}
             after: str | None = None
             while True:
@@ -139,7 +142,7 @@ class Compare:
         for home in places if everything else [places[today % len(places)]]:
             zone = self._zone(home)
             visitor = self.market.founder.browser
-            for shop in self.book.shops:
+            for shop in self.book.open_shops:
                 rows = {
                     one["id"]: one
                     for one in visitor.get(f"/catalog/stores/{shop.slug}/offers", zone=zone)
@@ -219,6 +222,8 @@ class Compare:
                 refused(partial(self.acts.page, part), "tracking_link_invalid")
             else:
                 seen = self.acts.page(part)
+            if part.shop.closed:
+                continue  # its pages are gone; what it did stands in the files and on the dashboard
             theirs = part.shop.owner.browser.get(f"/seller/{part.shop.id}/orders/{part.id}")
             for who, page in (("the buyer", seen), ("the shop", theirs)):
                 if page is None:
@@ -357,16 +362,10 @@ class Compare:
         parts = self.book.parts
         now = self.now
         mine = {
-            "problems": sum(
-                (part.status == "disputed" and part.problem is not None and part.problem.stage == "staff")
-                or part.report_waits
-                or (part.says == "yes" and part.decided is None
-                    and part.status in ("delivery_failed", "returned", "cancelled", "out_for_delivery"))
-                for part in parts
-            ),
+            "problems": sum(map(self._waits_for_staff, parts)),
             "orders": sum(self.reason(part) is not None for part in parts),
             "dispatch": sum(self._staff_send(part, now) for part in parts),
-            "shops_to_call": sum(self._to_call(shop) for shop in self.book.shops),
+            "shops_to_call": sum(self._to_call(shop) for shop in self.book.open_shops),
             "bills": sum(bill.status == "draft" for bill in self.book.bills),
             "bill_claims": sum(bill.claim is not None for bill in self.book.bills),
             "reviews": sum(not one["shown"] for one in self.book.reviews),
@@ -389,11 +388,97 @@ class Compare:
             if part.status in ("delivered", "completed") and part.paid_at is not None
         }
         for key, have in (
-            ("shops", len(self.book.shops)),
+            ("shops", len(self.book.open_shops)),
             ("products", sum(self.book.is_there(g) for g in self.book.goods.values())),
             ("orders", len(done)),
         ):
             self._same(f"first goal: {key}", (goal[key]["have"], goal[key]["of"]), (have, GOAL[key]))  # fmt: skip
+
+    def dashboard(self, days: int) -> None:
+        """ "How the marketplace is doing" (AD-14): every number of it that the play can know (D-189).
+        It has shops that are closed in it too: what they sold was sold."""
+        page = self.market.founder.browser.get("/admin/dashboard", days=days)
+        start = self.now - timedelta(days=days)
+        parts = self.book.parts
+        placed = [part for part in parts if part.placed_at >= start]
+        orders = sum(order.placed_at >= start for order in self.book.orders)
+        ended = Counter(part.status for part in placed)
+        # Nobody answered, or the buyer took it back: no answer of the shop.
+        answered = len(placed) - ended["placed"] - ended["expired"] - ended["cancelled"]
+        arrived = sum(part.delivered_at is not None for part in placed)
+        did_not = ended["delivery_failed"] + ended["returned"]
+        live = [good for good in self.book.goods.values() if self.book.on_sale(good)]
+        products = {good.product_id for good in live}
+        fresh = sum(
+            good.confirmed_at is not None and good.confirmed_at >= self.now - SINKS_AFTER
+            for good in live
+        )
+        searches = [
+            found for browser in Browser.all for when, found in browser.searches if when >= start
+        ]
+        # A cart that was ordered was filled, and so is one in which something still lies.
+        carts = sum(
+            any(since >= start for since in browser.cart.values()) for browser in Browser.all
+        )
+        self._same(
+            f"dashboard: the last {days} days",
+            {
+                key: page[key]
+                for key in (
+                    "orders", "seller_orders", "seller_orders_by_status", "completed_value_santim",
+                    "fees_santim", "answered_share", "delivery_success_share", "problems_opened",
+                    "problems_open", "data_requests_open", "live_offers", "products_with_offers",
+                    "offers_per_product", "fresh_price_share", "funnel",
+                )
+            },
+            {
+                "orders": orders,
+                "seller_orders": len(placed),
+                "seller_orders_by_status": dict(ended),
+                "completed_value_santim": sum(
+                    part.items - part.back for part in parts
+                    if part.status == "completed" and part.completed_at and part.completed_at >= start
+                ),
+                "fees_santim": sum(
+                    part.fee or 0 for part in parts
+                    if part.fee_at and part.fee_at >= start and not part.fee_back_at
+                ),
+                "answered_share": _share(answered, len(placed)),
+                "delivery_success_share": _share(arrived, arrived + did_not),
+                "problems_opened": sum(
+                    status == "disputed" and when >= start
+                    for part in parts for when, status, _ in part.history
+                ),
+                "problems_open": sum(map(self._waits_for_staff, parts)),
+                "data_requests_open": 0,  # nobody in the play asks about their data
+                "live_offers": len(live),
+                "products_with_offers": len(products),
+                "offers_per_product": round(len(live) / len(products), 2) if products else None,
+                "fresh_price_share": _share(fresh, len(live)),
+                "funnel": {
+                    "searches": len(searches), "zero_result_searches": searches.count(0),
+                    "carts_filled": orders + carts, "orders": orders,
+                },
+            },
+        )  # fmt: skip
+        minutes = [part.answered_in for part in placed if part.answered_in is not None]
+        middle = statistics.median(minutes) if minutes else None
+        got = page["median_minutes_to_confirm"]
+        close = (got is None) == (middle is None) and (
+            middle is None or abs(float(got) - middle) <= 0.51
+        )
+        self._same(f"dashboard: minutes to answer, {days} days", got if not close else 0, middle if not close else 0)  # fmt: skip
+
+    @staticmethod
+    def _waits_for_staff(part: Part) -> bool:
+        """A problem that staff decide: what shop and buyer do not settle, a digital product that was
+        paid and did not come, and goods that the buyer has although the shop says otherwise."""
+        return bool(
+            (part.status == "disputed" and part.problem is not None and part.problem.stage == "staff")
+            or part.report_waits
+            or (part.says == "yes" and part.decided is None
+                and part.status in ("delivery_failed", "returned", "cancelled", "out_for_delivery"))
+        )  # fmt: skip
 
     def _long_on_the_road(self, code: str) -> bool:
         """The one thing that "Operations" may warn of in the play: a parcel is out for more than
@@ -423,8 +508,24 @@ class Compare:
             return day_of(now) > part.ready_by
         return self.book.waited(part.shop, since, now) > (part.hours or 0) * HOUR
 
+    def often_wrong(self, shop: Shop) -> bool:
+        """Of the orders that it handed over in the last thirty days at least three, and more than one
+        in five, ended with money back or with another piece (D-189)."""
+        lately = [
+            part for part in self.book.parts
+            if part.shop is shop and part.delivered_at and part.delivered_at > self.now - 30 * DAY
+        ]  # fmt: skip
+        bad = sum(
+            part.problem is not None and part.problem.stage == "done"
+            and (part.back > 0 or part.problem.way == "another_piece")
+            for part in lately
+        )  # fmt: skip
+        return bad >= 3 and bad * 5 > len(lately)
+
     def _to_call(self, shop: Shop) -> bool:
         """Something of it is hidden for its old price, or will be within three days."""
+        if self.often_wrong(shop):
+            return True
         if self.questions is not None and shop.name in self.questions.shops_that_wait():
             return True  # a question waits for too long (D-172)
         if shop.away_since is not None:
@@ -534,7 +635,9 @@ class Compare:
     def ratings(self, since: datetime) -> None:
         """What everybody reads below a product: its stars, of all that are shown."""
         for good in {
-            id(r["good"]): r["good"] for r in self.book.reviews if r["at"] >= since
+            id(r["good"]): r["good"]
+            for r in self.book.reviews
+            if r["at"] >= since and not r["shop"].closed
         }.values():
             page = self.market.founder.browser.get(f"/catalog/products/{good.slug}/reviews")
             stars = [r["product"] for r in self.book.reviews if r["good"] is good and r["shown"]]
