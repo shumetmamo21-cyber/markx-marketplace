@@ -110,6 +110,7 @@ def test_only_the_first_part_gives_days_for_the_rest_and_starts_new_orders_again
     assert first.rest_due_at is not None
     assert not _paused(db, bazaar.a_id)
     assert _parts(db) == {"part_open_again": 1}
+    assert datetime.fromisoformat(_shop_reads(bazaar, bill)["stops_from"]) == first.rest_due_at
     # The second part, however small, is money and no new day: before the days are over,
     _part(finance, bill, 100, 20_000)
     row = _of(db, bill)
@@ -228,6 +229,7 @@ def test_more_time_ends_the_pause_and_the_bill_is_due_on_that_day(
         assert (more["until"], more["words"]) == (until.isoformat(), "Until your new goods sell.")
         assert datetime.fromisoformat(page["due_at"]) == _at(5, 8)
         assert page["reminded_at"] is None
+    assert datetime.fromisoformat(_shop_reads(bazaar, bill)["stops_from"]) == _at(6, 8)
     # Nothing before that day; at eight in the morning of it the reminder, once more; and the pause at
     # eight on the morning after.
     assert _work(db, _at(5, 7, 59)) == 0
@@ -254,6 +256,10 @@ def test_more_time_ends_the_pause_and_the_bill_is_due_on_that_day(
 
 def test_which_day_and_which_words(bazaar: Bazaar, db: Session, finance: ApiClient) -> None:
     bill = _sent(finance, db, bazaar.a_id)  # due in fourteen days
+    due = _of(db, bill).due_at
+    assert due is not None
+    # Without a part and without more time it is the rule of the settings: seven days after its day.
+    assert datetime.fromisoformat(_shop_reads(bazaar, bill)["stops_from"]) == due + 7 * DAY
     for ahead in (0, 1, 14, billing.MORE_TIME_AT_MOST + 1):
         refused = _more(finance, bill, ahead)
         assert (refused.status_code, error_code(refused)) == (422, "bill_more_time_day"), ahead

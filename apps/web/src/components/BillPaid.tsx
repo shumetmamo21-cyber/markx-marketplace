@@ -30,7 +30,7 @@ export function MoreTime({ bill, lang, t, rule = true }: { bill: Bill; lang: Loc
   const p = t.billPay;
   if (bill.status !== "sent") return null;
   const given = bill.more_time?.[0];
-  const runs = given && given.until >= addisDay();
+  const runs = given && !bill.paused_at && given.until >= addisDay();
   return (
     <>
       {runs ? (

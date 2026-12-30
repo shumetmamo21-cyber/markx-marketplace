@@ -992,6 +992,14 @@ def _more_time(db: Session, bills: Sequence[SellerBill]) -> dict[uuid.UUID, list
     return out
 
 
+def _stops_from(bill: SellerBill, pause_after: timedelta) -> datetime | None:
+    """From when on this bill, still unpaid, stops the shop's new orders: `_to_pause`, for its page. The
+    days for the rest and the time that staff gave are in it, which the general rule does not know."""
+    if bill.status != BillStatus.SENT or bill.total_santim <= 0 or bill.due_at is None:
+        return None
+    return max(bill.due_at + pause_after, bill.no_pause_before or bill.due_at)
+
+
 def bill_out(db: Session, bill: SellerBill, *, with_lines: bool) -> dict[str, Any]:
     return bills_out(db, [bill], with_lines=with_lines)[0]
 
@@ -1011,6 +1019,7 @@ def bills_out(
     )
     came, went_on, said = _came(db, bills), _went_on(db, bills), _said(db, bills)
     more_time = _more_time(db, bills)
+    pause_after = timedelta(days=settings_store.get_int(db, "billing.pause_after_days"))
     return [
         {
             **_one_bill(db, bill, with_lines=with_lines),
@@ -1019,6 +1028,7 @@ def bills_out(
                 bill, came.get(bill.id, []), went_on.get(bill.id, []), said.get(bill.id, [])
             ),
             "more_time": more_time.get(bill.id, []),
+            "stops_from": _stops_from(bill, pause_after),
         }
         for bill in bills
     ]

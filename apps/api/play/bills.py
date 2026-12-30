@@ -16,9 +16,10 @@ from datetime import date, datetime, timedelta
 from functools import partial
 from typing import TYPE_CHECKING, Any
 
-from play.book import Part, Shop
+from play.book import OVER, Part, Shop
 from play.clock import at, day_of
 from play.people import refused
+from play.typing import in_the_form
 
 if TYPE_CHECKING:
     from play.month import Play
@@ -70,8 +71,10 @@ class Bill:
     paid: list[Paid] = field(default_factory=list)
     carried: list[tuple[Bill, int]] = field(default_factory=list)
     claim: dict[str, Any] | None = None
-    # How often staff have looked and found nothing.
+    # How often staff have looked and found nothing, since money came last (D-189).
     nothing: int = 0
+    # The time that staff gave, with a word: until which day.
+    more_time: list[tuple[date, str]] = field(default_factory=list)
     # The shop's bills of before that came to less than nothing are taken off this one.
     credited: Bill | None = None
 
@@ -211,9 +214,27 @@ class Bills:
 
     def looks(self, bill: Bill) -> None:
         self._look(bill, self.founder.get(f"/admin/bills/{bill.id}")["bill"], "the founder")
-        page = bill.shop.owner.browser.get(f"/seller/{bill.shop.id}/bills/{bill.id}")
+        page = self._page(bill)
+        if page is None:
+            return
         self._same(f"bills: {bill.shop.name} reads where to pay", page["payment_details"], WHERE_TO_PAY)  # fmt: skip
         self._look(bill, page["bill"], "the shop")
+
+    def _page(self, bill: Bill) -> dict[str, Any] | None:
+        """The bill as its shop reads it. The pages of a closed shop are gone, and its owner reads
+        what is still to be paid on a page of its own (D-131)."""
+        owner, shop = bill.shop.owner.browser, bill.shop
+        if not shop.closed:
+            return dict(owner.get(f"/seller/{shop.id}/bills/{bill.id}"))
+        refused(
+            lambda: owner.get(f"/seller/{shop.id}/bills/{bill.id}"),
+            "seller_closed", "permission_denied", "not_a_member", "seller_not_found",
+        )  # fmt: skip
+        owed = owner.get("/seller/owed")
+        mine = [one for one in owed["bills"] if one["id"] == bill.id]
+        waits = bill.status == "sent" and bill.total > 0
+        self._same(f"bills: {shop.name} is closed, and owes", len(mine), int(waits))
+        return {**owed, "bill": mine[0]} if mine else None
 
     def _look(self, bill: Bill, seen: dict[str, Any], who: str) -> None:
         self._same(
@@ -225,6 +246,8 @@ class Bills:
                 "free": seen["free_sales"], "number": seen["number"],
                 "came": seen["came_santim"], "left": seen["left_santim"],
                 "waits": seen["over_waits_santim"],
+                "more time": [(one["until"], one["words"]) for one in seen["more_time"]],
+                "said again it holds": seen["saying_holds_pause"],
                 "claim": seen["claim"] and (seen["claim"]["amount_santim"], seen["claim"]["reference"]),
                 "payments": sorted(
                     (one["amount_santim"], one["for_bill_santim"], one["reference"] or "",
@@ -242,6 +265,8 @@ class Bills:
                 "credit": bill.credit, "total": bill.total, "free": bill.free,
                 "number": bill.number, "came": bill.came, "left": bill.left,
                 "waits": sum(one.waits for one in bill.paid),
+                "more time": [(day.isoformat(), words) for day, words in bill.more_time[::-1]],
+                "said again it holds": bill.nothing < 2,
                 "claim": bill.claim and (bill.claim["amount_santim"], bill.claim["reference"]),
                 "payments": sorted(
                     [(one.amount, one.for_bill, one.reference, "") for one in bill.paid]
@@ -262,16 +287,18 @@ class Bills:
     def says(self, bill: Bill, amount: int | None = None) -> None:
         """ "I have paid", on the page of the bill."""
         self.references += 1
+        amount = bill.left if amount is None else amount
         claim = {
             "paid_on": self.world.clock.today().isoformat(),
             "method": "telebirr" if self.references % 3 else "bank_transfer",
-            "amount_santim": bill.left if amount is None else amount,
+            "amount_santim": in_the_form(amount),
             "reference": f"PLAY{self.references:06d}",
         }
         shop = bill.shop
-        page = shop.owner.browser.get(f"/seller/{shop.id}/bills/{bill.id}")["bill"]
-        seen = {"stands": page["stands"]}
-        shop.owner.browser.post(f"/seller/{shop.id}/bills/{bill.id}/claim", claim | seen)
+        page = self._page(bill)
+        assert page is not None, shop.name
+        where = f"/seller/owed/{bill.id}" if shop.closed else f"/seller/{shop.id}/bills/{bill.id}"
+        shop.owner.browser.post(f"{where}/claim", claim | {"stands": page["bill"]["stands"]})
         bill.claim = claim
         # First in the founder's list, with the shop, the number, the amount and the reference.
         first = self.founder.get("/admin/bills", status="told")["bills"]
@@ -287,7 +314,8 @@ class Bills:
         if found == "nothing":
             body["words"] = f"No {claim['reference']} came on that day."
         if found == "part":
-            body["amount_santim"] = amount
+            assert amount is not None
+            body["amount_santim"] = in_the_form(amount)
         self.founder.post(f"/admin/bills/{bill.id}/answer", body)
         said, bill.claim = bill.claim, None
         if found == "nothing":
@@ -297,28 +325,47 @@ class Bills:
             self._came(bill, amount or said["amount_santim"], said["method"], said["reference"])
         self.looks(bill)
 
-    def writes_down(self, bill: Bill) -> None:
-        """A payment that the shop forgot to announce."""
+    def writes_down(self, bill: Bill, amount: int | None = None) -> None:
+        """A payment that the shop forgot to announce: all that is left, or a part."""
         self.references += 1
         reference = f"BANK{self.references:06d}"
-        left = bill.left
+        body: dict[str, Any] = {"method": "bank_transfer", "reference": reference}
+        if amount is not None:
+            seen = self.founder.get(f"/admin/bills/{bill.id}")["bill"]["received_santim"]
+            body |= {"amount_santim": in_the_form(amount), "seen_santim": seen}
+        self.founder.post(f"/admin/bills/{bill.id}/paid", body)
+        self._came(bill, bill.left if amount is None else amount, "bank_transfer", reference)
+        self.looks(bill)
+
+    def gives_time(self, bill: Bill, days: int) -> None:
+        """The founder gives the shop more time for this bill (D-189)."""
+        until = self.world.clock.today() + timedelta(days=days)
+        words = f"Pay when you can, by the {until.day}th."
         self.founder.post(
-            f"/admin/bills/{bill.id}/paid", {"method": "bank_transfer", "reference": reference}
+            f"/admin/bills/{bill.id}/more-time", {"until": until.isoformat(), "words": words}
         )
-        self._came(bill, left, "bank_transfer", reference)
+        bill.more_time.append((until, words))
+        again = "_open_again" if bill.shop.paused else ""
+        self._tell(bill.shop, f"bill.more_time{again}")
+        if bill.shop.paused:
+            self._goes_on(bill.shop, said=True)
         self.looks(bill)
 
     def _came(self, bill: Bill, amount: int, method: str, reference: str) -> None:
+        first = bill.came == 0
         paid = Paid(bill, amount, self.now, method, reference, min(amount, bill.left))
         bill.paid.append(paid)
+        bill.nothing = 0  # money came: the count begins again (D-189)
         if bill.left == 0:
             bill.status = "paid"
+        # Only the first part of a bill, and all of it, start new orders again (D-189).
+        starts = first or bill.status == "paid"
         # The payment, and that the shop is open again, are one message (D-187).
-        again = "_open_again" if bill.shop.paused else ""
+        again = "" if not bill.shop.paused else "_open_again" if starts else "_still_stopped"
         self._tell(bill.shop, ("bill.paid" if bill.status == "paid" else "bill.part") + again)
         for other in self._carry_over(bill.shop):
             self._tell(other.shop, "bill.paid" if other.status == "paid" else "bill.part")
-        if bill.shop.paused:
+        if bill.shop.paused and starts:
             self._goes_on(bill.shop, said=True)
 
     def _carry_over(self, shop: Shop) -> list[Bill]:
@@ -333,6 +380,7 @@ class Bills:
                     continue
                 paid.went_on.append((bill, amount))
                 bill.carried.append((paid.bill, amount))
+                bill.nothing = 0
                 if bill.left == 0:
                     bill.status = "paid"
                 if bill not in reached:
@@ -424,10 +472,15 @@ class Bills:
         others = [bill for bill in to_pay if bill not in (much, twice)]
         assert len(others) >= 6, f"too few shops have something to pay: {len(to_pay)}"
         forgets, late, says, part, liar, wakes, *others = others
+        # One closes, and its bill is followed to the end (D-189); one pays in three parts, if there
+        # are so many who have something to pay.
+        assert others, "no shop with a bill is left that could close"
+        closes, *others = others
+        thirds = others.pop(0) if len(others) > 1 else None
         for bill, how in (
             (much, "too much"), (twice, "twice"), (forgets, "forgets to say it"), (late, "late"),
             (says, "pays and says it"), (part, "a part first"), (liar, "says it without paying"),
-            (wakes, "says it once its orders are paused"),
+            (wakes, "says it once its orders are paused"), (closes, "closes, and gets more time"),
         ):  # fmt: skip
             self.ways[bill.shop.name] = how
         # Said, and all of it is there.
@@ -469,7 +522,41 @@ class Bills:
         then(due + PAUSED_AFTER + DAY, "12:46", lambda: self._is_paused(liar))
         then(due + PAUSED_AFTER + DAY, "13:32", lambda: self._says_in_vain(liar))
         then(due + PAUSED_AFTER + 3 * DAY, "10:42", lambda: self.finds(liar, "all"))
+        # Closed with its bill unpaid: nothing of it can be paused. It hears on the same days that the
+        # bill is due and that it is unpaid; it gets more time, is reminded on the last day, and pays.
+        then(sent + 6 * DAY, "10:52", lambda: self._closes(closes.shop))
+        end = due + PAUSED_AFTER
+        then(due, "12:48", lambda: self._tell(closes.shop, "bill.overdue_closed"))
+        then(end, "12:48", lambda: self._tell(closes.shop, "bill.unpaid_closed"))
+        then(end + DAY, "11:32", lambda: self.gives_time(closes, 4))
+        then(end + 5 * DAY, "10:42", lambda: self._tell(closes.shop, "bill.overdue_closed"))
+        then(end + 5 * DAY, "14:22", lambda: self.says(closes))
+        then(end + 5 * DAY, "16:12", lambda: self.finds(closes, "all"))
+        if thirds is not None:
+            # Three parts: the first starts new orders again for three days, the second does not, and
+            # with the third the bill is paid.
+            self.ways[thirds.shop.name] = "three parts"
+            third = max(1, thirds.total // 3)
+            tell(thirds, due)
+            then(due + PAUSED_AFTER, "12:50", lambda: self._is_paused(thirds))
+            then(due + PAUSED_AFTER + DAY, "10:58", lambda: self.writes_down(thirds, third))
+            stops = due + PAUSED_AFTER + DAY + REST
+            then(stops, "12:52", lambda: self._is_paused(thirds))
+            then(stops + DAY, "11:08", lambda: self.writes_down(thirds, third))
+            then(stops + 2 * DAY, "11:12", lambda: self.writes_down(thirds))
         self._pay_somehow(others, sent + 2 * DAY)
+
+    def _closes(self, shop: Shop) -> None:
+        """Its owner closes it for good, once nothing of it is open any more."""
+        if any(part.shop is shop and part.status not in OVER for part in self.book.parts):
+            refused(
+                lambda: shop.owner.browser.post(f"/seller/{shop.id}/close"), "open_orders_remain"
+            )
+            self.stage.at_moment(self.now + DAY, partial(self._closes, shop))
+            return
+        shop.owner.browser.post(f"/seller/{shop.id}/close")
+        shop.closed, shop.paused = True, False
+        self.play._say(f"{shop.name} is closed, with a bill to pay")
 
     def _second_ways(self, to_pay: list[Bill]) -> None:
         much = [name for name, how in self.ways.items() if how in ("too much", "twice")]

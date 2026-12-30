@@ -8397,6 +8397,11 @@ export interface components {
              * @enum {string}
              */
             status: "draft" | "sent" | "paid";
+            /**
+             * Stops From
+             * @description From when on this bill, still unpaid, stops the shop's new orders; not while staff look at a payment (`claim_holds_pause`).
+             */
+            stops_from?: string | null;
             /** Total Santim */
             total_santim: number;
             /** Went On */

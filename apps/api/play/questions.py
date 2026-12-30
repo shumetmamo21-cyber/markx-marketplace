@@ -78,7 +78,7 @@ class Questions:
         shops = [s for s in self.book.shops if s.name not in self.stage.resting]
         for turn in range(len(shops)):
             shop = shops[(number * 7 + turn) % len(shops)]
-            if shop.away_since is not None or shop.paused:
+            if shop.away_since is not None or shop.paused or shop.closed:
                 continue
             for good in shop.goods:
                 if self.book.on_sale(good) and (buyer.name, good.product_id) not in waits:

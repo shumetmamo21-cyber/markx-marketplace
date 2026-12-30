@@ -213,6 +213,11 @@ class BillOut(ApiModel):
     more_time: list[BillMoreTimeOut] = Field(
         default_factory=list, description="The time that staff gave, the newest first (D-189)."
     )
+    stops_from: datetime | None = Field(
+        default=None,
+        description="From when on this bill, still unpaid, stops the shop's new orders; not while "
+        "staff look at a payment (`claim_holds_pause`).",
+    )
     more_time_first: date | None = Field(
         default=None,
         description="For staff: the first day that can be given for this bill; null when none can.",

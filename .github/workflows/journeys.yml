@@ -670,6 +670,15 @@ jobs:
         if: matrix.part == 2
         working-directory: apps/web
         run: node e2e/zero-character.mjs
+
+      # D-189: bills and settled problems stay fair. A bill that has stopped a shop, more time for it, a first
+      # and a later part, amounts as people type them, and a shop whose goods are often wrong in "Shops to
+      # call". It needs nothing of another journey. The last of this part, for it leaves orders of one shop
+      # that ended with a problem, which the others would count. (Part 2 has the fewest journeys.)
+      - name: Bills and settled problems stay fair
+        if: matrix.part == 2
+        working-directory: apps/web
+        run: node e2e/fair-and-settled.mjs "$RUNNER_TEMP/shots"
       # D-139: a shop whose prices nobody confirmed reads how many products will
       # be hidden, and when; staff see whom to call; one press keeps them all.
       - name: A shop is told before its products are hidden

@@ -9,6 +9,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
+from play.typing import in_the_form
+
 CAPITAL = "addis_ababa"
 # MarkX's prices, in Addis Ababa alone: within a day.
 MARKX = {"seller_rider": 15_000, "partner_courier": 22_000}
@@ -149,7 +151,7 @@ def as_said(sends: Sends) -> dict[str, object]:
     def price(one: Price | str | None) -> dict[str, object] | None:
         if not isinstance(one, Price):
             return None
-        return {"carrier": one.carrier, "fee_santim": one.fee, "days": one.days}
+        return {"carrier": one.carrier, "fee_santim": in_the_form(one.fee), "days": one.days}
 
     return {
         "own_town": "none" if sends.own is None else "shop" if price(sends.own) else "markx",
@@ -160,7 +162,7 @@ def as_said(sends: Sends) -> dict[str, object]:
         "prices": [
             {
                 ("region" if name.startswith("region:") else "town"): name.removeprefix("region:"),
-                **({"fee_santim": there[0], "days": there[1]} if there else {}),
+                **({"fee_santim": in_the_form(there[0]), "days": there[1]} if there else {}),
             }
             for name, there in sends.single.items()
         ],

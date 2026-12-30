@@ -23,6 +23,7 @@ from play.market import Market, place_of
 from play.outside import Heard
 from play.people import PASSWORD, Browser, Person, Refused, refused
 from play.towns import Home, Sends, Way, as_said, home_of_buyer
+from play.typing import in_the_form, typed
 
 # What is only fetched at the shop.
 COUNTER = ("shop_collection",)
@@ -52,6 +53,7 @@ class Acts:
         self.guard = market.guard
         self.numbers = itertools.count(1)
         self.looked = 0
+        self.new_prices = 0
         self.riders = [self._rider(n) for n in range(12)]
         self.staff_names = (market.founder.name, market.helper.name)
         for person in market.buyers:
@@ -734,7 +736,8 @@ class Acts:
         """Another piece, a part of the money, all of it, or "I do not agree"."""
         self._shop(
             part, "problem/answer",
-            {"way": way, "amount_santim": amount or None, "goods_back": goods_back,
+            {"way": way, "amount_santim": in_the_form(amount) if amount else None,
+             "goods_back": goods_back,
              "reason": "It was whole when we gave it." if way == "none" else None},
         )  # fmt: skip
         self.book.offered(part, way, amount, goods_back)
@@ -922,7 +925,7 @@ class Acts:
             {
                 "decision": named if money_back or a_part or another else "no_action",
                 "goods_returned": goods_back, "reason": "We looked at what both of you wrote.",
-                "amount_santim": a_part or None, "happened": happened,
+                "amount_santim": in_the_form(a_part) if a_part else None, "happened": happened,
             },
         )  # fmt: skip
         if not (money_back or a_part or another):
@@ -990,9 +993,18 @@ class Acts:
                 yield
 
     def new_price(self, good: Good, price: int) -> None:
-        good.shop.owner.browser.patch(
-            f"/seller/{good.shop.id}/offers/{good.offer_id}", {"price_santim": price}
-        )
+        owner = good.shop.owner
+        self.new_prices += 1
+        if owner.telegram_works and not self.world.telegram.away and self.new_prices % 2:
+            # In the bot, as people write an amount (D-189).
+            ref = good.offer_id.replace("-", "")[-6:]
+            said = owner.says(text=f"/price {ref} {typed(price)}")
+            assert said["text"].startswith("✅"), said
+        else:
+            owner.browser.patch(
+                f"/seller/{good.shop.id}/offers/{good.offer_id}",
+                {"price_santim": in_the_form(price)},
+            )
         good.price, good.confirmed_at = price, self.world.clock.now()
 
     def counts(self, good: Good, there: int, *, in_the_bot: bool = False) -> None:

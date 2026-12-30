@@ -2655,6 +2655,19 @@
             "title": "Status",
             "type": "string"
           },
+          "stops_from": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "From when on this bill, still unpaid, stops the shop's new orders; not while staff look at a payment (`claim_holds_pause`).",
+            "title": "Stops From"
+          },
           "total_santim": {
             "title": "Total Santim",
             "type": "integer"

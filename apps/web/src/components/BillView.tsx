@@ -112,8 +112,9 @@ export function BillLines({ bill, lang, t }: { bill: Bill; lang: Locale; t: T })
 /** How to pay MarkX: the founder's details, or a plain word that they are
  * not published yet; and the overdue rule as the settings hold it (`rule`: not
  * for a shop that is closed, whose orders nothing can pause). `children`: the
- * number of a bill, on its own page. */
-export function PaymentTerms({ terms, t, owed = true, rule = true, children }: { terms: Terms; t: T; owed?: boolean; rule?: boolean; children?: ReactNode }) {
+ * number of a bill, on its own page; and `stops`, in place of the rule, from which day this very bill
+ * stops new orders: with days for the rest, or more time, that is another day than the rule says (D-189). */
+export function PaymentTerms({ terms, t, owed = true, rule = true, stops, children }: { terms: Terms; t: T; owed?: boolean; rule?: boolean; stops?: string; children?: ReactNode }) {
   const s = t.seller;
   return (
     <section className={`${CARD} space-y-2 p-4 text-sm`}>
@@ -125,7 +126,7 @@ export function PaymentTerms({ terms, t, owed = true, rule = true, children }: {
         <p className="font-semibold">{s.paymentDetailsMissing}</p>
       )}
       {children}
-      {rule ? <p className="text-slate">{fill(s.overdueRule, { days: terms.pause_after_days })}</p> : null}
+      {rule ? <p className="text-slate">{stops ?? fill(s.overdueRule, { days: terms.pause_after_days })}</p> : null}
     </section>
   );
 }

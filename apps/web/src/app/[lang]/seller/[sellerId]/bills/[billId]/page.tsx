@@ -9,8 +9,8 @@ import { NotAllowed } from "@/components/seller/NotAllowed";
 import { allowed } from "@/lib/api/found";
 import { serverApi } from "@/lib/api/server";
 import { sayPaidWords } from "@/lib/bill-pay-words";
-import { addisDay } from "@/lib/format";
-import { isLocale } from "@/lib/i18n";
+import { addisDay, formatDay } from "@/lib/format";
+import { fill, isLocale } from "@/lib/i18n";
 import { BACK } from "@/lib/icons";
 import { getMessages } from "@/lib/messages";
 import { shopTitled } from "@/lib/title";
@@ -33,20 +33,22 @@ export default async function SellerBillPage({ params }: PageProps<"/[lang]/sell
   if (!data) return <NotAllowed lang={lang} sellerId={sellerId} t={t} />;
   const bill = data.bill;
   const asks = bill.status === "sent" && bill.total_santim > 0;
+  // One that has stopped them already says so above.
+  const terms = { terms: data, t, rule: !bill.paused_at, stops: bill.stops_from ? fill(t.billPay.stopsFrom, { date: formatDay(bill.stops_from, lang) }) : undefined };
   return (
     <div className="space-y-4">
       <p><PageLink href={`/${lang}/seller/${sellerId}/bills`} className={LINK}><Icon d={BACK} className="h-4 w-4" />{s.navBills}</PageLink></p>
       <BillSummary bill={bill} lang={lang} t={t} heading="h1" />
       <MoreTime bill={bill} lang={lang} t={t} />
       <ShopSaid bill={bill} lang={lang} t={t} />
-      {asks && !bill.claim ? <PaymentTerms terms={data} t={t}><BillNumber number={bill.number} t={t} /></PaymentTerms> : null}
+      {asks && !bill.claim ? <PaymentTerms {...terms}><BillNumber number={bill.number} t={t} /></PaymentTerms> : null}
       {bill.can_claim ? (
         <SayPaid of={{ sellerId, billId: bill.id }} claim={bill.claim ?? null} paid={bill.status === "paid"} left={bill.left_santim ?? 0} stands={bill.stands} first={addisDay(new Date(bill.sent_at ?? bill.created_at))} today={addisDay()} t={sayPaidWords(t)} />
       ) : null}
       {bill.payments?.length ? <section className={`${CARD} p-4`}><BillPayments bill={bill} lang={lang} t={t} /></section> : null}
       <BillLines bill={bill} lang={lang} t={t} />
       {/* While MarkX looks, where to pay stands below: a second payment is what nobody wants. */}
-      {asks && bill.claim ? <PaymentTerms terms={data} t={t}><BillNumber number={bill.number} t={t} /></PaymentTerms> : null}
+      {asks && bill.claim ? <PaymentTerms {...terms}><BillNumber number={bill.number} t={t} /></PaymentTerms> : null}
     </div>
   );
 }

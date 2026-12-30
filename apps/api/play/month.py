@@ -78,14 +78,14 @@ class Play:
         stage = self.stage
         stage.at_moment(at(day, "08:21"), self._staff_come)
         stage.at_moment(at(day, "16:03"), self._reviews_that_wait)
-        for at_, shop in enumerate(self.book.shops):
+        for at_, shop in enumerate(self.book.open_shops):
             # Everybody looks at the prices every five days, but for two who forget.
             forgets = at_ in (4, 10)
             if (number + at_) % 5 == 0 and (not forgets or number > 17):
                 moment = at(day, "09:00") + timedelta(minutes=at_ * 7, seconds=80)
                 stage.at_moment(moment, partial(self._looks_at_the_prices, shop))
         stage.at_moment(at(day, "20:01"), self._prices_that_end)
-        for at_, shop in enumerate(self.book.shops):
+        for at_, shop in enumerate(self.book.open_shops):
             if at_ % 5 == 1:
                 stage.at_moment(at(day, "21:17") + timedelta(minutes=at_), partial(self._over_the_counter, shop))  # fmt: skip
         if day.weekday() == 0:
@@ -127,7 +127,7 @@ class Play:
     def _prices_that_end(self) -> None:
         """Three days before, one day before, and when it has happened, the shop is told."""
         today = self.world.clock.today()
-        for shop in self.book.shops:
+        for shop in self.book.open_shops:
             goods = [g for g in shop.goods if not g.counted or g.free > 0]
             ends = {day_of(g.confirmed_at + 14 * DAY) for g in goods if g.confirmed_at}
             for end in ends:
@@ -143,7 +143,7 @@ class Play:
         today = day_of(now)
         if not at(today, "08:00") <= now < at(today, "20:00"):
             return
-        for shop in self.book.shops:
+        for shop in self.book.open_shops:
             if shop.paused or shop.away_since is not None or (shop.id, today) in self.told_gone:
                 continue
             gone = {
@@ -161,7 +161,7 @@ class Play:
 
     def _weekly_reports(self) -> None:
         monday = self.world.clock.today()
-        for shop in self.book.shops:
+        for shop in self.book.open_shops:
             # A shop that was there before that week was over.
             if day_of(shop.approved_at) < monday:
                 # On Monday morning, never in the night before it (D-187).
