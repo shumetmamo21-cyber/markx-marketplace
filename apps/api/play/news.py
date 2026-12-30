@@ -295,20 +295,7 @@ class Told:
             limit = QUESTION_EMAILS
         went = sorted(when for when, _ in self.order_emails)
         if news.kind == "seller.weekly_report":
-            # Asked for at eight and every three hours by day, for three days (D-184): there was no
-            # room when each of them found the day's emails used up as far as this may go.
-            days = [day_of(news.at) + timedelta(days=ahead) for ahead in range(4)]
-            tries = [
-                at(day, clock) for day in days for clock in ("08:00", "11:00", "14:00", "17:00")
-                if news.at <= at(day, clock) < news.at + timedelta(days=3)
-            ]  # fmt: skip
-            return all(
-                any(
-                    sum(moment - timedelta(days=1) < when <= moment for when in went) >= WEEK_EMAILS
-                    for moment in [one, *(when for when in went if one <= when <= one + PATIENCE)]
-                )
-                for one in tries
-            )
+            return self._never_room_for_the_week(news, went)
         moments = [tried, *(when for when in went if tried <= when <= tried + PATIENCE)]
         if not news.to.telegram_works:
             # Tried for the first time while the mail server rested: MarkX asks for room before it
@@ -318,6 +305,35 @@ class Told:
             sum(moment - timedelta(days=1) < when <= moment for when in went) >= limit
             for moment in moments
         )
+
+    def _never_room_for_the_week(self, news: News, went: list[datetime]) -> bool:
+        """The figures of a week are tried for three days (D-184): at the first pass by day, and again
+        three hours after each time that there was no room, or once the mail server is back. There
+        never was any when each of these moments found a fifth of the day's emails used up."""
+
+        def full(moment: datetime) -> bool:
+            nearly = [moment, *(when for when in went if moment <= when <= moment + PATIENCE)]
+            return any(
+                sum(one - timedelta(days=1) < when <= one for when in went) >= WEEK_EMAILS
+                for one in nearly
+            )
+
+        when = news.at
+        while when < news.at + timedelta(days=3):
+            passed = next(
+                (
+                    moment
+                    for moment, _there, letters in self.world.passed
+                    if moment >= when and letters and 8 <= moment.astimezone(ADDIS).hour < 20
+                ),
+                None,
+            )
+            if passed is None or passed >= news.at + timedelta(days=3):
+                return True
+            if not full(passed):
+                return False
+            when = passed + timedelta(hours=3)
+        return True
 
     # -- the founder, who follows every order ------------------------------------------------------
 
