@@ -570,6 +570,7 @@ EVERYDAY = {
     "DELETE /admin/before-customers/{item}",
     "PUT /admin/before-customers/{item}",
     "POST /admin/bills/{bill_id}/answer",
+    "POST /admin/bills/{bill_id}/more-time",
     "POST /admin/bills/{bill_id}/paid",
     "POST /admin/bills/{bill_id}/send",
     "POST /admin/catalog/attributes",
