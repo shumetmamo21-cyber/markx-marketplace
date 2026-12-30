@@ -32,6 +32,7 @@ from markx.accounts.permissions import SellerCapability, StaffCapability, staff_
 from markx.core import ratelimit, settings_store
 from markx.core.errors import PermissionDenied
 from markx.core.http import Db, client_ip
+from markx.core.paging import more
 from markx.core.schemas import Ok
 from markx.search import requests, selectors, service, word_list
 from markx.search.models import SearchSynonym
@@ -114,6 +115,7 @@ def search_products(
     limit: Annotated[int, Query(ge=1, le=50)] = 20,
     offset: Annotated[int, Query(ge=0, le=1000)] = 0,
     lang: LangQuery = "am",
+    store: Slug = None,
 ) -> SearchOut:
     """Products, never listings (D.8). Prices in santim; the "from" price is
     the lowest in stock, with `condition` or `min_level` the lowest among the
@@ -131,7 +133,10 @@ def search_products(
     and the product's rating (D-123). That offer is the cheapest; with
     `zone`, the one that costs least brought to the door there, and
     `min_price`, `max_price` and `sort=price` go by its price. `sort=newest`
-    puts first what a shop first offered last."""
+    puts first what a shop first offered last.
+
+    With `store` (the end of a shop's address), only what that shop offers, at its own prices
+    (D-193)."""
     # Throttled per network address (`search.requests_per_ip_per_minute`).
     _throttle(db, request, "search", "search.requests_per_ip_per_minute")
     return SearchOut.model_validate(
@@ -140,7 +145,7 @@ def search_products(
             min_price=_price(min_price), max_price=_price(max_price), min_level=min_level,
             min_rating=min_rating, in_stock_only=in_stock, zone=zone,
             max_delivery_hours=max_delivery_hours, sort=sort, limit=limit, offset=offset,
-            user_id=principal.user.id if principal else None,
+            user_id=principal.user.id if principal else None, store=store,
         )
     )  # fmt: skip
 
@@ -378,6 +383,7 @@ def withdraw_wish(wish_id: uuid.UUID, staff: RequestReader, request: Request, db
 def what_buyers_look_for(
     context: Annotated[SellerContext, Depends(require_seller(SellerCapability.MANAGE_OFFERS))],
     db: Db,
+    limit: Annotated[int, more()] = requests.WISHES_SHOWN,
 ) -> list[WishOut]:
     """The wishes that staff released, as words and a number (D-140)."""
-    return [WishOut(words=row["words"], asked=row["asked"]) for row in requests.wishes(db)]
+    return [WishOut(words=row["words"], asked=row["asked"]) for row in requests.wishes(db, limit)]

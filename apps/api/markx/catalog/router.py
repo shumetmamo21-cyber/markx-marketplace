@@ -40,6 +40,7 @@ from markx.catalog.schemas import (
 )
 from markx.core.errors import NotFound
 from markx.core.http import Db
+from markx.core.paging import more
 from markx.core.schemas import Ok
 
 router = APIRouter(prefix="/catalog", tags=["catalog"])
@@ -88,10 +89,12 @@ def product(slug: str, db: Db, response: Response, lang: LangQuery = "am") -> Pr
 
 
 @router.get("/public-pages", response_model=PublicPagesOut)
-def public_pages(db: Db, response: Response) -> PublicPagesOut:
-    """For the list of all public pages that search engines read (D-141)."""
+def public_pages(
+    db: Db, response: Response, file: Annotated[int, Query(ge=1, le=9_999)] = 1
+) -> PublicPagesOut:
+    """For the list of all public pages that search engines read (D-141), one file of it."""
     response.headers["Cache-Control"] = PUBLIC_CACHE
-    return PublicPagesOut.model_validate(selectors.public_pages(db))
+    return PublicPagesOut.model_validate(selectors.public_pages(db, file))
 
 
 # ---- staff: categories, attributes, brands -------------------------------------
@@ -207,7 +210,7 @@ def list_products(
     _: Curator,
     db: Db,
     status: Literal["draft", "pending_review", "approved", "merged", "archived"] | None = None,
-    limit: Annotated[int, Query(ge=1, le=200)] = 50,
+    limit: Annotated[int, more()] = 50,
     lang: LangQuery = "en",
     missing_photo: bool = False,
     shared_only: bool = False,

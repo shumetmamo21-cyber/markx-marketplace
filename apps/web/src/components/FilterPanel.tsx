@@ -56,7 +56,7 @@ function Labelled({ title, children }: { title: string; children: ReactNode }) {
  * The part of the screen above the panel belongs to it too: a tap there
  * closes it. The page's own dimmed links must not get that tap, as they would
  * if the panel ended where one sees it end. */
-export function FilterPanel({ path, filters, categories, t }: { path: string; filters: Filters; categories: CategoryNode[] | null; t: Messages }) {
+export function FilterPanel({ path, filters, categories, inShop = false, t }: { path: string; filters: Filters; categories: CategoryNode[] | null; /** Inside one shop, whose level is that of all its goods (D-193). */ inShop?: boolean; t: Messages }) {
   const s = t.search;
   return (
     <section id={PANEL_ID} popover="auto" aria-labelledby={`${PANEL_ID}-title`} className="sheet text-ink">
@@ -90,7 +90,7 @@ export function FilterPanel({ path, filters, categories, t }: { path: string; fi
             </Labelled>
             <Choices title={s.condition} name="condition" value={filters.condition} choices={[["", s.anyCondition], ...CONDITIONS.map((value) => [value, t.condition[value]] as const)]} />
             <Choices title={s.rating} name="rating" value={filters.rating} choices={[["", s.anyRating], ...RATINGS.map((stars) => [stars, fill(s.ratingAtLeast, { stars })] as const)]} />
-            <Choices title={s.sellerLevel} name="level" value={filters.level} choices={[["", s.anyLevel], ...LEVELS.map((level) => [level, fill(s.levelAtLeast, { level })] as const)]} />
+            {inShop ? null : <Choices title={s.sellerLevel} name="level" value={filters.level} choices={[["", s.anyLevel], ...LEVELS.map((level) => [level, fill(s.levelAtLeast, { level })] as const)]} />}
             <Choices title={s.speed} name="speed" value={filters.speed} choices={[["", s.anySpeed], ...SPEEDS.map((hours) => [hours, fill(s.speedWithin, { time: howLong(Number(hours), t) })] as const)]} />
             <label className="flex min-h-12 items-center gap-3">
               <input type="checkbox" name="stock" value="1" defaultChecked={filters.stock} className="h-5 w-5" />

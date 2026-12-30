@@ -30,7 +30,7 @@ import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import Text, exists, func, literal, or_, select
+from sqlalchemy import Text, and_, exists, func, literal, or_, select, union
 from sqlalchemy.dialects.postgresql import distinct_on, insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, aliased
@@ -345,7 +345,9 @@ def _queue_recount(db: Session, review: Review) -> None:
     )
 
 
-def recount(db: Session, subject_type: str, subject_id: uuid.UUID) -> RatingSummary | None:
+def recount(
+    db: Session, subject_type: str, subject_id: uuid.UUID, now: datetime | None = None
+) -> RatingSummary | None:
     """Rebuild one subject's totals from its published reviews. One recount of
     a subject at a time (an advisory lock until commit), so an older count
     can never be written after a newer one, as for search (D-057)."""
@@ -380,7 +382,7 @@ def recount(db: Session, subject_type: str, subject_id: uuid.UUID) -> RatingSumm
         **counts,
         "review_count": sum(counts.values()),
         "rating_sum": sum(star * int(rows.get(star, 0)) for star in range(1, 6)),
-        "updated_at": func.now(),
+        "updated_at": now or func.now(),
     }
     db.execute(
         insert(RatingSummary)
@@ -398,14 +400,36 @@ def handle_recount(db: Session, row: Outbox) -> None:
     recount(db, "seller", uuid.UUID(str(row.payload["seller_id"])))
 
 
-def recount_all(db: Session) -> int:
-    """The daily safety net: every subject with a review or a summary."""
-    subjects = set(db.execute(select(literal("product"), Review.product_id).distinct()).all())
-    subjects |= set(db.execute(select(literal("seller"), Review.seller_id).distinct()).all())
-    subjects |= set(db.execute(select(RatingSummary.subject_type, RatingSummary.subject_id)).all())
-    for subject_type, subject_id in sorted(subjects, key=lambda s: (s[0], str(s[1]))):
-        recount(db, subject_type, subject_id)
-    return len(subjects)
+# The daily look goes over so many at a time (D-193): each takes a lock until its piece is done, and all of a
+# large market at once had more than there are.
+RECOUNT_PIECE = 200
+
+
+def recount_all(db: Session, now: datetime | None = None, since: datetime | None = None) -> int:
+    """The daily safety net: every subject with a review or a summary that was not counted since then, a
+    piece at a time. The job says when its first piece began, whichever worker does the next one."""
+    now = now or datetime.now(UTC)
+    subjects = union(
+        select(literal("product").label("subject_type"), Review.product_id.label("subject_id")),
+        select(literal("seller"), Review.seller_id),
+        select(RatingSummary.subject_type, RatingSummary.subject_id),
+    ).subquery()
+    piece = db.execute(
+        select(subjects.c.subject_type, subjects.c.subject_id)
+        .outerjoin(
+            RatingSummary,
+            and_(
+                RatingSummary.subject_type == subjects.c.subject_type,
+                RatingSummary.subject_id == subjects.c.subject_id,
+            ),
+        )
+        .where(or_(RatingSummary.updated_at.is_(None), RatingSummary.updated_at < (since or now)))
+        .order_by(subjects.c.subject_type, subjects.c.subject_id)
+        .limit(RECOUNT_PIECE)
+    ).all()
+    for subject_type, subject_id in piece:
+        recount(db, subject_type, subject_id, now)
+    return len(piece)
 
 
 def _notify_seller(db: Session, review: Review) -> None:

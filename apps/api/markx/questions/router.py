@@ -17,6 +17,7 @@ from markx.accounts.deps import Principal, SellerContext, require_seller, requir
 from markx.accounts.permissions import SellerCapability, StaffCapability
 from markx.audit.service import Actor
 from markx.core.http import Db
+from markx.core.paging import more
 from markx.orders.router import Buyer
 from markx.questions import service
 from markx.questions.models import ProductQuestion
@@ -43,7 +44,7 @@ LangQuery = Annotated[str, Query(pattern="^(am|en)$")]
 
 @public_router.get("/products/{slug}/questions", response_model=list[QuestionOut])
 def product_questions(
-    slug: Slug, response: Response, db: Db, limit: Annotated[int, Query(ge=1, le=50)] = 10
+    slug: Slug, response: Response, db: Db, limit: Annotated[int, Query(ge=1, le=1000)] = 10
 ) -> list[QuestionOut]:
     """Questions about a product that a shop answered, the newest answer first, without a name.
     What is only for whoever asked is not among them."""
@@ -85,11 +86,14 @@ def shop_questions(
     before: uuid.UUID | None = None,
     limit: Annotated[int, Query(ge=1, le=50)] = 20,
     lang: LangQuery = "am",
+    waiting: Annotated[int, more()] = service.WAITING_SHOWN,
 ) -> ShopQuestionsOut:
     """What waits for the shop's answer, the longest first, and what it has answered; page the
-    latter with `before` = the last id."""
+    latter with `before` = the last id. `waiting`: so many of the former."""
     return ShopQuestionsOut(
-        **service.of_shop(db, context.seller.id, language=lang, before=before, limit=limit)
+        **service.of_shop(
+            db, context.seller.id, language=lang, before=before, limit=limit, shown=waiting
+        )
     )
 
 
@@ -108,7 +112,9 @@ def answer_question(
         again=True,
     )  # fmt: skip
     return ShopQuestionsOut(
-        **service.of_shop(db, context.seller.id, language=lang, before=None, limit=20)
+        **service.of_shop(
+            db, context.seller.id, language=lang, before=None, limit=20, shown=service.WAITING_SHOWN
+        )
     )
 
 

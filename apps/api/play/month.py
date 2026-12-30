@@ -94,6 +94,8 @@ class Play:
     def _over_the_counter(self, shop: Shop) -> None:
         """Some shops sell to whoever walks in too, and count their shelf every evening (D-185): some
         pieces are gone that MarkX knows nothing of, and now and then new ones came."""
+        if shop.closed_on is not None:
+            return  # it was open this morning, when its evening was planned (D-193)
         self.book.follow_the_pieces()
         for good in shop.goods:
             if not good.counted:

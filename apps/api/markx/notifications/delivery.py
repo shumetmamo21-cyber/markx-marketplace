@@ -76,6 +76,7 @@ from markx.core.errors import RateLimited
 from markx.core.ids import uuid7
 from markx.images.selectors import first_main_pictures
 from markx.notifications import (
+    lines,
     order_email_texts,
     question_texts,
     shop_texts,
@@ -418,8 +419,9 @@ def _by_email_instead(side: Session, notification: Notification, user: User) -> 
     not take it (D-166). The email asks all its own questions again when it is sent."""
     if _goes_by_email(notification, user):
         notifications.enqueue(
-            side, order_email_texts.TOPIC, {"notification_id": str(notification.id), "deferred": 0}
-        )
+            side, order_email_texts.TOPIC, {"notification_id": str(notification.id), "deferred": 0},
+            line=lines.of_template(notification.template),
+        )  # fmt: skip
 
 
 def _goes_by_email(notification: Notification, user: User) -> bool:
@@ -667,7 +669,11 @@ def _telegram(
         return
     if existing is not None and existing.attempts >= MAX_DELIVERY_ATTEMPTS and telegram_is_away(db):
         notifications.enqueue(
-            db, row.topic, dict(row.payload), run_after=_now() + staff_news.TRY_AGAIN_EVERY
+            db,
+            row.topic,
+            dict(row.payload),
+            run_after=_now() + staff_news.TRY_AGAIN_EVERY,
+            line=row.line,
         )
         return
     about_question = question_words(db, notification, user)
@@ -733,7 +739,11 @@ def _telegram(
             # this one ends, until `to_send` or `_still_true` says that it is over.
             _record(notification, channel, status=DeliveryStatus.RETRYING, reason=exc.code.value)
             notifications.enqueue(
-                db, row.topic, dict(row.payload), run_after=_now() + staff_news.TRY_AGAIN_EVERY
+                db,
+                row.topic,
+                dict(row.payload),
+                run_after=_now() + staff_news.TRY_AGAIN_EVERY,
+                line=row.line,
             )
             return
         final = DeliveryStatus.UNKNOWN if ambiguous else DeliveryStatus.FAILED
@@ -942,8 +952,9 @@ def deliver(db: Session, row: Outbox, senders: Senders) -> None:
     if notification.template in reminders.TEMPLATES and not reminders.may_send(_now()):
         # The worker comes to it late in the evening (D-139): in the morning.
         notifications.enqueue(
-            db, row.topic, dict(row.payload), run_after=reminders.next_opening(_now())
-        )
+            db, row.topic, dict(row.payload), run_after=reminders.next_opening(_now()),
+            line=row.line,
+        )  # fmt: skip
         return
     retry: list[str] = []
     for channel in (_telegram, _sms):

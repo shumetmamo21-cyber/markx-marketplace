@@ -10,7 +10,7 @@ import { OpeningLine } from "@/components/OpeningLine";
 import { PageLink } from "@/components/PageLink";
 import { PriceHistoryChart } from "@/components/PriceHistoryChart";
 import { ReportForm } from "@/components/ReportForm";
-import { Questions, QUESTIONS_SHOWN } from "@/components/Questions";
+import { Questions, questionsAsked } from "@/components/Questions";
 import { RatingSummary, ReviewItem } from "@/components/Reviews";
 import { addToCartLabels } from "@/lib/add-to-cart";
 import { found } from "@/lib/api/found";
@@ -213,7 +213,7 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
   const questions = async () => {
     const signedIn = await getSignedIn();
     const [standing, mine] = await Promise.all([
-      api.GET("/api/v1/catalog/products/{slug}/questions", { params: { path: { slug: product.slug }, query: { limit: one(raw.questions) === "50" ? 50 : QUESTIONS_SHOWN } } }),
+      api.GET("/api/v1/catalog/products/{slug}/questions", { params: { path: { slug: product.slug }, query: { limit: questionsAsked(one(raw.questions)) } } }),
       signedIn ? api.GET("/api/v1/me/questions", { params: { query: { product: product.slug } } }) : null,
     ]);
     return { signedIn: signedIn !== null, standing: standing.data ?? [], mine: mine?.data ?? [] };

@@ -217,21 +217,22 @@ def _audit(_: Session) -> list[Fact]:
     return [Fact("audit", True)]
 
 
-def _shops(db: Session) -> list[Fact]:
+def _goal(db: Session) -> dict[int, list[Fact]]:
+    """The marks 11 and 12, which one count through all offers and orders answers (D-193)."""
     goal = goals.first_goal(db)
-    return [
-        Fact(key, one.have >= one.of, one.have, one.of)
-        for key, one in (("shops", goal.shops), ("products", goal.products))
-    ]
 
-
-def _orders(db: Session) -> list[Fact]:
-    one = goals.first_goal(db).orders
-    return [Fact("orders", one.have >= one.of, one.have, one.of)]
+    orders = goal.orders
+    return {
+        11: [
+            Fact(key, one.have >= one.of, one.have, one.of)
+            for key, one in (("shops", goal.shops), ("products", goal.products))
+        ],
+        12: [Fact("orders", orders.have >= orders.of, orders.have, orders.of)],
+    }
 
 
 _FACTS: dict[int, Callable[[Session], list[Fact]]] = {
-    2: _domain, 3: _rules, 5: _restore, 6: _watch, 7: _amharic, 9: _audit, 11: _shops, 12: _orders,
+    2: _domain, 3: _rules, 5: _restore, 6: _watch, 7: _amharic, 9: _audit,
 }  # fmt: skip
 
 
@@ -249,9 +250,10 @@ def _open_words(db: Session) -> dict[str, tuple[LaunchWord, str | None]]:
 
 def marks(db: Session) -> list[Mark]:
     words = _open_words(db)
+    goal = _goal(db)
     out = []
     for number in range(1, 13):
-        facts = _FACTS[number](db) if number in _FACTS else []
+        facts = _FACTS[number](db) if number in _FACTS else goal.get(number, [])
         said = [_said(key, words.get(key)) for key, mark in WORDS.items() if mark == number]
         no = next((one.key for one in facts if one.yes is False), None)
         open_ = next(

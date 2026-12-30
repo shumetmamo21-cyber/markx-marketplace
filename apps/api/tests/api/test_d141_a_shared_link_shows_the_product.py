@@ -166,7 +166,9 @@ def test_the_list_of_public_pages_names_what_everybody_may_open(
     stores = set(db.scalars(select(Store.slug)))
     assert (listed["products"], set(listed["stores"])) == ([slug], stores)
     assert "phones" in listed["categories"]
-    assert set(listed) == {"products", "stores", "categories"}
+    # And in how many files all of them stand (D-193): in one as long as they fit.
+    assert set(listed) == {"products", "stores", "categories", "files"}
+    assert listed["files"] == 1
     db.execute(update(Product).where(Product.slug == slug).values(status="archived"))
     db.execute(update(Category).where(Category.slug == "phones").values(is_active=False))
     db.execute(update(Seller).where(Seller.id == uuid.UUID(bazaar.b_id)).values(status="closed"))
@@ -175,4 +177,4 @@ def test_the_list_of_public_pages_names_what_everybody_may_open(
     assert listed["products"] == []
     assert "phones" not in listed["categories"]
     assert len(listed["stores"]) == len(stores) - 1
-    assert 2 * (selectors.PRODUCTS_AT_MOST + selectors.STORES_AT_MOST) < 49_000
+    assert 2 * selectors.PAGES_IN_A_FILE < 49_000

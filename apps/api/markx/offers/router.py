@@ -27,6 +27,7 @@ from markx.catalog.schemas import ProductIn
 from markx.core import ratelimit, settings_store
 from markx.core.errors import Conflict
 from markx.core.http import Db
+from markx.core.paging import more
 from markx.core.schemas import ApiModel, IdempotencyKey
 from markx.images import selectors as image_selectors
 from markx.images import service as images
@@ -566,7 +567,7 @@ def list_held_offers(
     _: ListingModerator,
     db: Db,
     before: uuid.UUID | None = None,
-    limit: Annotated[int, Query(ge=1, le=200)] = 50,
+    limit: Annotated[int, more()] = 50,
     lang: LangQuery = "am",
 ) -> list[HeldOfferOut]:
     """Listings under a staff takedown, newest first, with the reason given."""
@@ -577,14 +578,16 @@ def list_held_offers(
 @admin_router.get("/shops-to-call", response_model=ShopsToCallOut)
 def shops_to_call(
     staff: Annotated[Principal, Depends(require_staff(StaffCapability.HANDLE_CASES))],
-    request: Request, db: Db,
+    request: Request, db: Db, limit: Annotated[int | None, more()] = None,
 ) -> ShopsToCallOut:  # fmt: skip
     """The shops whose products are hidden or soon will be because nobody confirmed
     their prices (D-139), that let orders or questions pass (D-171, D-172), or whose goods are often
     wrong (D-189), and how to reach them. Who opened it is written down, once an
-    hour. Staff call; only the shop confirms a price."""
+    hour. Staff call; only the shop confirms a price. `limit`: so many for each of these reasons."""
     record_list_view(db, staff.actor(request), "shops_to_call")
-    return ShopsToCallOut.model_validate(reminders.shops_to_call(db, datetime.now(UTC)))
+    return ShopsToCallOut.model_validate(
+        reminders.shops_to_call(db, datetime.now(UTC), shown=limit)
+    )
 
 
 @admin_router.get("/listings", response_model=list[StaffListingOut])
@@ -592,7 +595,7 @@ def list_shop_listings(
     staff: ListingModerator,
     db: Db,
     before: uuid.UUID | None = None,
-    limit: Annotated[int, Query(ge=1, le=200)] = 50,
+    limit: Annotated[int, more()] = 50,
     lang: LangQuery = "en",
 ) -> list[StaffListingOut]:
     """Every shop's own listing, newest first (D-114), with its open

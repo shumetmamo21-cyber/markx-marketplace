@@ -10,7 +10,7 @@ from __future__ import annotations
 from datetime import UTC, datetime, timedelta
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends
 from fastapi.responses import JSONResponse
 from sqlalchemy import func, select
 
@@ -18,6 +18,7 @@ from markx.accounts.deps import Principal, require_staff
 from markx.accounts.permissions import StaffCapability
 from markx.core.config import get_config
 from markx.core.http import Db
+from markx.core.paging import more
 from markx.notifications import order_email
 from markx.notifications.models import Outbox
 from markx.ops import service
@@ -100,7 +101,5 @@ def server_notices() -> list[str]:
 
 
 @admin_router.get("/alerts", response_model=list[AlertOut])
-def recent_alerts(
-    staff: OpsReader, db: Db, limit: Annotated[int, Query(ge=1, le=200)] = 50
-) -> list[AlertOut]:
+def recent_alerts(staff: OpsReader, db: Db, limit: Annotated[int, more()] = 50) -> list[AlertOut]:
     return [AlertOut.model_validate(a) for a in service.recent_alerts(db, limit=limit)]

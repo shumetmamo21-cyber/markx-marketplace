@@ -652,6 +652,7 @@ EVERYDAY = {
     "POST /admin/bills/{bill_id}/more-time",
     "POST /admin/bills/{bill_id}/paid",
     "POST /admin/bills/{bill_id}/send",
+    "POST /admin/bills/send",  # as sending one (D-193)
     "POST /admin/catalog/attributes",
     "PATCH /admin/catalog/attributes/{attribute_id}/names",
     "POST /admin/catalog/attributes/{attribute_id}/options",

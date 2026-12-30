@@ -2,17 +2,21 @@ import { notFound } from "next/navigation";
 
 import { BillSummary, saidWords } from "@/components/BillView";
 import { EmptyState } from "@/components/EmptyState";
+import { More } from "@/components/More";
 import { PageLink } from "@/components/PageLink";
 import { found } from "@/lib/api/found";
 import { serverApi } from "@/lib/api/server";
 import { fill, isLocale } from "@/lib/i18n";
 import { getMessages } from "@/lib/messages";
+import { askedMore } from "@/lib/more";
 import { getMe } from "@/lib/session";
 import { staffTitled } from "@/lib/title";
 import { BUTTON, CARD, CHIP, CHIP_CHOSEN, FIELD, HEADING } from "@/lib/ui";
 
 const STATUSES = ["told", "draft", "sent", "paid"] as const;
 type Status = (typeof STATUSES)[number];
+/** So many at first, and with each "more" (D-193). */
+const STEP = 200;
 
 export const generateMetadata = ({ params }: PageProps<"/[lang]/admin/bills">) => staffTitled(params, (t) => t.admin.navBills);
 
@@ -31,8 +35,9 @@ export default async function BillsPage({ params, searchParams }: PageProps<"/[l
   const status = STATUSES.find((s) => s === query.status) as Status | undefined;
   // The number that stood beside a payment (D-175).
   const number = typeof query.number === "string" && query.number.trim() ? query.number.trim().slice(0, 40) : undefined;
+  const many = askedMore(query.more, STEP);
   const api = await serverApi();
-  const data = found(await api.GET("/api/v1/admin/bills", { params: { query: { ...(status ? { status } : {}), ...(number ? { number } : {}) } } }));
+  const data = found(await api.GET("/api/v1/admin/bills", { params: { query: { limit: many, ...(status ? { status } : {}), ...(number ? { number } : {}) } } }));
   const { bills } = data;
   const tabs: [Status | undefined, string][] = [
     [undefined, a.billsAll],
@@ -61,8 +66,9 @@ export default async function BillsPage({ params, searchParams }: PageProps<"/[l
         <label className="min-w-0 flex-1 basis-48 space-y-1"><span className="block text-sm font-semibold">{a.billsFind}</span><input name="number" inputMode="numeric" autoComplete="off" required maxLength={40} defaultValue={number} className={FIELD} /></label>
         <button type="submit" className={BUTTON}>{a.billsFindGo}</button>
       </form>
+      {status === "draft" && bills.length ? <p><PageLink href={`/${lang}/admin/bills/send`} className={BUTTON}>{a.draftsLink}</PageLink></p> : null}
       {bills.length === 0 ? <EmptyState title={a.billsNone} /> : null}
-      <ul className="space-y-3">
+      <ul id="bills" className="space-y-3">
         {bills.map((bill) => (
           <li key={bill.id}>
             <PageLink href={`/${lang}/admin/bills/${bill.id}`} className={`${CARD} group block space-y-1 p-4 hover:border-highland`}>
@@ -73,6 +79,7 @@ export default async function BillsPage({ params, searchParams }: PageProps<"/[l
           </li>
         ))}
       </ul>
+      <More path={`/${lang}/admin/bills`} query={{ status, number }} list="bills" shown={bills.length} many={many} step={STEP} there={data.more ?? false} t={t} />
       <section className={`${CARD} space-y-2 p-4 text-sm`}>
         <h2 className={HEADING}>{a.paymentDetailsTitle}</h2>
         {data.payment_details ? <p className="whitespace-pre-line break-words font-semibold">{data.payment_details}</p> : <p>{a.paymentDetailsEmpty}</p>}

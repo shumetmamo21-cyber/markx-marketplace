@@ -95,8 +95,11 @@ MAX_CAP_SANTIM = 100_000_000
 # A version may start a minute in the past (the form's clock), never earlier.
 BACKDATE_SLACK = timedelta(minutes=1)
 NOTE_MAX_CHARS = 500  # a fee reversal's note, 3 to 500 (PROVISIONAL P-116-7)
-# Shops billed per run of the job; the rest follow in the next run.
-BILL_BATCH = 200
+# So many reminders, and so many pauses, at a time, one piece after another (D-193): the bills of a month
+# go out together, and so fall due together.
+BILL_BATCH = 50
+# The drafts of a month are made so many at a time, one piece after another (D-193).
+PREPARE_BATCH = 50
 
 
 # -- months ----------------------------------------------------------------------
@@ -335,19 +338,21 @@ def _sold_at() -> Any:
     return func.coalesce(SellerOrder.completed_at, FeeCharge.created_at)
 
 
+def _on_a_bill(kind: BillLineKind) -> ColumnElement[bool]:
+    """Asked for each charge alone, by its index: a list of all that were ever billed was gone
+    through for every shop (D-193)."""
+    return exists().where(SellerBillLine.fee_charge_id == FeeCharge.id, SellerBillLine.kind == kind)
+
+
 def _fee_not_billed(end: datetime) -> ColumnElement[bool]:
-    billed = select(SellerBillLine.fee_charge_id).where(
-        SellerBillLine.kind == BillLineKind.FEE, SellerBillLine.fee_charge_id.is_not(None)
-    )
-    return and_(_sold_at() < end, _billable_fee(), FeeCharge.id.not_in(billed))
+    return and_(_sold_at() < end, _billable_fee(), ~_on_a_bill(BillLineKind.FEE))
 
 
 def _reversal_not_billed(end: datetime) -> ColumnElement[bool]:
-    billed = select(SellerBillLine.fee_charge_id).where(
-        SellerBillLine.kind == BillLineKind.REVERSAL, SellerBillLine.fee_charge_id.is_not(None)
-    )
     return and_(
-        FeeCharge.reversed_at < end, FeeCharge.amount_santim > 0, FeeCharge.id.not_in(billed)
+        FeeCharge.reversed_at < end,
+        FeeCharge.amount_santim > 0,
+        ~_on_a_bill(BillLineKind.REVERSAL),
     )
 
 
@@ -446,10 +451,10 @@ def prepare_bill(db: Session, seller_id: uuid.UUID, month: date) -> SellerBill |
     """The draft bill for one shop and month, or None when it has no fee, no
     free sale and no reversal to bill (a credit alone waits for the next
     bill), or when the month's bill exists already."""
-    exists = db.scalar(
+    made = db.scalar(
         select(SellerBill.id).where(SellerBill.seller_id == seller_id, SellerBill.month == month)
     )
-    if exists is not None:
+    if made is not None:
         return None
     _, end = month_bounds(month)
     # What comes meanwhile is on the next bill.
@@ -521,7 +526,7 @@ def prepare_monthly_bills(db: Session, now: datetime) -> int:
     many it made."""
     month = previous_month(month_of(now))
     made = 0
-    for seller_id in _shops_to_bill(db, month, BILL_BATCH):
+    for seller_id in _shops_to_bill(db, month, PREPARE_BATCH):
         # Each shop in its own savepoint (as the weekly report, D-086): one
         # that fails is undone alone, logged and tried on the next run.
         try:
@@ -1320,8 +1325,9 @@ def staff_bills(
         .scalar_subquery()
     )
     query = select(SellerBill).order_by(
-        waits_since.asc().nulls_last(), SellerBill.month.desc(), SellerBill.created_at.desc()
-    )
+        waits_since.asc().nulls_last(), SellerBill.month.desc(), SellerBill.created_at.desc(),
+        SellerBill.id.desc(),
+    )  # fmt: skip
     if status == TOLD:
         query = query.where(claim_waits())
     elif status is not None:
@@ -1333,6 +1339,60 @@ def staff_bills(
     if number is not None:
         query = query.where(SellerBill.number == re.sub(r"\D", "", plain_digits(number)))
     return bills_out(db, list(db.scalars(query.limit(limit))))
+
+
+def drafts(
+    db: Session, month: date | None, reader: uuid.UUID | None
+) -> tuple[list[dict[str, Any]], list[date]]:
+    """The drafts of one month, by the names of their shops, with what each asks for once it is sent
+    (D-193): what the shop paid too much before comes off it. Without a month, those of the oldest that
+    has any. And every month that has some. `own`: of a shop of the reader, who does not send it."""
+    draft = SellerBill.status == BillStatus.DRAFT
+    months = list(
+        db.scalars(select(SellerBill.month).where(draft).distinct().order_by(SellerBill.month))
+    )
+    month = month.replace(day=1) if month is not None else (months[0] if months else None)
+    if month is None:
+        return [], months
+    carried = (
+        select(func.coalesce(func.sum(BillCarried.amount_santim), 0))
+        .where(BillCarried.payment_id == BillPayment.id)
+        .correlate(BillPayment)
+        .scalar_subquery()
+    )
+    over = BillPayment.amount_santim - BillPayment.for_bill_santim - carried
+    paid_for = aliased(SellerBill)
+    too_much = (
+        select(paid_for.seller_id, func.sum(over).label("waits"))
+        .join(BillPayment, BillPayment.bill_id == paid_for.id)
+        .where(over > 0)
+        .group_by(paid_for.seller_id)
+        .subquery()
+    )
+    theirs = exists().where(
+        SellerMember.seller_id == SellerBill.seller_id,
+        SellerMember.user_id == reader,
+        SellerMember.is_active,
+    )
+    rows = db.execute(
+        select(SellerBill, Seller.trade_name, func.coalesce(too_much.c.waits, 0), theirs)
+        .join(Seller, Seller.id == SellerBill.seller_id)
+        .outerjoin(too_much, too_much.c.seller_id == SellerBill.seller_id)
+        .where(draft, SellerBill.month == month)
+        .order_by(Seller.trade_name, SellerBill.id)
+    ).all()
+    return [
+        {
+            "id": bill.id,
+            "number": bill.number,
+            "shop_name": shop,
+            "month": bill.month,
+            "total_santim": bill.total_santim,
+            "asks_santim": max(bill.total_santim, 0) - min(int(waits), max(bill.total_santim, 0)),
+            "own": own,
+        }
+        for bill, shop, waits, own in rows
+    ], months
 
 
 def counted_already(db: Session, reference: str) -> list[dict[str, Any]]:

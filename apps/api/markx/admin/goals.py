@@ -70,7 +70,8 @@ def first_goal(db: Session) -> FirstGoal:
             )
         )
         .with_only_columns(Offer.seller_id, ProductVariant.product_id)
-        .distinct()
+        # The same as `distinct()`, without putting them all in order first (D-193).
+        .group_by(Offer.seller_id, ProductVariant.product_id)
     )
     shops = select(Seller.id).where(Seller.status == SellerStatus.ACTIVE)
     orders = orders_delivered_and_paid()

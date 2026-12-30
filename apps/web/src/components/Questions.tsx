@@ -40,6 +40,7 @@ export function Questions({ product, path, keep, offers, standing, mine, signedI
   const own = new Set(mine.map((one) => one.id));
   const others = standing.filter((one) => !own.has(one.id));
   const report = reportTexts(t);
+  const next = moreQuestions(standing.length);
   return (
     <section aria-labelledby="questions" className="space-y-3">
       <h2 id="questions" className={HEADING}>{q.title}</h2>
@@ -65,10 +66,25 @@ export function Questions({ product, path, keep, offers, standing, mine, signedI
           ))}
         </ul>
       ) : mine.length ? null : <p className="text-sm">{q.none}</p>}
-      {standing.length === QUESTIONS_SHOWN ? <PageLink href={`${path}?${keep ? `${keep}&` : ""}questions=50#questions`} className="inline-flex min-h-12 items-center font-semibold text-highland hover:underline">{q.more}</PageLink> : null}
+      {next ? <PageLink href={`${path}?${keep ? `${keep}&` : ""}questions=${next}#questions`} className="inline-flex min-h-12 items-center font-semibold text-highland hover:underline">{q.more}</PageLink> : null}
     </section>
   );
 }
 
-/** At first; "More questions" shows up to fifty. */
+/** At first; "More questions" shows fifty, and then fifty more with each press (D-193). */
 export const QUESTIONS_SHOWN = 6;
+/** At most so many on the page of one product. */
+const QUESTIONS_STEP = 50;
+const MOST_QUESTIONS = 1_000;
+
+/** How many the next press asks for, where the page is full. */
+function moreQuestions(shown: number): number | null {
+  if (shown === QUESTIONS_SHOWN) return QUESTIONS_STEP;
+  return shown && shown < MOST_QUESTIONS && shown % QUESTIONS_STEP === 0 ? shown + QUESTIONS_STEP : null;
+}
+
+/** How many the address asks for. */
+export function questionsAsked(more: string): number {
+  const asked = Number.parseInt(more, 10) || 0;
+  return asked < QUESTIONS_STEP ? QUESTIONS_SHOWN : Math.min(MOST_QUESTIONS, Math.ceil(asked / QUESTIONS_STEP) * QUESTIONS_STEP);
+}

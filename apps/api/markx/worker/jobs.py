@@ -53,6 +53,9 @@ class Job:
     every: timedelta
     # Does the work inside the given transaction; returns how many rows it changed.
     run: Callable[[Session, datetime], int]
+    # It does a piece of its work at a time (D-193). As long as a piece changed something, the next
+    # one is due at once: with the next pass, so that messages and deadlines go on between them.
+    in_pieces: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -61,6 +64,14 @@ class JobOutcome:
     ok: bool
     result: int | None = None
     error: str | None = None
+    more: bool = False  # it did a piece, and another may follow
+
+
+def _count_the_stars(db: Session, now: datetime) -> int:
+    since = db.scalar(
+        select(ScheduledJob.round_since).where(ScheduledJob.name == "reviews.recount_all")
+    )
+    return reviews.recount_all(db, now, since)
 
 
 JOBS: tuple[Job, ...] = (
@@ -126,22 +137,28 @@ JOBS: tuple[Job, ...] = (
         timedelta(minutes=5),
         lambda db, now: sellers.activate_due_payout_accounts(db, now=now),
     ),
-    # The safety net behind the queued rebuilds, and the first fill (D-051).
-    Job("search.rebuild_older", timedelta(minutes=1), lambda db, now: search.rebuild_older(db)),
-    Job("search.rebuild_all", timedelta(hours=1), lambda db, now: search.rebuild_all(db)),
-    # The weekly performance message (S-26; D-069): hourly, so it goes out
-    # within the hour after a week ends; one row per store and week.
-    Job("sellers.weekly_report", timedelta(hours=1), performance.send_weekly_reports),
+    # Search entries of an earlier version, and those of which a word has changed (D-169, D-193).
+    Job("search.rebuild_older", timedelta(minutes=1), search.rebuild_older, in_pieces=True),
+    # The safety net behind the queued rebuilds: every entry once a night, a few at a time, and those
+    # that are missing (D-051, D-193).
+    Job("search.rebuild_all", timedelta(hours=1), search.rebuild_at_night, in_pieces=True),
+    # The weekly performance message (S-26; D-069): it goes out within the hour after eight on Monday
+    # morning, fifty shops at a time until all have it; one row per store and week.
+    Job(
+        "sellers.weekly_report", timedelta(hours=1), performance.send_weekly_reports, in_pieces=True
+    ),
     # The safety net behind the queued rating recounts (D-066).
-    Job("reviews.recount_all", timedelta(days=1), lambda db, now: reviews.recount_all(db)),
+    Job("reviews.recount_all", timedelta(days=1), _count_the_stars, in_pieces=True),
     # The safety net behind the public copies of pictures (D-137).
     Job("images.sweep_copies", timedelta(days=1), copies.sweep),
     # MarkX's monthly bill to each shop (D-116): hourly, so the drafts are
     # ready within the hour after a month ends (Addis Ababa time); each shop's
     # bill for a month is made once. Then the reminder on a bill's due day and
     # the pause on new orders when it stays unpaid.
-    Job("billing.prepare_monthly", timedelta(hours=1), billing.prepare_monthly_bills),
-    Job("billing.remind_and_pause", timedelta(hours=1), billing.remind_and_pause),
+    Job(
+        "billing.prepare_monthly", timedelta(hours=1), billing.prepare_monthly_bills, in_pieces=True
+    ),
+    Job("billing.remind_and_pause", timedelta(hours=1), billing.remind_and_pause, in_pieces=True),
     # The Telegram accounts that owners take off for good, seven days after they
     # were told how to call it back (D-135).
     Job("accounts.cut_telegram", timedelta(minutes=10), telegram_removal.cut_due),
@@ -199,6 +216,9 @@ def _run_if_due(job: Job, now: datetime) -> JobOutcome | None:
         if row is None:
             return None  # not due yet, or another worker is running it
         row.last_started_at = now
+        if job.in_pieces and row.round_since is None:
+            row.round_since = now
+        db.flush()
         try:
             # A savepoint: a failed job's partial work is undone, and this
             # transaction lives on to record the failure.
@@ -220,9 +240,12 @@ def _run_if_due(job: Job, now: datetime) -> JobOutcome | None:
         row.last_error = None
         row.last_result = result
         row.last_succeeded_at = datetime.now(UTC)
-        row.next_run_at = now + job.every
+        more = job.in_pieces and result > 0
+        row.next_run_at = now if more else now + job.every
+        if not more:
+            row.round_since = None
         logger.info("scheduled job ran", extra={"job": job.name, "result": result})
-        return JobOutcome(job.name, ok=True, result=result)
+        return JobOutcome(job.name, ok=True, result=result, more=more)
 
 
 def run_due_jobs(now: datetime | None = None, jobs: Sequence[Job] = JOBS) -> list[JobOutcome]:

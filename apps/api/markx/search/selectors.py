@@ -96,6 +96,20 @@ def _use_letter_threshold(db: Session) -> None:
     )
 
 
+def _use_word_index(db: Session) -> None:
+    """The words of a search are looked up in their index. PostgreSQL takes the comparison of one
+    entry with a word and all its meanings for as cheap as that of two numbers, and a page of an index
+    for four times as dear as one of a table; so for a common word it went through every entry, which
+    took five times as long (D-193). For this transaction it counts with what they cost here. That
+    chooses the way to an answer and never the answer: every order ends with the product's id."""
+    db.execute(
+        select(
+            func.set_config("random_page_cost", "1.1", True),
+            func.set_config("cpu_operator_cost", "0.01", True),
+        )
+    )
+
+
 def _category_path(db: Session, slug: str | None) -> str | None:
     if slug is None:
         return None
@@ -149,7 +163,21 @@ def _is_there() -> Any:
     )
 
 
-def _asked_of_an_offer(condition: str | None, min_level: int | None) -> list[Any]:
+def _shop(db: Session, slug: str) -> tuple[uuid.UUID, str]:
+    """The shop in which somebody searches (D-193), and its name: one with a page."""
+    found = db.execute(
+        select(Seller.id, Store.name)
+        .join(Store, Store.seller_id == Seller.id)
+        .where(Store.slug == slug, Seller.status == SellerStatus.ACTIVE)
+    ).one_or_none()
+    if found is None:
+        raise NotFound("store_not_found", "That store was not found.")
+    return found[0], found[1]
+
+
+def _asked_of_an_offer(
+    condition: str | None, min_level: int | None, shop: uuid.UUID | None = None
+) -> list[Any]:
     """The buyer's choices that one offer either meets or does not (D-123).
     With "Used" chosen, the price, the shop and the total to the door are
     those of a used one, never a new one's."""
@@ -158,6 +186,8 @@ def _asked_of_an_offer(condition: str | None, min_level: int | None) -> list[Any
         wanted.append(Offer.condition == condition)
     if min_level is not None:
         wanted.append(Seller.verification_level >= min_level)
+    if shop is not None:
+        wanted.append(Offer.seller_id == shop)
     return wanted
 
 
@@ -257,10 +287,10 @@ def _delivered(db: Session, place: Place, max_hours: int | None, wanted: Sequenc
     )  # fmt: skip
 
 
-def _first_offered() -> Any:
+def _first_offered(shop: uuid.UUID | None = None) -> Any:
     """Per product, when a shop first offered it (D-123): from then on a buyer
     could buy it here. Not when staff wrote its page: that may lie waiting for
-    months before anyone sells it."""
+    months before anyone sells it. `shop`: when this one did."""
     return (
         select(
             ProductVariant.product_id.label("product_id"),
@@ -268,6 +298,7 @@ def _first_offered() -> Any:
         )
         .select_from(Offer)
         .join(ProductVariant, ProductVariant.id == Offer.variant_id)
+        .where(*([Offer.seller_id == shop] if shop is not None else []))
         .group_by(ProductVariant.product_id)
         .subquery("first_offered")
     )
@@ -380,6 +411,7 @@ def card_facts(
     min_level: int | None = None,
     place: Place | None = None,
     max_hours: int | None = None,
+    shop: uuid.UUID | None = None,
 ) -> list[dict[str, Any]]:
     """What the cards say beside themselves (D-123): each product once, in the
     cards' order, with one offer's own price, shop, level and age, never the
@@ -395,7 +427,7 @@ def card_facts(
     product_ids = list(dict.fromkeys(card["product_id"] for card in cards))
     if not product_ids:
         return []
-    wanted = _asked_of_an_offer(condition, min_level)
+    wanted = _asked_of_an_offer(condition, min_level, shop)
     of_these = ProductVariant.product_id.in_(product_ids)
     one_each = distinct_on(ProductVariant.product_id)
     price = case((_can_be_ordered(), Offer.price_santim))
@@ -669,10 +701,17 @@ def home(db: Session, language: str, *, others: int, zone: str | None = None) ->
             for name, found in _in_turn(docs).items()
         }
     shown = [doc.product_id for found in docs.values() for doc in found]
-    rest = _public_documents().where(
-        SearchDocument.offer_count > 0, SearchDocument.product_id.not_in(shown)
+    others_are = (SearchDocument.offer_count > 0, SearchDocument.product_id.not_in(shown))
+    rest = _public_documents().where(*others_are)
+    # The same ones, counted (D-193).
+    may_show = visibility.all_shown()
+    total = db.scalar(
+        select(func.count())
+        .select_from(SearchDocument)
+        .join(may_show, may_show.c.id == SearchDocument.product_id)
+        .where(*others_are)
     )
-    total = db.scalar(rest.with_only_columns(func.count(), maintain_column_froms=True)) or 0
+    total = total or 0
     so_many = max(others, few) if one_group else others
     if place is not None:
         rest, near = _nearest_first(db, rest, place)
@@ -709,7 +748,11 @@ def search(
     log: bool = True,
     names_only: bool = False,
     asked: matching.Plan | None = None,
+    store: str | None = None,
 ) -> dict[str, Any]:
+    """`store`: only what this shop offers, at its own prices, with the same words and filters
+    (D-193). What it does not have is no gap in what MarkX has, so it is not written down."""
+    shop, store_name = _shop(db, store) if store is not None else (None, None)
     if zone is None and (sort == "total" or max_delivery_hours is not None):
         # A total to the door and a delivery time exist only for a place
         # (C-03): never guessed for a buyer who has not said where.
@@ -746,7 +789,7 @@ def search(
     # stock; with a condition or a seller level chosen, the lowest of the
     # offers that have it (D-123). Before, "New" showed and compared the price
     # of a used one, and "Level 3" that of a shop of level 1.
-    wanted = _asked_of_an_offer(condition, min_level)
+    wanted = _asked_of_an_offer(condition, min_level, shop)
     lowest: Any = SearchDocument.min_price_santim
     in_stock: Any = SearchDocument.in_stock
     if wanted:
@@ -758,11 +801,12 @@ def search(
                 # (D-171).
                 func.coalesce(
                     func.min(case((_can_be_ordered(), Offer.price_santim))),
-                    func.min(Offer.price_santim),
+                    func.min(case((_is_there(), Offer.price_santim))),
                 ).label("price"),
                 func.bool_or(_can_be_ordered()).label("in_stock"),
             )
-            .where(_is_there(), *wanted)
+            # In one shop also what is sold out there, as on its own page.
+            .where(*([] if shop is not None and condition is None else [_is_there()]), *wanted)
             .group_by(ProductVariant.product_id)
             .subquery("asked_for")
         )
@@ -772,7 +816,7 @@ def search(
             asked_for.c.product_id == SearchDocument.product_id,
             # A condition is one of the goods in stock (`facets`); a shop of the
             # level asked for may be sold out, and stays with "Out of stock".
-            isouter=condition is None,
+            isouter=condition is None and shop is None,
         )
     price = lowest
     delivered: Any = None
@@ -816,6 +860,8 @@ def search(
     if in_stock_only:
         statement = statement.where(in_stock)
 
+    if asked is not None:
+        _use_word_index(db)
     counted = statement.add_columns(fits.label("fits")).subquery()
     total, fitting = db.execute(
         select(func.count(), func.count().filter(counted.c.fits > 0)).select_from(counted)
@@ -832,6 +878,7 @@ def search(
                 min_level=min_level, min_rating=min_rating, in_stock_only=in_stock_only,
                 zone=zone, max_delivery_hours=max_delivery_hours, sort=sort, limit=limit,
                 offset=offset, user_id=user_id, log=log, names_only=names_only, asked=less,
+                store=store,
             )  # fmt: skip
         # Only goods of another kind hold these words: they are near, and no answer (D-169).
         total = 0
@@ -892,7 +939,7 @@ def search(
         order = (*first, delivered.c.total.asc().nulls_last(), *relevance)
     elif sort == "newest":
         # The product that a shop first offered last (PROVISIONAL P-123-5).
-        first_offered = _first_offered()
+        first_offered = _first_offered(shop)
         statement = statement.join(
             first_offered, first_offered.c.product_id == SearchDocument.product_id, isouter=True
         )
@@ -931,17 +978,17 @@ def search(
     did_you_mean: list[dict[str, Any]] = []
     near: list[dict[str, Any]] = []
     elsewhere = False
-    if total == 0 and normalized and not names_only:
+    if total == 0 and normalized and not names_only and shop is None:
         did_you_mean = _cards(db, _alike(db, normalized), language)
         near = _cards(
             db, _near(db, asked, [card["product_id"] for card in did_you_mean], place), language
         )
 
-    if total == 0 and not normalized and path is not None and not names_only:
+    if total == 0 and not normalized and path is not None and not names_only and shop is None:
         docs_near, elsewhere = _in_the_neighbourhood(db, path, place)
         near = _cards(db, docs_near, language)
 
-    if log and raw and offset == 0:
+    if log and raw and offset == 0 and shop is None:
         db.add(
             SearchQuery(
                 query=raw,
@@ -957,7 +1004,7 @@ def search(
     # What was chosen speaks of the results; "did you mean" is about words only.
     facts = [] if names_only else card_facts(
         db, results, condition=condition, min_level=min_level, place=place,
-        max_hours=max_delivery_hours,
+        max_hours=max_delivery_hours, shop=shop,
     ) or card_facts(db, [*did_you_mean, *near], place=place)  # fmt: skip
     return {
         "query": raw,
@@ -965,6 +1012,7 @@ def search(
         "zone_code": zone if place is not None else None,
         "zone_name_am": place.zone.name_am if place is not None else None,
         "zone_name_en": place.zone.name_en if place is not None else None,
+        "store_name": store_name,
         "delivered": [totals[doc.product_id] for doc in docs if doc.product_id in totals],
         "results": results,
         "did_you_mean": did_you_mean,

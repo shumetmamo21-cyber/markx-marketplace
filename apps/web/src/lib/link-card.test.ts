@@ -27,7 +27,7 @@ const under = (folder: URL): URL[] => readdirSync(folder, { withFileTypes: true 
 });
 const PAGES = under(APP).map((file) => fileURLToPath(file)).map((file) => [file.slice(fileURLToPath(APP).length).replace(/\/?page\.tsx$/, ""), file] as const).filter(([place]) => !place.includes("[...missing]"));
 /** Everybody may open these, and a link to them says what they are. */
-const PUBLIC = ["(shop)/ask", "(shop)/banned-items", "(shop)/c/[slug]", "(shop)/categories", "(shop)/help", "(shop)/p/[slug]", "(shop)/rules/[kind]", "(shop)/s/[slug]", "(shop)/search", "(shop)/selling"];
+const PUBLIC = ["(shop)/ask", "(shop)/banned-items", "(shop)/c/[slug]", "(shop)/categories", "(shop)/help", "(shop)/p/[slug]", "(shop)/rules/[kind]", "(shop)/s/[slug]", "(shop)/s/[slug]/search", "(shop)/search", "(shop)/selling"];
 /** The head Next.js reads for a page: its own, or its layout's. */
 async function head(place: string, lang: "en" | "am" = "en"): Promise<Metadata> {
   const props = { params: Promise.resolve({ lang, slug: "one", kind: "privacy", id: "1", sellerId: "2", orderId: "3", productId: "4", billId: "5" }), searchParams: Promise.resolve({ expires: "1", signature: "s".repeat(20) }) };
@@ -53,7 +53,7 @@ beforeEach(() => {
     "/api/v1/me/orders/{order_id}": { code: "MX-BUYER" },
     "/api/v1/track/{order_id}": { code: "MX-GUEST" },
     "/api/v1/seller/{seller_id}/orders/{seller_order_id}": { order_code: "MX-SHOP" },
-    "/api/v1/catalog/public-pages": { products: ["galaxy-a16"], stores: ["hana-phones"], categories: ["phones"] },
+    "/api/v1/catalog/public-pages": { products: ["galaxy-a16"], stores: ["hana-phones"], categories: ["phones"], files: 1 },
   };
 });
 afterEach(() => vi.unstubAllEnvs());
@@ -145,17 +145,42 @@ describe("search engines", () => {
   });
 
   it("find every public page in both languages, and no other", async () => {
-    const { default: sitemap, PUBLIC_PAGES } = await import("../app/sitemap");
-    const urls = (await sitemap()).map((one) => one.url);
+    const { GET } = await import("../app/sitemap.xml/route");
+    const { PUBLIC_PAGES } = await import("./sitemap");
+    const file = await (await GET()).text();
+    expect(file.startsWith('<?xml version="1.0" encoding="UTF-8"?>\n<urlset ')).toBe(true);
+    const urls = [...file.matchAll(/<loc>([^<]+)<\/loc>/g)].map(([, url]) => url);
+    // Each says where its other language stands.
+    expect(file.match(/<xhtml:link rel="alternate" hreflang="(am|en)" href="https:\/\/markx\.example\/(am|en)/g)?.length).toBe(36);
     for (const path of ["", "/categories", "/selling", "/help", "/ask", "/banned-items", "/c/phones", "/s/hana-phones", "/p/galaxy-a16"]) {
       for (const lang of ["am", "en"]) expect(urls).toContain(`https://markx.example/${lang}${path}`);
     }
     expect(urls.length).toBe(18);
     // When the list cannot be read there is none: a short one would say the rest is gone.
     delete answers["/api/v1/catalog/public-pages"];
-    await expect(sitemap()).rejects.toThrow();
+    await expect(GET()).rejects.toThrow();
     // Each of them has a card; the search is no page of its own.
     expect(PUBLIC_PAGES.filter(Boolean).map((path) => `(shop)${path}`).sort()).toEqual(PUBLIC.filter((place) => !place.includes("[") && place !== "(shop)/search"));
+  });
+});
+
+describe("the list of all public pages, where one file is not enough (D-193)", () => {
+  const LIST = "/api/v1/catalog/public-pages";
+  const file = async (name: string) => (await import("../app/sitemaps/[file]/route")).GET(new Request("https://markx.example"), { params: Promise.resolve({ file: name }) });
+  it("is a list of files, each of them with its pages, and the first with those that are no product and no shop", async () => {
+    answers[LIST] = { products: ["galaxy-a16"], stores: ["hana-phones"], categories: [], files: 3 };
+    const { GET } = await import("../app/sitemap.xml/route");
+    const list = await (await GET()).text();
+    expect(list).toContain("<sitemapindex ");
+    expect([...list.matchAll(/<loc>([^<]+)<\/loc>/g)].map(([, url]) => url)).toEqual([1, 2, 3].map((one) => `https://markx.example/sitemaps/${one}.xml`));
+    const [first, second] = [await (await file("1.xml")).text(), await (await file("2.xml")).text()];
+    expect(first).toContain("<loc>https://markx.example/en/help</loc>");
+    expect(second).not.toContain("/en/help<");
+    expect(second).toContain("<loc>https://markx.example/am/p/galaxy-a16</loc>");
+    for (const name of ["4.xml", "0.xml", "x.xml", "2", "../1.xml"]) expect((await file(name)).status, name).toBe(404);
+    // One that cannot be read is an error and no empty file.
+    delete answers[LIST];
+    await expect(file("2.xml")).rejects.toThrow();
   });
 });
 

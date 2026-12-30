@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import uuid
 from dataclasses import asdict
+from typing import Annotated
 
 from fastapi import APIRouter, Depends, Request, Response
 from fastapi.responses import JSONResponse
@@ -80,6 +81,7 @@ from markx.core import settings_store
 from markx.core.config import get_config
 from markx.core.errors import AppError
 from markx.core.http import Db, client_ip
+from markx.core.paging import more
 from markx.core.phone import mask_phone
 from markx.core.schemas import Ok
 from markx.core.turns.queue import InOwnTurn, InTurn
@@ -1078,8 +1080,11 @@ def create_data_request(body: DataRequestIn, principal: CurrentPrincipal, db: Db
 
 
 @router.get("/me/notifications", response_model=list[NotificationOut], tags=["me"])
-def list_notifications(principal: CurrentPrincipal, db: Db) -> list[NotificationOut]:
-    rows = notifications.list_for_user(db, principal.user.id)
+def list_notifications(
+    principal: CurrentPrincipal, db: Db, limit: Annotated[int, more()] = 50
+) -> list[NotificationOut]:
+    """The newest first."""
+    rows = notifications.list_for_user(db, principal.user.id, limit)
     parts = {n.id: whose_part.part_in(n.template, n.params or {}) for n in rows}
     shops = whose_part.shops(db, {part for part in parts.values() if part is not None})
     out = [NotificationOut.model_validate(n) for n in rows]

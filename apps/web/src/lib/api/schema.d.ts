@@ -329,6 +329,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/bills/drafts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Drafts Of A Month
+         * @description All drafts of one month with what each asks for: staff look at them, leave single ones out, and
+         *     send the rest together. Without a month, those of the oldest that has any.
+         */
+        get: operations["drafts_of_a_month_api_v1_admin_bills_drafts_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/bills/send": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send Bills Together
+         * @description Each of these goes to its shop as with `/bills/{bill_id}/send`. One that is refused, or asks for
+         *     something else than whoever sends it has read, stays a draft and is named.
+         */
+        post: operations["send_bills_together_api_v1_admin_bills_send_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/bills/{bill_id}": {
         parameters: {
             query?: never;
@@ -1243,7 +1285,7 @@ export interface paths {
          * @description The shops whose products are hidden or soon will be because nobody confirmed
          *     their prices (D-139), that let orders or questions pass (D-171, D-172), or whose goods are often
          *     wrong (D-189), and how to reach them. Who opened it is written down, once an
-         *     hour. Staff call; only the shop confirms a price.
+         *     hour. Staff call; only the shop confirms a price. `limit`: so many for each of these reasons.
          */
         get: operations["shops_to_call_api_v1_admin_offers_shops_to_call_get"];
         put?: never;
@@ -3470,7 +3512,7 @@ export interface paths {
         };
         /**
          * Public Pages
-         * @description For the list of all public pages that search engines read (D-141).
+         * @description For the list of all public pages that search engines read (D-141), one file of it.
          */
         get: operations["public_pages_api_v1_catalog_public_pages_get"];
         put?: never;
@@ -4199,7 +4241,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List Notifications */
+        /**
+         * List Notifications
+         * @description The newest first.
+         */
         get: operations["list_notifications_api_v1_me_notifications_get"];
         put?: never;
         post?: never;
@@ -5351,6 +5396,9 @@ export interface paths {
          *     `zone`, the one that costs least brought to the door there, and
          *     `min_price`, `max_price` and `sort=price` go by its price. `sort=newest`
          *     puts first what a shop first offered last.
+         *
+         *     With `store` (the end of a shop's address), only what that shop offers, at its own prices
+         *     (D-193).
          */
         get: operations["search_products_api_v1_search_get"];
         put?: never;
@@ -6888,7 +6936,7 @@ export interface paths {
         /**
          * Shop Questions
          * @description What waits for the shop's answer, the longest first, and what it has answered; page the
-         *     latter with `before` = the last id.
+         *     latter with `before` = the last id. `waiting`: so many of the former.
          */
         get: operations["shop_questions_api_v1_seller__seller_id__questions_get"];
         put?: never;
@@ -8572,17 +8620,6 @@ export interface components {
             /** Reference */
             reference?: string | null;
         };
-        /** BillsOut */
-        BillsOut: {
-            /** Bills */
-            bills: components["schemas"]["BillOut"][];
-            /** Due Days */
-            due_days: number;
-            /** Pause After Days */
-            pause_after_days: number;
-            /** Payment Details */
-            payment_details: string | null;
-        };
         /** Body_add_catalogue_image_api_v1_admin_catalog_products__product_id__images_post */
         Body_add_catalogue_image_api_v1_admin_catalog_products__product_id__images_post: {
             /** File */
@@ -9778,6 +9815,56 @@ export interface components {
             expires_at: string;
             /** Url */
             url: string;
+        };
+        /** DraftOut */
+        DraftOut: {
+            /**
+             * Asks Santim
+             * @description What the shop has to pay once it is sent, without what it paid too much before.
+             */
+            asks_santim: number;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Month
+             * Format: date
+             */
+            month: string;
+            /** Number */
+            number: string;
+            /**
+             * Own
+             * @description Of a shop of whoever asks: another member of staff sends it.
+             */
+            own: boolean;
+            /** Shop Name */
+            shop_name: string;
+            /** Total Santim */
+            total_santim: number;
+        };
+        /**
+         * DraftsOut
+         * @description The drafts of one month, to be sent together (D-193).
+         */
+        DraftsOut: {
+            /** Drafts */
+            drafts: components["schemas"]["DraftOut"][];
+            /** Due Days */
+            due_days: number;
+            /** Month */
+            month: string | null;
+            /**
+             * Months
+             * @description Every month that has drafts, the oldest first.
+             */
+            months: string[];
+            /** Pause After Days */
+            pause_after_days: number;
+            /** Payment Details */
+            payment_details: string | null;
         };
         /** EarlierBillOut */
         EarlierBillOut: {
@@ -12735,6 +12822,8 @@ export interface components {
         PublicPagesOut: {
             /** Categories */
             categories: string[];
+            /** Files */
+            files: number;
             /** Products */
             products: string[];
             /** Stores */
@@ -13411,6 +13500,16 @@ export interface components {
             /** Shop Name */
             shop_name: string;
         };
+        /** RefusedOut */
+        RefusedOut: {
+            /** Code */
+            code: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+        };
         /** RegionIn */
         RegionIn: {
             /** Name Am */
@@ -13986,6 +14085,8 @@ export interface components {
             query: string;
             /** Results */
             results: components["schemas"]["ProductCardOut"][];
+            /** Store Name */
+            store_name?: string | null;
             /** Total */
             total: number;
             /** Without */
@@ -14646,6 +14747,24 @@ export interface components {
             /** Verification Level */
             verification_level: number;
         };
+        /** SendDraftIn */
+        SendDraftIn: {
+            /**
+             * Asks Santim
+             * @description What whoever sends it has read that it asks for.
+             */
+            asks_santim: number;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+        };
+        /** SendDraftsIn */
+        SendDraftsIn: {
+            /** Bills */
+            bills: components["schemas"]["SendDraftIn"][];
+        };
         /**
          * SendTooIn
          * @description All of them are sent from now on, those that are named, or none.
@@ -14661,6 +14780,16 @@ export interface components {
         };
         /** SendTooOut */
         SendTooOut: {
+            /** Sent */
+            sent: number;
+        };
+        /** SentTogetherOut */
+        SentTogetherOut: {
+            /**
+             * Refused
+             * @description These are still drafts, each with the reason.
+             */
+            refused: components["schemas"]["RefusedOut"][];
             /** Sent */
             sent: number;
         };
@@ -15216,6 +15345,23 @@ export interface components {
             active: boolean;
             /** Reason */
             reason: string;
+        };
+        /** StaffBillsOut */
+        StaffBillsOut: {
+            /** Bills */
+            bills: components["schemas"]["BillOut"][];
+            /** Due Days */
+            due_days: number;
+            /**
+             * More
+             * @description There are more than these: ask for more.
+             * @default false
+             */
+            more: boolean;
+            /** Pause After Days */
+            pause_after_days: number;
+            /** Payment Details */
+            payment_details: string | null;
         };
         /** StaffCodeIn */
         StaffCodeIn: {
@@ -17148,6 +17294,7 @@ export interface operations {
                 status?: ("draft" | "sent" | "paid" | "told") | null;
                 month?: string | null;
                 number?: string | null;
+                limit?: number;
             };
             header?: never;
             path?: never;
@@ -17161,7 +17308,71 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["BillsOut"];
+                    "application/json": components["schemas"]["StaffBillsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    drafts_of_a_month_api_v1_admin_bills_drafts_get: {
+        parameters: {
+            query?: {
+                month?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DraftsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    send_bills_together_api_v1_admin_bills_send_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SendDraftsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SentTogetherOut"];
                 };
             };
             /** @description Validation Error */
@@ -18939,7 +19150,9 @@ export interface operations {
     };
     shops_to_call_api_v1_admin_offers_shops_to_call_get: {
         parameters: {
-            query?: never;
+            query?: {
+                limit?: number | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -18953,6 +19166,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ShopsToCallOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -22695,7 +22917,9 @@ export interface operations {
     };
     public_pages_api_v1_catalog_public_pages_get: {
         parameters: {
-            query?: never;
+            query?: {
+                file?: number;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -22709,6 +22933,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PublicPagesOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -23826,7 +24059,9 @@ export interface operations {
     };
     list_notifications_api_v1_me_notifications_get: {
         parameters: {
-            query?: never;
+            query?: {
+                limit?: number;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -23840,6 +24075,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["NotificationOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -25713,6 +25957,7 @@ export interface operations {
                 limit?: number;
                 offset?: number;
                 lang?: string;
+                store?: string | null;
             };
             header?: never;
             path?: never;
@@ -28811,6 +29056,7 @@ export interface operations {
                 before?: string | null;
                 limit?: number;
                 lang?: string;
+                waiting?: number;
             };
             header?: never;
             path: {
@@ -29313,7 +29559,9 @@ export interface operations {
     };
     what_buyers_look_for_api_v1_seller__seller_id__wishes_get: {
         parameters: {
-            query?: never;
+            query?: {
+                limit?: number;
+            };
             header?: never;
             path: {
                 seller_id: string;

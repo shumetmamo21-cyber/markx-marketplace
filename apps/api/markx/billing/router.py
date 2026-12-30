@@ -30,6 +30,7 @@ from markx.accounts.deps import Principal, SellerContext, require_seller, requir
 from markx.accounts.permissions import SellerCapability, StaffCapability
 from markx.billing import payments, service
 from markx.core.http import Db
+from markx.core.paging import more
 from markx.core.schemas import ApiModel
 
 admin_router = APIRouter(prefix="/admin", tags=["admin: fees and bills"])
@@ -243,6 +244,54 @@ class BillsOut(PaymentTermsOut):
     bills: list[BillOut]
 
 
+class StaffBillsOut(BillsOut):
+    more: bool = Field(default=False, description="There are more than these: ask for more.")
+
+
+class DraftOut(ApiModel):
+    id: uuid.UUID
+    number: str
+    shop_name: str
+    month: date
+    total_santim: int
+    asks_santim: int = Field(
+        description="What the shop has to pay once it is sent, without what it paid too much before."
+    )
+    own: bool = Field(description="Of a shop of whoever asks: another member of staff sends it.")
+
+
+class DraftsOut(PaymentTermsOut):
+    """The drafts of one month, to be sent together (D-193)."""
+
+    month: date | None
+    months: list[date] = Field(description="Every month that has drafts, the oldest first.")
+    drafts: list[DraftOut]
+
+
+class SendDraftIn(ApiModel):
+    id: uuid.UUID
+    asks_santim: int = Field(ge=0, description="What whoever sends it has read that it asks for.")
+
+
+# A press sends so many at a time, and the page goes on until all are sent: so no shop is held for long,
+# and whoever loses the network has sent whole bills.
+SEND_AT_ONCE = 25
+
+
+class SendDraftsIn(ApiModel):
+    bills: list[SendDraftIn] = Field(min_length=1, max_length=SEND_AT_ONCE)
+
+
+class RefusedOut(ApiModel):
+    id: uuid.UUID
+    code: str
+
+
+class SentTogetherOut(ApiModel):
+    sent: int
+    refused: list[RefusedOut] = Field(description="These are still drafts, each with the reason.")
+
+
 class OwedBillsOut(BillsOut):
     """What the shops of one person still have to pay MarkX (D-131)."""
 
@@ -366,18 +415,54 @@ def reverse_fee(
     )  # fmt: skip
 
 
-@admin_router.get("/bills", response_model=BillsOut)
+@admin_router.get("/bills", response_model=StaffBillsOut)
 def bills(
     staff: MoneyApprover,
     db: Db,
     status: Annotated[Literal["draft", "sent", "paid", "told"] | None, Query()] = None,
     month: Annotated[date | None, Query()] = None,
     number: Annotated[str | None, Query(min_length=1, max_length=40)] = None,
-) -> BillsOut:
+    limit: Annotated[int, more()] = 200,
+) -> StaffBillsOut:
     """First those whose shop says that it has paid (`told`: only these), then the newest months; a
     draft waits for staff to review and send it. `number`: the one with that number."""
-    bills = service.staff_bills(db, status=status, month=month, number=number)
-    return BillsOut.model_validate({"bills": bills, **service.payment_terms(db)})
+    bills = service.staff_bills(db, status=status, month=month, number=number, limit=limit + 1)
+    return StaffBillsOut.model_validate(
+        {"bills": bills[:limit], "more": len(bills) > limit, **service.payment_terms(db)}
+    )
+
+
+# Before `/bills/{bill_id}`, so that "drafts" is not read as an id.
+@admin_router.get("/bills/drafts", response_model=DraftsOut)
+def drafts_of_a_month(
+    staff: MoneyApprover, db: Db, month: Annotated[date | None, Query()] = None
+) -> DraftsOut:
+    """All drafts of one month with what each asks for: staff look at them, leave single ones out, and
+    send the rest together. Without a month, those of the oldest that has any."""
+    drafts, months = service.drafts(db, month, staff.user.id)
+    return DraftsOut.model_validate(
+        {
+            "month": drafts[0]["month"] if drafts else month,
+            "months": months,
+            "drafts": drafts,
+            **service.payment_terms(db),
+        }
+    )
+
+
+@admin_router.post("/bills/send", response_model=SentTogetherOut)
+def send_bills_together(
+    body: SendDraftsIn, staff: MoneyApprover, request: Request, db: Db
+) -> SentTogetherOut:
+    """Each of these goes to its shop as with `/bills/{bill_id}/send`. One that is refused, or asks for
+    something else than whoever sends it has read, stays a draft and is named."""
+    refused = payments.send_together(
+        db, staff.actor(request), [(one.id, one.asks_santim) for one in body.bills], _now()
+    )
+    return SentTogetherOut(
+        sent=len({one.id for one in body.bills}) - len(refused),
+        refused=[RefusedOut(id=one, code=code) for one, code in refused],
+    )
 
 
 @admin_router.get("/bills/{bill_id}", response_model=BillDetailOut)

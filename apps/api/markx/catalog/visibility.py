@@ -28,7 +28,7 @@ import uuid
 from functools import cache
 from typing import Any
 
-from sqlalchemy import ColumnElement, and_, exists, func, or_, select
+from sqlalchemy import CTE, ColumnElement, and_, exists, func, or_, select
 from sqlalchemy.orm import Session, aliased
 
 from markx.catalog.models import (
@@ -105,6 +105,18 @@ def shown_to_buyers() -> ColumnElement[bool]:
         Product.status == ProductStatus.APPROVED.value,
         has_ready_photo(Product.id),
         listing_may_show(),
+    )
+
+
+def all_shown() -> CTE:
+    """Every product that a buyer may see, for a count of all of them: PostgreSQL goes through them
+    once, and then through what is counted. Asked for each offer or each entry of the search anew it
+    took three times as long (D-193)."""
+    return (
+        select(Product.id)
+        .where(shown_to_buyers())
+        .cte("shown")
+        .prefix_with("materialized", dialect="postgresql")
     )
 
 

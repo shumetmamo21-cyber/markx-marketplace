@@ -9,6 +9,7 @@ import { PageLink } from "@/components/PageLink";
 import { ProductCard } from "@/components/ProductCard";
 import { ReportForm } from "@/components/ReportForm";
 import { ShopDelivery, whereItStands } from "@/components/ShopDelivery";
+import { ShopSearch } from "@/components/ShopSearch";
 import { ShowMore } from "@/components/ShowMore";
 import { RatingSummary, ReviewItem } from "@/components/Reviews";
 import { WeekTable } from "@/components/WeekTable";
@@ -26,7 +27,7 @@ import { reportTexts } from "@/lib/report";
 import { publicOrigin } from "@/lib/share";
 import { asked } from "@/lib/there";
 import { ifAnswered } from "@/lib/title";
-import { CARD, HEADING, LINK, PRODUCT_GRID } from "@/lib/ui";
+import { BUTTON_QUIET, CARD, HEADING, LINK, PRODUCT_GRID } from "@/lib/ui";
 
 export async function generateMetadata({ params }: PageProps<"/[lang]/s/[slug]">): Promise<Metadata> {
   const { lang, slug } = await params;
@@ -124,6 +125,7 @@ export default async function StorePage({ params, searchParams }: PageProps<"/[l
       <section aria-labelledby="offers" className="space-y-3">
         <h2 id="offers" className={HEADING}>{t.store.offers}</h2>
         {offers.length === 0 ? <EmptyState title={t.store.noOffers} /> : null}
+        {priced.length > OTHERS_STEP ? <ShopSearch slug={s.slug} name={s.name} lang={lang} t={t} /> : null}
         <ul id="shop-offers" className={PRODUCT_GRID}>
           {offers.map((offer, index) => (
             <li key={offer.id}>
@@ -147,6 +149,13 @@ export default async function StorePage({ params, searchParams }: PageProps<"/[l
           ))}
         </ul>
         <ShowMore href={priced.length > many && many < MOST_OTHERS ? `/${lang}/s/${s.slug}?more=${many / OTHERS_STEP}` : null} list="shop-offers" shown={offers.length} t={t.home} />
+        {/* No page grows without an end: the search in this shop has the others too (D-193). */}
+        {priced.length > many && many >= MOST_OTHERS ? (
+          <div className="space-y-3 pt-4">
+            <p>{t.store.searchEnd}</p>
+            <PageLink href={`/${lang}/s/${s.slug}/search`} className={`${BUTTON_QUIET} w-full`}>{t.store.searchAll}</PageLink>
+          </div>
+        ) : null}
       </section>
 
       <section aria-labelledby="track" className="grid gap-3 md:grid-cols-2">

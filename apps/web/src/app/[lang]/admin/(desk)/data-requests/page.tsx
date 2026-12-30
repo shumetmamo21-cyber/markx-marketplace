@@ -2,11 +2,16 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { AnswerDataRequest, CloseDataRequest } from "@/components/admin/ReceivedForms";
+import { More } from "@/components/More";
 import { serverApi } from "@/lib/api/server";
 import { daysSince, formatDateTime } from "@/lib/format";
 import { fill, isLocale } from "@/lib/i18n";
 import { codeLabel } from "@/lib/labels";
 import { getMessages } from "@/lib/messages";
+import { askedMore } from "@/lib/more";
+
+/** So many at first, and with each "more" (D-193). */
+const STEP = 100;
 
 // Who asks MarkX to see, correct or delete their data, and since when (C-28,
 // D-134): staff answer in writing, then close the request.
@@ -15,8 +20,10 @@ export default async function DataRequestsPage({ params, searchParams }: PagePro
   if (!isLocale(lang)) notFound();
   const t = await getMessages(lang);
   const a = t.admin;
-  const status = (await searchParams).status === "closed" ? "closed" : "open";
-  const { data, response } = await (await serverApi()).GET("/api/v1/admin/data-requests", { params: { query: { status, limit: 100 } } });
+  const query = await searchParams;
+  const status = query.status === "closed" ? "closed" : "open";
+  const many = askedMore(query.more, STEP);
+  const { data, response } = await (await serverApi()).GET("/api/v1/admin/data-requests", { params: { query: { status, limit: many + 1 } } });
   if (response.status === 403) return <p role="alert" className="font-semibold text-clay">{a.notAllowed}</p>;
   if (!data) return <p role="alert" className="font-semibold text-clay">{t.apiErrors.unknown}</p>;
   const text = { admin: a, apiErrors: t.apiErrors };
@@ -32,8 +39,8 @@ export default async function DataRequestsPage({ params, searchParams }: PagePro
         ))}
       </nav>
       {data.length === 0 ? <p className="text-slate">{status === "open" ? a.dataRequestsNone : a.dataRequestsNoneClosed}</p> : null}
-      <ul className="space-y-4">
-        {data.map((request) => {
+      <ul id="data-requests" className="space-y-4">
+        {data.slice(0, many).map((request) => {
           const days = daysSince(request.created_at);
           return (
             <li key={request.id} className="space-y-3 rounded-card border border-line bg-white p-4">
@@ -66,6 +73,7 @@ export default async function DataRequestsPage({ params, searchParams }: PagePro
           );
         })}
       </ul>
+      <More path={`/${lang}/admin/data-requests`} query={{ status: status === "closed" ? status : undefined }} list="data-requests" shown={Math.min(data.length, many)} many={many} step={STEP} there={data.length > many} t={t} />
     </div>
   );
 }

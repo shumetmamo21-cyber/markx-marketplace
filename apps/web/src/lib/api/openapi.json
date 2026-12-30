@@ -2894,45 +2894,6 @@
         "title": "BillPaymentOut",
         "type": "object"
       },
-      "BillsOut": {
-        "additionalProperties": false,
-        "properties": {
-          "bills": {
-            "items": {
-              "$ref": "#/components/schemas/BillOut"
-            },
-            "title": "Bills",
-            "type": "array"
-          },
-          "due_days": {
-            "title": "Due Days",
-            "type": "integer"
-          },
-          "pause_after_days": {
-            "title": "Pause After Days",
-            "type": "integer"
-          },
-          "payment_details": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Payment Details"
-          }
-        },
-        "required": [
-          "payment_details",
-          "due_days",
-          "pause_after_days",
-          "bills"
-        ],
-        "title": "BillsOut",
-        "type": "object"
-      },
       "Body_add_catalogue_image_api_v1_admin_catalog_products__product_id__images_post": {
         "properties": {
           "file": {
@@ -6420,6 +6381,117 @@
           "expires_at"
         ],
         "title": "DownloadLinkOut",
+        "type": "object"
+      },
+      "DraftOut": {
+        "additionalProperties": false,
+        "properties": {
+          "asks_santim": {
+            "description": "What the shop has to pay once it is sent, without what it paid too much before.",
+            "title": "Asks Santim",
+            "type": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "month": {
+            "format": "date",
+            "title": "Month",
+            "type": "string"
+          },
+          "number": {
+            "title": "Number",
+            "type": "string"
+          },
+          "own": {
+            "description": "Of a shop of whoever asks: another member of staff sends it.",
+            "title": "Own",
+            "type": "boolean"
+          },
+          "shop_name": {
+            "title": "Shop Name",
+            "type": "string"
+          },
+          "total_santim": {
+            "title": "Total Santim",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "shop_name",
+          "month",
+          "total_santim",
+          "asks_santim",
+          "own"
+        ],
+        "title": "DraftOut",
+        "type": "object"
+      },
+      "DraftsOut": {
+        "additionalProperties": false,
+        "description": "The drafts of one month, to be sent together (D-193).",
+        "properties": {
+          "drafts": {
+            "items": {
+              "$ref": "#/components/schemas/DraftOut"
+            },
+            "title": "Drafts",
+            "type": "array"
+          },
+          "due_days": {
+            "title": "Due Days",
+            "type": "integer"
+          },
+          "month": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Month"
+          },
+          "months": {
+            "description": "Every month that has drafts, the oldest first.",
+            "items": {
+              "format": "date",
+              "type": "string"
+            },
+            "title": "Months",
+            "type": "array"
+          },
+          "pause_after_days": {
+            "title": "Pause After Days",
+            "type": "integer"
+          },
+          "payment_details": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Payment Details"
+          }
+        },
+        "required": [
+          "payment_details",
+          "due_days",
+          "pause_after_days",
+          "month",
+          "months",
+          "drafts"
+        ],
+        "title": "DraftsOut",
         "type": "object"
       },
       "EarlierBillOut": {
@@ -13950,6 +14022,10 @@
             "title": "Categories",
             "type": "array"
           },
+          "files": {
+            "title": "Files",
+            "type": "integer"
+          },
           "products": {
             "items": {
               "type": "string"
@@ -13968,7 +14044,8 @@
         "required": [
           "products",
           "stores",
-          "categories"
+          "categories",
+          "files"
         ],
         "title": "PublicPagesOut",
         "type": "object"
@@ -15669,6 +15746,26 @@
         "title": "ReferenceCountedOut",
         "type": "object"
       },
+      "RefusedOut": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "code"
+        ],
+        "title": "RefusedOut",
+        "type": "object"
+      },
       "RegionIn": {
         "additionalProperties": false,
         "properties": {
@@ -17068,6 +17165,17 @@
             },
             "title": "Results",
             "type": "array"
+          },
+          "store_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Store Name"
           },
           "total": {
             "title": "Total",
@@ -18866,6 +18974,47 @@
         "title": "SellerOut",
         "type": "object"
       },
+      "SendDraftIn": {
+        "additionalProperties": false,
+        "properties": {
+          "asks_santim": {
+            "description": "What whoever sends it has read that it asks for.",
+            "minimum": 0.0,
+            "title": "Asks Santim",
+            "type": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "asks_santim"
+        ],
+        "title": "SendDraftIn",
+        "type": "object"
+      },
+      "SendDraftsIn": {
+        "additionalProperties": false,
+        "properties": {
+          "bills": {
+            "items": {
+              "$ref": "#/components/schemas/SendDraftIn"
+            },
+            "maxItems": 25,
+            "minItems": 1,
+            "title": "Bills",
+            "type": "array"
+          }
+        },
+        "required": [
+          "bills"
+        ],
+        "title": "SendDraftsIn",
+        "type": "object"
+      },
       "SendTooIn": {
         "additionalProperties": false,
         "description": "All of them are sent from now on, those that are named, or none.",
@@ -18907,6 +19056,29 @@
           "sent"
         ],
         "title": "SendTooOut",
+        "type": "object"
+      },
+      "SentTogetherOut": {
+        "additionalProperties": false,
+        "properties": {
+          "refused": {
+            "description": "These are still drafts, each with the reason.",
+            "items": {
+              "$ref": "#/components/schemas/RefusedOut"
+            },
+            "title": "Refused",
+            "type": "array"
+          },
+          "sent": {
+            "title": "Sent",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "sent",
+          "refused"
+        ],
+        "title": "SentTogetherOut",
         "type": "object"
       },
       "SessionOut": {
@@ -20481,6 +20653,51 @@
           "reason"
         ],
         "title": "StaffActiveIn",
+        "type": "object"
+      },
+      "StaffBillsOut": {
+        "additionalProperties": false,
+        "properties": {
+          "bills": {
+            "items": {
+              "$ref": "#/components/schemas/BillOut"
+            },
+            "title": "Bills",
+            "type": "array"
+          },
+          "due_days": {
+            "title": "Due Days",
+            "type": "integer"
+          },
+          "more": {
+            "default": false,
+            "description": "There are more than these: ask for more.",
+            "title": "More",
+            "type": "boolean"
+          },
+          "pause_after_days": {
+            "title": "Pause After Days",
+            "type": "integer"
+          },
+          "payment_details": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Payment Details"
+          }
+        },
+        "required": [
+          "payment_details",
+          "due_days",
+          "pause_after_days",
+          "bills"
+        ],
+        "title": "StaffBillsOut",
         "type": "object"
       },
       "StaffCodeIn": {
@@ -25175,6 +25392,18 @@
               ],
               "title": "Number"
             }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 200,
+              "maximum": 20000,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
           }
         ],
         "responses": {
@@ -25182,7 +25411,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/BillsOut"
+                  "$ref": "#/components/schemas/StaffBillsOut"
                 }
               }
             },
@@ -25200,6 +25429,99 @@
           }
         },
         "summary": "Bills",
+        "tags": [
+          "admin: fees and bills"
+        ]
+      }
+    },
+    "/api/v1/admin/bills/drafts": {
+      "get": {
+        "description": "All drafts of one month with what each asks for: staff look at them, leave single ones out, and\nsend the rest together. Without a month, those of the oldest that has any.",
+        "operationId": "drafts_of_a_month_api_v1_admin_bills_drafts_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "month",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Month"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DraftsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Drafts Of A Month",
+        "tags": [
+          "admin: fees and bills"
+        ]
+      }
+    },
+    "/api/v1/admin/bills/send": {
+      "post": {
+        "description": "Each of these goes to its shop as with `/bills/{bill_id}/send`. One that is refused, or asks for\nsomething else than whoever sends it has read, stays a draft and is named.",
+        "operationId": "send_bills_together_api_v1_admin_bills_send_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SendDraftsIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SentTogetherOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Send Bills Together",
         "tags": [
           "admin: fees and bills"
         ]
@@ -25986,7 +26308,7 @@
             "required": false,
             "schema": {
               "default": 50,
-              "maximum": 200,
+              "maximum": 20000,
               "minimum": 1,
               "title": "Limit",
               "type": "integer"
@@ -26878,7 +27200,7 @@
             "required": false,
             "schema": {
               "default": 100,
-              "maximum": 200,
+              "maximum": 20000,
               "minimum": 1,
               "title": "Limit",
               "type": "integer"
@@ -27483,7 +27805,7 @@
             "required": false,
             "schema": {
               "default": 100,
-              "maximum": 200,
+              "maximum": 20000,
               "minimum": 1,
               "title": "Limit",
               "type": "integer"
@@ -27804,7 +28126,7 @@
             "required": false,
             "schema": {
               "default": 50,
-              "maximum": 200,
+              "maximum": 20000,
               "minimum": 1,
               "title": "Limit",
               "type": "integer"
@@ -27882,7 +28204,7 @@
             "required": false,
             "schema": {
               "default": 50,
-              "maximum": 200,
+              "maximum": 20000,
               "minimum": 1,
               "title": "Limit",
               "type": "integer"
@@ -27934,8 +28256,28 @@
     },
     "/api/v1/admin/offers/shops-to-call": {
       "get": {
-        "description": "The shops whose products are hidden or soon will be because nobody confirmed\ntheir prices (D-139), that let orders or questions pass (D-171, D-172), or whose goods are often\nwrong (D-189), and how to reach them. Who opened it is written down, once an\nhour. Staff call; only the shop confirms a price.",
+        "description": "The shops whose products are hidden or soon will be because nobody confirmed\ntheir prices (D-139), that let orders or questions pass (D-171, D-172), or whose goods are often\nwrong (D-189), and how to reach them. Who opened it is written down, once an\nhour. Staff call; only the shop confirms a price. `limit`: so many for each of these reasons.",
         "operationId": "shops_to_call_api_v1_admin_offers_shops_to_call_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 20000,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Limit"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -27946,6 +28288,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           }
         },
         "summary": "Shops To Call",
@@ -28071,7 +28423,7 @@
             "required": false,
             "schema": {
               "default": 50,
-              "maximum": 200,
+              "maximum": 20000,
               "minimum": 1,
               "title": "Limit",
               "type": "integer"
@@ -28224,7 +28576,7 @@
             "required": false,
             "schema": {
               "default": 50,
-              "maximum": 100,
+              "maximum": 20000,
               "minimum": 1,
               "title": "Limit",
               "type": "integer"
@@ -30661,7 +31013,7 @@
             "required": false,
             "schema": {
               "default": 50,
-              "maximum": 200,
+              "maximum": 20000,
               "minimum": 1,
               "title": "Limit",
               "type": "integer"
@@ -30710,7 +31062,7 @@
             "required": false,
             "schema": {
               "default": 50,
-              "maximum": 200,
+              "maximum": 20000,
               "minimum": 1,
               "title": "Limit",
               "type": "integer"
@@ -33736,7 +34088,7 @@
             "required": false,
             "schema": {
               "default": 10,
-              "maximum": 50,
+              "maximum": 1000,
               "minimum": 1,
               "title": "Limit",
               "type": "integer"
@@ -33919,8 +34271,22 @@
     },
     "/api/v1/catalog/public-pages": {
       "get": {
-        "description": "For the list of all public pages that search engines read (D-141).",
+        "description": "For the list of all public pages that search engines read (D-141), one file of it.",
         "operationId": "public_pages_api_v1_catalog_public_pages_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "file",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "maximum": 9999,
+              "minimum": 1,
+              "title": "File",
+              "type": "integer"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -33931,6 +34297,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           }
         },
         "summary": "Public Pages",
@@ -35524,7 +35900,22 @@
     },
     "/api/v1/me/notifications": {
       "get": {
+        "description": "The newest first.",
         "operationId": "list_notifications_api_v1_me_notifications_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 20000,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -35539,6 +35930,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           }
         },
         "summary": "List Notifications",
@@ -38435,7 +38836,7 @@
     },
     "/api/v1/search": {
       "get": {
-        "description": "Products, never listings (D.8). Prices in santim; the \"from\" price is\nthe lowest in stock, with `condition` or `min_level` the lowest among the\noffers that have it. Every first page is logged with its result count.\n\nWith `zone` (the buyer's place: a part of Addis Ababa or another town), what comes there\nstands before what does not (D-180), and `delivered` gives, for each result\ndelivered there, the cheapest total to the door and the fastest promised\ndelivery (C-03);\n`max_delivery_hours` keeps only products delivered there within that\ntime, and `sort=total` orders by the total to the door. Both need\n`zone` (`zone_required` otherwise).\n\n`on_cards` gives, for each card, one offer's own price, shop and level,\nand the product's rating (D-123). That offer is the cheapest; with\n`zone`, the one that costs least brought to the door there, and\n`min_price`, `max_price` and `sort=price` go by its price. `sort=newest`\nputs first what a shop first offered last.",
+        "description": "Products, never listings (D.8). Prices in santim; the \"from\" price is\nthe lowest in stock, with `condition` or `min_level` the lowest among the\noffers that have it. Every first page is logged with its result count.\n\nWith `zone` (the buyer's place: a part of Addis Ababa or another town), what comes there\nstands before what does not (D-180), and `delivered` gives, for each result\ndelivered there, the cheapest total to the door and the fastest promised\ndelivery (C-03);\n`max_delivery_hours` keeps only products delivered there within that\ntime, and `sort=total` orders by the total to the door. Both need\n`zone` (`zone_required` otherwise).\n\n`on_cards` gives, for each card, one offer's own price, shop and level,\nand the product's rating (D-123). That offer is the cheapest; with\n`zone`, the one that costs least brought to the door there, and\n`min_price`, `max_price` and `sort=price` go by its price. `sort=newest`\nputs first what a shop first offered last.\n\nWith `store` (the end of a shop's address), only what that shop offers, at its own prices\n(D-193).",
         "operationId": "search_products_api_v1_search_get",
         "parameters": [
           {
@@ -38668,6 +39069,24 @@
               "pattern": "^(am|en)$",
               "title": "Lang",
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "store",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 60,
+                  "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Store"
             }
           }
         ],
@@ -39558,7 +39977,7 @@
             "required": false,
             "schema": {
               "default": 200,
-              "maximum": 500,
+              "maximum": 20000,
               "minimum": 1,
               "title": "Limit",
               "type": "integer"
@@ -44198,7 +44617,7 @@
     },
     "/api/v1/seller/{seller_id}/questions": {
       "get": {
-        "description": "What waits for the shop's answer, the longest first, and what it has answered; page the\nlatter with `before` = the last id.",
+        "description": "What waits for the shop's answer, the longest first, and what it has answered; page the\nlatter with `before` = the last id. `waiting`: so many of the former.",
         "operationId": "shop_questions_api_v1_seller__seller_id__questions_get",
         "parameters": [
           {
@@ -44249,6 +44668,18 @@
               "pattern": "^(am|en)$",
               "title": "Lang",
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "waiting",
+            "required": false,
+            "schema": {
+              "default": 100,
+              "maximum": 20000,
+              "minimum": 1,
+              "title": "Waiting",
+              "type": "integer"
             }
           }
         ],
@@ -45017,7 +45448,7 @@
             "required": false,
             "schema": {
               "default": 12,
-              "maximum": 52,
+              "maximum": 20000,
               "minimum": 1,
               "title": "Limit",
               "type": "integer"
@@ -45069,6 +45500,18 @@
               "format": "uuid",
               "title": "Seller Id",
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 100,
+              "maximum": 20000,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
             }
           }
         ],

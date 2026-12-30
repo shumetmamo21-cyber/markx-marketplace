@@ -90,13 +90,13 @@ describe("a shop whose goods are often wrong", () => {
     const one = { seller_order_id: "1", order_code: "MX-ACDEFG", store_slug: "alpha", store_name: "Alpha", problem_type: "damaged", status: "resolved", opened_at: "2027-05-01T09:00:00Z", decision_due_at: "2027-05-05T09:00:00Z", stage: "done", ended_at: "2027-05-04T09:00:00Z", given_back_santim: 30_000 };
     answer = [{ ...one, seller_order_id: "2", stage: "shop", decision: null, ended_at: null, given_back_santim: 0, act_by: "2027-05-12T09:00:00Z" }, { ...one, decision: "part_back" }, { ...one, seller_order_id: "3", decision: "another_piece", given_back_santim: 0 }];
     const html = await page("problems", { shop: SHOP });
-    expect(asked).toEqual([{ path: "/api/v1/admin/orders/problems", query: { limit: 100, seller_id: SHOP } }]);
+    expect(asked).toEqual([{ path: "/api/v1/admin/orders/problems", query: { limit: 101, seller_id: SHOP } }]);
     for (const part of ["All problems of Alpha", "Ended on 4 May 2027 with a part of the money back: ETB 300.", "Ended on 4 May 2027 with another piece.", "The shop answers until"]) expect(html).toContain(part);
     answer = [];
     expect(await page("problems", { shop: SHOP })).toContain(en.admin.noProblemsOfShop);
     // Anything else in the address is the usual list.
     expect(await page("problems", { shop: "nonsense" })).toContain(en.admin.problemsTitle);
-    expect(asked.at(-1)?.query).toEqual({ limit: 100, between_them: false });
+    expect(asked.at(-1)?.query).toEqual({ limit: 101, between_them: false });
   });
 });
 

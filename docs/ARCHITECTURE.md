@@ -77,7 +77,8 @@ apps/
     migrations/versions/    forward-only Alembic migrations
     openapi.json            the API description, checked exactly (D-061)
     play/                   a market played for a month, and its own book (D-170);
-                            `play/crowd` lets many people in at once
+                            `play/crowd` lets many people in at once; `play/many.py` makes a copy
+                            with 1,000 shops and 100,000 products to measure on (D-193)
     tests/
       unit/                 pure logic, no database
       db/                   rules the database enforces by itself, and
@@ -587,9 +588,13 @@ D-034 and D-035 record the guarantees and the one limit. Topics today:
 `notify.push`, `search.rebuild`, `images.render`, `ops.alert`,
 `reviews.recount` and `email.link` (D-122: a link by email). Jobs: order
 expiry, the once-only reminder before a seller's answer is due (D-092), completion after the problem window (each order in its own
-savepoint, D-060), overdue holds, stale offers, the warnings before them (D-139), payout accounts, the hourly
-`search.rebuild_all`, the hourly `sellers.weekly_report`, the daily
+savepoint, D-060), overdue holds, stale offers, the warnings before them (D-139), payout accounts, `search.rebuild_all` (each
+entry anew once a night, in pieces, D-193), the `sellers.weekly_report`, the daily
 `reviews.recount_all` and `ops.reconcile` and, last, `ops.watch`.
+
+Rows wait in four lines (`notifications/lines.py`, D-193): messages to people go first, and the
+others get their turn. A job with `in_pieces` does a piece at a time, and everything else goes on
+between two of them.
 
 ## Search
 
@@ -601,7 +606,7 @@ address (D-059).
   queues a `search.rebuild` outbox row whenever the ORM changes a column a
   document uses; Core statements that change those columns call
   `queue_rebuild` / `queue_for_offers` themselves; stock queues only when an
-  offer goes in or out of stock. The hourly job rebuilds everything. **If you
+  offer goes in or out of stock. Each night everything is rebuilt, a piece at a time (D-193). **If you
   add a Core `update()` or `insert()` on offers, products, translations,
   aliases, variants or sellers, queue the rebuild in the same transaction.**
   Also the synonym tool and the product-request form.

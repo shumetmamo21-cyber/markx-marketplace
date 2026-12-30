@@ -129,6 +129,9 @@ def update_category(
     names = {k: v for k, v in (("am", name_am), ("en", name_en)) if v is not None}
     if names:
         _set_category_names(db, category.id, names)
+        from markx.search.service import read_soon_in_category
+
+        read_soon_in_category(db, category.path)
     if position is not None:
         category.position = position
     if is_active is not None:
@@ -260,6 +263,12 @@ def correct_names(
     if not after:
         return  # sent once more, or nothing was changed
     db.flush()
+    if option is not None:
+        # The words of a choice are words of every product that has it (D-193).
+        from markx.search.models import SearchDocument
+        from markx.search.service import read_soon
+
+        read_soon(db, SearchDocument.facets.has_key(attribute.code))
     record_by(
         db, actor, "attribute.names_corrected", "attribute", attribute.id, before=before,
         after={"code": attribute.code, **({"option": option} if option else {}), **after},

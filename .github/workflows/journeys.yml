@@ -753,6 +753,13 @@ jobs:
         working-directory: apps/web
         run: node e2e/selling-guide.mjs "$RUNNER_TEMP/shots"
 
+      # D-193: a buyer searches inside one shop; the drafts of one month go out with one press; a year of
+      # each export has as many lines as MarkX says.
+      - name: Journey, room for many shops and many goods
+        if: matrix.part == 2
+        working-directory: apps/web
+        run: node e2e/room-for-many.mjs "$RUNNER_TEMP/shots"
+
       # D-179: the home page begins with products, with few of them and with many; the foot of the page;
       # "Show more"; the photos; and a phone that asks for the computer version. It puts 90 made-up
       # products on sale and leaves them there, so it is the last one of its part.

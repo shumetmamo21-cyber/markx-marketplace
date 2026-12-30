@@ -280,7 +280,13 @@ def waiting() -> Any:
 
 
 def of_shop(
-    db: Session, seller_id: uuid.UUID, *, language: str, before: uuid.UUID | None, limit: int
+    db: Session,
+    seller_id: uuid.UUID,
+    *,
+    language: str,
+    before: uuid.UUID | None,
+    limit: int,
+    shown: int,
 ) -> dict[str, Any]:
     """The shop's page: what waits, the longest first, and then what it answered. Never who."""
     columns = (ProductQuestion, Product.slug)
@@ -289,7 +295,7 @@ def of_shop(
     waits = db.execute(
         joined.where(ProductQuestion.seller_id == seller_id, waiting())
         .order_by(ProductQuestion.created_at, ProductQuestion.id)
-        .limit(WAITING_SHOWN)
+        .limit(shown)
     ).all()
     done = joined.where(*of_it, ProductQuestion.answered_at.is_not(None))
     if before is not None:

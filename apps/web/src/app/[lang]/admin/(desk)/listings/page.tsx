@@ -1,14 +1,17 @@
 import { notFound } from "next/navigation";
 
 import { LiftHoldForm, TakeDownForm } from "@/components/admin/StaffActions";
+import { More } from "@/components/More";
 import { PageLink } from "@/components/PageLink";
 import { ProductThumb } from "@/components/ProductThumb";
 import { ShopWords } from "@/components/ShopWords";
+import { ShowMore } from "@/components/ShowMore";
 import { found } from "@/lib/api/found";
 import { serverApi } from "@/lib/api/server";
 import { formatDateTime, formatPrice } from "@/lib/format";
 import { fill, isLocale } from "@/lib/i18n";
 import { getMessages } from "@/lib/messages";
+import { askedMore } from "@/lib/more";
 import { staffTitled } from "@/lib/title";
 import { BUTTON, CARD, FIELD, HEADING } from "@/lib/ui";
 import { langOf } from "@/lib/words-lang";
@@ -20,17 +23,23 @@ export const generateMetadata = ({ params }: PageProps<"/[lang]/admin/listings">
 // Listing moderation (AD-03): take a live offer down with a reason, and lift a
 // takedown deliberately (D-032). A takedown holds: the seller cannot relist
 // the item until staff lift it, and lifting publishes nothing by itself.
+/** So many at first, and with each "more" (D-193): what a shop has listed, and what is taken down. */
+const STEP = 100;
+const HELD_STEP = 200;
+
 export default async function ListingsPage({ params, searchParams }: PageProps<"/[lang]/admin/listings">) {
   const { lang } = await params;
   if (!isLocale(lang)) notFound();
   const t = await getMessages(lang);
-  const raw = (await searchParams).product;
+  const query = await searchParams;
+  const raw = query.product;
+  const many = askedMore(query.more, STEP), manyHeld = askedMore(query.held, HELD_STEP);
   const slug = (typeof raw === "string" ? raw : "").trim().toLowerCase();
   const api = await serverApi();
   const [held, offers, shopListings] = await Promise.all([
-    api.GET("/api/v1/admin/offers/held", { params: { query: { limit: 200, lang } } }),
+    api.GET("/api/v1/admin/offers/held", { params: { query: { limit: manyHeld + 1, lang } } }),
     SLUG.test(slug) ? api.GET("/api/v1/catalog/products/{slug}/offers", { params: { path: { slug } } }) : null,
-    api.GET("/api/v1/admin/offers/listings", { params: { query: { limit: 100, lang } } }),
+    api.GET("/api/v1/admin/offers/listings", { params: { query: { limit: many + 1, lang } } }),
   ]);
   const a = t.admin;
   if (held.response.status === 403) return <p role="alert" className="font-semibold text-clay">{a.notAllowed}</p>;
@@ -65,8 +74,8 @@ export default async function ListingsPage({ params, searchParams }: PageProps<"
       <section className="space-y-3">
         <h2 className={HEADING}>{a.heldTitle}</h2>
         {heldRows.length === 0 ? <p className="text-slate">{a.noHeld}</p> : null}
-        <ul className="space-y-3">
-          {heldRows.map((offer) => (
+        <ul id="held" className="space-y-3">
+          {heldRows.slice(0, manyHeld).map((offer) => (
             <li key={offer.id} className={`${CARD} space-y-2 p-4`}>
               <p className="font-bold wrap-anywhere"><ShopWords page={lang}>{offer.product_name}</ShopWords> <span className="font-normal text-slate">· {offer.variant_label}</span></p>
               <p className="text-sm text-slate">
@@ -77,6 +86,7 @@ export default async function ListingsPage({ params, searchParams }: PageProps<"
             </li>
           ))}
         </ul>
+        <ShowMore href={heldRows.length > manyHeld ? `/${lang}/admin/listings?held=${manyHeld / HELD_STEP}` : null} list="held" shown={Math.min(heldRows.length, manyHeld)} t={{ showMore: t.home.showMore, showingMore: t.home.showingMore }} />
       </section>
       {/* Shops' own listings go live at once and are looked at here, after the
           take-downs above (D-114, P-114-4). */}
@@ -84,8 +94,8 @@ export default async function ListingsPage({ params, searchParams }: PageProps<"
         <h2 className={HEADING}>{a.shopListingsTitle}</h2>
         <p className="max-w-prose text-sm text-slate">{a.shopListingsLead}</p>
         {ownRows.length === 0 ? <p className="text-slate">{a.noShopListings}</p> : null}
-        <ul className="space-y-3">
-          {ownRows.map((row) => (
+        <ul id="shop-listings" className="space-y-3">
+          {ownRows.slice(0, many).map((row) => (
             <li key={row.product_id} className={`${CARD} space-y-2 p-4`}>
               <div className="flex flex-wrap items-center gap-3">
                 <ProductThumb url={row.thumb_url} size={48} />
@@ -104,6 +114,7 @@ export default async function ListingsPage({ params, searchParams }: PageProps<"
             </li>
           ))}
         </ul>
+        <More path={`/${lang}/admin/listings`} list="shop-listings" shown={Math.min(ownRows.length, many)} many={many} step={STEP} there={ownRows.length > many} t={t} />
       </section>
     </div>
   );
