@@ -570,6 +570,14 @@ jobs:
         working-directory: apps/web
         run: node e2e/right-stock.mjs "$RUNNER_TEMP/shots"
 
+      # D-188: a price list for a shop's own channel. The list is laid beside the shop's page, copied, shared,
+      # made in the other language and of one category, and read with what is left out and while the shop is
+      # away. It places no order and leaves the shop as it was.
+      - name: A price list for a shop's own channel
+        if: matrix.part == 3
+        working-directory: apps/web
+        run: node e2e/price-list.mjs "$RUNNER_TEMP/shots"
+
       # D-123: browsing in the new design, on a 360 px phone with a touch
       # screen: the header with the cart's number, the home page's rows, a
       # category with "Filter and sort", nothing found, a product whose

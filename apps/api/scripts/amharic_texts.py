@@ -73,6 +73,7 @@ SELLER_CENTRE = {
     "/seller/[sellerId]/listings/[productId]": "listings.title",
     "/seller/[sellerId]/photos/[productId]": "seller.photosLink",
     "/seller/[sellerId]/offers": "seller.offersTitle",
+    "/seller/[sellerId]/price-list": "seller.priceListTitle",
     "/seller/[sellerId]/offers/new": "seller.addOfferTitle",
     "/seller/[sellerId]/offers/propose": "seller.proposeTitle",
     "/seller/[sellerId]/orders": "seller.navOrders",

@@ -12084,6 +12084,31 @@
         "title": "PriceHistoryOut",
         "type": "object"
       },
+      "PriceListGroupOut": {
+        "additionalProperties": false,
+        "description": "A category of which something can be ordered now, and how many products.",
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          }
+        },
+        "required": [
+          "slug",
+          "name",
+          "count"
+        ],
+        "title": "PriceListGroupOut",
+        "type": "object"
+      },
       "PriceListItemOut": {
         "additionalProperties": false,
         "properties": {
@@ -12331,6 +12356,59 @@
           "rating_count"
         ],
         "title": "PriceListItemOut",
+        "type": "object"
+      },
+      "PriceListLeftOutOut": {
+        "additionalProperties": false,
+        "description": "A product of the shop that is not in the list, and why, in words for the shop.",
+        "properties": {
+          "details": {
+            "title": "Details",
+            "type": "string"
+          },
+          "is_own_listing": {
+            "title": "Is Own Listing",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "offer_id": {
+            "format": "uuid",
+            "title": "Offer Id",
+            "type": "string"
+          },
+          "offers_before": {
+            "format": "uuid",
+            "title": "Offers Before",
+            "type": "string"
+          },
+          "product_id": {
+            "format": "uuid",
+            "title": "Product Id",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "words": {
+            "title": "Words",
+            "type": "string"
+          }
+        },
+        "required": [
+          "offer_id",
+          "product_id",
+          "name",
+          "details",
+          "reason",
+          "words",
+          "is_own_listing",
+          "offers_before"
+        ],
+        "title": "PriceListLeftOutOut",
         "type": "object"
       },
       "PriceSeriesOut": {
@@ -19503,6 +19581,90 @@
           "rest_days"
         ],
         "title": "ShopHoursOut",
+        "type": "object"
+      },
+      "ShopPriceListOut": {
+        "additionalProperties": false,
+        "description": "The price list for the shop's own channel (S-10, D-188), as the bot sends it too: the text\nof one Telegram message, or why there is none now.",
+        "properties": {
+          "bot": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bot"
+          },
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/PriceListGroupOut"
+            },
+            "title": "Groups",
+            "type": "array"
+          },
+          "left_out": {
+            "items": {
+              "$ref": "#/components/schemas/PriceListLeftOutOut"
+            },
+            "title": "Left Out",
+            "type": "array"
+          },
+          "more": {
+            "title": "More",
+            "type": "integer"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "shown": {
+            "title": "Shown",
+            "type": "integer"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
+          },
+          "words": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Words"
+          }
+        },
+        "required": [
+          "text",
+          "shown",
+          "more",
+          "reason",
+          "words",
+          "groups",
+          "left_out",
+          "bot"
+        ],
+        "title": "ShopPriceListOut",
         "type": "object"
       },
       "ShopQuestionOut": {
@@ -43242,6 +43404,89 @@
         "summary": "Withdraw Seller Photo",
         "tags": [
           "seller: pictures"
+        ]
+      }
+    },
+    "/api/v1/seller/{seller_id}/price-list": {
+      "get": {
+        "description": "The price list for the shop's own channel (S-10, D-188): what a buyer can order now, at the\nprice of its page. `list_lang` is the language of the list, `lang` that of its reader;\n`category` leaves only the products of one category (its slug).",
+        "operationId": "channel_price_list_api_v1_seller__seller_id__price_list_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "seller_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Seller Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "list_lang",
+            "required": false,
+            "schema": {
+              "default": "am",
+              "pattern": "^(am|en)$",
+              "title": "List Lang",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "category",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 80,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Category"
+            }
+          },
+          {
+            "in": "query",
+            "name": "lang",
+            "required": false,
+            "schema": {
+              "default": "am",
+              "pattern": "^(am|en)$",
+              "title": "Lang",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShopPriceListOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Channel Price List",
+        "tags": [
+          "seller: offers"
         ]
       }
     },

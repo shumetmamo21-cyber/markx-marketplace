@@ -306,6 +306,139 @@ TEXTS: dict[str, dict[str, str]] = {
     },
     "flag_stale": {"en": " (price to confirm)", "am": " (ዋጋው መረጋገጥ አለበት)"},
     "flag_paused": {"en": " (paused)", "am": " (ቆሟል)"},
+    # -- the price list for a shop's own channel (S-10, D-188) ----------------------------
+    # Under /offers.
+    "btn_price_list": {"en": "📋 Price list for my channel", "am": "📋 የዋጋ ዝርዝር ለቻናሌ"},
+    "btn_price_list_of": {"en": "📋 Price list: {shop}", "am": "📋 የዋጋ ዝርዝር፦ {shop}"},
+    "btn_price_list_more": {
+        "en": "Price list: another language, one group",
+        "am": "የዋጋ ዝርዝር፦ በሌላ ቋንቋ፣ የአንድ ምድብ",
+    },
+    "btn_list_am": {"en": "In Amharic", "am": "በአማርኛ"},
+    "btn_list_en": {"en": "In English", "am": "በእንግሊዝኛ"},
+    "btn_list_group": {"en": "Only: {group} ({count})", "am": "{group} ብቻ ({count})"},
+    "list_choose": {
+        "en": "The price list of {shop}. Products in it now: {count}. It comes as a message of its "
+        "own: forward it to your channel as it is. MarkX posts nothing by itself. Which one would "
+        "you like?",
+        "am": (
+            "የ{shop} የዋጋ ዝርዝር። አሁን በውስጡ ያሉ ምርቶች፦ {count}። ዝርዝሩ ለብቻው በአንድ መልዕክት ይመጣል፦ እንዳለ ወደ ቻናልዎ "
+            "ያስተላልፉት። ማርክኤክስ በራሱ ምንም አይለጥፍም። የትኛውን ይፈልጋሉ?"
+        ),
+    },
+    "list_left_out": {
+        "en": "Left out, because buyers cannot order it now:",
+        "am": "ገዢዎች አሁን ማዘዝ ስለማይችሉ ያልተካተቱ፦",
+    },
+    # The list itself, for buyers.
+    "list_title": {"en": "Price list, {day}", "am": "የዋጋ ዝርዝር፣ {day}"},
+    "list_used": {"en": "used", "am": "ያገለገለ"},
+    "list_refurbished": {"en": "refurbished", "am": "የታደሰ"},
+    "list_open_box": {"en": "open box", "am": "ሳጥኑ የተከፈተ"},
+    "list_made_to_order": {"en": "made to order", "am": "በትዕዛዝ የሚሠራ"},
+    "list_digital": {"en": "digital item", "am": "ዲጂታል ዕቃ"},
+    "list_more": {"en": "and {more} more products", "am": "እና ሌሎች {more} ምርቶች"},
+    "list_more_one": {"en": "and 1 more product", "am": "እና ሌላ 1 ምርት"},
+    "list_link": {"en": "See and order here:", "am": "ለማየትና ለማዘዝ፦"},
+    # Why a product is left out, and what to do.
+    "left_sold_out": {
+        "en": "Sold out. Do you have more? Type how many are in the shop now.",
+        "am": "አልቋል። ተጨማሪ አለዎት? አሁን በሱቁ ያለውን ብዛት ያስገቡ።",
+    },
+    "left_paused": {
+        "en": "It is paused. “Resume” puts it back on sale.",
+        "am": "ሽያጩ ቆሟል። «ቀጥል» እንደገና ያስጀምረዋል።",
+    },
+    "left_old_price": {
+        "en": "It is off sale, because its price has not been confirmed for a long time. Is it "
+        "still right? Then confirm it.",
+        "am": "ዋጋው ለረጅም ጊዜ ስላልተረጋገጠ ከሽያጭ ወርዷል። አሁንም ትክክል ነው? እንግዲያው ያረጋግጡት።",
+    },
+    "left_no_photo": {
+        "en": "It has no photo that is ready. Add one, or wait a moment if you have just added it.",
+        "am": "ዝግጁ የሆነ ፎቶ የለውም። ፎቶ ይጨምሩ፤ አሁን ጨምረው ከሆነ ደግሞ ጥቂት ይጠብቁ።",
+    },
+    "left_no_photo_markx": {
+        "en": "MarkX has no photo of this product now. MarkX has to add one: contact MarkX.",
+        "am": "ማርክኤክስ አሁን የዚህ ምርት ፎቶ የለውም። ፎቶውን መጨመር ያለበት ማርክኤክስ ነው፦ ማርክኤክስን ያነጋግሩ።",
+    },
+    "left_being_checked": {
+        "en": "MarkX is still looking at this product. Nothing is to be done.",
+        "am": "ማርክኤክስ ይህን ምርት ገና እየመረመረ ነው። እርስዎ ማድረግ ያለብዎት ነገር የለም።",
+    },
+    "left_not_in_catalogue": {
+        "en": "MarkX has taken this product, or this version of it, out of its catalogue. You can "
+        "sell it as your own item.",
+        "am": "ማርክኤክስ ይህን ምርት፣ ወይም ይህን የምርቱን ዓይነት፣ ከካታሎጉ አውጥቷል። እንደ ራስዎ ዕቃ ሊሸጡት ይችላሉ።",
+    },
+    "left_taken_down": {
+        "en": "MarkX took it down. Contact MarkX.",
+        "am": "ማርክኤክስ ከገጹ አስወግዶታል። ማርክኤክስን ያነጋግሩ።",
+    },
+    "left_other": {
+        "en": "Buyers cannot order it at this moment. Make the list again in a little while.",
+        "am": "ገዢዎች በዚህ ቅጽበት ማዘዝ አይችሉም። ከጥቂት ጊዜ በኋላ ዝርዝሩን እንደገና ያዘጋጁ።",
+    },
+    # Why there is no list now.
+    "no_list_not_open": {
+        "en": "There is no price list yet: buyers see your shop once MarkX has approved it.",
+        "am": "የዋጋ ዝርዝር ገና የለም፦ ገዢዎች ሱቅዎን የሚያዩት ማርክኤክስ ካጸደቀው በኋላ ነው።",
+    },
+    "no_list_suspended": {
+        "en": "There is no price list now: MarkX has suspended your shop, and buyers do not see it. "
+        "Contact MarkX.",
+        "am": "አሁን የዋጋ ዝርዝር የለም፦ ማርክኤክስ ሱቅዎን አግዶታል፤ ገዢዎችም አያዩትም። ማርክኤክስን ያነጋግሩ።",
+    },
+    "no_list_bill": {
+        "en": "There is no price list now: a bill of MarkX is unpaid, so new orders are paused and "
+        "nobody can order from you. The list is there again when new orders go on.",
+        "am": (
+            "አሁን የዋጋ ዝርዝር የለም፦ የማርክኤክስ የሂሳብ መጠየቂያ ስላልተከፈለ አዳዲስ ትዕዛዞች ቆመዋል፤ ማንም ከእርስዎ ማዘዝ አይችልም። አዳዲስ "
+            "ትዕዛዞች ሲቀጥሉ ዝርዝሩ እንደገና ይኖራል።"
+        ),
+    },
+    "no_list_level": {
+        "en": "There is no price list now: buyers see your shop once MarkX has checked it further.",
+        "am": "አሁን የዋጋ ዝርዝር የለም፦ ገዢዎች ሱቅዎን የሚያዩት ማርክኤክስ ተጨማሪ ማረጋገጫ ካደረገ በኋላ ነው።",
+    },
+    "no_list_away": {
+        "en": "There is no price list now: your shop is away until {day}, and nobody can order "
+        "before. Are you there already? Press “We are back”.",
+        "am": (
+            "አሁን የዋጋ ዝርዝር የለም፦ ሱቅዎ ለጊዜው ዝግ ነው፤ {day} እንደገና ይከፈታል፣ ከዚያ በፊት ማንም ማዘዝ አይችልም። አሁን ተመልሰዋል? "
+            "«ተመልሰናል»ን ይጫኑ።"
+        ),
+    },
+    "no_list_away_by_markx": {
+        "en": "There is no price list now: your shop is away, because orders passed without an "
+        "answer, and nobody can order. Are you there? Press “We are back”.",
+        "am": (
+            "አሁን የዋጋ ዝርዝር የለም፦ ትዕዛዞች ያለ መልስ ስላለፉ ሱቅዎ ለጊዜው ዝግ ተብሎ ተመዝግቧል፤ ማንም ማዘዝ አይችልም። አሉ? "
+            "«ተመልሰናል»ን ይጫኑ።"
+        ),
+    },
+    "no_list_closed": {
+        "en": "There is no price list now: your shop is closed for so long that nobody can order. "
+        "Orders are possible again from {when}.",
+        "am": "አሁን የዋጋ ዝርዝር የለም፦ ሱቅዎ ለረጅም ጊዜ ዝግ ስለሆነ ማንም ማዘዝ አይችልም። እንደገና ማዘዝ የሚቻለው ከ{when} ጀምሮ ነው።",
+    },
+    "no_list_closed_long": {
+        "en": "There is no price list now: your shop is closed for so long that nobody can order. "
+        "Look at your opening hours.",
+        "am": "አሁን የዋጋ ዝርዝር የለም፦ ሱቅዎ ለረጅም ጊዜ ዝግ ስለሆነ ማንም ማዘዝ አይችልም። የሥራ ሰዓትዎን ይመልከቱ።",
+    },
+    "no_list_nothing": {
+        "en": "There is no price list now: buyers can order none of your products at the moment.",
+        "am": "አሁን የዋጋ ዝርዝር የለም፦ ገዢዎች በአሁኑ ጊዜ ከምርቶችዎ አንዱንም ማዘዝ አይችሉም።",
+    },
+    "no_list_empty": {
+        "en": "There is no price list yet: your shop has no product on sale.",
+        "am": "የዋጋ ዝርዝር ገና የለም፦ ሱቅዎ ለሽያጭ ያቀረበው ምርት የለም።",
+    },
+    "no_list_group": {
+        "en": "Buyers can order nothing of this group now. Choose another one, or all products.",
+        "am": "ገዢዎች አሁን ከዚህ ምድብ ምንም ማዘዝ አይችሉም። ሌላ ምድብ ወይም ሁሉንም ምርቶች ይምረጡ።",
+    },
     "price_set": {
         "en": "✅ {ref}: the price is now ETB {price}.",
         "am": "✅ {ref}፦ ዋጋው አሁን {price} ብር ነው።",

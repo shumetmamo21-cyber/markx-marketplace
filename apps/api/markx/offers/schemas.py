@@ -258,6 +258,45 @@ class OfferStatusOut(ApiModel):
     status: str
 
 
+class PriceListGroupOut(ApiModel):
+    """A category of which something can be ordered now, and how many products."""
+
+    slug: str
+    name: str
+    count: int
+
+
+class PriceListLeftOutOut(ApiModel):
+    """A product of the shop that is not in the list, and why, in words for the shop."""
+
+    offer_id: uuid.UUID
+    product_id: uuid.UUID
+    name: str
+    # What tells it apart: its version, that it is used.
+    details: str
+    reason: str
+    words: str
+    is_own_listing: bool
+    # With this `before` the shop's list of offers begins with this one.
+    offers_before: uuid.UUID
+
+
+class ShopPriceListOut(ApiModel):
+    """The price list for the shop's own channel (S-10, D-188), as the bot sends it too: the text
+    of one Telegram message, or why there is none now."""
+
+    text: str | None
+    # So many products stand in it, and so many more did not fit.
+    shown: int
+    more: int
+    reason: str | None
+    words: str | None
+    groups: list[PriceListGroupOut]
+    left_out: list[PriceListLeftOutOut]
+    # The bot's name, when this person's Telegram is connected: there the names are links.
+    bot: str | None
+
+
 class HeldOfferOut(ApiModel):
     """An offer staff took down and have not released (D-032)."""
 
