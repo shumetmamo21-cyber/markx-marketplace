@@ -6713,6 +6713,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/seller/{seller_id}/price-list": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Channel Price List
+         * @description The price list for the shop's own channel (S-10, D-188): what a buyer can order now, at the
+         *     price of its page. `list_lang` is the language of the list, `lang` that of its reader;
+         *     `category` leaves only the products of one category (its slug).
+         */
+        get: operations["channel_price_list_api_v1_seller__seller_id__price_list_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/seller/{seller_id}/product-proposals": {
         parameters: {
             query?: never;
@@ -11937,6 +11959,18 @@ export interface components {
             /** Variant Id */
             variant_id: string | null;
         };
+        /**
+         * PriceListGroupOut
+         * @description A category of which something can be ordered now, and how many products.
+         */
+        PriceListGroupOut: {
+            /** Count */
+            count: number;
+            /** Name */
+            name: string;
+            /** Slug */
+            slug: string;
+        };
         /** PriceListItemOut */
         PriceListItemOut: {
             /** Available */
@@ -12025,6 +12059,37 @@ export interface components {
             warranty_months: number;
             /** Warranty Note */
             warranty_note: string | null;
+        };
+        /**
+         * PriceListLeftOutOut
+         * @description A product of the shop that is not in the list, and why, in words for the shop.
+         */
+        PriceListLeftOutOut: {
+            /** Details */
+            details: string;
+            /** Is Own Listing */
+            is_own_listing: boolean;
+            /** Name */
+            name: string;
+            /**
+             * Offer Id
+             * Format: uuid
+             */
+            offer_id: string;
+            /**
+             * Offers Before
+             * Format: uuid
+             */
+            offers_before: string;
+            /**
+             * Product Id
+             * Format: uuid
+             */
+            product_id: string;
+            /** Reason */
+            reason: string;
+            /** Words */
+            words: string;
         };
         /** PriceSeriesOut */
         PriceSeriesOut: {
@@ -14721,6 +14786,31 @@ export interface components {
             waiting: components["schemas"]["WaitingOrderOut"][];
             /** Week */
             week: (components["schemas"]["DayHours"] | null)[] | null;
+        };
+        /**
+         * ShopPriceListOut
+         * @description The price list for the shop's own channel (S-10, D-188), as the bot sends it too: the text
+         *     of one Telegram message, or why there is none now.
+         */
+        ShopPriceListOut: {
+            /** Bot */
+            bot: string | null;
+            /** Groups */
+            groups: components["schemas"]["PriceListGroupOut"][];
+            /** Left Out */
+            left_out: components["schemas"]["PriceListLeftOutOut"][];
+            /** More */
+            more: number;
+            /** Never */
+            never: number;
+            /** Reason */
+            reason: string | null;
+            /** Shown */
+            shown: number;
+            /** Text */
+            text: string | null;
+            /** Words */
+            words: string | null;
         };
         /**
          * ShopQuestionOut
@@ -28220,6 +28310,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ImageOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    channel_price_list_api_v1_seller__seller_id__price_list_get: {
+        parameters: {
+            query?: {
+                list_lang?: string;
+                category?: string | null;
+                lang?: string;
+            };
+            header?: never;
+            path: {
+                seller_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShopPriceListOut"];
                 };
             };
             /** @description Validation Error */

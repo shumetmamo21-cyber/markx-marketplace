@@ -73,11 +73,12 @@
   an order that comes while a shop is closed can be answered until it has been open for two hours, and nobody is surprised by the end of an order, by a day of rest, or
   by goods that were never sent (D-184);
   a shop counts what is in the shop and types that number, and MarkX works out the rest (D-185);
-  each thing has one name in Amharic, sentences that were not true are, and whoever picks everything up is asked for no place (D-187).
+  each thing has one name in Amharic, sentences that were not true are, and whoever picks everything up is asked for no place (D-187);
+  a shop makes a price list for its own Telegram channel with one press, on its page and in the bot (D-188).
 
 **Live:** for testing since 2 December 2026, on one server at a temporary
 address (D-111, D-112), with test data and no real customers. The server runs the
-version the founder last put there; **none of D-126 to D-187 was deployed by the
+version the founder last put there; **none of D-126 to D-188 was deployed by the
 sessions that built them.** Which version runs there now is UNKNOWN from here.
 
 **Not there:** a domain of its own; a payment partner (buyers pay shops directly,
@@ -189,6 +190,12 @@ hardening session (D-099, pull request #7) as `fae2514`; the staff conflict
 and phone digits session (D-098, pull request #6) as `c70b338`; the checks
 and secret-scan session (D-097, pull request #5) as `d01fef7`, and the
 backup trust hardening session (D-096, pull request #4) as `773bbb6`.
+
+## A price list for a shop's own channel (30 December 2026, D-188)
+
+Part 2 of the founder's request of the evening of 30 December 2026. Branch `claude/sleepy-noether-hc7ulf-part2`, from `main` after D-187. One press makes the list of what buyers can order at that moment, in Amharic or English, of everything or of one category; the shop reads it first and copies, shares or forwards it, and reads what is left out and why. No migration, six
+PROVISIONAL values. **Nothing was
+deployed.** Details: `docs/DECISIONS.md`, D-188.
 
 ## Words that are true (30 December 2026, D-187)
 

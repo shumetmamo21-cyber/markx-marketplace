@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import re
 import uuid
+from collections.abc import Sequence
 from datetime import date
 from typing import Any
 
@@ -34,9 +35,15 @@ CALLBACK = re.compile(
     r"|w:(?P<shop>[0-9a-f]{32})(?::(?P<when>[0-9]{8}|now))?"
     # h: a shop is open on a day of rest for everybody (D-184).
     r"|h:(?P<open_shop>[0-9a-f]{32}):(?P<open_day>[0-9]{8})"
+    # l: a shop's price list as a message of its own, in the person's language or in the one named,
+    # of all products or of one category; m: which one to choose from (D-188).
+    r"|l:(?P<list_shop>[0-9a-f]{32})(?::(?P<list_language>am|en))?(?::(?P<list_group>[0-9a-f]{12}))?"
+    r"|m:(?P<lists_of>[0-9a-f]{32})"
     r"|(?P<word>inbox|checkin|away)"
 )
 MAX_CALLBACK_BYTES = 64
+# The languages of a price list, the first one first.
+LANGUAGES = ("am", "en")
 # The lists that the staff's morning message leads to one by one: the most urgent.
 LIST_BUTTONS = 6
 # And the message about orders at night, to so many of them.
@@ -108,6 +115,38 @@ def back_button(language: str, seller_id: uuid.UUID) -> dict[str, str]:
 
 def hours_link(language: str, seller_id: uuid.UUID) -> dict[str, str]:
     return _link("btn_hours", language, f"seller/{seller_id}/hours")
+
+
+def price_list_rows(
+    language: str, shops: Sequence[tuple[uuid.UUID, str]]
+) -> list[list[dict[str, str]]]:
+    """Under /offers: one press for the price list of a shop, and one for another way to have it."""
+    rows = []
+    for seller_id, name in shops:
+        first = _button("btn_price_list", language, f"l:{seller_id.hex}")
+        if len(shops) > 1:
+            first["text"] = say("btn_price_list_of", language, shop=name[:60])
+        rows += [[first], [_button("btn_price_list_more", language, f"m:{seller_id.hex}")]]
+    return rows
+
+
+def price_list_languages(language: str, seller_id: uuid.UUID) -> list[dict[str, str]]:
+    return [_button(f"btn_list_{one}", language, f"l:{seller_id.hex}:{one}") for one in LANGUAGES]
+
+
+def price_list_group(
+    language: str, seller_id: uuid.UUID, key: str, name: str, count: int
+) -> dict[str, str]:
+    data = f"l:{seller_id.hex}:{lang_of(language)}:{key}"
+    assert len(data.encode()) <= MAX_CALLBACK_BYTES
+    return {
+        "text": say("btn_list_group", language, group=name[:60], count=count),
+        "callback_data": data,
+    }
+
+
+def price_list_link(language: str, seller_id: uuid.UUID) -> dict[str, str]:
+    return _link("btn_open", language, f"seller/{seller_id}/price-list")
 
 
 def questions_link(language: str, seller_id: uuid.UUID) -> dict[str, str]:

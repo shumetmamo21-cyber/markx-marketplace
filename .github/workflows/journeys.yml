@@ -570,6 +570,14 @@ jobs:
         working-directory: apps/web
         run: node e2e/right-stock.mjs "$RUNNER_TEMP/shots"
 
+      # D-188: a price list for a shop's own channel. The list is laid beside the shop's page, copied, shared,
+      # made in the other language and of one category, and read with what is left out and while the shop is
+      # away. It places no order and leaves the shop as it was.
+      - name: A price list for a shop's own channel
+        if: matrix.part == 3
+        working-directory: apps/web
+        run: node e2e/price-list.mjs "$RUNNER_TEMP/shots"
+
       # D-187: everything is picked up at the shop. A guest and a new account give a name and a number and no
       # place, one shop's goods cannot be picked up any more while the page is open, and what a shop gave
       # back stands in the buyer's sums. It puts the stock back that it takes, and leaves no order open.

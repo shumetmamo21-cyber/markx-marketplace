@@ -98,6 +98,16 @@ the checks actually printed.
 
 ---
 
+# Part A.00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000 — A price list for a shop's own channel (30 December 2026, D-188)
+
+Part 2 of the founder's request of the evening of 30 December 2026. Branch `claude/sleepy-noether-hc7ulf-part2`, from `main` after D-187. **Nothing deployed.** Details:
+`docs/DECISIONS.md`, D-188.
+
+**For the founder, in plain words:** tell each shop on its first day: "Your products", then "Price list", or `/offers` in the bot. It reads the list, copies or shares it, and posts it in its own channel. The message that the bot sends can be forwarded as it is. Try it once with your own
+shop and a channel of your own: how a real phone shows a long list has not been seen.
+
+**For the next engineer:** the list is made in one place, `offers/price_list.py`, out of the rows of the shop's public page: never work out there what can be ordered, or at which price. Telegram's limits stand in D-188, section 3.
+
 # Part A.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000 — Words that are true (30 December 2026, D-187)
 
 Part 1 of the founder's request of the evening of 30 December 2026. Branch `claude/sleepy-noether-hc7ulf-part1`, from `main` at `2c12e0c`. **Nothing deployed.** Details:

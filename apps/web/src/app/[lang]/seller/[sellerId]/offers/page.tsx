@@ -17,7 +17,7 @@ import { getMessages } from "@/lib/messages";
 import { pageBefore, pageOf, SHOP_PAGE } from "@/lib/orders-view";
 import { shopRefuses } from "@/lib/session";
 import { shopTitled } from "@/lib/title";
-import { BUTTON, LINK } from "@/lib/ui";
+import { BUTTON, BUTTON_QUIET, LINK } from "@/lib/ui";
 import { offerRowWords } from "@/lib/offer-words";
 
 export const generateMetadata = ({ params }: PageProps<"/[lang]/seller/[sellerId]/offers">) => shopTitled(params, (t) => t.seller.offersTitle);
@@ -58,6 +58,8 @@ export default async function SellerOffersPage({ params, searchParams }: PagePro
             <PageLink href={`/${lang}/seller/${sellerId}/offers/new`} className={BUTTON}>{s.navAddOffer}</PageLink>
             {/* Anything legal that is not in the catalogue (D-114). */}
             <PageLink href={`/${lang}/seller/${sellerId}/listings/new`} className={LINK}>{s.listItem}</PageLink>
+            {/* For the shop's own channel, each morning (S-10, D-188). */}
+            <PageLink href={`/${lang}/seller/${sellerId}/price-list`} className={BUTTON_QUIET}>{s.priceListTitle}</PageLink>
           </div>
           {list.length ? <CheckInButton sellerId={sellerId} label={s.checkIn} doneText={s.checkedIn} t={{ apiErrors: t.apiErrors }} /> : null}
           {/* What the number is, once for all rows (D-185). */}

@@ -17544,3 +17544,82 @@ worked out the sums by hand: all of it holds. It found that a name in the databa
 **Where:** `docs/AMHARIC_WORDS.md`; `apps/api/markx/billing/service.py` (`tell_who_handles_orders`), `billing/payments.py`, `notifications/shop_texts.py`, `notifications/order_email.py` (`as_it_stands`),
 `orders/last_days.py` (`not_there`), `core/ethiopian.py`, `orders/service.py`, `scripts/amharic_sources.py`; `apps/web`: `Checkout.tsx`, `GuestCheckout.tsx`, `CheckoutParts.tsx`, `PlacedOrder.tsx`,
 `admin/HowItWent.tsx`. Pictures: `docs/design/screenshots/words-that-are-true.md`.
+
+## D-188 A price list for a shop's own channel (the founder's request of 30 December 2026, second of that day, part 2)
+
+**Asked for by the founder on 30 December 2026.** The blueprint promises every shop a price list that it can share in its own Telegram channel (S-10); D-107 wrote down that it was not
+built. **Builds on** D-102, D-107, D-142, D-171, D-180 and D-185. **No migration. Nothing deployed; no account, no paid resource, no money.** MarkX posts nothing by itself: that is Release 2 (S-25).
+Six PROVISIONAL values.
+
+### 1. One place makes it
+
+- `offers/price_list.py` makes the text for the website and for the bot. **What buyers can order, and at which price, it does not work out:** it takes the rows of the shop's public page
+  (`selectors.store_price_list`) and leaves out what stands there as sold out or while the shop takes no orders.
+- The shop's name, the day (in Amharic the Ethiopian date first), the products under their categories in the order of the site, how many more there are if not all fit, and the shop's link.
+- `GET /seller/{id}/price-list` asks what the list of offers asks: any member of the shop. The bot asks `seller_membership` again with every press.
+
+### 2. Where
+
+- **Website:** `/seller/{id}/price-list`, from the shop's offers, from "Share your shop" in the store settings, and from the shop's public share page, where only its own people see the
+  link. The language and one category are chosen there, also without a script. Below stands what is left out, each with its reason and the way to put it right.
+- **Bot:** under `/offers`. The list comes as a message of its own with no button and nothing else; what there is to choose, and what is left out, stands under another message.
+  Telegram is told where each link begins and ends (`entities`), so no sign in a name can break the message. The preview under it is the shop's page.
+- **When nobody can order from the shop** (not approved, suspended, an unpaid bill, away, closed for longer than an order may wait), the shop reads that in place of a list.
+- **Sharing gives the phone the words alone.** Telegram's own share address puts the link before the text, and answered a request of 6,000 signs with an error, so it is not used here.
+
+### 3. Telegram's limits, read on 30 December 2026
+
+- A text has 1 to 4096 characters after its entities are parsed; offsets and lengths count in UTF-16 units (core.telegram.org/bots/api, `sendMessage` and `MessageEntity`). In which units the
+  4096 are counted the page does not say: the list counts in UTF-16, where nothing counts less.
+- **How many links one message may carry Telegram does not write there: UNKNOWN.** Its method page only has the error `ENTITIES_TOO_LONG`. Others say 100 (limits.tginfo.me, python-telegram-bot).
+- Share links: "enter the URL at the beginning of the text field" (core.telegram.org/api/links).
+
+### 4. PROVISIONAL values
+
+| Id | Value | Why |
+| --- | --- | --- |
+| P-188-1 | One line for each offer, as on the shop's page: the version, and "used" where it is not new. No "from" | A buyer in a channel asks what this one costs. "From" would not say for which version, and new is what a buyer expects when nothing is said |
+| P-188-2 | At most 90 products in one list | Below the 100 links that others name; the shop's link needs one, and Telegram makes links by itself of what looks like an address |
+| P-188-3 | What does not fit is counted and not sent as a second message; a list of one category has the rest | The founder's words are one message |
+| P-188-4 | A list of one category still ends with the link of the whole shop | There is no page for one category of one shop |
+| P-188-5 | Goods made to order and digital ones say so in the list | A buyer in a channel would else expect them at once, or in a box |
+| P-188-6 | The name of a product opens its page as every link of the site does. Another shop that sells it cheaper may stand first there; the shop reads so on the page and in the bot, never in the list. **For the founder to choose:** the other way is that the link carries the shop, and its offer stands first for that visit | The shop's own public page links the same way. To put one shop first changes what a buyer sees as the best offer (blueprint D.7, C-04) |
+
+### 5. The existing tests that were changed
+
+| Where | What changed |
+| --- | --- |
+| `guide.test.ts` | The new sentence of the guide names two buttons: they are held to their pages like the others |
+| `e2e/every-page-a11y.mjs` | One more page |
+
+None checks less than before.
+
+### 6. New tests
+
+`tests/api/test_d188_a_price_list.py` lays each list beside the shop's page, the product's page and the cart, product by product; `lib/price-list.test.ts` and the journey `e2e/price-list.mjs`
+hold the rest. They fail on the code before D-188. **The play of D-170** compares the list of every shop at the end of each day with its own book.
+
+### 7. The independent review
+
+Made by a new helper on Claude Fable 5.2, on a running copy of its own: every state of a product and of a shop beside the shop's page, the product's page and the cart; who may make the list; names
+with every kind of sign; lists of 89, 90, 91 and 200 products; the page in both languages at both widths and without a script. It found no product in the list that a buyer cannot order and no
+other price, and two sentences to the shop to repair:
+
+1. **An item whose file is missing** was said to be paused, and "Resume" is refused for it. It has a reason of its own, with the way to the item. Every reason now names first what is really in
+   the way: an item that MarkX took out is not said to be paused either.
+2. **"Make a list of one category"** was also advised where no such list holds more. The page works out what each category's list holds, and says otherwise that the others stand on the shop's page.
+
+Repaired as well: signs that turn the direction of writing are taken out of a name; the bot says "category" as the page does, and makes a list of one category in both languages; an item of the
+shop's own that MarkX took out is not offered to it as one to sell as its own. The question of the other shops on a product's page is P-188-6.
+
+### 8. What remains
+
+- **UNKNOWN, as nothing was sent to Telegram:** how a real phone shows the message, forwards it to a channel, and what its share sheet does with a text as long as this.
+- **UNKNOWN too:** whether Telegram makes links of its own out of an address, `@name` or `#tag` inside a product's name.
+- A digital item stands in the list although the shop's owner has not yet written where buyers pay: buyers can order it, and the shop cannot accept until then (D-132). The page of the list does
+  not say so.
+- Two categories with the same name give two headings that read alike. Somebody in more than five shops finds buttons for five of them in the bot, and no word about the rest.
+- A native speaker's look at the Amharic.
+
+**Where:** `apps/api/markx/offers/price_list.py`, `telegram_bot/price_list.py`, `telegram_bot/texts.py`; `apps/web`: `seller/[sellerId]/price-list`, `components/seller/PassOnList.tsx`,
+`lib/price-list.ts`. The text and the pictures: `docs/design/screenshots/price-list.md`.

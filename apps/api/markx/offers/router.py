@@ -17,6 +17,7 @@ from fastapi.exceptions import RequestValidationError
 from pydantic import ValidationError
 from sqlalchemy import select
 
+from markx.accounts import telegram_link
 from markx.accounts.deps import Principal, SellerContext, require_seller, require_staff
 from markx.accounts.permissions import SellerCapability, StaffCapability
 from markx.audit.service import record_list_view
@@ -30,7 +31,7 @@ from markx.core.schemas import ApiModel, IdempotencyKey
 from markx.images import selectors as image_selectors
 from markx.images import service as images
 from markx.images.schemas import ImageOut
-from markx.offers import digital, listings, reminders, selectors, service
+from markx.offers import digital, listings, price_list, reminders, selectors, service
 from markx.offers.schemas import (
     CheckInIn,
     CheckInOut,
@@ -44,12 +45,15 @@ from markx.offers.schemas import (
     OfferStatusOut,
     OfferUpdateIn,
     PriceHistoryOut,
+    PriceListGroupOut,
     PriceListItemOut,
+    PriceListLeftOutOut,
     ProductOffersOut,
     SellerListingDetailOut,
     SellerListingOut,
     SellerOfferDetailOut,
     SellerOfferOut,
+    ShopPriceListOut,
     ShopsToCallOut,
     StaffListingOut,
     StockIn,
@@ -119,6 +123,45 @@ def create_offer(
         service.OfferInput(**body.model_dump()),
     )  # fmt: skip
     return _detail(db, context, offer.id, lang)
+
+
+@router.get("/price-list", response_model=ShopPriceListOut)
+def channel_price_list(
+    context: AnyMember,
+    db: Db,
+    list_lang: LangQuery = "am",
+    category: Annotated[str | None, Query(max_length=80)] = None,
+    lang: LangQuery = "am",
+) -> ShopPriceListOut:
+    """The price list for the shop's own channel (S-10, D-188): what a buyer can order now, at the
+    price of its page. `list_lang` is the language of the list, `lang` that of its reader;
+    `category` leaves only the products of one category (its slug)."""
+    made = price_list.make(db, context.seller, list_lang, category=category, reader=lang)
+    user = context.principal.user
+    connected = telegram_link.linking_available() and user.telegram_id is not None
+    return ShopPriceListOut(
+        text=made.text,
+        shown=made.shown,
+        more=made.more,
+        never=made.never,
+        reason=made.why,
+        words=made.why_words,
+        groups=[PriceListGroupOut(slug=g.slug, name=g.name, count=g.count) for g in made.groups],
+        left_out=[
+            PriceListLeftOutOut(
+                offer_id=one.offer_id,
+                product_id=one.product_id,
+                name=one.name,
+                details=one.details,
+                reason=one.code,
+                words=one.words,
+                is_own_listing=one.is_own_listing,
+                offers_before=uuid.UUID(int=one.offer_id.int + 1),
+            )
+            for one in made.left_out
+        ],
+        bot=telegram_link.bot_username() if connected else None,
+    )
 
 
 # Declared before `/offers/{offer_id}` so "check-in" is not read as an id.
