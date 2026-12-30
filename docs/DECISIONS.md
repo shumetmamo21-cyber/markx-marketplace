@@ -17196,6 +17196,9 @@ sign-in or the step itself, and two sentences to repair:
 Repaired as well: the words about an email address stand below the code, the staff's form takes a number with dashes or brackets and leads on to what was written down,
 and the Amharic says that the buyer took the order over.
 
+Its second look, at the repairs alone, found that all of them hold and nothing new to repair. In the play a shop that had sold everything when its orders were paused
+counts new pieces first, and news that found no room in the day's share of emails while the mail server rested are no longer called lost: both were faults of the book.
+
 ### 7. What remains
 
 - A buyer whose only order that was handed over gets an open problem has the smaller limits again until it is settled: this follows from "without an open problem".
