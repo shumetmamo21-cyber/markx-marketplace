@@ -17175,6 +17175,7 @@ Only what the founder allows, and lists that name every table, template and fiel
 | --- | --- |
 | `test_d108_guest_checkout.py`, `test_d108_new_account_limits.py`, `test_d109_new_account_days.py`, `test_d119_email_sign_in.py` | A refusal carries, beside the limit, the words that are true for this person: they check the limit as before, and the words too |
 | `test_d166_news_reach_whoever_has_no_telegram.py`, `no-news.test.ts` | How news reach somebody has one field more |
+| `test_d153_the_rules_of_markx.py` | The sentence of the draft about new accounts, with its numbers from the settings: it checks the part about a number that is not confirmed as well |
 | `test_protection.py`, `notifications.test.ts` | The new table, whose names and numbers the role for figures cannot read; the two new messages |
 
 ### 5. New tests
@@ -17195,6 +17196,9 @@ sign-in or the step itself, and two sentences to repair:
 
 Repaired as well: the words about an email address stand below the code, the staff's form takes a number with dashes or brackets and leads on to what was written down,
 and the Amharic says that the buyer took the order over.
+
+Its second look, at the repairs alone, found that all of them hold and nothing new to repair. In the play a shop that had sold everything when its orders were paused
+counts new pieces first, and news that found no room in the day's share of emails while the mail server rested are no longer called lost: both were faults of the book.
 
 ### 7. What remains
 
@@ -17275,7 +17279,12 @@ the order is from several shops (D-181).
 
 Only what the founder's rules change; none checks less than before.
 
-@@TESTS@@
+| Where | What changed |
+| --- | --- |
+| `test_order_rules.py`, `test_d171_hours.py` | The end of the time to answer, by the new rule; `test_d171_hours.py` compares it minute by minute with a count of its own, and has the cases of one minute before the opening, twenty minutes before the closing, a break and a closing of more than three days besides |
+| `test_d171_open_closed_away.py` | An order at a closed shop, and one on a day of rest, end two hours after the opening and not thirty minutes. "Away": orders that were due on one day alone, four of them, leave the shop open; with one of the next day it is away. The founder's words for the change of tests name the time to answer; this one follows from his rule that the orders were due on two different days |
+| `test_d142_the_guide_and_help_say_what_is_so.py`, `guide.test.ts` | The help and the guide have one number more, which follows its setting as the others do |
+| `test_protection.py`, `notifications.test.ts`, `order-and-shop-figures.test.ts` | The new table, the new messages, and the day until which an order is kept |
 
 ### 8. New tests
 

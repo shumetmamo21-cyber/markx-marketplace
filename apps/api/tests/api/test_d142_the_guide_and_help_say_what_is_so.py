@@ -39,6 +39,7 @@ def _help() -> dict[str, Any]:
 SETTINGS = {
     "response_window_minutes": "orders.response_window_minutes",
     "response_reminder_minutes": "orders.response_reminder_minutes",
+    "after_opening_minutes": "orders.after_opening_minutes",
     "business_open_hour": "orders.business_open_hour",
     "longest_wait_days": "orders.longest_wait_days",
     "away_days_at_most": "sellers.away_at_most_days",
