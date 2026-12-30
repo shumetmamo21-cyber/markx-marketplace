@@ -114,12 +114,11 @@ def test_the_response_window_counts_business_hours_only(placed: datetime, due: d
 
 
 def test_a_window_longer_than_a_business_day_spans_days() -> None:
-    # 12 open hours a day; it closes before 25 hours are over, so they begin at the next opening: two
-    # full days and an hour.
+    # 12 open hours a day; 25 hours of window from 10:00 is two full days and an hour.
     deadline = response_deadline(
         _addis(10), window_minutes=25 * 60, after_opening_minutes=120, open_hour=8, close_hour=20
     )
-    assert deadline == _addis(9, day=23)
+    assert deadline == _addis(11, day=22)
 
 
 def test_a_utc_time_is_read_in_addis_ababa_time() -> None:

@@ -76,7 +76,9 @@ def _part(db: DbSession, part: str) -> SellerOrder:
 def _placed(db: DbSession, part: str, moment: datetime) -> SellerOrder:
     """As if it had been placed at that moment, by the shop's own hours."""
     row = _part(db, part)
-    until = opening.hours_of(db, [row.seller_id])[row.seller_id].answer_until(moment, 30, 120)
+    until = opening.hours_of(db, [row.seller_id])[row.seller_id].answer_until(
+        moment, 30, 120, timedelta(days=3)
+    )
     row.created_at, row.response_deadline = moment, until
     db.commit()
     return _part(db, part)
@@ -365,6 +367,10 @@ def test_goods_made_to_order_are_late_after_the_day_that_the_shop_named(
     part.ready_by = date.fromisoformat(_day(1))
     assert last_days.late_ones(db, [part], at(1, "23:59")) == set()
     assert last_days.late_ones(db, [part], at(2, "00:00")) == {part.id}
+    # Packed: from the end of that day on it has the hours that a delivery takes here (P-184-7).
+    part.status = "ready"
+    assert last_days.late_ones(db, [part], at(2, "23:59")) == set()
+    assert last_days.late_ones(db, [part], at(3, "00:00")) == {part.id}
 
 
 # -- 3: a shop without Telegram --------------------------------------------------------------------------

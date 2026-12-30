@@ -414,20 +414,19 @@ class Book:
             return False
         # No order waits longer than three days for its shop to open, also not between two of the
         # minutes in which it can be answered.
-        until = moment
-        if self.opens(shop, moment) is None:
-            return False
-        until = self.answer_by(shop, moment)
-        while moment < until:
+        left = ANSWER_WITHIN
+        while left > timedelta(0):
             opens = self.opens(shop, moment)
             if opens is None or opens - moment > LONGEST_WAIT:
                 return False
+            left -= MINUTE
             moment = opens + MINUTE
         return True
 
     def answer_by(self, shop: Shop, placed: datetime) -> datetime:
         """Thirty minutes when the shop is open in each of them; else two hours of its own hours
-        from the moment on when it opens next. Counted one by one."""
+        from the moment on when it opens next, and no longer than until it closes for more than
+        three days. Counted one by one."""
         stays, moment = True, placed
         while stays and moment < placed + ANSWER_WITHIN:
             stays = self.is_open(shop, moment)
@@ -437,9 +436,13 @@ class Book:
         moment, left = placed, AFTER_OPENING
         while self.is_open(shop, moment):
             moment = moment.replace(second=0, microsecond=0) + MINUTE
+        first = True
         while left > timedelta(0):
             opened = self.opens(shop, moment)
             assert opened is not None
+            if not first and opened - moment > LONGEST_WAIT:
+                return moment
+            first = False
             # To the end of this minute, or of the time that is left.
             whole = opened.replace(second=0, microsecond=0) + MINUTE
             step = min(whole - opened, left)
@@ -556,7 +559,12 @@ class Book:
         if part.digital or part.confirmed_at is None or not part.hours:
             return False
         if part.ready_by is not None:
-            return day_of(now) > part.ready_by
+            its_day_ends = at(part.ready_by + A_DAY, "00:00")
+            if part.status == "confirmed":
+                return now >= its_day_ends
+            return now > its_day_ends and self.waited(part.shop, its_day_ends, now) >= timedelta(
+                hours=part.hours
+            )
         return self.waited(part.shop, part.confirmed_at, now) >= timedelta(hours=part.hours)
 
     def _last_days(self, part: Part, now: datetime) -> None:

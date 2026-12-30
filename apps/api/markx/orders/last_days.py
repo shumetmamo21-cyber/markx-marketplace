@@ -108,18 +108,21 @@ def last_days_of(db: Session, parts: Iterable[SellerOrder]) -> dict[uuid.UUID, d
 
 def promised_until(part: SellerOrder, shipment: Shipment, hours: Hours) -> datetime | None:
     """When the time is over in which these goods should have come: so many hours after the shop
-    accepted, without the days on which it is closed all day, as staff count it (D-171); or the end
-    of the day on which they should have been made. None: nothing was promised."""
+    accepted, without the days on which it is closed all day, as staff count it (D-171). Of goods that
+    are made to order the day counts that the shop has named; once they are packed they have so many
+    hours from its end on (PROVISIONAL P-184-7). None: nothing was promised."""
     if shipment.mode in (DeliveryMode.SHOP_COLLECTION, DeliveryMode.DIGITAL):
         return None
+    # What a shop has accepted goes on while it is away.
+    hours = replace(hours, away_since=None, back_on=None)
     if part.ready_by is not None:
-        return datetime.combine(part.ready_by + timedelta(days=1), time.min, ADDIS_ABABA)
+        its_day_ends = datetime.combine(part.ready_by + timedelta(days=1), time.min, ADDIS_ABABA)
+        if part.status != SellerOrderStatus.READY or not shipment.promised_hours:
+            return its_day_ends
+        return hours.after(its_day_ends, shipment.promised_hours)
     if part.confirmed_at is None or not shipment.promised_hours:
         return None
-    # What a shop has accepted goes on while it is away.
-    return replace(hours, away_since=None, back_on=None).after(
-        part.confirmed_at, shipment.promised_hours
-    )
+    return hours.after(part.confirmed_at, shipment.promised_hours)
 
 
 def is_late(part: SellerOrder, shipment: Shipment, hours: Hours, now: datetime) -> bool:

@@ -133,13 +133,12 @@ def hours_of(db: Session, seller_ids: Iterable[uuid.UUID]) -> dict[uuid.UUID, Ho
     }
 
 
-def longest_wait(db: Session) -> tuple[timedelta, int, int]:
-    """How long an order may wait for its shop to open, the minutes to answer it, and those after
-    the opening for one that came while it was closed: what `Hours.takes_orders_from` needs."""
+def longest_wait(db: Session) -> tuple[timedelta, int]:
+    """How long an order may wait for its shop to open, and the minutes to answer it: what
+    `Hours.takes_orders_from` needs."""
     return (
         timedelta(days=settings_store.get_int(db, "orders.longest_wait_days")),
         settings_store.get_int(db, "orders.response_window_minutes"),
-        settings_store.get_int(db, "orders.after_opening_minutes"),
     )
 
 
@@ -162,7 +161,7 @@ class Opening:
 
 
 def opening(
-    hours: Hours, rest: Mapping[date, RestDay], now: datetime, wait: tuple[timedelta, int, int]
+    hours: Hours, rest: Mapping[date, RestDay], now: datetime, wait: tuple[timedelta, int]
 ) -> Opening | None:
     """None for a shop of which nothing is to be said: it has not said its hours, and neither
     is it away nor does a day of rest keep it closed."""
@@ -695,6 +694,7 @@ def _longer_time(db: Session, day: date) -> None:
     begins = datetime.combine(day, time(0), ADDIS_ABABA)
     window = settings_store.get_int(db, "orders.response_window_minutes")
     after_opening = max(window, settings_store.get_int(db, "orders.after_opening_minutes"))
+    longest, _ = longest_wait(db)
     waiting = list(
         db.scalars(
             select(SellerOrder)
@@ -719,7 +719,7 @@ def _longer_time(db: Session, day: date) -> None:
             if lost > 0 and day not in shop.works:
                 until = max(
                     shop.answer_by(part.response_deadline, lost),
-                    shop.answer_until(start, window, after_opening),
+                    shop.answer_until(start, window, after_opening, longest),
                 )
                 part.response_deadline = until
                 # The pieces are held for as long (D-037).
