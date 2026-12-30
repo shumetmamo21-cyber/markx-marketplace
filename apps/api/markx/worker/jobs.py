@@ -67,6 +67,13 @@ class JobOutcome:
     more: bool = False  # it did a piece, and another may follow
 
 
+def _count_the_stars(db: Session, now: datetime) -> int:
+    since = db.scalar(
+        select(ScheduledJob.round_since).where(ScheduledJob.name == "reviews.recount_all")
+    )
+    return reviews.recount_all(db, now, since)
+
+
 JOBS: tuple[Job, ...] = (
     # First, and often: an unanswered order holds stock other buyers want.
     Job(
@@ -141,12 +148,7 @@ JOBS: tuple[Job, ...] = (
         "sellers.weekly_report", timedelta(hours=1), performance.send_weekly_reports, in_pieces=True
     ),
     # The safety net behind the queued rating recounts (D-066).
-    Job(
-        "reviews.recount_all",
-        timedelta(days=1),
-        lambda db, now: reviews.recount_all(db),
-        in_pieces=True,
-    ),
+    Job("reviews.recount_all", timedelta(days=1), _count_the_stars, in_pieces=True),
     # The safety net behind the public copies of pictures (D-137).
     Job("images.sweep_copies", timedelta(days=1), copies.sweep),
     # MarkX's monthly bill to each shop (D-116): hourly, so the drafts are
@@ -214,6 +216,9 @@ def _run_if_due(job: Job, now: datetime) -> JobOutcome | None:
         if row is None:
             return None  # not due yet, or another worker is running it
         row.last_started_at = now
+        if job.in_pieces and row.round_since is None:
+            row.round_since = now
+        db.flush()
         try:
             # A savepoint: a failed job's partial work is undone, and this
             # transaction lives on to record the failure.
@@ -237,6 +242,8 @@ def _run_if_due(job: Job, now: datetime) -> JobOutcome | None:
         row.last_succeeded_at = datetime.now(UTC)
         more = job.in_pieces and result > 0
         row.next_run_at = now if more else now + job.every
+        if not more:
+            row.round_since = None
         logger.info("scheduled job ran", extra={"job": job.name, "result": result})
         return JobOutcome(job.name, ok=True, result=result, more=more)
 

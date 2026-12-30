@@ -204,17 +204,25 @@ def test_the_stars_are_counted_anew_a_few_at_a_time_and_once_a_day(
     from markx.reviews import service as reviews
     from markx.trust.models import RatingSummary
 
-    for _ in range(5):
-        db.add(RatingSummary(subject_type="product", subject_id=uuid.uuid4()))
+    db.add_all(
+        RatingSummary(subject_type="product", subject_id=uuid.uuid4(), updated_at=T0 - ago)
+        for ago in (
+            timedelta(days=1),
+            timedelta(hours=1),
+            timedelta(minutes=1),
+            timedelta(seconds=1),
+        )
+    )
     db.commit()
-    monkeypatch.setattr(reviews, "RECOUNT_PIECE", 2)
+    monkeypatch.setattr(reviews, "RECOUNT_PIECE", 3)
     (job,) = [one for one in scheduled.JOBS if one.name == "reviews.recount_all"]
-    did = [scheduled.run_due_jobs(T0 + timedelta(seconds=n), (job,))[0].result for n in range(4)]
-    assert did == [2, 2, 1, 0]
+    # Whichever worker does the next piece: how far it has come stands in the database.
+    did = [scheduled.run_due_jobs(T0 + timedelta(seconds=n), (job,))[0].result for n in range(3)]
+    assert did == [3, 1, 0]
     assert scheduled.run_due_jobs(T0 + timedelta(hours=2), (job,)) == []
     # The next day it goes over all of them again.
     tomorrow = T0 + timedelta(days=1, minutes=1)
     did = [
-        scheduled.run_due_jobs(tomorrow + timedelta(seconds=n), (job,))[0].result for n in range(4)
+        scheduled.run_due_jobs(tomorrow + timedelta(seconds=n), (job,))[0].result for n in range(3)
     ]
-    assert did == [2, 2, 1, 0]
+    assert did == [3, 1, 0]

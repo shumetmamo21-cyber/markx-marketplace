@@ -455,12 +455,15 @@ def rebuild_older(db: Session, now: datetime | None = None) -> int:
             .limit(PIECE)
         )
     )
+    # One that cannot be written waits for the next version. It holds up none of the others, and never
+    # makes this go on for ever.
+    if ids and (written := _rebuild_some(db, ids, now).written):
+        return written
     # Whether a shop's goods are shown depends on its level: with another one every entry that was
     # written before is written anew. Read here, so that whoever changes it waits for none of them.
     changed = db.scalar(select(Setting.updated_at).where(Setting.key == LEVEL_TO_PUBLISH))
     soon = _LONG_AGO + timedelta(days=1)
-    ids = ids or _oldest(db, min(now, max(changed, soon)) if changed else soon)
-    # One that cannot be written waits for the next version, and never makes this go on for ever.
+    ids = _oldest(db, min(now, max(changed, soon)) if changed else soon)
     return _rebuild_some(db, ids, now).written if ids else 0
 
 

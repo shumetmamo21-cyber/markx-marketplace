@@ -25,6 +25,9 @@ class ScheduledJob(Base):
     next_run_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
+    # A job that works in pieces: when its first piece began, until it is through (D-193). Every worker
+    # that does a piece reads here what the pieces before have done already.
+    round_since: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     last_started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     last_succeeded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     last_result: Mapped[int | None] = mapped_column(Integer)

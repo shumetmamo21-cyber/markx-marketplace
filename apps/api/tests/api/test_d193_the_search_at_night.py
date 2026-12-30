@@ -211,6 +211,12 @@ def test_one_entry_that_cannot_be_written_holds_up_no_other(
     db.execute(update(SearchDocument).values(form=0))
     db.commit()
     assert _work(AT_TWO + timedelta(hours=2))["search.rebuild_older"] == 3
+    # And it does not stand in the way of a new name, which is asked for later.
+    service.read_soon(db)
+    db.commit()
+    assert _work(AT_TWO + timedelta(hours=3))["search.rebuild_older"] == 3
+    left = db.scalars(select(SearchDocument).where(SearchDocument.updated_at < AT_TWO)).all()
+    assert left == []
 
 
 def test_another_level_is_set_at_once_however_many_goods_there_are(

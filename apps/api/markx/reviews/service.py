@@ -30,7 +30,7 @@ import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import Text, exists, func, literal, or_, select, tuple_, union
+from sqlalchemy import Text, and_, exists, func, literal, or_, select, union
 from sqlalchemy.dialects.postgresql import distinct_on, insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, aliased
@@ -345,7 +345,9 @@ def _queue_recount(db: Session, review: Review) -> None:
     )
 
 
-def recount(db: Session, subject_type: str, subject_id: uuid.UUID) -> RatingSummary | None:
+def recount(
+    db: Session, subject_type: str, subject_id: uuid.UUID, now: datetime | None = None
+) -> RatingSummary | None:
     """Rebuild one subject's totals from its published reviews. One recount of
     a subject at a time (an advisory lock until commit), so an older count
     can never be written after a newer one, as for search (D-057)."""
@@ -380,7 +382,7 @@ def recount(db: Session, subject_type: str, subject_id: uuid.UUID) -> RatingSumm
         **counts,
         "review_count": sum(counts.values()),
         "rating_sum": sum(star * int(rows.get(star, 0)) for star in range(1, 6)),
-        "updated_at": func.now(),
+        "updated_at": now or func.now(),
     }
     db.execute(
         insert(RatingSummary)
@@ -403,37 +405,30 @@ def handle_recount(db: Session, row: Outbox) -> None:
 RECOUNT_PIECE = 200
 
 
-class _Look:
-    """How far the daily look of this process has come: after this subject, and whether it is through. A
-    worker that starts anew begins it anew."""
-
-    after: tuple[str, uuid.UUID] | None = None
-    through = False
-
-
-def recount_all(db: Session) -> int:
-    """The daily safety net: every subject with a review or a summary, a piece at a time; 0 at the end."""
-    if _Look.through:
-        _Look.after, _Look.through = None, False
-        return 0
+def recount_all(db: Session, now: datetime | None = None, since: datetime | None = None) -> int:
+    """The daily safety net: every subject with a review or a summary that was not counted since then, a
+    piece at a time. The job says when its first piece began, whichever worker does the next one."""
+    now = now or datetime.now(UTC)
     subjects = union(
         select(literal("product").label("subject_type"), Review.product_id.label("subject_id")),
         select(literal("seller"), Review.seller_id),
         select(RatingSummary.subject_type, RatingSummary.subject_id),
     ).subquery()
-    key = tuple_(subjects.c.subject_type, subjects.c.subject_id)
     piece = db.execute(
         select(subjects.c.subject_type, subjects.c.subject_id)
-        .where(*([key > tuple_(*_Look.after)] if _Look.after is not None else []))
+        .outerjoin(
+            RatingSummary,
+            and_(
+                RatingSummary.subject_type == subjects.c.subject_type,
+                RatingSummary.subject_id == subjects.c.subject_id,
+            ),
+        )
+        .where(or_(RatingSummary.updated_at.is_(None), RatingSummary.updated_at < (since or now)))
         .order_by(subjects.c.subject_type, subjects.c.subject_id)
         .limit(RECOUNT_PIECE)
     ).all()
     for subject_type, subject_id in piece:
-        recount(db, subject_type, subject_id)
-    if len(piece) < RECOUNT_PIECE:
-        _Look.after, _Look.through = None, bool(piece)
-    else:
-        _Look.after = (piece[-1][0], piece[-1][1])
+        recount(db, subject_type, subject_id, now)
     return len(piece)
 
 
