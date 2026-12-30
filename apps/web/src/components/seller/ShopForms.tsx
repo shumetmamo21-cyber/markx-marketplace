@@ -8,7 +8,7 @@ import type { components } from "@/lib/api/schema";
 import type { Locale, Messages } from "@/lib/i18n";
 import type { MyPlace } from "@/lib/my-place";
 import { rulesChanged } from "@/lib/rules-changed";
-import { type ApplicationWords, type LegalWords, wasMadeFrom } from "@/lib/shop-form-words";
+import { type ApplicationWords, type LegalWords } from "@/lib/shop-form-words";
 import { APPLICATION_FIELDS, LEGAL_FIELDS } from "@/lib/typed-kept";
 import { AREA, BUTTON_QUIET, FIELD, LINK } from "@/lib/ui";
 
@@ -80,7 +80,7 @@ export function ApplicationForm({ lang, who, individualEnabled, t, kinds, rules 
       <PlaceField lang={lang} t={t} value={town} onChange={setTown} label={s.shopTown} towns />
       <input type="hidden" name="town" value={field} />
       <Field label={s.shopAddress}><textarea name="shop_address" required minLength={3} maxLength={500} rows={2} className={AREA} /></Field>
-      <LinkField lang={lang} label={s.storeSlug} hint={s.storeSlugMade} name={name} again={again} madeRef={link} keep={typed.keep} />
+      <LinkField lang={lang} label={s.storeSlug} hint={s.storeSlugMade} name={name} again={again} back={typed.back} madeRef={link} keep={typed.keep} />
       {rules ? (
         <div>
           <a href={`/${lang}/rules/shops`} target="_blank" rel="noopener" className={LINK}>{rules.read}</a>
@@ -97,53 +97,66 @@ export function ApplicationForm({ lang, who, individualEnabled, t, kinds, rules 
 
 /** The link of the shop, written from its name by the API and shown whole before the application goes
  * out (D-192). `madeRef`: what MarkX wrote there. It follows the name; as soon as somebody has typed in the
- * field it is theirs, and nothing is written there again until it is empty. While the link of a new name
- * is on its way the field is empty, so that the link of an older name never goes out: without an answer
- * the API writes it when the application arrives. */
-function LinkField({ lang, label, hint, name, again, madeRef, keep }: { lang: Locale; label: string; hint: string; name: string; again: number; madeRef: { current: string }; keep: (form: HTMLFormElement | null) => void }) {
+ * field it is theirs, and nothing is written there again until it is empty. Whose it is stands beside it
+ * in the form, so that the phone keeps that too; `back`: what it kept stands in the form again. While the
+ * link of a new name is on its way the field is empty, so that the link of an older name never goes out:
+ * without an answer the API writes it when the application arrives. */
+function LinkField({ lang, label, hint, name, again, back, madeRef, keep }: { lang: Locale; label: string; hint: string; name: string; again: number; back: boolean; madeRef: { current: string }; keep: (form: HTMLFormElement | null) => void }) {
   const input = useRef<HTMLInputElement>(null);
-  const own = useRef(false);
+  const by = useRef<HTMLInputElement>(null);
   const [link, setLink] = useState("");
   const [host, setHost] = useState("");
   useEffect(() => {
-    const field = input.current;
-    if (!field) return;
+    const field = input.current, whose = by.current;
+    if (!field || !whose) return;
     setHost(window.location.host);
     setLink(field.value);
-    // What the phone kept (D-156) stands there without a key having been pressed.
+    // Where nobody wrote down whose it is, it is the shop's.
+    const own = () => field.value !== "" && whose.value !== MARKX;
+    if (own()) return;
+    madeRef.current = field.value;
     const called = (name || (field.form?.elements.namedItem("trade_name") as HTMLInputElement | null)?.value || "").trim();
-    const kept = !name && field.value !== "" && field.value !== madeRef.current;
-    if (!called || own.current) return;
+    // What came back belongs to the name that came back with it.
+    if (!called || (field.value && !name && !again)) return;
     const write = (slug: string) => {
       madeRef.current = field.value = slug;
+      whose.value = MARKX;
       setLink(slug);
       keep(field.form);
     };
-    if (!kept) write("");
+    write("");
     let over = false;
     const wait = setTimeout(async () => {
       const { data } = await browserApi.GET("/api/v1/seller/link", { params: { query: { name: called } } }).catch(() => ({ data: undefined }));
-      if (over || !data || own.current) return;
-      if (!kept) return write(data.slug);
-      // Whose the kept one is: MarkX's, as it writes it from the same name, or the shop's own.
-      if (wasMadeFrom(field.value, data.slug)) madeRef.current = field.value;
-      else own.current = true;
+      if (!over && data && !own()) write(data.slug);
     }, name ? 400 : 0);
     return () => {
       over = true;
       clearTimeout(wait);
     };
-  }, [name, again, madeRef, keep]);
+  }, [name, again, back, madeRef, keep]);
   return (
     <div className="space-y-1">
       <Field label={label}>
-        <input ref={input} name="store_slug" minLength={3} maxLength={60} pattern="[a-z0-9]+(-[a-z0-9]+)*" autoCapitalize="none" autoCorrect="off" spellCheck={false} aria-describedby="shop-link shop-link-hint" onChange={(event) => { own.current = event.target.value !== ""; setLink(event.target.value); }} className={FIELD} />
+        <input
+          ref={input} name="store_slug" minLength={3} maxLength={60} pattern="[a-z0-9]+(-[a-z0-9]+)*" autoCapitalize="none" autoCorrect="off" spellCheck={false} aria-describedby="shop-link shop-link-hint" className={FIELD}
+          onChange={({ target }) => {
+            if (by.current) by.current.value = "";
+            setLink(target.value);
+            keep(target.form);
+          }}
+        />
       </Field>
+      {/* Without a value from here: React would write it again with every change of the page. */}
+      <input ref={by} type="hidden" name="store_slug_by" />
       <p id="shop-link" className="min-h-6 wrap-anywhere font-semibold text-pine" data-shop-link="">{link && host ? `${host}/${lang}/s/${link}` : ""}</p>
       <p id="shop-link-hint" className="text-sm text-slate">{hint}</p>
     </div>
   );
 }
+
+/** Who wrote the link that stands in the field; empty: the shop did. */
+const MARKX = "markx";
 
 // -- the legal details ----------------------------------------------------------------
 

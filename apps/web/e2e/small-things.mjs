@@ -121,9 +121,28 @@ try {
   await until(applicant, (link) => document.querySelector('[name=store_slug]').value === link, LINK, 'the link does not come with the network');
   await field('trade_name').fill(NAME);
   await until(applicant, (link) => document.querySelector('[name=store_slug]').value === link, LINK, 'the link is gone');
-  // What the phone kept (D-156) has the link too, and it still follows.
-  await applicant.reload({ waitUntil: 'networkidle' });
-  expect(await field('trade_name').inputValue() === NAME && await field('store_slug').inputValue() === LINK, 'the phone kept no name or no link');
+  // What the phone kept (D-156) has the link too, shows it whole, and it still follows the name.
+  const again = async (link, what) => {
+    await applicant.reload({ waitUntil: 'networkidle' });
+    await until(applicant, (one) => document.querySelector('[data-shop-link]').textContent.endsWith(`/s/${one}`), link, `${what}: the link is not shown after the page came again`);
+    expect(await field('store_slug').inputValue() === link, `${what}: the field has another link`);
+  };
+  await again(LINK, 'the link that MarkX wrote');
+  expect(await field('trade_name').inputValue() === NAME, 'the phone kept no name');
+  await field('trade_name').fill(`${NAME} ሁለት`);
+  await until(applicant, (link) => document.querySelector('[name=store_slug]').value === link, `${LINK}-hulet`, 'the link does not follow after the page came again');
+  // What the shop typed stays its own then too, also where MarkX would write the same from half of the name.
+  for (const mine of [`own-link-${RUN}`, `sheger-${RUN}`]) {
+    await field('store_slug').fill(mine);
+    await field('trade_name').fill(`Sheger ${RUN}`);
+    await again(mine, 'the link that the shop typed');
+    await field('trade_name').fill(`Sheger ${RUN} Phones`);
+    await applicant.waitForTimeout(1_200);
+    expect(await field('store_slug').inputValue() === mine, 'after the page came again, a link that the shop typed was written over');
+  }
+  await field('store_slug').fill('');
+  await field('trade_name').fill(NAME);
+  await until(applicant, (link) => document.querySelector('[name=store_slug]').value === link, LINK, 'an empty field does not follow the name');
   await field('legal_name').fill('Selam Mobile PLC (DEMO)');
   await field('tin').fill(`8${RUN}${RUN.slice(0, 3)}`);
   await field('contact_phone').fill('0911223344');

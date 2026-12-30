@@ -13,7 +13,7 @@ import type { Messages } from "./i18n";
 import { openOrders } from "./open-orders";
 import { plain } from "./setting-groups";
 import type { Problem } from "./settling";
-import { wasMadeFrom } from "./shop-form-words";
+import { APPLICATION_FIELDS } from "./typed-kept";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: () => {}, push: () => {} }), usePathname: () => "/en" }));
 
@@ -68,10 +68,9 @@ describe("the words of packing", () => {
 });
 
 describe("the link of a shop in the form", () => {
-  it("counts as MarkX's own also with more letters behind it", () => {
-    expect(wasMadeFrom("selam-mobayl-1a2b3c", "selam-mobayl")).toBe(true);
-    expect(wasMadeFrom("selam-mobayl", "selam-mobayl-1a2b3c")).toBe(true);
-    expect(wasMadeFrom("selam-phones", "selam-mobayl")).toBe(false);
+  it("stays with the word whose it is on the phone, so that a page that comes again does not write over a shop's own", () => {
+    expect(APPLICATION_FIELDS).toContain("store_slug");
+    expect(APPLICATION_FIELDS).toContain("store_slug_by");
   });
 });
 

@@ -8,8 +8,8 @@ import { TYPED_KEY } from "./api/browser";
 /** PROVISIONAL P-156-4: an owner may have to look for a paper at home first. */
 export const KEPT_DAYS = 7;
 
-/** The form in which a shop begins to apply. */
-export const APPLICATION_FIELDS = ["kind", "legal_name", "trade_name", "tin", "licence_number", "contact_phone", "town", "shop_address", "store_slug"] as const;
+/** The form in which a shop begins to apply; `store_slug_by`: whether MarkX or the shop wrote its link (D-192). */
+export const APPLICATION_FIELDS = ["kind", "legal_name", "trade_name", "tin", "licence_number", "contact_phone", "town", "shop_address", "store_slug", "store_slug_by"] as const;
 /** What the owner corrects afterwards. */
 export const LEGAL_FIELDS = ["legal_name", "trade_name", "tin", "licence_number", "contact_phone", "town", "shop_address"] as const;
 /** The account into which the shop is paid: not its number. */
