@@ -17378,6 +17378,8 @@ Only what the founder's rule changes; none checks less than before.
 D-170:** every fifth shop sells over the counter too and counts its shelf every evening, on the page or in the bot, and now and then forgets the packed goods; the book follows each
 piece on its way, never works it out from MarkX's numbers, and compares all four for every product.
 
+The API tests run in seven parts: one had needed 15.6 minutes.
+
 ### 8. The independent review
 
 Made by a new helper on Claude Fable 5.2, on a running copy of its own: where each held piece is in every state of an order and of a problem, worked out by hand; two counts, a
