@@ -195,6 +195,7 @@ def cart_view(
                 ]
                 if place is not None or digital_lines == len(lines)
                 else None,
+                "can_collect": all(sends[seller.id].collected(line.offer) for line in group),
                 "items": items,
             }
         )
@@ -694,7 +695,8 @@ def _buyer_order_out(
                 "shipment": _shipment_out(
                     shipment,
                     tracking.get(shipment.id, []),
-                    show_rider=shows_contact and shipment.dispatched_at is not None,
+                    # Staff read how the goods went, whatever became of them (D-187).
+                    show_rider=for_staff or (shows_contact and shipment.dispatched_at is not None),
                 ),
                 "seller_contact": {
                     "phone": seller.contact_phone,
@@ -963,7 +965,8 @@ def _seller_order_out(
                 "town_name_am", "town_name_en", "region_name_am", "region_name_en",
             )
         }
-        | {"town_has_areas": address.get("town_has_areas", True)},
+        # Null where everything is picked up (D-187).
+        | {"town_has_areas": address.get("town_has_areas") is not False},
         "buyer": {
             key: address.get(key)
             for key in (

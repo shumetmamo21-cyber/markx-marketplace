@@ -49,7 +49,10 @@ describe("“I lost my order”", () => {
 
 describe("“Keep your order”", () => {
   it("is loaded only once the order is placed", () => {
-    const source = read("./GuestCheckout.tsx");
+    // What a guest reads then comes with the last step, no sooner (D-187).
+    expect(read("./GuestCheckout.tsx")).toMatch(/^import type \{ [^}]*PlacedOrder[^}]* \} from "\.\/PlacedOrder";$/m);
+    expect(read("./GuestCheckout.tsx")).not.toMatch(/^import (?!type).*PlacedOrder|KeepOrder"/m);
+    const source = read("./PlacedOrder.tsx");
     expect(source).toContain('import("./KeepOrder").then');
     expect(source).not.toMatch(/^import .*KeepOrder/m);
     // Where that does not come, the link and "Copy the link" stand there all the same.

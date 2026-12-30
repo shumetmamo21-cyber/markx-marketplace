@@ -10,8 +10,10 @@ import { checkoutSteps, totalsSoFar, wayOut } from "@/lib/checkout-steps";
 import { howLong } from "@/lib/how-long";
 import { fill, type Locale, type Messages } from "@/lib/i18n";
 import { deliveryLabel } from "@/lib/labels";
+import type { StepsOfCheckout } from "@/lib/order-words";
+import type { useOrdering } from "@/lib/ordering";
 import { formatPrice } from "@/lib/price";
-import { BUTTON, BUTTON_QUIET, CARD, CHOICE, HEADING } from "@/lib/ui";
+import { BUTTON, BUTTON_QUIET, CARD, CHOICE, FIELD, HEADING } from "@/lib/ui";
 
 import { AmountLine, WithAmount } from "./AmountLine";
 import { MadeToOrderLine } from "./MadeToOrder";
@@ -30,11 +32,11 @@ import { useLater } from "./useLater";
 type Schemas = components["schemas"];
 type Cart = Schemas["CartOut"];
 type Group = Cart["groups"][number];
-export type CheckoutText = Pick<Messages, "checkout" | "steps" | "opening" | "time"> & CartWords;
+export type CheckoutText = Pick<Messages, "checkout" | "opening" | "time"> & CartWords & { steps: StepsOfCheckout };
 
 /** The page: the steps, and beside them (`side`) the total so far, then the
  * review. On a phone the one stands under the other. */
-export function CheckoutFrame({ ready, reviewed, digital = false, t, side, children }: { ready: boolean; reviewed: boolean; digital?: boolean; t: CheckoutText; side: ReactNode; children: ReactNode }) {
+export function CheckoutFrame({ ready, reviewed, first, collected, t, side, children }: { ready: boolean; reviewed: boolean; /** What the first step asks for. */ first: "address" | "noAddress" | "who"; /** Nothing is brought (D-187). */ collected: boolean; t: CheckoutText; side: ReactNode; children: ReactNode }) {
   return (
     // `data-checkout`: the way through checkout has no other ways beside it, so
     // a phone's bottom bar is not there. A second tap on a button that has just
@@ -44,8 +46,8 @@ export function CheckoutFrame({ ready, reviewed, digital = false, t, side, child
         of="checkout"
         label={t.steps.checkout}
         done={t.steps.done}
-        // Nothing is carried for a digital item: no address is asked for (D-115).
-        steps={checkoutSteps({ ready, reviewed }).map((step) => ({ ...step, name: t.steps[step.id === "address" && digital ? "noAddress" : step.id] }))}
+        // Nothing is carried for a digital item: no address is asked for (D-115). Nor for what is picked up.
+        steps={checkoutSteps({ ready, reviewed }).map((step) => ({ ...step, name: t.steps[step.id === "address" ? first : step.id === "delivery" && collected ? "pickUp" : step.id] }))}
       />
       <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] lg:items-start">
         <div className="space-y-4">{children}</div>
@@ -62,6 +64,36 @@ export function CheckoutStep({ id, title, children }: { id: string; title: strin
       <h2 id={id} className={HEADING}>{title}</h2>
       {children}
     </section>
+  );
+}
+
+/** One answer to type: its name above it, and what it is for below. */
+export function Field({ label, hint, ...input }: { label: string; hint?: string } & ComponentProps<"input">) {
+  const id = `${input.name}-hint`;
+  return (
+    <label className="block space-y-1">
+      <span className="block text-sm font-semibold">{label}</span>
+      <input {...input} aria-describedby={hint && id} className={FIELD} />
+      {hint ? <span id={id} className="block text-sm text-slate">{hint}</span> : null}
+    </label>
+  );
+}
+
+/** Where everything can be picked up: brought, or picked up at the shop (D-187). Where it cannot any
+ * more although the buyer had chosen it (`gone`), it says so, and the reader is taken there. */
+export function HowItComes({ how: { all, pickUp, gone, choose }, t }: { how: ReturnType<typeof useOrdering>["how"]; t: CheckoutText }) {
+  const c = t.checkout;
+  if (!all) return gone ? <NextHeading id="how" as="p">{c.pickUpGone}</NextHeading> : null;
+  return (
+    <fieldset className="space-y-2">
+      <legend className="font-semibold wrap-anywhere">{c.how}</legend>
+      {[false, true].map((one) => (
+        <label key={+one} className={CHOICE}>
+          <input type="radio" name="how" className="h-5 w-5 shrink-0" checked={pickUp === one} onChange={() => choose(one)} />
+          <span>{one ? c.pickUp : c.bring}</span>
+        </label>
+      ))}
+    </fieldset>
   );
 }
 
@@ -153,14 +185,14 @@ export function PaymentChoices<Method extends string>({ methods, names, chosen, 
  * a phone's screen (`.buy-bar`), with what went wrong (`notice`) above them;
  * on a wide screen they end the card. The server prices it all again at the
  * review. */
-export function SoFar({ groups, chosen, digital, lang, t, notice, children }: { groups: readonly Group[]; chosen: Readonly<Record<string, string>>; digital: boolean; lang: Locale; t: CheckoutText; notice?: ReactNode; children?: ReactNode }) {
+export function SoFar({ groups, chosen, digital, collected, lang, t, notice, children }: { groups: readonly Group[]; chosen: Readonly<Record<string, string>>; digital: boolean; collected: boolean; lang: Locale; t: CheckoutText; notice?: ReactNode; children?: ReactNode }) {
   const { items, delivery, total } = totalsSoFar(groups, chosen);
   const c = t.checkout;
   return (
     <div className={`${CARD} space-y-2 p-4 lg:sticky lg:top-24`} data-so-far="">
       <h2 className={HEADING}>{c.summary}</h2>
       <AmountLine label={t.cart.itemsTotal} amount={formatPrice(items, lang)} />
-      {digital || delivery === null ? null : <AmountLine label={c.delivery} amount={formatPrice(delivery, lang)} />}
+      {digital || delivery === null ? null : <AmountLine label={collected ? c.method_shop_collection : c.delivery} amount={formatPrice(delivery, lang)} />}
       {total === null ? null : <AmountLine label={c.total} amount={formatPrice(total, lang)} sum="whole" />}
       <div className="buy-bar flex flex-wrap items-center justify-between gap-x-4 gap-y-2 lg:block lg:space-y-3 lg:pt-2">
         {notice ? <div className="w-full">{notice}</div> : null}
@@ -240,7 +272,7 @@ export function NextNeeded({ children }: { children: ReactNode }) {
 
 /** The heading of what has taken the place of something else on the page: the
  * reader is taken to it, and it stands at the top of the screen. */
-export function NextHeading({ id, as: Heading = "h2", children }: { id: string; as?: "h1" | "h2"; children: ReactNode }) {
+export function NextHeading({ id, as: Heading = "h2", children }: { id: string; as?: "h1" | "h2" | "p"; children: ReactNode }) {
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     heading.current?.focus({ preventScroll: true });

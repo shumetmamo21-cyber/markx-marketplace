@@ -13,7 +13,7 @@ import { FoldTitle } from "../Fold";
 import { ProblemNotice } from "../Resilience";
 
 type Part = Pick<components["schemas"]["BuyerSellerOrderOut"], "id" | "by_phone">;
-export type ByPhoneWords = Pick<Messages, "apiErrors"> & { admin: Pick<Messages["admin"], "phoneTitle" | "phoneLead" | "phoneWhat" | "phoneReached" | "phoneNumber" | "phonePassword" | "phoneDo" | "phoneDone"> };
+export type ByPhoneWords = Pick<Messages, "apiErrors"> & { admin: Pick<Messages["admin"], "phoneTitle" | "phoneLead" | "phoneLeadPickUp" | "phoneWhat" | "phoneReached" | "phoneNumber" | "phonePassword" | "phoneDo" | "phoneDone"> };
 
 /** "The buyer has confirmed by phone" (D-183), in place of a code that the buyer cannot show. `who` and
  * `where`: the name and the place on the order, for the questions; `numbers`: its phone numbers. */
@@ -37,10 +37,11 @@ export function ByPhone({ part, who, where, numbers, lang, t }: { part: Part; wh
     <details className="border-t border-line pt-3" data-by-phone="open">
       <FoldTitle>{a.phoneTitle}</FoldTitle>
       <div className="space-y-3 text-sm">
-        <p>{a.phoneLead}</p>
+        {/* Whoever picks everything up has said no place, and is asked for none (D-187). */}
+        <p>{where ? a.phoneLead : a.phoneLeadPickUp}</p>
         <div className="rounded-card border border-line p-3 wrap-anywhere">
           <p className="font-semibold">{who}</p>
-          <p>{where}</p>
+          {where ? <p>{where}</p> : null}
           <p className="flex flex-wrap gap-x-4">{numbers.map((number) => <a key={number} href={`tel:${number}`} className={LINK}>{number}</a>)}</p>
         </div>
         <p>{a.phoneWhat}</p>

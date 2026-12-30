@@ -327,7 +327,14 @@ try {
   await main(owner).locator('input[name=code]').fill(code);
   await main(owner).locator('form').getByRole('button', { name: s.handover, exact: true }).tap();
   await button(main(owner), s.recordPayment).waitFor();
-  await done(asShop('POST', `/api/v1/seller/${id}/orders/${part}/payment`, { method: 'telebirr' }), 'the payment');
+  // Nobody took cash where it arrived (D-187): the page offers none, and says why.
+  await inBoth(owner, page, 'shop-is-paid', (t) => [t.seller.noCashByBus], async (_, t) => button(main(owner), t.seller.recordPayment).first().tap());
+  const paidBy = main(owner).locator('select[name=method]');
+  expect(JSON.stringify(await paidBy.locator('option').evaluateAll((all) => all.map((one) => one.value))) === JSON.stringify(['telebirr', 'bank_transfer', 'ethqr']), `the ways in which a bus's goods were paid: ${await paidBy.innerText()}`);
+  await main(owner).locator('form').getByRole('button', { name: s.recordPayment, exact: true }).tap();
+  await main(owner).getByText(put(s.paid, { method: en.checkout.pay_telebirr })).waitFor();
+  const { code: orderCode } = await done(caller(buyer)('GET', `/api/v1/me/orders/${order}`), 'the order');
+  await inBoth(staff, `/admin/orders?code=${orderCode}`, 'staff-how-it-went', (t, lang) => [put(t.admin.wentByBus, { from: lang === 'am' ? 'ባሕር ዳር' : 'Bahir Dar', to: lang === 'am' ? 'መቀሌ' : 'Mekelle' }), 'Selam Bus (DEMO)', '0115 54 88 00']);
   expect((await mine()).status === 'delivered' && (await mine()).pay_to === null, 'paid, and the page still says where to pay');
   console.log('4 by bus: with whom, a number and the day stand on the order and in a message; the buyer sees where to pay once it is on its way, and the code goes by phone');
 

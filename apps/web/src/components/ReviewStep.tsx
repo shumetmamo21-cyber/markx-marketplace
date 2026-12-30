@@ -36,12 +36,14 @@ export function ReviewStep({ id, title, review: { quote, changed }, to, payment,
   children?: ReactNode;
 }) {
   const c = t.checkout;
+  // Nothing goes to an address (D-187): it says who comes for it.
+  const collected = quote.groups.every((group) => group.delivery_method === "shop_collection");
   return (
     <Note tone="ask" as="section" className="space-y-3" aria-labelledby={id}>
       <NextHeading id={id}>{title}</NextHeading>
       {changed ? <p role="alert" className="font-semibold text-clay">{c.newTotal}</p> : null}
       <div className="space-y-1 text-sm">
-        {to ? <p className="wrap-anywhere"><span className="text-slate">{t.steps.address}: </span>{to}</p> : null}
+        {to ? <p className="wrap-anywhere"><span className="text-slate">{collected ? c.pickUpBy : t.steps.address}: </span>{to}</p> : null}
         <p><span className="text-slate">{t.steps.payment}: </span>{payment}</p>
         {quote.cash_possible || quote.is_digital ? null : <p>{c.transportPay}</p>}
       </div>
@@ -58,7 +60,7 @@ export function ReviewStep({ id, title, review: { quote, changed }, to, payment,
             ))}
           </ul>
           <AmountLine label={t.cart.itemsTotal} amount={formatPrice(group.items_total_santim, lang)} />
-          {quote.is_digital ? null : <AmountLine label={`${c.delivery} · ${deliveryLabel(t, group.delivery_method)}`} amount={formatPrice(group.delivery_fee_santim, lang)} />}
+          {quote.is_digital ? null : <AmountLine label={`${group.delivery_method === "shop_collection" ? "" : `${c.delivery} · `}${deliveryLabel(t, group.delivery_method)}`} amount={formatPrice(group.delivery_fee_santim, lang)} />}
           {group.promised_hours && !isMade(group) ? <p className="text-sm">{group.to_other_town ? `${fill(c.fromTown, { town: lang === "am" ? group.town_name_am : group.town_name_en })} ` : ""}{fill(c.hours, { time: howLong(group.promised_hours, t) })}</p> : null}
           {quote.groups.length > 1 ? <AmountLine label={c.total} amount={formatPrice(group.total_santim, lang)} sum="part" /> : null}
           <p className="text-sm text-slate">{fill(c.seller, { legal: group.seller_legal_name, address: group.shop_address })}</p>

@@ -1,12 +1,13 @@
 import type { components } from "./api/schema";
 import { formatPrice } from "./price";
 import { fill, type Locale, type Messages } from "./i18n";
+import type { CartAtCheckout } from "./order-words";
 
 type Item = components["schemas"]["CartItemOut"];
 
 /** What the cart and both checkouts say of an item: of the words about digital
  * items (D-115) only the one. */
-export type CartWords = Pick<Messages, "cart"> & { digital: Pick<Messages["digital"], "cartMixed"> };
+export type CartWords = { cart: CartAtCheckout } & { digital: Pick<Messages["digital"], "cartMixed"> };
 
 function problemText(t: CartWords, problem: string): string {
   if (problem === "buyer_note_required") return t.cart.problem_note;

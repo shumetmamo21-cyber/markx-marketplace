@@ -457,7 +457,16 @@
     "phone2Hint": "For when the first one is off.",
     "fromTown": "From {town},",
     "transportPay": "Something here comes by bus or another transport, so it is not paid in cash. When it is there you look at it first. Then you pay the shop by Telebirr or bank transfer, and tell it your code by phone.",
-    "deliveryChanged": "A shop has just changed the price or the days of its delivery. Read your order again."
+    "deliveryChanged": "A shop has just changed the price or the days of its delivery. Read your order again.",
+    "how": "How do you get it?",
+    "bring": "Bring it to me",
+    "pickUp": "I pick everything up at the shop",
+    "pickUpGone": "Something in your cart cannot be picked up any more. Say where it goes.",
+    "pickUpStep1": "1. Who picks it up",
+    "pickUpStep2": "2. Where you pick it up",
+    "pickUpName": "Name of whoever picks it up",
+    "pickUpPhone": "Phone number",
+    "pickUpBy": "Picked up by"
   },
   "guest": {
     "title": "Order as a guest",
@@ -505,7 +514,8 @@
     },
     "asFirstSent": "It was placed as you first sent it. What you changed after that is not in it. If it is not right, cancel it before the shop answers, and order again.",
     "noDoorSignIn": "This shop does not send this to {place}. Remove its items, or sign in to pick them up at the shop in {town}.",
-    "cancelLate": "This is late. You can cancel this shop’s part now. The pieces go back on sale at once."
+    "cancelLate": "This is late. You can cancel this shop’s part now. The pieces go back on sale at once.",
+    "pickUpLead": "Give your name and a phone number. You pay at the shop, after you have looked at the goods."
   },
   "orders": {
     "title": "Your orders",
@@ -619,7 +629,8 @@
     "late": "This is late: the time that was promised is over, and the shop has not sent it yet. Call the shop, or cancel this part below.",
     "lateCall": "This is late: the time that was promised is over, and the shop has not sent it yet. Call the shop. Whoever ordered can cancel it on their own order page.",
     "keptUntil": "It is kept for you until {day}. After that MarkX cancels it.",
-    "reason_cancelled_late": "Cancelled by the buyer: it was not sent in time"
+    "reason_cancelled_late": "Cancelled by the buyer: it was not sent in time",
+    "givenBack": "Given back to you"
   },
   "status": {
     "placed": "Waiting for the shop",
@@ -1509,7 +1520,9 @@
     "stockNumbers": "In the shop {shop} · kept for orders {kept} · free to sell {free}",
     "stockAway": "Beside these on the way: {count}. If a delivery fails and the goods come back, say so on the page of the order: then they are counted again.",
     "stockKept": "{count} of these are kept in the shop for open orders. Count the packed ones too. If the goods of one of these orders are gone, open it and say so:",
-    "stockKeptOrder": "Order {code}: {count}"
+    "stockKeptOrder": "Order {code}: {count}",
+    "pickedUp": "The buyer picks it up at your shop.",
+    "noCashByBus": "What went by bus or another transport is not paid in cash. Choose how the buyer paid you: Telebirr, bank transfer or ETHQR."
   },
   "admin": {
     "title": "MarkX staff",
@@ -2224,7 +2237,10 @@
     "phoneNumber": "At which number?",
     "phonePassword": "Your staff password, once more",
     "phoneDo": "Confirmed by phone: count as handed over",
-    "phoneDone": "Confirmed by phone: MarkX’s staff reached {name} at {phone} on {date}."
+    "phoneDone": "Confirmed by phone: MarkX’s staff reached {name} at {phone} on {date}.",
+    "phoneLeadPickUp": "For a buyer who cannot show the code, for example because the phone is lost. Call a number of the order. Ask for what only the buyer knows, and do not say it first: the name on the order, what was ordered, and at which shop. The buyer picks it up there, so the order has no place. Then ask whether the shop may hand it over, or whether it was handed over.",
+    "wentByBus": "It goes by bus or another transport, from {from} to {to}.",
+    "wentFar": "It goes to another town, from {from} to {to}."
   },
   "labels": {
     "staffRole": {
@@ -2590,7 +2606,7 @@
     "order_cancelled_not_fulfilled": "Order {code} was cancelled because it was not completed in time. Did you get it all the same? Please say yes or no.",
     "order_cancelled_not_fulfilled_for_seller": "Order {code} was cancelled because it was not completed in time.",
     "order_out_for_delivery": "Order {code} is on the way.",
-    "order_delivered": "Order {code} was delivered.",
+    "order_delivered": "Order {code} was handed over to you.",
     "order_delivery_failed": "The shop says that the delivery of order {code} did not succeed. Did you get this order? Please say yes or no.",
     "order_returned": "The shop says that order {code} went back to it. Did you get this order? Please say yes or no.",
     "order_completed": "Order {code} is completed. You can rate your purchase.",
@@ -3180,7 +3196,9 @@
     "received": "Received",
     "noAddress": "No address",
     "problem": "Problem reported",
-    "failed": "Delivery failed"
+    "failed": "Delivery failed",
+    "who": "Name",
+    "pickUp": "Pick-up"
   },
   "telegramCode": {
     "leadSignIn": "MarkX's bot shows you a code in Telegram. Type it here to sign in.",

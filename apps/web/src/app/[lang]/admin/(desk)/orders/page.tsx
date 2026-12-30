@@ -6,6 +6,7 @@ import { StaffPaid } from "@/components/DigitalPayPart";
 import { StaffRiderLink } from "@/components/admin/StaffRiderLink";
 import { StaffReceived } from "@/components/admin/StaffReceived";
 import { ByPhone } from "@/components/admin/ByPhone";
+import { HowItWent } from "@/components/admin/HowItWent";
 import { OrdersList, SHOWS } from "@/components/admin/OrdersList";
 import { FoldTitle } from "@/components/Fold";
 import { Icon } from "@/components/Icon";
@@ -23,6 +24,7 @@ import { formatDateTime, formatPrice } from "@/lib/format";
 import { fill, isLocale } from "@/lib/i18n";
 import { actorWords, statusLabel } from "@/lib/labels";
 import { getMessages } from "@/lib/messages";
+import { orderWay } from "@/lib/order-progress";
 import { reasonText } from "@/lib/order-reason";
 import { passOnWords } from "@/lib/rider-words";
 import { staffRules } from "@/lib/rules";
@@ -91,7 +93,7 @@ export default async function OrdersDeskPage({ params, searchParams }: PageProps
       {order ? (
         <div className="space-y-4">
           <p className="text-slate">
-            {fill(t.orders.code, { code: order.code })} · {formatDateTime(order.created_at, lang)} · {statusLabel(t, order.status)} · {formatPrice(order.grand_total_santim, lang)}
+            {fill(t.orders.code, { code: order.code })} · {formatDateTime(order.created_at, lang)} · {statusLabel(t, order.status, orderWay(order))} · {formatPrice(order.grand_total_santim, lang)}
           </p>
           {order.seller_orders.map((part) => (
             <section key={part.id} className={`${CARD} space-y-3 p-4`}>
@@ -110,6 +112,7 @@ export default async function OrdersDeskPage({ params, searchParams }: PageProps
                   </li>
                 ))}
               </ul>
+              <HowItWent part={part} to={said(`town_name_${lang}`)} lang={lang} t={t} />
               {part.problem ? (
                 <Note tone="problem" className="space-y-2 text-sm">
                   <p className="font-semibold">{t.problemType[part.problem.problem_type as keyof typeof t.problemType] ?? part.problem.problem_type}</p>
@@ -156,7 +159,7 @@ export default async function OrdersDeskPage({ params, searchParams }: PageProps
                 <ol className="space-y-1 border-l-2 border-line pl-4 text-sm">
                   {part.events.map((event, i) => (
                     <li key={i}>
-                      <span className="font-semibold">{statusLabel(t, event.to_status)}</span>
+                      <span className="font-semibold">{statusLabel(t, event.to_status, part.delivery_method)}</span>
                       <span className="text-slate"> · {actorWords(t, event.actor_type)} · {formatDateTime(event.occurred_at, lang)}</span>
                       <RiderThen event={event} t={t.orders} />
                       {event.reason ? <span className="block text-slate">{reasonText(t, event.reason)}</span> : null}
