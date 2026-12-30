@@ -213,6 +213,11 @@ class BillOut(ApiModel):
     more_time: list[BillMoreTimeOut] = Field(
         default_factory=list, description="The time that staff gave, the newest first (D-189)."
     )
+    more_time_first: date | None = Field(
+        default=None,
+        description="For staff: the first day that can be given for this bill; null when none can.",
+    )
+    more_time_last: date | None = None
 
 
 class PaymentTermsOut(ApiModel):
@@ -298,7 +303,7 @@ class BillAnswerIn(ApiModel):
 class BillMoreTimeIn(ApiModel):
     until: date = Field(
         description="The last day: after today and after the day on which the bill is due now, at "
-        f"most {payments.MORE_TIME_AT_MOST} days from today."
+        f"most {service.MORE_TIME_AT_MOST} days from today."
     )
     words: str = Field(
         min_length=3, max_length=payments.WORDS_MAX_CHARS, description="The shop reads it."

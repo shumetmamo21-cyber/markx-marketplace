@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 
-import { BillNumber, ShopSaid } from "@/components/BillPaid";
+import { BillNumber, MoreTime, ShopSaid } from "@/components/BillPaid";
 import { BillLines, BillPayments, BillSummary, PaymentTerms } from "@/components/BillView";
 import { Icon } from "@/components/Icon";
 import { PageLink } from "@/components/PageLink";
@@ -37,6 +37,7 @@ export default async function SellerBillPage({ params }: PageProps<"/[lang]/sell
     <div className="space-y-4">
       <p><PageLink href={`/${lang}/seller/${sellerId}/bills`} className={LINK}><Icon d={BACK} className="h-4 w-4" />{s.navBills}</PageLink></p>
       <BillSummary bill={bill} lang={lang} t={t} heading="h1" />
+      <MoreTime bill={bill} lang={lang} t={t} />
       <ShopSaid bill={bill} lang={lang} t={t} />
       {asks && !bill.claim ? <PaymentTerms terms={data} t={t}><BillNumber number={bill.number} t={t} /></PaymentTerms> : null}
       {bill.can_claim ? (

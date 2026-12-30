@@ -52,6 +52,7 @@ from markx.accounts.permissions import SellerCapability, seller_can
 from markx.audit.service import Actor
 from markx.core import ratelimit
 from markx.core.errors import AppError, Conflict, RateLimited
+from markx.core.money import typed_birr
 from markx.core.security import keyed_hash
 from markx.delivery.models import DeliveryMode, Shipment
 from markx.kept import service as keeping
@@ -91,7 +92,7 @@ INBOX_STATUSES = (
 _COMMAND = re.compile(r"/([a-z]{2,16})(?:@[A-Za-z0-9_]{5,32})?(?:[ \t]+(.{1,200}))?[ \t]*")
 COMMANDS = frozenset({"help", "orders", "offers", "price", "stock", "checkin", "away"})
 _REF = r"([0-9A-Fa-f]{6})"
-_PRICE_ARGS = re.compile(_REF + r"[ \t]+([0-9]{1,9})(?:\.([0-9]{1,2}))?")
+_PRICE_ARGS = re.compile(_REF + r"[ \t]+(.*[0-9].*)")
 _STOCK_ARGS = re.compile(_REF + r"[ \t]+([0-9]{1,9})")
 _MAX_TELEGRAM_ID = 2**52
 
@@ -646,7 +647,10 @@ def _price(db: Session, press: Press, args: str, *, replay: bool) -> dict[str, A
     if isinstance(found, str):
         return _reply(press, say(found, language))
     offer, seller, actor = found
-    price = int(match.group(2)) * 100 + int((match.group(3) or "0").ljust(2, "0"))
+    price = typed_birr(match.group(2))
+    if price is None:
+        # Never a guess: "1.500" may be one birr and a half, or fifteen hundred (D-189).
+        return _reply(press, say("price_unclear", language))
     if not replay:
         # The website's own limit on the field (`PriceSantim`), then its service.
         if not 0 < price <= MAX_PRICE_SANTIM:

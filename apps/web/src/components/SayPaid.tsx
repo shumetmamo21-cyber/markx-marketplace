@@ -5,7 +5,7 @@ import { useState } from "react";
 import { useActing } from "@/lib/acting";
 import { browserApi, errorCode } from "@/lib/api/browser";
 import type { components } from "@/lib/api/schema";
-import { amountToSantim, santimAsTyped } from "@/lib/bills";
+import { amountToSantim, santimAsTyped } from "@/lib/amounts";
 import { cleanReference } from "@/lib/digital-pay";
 import { apiErrorText, type ErrorTexts, type Messages } from "@/lib/i18n";
 import { BUTTON, BUTTON_QUIET, FIELD } from "@/lib/ui";

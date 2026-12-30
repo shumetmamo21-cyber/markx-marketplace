@@ -1112,6 +1112,20 @@ def fees_of_month(db: Session, seller_id: uuid.UUID, month: date) -> int:
     )
 
 
+# PROVISIONAL (P-189-1): how many days ahead the last day may be that staff give for a bill. Named
+# by the founder. A bill is due after 14 days: a month more is long enough to earn it, and short
+# enough that nobody forgets it.
+MORE_TIME_AT_MOST = 30
+
+
+def more_time_days(bill: SellerBill, now: datetime) -> tuple[date, date]:
+    """The first and the last day that staff may give for this bill now (D-189): after today and after
+    the day on which it is due. When the first is after the last, there is none."""
+    today = now.astimezone(ADDIS_ABABA).date()
+    due = bill.pay_by.astimezone(ADDIS_ABABA).date() if bill.pay_by is not None else today
+    return max(today, due) + timedelta(days=1), today + timedelta(days=MORE_TIME_AT_MOST)
+
+
 def to_pay(db: Session, seller_id: uuid.UUID) -> tuple[int, int, datetime | None]:
     """The bills the shop has to pay: how many, how much is left of them
     together, and the day the first of them is due."""
@@ -1318,7 +1332,12 @@ def staff_bill(db: Session, bill_id: uuid.UUID) -> dict[str, Any]:
     )
     out = bill_out(db, bill, with_lines=True)
     counted = counted_already(db, out["claim"]["reference"]) if out["claim"] else []
-    return {**out, "comes_off_santim": comes_off, "reference_counted": counted}
+    first, last = more_time_days(bill, datetime.now(UTC))
+    asks = bill.status == BillStatus.SENT and bill.total_santim > 0 and first <= last
+    return {
+        **out, "comes_off_santim": comes_off, "reference_counted": counted,
+        "more_time_first": first if asks else None, "more_time_last": last if asks else None,
+    }  # fmt: skip
 
 
 def shop_bills(db: Session, seller_id: uuid.UUID) -> list[dict[str, Any]]:

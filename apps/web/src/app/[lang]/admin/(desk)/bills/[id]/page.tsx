@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 
-import { BillAnswerForms, WriteDownPayment } from "@/components/admin/BillForms";
+import { BillAnswerForms, MoreTimeForm, WriteDownPayment } from "@/components/admin/BillForms";
 import { SendBillForm } from "@/components/admin/StaffActions";
 import { BillLines, BillPayments, BillSummary, saidWords } from "@/components/BillView";
 import { FoldTitle } from "@/components/Fold";
@@ -10,8 +10,8 @@ import { Notices } from "@/components/Notices";
 import { PageLink } from "@/components/PageLink";
 import { found } from "@/lib/api/found";
 import { serverApi } from "@/lib/api/server";
-import { santimAsTyped } from "@/lib/bills";
-import { addisDay, formatDay, formatPrice } from "@/lib/format";
+import { santimAsTyped } from "@/lib/amounts";
+import { addisDay, formatDate, formatDay, formatPrice } from "@/lib/format";
 import { fill, isLocale } from "@/lib/i18n";
 import { BACK } from "@/lib/icons";
 import { getMessages } from "@/lib/messages";
@@ -65,7 +65,7 @@ export default async function BillPage({ params }: PageProps<"/[lang]/admin/bill
             <BillAnswerForms key={bill.claim.id} billId={bill.id} claimId={bill.claim.id} all={fill(a.billAll, { amount: formatPrice(bill.claim.amount_santim, lang) })} t={text} />
           </Note>
         ) : null}
-        {bill.payments?.length || bill.claims?.length ? (
+        {bill.payments?.length || bill.claims?.length || bill.more_time?.length ? (
           <section className={`${CARD} space-y-3 p-4`}>
             <BillPayments bill={bill} lang={lang} t={t} />
             {bill.claims?.length ? (
@@ -81,7 +81,26 @@ export default async function BillPage({ params }: PageProps<"/[lang]/admin/bill
                 </ul>
               </div>
             ) : null}
+            {bill.more_time?.length ? (
+              <div className="space-y-1 text-sm" data-more-time="">
+                <h3 className="font-semibold">{a.billMoreTimeBefore}</h3>
+                <ul className="space-y-2">
+                  {bill.more_time.map((one) => (
+                    <li key={one.at} className="wrap-anywhere">{fill(a.billMoreTimeLine, { until: formatDate(one.until, lang), at: formatDay(one.at, lang), words: one.words })}</li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
           </section>
+        ) : null}
+        {bill.more_time_first && bill.more_time_last ? (
+          <details className={`${CARD} p-4`} data-give-time="">
+            <FoldTitle>{a.billMoreTime}</FoldTitle>
+            <div className="space-y-3 pt-2">
+              <p className="text-sm">{a.billMoreTimeLead}</p>
+              <MoreTimeForm key={bill.more_time_first} billId={bill.id} first={bill.more_time_first} last={bill.more_time_last} between={fill(a.billMoreTimeDayHint, { first: formatDate(bill.more_time_first, lang), last: formatDate(bill.more_time_last, lang) })} t={text} />
+            </div>
+          </details>
         ) : null}
         {bill.status === "draft" ? (
           <section className={`${CARD} space-y-3 p-4`}>

@@ -56,7 +56,7 @@ describe("the guide for shops", () => {
       "MarkX takes 2.5% of the price of the goods, and never more than ETB 115 for one order.",
       "approves by 31 Mar 2027 pays no MarkX fee on the sales that are completed in its first 118 months",
       "You have 116 days to pay. An unpaid bill stops new orders 117 days after that",
-      "When only a part came, you have at least 139 days for the rest.",
+      "When only a part came, you have at least 139 days for the rest. You get these days once for each bill: a later part gives no new ones. MarkX can give you more time for a bill",
       "MarkX staff check every application and see your shop: on a visit, or in a video call",
       "It may cost at most ETB 135, and MarkX takes nothing of it.",
       "A business with a licence and a tax number (TIN) can apply.",

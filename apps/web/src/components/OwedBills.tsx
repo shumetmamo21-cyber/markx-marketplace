@@ -3,6 +3,7 @@ import { formatPrice } from "@/lib/format";
 import { fill, type Locale, type Messages } from "@/lib/i18n";
 import { BUTTON, CARD } from "@/lib/ui";
 
+import { MoreTime } from "./BillPaid";
 import { BillSummary, PaymentTerms } from "./BillView";
 import { PageLink } from "./PageLink";
 
@@ -20,6 +21,7 @@ export function OwedBills({ owed, lang, t }: { owed: Owed; lang: Locale; t: Pick
           <li key={bill.id} className={`${CARD} space-y-1 p-4`}>
             <p className="text-sm font-semibold text-slate wrap-anywhere">{bill.shop_name}</p>
             <BillSummary bill={bill} lang={lang} t={t} />
+            <MoreTime bill={bill} lang={lang} t={t} rule={false} />
           </li>
         ))}
       </ul>

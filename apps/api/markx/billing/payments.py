@@ -59,10 +59,6 @@ WORDS_MAX_CHARS = 500  # what staff write to the shop
 # PROVISIONAL (P-175-2): how long a shop has for the rest, counted from the answer that a part
 # came, once for each bill. Named by the founder.
 REST_WITHIN = timedelta(days=3)
-# PROVISIONAL (P-189-1): how many days ahead the last day may be that staff give for a bill. Named
-# by the founder. A shop's bill is due after 14 days: a month more is long enough to earn it, and
-# short enough that nobody forgets it.
-MORE_TIME_AT_MOST = 30
 # When the last day begins for the reminder, and the morning after it for the pause.
 MORNING = time(8)
 # PROVISIONAL (P-175-3): after the first "nothing is here" the bill pauses nothing for so long, so
@@ -429,14 +425,13 @@ def give_more_time(
             "bill_more_time_words",
             f"Write a word to the shop, in 3 to {WORDS_MAX_CHARS} characters: it reads it.",
         )
-    assert bill.pay_by is not None
-    first = max(_today(now), _today(bill.pay_by)) + timedelta(days=1)
-    last = _today(now) + timedelta(days=MORE_TIME_AT_MOST)
+    assert bill.pay_by is not None, "a bill that was sent has a due day"
+    first, last = service.more_time_days(bill, now)
     if not first <= until <= last:
         raise ValidationFailed(
             "bill_more_time_day",
             "Choose a day after today and after the day on which the bill is due now, and at most "
-            f"{MORE_TIME_AT_MOST} days from today.",
+            f"{service.MORE_TIME_AT_MOST} days from today.",
             details={"first_day": first.isoformat(), "last_day": last.isoformat()},
         )
     before = {"pay_by": bill.pay_by.isoformat(), "paused": bill.paused_at is not None}

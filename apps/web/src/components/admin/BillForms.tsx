@@ -3,7 +3,7 @@
 import { type ReactNode, useState } from "react";
 
 import { browserApi, errorCode } from "@/lib/api/browser";
-import { amountToSantim } from "@/lib/bills";
+import { amountToSantim } from "@/lib/amounts";
 import type { ErrorTexts, Messages } from "@/lib/i18n";
 import { BUTTON_QUIET } from "@/lib/ui";
 
@@ -94,6 +94,36 @@ export function WriteDownPayment({ billId, left, seen, onceMore, today, children
       <label className="block space-y-1"><span className="text-sm font-semibold">{a.billReference}</span><input name="reference" maxLength={120} autoComplete="off" className={field} /></label>
       <label className="block space-y-1"><span className="text-sm font-semibold">{a.billPaidDay}</span><input name="paid_on" type="date" max={today} className={field} /></label>
       {counted ? <label className="flex min-h-12 items-center gap-2 font-semibold"><input type="checkbox" name="same_reference" autoFocus className="h-5 w-5" />{a.billSameReference}</label> : null}
+    </StaffForm>
+  );
+}
+
+/** More time for one bill, until a day, with a word that the shop reads (D-189). `first` and `last`: the
+ * days that the API takes now, and the same two in words. */
+export function MoreTimeForm({ billId, first, last, between, t }: { billId: string; first: string; last: string; between: string; t: T }) {
+  const a = t.admin;
+  const say = useSay();
+  return (
+    <StaffForm
+      t={t}
+      label={a.billMoreTimeGive}
+      clears
+      onSubmit={async (form) => {
+        const answer = await browserApi.POST("/api/v1/admin/bills/{bill_id}/more-time", { params: { path: { bill_id: billId } }, body: { until: text(form, "until"), words: text(form, "words") } });
+        if (!answer.error) say?.(a.billMoreTimeGiven);
+        return answer;
+      }}
+    >
+      <label className="block space-y-1">
+        <span className="text-sm font-semibold">{a.billMoreTimeDay}</span>
+        <input name="until" type="date" required min={first} max={last} className={field} />
+        <span className="block text-sm text-slate">{between}</span>
+      </label>
+      <label className="block space-y-1">
+        <span className="text-sm font-semibold">{a.billNothingWords}</span>
+        <textarea name="words" required minLength={3} maxLength={500} rows={3} className={`${field} py-2`} />
+        <span className="block text-sm text-slate">{a.billMoreTimeHint}</span>
+      </label>
     </StaffForm>
   );
 }

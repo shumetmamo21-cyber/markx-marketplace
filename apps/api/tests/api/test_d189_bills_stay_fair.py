@@ -18,13 +18,16 @@ from sqlalchemy.orm import Session
 from markx.accounts.models import StaffRole
 from markx.audit.models import AuditLog
 from markx.billing import payments
+from markx.billing import service as billing
 from markx.billing.models import BillMoreTime, BillPayment
 from markx.notifications import order_email, order_email_texts, texts
+from markx.offers.models import Offer
 from markx.ops import waiting
 from markx.orders import went_wrong
 from markx.orders.deadlines import ADDIS_ABABA
 from markx.orders.models import SellerOrder
 from markx.sellers.models import Seller
+from markx.telegram_bot.service import offer_ref
 from markx.trust.models import DisputeCase
 from tests.api.test_d175_a_shop_pays_its_bill import (
     DECEMBER,
@@ -43,7 +46,9 @@ from tests.api.test_d175_a_shop_pays_its_bill import (
     _work,
 )
 from tests.api.test_d187_words_that_are_true import _of_template
-from tests.bazaar import Bazaar
+from tests.api.test_telegram_bot import OWNER_TG, _connect
+from tests.api.test_telegram_bot import _say as _say_bot
+from tests.bazaar import A_PHONE, Bazaar
 from tests.conftest import ApiClient, error_code
 from tests.factories import add_to_cart, checkout, staff_client
 from tests.money import say_where_shops_pay
@@ -245,7 +250,7 @@ def test_more_time_ends_the_pause_and_the_bill_is_due_on_that_day(
 
 def test_which_day_and_which_words(bazaar: Bazaar, db: Session, finance: ApiClient) -> None:
     bill = _sent(finance, db, bazaar.a_id)  # due in fourteen days
-    for ahead in (0, 1, 14, payments.MORE_TIME_AT_MOST + 1):
+    for ahead in (0, 1, 14, billing.MORE_TIME_AT_MOST + 1):
         refused = _more(finance, bill, ahead)
         assert (refused.status_code, error_code(refused)) == (422, "bill_more_time_day"), ahead
     details = _more(finance, bill, 14).json()["error"]["details"]
@@ -256,12 +261,17 @@ def test_which_day_and_which_words(bazaar: Bazaar, db: Session, finance: ApiClie
     assert error_code(_more(finance, bill, 15, "  a  ")) == "bill_more_time_words"
     assert error_code(_more(finance, bill, 15, "a" * 501)) == "validation_failed"
     assert _of(db, bill).more_time_at is None
+    # The page of the staff knows these days, and that of the shop needs none.
+    page = finance.get(f"/admin/bills/{bill}").json()["bill"]
+    assert [page["more_time_first"], page["more_time_last"]] == list(details.values())
+    assert _shop_reads(bazaar, bill)["more_time_first"] is None
     # At the edges it is given; a second time only for a later day.
     assert _more(finance, bill, 15, "abc").status_code == 200
     assert _told(db, "bill.more_time") == 1
     assert error_code(_more(finance, bill, 15)) == "bill_more_time_day"
     assert _more(finance, bill, 30, "a" * 500).status_code == 200
     assert [one["words"][:3] for one in _shop_reads(bazaar, bill)["more_time"]] == ["aaa", "abc"]
+    assert finance.get(f"/admin/bills/{bill}").json()["bill"]["more_time_first"] is None
     # A bill past its day: from tomorrow on, not from today.
     late = _sent(finance, db, bazaar.a_id, NOVEMBER)
     _age(db, late, 16)
@@ -625,3 +635,30 @@ def test_the_way_to_the_problems_of_one_shop(bazaar: Bazaar, db: Session) -> Non
     db.rollback()
     assert went_wrong.of_shop(db, uuid.UUID(bazaar.b_id)).delivered == 0
     assert db.scalar(select(func.count()).select_from(DisputeCase)) == 2
+
+
+# -- 5: amounts as people type them --------------------------------------------------------------------
+
+
+def test_the_bot_reads_a_price_as_people_type_it_and_guesses_none(
+    bazaar: Bazaar, db: Session
+) -> None:
+    _connect(db, A_PHONE, OWNER_TG, "en")
+    offer_id = uuid.UUID(bazaar.a128["id"])
+    ref = offer_ref(offer_id)
+
+    def price() -> int:
+        db.rollback()
+        return int(db.scalar(select(Offer.price_santim).where(Offer.id == offer_id)) or 0)
+
+    for typed, santim in (
+        ("19,500", 1_950_000), ("19 600", 1_960_000), ("19700 ብር", 1_970_000),
+        ("19800 birr", 1_980_000), ("19፣900.5", 1_990_050), ("ETB 20,000", 2_000_000),
+    ):  # fmt: skip
+        assert _say_bot(OWNER_TG, f"/price {ref} {typed}")["text"].startswith("✅"), typed
+        assert price() == santim
+    for typed in ("1.500", "20 00", "1,500,50", "2000 or 3000"):
+        said = _say_bot(OWNER_TG, f"/price {ref} {typed}")["text"]
+        assert "nothing has changed" in said, typed
+        assert "1,500" in said
+        assert price() == 2_000_000
