@@ -34,6 +34,7 @@ from sqlalchemy import exists, func, or_, select
 from sqlalchemy.orm import Session
 
 from markx.accounts.models import User, UserStatus
+from markx.billing import service as billing
 from markx.billing.models import (
     BillCarried,
     BillClaim,
@@ -186,7 +187,7 @@ def _uuid(value: Any) -> uuid.UUID | None:
 def still_true(db: Session, template: str, params: dict[str, Any], now: datetime) -> bool:
     """Whether the news of this order, or of this bill, still says how it stands."""
     if template in BILLS:
-        return _bill_still(db, template, params)
+        return _bill_still(db, template, params, now)
     if template in ABSENCE:
         shop = db.get(Seller, _uuid(params.get("seller_id")), populate_existing=True)
         if shop is None:
@@ -238,7 +239,7 @@ def still_true(db: Session, template: str, params: dict[str, Any], now: datetime
     return True
 
 
-def _bill_still(db: Session, template: str, params: dict[str, Any]) -> bool:
+def _bill_still(db: Session, template: str, params: dict[str, Any], now: datetime) -> bool:
     """A bill that is paid, or whose payment staff look at, is not asked for (D-170, D-175)."""
     bill_id = _uuid(params.get("bill_id"))
     bill = db.get(SellerBill, bill_id, populate_existing=True) if bill_id is not None else None
@@ -281,6 +282,15 @@ def _bill_still(db: Session, template: str, params: dict[str, Any]) -> bool:
         return False
     if template in ("bill.paused", "bill.paused_nothing_came"):
         return bill.paused_at is not None and not closed
+    if template in ("bill.part_still_stopped", "bill.part_another_stops"):
+        # New orders go on since, or another bill stops them too: that has a message of its own.
+        one = template == "bill.part_still_stopped"
+        return billing.is_stopped(shop) and billing.another_stops(db, bill) != one
+    if template.startswith("bill.more_time"):
+        if bill.more_time_at is None or bill.more_time_at <= now:
+            return False
+        stopped = template == "bill.more_time_still_stopped"
+        return template == "bill.more_time" or (not closed and billing.is_stopped(shop) == stopped)
     if template == "bill.unpaid_closed":
         return bill.paused_at is not None
     if template in ("bill.overdue", "bill.overdue_closed"):

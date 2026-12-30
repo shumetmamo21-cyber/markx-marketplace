@@ -1191,12 +1191,18 @@ def staff_open_problems(
     between_them: Annotated[
         bool, Query(description="Those that shop and buyer are settling (D-176).")
     ] = False,
+    seller_id: Annotated[
+        uuid.UUID | None,
+        Query(description="All problems of one shop, ended ones too, the newest first (D-189)."),
+    ] = None,
 ) -> list[OpenProblemOut]:
     """Reported problems waiting for a decision, the most urgent first (AD-09)."""
-    return [
-        OpenProblemOut.model_validate(row)
-        for row in selectors.staff_open_problems(db, limit=limit, between_them=between_them)
-    ]
+    rows = (
+        selectors.staff_open_problems(db, limit=limit, between_them=between_them)
+        if seller_id is None
+        else selectors.staff_problems_of_shop(db, seller_id, limit=limit)
+    )
+    return [OpenProblemOut.model_validate(row) for row in rows]
 
 
 @admin_router.get("/without-sale", response_model=WithoutSaleListOut)

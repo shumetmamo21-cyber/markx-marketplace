@@ -933,6 +933,11 @@ class OpenProblemOut(ApiModel):
     )
     # Staff have looked at it and wait for the shop or the buyer (D-135).
     looked_at: datetime | None = None
+    # Of one shop's list (D-189): its name, how a problem ended and when, and what was given back.
+    store_name: str | None = None
+    decision: Literal["no_action", "seller_refunded", "part_back", "another_piece"] | None = None
+    ended_at: datetime | None = None
+    given_back_santim: int = 0
 
 
 class CancelIn(ApiModel):

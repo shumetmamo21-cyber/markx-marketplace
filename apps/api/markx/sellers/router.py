@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import Callable
+from dataclasses import asdict
 from datetime import UTC, date, datetime, timedelta
 from typing import Annotated, Literal
 
@@ -45,6 +46,8 @@ from markx.core.schemas import Ok
 from markx.core.storage import public_url
 from markx.delivery import places, shops
 from markx.delivery.schemas import ShopDeliveryPublicOut, ShopTownIn, WhereOut
+from markx.offers.schemas import WrongGoodsOut
+from markx.orders import went_wrong
 from markx.performance import service as performance
 from markx.rules import service as rules
 from markx.sellers import buyer_payments, first_steps, history, opening, selectors, service
@@ -781,6 +784,7 @@ def _admin_out(db: Db, seller: Seller) -> SellerAdminOut:
             EarlierShopOut.model_validate(shop)
             for shop in history.earlier_shops(db, seller, datetime.now(UTC))
         ],
+        ended=WrongGoodsOut.model_validate(asdict(went_wrong.of_shop(db, seller.id))),
         rules_version=accepted.version if accepted else None,
         rules_accepted_at=accepted.created_at if accepted else None,
     )

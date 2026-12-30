@@ -1389,6 +1389,43 @@ def staff_open_problems(
     return sorted(found, key=lambda row: row["decision_due_at"])
 
 
+def staff_problems_of_shop(
+    db: Session, seller_id: uuid.UUID, *, limit: int
+) -> list[dict[str, Any]]:
+    """Every problem with an order of one shop, the newest first: also those that have ended, with
+    how, and what was given back (D-189)."""
+    rows = db.execute(
+        select(DisputeCase, SellerOrder, Order.code, Store)
+        .join(SellerOrder, SellerOrder.id == DisputeCase.seller_order_id)
+        .join(Order, Order.id == SellerOrder.order_id)
+        .join(Store, Store.seller_id == SellerOrder.seller_id)
+        .where(SellerOrder.seller_id == seller_id)
+        .order_by(DisputeCase.created_at.desc(), DisputeCase.id.desc())
+        .limit(limit)
+    ).all()
+    return [
+        {
+            "seller_order_id": seller_order.id,
+            "order_code": code,
+            "store_slug": store.slug,
+            "store_name": store.name,
+            "problem_type": case.problem_type,
+            "status": case.status,
+            "opened_at": case.created_at,
+            "decision_due_at": case.decision_due_at,
+            "stage": case.stage,
+            "staff_why": case.staff_why if case.stage == CaseStage.STAFF else None,
+            "act_by": {CaseStage.SHOP: case.answer_due_at, CaseStage.DOING: case.do_by}.get(
+                CaseStage(case.stage)
+            ),
+            "decision": case.decision,
+            "ended_at": case.resolved_at,
+            "given_back_santim": seller_order.given_back_santim,
+        }
+        for case, seller_order, code, store in rows
+    ]
+
+
 def shops_without_sale(db: Session, now: datetime) -> dict[str, Any]:
     """D-134: accepted orders that ended without a sale, for each shop and for
     all of them together, the shops with the most first."""

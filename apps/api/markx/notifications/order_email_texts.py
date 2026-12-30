@@ -319,6 +319,27 @@ BILL_SUBJECTS: dict[str, dict[str, str]] = {
         "en": "Your payment is recorded: a part is left. Your shop takes new orders again",
         "am": "የከፈሉት ተመዝግቧል፦ ቀሪ አለ፤ ሱቅዎም እንደገና አዳዲስ ትዕዛዞችን ይቀበላል",
     },
+    # D-189
+    "bill.part_still_stopped": {
+        "en": "Your payment is recorded: a part is left, and new orders stay stopped",
+        "am": "የከፈሉት ተመዝግቧል፦ ቀሪ አለ፤ አዳዲስ ትዕዛዞችም እንደቆሙ ናቸው",
+    },
+    "bill.part_another_stops": {
+        "en": "Your payment is recorded: a part is left, and another bill is unpaid",
+        "am": "የከፈሉት ተመዝግቧል፦ ቀሪ አለ፤ ያልተከፈለ ሌላ የሂሳብ መጠየቂያም አለ",
+    },
+    "bill.more_time": {
+        "en": "You have more time for a MarkX bill",
+        "am": "ለአንድ የማርክኤክስ የሂሳብ መጠየቂያ ተጨማሪ ጊዜ አለዎት",
+    },
+    "bill.more_time_open_again": {
+        "en": "You have more time for a MarkX bill, and your shop takes new orders again",
+        "am": "ለአንድ የማርክኤክስ የሂሳብ መጠየቂያ ተጨማሪ ጊዜ አለዎት፤ ሱቅዎም እንደገና አዳዲስ ትዕዛዞችን ይቀበላል",
+    },
+    "bill.more_time_still_stopped": {
+        "en": "You have more time for a MarkX bill; another one is still unpaid",
+        "am": "ለአንድ የማርክኤክስ የሂሳብ መጠየቂያ ተጨማሪ ጊዜ አለዎት፤ ሌላው ግን ገና አልተከፈለም",
+    },
     "bill.resumed": {
         "en": "Your shop takes new orders again",
         "am": "ሱቅዎ እንደገና አዳዲስ ትዕዛዞችን ይቀበላል",

@@ -23,7 +23,9 @@
   (D-134) is billed like any other, by the day it was decided.
 * **Overdue.** On the due day an unpaid bill gets one reminder; after
   `billing.pause_after_days` more days it pauses the shop's new orders
-  (`sellers.bill_paused_at`) until staff record the payment.
+  (`sellers.bill_paused_at`) until staff record the payment. The first part that
+  comes gives days for the rest, no later one does; staff can give more time for
+  one bill (`payments.give_more_time`, D-189).
 * **Founding shops' free months (D-117).** A sale completed in its shop's
   free founding months (`billing.founding`) costs nothing; it is on the
   month's bill as a free line, so a month of free sales alone still gets
@@ -56,6 +58,7 @@ from markx.billing.models import (
     BillCarried,
     BillClaim,
     BillLineKind,
+    BillMoreTime,
     BillPayment,
     BillStatus,
     ClaimAnswer,
@@ -610,6 +613,17 @@ def _overdue_bills(db: Session, seller_id: uuid.UUID) -> int:
     )
 
 
+def is_stopped(seller: Seller) -> bool:
+    """New orders of this shop are stopped by a bill. Of one that is closed nothing is stopped."""
+    return seller.bill_paused_at is not None and seller.status != SellerStatus.CLOSED
+
+
+def another_stops(db: Session, bill: SellerBill) -> bool:
+    """Whether another bill than this one stops the shop's new orders, alone or beside it."""
+    this = bill.status == BillStatus.SENT and bill.paused_at is not None
+    return _overdue_bills(db, bill.seller_id) > int(this)
+
+
 def lift_pause(db: Session, actor: Actor, seller: Seller, bill: SellerBill) -> bool:
     """This bill pauses nothing any more: the shop's new orders go on at once, unless another
     unpaid bill still holds a pause. Returns whether they go on again, which the caller tells
@@ -646,19 +660,32 @@ def claim_waits(bill_id: Any = SellerBill.id) -> ColumnElement[bool]:
 
 
 def _nothing_came(bill_id: Any = SellerBill.id) -> Any:
+    """How often staff have answered that nothing came, since money really came for this bill: with
+    each payment, and with what was too much of another one, the count begins again (D-189)."""
+    money = [
+        exists()
+        .where(came.bill_id == BillClaim.bill_id, came.created_at >= BillClaim.answered_at)
+        .correlate(BillClaim)
+        for came in (BillPayment, BillCarried)
+    ]
     return (
         select(func.count())
         .select_from(BillClaim)
-        .where(BillClaim.bill_id == bill_id, BillClaim.answer == ClaimAnswer.NOTHING)
+        .where(BillClaim.bill_id == bill_id, BillClaim.answer == ClaimAnswer.NOTHING, ~or_(*money))
         .correlate(SellerBill)
         .scalar_subquery()
     )
 
 
+def nothing_came(db: Session, bill: SellerBill) -> int:
+    """`_nothing_came`, of one bill."""
+    return int(db.scalar(select(_nothing_came(bill.id))) or 0)
+
+
 def found_nothing_too_often(db: Session, bill: SellerBill) -> bool:
     """Staff have looked so often for this bill's money and found none that "I have paid" holds
     nothing back any more: only the money does."""
-    return int(db.scalar(select(_nothing_came(bill.id))) or 0) >= NOTHING_CAME_AT_MOST
+    return nothing_came(db, bill) >= NOTHING_CAME_AT_MOST
 
 
 def held_back(bill_id: Any = SellerBill.id) -> ColumnElement[bool]:
@@ -669,7 +696,10 @@ def held_back(bill_id: Any = SellerBill.id) -> ColumnElement[bool]:
 
 def pay_by() -> ColumnElement[datetime]:
     """`SellerBill.pay_by` in a query."""
-    return func.coalesce(SellerBill.rest_due_at, SellerBill.due_at)
+    # `greatest` leaves out what is empty.
+    return func.greatest(
+        func.coalesce(SellerBill.rest_due_at, SellerBill.due_at), SellerBill.more_time_at
+    )
 
 
 def _to_remind(now: datetime) -> list[ColumnElement[bool]]:
@@ -730,7 +760,9 @@ def remind_and_pause(db: Session, now: datetime) -> int:
     something to pay: on its due day, one reminder; `billing.pause_after_days`
     later, still unpaid, the shop's new orders pause (PROVISIONAL P-116-4,
     P-116-5). A shop that said it has paid is neither reminded nor paused before
-    staff have looked, and has its days for the rest once a part came (D-175).
+    staff have looked, and has its days for the rest once a part came (D-175). To one that
+    staff gave more time the bill is due on the last day of it, with a reminder of its own, and it
+    pauses nothing before the morning after (D-189).
     A shop that has closed owes its bill all the same (D-131), but there is nothing
     to pause: it hears on the same days that the bill is still to be paid (D-187).
     Returns the changes."""
@@ -924,6 +956,20 @@ def claim_out(claim: BillClaim) -> dict[str, Any]:
     }
 
 
+def _more_time(db: Session, bills: Sequence[SellerBill]) -> dict[uuid.UUID, list[dict[str, Any]]]:
+    """The time that staff gave for each bill, the newest first (D-189)."""
+    out: dict[uuid.UUID, list[dict[str, Any]]] = {}
+    for one in db.scalars(
+        select(BillMoreTime)
+        .where(BillMoreTime.bill_id.in_([bill.id for bill in bills]))
+        .order_by(BillMoreTime.id.desc())
+    ):
+        out.setdefault(one.bill_id, []).append(
+            {"until": one.until, "words": one.words, "at": one.created_at}
+        )
+    return out
+
+
 def bill_out(db: Session, bill: SellerBill, *, with_lines: bool) -> dict[str, Any]:
     return bills_out(db, [bill], with_lines=with_lines)[0]
 
@@ -942,6 +988,7 @@ def bills_out(
         ).all()
     )
     came, went_on, said = _came(db, bills), _went_on(db, bills), _said(db, bills)
+    more_time = _more_time(db, bills)
     return [
         {
             **_one_bill(db, bill, with_lines=with_lines),
@@ -949,6 +996,7 @@ def bills_out(
             **_how_it_is_paid(
                 bill, came.get(bill.id, []), went_on.get(bill.id, []), said.get(bill.id, [])
             ),
+            "more_time": more_time.get(bill.id, []),
         }
         for bill in bills
     ]
@@ -975,7 +1023,14 @@ def _how_it_is_paid(
     said: list[BillClaim],
 ) -> dict[str, Any]:  # fmt: skip
     waits = said[-1] if said and said[-1].answered_at is None else None
-    nothing = sum(claim.answer == ClaimAnswer.NOTHING for claim in said)
+    # Since money came last, as `_nothing_came`.
+    last = max((one["at"] for one in came), default=None)
+    nothing = sum(
+        claim.answer == ClaimAnswer.NOTHING
+        and claim.answered_at is not None
+        and (last is None or claim.answered_at > last)
+        for claim in said
+    )
     over = sum(one["over_santim"] for one in came)
     return {
         "came_santim": bill.came_santim,
@@ -1013,7 +1068,7 @@ def _one_bill(db: Session, bill: SellerBill, *, with_lines: bool) -> dict[str, A
         "total_santim": bill.total_santim,
         "created_at": bill.created_at,
         "sent_at": bill.sent_at,
-        # Of what is left, once a part came.
+        # Of what is left, once a part came; or the last day of the time that staff gave.
         "due_at": bill.pay_by,
         "reminded_at": bill.reminded_at,
         "paused_at": bill.paused_at,

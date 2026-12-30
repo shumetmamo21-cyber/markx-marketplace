@@ -35,7 +35,7 @@ from dataclasses import dataclass
 from datetime import UTC, date, datetime, time, timedelta
 from typing import Any
 
-from sqlalchemy import Row, Select, and_, case, exists, func, or_, select, text, update
+from sqlalchemy import Row, Select, and_, case, exists, func, or_, select, text, union_all, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
@@ -711,6 +711,8 @@ def handle_email(db: Session, row: Outbox) -> None:
 def shops_to_call(db: Session, now: datetime) -> dict[str, Any]:
     """The shops whose products are hidden or will be within three days, the longest
     hidden first, with what somebody needs to call them (D-139)."""
+    from markx.orders import went_wrong
+
     limit = _limit(db)
     figures = _figures(now, limit).subquery()
     owner = (SellerMember.role == SellerRole.OWNER) & SellerMember.is_active
@@ -781,10 +783,11 @@ def shops_to_call(db: Session, now: datetime) -> dict[str, Any]:
         }
         for row in away
     ] + shops
+    _add_wrong_goods(db, shops, now)
     _add_questions(db, shops, now)
     return {
         "limit_days": limit, "soon_days": max(warn_days(limit), default=0),
-        "more": len(rows) > SHOPS_SHOWN, "shops": shops,
+        "more": len(rows) > SHOPS_SHOWN, "wrong_goods_days": went_wrong.DAYS, "shops": shops,
     }  # fmt: skip
 
 
@@ -805,40 +808,72 @@ def _questions(db: Session, now: datetime) -> Any:
     ).subquery()
 
 
+def _with_whom_to_call(db: Session, waits: Any) -> list[Row[Any]]:
+    """The lines of `waits`, the oldest first, with how to reach each shop."""
+    owner = (SellerMember.role == SellerRole.OWNER) & SellerMember.is_active
+    return list(
+        db.execute(
+            select(
+                waits, Seller.contact_phone, Store.name.label("store_name"),
+                User.name.label("owner_name"), User.telegram_id.is_not(None).label("on_telegram"),
+            )
+            .join(Seller, Seller.id == waits.c.seller_id)
+            .join(Store, Store.seller_id == Seller.id)
+            .outerjoin(SellerMember, and_(SellerMember.seller_id == Seller.id, owner))
+            .outerjoin(User, User.id == SellerMember.user_id)
+            .order_by(waits.c.since, Seller.id)
+            .limit(SHOPS_SHOWN)
+        )
+    )  # fmt: skip
+
+
+def _one_shop(row: Row[Any], told_on: date | None) -> dict[str, Any]:
+    """A shop that is on the list, and not for its prices."""
+    return {
+        "seller_id": row.seller_id,
+        "store_name": row.store_name,
+        "contact_phone": row.contact_phone,
+        "owner_name": row.owner_name,
+        "owner_on_telegram": bool(row.on_telegram),
+        "hidden": 0,
+        "soon": 0,
+        "first_day": None,
+        "hidden_from": None,
+        "told_on": told_on,
+    }
+
+
 def _add_questions(db: Session, shops: list[dict[str, Any]], now: datetime) -> None:
     """One line for a shop, whatever it is called about."""
-    waits = _questions(db, now)
-    owner = (SellerMember.role == SellerRole.OWNER) & SellerMember.is_active
     here = {shop["seller_id"]: shop for shop in reversed(shops)}
-    for row in db.execute(
-        select(
-            waits, Seller.contact_phone, Store.name.label("store_name"),
-            User.name.label("owner_name"), User.telegram_id.is_not(None).label("on_telegram"),
-        )
-        .join(Seller, Seller.id == waits.c.seller_id)
-        .join(Store, Store.seller_id == Seller.id)
-        .outerjoin(SellerMember, and_(SellerMember.seller_id == Seller.id, owner))
-        .outerjoin(User, User.id == SellerMember.user_id)
-        .order_by(waits.c.since, Seller.id)
-        .limit(SHOPS_SHOWN)
-    ):  # fmt: skip
+    for row in _with_whom_to_call(db, _questions(db, now)):
         shop = here.get(row.seller_id)
         if shop is None:
-            shop = {
-                "seller_id": row.seller_id,
-                "store_name": row.store_name,
-                "contact_phone": row.contact_phone,
-                "owner_name": row.owner_name,
-                "owner_on_telegram": bool(row.on_telegram),
-                "hidden": 0,
-                "soon": 0,
-                "first_day": None,
-                "hidden_from": None,
-                # MarkX wrote when somebody asked.
-                "told_on": today(row.since),
-            }
+            shop = _one_shop(row, today(row.since))  # MarkX wrote when somebody asked
             shops.append(shop)
         shop |= {"questions": row.count, "questions_since": row.since}
+
+
+def _wrong_goods(now: datetime) -> Any:
+    from markx.orders import went_wrong
+
+    return went_wrong.often_wrong(now).subquery()
+
+
+def _add_wrong_goods(db: Session, shops: list[dict[str, Any]], now: datetime) -> None:
+    """The shops whose goods are often wrong (D-189): after those that are away, before the rest."""
+    here = {shop["seller_id"]: shop for shop in reversed(shops)}
+    first = sum("away_since" in shop for shop in shops)
+    for row in _with_whom_to_call(db, _wrong_goods(now)):
+        shop = here.get(row.seller_id)
+        if shop is None:
+            shop = _one_shop(row, None)  # MarkX wrote of each order, and not of this
+            shops.insert(first, shop)
+            first += 1
+        shop["wrong_goods"] = {
+            "delivered": row.delivered, "all_back": row.all_back, "part_back": row.part_back,
+            "another_piece": row.another_piece, "given_back_santim": int(row.given_back_santim),
+        }  # fmt: skip
 
 
 SHOPS_SHOWN = 100
@@ -849,21 +884,15 @@ def _let_orders_pass() -> tuple[Any, ...]:
 
 
 def how_many_to_call(db: Session, now: datetime) -> tuple[int, datetime | None]:
-    """The shops on that list, and since when the first waits for the call (D-146)."""
-    figures, waits = _figures(now, _limit(db)).subquery(), _questions(db, now)
-    count, since = db.execute(select(func.count(), func.min(figures.c.since))).one()
-    away, first = db.execute(
-        select(func.count(), func.min(Seller.away_since)).where(*_let_orders_pass())
+    """The shops on that list, each once, and since when the first waits for the call (D-146)."""
+    figures = _figures(now, _limit(db)).subquery()
+    # A shop that is called about more than one thing stands on the list once.
+    reasons = union_all(
+        select(figures.c.seller_id, figures.c.since),
+        select(Seller.id, Seller.away_since).where(*_let_orders_pass()),
+        *(select(one.c.seller_id, one.c.since) for one in (_wrong_goods(now), _questions(db, now))),
+    ).subquery()
+    count, oldest = db.execute(
+        select(func.count(func.distinct(reasons.c.seller_id)), func.min(reasons.c.since))
     ).one()
-    # A shop that is called about both stands on the list once.
-    more, asked = db.execute(
-        select(
-            func.count().filter(
-                waits.c.seller_id.not_in(select(figures.c.seller_id)),
-                waits.c.seller_id.not_in(select(Seller.id).where(*_let_orders_pass())),
-            ),
-            func.min(waits.c.since),
-        ).select_from(waits)
-    ).one()
-    oldest = min((one for one in (since, first, asked) if one is not None), default=None)
-    return int(count) + int(away) + int(more), oldest
+    return int(count), oldest

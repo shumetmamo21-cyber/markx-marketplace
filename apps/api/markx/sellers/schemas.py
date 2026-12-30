@@ -8,6 +8,7 @@ from pydantic import Field, StringConstraints
 
 from markx.core.schemas import ApiModel, LongText, PhoneText, ShortText
 from markx.delivery.schemas import Code, PlaceName, ShopDeliveryPublicOut, WhereOut
+from markx.offers.schemas import WrongGoodsOut
 from markx.sellers.opening_schemas import OpeningOut, WeekHours
 from markx.teams.schemas import OwnName, TeamInvitationOut
 
@@ -398,6 +399,7 @@ class SellerAdminOut(ApiModel):
     documents: list[DocumentOut]
     payout_accounts: list[PayoutAccountOut]
     earlier_shops: list[EarlierShopOut]
+    ended: WrongGoodsOut = Field(description="How its delivered orders ended, of all time (D-189).")
     rules_version: int | None = Field(
         description="The newest version of the terms for shops this shop accepted; null: none."
     )
