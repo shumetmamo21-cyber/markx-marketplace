@@ -166,6 +166,8 @@ with session_scope() as db:
   });
   await inBoth(shop, `/seller/${id}/orders/${part}`, 'shop-done', (t) => [t.seller.recordPayment]);
   await done(asShop('POST', `/api/v1/seller/${id}/orders/${part}/payment`, { method: 'cash' }), 'the payment');
+  await inBoth(shop, '/help', 'help', (t) => [t.help.codeLost]);
+  await inBoth(shop, '/selling', 'guide', (t) => [t.guide.code4]);
   console.log('2 the phone was lost: shop and rider read what to do, staff called and wrote down whom they reached, and the order counts as handed over');
 
   // 3. The second order of somebody with an email address.
