@@ -43,6 +43,7 @@ from markx.billing.router import BillClaimIn, OwedBillsOut
 from markx.core import ratelimit, settings_store
 from markx.core.errors import NotFound, PermissionDenied
 from markx.core.http import Db
+from markx.core.paging import more
 from markx.core.schemas import Ok
 from markx.core.storage import public_url
 from markx.core.turns.queue import InOwnTurn
@@ -755,7 +756,7 @@ def read_public_store(slug: str, db: Db, response: Response) -> PublicStoreOut:
 
 @admin_router.get("/invitations", response_model=list[InvitationOut])
 def list_invitations(
-    _: SellerReviewer, db: Db, limit: Annotated[int, Query(ge=1, le=200)] = 50
+    _: SellerReviewer, db: Db, limit: Annotated[int, more()] = 50
 ) -> list[InvitationOut]:
     return [InvitationOut.model_validate(i) for i in selectors.invitations(db, limit=limit)]
 
@@ -840,7 +841,7 @@ def list_sellers(
     recheck_due: bool = False,
     newest_first: bool = False,
     after: uuid.UUID | None = None,
-    limit: Annotated[int, Query(ge=1, le=200)] = 50,
+    limit: Annotated[int, more()] = 50,
 ) -> list[SellerListItemOut]:
     rows = selectors.staff_seller_list(
         db, status=status, review_state=review_state, recheck_due=recheck_due,

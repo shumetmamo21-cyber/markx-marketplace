@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 
 import { EmptyState } from "@/components/EmptyState";
 import { Icon } from "@/components/Icon";
+import { More } from "@/components/More";
 import { PageForm } from "@/components/PageForm";
 import { PageLink } from "@/components/PageLink";
 import { NotAllowed } from "@/components/seller/NotAllowed";
@@ -12,6 +13,7 @@ import { fill, isLocale } from "@/lib/i18n";
 import { NEXT } from "@/lib/icons";
 import { statusLabel } from "@/lib/labels";
 import { getMessages } from "@/lib/messages";
+import { askedMore } from "@/lib/more";
 import { shopTitled } from "@/lib/title";
 import { BUTTON_QUIET, CARD, FIELD } from "@/lib/ui";
 import { firstSigns } from "@/lib/words-lang";
@@ -22,15 +24,19 @@ export const generateMetadata = ({ params }: PageProps<"/[lang]/seller/[sellerId
 // it confirmed, with only what their order pages already show it (name,
 // phone, area), newest first. The API builds the list and decides who may
 // see it (the members who see buyers' contacts, C.3); this shows it.
+/** So many at first, and with each "more" (D-193). */
+const STEP = 200;
+
 export default async function SellerCustomersPage({ params, searchParams }: PageProps<"/[lang]/seller/[sellerId]/customers">) {
   const { lang, sellerId } = await params;
   if (!isLocale(lang)) notFound();
-  const raw = (await searchParams).q;
+  const { q: raw, more } = await searchParams;
+  const many = askedMore(more, STEP);
   const q = firstSigns(((Array.isArray(raw) ? raw[0] : raw) ?? "").trim(), 60);
   const t = await getMessages(lang);
   const api = await serverApi();
   const customers = allowed(await api.GET("/api/v1/seller/{seller_id}/customers", {
-    params: { path: { seller_id: sellerId }, query: { lang, q: q || undefined } },
+    params: { path: { seller_id: sellerId }, query: { lang, q: q || undefined, limit: many + 1 } },
   }));
   const s = t.seller;
   if (!customers) return <NotAllowed lang={lang} sellerId={sellerId} t={t} />;
@@ -46,8 +52,8 @@ export default async function SellerCustomersPage({ params, searchParams }: Page
         <button type="submit" className={BUTTON_QUIET}>{s.customersFind}</button>
       </PageForm>
       {customers.length === 0 ? <EmptyState title={q ? s.customersNoMatch : s.customersNone} /> : null}
-      <ul className="space-y-3">
-        {customers.map((customer) => (
+      <ul id="customers" className="space-y-3">
+        {customers.slice(0, many).map((customer) => (
           <li key={customer.phone} className={`${CARD} space-y-2 p-4`}>
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div className="min-w-0">
@@ -79,6 +85,7 @@ export default async function SellerCustomersPage({ params, searchParams }: Page
           </li>
         ))}
       </ul>
+      <More path={`/${lang}/seller/${sellerId}/customers`} query={{ q }} list="customers" shown={Math.min(customers.length, many)} many={many} step={STEP} there={customers.length > many} t={t} />
     </div>
   );
 }

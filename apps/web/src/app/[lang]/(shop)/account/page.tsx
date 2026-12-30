@@ -26,6 +26,7 @@ import { fill, isLocale } from "@/lib/i18n";
 import { BACK, BELL, BOX, GLOBE, HELP, LOCK, NEXT, PENCIL, PEOPLE, PERSON, PIN, RECEIPT, SHOP, STAR } from "@/lib/icons";
 import { codeLabel } from "@/lib/labels";
 import { getMessages } from "@/lib/messages";
+import { askedMore } from "@/lib/more";
 import { describeNotification } from "@/lib/notifications";
 import { getEmailOffer, getSignInMethods, getSignedIn } from "@/lib/session";
 import { openShop } from "@/lib/shops";
@@ -43,6 +44,8 @@ export async function generateMetadata({ params, searchParams }: PageProps<"/[la
 }
 
 const NEWEST = 10;
+/** So many messages at first, and with each "more" (D-193). */
+const MESSAGES = 50;
 
 const nothing = Promise.resolve({ data: undefined });
 
@@ -76,7 +79,9 @@ function PartTitle({ id, menu, children }: { id: string; menu: boolean; children
 export default async function AccountPage({ params, searchParams }: PageProps<"/[lang]/account">) {
   const { lang } = await params;
   if (!isLocale(lang)) notFound();
-  const view = accountView((await searchParams).show);
+  const query = await searchParams;
+  const view = accountView(query.show);
+  const many = askedMore(query.more, MESSAGES);
   const me = await getSignedIn();
   if (!me) redirect(accountSignIn(lang, view));
   const t = await getMessages(lang);
@@ -87,7 +92,7 @@ export default async function AccountPage({ params, searchParams }: PageProps<"/
   const [addresses, mine, notifications, requests, telegram, removal, methods, offer, waiting, toReview] = await Promise.all([
     menu || showsPart(view, "addresses") ? api.GET("/api/v1/me/addresses", {}) : nothing,
     myPlace(),
-    showsPart(view, "messages") ? api.GET("/api/v1/me/notifications", {}) : nothing,
+    showsPart(view, "messages") ? api.GET("/api/v1/me/notifications", { params: { query: { limit: many + 1 } } }) : nothing,
     showsPart(view, "help") ? api.GET("/api/v1/me/data-requests", {}) : nothing,
     security ? api.GET("/api/v1/me/telegram", {}) : nothing,
     security ? api.GET("/api/v1/me/telegram/removal", {}) : nothing,
@@ -108,7 +113,7 @@ export default async function AccountPage({ params, searchParams }: PageProps<"/
   // never for MarkX staff, and not while this server sends no email (D-122).
   const emailRecovery = me.email_recovery === true;
   // Undefined is "could not be read", which is never shown as "none".
-  const messages = notifications.data;
+  const messages = notifications.data?.slice(0, many);
   // All of them, also those older than the newest the API lists.
   const unread = me.unread_notifications;
   const saved = addresses.data?.length;
@@ -320,9 +325,10 @@ export default async function AccountPage({ params, searchParams }: PageProps<"/
           {!messages || messages.length <= NEWEST ? null : view === "all" ? (
             <PageLink href={accountHref(lang, "messages")} className={LINK}>{fill(a.olderMessages, { count: messages.length - NEWEST })}</PageLink>
           ) : (
-            <details>
+            <details open={many > MESSAGES}>
               <FoldTitle>{fill(a.olderMessages, { count: messages.length - NEWEST })}</FoldTitle>
               <ul className="space-y-2">{messages.slice(NEWEST).map((n) => <Message key={n.id} n={n} />)}</ul>
+              {(notifications.data?.length ?? 0) > many ? <PageLink href={`${accountHref(lang, "messages")}&more=${many / MESSAGES}`} className={LINK}>{t.home.showMore}</PageLink> : null}
             </details>
           )}
         </section>

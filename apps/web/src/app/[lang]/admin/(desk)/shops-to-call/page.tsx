@@ -1,12 +1,14 @@
 import { notFound } from "next/navigation";
 
 import { EmptyState } from "@/components/EmptyState";
+import { More } from "@/components/More";
 import { PageLink } from "@/components/PageLink";
 import { serverApi } from "@/lib/api/server";
 import type { components } from "@/lib/api/schema";
 import { formatDate, formatDay, formatPrice } from "@/lib/format";
 import { fill, isLocale, type Locale, type Messages } from "@/lib/i18n";
 import { getMessages } from "@/lib/messages";
+import { askedMore } from "@/lib/more";
 import { staffTitled } from "@/lib/title";
 import { CARD, HEADING, LINK } from "@/lib/ui";
 
@@ -27,12 +29,16 @@ function WrongGoods({ shop, ends, days, lang, a }: { shop: string; ends: compone
 // nobody confirmed their prices, and how to reach them (D-139); those that let orders or questions
 // pass, and those whose goods are often wrong (D-189). Staff call; only the shop confirms a price,
 // so nothing here does.
-export default async function ShopsToCallPage({ params }: PageProps<"/[lang]/admin/shops-to-call">) {
+/** So many for each reason at first, and with each "more" (D-193). */
+const STEP = 100;
+
+export default async function ShopsToCallPage({ params, searchParams }: PageProps<"/[lang]/admin/shops-to-call">) {
   const { lang } = await params;
   if (!isLocale(lang)) notFound();
   const t = await getMessages(lang);
   const a = t.admin;
-  const { data, response } = await (await serverApi()).GET("/api/v1/admin/offers/shops-to-call", {});
+  const many = askedMore((await searchParams).more, STEP);
+  const { data, response } = await (await serverApi()).GET("/api/v1/admin/offers/shops-to-call", { params: { query: { limit: many } } });
   if (response.status === 403) return <p role="alert" className="font-semibold text-clay">{a.notAllowed}</p>;
   if (!data) return <p role="alert" className="font-semibold text-clay">{t.apiErrors.unknown}</p>;
   return (
@@ -40,7 +46,7 @@ export default async function ShopsToCallPage({ params }: PageProps<"/[lang]/adm
       <h1 className="text-2xl font-extrabold">{a.toCallTitle}</h1>
       <p className="max-w-3xl text-sm text-slate">{fill(a.toCallLead, { days: data.limit_days, soon: data.soon_days })}</p>
       {data.shops.length === 0 ? <EmptyState title={fill(a.toCallNone, { soon: data.soon_days })} /> : (
-        <ul className="space-y-3" data-shops-to-call="">
+        <ul id="to-call" className="space-y-3" data-shops-to-call="">
           {data.shops.map((shop) => (
             <li key={`${shop.seller_id}${shop.away_since ?? ""}`} className={`${CARD} space-y-1 p-4`}>
               <h2 className={`${HEADING} wrap-anywhere`}>{shop.store_name}</h2>
@@ -60,6 +66,7 @@ export default async function ShopsToCallPage({ params }: PageProps<"/[lang]/adm
         </ul>
       )}
       {data.more ? <p className="text-sm text-slate">{a.toCallMore}</p> : null}
+      <More path={`/${lang}/admin/shops-to-call`} list="to-call" shown={data.shops.length} many={many} step={STEP} there={data.more} t={t} />
     </div>
   );
 }

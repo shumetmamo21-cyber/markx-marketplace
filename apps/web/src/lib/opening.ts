@@ -10,7 +10,8 @@ const SHAPES: Record<string, Shape> = { "": "list", s: "list", c: "results", sea
 /** The shape of the page an address of this site leads to. */
 export function shapeOf(address: string): Shape {
   const [, , page = "", , under] = new URL(address, "https://markx.invalid").pathname.split("/");
-  // Under a product or a shop: the page that shares it.
+  // Under a product or a shop: the page that shares it; or the search in the shop's goods (D-193).
+  if (page === "s" && under === "search") return "results";
   return under ? "rows" : (SHAPES[page] ?? "rows");
 }
 

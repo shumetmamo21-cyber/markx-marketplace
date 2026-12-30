@@ -20,7 +20,11 @@ export function ShowMore({ href, list, shown, t }: { href: string | null; list: 
   const before = useRef<number | null>(null);
   useEffect(() => {
     if (before.current === null || shown <= before.current) return;
-    document.querySelector<HTMLElement>(`#${list} > li:nth-child(${before.current + 1}) a`)?.focus({ preventScroll: true });
+    const row = document.querySelector<HTMLElement>(`#${list} > li:nth-child(${before.current + 1})`);
+    const first = row?.querySelector<HTMLElement>("a, button") ?? row;
+    // A row in which there is nothing to press (D-193).
+    if (first && first === row) first.tabIndex = -1;
+    first?.focus({ preventScroll: true });
     before.current = null;
   }, [list, shown]);
   if (href === null) return null;

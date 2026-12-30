@@ -533,7 +533,7 @@ def handle(db: Session, row: Outbox) -> None:
         end(DeliveryStatus.RETRYING, why)
         notifications.enqueue(
             db, TOPIC, {"notification_id": str(notification.id), "deferred": deferred},
-            run_after=when,
+            run_after=when, line=row.line,
         )  # fmt: skip
 
     morning = next_morning(now)

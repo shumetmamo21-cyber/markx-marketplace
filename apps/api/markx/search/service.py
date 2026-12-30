@@ -11,19 +11,35 @@ the live offers, so it can be rebuilt at any time (D-051):
   change is committed and always reads it. The flush listener below catches
   every ORM change to the columns a document uses; stock and the two bulk
   offer updates queue explicitly (`queue_rebuild`, `queue_for_offers`).
-* The worker's hourly `search.rebuild_all` job rebuilds every document, which
-  repairs anything a change path forgot and keeps popularity current.
+* Every night the worker writes each document anew, a few at a time (`rebuild_at_night`, D-193),
+  which repairs anything a change path forgot. Something that many products share (a category's
+  name, a choice's name, from which level a shop's goods are shown) asks for theirs with `read_soon`.
 """
 
 from __future__ import annotations
 
+import time
 import uuid
 from collections.abc import Iterable, Sequence
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
+from datetime import time as time_of_day
 from itertools import batched
 from typing import Any
 
-from sqlalchemy import Text, cast, delete, event, func, inspect, literal, select
+from sqlalchemy import (
+    ColumnElement,
+    Text,
+    cast,
+    delete,
+    event,
+    exists,
+    func,
+    inspect,
+    literal,
+    or_,
+    select,
+    update,
+)
 from sqlalchemy.dialects.postgresql import TSVECTOR, insert
 from sqlalchemy.orm import Session
 
@@ -47,9 +63,11 @@ from markx.catalog.models import (
 from markx.core import settings_store
 from markx.core.errors import Conflict, NotFound, ValidationFailed
 from markx.core.ethiopic import normalize_text, skeleton_keys
+from markx.core.models import Setting
 from markx.core.phone import InvalidPhoneNumber, normalize_phone
 from markx.notifications.models import Outbox
 from markx.offers.models import Inventory, Offer, OfferStatus
+from markx.orders.deadlines import ADDIS_ABABA
 from markx.orders.models import OrderItem, SellerOrder, SellerOrderStatus
 from markx.search.models import SearchDocument, SearchShopWord, SearchSynonym
 from markx.search.requests import asker, wish_of
@@ -58,11 +76,19 @@ from markx.search.words import near_keys, root, split
 from markx.sellers.models import Seller, SellerStatus
 
 TOPIC_REBUILD = "search.rebuild"
+LEVEL_TO_PUBLISH = "sellers.min_level_to_publish"
 # The form of the documents that this version writes. Whoever changes what stands in one counts it
 # up: `rebuild_older` then writes those of the version before anew, as soon as this one runs.
 FORM = 1
-# So many in one pass of the worker, which has other work too.
-OLDER_AT_ONCE = 500
+# When the search is written anew each night, in Addis Ababa (PROVISIONAL P-193-2): few people are
+# awake, and the backups are made later.
+NIGHT = time_of_day(1, 0)
+# A piece of that work: at most so many entries, and no longer than so many seconds (PROVISIONAL
+# P-193-3). Between two pieces the worker does everything else.
+PIECE = 200
+SECONDS_AT_ONCE = 2.0
+# Before MarkX: an entry of that day is to be written anew.
+_LONG_AGO = datetime(2000, 1, 1, tzinfo=UTC)
 
 
 # -- building one document ---------------------------------------------------------
@@ -88,7 +114,7 @@ def _lock_product_rebuild(db: Session, product_id: uuid.UUID) -> None:
 
     Without it, two rebuilds of one product could overlap: the one that read
     the older state could write last and leave a stale "from" price until
-    the hourly rebuild. Held until commit, so the second rebuild starts
+    the next night. Held until commit, so the second rebuild starts
     after the first is committed and, under READ COMMITTED, reads every
     change committed before it. A hash collision between two products only
     makes one wait for the other."""
@@ -160,7 +186,7 @@ def rebuild_document(
             Offer.status == OfferStatus.ACTIVE,
             Seller.status == SellerStatus.ACTIVE,
             Seller.bill_paused_at.is_(None),  # D-116: new orders paused
-            Seller.verification_level >= settings_store.get_int(db, "sellers.min_level_to_publish"),
+            Seller.verification_level >= settings_store.get_int(db, LEVEL_TO_PUBLISH),
         )
     ).all()
     # Made to order (D-114) can always be ordered: the shop makes it. So can
@@ -344,8 +370,8 @@ def _note_words(db: Session, spoken: set[str]) -> None:
 
 
 def rebuild_all(db: Session) -> int:
-    """Every document, rebuilt (the hourly safety net, and the first fill).
-    Returns how many products were looked at."""
+    """Every document, rebuilt at once, in one transaction: for a test and a rehearsal, never for a
+    server (`rebuild_at_night`). Returns how many products were looked at."""
     ids = list(
         db.scalars(
             select(Product.id)
@@ -360,19 +386,104 @@ def rebuild_all(db: Session) -> int:
     return len(ids)
 
 
-def rebuild_older(db: Session) -> int:
-    """The documents that an earlier version wrote (D-169): the search reads them only in part."""
-    ids = db.scalars(
-        select(SearchDocument.product_id)
-        .where(SearchDocument.form < FORM)
-        .order_by(SearchDocument.product_id)
-        .limit(OLDER_AT_ONCE)
-    ).all()
+def _rebuild_some(db: Session, ids: Sequence[uuid.UUID], now: datetime) -> int:
+    """A piece: as many of these as fit into `SECONDS_AT_ONCE`, at least one. Until its transaction
+    ends nothing else of the worker goes on (D-193)."""
+    began = time.monotonic()
     spoken: set[str] = set()
-    for product_id in ids:
+    done: list[uuid.UUID] = []
+    # In one order everywhere: two that write several entries never wait for each other in a circle.
+    for product_id in sorted(ids):
         rebuild_document(db, product_id, new_words=spoken)
+        done.append(product_id)
+        if time.monotonic() - began > SECONDS_AT_ONCE:
+            break
     _note_words(db, spoken)
-    return len(ids)
+    # Read by the clock of whoever asks, which a test or the play may move.
+    db.execute(
+        update(SearchDocument)
+        .where(SearchDocument.product_id.in_(done), SearchDocument.updated_at < now)
+        .values(updated_at=now)
+    )
+    return len(done)
+
+
+def _oldest(db: Session, before: datetime) -> list[uuid.UUID]:
+    return list(
+        db.scalars(
+            select(SearchDocument.product_id)
+            .where(SearchDocument.updated_at < before)
+            .order_by(SearchDocument.updated_at, SearchDocument.product_id)
+            .limit(PIECE)
+        )
+    )
+
+
+def rebuild_older(db: Session, now: datetime | None = None) -> int:
+    """The documents that an earlier version wrote (D-169), which the search reads only in part, and
+    those that `read_soon` names. A piece of them; the scheduled job goes on until none is left."""
+    now = now or datetime.now(UTC)
+    ids = list(
+        db.scalars(
+            select(SearchDocument.product_id)
+            .where(SearchDocument.form < FORM)
+            .order_by(SearchDocument.product_id)
+            .limit(PIECE)
+        )
+    )
+    ids = ids or _oldest(db, _LONG_AGO + timedelta(days=1))
+    return _rebuild_some(db, ids, now) if ids else 0
+
+
+def last_night(now: datetime) -> datetime:
+    """The last time that it was `NIGHT` in Addis Ababa."""
+    local = now.astimezone(ADDIS_ABABA)
+    begins = datetime.combine(local.date(), NIGHT, ADDIS_ABABA)
+    return begins if begins <= local else begins - timedelta(days=1)
+
+
+def rebuild_at_night(db: Session, now: datetime) -> int:
+    """The scheduled `search.rebuild_all` job: every entry anew once a night, a piece at a time, the
+    oldest first; whatever the night was too short for goes on in the morning, between everything else.
+    Then the products that buyers see and that have no entry, which happens where something was
+    forgotten, and when the table is empty."""
+    ids = _oldest(db, last_night(now))
+    if not ids:
+        has_one = exists().where(SearchDocument.product_id == Product.id)
+        ids = list(
+            db.scalars(
+                select(Product.id)
+                .where(visibility.shown_to_buyers(), ~has_one)
+                .order_by(Product.id)
+                .limit(PIECE)
+            )
+        )
+    return _rebuild_some(db, ids, now) if ids else 0
+
+
+def read_soon(db: Session, *which: ColumnElement[bool]) -> None:
+    """These entries are written anew within a minute or so: something that many products have in
+    common has another name, or another rule holds for them (D-193). Until then they stay as they are."""
+    db.execute(
+        update(SearchDocument)
+        .where(
+            SearchDocument.product_id.in_(
+                select(SearchDocument.product_id)
+                .where(*which)
+                .order_by(SearchDocument.product_id)
+                .with_for_update()
+            )
+        )
+        .values(updated_at=_LONG_AGO)
+        .execution_options(synchronize_session=False)
+    )
+
+
+def read_soon_in_category(db: Session, path: str) -> None:
+    """A category has another name: everything in it and below it."""
+    read_soon(
+        db, or_(SearchDocument.category_path == path, SearchDocument.category_path.startswith(f"{path}/", autoescape=True))
+    )  # fmt: skip
 
 
 def handle_rebuild(db: Session, row: Outbox) -> None:
@@ -429,6 +540,8 @@ def _queue_search_rebuilds(session: Session, _context: Any, _instances: Any) -> 
     product_ids: set[uuid.UUID] = set()
     variant_ids: set[uuid.UUID] = set()
     seller_ids: set[uuid.UUID] = set()
+    sold_in: set[uuid.UUID] = set()
+    every = False
     for obj in (*session.new, *session.dirty, *session.deleted):
         is_new = obj in session.new
         if isinstance(obj, Offer):
@@ -449,9 +562,28 @@ def _queue_search_rebuilds(session: Session, _context: Any, _instances: Any) -> 
                 product_ids.add(obj.product_id)
         elif isinstance(obj, Seller) and not is_new and _changed(obj, _SELLER_COLUMNS):
             seller_ids.add(obj.id)
-    if not (product_ids or variant_ids or seller_ids):
+        elif isinstance(obj, SellerOrder) and not is_new and _changed(obj, ("status",)):
+            # How often a product was sold, by completed orders alone, says where it stands (D-193).
+            if obj.status == SellerOrderStatus.COMPLETED:
+                sold_in.add(obj.id)
+        elif (
+            isinstance(obj, Setting)
+            and obj.key == LEVEL_TO_PUBLISH
+            and (is_new or _changed(obj, ("value",)))
+        ):
+            every = True
+    if every:
+        with session.no_autoflush:
+            read_soon(session)
+    if not (product_ids or variant_ids or seller_ids or sold_in):
         return
     with session.no_autoflush:
+        if sold_in:
+            product_ids.update(
+                session.scalars(
+                    select(OrderItem.product_id).where(OrderItem.seller_order_id.in_(sold_in))
+                )
+            )
         if variant_ids:
             product_ids.update(
                 session.scalars(

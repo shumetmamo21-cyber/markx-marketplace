@@ -390,7 +390,7 @@ def _withdraw(db: Session, wish: str, now: datetime) -> None:
     )
 
 
-def wishes(db: Session) -> list[dict[str, Any]]:
+def wishes(db: Session, limit: int = WISHES_SHOWN) -> list[dict[str, Any]]:
     """What shops read now: words, and how many people wait for it. Whoever was told that
     MarkX has it waits no more."""
     asked = _people()
@@ -402,8 +402,8 @@ def wishes(db: Session) -> list[dict[str, Any]]:
             or_(ProductRequest.answer.is_(None), ProductRequest.answer != ADDED),
         )
         .group_by(ProductWish.id)
-        .order_by(asked.desc(), ProductWish.released_at.desc())
-        .limit(WISHES_SHOWN)
+        .order_by(asked.desc(), ProductWish.released_at.desc(), ProductWish.id)
+        .limit(limit)
     ).all()
     return [{"id": r.id, "words": r.words, "asked": r.asked} for r in rows]
 

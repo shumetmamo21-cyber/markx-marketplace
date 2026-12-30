@@ -17,7 +17,7 @@ import logging
 import signal
 import threading
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -37,10 +37,26 @@ class PassReport:
     drain_error: str | None = None
 
     @property
+    def more(self) -> bool:
+        return any(job.more for job in self.jobs)
+
+    @property
     def ok(self) -> bool:
         """Every due job ran and the outbox was drained. A message that failed
         and will be retried is the outbox working, not the pass failing."""
         return self.drain_error is None and all(job.ok for job in self.jobs)
+
+
+def _together(
+    before: list[scheduled.JobOutcome], pieces: list[scheduled.JobOutcome]
+) -> list[scheduled.JobOutcome]:
+    """One outcome for each job, with what all its pieces did."""
+    then = {one.name: one for one in pieces}
+    return [
+        one if (next_ := then.get(one.name)) is None
+        else replace(next_, result=(one.result or 0) + (next_.result or 0))
+        for one in before
+    ]  # fmt: skip
 
 
 def run_once(
@@ -57,6 +73,14 @@ def run_once(
     database's time inside the job, after the pass began, and still goes out
     in this pass (D-082). `outbox_limit=None` drains everything due."""
     outcomes = scheduled.run_due_jobs(now or datetime.now(UTC), jobs)
+    if outbox_limit is None:
+        # Everything that is due: also the pieces that follow (D-193).
+        again = [job for job in jobs if any(one.name == job.name and one.more for one in outcomes)]
+        while again:
+            pieces = scheduled.run_due_jobs(now or datetime.now(UTC), again)
+            outcomes = _together(outcomes, pieces)
+            going_on = {one.name for one in pieces if one.more}
+            again = [job for job in again if job.name in going_on]
     try:
         drained = outbox.drain(now or datetime.now(UTC), limit=outbox_limit, handlers=handlers)
     except Exception as exc:
@@ -100,8 +124,9 @@ def run_forever(stop: threading.Event | None = None) -> None:
         while not stop.is_set():
             report = run_once()
             touch_heartbeat(config.worker_heartbeat_file)
-            # A full batch means more is waiting: go again without the pause.
-            if report.outbox.handled < outbox.DEFAULT_BATCH:
+            # A full batch, or a job that did a piece of its work, means more is waiting: go
+            # again without the pause.
+            if report.outbox.handled < outbox.DEFAULT_BATCH and not report.more:
                 stop.wait(config.worker_poll_seconds)
     finally:
         outbox.told_to_stop.reset(before)

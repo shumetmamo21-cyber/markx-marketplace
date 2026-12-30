@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import re
 import uuid
+from collections.abc import Sequence
 from datetime import date, datetime, time, timedelta
 
 from sqlalchemy import func, literal, select, text, union_all
@@ -45,7 +46,7 @@ from markx.billing.models import (
     SellerBill,
 )
 from markx.core import settings_store
-from markx.core.errors import Conflict, NotFound, ValidationFailed
+from markx.core.errors import AppError, Conflict, NotFound, ValidationFailed
 from markx.core.ids import uuid7
 from markx.core.money import Money
 from markx.orders.deadlines import ADDIS_ABABA
@@ -259,6 +260,34 @@ def send_bill(db: Session, actor: Actor, bill_id: uuid.UUID, now: datetime) -> S
     _carry_over(db, actor, seller, _moment(db, seller, now))
     service.tell_shop(db, bill, "bill.covered" if bill.status == BillStatus.PAID else "bill.sent")
     return bill
+
+
+def send_together(
+    db: Session, actor: Actor, bills: Sequence[tuple[uuid.UUID, int]], now: datetime
+) -> list[tuple[uuid.UUID, str]]:
+    """Several drafts, each as `send_bill` sends one: with it goes what staff have read that it asks
+    for (D-193). One that is refused, or asks for something else by now, stays a draft and does not hold
+    up the others: those come back, each with the reason."""
+    read = dict(bills)
+    shops = dict(
+        db.execute(select(SellerBill.id, SellerBill.seller_id).where(SellerBill.id.in_(read))).all()
+    )
+    refused: list[tuple[uuid.UUID, str]] = [
+        (one, "bill_not_found") for one in read if one not in shops
+    ]
+    # Always in the order of the shops: two of the staff who send at once never wait for each other.
+    for bill_id in sorted(shops, key=lambda one: (shops[one], one)):
+        try:
+            with db.begin_nested():
+                seller, bill = service.hold_bill(db, bill_id)
+                waits = sum(over for _, over in service.paid_too_much(db, seller.id))
+                asks = max(bill.total_santim, 0)
+                if bill.status == BillStatus.DRAFT and asks - min(waits, asks) != read[bill_id]:
+                    raise Conflict("bill_changed", "This bill asks for something else by now.")
+                send_bill(db, actor, bill_id, now)
+        except AppError as exc:
+            refused.append((bill_id, exc.code))
+    return refused
 
 
 def answer(

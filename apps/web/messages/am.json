@@ -171,7 +171,9 @@
     "requestWords": "ምን ይፈልጋሉ?",
     "sellTitle": "ይህን ይሸጣሉ?",
     "sellHere": "እዚህ ይሽጡት",
-    "elsewhere": "አሁን ማዘዝ የሚችሉት"
+    "elsewhere": "አሁን ማዘዝ የሚችሉት",
+    "everywhere": "በመላው ማርክኤክስ ይፈልጉ",
+    "goesOn": "ተጨማሪ ምርቶች አሉ። ለማየት ምድብ ወይም ማጣሪያ ይምረጡ።"
   },
   "card": {
     "from": "ከ{price} ጀምሮ",
@@ -695,7 +697,10 @@
     "confirmTimeFast": "ብዙ ጊዜ በአንድ ደቂቃ ውስጥ ይቀበላል",
     "logoAlt": "የ{name} አርማ",
     "seen_visit": "ሱቁን ማርክኤክስ በ{date} ጎብኝቷል",
-    "seen_video_call": "ማርክኤክስ በ{date} በቪዲዮ ጥሪ አይቷል፦ ሱቁን ከውጭ፣ ዕቃዎቹንና ፈቃዱን"
+    "seen_video_call": "ማርክኤክስ በ{date} በቪዲዮ ጥሪ አይቷል፦ ሱቁን ከውጭ፣ ዕቃዎቹንና ፈቃዱን",
+    "searchIn": "በ{name} ውስጥ ይፈልጉ",
+    "searchEnd": "ይህ ሱቅ ተጨማሪ ምርቶች አሉት። በቃል ወይም በማጣሪያ ያግኟቸው።",
+    "searchAll": "በዚህ ሱቅ ምርቶች ሁሉ ውስጥ ይፈልጉ"
   },
   "apiErrors": {
     "too_many_open_orders": "ማርክኤክስ የሚፈቅደውን ያህል ገና ያልተጠናቀቁ ትዕዛዞች አሉዎት። አንዱን እንደተረከቡ ወይም እንደሰረዙ እንደገና ማዘዝ ይችላሉ።",
@@ -2323,7 +2328,22 @@
     "endedPart": "ከገንዘቡ ከፊሉ የተመለሰባቸው፦ {count}",
     "endedPiece": "ሌላ ዕቃ የተሰጠባቸው፦ {count}",
     "endedBack": "በጠቅላላ የተመለሰው ገንዘብ፦ {amount}",
-    "billMoreTimeWords": "ለሱቁ የሚጽፉት"
+    "billMoreTimeWords": "ለሱቁ የሚጽፉት",
+    "draftsTitle": "የአንድ ወር ረቂቆችን በአንድ ላይ መላክ",
+    "draftsLead": "ረቂቆቹን ይመልከቱ፤ ገና ትክክል ያልሆነውን ይተዉ። አንድ ጊዜ መጫን የቀሩትን ይልካል። ማርክኤክስ በራሱ ምንም አይልክም።",
+    "draftsNone": "እዚህ ረቂቅ የለም።",
+    "draftsNowhere": "እነዚህን ረቂቆች ገና መላክ አይችሉም፦ አንዳንዶቹ ገንዘብ ይጠይቃሉ፣ ሱቆች ለማርክኤክስ የት እንደሚከፍሉ ግን ማንም አልጻፈም።",
+    "draftsCount": "የ{month} ረቂቆች፦ ከ{all} ውስጥ {count}",
+    "draftsAsk": "በአጠቃላይ የሚጠይቁት፦ {amount}",
+    "draftsLeaveOut": "አንድን ረቂቅ ለመተው ምልክቱን ያንሱ። ረቂቅ ሆኖ ይቆያል።",
+    "draftsOwn": "ይህ የእርስዎ ሱቅ ነው፦ የሂሳብ መጠየቂያውን ሌላ ሰራተኛ ይልካል።",
+    "draftsSend": "{count} የሂሳብ መጠየቂያዎችን ወደ ሱቆቻቸው ላክ",
+    "draftsSending": "ከ{count} ውስጥ {sent} ተልከዋል …",
+    "draftsSent": "የተላኩ፦ {count}። ለእያንዳንዱ ሱቅ ይነገረዋል።",
+    "draftsNotSent": "ያልተላኩ፦ {count}። ምክንያቱ ከእያንዳንዱ አጠገብ አለ። አሁንም ረቂቅ ናቸው።",
+    "draftsNothing": "የሚከፈል የለም",
+    "draftsAll": "ሁሉንም እንደገና ምረጥ",
+    "draftsLink": "የአንድ ወር ረቂቆችን በአንድ ላይ ላክ"
   },
   "labels": {
     "staffRole": {

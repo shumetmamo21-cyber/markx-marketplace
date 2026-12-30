@@ -60,6 +60,7 @@ from markx.admin.schemas import (
 )
 from markx.core.errors import PermissionDenied
 from markx.core.http import Db, client_ip
+from markx.core.paging import more
 from markx.core.schemas import Ok
 from markx.core.turns.queue import InOwnTurn
 from markx.ops import waiting
@@ -362,7 +363,7 @@ def invite_staff(
 
 @router.get("/dispatch-board", response_model=list[DispatchRowOut])
 def dispatch_board(
-    staff: OrderIntervener, db: Db, limit: Annotated[int, Query(ge=1, le=200)] = 100
+    staff: OrderIntervener, db: Db, limit: Annotated[int, more()] = 100
 ) -> list[DispatchRowOut]:
     """Parts waiting to leave a shop by rider or courier, oldest first (AD-05)."""
     return [
@@ -600,7 +601,7 @@ def list_data_requests(
     request: Request,
     db: Db,
     status: Literal["open", "closed"] = "open",
-    limit: Annotated[int, Query(ge=1, le=200)] = 100,
+    limit: Annotated[int, more()] = 100,
 ) -> list[StaffDataRequestOut]:
     """Who asks MarkX to see, correct or delete their data, and since when: the
     open ones, the oldest first, or the closed ones. Who opened them is logged."""

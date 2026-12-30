@@ -22,6 +22,7 @@ from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from markx.core.db import Base, CreatedAt, UUIDPrimaryKey, in_check
+from markx.notifications import lines
 
 
 class Outbox(UUIDPrimaryKey, CreatedAt, Base):
@@ -36,7 +37,12 @@ class Outbox(UUIDPrimaryKey, CreatedAt, Base):
     __table_args__ = (
         CheckConstraint("status in ('pending', 'done', 'failed')", name="status_allowed"),
         CheckConstraint("attempts >= 0", name="attempts_non_negative"),
+        CheckConstraint("line between 0 and 3", name="line_known"),
         Index("ix_outbox_due", "run_after", postgresql_where=text("status = 'pending'")),
+        # The oldest of one line (D-193).
+        Index(
+            "ix_outbox_line", "line", "run_after", "id", postgresql_where=text("status = 'pending'")
+        ),
     )
 
     topic: Mapped[str] = mapped_column(Text, nullable=False)
@@ -48,6 +54,12 @@ class Outbox(UUIDPrimaryKey, CreatedAt, Base):
     )
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     last_error: Mapped[str | None] = mapped_column(Text)
+    # In which line it waits (`notifications.lines`, D-193). Written by the program as it was before,
+    # while the new one takes its place: with the messages to people, as until then.
+    line: Mapped[int] = mapped_column(
+        SmallInteger, nullable=False, server_default="0",
+        default=lambda context: lines.of_topic(context.get_current_parameters()["topic"]),
+    )  # fmt: skip
 
 
 class Notification(UUIDPrimaryKey, CreatedAt, Base):

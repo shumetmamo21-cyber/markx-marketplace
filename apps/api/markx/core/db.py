@@ -15,6 +15,7 @@ from functools import lru_cache
 from sqlalchemy import CheckConstraint, DateTime, Engine, MetaData, create_engine, func
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, sessionmaker
+from sqlalchemy.pool import NullPool
 
 from markx.core.config import get_config
 from markx.core.ids import uuid7
@@ -54,6 +55,9 @@ class Timestamps(CreatedAt):
     )
 
 
+_OPTIONS = "-c timezone=UTC -c statement_timeout=15000 -c jit=off"
+
+
 def _engine(pool_size: int, max_overflow: int) -> Engine:
     return create_engine(
         get_config().database_url,
@@ -67,7 +71,7 @@ def _engine(pool_size: int, max_overflow: int) -> Engine:
         # PostgreSQL never compiles a query first (`jit`): MarkX asks for a few rows at a time, and
         # compiling one took ten times as long as answering it, whenever the database took it for a
         # dear one (D-182).
-        connect_args={"options": "-c timezone=UTC -c statement_timeout=15000 -c jit=off"},
+        connect_args={"options": _OPTIONS},
     )
 
 
@@ -87,6 +91,23 @@ def get_side_engine() -> Engine:
     already (`ratelimit`), apart from those of the requests (D-170). Whoever has one of these asks
     for no other, so it is soon free."""
     return _engine(_BESIDE, _BESIDE)
+
+
+@contextmanager
+def read_as_of_now() -> Iterator[Session]:
+    """For reading something long while somebody downloads it (D-193): all of it as it stands at this
+    moment, by a connection of its own, which no request waits for. It writes nothing."""
+    engine = create_engine(
+        get_config().database_url, poolclass=NullPool, hide_parameters=True,
+        isolation_level="REPEATABLE READ",
+        connect_args={"options": f"{_OPTIONS} -c default_transaction_read_only=on"},
+    )  # fmt: skip
+    session = Session(engine, autoflush=False)
+    try:
+        yield session
+    finally:
+        session.close()
+        engine.dispose()
 
 
 @lru_cache

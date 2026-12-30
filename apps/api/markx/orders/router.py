@@ -44,6 +44,7 @@ from markx.core import ratelimit, settings_store
 from markx.core.config import get_config
 from markx.core.errors import Conflict, NotFound, PermissionDenied, ValidationFailed
 from markx.core.http import Db, client_ip
+from markx.core.paging import more
 from markx.core.schemas import Ok
 from markx.delivery import ways
 from markx.kept import service as kept
@@ -973,7 +974,7 @@ def list_seller_customers(
     context: ContactViewer,
     db: Db,
     q: Annotated[str | None, Query(max_length=60)] = None,
-    limit: Annotated[int, Query(ge=1, le=500)] = 200,
+    limit: Annotated[int, more()] = 200,
     lang: LangQuery = "am",
 ) -> list[SellerCustomerOut]:
     """The people this shop has served (S-11), newest first: only what its
@@ -1195,7 +1196,7 @@ def staff_orders(
 def staff_open_problems(
     staff: CaseHandler,
     db: Db,
-    limit: Annotated[int, Query(ge=1, le=100)] = 50,
+    limit: Annotated[int, more()] = 50,
     between_them: Annotated[
         bool, Query(description="Those that shop and buyer are settling (D-176).")
     ] = False,

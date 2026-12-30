@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 
+import { More } from "@/components/More";
 import { NotLoaded } from "@/components/NotLoaded";
 import { NotAllowed } from "@/components/seller/NotAllowed";
 import { Tabs } from "@/components/Tabs";
@@ -10,12 +11,15 @@ import { figureSize } from "@/lib/figure";
 import { formatDate, formatPrice, formatRating, formatShare } from "@/lib/format";
 import { fill, isLocale } from "@/lib/i18n";
 import { getMessages } from "@/lib/messages";
+import { askedMore } from "@/lib/more";
 import { shopTitled } from "@/lib/title";
 import { CARD, HEADING } from "@/lib/ui";
 
 export const generateMetadata = ({ params }: PageProps<"/[lang]/seller/[sellerId]/performance">) => shopTitled(params, (t) => t.seller.performanceTitle);
 
 const PERIODS = [7, 30, 90] as const;
+/** So many weekly messages at first, and with each "more" (D-193). */
+const STEP = 12;
 
 // How the shop is doing (blueprint S-26, K.5; D-073): this month's sales, the
 // number that the overview's tile shows and that leads here (D-124), the API's
@@ -24,7 +28,8 @@ const PERIODS = [7, 30, 90] as const;
 export default async function SellerPerformancePage({ params, searchParams }: PageProps<"/[lang]/seller/[sellerId]/performance">) {
   const { lang, sellerId } = await params;
   if (!isLocale(lang)) notFound();
-  const raw = (await searchParams).days;
+  const { days: raw, more } = await searchParams;
+  const many = askedMore(more, STEP);
   const days = PERIODS.find((p) => String(p) === (Array.isArray(raw) ? raw[0] : raw)) ?? 30;
   const t = await getMessages(lang);
   const api = await serverApi();
@@ -32,7 +37,7 @@ export default async function SellerPerformancePage({ params, searchParams }: Pa
   const [figures, summary, weekly] = await Promise.all([
     api.GET("/api/v1/seller/{seller_id}/performance", { params: { path, query: { days } } }),
     api.GET("/api/v1/seller/{seller_id}/summary", { params: { path } }),
-    api.GET("/api/v1/seller/{seller_id}/weekly-reports", { params: { path, query: { limit: 12 } } }),
+    api.GET("/api/v1/seller/{seller_id}/weekly-reports", { params: { path, query: { limit: many + 1 } } }),
   ]);
   const s = t.seller;
   const f = allowed(figures);
@@ -87,13 +92,14 @@ export default async function SellerPerformancePage({ params, searchParams }: Pa
       <section aria-labelledby="weekly" className="space-y-2">
         <h2 id="weekly" className={HEADING}>{s.weeklyTitle}</h2>
         {!weekly.data ? <NotLoaded t={t} /> : weekly.data.length === 0 ? <p className="text-slate">{s.weeklyNone}</p> : null}
-        <ul className="space-y-1">
-          {(weekly.data ?? []).map((report) => (
+        <ul id="weekly-messages" className="space-y-1">
+          {(weekly.data ?? []).slice(0, many).map((report) => (
             <li key={report.id} className={`${CARD} p-4 text-sm`}>
               {fill(s.weeklyLine, { date: formatDate(report.week_start, lang), received: report.figures.orders_received, completed: report.figures.completed, problems: report.figures.problems_reported })}
             </li>
           ))}
         </ul>
+        <More path={`/${lang}/seller/${sellerId}/performance`} query={{ days: String(days) }} list="weekly-messages" shown={Math.min(weekly.data?.length ?? 0, many)} many={many} step={STEP} there={(weekly.data?.length ?? 0) > many} t={t} />
       </section>
     </div>
   );

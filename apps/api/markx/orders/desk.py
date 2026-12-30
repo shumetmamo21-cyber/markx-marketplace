@@ -25,13 +25,13 @@ import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
 
-from sqlalchemy import ColumnElement, and_, case, func, or_, select
+from sqlalchemy import ColumnElement, and_, case, func, or_, select, text
 from sqlalchemy.orm import Session
 
 from markx.core import settings_store
 from markx.delivery.models import DeliveryMode, Shipment
 from markx.orders.deadlines import ADDIS_ABABA
-from markx.orders.models import Order, OrderItem, SellerOrder, SellerOrderStatus
+from markx.orders.models import NOT_DONE, Order, OrderItem, SellerOrder, SellerOrderStatus
 from markx.orders.received import waiting_for_staff
 from markx.orders.stalled import entered_current_status, stalled_on_the_road
 from markx.sellers import opening
@@ -95,6 +95,12 @@ def _conditions(db: Session, now: datetime) -> dict[str, ColumnElement[bool]]:
     }
 
 
+def _some_need(conditions: dict[str, ColumnElement[bool]]) -> ColumnElement[bool]:
+    """Any of them. Each is about an order that is not done, which PostgreSQL finds by an index
+    instead of going through all that ever were (D-193)."""
+    return and_(text(f"({NOT_DONE})"), or_(*conditions.values()))
+
+
 def _reason(conditions: dict[str, ColumnElement[bool]]) -> Any:
     return case(*[(conditions[one], one) for one in REASONS], else_=None)
 
@@ -113,7 +119,7 @@ def how_many_need_somebody(db: Session, now: datetime) -> tuple[int, datetime | 
         .select_from(SellerOrder)
         .join(Shipment, Shipment.seller_order_id == SellerOrder.id)
         .join(Seller, Seller.id == SellerOrder.seller_id)
-        .where(or_(*conditions.values()))
+        .where(_some_need(conditions))
     ).one()
     return int(count or 0), since
 
@@ -145,7 +151,7 @@ def orders(
     if show == "needs":
         rank = case(*[(reason == one, at) for at, one in enumerate(REASONS)])
         # Whose time ends first; then whoever has waited longest.
-        query = query.where(or_(*conditions.values())).order_by(
+        query = query.where(_some_need(conditions)).order_by(
             rank,
             case((reason == "unanswered", SellerOrder.response_deadline)).asc(),
             waits_since.asc(),

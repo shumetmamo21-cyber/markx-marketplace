@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 
 import type { CategoryNode, SearchResult } from "@/lib/api/types";
-import { address, chosen, type Chosen, type Filters, needsArea, pageCount } from "@/lib/browse";
+import { address, chosen, type Chosen, type Filters, needsArea, PAGE_SIZE, pageCount } from "@/lib/browse";
 import { flattenCategories } from "@/lib/categories";
 import { formatPrice } from "@/lib/format";
 import { fill, type Locale, type Messages } from "@/lib/i18n";
@@ -34,13 +34,15 @@ function chosenWords(key: Chosen["key"], filters: Filters, lang: Locale, t: Mess
  * category: the panel of filters and sorting, what is chosen now (each with
  * its own way out), the products, and the pages. `empty` is what the page
  * says when nothing matches. */
-export function ProductResults({ path, filters, result, categories, ownCategory = false, place, lang, t, empty }: {
+export function ProductResults({ path, filters, result, categories, ownCategory = false, inShop = false, place, lang, t, empty }: {
   path: string;
   filters: Filters;
   result: SearchResult;
   categories: CategoryNode[];
   /** A category's own page: the category is the page, not a choice. */
   ownCategory?: boolean;
+  /** Only the goods of one shop (D-193). */
+  inShop?: boolean;
   /** What the buyer's place is called, or null while nobody has said it (D-180). */
   place: string | null;
   lang: Locale;
@@ -53,7 +55,7 @@ export function ProductResults({ path, filters, result, categories, ownCategory 
   const pages = pageCount(result.total);
   return (
     <div className="lg:grid lg:grid-cols-[15rem_1fr] lg:items-start lg:gap-8">
-      <FilterPanel path={path} filters={inAddress} categories={ownCategory ? null : categories} t={t} />
+      <FilterPanel path={path} filters={inAddress} categories={ownCategory ? null : categories} inShop={inShop} t={t} />
       <div className="min-w-0 space-y-4">
         <div className="flex flex-wrap items-center gap-2">
           {result.total || choices.length ? (
@@ -94,6 +96,8 @@ export function ProductResults({ path, filters, result, categories, ownCategory 
             ) : <span />}
           </nav>
         ) : null}
+        {/* One can turn no further, and it is said (D-193). */}
+        {filters.page === pages && result.total > pages * PAGE_SIZE ? <p className="text-sm text-slate">{s.goesOn}</p> : null}
       </div>
     </div>
   );

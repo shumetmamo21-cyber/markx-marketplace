@@ -705,12 +705,17 @@ def handle_email(db: Session, row: Outbox) -> None:
             later(again.when, exc.code.value, deferred=again.deferred)
 
 
+# At first, for each reason to call.
+SHOPS_SHOWN = 100
+
+
 # -- the staff's list ------------------------------------------------------------------------
 
 
-def shops_to_call(db: Session, now: datetime) -> dict[str, Any]:
+def shops_to_call(db: Session, now: datetime, *, shown: int = SHOPS_SHOWN) -> dict[str, Any]:
     """The shops whose products are hidden or will be within three days, the longest
-    hidden first, with what somebody needs to call them (D-139)."""
+    hidden first, with what somebody needs to call them (D-139). `shown`: at most so many for each
+    reason; `more` says that one of them has others (D-193)."""
     from markx.orders import went_wrong
 
     limit = _limit(db)
@@ -733,10 +738,10 @@ def shops_to_call(db: Session, now: datetime) -> dict[str, Any]:
         .outerjoin(SellerMember, and_(SellerMember.seller_id == Seller.id, owner))
         .outerjoin(User, User.id == SellerMember.user_id)
         .order_by(figures.c.since.asc().nulls_last(), figures.c.first, Seller.id)
-        .limit(SHOPS_SHOWN + 1)
+        .limit(shown + 1)
     ).all()  # fmt: skip
     shops = []
-    for row in rows[:SHOPS_SHOWN]:
+    for row in rows[:shown]:
         prices = _prices(row, now, limit)
         shops.append(
             {
@@ -765,7 +770,7 @@ def shops_to_call(db: Session, now: datetime) -> dict[str, Any]:
         .outerjoin(User, User.id == SellerMember.user_id)
         .where(*_let_orders_pass())
         .order_by(Seller.away_since, Seller.id)
-        .limit(SHOPS_SHOWN)
+        .limit(shown + 1)
     ).all()  # fmt: skip
     shops = [
         {
@@ -781,13 +786,15 @@ def shops_to_call(db: Session, now: datetime) -> dict[str, Any]:
             "told_on": today(row.away_since),
             "away_since": row.away_since,
         }
-        for row in away
+        for row in away[:shown]
     ] + shops
-    _add_wrong_goods(db, shops, now)
-    _add_questions(db, shops, now)
+    others = [
+        _add_wrong_goods(db, shops, now, shown),
+        _add_questions(db, shops, now, shown),
+    ]
     return {
         "limit_days": limit, "soon_days": max(warn_days(limit), default=0),
-        "more": len(rows) > SHOPS_SHOWN, "wrong_goods_days": went_wrong.DAYS, "shops": shops,
+        "more": len(rows) > shown or len(away) > shown or any(others), "wrong_goods_days": went_wrong.DAYS, "shops": shops,
     }  # fmt: skip
 
 
@@ -808,23 +815,23 @@ def _questions(db: Session, now: datetime) -> Any:
     ).subquery()
 
 
-def _with_whom_to_call(db: Session, waits: Any) -> list[Row[Any]]:
-    """The lines of `waits`, the oldest first, with how to reach each shop."""
+def _with_whom_to_call(db: Session, waits: Any, shown: int) -> tuple[list[Row[Any]], bool]:
+    """The lines of `waits`, the oldest first, with how to reach each shop; and whether there are more
+    than so many."""
     owner = (SellerMember.role == SellerRole.OWNER) & SellerMember.is_active
-    return list(
-        db.execute(
-            select(
-                waits, Seller.contact_phone, Store.name.label("store_name"),
-                User.name.label("owner_name"), User.telegram_id.is_not(None).label("on_telegram"),
-            )
-            .join(Seller, Seller.id == waits.c.seller_id)
-            .join(Store, Store.seller_id == Seller.id)
-            .outerjoin(SellerMember, and_(SellerMember.seller_id == Seller.id, owner))
-            .outerjoin(User, User.id == SellerMember.user_id)
-            .order_by(waits.c.since, Seller.id)
-            .limit(SHOPS_SHOWN)
+    rows = db.execute(
+        select(
+            waits, Seller.contact_phone, Store.name.label("store_name"),
+            User.name.label("owner_name"), User.telegram_id.is_not(None).label("on_telegram"),
         )
-    )  # fmt: skip
+        .join(Seller, Seller.id == waits.c.seller_id)
+        .join(Store, Store.seller_id == Seller.id)
+        .outerjoin(SellerMember, and_(SellerMember.seller_id == Seller.id, owner))
+        .outerjoin(User, User.id == SellerMember.user_id)
+        .order_by(waits.c.since, Seller.id)
+        .limit(shown + 1)
+    ).all()  # fmt: skip
+    return list(rows[:shown]), len(rows) > shown
 
 
 def _one_shop(row: Row[Any], told_on: date | None) -> dict[str, Any]:
@@ -843,15 +850,17 @@ def _one_shop(row: Row[Any], told_on: date | None) -> dict[str, Any]:
     }
 
 
-def _add_questions(db: Session, shops: list[dict[str, Any]], now: datetime) -> None:
-    """One line for a shop, whatever it is called about."""
+def _add_questions(db: Session, shops: list[dict[str, Any]], now: datetime, shown: int) -> bool:
+    """One line for a shop, whatever it is called about. Whether there are more."""
     here = {shop["seller_id"]: shop for shop in reversed(shops)}
-    for row in _with_whom_to_call(db, _questions(db, now)):
+    rows, more = _with_whom_to_call(db, _questions(db, now), shown)
+    for row in rows:
         shop = here.get(row.seller_id)
         if shop is None:
             shop = _one_shop(row, today(row.since))  # MarkX wrote when somebody asked
             shops.append(shop)
         shop |= {"questions": row.count, "questions_since": row.since}
+    return more
 
 
 def _wrong_goods(now: datetime) -> Any:
@@ -860,11 +869,12 @@ def _wrong_goods(now: datetime) -> Any:
     return went_wrong.often_wrong(now).subquery()
 
 
-def _add_wrong_goods(db: Session, shops: list[dict[str, Any]], now: datetime) -> None:
+def _add_wrong_goods(db: Session, shops: list[dict[str, Any]], now: datetime, shown: int) -> bool:
     """The shops whose goods are often wrong (D-189): after those that are away, before the rest."""
     here = {shop["seller_id"]: shop for shop in reversed(shops)}
     first = sum("away_since" in shop for shop in shops)
-    for row in _with_whom_to_call(db, _wrong_goods(now)):
+    rows, more = _with_whom_to_call(db, _wrong_goods(now), shown)
+    for row in rows:
         shop = here.get(row.seller_id)
         if shop is None:
             shop = _one_shop(row, None)  # MarkX wrote of each order, and not of this
@@ -874,9 +884,7 @@ def _add_wrong_goods(db: Session, shops: list[dict[str, Any]], now: datetime) ->
             "delivered": row.delivered, "all_back": row.all_back, "part_back": row.part_back,
             "another_piece": row.another_piece, "given_back_santim": int(row.given_back_santim),
         }  # fmt: skip
-
-
-SHOPS_SHOWN = 100
+    return more
 
 
 def _let_orders_pass() -> tuple[Any, ...]:

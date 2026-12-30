@@ -251,6 +251,15 @@ class Order(UUIDPrimaryKey, CreatedAt, Base):
     idempotency_key: Mapped[str] = mapped_column(Text, nullable=False)
 
 
+# Of a shop's part of an order: something is still to come, the goods or the payment. Word for word what
+# its index holds, so that PostgreSQL sees that the index has all of them.
+NOT_DONE = (
+    "seller_orders.status in ('placed', 'confirmed', 'ready', 'paid', 'out_for_delivery', "
+    "'delivery_failed') or (seller_orders.status in ('delivered', 'completed') "
+    "and seller_orders.paid_at is null)"
+)
+
+
 class SellerOrder(UUIDPrimaryKey, Timestamps, Base):
     """One seller's part of an order, with its own status and money trail."""
 
@@ -288,6 +297,8 @@ class SellerOrder(UUIDPrimaryKey, Timestamps, Base):
         UniqueConstraint("order_id", "seller_id"),
         Index("ix_seller_orders_seller_status", "seller_id", "status"),
         Index("ix_seller_orders_status_deadline", "status", "response_deadline"),
+        # The few among all orders that are not over, or not paid (D-193): the staff's orders desk.
+        Index("ix_seller_orders_not_done", "id", postgresql_where=text(NOT_DONE)),
     )
 
     order_id: Mapped[uuid.UUID] = mapped_column(
@@ -375,6 +386,8 @@ class OrderItem(UUIDPrimaryKey, Base):
         ),
         Index("ix_order_items_seller_order_id", "seller_order_id"),
         Index("ix_order_items_offer_id", "offer_id"),
+        # How often a product was sold, for its search entry (D-193).
+        Index("ix_order_items_product_id", "product_id"),
     )
 
     seller_order_id: Mapped[uuid.UUID] = mapped_column(

@@ -20,6 +20,7 @@ from pydantic import BaseModel, Field
 from markx.accounts.deps import SellerContext, require_seller
 from markx.accounts.permissions import SellerCapability
 from markx.core.http import Db
+from markx.core.paging import more
 from markx.performance import service
 from markx.sellers.opening_schemas import OpeningOut
 
@@ -173,7 +174,7 @@ def summary(context: AnyMember, db: Db) -> SummaryOut:
 
 @router.get("/weekly-reports", response_model=list[WeeklyReportOut])
 def weekly_reports(
-    context: PerformanceReader, db: Db, limit: Annotated[int, Query(ge=1, le=52)] = 12
+    context: PerformanceReader, db: Db, limit: Annotated[int, more()] = 12
 ) -> list[WeeklyReportOut]:
     """Newest week first, exactly as each was sent."""
     return [

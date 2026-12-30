@@ -93,6 +93,8 @@ class SearchOut(ApiModel):
     # What the place of `zone` is called (D-180).
     zone_name_am: str | None = None
     zone_name_en: str | None = None
+    # The shop in which was searched, by its name (D-193); null for all of MarkX.
+    store_name: str | None = None
     # The delivery zone the totals are for (C-03); null without one.
     zone_code: str | None = None
     # With a zone: the results on this page that are delivered there; a

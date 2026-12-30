@@ -11,6 +11,7 @@ from datetime import date
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Request, Response
+from fastapi.responses import StreamingResponse
 
 from markx.accounts.deps import Principal, require_staff
 from markx.accounts.permissions import StaffCapability
@@ -37,8 +38,8 @@ def export(
     """Whole days in Addis Ababa time, at most 366. UTF-8 with a byte-order
     mark; amounts in exact birr and in santim. Every export is audit-logged."""
     made = service.export(db, staff.actor(request), kind, service.period(first_day, last_day))
-    return Response(
-        content=made.content,
+    return StreamingResponse(
+        made.lines,
         media_type="text/csv; charset=utf-8",
         headers={
             "Content-Disposition": f'attachment; filename="{made.filename}"',

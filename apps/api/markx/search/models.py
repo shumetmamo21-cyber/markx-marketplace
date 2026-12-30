@@ -53,6 +53,15 @@ class SearchDocument(Base):
         Index("ix_search_documents_brand_id", "brand_id"),
         Index("ix_search_documents_min_price", "min_price_santim"),
         Index("ix_search_documents_kinds", "kinds", postgresql_using="gin"),
+        # The oldest first, each night (D-193).
+        Index("ix_search_documents_updated_at", "updated_at"),
+        # A search without words, and the home page, begin with these (D-193).
+        Index(
+            "ix_search_documents_popular",
+            text("in_stock desc"),
+            text("popularity desc"),
+            text("seller_count desc"),
+        ),
     )
 
     product_id: Mapped[uuid.UUID] = mapped_column(

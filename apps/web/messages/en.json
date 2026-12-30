@@ -171,7 +171,9 @@
     "requestWords": "What are you looking for?",
     "sellTitle": "Do you sell this?",
     "sellHere": "Sell it here",
-    "elsewhere": "What you can order now"
+    "elsewhere": "What you can order now",
+    "everywhere": "Search all of MarkX",
+    "goesOn": "There are more products. Choose a category or a filter to see them."
   },
   "card": {
     "from": "from {price}",
@@ -695,7 +697,10 @@
     "confirmTimeFast": "Usually accepts within a minute",
     "logoAlt": "{name} logo",
     "seen_visit": "Shop visited by MarkX on {date}",
-    "seen_video_call": "Seen by MarkX in a video call on {date}: the shop from outside, the goods and the licence"
+    "seen_video_call": "Seen by MarkX in a video call on {date}: the shop from outside, the goods and the licence",
+    "searchIn": "Search in {name}",
+    "searchEnd": "This shop has more products. Find them with a word or a filter.",
+    "searchAll": "Search all products of this shop"
   },
   "apiErrors": {
     "too_many_open_orders": "You have as many open orders as MarkX allows. As soon as one is handed over, or you cancel one, you can order again.",
@@ -2323,7 +2328,22 @@
     "endedPart": "A part of the money back: {count}",
     "endedPiece": "Another piece: {count}",
     "endedBack": "Given back in all: {amount}",
-    "billMoreTimeWords": "What you write to the shop"
+    "billMoreTimeWords": "What you write to the shop",
+    "draftsTitle": "Send the drafts of one month together",
+    "draftsLead": "Look at the drafts, and leave out what is not right yet. One press sends the rest. MarkX sends none by itself.",
+    "draftsNone": "No drafts here.",
+    "draftsNowhere": "You cannot send these drafts yet: some ask for money, and nobody has written where shops pay MarkX.",
+    "draftsCount": "{count} of {all} drafts for {month}",
+    "draftsAsk": "They ask for {amount} in all",
+    "draftsLeaveOut": "Take the tick away to leave a draft out. It stays a draft.",
+    "draftsOwn": "This is a shop of yours: another member of staff sends its bill.",
+    "draftsSend": "Send {count} bills to their shops",
+    "draftsSending": "{sent} of {count} are sent …",
+    "draftsSent": "Sent: {count}. Each shop is told.",
+    "draftsNotSent": "Not sent: {count}. The reason stands beside each. They are still drafts.",
+    "draftsNothing": "Nothing to pay",
+    "draftsAll": "Choose all again",
+    "draftsLink": "Send the drafts of one month together"
   },
   "labels": {
     "staffRole": {

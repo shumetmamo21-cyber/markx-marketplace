@@ -56,7 +56,9 @@ from markx.trust.models import (
     StaffWhy,
 )
 
-WEEKLY_BATCH = 200
+# A piece: the job goes on with the next one until every shop has its figures, and nobody else's
+# message waits for all of them (D-193).
+WEEKLY_BATCH = 50
 # Accepted by the shop and not packed yet: the seller centre's "Orders to
 # prepare" (PROVISIONAL P-124-3, D-124).
 _TO_PREPARE = (SellerOrderStatus.CONFIRMED, SellerOrderStatus.PAID)

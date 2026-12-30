@@ -14,15 +14,24 @@ from typing import Any
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
+from markx.notifications import lines
 from markx.notifications.models import Notification, Outbox
 
 TOPIC_PUSH = "notify.push"
 
 
 def enqueue(
-    db: Session, topic: str, payload: dict[str, Any], *, run_after: datetime | None = None
+    db: Session,
+    topic: str,
+    payload: dict[str, Any],
+    *,
+    run_after: datetime | None = None,
+    line: int | None = None,
 ) -> Outbox:
+    """`line`: where it is not that of its topic (`lines`, D-193)."""
     row = Outbox(topic=topic, payload=payload)
+    if line is not None:
+        row.line = line
     if run_after is not None:
         row.run_after = run_after
     db.add(row)
@@ -39,7 +48,9 @@ def notify(
     )
     db.add(notification)
     db.flush()
-    enqueue(db, TOPIC_PUSH, {"notification_id": str(notification.id)})
+    enqueue(
+        db, TOPIC_PUSH, {"notification_id": str(notification.id)}, line=lines.of_template(template)
+    )  # fmt: skip
     return notification
 
 

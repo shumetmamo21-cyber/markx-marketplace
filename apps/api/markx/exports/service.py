@@ -26,16 +26,17 @@ from __future__ import annotations
 
 import csv
 import io
-from collections.abc import Iterable, Sequence
+from collections.abc import Callable, Generator, Sequence
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
 from typing import Any
 
-from sqlalchemy import case, func, select
+from sqlalchemy import Row, Select, case, func, select
 from sqlalchemy.orm import Session
 
 from markx.audit.service import Actor, record_by
 from markx.billing.models import BillPayment, SellerBill
+from markx.core.db import read_as_of_now
 from markx.core.errors import ValidationFailed
 from markx.orders.deadlines import ADDIS_ABABA
 from markx.orders.models import Order, SellerOrder
@@ -92,6 +93,19 @@ def text_cell(value: str | None) -> str:
     return f"'{value}" if value.startswith(_FORMULA_START) else value
 
 
+@dataclass(frozen=True, slots=True)
+class Table:
+    """One export: its first line, what it reads, and how one row of that is written."""
+
+    header: Sequence[str]
+    query: Select[*tuple[Any, ...]]
+    line: Callable[[Row[*tuple[Any, ...]]], tuple[Any, ...]]
+
+
+# So many rows are read, written and sent at a time.
+ROWS_AT_ONCE = 1_000
+
+
 # -- the five exports -------------------------------------------------------------------
 
 
@@ -100,7 +114,7 @@ def owed(fee: FeeCharge) -> int:
     return 0 if fee.reversed_at is not None else fee.amount_santim
 
 
-def _fees(db: Session, p: Period) -> tuple[Sequence[str], Iterable[Sequence[Any]]]:
+def _fees(p: Period) -> Table:
     header = (
         "completed_at_addis", "order_code", "store", "seller_legal_name", "seller_tin",
         "item_value_etb", "fee_etb", "fee_santim", "cap_applied", "ledger_transaction_id",
@@ -108,7 +122,7 @@ def _fees(db: Session, p: Period) -> tuple[Sequence[str], Iterable[Sequence[Any]
         "taken_back_at_addis", "fee_owed_etb", "fee_owed_santim",
     )  # fmt: skip
     sold_at = func.coalesce(SellerOrder.completed_at, FeeCharge.created_at)
-    rows = db.execute(
+    query = (
         select(FeeCharge, SellerOrder, Order.code, Store.slug, Seller.legal_name, Seller.tin)
         .join(SellerOrder, SellerOrder.id == FeeCharge.seller_order_id)
         .join(Order, Order.id == SellerOrder.order_id)
@@ -116,9 +130,11 @@ def _fees(db: Session, p: Period) -> tuple[Sequence[str], Iterable[Sequence[Any]
         .join(Store, Store.seller_id == Seller.id)
         .where(sold_at >= p.start, sold_at < p.end)
         .order_by(sold_at, SellerOrder.id)
-    ).all()
-    return header, (
-        (
+    )
+
+    def line(row: Row[*tuple[Any, ...]]) -> tuple[Any, ...]:
+        fee, so, code, store, legal_name, tin = row
+        return (
             # Of a sale that staff decided was delivered (D-134): that day.
             local(so.completed_at or fee.created_at),
             code,
@@ -134,25 +150,27 @@ def _fees(db: Session, p: Period) -> tuple[Sequence[str], Iterable[Sequence[Any]
             birr(owed(fee)),
             owed(fee),
         )
-        for fee, so, code, store, legal_name, tin in rows
-    )
+
+    return Table(header, query, line)
 
 
-def _ledger(db: Session, p: Period) -> tuple[Sequence[str], Iterable[Sequence[Any]]]:
+def _ledger(p: Period) -> Table:
     header = (
         "posted_at_addis", "transaction_id", "kind", "reference_type", "reference_id",
         "description", "account_code", "account_name", "direction", "amount_etb",
         "amount_santim",
     )  # fmt: skip
-    rows = db.execute(
+    query = (
         select(LedgerTransaction, LedgerEntry, LedgerAccount)
         .join(LedgerEntry, LedgerEntry.transaction_id == LedgerTransaction.id)
         .join(LedgerAccount, LedgerAccount.id == LedgerEntry.account_id)
         .where(LedgerTransaction.created_at >= p.start, LedgerTransaction.created_at < p.end)
         .order_by(LedgerTransaction.created_at, LedgerTransaction.id, LedgerEntry.direction.desc())
-    ).all()
-    return header, (
-        (
+    )
+
+    def line(row: Row[*tuple[Any, ...]]) -> tuple[Any, ...]:
+        txn, entry, account = row
+        return (
             local(txn.created_at),
             txn.id,
             txn.kind,
@@ -165,11 +183,11 @@ def _ledger(db: Session, p: Period) -> tuple[Sequence[str], Iterable[Sequence[An
             birr(entry.amount_santim),
             entry.amount_santim,
         )
-        for txn, entry, account in rows
-    )
+
+    return Table(header, query, line)
 
 
-def _seller_orders(db: Session, p: Period) -> tuple[Sequence[str], Iterable[Sequence[Any]]]:
+def _seller_orders(p: Period) -> Table:
     header = (
         "placed_at_addis", "order_code", "store", "status", "items_total_etb",
         "delivery_fee_etb", "total_etb", "fee_etb", "paid_method", "completed_at_addis",
@@ -177,7 +195,7 @@ def _seller_orders(db: Session, p: Period) -> tuple[Sequence[str], Iterable[Sequ
         # What the shop gave the buyer back, and how a problem ended (D-176).
         "given_back_etb", "problem", "problem_ended",
     )  # fmt: skip
-    rows = db.execute(
+    query = (
         select(SellerOrder, Order.code, Store.slug, FeeCharge, DisputeCase)
         .join(Order, Order.id == SellerOrder.order_id)
         .join(Store, Store.seller_id == SellerOrder.seller_id)
@@ -185,9 +203,11 @@ def _seller_orders(db: Session, p: Period) -> tuple[Sequence[str], Iterable[Sequ
         .outerjoin(DisputeCase, DisputeCase.seller_order_id == SellerOrder.id)
         .where(SellerOrder.created_at >= p.start, SellerOrder.created_at < p.end)
         .order_by(SellerOrder.created_at, SellerOrder.id)
-    ).all()
-    return header, (
-        (
+    )
+
+    def line(row: Row[*tuple[Any, ...]]) -> tuple[Any, ...]:
+        so, code, store, fee, problem = row
+        return (
             local(so.created_at),
             code,
             store,
@@ -204,27 +224,29 @@ def _seller_orders(db: Session, p: Period) -> tuple[Sequence[str], Iterable[Sequ
             problem.problem_type if problem is not None else "",
             (problem.decision or "open") if problem is not None else "",
         )
-        for so, code, store, fee, problem in rows
-    )
+
+    return Table(header, query, line)
 
 
-def _bill_payments(db: Session, p: Period) -> tuple[Sequence[str], Iterable[Sequence[Any]]]:
+def _bill_payments(p: Period) -> Table:
     header = (
         "recorded_at_addis", "bill_number", "bill_month", "store", "seller_legal_name",
         "seller_tin", "paid_on", "method", "reference", "amount_etb", "amount_santim",
         # Of it: what this bill needed, and what was too much and comes off another.
         "for_this_bill_etb", "too_much_etb", "bill_total_etb", "ledger_transaction_id",
     )  # fmt: skip
-    rows = db.execute(
+    query = (
         select(BillPayment, SellerBill, Store.slug, Seller.legal_name, Seller.tin)
         .join(SellerBill, SellerBill.id == BillPayment.bill_id)
         .join(Seller, Seller.id == SellerBill.seller_id)
         .join(Store, Store.seller_id == Seller.id)
         .where(BillPayment.created_at >= p.start, BillPayment.created_at < p.end)
         .order_by(BillPayment.created_at, BillPayment.id)
-    ).all()
-    return header, (
-        (
+    )
+
+    def line(row: Row[*tuple[Any, ...]]) -> tuple[Any, ...]:
+        payment, bill, store, legal_name, tin = row
+        return (
             local(payment.created_at),
             bill.number,
             f"{bill.month:%Y-%m}",
@@ -241,11 +263,11 @@ def _bill_payments(db: Session, p: Period) -> tuple[Sequence[str], Iterable[Sequ
             birr(bill.total_santim),
             payment.ledger_transaction_id,
         )
-        for payment, bill, store, legal_name, tin in rows
-    )
+
+    return Table(header, query, line)
 
 
-def _seller_balances(db: Session, p: Period) -> tuple[Sequence[str], Iterable[Sequence[Any]]]:
+def _seller_balances(p: Period) -> Table:
     """Per seller: fees charged in the period, and the balance of its
     receivable account at the end of the period (debits less credits)."""
     header = (
@@ -257,7 +279,7 @@ def _seller_balances(db: Session, p: Period) -> tuple[Sequence[str], Iterable[Se
         else_=-LedgerEntry.amount_santim,
     )
     in_period = (LedgerTransaction.created_at >= p.start) & (LedgerTransaction.created_at < p.end)
-    rows = db.execute(
+    query = (
         select(
             Store.slug,
             Seller.legal_name,
@@ -284,9 +306,11 @@ def _seller_balances(db: Session, p: Period) -> tuple[Sequence[str], Iterable[Se
         )
         .group_by(Store.slug, Seller.legal_name, Seller.tin)
         .order_by(Store.slug)
-    ).all()
-    return header, (
-        (
+    )
+
+    def line(row: Row[*tuple[Any, ...]]) -> tuple[Any, ...]:
+        store, name, tin, charged, balance = row
+        return (
             store,
             text_cell(name),
             text_cell(tin),
@@ -294,8 +318,8 @@ def _seller_balances(db: Session, p: Period) -> tuple[Sequence[str], Iterable[Se
             birr(int(balance)),
             int(balance),
         )
-        for store, name, tin, charged, balance in rows
-    )
+
+    return Table(header, query, line)
 
 
 _BUILDERS = {
@@ -310,29 +334,56 @@ _BUILDERS = {
 @dataclass(frozen=True, slots=True)
 class Export:
     filename: str
-    content: bytes
     rows: int
+    # The file, a few lines at a time. Whoever does not take all of it calls `close`.
+    lines: Generator[bytes]
 
 
 def export(db: Session, actor: Actor, kind: str, p: Period) -> Export:
-    """Build one export and record that it was taken (H.2)."""
-    header, rows = _BUILDERS[kind](db, p)
-    out = io.StringIO()
-    writer = csv.writer(out, lineterminator="\r\n")
-    writer.writerow(header)
-    count = 0
-    for row in rows:
-        writer.writerow(row)
-        count += 1
-    record_by(
-        db, actor, "data.export", "export", kind,
-        after={"kind": kind, "from": p.first_day.isoformat(), "to": p.last_day.isoformat(),
-               "rows": count},
-    )  # fmt: skip
-    # A byte-order mark, so spreadsheet programs read Amharic text as UTF-8.
-    content = "﻿".encode() + out.getvalue().encode("utf-8")
+    """Begin one export and record that it was taken (H.2).
+
+    It is written line by line, as whoever downloads it takes it: a whole year of it was more than the
+    memory of the server (D-193). The number of its lines and the lines themselves are read as of one
+    moment. If something fails in between, the download breaks off, which a browser shows as a failure:
+    nobody gets a file that lacks its end and looks whole."""
+    table = _BUILDERS[kind](p)
+    lines = _written(table)
+    # Up to the first `yield`: the lines are counted, and nothing is written yet.
+    count = next(lines)
+    assert isinstance(count, int)
+    try:
+        record_by(
+            db, actor, "data.export", "export", kind,
+            after={"kind": kind, "from": p.first_day.isoformat(), "to": p.last_day.isoformat(),
+                   "rows": count},
+        )  # fmt: skip
+    except BaseException:
+        lines.close()
+        raise
     return Export(
         filename=f"markx-{kind}-{p.first_day.isoformat()}-to-{p.last_day.isoformat()}.csv",
-        content=content,
         rows=count,
+        lines=lines,  # type: ignore[arg-type]
     )
+
+
+def _written(table: Table) -> Generator[int | bytes]:
+    """First how many lines there are, below the header; then the file, in pieces."""
+    with read_as_of_now() as db:
+        counted = table.query.order_by(None).subquery()
+        yield int(db.scalar(select(func.count()).select_from(counted)) or 0)
+        out = io.StringIO()
+        writer = csv.writer(out, lineterminator="\r\n")
+        writer.writerow(table.header)
+        # A byte-order mark, so spreadsheet programs read Amharic text as UTF-8.
+        piece = b"\xef\xbb\xbf"
+        found = db.execute(table.query, execution_options={"yield_per": ROWS_AT_ONCE})
+        for some in found.partitions():
+            writer.writerows(table.line(row) for row in some)
+            piece += out.getvalue().encode()
+            out.seek(0)
+            out.truncate()
+            yield piece
+            piece = b""
+        if rest := piece + out.getvalue().encode():
+            yield rest
