@@ -238,6 +238,17 @@ def still_true(db: Session, template: str, params: dict[str, Any], now: datetime
     return True
 
 
+def as_it_stands(db: Session, template: str, params: dict[str, Any]) -> str:
+    """The words for a message that goes out now: "and your shop takes new orders again" is left out
+    when another bill has stopped them since (D-187)."""
+    if not template.endswith("_open_again"):
+        return template
+    shop = db.get(Seller, _uuid(params.get("seller_id")), populate_existing=True)
+    if shop is not None and shop.bill_paused_at is None and shop.status != SellerStatus.CLOSED:
+        return template
+    return template.removesuffix("_open_again")
+
+
 def _bill_still(db: Session, template: str, params: dict[str, Any]) -> bool:
     """A bill that is paid, or whose payment staff look at, is not asked for (D-170, D-175)."""
     bill_id = _uuid(params.get("bill_id"))
@@ -245,7 +256,6 @@ def _bill_still(db: Session, template: str, params: dict[str, Any]) -> bool:
     if bill is None:
         return False
     if template in ("bill.paid", "bill.paid_open_again", "bill.covered"):
-        # Also of a shop that another bill has stopped since: that has a message of its own.
         return bill.status == BillStatus.PAID
     shop = db.get(Seller, bill.seller_id, populate_existing=True)
     if shop is None:
@@ -283,7 +293,7 @@ def _bill_still(db: Session, template: str, params: dict[str, Any]) -> bool:
         return bill.paused_at is not None and not closed
     if template == "bill.unpaid_closed":
         return bill.paused_at is not None
-    if template in ("bill.overdue", "bill.overdue_closed"):
+    if template in ("bill.overdue", "bill.overdue_nothing_came", "bill.overdue_closed"):
         if closed != (template == "bill.overdue_closed"):
             return False  # it closed since: there is nothing to pause any more
         # Not once a part has moved the day to pay past the reminder.
@@ -439,13 +449,14 @@ def _message(db: Session, notification: Notification, user: User) -> email.Outgo
         raise texts.UnsafeText("the question is gone")
     params |= about_question
     language = "en" if user.language == "en" else "am"
+    template = as_it_stands(db, notification.template, params)
     assert user.email is not None
     return email_texts.order_email(
         to=user.email,
         language=language,
-        template=notification.template,
+        template=template,
         params=params,
-        link=_link(notification.template, params, language),
+        link=_link(template, params, language),
         connect=reach.of(db, user).can_connect_telegram,
         contact=settings_store.get_text(db, "support.contact"),
         origin=get_config().public_origin,

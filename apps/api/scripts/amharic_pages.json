@@ -2469,6 +2469,8 @@
   "notifications.partOfShop": ["/account","/seller/[sellerId]"],
   "notifications.seller_application_rejected": ["/seller/[sellerId]/*"],
   "notifications.seller_suspended": ["/seller/[sellerId]"],
+  "notifications.shopAway": ["/account","/seller/[sellerId]"],
+  "notifications.shopAwayNoDay": ["/account","/seller/[sellerId]"],
   "notifications.unknown": ["/account","/seller/[sellerId]"],
   "opening.*": ["/","/account","/c/[slug]","/cart","/checkout","/checkout/guest","/orders","/orders/[id]","/p/[slug]","/s/[slug]","/search","/seller/[sellerId]","/seller/[sellerId]/hours","/track/[id]"],
   "opening.awayNoDay": ["/","/account","/c/[slug]","/cart","/orders","/orders/[id]","/p/[slug]","/s/[slug]","/search","/seller/[sellerId]","/seller/[sellerId]/hours","/track/[id]"],

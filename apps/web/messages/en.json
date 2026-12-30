@@ -2634,6 +2634,7 @@
     "order_digital_released": "Your digital item for order {code} is ready on your order page.",
     "bill_sent": "Your monthly MarkX fee bill is ready. Open it to see whether there is something to pay, and how.",
     "bill_overdue": "Your MarkX fee bill has reached its due day. Please pay it soon, and press “I have paid”.",
+    "bill_overdue_nothing_came": "Your MarkX fee bill has reached its due day. MarkX has looked for your payment twice and found no money. Please pay soon: an unpaid bill pauses your shop's new orders.",
     "bill_overdue_closed": "A MarkX fee bill of your closed shop has reached its due day. Please pay it soon, and press “I have paid”.",
     "bill_unpaid_closed": "A MarkX fee bill of your closed shop is still unpaid. Please pay it. You can open another shop once it is paid.",
     "bill_paused": "Your shop's new orders are paused until your MarkX fee bill is paid.",
@@ -2718,7 +2719,9 @@
     "order_not_sent_in_time": "Order {code} is late: the time that was promised is over, and the shop has not sent it yet. You can call the shop, or cancel it.",
     "order_not_sent_in_time_for_seller": "Order {code} is late: the time that was promised to the buyer is over. Send it now, or call the buyer, who can cancel it.",
     "keptUntil": "It is kept until {day}.",
-    "closedUntil": "The shop is closed until {when}."
+    "closedUntil": "The shop is closed until {when}.",
+    "shopAway": "The shop is taking a break. It is back on {day}. Call it before you go there.",
+    "shopAwayNoDay": "The shop is taking a break. Call it before you go there."
   },
   "catalogue": {
     "nameAm": "Name in Amharic",
