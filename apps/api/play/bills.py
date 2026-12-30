@@ -382,6 +382,11 @@ class Bills:
 
     def _sells(self, shop: Shop) -> None:
         """One sale in the next month, so that it has a bill off which something can come."""
+        for good in shop.goods:
+            # What it sells over the counter may have left it with nothing (D-185): new pieces came.
+            if good.kind == "stock" and good.free == 0:
+                self.play.book.follow_the_pieces()
+                self.acts.counts(good, good.shelf + 2)
         part = self._somebody_orders(shop)
         assert part is not None, shop.name
         self.acts.packs(part)
