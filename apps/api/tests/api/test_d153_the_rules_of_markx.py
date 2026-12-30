@@ -591,6 +591,9 @@ def test_the_numbers_of_the_first_drafts_are_the_numbers_of_the_code(db: DbSessi
             f"You have {_d('billing.due_days')} days to pay",
             f"{_d('billing.pause_after_days')} days later new orders",
             f"you have at least {payments.REST_WITHIN.days} days for the rest",
+            # D-189: once for each bill.
+            "once for each bill, after the first part that came: a later part counts as money and "
+            "gives no new days. MarkX can give you more time for one bill",
             f"within {_d('orders.problem_window_hours')} hours",
             f"or {_d('orders.problem_window_hours')} hours after the delivery",
         ],

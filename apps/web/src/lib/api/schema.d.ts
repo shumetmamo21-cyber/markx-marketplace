@@ -367,6 +367,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/bills/{bill_id}/more-time": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Give More Time
+         * @description More time for one bill, until a day, with a word that the shop reads. Nothing pauses before the
+         *     morning after that day, and a pause that this bill caused ends at once.
+         */
+        post: operations["give_more_time_api_v1_admin_bills__bill_id__more_time_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/bills/{bill_id}/paid": {
         parameters: {
             query?: never;
@@ -1218,7 +1239,8 @@ export interface paths {
         /**
          * Shops To Call
          * @description The shops whose products are hidden or soon will be because nobody confirmed
-         *     their prices (D-139), and how to reach them. Who opened it is written down, once an
+         *     their prices (D-139), that let orders or questions pass (D-171, D-172), or whose goods are often
+         *     wrong (D-189), and how to reach them. Who opened it is written down, once an
          *     hour. Staff call; only the shop confirms a price.
          */
         get: operations["shops_to_call_api_v1_admin_offers_shops_to_call_get"];
@@ -8224,8 +8246,46 @@ export interface components {
             /** Seller Order Id */
             seller_order_id: string | null;
         };
+        /** BillMoreTimeIn */
+        BillMoreTimeIn: {
+            /**
+             * Until
+             * Format: date
+             * @description The last day: after today and after the day on which the bill is due now, at most 30 days from today.
+             */
+            until: string;
+            /**
+             * Words
+             * @description The shop reads it.
+             */
+            words: string;
+        };
+        /**
+         * BillMoreTimeOut
+         * @description More time that staff gave for a bill (D-189): the last day, and what they wrote to the shop.
+         */
+        BillMoreTimeOut: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /**
+             * Until
+             * Format: date
+             */
+            until: string;
+            /** Words */
+            words: string;
+        };
         /** BillOut */
         BillOut: {
+            /**
+             * Another Stops
+             * @description Beside this bill another one stops the shop's new orders too.
+             * @default false
+             */
+            another_stops: boolean;
             /**
              * Came Santim
              * @default 0
@@ -8291,6 +8351,18 @@ export interface components {
              */
             month: string;
             /**
+             * More Time
+             * @description The time that staff gave, the newest first (D-189).
+             */
+            more_time?: components["schemas"]["BillMoreTimeOut"][];
+            /**
+             * More Time First
+             * @description For staff: the first day that can be given for this bill; null when none can.
+             */
+            more_time_first?: string | null;
+            /** More Time Last */
+            more_time_last?: string | null;
+            /**
              * Number
              * @description What the shop writes beside its payment.
              */
@@ -8353,6 +8425,11 @@ export interface components {
              * @enum {string}
              */
             status: "draft" | "sent" | "paid";
+            /**
+             * Stops From
+             * @description From when on this bill, still unpaid, stops the shop's new orders; not while staff look at a payment (`claim_holds_pause`).
+             */
+            stops_from?: string | null;
             /** Total Santim */
             total_santim: number;
             /** Went On */
@@ -11331,11 +11408,20 @@ export interface components {
              * @description Until when the shop has to answer, or to do what was settled.
              */
             act_by?: string | null;
+            /** Decision */
+            decision?: ("no_action" | "seller_refunded" | "part_back" | "another_piece") | null;
             /**
              * Decision Due At
              * Format: date-time
              */
             decision_due_at: string;
+            /** Ended At */
+            ended_at?: string | null;
+            /**
+             * Given Back Santim
+             * @default 0
+             */
+            given_back_santim: number;
             /** Looked At */
             looked_at?: string | null;
             /**
@@ -11358,6 +11444,8 @@ export interface components {
             stage?: string | null;
             /** Status */
             status: string;
+            /** Store Name */
+            store_name?: string | null;
             /** Store Slug */
             store_slug: string;
         };
@@ -13833,6 +13921,8 @@ export interface components {
             documents: components["schemas"]["DocumentOut"][];
             /** Earlier Shops */
             earlier_shops: components["schemas"]["EarlierShopOut"][];
+            /** @description How its delivered orders ended, of all time (D-189). */
+            ended: components["schemas"]["WrongGoodsOut"];
             /**
              * Id
              * Format: uuid
@@ -14902,6 +14992,8 @@ export interface components {
             store_name: string;
             /** Told On */
             told_on: string | null;
+            /** @description Its goods are often wrong: the numbers of the orders that were handed over in the last `wrong_goods_days` days (D-189). */
+            wrong_goods?: components["schemas"]["WrongGoodsOut"] | null;
         };
         /** ShopTownIn */
         ShopTownIn: {
@@ -14940,6 +15032,8 @@ export interface components {
             shops: components["schemas"]["ShopToCallOut"][];
             /** Soon Days */
             soon_days: number;
+            /** Wrong Goods Days */
+            wrong_goods_days: number;
         };
         /**
          * SignInMethodsOut
@@ -16340,6 +16434,23 @@ export interface components {
             /** Without Sale */
             without_sale: number;
         };
+        /**
+         * WrongGoodsOut
+         * @description Of a shop's delivered orders, how many ended with all of the money back, with a part of it and
+         *     with another piece, and how much was given back in all (D-189).
+         */
+        WrongGoodsOut: {
+            /** All Back */
+            all_back: number;
+            /** Another Piece */
+            another_piece: number;
+            /** Delivered */
+            delivered: number;
+            /** Given Back Santim */
+            given_back_santim: number;
+            /** Part Back */
+            part_back: number;
+        };
         /** ZeroResultOut */
         ZeroResultOut: {
             /** Example */
@@ -17008,6 +17119,41 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["BillAnswerIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillDetailOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    give_more_time_api_v1_admin_bills__bill_id__more_time_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                bill_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BillMoreTimeIn"];
             };
         };
         responses: {
@@ -18873,6 +19019,8 @@ export interface operations {
                 limit?: number;
                 /** @description Those that shop and buyer are settling (D-176). */
                 between_them?: boolean;
+                /** @description All problems of one shop, ended ones too, the newest first (D-189). */
+                seller_id?: string | null;
             };
             header?: never;
             path?: never;

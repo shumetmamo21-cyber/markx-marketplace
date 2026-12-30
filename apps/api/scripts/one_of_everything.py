@@ -121,6 +121,10 @@ ROWS: dict[str, dict[str, Any]] = {
         "answered_at": LATER, "answered_by_user_id": A_PARENT,
         "answer_words": "አልደረሰም። It did not come.",
     },
+    "seller_bill_more_time": {
+        "until": "2026-12-20", "words": "እስከዚያ ቀን ይጠብቃል። It waits until then.",
+        "given_by_user_id": A_PARENT,
+    },
     "seller_bill_payments": {
         "claim_id": A_PARENT, "reference": "BFG7H2K1LM", "paid_on": "2026-12-05",
         "amount_santim": 190, "for_bill_santim": 150, "recorded_by_user_id": A_PARENT,

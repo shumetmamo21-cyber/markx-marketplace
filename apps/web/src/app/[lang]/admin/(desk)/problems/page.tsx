@@ -1,16 +1,49 @@
 import { notFound } from "next/navigation";
 
 import { EmptyState } from "@/components/EmptyState";
+import { Icon } from "@/components/Icon";
 import { PageLink } from "@/components/PageLink";
 import { allowed } from "@/lib/api/found";
 import { serverApi } from "@/lib/api/server";
-import { formatDateTime, isPast } from "@/lib/format";
-import { fill, isLocale } from "@/lib/i18n";
+import type { components } from "@/lib/api/schema";
+import { formatDateTime, formatDay, formatPrice, isPast } from "@/lib/format";
+import { fill, isLocale, type Locale, type Messages } from "@/lib/i18n";
+import { BACK } from "@/lib/icons";
 import { getMessages } from "@/lib/messages";
 import { staffTitled } from "@/lib/title";
-import { BUTTON, BUTTON_QUIET, CARD } from "@/lib/ui";
+import { BUTTON, BUTTON_QUIET, CARD, LINK } from "@/lib/ui";
 
 export const generateMetadata = ({ params }: PageProps<"/[lang]/admin/problems">) => staffTitled(params, (t) => t.admin.navProblems);
+
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+
+function ProblemsOfShop({ rows, lang, t }: { rows: components["schemas"]["OpenProblemOut"][]; lang: Locale; t: Messages }) {
+  const a = t.admin;
+  const shop = rows[0]?.store_name;
+  return (
+    <div className="space-y-4" data-problems-of-shop="">
+      <p><PageLink href={`/${lang}/admin/problems`} className={LINK}><Icon d={BACK} className="h-4 w-4" />{a.navProblems}</PageLink></p>
+      <h1 className="text-2xl font-extrabold wrap-anywhere">{shop ? fill(a.problemsOfShop, { shop }) : a.problemsOfOneShop}</h1>
+      {rows.length === 0 ? <EmptyState title={a.noProblemsOfShop} /> : <p className="text-slate">{a.problemsOfShopLead}</p>}
+      <ul className="space-y-3">
+        {rows.map((item) => (
+          <li key={item.seller_order_id} className={`${CARD} flex flex-wrap items-center justify-between gap-3 p-4`}>
+            <div className="min-w-0 flex-1 basis-48 space-y-1">
+              <p className="font-bold wrap-anywhere">{fill(t.orders.code, { code: item.order_code })}</p>
+              <p>{t.problemType[item.problem_type as keyof typeof t.problemType] ?? item.problem_type}</p>
+              <p className="text-sm">
+                {item.decision && item.ended_at
+                  ? fill(a[`problemEnded_${item.decision}`], { date: formatDay(item.ended_at, lang), amount: formatPrice(item.given_back_santim ?? 0, lang) })
+                  : fill(a[`problemStage_${item.stage}` as "problemStage_shop"], { date: item.act_by ? formatDateTime(item.act_by, lang) : "" })}
+              </p>
+            </div>
+            <PageLink href={`/${lang}/admin/orders?code=${item.order_code}`} className={BUTTON}>{a.open}<span className="sr-only"> {item.order_code}</span></PageLink>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
 
 // Problem cases waiting for a decision, the most urgent first (AD-09).
 export default async function ProblemsPage({ params, searchParams }: PageProps<"/[lang]/admin/problems">) {
@@ -18,10 +51,14 @@ export default async function ProblemsPage({ params, searchParams }: PageProps<"
   if (!isLocale(lang)) notFound();
   const t = await getMessages(lang);
   // Those that shop and buyer settle themselves (D-176): to read, not to do.
-  const between = (await searchParams).show === "between";
+  const { show, shop } = await searchParams;
+  const between = show === "between";
+  // All of one shop, those that have ended too (D-189): from "Shops to call" and the shop's own page.
+  const ofShop = typeof shop === "string" && UUID.test(shop) ? shop : null;
   const api = await serverApi();
-  const rows = allowed(await api.GET("/api/v1/admin/orders/problems", { params: { query: { limit: 100, between_them: between } } }));
+  const rows = allowed(await api.GET("/api/v1/admin/orders/problems", { params: { query: ofShop ? { limit: 100, seller_id: ofShop } : { limit: 100, between_them: between } } }));
   if (!rows) return <p role="alert" className="font-semibold text-clay">{t.admin.notAllowed}</p>;
+  if (ofShop) return <ProblemsOfShop rows={rows} lang={lang} t={t} />;
   return (
     <div className="space-y-4">
       <h1 className="text-2xl font-extrabold">{t.admin.problemsTitle}</h1>

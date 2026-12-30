@@ -466,6 +466,12 @@ TEXTS: dict[str, dict[str, str]] = {
         "en": "✅ Thank you: {count} listing(s) confirmed as still right today.",
         "am": "✅ እናመሰግናለን፦ {count} ዕቃ(ዎች) ዛሬም ትክክል መሆናቸው ተረጋግጧል።",
     },
+    "price_unclear": {
+        "en": "I could not read that price, so nothing has changed. Write it like 1500, 1,500 or "
+        "1500.50, for example: /price 4F2A9C 1500",
+        "am": "ዋጋውን ማንበብ አልቻልኩም፤ ስለዚህ ምንም አልተለወጠም። እንደ 1500፣ 1,500 ወይም 1500.50 አድርገው ይጻፉ፤ ለምሳሌ፦ "
+        "/price 4F2A9C 1500",
+    },
     "usage_price": {
         "en": "Send it like this: /price 4F2A9C 12500 (the REF from /offers, then birr).",
         "am": "እንዲህ ይላኩ፦ /price 4F2A9C 12500 (ከ/offers ያገኙት የዕቃ ኮድ፣ ከዚያ ብር)።",

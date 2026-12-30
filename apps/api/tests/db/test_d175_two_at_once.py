@@ -54,7 +54,7 @@ def _says(session: Session, who: Actor, bill: uuid.UUID, reference: str, **more:
     now = datetime.now(UTC)
     payments.say_paid(
         session, who, bill, paid_on=now.astimezone(ADDIS_ABABA).date(), method="telebirr",
-        amount_santim=FEE, reference=reference, now=now, **{"stands": "0.0.", **more},
+        reference=reference, now=now, **{"amount_santim": FEE, "stands": "0.0.", **more},
     )  # fmt: skip
 
 

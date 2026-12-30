@@ -13,8 +13,8 @@ import json
 import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta
-from typing import Any
+from datetime import UTC, datetime, timedelta
+from typing import Any, ClassVar
 from urllib.parse import parse_qs, urlsplit
 
 import pyotp
@@ -64,6 +64,8 @@ def refused(act: Callable[[], Any], *codes: str) -> Refused:
 class Browser:
     """As the web app calls: its header on every request, and the CSRF cookie sent back."""
 
+    all: ClassVar[list[Browser]] = []
+
     def __init__(self, owner: str, ip: str, guard: Guard) -> None:
         from markx.main import app
 
@@ -71,6 +73,11 @@ class Browser:
         self.http = TestClient(app, raise_server_exceptions=False, client=(ip, 50000))
         self.http.portal = _portal()  # one for all of them, and not a new one for each call
         self.calls = 0
+        # What lies in the cart, and since when; and every browser of the play, to count them.
+        self.cart: dict[str, datetime] = {}
+        # What was searched for with words: when, and how much was found.
+        self.searches: list[tuple[datetime, int]] = []
+        Browser.all.append(self)
         # How this person comes in again when the session is over.
         self.comes_back: Callable[[], None] | None = None
 
@@ -99,11 +106,23 @@ class Browser:
         if answer.status_code >= 400:
             error = answer.json().get("error") or {}
             raise Refused(answer.status_code, str(error.get("code")), error.get("details"))
+        self._puts_into_the_cart(method, path)
         if not answer.headers.get("content-type", "").startswith("application/json"):
             return answer
         seen = answer.json()
+        params = more.get("params") or {}
+        if path == "/search" and params.get("q") and not params.get("offset"):
+            self.searches.append((datetime.now(UTC), seen["total"]))
         self.guard.saw(self.owner, f"{method} {path}", seen)
         return seen
+
+    def _puts_into_the_cart(self, method: str, path: str) -> None:
+        if path in ("/checkout", "/checkout/guest") or (method, path) == ("DELETE", "/cart"):
+            self.cart.clear()
+        elif path.startswith("/cart/items/") and method == "DELETE":
+            self.cart.pop(path.rsplit("/", 1)[1], None)
+        elif path.startswith("/cart/items/"):
+            self.cart.setdefault(path.rsplit("/", 1)[1], datetime.now(UTC))
 
     def get(self, path: str, **params: Any) -> Any:
         return self.do("GET", path, params=params)

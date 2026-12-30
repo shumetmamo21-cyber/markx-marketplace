@@ -78,7 +78,7 @@ class Questions:
         shops = [s for s in self.book.shops if s.name not in self.stage.resting]
         for turn in range(len(shops)):
             shop = shops[(number * 7 + turn) % len(shops)]
-            if shop.away_since is not None or shop.paused:
+            if shop.away_since is not None or shop.paused or shop.closed:
                 continue
             for good in shop.goods:
                 if self.book.on_sale(good) and (buyer.name, good.product_id) not in waits:
@@ -212,6 +212,8 @@ class Questions:
         same = compare._same
         today = day_of(self.world.clock.now())
         for good in {q.good.product_id: q.good for q in self.all}.values():
+            if good.shop.closed:
+                continue  # its products are gone with it
             about = [q for q in self.all if q.good.product_id == good.product_id]
             page = self.market.founder.browser.get(f"/catalog/products/{good.slug}/questions", limit=50)  # fmt: skip
             stands = {
@@ -229,7 +231,7 @@ class Questions:
                 late = {q.id for q in about if day_of(q.asked_at + DAY * KEPT_DAYS) == today}
                 same(f"questions: what {buyer.name} asked about {good.name}",
                      {key: one for key, one in seen.items() if key not in late}, known)  # fmt: skip
-        for shop in {q.shop.name: q.shop for q in self.all}.values():
+        for shop in {q.shop.name: q.shop for q in self.all if not q.shop.closed}.values():
             page = shop.owner.browser.get(f"/seller/{shop.id}/questions")
             waits = [q.id for q in self.all if q.shop is shop and q.answer is None and not q.down]
             same(f"questions: what waits in {shop.name}", [one["id"] for one in page["waiting"]], waits)  # fmt: skip

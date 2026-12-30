@@ -4,12 +4,14 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { browserApi, errorCode, getSafely, sendForm } from "@/lib/api/browser";
-import { amountToSantim, birrToSantim, percentToBps } from "@/lib/bills";
+import { amountToSantim, santimAsTyped, typedSantim } from "@/lib/amounts";
+import { birrToSantim, percentToBps } from "@/lib/bills";
 import { apiErrorText, fill, type Locale, type Messages } from "@/lib/i18n";
 import { arrivalBounds } from "@/lib/listing";
 import { withShrunkPhoto } from "@/lib/shrink-photo";
 import { langOf } from "@/lib/words-lang";
 
+import { BirrField } from "../BirrField";
 import { ProblemNotice } from "../Resilience";
 import { SameRider } from "../SameRider";
 import { button, field, StaffForm } from "./StaffForm";
@@ -600,12 +602,12 @@ export function RateForm({ zoneId, method, rate, t }: { zoneId: string; method: 
       onSubmit={(form) =>
         browserApi.PUT("/api/v1/admin/delivery/zones/{zone_id}/rates", {
           params: { path: { zone_id: zoneId } },
-          body: { method, fee_santim: Math.round(Number(text(form, "fee")) * 100), promised_hours: Number(text(form, "hours")), is_active: form.get("active") === "on" },
+          body: { method, fee_santim: typedSantim(text(form, "fee")) ?? -1, promised_hours: Number(text(form, "hours")), is_active: form.get("active") === "on" },
         })
       }
     >
       <div className="grid gap-3 sm:grid-cols-2">
-        <label className="block space-y-1"><span className="text-sm font-semibold">{a.rateFee}</span><input name="fee" type="number" required min={0} step="0.01" inputMode="decimal" defaultValue={rate ? rate.fee_santim / 100 : ""} className={field} /></label>
+        <label className="block space-y-1"><span className="text-sm font-semibold">{a.rateFee}</span><BirrField name="fee" words={t.apiErrors} free required defaultValue={rate ? santimAsTyped(rate.fee_santim) : ""} className={field} /></label>
         <label className="block space-y-1"><span className="text-sm font-semibold">{a.rateHours}</span><input name="hours" type="number" required min={1} max={720} inputMode="numeric" defaultValue={rate?.promised_hours ?? ""} className={field} /></label>
       </div>
       <label className="flex min-h-12 items-center gap-3"><input type="checkbox" name="active" defaultChecked={rate ? rate.is_active : true} className="h-5 w-5" />{a.rateActive}</label>

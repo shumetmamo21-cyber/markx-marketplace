@@ -11,7 +11,7 @@ import { PageLink } from "@/components/PageLink";
 import { Mark } from "@/components/StatusBadge";
 import { allowed } from "@/lib/api/found";
 import { serverApi } from "@/lib/api/server";
-import { formatDate, formatDateTime } from "@/lib/format";
+import { formatDate, formatDateTime, formatPrice } from "@/lib/format";
 import { fill, isLocale, type Messages } from "@/lib/i18n";
 import { BACK } from "@/lib/icons";
 import { closedAs, codeLabel } from "@/lib/labels";
@@ -121,6 +121,17 @@ export default async function SellerReviewPage({ params }: PageProps<"/[lang]/ad
         </div>
         <SellerStanding sellerId={seller.id} status={seller.status} approved={seller.review_state === "approved"} level={seller.verification_level} t={text} />
       </section>
+      {seller.status === "applied" ? null : <section aria-labelledby="ended" className={`${CARD} space-y-1 p-4 text-sm`} data-ended="">
+        <h2 id="ended" className={HEADING}>{a.endedTitle}</h2>
+        <p>{fill(a.endedLead, { delivered: seller.ended.delivered })}</p>
+        <ul className="list-disc pl-5">
+          <li>{fill(a.endedAll, { count: seller.ended.all_back })}</li>
+          <li>{fill(a.endedPart, { count: seller.ended.part_back })}</li>
+          <li>{fill(a.endedPiece, { count: seller.ended.another_piece })}</li>
+        </ul>
+        <p className="price font-semibold">{fill(a.endedBack, { amount: formatPrice(seller.ended.given_back_santim, lang) })}</p>
+        <p><PageLink href={`/${lang}/admin/problems?shop=${seller.id}`} className={LINK}>{a.toCallProblems}</PageLink></p>
+      </section>}
       <section aria-labelledby="sends" className={`${CARD} space-y-3 p-4 text-sm`}>
         <h2 id="sends" className={HEADING}>{t.sends.title}</h2>
         <ShopDelivery said={seller.delivery} lang={lang} t={t} />

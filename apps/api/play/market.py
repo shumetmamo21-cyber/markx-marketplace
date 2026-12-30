@@ -27,6 +27,7 @@ from play.towns import (
     home_of_shop,
     sends_of_shop,
 )
+from play.typing import in_the_form
 from play.world import API, World
 
 DOCUMENTS = ("owner_id", "business_licence", "tin_certificate", "shop_photo")
@@ -206,7 +207,7 @@ def _zones(market: Market) -> None:
         for method, fee in MARKX.items() if code != QUIET_PART else ():
             staff_.put(
                 f"/admin/delivery/zones/{zone['id']}/rates",
-                {"method": method, "fee_santim": fee, "promised_hours": 24},
+                {"method": method, "fee_santim": in_the_form(fee), "promised_hours": 24},
             )
     for zone in staff_.get("/admin/delivery/zones"):
         there = market.quiet_areas if zone["code"] == QUIET_PART else market.areas
@@ -434,6 +435,7 @@ def _list(market: Market, shop: Shop, listing: dict[str, Any], seed: int) -> Non
         "delivers_by_seller_rider": "seller_rider" in methods,
         "delivers_by_partner_courier": "partner_courier" in methods,
         "offers_shop_collection": "shop_collection" in methods, **listing,
+        "price_santim": in_the_form(listing["price_santim"]),
         # One product in seven of a shop that sends to other towns stays in its own (D-180).
         "own_town_only": bool(shop.sends.by) and not digital and seed % 7 == 3,
     }  # fmt: skip

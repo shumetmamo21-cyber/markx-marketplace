@@ -1,3 +1,4 @@
+import { typedSantim } from "./amounts";
 import { addisDay } from "./format";
 import type { Locale } from "./i18n";
 import { isLost } from "./order-progress";
@@ -5,6 +6,8 @@ import { isLost } from "./order-progress";
 // MarkX's fee and the shops' monthly bills (D-116). Every amount, every rate
 // and every bill comes from the API, which works them out and checks them
 // again; this file only puts them into words and reads the staff forms.
+
+export { amountToSantim, santimAsTyped } from "./amounts";
 
 /** The API's limits on a new version of the fee (apps/api/markx/billing/service.py;
  * PROVISIONAL P-116-2). */
@@ -41,29 +44,11 @@ export function percentToBps(text: string): number | null {
 }
 
 /** A maximum in whole birr, as staff type it, in santim: empty is no
- * maximum (undefined means the text is not a whole number of birr). A comma
- * stands before three digits, or it is no whole number: "100,50". */
+ * maximum (undefined means the text is not a whole number of birr). */
 export function birrToSantim(text: string): number | null | undefined {
-  const clean = text.trim().replace(/[\s]|,(?=\d{3}(?:\D|$))/g, "");
-  if (clean === "") return null;
-  if (!/^\d{1,7}$/.test(clean)) return undefined;
-  const santim = Number(clean) * 100;
-  return santim > 0 && santim <= MAX_CAP_SANTIM ? santim : undefined;
-}
-
-/** An amount of money as people type it, "555", "1,234.5" or "555.50" birr, in santim. Null when it
- * is no amount above zero, or has parts of a santim. */
-export function amountToSantim(text: string): number | null {
-  const clean = text.trim().replace(/[\s]|,(?=\d{3}(?:\D|$))/g, "").replace(",", ".");
-  const match = /^(\d{1,8})(?:\.(\d{1,2}))?$/.exec(clean);
-  if (!match) return null;
-  const santim = Number(match[1]) * 100 + Number((match[2] ?? "").padEnd(2, "0"));
-  return santim > 0 ? santim : null;
-}
-
-/** Santim as a form shows them to be corrected: "555" or "555.50". */
-export function santimAsTyped(santim: number): string {
-  return santim % 100 ? (santim / 100).toFixed(2) : String(santim / 100);
+  if (text.trim() === "") return null;
+  const santim = typedSantim(text);
+  return santim && santim % 100 === 0 && santim <= MAX_CAP_SANTIM ? santim : undefined;
 }
 
 type BillState = { status: "draft" | "sent" | "paid"; total_santim: number; due_at?: string | null; claim?: unknown };

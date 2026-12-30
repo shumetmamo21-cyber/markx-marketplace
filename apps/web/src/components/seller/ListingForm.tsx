@@ -14,6 +14,7 @@ import { BUTTON, BUTTON_QUIET, CARD, FIELD, FILE, HEADING, LINK } from "@/lib/ui
 import type { ListingDigitalWords } from "@/lib/offer-words";
 import type { GoesWords } from "@/lib/place-words";
 
+import { BirrField } from "../BirrField";
 import { DigitalSteps } from "../DigitalSteps";
 import { Note } from "../Note";
 import { PageLink } from "../PageLink";
@@ -276,7 +277,7 @@ function Form({ lang, sellerId, like, categories, photosAtMost, said: sends, sta
 
       <fieldset className={`${CARD} space-y-3 p-4`}>
         <legend className={HEADING}>{digital ? d.stepPrice : l.stepPrice}</legend>
-        <label className="block space-y-1"><span className="text-sm font-semibold">{l.price}</span><input name="price" type="number" required min={1} step="0.01" inputMode="decimal" defaultValue={start.price} className={FIELD} /></label>
+        <label className="block space-y-1"><span className="text-sm font-semibold">{l.price}</span><BirrField name="price" words={t.apiErrors} required defaultValue={start.price} className={FIELD} /></label>
         {digital ? null : (
           <>
             <fieldset className="space-y-1">

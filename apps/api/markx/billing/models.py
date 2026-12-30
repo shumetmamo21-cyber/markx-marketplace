@@ -12,7 +12,7 @@ credited on the shop's next bill.
 Since D-175 a bill has a number that the shop writes beside its payment, the
 shop says that it has paid (`BillClaim`), and a bill can be paid in parts, too
 much or twice (`BillPayment`): what is too much comes off a later bill
-(`BillCarried`).
+(`BillCarried`). Since D-189 staff can give more time for one bill (`BillMoreTime`).
 """
 
 from __future__ import annotations
@@ -136,9 +136,12 @@ class SellerBill(UUIDPrimaryKey, CreatedAt, Base):
     sent_by_user_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
     due_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     reminded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    # Until when the rest is to be paid, once a part came; and before when the bill pauses nothing.
+    # Until when the rest is to be paid: set by the first part that came, and by no later one
+    # (D-189); and before when the bill pauses nothing.
     rest_due_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     no_pause_before: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Until when staff have given the shop more time (`BillMoreTime`): 8:00 on the last day.
+    more_time_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # An answer of staff said that it is due: no reminder comes beside it.
     told_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # When this bill, unpaid, paused the shop's new orders; empty again once that pause was lifted
@@ -159,8 +162,10 @@ class SellerBill(UUIDPrimaryKey, CreatedAt, Base):
 
     @property
     def pay_by(self) -> datetime | None:
-        """Until when: the due day, or later for the rest once a part came."""
-        return self.rest_due_at or self.due_at
+        """Until when: the due day, or later for the rest once a part came, or because staff have
+        given more time."""
+        days = [day for day in (self.rest_due_at or self.due_at, self.more_time_at) if day]
+        return max(days, default=None)
 
 
 class SellerBillLine(UUIDPrimaryKey, CreatedAt, Base):
@@ -313,3 +318,24 @@ class BillCarried(UUIDPrimaryKey, CreatedAt, Base):
         UUID(as_uuid=True), ForeignKey("seller_bills.id", ondelete="RESTRICT"), nullable=False
     )
     amount_santim: Mapped[int] = mapped_column(BigInteger, nullable=False)
+
+
+class BillMoreTime(UUIDPrimaryKey, CreatedAt, Base):
+    """More time that staff gave a shop for one bill (D-189): until which day, with a word that the
+    shop reads. Never changed or deleted; the newest one counts."""
+
+    __tablename__ = "seller_bill_more_time"
+    __table_args__ = (
+        CheckConstraint("length(btrim(words)) between 3 and 500", name="says_why"),
+        Index("ix_seller_bill_more_time_bill_id", "bill_id"),
+    )
+
+    bill_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("seller_bills.id", ondelete="RESTRICT"), nullable=False
+    )
+    # The last day, in Addis Ababa.
+    until: Mapped[date] = mapped_column(Date, nullable=False)
+    words: Mapped[str] = mapped_column(Text, nullable=False)
+    given_by_user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="RESTRICT"), nullable=False
+    )

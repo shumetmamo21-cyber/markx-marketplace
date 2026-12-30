@@ -430,6 +430,42 @@ TELEGRAM_TEXTS: dict[str, dict[str, str]] = {
         "what is left and until when to pay it.",
         "am": "ማርክኤክስ፦ ክፍያዎ ተመዝግቧል። ከሂሳብ መጠየቂያው ከፊሉ ብቻ ነው የደረሰው፦ ምን እንደቀረና እስከ መቼ እንደሚከፍሉ ለማየት ይክፈቱት።",
     },
+    # A later part gives no new days and starts no new orders (D-189): what does is said.
+    "bill.part_still_stopped": {
+        "en": "MarkX: your payment is written down. It was only a part of the bill: open it to see "
+        "what is left and until when to pay it. Your shop's new orders stay stopped. They go on "
+        "once the rest is paid: pay it, open the bill and press “I have paid”.",
+        "am": "ማርክኤክስ፦ ክፍያዎ ተመዝግቧል። ከሂሳብ መጠየቂያው ከፊሉ ብቻ ነው የደረሰው፦ ምን እንደቀረና እስከ መቼ እንደሚከፍሉ ለማየት ይክፈቱት። "
+        "የሱቅዎ አዳዲስ ትዕዛዞች አሁንም እንደቆሙ ናቸው። ቀሪው ሲከፈል ይቀጥላሉ፦ ይክፈሉ፣ መጠየቂያውን ከፍተው «ከፍያለሁ»ን ይጫኑ።",
+    },
+    "bill.part_another_stops": {
+        "en": "MarkX: your payment is written down. It was only a part of the bill: open it to see "
+        "what is left and until when to pay it. Your shop's new orders stay stopped: another MarkX "
+        "fee bill is unpaid. They go on once every bill that stopped them is paid.",
+        "am": "ማርክኤክስ፦ ክፍያዎ ተመዝግቧል። ከሂሳብ መጠየቂያው ከፊሉ ብቻ ነው የደረሰው፦ ምን እንደቀረና እስከ መቼ እንደሚከፍሉ ለማየት ይክፈቱት። "
+        "የሱቅዎ አዳዲስ ትዕዛዞች አሁንም እንደቆሙ ናቸው፦ ያልተከፈለ ሌላ የማርክኤክስ ክፍያ የሂሳብ መጠየቂያ አለ። ያስቆሟቸው መጠየቂያዎች ሁሉ "
+        "ሲከፈሉ ይቀጥላሉ።",
+    },
+    # Staff gave more time for one bill (D-189). The day and the word stand on its page.
+    "bill.more_time": {
+        "en": "MarkX: you have more time for a MarkX fee bill. Open it: it says until when, and what "
+        "MarkX writes to you.",
+        "am": "ማርክኤክስ፦ ለአንድ የማርክኤክስ ክፍያ የሂሳብ መጠየቂያ ተጨማሪ ጊዜ ተሰጥቶዎታል። ይክፈቱት፦ እስከ መቼ እንደሚከፍሉና ማርክኤክስ "
+        "የጻፈልዎትን ይናገራል።",
+    },
+    "bill.more_time_open_again": {
+        "en": "MarkX: you have more time for a MarkX fee bill, and your shop takes new orders again. "
+        "Open the bill: it says until when to pay, and what MarkX writes to you.",
+        "am": "ማርክኤክስ፦ ለአንድ የማርክኤክስ ክፍያ የሂሳብ መጠየቂያ ተጨማሪ ጊዜ ተሰጥቶዎታል፤ ሱቅዎም እንደገና አዳዲስ ትዕዛዞችን ይቀበላል። "
+        "መጠየቂያውን ይክፈቱ፦ እስከ መቼ እንደሚከፍሉና ማርክኤክስ የጻፈልዎትን ይናገራል።",
+    },
+    "bill.more_time_still_stopped": {
+        "en": "MarkX: you have more time for a MarkX fee bill. Open it: it says until when, and what "
+        "MarkX writes to you. Your shop's new orders stay stopped: another MarkX fee bill is "
+        "unpaid.",
+        "am": "ማርክኤክስ፦ ለአንድ የማርክኤክስ ክፍያ የሂሳብ መጠየቂያ ተጨማሪ ጊዜ ተሰጥቶዎታል። ይክፈቱት፦ እስከ መቼ እንደሚከፍሉና ማርክኤክስ "
+        "የጻፈልዎትን ይናገራል። የሱቅዎ አዳዲስ ትዕዛዞች አሁንም እንደቆሙ ናቸው፦ ያልተከፈለ ሌላ የማርክኤክስ ክፍያ የሂሳብ መጠየቂያ አለ።",
+    },
     "bill.nothing": {
         "en": "MarkX: we looked for the payment that you told us of, and no money came. Open the bill: "
         "it says what we looked for. Check the reference, and tell us again.",

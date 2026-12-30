@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 
+import { amountToSantim } from "@/lib/amounts";
 import { browserApi, sendForm, UPLOAD_TIMEOUT_MS } from "@/lib/api/browser";
 import type { components } from "@/lib/api/schema";
 import { goesOf } from "@/lib/goes";
@@ -12,6 +13,7 @@ import type { LegalWords } from "@/lib/shop-form-words";
 import { AREA, FIELD, FILE } from "@/lib/ui";
 import type { GoesWords } from "@/lib/place-words";
 
+import { BirrField } from "../BirrField";
 import { OfferDelivery } from "./OfferDelivery";
 import { Field, optional, SellerForm, type T, text } from "./SellerForm";
 
@@ -143,7 +145,7 @@ export function AddOfferForm({ lang, sellerId, said, product, variants, defaultL
           body: {
             variant_id: text(form, "variant_id"),
             condition: text(form, "condition") as Schemas["OfferIn"]["condition"],
-            price_santim: Math.round(Number(text(form, "price")) * 100),
+            price_santim: amountToSantim(text(form, "price")) ?? 0,
             quantity: Number(text(form, "quantity")),
             warranty_months: Number(text(form, "warranty_months") || 0),
             warranty_note: optional(form, "warranty_note"),
@@ -168,7 +170,7 @@ export function AddOfferForm({ lang, sellerId, said, product, variants, defaultL
           {(["new", "open_box", "refurbished", "used"] as const).map((condition) => <option key={condition} value={condition}>{conditions[condition]}</option>)}
         </select>
       </Field>
-      <Field label={s.addOfferPrice}><input name="price" type="number" required min={1} step="0.01" inputMode="decimal" className={FIELD} /></Field>
+      <Field label={s.addOfferPrice}><BirrField name="price" words={t.apiErrors} required className={FIELD} /></Field>
       <Field label={s.addOfferQuantity}><input name="quantity" type="number" required min={0} step={1} inputMode="numeric" className={FIELD} /></Field>
       <Field label={s.addOfferWarranty}><input name="warranty_months" type="number" min={0} max={120} step={1} defaultValue={0} inputMode="numeric" className={FIELD} /></Field>
       <Field label={s.addOfferWarrantyNote}><input name="warranty_note" maxLength={300} className={FIELD} /></Field>

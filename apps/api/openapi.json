@@ -2324,9 +2324,66 @@
         "title": "BillLineOut",
         "type": "object"
       },
+      "BillMoreTimeIn": {
+        "additionalProperties": false,
+        "properties": {
+          "until": {
+            "description": "The last day: after today and after the day on which the bill is due now, at most 30 days from today.",
+            "format": "date",
+            "title": "Until",
+            "type": "string"
+          },
+          "words": {
+            "description": "The shop reads it.",
+            "maxLength": 500,
+            "minLength": 3,
+            "title": "Words",
+            "type": "string"
+          }
+        },
+        "required": [
+          "until",
+          "words"
+        ],
+        "title": "BillMoreTimeIn",
+        "type": "object"
+      },
+      "BillMoreTimeOut": {
+        "additionalProperties": false,
+        "description": "More time that staff gave for a bill (D-189): the last day, and what they wrote to the shop.",
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "until": {
+            "format": "date",
+            "title": "Until",
+            "type": "string"
+          },
+          "words": {
+            "title": "Words",
+            "type": "string"
+          }
+        },
+        "required": [
+          "until",
+          "words",
+          "at"
+        ],
+        "title": "BillMoreTimeOut",
+        "type": "object"
+      },
       "BillOut": {
         "additionalProperties": false,
         "properties": {
+          "another_stops": {
+            "default": false,
+            "description": "Beside this bill another one stops the shop's new orders too.",
+            "title": "Another Stops",
+            "type": "boolean"
+          },
           "came_santim": {
             "default": 0,
             "title": "Came Santim",
@@ -2431,6 +2488,39 @@
             "format": "date",
             "title": "Month",
             "type": "string"
+          },
+          "more_time": {
+            "description": "The time that staff gave, the newest first (D-189).",
+            "items": {
+              "$ref": "#/components/schemas/BillMoreTimeOut"
+            },
+            "title": "More Time",
+            "type": "array"
+          },
+          "more_time_first": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For staff: the first day that can be given for this bill; null when none can.",
+            "title": "More Time First"
+          },
+          "more_time_last": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "More Time Last"
           },
           "number": {
             "description": "What the shop writes beside its payment.",
@@ -2570,6 +2660,19 @@
             ],
             "title": "Status",
             "type": "string"
+          },
+          "stops_from": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "From when on this bill, still unpaid, stops the shop's new orders; not while staff look at a payment (`claim_holds_pause`).",
+            "title": "Stops From"
           },
           "total_santim": {
             "title": "Total Santim",
@@ -10418,10 +10521,44 @@
             "description": "Until when the shop has to answer, or to do what was settled.",
             "title": "Act By"
           },
+          "decision": {
+            "anyOf": [
+              {
+                "enum": [
+                  "no_action",
+                  "seller_refunded",
+                  "part_back",
+                  "another_piece"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decision"
+          },
           "decision_due_at": {
             "format": "date-time",
             "title": "Decision Due At",
             "type": "string"
+          },
+          "ended_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ended At"
+          },
+          "given_back_santim": {
+            "default": 0,
+            "title": "Given Back Santim",
+            "type": "integer"
           },
           "looked_at": {
             "anyOf": [
@@ -10478,6 +10615,17 @@
           "status": {
             "title": "Status",
             "type": "string"
+          },
+          "store_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Store Name"
           },
           "store_slug": {
             "title": "Store Slug",
@@ -16973,6 +17121,10 @@
             "title": "Earlier Shops",
             "type": "array"
           },
+          "ended": {
+            "$ref": "#/components/schemas/WrongGoodsOut",
+            "description": "How its delivered orders ended, of all time (D-189)."
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -17152,6 +17304,7 @@
           "documents",
           "payout_accounts",
           "earlier_shops",
+          "ended",
           "rules_version",
           "rules_accepted_at"
         ],
@@ -19977,6 +20130,17 @@
               }
             ],
             "title": "Told On"
+          },
+          "wrong_goods": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WrongGoodsOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its goods are often wrong: the numbers of the orders that were handed over in the last `wrong_goods_days` days (D-189)."
           }
         },
         "required": [
@@ -20095,12 +20259,17 @@
           "soon_days": {
             "title": "Soon Days",
             "type": "integer"
+          },
+          "wrong_goods_days": {
+            "title": "Wrong Goods Days",
+            "type": "integer"
           }
         },
         "required": [
           "limit_days",
           "soon_days",
           "more",
+          "wrong_goods_days",
           "shops"
         ],
         "title": "ShopsToCallOut",
@@ -23771,6 +23940,41 @@
         "title": "WithoutSaleOut",
         "type": "object"
       },
+      "WrongGoodsOut": {
+        "additionalProperties": false,
+        "description": "Of a shop's delivered orders, how many ended with all of the money back, with a part of it and\nwith another piece, and how much was given back in all (D-189).",
+        "properties": {
+          "all_back": {
+            "title": "All Back",
+            "type": "integer"
+          },
+          "another_piece": {
+            "title": "Another Piece",
+            "type": "integer"
+          },
+          "delivered": {
+            "title": "Delivered",
+            "type": "integer"
+          },
+          "given_back_santim": {
+            "title": "Given Back Santim",
+            "type": "integer"
+          },
+          "part_back": {
+            "title": "Part Back",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "delivered",
+          "all_back",
+          "part_back",
+          "another_piece",
+          "given_back_santim"
+        ],
+        "title": "WrongGoodsOut",
+        "type": "object"
+      },
       "ZeroResultOut": {
         "additionalProperties": false,
         "properties": {
@@ -25033,6 +25237,60 @@
           }
         },
         "summary": "Answer Bill Claim",
+        "tags": [
+          "admin: fees and bills"
+        ]
+      }
+    },
+    "/api/v1/admin/bills/{bill_id}/more-time": {
+      "post": {
+        "description": "More time for one bill, until a day, with a word that the shop reads. Nothing pauses before the\nmorning after that day, and a pause that this bill caused ends at once.",
+        "operationId": "give_more_time_api_v1_admin_bills__bill_id__more_time_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "bill_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Bill Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BillMoreTimeIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillDetailOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Give More Time",
         "tags": [
           "admin: fees and bills"
         ]
@@ -27616,7 +27874,7 @@
     },
     "/api/v1/admin/offers/shops-to-call": {
       "get": {
-        "description": "The shops whose products are hidden or soon will be because nobody confirmed\ntheir prices (D-139), and how to reach them. Who opened it is written down, once an\nhour. Staff call; only the shop confirms a price.",
+        "description": "The shops whose products are hidden or soon will be because nobody confirmed\ntheir prices (D-139), that let orders or questions pass (D-171, D-172), or whose goods are often\nwrong (D-189), and how to reach them. Who opened it is written down, once an\nhour. Staff call; only the shop confirms a price.",
         "operationId": "shops_to_call_api_v1_admin_offers_shops_to_call_get",
         "responses": {
           "200": {
@@ -27922,6 +28180,25 @@
               "description": "Those that shop and buyer are settling (D-176).",
               "title": "Between Them",
               "type": "boolean"
+            }
+          },
+          {
+            "description": "All problems of one shop, ended ones too, the newest first (D-189).",
+            "in": "query",
+            "name": "seller_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "All problems of one shop, ended ones too, the newest first (D-189).",
+              "title": "Seller Id"
             }
           }
         ],
