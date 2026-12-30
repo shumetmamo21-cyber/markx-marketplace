@@ -79,7 +79,7 @@ from markx.payments.models import (
     FeeReversalReason,
     RuleScope,
 )
-from markx.sellers.models import Seller, SellerMember, SellerRole, SellerStatus
+from markx.sellers.models import Seller, SellerMember, SellerRole, SellerStatus, Store
 from markx.trust.conflict import refuse_conflict
 
 logger = logging.getLogger("markx.billing")
@@ -582,19 +582,23 @@ def _who_may(db: Session, seller_id: uuid.UUID, capability: SellerCapability) ->
 
 
 def _bill_readers(db: Session, seller_id: uuid.UUID) -> list[uuid.UUID]:
-    """The shop's members who see its statements (C.3: owner and finance)."""
-    return _who_may(db, seller_id, SellerCapability.SEE_STATEMENTS)
+    """The shop's members who see its statements (C.3: owner and finance). Of a shop that has
+    closed its owner alone: nobody else can open its bills any more (D-131)."""
+    closed = db.scalar(select(Seller.status).where(Seller.id == seller_id)) == SellerStatus.CLOSED
+    what = SellerCapability.TRANSFER_OR_CLOSE if closed else SellerCapability.SEE_STATEMENTS
+    return _who_may(db, seller_id, what)
 
 
 def tell_who_handles_orders(db: Session, seller: Seller, template: str) -> None:
     """New orders stop, or go on, because of a bill: whoever handles the shop's orders and does not
     see its bills hears that alone, with no word of the sum (D-187)."""
     readers = set(_bill_readers(db, seller.id))
+    name = db.scalar(select(Store.name).where(Store.seller_id == seller.id)) or seller.trade_name
     for user_id in _who_may(db, seller.id, SellerCapability.HANDLE_ORDERS):
         if user_id not in readers:
             notifications.notify(
                 db, user_id, template,
-                {"seller_id": str(seller.id), "shop_name": seller.trade_name},
+                {"seller_id": str(seller.id), "shop_name": name},
             )  # fmt: skip
 
 
@@ -649,10 +653,10 @@ def lift_pause(db: Session, actor: Actor, seller: Seller, bill: SellerBill) -> b
         return False
     seller.bill_paused_at = None
     db.flush()
-    record_by(db, actor, "seller.orders_resumed", "seller", seller.id,
-              after={"bill_id": str(bill.id)})  # fmt: skip
     if seller.status == SellerStatus.CLOSED:
         return False
+    record_by(db, actor, "seller.orders_resumed", "seller", seller.id,
+              after={"bill_id": str(bill.id)})  # fmt: skip
     tell_who_handles_orders(db, seller, "seller.orders_resumed")
     return True
 
@@ -781,15 +785,20 @@ def remind_and_pause(db: Session, now: datetime) -> int:
 
     def remind(seller: Seller, bill: SellerBill) -> None:
         bill.reminded_at = now
-        closed = seller.status == SellerStatus.CLOSED
-        tell_shop(db, bill, "bill.overdue_closed" if closed else "bill.overdue")
+        if seller.status == SellerStatus.CLOSED:
+            tell_shop(db, bill, "bill.overdue_closed")
+        elif found_nothing_too_often(db, bill):
+            tell_shop(db, bill, "bill.overdue_nothing_came")
+        else:
+            tell_shop(db, bill, "bill.overdue")
 
     def pause(seller: Seller, bill: SellerBill) -> None:
         bill.paused_at = now
         if seller.status == SellerStatus.CLOSED:
             tell_shop(db, bill, "bill.unpaid_closed")
             return
-        if seller.bill_paused_at is None:
+        first = seller.bill_paused_at is None
+        if first:
             seller.bill_paused_at = now
         record_by(
             db, Actor.system(), "seller.orders_paused", "seller", seller.id,
@@ -797,7 +806,8 @@ def remind_and_pause(db: Session, now: datetime) -> int:
         )  # fmt: skip
         found_nothing = found_nothing_too_often(db, bill)
         tell_shop(db, bill, "bill.paused_nothing_came" if found_nothing else "bill.paused")
-        tell_who_handles_orders(db, seller, "seller.orders_paused")
+        if first:  # another bill may have stopped them before: they hear it once
+            tell_who_handles_orders(db, seller, "seller.orders_paused")
 
     pause_after = timedelta(days=settings_store.get_int(db, "billing.pause_after_days"))
     changed = _each_due(db, _to_remind(now), remind)

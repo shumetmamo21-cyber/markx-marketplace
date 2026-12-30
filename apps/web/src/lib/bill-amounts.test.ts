@@ -13,7 +13,7 @@ describe("an amount of money as people type it (D-175)", () => {
   });
 
   it("is refused when it is none", () => {
-    for (const typed of ["", "0", "0.00", "-5", "twelve", "5.555", "1.2.3", "5 birr", "1e3", "123456789", "٥٥"]) expect(amountToSantim(typed), typed).toBeNull();
+    for (const typed of ["", "0", "0.00", "-5", "twelve", "5.555", "1.2.3", "5 dollars", "1e3", "123456789", "٥٥"]) expect(amountToSantim(typed), typed).toBeNull();
   });
 
   it("stands in the form as it would be typed, and comes back the same", () => {

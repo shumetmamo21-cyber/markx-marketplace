@@ -196,7 +196,7 @@ try {
   await stranger.goto(`${BASE}/am/sign-in`);
   const amRefused = stranger.locator('section[data-telegram-sign-in=refused]');
   await amRefused.getByText('ስልክ ቁጥር ብቻውን ደግሞ መለያን አይከፍትም', { exact: false }).waitFor({ timeout: 15_000 });
-  await amRefused.getByText('የግብዣ ሊንክዎን ይጠይቁ', { exact: false }).waitFor();
+  await amRefused.getByText('የግብዣ ሊንክዎን ይጠይቋቸው', { exact: false }).waitFor();
   await checkAccessibility(stranger, 'Telegram refused: the number is on an account (am)');
   await fits(stranger, '/am/sign-in, refused');
   await shot(stranger, 'refused-am');

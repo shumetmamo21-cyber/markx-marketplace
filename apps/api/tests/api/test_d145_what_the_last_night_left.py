@@ -342,7 +342,7 @@ def test_an_owner_who_blocked_the_bot_gets_the_warning_by_email_once(
     _drain(clock.now)
     assert (asked, len(email_on.taken)) == ([7145], 1)
     text = email_on.taken[0].message.get_body(("plain",)).get_content()
-    assert "From 2027-03-15 buyers can no longer order" in text
+    assert "From 15 Mar 2027 buyers can no longer order" in text
     # The next warning asks Telegram first, again.
     _hourly(clock.day(13))
     _drain(clock.now)
@@ -394,7 +394,7 @@ def test_the_price_message_in_telegram_says_which_shop(
     (sent,) = [m for m in read_dev_push_outbox() if m["telegram_id"] == 7146]
     assert sent["params"][texts.SHOP_PARAM] == "Alpha {day} ሱቅ"
     said = texts.render_telegram(sent["template"], sent["params"], "en")
-    assert said.startswith("Shop: Alpha {day} ሱቅ\nMarkX: from 2027-03-15 buyers")
+    assert said.startswith("Shop: Alpha {day} ሱቅ\nMarkX: from 15 Mar 2027 buyers")
     assert texts.render_telegram(sent["template"], sent["params"], "am").startswith("ሱቅ፦ Alpha")
     # It is read when the message goes out, and kept with no notification.
     db.rollback()

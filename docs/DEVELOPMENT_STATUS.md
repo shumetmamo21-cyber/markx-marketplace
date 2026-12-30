@@ -72,11 +72,12 @@
   until it is handed over (D-183);
   an order that comes while a shop is closed can be answered until it has been open for two hours, and nobody is surprised by the end of an order, by a day of rest, or
   by goods that were never sent (D-184);
-  a shop counts what is in the shop and types that number, and MarkX works out the rest (D-185).
+  a shop counts what is in the shop and types that number, and MarkX works out the rest (D-185);
+  each thing has one name in Amharic, sentences that were not true are, and whoever picks everything up is asked for no place (D-187).
 
 **Live:** for testing since 2 December 2026, on one server at a temporary
 address (D-111, D-112), with test data and no real customers. The server runs the
-version the founder last put there; **none of D-126 to D-186 was deployed by the
+version the founder last put there; **none of D-126 to D-187 was deployed by the
 sessions that built them.** Which version runs there now is UNKNOWN from here.
 
 **Not there:** a domain of its own; a payment partner (buyers pay shops directly,
@@ -188,6 +189,12 @@ hardening session (D-099, pull request #7) as `fae2514`; the staff conflict
 and phone digits session (D-098, pull request #6) as `c70b338`; the checks
 and secret-scan session (D-097, pull request #5) as `d01fef7`, and the
 backup trust hardening session (D-096, pull request #4) as `773bbb6`.
+
+## Words that are true (30 December 2026, D-187)
+
+Part 1 of the founder's request of the evening of 30 December 2026. Branch `claude/sleepy-noether-hc7ulf-part1`, from `main` at `2c12e0c`. One Amharic name for each thing, in
+`docs/AMHARIC_WORDS.md`, held by a test: about 1,000 texts changed after 266 notes. Messages about a bill, a week, a day and a shop on a break say what is so; whoever picks everything up at the shop
+gives a name and a number alone; the founder accepted the twelve PROVISIONAL values of D-182 to D-185. No migration, no new value. **Nothing was deployed.** Details: `docs/DECISIONS.md`, D-187.
 
 ## The last check of the four parts (30 December 2026, D-186)
 

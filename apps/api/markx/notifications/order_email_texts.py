@@ -303,6 +303,10 @@ BILL_SUBJECTS: dict[str, dict[str, str]] = {
         "en": "Your shop's new orders are paused: no money came for a bill",
         "am": "የሱቅዎ አዳዲስ ትዕዛዞች ቆመዋል፦ ለሂሳብ መጠየቂያ ገንዘብ አልደረሰም",
     },
+    "bill.overdue_nothing_came": {
+        "en": "Your MarkX bill is due today: no money came for it",
+        "am": "የማርክኤክስ የሂሳብ መጠየቂያዎ የመክፈያ ቀን ዛሬ ነው፦ ገንዘብ አልደረሰም",
+    },
     "bill.overdue_closed": {
         "en": "Your closed shop's MarkX bill is due today",
         "am": "የተዘጋው ሱቅዎ የማርክኤክስ የሂሳብ መጠየቂያ የመክፈያ ቀን ዛሬ ነው",

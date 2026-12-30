@@ -48,7 +48,7 @@ describe("the staff's applications", () => {
   });
 
   it("offer no decision on one whose shop is closed", async () => {
-    const detail = { ...shop(1, "pending"), legal: { town: STANDS, place_name: null, trade_name: "Shop 1", legal_name: "Somebody", tin: null, licence_number: null, shop_address: "Bole", contact_phone: "+251911000000" }, earlier_shops: [], documents: [], checks: {}, verification_level: 0, shop_visited_at: null, seen_how: null, delivery: SENDS, verified_at: null, recheck_due_on: null, rules_version: null, rules_accepted_at: null, payout_accounts: [], members: [] };
+    const detail = { ...shop(1, "pending"), legal: { town: STANDS, place_name: null, trade_name: "Shop 1", legal_name: "Somebody", tin: null, licence_number: null, shop_address: "Bole", contact_phone: "+251911000000" }, earlier_shops: [], documents: [], checks: {}, verification_level: 0, shop_visited_at: null, seen_how: null, delivery: SENDS, verified_at: null, recheck_due_on: null, rules_version: null, rules_accepted_at: null, payout_accounts: [], members: [], ended: { delivered: 0, all_back: 0, part_back: 0, another_piece: 0, given_back_santim: 0 } };
     answers = (path) => (path.includes("{seller_id}") ? detail : undefined);
     const closed = await page("admin/(desk)/sellers/[id]", { id: ID(1) });
     expect(closed).toContain(en.admin.closedUndecided);

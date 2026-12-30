@@ -239,6 +239,29 @@ def still_true(db: Session, template: str, params: dict[str, Any], now: datetime
     return True
 
 
+def as_it_stands(db: Session, template: str, params: dict[str, Any]) -> str:
+    """The words for a message that goes out now: "and your shop takes new orders again" is left out
+    when another bill has stopped them since (D-187); and that they stay stopped, when they go on, or
+    when what stops them is not what it was (D-189)."""
+    how = next((one for one in _AND_THE_ORDERS if template.endswith(one)), None)
+    if how is None:
+        return template
+    shop = db.get(Seller, _uuid(params.get("seller_id")), populate_existing=True)
+    true = False
+    if shop is not None and shop.status != SellerStatus.CLOSED:
+        stopped = shop.bill_paused_at is not None
+        true = stopped == (how != "_open_again")
+        bill_id = _uuid(params.get("bill_id"))
+        bill = db.get(SellerBill, bill_id, populate_existing=True) if bill_id is not None else None
+        if true and stopped and bill is not None and template != "bill.more_time_still_stopped":
+            true = billing.another_stops(db, bill) == (how == "_another_stops")
+    return template if true else template.removesuffix(how)
+
+
+# What a message about a bill says besides of the shop's new orders.
+_AND_THE_ORDERS = ("_open_again", "_still_stopped", "_another_stops")
+
+
 def _bill_still(db: Session, template: str, params: dict[str, Any], now: datetime) -> bool:
     """A bill that is paid, or whose payment staff look at, is not asked for (D-170, D-175)."""
     bill_id = _uuid(params.get("bill_id"))
@@ -246,7 +269,6 @@ def _bill_still(db: Session, template: str, params: dict[str, Any], now: datetim
     if bill is None:
         return False
     if template in ("bill.paid", "bill.paid_open_again", "bill.covered"):
-        # Also of a shop that another bill has stopped since: that has a message of its own.
         return bill.status == BillStatus.PAID
     shop = db.get(Seller, bill.seller_id, populate_existing=True)
     if shop is None:
@@ -282,18 +304,11 @@ def _bill_still(db: Session, template: str, params: dict[str, Any], now: datetim
         return False
     if template in ("bill.paused", "bill.paused_nothing_came"):
         return bill.paused_at is not None and not closed
-    if template in ("bill.part_still_stopped", "bill.part_another_stops"):
-        # New orders go on since, or another bill stops them too: that has a message of its own.
-        one = template == "bill.part_still_stopped"
-        return billing.is_stopped(shop) and billing.another_stops(db, bill) != one
     if template.startswith("bill.more_time"):
-        if bill.more_time_at is None or bill.more_time_at <= now:
-            return False
-        stopped = template == "bill.more_time_still_stopped"
-        return template == "bill.more_time" or (not closed and billing.is_stopped(shop) == stopped)
+        return bill.more_time_at is not None and bill.more_time_at > now
     if template == "bill.unpaid_closed":
         return bill.paused_at is not None
-    if template in ("bill.overdue", "bill.overdue_closed"):
+    if template in ("bill.overdue", "bill.overdue_nothing_came", "bill.overdue_closed"):
         if closed != (template == "bill.overdue_closed"):
             return False  # it closed since: there is nothing to pause any more
         # Not once a part has moved the day to pay past the reminder.
@@ -449,13 +464,14 @@ def _message(db: Session, notification: Notification, user: User) -> email.Outgo
         raise texts.UnsafeText("the question is gone")
     params |= about_question
     language = "en" if user.language == "en" else "am"
+    template = as_it_stands(db, notification.template, params)
     assert user.email is not None
     return email_texts.order_email(
         to=user.email,
         language=language,
-        template=notification.template,
+        template=template,
         params=params,
-        link=_link(notification.template, params, language),
+        link=_link(template, params, language),
         connect=reach.of(db, user).can_connect_telegram,
         contact=settings_store.get_text(db, "support.contact"),
         origin=get_config().public_origin,

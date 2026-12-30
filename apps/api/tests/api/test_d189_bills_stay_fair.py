@@ -126,6 +126,7 @@ def test_only_the_first_part_gives_days_for_the_rest_and_starts_new_orders_again
     assert _parts(db) == {"part_open_again": 1, "part": 1, "part_still_stopped": 1}
     (told,) = _of_template(db, "bill.part_still_stopped")
     assert order_email.still_true(db, told.template, dict(told.params), datetime.now(UTC))
+    assert order_email.as_it_stands(db, told.template, dict(told.params)) == told.template
     said = texts.render_telegram(told.template, told.params, "en")
     assert "stay stopped" in said
     assert "once the rest is paid" in said
@@ -195,12 +196,15 @@ def test_a_part_says_that_another_bill_stops_the_shop_too(
     (told,) = _of_template(db, "bill.part_another_stops")
     now = datetime.now(UTC)
     assert order_email.still_true(db, told.template, dict(told.params), now)
+    assert order_email.as_it_stands(db, told.template, dict(told.params)) == told.template
+    assert order_email.as_it_stands(db, "bill.part_still_stopped", dict(told.params)) == "bill.part"
     for language, words in (("en", "another MarkX fee bill is unpaid"), ("am", "ሌላ የማርክኤክስ ክፍያ")):
         assert words in texts.render_telegram(told.template, told.params, language)
     # The other one is paid: they go on, and the message is not true any more.
     _part(finance, old, FEE, 0)
     assert not _paused(db, bazaar.a_id)
-    assert not order_email.still_true(db, told.template, dict(told.params), now)
+    assert order_email.still_true(db, told.template, dict(told.params), now)
+    assert order_email.as_it_stands(db, told.template, dict(told.params)) == "bill.part"
 
 
 # -- 1: more time ------------------------------------------------------------------------------------
@@ -331,15 +335,18 @@ def test_more_time_for_one_bill_says_that_another_one_still_stops_the_shop(
     (told,) = _of_template(db, "bill.more_time_still_stopped")
     now = datetime.now(UTC)
     params = dict(told.params)
-    true = {
-        one
-        for one in ("more_time", "more_time_open_again", "more_time_still_stopped")
-        if order_email.still_true(db, f"bill.{one}", params, now)
-    }
-    assert true == {"more_time", "more_time_still_stopped"}
+
+    def now_it_says(kind: str) -> str:
+        assert order_email.still_true(db, f"bill.{kind}", params, now)
+        return order_email.as_it_stands(db, f"bill.{kind}", params).removeprefix("bill.")
+
+    kinds = ("more_time", "more_time_open_again", "more_time_still_stopped")
+    assert [now_it_says(one) for one in kinds] == ["more_time", "more_time", kinds[2]]
     assert _more(finance, new).status_code == 200
     assert not _paused(db, bazaar.a_id)
-    assert not order_email.still_true(db, told.template, params, now)
+    # One that went out late says what is so by then.
+    db.rollback()
+    assert [now_it_says(one) for one in kinds] == ["more_time", kinds[1], "more_time"]
     (told,) = _of_template(db, "bill.more_time_open_again")
     assert order_email.still_true(db, told.template, dict(told.params), now)
     # Once the day is there, or the bill is paid, it is no news.
@@ -641,7 +648,7 @@ def test_the_way_to_the_problems_of_one_shop(bazaar: Bazaar, db: Session) -> Non
 
 
 def test_the_bot_reads_a_price_as_people_type_it_and_guesses_none(
-    bazaar: Bazaar, db: Session
+    bazaar: Bazaar, db: Session, telegram_linking: object
 ) -> None:
     _connect(db, A_PHONE, OWNER_TG, "en")
     offer_id = uuid.UUID(bazaar.a128["id"])
