@@ -17403,3 +17403,37 @@ Its second look read the words in each situation, in both languages: every way e
 
 **Where:** `apps/api/markx/offers/shelf.py`, `offers/service.py` (`_set_in_shop`), `offers/selectors.py`, `orders/settling.py` (`goods_may_be_back`, `goods_are_good`),
 `telegram_bot/service.py`; `apps/web`: `SellerOfferRow.tsx`, `seller/ShopProblemCard.tsx`. Pictures: `docs/design/screenshots/right-stock.md`.
+
+## D-186 The last check of D-182 to D-185 (the founder's request of 30 December 2026)
+
+**Asked for by the founder on 30 December 2026:** a new helper on Claude Fable 5.2, who built and reviewed nothing of it, looks at all four parts together and walks named ways from
+the first step to the last. Branch `claude/cool-pasteur-zizi0w-last-check`, from `main` after D-185. **No migration. Nothing deployed; no account, no paid resource, no
+money.** No PROVISIONAL value.
+
+### 1. How it was walked
+
+MarkX's real program with a database of its own, a Telegram and a mail server that are only played, and a clock that the helper moved from 5 January to 4 February 2027, with 7 January
+as a day of rest and without a delivery price of MarkX's. Eight ways: a new shop in Addis Ababa up to its first delivery; a guest who picks up in a small town; a lost phone at
+the door, of a buyer and of a guest; five orders around the holiday; goods that wait until their last day; an order that is forgotten, with Telegram and with only an
+email address; email and password from the first order to the fourth; and a week of a shop that also sells over the counter. Every sum, day and piece was worked out by hand
+and agreed; every message was read.
+
+### 2. What was repaired
+
+**A reminder to pick goods up says until when the shop is closed.** The one that comes two days after the goods were packed also came on a day of rest, and said "Bring your
+handover code": it sent a buyer to a closed door. It still comes on the day that the founder named, and says "The shop is closed until Friday, 8 January at 8:00.", in Telegram, by email, on the page of messages and to a guest who keeps the order. So does the one two days before the end. Nothing is said of a shop that has not said its hours, as on the pages (D-171).
+
+@@SECOND6@@
+
+### 3. Tests
+
+`tests/api/test_d186_the_last_check.py` and a case in `notifications.test.ts`; they fail on the code before. No existing test was changed.
+
+### 4. What remains
+
+- The figures of a week come by Telegram in the night to Monday, as before; by email at eight.
+- An order that comes ten minutes before a shop closes says "you will hear as soon as it answers", and not that this can take until after the day of rest.
+- When MarkX cancels an order after its last day, the message to the shop does not say that the pieces are on sale again; the reminder two days before does.
+- The names of the goods in a message to the shop are in the language in which the buyer ordered.
+
+**Where:** `apps/api/markx/orders/last_days.py` (`closed_until`), `notifications/texts.py` (`CLOSED_UNTIL`), `kept/news.py`; `apps/web/src/lib/notifications.ts`.
