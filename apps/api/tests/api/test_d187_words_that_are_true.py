@@ -333,7 +333,7 @@ def test_a_reminder_to_pick_goods_up_says_that_the_shop_takes_a_break(
     db.commit()
     assert _run(db, service.remind_of_the_last_days, at(2, "12:00")) == 1
     params = dict(_of_template(db, last_days.PICK_UP_WAITS)[0].params)
-    assert params["away_until"] == (back.isoformat() if by == "shop" else "")
+    assert params["away_back_on"] == (back.isoformat() if by == "shop" else "")
     assert "closed_until" not in params
     english = texts.render_telegram(last_days.PICK_UP_WAITS, params, "en")
     assert "The shop is taking a break." in english
@@ -347,7 +347,7 @@ def test_nobody_is_told_of_a_break_that_is_over(bazaar: Bazaar, db: Session) -> 
     _accepted(bazaar, order["part"], at(0, "00:01"), ready=at(0, "00:02"))
     assert _run(db, service.remind_of_the_last_days, at(2, "12:00")) == 1
     params: dict[str, Any] = dict(_of_template(db, last_days.PICK_UP_WAITS)[0].params)
-    assert "away_until" not in params
+    assert "away_back_on" not in params
     # And one whose day has come says nothing of it, also before the hourly job has looked.
     db.execute(
         update(Seller)
@@ -357,4 +357,4 @@ def test_nobody_is_told_of_a_break_that_is_over(bazaar: Bazaar, db: Session) -> 
     db.commit()
     assert _run(db, service.remind_of_the_last_days, at(11, "12:00")) == 1
     said = dict(_of_template(db, last_days.PICK_UP_LAST)[0].params)
-    assert "away_until" not in said
+    assert "away_back_on" not in said

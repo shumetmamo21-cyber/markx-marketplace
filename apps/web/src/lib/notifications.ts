@@ -17,7 +17,7 @@ export function describeNotification(t: Pick<Messages, "notifications" | "openin
   // A reminder to pick goods up, sent while the shop was closed (D-186).
   const shut = typeof n.params.closed_until === "string" ? `${said} ${fill(t.notifications.closedUntil, { when: formatDateTime(n.params.closed_until, lang) })}` : said;
   // Or while it takes a break: what it has accepted goes on, so the buyer calls first (D-187).
-  const away = typeof n.params.away_until !== "string" ? shut : `${shut} ${n.params.away_until ? fill(t.notifications.shopAway, { day: formatDate(n.params.away_until, lang) }) : t.notifications.shopAwayNoDay}`;
+  const away = typeof n.params.away_back_on !== "string" ? shut : `${shut} ${n.params.away_back_on ? fill(t.notifications.shopAway, { day: formatDate(n.params.away_back_on, lang) }) : t.notifications.shopAwayNoDay}`;
   const kept = typeof n.params.last_day === "string" ? `${away} ${fill(t.notifications.keptUntil, { day: formatDate(n.params.last_day, lang) })}` : away;
   const text = typeof n.params.part_of_shop === "string" ? `${kept} ${fill(t.notifications.partOfShop, { shop: n.params.part_of_shop })}` : kept;
   const p = n.params;

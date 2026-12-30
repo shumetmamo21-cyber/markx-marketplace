@@ -168,7 +168,7 @@ def not_there(db: Session, part: SellerOrder, now: datetime) -> dict[str, str]:
     back = hours.back_on
     # On the day on which it is back, its hours count again, also before the job has looked.
     if hours.away_since is not None and (back is None or back > _today(now)):
-        return {"away_until": back.isoformat() if back is not None else ""}
+        return {"away_back_on": back.isoformat() if back is not None else ""}
     until = closed_until(db, part, now)
     return {"closed_until": until} if until is not None else {}
 

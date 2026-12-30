@@ -410,4 +410,8 @@ def _code(heard: Heard) -> str:
     code = CODE.search(heard.text)
     if code and heard.kind.startswith(("order.", "dispute.", "kept.")):
         return code.group()
-    return str(day_of(heard.at))
+    day = day_of(heard.at)
+    if heard.kind == "seller.weekly_report":
+        # The figures of a week wait for room among the emails, up to Thursday morning (D-184).
+        day -= timedelta(days=day.weekday())
+    return str(day)
