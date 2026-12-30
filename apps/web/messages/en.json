@@ -1148,7 +1148,8 @@
     "amount_unclear": "This amount cannot be read. Write it like 1500, 1,500 or 1500.50.",
     "amount_least": "Write at least 1 birr.",
     "sign_in_busy": "Many people are signing in right now. Please press again.",
-    "staff_password_required": "Enter your staff password."
+    "staff_password_required": "Enter your staff password.",
+    "bill_asks_changed": "This bill asks for another amount by now. Look at it again, then send it."
   },
   "seller": {
     "title": "Seller centre",
@@ -2343,7 +2344,8 @@
     "draftsNotSent": "Not sent: {count}. The reason stands beside each. They are still drafts.",
     "draftsNothing": "Nothing to pay",
     "draftsAll": "Choose all again",
-    "draftsLink": "Send the drafts of one month together"
+    "draftsLink": "Send the drafts of one month together",
+    "draftsBefore": "Sent before, perhaps by somebody else: {count}."
   },
   "labels": {
     "staffRole": {

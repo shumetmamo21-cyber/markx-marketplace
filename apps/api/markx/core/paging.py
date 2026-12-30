@@ -1,7 +1,8 @@
 """How long a list may get that goes on with "more" (D-193).
 
 A page asks for all that stand on it and one more, which says whether others follow. So nothing is
-missed when a row goes away between two presses. Only staff and shops read such lists.
+missed when a row goes away between two presses. Staff and shops read such lists, and
+everybody their own messages.
 """
 
 from __future__ import annotations

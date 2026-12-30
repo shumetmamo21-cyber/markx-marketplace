@@ -378,6 +378,9 @@ export function SettingForm({ settingKey, kind, value, asks, t }: { settingKey: 
 
 // -- exports (C.4, D.21; D-068) ---------------------------------------------------
 
+/** A year of the ledger is ninety megabytes, and it is written while it comes (D-193). */
+const WHOLE_YEAR_MS = 15 * 60_000;
+
 export function ExportButton({ kind, firstDay, lastDay, t }: { kind: string; firstDay: string; lastDay: string; t: T }) {
   const a = t.admin;
   const [state, setState] = useState<{ busy: boolean; text: string | null; ok: boolean; code: string }>({ busy: false, text: null, ok: true, code: "" });
@@ -390,7 +393,7 @@ export function ExportButton({ kind, firstDay, lastDay, t }: { kind: string; fir
     const got = await getSafely(`/api/v1/admin/exports/${kind}?${query}`, async (response) => ({
       name: /filename="([^"]+)"/.exec(response.headers.get("content-disposition") ?? "")?.[1] ?? `markx-${kind}.csv`,
       blob: await response.blob(),
-    }));
+    }), WHOLE_YEAR_MS);
     if (!got.ok) {
       setState({ busy: false, text: apiErrorText(t, errorCode(got.body)), ok: false, code: errorCode(got.body) });
       return;

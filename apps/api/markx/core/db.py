@@ -96,11 +96,13 @@ def get_side_engine() -> Engine:
 @contextmanager
 def read_as_of_now() -> Iterator[Session]:
     """For reading something long while somebody downloads it (D-193): all of it as it stands at this
-    moment, by a connection of its own, which no request waits for. It writes nothing."""
+    moment, by a connection of its own, which no request waits for. It writes nothing, and ends when nobody
+    has taken more of it for ten minutes."""
     engine = create_engine(
         get_config().database_url, poolclass=NullPool, hide_parameters=True,
         isolation_level="REPEATABLE READ",
-        connect_args={"options": f"{_OPTIONS} -c default_transaction_read_only=on"},
+        connect_args={"options": f"{_OPTIONS} -c default_transaction_read_only=on"
+                      " -c idle_in_transaction_session_timeout=600000"},
     )  # fmt: skip
     session = Session(engine, autoflush=False)
     try:

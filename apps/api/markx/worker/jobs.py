@@ -141,7 +141,12 @@ JOBS: tuple[Job, ...] = (
         "sellers.weekly_report", timedelta(hours=1), performance.send_weekly_reports, in_pieces=True
     ),
     # The safety net behind the queued rating recounts (D-066).
-    Job("reviews.recount_all", timedelta(days=1), lambda db, now: reviews.recount_all(db)),
+    Job(
+        "reviews.recount_all",
+        timedelta(days=1),
+        lambda db, now: reviews.recount_all(db),
+        in_pieces=True,
+    ),
     # The safety net behind the public copies of pictures (D-137).
     Job("images.sweep_copies", timedelta(days=1), copies.sweep),
     # MarkX's monthly bill to each shop (D-116): hourly, so the drafts are
@@ -151,7 +156,7 @@ JOBS: tuple[Job, ...] = (
     Job(
         "billing.prepare_monthly", timedelta(hours=1), billing.prepare_monthly_bills, in_pieces=True
     ),
-    Job("billing.remind_and_pause", timedelta(hours=1), billing.remind_and_pause),
+    Job("billing.remind_and_pause", timedelta(hours=1), billing.remind_and_pause, in_pieces=True),
     # The Telegram accounts that owners take off for good, seven days after they
     # were told how to call it back (D-135).
     Job("accounts.cut_telegram", timedelta(minutes=10), telegram_removal.cut_due),

@@ -11,11 +11,11 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import pytest
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session
 
 from markx.core.db import session_scope
-from markx.notifications import lines
+from markx.notifications import lines, shop_texts
 from markx.notifications import service as notifications
 from markx.notifications import texts as shop_and_buyer_texts
 from markx.notifications.models import Outbox
@@ -93,7 +93,7 @@ def test_what_goes_to_many_at_once_does_not_hold_up_one_persons_message(db: Sess
 
 
 def test_every_kind_of_message_to_many_is_one_that_exists() -> None:
-    known = {*shop_and_buyer_texts.TELEGRAM_TEXTS}
+    known = {*shop_and_buyer_texts.TELEGRAM_TEXTS, shop_texts.REST_DAY}
     for beginning in lines._TO_MANY:
         assert any(template.startswith(beginning) for template in known), beginning
     for topic in lines._OF_TOPIC:
@@ -168,7 +168,7 @@ def test_the_figures_of_the_week_and_the_bills_are_made_in_pieces() -> None:
     by_name = {job.name: job for job in scheduled.JOBS}
     for name in (
         "search.rebuild_all", "search.rebuild_older", "sellers.weekly_report",
-        "billing.prepare_monthly",
+        "billing.prepare_monthly", "billing.remind_and_pause", "reviews.recount_all",
     ):  # fmt: skip
         assert by_name[name].in_pieces, name
 
@@ -183,8 +183,6 @@ def test_all_shops_have_their_figures_in_one_morning(
     market = Bazaar(db)
     monkeypatch.setattr(performance, "WEEKLY_BATCH", 1)
     with session_scope() as other:
-        from sqlalchemy import update
-
         from markx.sellers.models import Seller
 
         other.execute(update(Seller).values(created_at=T0 - timedelta(days=60)))
@@ -198,3 +196,25 @@ def test_all_shops_have_their_figures_in_one_morning(
     db.rollback()
     told = set(db.scalars(select(SellerWeeklyReport.seller_id)))
     assert told == {uuid.UUID(market.a_id), uuid.UUID(market.b_id)}
+
+
+def test_the_stars_are_counted_anew_a_few_at_a_time_and_once_a_day(
+    db: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from markx.reviews import service as reviews
+    from markx.trust.models import RatingSummary
+
+    for _ in range(5):
+        db.add(RatingSummary(subject_type="product", subject_id=uuid.uuid4()))
+    db.commit()
+    monkeypatch.setattr(reviews, "RECOUNT_PIECE", 2)
+    (job,) = [one for one in scheduled.JOBS if one.name == "reviews.recount_all"]
+    did = [scheduled.run_due_jobs(T0 + timedelta(seconds=n), (job,))[0].result for n in range(4)]
+    assert did == [2, 2, 1, 0]
+    assert scheduled.run_due_jobs(T0 + timedelta(hours=2), (job,)) == []
+    # The next day it goes over all of them again.
+    tomorrow = T0 + timedelta(days=1, minutes=1)
+    did = [
+        scheduled.run_due_jobs(tomorrow + timedelta(seconds=n), (job,))[0].result for n in range(4)
+    ]
+    assert did == [2, 2, 1, 0]

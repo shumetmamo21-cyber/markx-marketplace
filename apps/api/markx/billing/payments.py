@@ -283,7 +283,7 @@ def send_together(
                 waits = sum(over for _, over in service.paid_too_much(db, seller.id))
                 asks = max(bill.total_santim, 0)
                 if bill.status == BillStatus.DRAFT and asks - min(waits, asks) != read[bill_id]:
-                    raise Conflict("bill_changed", "This bill asks for something else by now.")
+                    raise Conflict("bill_asks_changed", "This bill asks for another amount by now.")
                 send_bill(db, actor, bill_id, now)
         except AppError as exc:
             refused.append((bill_id, exc.code))

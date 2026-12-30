@@ -1148,7 +1148,8 @@
     "amount_unclear": "ይህ የገንዘብ መጠን ሊነበብ አልቻለም። እንደ 1500፣ 1,500 ወይም 1500.50 አድርገው ይጻፉ።",
     "amount_least": "ቢያንስ 1 ብር ይጻፉ።",
     "sign_in_busy": "አሁን ብዙ ሰዎች እየገቡ ነው። እባክዎ እንደገና ይጫኑ።",
-    "staff_password_required": "የሰራተኛ የይለፍ ቃልዎን ያስገቡ።"
+    "staff_password_required": "የሰራተኛ የይለፍ ቃልዎን ያስገቡ።",
+    "bill_asks_changed": "ይህ የሂሳብ መጠየቂያ አሁን ሌላ መጠን ይጠይቃል። እንደገና ተመልክተው ይላኩት።"
   },
   "seller": {
     "title": "የሻጭ ማዕከል",
@@ -2334,7 +2335,7 @@
     "draftsNone": "እዚህ ረቂቅ የለም።",
     "draftsNowhere": "እነዚህን ረቂቆች ገና መላክ አይችሉም፦ አንዳንዶቹ ገንዘብ ይጠይቃሉ፣ ሱቆች ለማርክኤክስ የት እንደሚከፍሉ ግን ማንም አልጻፈም።",
     "draftsCount": "የ{month} ረቂቆች፦ ከ{all} ውስጥ {count}",
-    "draftsAsk": "በአጠቃላይ የሚጠይቁት፦ {amount}",
+    "draftsAsk": "በጠቅላላ የሚጠይቁት፦ {amount}",
     "draftsLeaveOut": "አንድን ረቂቅ ለመተው ምልክቱን ያንሱ። ረቂቅ ሆኖ ይቆያል።",
     "draftsOwn": "ይህ የእርስዎ ሱቅ ነው፦ የሂሳብ መጠየቂያውን ሌላ ሰራተኛ ይልካል።",
     "draftsSend": "ወደ ሱቆቹ ላክ፦ {count}",
@@ -2343,7 +2344,8 @@
     "draftsNotSent": "ያልተላኩ፦ {count}። ምክንያቱ ከእያንዳንዱ አጠገብ አለ። አሁንም ረቂቅ ናቸው።",
     "draftsNothing": "የሚከፈል የለም",
     "draftsAll": "ሁሉንም እንደገና ምረጥ",
-    "draftsLink": "የአንድ ወር ረቂቆችን በአንድ ላይ ላክ"
+    "draftsLink": "የአንድ ወር ረቂቆችን በአንድ ላይ ላክ",
+    "draftsBefore": "አስቀድሞ የተላኩ፣ ምናልባት በሌላ ሰው፦ {count}።"
   },
   "labels": {
     "staffRole": {
