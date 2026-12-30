@@ -71,11 +71,12 @@
   whoever loses the phone while an order is on its way is called by staff, which stands in the place of the code, and an order takes one of a buyer's places only
   until it is handed over (D-183);
   an order that comes while a shop is closed can be answered until it has been open for two hours, and nobody is surprised by the end of an order, by a day of rest, or
-  by goods that were never sent (D-184).
+  by goods that were never sent (D-184);
+  a shop counts what is in the shop and types that number, and MarkX works out the rest (D-185).
 
 **Live:** for testing since 2 December 2026, on one server at a temporary
 address (D-111, D-112), with test data and no real customers. The server runs the
-version the founder last put there; **none of D-126 to D-184 was deployed by the
+version the founder last put there; **none of D-126 to D-185 was deployed by the
 sessions that built them.** Which version runs there now is UNKNOWN from here.
 
 **Not there:** a domain of its own; a payment partner (buyers pay shops directly,
@@ -187,6 +188,12 @@ hardening session (D-099, pull request #7) as `fae2514`; the staff conflict
 and phone digits session (D-098, pull request #6) as `c70b338`; the checks
 and secret-scan session (D-097, pull request #5) as `d01fef7`, and the
 backup trust hardening session (D-096, pull request #4) as `773bbb6`.
+
+## A stock that is right (30 December 2026, D-185)
+
+Part 4 of the founder's request of 30 December 2026. Branch `claude/cool-pasteur-zizi0w-part4`, from `main` after D-184. The number that a shop reads and types is what is in
+the shop now; three numbers in plain words; a number below what is kept names the orders; and the first piece goes back on sale when another one was sent. No
+migration, one PROVISIONAL value; what buyers can order is unchanged. **Nothing was deployed.** Details: `docs/DECISIONS.md`, D-185.
 
 ## The clock, and who is told (30 December 2026, D-184)
 

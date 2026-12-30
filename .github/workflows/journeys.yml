@@ -563,6 +563,13 @@ jobs:
         working-directory: apps/web
         run: node e2e/the-clock.mjs "$RUNNER_TEMP/shots"
 
+      # D-185: a stock that is right. A shop counts what is in the shop, types a number below what is kept for
+      # orders, and puts the first piece on sale again when another one was sent.
+      - name: A stock that is right
+        if: matrix.part == 2
+        working-directory: apps/web
+        run: node e2e/right-stock.mjs "$RUNNER_TEMP/shots"
+
       # D-123: browsing in the new design, on a 360 px phone with a touch
       # screen: the header with the cart's number, the home page's rows, a
       # category with "Filter and sort", nothing found, a product whose
