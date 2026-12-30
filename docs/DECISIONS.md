@@ -17619,7 +17619,7 @@ Six PROVISIONAL values.
 **Asked for by the founder on 30 December 2026.** Each part of a bill that came, however small, gave three more days; staff could not give a shop more time when it was right to;
 "Nothing is here" was still counted after money had come; and nobody at MarkX heard of a shop whose goods are wrong again and again. Branch `claude/sleepy-noether-hc7ulf-part3`,
 from `main` after D-188. **Changes** D-175 (P-175-2, and what P-175-1 counts), D-139 ("Shops to call") and D-065 ("Carts filled"). **Builds on** D-116, D-131, D-146, D-148, D-170,
-D-176 and D-187. **Migration 0073 only adds. Nothing deployed; no account, no paid resource, no money.** Two PROVISIONAL values.
+D-176 and D-187. **Migration 0073 only adds. Nothing deployed; no account, no paid resource, no money.** Five PROVISIONAL values.
 
 ### 1. The days for the rest, and more time
 
@@ -17669,15 +17669,19 @@ happened. Repaired:
 - **A shop closes with a bill that is not paid,** gets more time, says on its owner's page that it paid, and has one more bill; another shop pays in three parts. The play's program
   and its database are of one clock to the thousandth of a second now: a message had come minutes late in the play, and there alone.
 - **Amounts are read as people type them,** by one list of rules on the pages and in the bot: "1,500", "1 500", "1500.5", "1500 ብር", "1500 birr", an Ethiopic comma. The price of a
-  product and of a delivery had refused them. "1,500" is fifteen hundred. **What could mean two things is never guessed:** "1.500" is refused, with how to write it. The list of
-  examples is one file, and the tests of both sides hold to it.
+  product and of a delivery had refused them. "1,500" is fifteen hundred. **What could mean two things is never guessed:** "1.500" is refused, with how to write it, below the field
+  and by the browser. "555,50" is 555 birr and 50 cents of money that was paid, as before; in a price it is refused (P-189-3). The list of examples is one file, and the tests of
+  both sides hold to it.
 
-### 6. PROVISIONAL values, two
+### 6. PROVISIONAL values, five
 
 | Id | Value | Why |
 | --- | --- | --- |
 | P-189-1 | More time is given until a day at most 30 days ahead | Named by the founder. A bill is due after 14 days: a month more is long enough to earn it, and short enough that nobody forgets it |
 | P-189-2 | Often wrong: at least 3 orders, and more than 1 in 5, of those handed over in the last 30 days; only of a shop that sells | Named by the founder; what "in the last 30 days" means was open. By the day on which it was handed over both numbers are of the same orders |
+| P-189-3 | In a price (of a product or a delivery, in the bot, in the filter of the search) a comma before one or two digits is refused; in money that was paid it stands before the cents | A shop that means 12,500 and types "12,50" would sell for 12.50 |
+| P-189-4 | What comes off a bill at the moment it is sent, from an earlier one, is not the first part | The shop has all fourteen days before it then; the days for the rest come with the first money after |
+| P-189-5 | With more time the bill is due at 8:00 on the last day and stops new orders at 8:00 the morning after. More time is made longer by giving it once more, never shorter, and not taken back | The shop has the whole last day, and hears of both in the morning; it can count on what was promised |
 
 ### 7. The existing tests that were changed
 
@@ -17700,12 +17704,19 @@ the same.
 
 ### 9. The independent review
 
-@@REVIEW@@
+Made by a new helper on Claude Fable 5.2, which built nothing of it, with nine scenarios of its own beside the tests. It paid a bill in parts of one birr, gave more time in every
+order of arrival against parts, whole payments and other time, asked for each role what it may do, worked out the sums of three problems by hand, and typed 47,382 amounts into the
+bot's reader and the pages': no two different numbers. Nothing had to be repaired. It named three choices, which are P-189-3 to P-189-5 now, and small things that are done: on the
+last day of more time the bill is not called "Past its due day"; a sentence in Amharic said that the bill "will be paid" on that day and not that it must be; the filter without a
+script took what the page could not read; signs that nobody sees are left out on both sides; the days that staff may give are worked out by the clock of the request; and an amount
+that cannot be read is said below its field, and not only by the browser.
 
 ### 10. What remains
 
 - **A native speaker's look at the new Amharic.** It was written by an AI.
-- "555,50" is read as 555 birr and 50 cents, as since D-175. Whoever leaves the last digit of "12,500" out has typed another amount, and the page shows what was saved.
+- As the founder asked, "I have paid" holds a pause back again after each part that came, however small, until staff have answered: so staff answer soon, and see all parts on the
+  page of the bill.
+- The play does not compare the numbers under "How its orders ended"; the tests do.
 - When the shop's "I have paid" is answered with a later part, new orders stop again within the hour, and the shop is told then.
 - A shop that was called about its goods stays in "Shops to call" until its numbers are better; there is no "I have called".
 

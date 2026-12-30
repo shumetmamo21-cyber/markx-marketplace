@@ -26,7 +26,7 @@ type Words = Pick<Messages, "sending" | "apiErrors"> & { town: FinderWords };
 
 const birr = santimAsTyped;
 // The field lets nothing pass that cannot be read; and if it did, the API takes no price below nothing.
-const santim = (typed: string) => typedSantim(typed) ?? -1;
+const santim = (typed: string) => typedSantim(typed, { price: true }) ?? -1;
 const terms = (said: Said["own"], carrier: Carrier, days: string): Terms => ({ carrier: said?.carrier ?? carrier, price: said ? birr(said.fee_santim) : "", days: said ? String(said.days) : days });
 
 function Choice({ name, value, chosen, onChoose, children }: { name: string; value: string; chosen: string; onChoose: () => void; children: ReactNode }) {

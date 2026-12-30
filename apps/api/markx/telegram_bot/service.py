@@ -661,9 +661,10 @@ def _price(db: Session, press: Press, args: str, *, replay: bool) -> dict[str, A
     if isinstance(found, str):
         return _reply(press, say(found, language))
     offer, seller, actor = found
-    price = typed_birr(match.group(2))
+    price = typed_birr(match.group(2), price=True)
     if price is None:
-        # Never a guess: "1.500" may be one birr and a half, or fifteen hundred (D-189).
+        # Never a guess: "1.500" may be one birr and a half, or fifteen hundred, and
+        # "12,50" was meant to be 12,500 (D-189).
         return _reply(press, say("price_unclear", language))
     if not replay:
         # The website's own limit on the field (`PriceSantim`), then its service.

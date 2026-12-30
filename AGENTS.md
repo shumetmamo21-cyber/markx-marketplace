@@ -96,7 +96,8 @@ These come from the blueprint (sections M.3, N and Q.1) and from the founder.
   changes status only through `_move` in `markx/orders/service.py`; the
   database refuses every other move and every move without its event.
 - **Locks are taken in one order:** cart, then sellers, then offers, then
-  seller orders, then stock, each kind in ascending id; a guest's checkout
+  seller orders, then stock, each kind in ascending id; a sale before its fee
+  (D-189); a guest's checkout
   takes advisory locks on the guest's phone number and then its network
   address between the cart and the sellers (D-108). See "Orders" in
   `docs/ARCHITECTURE.md`.

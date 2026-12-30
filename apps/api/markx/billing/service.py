@@ -1341,7 +1341,7 @@ def counted_already(db: Session, reference: str) -> list[dict[str, Any]]:
     ]  # fmt: skip
 
 
-def staff_bill(db: Session, bill_id: uuid.UUID) -> dict[str, Any]:
+def staff_bill(db: Session, bill_id: uuid.UUID, now: datetime) -> dict[str, Any]:
     bill = db.get(SellerBill, bill_id)
     if bill is None:
         raise NotFound("bill_not_found", "That bill was not found.")
@@ -1353,7 +1353,7 @@ def staff_bill(db: Session, bill_id: uuid.UUID) -> dict[str, Any]:
     )
     out = bill_out(db, bill, with_lines=True)
     counted = counted_already(db, out["claim"]["reference"]) if out["claim"] else []
-    first, last = more_time_days(bill, datetime.now(UTC))
+    first, last = more_time_days(bill, now)
     asks = bill.status == BillStatus.SENT and bill.total_santim > 0 and first <= last
     return {
         **out, "comes_off_santim": comes_off, "reference_counted": counted,

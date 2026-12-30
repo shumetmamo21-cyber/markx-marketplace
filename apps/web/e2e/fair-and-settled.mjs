@@ -193,7 +193,17 @@ try {
     await field.fill('1.500');
     const said = await field.evaluate((element) => element.validationMessage);
     expect(said === WORDS[lang].apiErrors.amount_unclear, `what cannot be read is not said beside the field (${lang}): ${said}`);
+    // It stands below the field too, once it was left, and until it can be read.
+    await field.blur();
+    await main(owner).locator('[data-birr-problem]').getByText(said).waitFor();
+    expect(await field.getAttribute('aria-invalid') === 'true', `the field is not marked as wrong (${lang})`);
     await accessible(owner, `a price that cannot be read (${lang})`);
+    await fits(owner, `a price that cannot be read (${lang})`);
+    await shot(owner, 'price', lang);
+    await field.fill('12,50');
+    expect(await field.evaluate((element) => element.validationMessage) === said, `"12,50" is taken for a price (${lang})`);
+    await field.fill('12,500');
+    expect(await main(owner).locator('[data-birr-problem]').count() === 0, `the sentence stays although the price can be read (${lang})`);
   }
   await at(owner, 'en', `/seller/${bill.shop}/offers`);
   await price.fill('18,500 ብር');

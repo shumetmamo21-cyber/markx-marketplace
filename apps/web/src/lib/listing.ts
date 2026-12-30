@@ -1,4 +1,4 @@
-import { amountToSantim } from "./amounts";
+import { priceToSantim } from "./amounts";
 import type { components } from "./api/schema";
 import { type DigitalKind, isDigitalKind } from "./digital";
 import { addisDay } from "./format";
@@ -119,7 +119,7 @@ function carriedListing(form: Fields, text: (name: string) => string): ListingIn
     description_am: text("description_am") || null,
     condition: LISTING_CONDITIONS.includes(condition) ? condition : "new",
     handmade: form.get("handmade") === "on",
-    price_santim: amountToSantim(text("price")) ?? 0, // nothing: the API refuses it
+    price_santim: priceToSantim(text("price")) ?? 0, // nothing: the API refuses it
     quantity: madeToOrder ? 0 : Number(text("quantity") || 0),
     made_to_order_days: madeToOrder ? Number(text("days")) : null,
     warranty_months: Number(text("warranty_months") || 0),

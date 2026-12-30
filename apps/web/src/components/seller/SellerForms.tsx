@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 
-import { amountToSantim } from "@/lib/amounts";
+import { priceToSantim } from "@/lib/amounts";
 import { browserApi, sendForm, UPLOAD_TIMEOUT_MS } from "@/lib/api/browser";
 import type { components } from "@/lib/api/schema";
 import { goesOf } from "@/lib/goes";
@@ -145,7 +145,7 @@ export function AddOfferForm({ lang, sellerId, said, product, variants, defaultL
           body: {
             variant_id: text(form, "variant_id"),
             condition: text(form, "condition") as Schemas["OfferIn"]["condition"],
-            price_santim: amountToSantim(text(form, "price")) ?? 0,
+            price_santim: priceToSantim(text(form, "price")) ?? 0,
             quantity: Number(text(form, "quantity")),
             warranty_months: Number(text(form, "warranty_months") || 0),
             warranty_note: optional(form, "warranty_note"),

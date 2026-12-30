@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import am from "../../messages/am.json";
 import en from "../../messages/en.json";
+import { billStage } from "@/lib/bills";
 import type { Messages } from "@/lib/i18n";
 import { birrProblem } from "./BirrField";
 import { MoreTime } from "./BillPaid";
@@ -103,8 +104,18 @@ describe("a field for an amount of birr", () => {
   it("says how to write what it cannot read, and takes nothing for a delivery alone", () => {
     const words = en.apiErrors;
     for (const typed of ["", " ", "1,500", "1500 ብር", "1"]) expect(birrProblem(typed, words, false), typed).toBe("");
-    for (const typed of ["1.500", "abc", "15 00"]) expect(birrProblem(typed, words, true), typed).toBe(words.amount_unclear);
+    for (const typed of ["1.500", "abc", "15 00", "12,50", "1፣5"]) expect(birrProblem(typed, words, true), typed).toBe(words.amount_unclear);
     expect([birrProblem("0", words, false), birrProblem("0.50", words, false), birrProblem("0", words, true)]).toEqual([words.amount_least, words.amount_least, ""]);
+  });
+});
+
+describe("the last day of the time that staff gave", () => {
+  it("is not called past its day", () => {
+    const bill = { status: "sent" as const, total_santim: 5, due_at: "2027-05-10T05:00:00Z" };
+    const now = new Date("2027-05-10T09:00:00Z");
+    expect(billStage(bill, now)).toBe("overdue");
+    expect(billStage({ ...bill, more_time: [{ until: "2027-05-10" }] }, now)).toBe("due");
+    expect(billStage({ ...bill, more_time: [{ until: "2027-05-10" }] }, new Date("2027-05-10T21:00:00Z"))).toBe("overdue");
   });
 });
 

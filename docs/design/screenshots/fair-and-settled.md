@@ -45,6 +45,13 @@ large. **Every shop, person, number and price in them is made up,** the products
 <p><img src="fair-and-settled-later-part-desktop-en.png" width="48%" alt="A later part gives no new days: new orders stay stopped until the rest is paid, computer, English">
 <img src="fair-and-settled-later-part-desktop-am.png" width="48%" alt="A later part gives no new days: new orders stay stopped until the rest is paid, computer, Amharic"></p>
 
+## A price that could mean two things: how to write it stands below the field
+
+<p><img src="fair-and-settled-price-phone-en.png" width="48%" alt="A price that could mean two things: how to write it stands below the field, phone, English">
+<img src="fair-and-settled-price-phone-am.png" width="48%" alt="A price that could mean two things: how to write it stands below the field, phone, Amharic"></p>
+<p><img src="fair-and-settled-price-desktop-en.png" width="48%" alt="A price that could mean two things: how to write it stands below the field, computer, English">
+<img src="fair-and-settled-price-desktop-am.png" width="48%" alt="A price that could mean two things: how to write it stands below the field, computer, Amharic"></p>
+
 ## A shop whose goods are often wrong, in “Shops to call”, with its numbers
 
 <p><img src="fair-and-settled-shops-to-call-phone-en.png" width="48%" alt="A shop whose goods are often wrong, in “Shops to call”, with its numbers, phone, English">

@@ -1,9 +1,12 @@
 {
-  "note": "How people type an amount of birr (D-189). Read by the bot (markx/core/money.py) and by the pages (apps/web/src/lib/amounts.ts): both tests hold themselves to this one list.",
+  "note": "How people type an amount of birr (D-189). Read by the bot (markx/core/money.py) and by the pages (apps/web/src/lib/amounts.ts): both tests hold themselves to this one list. `read_when_paid`: a comma before one or two digits is read in an amount that was paid, and refused in a price: a shop that means 12,500 must not sell for 12.50.",
   "read": [
     ["1500", 150000],
     ["1,500", 150000],
     ["1500.5", 150050],
+    ["\ufeff1500", 150000],
+    ["1,500\u200e \u1265\u122d", 150000],
+    ["\u001c1500\u0085", 150000],
     ["1500.50", 150050],
     [" 1 500 ", 150000],
     ["1\u00a0500", 150000],
@@ -20,15 +23,19 @@
     ["1፣500", 150000],
     ["1፣500 ብር", 150000],
     ["1፣500.5", 150050],
-    ["1500,5", 150050],
-    ["555,50", 55550],
-    ["555፣50", 55550],
-    ["1 500,50", 150050],
     ["1,234,567.89", 123456789],
     ["12 000", 1200000],
     ["0.01", 1],
     ["0.5", 50],
     ["99999999", 9999999900]
+  ],
+  "read_when_paid": [
+    ["1500,5", 150050],
+    ["555,50", 55550],
+    ["555፣50", 55550],
+    ["1 500,50", 150050],
+    ["12,50", 1250],
+    ["1,5 ብር", 150]
   ],
   "refused": [
     "", "   ", "ብር", "-5", "+5", "twelve", "1.500", "1.500.000", "1.500,50", "5.555", "1.2.3",

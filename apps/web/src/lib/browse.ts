@@ -63,9 +63,9 @@ export const areaCode = (value: string) => (/^[a-z][a-z0-9_]{1,59}$/.test(value)
 const categorySlug = (value: string) => (value.length <= 60 && /^[a-z0-9]+(-[a-z0-9]+)*$/.test(value) ? value : "");
 
 /** Whole birr from what someone typed: "9,000", "9000.50", "9 000 ብር" and "1e4" too. What could mean
- * two things ("1.500") is left out, and not read as one birr (D-189). */
+ * two things ("1.500", "12,50") is left out, and not read as one birr (D-189). */
 function birr(typed: string): string {
-  const santim = typedSantim(typed) ?? (/^\d{1,3}e\d$/i.test(typed) ? Number(typed) * 100 : 0);
+  const santim = typedSantim(typed, { price: true }) ?? (/^\d{1,3}e\d$/i.test(typed) ? Number(typed) * 100 : 0);
   const amount = Math.floor(santim / 100);
   return amount > 0 && Number.isSafeInteger(amount * 100) ? String(amount) : "";
 }

@@ -59,7 +59,8 @@ WORDS_MAX_CHARS = 500  # what staff write to the shop
 # PROVISIONAL (P-175-2): how long a shop has for the rest, counted from the answer that a part
 # came, once for each bill. Named by the founder.
 REST_WITHIN = timedelta(days=3)
-# When the last day begins for the reminder, and the morning after it for the pause.
+# PROVISIONAL (P-189-5): the bill is due, and reminds, at this hour of the last day that staff gave, and
+# pauses at this hour of the morning after: the shop has the whole day, and reads both when it is up.
 MORNING = time(8)
 # PROVISIONAL (P-175-3): after the first "nothing is here" the bill pauses nothing for so long, so
 # that a reference which was typed wrongly can be corrected.
@@ -550,7 +551,9 @@ def _count(
 
 def _rest_is_due(db: Session, bill: SellerBill, now: datetime) -> bool:
     """A part came. The first one gives at least `REST_WITHIN` for the rest, and no pause before;
-    every later one gives no new day (D-189). Returns whether this was the first."""
+    every later one gives no new day (D-189). PROVISIONAL (P-189-4): what came off the bill at the moment
+    it was sent is not the first part: the shop had all its days before it then. Returns whether this
+    was the first."""
     assert bill.due_at is not None
     assert bill.pay_by is not None
     first = bill.rest_due_at is None

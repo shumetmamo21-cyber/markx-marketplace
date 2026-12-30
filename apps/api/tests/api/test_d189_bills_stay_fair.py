@@ -275,6 +275,9 @@ def test_which_day_and_which_words(bazaar: Bazaar, db: Session, finance: ApiClie
     page = finance.get(f"/admin/bills/{bill}").json()["bill"]
     assert [page["more_time_first"], page["more_time_last"]] == list(details.values())
     assert _shop_reads(bazaar, bill)["more_time_first"] is None
+    # Worked out by the clock of the request, as the refusal is.
+    tomorrow = billing.staff_bill(db, uuid.UUID(bill), datetime.now(UTC) + DAY)
+    assert tomorrow["more_time_last"] == _today() + timedelta(days=31)
     # At the edges it is given; a second time only for a later day.
     assert _more(finance, bill, 15, "abc").status_code == 200
     assert _told(db, "bill.more_time") == 1
@@ -675,7 +678,7 @@ def test_the_bot_reads_a_price_as_people_type_it_and_guesses_none(
     ):  # fmt: skip
         assert _say_bot(OWNER_TG, f"/price {ref} {typed}")["text"].startswith("✅"), typed
         assert price() == santim
-    for typed in ("1.500", "20 00", "1,500,50", "2000 or 3000"):
+    for typed in ("1.500", "20 00", "1,500,50", "2000 or 3000", "12,50", "20፣5"):
         said = _say_bot(OWNER_TG, f"/price {ref} {typed}")["text"]
         assert "nothing has changed" in said, typed
         assert "1,500" in said

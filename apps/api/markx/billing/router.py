@@ -379,7 +379,7 @@ def bills(
 @admin_router.get("/bills/{bill_id}", response_model=BillDetailOut)
 def bill(bill_id: uuid.UUID, staff: MoneyApprover, db: Db) -> BillDetailOut:
     return BillDetailOut.model_validate(
-        {"bill": service.staff_bill(db, bill_id), **service.payment_terms(db)}
+        {"bill": service.staff_bill(db, bill_id, _now()), **service.payment_terms(db)}
     )
 
 
@@ -389,7 +389,7 @@ def send_bill(bill_id: uuid.UUID, staff: MoneyApprover, request: Request, db: Db
     money and nobody has written where shops pay MarkX."""
     payments.send_bill(db, staff.actor(request), bill_id, _now())
     return BillDetailOut.model_validate(
-        {"bill": service.staff_bill(db, bill_id), **service.payment_terms(db)}
+        {"bill": service.staff_bill(db, bill_id, _now()), **service.payment_terms(db)}
     )
 
 
@@ -404,7 +404,7 @@ def answer_bill_claim(
         amount_santim=body.amount_santim, words=body.words, now=_now(),
     )  # fmt: skip
     return BillDetailOut.model_validate(
-        {"bill": service.staff_bill(db, bill_id), **service.payment_terms(db)}
+        {"bill": service.staff_bill(db, bill_id, _now()), **service.payment_terms(db)}
     )
 
 
@@ -420,7 +420,7 @@ def bill_paid(
         once_more=body.once_more, same_reference=body.same_reference, now=_now(),
     )  # fmt: skip
     return BillDetailOut.model_validate(
-        {"bill": service.staff_bill(db, bill_id), **service.payment_terms(db)}
+        {"bill": service.staff_bill(db, bill_id, _now()), **service.payment_terms(db)}
     )
 
 
@@ -434,7 +434,7 @@ def give_more_time(
         db, staff.actor(request), bill_id, until=body.until, words=body.words, now=_now()
     )
     return BillDetailOut.model_validate(
-        {"bill": service.staff_bill(db, bill_id), **service.payment_terms(db)}
+        {"bill": service.staff_bill(db, bill_id, _now()), **service.payment_terms(db)}
     )
 
 
