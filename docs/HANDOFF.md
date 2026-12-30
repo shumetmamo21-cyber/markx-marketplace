@@ -98,6 +98,18 @@ the checks actually printed.
 
 ---
 
+# Part A.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000 — Words that are true (30 December 2026, D-187)
+
+Part 1 of the founder's request of the evening of 30 December 2026. Branch `claude/sleepy-noether-hc7ulf-part1`, from `main` at `2c12e0c`. **Nothing deployed.** Details:
+`docs/DECISIONS.md`, D-187.
+
+**For the founder, in plain words:** every Amharic text uses one name for each thing now. The list with an example for each is `docs/AMHARIC_WORDS.md`: two minutes to read. The texts were written and
+read by an AI: somebody whose mother tongue is Amharic should still read them ("Amharic to read" in the staff area).
+
+**For the next engineer:** read `docs/AMHARIC_WORDS.md` before you write Amharic; `tests/unit/test_d187_the_words.py` says when a word is wrong. A day in a message is written by
+`date_in_words`. What stops a shop's new orders is told to whoever sees the bill (`bill.*`) and to whoever handles the orders (`seller.orders_paused`, without the sum). A part that is picked up
+without a place has no place in the copy of its address: ask for each key before you write it.
+
 # Part A.000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000 — The last check of the four parts (30 December 2026, D-186)
 
 Branch `claude/cool-pasteur-zizi0w-last-check`, from `main` after D-185. **Nothing deployed.** Details: `docs/DECISIONS.md`, D-186.

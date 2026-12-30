@@ -19616,6 +19616,10 @@
             "title": "More",
             "type": "integer"
           },
+          "never": {
+            "title": "Never",
+            "type": "integer"
+          },
           "reason": {
             "anyOf": [
               {
@@ -19658,6 +19662,7 @@
           "text",
           "shown",
           "more",
+          "never",
           "reason",
           "words",
           "groups",

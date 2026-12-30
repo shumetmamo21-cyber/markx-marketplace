@@ -1,5 +1,5 @@
 import type { components } from "./api/schema";
-import type { Messages } from "./i18n";
+import { fill, type Messages } from "./i18n";
 
 // The price list for a shop's own channel (S-10, D-188): where the shop puts right what the API
 // says is in the way. What stands in the list, and every reason, is the API's.
@@ -19,6 +19,7 @@ export function wayBack(one: LeftOut, lang: string, sellerId: string, t: Texts):
     case "old_price":
       // The list of offers begins with this one.
       return { href: `${base}/offers?before=${one.offers_before}`, label: s.priceListOpenOffer, needs: "manage_offers" };
+    case "no_file":
     case "no_photo":
       return { href: `${base}/listings/${one.product_id}`, label: s.priceListOpenOwn, needs: "manage_offers" };
     case "not_in_catalogue":
@@ -51,6 +52,16 @@ export function wayToOpen(reason: string | null, lang: string, sellerId: string,
     default:
       return { href: base, label: s.navHome, needs: null };
   }
+}
+
+/** What the shop reads about the products that did not fit: a list of one category is only spoken of
+ * where it holds more of them. Null when all fit. */
+export function moreWords(list: { more: number; never: number }, t: Pick<Messages, "seller">): string | null {
+  const s = t.seller;
+  if (!list.more) return null;
+  if (list.never === 0) return list.more === 1 ? s.priceListMoreOne : fill(s.priceListMore, { more: list.more });
+  if (list.never < list.more) return fill(s.priceListMoreSome, { more: list.more });
+  return list.more === 1 ? s.priceListMoreNoneOne : fill(s.priceListMoreNone, { more: list.more });
 }
 
 /** Shares the words by themselves, so that the shop's link stays at their end: Telegram's own

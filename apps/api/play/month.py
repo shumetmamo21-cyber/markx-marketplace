@@ -164,11 +164,12 @@ class Play:
         for shop in self.book.shops:
             # A shop that was there before that week was over.
             if day_of(shop.approved_at) < monday:
-                self._tell_today(shop, "seller.weekly_report")
+                # On Monday morning, never in the night before it (D-187).
+                self._tell_today(shop, "seller.weekly_report", "08:00")
 
-    def _tell_today(self, shop: Shop, kind: str) -> None:
+    def _tell_today(self, shop: Shop, kind: str, clock: str = "00:00") -> None:
         self.book.tell([shop.owner], kind, None, code=str(self.world.clock.today()))
-        self.book.news[-1].at = at(self.world.clock.today(), "00:00")
+        self.book.news[-1].at = at(self.world.clock.today(), clock)
 
     def _trouble(self) -> None:
         """What goes wrong outside: each once, in this order."""

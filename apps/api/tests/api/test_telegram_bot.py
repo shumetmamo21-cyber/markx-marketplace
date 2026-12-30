@@ -22,6 +22,7 @@ from sqlalchemy.orm import Session
 from markx.accounts.models import User
 from markx.core import settings_store
 from markx.core.db import session_scope
+from markx.core.ethiopian import date_in_words
 from markx.notifications import texts as outside_texts
 from markx.notifications.models import Notification, NotificationDelivery
 from markx.notifications.push import read_dev_push_outbox
@@ -592,7 +593,7 @@ def test_the_weekly_message_reads_as_figures_in_telegram(bazaar: Bazaar, db: Ses
     _drain()
     _drain()  # a restart: still once
     (alpha,) = _pushed(OWNER_TG, "seller.weekly_report")
-    week = performance.last_complete_week(next_week).isoformat()
+    week = date_in_words(performance.last_complete_week(next_week), "en")
     assert alpha["text"].startswith(
         f"MarkX weekly report, week from {week}: 1 orders received, 1 accepted, 0 completed."
     )

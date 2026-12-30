@@ -186,7 +186,7 @@ async function itemNames(page) {
   expect(remembered === 'am', `the language is not remembered: ${remembered}`);
   await openMenu(visitor, 'ምናሌ');
   const amharicItems = await itemNames(visitor);
-  for (const name of ['ዝጋ', 'መለያዎ', 'ትዕዛዞችዎ', 'ጋሪ', 'ሻጭ ይሁኑ', 'እርዳታ', 'ይግቡ']) {
+  for (const name of ['ዝጋ', 'መለያዎ', 'ትዕዛዞችዎ', 'ቅርጫት', 'ሻጭ ይሁኑ', 'እርዳታ', 'ይግቡ']) {
     expect(amharicItems.includes(name), `the Amharic menu has no "${name}": ${amharicItems.join(', ')}`);
   }
   await checkAccessibility(visitor, 'side menu open, a visitor (am)');

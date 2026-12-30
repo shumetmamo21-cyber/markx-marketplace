@@ -98,7 +98,7 @@ class Seller(UUIDPrimaryKey, Timestamps, Base):
         CheckConstraint("(away_since is null) = (away_by is null)", name="away_since_and_by"),
         CheckConstraint(
             "case when away_by = 'shop' then back_on is not null else back_on is null end",
-            name="away_until_a_day",
+            name="away_back_on_a_day",
         ),
         CheckConstraint(f"contact_phone ~ '{PHONE_PATTERN}'", name="contact_phone_format"),
         # A business has a TIN; that is what makes it a business seller.

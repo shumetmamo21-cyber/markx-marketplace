@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from "vitest";
 import am from "../../messages/am.json";
 import en from "../../messages/en.json";
 import type { Messages } from "./i18n";
-import { shareWords, wayBack, wayToOpen } from "./price-list";
+import { moreWords, shareWords, wayBack, wayToOpen } from "./price-list";
 
 const API = readFileSync(fileURLToPath(new URL("../../../api/markx/telegram_bot/texts.py", import.meta.url)), "utf8");
 const codes = (start: string) => [...API.matchAll(new RegExp(`^    "${start}_(\\w+)": \\{`, "gm"))].map(([, code]) => code!).filter((code) => code !== "out");
@@ -19,6 +19,7 @@ describe("the way to put right what keeps a product out of the price list (D-188
       sold_out: "/en/seller/s-1/offers?before=o-2",
       paused: "/en/seller/s-1/offers?before=o-2",
       old_price: "/en/seller/s-1/offers?before=o-2",
+      no_file: "/en/seller/s-1/listings/p-1",
       no_photo: "/en/seller/s-1/listings/p-1",
       no_photo_markx: "/en/help",
       being_checked: null,
@@ -36,6 +37,21 @@ describe("the way to put right what keeps a product out of the price list (D-188
     for (const code of ["level", "not_open"]) expect(leads[code]!.href).toBe("/am/seller/s-1");
     for (const code of ["nothing", "empty"]) expect(leads[code]!.href).toBe("/am/seller/s-1/offers");
     expect(leads.group!.href).toBe("/am/seller/s-1/price-list");
+  });
+});
+
+describe("what did not fit into the message", () => {
+  const words = (more: number, never: number) => moreWords({ more, never }, en);
+  it("is never promised by a list of one category that cannot hold it", () => {
+    expect(words(0, 0)).toBeNull();
+    expect(words(33, 0)).toContain("Make a list of one category to have them too.");
+    expect(words(1, 0)).toContain("Make a list of one category to have it too.");
+    expect(words(10, 5)).toContain("A list of one category has more of them.");
+    for (const more of [1, 12]) {
+      expect(words(more, more)).not.toMatch(/category|\{/);
+      expect(words(more, more)).toContain("your shop's page");
+    }
+    expect(words(1, 1)).toMatch(/^1 more product does not fit/);
   });
 });
 

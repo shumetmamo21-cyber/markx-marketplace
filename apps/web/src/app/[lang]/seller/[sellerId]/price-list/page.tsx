@@ -12,7 +12,7 @@ import { serverApi } from "@/lib/api/server";
 import { one } from "@/lib/browse";
 import { fill, isLocale } from "@/lib/i18n";
 import { getMessages } from "@/lib/messages";
-import { type Way, wayBack, wayToOpen } from "@/lib/price-list";
+import { moreWords, type Way, wayBack, wayToOpen } from "@/lib/price-list";
 import { getMe } from "@/lib/session";
 import { shopTitled } from "@/lib/title";
 import { BUTTON, BUTTON_QUIET, CARD, FIELD, HEADING, LINK } from "@/lib/ui";
@@ -35,6 +35,7 @@ export default async function SellerPriceListPage({ params, searchParams }: Page
   const s = t.seller;
   const may = (await getMe())?.sellers.find((mine) => mine.seller_id === sellerId)?.capabilities ?? [];
   const open = (way: Way | null) => (way && (way.needs === null || may.includes(way.needs)) ? way : null);
+  const more = moreWords(list, t);
   const toOpen = open(wayToOpen(list.reason, lang, sellerId, t));
   return (
     <div className="max-w-2xl space-y-4">
@@ -66,7 +67,8 @@ export default async function SellerPriceListPage({ params, searchParams }: Page
           <NeedsScript words={s.priceListNoScript} />
           <PassOnList text={list.text} t={{ share: t.share.telegram, priceListCopy: s.priceListCopy, priceListCopied: s.priceListCopied, priceListCopyFailed: s.priceListCopyFailed }} />
           <p className="text-sm text-slate">{s.priceListShareHint}</p>
-          {list.more ? <Note>{list.more === 1 ? s.priceListMoreOne : fill(s.priceListMore, { more: list.more })}</Note> : null}
+          {more ? <Note>{more}</Note> : null}
+          <p className="text-sm">{s.priceListOpens}</p>
           {list.bot ? (
             <div className="text-sm">
               <p>{s.priceListBot}</p>

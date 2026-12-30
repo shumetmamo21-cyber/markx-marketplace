@@ -21,8 +21,9 @@ is not begun.
 
 from __future__ import annotations
 
+import re
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from typing import Any
 
@@ -36,13 +37,13 @@ from markx.core import settings_store
 from markx.core.config import get_config
 from markx.core.ethiopian import date_in_words, day_in_words, moment_in_words
 from markx.core.money import Money
-from markx.offers import selectors
+from markx.offers import digital, selectors
 from markx.offers.models import Condition, Inventory, Offer, OfferStatus
 from markx.sellers import opening
 from markx.sellers.hours import ADDIS_ABABA
 from markx.sellers.models import Seller, SellerStatus, Store
 from markx.sellers.opening import Opening
-from markx.telegram_bot.products import clean
+from markx.telegram_bot.products import clean as one_line
 from markx.telegram_bot.texts import lang_of, say
 
 MESSAGE_LIMIT = 4096
@@ -50,6 +51,8 @@ MESSAGE_LIMIT = 4096
 # Telegram makes links by itself of what looks like an address in a name.
 MOST_PRODUCTS = 90
 NO_BREAK = "\u00a0"
+# Signs that turn the direction of writing: one in a name would turn the price beside it as well.
+_TURNS = re.compile("[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]")
 _CONDITIONS = [one.value for one in Condition]
 
 
@@ -91,10 +94,16 @@ class PriceList:
     links: tuple[Link, ...]
     shown: int
     more: int
+    # Of these, so many stand in no list of one category either.
+    never: int
     why: str | None
     why_words: str | None
     groups: tuple[Group, ...]
     left_out: tuple[LeftOut, ...]
+
+
+def clean(name: str) -> str:
+    return one_line(_TURNS.sub("", name))
 
 
 def units(text: str) -> int:
@@ -161,7 +170,7 @@ def _written(shop: str, day: str, rows: list[_Row], url: str, language: str) -> 
     more = len(rows) - shown
     body = after[shown][0] + end(more)
     kept = (*links[:shown], Link(units(body), units(url), url))
-    return PriceList(shop, body + url, kept, shown, more, None, None, (), ())
+    return PriceList(shop, body + url, kept, shown, more, more, None, None, (), ())
 
 
 def _no_orders(
@@ -189,20 +198,30 @@ def _no_orders(
 
 
 def _why_left_out(
-    offer: Offer, inventory: Inventory, variant: ProductVariant, product: Product, shown: bool
+    db: Session,
+    offer: Offer,
+    inventory: Inventory,
+    variant: ProductVariant,
+    product: Product,
+    shown: bool,
 ) -> str:
+    """What is in the way first: each sentence must be true for whoever does what it says."""
+    own = product.owner_seller_id is not None
     if offer.removed_by_staff_at is not None:
         return "taken_down"
+    if product.status in (ProductStatus.DRAFT, ProductStatus.PENDING_REVIEW):
+        return "being_checked"
+    if product.status != ProductStatus.APPROVED or not variant.is_active:
+        # A shop that ends its own item takes the offer out; only staff leave it there.
+        return "taken_down" if own else "not_in_catalogue"
+    if not shown:
+        return "no_photo" if own else "no_photo_markx"
+    if not digital.ready_to_sell(db, offer):
+        return "no_file"
     if offer.status == OfferStatus.PAUSED:
         return "paused"
     if offer.status == OfferStatus.STALE:
         return "old_price"
-    if product.status in (ProductStatus.DRAFT, ProductStatus.PENDING_REVIEW):
-        return "being_checked"
-    if product.status != ProductStatus.APPROVED or not variant.is_active:
-        return "not_in_catalogue"
-    if not shown:
-        return "no_photo" if product.owner_seller_id is not None else "no_photo_markx"
     if not offer.unstocked and inventory.on_hand <= inventory.reserved:
         return "sold_out"
     return "other"  # it was changed while the list was made
@@ -242,7 +261,7 @@ def make(
     def none(
         why: tuple[str, str], groups: tuple[Group, ...] = (), left: tuple[LeftOut, ...] = ()
     ) -> PriceList:
-        return PriceList(shop, None, (), 0, 0, *why, groups, left)
+        return PriceList(shop, None, (), 0, 0, 0, *why, groups, left)
 
     closed = _no_orders(seller, hours, min_level, reader)
     if closed is not None:
@@ -295,30 +314,35 @@ def make(
     if not in_order:
         return none(("group", say("no_list_group", reader)), groups, left)
     origin = f"{get_config().public_origin.rstrip('/')}/{language}"
-    made = _written(
-        shop,
-        date_in_words(now.astimezone(ADDIS_ABABA).date(), language),
-        [
-            _Row(
-                group=heading[1],
-                name=clean(row["product_name"]),
-                details=_details(
-                    row["variant_label"], offer.condition,
-                    offer.made_to_order_days is not None, offer.digital_delivery is not None,
-                    language,
-                ),
-                price=Money(row["price_santim"], row["currency"]).format(
-                    "en" if language == "en" else "am"
-                ),
-                # The page with the version that the price is for.
-                url=f"{origin}/p/{row['product_slug']}?variant={row['variant_id']}",
-            )
-            for heading, row, offer, _ in in_order
-        ],
-        f"{origin}/s/{store.slug}",
-        language,
-    )  # fmt: skip
-    return PriceList(shop, made.text, made.links, made.shown, made.more, None, None, groups, left)
+    day = date_in_words(now.astimezone(ADDIS_ABABA).date(), language)
+    rows = [
+        _Row(
+            group=heading[1],
+            name=clean(row["product_name"]),
+            details=_details(
+                row["variant_label"], offer.condition,
+                offer.made_to_order_days is not None, offer.digital_delivery is not None,
+                language,
+            ),
+            price=Money(row["price_santim"], row["currency"]).format(
+                "en" if language == "en" else "am"
+            ),
+            # The page with the version that the price is for.
+            url=f"{origin}/p/{row['product_slug']}?variant={row['variant_id']}",
+        )
+        for heading, row, offer, _ in in_order
+    ]  # fmt: skip
+    shop_page = f"{origin}/s/{store.slug}"
+    made = _written(shop, day, rows, shop_page, language)
+    never = made.more
+    if made.more and category is None and len(groups) > 1:
+        never = 0
+        for group in groups:
+            of_it = [
+                row for row, one in zip(rows, in_order, strict=True) if one[0][2] == group.slug
+            ]
+            never += _written(shop, day, of_it, shop_page, language).more
+    return replace(made, never=never, groups=groups, left_out=left)
 
 
 def _left_out(db: Session, rows: list[Any], reader: str) -> tuple[LeftOut, ...]:
@@ -331,7 +355,7 @@ def _left_out(db: Session, rows: list[Any], reader: str) -> tuple[LeftOut, ...]:
     } if rows else {}  # fmt: skip
     found = []
     for offer, inventory, variant, product in rows:
-        code = _why_left_out(offer, inventory, variant, product, product.id in shown)
+        code = _why_left_out(db, offer, inventory, variant, product, product.id in shown)
         found.append(
             LeftOut(
                 offer.id, product.id, clean(names[offer.id]["name"]),

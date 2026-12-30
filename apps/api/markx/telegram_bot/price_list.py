@@ -95,10 +95,18 @@ def choose(
         lines = [say("list_choose", language, shop=made.shop, count=made.shown + made.more)]
         rows = [kb.price_list_languages(language, seller_id)]
         if len(made.groups) > 1:
+            lines.append(say("list_choose_category", language))
+            # The same categories by their names in the other language, for a list in that one.
+            other = "am" if language == "en" else "en"
+            named = {one.key: one for one in price_list.make(db, seller, other).groups}
             rows += [
-                [kb.price_list_group(language, seller_id, one.key, one.name, one.count)]
+                [
+                    kb.price_list_group(said, seller_id, one.key, name.name, one.count)
+                    for said, name in ((language, one), (other, named.get(one.key, one)))
+                ]
                 for one in made.groups[:GROUPS_NAMED]
             ]
+        lines += ["", say("list_opens", language)]
     if made.left_out:
         lines += ["", say("list_left_out", language)]
         for one in made.left_out[:LEFT_OUT_NAMED]:

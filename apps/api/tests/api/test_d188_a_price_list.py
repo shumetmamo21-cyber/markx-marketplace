@@ -37,6 +37,7 @@ from tests.conftest import TEST_BOT_USERNAME, ApiClient, error_code
 from tests.factories import (
     add_to_cart,
     checkout,
+    image_bytes,
     make_listing,
     make_offer,
     make_product,
@@ -317,9 +318,65 @@ def test_only_what_buyers_can_order_and_why_the_rest_is_left_out(
         assert one["reason"] == "taken_down" or listed[0]["id"] == one["offer_id"]
     # The same reasons in the bot, under the choice and never in the list.
     choice = tg.press(OWNER_TG, f"m:{uuid.UUID(shop_id).hex}")
+    # And under it, not in the list, that other shops may stand on the page of a product.
+    assert "When several shops sell it, all of them stand there" in choice["text"]
+    assert "several shops" not in seen["text"]
     for one in seen["left_out"]:
         assert f"{one['name']}" in choice["text"]
         assert one["words"] in choice["text"]
+
+
+def test_a_file_that_is_missing_is_not_said_to_be_paused(bazaar: Bazaar, db: DbSession) -> None:
+    """The review's A1: "Resume" would be refused."""
+    _connect(db, A_PHONE, OWNER_TG)
+    book = make_listing(
+        bazaar.a, bazaar.a_id, bazaar.catalog["electronics"], title_en="A book", handmade=False,
+        quantity=0, digital_delivery="file", delivers_by_seller_rider=False,
+        offers_shop_collection=False,
+    )  # fmt: skip
+    path = f"/seller/{bazaar.a_id}"
+    refused = bazaar.a.post(f"{path}/offers/{book['offer_id']}/resume")
+    assert error_code(refused) == "digital_file_missing"
+    (left,) = _agrees(bazaar.a, bazaar.a_id, "alpha", OWNER_TG)["left_out"]
+    assert (left["offer_id"], left["reason"]) == (book["offer_id"], "no_file")
+    added = bazaar.a.post(
+        f"{path}/listings/{book['product_id']}/digital-file",
+        files={"file": ("book.png", image_bytes(), "image/png")},
+    )
+    assert added.status_code == 200, added.text
+    # What the sentence promises: it is on sale.
+    seen = _agrees(bazaar.a, bazaar.a_id, "alpha", OWNER_TG)
+    assert (seen["left_out"], "• A book (digital item) – ETB 2,500" in _lines(seen)) == ([], True)
+
+
+def test_what_staff_took_out_is_not_offered_again_as_an_own_item(bazaar: Bazaar) -> None:
+    """The review's D5, and the same for one that is paused: "Resume" would not bring it back."""
+    chairs = [
+        make_listing(bazaar.a, bazaar.a_id, bazaar.catalog["electronics"], title_en=name)
+        for name in ("A chair", "A paused chair")
+    ]
+    path = f"/seller/{bazaar.a_id}/offers/{chairs[1]['offer_id']}"
+    assert bazaar.a.post(f"{path}/pause").status_code == 200
+    for chair in chairs:
+        gone = bazaar.staff.post(
+            f"/admin/catalog/products/{chair['product_id']}/archive", json={"note": "Not allowed"}
+        )
+        assert gone.status_code == 200, gone.text
+    assert _why(_asked(bazaar.a, bazaar.a_id)) == {
+        chair["offer_id"]: "taken_down" for chair in chairs
+    }
+
+
+def test_no_sign_in_a_name_turns_the_price_around(bazaar: Bazaar, db: DbSession) -> None:
+    """The review's D1."""
+    turns = "\u202e\u2066\u200f"
+    db.execute(update(Store).where(Store.name == "Alpha").values(name=f"Al{turns}pha"))
+    db.execute(update(ProductTranslation).values(name=f"Pho{turns}ne"))
+    db.commit()
+    text_en = _asked(bazaar.a, bazaar.a_id)["text"]
+    assert text_en.startswith("Alpha\n")
+    assert "• Phone (Black · 128 GB) – ETB" in text_en
+    assert not set(turns) & set(text_en)
 
 
 def test_a_change_of_the_shop_is_in_the_next_list(bazaar: Bazaar, db: DbSession) -> None:
@@ -431,10 +488,12 @@ def test_of_one_category(bazaar: Bazaar, db: DbSession) -> None:
     assert (_lines(only), only["groups"]) == (
         ["• Hand-woven cotton gabi – ETB 2,500"], everything["groups"],
     )  # fmt: skip
-    # In the bot: a button for each category, in the person's language.
+    # In the bot: a button for each category in each language, by its name in that one.
     choice = tg.press(OWNER_TG, f"m:{uuid.UUID(bazaar.a_id).hex}")
     assert choice["method"] == "sendMessage"  # /offers stays where it is
-    am, en, electronics, phones, page = _data(choice)
+    am, en, electronics, in_english, phones, _, page = _data(choice)
+    rows = choice["reply_markup"]["inline_keyboard"]
+    assert [one["text"] for one in rows[2]] == ["ስልኮች (2)", "Phones (2)"]
     assert (am[-3:], en[-3:]) == (":am", ":en")
     assert page == f"{ORIGIN}/am/seller/{bazaar.a_id}/price-list"
     there = tg.press(OWNER_TG, electronics)
@@ -442,6 +501,7 @@ def test_of_one_category(bazaar: Bazaar, db: DbSession) -> None:
         there["text"]
         == _asked(bazaar.a, bazaar.a_id, list_lang="am", category="electronics")["text"]
     )
+    assert tg.press(OWNER_TG, in_english)["text"] == only["text"]
     assert "ሳምሰንግ" in tg.press(OWNER_TG, phones)["text"]
     # Sold out since the button was made.
     path = f"/seller/{bazaar.a_id}/offers/{gabi['offer_id']}"
@@ -539,6 +599,28 @@ def test_a_long_list_ends_with_how_many_more_and_the_shop(
     ]
     longest = max(len(line.encode("utf-16-le")) // 2 for line in _lines(made)) + 1
     assert made["shown"] == price_list.MOST_PRODUCTS or size + longest + 12 > 4096
+
+
+def test_whether_a_list_of_one_category_holds_what_did_not_fit(
+    bazaar: Bazaar, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The review's A2: `never` counts what stands in no list at all."""
+
+    def counts(**asked: str) -> tuple[int, int, int]:
+        made = _asked(bazaar.a, bazaar.a_id, **asked)
+        return made["shown"], made["more"], made["never"]
+
+    assert counts() == (2, 0, 0)
+    monkeypatch.setattr(price_list, "MOST_PRODUCTS", 1)
+    # Two products of the only category: no list has both.
+    assert counts() == (1, 1, 1)
+    assert counts(category="phones") == (1, 1, 1)
+    make_listing(bazaar.a, bazaar.a_id, bazaar.catalog["electronics"])
+    # The gabi stands first; a list of the phones has one of them, and none has both.
+    assert counts() == (1, 2, 1)
+    assert counts(category="phones") == (1, 1, 1)
+    monkeypatch.setattr(price_list, "MOST_PRODUCTS", 2)
+    assert counts() == (2, 1, 0)
 
 
 def test_one_more_product_is_said_as_one(bazaar: Bazaar, monkeypatch: pytest.MonkeyPatch) -> None:

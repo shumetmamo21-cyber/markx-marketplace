@@ -165,9 +165,10 @@ def not_there(db: Session, part: SellerOrder, now: datetime) -> dict[str, str]:
     """What a reminder to pick goods up says of the shop when nobody may be there: that it takes a
     break, and on which day it is back where it has said one (D-187); or until when it is closed."""
     hours = opening.hours_of(db, {part.seller_id})[part.seller_id]
-    if hours.away_since is not None:
-        back = hours.back_on
-        return {"away_until": back.isoformat() if back is not None and back > _today(now) else ""}
+    back = hours.back_on
+    # On the day on which it is back, its hours count again, also before the job has looked.
+    if hours.away_since is not None and (back is None or back > _today(now)):
+        return {"away_back_on": back.isoformat() if back is not None else ""}
     until = closed_until(db, part, now)
     return {"closed_until": until} if until is not None else {}
 

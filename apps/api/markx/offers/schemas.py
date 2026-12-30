@@ -289,6 +289,8 @@ class ShopPriceListOut(ApiModel):
     # So many products stand in it, and so many more did not fit.
     shown: int
     more: int
+    # Of these, so many stand in no list of one category either.
+    never: int
     reason: str | None
     words: str | None
     groups: list[PriceListGroupOut]

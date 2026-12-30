@@ -95,7 +95,7 @@ TEXTS: dict[str, dict[str, str]] = {
     "btn_kept_all": {"en": "My orders without an account", "am": "ያለ መለያ ያዘዝኳቸው"},
     # -- "We are away" (D-171) ---------------------------------------------------------
     "away_which": {"en": "Which shop is away?", "am": "ለጊዜው የሚዘጋው የትኛው ሱቅ ነው?"},
-    "away_until_when": {
+    "away_back_on_when": {
         "en": "{shop}: on which day are you back? Until then buyers see your goods with that day, "
         "and cannot order them. Orders that you have accepted go on.",
         "am": (
@@ -311,12 +311,13 @@ TEXTS: dict[str, dict[str, str]] = {
     "btn_price_list": {"en": "📋 Price list for my channel", "am": "📋 የዋጋ ዝርዝር ለቻናሌ"},
     "btn_price_list_of": {"en": "📋 Price list: {shop}", "am": "📋 የዋጋ ዝርዝር፦ {shop}"},
     "btn_price_list_more": {
-        "en": "Price list: another language, one group",
+        "en": "Price list: another language, one category",
         "am": "የዋጋ ዝርዝር፦ በሌላ ቋንቋ፣ የአንድ ምድብ",
     },
-    "btn_list_am": {"en": "In Amharic", "am": "በአማርኛ"},
-    "btn_list_en": {"en": "In English", "am": "በእንግሊዝኛ"},
-    "btn_list_group": {"en": "Only: {group} ({count})", "am": "{group} ብቻ ({count})"},
+    "btn_list_am": {"en": "All products, in Amharic", "am": "ሁሉም ምርቶች፣ በአማርኛ"},
+    "btn_list_en": {"en": "All products, in English", "am": "ሁሉም ምርቶች፣ በእንግሊዝኛ"},
+    # The name of a category says by itself in which language its list comes.
+    "btn_list_group": {"en": "{group} ({count})", "am": "{group} ({count})"},
     "list_choose": {
         "en": "The price list of {shop}. Products in it now: {count}. It comes as a message of its "
         "own: forward it to your channel as it is. MarkX posts nothing by itself. Which one would "
@@ -325,6 +326,16 @@ TEXTS: dict[str, dict[str, str]] = {
             "የ{shop} የዋጋ ዝርዝር። አሁን በውስጡ ያሉ ምርቶች፦ {count}። ዝርዝሩ ለብቻው በአንድ መልዕክት ይመጣል፦ እንዳለ ወደ ቻናልዎ "
             "ያስተላልፉት። ማርክኤክስ በራሱ ምንም አይለጥፍም። የትኛውን ይፈልጋሉ?"
         ),
+    },
+    "list_choose_category": {
+        "en": "A category comes in the language in which its button stands.",
+        "am": "የአንድ ምድብ ዝርዝር ቁልፉ በተጻፈበት ቋንቋ ይመጣል።",
+    },
+    # Another shop may stand first there (P-188-6).
+    "list_opens": {
+        "en": "The name of a product opens its page. When several shops sell it, all of them stand "
+        "there with their prices.",
+        "am": "የምርቱ ስም ገጹን ይከፍታል። ምርቱን በርካታ ሱቆች የሚሸጡት ከሆነ ሁሉም ከነዋጋዎቻቸው እዚያ ይታያሉ።",
     },
     "list_left_out": {
         "en": "Left out, because buyers cannot order it now:",
@@ -353,6 +364,10 @@ TEXTS: dict[str, dict[str, str]] = {
         "en": "It is off sale, because its price has not been confirmed for a long time. Is it "
         "still right? Then confirm it.",
         "am": "ዋጋው ለረጅም ጊዜ ስላልተረጋገጠ ከሽያጭ ወርዷል። አሁንም ትክክል ነው? እንግዲያው ያረጋግጡት።",
+    },
+    "left_no_file": {
+        "en": "The file or the link that it sells is missing. Add it, and it goes on sale.",
+        "am": "የሚሸጠው ፋይል ወይም ሊንክ የለም። ሲጨምሩት ለሽያጭ ይወጣል።",
     },
     "left_no_photo": {
         "en": "It has no photo that is ready. Add one, or wait a moment if you have just added it.",
@@ -436,7 +451,7 @@ TEXTS: dict[str, dict[str, str]] = {
         "am": "የዋጋ ዝርዝር ገና የለም፦ ሱቅዎ ለሽያጭ ያቀረበው ምርት የለም።",
     },
     "no_list_group": {
-        "en": "Buyers can order nothing of this group now. Choose another one, or all products.",
+        "en": "Buyers can order nothing of this category now. Choose another one, or all products.",
         "am": "ገዢዎች አሁን ከዚህ ምድብ ምንም ማዘዝ አይችሉም። ሌላ ምድብ ወይም ሁሉንም ምርቶች ይምረጡ።",
     },
     "price_set": {

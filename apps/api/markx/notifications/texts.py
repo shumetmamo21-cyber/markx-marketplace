@@ -388,6 +388,13 @@ TELEGRAM_TEXTS: dict[str, dict[str, str]] = {
         "ማርክኤክስ የከፈሉትን ሁለት ጊዜ ፈልጎ ምንም ገንዘብ አላገኘም፤ ስለዚህ «ከፍያለሁ» ማለት አዳዲስ ትዕዛዞችን አያስጀምርም፦ ገንዘቡ "
         "እንደደረሰ ይቀጥላሉ። የሂሳብ መጠየቂያውን ይክፈቱ፦ ማርክኤክስ የፈለገውን ይናገራል።",
     },
+    "bill.overdue_nothing_came": {
+        "en": "MarkX: your MarkX fee bill has reached its due day and is not paid yet. MarkX has "
+        "looked for your payment twice and found no money. Please pay soon: an unpaid bill pauses "
+        "your shop's new orders.",
+        "am": "ማርክኤክስ፦ የማርክኤክስ ክፍያ የሂሳብ መጠየቂያዎ የመክፈያ ቀኑ ደርሷል፤ ገና አልተከፈለም። ማርክኤክስ የከፈሉትን ሁለት ጊዜ ፈልጎ "
+        "ምንም ገንዘብ አላገኘም። እባክዎ በቅርቡ ይክፈሉ፤ ያልተከፈለ መጠየቂያ የሱቅዎን አዳዲስ ትዕዛዞች ያቆማል።",
+    },
     # Of a shop that has closed there is nothing to pause (D-187).
     "bill.overdue_closed": {
         "en": "MarkX: a MarkX fee bill of your closed shop has reached its due day and is not paid "
@@ -1090,7 +1097,7 @@ AWAY: dict[str, tuple[str, str]] = {
 
 
 def away(params: Mapping[str, Any], lang: str) -> str:
-    until, (back, nobody_knows) = str(params["away_until"]), AWAY[lang]
+    until, (back, nobody_knows) = str(params["away_back_on"]), AWAY[lang]
     if not until:
         return nobody_knows
     try:
@@ -1180,7 +1187,7 @@ def render_telegram(template: str, params: Mapping[str, Any], language: str) -> 
         words += "\n" + arrives(params, lang)
     if template in SAYS_WHEN_CLOSED and params.get("closed_until") is not None:
         words += "\n" + closed_until(params, lang)
-    if template in SAYS_WHEN_CLOSED and params.get("away_until") is not None:
+    if template in SAYS_WHEN_CLOSED and params.get("away_back_on") is not None:
         words += "\n" + away(params, lang)
     if template in SAYS_UNTIL_WHEN and params.get("last_day") is not None:
         words += "\n" + kept(template, params, lang)

@@ -143,6 +143,7 @@ def channel_price_list(
         text=made.text,
         shown=made.shown,
         more=made.more,
+        never=made.never,
         reason=made.why,
         words=made.why_words,
         groups=[PriceListGroupOut(slug=g.slug, name=g.name, count=g.count) for g in made.groups],

@@ -14784,6 +14784,8 @@ export interface components {
             left_out: components["schemas"]["PriceListLeftOutOut"][];
             /** More */
             more: number;
+            /** Never */
+            never: number;
             /** Reason */
             reason: string | null;
             /** Shown */

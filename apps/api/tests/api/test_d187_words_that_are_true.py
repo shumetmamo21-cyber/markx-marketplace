@@ -9,7 +9,7 @@ from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
 import pytest
-from sqlalchemy import func, select, update
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from markx.accounts.models import StaffRole
@@ -32,6 +32,8 @@ from markx.telegram_bot import keyboards
 from tests.api.test_d127_team_invitations import _person
 from tests.api.test_d175_a_shop_pays_its_bill import (
     FEE,
+    NOVEMBER,
+    OCTOBER,
     _age,
     _answer,
     _of,
@@ -44,7 +46,7 @@ from tests.api.test_d175_a_shop_pays_its_bill import (
 from tests.api.test_d184_the_clock_and_who_is_told import _accepted, _order, _run, at
 from tests.bazaar import Bazaar
 from tests.conftest import ApiClient
-from tests.factories import join_team, staff_client
+from tests.factories import staff_client
 from tests.money import say_where_shops_pay
 
 
@@ -108,12 +110,9 @@ def test_whoever_handles_the_orders_hears_that_they_stop_and_go_on_without_the_s
         ("catalogue", "0911777003"), ("finance", "0911777004"),
     ):  # fmt: skip
         person = _person(phone)
-        join_team(bazaar.a, bazaar.a_id, person)
         people[role] = uuid.UUID(person.get("/me").json()["id"])
-        # Only managers can be invited so far; the other roles are there.
-        db.execute(
-            update(SellerMember).where(SellerMember.user_id == people[role]).values(role=role)
-        )
+        # Only one manager can be invited so far; every role is there.
+        db.add(SellerMember(seller_id=uuid.UUID(bazaar.a_id), user_id=people[role], role=role))
         db.commit()
     bill = _paused_shop(bazaar, db, finance)
     stopped = _of_template(db, shop_texts.STOPPED)
@@ -149,6 +148,38 @@ def _answer_all(bazaar: Bazaar, finance: ApiClient, bill: str) -> bool:
     return True
 
 
+def test_two_bills_stop_new_orders_and_they_hear_it_once(
+    bazaar: Bazaar, db: Session, finance: ApiClient
+) -> None:
+    person = _person("0911777005")
+    db.add(
+        SellerMember(
+            seller_id=uuid.UUID(bazaar.a_id), user_id=uuid.UUID(person.get("/me").json()["id"]),
+            role="manager",
+        )
+    )  # fmt: skip
+    db.commit()
+    for month in (OCTOBER, NOVEMBER):
+        _age(db, _sent(finance, db, bazaar.a_id, month), 22)
+    assert _work(db) == 4
+    assert (_told(db, "bill.paused"), _told(db, shop_texts.STOPPED)) == (2, 1)
+
+
+def test_before_the_due_day_nothing_twice_is_said_in_the_reminder(
+    bazaar: Bazaar, db: Session, finance: ApiClient
+) -> None:
+    bill = _sent(finance, db, bazaar.a_id)
+    for reference in ("BFG7H2K1LM", "BFG7H2K1LN"):
+        assert _say(bazaar.a, bazaar.a_id, bill, reference=reference).status_code == 200
+        assert _answer(finance, bill, "nothing", words="Nothing of it.").status_code == 200
+    _age(db, bill, 15)
+    assert _work(db, datetime.now(UTC) + payments.AFTER_NOTHING) == 1
+    assert (_told(db, "bill.overdue"), _told(db, "bill.overdue_nothing_came")) == (0, 1)
+    params = dict(_of_template(db, "bill.overdue_nothing_came")[0].params)
+    assert "press" not in texts.render_telegram("bill.overdue_nothing_came", params, "en")
+    assert order_email.still_true(db, "bill.overdue_nothing_came", params, datetime.now(UTC))
+
+
 # -- c: a shop that has closed -------------------------------------------------------------------
 
 
@@ -156,6 +187,9 @@ def test_a_shop_that_has_closed_does_not_read_that_its_new_orders_are_stopped(
     bazaar: Bazaar, db: Session, finance: ApiClient
 ) -> None:
     bill = _sent(finance, db, bazaar.a_id)
+    # Its finance member can open none of its pages any more: only the owner hears of it.
+    money = uuid.UUID(_person("0911777006").get("/me").json()["id"])
+    db.add(SellerMember(seller_id=uuid.UUID(bazaar.a_id), user_id=money, role="finance"))
     db.execute(update(Seller).where(Seller.id == uuid.UUID(bazaar.a_id)).values(status="closed"))
     db.commit()
     _age(db, bill, 22)
@@ -212,6 +246,23 @@ def test_a_payment_that_opens_the_shop_again_is_one_message(
     assert rest.status_code == 200, rest.text
     assert _of(db, bill).status == "paid"
     assert (_told(db, "bill.paid"), _told(db, "bill.paid_open_again")) == (1, 0)
+
+
+def test_a_message_that_comes_late_does_not_say_that_a_shop_sells_which_another_bill_stopped(
+    bazaar: Bazaar, db: Session, finance: ApiClient
+) -> None:
+    bill = _paused_shop(bazaar, db, finance)
+    assert _answer_all(bazaar, finance, bill)
+    params = dict(_of_template(db, "bill.paid_open_again")[0].params)
+    assert order_email.as_it_stands(db, "bill.paid_open_again", params) == "bill.paid_open_again"
+    second = _sent(finance, db, bazaar.a_id, NOVEMBER)
+    _age(db, second, 22)
+    assert _work(db) == 2
+    # The payment is still told, without the words that are not so any more.
+    assert order_email.still_true(db, "bill.paid_open_again", params, datetime.now(UTC))
+    assert order_email.as_it_stands(db, "bill.paid_open_again", params) == "bill.paid"
+    assert order_email.as_it_stands(db, "bill.part_open_again", params) == "bill.part"
+    assert order_email.as_it_stands(db, "bill.paused", params) == "bill.paused"
 
 
 # -- g: dates ------------------------------------------------------------------------------------
@@ -282,7 +333,7 @@ def test_a_reminder_to_pick_goods_up_says_that_the_shop_takes_a_break(
     db.commit()
     assert _run(db, service.remind_of_the_last_days, at(2, "12:00")) == 1
     params = dict(_of_template(db, last_days.PICK_UP_WAITS)[0].params)
-    assert params["away_until"] == (back.isoformat() if by == "shop" else "")
+    assert params["away_back_on"] == (back.isoformat() if by == "shop" else "")
     assert "closed_until" not in params
     english = texts.render_telegram(last_days.PICK_UP_WAITS, params, "en")
     assert "The shop is taking a break." in english
@@ -296,5 +347,14 @@ def test_nobody_is_told_of_a_break_that_is_over(bazaar: Bazaar, db: Session) -> 
     _accepted(bazaar, order["part"], at(0, "00:01"), ready=at(0, "00:02"))
     assert _run(db, service.remind_of_the_last_days, at(2, "12:00")) == 1
     params: dict[str, Any] = dict(_of_template(db, last_days.PICK_UP_WAITS)[0].params)
-    assert "away_until" not in params
-    assert db.scalar(select(func.count()).select_from(Notification)) or 0 > 0
+    assert "away_back_on" not in params
+    # And one whose day has come says nothing of it, also before the hourly job has looked.
+    db.execute(
+        update(Seller)
+        .where(Seller.id == uuid.UUID(bazaar.a_id))
+        .values(away_since=at(1, "09:00"), away_by="shop", back_on=at(11, "12:00").date())
+    )
+    db.commit()
+    assert _run(db, service.remind_of_the_last_days, at(11, "12:00")) == 1
+    said = dict(_of_template(db, last_days.PICK_UP_LAST)[0].params)
+    assert "away_back_on" not in said

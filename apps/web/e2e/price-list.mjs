@@ -87,7 +87,7 @@ try {
     await like(lang);
     const text = await list.innerText();
     expect(text.startsWith('Piassa Electronics\n') && text.trim().endsWith(`\n${BASE}/${lang}/s/${SHOP}`), `the list begins or ends with something else: ${text}`);
-    for (const words of [s.priceListTitle, s.priceListLead, s.priceListHere, s.priceListShareHint, s.priceListLeftLead]) await main(shop).getByText(words, { exact: true }).waitFor();
+    for (const words of [s.priceListTitle, s.priceListLead, s.priceListHere, s.priceListShareHint, s.priceListOpens, s.priceListLeftLead]) await main(shop).getByText(words, { exact: true }).waitFor();
     await checked(shop, `the price list (${lang})`);
     await shot(shop, 'list', lang);
     await shop.goto(`${BASE}/${lang}/seller/${id}/offers`, { waitUntil: 'networkidle' });
