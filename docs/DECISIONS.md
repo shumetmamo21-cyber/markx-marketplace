@@ -18215,3 +18215,52 @@ at again once it lay on the server.
 
 **Where:** `.github/workflows/images.yml` and `.github/scripts/wait_for_checks.py` (new), `infra/production/ready-images.sh` (new), `deploy.sh`, `launch.sh`, `compose.yaml`, `rehearsal/`;
 `apps/web/deploy/media-origin.mjs` (new), `start.mjs`, `next.config.ts`, `Dockerfile`.
+
+## D-195 The last check of the night, and what it found (30 December 2026)
+
+**Asked for by the founder on 30 December 2026:** after the three parts one new helper, who had built and reviewed none of them, looks at everything together, on a phone, in Amharic and in English, with a mail server and
+a Telegram that are only played, and walks ways that nobody had walked, each to its end. Branch `claude/busy-turing-qwradv-part4`, from `main` with D-194. **Changes** D-114 and D-128 (a suggestion), D-146 (what
+waits for staff), D-171, D-188 and D-192 (the bot), D-066 and D-067 (reviews and reports), D-068 (exports), D-147 (the first steps) and D-190 (who hears of an important step). **No migration. Nothing deployed.** One PROVISIONAL value.
+
+### 1. What held
+
+Every sum agreed with the one worked out by hand: an order from a suggestion to its completion (2 x 12,345.50 + 150 = 24,841; fee 740.73), a bill that was paid in parts after its due day, the drafts of a month, five
+exports. No button of the bot did anything twice, and nobody who had left could change anything. A hundred people behind one address signed in at once with the right password, the slowest after 3.9 seconds, while a
+shop answered an order in 0.03 seconds.
+
+### 2. What was repaired
+
+1. **A shop hears what became of a product that it suggested:** taken, already there under another name, or declined with the reason, in MarkX and by Telegram, with the way to where it says its price.
+2. **A shop that writes only Amharic can suggest one.** Its address comes from the sound of the name (D-192).
+3. **The yearly check of a shop** (blueprint D.3, AD-01) stands on "Today" and in the morning message once it is due, with a list of its own under "Seller applications"; so does a shop that sent a new paper, which waited on no list. The shop
+   reads that MarkX checks it now, not a day that is over, and that a paper has run out.
+4. **Staff read, where they write why a review is hidden, that its writer reads it too.** Before, the field said that it is kept in the audit log.
+5. **A report about a review** says whether buyers still read it, shows all of it, and lets staff decide about it there. "Reporters are told the outcome" was not true and is gone.
+6. **Telegram says what happened** where it said only that there is a message (a shop suspended or active again, its payout account changed, a listing taken down or back, a review, a report, a level, an invitation that
+   ended, a Telegram account taken off), and its button leads there.
+7. **An export is of the days that stand in the fields,** also when nobody pressed "Show"; that button did nothing else and is gone.
+8. "Your first steps" said that buyers can only pick things up until the shop says where it sends. In Addis Ababa that was not true.
+9. **A new super administrator** no longer gets the warning about their own joining.
+10. **The bot:** whoever left a team reads that their role does not allow it, not that an order was not found; a day pressed too late brings the days as they are now; "We are open" after the day says that nothing is to be done; `/away` of a suspended
+    shop does not speak of the role; where it says "press We are back" the button is there; `/offers` says how many there are and shows the next ones with `/offers 2`; the choice of a price list says how many one message holds.
+
+### 3. PROVISIONAL value
+
+| Id | Value | Why |
+| --- | --- | --- |
+| P-195-1 | The yearly checks stand after what people wait for, before the suggestions | Nobody waits for them on that day |
+
+### 4. The existing tests that were changed
+
+| Test | What it follows |
+| --- | --- |
+| `test_d146_markx_tells_its_staff.py` | There is one list more, and it is counted with the others |
+| `test_d188_a_price_list.py` | Of a shop that is away the button "We are back" stands under the words that name it |
+| `notifications.test.ts` | Three messages more |
+| The journey `admin-queues.mjs` | One step more: a reported review |
+
+### 5. New tests
+
+`tests/api/test_d195_ways_nobody_walked.py` (seventeen; each fails on the code before) and the journey `to-the-end.mjs`. Pictures: `docs/design/screenshots/to-the-end.md`.
+
+**Where:** `catalog/service.py`, `ops/waiting.py`, `sellers/selectors.py`, `reports/`, `admin/service.py`, `notifications/texts.py`, `telegram_bot/`; `lib/notifications.ts`, the pages of sellers, reports, exports and documents.

@@ -402,7 +402,9 @@ def _none(bazaar: Bazaar, reason: str) -> str:
     answer = tg.press(OWNER_TG, f"l:{uuid.UUID(bazaar.a_id).hex}")
     assert answer["text"] == seen["words"]
     assert "entities" not in answer
-    assert _data(answer) == [f"{ORIGIN}/en/seller/{bazaar.a_id}/price-list"]
+    # Where the words say "press We are back", the button is there (D-195).
+    back = [f"w:{uuid.UUID(bazaar.a_id).hex}:now"] if reason == "away" else []
+    assert _data(answer) == [*back, f"{ORIGIN}/en/seller/{bazaar.a_id}/price-list"]
     return str(seen["words"])
 
 

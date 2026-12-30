@@ -760,6 +760,13 @@ jobs:
         working-directory: apps/web
         run: node e2e/room-for-many.mjs "$RUNNER_TEMP/shots"
 
+      # D-195: a shop suggests two products in Amharic and hears what became of them; the yearly check of a
+      # shop; the days of an export.
+      - name: Journey, ways that nobody had walked to their end
+        if: matrix.part == 2
+        working-directory: apps/web
+        run: node e2e/to-the-end.mjs "$RUNNER_TEMP/shots"
+
       # D-179: the home page begins with products, with few of them and with many; the foot of the page;
       # "Show more"; the photos; and a phone that asks for the computer version. It puts 90 made-up
       # products on sale and leaves them there, so it is the last one of its part.
