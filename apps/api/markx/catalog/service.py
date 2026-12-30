@@ -549,9 +549,9 @@ def _listing_slug(db: Session, name: str) -> str:
 
 
 def _proposed_slug(db: Session, name_am: str, name_en: str) -> str:
-    """The address of a product of the catalogue without a link name of its own: from its English name;
-    when a shop wrote only Amharic, from the sound of the name, as a shop's own link (D-192), and else
-    a short one that MarkX makes (D-195)."""
+    """The address of a product that a shop suggests: from its English name; when it wrote only Amharic,
+    from the sound of the name, as a shop's own link (D-192), and else a short one that MarkX makes
+    (D-195)."""
     for name in (slugify(name_en), slug_by_sound(name_en), slug_by_sound(name_am)):
         if len(re.findall("[a-z]", name)) >= FEWEST_LETTERS:
             return _unique_product_slug(db, name)
@@ -715,7 +715,10 @@ def create_product(
     link_name = (
         _listing_slug(db, name_en)
         if owner_seller_id is not None and not slug
-        else (_unique_product_slug(db, slug) if slug else _proposed_slug(db, name_am, name_en))
+        # Staff name a product in Latin letters, or give it a link; a shop may write Amharic alone (D-195).
+        else _proposed_slug(db, name_am, name_en)
+        if proposed_by_seller_id is not None and not slug
+        else _unique_product_slug(db, slug or name_en)
     )
     if status == ProductStatus.APPROVED:
         # Checked last, so a request with other mistakes hears about those.
