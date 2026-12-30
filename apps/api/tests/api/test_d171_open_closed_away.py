@@ -129,7 +129,8 @@ def test_nothing_changes_for_a_shop_that_has_said_no_hours(bazaar: Bazaar, db: D
     db.rollback()
     part = db.scalars(select(SellerOrder)).one()
     usual = orders.opening.Hours(orders.opening.everyday(8, 20))
-    expected = usual.answer_by(part.created_at, 30)
+    # Since D-184 the end counts from the opening on when it comes while the shop is closed.
+    expected = usual.answer_until(part.created_at, 30, 120, timedelta(days=3))
     assert abs(part.response_deadline - expected) < timedelta(seconds=2)
 
 
@@ -169,7 +170,7 @@ def test_the_time_to_answer_runs_only_while_the_shop_is_open(bazaar: Bazaar, db:
     order = _order(buyer, address)
     (part,) = order["seller_orders"]
     assert part["opening"]["state"] == "closed"
-    assert datetime.fromisoformat(part["response_deadline"]) == _midnight(1) + timedelta(minutes=30)
+    assert datetime.fromisoformat(part["response_deadline"]) == _midnight(1) + timedelta(hours=2)
     # The buyer's message says it too, in their language.
     said = db.scalars(select(Notification).where(Notification.template == "order.placed")).one()
     assert datetime.fromisoformat(said.params["opens_at"]) == _midnight(1)
@@ -185,8 +186,9 @@ def test_the_time_to_answer_runs_only_while_the_shop_is_open(bazaar: Bazaar, db:
     # Nobody is reminded and nothing passes before that; and it answers when it likes.
     now = datetime.now(UTC)
     assert orders.remind_approaching_deadline(db, now=now) == 0
-    assert orders.expire_unanswered_orders(db, now=_midnight(1)) == 0
-    assert orders.remind_approaching_deadline(db, now=_midnight(1) + timedelta(minutes=21)) == 1
+    assert orders.expire_unanswered_orders(db, now=_midnight(1) + timedelta(minutes=119)) == 0
+    assert orders.remind_approaching_deadline(db, now=_midnight(1) + timedelta(minutes=99)) == 0
+    assert orders.remind_approaching_deadline(db, now=_midnight(1) + timedelta(minutes=111)) == 1
 
 
 def test_no_order_waits_longer_than_three_days(bazaar: Bazaar, db: DbSession) -> None:
@@ -405,7 +407,7 @@ def test_a_day_of_rest_for_everybody(bazaar: Bazaar, db: DbSession) -> None:
     part = db.scalars(select(SellerOrder)).one()
     # To the second: some thousandths of one lie between the moment that the order has and the
     # one from which its time runs, which shows less than half an hour before midnight.
-    later = part.response_deadline - (_midnight(1) + timedelta(minutes=30))
+    later = part.response_deadline - (_midnight(1) + timedelta(hours=2))
     assert abs(later) < timedelta(seconds=1)
     said = _alpha(bazaar)["opening"]
     assert (said["state"], said["rest_day_am"], said["rest_day_en"]) == (
@@ -429,15 +431,15 @@ def test_a_day_of_rest_for_everybody(bazaar: Bazaar, db: DbSession) -> None:
 # -- 6: orders that pass without an answer ----------------------------------------------------------
 
 
-def _pass(bazaar: Bazaar, db: DbSession, times: int) -> None:
+def _pass(bazaar: Bazaar, db: DbSession, times: int, days_ago: int = 0) -> None:
+    """So many orders pass without an answer; they were due at noon so many days ago, or today."""
+    due = _midnight(-days_ago) + timedelta(hours=12) if days_ago else _midnight(0)
     for _ in range(times):
         buyer, address = bazaar.buyer()
         add_to_cart(buyer, bazaar.a128["id"])
         _order(buyer, address)
         db.execute(
-            update(SellerOrder)
-            .where(SellerOrder.status == "placed")
-            .values(response_deadline=datetime.now(UTC) - timedelta(minutes=1))
+            update(SellerOrder).where(SellerOrder.status == "placed").values(response_deadline=due)
         )
         db.commit()
         orders.expire_unanswered_orders(db)
@@ -452,7 +454,8 @@ def test_three_in_a_row_without_an_answer(
 ) -> None:
     _set(db, A_PHONE, "shop@example.com")
     _say(bazaar.a, bazaar.a_id, _week())
-    _pass(bazaar, db, 2)
+    # However many were due on one day: the shop still takes orders (D-184).
+    _pass(bazaar, db, 4, days_ago=1)
     assert _alpha(bazaar)["takes_orders"] is True
     # An answer in between begins the count anew.
     buyer, address = bazaar.buyer()
@@ -462,7 +465,8 @@ def test_three_in_a_row_without_an_answer(
         f"/seller/{bazaar.a_id}/orders/{part}/decline", json={"reason": "Gone"}
     )
     assert declined.status_code == 200
-    _pass(bazaar, db, 2)
+    _pass(bazaar, db, 1, days_ago=1)
+    _pass(bazaar, db, 1)
     assert _alpha(bazaar)["takes_orders"] is True
     _pass(bazaar, db, 1)
     offer = _alpha(bazaar)
@@ -484,11 +488,13 @@ def test_three_in_a_row_without_an_answer(
     # One press, and it has three again.
     assert bazaar.a.post(f"/seller/{bazaar.a_id}/back").status_code == 200
     assert bazaar.staff.get("/admin/offers/shops-to-call").json()["shops"] == []
-    _pass(bazaar, db, 2)
+    _pass(bazaar, db, 1, days_ago=1)
+    _pass(bazaar, db, 1)
     assert _alpha(bazaar)["takes_orders"] is True
     # The founder can switch it off.
     settings_store.set_setting(db, "sellers.away_after_unanswered", 0)
     db.commit()
+    _pass(bazaar, db, 1, days_ago=1)
     _pass(bazaar, db, 2)
     assert _alpha(bazaar)["takes_orders"] is True
 
@@ -496,7 +502,8 @@ def test_three_in_a_row_without_an_answer(
 def test_the_telegram_message_brings_it_back(bazaar: Bazaar, db: DbSession) -> None:
     _set(db, A_PHONE, telegram_id=OWNER_TG)
     _say(bazaar.a, bazaar.a_id, _week())
-    _pass(bazaar, db, 3)
+    _pass(bazaar, db, 2, days_ago=1)
+    _pass(bazaar, db, 1)
     run_once(datetime.now(UTC), outbox_limit=None)
     (said,) = [m for m in read_dev_push_outbox() if m["template"] == "seller.away_unanswered"]
     assert said["telegram_id"] == OWNER_TG
@@ -532,7 +539,7 @@ def test_a_day_of_rest_gives_back_only_what_it_takes(bazaar: Bazaar, db: DbSessi
         assert bazaar.staff.put(f"/admin/rest-days/{_day(0)}", json=names).status_code == 200
         db.rollback()
         longer = db.scalars(select(SellerOrder.response_deadline)).one()
-        assert abs(longer - _midnight(1) - timedelta(minutes=30)) < timedelta(seconds=1)
+        assert abs(longer - _midnight(1) - timedelta(hours=2)) < timedelta(seconds=1)
 
 
 def test_goods_stay_when_their_shop_comes_back_with_old_prices(
