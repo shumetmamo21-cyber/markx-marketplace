@@ -166,6 +166,12 @@ export function SellerOfferRow({ lang, sellerId, offer, said, hidden, price, t, 
           {photos}
         </form>
       )}
+      {offer.made_to_order_days || digital ? null : (
+        <div className="space-y-1 text-sm" data-stock="">
+          <p>{fill(s.stockNumbers, { shop: offer.on_hand, kept: offer.reserved, free: offer.available })}</p>
+          {offer.on_the_way ? <p className="text-slate">{fill(s.stockAway, { count: offer.on_the_way })}</p> : null}
+        </div>
+      )}
       {/* One product can be kept in the shop's town, or at the shop (D-180). While the shop sends nowhere
           there is nothing to choose. */}
       {!hidden && !digital && said && (said.own_town !== "none" || said.other_towns !== "none") ? (
@@ -184,12 +190,6 @@ export function SellerOfferRow({ lang, sellerId, offer, said, hidden, price, t, 
           </form>
         </details>
       ) : null}
-      {offer.made_to_order_days || digital ? null : (
-        <div className="space-y-1 text-sm" data-stock="">
-          <p>{fill(s.stockNumbers, { shop: offer.on_hand, kept: offer.reserved, free: offer.available })}</p>
-          {offer.on_the_way ? <p className="text-slate">{fill(s.stockAway, { count: offer.on_the_way })}</p> : null}
-        </div>
-      )}
       {hidden ? <p>{photos}</p> : null}
       {note?.ok ? <p role="status" className="text-sm font-semibold text-highland">{note.text}</p> : null}
       {note?.ok && changed ? <p role="status" className="text-sm font-semibold text-clay">{s.typedNotSaved}</p> : null}
