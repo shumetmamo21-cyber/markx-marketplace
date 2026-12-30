@@ -17754,12 +17754,15 @@ Measured with `scripts/measure_passwords.py`, the API held to one processor of t
 | | Before | Now |
 | --- | --- | --- |
 | One right password | 189 ms, 64 MiB | 48 ms, 46 MiB |
-| 50 people in the same moment: the last one is in after | 11.0 s | 4.1 s |
+| One wrong password, or an address that has no account | 189 ms, 64 MiB | 240 ms, 64 MiB: the two runs |
+| 50 people in the same moment: the last one is in after | 11.0 s | 5.2 to 5.3 s |
 | The memory of the API meanwhile, at the most | 1,460 MiB | 223 MiB |
-| Another page meanwhile, at the most | 8.1 s | 0.2 s |
-| 100 people in the same moment | not measured | all are in after 8.0 s |
+| Another page meanwhile, at the most | 8.1 s | 0.1 to 0.2 s |
+| 100 people in the same moment | not measured | all are in after 9.2 to 12.0 s |
 
-While other work kept that machine busy, 13 of 100 were asked to press again. **Not measured: a real server with 2 GB of memory.**
+"Now" is after the repairs of section 8, three times each, with the right password. Before the repairs it was
+4.1 s and 8.0 s; the machine was slower the second time, for the way before the repairs took as long then. In an
+earlier run, while other work kept that machine busy, 13 of 100 were asked to press again. **Not measured: a real server with 2 GB of memory.**
 
 ### 2. Important steps ask once more
 
