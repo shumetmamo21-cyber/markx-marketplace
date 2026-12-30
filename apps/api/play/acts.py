@@ -689,6 +689,10 @@ class Acts:
         self.book.cancelled(part)
         self.looks(part)
 
+    def may_not_cancel(self, part: Part) -> None:
+        """What is packed and still in time stays (D-184)."""
+        refused(lambda: self._buyer(part, "cancel"), "order_cannot_be_cancelled")
+
     def is_happy(self, part: Part) -> None:
         """ "I have it, and it is right"."""
         self._buyer(part, "confirm-received")

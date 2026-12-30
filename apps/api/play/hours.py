@@ -2,7 +2,7 @@
 
 The shops have six kinds of weeks, one of them that of a shop from before D-171, which has said
 nothing. In the calendar stand a shop that goes away on the website, one in the bot, one that lets
-three orders in a row pass, and a day of rest that the founder enters.
+three orders pass on one day and one more on another, and a day of rest that the founder enters.
 """
 
 from __future__ import annotations
@@ -104,10 +104,12 @@ class ComeAndGo:
         while not self.book.hours_on(silent, quiet) or quiet == rest + 2 * DAY:
             quiet += DAY
         self.stage.at_moment(at(quiet, "06:32"), partial(self.stage.resting.add, silent.name))
-        for minute in (3, 14, 25):
-            self.stage.at_moment(
-                at(quiet, f"15:{minute:02d}"), partial(self._nobody_answers, silent)
-            )
+        # Three on one day are not enough: MarkX has it as away after the one on another day (D-184).
+        again = quiet + DAY
+        while not self.book.hours_on(silent, again) or again == rest + 2 * DAY:
+            again += DAY
+        for day, minute in ((quiet, 3), (quiet, 14), (quiet, 25), (again, 5)):
+            self.stage.at_moment(at(day, f"15:{minute:02d}"), partial(self._nobody_answers, silent))
         for number in range(days + 40):
             self.stage.at_moment(at(first + DAY * number, "09:33"), self._back_from_silence)
 

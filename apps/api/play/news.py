@@ -13,7 +13,7 @@ import re
 from collections import Counter, defaultdict
 from datetime import datetime, timedelta
 
-from play.book import NEWS_BY_EMAIL, ORDER_EMAILS, OTHER_ORDER_EMAILS, STEPS, News
+from play.book import NEWS_BY_EMAIL, ORDER_EMAILS, OTHER_ORDER_EMAILS, STEPS, WEEK_EMAILS, News
 from play.clock import ADDIS, at, day_of
 from play.compare import Compare
 from play.hours import closed_when_ordered
@@ -44,13 +44,16 @@ ALSO_BY_EMAIL = frozenset(
         "order.digital_ended_unpaid", "order.problem_seller_replied", "order.talk",
         "dispute.decided", "order.refunded", "order.decided_delivered",
         "order.decided_not_delivered", "order.ended_by_staff", "order.confirmed_by_phone",
-        "order.confirmed_by_phone_for_seller", *STEPS, "order.problem_settled",
+        "order.confirmed_by_phone_for_seller", "order.expired_unanswered",
+        "order.cancelled_not_fulfilled_for_seller", "order.not_sent_in_time",
+        "order.not_sent_in_time_for_seller", "order.pick_up_waits", "order.pick_up_last_days",
+        "order.pick_up_last_days_for_seller", *STEPS, "order.problem_settled",
         "dispute.decided_for_seller", "order.refunded_for_seller",
         "order.problem_settled_for_seller",
     }
 )  # fmt: skip
 COUNTED = ("order.", "dispute.", "kept.", "bill.", "seller.weekly", "seller.prices",
-           "seller.away", "seller.back", "question.")  # fmt: skip
+           "seller.away", "seller.back", "seller.orders_waited", "seller.rest_day", "question.")  # fmt: skip
 # What the founder hears of each order until the first goal is reached, and what goes on after it.
 STAFF_LINES = {
     "came": ("አዲስ ትዕዛዝ፦", "A new order:"),
@@ -232,7 +235,17 @@ class Told:
         email = person.email_works and (
             news.kind in ALSO_BY_EMAIL
             or news.kind.startswith(
-                ("kept.", "bill.", "seller.prices", "seller.away", "seller.back", "question.")
+                (
+                    "kept.",
+                    "bill.",
+                    "seller.prices",
+                    "seller.away",
+                    "seller.back",
+                    "question.",
+                    "seller.weekly",
+                    "seller.orders_waited",
+                    "seller.rest_day",
+                )
             )
         )
         return telegram, email
@@ -263,13 +276,20 @@ class Told:
             return "it was over before it could be told"
         if self.compare.now < open_at + PATIENCE:
             return "wait"
+        if news.kind == "seller.weekly_report" and not telegram:
+            # The figures of a week wait for a quiet hour, for three days at most (D-184).
+            if self.compare.now < news.at + timedelta(days=3, hours=4):
+                return "wait"
         if email and (not telegram or late) and self._no_email_left(news, open_at, first_pass):
             return "the day's share of emails was used up"
         return None
 
     def _no_email_left(self, news: News, tried: datetime, first: datetime) -> bool:
         """Whether the 24 hours before one of the moments when it was to go out had their share."""
-        limit = ORDER_EMAILS if news.kind == "order.placed_for_seller" else OTHER_ORDER_EMAILS
+        first = ("order.placed_for_seller", "seller.orders_waited")
+        limit = ORDER_EMAILS if news.kind in first else OTHER_ORDER_EMAILS
+        if news.kind == "seller.weekly_report":
+            limit = WEEK_EMAILS
         if news.kind.startswith("question."):
             limit = QUESTION_EMAILS
         went = sorted(when for when, _ in self.order_emails)

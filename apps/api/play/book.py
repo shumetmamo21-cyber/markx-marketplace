@@ -26,6 +26,8 @@ if TYPE_CHECKING:
 FEE_PER_CENT = 3
 FEE_AT_MOST = 150_000  # 1,500 birr in cents
 ANSWER_WITHIN = timedelta(minutes=30)
+# For an order that comes while the shop is closed, or so late that it closes before that (D-184).
+AFTER_OPENING = timedelta(hours=2)
 REMIND_BEFORE = timedelta(minutes=10)
 OPENS, CLOSES = 8, 20
 NOT_YET = datetime(2000, 1, 1, tzinfo=ADDIS)
@@ -142,10 +144,17 @@ class Line:
         return self.price * self.pieces
 
 
+# D-184: a shop hears of a day of rest a week before; goods that wait at the shop are spoken of two days
+# after they were packed and two days before their end; after three days they need somebody.
+REST_IS_TOLD, PICK_UP_WAITS, PICK_UP_ENDS = 7 * A_DAY, 2 * A_DAY, 2 * A_DAY
+NEEDS_SOMEBODY_AT_THE_SHOP = 3 * A_DAY
 # The shares of a day (`email.daily_order_news`, and what of it is left for new orders alone).
-ORDER_EMAILS, OTHER_ORDER_EMAILS = 120, 72
+ORDER_EMAILS, OTHER_ORDER_EMAILS, WEEK_EMAILS = 120, 72, 24
 # What of the emails counts as news of an order.
-NEWS_BY_EMAIL = ("order.", "dispute.", "kept.", "bill.", "seller.away", "seller.back", "question.")
+NEWS_BY_EMAIL = (
+    "order.", "dispute.", "kept.", "bill.", "seller.away", "seller.back", "question.",
+    "seller.weekly", "seller.orders_waited", "seller.rest_day",
+)  # fmt: skip
 
 # How long somebody has while a problem is settled (D-176).
 SHOP_ANSWERS_WITHIN, SHOP_IS_REMINDED = timedelta(hours=48), timedelta(hours=24)
@@ -208,6 +217,8 @@ class Part:
     # What the shop gave back when a problem ended.
     back: int = 0
     reminded: bool = False
+    # What was said of its last days, once each (D-184).
+    said: set[str] = field(default_factory=set)
     # What its buyer was told, or longer after a day of rest was entered.
     answer_until: datetime = NOT_YET
     # How long the shop was open between the order and its yes, in whole minutes.
@@ -304,6 +315,8 @@ class News:
     # Of use only while the part stands like this; empty: it stays true.
     only_while: frozenset[str] = frozenset()
     until: datetime | None = None
+    # Of use while one of these orders still waits for an answer (D-184).
+    waiting: tuple[Part, ...] = ()
     got: list[str] = field(default_factory=list)
 
     def was_true_until(self) -> datetime | None:
@@ -316,6 +329,13 @@ class News:
                     ends.append(when)
                     break
                 standing = status
+        if self.waiting:
+            answered = [
+                next((when for when, status, _ in part.history if status != "placed"), None)
+                for part in self.waiting
+            ]
+            if None not in answered:
+                ends.append(max(when for when in answered if when is not None))
         return min(ends) if ends else None
 
 
@@ -336,6 +356,7 @@ class Book:
         self.goal_told: list[tuple[datetime, str, str]] = []
         # Days of rest for everybody, with their two names.
         self.rest: dict[date, tuple[str, str]] = {}
+        self.told_of_rest: set[tuple[str, date]] = set()
 
     def now(self) -> datetime:
         return self._then or self._now()
@@ -375,18 +396,29 @@ class Book:
             return False
         # No order waits longer than three days for its shop to open, also not between two of the
         # minutes in which it can be answered.
-        left = ANSWER_WITHIN
-        while left > timedelta(0):
+        until = moment
+        if self.opens(shop, moment) is None:
+            return False
+        until = self.answer_by(shop, moment)
+        while moment < until:
             opens = self.opens(shop, moment)
             if opens is None or opens - moment > LONGEST_WAIT:
                 return False
-            left -= MINUTE
             moment = opens + MINUTE
         return True
 
     def answer_by(self, shop: Shop, placed: datetime) -> datetime:
-        """Thirty minutes of the shop's own hours after the order, counted one by one."""
-        moment, left = placed, ANSWER_WITHIN
+        """Thirty minutes when the shop is open in each of them; else two hours of its own hours
+        from the moment on when it opens next. Counted one by one."""
+        stays, moment = True, placed
+        while stays and moment < placed + ANSWER_WITHIN:
+            stays = self.is_open(shop, moment)
+            moment = moment.replace(second=0, microsecond=0) + MINUTE
+        if stays:
+            return placed + ANSWER_WITHIN
+        moment, left = placed, AFTER_OPENING
+        while self.is_open(shop, moment):
+            moment = moment.replace(second=0, microsecond=0) + MINUTE
         while left > timedelta(0):
             opened = self.opens(shop, moment)
             assert opened is not None
@@ -439,11 +471,94 @@ class Book:
             and (part.confirmed_at is not None or part.status in ("declined", "expired"))
             and (shop.returned_at is None or part.placed_at > shop.returned_at)
         ]
-        last = sorted(ended, key=lambda part: (part.placed_at, part.id))[-TOO_MANY_UNANSWERED:]
-        if len(last) < TOO_MANY_UNANSWERED or any(one.status != "expired" for one in last):
+        missed: list[Part] = []
+        for part in sorted(ended, key=lambda part: (part.placed_at, part.id), reverse=True):
+            if part.status != "expired":
+                break
+            missed.append(part)
+        # One day is not enough (D-184).
+        return (
+            len(missed) >= TOO_MANY_UNANSWERED
+            and len({day_of(one.answer_until) for one in missed}) > 1
+        )
+
+    def _opened(self, shop: Shop, now: datetime) -> datetime:
+        """When it opened, if it is open now: minute by minute back."""
+        moment = now.replace(second=0, microsecond=0)
+        while self.is_open(shop, moment - MINUTE) and moment > now - 8 * A_DAY:
+            moment -= MINUTE
+        return moment
+
+    def _what_waited(self, now: datetime) -> None:
+        """A shop is open, and orders wait that came before it opened: one message for all."""
+        for shop in self.shops:
+            new = [
+                part for part in self.parts
+                if part.shop is shop and part.status == "placed" and part.answer_until > now
+                and "opened" not in part.said
+            ]  # fmt: skip
+            if not new or not self.is_open(shop, now):
+                continue
+            since = self._opened(shop, now)
+            new = [part for part in new if part.placed_at < since]
+            if not new:
+                continue
+            for part in new:
+                part.said.add("opened")
+            self.tell(
+                shop.people, "seller.orders_waited", None, code=str(day_of(now)),
+                until=min(part.answer_until for part in new), waiting=tuple(new),
+            )  # fmt: skip
+
+    def _rest_is_told(self, now: datetime) -> None:
+        today = day_of(now)
+        for day in self.rest:
+            if not today <= day <= today + REST_IS_TOLD:
+                continue
+            for shop in self.shops:
+                if (shop.id, day) in self.told_of_rest or day in shop.works_on:
+                    continue
+                noon = datetime.combine(day, time(12), ADDIS)
+                if not shop.week[day.weekday()] or self.is_away(shop, noon):
+                    continue  # nothing changes for it
+                self.told_of_rest.add((shop.id, day))
+                self.tell(shop.people, "seller.rest_day", None, code=str(day_of(now)))
+
+    def last_day(self, part: Part) -> date:
+        """The last whole day on which an accepted order is kept."""
+        assert part.confirmed_at is not None
+        if part.ready_by is not None:
+            return part.ready_by + SEND_WITHIN
+        return day_of(part.confirmed_at + SEND_WITHIN) - A_DAY
+
+    def is_late(self, part: Part, now: datetime) -> bool:
+        """Accepted, not sent, and the time that was promised is over."""
+        if part.status not in ("confirmed", "ready") or part.method == "shop_collection":
             return False
-        # Of a shop that has never said its hours one day is not enough (D-173).
-        return shop.says_hours or len({day_of(one.answer_until) for one in last}) > 1
+        if part.digital or part.confirmed_at is None or not part.hours:
+            return False
+        if part.ready_by is not None:
+            return day_of(now) > part.ready_by
+        return self.waited(part.shop, part.confirmed_at, now) >= timedelta(hours=part.hours)
+
+    def _last_days(self, part: Part, now: datetime) -> None:
+        if part.paid_at is not None or part.says_paid:
+            return
+        if self.is_late(part, now) and "late" not in part.said:
+            part.said.add("late")
+            self.tell_buyer(part, "order.not_sent_in_time", "confirmed", "ready")
+            self.tell_shop(part, "order.not_sent_in_time_for_seller", "confirmed", "ready")
+        if part.status != "ready" or part.method != "shop_collection":
+            return
+        assert part.ready_at is not None
+        if day_of(now) >= self.last_day(part) - PICK_UP_ENDS:
+            if "ends" not in part.said:
+                part.said |= {"ends", "waits"}
+                self.tell_buyer(part, "order.pick_up_last_days", "ready")
+                self.tell_shop(part, "order.pick_up_last_days_for_seller", "ready")
+        elif part.ready_at + PICK_UP_WAITS <= now and "waits" not in part.said:
+            part.said.add("waits")
+            self.tell_buyer(part, "order.pick_up_waits", "ready")
 
     def _shops_come_and_go(self, now: datetime) -> None:
         """What the worker does of it: away after too many orders without an answer, and the
@@ -462,12 +577,13 @@ class Book:
     def tell(
         self, people: Iterable[Person], kind: str, part: Part | None, *, code: str = "",
         only_while: Iterable[str] = (), until: datetime | None = None,
+        waiting: tuple[Part, ...] = (),
     ) -> None:  # fmt: skip
         for one in people:
             self.news.append(
                 News(
                     one, kind, code or (part.code if part else ""), self.now(), part,
-                    frozenset(only_while), until,
+                    frozenset(only_while), until, waiting,
                 )
             )  # fmt: skip
 
@@ -830,6 +946,13 @@ class Book:
             ):
                 self.asked_on_the_road(part)
         self._shops_come_and_go(now)
+        self._what_waited(now)
+        # What MarkX says of its own accord it says by day.
+        if 8 <= now.astimezone(ADDIS).hour < 20:
+            self._rest_is_told(now)
+            for part in self.parts:
+                if part.status in ("confirmed", "ready"):
+                    self._last_days(part, now)
         self._then = None
 
     def _too_late(self, part: Part, now: datetime) -> bool:
@@ -874,6 +997,7 @@ GUESTS_HEAR = {
     "order.sent_to_another_town", "order.delivery_failed", "order.delivery_failed_by_rider", "order.returned", "order.did_you_get_it",
     "order.cancelled_not_fulfilled", "order.talk", "order.decided_delivered",
     "order.decided_not_delivered", "order.problem_seller_replied", "order.problem_offer",
+    "order.pick_up_waits", "order.pick_up_last_days", "order.not_sent_in_time",
     "order.problem_offer_again", "order.problem_not_agreed", "order.problem_with_staff",
     "order.problem_decided", "order.problem_is_it_there", "order.problem_is_it_there_again",
     "order.problem_settled", "order.refunded", "dispute.decided",

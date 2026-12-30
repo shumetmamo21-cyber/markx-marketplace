@@ -366,6 +366,17 @@ def _never_packed(s: Stage) -> Story:
     s.acts.looks(part)
 
 
+@way("said yes to and forgotten, and the buyer cancels when it is late", days=4)
+def _late_and_cancelled(s: Stage) -> Story:
+    part = _one(s.order("brought", method="seller_rider"))
+    yield from _packed(s, part)
+    s.acts.may_not_cancel(part)
+    while not s.book.is_late(part, s.book.now()):
+        yield s.next_day("12:20")
+    s.acts.looks(part)
+    s.acts.cancels(part)
+
+
 @way("packed, and never sent", days=17)
 def _never_sent(s: Stage) -> Story:
     part = _one(s.order("brought", method="seller_rider"))
