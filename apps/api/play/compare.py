@@ -62,6 +62,7 @@ class Compare:
         self.today()
         for shop in self.book.shops:
             self.shop(shop, (7, 30) if everything else (7,))
+            self.price_list(shop)
         self.doors(everything)
         self.exports(day_of(since) if not everything else self.first_day(), day_of(self.now))
         self.ratings(since)
@@ -102,6 +103,24 @@ class Compare:
                     f"on sale: {good.name} in {shop.name}", one["status"],
                     "stale" if self.book.is_stale(good) else "active",
                 )  # fmt: skip
+
+    def price_list(self, shop: Shop) -> None:
+        """The list for the shop's own channel (D-188): what the book says can be ordered, at its
+        price, and nothing else; whatever is not in it is named beside it."""
+        made = shop.owner.browser.get(f"/seller/{shop.id}/price-list", list_lang="en")
+        lines = [one for one in (made["text"] or "").split("\n") if one.startswith("• ")]
+        found = sorted(one.rsplit("ETB\u00a0", 1)[1].replace(",", "") for one in lines)
+        there = [good for good in shop.goods if self.book.can_be_ordered(good)]
+        prices = sorted(_birr(good.price).removesuffix(".00") for good in there)
+        self._same(f"price list: how many of {shop.name}", made["shown"] + made["more"], len(there))
+        if not made["more"]:
+            self._same(f"price list: the prices of {shop.name}", found, prices)
+        if there:
+            missing = {good.offer_id for good in shop.goods} - {good.offer_id for good in there}
+            self._same(
+                f"price list: what {shop.name} reads is left out",
+                {one["offer_id"] for one in made["left_out"]}, missing,
+            )  # fmt: skip
 
     # -- what each delivery costs, and how long it takes (D-180) ----------------------------------------
 

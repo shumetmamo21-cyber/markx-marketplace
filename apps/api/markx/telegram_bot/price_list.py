@@ -1,0 +1,124 @@
+"""The price list for a shop's own channel, in the bot (S-10, D-188).
+
+It is a message of its own, with nothing else in it and no button under it, so that the shop
+forwards it to its channel as it is; what there is to choose stands under another message. The
+list is `offers/price_list.py`'s, the same text as on the website, and the name of each product
+opens its page. The names are not written into any markup: Telegram is told where each link begins
+and ends, so nothing in a name can break the message.
+"""
+
+from __future__ import annotations
+
+import uuid
+from collections.abc import Sequence
+from typing import Any
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from markx.core.errors import AppError
+from markx.offers import price_list
+from markx.sellers.models import Seller, Store
+from markx.telegram_bot import keyboards as kb
+from markx.telegram_bot.products import shorten
+from markx.telegram_bot.texts import error_text, say
+
+# A person in more shops than these uses the website for the rest.
+SHOPS_NAMED = 5
+# So many categories have a button, and so many products are named that are left out; the rest are
+# on the website, one press away.
+GROUPS_NAMED = 12
+LEFT_OUT_NAMED = 10
+# In that message only, which has to fit as well. In the list a name stands as it is.
+NAME_LIMIT = 80
+
+
+def buttons(db: Session, stores: Sequence[Seller], language: str) -> list[list[dict[str, str]]]:
+    named = stores[:SHOPS_NAMED]
+    names = dict(
+        db.execute(
+            select(Store.seller_id, Store.name).where(Store.seller_id.in_([s.id for s in named]))
+        ).all()
+    )
+    return kb.price_list_rows(language, [(store.id, names[store.id]) for store in named])
+
+
+def message(
+    db: Session, user_id: uuid.UUID, chat_id: int, seller_id: uuid.UUID, language: str,
+    group: str | None, reader: str,
+) -> dict[str, Any]:  # fmt: skip
+    """The list itself in a new message, or in its place why there is none."""
+    from markx.accounts.deps import seller_membership
+
+    def words(text: str, buttons: dict[str, Any] | None = None) -> dict[str, Any]:
+        answer: dict[str, Any] = {"method": "sendMessage", "chat_id": chat_id, "text": text}
+        return {**answer, "reply_markup": buttons} if buttons is not None else answer
+
+    try:
+        # The website asks the same of whoever lists the offers.
+        _, seller = seller_membership(db, user_id, seller_id, None)
+    except AppError as refused:
+        return words(_refusal(refused, reader))
+    slug = None
+    if group is not None:
+        there = price_list.make(db, seller, language, reader=reader).groups
+        slug = next((one.slug for one in there if one.key == group), "")
+    made = price_list.make(db, seller, language, category=slug, reader=reader)
+    if made.text is None:
+        return words(made.why_words or "", kb.markup([[kb.price_list_link(reader, seller_id)]]))
+    return {
+        **words(made.text),
+        "entities": [
+            {"type": "text_link", "offset": one.offset, "length": one.length, "url": one.url}
+            for one in made.links
+        ],
+        # Under the list Telegram shows the shop's page, not that of the first product.
+        "link_preview_options": {"url": made.links[-1].url},
+    }
+
+
+def choose(
+    db: Session, user_id: uuid.UUID, seller_id: uuid.UUID, language: str
+) -> tuple[str, dict[str, Any] | None]:
+    """In which language, and of which category; and what is left out, with the reason."""
+    from markx.accounts.deps import seller_membership
+
+    try:
+        _, seller = seller_membership(db, user_id, seller_id, None)
+    except AppError as refused:
+        return _refusal(refused, language), None
+    made = price_list.make(db, seller, language)
+    if made.text is None:
+        lines = [made.why_words or ""]
+        rows = []
+    else:
+        lines = [say("list_choose", language, shop=made.shop, count=made.shown + made.more)]
+        rows = [kb.price_list_languages(language, seller_id)]
+        if len(made.groups) > 1:
+            lines.append(say("list_choose_category", language))
+            # The same categories by their names in the other language, for a list in that one.
+            other = "am" if language == "en" else "en"
+            named = {one.key: one for one in price_list.make(db, seller, other).groups}
+            rows += [
+                [
+                    kb.price_list_group(said, seller_id, one.key, name.name, one.count)
+                    for said, name in ((language, one), (other, named.get(one.key, one)))
+                ]
+                for one in made.groups[:GROUPS_NAMED]
+            ]
+        lines += ["", say("list_opens", language)]
+    if made.left_out:
+        lines += ["", say("list_left_out", language)]
+        for one in made.left_out[:LEFT_OUT_NAMED]:
+            name = f"{one.name} ({one.details})" if one.details else one.name
+            lines.append(f"• {shorten(name, NAME_LIMIT)}: {one.words}")
+        if len(made.left_out) > LEFT_OUT_NAMED:
+            lines.append(say("inbox_more", language, more=len(made.left_out) - LEFT_OUT_NAMED))
+    rows.append([kb.price_list_link(language, seller_id)])
+    return "\n".join(lines), kb.markup(rows)
+
+
+def _refusal(refused: AppError, language: str) -> str:
+    # Another shop looks like one that is not there; the bot's words for that speak of an order.
+    code = "permission_denied" if refused.code == "seller_not_found" else refused.code
+    return error_text(code, language)

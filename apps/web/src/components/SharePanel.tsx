@@ -3,6 +3,7 @@ import { fill } from "@/lib/i18n";
 import { type ShareKind, shareLinks } from "@/lib/share";
 import { CARD, HEADING, LINK } from "@/lib/ui";
 
+import { PageLink } from "./PageLink";
 import { ShareCards } from "./ShareCards";
 
 // Share a shop or a product (S-10; D-107): its link, Telegram's own share
@@ -10,7 +11,7 @@ import { ShareCards } from "./ShareCards";
 // SVG picture from this site; the cards are drawn on the phone (ShareCards).
 // Used on the share pages and the shop's own settings, never on the product
 // page itself, whose weight is budgeted (D.26).
-export function SharePanel({ origin, lang, kind, slug, name, lines, t, heading }: { origin: string; lang: Locale; kind: ShareKind; slug: string; name: string; lines: string[]; t: Messages; heading?: string }) {
+export function SharePanel({ origin, lang, kind, slug, name, lines, t, heading, priceList }: { origin: string; lang: Locale; kind: ShareKind; slug: string; name: string; lines: string[]; t: Messages; heading?: string; /** The shop's own people: where they make its price list (D-188). */ priceList?: string | null }) {
   const links = shareLinks(origin, lang, kind, slug, name);
   const s = t.share;
   return (
@@ -27,6 +28,7 @@ export function SharePanel({ origin, lang, kind, slug, name, lines, t, heading }
           </label>
           <ul className="space-y-1">
             <li><a href={links.telegram} target="_blank" rel="noopener noreferrer" className={LINK}>{s.telegram}</a></li>
+            {priceList ? <li><PageLink href={priceList} className={LINK}>{t.seller.priceListTitle}</PageLink></li> : null}
             <li><a href={`${links.qr}?download=1`} download className={LINK}>{s.qrDownload}</a></li>
           </ul>
           <ShareCards

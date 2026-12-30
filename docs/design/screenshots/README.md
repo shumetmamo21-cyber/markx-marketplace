@@ -55,6 +55,7 @@ The names say what a picture shows:
 - [All of Ethiopia](all-of-ethiopia.md): 33 pages, the home page with 500 and with 11 products, and on a phone that asks for the computer version
 - [Words that are true](words-that-are-true.md): 93 pages in Amharic on a phone, and 18 of whoever picks everything up
 - [A stock that is right](right-stock.md): 5 pages
+- [A price list for a shop's own channel](price-list.md): the text itself, short and long, and 7 pages
 - [The clock, and who is told](the-clock.md): 15 pages
 - [Nobody gets stuck at the door, or at the second order](nobody-gets-stuck.md): 12 pages
 - [Goods really reach the buyer](goods-reach-the-buyer.md): 16 pages

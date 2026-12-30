@@ -189,7 +189,7 @@ describe("both", () => {
   "guide.productNext": ["listings.another"],
     "guide.open1": ["menu.becomeSeller"], "guide.open4": ["seller.navPayout", "seller.submit"], "guide.product1": ["seller.navListings", "listings.new"],
     "guide.product3": ["listings.publish"], "guide.product5": ["seller.navAddOffer"], "guide.price1": ["seller.navOffers", "seller.save"], "guide.price2": ["product.outOfStock"],
-    "guide.price4": ["seller.pause", "seller.resume"], "guide.answer2": ["seller.confirm"], "guide.answerHours": ["hours.menu"], "guide.answerAway": ["hours.awayGo", "hours.back"], "guide.answer3": ["seller.decline"], "guide.pack1": ["seller.markReady", "seller.dispatch", "riderLink.send"],
+    "guide.price4": ["seller.pause", "seller.resume"], "guide.price5": ["seller.navOffers", "seller.priceListTitle"], "guide.answer2": ["seller.confirm"], "guide.answerHours": ["hours.menu"], "guide.answerAway": ["hours.awayGo", "hours.back"], "guide.answer3": ["seller.decline"], "guide.pack1": ["seller.markReady", "seller.dispatch", "riderLink.send"],
     "guide.pack3": ["seller.deliveryFailed", "seller.returned"], "guide.code2": ["seller.handover"], "guide.pay2": ["seller.recordPayment"], "guide.pay3": ["orders.received"],
     "guide.confirm3": ["seller.checkIn"], "guide.digital2": ["digitalPay.navLabel"], "guide.digital3": ["digitalPay.havePaid"], "guide.digital4": ["digital.release", "digitalPay.sayNotReceived"],
     "guide.digital5": ["digitalPay.sayNotReceived"], "guide.fee4": ["seller.navBills"], "guide.fee5": ["billPay.havePaid"],

@@ -184,6 +184,8 @@ async function checkColours(page, label) {
     `${base}/bills`, ...(shopBills.length ? [`${base}/bills/${shopBills[0].id}`] : []),
     // D-140: what buyers look for.
     `${base}/wishes`,
+    // D-188: the price list for its own channel.
+    `${base}/price-list`,
   ]);
   console.log(`3 shop pages checked in English and Amharic${shopOrders.length ? ', an order page included' : ''}`);
 

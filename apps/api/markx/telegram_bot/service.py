@@ -14,7 +14,7 @@ a command is trusted. Each time:
    `/seller/{seller_id}/...` route of the website uses: an active member of a
    store that is not closed, whose role holds the capability
    (`handle_orders` for orders, `manage_offers` for price, stock and the
-   check-in, any member to list offers).
+   check-in, any member to list offers and to make the price list, D-188).
 3. The change goes through the same service function as the website's button
    (`orders.seller_respond`, `mark_ready`, `seller_dispatch`,
    `offers.update_offer`, `set_stock`, `confirm_offers`), which locks the row
@@ -39,7 +39,7 @@ from __future__ import annotations
 import logging
 import re
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -62,7 +62,7 @@ from markx.offers.service import MAX_PRICE_SANTIM, MAX_STOCK
 from markx.orders import service as orders
 from markx.orders.models import Order, OrderItem, SellerOrder, SellerOrderStatus
 from markx.sellers.models import Seller, SellerMember, SellerStatus
-from markx.telegram_bot import away, kept, products, questions, rider_link
+from markx.telegram_bot import away, kept, price_list, products, questions, rider_link
 from markx.telegram_bot import keyboards as kb
 from markx.telegram_bot.texts import DECLINE_REASONS, error_text, say
 
@@ -324,6 +324,18 @@ def _callback(db: Session, callback: dict[str, Any], *, replay: bool) -> dict[st
             press.language, replay=replay,
         )  # fmt: skip
         return _reply(press, text, buttons)
+    if match.group("list_shop") is not None:
+        return price_list.message(
+            db, user.id, chat_id, uuid.UUID(match.group("list_shop")),
+            match.group("list_language") or press.language, match.group("list_group"),
+            press.language,
+        )  # fmt: skip
+    if match.group("lists_of") is not None:
+        text, buttons = price_list.choose(
+            db, user.id, uuid.UUID(match.group("lists_of")), press.language
+        )
+        # The list of the offers stays where it is.
+        return _reply(replace(press, message_id=None), text, buttons)
     if match.group("rid") is not None:
         reason = int(match.group("reason"))
         if reason >= len(DECLINE_REASONS):
@@ -600,8 +612,10 @@ def _offers(db: Session, press: Press) -> dict[str, Any]:
             )
         )
     can_check_in = bool(_stores(db, press.user, SellerCapability.MANAGE_OFFERS))
-    markup = kb.markup([[kb.checkin_button(language)]]) if can_check_in else None
-    return _reply(press, "\n".join(lines), markup)
+    buttons = [[kb.checkin_button(language)]] if can_check_in else []
+    # Whoever may see the products may make the price list (D-188).
+    buttons += price_list.buttons(db, stores, language)
+    return _reply(press, "\n".join(lines), kb.markup(buttons))
 
 
 def _find_offer(db: Session, press: Press, ref: str) -> tuple[Offer, Seller, Actor] | str:

@@ -29,6 +29,7 @@ The words that the search knows (`markx/search/words.tsv`) are what people type 
 | photo, picture | ፎቶ | not ስዕል, ምስል |
 | taken down from the page | ከገጹ ተወግዷል | አውርድ is only to download |
 | total | ጠቅላላ | not ድምር |
+| price list; channel (in Telegram) | የዋጋ ዝርዝር; ቻናል | የዋጋ ዝርዝር ለቻናልዎ (Price list for your channel) |
 | the number of a payment | የማጣቀሻ ቁጥር | መለያ is a person's account |
 | the REF of a product in the bot | የዕቃ ኮድ | |
 | account of a person; of a bank | መለያ; ሂሳብ | |

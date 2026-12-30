@@ -487,9 +487,10 @@ def _how_near(place: Place | None, row: dict[str, Any]) -> int:
 
 
 def store_price_list(
-    db: Session, store_slug: str, language: str, *, limit: int, zone_code: str | None = None
+    db: Session, store_slug: str, language: str, *, limit: int | None, zone_code: str | None = None
 ) -> list[dict[str, Any]]:
-    """A store's live offers with product names: the shareable price list (S-10). With a place, the
+    """A store's live offers with product names: what stands on the shop's page, and what its price
+    list for its channel is made from (S-10, `offers/price_list.py`; no `limit`). With a place, the
     price and the days of the delivery there, and what comes there first (D-180)."""
     place = ways.place_of(db, zone_code) if zone_code is not None else None
     min_level = settings_store.get_int(db, "sellers.min_level_to_publish")
