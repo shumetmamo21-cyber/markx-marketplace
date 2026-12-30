@@ -108,7 +108,7 @@ Then the post-deployment verification in `checklists.md`, from outside.
 **Ready-made images (D-194).** When every check of a commit on `main` has passed, the workflow "Images"
 builds the three images and GitHub signs them; that is about an hour after a merge. A launch before that
 builds them on the server. `deploy.sh images RELEASE --ready-only` says whether they are there, and builds
-nothing. `MARKX_READY_IMAGES=off` in `/etc/markx/compose.env` makes the server always build. What
+nothing; of a version that this server has built already it says so, and does not ask GitHub. `MARKX_READY_IMAGES=off` in `/etc/markx/compose.env` makes the server always build. What
 `BUILT HERE` can say:
 
 | Words | What it means |

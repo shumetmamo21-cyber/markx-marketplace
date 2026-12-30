@@ -250,6 +250,15 @@ def test_the_same_version_once_more_says_what_it_said(machine: Machine) -> None:
     assert machine.built()
 
 
+def test_whoever_switches_githubs_images_off_keeps_none_of_them(machine: Machine) -> None:
+    assert "images: READY-MADE" in machine.images()
+    machine.settings.write_text(machine.settings.read_text() + "MARKX_READY_IMAGES=off\n")
+    said = machine.images()
+    assert "images: BUILT HERE: MARKX_READY_IMAGES=off" in said
+    assert "No such file" not in said
+    assert set(machine.here().values()) == {"built-here"}
+
+
 def test_a_nearly_full_disk_stops_it_before_the_first_image(machine: Machine) -> None:
     df = machine.root / "bin" / "df"
     df.write_text("#!/usr/bin/env bash\necho head; echo disk 90000000 1 1000000 99% /\n")

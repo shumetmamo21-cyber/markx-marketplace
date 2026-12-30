@@ -126,7 +126,7 @@ image_ids() { # release -> its three images by their content, in one line
 noted() { # release, commit
   local release commit ids words
   [[ "$2" != - ]] && images_present "$1" || return 1
-  read -r release commit words < "$ready_note" 2>/dev/null || return 1
+  { read -r release commit words < "$ready_note"; } 2>/dev/null || return 1
   ids="$(image_ids "$1")"
   [[ "$release $commit" == "$1 $2" && "$words" == "$ids"?* ]] || return 1
   printf '%s\n' "${words#"$ids"}"
@@ -202,7 +202,8 @@ take_images() { # release, and `--ready-only`: never build
   # They are here, and it is known which they are: a later step of the same launch, or the same version once
   # more. Asked again, GitHub could have them by now, and the launch would have said another thing than what
   # runs; and the same code would only take the place of itself.
-  if words="$(noted "$1" "$commit")"; then
+  # Somebody who switches GitHub's images off wants none of them, also not one that is here.
+  if words="$(noted "$1" "$commit")" && [[ "$words" != proved || "$ready_from" != off ]]; then
     if [[ "$words" == proved ]]; then
       say "images: READY-MADE: built by GitHub from this commit on main, and proved (here already)"; return 0
     fi
