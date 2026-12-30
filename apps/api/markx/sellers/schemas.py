@@ -74,6 +74,10 @@ class EligibilityOut(ApiModel):
     )
 
 
+class ShopLinkOut(ApiModel):
+    slug: str
+
+
 class StoreBriefOut(ApiModel):
     slug: str
     name: str

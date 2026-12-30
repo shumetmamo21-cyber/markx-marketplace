@@ -1,14 +1,14 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { browserApi, errorCode } from "@/lib/api/browser";
 import type { components } from "@/lib/api/schema";
 import type { Locale, Messages } from "@/lib/i18n";
 import type { MyPlace } from "@/lib/my-place";
 import { rulesChanged } from "@/lib/rules-changed";
-import type { ApplicationWords, LegalWords } from "@/lib/shop-form-words";
+import { type ApplicationWords, type LegalWords, wasMadeFrom } from "@/lib/shop-form-words";
 import { APPLICATION_FIELDS, LEGAL_FIELDS } from "@/lib/typed-kept";
 import { AREA, BUTTON_QUIET, FIELD, LINK } from "@/lib/ui";
 
@@ -29,6 +29,9 @@ export function ApplicationForm({ lang, who, individualEnabled, t, kinds, rules 
   const router = useRouter();
   const s = t.seller;
   const { typed, town, setTown, field } = useTypedWithTown(`new:${who}`, APPLICATION_FIELDS, null);
+  const [name, setName] = useState("");
+  const link = useRef("");
+  const [again, setAgain] = useState(0);
   return (
     <SellerForm
       t={t}
@@ -53,6 +56,8 @@ export function ApplicationForm({ lang, who, individualEnabled, t, kinds, rules 
         });
         if (data) router.push(`/${lang}/seller/${data.id}`);
         if (error && rulesChanged(errorCode(error))) router.refresh(); // what was typed stays (D-155)
+        // Another shop took the link that MarkX had written: the next one is written at once.
+        if (error && errorCode(error) === "store_slug_taken" && text(form, "store_slug") === link.current) setAgain((n) => n + 1);
         return { error };
       }}
     >
@@ -68,14 +73,14 @@ export function ApplicationForm({ lang, who, individualEnabled, t, kinds, rules 
         </fieldset>
       ) : null}
       <Field label={s.legalName}><input name="legal_name" required maxLength={200} className={FIELD} /></Field>
-      <Field label={s.tradeName}><input name="trade_name" required maxLength={200} className={FIELD} /></Field>
+      <Field label={s.tradeName}><input name="trade_name" required maxLength={200} onChange={(event) => setName(event.target.value)} className={FIELD} /></Field>
       <Field label={s.tin}><input name="tin" inputMode="numeric" minLength={10} maxLength={20} className={FIELD} /></Field>
       <Field label={s.licence}><input name="licence_number" maxLength={60} className={FIELD} /></Field>
       <Field label={s.contactPhone}><input name="contact_phone" type="tel" required minLength={9} maxLength={24} className={FIELD} /></Field>
       <PlaceField lang={lang} t={t} value={town} onChange={setTown} label={s.shopTown} towns />
       <input type="hidden" name="town" value={field} />
       <Field label={s.shopAddress}><textarea name="shop_address" required minLength={3} maxLength={500} rows={2} className={AREA} /></Field>
-      <Field label={s.storeSlug} hint={s.storeSlugHint}><input name="store_slug" minLength={3} maxLength={60} pattern="[a-z0-9]+(-[a-z0-9]+)*" className={FIELD} /></Field>
+      <LinkField lang={lang} label={s.storeSlug} hint={s.storeSlugMade} name={name} again={again} made={link} keep={typed.keep} />
       {rules ? (
         <div>
           <a href={`/${lang}/rules/shops`} target="_blank" rel="noopener" className={LINK}>{rules.read}</a>
@@ -87,6 +92,48 @@ export function ApplicationForm({ lang, who, individualEnabled, t, kinds, rules 
         </div>
       ) : null}
     </SellerForm>
+  );
+}
+
+/** The link of the shop, written from its name by the API and shown whole before the application goes
+ * out (D-192). `made`: what MarkX wrote there. As long as nothing else stands in the field it follows
+ * the name; what the shop wrote stays. */
+function LinkField({ lang, label, hint, name, again, made, keep }: { lang: Locale; label: string; hint: string; name: string; again: number; made: { current: string }; keep: (form: HTMLFormElement | null) => void }) {
+  const input = useRef<HTMLInputElement>(null);
+  const [link, setLink] = useState("");
+  const [host, setHost] = useState("");
+  useEffect(() => {
+    const field = input.current;
+    if (!field) return;
+    setHost(window.location.host);
+    setLink(field.value);
+    // What the phone kept (D-156) stands there without a key having been pressed.
+    const called = name || (field.form?.elements.namedItem("trade_name") as HTMLInputElement | null)?.value || "";
+    if (!called.trim()) return;
+    let over = false;
+    const wait = setTimeout(async () => {
+      const { data } = await browserApi.GET("/api/v1/seller/link", { params: { query: { name: called.trim() } } }).catch(() => ({ data: undefined }));
+      if (over || !data) return; // without an answer the API writes it when the application arrives
+      const stands = field.value;
+      if (stands && stands !== made.current) {
+        if (!wasMadeFrom(stands, data.slug)) return;
+        made.current = stands;
+        if (!name) return;
+      }
+      made.current = field.value = data.slug;
+      setLink(data.slug);
+      keep(field.form);
+    }, name ? 400 : 0);
+    return () => {
+      over = true;
+      clearTimeout(wait);
+    };
+  }, [name, again, made, keep]);
+  return (
+    <Field label={label} hint={hint}>
+      <input ref={input} name="store_slug" minLength={3} maxLength={60} pattern="[a-z0-9]+(-[a-z0-9]+)*" autoCapitalize="none" autoCorrect="off" spellCheck={false} onChange={(event) => setLink(event.target.value)} className={FIELD} />
+      {link && host ? <span className="block wrap-anywhere font-semibold text-pine" data-shop-link>{`${host}/${lang}/s/${link}`}</span> : null}
+    </Field>
   );
 }
 

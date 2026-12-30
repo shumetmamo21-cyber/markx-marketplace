@@ -33,12 +33,26 @@ describe("the email forms' answers, in both languages", () => {
 
   it("say how many minutes a pause has left", () => {
     expect(emailProblem(en, refusal("password_sign_in_paused", { retry_after_seconds: 125 }))).toBe(
-      "Too many tries. Wait 3 minutes and try again, or continue with Telegram.",
+      "Too many tries. Wait 3 minutes and try again. Telegram helps only if you connected it to this account before. If not, press “Forgot password?”.",
     );
+    // Where no password was asked for, the minutes alone (D-192).
+    expect(emailProblem({ ...en, email: registerWords(en.email) }, refusal("registrations_paused", { retry_after_seconds: 125 }))).toBe("Too many tries. Wait 3 minutes and try again.");
     expect(emailProblem(am, refusal("password_attempts_paused", { retry_after_seconds: 60 }))).toContain("1");
     expect(emailProblem(en, refusal("registrations_paused"))).toBe(en.apiErrors.registrations_paused);
     // A number the API never sends is not believed.
     expect(emailProblem(en, refusal("password_sign_in_paused", { retry_after_seconds: -5 }))).toBe(en.apiErrors.password_sign_in_paused);
+  });
+
+  it("say after too many wrong passwords what helps, and nothing about whether there is an account (D-192)", () => {
+    for (const t of [en, am]) {
+      const words = { ...t, email: signInWords(t.email) };
+      const help = [emailProblem(words, refusal("password_sign_in_paused", { retry_after_seconds: 60 })), emailProblem(words, refusal("password_attempts_paused", { retry_after_seconds: 60 })), emailProblem(words, refusal("password_sign_in_slowed", { retry_after_seconds: 60 })), emailProblem(words, refusal("password_sign_in_paused"))];
+      for (const said of help) {
+        // The button that stands under it, by its own name.
+        expect(said).toContain(t === en ? "“Forgot password?”" : `«${am.email.forgot}»`);
+        expect(said).toContain(t === en ? "Telegram helps only if you connected it to this account before" : "ቴሌግራም የሚረዳዎት ቀድመው ከዚህ መለያ ጋር ካገናኙት ብቻ ነው");
+      }
+    }
   });
 
   it("give one answer for an unknown address and a wrong password", () => {
@@ -74,7 +88,7 @@ describe("the email forms' answers, in both languages", () => {
 describe("each email form gets only its own words", () => {
   it("the sign-in page sends no recovery, account or registration texts", () => {
     const words = signInWords(en.email);
-    expect(Object.keys(words).sort()).toEqual(["botCheck", "continue", "continuing", "email", "forgot", "password", "pausedFor", "tooShort"]);
+    expect(Object.keys(words).sort()).toEqual(["botCheck", "continue", "continuing", "email", "forgot", "password", "pausedFor", "pausedHelp", "tooShort"]);
     expect(JSON.stringify(words)).not.toContain(en.email.wayStaffText);
     expect(read("app", "[lang]", "(shop)", "sign-in", "page.tsx")).toContain("email: signInWords(e)");
     expect(read("app", "[lang]", "(shop)", "register", "page.tsx")).toContain("email: registerWords(e)");

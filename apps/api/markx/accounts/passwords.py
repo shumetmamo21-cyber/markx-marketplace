@@ -68,9 +68,11 @@ ways:
 * A browser that has signed in to the account before (`browsers`) is never
   locked out or slowed by other people's attempts: its own attempts are
   counted on their own, with the same limits.
-* Every attempt also counts per network address and per network (P-119-5,
-  P-119-6), against floods across many accounts; a known browser is again
-  held only to its own attempts.
+* Every wrong try also counts per network address and per network (P-119-5,
+  P-119-6), against guessing across many accounts; a known browser is again
+  held only to its own. A right password counts nothing there: people who
+  share an address take no room from each other by signing in (D-192). New
+  accounts and recovery codes have a count of their own (P-192-1).
 * A valid, unused recovery code always works, whatever the lock: it is
   checked before any limit. It has 16 digits (P-119-18), so guessing it is
   hopeless even unlimited, and wrong guesses never end it.
@@ -135,6 +137,7 @@ from markx.core.security import (
     hash_password,
     keyed_hash,
     needs_renewal,
+    refused_all_the_same,
     verify_nobodys_password,
     verify_password,
 )
@@ -329,36 +332,74 @@ def _known(
 def _attempts_paused(exc: RateLimited) -> RateLimited:
     return RateLimited(
         "password_attempts_paused",
-        "Too many tries from here. Please wait and try again, or continue with Telegram.",
+        "Too many tries from here. Please wait and try again.",
         details=exc.details,
     )
 
 
-def _count_attempt(db: DbSession, ip: str | None, known: str | None = None) -> None:
-    """Every email sign-in, new account and recovery code counts here, right
-    or wrong, per network address and per network (P-119-5, P-119-6). A
-    browser known to the account (`known`) is counted there too, but stopped
-    only by its own attempts, held to the same number: other people's
-    attempts from a shared address never lock it out (D-119, review D1)."""
-    hour = timedelta(hours=1)
-    per_ip = settings.get_int(db, "auth.password_attempts_per_ip_per_hour")
-    if known is not None:
-        try:
-            ratelimit.hit(browser_attempts_bucket(known), per_ip, hour)
-        except RateLimited as exc:
-            raise _attempts_paused(exc) from exc
-    for bucket, limit in (
-        (f"password:ip:{ip or 'unknown'}", per_ip),
+_HOUR = timedelta(hours=1)
+# Whose hourly room of an address and of its network a try takes (D-192): signing in has one, and
+# new accounts and recovery codes have their own, with the same numbers (PROVISIONAL P-192-1).
+_SIGNING_IN = "password"
+_MAKING_OR_RECOVERING = "account"
+
+
+def _rooms(db: DbSession, ip: str | None, whose: str) -> list[tuple[str, int]]:
+    """The hourly room of one address and of its network (P-119-5, P-119-6)."""
+    return [
         (
-            f"password:net:{service._network_of(ip)}",
+            f"{whose}:ip:{ip or 'unknown'}",
+            settings.get_int(db, "auth.password_attempts_per_ip_per_hour"),
+        ),
+        (
+            f"{whose}:net:{service._network_of(ip)}",
             settings.get_int(db, "auth.password_attempts_per_network_per_hour"),
         ),
-    ):
+    ]
+
+
+def _count_browser(db: DbSession, known: str | None) -> None:
+    """A browser known to the account is held to its own tries alone, right or wrong: other
+    people's, from a shared address, never lock it out (D-119, review D1)."""
+    if known is None:
+        return
+    try:
+        ratelimit.hit(
+            browser_attempts_bucket(known),
+            settings.get_int(db, "auth.password_attempts_per_ip_per_hour"),
+            _HOUR,
+        )
+    except RateLimited as exc:
+        raise _attempts_paused(exc) from exc
+
+
+def _count_attempt(
+    db: DbSession, ip: str | None, known: str | None = None, *, whose: str = _SIGNING_IN
+) -> None:
+    """One try more from this address and its network. A known browser's counts there too, but
+    never stops it."""
+    for bucket, limit in _rooms(db, ip, whose):
         try:
-            ratelimit.hit(bucket, limit, hour)
+            ratelimit.hit(bucket, limit, _HOUR)
         except RateLimited as exc:
             if known is None:
                 raise _attempts_paused(exc) from exc
+
+
+def _refuse_without_room(db: DbSession, ip: str | None, known: str | None) -> None:
+    """Too many wrong passwords came from this address or its network in this hour. Only looks: a
+    right password uses nothing up (D-192), so a try is counted once it is known to be wrong."""
+    if known is not None:
+        return
+    for bucket, limit in _rooms(db, ip, _SIGNING_IN):
+        if ratelimit.current(bucket, _HOUR) >= limit:
+            raise _attempts_paused(
+                RateLimited(
+                    "rate_limited",
+                    "Too many requests. Please wait and try again.",
+                    details={"retry_after_seconds": ratelimit.seconds_left(_HOUR)},
+                )
+            )
 
 
 def _pause(db: DbSession) -> timedelta:
@@ -402,8 +443,7 @@ def _refuse_while_paused(
         if ratelimit.current(bucket, window, now=now) >= limit:
             raise RateLimited(
                 "password_sign_in_paused",
-                "Too many wrong tries for this email address from here. Wait a few minutes, "
-                "or continue with Telegram.",
+                "Too many wrong tries for this email address from here. Wait a few minutes.",
                 details={"retry_after_seconds": ratelimit.seconds_left(window, now=now)},
             )
 
@@ -446,6 +486,18 @@ def _count_failure(
             ratelimit.hit(bucket, limit, window, now=now)
 
 
+def _wrong(db: DbSession, email: str, ip: str | None, known: str | None, now: datetime) -> AppError:
+    """The answer to a wrong password, counted now that it is known to be wrong. Of tries that came
+    in the same moment only as many are answered as the hour had room for: whoever is beyond that
+    learns nothing about the password (D-192)."""
+    _count_failure(db, email, ip, known, now)
+    try:
+        _count_attempt(db, ip, known)
+    except RateLimited as exc:
+        return exc
+    return _not_right()
+
+
 def _not_right() -> AppError:
     # One answer for an unknown address and a wrong password (D-119).
     return AppError(
@@ -455,12 +507,14 @@ def _not_right() -> AppError:
     )
 
 
-def _parse_counted(db: DbSession, raw_email: str, ip: str | None) -> str:
-    """The address; a malformed one still counts as an attempt from here."""
+def _parse_counted(
+    db: DbSession, raw_email: str, ip: str | None, *, whose: str = _SIGNING_IN
+) -> str:
+    """The address; a malformed one still counts as a wrong try from here."""
     try:
         return parse_email(raw_email)
     except ValidationFailed:
-        _count_attempt(db, ip)
+        _count_attempt(db, ip, whose=whose)
         raise
 
 
@@ -641,7 +695,7 @@ def register(
     # A robot that fails the check counts against nobody's limits.
     if not get_bot_check(REGISTER_ACTION).verify(bot_token, ip):
         raise PermissionDenied("bot_check_failed", "We could not confirm you are a person.")
-    _count_attempt(db, ip)
+    _count_attempt(db, ip, whose=_MAKING_OR_RECOVERING)
     try:
         ratelimit.hit(
             f"register:ip:{ip or 'unknown'}",
@@ -713,12 +767,14 @@ def sign_in(
     """Email address and password. A wrong password and an unknown address
     get the same answer after the same work, and count the same. Wrong
     tries stop only the place they come from; a browser that has signed in
-    to the account before is held only to its own (D-119, review D1)."""
+    to the account before is held only to its own (D-119, review D1). A right
+    password takes no room from anybody at its address (D-192)."""
     email = _parse_counted(db, raw_email, ip)
     now = _now()
     user = db.scalar(select(User).where(User.email == email))
     known = _known(db, user, browser_token, now)
-    _count_attempt(db, ip, known)
+    _count_browser(db, known)
+    _refuse_without_room(db, ip, known)
     _refuse_while_paused(db, email, ip, known, now)
     _slow_down(db, email, ip, known, now)
     # Whoever waits for their turn keeps no connection to the database (D-190).
@@ -726,12 +782,16 @@ def sign_in(
         let_go(db)
     if user is None or user.password_hash is None:
         verify_nobodys_password(password)
-        _count_failure(db, email, ip, known, now)
-        raise _not_right()
+        raise _wrong(db, email, ip, known, now)
     checked, chosen_at = user.password_hash, user.password_changed_at
     if not verify_password(checked, password):
-        _count_failure(db, email, ip, known, now)
-        raise _not_right()
+        raise _wrong(db, email, ip, known, now)
+    try:
+        _refuse_without_room(db, ip, known)
+    except RateLimited:
+        # The last room went to wrong ones that came in this same moment. In as long as they take.
+        refused_all_the_same(checked, password)
+        raise
     # Kept as before D-190: made anew now that it is known and right.
     renewed = hash_password(password, min_length=0) if needs_renewal(checked) else None
     # Checking takes a moment, in which the person may have chosen a new
@@ -742,8 +802,7 @@ def sign_in(
         user.password_hash = renewed or checked
     elif renewed is None or user.password_changed_at != chosen_at:
         # Not only made anew by the same person signing in twice in this moment.
-        _count_failure(db, email, ip, known, now)
-        raise _not_right()
+        raise _wrong(db, email, ip, known, now)
     if user.status != UserStatus.ACTIVE:
         raise PermissionDenied("account_blocked", "This account cannot sign in.")
     # A new session at every sign-in (blueprint F.4): the old one is retired.
@@ -1374,7 +1433,7 @@ def recover_with_code(
     A valid, unused code always works, whatever the lock (D-119, review D1):
     it is checked before any limit, and wrong tries never end it. Only a
     wrong try is counted and may be refused for its place."""
-    email = _parse_counted(db, raw_email, ip)
+    email = _parse_counted(db, raw_email, ip, whose=_MAKING_OR_RECOVERING)
     # The new password's rules are checked first, so a weak one never uses
     # up the code. It is hashed only once the code is right.
     minimum = _check_new_password(db, new_password, email)
@@ -1390,7 +1449,8 @@ def recover_with_code(
         row = recovery_codes.open_code(db, user.id, lock=True)
     if user is None or row is None or not _code_is_right(row, digits, now):
         known = _known(db, user, browser_token, now)
-        _count_attempt(db, ip, known)
+        _count_browser(db, known)
+        _count_attempt(db, ip, known, whose=_MAKING_OR_RECOVERING)
         _refuse_while_paused(db, email, ip, known, now)
         _count_failure(db, email, ip, known, now)
         raise _recovery_refused()

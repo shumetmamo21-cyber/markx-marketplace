@@ -39,7 +39,7 @@ def _fold(name: str) -> str:
     return "".join(c for c in apart if c.isalnum() and c != _APOSTROPHE)
 
 
-def _says_ours(name: str) -> bool:
+def says_ours(name: str) -> bool:
     """Whether somebody reads MarkX's name in this one.
 
     In Amharic wherever it stands, because small words are joined to it there
@@ -91,7 +91,7 @@ def check_what_it_says(raw: str) -> str:
         raise ValidationFailed(
             "store_name_invalid", "Write the name with Latin or Ethiopic letters and digits."
         )
-    if _says_ours(name):
+    if says_ours(name):
         raise ValidationFailed("store_name_ours", "Only MarkX itself may use its name.")
     return name
 

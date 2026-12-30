@@ -19831,6 +19831,20 @@
         "title": "ShopHoursOut",
         "type": "object"
       },
+      "ShopLinkOut": {
+        "additionalProperties": false,
+        "properties": {
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          }
+        },
+        "required": [
+          "slug"
+        ],
+        "title": "ShopLinkOut",
+        "type": "object"
+      },
       "ShopPriceListOut": {
         "additionalProperties": false,
         "description": "The price list for the shop's own channel (S-10, D-188), as the bot sends it too: the text\nof one Telegram message, or why there is none now.",
@@ -38932,6 +38946,51 @@
           }
         },
         "summary": "Read Eligibility",
+        "tags": [
+          "seller"
+        ]
+      }
+    },
+    "/api/v1/seller/link": {
+      "get": {
+        "description": "The link that a shop of this name would get, an Amharic name by its sound (D-192). The\napplication shows it before it is sent, and sends it along as `store_slug`.",
+        "operationId": "read_link_for_a_name_api_v1_seller_link_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "maxLength": 200,
+              "minLength": 1,
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShopLinkOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Link For A Name",
         "tags": [
           "seller"
         ]

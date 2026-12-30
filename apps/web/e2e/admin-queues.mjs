@@ -374,7 +374,7 @@ function expect(condition, message) {
   const key = 'search.suggestions_per_ip_per_minute';
   const before = (await asStaff('GET', '/api/v1/admin/settings')).body.find((x) => x.key === key);
   expect(before && before.may_change, `${key} is not changeable by the super administrator`);
-  await staff.goto(`${BASE}/en/admin/settings`);
+  await staff.goto(`${BASE}/en/admin/settings#${key}`);
   const settingRow = (k) => staff.locator('main li').filter({ has: staff.locator('code', { hasText: k }) });
   await settingRow(key).locator('input[name=value]').fill(String(before.value + 1));
   await settingRow(key).getByRole('button', { name: 'Save' }).click();
@@ -383,7 +383,7 @@ function expect(condition, message) {
   expect(changed.value === before.value + 1, `setting is ${changed.value}`);
   await staff.goto(`${BASE}/en/admin/audit?action=setting.`);
   await staff.getByText(key, { exact: false }).first().waitFor();
-  await staff.goto(`${BASE}/en/admin/settings`);
+  await staff.goto(`${BASE}/en/admin/settings#${key}`);
   await settingRow(key).locator('input[name=value]').fill(String(before.value));
   await settingRow(key).getByRole('button', { name: 'Save' }).click();
   await settingRow(key).getByText('Done').waitFor();

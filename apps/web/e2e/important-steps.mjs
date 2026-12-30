@@ -265,7 +265,7 @@ db.execute(update(Session).where(Session.user_id == who).values(created_at=datet
   for (const [at, lang] of LANGS.entries()) {
     const t = words[lang], a = t.askAgain, next = was + at + 1;
     later(BOSS);
-    await boss.goto(`${BASE}/${lang}/admin/settings`, { waitUntil: 'networkidle' });
+    await boss.goto(`${BASE}/${lang}/admin/settings#${KEY}`, { waitUntil: 'networkidle' });
     const setting = main(boss).locator(`li[id="${KEY}"]`);
     await setting.locator('input[name=value]').fill(`${next}`);
     await button(setting, t.admin.save).tap();

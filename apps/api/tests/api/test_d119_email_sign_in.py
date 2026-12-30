@@ -314,11 +314,14 @@ def test_wrong_passwords_for_one_account_from_everywhere_are_limited(db: DbSessi
 
 
 def test_attempts_from_one_address_and_from_one_network_are_limited(db: DbSession) -> None:
+    """Only wrong ones since D-192: right ones, as many as they are, use up nothing."""
     _registered()
     _set(db, "auth.password_attempts_per_ip_per_hour", 3)  # PROVISIONAL P-119-5
     client = ApiClient(ip="203.0.113.60")
+    for _ in range(5):
+        assert _sign_in(ApiClient(ip="203.0.113.60")).status_code == 200
     for _ in range(3):
-        assert _sign_in(client).status_code == 200
+        assert _sign_in(client, password="guess number one").status_code == 401
     limited = _sign_in(client)
     assert limited.status_code == 429
     assert error_code(limited) == "password_attempts_paused"
@@ -327,7 +330,9 @@ def test_attempts_from_one_address_and_from_one_network_are_limited(db: DbSessio
     _set(db, "auth.password_attempts_per_network_per_hour", 4)  # PROVISIONAL P-119-6
     # Four more addresses of one network (198.51.100.0/24) share its allowance.
     for i in range(4):
-        assert _sign_in(ApiClient(ip=f"198.51.100.{10 + i}")).status_code == 200
+        there = f"198.51.100.{10 + i}"
+        assert _sign_in(ApiClient(ip=there)).status_code == 200
+        assert _sign_in(ApiClient(ip=there), password="guess one").status_code == 401
     limited = _sign_in(ApiClient(ip="198.51.100.200"))
     assert limited.status_code == 429
     assert error_code(limited) == "password_attempts_paused"

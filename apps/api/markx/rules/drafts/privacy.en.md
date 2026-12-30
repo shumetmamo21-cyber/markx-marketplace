@@ -80,10 +80,15 @@ MarkX does not sell your data, shows no advertising of others, and uses no servi
 - Your cart as a visitor: 30 days.
 - Your language, and the town or the area where your goods should go, once you have said it: one year.
 - For some minutes: the steps of signing in with Telegram, and what you typed for an important step of your shop while you sign in again.
+- A question that you typed for a shop before you signed in: for half an hour, in this window alone, until it is sent.
+- When you order as a guest: a key with which the page shows you the link to your order again, for 30 minutes, in this window alone.
+- When you open a link that MarkX or a shop gave you, for example for a new password, an invitation or one delivery: that link, in this window alone, until it is used or the window is closed.
+- When somebody applies with a shop: what is typed and not sent, among it the names, the tax number, the licence number, the phone number and the address, for 7 days. Never the number of the account into which the shop is paid, and never a password.
 - On the page where a shop writes a product: what is not saved yet, for one day.
+- When you read MarkX's Amharic texts with a link: the link, for at most 60 days, and your answers that did not arrive yet, until they have arrived.
 - On the page where the super administrator writes these texts: what is not saved yet, until it is saved.
 
-MarkX uses nothing of this for advertising.
+When you sign out, what you typed and did not send goes from this browser, except the answers of a reader. MarkX uses nothing of this for advertising.
 
 # What you can ask for
 

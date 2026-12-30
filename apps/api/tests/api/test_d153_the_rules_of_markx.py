@@ -25,6 +25,7 @@ from sqlalchemy.orm import Session as DbSession
 from markx.accounts import telegram_sign_in
 from markx.accounts.models import User
 from markx.accounts.permissions import StaffRole
+from markx.amharic import service as reading
 from markx.audit.models import AuditLog
 from markx.billing import payments
 from markx.billing import service as billing
@@ -33,6 +34,7 @@ from markx.core.db import get_engine
 from markx.core.settings_store import SETTINGS
 from markx.ops import retention
 from markx.orders import received
+from markx.orders import service as orders
 from markx.rules import service
 from markx.rules.models import KINDS, RuleAcceptance, RuleText
 from tests import telegram_play as tg
@@ -594,6 +596,8 @@ def test_the_numbers_of_the_first_drafts_are_the_numbers_of_the_code(db: DbSessi
             # D-189: once for each bill.
             "once for each bill, after the first part that came: a later part counts as money and "
             "gives no new days. MarkX can give you more time for one bill",
+            # D-192: where the money goes that was too much (`payments._carry_over`).
+            "comes off your oldest bill that is not paid yet; when there is none, off your next",
             f"within {_d('orders.problem_window_hours')} hours",
             f"or {_d('orders.problem_window_hours')} hours after the delivery",
         ],
@@ -605,6 +609,9 @@ def test_the_numbers_of_the_first_drafts_are_the_numbers_of_the_code(db: DbSessi
             f"Telegram messages: {retention.SENT_KEPT.days} days",
             f"asked for a product: {_d('retention.request_numbers_days')} days",
             f"searched for: {_d('retention.search_queries_days')} days",
+            # D-192: what a browser keeps, as far as the API says how long.
+            f"the link, for at most {reading.LINK_WORKS.days} days",
+            f"again, for {orders.GUEST_LINK_AGAIN.total_seconds() / 60:g} minutes",
         ],
     }
     assert retention.TELEGRAM_SIGN_INS_KEPT == retention.EMAIL_MESSAGES_KEPT

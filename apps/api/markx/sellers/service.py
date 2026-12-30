@@ -52,7 +52,7 @@ from markx.core.images import (
     sanitize_image,
 )
 from markx.core.security import constant_time_equal, encrypt_text, sign
-from markx.core.slugs import slugify
+from markx.core.slugs import slug_by_sound
 from markx.core.storage import StoredFileMissing, get_private_storage, get_public_storage
 from markx.delivery import places
 from markx.notifications import service as notifications
@@ -93,6 +93,7 @@ PAPER_MOST_BYTES = 8_000_000
 #   CHANGE IT BEFORE MARKX GOES LIVE.
 _TIN = re.compile(r"^[0-9]{10}$")
 _ACCOUNT_NUMBER = re.compile(r"^[0-9]{6,30}$")
+SHORTEST_LINK = 3
 _SLUG = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
 
 REQUIRED_DOCUMENTS: dict[str, tuple[DocumentType, ...]] = {
@@ -348,10 +349,15 @@ def _check_pin(latitude: float | None, longitude: float | None) -> None:
         raise ValidationFailed("pin_incomplete", "Send both latitude and longitude, or neither.")
 
 
-def _free_store_slug(db: Session, wanted: str) -> str:
-    base = wanted[:50].strip("-")
-    if len(base) < 3:
+def link_for(db: Session, name: str) -> str:
+    """The link that a shop of this name gets when it says none itself: the name in small Latin
+    letters, an Amharic one by its sound (D-192), and some letters more where that is taken.
+    Whatever cannot be read aloud is a "store", and so is a sound that is MarkX's own name."""
+    base = slug_by_sound(name)[:50].strip("-")
+    if not base or names.says_ours(base):
         base = "store"
+    elif len(base) < SHORTEST_LINK:
+        base = f"{base}-store"
     candidate = base
     while db.scalar(select(Store.id).where(Store.slug == candidate)) is not None:
         candidate = f"{base}-{secrets.token_hex(3)}"
@@ -459,7 +465,7 @@ def start_application(db: Session, actor: Actor, user: User, data: ApplicationIn
         if db.scalar(select(Store.id).where(Store.slug == slug)) is not None:
             raise Conflict("store_slug_taken", "That store link is taken.")
     else:
-        slug = _free_store_slug(db, slugify(data.trade_name))
+        slug = link_for(db, data.trade_name)
     db.add(SellerMember(seller_id=seller.id, user_id=user.id, role=SellerRole.OWNER))
     db.add(Store(seller_id=seller.id, slug=slug, name=data.trade_name))
     if invitation is not None:
@@ -1273,7 +1279,7 @@ def update_store(
             raise Conflict(
                 "store_slug_locked", "The store link cannot change after the store is approved."
             )
-        if not _SLUG.fullmatch(slug) or not 3 <= len(slug) <= 60:
+        if not _SLUG.fullmatch(slug) or not SHORTEST_LINK <= len(slug) <= 60:
             raise ValidationFailed("store_slug_invalid", "Use 3 to 60 letters, digits and hyphens.")
         store.slug = slug
     if name is not None and name != store.name:
