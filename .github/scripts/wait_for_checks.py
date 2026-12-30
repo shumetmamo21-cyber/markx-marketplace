@@ -16,6 +16,7 @@ import time
 import urllib.error
 import urllib.request
 from collections.abc import Callable
+from http.client import HTTPException
 from typing import Any
 
 # The run that every push to main starts. Without it nothing is known.
@@ -51,7 +52,7 @@ def wait(
     while True:
         try:
             runs = look()
-        except (OSError, ValueError, KeyError) as exc:
+        except (OSError, HTTPException, ValueError, KeyError) as exc:
             # GitHub did not answer: asked again, and never taken for a yes.
             say(f"{waited // 60} min: no answer ({type(exc).__name__})")
         else:

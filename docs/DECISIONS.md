@@ -18163,9 +18163,11 @@ and is not there while the images are built.
 `infra/production/ready-images.sh`, called by `deploy.sh deploy`, by `deploy.sh images` and by the launch before its first step that needs an image:
 
 - The code on the server must be exactly one commit, the one that is started.
-- **The proof is GitHub's own:** `gh attestation verify`, in one version whose content is known (P-194-1), asks for this repository, this workflow, `main`, this commit and GitHub's own machines; and the name that was
+- **The proof is GitHub's own:** `gh attestation verify`, in one version whose content is looked at each time (P-194-1), asks for this repository, exactly this workflow on `main`, this commit and GitHub's own machines; and the name that was
   signed must be the image's. First all three are proved, then they are fetched, **by the content that was proved** and not by a name that could lead to something else by then.
 - **When they are missing, closed, not proved or cannot be fetched** within some minutes (P-194-2), the server builds them itself, as before. All three or none.
+- "NOT PROVED" is said only when that program looked at the proof and said no. When nobody could look, the line says so.
+- The disk is looked at before the first image comes. The same version, started once more, keeps the images that it has; an image that lost its name leaves the disk.
 - **One line says which,** and why: `images: READY-MADE: …` or `images: BUILT HERE: …`; the launch says it at its end too, in both languages.
 
 They get the names that the server's own have. So nothing else changes: going back to an earlier version, the three versions that stay on the server, the verified backup before a change, and the way back
@@ -18203,7 +18205,10 @@ None. (Two tests of the start of the website were added to; the rehearsal builds
 
 ### 8. The independent review
 
-It is being made.
+Made by a new helper, which had built nothing of it: with GitHub's real program, a real registry, a Docker of another version, and 333 answers of the website built the old way and the new. **It found no way to
+make a server take an image that GitHub did not build from that commit on `main`,** and every header the same. Repaired is what it found: the images came before anybody looked at the disk; after "BUILT HERE" the
+same launch asked GitHub again, and could run other images than it had said; images that lost their name stayed on the disk; "NOT PROVED" was also said when GitHub was only slow; GitHub's program was not looked
+at again once it lay on the server.
 
 **Where:** `.github/workflows/images.yml` and `.github/scripts/wait_for_checks.py` (new), `infra/production/ready-images.sh` (new), `deploy.sh`, `launch.sh`, `compose.yaml`, `rehearsal/`;
 `apps/web/deploy/media-origin.mjs` (new), `start.mjs`, `next.config.ts`, `Dockerfile`.

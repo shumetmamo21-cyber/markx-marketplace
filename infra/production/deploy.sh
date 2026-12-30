@@ -546,6 +546,12 @@ halt() { # failed release, previous release
   fail "deployment of $failed HALTED after its migration; the site is stopped safely (see above)"
 }
 
+# D-133: three new images need room, and a full disk stops the database.
+there_is_room() {
+  [[ "$(disk_state)" == ok ]] \
+    || fail "the disk is nearly full (less than 3 GB or 10% free). Make room first: 'The disk is nearly full' in docs/runbooks/deploy.md. Nothing was changed."
+}
+
 cmd_deploy() {
   require_release "${1:-}"
   local release="$MARKX_RELEASE" previous
@@ -558,9 +564,8 @@ cmd_deploy() {
   previous="$(last_release)"
   [[ "$previous" == "$release" ]] && previous=""
   if [[ -f "$halt_file" ]]; then say "note: the last deployment halted ($halt_file); this one replaces it"; fi
-  # D-133: three new images need room, and a full disk stops the database.
-  [[ "$(disk_state)" == ok ]] \
-    || fail "the disk is nearly full (less than 3 GB or 10% free). Make room first: 'The disk is nearly full' in docs/runbooks/deploy.md. Nothing was changed."
+  # When this launch has just brought the images, it looked before the first of them.
+  [[ -n "${MARKX_IMAGES_TAKEN:-}" ]] && noted "$release" "$(commit_here "$release" || echo -)" >/dev/null || there_is_room
   cmd_check
   take_proxy_settings
   take_images "$release" || fail "the images could not be built; nothing was changed"
@@ -1089,6 +1094,7 @@ case "$command" in
   deploy) cmd_deploy "$@" ;;
   images) require_release "${1:-}"
           [[ -z "${2:-}" || "$2" == --ready-only ]] || fail "images: one release, then optionally --ready-only"
+          there_is_room
           take_images "$MARKX_RELEASE" "${2:-}" || fail "no images of $MARKX_RELEASE (see above)" ;;
   rollback) cmd_rollback "$@" ;;
   # The running release's backup image. After a halt (D-103), the release

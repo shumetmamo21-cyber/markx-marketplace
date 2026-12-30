@@ -38,15 +38,18 @@ for _ in 1 2 3; do yes="$(says "$image" "$commit")"; [[ -n "$yes" ]] && break; s
 [[ "$yes" == "$content" ]] || { cat "$own/said" >&2; fail "the signed image was not taken"; }
 echo "yes: signed by GitHub, for this commit on main of its repository"
 
-no() { # what, image, commit
-  local said; said="$(says "$2" "$3")"
+no() { # what, image, commit; and `nobody knows` when the proof cannot even be looked at
+  local said words=no; said="$(says "$2" "$3")"
   [[ -z "$said" ]] || fail "$1 was taken"
+  said_no "$own" || words="nobody knows"
+  [[ "$words" == "${4:-no}" ]] || { cat "$own/said" >&2; fail "$1: '$words' instead of '${4:-no}'"; }
   echo "no:  $1 ($(grep -v '^ *$' "$own/said" | tail -1 | cut -c1-120))"
 }
 no "the same image for another commit" "$image" 1111111111111111111111111111111111111111
 no "an image that was changed, with the old signature beside it" "localhost:$((port + 1))/markx/web" "$commit"
 (ready_workflow="$ready_repository/.github/workflows/other.yml"; no "one of another workflow" "$image" "$commit")
+(ready_workflow="$ready_repository/.github/workflows/build.y"; no "one whose workflow only begins like it" "$image" "$commit")
 (ready_repository=shumetmamo21-cyber/markx-marketplace; ready_workflow="$ready_repository/.github/workflows/images.yml"
  no "one of another repository" "$image" "$commit")
 (signed_name() { printf '%s' "$1"; }; no "one that was signed under another name" "$image" "$commit")
-no "one that nobody gives out" "localhost:1/markx/web" "$commit"
+no "one that nobody gives out" "localhost:1/markx/web" "$commit" "nobody knows"

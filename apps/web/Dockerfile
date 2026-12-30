@@ -1,5 +1,5 @@
 # The MarkX web app's production image (blueprint F.13; D-091).
-# Nothing here is deployed; there is no registry and no cloud resource.
+# Nothing here is deployed. A server builds it, or takes the one that GitHub built and signed (D-194).
 #
 #   docker build -t markx-web apps/web
 #

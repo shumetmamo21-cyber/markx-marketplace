@@ -33,6 +33,7 @@ case "$1 $2" in
   "version --format") echo linux/amd64 ;;
   "pull --quiet") [[ -f "$FAKE/registry/$(key "$3")" ]] && cp "$FAKE/registry/$(key "$3")" "$FAKE/here/$(key "$3")" ;;
   "image inspect")
+    if [[ "$*" == *RepoTags* ]]; then echo "${FAKE_UNNAMED:+0}"; exit; fi
     if [[ "$3" == --format ]]; then
       shift 4
       for one in "$@"; do
@@ -140,7 +141,8 @@ def test_the_images_of_exactly_this_commit_are_taken_once_they_are_proved(machin
         assert line.startswith(f"attestation verify oci://{FROM}/{name}:{machine.commit} ")
         for part in (
             "--bundle-from-oci", "--repo shumetmamo21-cyber/markx-marketplace",
-            "--signer-workflow shumetmamo21-cyber/markx-marketplace/.github/workflows/images.yml",
+            "--cert-identity https://github.com/shumetmamo21-cyber/markx-marketplace"
+            "/.github/workflows/images.yml@refs/heads/main",
             "--source-ref refs/heads/main", f"--source-digest {machine.commit}",
             "--deny-self-hosted-runners",
         ):  # fmt: skip
@@ -165,8 +167,11 @@ def test_a_second_step_of_the_same_launch_does_not_ask_again(machine: Machine) -
     ("what", "words"),
     [
         ("one is missing", "NOT PROVED"),
-        ("GitHub does not answer", "GitHub has no images of this commit, keeps them closed"),
-        ("closed", "GitHub has no images of this commit, keeps them closed"),
+        ("GitHub does not answer", "has not signed them, keeps them closed, or did not answer"),
+        ("closed", "has not signed them, keeps them closed, or did not answer"),
+        ("nothing is signed yet", "has not signed them, keeps them closed, or did not answer"),
+        ("the signatures cannot be looked at", "has not signed them, keeps them closed, or did"),
+        ("the time is over", "has not signed them, keeps them closed, or did not answer"),
         ("signed for another image", "NOT PROVED"),
         ("more than one thing was signed", "NOT PROVED"),
         ("what was proved is not there", "they could not be fetched"),
@@ -190,6 +195,12 @@ def test_whatever_is_not_right_the_server_builds_them_itself(
         env["FAKE_SAYS"] = "Error: failed to fetch remote image: dial tcp: i/o timeout"
     elif what == "closed":
         env["FAKE_SAYS"] = "Error: failed to fetch remote image: DENIED: requested access"
+    elif what == "nothing is signed yet":
+        env["FAKE_SAYS"] = "Error: no attestations found in the OCI registry"
+    elif what == "the signatures cannot be looked at":
+        env["FAKE_SAYS"] = "Error: no valid Sigstore verifiers could be initialized"
+    elif what == "the time is over":
+        env["FAKE_SAYS"] = " "
     elif what == "signed for another image":
         (proof / "web").write_text(f"{FROM}/api {CONTENT['api']}\n")
     elif what == "more than one thing was signed":
@@ -224,6 +235,40 @@ def test_whatever_is_not_right_the_server_builds_them_itself(
     assert not machine.built()
 
 
+def test_the_same_version_once_more_says_what_it_said(machine: Machine) -> None:
+    """GitHub is ready while the server builds: what runs is what the server built, and it says so."""
+    assert "images: BUILT HERE: GitHub has no images" in machine.images(FAKE_SAYS="Error: no such")
+    (machine.fake / "log").unlink()
+    said = machine.images()
+    assert "images: BUILT HERE: GitHub has no images" in said
+    assert "READY-MADE" not in said
+    assert not machine.built()
+    assert set(machine.here().values()) == {"built-here"}
+    # A code that is not one commit could be another one by now: that is built again.
+    (machine.code / "infra/production/compose.yaml").write_text("services: {}\n")
+    machine.images()
+    assert machine.built()
+
+
+def test_a_nearly_full_disk_stops_it_before_the_first_image(machine: Machine) -> None:
+    df = machine.root / "bin" / "df"
+    df.write_text("#!/usr/bin/env bash\necho head; echo disk 90000000 1 1000000 99% /\n")
+    df.chmod(0o755)
+    said = machine.images()
+    assert machine.status == 1
+    assert "the disk is nearly full" in said
+    assert machine.here() == {}
+    assert not machine.built()
+
+
+def test_what_a_release_had_under_its_name_does_not_stay_without_one(machine: Machine) -> None:
+    """Docker's `<untagged>` images are on no list, and nothing would ever take them away."""
+    machine.images("--ready-only")
+    (machine.fake / "here" / f"markx_api_{machine.release}").write_text("an old one\n")
+    machine.images(FAKE_UNNAMED="1")
+    assert "image rm an old one" in machine.log()
+
+
 def test_when_nothing_can_be_built_either_nothing_is_changed(machine: Machine) -> None:
     said = machine.images(FAKE_SAYS="Error: no", FAKE_BUILD_FAILS="1")
     assert machine.status == 1
@@ -237,7 +282,16 @@ def test_only_a_rehearsal_may_name_another_program_or_place(machine: Machine) ->
     assert "MARKX_PROVING_PROGRAM" in refused
     assert "MARKX_READY_IMAGES" in refused
     script = (PRODUCTION / "ready-images.sh").read_text()
-    assert script.count("MARKX_DEPLOY_REHEARSAL") == 2
+    assert script.count("MARKX_DEPLOY_REHEARSAL") == 1
+    # Not even with root's own words on a server that is in use.
+    settings = machine.settings.read_text().replace("MARKX_ENV=local", "MARKX_ENV=production")
+    machine.settings.write_text(settings)
+    said = machine.images(MARKX_READY_IMAGES="localhost:1/other", MARKX_TOOLS_DIR="/proc/nowhere")
+    assert "images: BUILT HERE: GitHub's program for the proof could not be fetched" in said
+    assert machine.log("asked") == []
+    machine.settings.write_text(settings + "MARKX_READY_IMAGES=ghcr.io/somebody\n")
+    assert "must be off, or not be there" in machine.images()
+    assert machine.status == 1
 
 
 def test_the_program_is_used_only_when_its_content_is_the_known_one(
@@ -253,6 +307,14 @@ def test_the_program_is_used_only_when_its_content_is_the_known_one(
     said = machine.images(MARKX_PROVING_PROGRAM="", MARKX_TOOLS_DIR=str(tools))
     assert "program for the proof could not be fetched" in said
     assert list(tools.iterdir()) == []
+    # Nor one that was kept, and is another one by now: a damaged file, or somebody's.
+    kept = tools / "gh-2.89.0"
+    kept.write_text(f"#!/usr/bin/env bash\necho {FROM}/api {CONTENT['api']}\n")
+    kept.chmod(0o755)
+    machine.git("commit", "-q", "--allow-empty", "-m", "two")
+    release = machine.git("rev-parse", "--short=12", "HEAD")
+    said = machine.images(release=release, MARKX_PROVING_PROGRAM="", MARKX_TOOLS_DIR=str(tools))
+    assert "program for the proof could not be fetched" in said
 
 
 def test_the_launch_takes_them_before_it_needs_the_first(machine: Machine) -> None:

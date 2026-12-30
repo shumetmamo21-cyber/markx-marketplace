@@ -1358,7 +1358,7 @@ grep -q "MarkX launch: DONE" "$work/launch-1.txt" && grep -q "ማርክኤክስ
   && grep -q "^== the code from main  /  ኮዱ ከmain" "$work/launch-1.txt" \
   && pass "it prints a short summary, and every step, in English and Amharic" \
   || fail "summary: $(tail -5 "$work/launch-1.txt")"
-grep -q "images        BUILT HERE: GitHub has no images of this commit, keeps them closed, or did not answer" "$work/launch-1.txt" \
+grep -q "images        BUILT HERE: GitHub has no images of this commit, has not signed them, keeps them closed, or did not answer" "$work/launch-1.txt" \
   && pass "no ready-made images: the server built them itself, and says so and why (D-194)" \
   || fail "images in the summary: $(grep images "$work/launch-1.txt")"
 check "the first run printed no secret, nor did its log" prints_no_secret "$work/launch-1.txt" "$launch"/log/*.log
@@ -1570,7 +1570,7 @@ fi
 
 echo "== ready-made images: the proof itself, with an image that GitHub really signed"
 if "$here/signed/try.sh" "$launch" > "$work/proof.txt" 2>&1; then
-  pass "GitHub's own program says yes to a signed image for its commit, and no to six others"
+  pass "GitHub's own program says yes to a signed image for its commit, and no to seven others"
   sed 's/^/      /' "$work/proof.txt"
 else
   fail "the proof"; tail -20 "$work/proof.txt"
@@ -1631,6 +1631,12 @@ code_at "$version"
 launch_deploy images "$third_short" > "$work/images-missing.txt" 2>&1 || true
 grep -q "^images: BUILT HERE: GitHub has no images of this commit" "$work/images-missing.txt" && [[ -z "$(made_by web "$third_short")" ]] \
   && pass "missing: the server builds them itself" || { fail "missing images"; tail -10 "$work/images-missing.txt"; }
+
+# GitHub is ready a moment after the server built them itself: what the launch said stays true.
+github_builds "$version" github signed
+launch_deploy images "$third_short" > "$work/images-later.txt" 2>&1 || true
+grep -q "^images: BUILT HERE: .*(here already)" "$work/images-later.txt" && [[ -z "$(made_by web "$third_short")" ]] \
+  && pass "... and keeps what it built, and says so, when GitHub is ready later" || { fail "ready later"; tail -10 "$work/images-later.txt"; }
 
 # Changed: GitHub signed them, and somebody then put another one under the same name.
 new_version "the fourth version"; fourth_short="$short"

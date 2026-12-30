@@ -425,6 +425,7 @@ certificate_is_real() { # a certificate for $host, not self-signed, not inside t
 # The three images: ready-made by GitHub when that is proved, or built here (D-194, ready-images.sh).
 get_the_images() {
   run_deploy_sh images "$release" || fail "the images could not be built (see the log)" "ምስሎቹ አልተገነቡም።"
+  export MARKX_IMAGES_TAKEN=1  # by this launch: the deployment uses them, and says nothing else of them
   images_note="$(sed -n 's/^images: //p' "$log_file" | tail -1)"
   if [[ "$images_note" == READY-MADE* ]]; then images_am="በGitHub የተዘጋጁ፣ ከዚህ ኮድ መሠራታቸው የተረጋገጠ"
   else images_am="እዚህ የተገነቡ (ምክንያቱ ከላይ በእንግሊዝኛ)"; fi

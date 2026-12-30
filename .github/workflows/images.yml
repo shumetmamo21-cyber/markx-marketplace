@@ -47,7 +47,9 @@ jobs:
         run: python3 .github/scripts/wait_for_checks.py "$GITHUB_REPOSITORY" "$GITHUB_SHA" "$GITHUB_RUN_ID" >> "$GITHUB_OUTPUT"
       - name: No images of a commit whose checks did not pass
         if: steps.wait.outputs.passed != 'true'
-        run: echo "::warning::A check of this commit did not pass, so no images are kept. A server that starts it builds them itself."
+        run: |
+          echo "::error::A check of this commit did not pass, so no images are kept. A server that starts it builds them itself. When the check passed after all, start this workflow again."
+          exit 1
 
   keep:
     name: Build, keep and sign the three images
@@ -132,7 +134,7 @@ jobs:
           elif grep -q "keeps them closed" "$RUNNER_TEMP/said.txt" \
               && [[ "$(curl -sS -o /dev/null -w '%{http_code}' "https://ghcr.io/token?scope=repository:${IMAGES#ghcr.io/}/api:pull")" != 200 ]]; then
             # GitHub keeps new packages closed until the owner opens them once (docs/runbooks/deploy.md).
-            echo "::warning::GitHub keeps the images closed until the founder opens them once. Until then a launch builds them on the server, as before."
+            echo "::warning title=The images are still closed::GitHub keeps the images closed until the founder opens them once (docs/runbooks/deploy.md, Ready-made images). Until then a launch builds them on the server, as before."
           else
             exit 1
           fi

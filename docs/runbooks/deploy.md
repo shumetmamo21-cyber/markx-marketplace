@@ -113,9 +113,18 @@ nothing. `MARKX_READY_IMAGES=off` in `/etc/markx/compose.env` makes the server a
 
 | Words | What it means |
 | --- | --- |
-| GitHub has no images of this commit, keeps them closed, or did not answer | The checks have not passed yet or did not pass; or the packages are not open to everybody yet (below); or the way out was slow |
-| NOT PROVED that GitHub built them from this commit on main | What lies there under this name was not built by the workflow "Images" on `main` from this commit. **Look into it:** it should never happen |
+| GitHub has no images of this commit, has not signed them, keeps them closed, or did not answer | The checks have not passed yet or did not pass; the packages are not open to everybody yet (below); or GitHub, or the way to it, had a bad moment. When it stays so for hours although "Images" is green and the packages are open, look into it |
+| NOT PROVED that GitHub built them from this commit on main | GitHub's program looked at the proof and said no: what lies there under this name was not built by the workflow "Images" on `main` from this commit. **Look into it:** it should never happen |
+| they could not be fetched | The proof was right; the way for the images was too slow or broke off |
+| they are for another kind of machine than this one | GitHub builds for the usual kind (`linux/amd64`), and the server is of another |
+| GitHub's program for the proof could not be fetched | GitHub did not answer, or gave another file than the known one |
 | the code here is not exactly one commit | A file was changed by hand, or another commit is checked out than the one that is deployed |
+| MARKX_READY_IMAGES=off | It is switched off in `/etc/markx/compose.env` |
+
+The same version, started once more, keeps the images that it has.
+
+**"Images" on GitHub** is red when another check of the commit failed: then no images are kept. When that check was started again and passed, open "Images" and press "Re-run all jobs". A yellow note "The images are
+still closed" means that the packages wait to be opened:
 
 GitHub keeps a new package closed until its owner opens it once: on github.com, the owner's profile,
 "Packages", each of the three (`markx-marketplace/api`, `/web`, `/backup`), "Package settings", "Change
