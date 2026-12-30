@@ -14,6 +14,8 @@ import asyncio
 import json
 import os
 import statistics
+import subprocess
+import sys
 import threading
 import time
 import urllib.error
@@ -178,7 +180,7 @@ def test_whoever_waits_keeps_no_thread_that_a_page_needs_and_no_connection(
 ) -> None:
     _account(db, "sara@example.com", security.hash_password(PASSWORD))
     before = get_engine().pool.checkedout()  # type: ignore[attr-defined]
-    taken = [security._places.acquire() for _ in range(security.get_config().password_places)]
+    taken = [security.places().acquire() for _ in range(security.get_config().password_places)]
     try:
         with ThreadPoolExecutor(60) as crowd:
             for n in range(60):
@@ -194,15 +196,15 @@ def test_whoever_waits_keeps_no_thread_that_a_page_needs_and_no_connection(
             assert server("/auth/methods")[0] == 200
             assert time.perf_counter() - began < 2
             for _ in taken:
-                security._places.release()
+                security.places().release()
             taken.clear()
     finally:
         for _ in taken:
-            security._places.release()
+            security.places().release()
 
 
 def _waiting_for_a_place() -> int:
-    return len(security._places._cond._waiters)  # type: ignore[attr-defined]
+    return len(security.places()._cond._waiters)  # type: ignore[attr-defined]
 
 
 def _signed_in_long_ago(db: DbSession, email: str) -> dict[str, str]:
@@ -226,7 +228,7 @@ def test_a_rush_at_the_door_never_keeps_people_who_are_signed_in(
         _account(db, f"person{n}@example.com", kept)
     mine = _signed_in_long_ago(db, "person40@example.com")
     in_now: list[int] = []
-    taken = [security._places.acquire() for _ in range(security.get_config().password_places)]
+    taken = [security.places().acquire() for _ in range(security.get_config().password_places)]
 
     def sign_in(n: int) -> None:
         body = {"email": f"person{n}@example.com", "password": PASSWORD}
@@ -240,7 +242,7 @@ def test_a_rush_at_the_door_never_keeps_people_who_are_signed_in(
         answer = crowd.submit(server, "/me/prove", {"password": PASSWORD}, "198.51.100.200", mine)
         _until(lambda: _waiting_for_a_place() == queue.AT_ONCE + 1)
         for _ in taken:
-            security._places.release()
+            security.places().release()
         assert answer.result()[0] == 200
         # Only those who were in hand already were before them, and not all forty.
         assert len(in_now) <= queue.AT_ONCE + 3
@@ -285,7 +287,7 @@ def test_a_crowd_at_one_address_makes_somebody_from_elsewhere_wait_for_a_few_onl
         done.append(n)
         return said
 
-    taken = [security._places.acquire() for _ in range(security.get_config().password_places)]
+    taken = [security.places().acquire() for _ in range(security.get_config().password_places)]
     with ThreadPoolExecutor(many + 1) as crowd:
         rush = [crowd.submit(sign_in, n, one_place(n)) for n in range(many)]
         _until(lambda: _waiting_for_a_place() == queue.AT_ONCE)
@@ -295,7 +297,7 @@ def test_a_crowd_at_one_address_makes_somebody_from_elsewhere_wait_for_a_few_onl
         assert done == []  # nobody was turned away
         began = time.perf_counter()
         for _ in taken:
-            security._places.release()
+            security.places().release()
         assert late.result() == 200
         took = time.perf_counter() - began
         before = done.index(many)
@@ -330,7 +332,7 @@ def test_with_no_room_left_the_newest_of_the_crowd_is_told_and_nobody_else(
     monkeypatch.setattr(queue, "MOST_WAITING", 6)
     _account(db, "sara@example.com", security.hash_password(PASSWORD))
     body = {"email": "sara@example.com", "password": PASSWORD}
-    taken = [security._places.acquire() for _ in range(security.get_config().password_places)]
+    taken = [security.places().acquire() for _ in range(security.get_config().password_places)]
     with ThreadPoolExecutor(20) as many:
 
         def come(ip: str) -> Future[tuple[int, str]]:
@@ -351,7 +353,7 @@ def test_with_no_room_left_the_newest_of_the_crowd_is_told_and_nobody_else(
         tries = [n for bucket, n in _counted(db).items() if bucket.startswith("password:ip:")]
         assert sum(tries) <= queue.AT_ONCE
         for _ in taken:
-            security._places.release()
+            security.places().release()
         assert {one.result()[0] for one in [*crowd[:-1], quiet, other]} == {200}
 
 
@@ -401,12 +403,12 @@ def test_turns_go_round_and_whoever_leaves_takes_none_along(
 def no_place(monkeypatch: pytest.MonkeyPatch) -> Iterator[Callable[[], None]]:
     """Every place is taken, and nobody waits for long. Call it to give them back."""
     monkeypatch.setattr(security, "WAIT_SECONDS", 0.2)
-    taken = [security._places.acquire() for _ in range(security.get_config().password_places)]
+    taken = [security.places().acquire() for _ in range(security.get_config().password_places)]
 
     def back() -> None:
         while taken:
             taken.pop()
-            security._places.release()
+            security.places().release()
 
     yield back
     back()
@@ -465,7 +467,7 @@ def test_who_waits_in_the_queue_is_told_so_before_anything_is_looked_at(
     monkeypatch.setattr(queue, "_signing_in", queue._Line(1))
     _account(db, "sara@example.com", security.hash_password(PASSWORD))
     body = {"email": "sara@example.com", "password": PASSWORD}
-    taken = [security._places.acquire() for _ in range(security.get_config().password_places)]
+    taken = [security.places().acquire() for _ in range(security.get_config().password_places)]
     with ThreadPoolExecutor(1) as other:
         first = other.submit(server, "/auth/email/sign-in", body, "198.51.100.1")
         _until(lambda: _waiting_for_a_place() == 1)
@@ -477,7 +479,7 @@ def test_who_waits_in_the_queue_is_told_so_before_anything_is_looked_at(
         )  # fmt: skip
         assert not [bucket for bucket in _counted(db) if "198.51.100.2" in bucket]
         for _ in taken:
-            security._places.release()
+            security.places().release()
         assert first.result()[0] == 200
 
 
@@ -728,3 +730,13 @@ def test_every_route_that_takes_a_password_waits_in_the_queue() -> None:
                 takes.add(name)
     assert waits == IN_TURN
     assert takes <= waits, takes - waits
+
+
+def test_what_works_out_no_password_reads_no_settings_because_of_them() -> None:
+    """The backup says itself what is wrong with its settings. When a part of MarkX read them while it
+    was only loaded, the backup ended with a bare error in place of its own words."""
+    ended = subprocess.run(
+        [sys.executable, "-c", "import markx.core.security, markx.images.service"],
+        env={**os.environ, "MARKX_ENV": "production"}, capture_output=True, text=True, check=False,
+    )  # fmt: skip
+    assert (ended.returncode, ended.stderr) == (0, "")

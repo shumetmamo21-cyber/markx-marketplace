@@ -553,6 +553,7 @@ class Bills:
 
     def _closes(self, shop: Shop) -> None:
         """Its owner closes it for good, once nothing of it is open any more."""
+        shop.owner.proves()
         if any(part.shop is shop and part.status not in OVER for part in self.book.parts):
             refused(
                 lambda: shop.owner.browser.post(f"/seller/{shop.id}/close"), "open_orders_remain"

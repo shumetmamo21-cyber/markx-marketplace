@@ -252,6 +252,13 @@ class Person:
         )  # fmt: skip
         self.user_id = made["me"]["id"]
 
+    def proves(self) -> None:
+        """An important step asks once more who it is (D-190): the password, or a new sign-in."""
+        if self.email is None:
+            self.comes_by_telegram()
+        else:
+            self.browser.post("/me/prove", {"password": PASSWORD})
+
     def confirms_email(self) -> None:
         """Opens the link in the email that MarkX sent."""
         letter = self.last_letter()
