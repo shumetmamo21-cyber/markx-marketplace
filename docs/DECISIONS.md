@@ -17076,6 +17076,7 @@ Only what the founder allows; none checks less than before.
 | Where | What changed |
 | --- | --- |
 | `test_d108_guest_checkout.py` | The terms say that a guest may collect. The test of collection switches it off first and checks every refusal as before, then on, and now orders from both shops |
+| `test_d108_new_account_limits.py` | The switch for a guest's collection is on from the start, no longer off |
 | `test_d147_one_sitting.py`, `test_d180_all_of_ethiopia.py` | A shop of Addis Ababa has one first step more, and it is ticked once the shop has said it |
 | `test_d142_the_guide_and_help_say_what_is_so.py` | The answer of `/help` has one field more |
 | `guide.test.ts`, `examples.test.data.ts` | The new sentences, each only where it is so; one field more |
