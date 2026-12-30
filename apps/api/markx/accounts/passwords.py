@@ -578,7 +578,13 @@ def prove(db: DbSession, user_id: uuid.UUID, session: Session, *, password: str 
     else waits for a password. Kept at once, whatever becomes of the step."""
     _require_customer_session(session)
     user, now = _lock_user(db, user_id), _now()
-    if _give_password(db, user, session, password, step_proof_needed(user, session, now), now):
+    # A password that comes along is looked at, also while an earlier answer still holds.
+    needed = (
+        proof_needed(user, session.created_at, now)
+        if password
+        else step_proof_needed(user, session, now)
+    )
+    if _give_password(db, user, session, password, needed, now):
         session.proved_at = now
     db.commit()
 

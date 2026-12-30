@@ -139,7 +139,7 @@ def prove_password(db: DbSession, user: User, password: str, ip: str | None) -> 
 def prove(db: DbSession, user: User, session: Session, password: str, ip: str | None) -> None:
     """Before an important step (D-190), for the whole staff sign-in: the next ones ask for nothing
     for a while (`passwords.proved_recently`)."""
-    if passwords.proved_recently(session, _now()):
+    if passwords.signed_in_recently(session.created_at, _now()):
         return
     prove_password(db, user, password, ip)
     locked(db, user).failed_logins = 0

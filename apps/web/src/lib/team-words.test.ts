@@ -30,7 +30,7 @@ describe("the words the team pages get (D-127)", () => {
       // A name is asked of both sides, by the account's own rule.
       part(read("accounts/passwords.py"), "def _clean_name", "def _check_new_password"),
       // The password once more, before somebody is let in (D-190).
-      part(read("accounts/passwords.py"), "def refuse_unproved", "def _had_other_sessions"),
+      part(read("accounts/passwords.py"), "def _refuse(", "def _had_other_sessions"),
       part(read("accounts/passwords.py"), "def prove_current_password", "def change_password"),
       part(read("teams/staff_keys.py"), "def prove_password", "def _open_setup"),
       part(read("accounts/service.py"), "def refuse_locked_staff", "def staff_step_failed"),

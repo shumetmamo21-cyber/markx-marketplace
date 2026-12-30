@@ -93,10 +93,11 @@ export function TeamInvitations({ asks, me, signIn, team, roles, places, cannot,
   const word = (role: string) => roleWords[role] ?? role;
   const whoIs = (one: Invitation) => one.accepted_by?.name ?? one.accepted_by?.phone ?? one.accepted_by?.email ?? i.unnamed;
 
-  const go = (at: string, run: () => Promise<{ error?: unknown }>, words?: string): Promise<void> => act(async () => {
+  /** `lets`: it lets somebody in, and may ask first who does it. Ending a link never waits for that. */
+  const go = (at: string, run: () => Promise<{ error?: unknown }>, words?: string, lets = true): Promise<void> => act(async () => {
     setProblem(null);
     setDone(null);
-    const answer = await ask.run(run, { at, again: () => void go(at, run, words) });
+    const answer = lets ? await ask.run(run, { at, again: () => void go(at, run, words) }) : await run();
     if (!answer) return false;
     const { error } = answer;
     if (error) {
@@ -148,7 +149,7 @@ export function TeamInvitations({ asks, me, signIn, team, roles, places, cannot,
           const whoId = `accepted-${one.id}`;
           // Under the name, what says that it is really them.
           const details = [person?.name ? person.phone : null, person?.phone ? null : person?.phone_last4 ? `…${person.phone_last4}` : null, person?.name || person?.phone ? person?.email : null].filter(Boolean);
-          const end = () => void go(one.id, () => cancel(team, one.id), i.ended);
+          const end = () => void go(one.id, () => cancel(team, one.id), i.ended, false);
           return (
             <li key={one.id} className="space-y-2 rounded-card border border-line p-3" data-invitation-state={one.status}>
               <p className="flex flex-wrap items-center justify-between gap-2">

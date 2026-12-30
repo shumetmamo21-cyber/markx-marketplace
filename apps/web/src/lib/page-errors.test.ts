@@ -18,7 +18,7 @@ const file = (name: string) => readFileSync(join(API, name), "utf8");
 const OWN = ["network_unavailable", "server_unavailable", "unknown"];
 /** The password once more, before a shop is closed or its money goes elsewhere (D-133, D-190). */
 const PROOF = [
-  file("accounts/passwords.py").match(/\ndef refuse_unproved\([\s\S]*?\ndef _had_other_sessions\(/)![0],
+  file("accounts/passwords.py").match(/\ndef _refuse\([\s\S]*?\ndef _had_other_sessions\(/)![0],
   file("accounts/passwords.py").match(/\ndef prove_current_password\([\s\S]*?\ndef change_password\(/)![0],
   file("core/turns/busy.py"),
 ];
