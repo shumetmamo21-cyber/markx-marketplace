@@ -118,6 +118,31 @@ def _seller_query(seller_id: uuid.UUID) -> Any:
     )
 
 
+def names_of(
+    db: Session, seller_id: uuid.UUID, offer_ids: list[uuid.UUID], language: str
+) -> list[dict[str, Any]]:
+    """These products of the shop by name, in the order of the list."""
+    rows = {
+        offer.id: (offer, variant, product)
+        for offer, _, variant, product in db.execute(
+            _seller_query(seller_id).where(Offer.id.in_(offer_ids))
+        )
+    }
+    products = [product for _, _, product in rows.values()]
+    names = _product_names(db, {product.id for product in products}, language)
+    labels = variant_labels(db, products, language)
+    thumbs = first_thumbnails(db, sorted({product.id for product in products}))
+    return [
+        {
+            "offer_id": offer.id,
+            "name": names.get(product.id, ""),
+            "variant_label": labels.get(variant.id, ""),
+            "thumb_url": thumbs.get(product.id),
+        }
+        for offer, variant, product in (rows[one] for one in offer_ids if one in rows)
+    ]
+
+
 def _sink_before(db: Session) -> datetime:
     return datetime.now(UTC) - timedelta(days=settings_store.get_int(db, "offers.sink_after_days"))
 
@@ -293,7 +318,7 @@ def _public_row(
         "store_name": store.name,
         "seller_verification_level": seller.verification_level,
         **{key: town[key] for key in ("town_code", "town_name_am", "town_name_en")},
-        "brought_in_own_town": sends.own_town != "none" and ways.is_sent(offer),
+        "brought_in_own_town": sends.brought(offer),
         "sent_to_other_towns": sends.other_towns != "none"
         and ways.is_sent(offer)
         and not offer.own_town_only,

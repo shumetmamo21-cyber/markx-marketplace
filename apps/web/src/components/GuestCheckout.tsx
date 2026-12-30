@@ -207,7 +207,7 @@ export function GuestCheckout({ lang, t, mine, terms, intro, empty, siteKey }: {
     zone: where?.zone,
     given: JSON.stringify([details(), payment]),
     offered: ways,
-    none: "seller_rider",
+    none: terms.shop_collection ? "shop_collection" : "seller_rider",
     price: (deliveries) => browserApi.POST("/api/v1/checkout/guest/quote", { params: { query: { lang } }, body: { guest: details(), deliveries } }),
     order: (made) => {
       const guest = details();
@@ -399,7 +399,7 @@ export function GuestCheckout({ lang, t, mine, terms, intro, empty, siteKey }: {
                         <p className="text-sm font-semibold text-clay"><StopsDelivery items={group.items} place={goingTo} collectIn={null} lang={lang} t={t.cart} /></p>
                         <PageLink href={`/${lang}/cart`} className={LINK}>{c.toCart}</PageLink>
                       </>
-                    ) : options.length ? null : <p className="text-sm text-clay">{fill(g.noDoorDelivery, { place: goingTo, town: lang === "am" ? group.town_name_am : group.town_name_en })}</p>}
+                    ) : options.length ? null : <p className="text-sm text-clay">{fill(terms.shop_collection ? g.noDoorDelivery : g.noDoorSignIn, { place: goingTo, town: lang === "am" ? group.town_name_am : group.town_name_en })}</p>}
                     <DeliveryChoices store={group.store_slug} town={lang === "am" ? group.town_name_am : group.town_name_en} options={options} chosen={methods[group.store_slug]} onChoose={(method) => choose(group.store_slug, method as Method)} made={isMade(group)} lang={lang} t={t} />
                   </fieldset>
                 );

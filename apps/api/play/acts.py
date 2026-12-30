@@ -22,8 +22,10 @@ from play.guard import PLACES
 from play.market import Market, place_of
 from play.outside import Heard
 from play.people import Browser, Person, Refused, refused
-from play.towns import Home, Way, as_said, home_of_buyer
+from play.towns import Home, Sends, Way, as_said, home_of_buyer
 
+# What is only fetched at the shop.
+COUNTER = ("shop_collection",)
 # With whom goods go to another town (D-180): anybody may read these.
 BUSES = (
     ("Selam Bus", "0115 54 88 00"),
@@ -274,6 +276,31 @@ class Acts:
         order = self._order_of(page, home, wishes, ways, guest=guest, track=track)
         self.book.placed(order)
         return order
+
+    def where_to_fetch(self, part: Part) -> dict[str, Any]:
+        """A guest's own page says where the shop is and when it is open, once it has accepted."""
+        page = self.on_the_link(part.order)
+        (one,) = [each for each in page["seller_orders"] if each["id"] == part.id]
+        found: dict[str, Any] = one["pick_up"]
+        return found
+
+    def says_where_it_sends(self, shop: Shop, sends: Sends, which: str) -> None:
+        """The shop has put up its goods for pick-up only, and says now where it sends. It is asked
+        once whether they go too; until it has answered none of them does (D-182)."""
+        browser, stay = shop.owner.browser, [one for one in shop.goods if one.methods == COUNTER]
+        assert stay, shop.name
+        said = browser.put(f"/seller/{shop.id}/delivery", as_said(sends))
+        shop.sends = sends
+        assert said["pick_up_only"] == len(stay), said["pick_up_only"]
+        listed = browser.get(f"/seller/{shop.id}/delivery/pick-up-only")
+        assert {one["offer_id"] for one in listed} == {one.offer_id for one in stay}
+        chosen = stay if which == "all" else stay[:1]
+        answer = {"which": which, "offer_ids": [one.offer_id for one in chosen if which != "all"]}
+        done = browser.post(f"/seller/{shop.id}/delivery/pick-up-only", answer)
+        assert done["sent"] == len(chosen)
+        for one in chosen:
+            one.methods = ("seller_rider", *COUNTER)
+        assert browser.get(f"/seller/{shop.id}/delivery")["pick_up_only"] == 0
 
     def on_the_link(self, order: Order, act: str = "", body: Any = None) -> Any:
         """What a guest reads and does by the order's own link."""

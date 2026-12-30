@@ -32,7 +32,8 @@ class OfferIn(ApiModel):
     quantity: Quantity
     warranty_months: WarrantyMonths = 0
     warranty_note: WarrantyNote | None = None
-    delivers_by_seller_rider: bool = False
+    # A product goes where its shop sends, unless the shop says otherwise for it (D-182).
+    delivers_by_seller_rider: bool = True
     delivers_by_partner_courier: bool = False
     offers_shop_collection: bool = True
     # Brought to nobody in another town, whatever the shop says of its other goods (D-180).
@@ -303,7 +304,8 @@ class ListingIn(ApiModel):
     made_to_order_days: MadeToOrderDays | None = None
     warranty_months: WarrantyMonths = 0
     warranty_note: WarrantyNote | None = None
-    delivers_by_seller_rider: bool = False
+    # As with every product of a shop (D-182); nothing of a digital one is carried.
+    delivers_by_seller_rider: bool = True
     delivers_by_partner_courier: bool = False
     offers_shop_collection: bool = True
     # Brought to nobody in another town (D-180).

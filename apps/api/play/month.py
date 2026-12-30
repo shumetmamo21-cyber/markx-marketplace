@@ -19,6 +19,7 @@ from play.market import bring_goods, comes_new, open_market, opens_today
 from play.news import Told
 from play.questions import Questions
 from play.stage import Stage
+from play.towns import SAID_LATER
 from play.world import World
 
 DAY = timedelta(days=1)
@@ -163,6 +164,12 @@ class Play:
         stage.at_moment(at(mail, "21:02"), world.mail.come_back)
         self._say(f"the worker rests on {still}, Telegram on {away}, the mail server on {mail}")
         stage.at_moment(at(first + 2 * DAY, "12:12"), self._somebody_blocks_the_bot)
+        for number, (sends, which) in SAID_LATER.items():
+            shop = next(one for one in self.book.shops if one.name == f"Shop {number + 1:02d}")
+            stage.at_moment(
+                at(first + 2 * DAY, "10:11"),
+                partial(self.acts.says_where_it_sends, shop, sends, which),
+            )
 
     def _somebody_blocks_the_bot(self) -> None:
         """From now on their news comes by email."""

@@ -1,6 +1,6 @@
 # Development status
 
-## The state in short (28 December 2026)
+## The state in short (30 December 2026)
 
 **Built and tested** (the code is on `main`; what is on a branch says so below):
 
@@ -65,11 +65,13 @@
   the home page is products from its first line to its last, every page draws the same card with a large photo, lite mode is gone,
   and MarkX speaks of itself as a marketplace (D-179);
   MarkX is for all of Ethiopia: a buyer says a town, a shop says where it sends, at what price and in how many days, and goods for another
-  town go by bus with the day on which they arrive (D-180); both were checked together (D-181).
+  town go by bus with the day on which they arrive (D-180); both were checked together (D-181);
+  a shop of Addis Ababa says where it sends like every other, no page promises a price of MarkX's where staff have set none, a product goes where its
+  shop sends from the moment it is put up, and somebody without an account can pick goods up (D-182).
 
 **Live:** for testing since 2 December 2026, on one server at a temporary
 address (D-111, D-112), with test data and no real customers. The server runs the
-version the founder last put there; **none of D-126 to D-181 was deployed by the
+version the founder last put there; **none of D-126 to D-182 was deployed by the
 sessions that built them.** Which version runs there now is UNKNOWN from here.
 
 **Not there:** a domain of its own; a payment partner (buyers pay shops directly,
@@ -181,6 +183,13 @@ hardening session (D-099, pull request #7) as `fae2514`; the staff conflict
 and phone digits session (D-098, pull request #6) as `c70b338`; the checks
 and secret-scan session (D-097, pull request #5) as `d01fef7`, and the
 backup trust hardening session (D-096, pull request #4) as `773bbb6`.
+
+## Goods really reach the buyer (30 December 2026, D-182)
+
+Part 1 of the founder's request of 30 December 2026. Branch `claude/cool-pasteur-zizi0w-part1`, from `main` at `088b7ef`. "Say where you send" is a first step of
+every new shop; MarkX's own prices hold only in the areas for which staff have set one, and nothing promises one elsewhere; what was put up for pick-up only is
+asked about once; and a guest can pick goods up, and reads where, when and the code. One migration (`0070`, it only adds), two PROVISIONAL values; the founder
+accepted those of D-179 to D-181. **Nothing was deployed.** Details: `docs/DECISIONS.md`, D-182.
 
 ## The last check of both parts (28 December 2026, D-181)
 

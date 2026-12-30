@@ -181,6 +181,11 @@ class ShopDeliveryPublicOut(WhereOut):
     """Where a shop stands and sends, for its buyers."""
 
     own_town: Literal["markx", "shop", "none"]
+    whole_town: bool = Field(
+        default=True,
+        description="False beside `markx`: MarkX has a price for some parts of the town only, and in "
+        "the others the goods are picked up (D-182).",
+    )
     own: DeliveryPriceOut | None
     other_towns: Literal["all", "some", "none"]
     carrier: Carrier | None
@@ -192,7 +197,12 @@ class ShopDeliveryOut(ShopDeliveryPublicOut):
     """The same for the shop itself: what it said, and beside it what its buyers read now."""
 
     said: bool = Field(description="False: the shop has said nothing yet; this is what holds.")
-    markx_prices: bool = Field(description="MarkX has prices for the areas of its town.")
+    markx_prices: bool = Field(description="MarkX has a price for some area of its town.")
+    markx_gone: bool = Field(
+        default=False,
+        description="The shop chose MarkX's price, and there is none in its town now: nothing is "
+        "brought there until it says its own (D-182).",
+    )
     max_fee_santim: int
     buyers: ShopDeliveryPublicOut
     too_dear: bool = Field(
@@ -203,6 +213,31 @@ class ShopDeliveryOut(ShopDeliveryPublicOut):
         description="It is written where buyers pay the shop. What comes by bus is paid by phone "
         "(D-181): without it each buyer has to call and ask.",
     )
+    pick_up_only: int = Field(
+        default=0,
+        description="So many products are for pick-up only although the shop sends now, and it has "
+        "not said yet whether they are sent too (D-182). It is asked once.",
+    )
+
+
+class PickUpOnlyOut(ApiModel):
+    """A product that is for pick-up only."""
+
+    offer_id: uuid.UUID
+    name: str
+    variant_label: str
+    thumb_url: str | None
+
+
+class SendTooIn(ApiModel):
+    """All of them are sent from now on, those that are named, or none."""
+
+    which: Literal["all", "chosen", "none"]
+    offer_ids: Annotated[list[uuid.UUID], Field(max_length=2_000)] = Field(default_factory=list)
+
+
+class SendTooOut(ApiModel):
+    sent: int
 
 
 # -- staff: the places ------------------------------------------------------------------------------

@@ -53,3 +53,4 @@ The names say what a picture shows:
 - [The goods came, and they are wrong](goods-that-are-wrong.md): 19 pages
 - [Products first](products-first.md): 20 pages, the home page with 500 and with 11 products, and on a phone that asks for the computer version
 - [All of Ethiopia](all-of-ethiopia.md): 33 pages, the home page with 500 and with 11 products, and on a phone that asks for the computer version
+- [Goods really reach the buyer](goods-reach-the-buyer.md): 16 pages

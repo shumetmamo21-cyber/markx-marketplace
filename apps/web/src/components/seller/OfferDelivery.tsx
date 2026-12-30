@@ -13,8 +13,8 @@ export type OfferDeliveryWords = { sending: GoesWords };
 const CHECK = "flex min-h-12 items-center gap-3";
 
 /** Where one product goes (D-180). A shop says once where it sends (its page "Delivery"); a product goes
- * the same way, or only in the shop's town, or nowhere. In Addis Ababa, where MarkX's prices hold, the
- * two ways of old are chosen for each product, as before. */
+ * the same way from the moment it is put up (D-182), or only in the shop's town, or nowhere. Where MarkX's
+ * prices hold, the two ways of old are chosen for each product. */
 export function OfferDelivery({ said, start, lang, href, t }: { said: Said; start?: Goes; lang: Locale; /** The page on which the shop says where it sends. */ href: string; t: OfferDeliveryWords }) {
   const w = t.sending;
   const town = placeName({ en: said.town_name_en, am: said.town_name_am }, lang);
@@ -36,7 +36,7 @@ export function OfferDelivery({ said, start, lang, href, t }: { said: Said; star
     return (
       <>
         {collection}
-        <label className={CHECK}><input type="checkbox" name="rider" defaultChecked={start?.delivers_by_seller_rider ?? elsewhere} className="h-5 w-5" />{w.riderInTown}</label>
+        <label className={CHECK}><input type="checkbox" name="rider" defaultChecked={start?.delivers_by_seller_rider ?? true} className="h-5 w-5" />{w.riderInTown}</label>
         <label className={CHECK}><input type="checkbox" name="courier" defaultChecked={start?.delivers_by_partner_courier ?? false} className="h-5 w-5" />{w.courierInTown}</label>
         {elsewhere ? <label className={CHECK}><input type="checkbox" name="own_town_only" defaultChecked={start?.own_town_only ?? false} className="h-5 w-5" />{fill(w.keepHere, { town })}</label> : null}
       </>

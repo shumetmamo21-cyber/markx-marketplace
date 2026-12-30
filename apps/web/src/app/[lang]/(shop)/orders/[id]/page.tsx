@@ -14,7 +14,7 @@ import { NotForStaff } from "@/components/NotForStaff";
 import { Notices } from "@/components/Notices";
 import { OrderActions } from "@/components/OrderActions";
 import { ProblemCard } from "@/components/ProblemCard";
-import { FarWay, HandoverCode, OrderContact, OrderHistory, OrderItems, OrderPart, orderTotalText, WholeOrder } from "@/components/OrderParts";
+import { FarWay, HandoverCode, OrderContact, OrderHistory, OrderItems, OrderPart, orderTotalText, PickUpHere, WholeOrder } from "@/components/OrderParts";
 import { PageLink } from "@/components/PageLink";
 import { ReceivedPart } from "@/components/ReceivedPart";
 import { ReorderButton } from "@/components/ReorderButton";
@@ -157,6 +157,7 @@ export default async function OrderPage({ params }: PageProps<"/[lang]/orders/[i
             ) : null}
             <FarWay part={part} lang={lang} t={t} />
             {part.handover_code ? <HandoverCode code={part.handover_code} t={o} /> : null}
+            <PickUpHere part={part} lang={lang} t={t} />
             <OrderContact part={part} lang={lang} t={o} time={t.time} />
           </>
         );

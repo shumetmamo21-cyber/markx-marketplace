@@ -16,7 +16,7 @@ MarkX is a marketplace for all of Ethiopia. Shops from every region show their p
 # Who may order
 
 - You can order with an account, or as a guest with your name, your phone number and the place of delivery.
-- A guest can order only goods that are sent, and pays when they are there.
+- A guest can have goods sent or collect them at the shop, like anybody else, and pays after looking at them.
 - One order may be worth at most 300,000 birr. For a guest, for an account in its first 30 days, and for an account without a confirmed phone number, it is at most 50,000 birr, with one open order at a time. Otherwise you may have three open orders.
 - Whoever cancels three orders within 24 hours cannot order again for 24 hours.
 
@@ -35,7 +35,7 @@ MarkX is a marketplace for all of Ethiopia. Shops from every region show their p
 - You pay the shop directly: in cash, with telebirr, by bank transfer or with ETHQR.
 - MarkX does not take your payment, does not hold it and cannot pay it back.
 - For goods that are brought to you, or that you collect, you pay when you have looked at them.
-- You say where the goods should go. Then you see what the delivery costs and how many days it takes. The shop sets this price itself. In Addis Ababa MarkX's price for each area holds for a shop that sets none.
+- You say where the goods should go. Then you see what the delivery costs and how many days it takes. The shop sets this price itself. In Addis Ababa MarkX's price holds for a shop that sets none, in the areas for which MarkX has one.
 - The price and the days of the delivery that you read when you order stay as they are for that order. You pay the delivery to the shop, together with the goods.
 
 # Delivery and the code

@@ -3,7 +3,7 @@ from __future__ import annotations
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Request, Response
+from fastapi import APIRouter, Depends, Query, Request, Response
 from sqlalchemy.orm import Session
 
 from markx.accounts.deps import Principal, SellerContext, require_seller, require_staff
@@ -18,11 +18,14 @@ from markx.delivery.schemas import (
     AreaOut,
     Code,
     DeliveryPriceIn,
+    PickUpOnlyOut,
     PlacesOut,
     RateIn,
     RateOut,
     RegionIn,
     RegionOut,
+    SendTooIn,
+    SendTooOut,
     ShopDeliveryIn,
     ShopDeliveryOut,
     StaffPlacesOut,
@@ -34,12 +37,15 @@ from markx.delivery.schemas import (
     ZoneOut,
     ZoneUpdateIn,
 )
+from markx.offers import selectors as offer_selectors
+from markx.offers import service as offers
 from markx.sellers import buyer_payments
 from markx.sellers.models import Seller
 
 router = APIRouter(prefix="/delivery", tags=["delivery"])
 admin_router = APIRouter(prefix="/admin/delivery", tags=["admin: delivery"])
 seller_router = APIRouter(prefix="/seller/{seller_id}", tags=["seller: delivery"])
+LangQuery = Annotated[str, Query(pattern="^(am|en)$")]
 ShopEditor = Annotated[SellerContext, Depends(require_seller(SellerCapability.EDIT_STORE))]
 
 # Blueprint C.4: only the super administrator and operations change zones and rates.
@@ -130,6 +136,27 @@ def say_shop_delivery(
         ),
     )  # fmt: skip
     return _said(db, context.seller)
+
+
+@seller_router.get("/delivery/pick-up-only", response_model=list[PickUpOnlyOut])
+def list_pick_up_only(context: ShopEditor, db: Db, lang: LangQuery = "am") -> list[PickUpOnlyOut]:
+    """The products for pick-up only about which the shop is asked, the newest first (D-182)."""
+    ids = shops.pick_up_only(db, context.seller)
+    return [
+        PickUpOnlyOut.model_validate(one)
+        for one in offer_selectors.names_of(db, context.seller.id, ids, lang)
+    ]
+
+
+@seller_router.post("/delivery/pick-up-only", response_model=SendTooOut)
+def send_pick_up_only(body: SendTooIn, context: ShopEditor, request: Request, db: Db) -> SendTooOut:
+    """Whether they are sent too, from now on: all, those that the shop chose, or none. It is asked
+    once, and without this answer no product changes (D-182)."""
+    offers.require_trading(context.seller)
+    only = {"all": None, "chosen": body.offer_ids, "none": []}[body.which]
+    return SendTooOut(
+        sent=shops.send_too(db, context.principal.actor(request), context.seller, only)
+    )
 
 
 # -- staff: the places (D-180) -----------------------------------------------------------------------

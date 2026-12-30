@@ -3695,6 +3695,16 @@
             "title": "Payment Reference",
             "type": "string"
           },
+          "pick_up": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PickUpOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "problem": {
             "anyOf": [
               {
@@ -7613,6 +7623,16 @@
             "title": "Made To Order Days At Most",
             "type": "integer"
           },
+          "markx_delivery_prices": {
+            "description": "Where in Addis Ababa staff have set MarkX's own price for a delivery (D-182).",
+            "enum": [
+              "everywhere",
+              "some",
+              "none"
+            ],
+            "title": "Markx Delivery Prices",
+            "type": "string"
+          },
           "photos_at_most": {
             "title": "Photos At Most",
             "type": "integer"
@@ -7727,6 +7747,7 @@
           "longest_wait_days",
           "away_days_at_most",
           "delivery_at_most_santim",
+          "markx_delivery_prices",
           "questions_a_day",
           "question_asker_days",
           "question_waits_hours",
@@ -10035,7 +10056,7 @@
             "type": "boolean"
           },
           "delivers_by_seller_rider": {
-            "default": false,
+            "default": true,
             "title": "Delivers By Seller Rider",
             "type": "boolean"
           },
@@ -11470,6 +11491,133 @@
           "low_stock_offers"
         ],
         "title": "PerformanceOut",
+        "type": "object"
+      },
+      "PickUpOnlyOut": {
+        "additionalProperties": false,
+        "description": "A product that is for pick-up only.",
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "offer_id": {
+            "format": "uuid",
+            "title": "Offer Id",
+            "type": "string"
+          },
+          "thumb_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Thumb Url"
+          },
+          "variant_label": {
+            "title": "Variant Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "offer_id",
+          "name",
+          "variant_label",
+          "thumb_url"
+        ],
+        "title": "PickUpOnlyOut",
+        "type": "object"
+      },
+      "PickUpOut": {
+        "additionalProperties": false,
+        "description": "Where the buyer picks the goods up, and when the shop is open (D-182).",
+        "properties": {
+          "address": {
+            "title": "Address",
+            "type": "string"
+          },
+          "latitude": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latitude"
+          },
+          "longitude": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Longitude"
+          },
+          "opening": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OpeningOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "town_name_am": {
+            "title": "Town Name Am",
+            "type": "string"
+          },
+          "town_name_en": {
+            "title": "Town Name En",
+            "type": "string"
+          },
+          "week": {
+            "anyOf": [
+              {
+                "items": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/DayHours"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "maxItems": 7,
+                "minItems": 7,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Week"
+          },
+          "working_hours": {
+            "title": "Working Hours",
+            "type": "string"
+          }
+        },
+        "required": [
+          "address",
+          "latitude",
+          "longitude",
+          "town_name_am",
+          "town_name_en",
+          "opening",
+          "week",
+          "working_hours"
+        ],
+        "title": "PickUpOut",
         "type": "object"
       },
       "PlaceOnTheMap": {
@@ -18231,6 +18379,49 @@
         "title": "SellerOut",
         "type": "object"
       },
+      "SendTooIn": {
+        "additionalProperties": false,
+        "description": "All of them are sent from now on, those that are named, or none.",
+        "properties": {
+          "offer_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 2000,
+            "title": "Offer Ids",
+            "type": "array"
+          },
+          "which": {
+            "enum": [
+              "all",
+              "chosen",
+              "none"
+            ],
+            "title": "Which",
+            "type": "string"
+          }
+        },
+        "required": [
+          "which"
+        ],
+        "title": "SendTooIn",
+        "type": "object"
+      },
+      "SendTooOut": {
+        "additionalProperties": false,
+        "properties": {
+          "sent": {
+            "title": "Sent",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "sent"
+        ],
+        "title": "SendTooOut",
+        "type": "object"
+      },
       "SessionOut": {
         "additionalProperties": false,
         "properties": {
@@ -18752,8 +18943,14 @@
             ],
             "title": "Carrier"
           },
+          "markx_gone": {
+            "default": false,
+            "description": "The shop chose MarkX's price, and there is none in its town now: nothing is brought there until it says its own (D-182).",
+            "title": "Markx Gone",
+            "type": "boolean"
+          },
           "markx_prices": {
-            "description": "MarkX has prices for the areas of its town.",
+            "description": "MarkX has a price for some area of its town.",
             "title": "Markx Prices",
             "type": "boolean"
           },
@@ -18799,6 +18996,12 @@
             "title": "Own Town",
             "type": "string"
           },
+          "pick_up_only": {
+            "default": 0,
+            "description": "So many products are for pick-up only although the shop sends now, and it has not said yet whether they are sent too (D-182). It is asked once.",
+            "title": "Pick Up Only",
+            "type": "integer"
+          },
           "prices": {
             "items": {
               "$ref": "#/components/schemas/PlacePriceOut"
@@ -18835,6 +19038,12 @@
           "town_name_en": {
             "title": "Town Name En",
             "type": "string"
+          },
+          "whole_town": {
+            "default": true,
+            "description": "False beside `markx`: MarkX has a price for some parts of the town only, and in the others the goods are picked up (D-182).",
+            "title": "Whole Town",
+            "type": "boolean"
           }
         },
         "required": [
@@ -18941,6 +19150,12 @@
           "town_name_en": {
             "title": "Town Name En",
             "type": "string"
+          },
+          "whole_town": {
+            "default": true,
+            "description": "False beside `markx`: MarkX has a price for some parts of the town only, and in the others the goods are picked up (D-182).",
+            "title": "Whole Town",
+            "type": "boolean"
           }
         },
         "required": [
@@ -38585,6 +38800,117 @@
           }
         },
         "summary": "Say Shop Delivery",
+        "tags": [
+          "seller: delivery"
+        ]
+      }
+    },
+    "/api/v1/seller/{seller_id}/delivery/pick-up-only": {
+      "get": {
+        "description": "The products for pick-up only about which the shop is asked, the newest first (D-182).",
+        "operationId": "list_pick_up_only_api_v1_seller__seller_id__delivery_pick_up_only_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "seller_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Seller Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "lang",
+            "required": false,
+            "schema": {
+              "default": "am",
+              "pattern": "^(am|en)$",
+              "title": "Lang",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PickUpOnlyOut"
+                  },
+                  "title": "Response List Pick Up Only Api V1 Seller  Seller Id  Delivery Pick Up Only Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Pick Up Only",
+        "tags": [
+          "seller: delivery"
+        ]
+      },
+      "post": {
+        "description": "Whether they are sent too, from now on: all, those that the shop chose, or none. It is asked\nonce, and without this answer no product changes (D-182).",
+        "operationId": "send_pick_up_only_api_v1_seller__seller_id__delivery_pick_up_only_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "seller_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Seller Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SendTooIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SendTooOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Send Pick Up Only",
         "tags": [
           "seller: delivery"
         ]

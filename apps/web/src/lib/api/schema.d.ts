@@ -5606,6 +5606,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/seller/{seller_id}/delivery/pick-up-only": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Pick Up Only
+         * @description The products for pick-up only about which the shop is asked, the newest first (D-182).
+         */
+        get: operations["list_pick_up_only_api_v1_seller__seller_id__delivery_pick_up_only_get"];
+        put?: never;
+        /**
+         * Send Pick Up Only
+         * @description Whether they are sent too, from now on: all, those that the shop chose, or none. It is asked
+         *     once, and without this answer no product changes (D-182).
+         */
+        post: operations["send_pick_up_only_api_v1_seller__seller_id__delivery_pick_up_only_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/seller/{seller_id}/documents": {
         parameters: {
             query?: never;
@@ -8597,6 +8622,7 @@ export interface components {
             payment_method: string | null;
             /** Payment Reference */
             payment_reference: string;
+            pick_up?: components["schemas"]["PickUpOut"] | null;
             problem: components["schemas"]["ProblemOut"] | null;
             /** Problem Window Ends At */
             problem_window_ends_at: string | null;
@@ -10152,6 +10178,12 @@ export interface components {
             longest_wait_days: number;
             /** Made To Order Days At Most */
             made_to_order_days_at_most: number;
+            /**
+             * Markx Delivery Prices
+             * @description Where in Addis Ababa staff have set MarkX's own price for a delivery (D-182).
+             * @enum {string}
+             */
+            markx_delivery_prices: "everywhere" | "some" | "none";
             /** Photos At Most */
             photos_at_most: number;
             /** Price Hidden After Days */
@@ -11090,7 +11122,7 @@ export interface components {
             delivers_by_partner_courier: boolean;
             /**
              * Delivers By Seller Rider
-             * @default false
+             * @default true
              */
             delivers_by_seller_rider: boolean;
             /**
@@ -11631,6 +11663,44 @@ export interface components {
              * Format: date-time
              */
             to_time: string;
+        };
+        /**
+         * PickUpOnlyOut
+         * @description A product that is for pick-up only.
+         */
+        PickUpOnlyOut: {
+            /** Name */
+            name: string;
+            /**
+             * Offer Id
+             * Format: uuid
+             */
+            offer_id: string;
+            /** Thumb Url */
+            thumb_url: string | null;
+            /** Variant Label */
+            variant_label: string;
+        };
+        /**
+         * PickUpOut
+         * @description Where the buyer picks the goods up, and when the shop is open (D-182).
+         */
+        PickUpOut: {
+            /** Address */
+            address: string;
+            /** Latitude */
+            latitude: number | null;
+            /** Longitude */
+            longitude: number | null;
+            opening: components["schemas"]["OpeningOut"] | null;
+            /** Town Name Am */
+            town_name_am: string;
+            /** Town Name En */
+            town_name_en: string;
+            /** Week */
+            week: (components["schemas"]["DayHours"] | null)[] | null;
+            /** Working Hours */
+            working_hours: string;
         };
         /** PlaceOnTheMap */
         PlaceOnTheMap: {
@@ -14176,6 +14246,24 @@ export interface components {
             /** Verification Level */
             verification_level: number;
         };
+        /**
+         * SendTooIn
+         * @description All of them are sent from now on, those that are named, or none.
+         */
+        SendTooIn: {
+            /** Offer Ids */
+            offer_ids?: string[];
+            /**
+             * Which
+             * @enum {string}
+             */
+            which: "all" | "chosen" | "none";
+        };
+        /** SendTooOut */
+        SendTooOut: {
+            /** Sent */
+            sent: number;
+        };
         /** SessionOut */
         SessionOut: {
             /**
@@ -14340,8 +14428,14 @@ export interface components {
             /** Carrier */
             carrier: ("seller_rider" | "transport") | null;
             /**
+             * Markx Gone
+             * @description The shop chose MarkX's price, and there is none in its town now: nothing is brought there until it says its own (D-182).
+             * @default false
+             */
+            markx_gone: boolean;
+            /**
              * Markx Prices
-             * @description MarkX has prices for the areas of its town.
+             * @description MarkX has a price for some area of its town.
              */
             markx_prices: boolean;
             /** Max Fee Santim */
@@ -14358,6 +14452,12 @@ export interface components {
              * @enum {string}
              */
             own_town: "markx" | "shop" | "none";
+            /**
+             * Pick Up Only
+             * @description So many products are for pick-up only although the shop sends now, and it has not said yet whether they are sent too (D-182). It is asked once.
+             * @default 0
+             */
+            pick_up_only: number;
             /** Prices */
             prices: components["schemas"]["PlacePriceOut"][];
             /** Region Name Am */
@@ -14380,6 +14480,12 @@ export interface components {
             town_name_am: string;
             /** Town Name En */
             town_name_en: string;
+            /**
+             * Whole Town
+             * @description False beside `markx`: MarkX has a price for some parts of the town only, and in the others the goods are picked up (D-182).
+             * @default true
+             */
+            whole_town: boolean;
         };
         /**
          * ShopDeliveryPublicOut
@@ -14412,6 +14518,12 @@ export interface components {
             town_name_am: string;
             /** Town Name En */
             town_name_en: string;
+            /**
+             * Whole Town
+             * @description False beside `markx`: MarkX has a price for some parts of the town only, and in the others the goods are picked up (D-182).
+             * @default true
+             */
+            whole_town: boolean;
         };
         /**
          * ShopDoneIn
@@ -25632,6 +25744,74 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ShopDeliveryOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_pick_up_only_api_v1_seller__seller_id__delivery_pick_up_only_get: {
+        parameters: {
+            query?: {
+                lang?: string;
+            };
+            header?: never;
+            path: {
+                seller_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PickUpOnlyOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    send_pick_up_only_api_v1_seller__seller_id__delivery_pick_up_only_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                seller_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SendTooIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SendTooOut"];
                 };
             };
             /** @description Validation Error */

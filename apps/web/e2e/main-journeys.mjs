@@ -187,7 +187,7 @@ try {
     const found = main(page).getByRole('link', { name: /Tecno Spark 20/ }).first();
     await shows(page, found, 'the search', { since });
     await handy(page, 'search');
-    // Of the shops that have it, one that brings it: a guest never collects.
+    // Of the shops that have it, one that brings it.
     const { offers } = (await caller(page)('GET', '/api/v1/catalog/products/tecno-spark-20/offers?zone=bole')).body;
     const brings = offers.find((offer) => offer.delivery_method === 'seller_rider' && offer.in_stock);
     expect(brings, 'no demo shop brings this phone');
@@ -256,7 +256,9 @@ try {
   await handy(guest, 'guest-sign-in');
   await follow(guest, main(guest).getByRole('link', { name: 'Order as a guest' }), guest.locator('input[name=landmark]'), 'the guest\'s checkout');
   await address(guest, { phone: `0911${digits(6)}`, guest: true });
-  await main(guest).getByText('As a guest you have your goods delivered.').waitFor();
+  // What is brought stands chosen, and since D-182 a guest may also collect it.
+  await main(guest).getByLabel(/Collect at the shop/).waitFor();
+  expect(!(await main(guest).getByLabel(/Collect at the shop/).isChecked()), 'collection is chosen although the shop brings it');
   await handy(guest, 'guest-checkout');
   await press(button(main(guest), 'Review'));
   await places(guest).waitFor();

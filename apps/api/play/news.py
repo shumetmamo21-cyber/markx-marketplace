@@ -144,7 +144,9 @@ class Told:
                     f"{person.name} was told {heard.kind} of {code} by {heard.by} once too often"
                 )
                 continue
-            fits[0].got.append(heard.by)
+            # The last one that it can be: of two pieces of the same news the first may have found no
+            # room in the day's share of emails, and the second went out hours later.
+            fits[-1].got.append(heard.by)
         self.open = [one for one in self.open if not one.got and not self._settled(one)]
 
     def _says_when_it_answers(self, person: Person, heard: Heard, code: str) -> None:

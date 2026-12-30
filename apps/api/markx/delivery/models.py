@@ -222,6 +222,10 @@ class ShopDelivery(Base):
     said_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )
+    # The one question about products that are for pick-up only (D-182): when the shop first said
+    # that it sends, and when it answered, or there was nothing to ask.
+    pick_up_asked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    pick_up_answered_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class ShopDeliveryPrice(UUIDPrimaryKey, CreatedAt, Base):

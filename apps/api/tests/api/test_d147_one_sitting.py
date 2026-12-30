@@ -35,6 +35,7 @@ from tests.factories import (
     listing_body,
     make_listing,
     make_seller,
+    say_deliveries,
 )
 
 NAME = "በእጅ የተሸመነ ጋቢ"
@@ -284,7 +285,10 @@ def test_each_first_step_is_ticked_by_itself_and_the_box_goes_when_all_are_done(
     bazaar: Bazaar, db: DbSession, telegram: None
 ) -> None:
     shop, shop_id = make_seller(bazaar.staff, "0911000071", tin="0000000071", trade_name="New shop")
-    todo = {"product": False, "shop": False, "hours": False, "telegram": False, "sign": False}
+    todo = {
+        "product": False, "shop": False, "hours": False, "delivery": False, "telegram": False,
+        "sign": False,
+    }  # fmt: skip
     assert _steps(shop, shop_id) == todo
     # A product: also one still waiting for its photo to be made ready.
     listing = create_listing(shop, shop_id, amharic(bazaar.catalog["electronics"]))
@@ -303,6 +307,9 @@ def test_each_first_step_is_ticked_by_itself_and_the_box_goes_when_all_are_done(
     said = shop.put(f"/seller/{shop_id}/hours", json={"week": [day] * 6 + [None]})
     assert said.status_code == 200, said.text
     assert _steps(shop, shop_id) == todo | {"product": True, "shop": True, "hours": True}
+    # Where it sends, also in Addis Ababa (D-182).
+    say_deliveries(shop, shop_id, own=("seller_rider", 100, 1))
+    assert _steps(shop, shop_id) == dict.fromkeys(todo, True) | {"telegram": False, "sign": False}
     # Somebody who answers its orders has Telegram; not only whoever reads the page.
     helper, _ = bazaar.buyer()
     who = uuid.UUID(helper.get("/me").json()["id"])
@@ -326,7 +333,7 @@ def test_each_first_step_is_ticked_by_itself_and_the_box_goes_when_all_are_done(
 
 def test_the_shop_closes_the_box_itself_and_only_its_own(bazaar: Bazaar, db: DbSession) -> None:
     # Where a server has no Telegram there is nothing to connect.
-    assert set(_steps(bazaar.a, bazaar.a_id)) == {"product", "shop", "hours", "sign"}
+    assert set(_steps(bazaar.a, bazaar.a_id)) == {"product", "shop", "hours", "delivery", "sign"}
     path = f"/seller/{bazaar.a_id}/first-steps"
     assert bazaar.b.post(path, json={"what": "closed"}).status_code in (403, 404)
     assert bazaar.b.get(path).status_code in (403, 404)

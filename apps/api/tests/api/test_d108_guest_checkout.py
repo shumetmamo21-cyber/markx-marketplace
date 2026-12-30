@@ -158,7 +158,7 @@ def test_the_guest_terms_say_what_a_guest_may_do(bazaar: Bazaar) -> None:
     assert terms.json() == {
         "enabled": True,
         "max_order_value_santim": 5_000_000,
-        "shop_collection": False,
+        "shop_collection": True,  # the founder's decision of 30 December 2026 (D-182)
     }
 
 
@@ -383,9 +383,12 @@ def test_a_guest_pays_at_the_door_only(bazaar: Bazaar, db: DbSession) -> None:
     db.rollback()
 
 
-def test_a_guest_is_delivered_to_the_door_and_collection_waits_for_operations(
+def test_a_guest_may_collect_at_the_shop_unless_operations_switch_it_off(
     bazaar: Bazaar, db: DbSession
 ) -> None:
+    # As MarkX ships since D-182, a guest may collect; operations may still switch it off.
+    settings_store.set_setting(db, "guest_checkout.shop_collection", False)
+    db.commit()
     visitor = _visitor()
     add_to_cart(visitor, bazaar.a128["id"], 1)
     # Alpha offers collection too; a guest may not choose it.
@@ -403,11 +406,14 @@ def test_a_guest_is_delivered_to_the_door_and_collection_waits_for_operations(
         "guest_collection_unavailable"
     )
     assert stock(db, bazaar.a128["id"]) == (5, 0)
-    # Operations may allow collection; then it is paid at the shop on handover.
+    # With it on, as MarkX ships, it is paid at the shop on handover: also at a shop that only
+    # offers collection.
     settings_store.set_setting(db, "guest_checkout.shop_collection", True)
     db.commit()
     placed = _place(visitor, bazaar, {"alpha": "shop_collection"})
     assert placed.status_code == 201, placed.text
+    assert _quote(other, bazaar, {"beta": "shop_collection"}).status_code == 200
+    assert stock(db, bazaar.a128["id"]) == (5, 1)
 
 
 # -- a guest is always a brand-new buyer (AD-13) ------------------------------------------------------

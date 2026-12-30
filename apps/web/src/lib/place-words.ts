@@ -10,6 +10,14 @@ export function finderWords(t: Messages["town"]): FinderWords {
   return Object.fromEntries(FINDER.map((word) => [word, t[word]])) as FinderWords;
 }
 
+const SEND_TOO = ["askTitle", "askTitleOne", "askLead", "askAll", "askOne", "askChoose", "askNone", "askThese", "askedSent", "askedOne", "askedNone"] as const satisfies readonly (keyof Messages["sending"])[];
+export type SendTooWords = Pick<Messages["sending"], (typeof SEND_TOO)[number]>;
+
+/** The words of `SendThemToo`. */
+export function sendTooWords(t: Messages["sending"]): SendTooWords {
+  return Object.fromEntries(SEND_TOO.map((word) => [word, t[word]])) as SendTooWords;
+}
+
 const GOES = ["pickUpOnly", "sayWhere", "collection", "riderInTown", "courierInTown", "keepHere", "goesAll", "goesHere", "goesNowhere", "change", "changed"] as const satisfies readonly (keyof Messages["sending"])[];
 export type GoesWords = Pick<Messages["sending"], (typeof GOES)[number]>;
 

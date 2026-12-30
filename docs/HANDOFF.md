@@ -98,6 +98,22 @@ the checks actually printed.
 
 ---
 
+# Part A.00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000 — Goods really reach the buyer (30 December 2026, D-182)
+
+Part 1 of the founder's request of 30 December 2026. Branch `claude/cool-pasteur-zizi0w-part1`, from `main` at `088b7ef`. **Nothing deployed.** Details:
+`docs/DECISIONS.md`, D-182.
+
+**For the founder, in plain words:**
+
+1. **Your shop on the live site keeps what it says.** Its page says now that its goods are picked up there. As soon as you open "Delivery" in its Seller centre and
+   say where it sends, its products can go; for those that are for pick-up only you are asked once whether they go too.
+2. **A price that you set for an area in the staff area** holds for every shop of Addis Ababa that has said nothing. Set none, and each shop says its own.
+3. **Guests can pick goods up now.** The switch for it stays in "Settings".
+
+**For the next engineer:** what a shop brings in its own town is asked of `Sends` in `delivery/ways.py` (`brought`, `collected`, `whole_town`), never of `own_town`
+alone: at MarkX's price the parts of the town differ. `Town.markx_prices` says only that staff may set prices there. A page that names a place to pick goods up reads
+`pick_up` of the order's part. `node e2e/selling-guide.mjs draw send` draws one picture of the guide anew.
+
 # Part A.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000 — The last check of both parts (28 December 2026, D-181)
 
 Branch `claude/wizardly-pascal-gy4fy7-last-check`, from `main` at `581ab153`. **Nothing deployed.** Details: `docs/DECISIONS.md`, D-181.

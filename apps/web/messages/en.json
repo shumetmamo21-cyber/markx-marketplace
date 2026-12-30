@@ -96,13 +96,16 @@
     "askTitle": "Asking a shop before you buy",
     "askText": "On the page of a product press “Ask the shop”, choose the shop and write your question. The shop sees the question, and neither your name nor your number. You hear of the answer as you hear of your orders. Question and answer then stand on that page for everybody, without your name; choose “Only I read the answer” if you do not want that. Phone numbers, websites and names in a messenger are not taken: the shop's number appears after it has accepted your order. You can ask {count} questions a day. After {days} days MarkX no longer knows who asked.",
     "deliveryTitle": "What delivery costs, and how long it takes",
-    "deliveryText": "Say once where your goods should go: on the line “Deliver to” under the search box, on a product, or at the checkout. From then on you see what the delivery costs there and how many days it takes. Each shop sets its own price. In Addis Ababa MarkX’s price for each area holds where a shop has set none. The price and the days that you read when you order do not change any more. What a shop does not send, you can collect there and pay no delivery.",
+    "deliveryText": "Say once where your goods should go: on the line “Deliver to” under the search box, on a product, or at the checkout. From then on you see what the delivery costs there and how many days it takes. Each shop says where it sends and sets its own price. The price and the days that you read when you order do not change any more. What a shop does not send, you can collect there and pay no delivery.",
     "groupOrdering": "Finding and ordering",
     "groupDelivery": "Delivery and payment",
     "groupProblems": "Returns and problems",
     "groupAccount": "Your account",
     "groupSelling": "Selling",
-    "deliveryFar": "Goods for another town may go by bus or another transport. The page of your order then says with whom they go, a number to call and the day on which they should arrive. Look at them there. If they are right, pay the shop by telebirr or at your bank: where to pay stands on that page once the goods are on their way. Then tell the shop your code by phone. If something is wrong, do not pay, and call the shop."
+    "deliveryFar": "Goods for another town may go by bus or another transport. The page of your order then says with whom they go, a number to call and the day on which they should arrive. Look at them there. If they are right, pay the shop by telebirr or at your bank: where to pay stands on that page once the goods are on their way. Then tell the shop your code by phone. If something is wrong, do not pay, and call the shop.",
+    "deliveryMarkx": "In Addis Ababa MarkX has a price of its own for each area. It holds where a shop has set none.",
+    "deliveryMarkxSome": "In some areas of Addis Ababa MarkX has a price of its own. It holds there where a shop has set none.",
+    "deliveryGuest": "You can do that without an account too."
   },
   "search": {
     "label": "Search products",
@@ -468,7 +471,7 @@
     "phoneHint": "The shop calls this number once it accepts your order.",
     "step2": "2. How each shop delivers",
     "doorOnly": "As a guest you have your goods delivered.",
-    "noDoorDelivery": "This shop does not send this to {place}. Remove its items, or sign in to collect them at the shop in {town}.",
+    "noDoorDelivery": "This shop does not send this to {place}, and it cannot be picked up there. Remove its items.",
     "chooseAreaFirst": "Say where it goes to see how each shop delivers.",
     "step3": "3. How you pay",
     "step4": "4. Review and place the order",
@@ -498,7 +501,8 @@
       "order_cannot_be_cancelled": "The shop has already answered, so this part can no longer be cancelled. Refresh the page to see where it is.",
       "tracking_link_invalid": "This link is not valid any more."
     },
-    "asFirstSent": "It was placed as you first sent it. What you changed after that is not in it. If it is not right, cancel it before the shop answers, and order again."
+    "asFirstSent": "It was placed as you first sent it. What you changed after that is not in it. If it is not right, cancel it before the shop answers, and order again.",
+    "noDoorSignIn": "This shop does not send this to {place}. Remove its items, or sign in to pick them up at the shop in {town}."
   },
   "orders": {
     "title": "Your orders",
@@ -598,7 +602,11 @@
     "far3ask": "Call the shop and ask where to pay the {amount}. Then pay by Telebirr or bank transfer.",
     "far4": "Then tell the shop your code by phone.",
     "farWrong": "If something is wrong, do not pay and do not give the code. Call the shop.",
-    "fromTown": "It comes from {town}."
+    "fromTown": "It comes from {town}.",
+    "pickUpTitle": "You pick it up here",
+    "pickUpWait": "Come when the shop has packed it. Then this page shows your code.",
+    "pickUpMap": "Show it on the map",
+    "pickUpCodeElsewhere": "It is packed. The code for picking it up stands on your own order page, once you are signed in."
   },
   "status": {
     "placed": "Waiting for the shop",
@@ -1101,7 +1109,9 @@
     "cash_not_by_transport": "What comes by bus is not paid in cash. Choose Telebirr or bank transfer: you pay once you have looked at the goods.",
     "way_details_missing": "Write with whom it goes, a number to call and the day on which it should arrive.",
     "arrives_on_invalid": "Choose a day from today to 30 days from now.",
-    "courier_phone_invalid": "Write a phone number that can be called."
+    "courier_phone_invalid": "Write a phone number that can be called.",
+    "nothing_to_send": "Say first where your shop sends.",
+    "send_too_answered": "This question has been answered already, perhaps by somebody else of your shop. You can change each product in the list of your offers."
   },
   "seller": {
     "title": "Seller centre",
@@ -1750,7 +1760,7 @@
     "checkDone": "done",
     "navDelivery": "Addis Ababa: areas and prices",
     "deliveryTitle": "Addis Ababa: zones, areas and MarkX’s delivery prices",
-    "deliveryLead": "These prices hold for shops in Addis Ababa that say nothing else. A shop can ask its own price; a shop in another town always does. Collecting at the shop is always free.",
+    "deliveryLead": "These prices hold for shops in Addis Ababa that say nothing else, in the areas for which you set one: from then on such a shop has to bring its products there at this price. In an area without a price nothing is brought, and buyers pick the goods up at the shop. A shop can ask its own price; a shop in another town always does. Collecting at the shop is always free.",
     "zoneNew": "Add a zone",
     "zoneCode": "Code (small letters, numbers, _)",
     "nameAm": "Name in Amharic",
@@ -3376,8 +3386,9 @@
     "sendTitle": "Say where you send",
     "send1": "Open “Delivery” in the Seller centre and say it once for your whole shop: in your own town, to other towns, or nowhere. What you do not bring in your own town, buyers pick up at your shop.",
     "send2": "Say who carries it, your own rider or a bus, and write the price and the days. You can write another price for single regions or towns. An order keeps the price and the days that its buyer read.",
-    "send3": "In Addis Ababa MarkX’s price for each area holds until you set your own. In every other town your products are for pick-up only until you say where you send.",
-    "send4": "The buyer pays you the delivery together with the goods. It may cost at most {most}, and MarkX takes nothing of it."
+    "send3": "Until you say where you send, nothing of your shop is brought to anybody: your products are for pick-up only.",
+    "send4": "The buyer pays you the delivery together with the goods. It may cost at most {most}, and MarkX takes nothing of it.",
+    "send3markx": "Until you say where you send, your products are for pick-up only. In Addis Ababa they also go to the areas for which MarkX has a price, at that price."
   },
   "staffMenu": {
     "today": "Today",
@@ -4304,7 +4315,8 @@
     "region": "the whole region",
     "notThere": "Not sent there",
     "withWho": "{price}. {who}",
-    "inRegion": "{town}, {region}"
+    "inRegion": "{town}, {region}",
+    "markxSome": "In {town}: at MarkX’s price in the areas that have one. In the others you pick it up at the shop."
   },
   "sending": {
     "title": "Delivery",
@@ -4312,7 +4324,7 @@
     "stands": "Your shop stands in {town}.",
     "now": "What buyers read now",
     "ownTitle": "In {town}",
-    "ownMarkx": "At MarkX’s price for each area",
+    "ownMarkx": "At MarkX’s price, in the areas that have one",
     "ownShop": "At my own price",
     "ownNone": "We do not deliver: buyers pick it up",
     "otherTitle": "To other towns",
@@ -4355,7 +4367,22 @@
     "tooDear": "MarkX’s highest price for a delivery is lower than one of yours now. Nothing goes there until you say another price.",
     "changePrice": "Change the price",
     "payTitle": "Write where buyers pay you",
-    "payLead": "Goods that go by bus are paid by phone, when the buyer has looked at them. Until this is written, each buyer has to call you and ask."
+    "payLead": "Goods that go by bus are paid by phone, when the buyer has looked at them. Until this is written, each buyer has to call you and ask.",
+    "nothingTitle": "Nothing of your shop is brought to anybody yet",
+    "nothing": "You have not said where you send. Until you do, buyers can only pick your goods up at your shop in {town}.",
+    "askTitle": "{count} of your products are for pick-up only. Send them too?",
+    "askTitleOne": "1 of your products is for pick-up only. Send it too?",
+    "askLead": "If you say yes, they go wherever your shop sends. Until you answer, nothing changes.",
+    "askAll": "Yes, send all of them",
+    "askOne": "Yes, send it",
+    "askChoose": "Choose which",
+    "askNone": "No, pick-up only",
+    "askThese": "Send the chosen ones",
+    "askedSent": "{count} of your products are sent from now on.",
+    "askedOne": "1 of your products is sent from now on.",
+    "askedNone": "They stay for pick-up only. You can change each one in the list of your offers.",
+    "askGo": "Answer",
+    "markxGone": "You chose MarkX’s price, and MarkX has none in {town} now. Until you say your own, nothing is brought there and buyers pick your goods up."
   },
   "places": {
     "title": "Places",
