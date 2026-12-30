@@ -17339,7 +17339,7 @@ among them. Nothing is changed until the number fits.
 ### 4. The first piece, when another one was sent
 
 When a problem ended with another piece (D-176), the shop's page of the order asks whether the first one is back. "Put these on sale again" adds as many as were wrong,
-once; "None of them can be sold again" ends the question. Only for goods that are counted.
+once; "Put none of them on sale again" ends the question. It says, like the list, the guide and the button of D-176, that a piece which is already in a typed number is not marked: else it would count twice. Only for goods that are counted.
 
 ### 5. PROVISIONAL value, one
 
@@ -17361,11 +17361,24 @@ piece on its way, never works it out from MarkX's numbers, and compares all four
 
 ### 8. The independent review
 
-@@REVIEW@@
+Made by a new helper on Claude Fable 5.2, on a running copy of its own: where each held piece is in every state of an order and of a problem, worked out by hand; two counts, a
+checkout and "goods are good" in the same moment; every place where such a number is read. It found nothing wrong with the numbers, the locks or what buyers can order, and one
+thing to repair:
+
+1. **What came back could count twice.** "Count everything that is in the shop" made a shop count the first piece as well, and the button on the order's page then added it once
+   more. The list, the guide and both questions about goods that came back say now what belongs into the number and what does not.
+
+Repaired as well: more than twenty kept orders end with a link to all orders; the sentence about goods on their way no longer reads as if a delivery had failed; plainer Amharic for
+"what was handed over"; the form of a product and the bot's help ask how many are in the shop now.
+
+@@SECOND@@
 
 ### 9. What remains
 
 - The list of movements that the API keeps for a product is MarkX's own book: a piece leaves it when its order completes. No page shows it.
+- When staff decide a problem in another way after the other piece was sent, that piece counts as in the shop until the next count. MarkX's book did the same before.
+- The orders that a number names go to everybody who may type it. Today those are the owner and the managers, who read orders as well; before a role for the catalogue alone is
+  opened, this has to be looked at.
 - A native speaker's look at the Amharic.
 
 **Where:** `apps/api/markx/offers/shelf.py`, `offers/service.py` (`_set_in_shop`), `offers/selectors.py`, `orders/settling.py` (`goods_may_be_back`, `goods_are_good`),

@@ -24,7 +24,7 @@ TEXTS: dict[str, dict[str, str]] = {
         "/orders – orders waiting for you, with Accept, Decline, Ready and Sent buttons\n"
         "/offers – your listings and their references\n"
         "/price REF AMOUNT – a new price in birr, for example /price 4F2A9C 12500\n"
-        "/stock REF COUNT – how many you have, for example /stock 4F2A9C 3\n"
+        "/stock REF COUNT – how many are in the shop now, for example /stock 4F2A9C 3\n"
         "/checkin – all your prices and stock are still right\n"
         "/away – we are away until a day that you choose, or we are back\n"
         "/help – this list",
@@ -32,7 +32,7 @@ TEXTS: dict[str, dict[str, str]] = {
         "/orders – እርስዎን የሚጠብቁ ትዕዛዞች፣ በ«ተቀበል»፣ «አትቀበል»፣ «ዝግጁ» እና «ተልኳል» ቁልፎች\n"
         "/offers – ምርቶችዎና መለያ ቁጥሮቻቸው\n"
         "/price መለያ ዋጋ – አዲስ ዋጋ በብር፣ ለምሳሌ /price 4F2A9C 12500\n"
-        "/stock መለያ ብዛት – ያለዎት ብዛት፣ ለምሳሌ /stock 4F2A9C 3\n"
+        "/stock መለያ ብዛት – አሁን በሱቁ ያለው ብዛት፣ ለምሳሌ /stock 4F2A9C 3\n"
         "/checkin – ዋጋዎችዎና ብዛቶችዎ ሁሉ አሁንም ትክክል ናቸው\n"
         "/away – እስከመረጡት ቀን ድረስ የለንም፣ ወይም ተመልሰናል\n"
         "/help – ይህ ዝርዝር",

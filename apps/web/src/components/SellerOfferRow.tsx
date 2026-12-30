@@ -197,6 +197,8 @@ export function SellerOfferRow({ lang, sellerId, offer, said, hidden, price, t, 
       {note?.kept ? (
         <ul className="flex flex-wrap gap-x-4" data-kept-orders="">
           {note.kept.orders.map((one) => <li key={one.seller_order_id}><PageLink href={`/${lang}/seller/${sellerId}/orders/${one.seller_order_id}`} className={LINK}>{fill(s.stockKeptOrder, { code: one.order_code, count: one.pieces })}</PageLink></li>)}
+          {/* The API names twenty of them at most. */}
+          {note.kept.orders.reduce((sum, one) => sum + one.pieces, 0) < note.kept.count ? <li><PageLink href={`/${lang}/seller/${sellerId}/orders`} className={LINK}>{s.navOrders} …</PageLink></li> : null}
         </ul>
       ) : null}
     </li>
