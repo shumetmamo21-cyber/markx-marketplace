@@ -31,6 +31,7 @@ from tests.api.test_d166_news_reach_whoever_has_no_telegram import (
 )
 from tests.api.test_d171_open_closed_away import OWNER_TG, _alpha, _day, _say, _today
 from tests.bazaar import A_PHONE, Bazaar, stock
+from tests.clock import noon_in_a_week
 from tests.conftest import ApiClient, error_code
 from tests.factories import add_to_cart, checkout
 from tests.standins.smtp import SmtpStandIn
@@ -432,7 +433,7 @@ def test_the_figures_of_the_week_come_by_email_last_and_by_day(
     _set(db, A_PHONE, SHOP)
     _work()
     mail_server.taken.clear()
-    _run(db, performance.send_weekly_reports, datetime.now(UTC) + timedelta(days=7))
+    _run(db, performance.send_weekly_reports, noon_in_a_week())
 
     def again() -> None:
         """The hours pass, and the worker comes to what waits."""
@@ -475,7 +476,7 @@ def test_the_figures_that_found_no_room_are_no_fault_of_the_mail_server(
     _set(db, A_PHONE, SHOP)
     _work()
     mail_server.taken.clear()
-    _run(db, performance.send_weekly_reports, datetime.now(UTC) + timedelta(days=7))
+    _run(db, performance.send_weekly_reports, noon_in_a_week())
     real = order_email.email.has_room
     monkeypatch.setattr(
         order_email.email, "has_room",

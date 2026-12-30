@@ -992,6 +992,8 @@ def _how_it_is_paid(
         "claim": claim_out(waits) if waits is not None else None,
         "claims": [claim_out(claim) for claim in said if claim.answered_at is not None],
         "claim_holds_pause": waits is not None and nothing < NOTHING_CAME_AT_MOST,
+        # Whether "I have paid", said now, would hold it back (D-187).
+        "saying_holds_pause": nothing < NOTHING_CAME_AT_MOST,
         "can_claim": bill.total_santim > 0 and bill.status != BillStatus.DRAFT,
     }
 

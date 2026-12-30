@@ -28,19 +28,21 @@ TEXTS: dict[str, dict[str, str]] = {
         "/checkin – all your prices and stock are still right\n"
         "/away – we are away until a day that you choose, or we are back\n"
         "/help – this list",
-        "am": "የማርክኤክስ የሻጭ ቦት። ትዕዛዞች፦\n"
-        "/orders – እርስዎን የሚጠብቁ ትዕዛዞች፣ በ«ተቀበል»፣ «አትቀበል»፣ «ዝግጁ» እና «ተልኳል» ቁልፎች\n"
-        "/offers – ምርቶችዎና መለያ ቁጥሮቻቸው\n"
-        "/price መለያ ዋጋ – አዲስ ዋጋ በብር፣ ለምሳሌ /price 4F2A9C 12500\n"
-        "/stock መለያ ብዛት – አሁን በሱቁ ያለው ብዛት፣ ለምሳሌ /stock 4F2A9C 3\n"
-        "/checkin – ዋጋዎችዎና ብዛቶችዎ ሁሉ አሁንም ትክክል ናቸው\n"
-        "/away – እስከመረጡት ቀን ድረስ የለንም፣ ወይም ተመልሰናል\n"
-        "/help – ይህ ዝርዝር",
+        "am": (
+            "የማርክኤክስ የሻጭ ቦት። የሚጽፏቸው ቃላት፦\n"
+            "/orders – እርስዎን የሚጠብቁ ትዕዛዞች፣ ከ«ተቀበል»፣ «አትቀበል»፣ «ዝግጁ» እና «ተልኳል» ቁልፎች ጋር\n"
+            "/offers – ዕቃዎችዎና የዕቃ ኮዶቻቸው\n"
+            "/price ኮድ ዋጋ – አዲስ ዋጋ በብር፣ ለምሳሌ /price 4F2A9C 12500\n"
+            "/stock ኮድ ብዛት – አሁን በሱቁ ያለው ብዛት፣ ለምሳሌ /stock 4F2A9C 3\n"
+            "/checkin – ዋጋዎችዎና የዕቃ ብዛቶችዎ ሁሉ አሁንም ትክክል ናቸው\n"
+            "/away – እስከመረጡት ቀን ድረስ ለጊዜው ዝግ ነን፣ ወይም ተመልሰናል\n"
+            "/help – ይህ ዝርዝር"
+        ),
     },
     "not_a_seller": {
         "en": "Your MarkX account does not handle a store's orders or listings, so there is "
         "nothing for you here yet.",
-        "am": "የማርክኤክስ መለያዎ የሱቅ ትዕዛዞችን ወይም ምርቶችን አያስተዳድርም፤ ስለዚህ እዚህ ለእርስዎ ገና ምንም የለም።",
+        "am": "የማርክኤክስ መለያዎ የሱቅ ትዕዛዞችን ወይም ዕቃዎችን አያስተዳድርም፤ ስለዚህ እዚህ ለእርስዎ ገና ምንም የለም።",
     },
     "failed": {
         "en": "MarkX could not do that. Open MarkX to see why.",
@@ -52,9 +54,11 @@ TEXTS: dict[str, dict[str, str]] = {
         "handover code once the goods are packed. What becomes of it you hear here. Do not "
         "pass this message on: whoever has the link can see the order, cancel it, and settle a "
         "problem with it in your name.",
-        "am": "ማርክኤክስ፦ ትዕዛዝዎ {code} በዚህ ቴሌግራም ውስጥ ተቀምጧል። ቁልፉ ትዕዛዙን ይከፍታል፤ ዕቃው ከታሸገ በኋላ "
-        "የማስረከቢያ ኮዱም እዚያ አለ። ትዕዛዙ የት እንደደረሰ እዚህ ይነገርዎታል። ይህን መልዕክት ለማንም አያስተላልፉ፦ ሊንኩ ያለው "
-        "ሰው ትዕዛዙን ማየት፣ መሰረዝና በእርስዎ ስም ስለ ችግሩ መስማማት ይችላል።",
+        "am": (
+            "ማርክኤክስ፦ ትዕዛዝዎ {code} በዚህ ቴሌግራም ውስጥ ተቀምጧል። ቁልፉ ትዕዛዙን ይከፍታል፤ ዕቃው ከታሸገ በኋላ የማስረከቢያ ኮዱም "
+            "እዚያ አለ። ትዕዛዙ የት እንደደረሰ እዚህ ይነገርዎታል። ይህን መልዕክት ለማንም አያስተላልፉ፦ ሊንኩ ያለው ሰው ትዕዛዙን ማየት፣ "
+            "መሰረዝ፣ እንዲሁም ችግር ካለ በእርስዎ ስም መስማማት ይችላል።"
+        ),
     },
     "kept_stopped": {
         "en": "MarkX: you hear nothing more of order {code}. The button still opens it.",
@@ -90,12 +94,14 @@ TEXTS: dict[str, dict[str, str]] = {
     "btn_kept_again": {"en": "Tell me again", "am": "እንደገና ንገሩኝ"},
     "btn_kept_all": {"en": "My orders without an account", "am": "ያለ መለያ ያዘዝኳቸው"},
     # -- "We are away" (D-171) ---------------------------------------------------------
-    "away_which": {"en": "Which shop is away?", "am": "የትኛው ሱቅ ነው የማይኖረው?"},
+    "away_which": {"en": "Which shop is away?", "am": "ለጊዜው የሚዘጋው የትኛው ሱቅ ነው?"},
     "away_until_when": {
         "en": "{shop}: on which day are you back? Until then buyers see your goods with that day, "
         "and cannot order them. Orders that you have accepted go on.",
-        "am": "{shop}፦ በየትኛው ቀን ይመለሳሉ? እስከዚያ ድረስ ገዢዎች ዕቃዎችዎን ከዚያ ቀን ጋር ያያሉ፣ ማዘዝ ግን አይችሉም። የተቀበሏቸው "
-        "ትዕዛዞች ይቀጥላሉ።",
+        "am": (
+            "{shop}፦ በየትኛው ቀን ይመለሳሉ? እስከዚያ ድረስ ገዢዎች ዕቃዎችዎን ሱቅዎ የሚከፈትበት ቀን ተጽፎባቸው ያያሉ፣ ማዘዝ ግን "
+            "አይችሉም። የተቀበሏቸው ትዕዛዞች ይቀጥላሉ።"
+        ),
     },
     "away_other_day": {
         "en": "Choose another day, or press “We are back”.",
@@ -104,28 +110,28 @@ TEXTS: dict[str, dict[str, str]] = {
     "away_orders_first": {
         "en": "{count} order(s) still wait for your answer. Answer them first, then say that you are "
         "away.",
-        "am": "{count} ትዕዛዝ(ዞች) አሁንም መልስዎን ይጠብቃሉ። መጀመሪያ ይመልሱላቸው፣ ከዚያ እንደማይኖሩ ይናገሩ።",
+        "am": "{count} ትዕዛዝ(ዞች) አሁንም መልስዎን ይጠብቃሉ። መጀመሪያ ለእነሱ መልስ ይስጡ፣ ከዚያ ለጊዜው ዝግ መሆንዎን ይናገሩ።",
     },
     "away_now": {
         "en": "✅ {shop} is away. It is back on {day}, by itself. Are you back earlier? One press "
         "is enough.",
-        "am": "✅ {shop} የለም። {day} በራሱ ይመለሳል። ቀደም ብለው ከተመለሱ አንድ ጊዜ መጫን ይበቃል።",
+        "am": "✅ {shop} ለጊዜው ዝግ ነው። {day} በራሱ እንደገና ይከፈታል። ቀደም ብለው ከተመለሱ አንድ ጊዜ መጫን ይበቃል።",
     },
     "away_by_markx": {
         "en": "{shop} is away, because orders passed without an answer. Buyers can order again as "
         "soon as you press “We are back”.",
-        "am": "ትዕዛዞች ያለ መልስ ስላለፉ {shop} እንደሌለ ተመዝግቧል። «ተመልሰናል»ን እንደተጫኑ ገዢዎች እንደገና ማዘዝ ይችላሉ።",
+        "am": "ትዕዛዞች ያለ መልስ ስላለፉ {shop} ለጊዜው ዝግ ተብሎ ተመዝግቧል። «ተመልሰናል»ን እንደተጫኑ ገዢዎች እንደገና ማዘዝ ይችላሉ።",
     },
     "away_is_back": {
         "en": "✅ {shop} is back. Buyers can order again. Are your prices and stock still right?",
-        "am": "✅ {shop} ተመልሷል። ገዢዎች እንደገና ማዘዝ ይችላሉ። ዋጋዎችዎና ክምችትዎ አሁንም ትክክል ናቸው?",
+        "am": "✅ {shop} ተመልሷል። ገዢዎች እንደገና ማዘዝ ይችላሉ። ዋጋዎችዎና የዕቃ ብዛቶችዎ አሁንም ትክክል ናቸው?",
     },
     "btn_we_are_open": {"en": "✅ We are open", "am": "✅ ክፍት ነን"},
     "open_on_rest_day": {
         "en": "✅ {shop} is open on {day}. Buyers can order as on any other day.",
         "am": "✅ {shop} {day} ክፍት ነው። ገዢዎች እንደ ማንኛውም ቀን ማዘዝ ይችላሉ።",
     },
-    "btn_away_again": {"en": "All answered: we are away", "am": "ሁሉም ተመልሷል፦ አንኖርም"},
+    "btn_away_again": {"en": "All answered: we are away", "am": "ሁሉም መልስ አገኙ፦ ለጊዜው ዝግ ነን"},
     "btn_we_are_back": {"en": "✅ We are back", "am": "✅ ተመልሰናል"},
     "btn_hours": {"en": "Opening hours and other days", "am": "የሥራ ሰዓትና ሌሎች ቀናት"},
     # -- a question answered by a reply (D-172) ----------------------------------------
@@ -142,23 +148,25 @@ TEXTS: dict[str, dict[str, str]] = {
     "question_too_long": {
         "en": "Your answer is too long: at most {most} signs. Please write it shorter, as a reply "
         "to the same message.",
-        "am": "መልስዎ በጣም ረጅም ነው፤ ቢበዛ {most} ፊደላት። እባክዎ አሳጥረው ለዚያው መልእክት ምላሽ ይስጡ።",
+        "am": "መልስዎ በጣም ረጅም ነው፤ ቢበዛ {most} ፊደላት። እባክዎ አሳጥረው ለዚያው መልዕክት መልስ ይስጡ።",
     },
     "question_not_yours": {
         "en": "Not sent: you do not answer for this shop any more.",
-        "am": "አልተላከም፦ ከእንግዲህ ስለዚህ ሱቅ መልስ አይሰጡም።",
+        "am": "አልተላከም፦ ከእንግዲህ ይህን ሱቅ ወክለው መልስ መስጠት አይችሉም።",
     },
     "question_in_words": {
         "en": "Not sent: please answer in words, as a reply to the same message. A voice message, a "
         "photo or a file does not reach the buyer.",
-        "am": "አልተላከም፦ እባክዎ በጽሑፍ ይመልሱ፤ ለዚያው መልእክት ምላሽ ይስጡ። የድምፅ መልእክት፣ ፎቶ ወይም ፋይል ለገዢው አይደርስም።",
+        "am": "አልተላከም፦ እባክዎ ለዚያው መልዕክት በጽሑፍ መልስ ይስጡ። የድምፅ መልዕክት፣ ፎቶ ወይም ፋይል ለገዢው አይደርስም።",
     },
     "btn_questions": {"en": "Open the questions", "am": "ጥያቄዎቹን ክፈት"},
     "err_question_leads_elsewhere": {
         "en": "Not sent: your answer has a phone number, a website or a name in a messenger. Please "
         "reply again without it. The buyer sees your number after you accept the order.",
-        "am": "አልተላከም፦ መልስዎ ስልክ ቁጥር፣ ድረ-ገጽ ወይም የመልእክት መተግበሪያ ስም አለበት። እባክዎ ያለእሱ እንደገና ምላሽ ይስጡ። "
-        "ትዕዛዙን ሲቀበሉ ገዢው ስልክ ቁጥርዎን ያያሉ።",
+        "am": (
+            "አልተላከም፦ መልስዎ ስልክ ቁጥር፣ ድረ-ገጽ ወይም በመልዕክት መተግበሪያ ላይ የሚጠቀሙበት ስም አለበት። እባክዎ ያለእሱ እንደገና "
+            "መልስ ይስጡ። እርስዎ ትዕዛዙን ከተቀበሉ በኋላ ገዢው ስልክ ቁጥርዎን ያያሉ።"
+        ),
     },
     "err_restricted_goods": {
         "en": "Not sent: your answer names something that is never sold on MarkX.",
@@ -166,7 +174,7 @@ TEXTS: dict[str, dict[str, str]] = {
     },
     "err_question_answered": {
         "en": "This question already has an answer. To correct it, open your questions.",
-        "am": "ይህ ጥያቄ አስቀድሞ ተመልሷል። ለማስተካከል ጥያቄዎችዎን ይክፈቱ።",
+        "am": "ለዚህ ጥያቄ አስቀድሞ መልስ ተሰጥቷል። ለማስተካከል ጥያቄዎችዎን ይክፈቱ።",
     },
     "err_question_not_found": {
         "en": "This question is not there any more.",
@@ -180,7 +188,7 @@ TEXTS: dict[str, dict[str, str]] = {
     "inbox_empty": {
         "en": "No order is waiting for you. New orders arrive here with Accept and Decline "
         "buttons.",
-        "am": "እርስዎን የሚጠብቅ ትዕዛዝ የለም። አዲስ ትዕዛዞች በ«ተቀበል» እና «አትቀበል» ቁልፎች እዚህ ይደርሳሉ።",
+        "am": "እርስዎን የሚጠብቅ ትዕዛዝ የለም። አዲስ ትዕዛዞች ከ«ተቀበል» እና «አትቀበል» ቁልፎች ጋር እዚህ ይደርሳሉ።",
     },
     "inbox_more": {
         "en": "…and {more} more. Open MarkX to see them all.",
@@ -201,11 +209,11 @@ TEXTS: dict[str, dict[str, str]] = {
     },
     "minutes_left": {
         "en": "{minutes} min left to answer",
-        "am": "ለመመለስ {minutes} ደቂቃ ቀርቷል",
+        "am": "መልስ ለመስጠት {minutes} ደቂቃ ቀርቷል",
     },
     "choose_reason": {
         "en": "Why can you not fill order {code}? The buyer is told and shown other offers.",
-        "am": "ትዕዛዝ {code}ን ለምን ማሟላት አይችሉም? ገዢው ይነገራቸዋል፤ ሌሎች ቅናሾችም ይታያቸዋል።",
+        "am": "ትዕዛዝ {code}ን ለምን ማሟላት አይችሉም? ገዢው ይነገራቸዋል፤ ሌሎች አቅርቦቶችም ይታያቸዋል።",
     },
     "done_accepted": {"en": "✅ You accepted order {code}.", "am": "✅ ትዕዛዝ {code}ን ተቀብለዋል።"},
     "done_declined": {"en": "You declined order {code}.", "am": "ትዕዛዝ {code}ን አልተቀበሉም።"},
@@ -227,7 +235,7 @@ TEXTS: dict[str, dict[str, str]] = {
     "handover_on_web": {
         "en": "Enter the buyer's handover code in MarkX when you hand the order over. "
         "Never type it here.",
-        "am": "ትዕዛዙን ሲያስረክቡ የገዢውን የማስረከቢያ ኮድ በማርክኤክስ ያስገቡ። እዚህ በፍጹም አይጻፉት።",
+        "am": "ትዕዛዙን ሲያስረክቡ የገዢውን የማስረከቢያ ኮድ በማርክኤክስ ያስገቡ። እዚህ ፈጽሞ አይጻፉት።",
     },
     # -- buttons -----------------------------------------------------------------------
     "btn_accept": {"en": "✅ Accept", "am": "✅ ተቀበል"},
@@ -246,9 +254,9 @@ TEXTS: dict[str, dict[str, str]] = {
     # Under a price reminder (D-139): the same button in full words.
     "btn_checkin_prices": {
         "en": "✔ All my prices and stock are still right",
-        "am": "✔ ሁሉም ዋጋዎቼና ክምችቴ አሁንም ትክክል ናቸው",
+        "am": "✔ ሁሉም ዋጋዎቼና የዕቃ ብዛቶቼ አሁንም ትክክል ናቸው",
     },
-    "btn_staff": {"en": "Open the staff area", "am": "የሰራተኞችን ገጽ ክፈት"},
+    "btn_staff": {"en": "Open the staff area", "am": "የሰራተኞችን ክፍል ክፈት"},
     "btn_order": {"en": "Open {code}", "am": "{code}ን ክፈት"},
     "btn_all_orders": {"en": "All orders", "am": "ሁሉም ትዕዛዞች"},
     "btn_offers": {"en": "Open my products", "am": "ምርቶቼን ክፈት"},
@@ -277,7 +285,7 @@ TEXTS: dict[str, dict[str, str]] = {
     "state_delivered": {"en": "delivered", "am": "ደርሷል"},
     "state_completed": {"en": "completed", "am": "ተጠናቋል"},
     "state_declined": {"en": "declined", "am": "አልተቀበሉትም"},
-    "state_expired": {"en": "expired, not answered in time", "am": "በጊዜው ስላልተመለሰ ጊዜው አልፏል"},
+    "state_expired": {"en": "expired, not answered in time", "am": "በጊዜው መልስ ስላላገኘ ጊዜው አልፏል"},
     "state_cancelled": {"en": "cancelled", "am": "ተሰርዟል"},
     "state_returned": {"en": "returned to the shop", "am": "ወደ ሱቁ ተመልሷል"},
     "state_disputed": {"en": "problem reported", "am": "ችግር ተነግሯል"},
@@ -285,12 +293,12 @@ TEXTS: dict[str, dict[str, str]] = {
     # -- listings (S-24) ---------------------------------------------------------------
     "offers_title": {
         "en": "Your listings (REF, product, price, stock):",
-        "am": "ምርቶችዎ (መለያ፣ ምርት፣ ዋጋ፣ ብዛት)፦",
+        "am": "ዕቃዎችዎ (የዕቃ ኮድ፣ ምርት፣ ዋጋ፣ ብዛት)፦",
     },
-    "offers_empty": {"en": "You have no listings yet.", "am": "እስካሁን ምንም ምርት የለዎትም።"},
+    "offers_empty": {"en": "You have no listings yet.", "am": "እስካሁን ለሽያጭ ያቀረቡት ዕቃ የለም።"},
     "offer_line": {
         "en": "{ref} {name}: ETB {price}, {on_hand} in the shop, {available} free to sell{flag}",
-        "am": "{ref} {name}፦ {price} ብር፣ በሱቁ {on_hand}፣ ለሽያጭ ነጻ {available}{flag}",
+        "am": "{ref} {name}፦ {price} ብር፣ በሱቁ {on_hand}፣ ሊሸጥ የሚችል {available}{flag}",
     },
     "offer_line_uncounted": {
         "en": "{ref} {name}: ETB {price}{flag}",
@@ -304,23 +312,23 @@ TEXTS: dict[str, dict[str, str]] = {
     },
     "stock_set": {
         "en": "✅ {ref}: {on_hand} in the shop, {kept} of them kept for orders, {available} free to sell.",
-        "am": "✅ {ref}፦ በሱቁ {on_hand}፣ ከእነሱ ለትዕዛዝ የተቀመጡ {kept}፣ ለሽያጭ ነጻ {available}።",
+        "am": "✅ {ref}፦ በሱቁ {on_hand}፣ ከእነሱ ለትዕዛዝ የተቀመጡ {kept}፣ ሊሸጥ የሚችል {available}።",
     },
     "checked_in": {
         "en": "✅ Thank you: {count} listing(s) confirmed as still right today.",
-        "am": "✅ እናመሰግናለን፦ {count} ምርት(ዎች) ዛሬም ትክክል መሆናቸው ተረጋግጧል።",
+        "am": "✅ እናመሰግናለን፦ {count} ዕቃ(ዎች) ዛሬም ትክክል መሆናቸው ተረጋግጧል።",
     },
     "usage_price": {
         "en": "Send it like this: /price 4F2A9C 12500 (the REF from /offers, then birr).",
-        "am": "እንዲህ ይላኩ፦ /price 4F2A9C 12500 (ከ/offers ያገኙት መለያ፣ ከዚያ ብር)።",
+        "am": "እንዲህ ይላኩ፦ /price 4F2A9C 12500 (ከ/offers ያገኙት የዕቃ ኮድ፣ ከዚያ ብር)።",
     },
     "usage_stock": {
         "en": "Send it like this: /stock 4F2A9C 3 (the REF from /offers, then the count).",
-        "am": "እንዲህ ይላኩ፦ /stock 4F2A9C 3 (ከ/offers ያገኙት መለያ፣ ከዚያ ብዛቱ)።",
+        "am": "እንዲህ ይላኩ፦ /stock 4F2A9C 3 (ከ/offers ያገኙት የዕቃ ኮድ፣ ከዚያ ብዛቱ)።",
     },
     "offer_unknown": {
         "en": "No listing of yours has that REF. Send /offers to see them.",
-        "am": "ያ መለያ ያለው ምርት የለዎትም። ለማየት /offers ይላኩ።",
+        "am": "ያ የዕቃ ኮድ ያለው ዕቃ የለዎትም። ለማየት /offers ይላኩ።",
     },
     # -- why something was refused (the same rules as the website) --------------------
     "err_order_not_found": {"en": "That order was not found.", "am": "ያ ትዕዛዝ አልተገኘም።"},
@@ -345,7 +353,7 @@ TEXTS: dict[str, dict[str, str]] = {
     },
     "err_response_window_closed": {
         "en": "The time to answer order {code} has passed.",
-        "am": "ትዕዛዝ {code}ን ለመመለስ የነበረው ጊዜ አልፏል።",
+        "am": "ለትዕዛዝ {code} መልስ ለመስጠት የነበረው ጊዜ አልፏል።",
     },
     "err_order_move_not_allowed": {
         "en": "Order {code} cannot do that now.",
@@ -372,18 +380,21 @@ TEXTS: dict[str, dict[str, str]] = {
     },
     "err_stock_below_reserved": {
         "en": "Some units are held for open orders; stock cannot go below that.",
-        "am": "አንዳንድ ዕቃዎች ለክፍት ትዕዛዞች ተይዘዋል፤ ብዛቱ ከዚያ በታች ሊሆን አይችልም።",
+        "am": "አንዳንድ ዕቃዎች ገና ላልተጠናቀቁ ትዕዛዞች ተይዘዋል፤ ብዛቱ ከዚያ በታች ሊሆን አይችልም።",
     },
     "stock_kept": {
         "en": "Not changed: {kept} of these are kept in the shop for open orders. Count the packed ones "
         "too. If one of these orders is gone, open it and say so:",
-        "am": "አልተቀየረም፦ ከእነዚህ {kept} ለክፍት ትዕዛዞች በሱቁ ተቀምጠዋል። የታሸጉትንም ይቁጠሩ። ከእነዚህ ትዕዛዞች አንዱ ከሄደ ከፍተው ይመዝግቡ፦",
+        "am": (
+            "አልተቀየረም፦ ከእነዚህ {kept} ገና ላልተጠናቀቁ ትዕዛዞች በሱቁ ተቀምጠዋል። የታሸጉትንም ይቁጠሩ። ከእነዚህ ትዕዛዞች አንዱ "
+            "ከሄደ ከፍተው ይመዝግቡ፦"
+        ),
     },
     "err_offer_removed": {
         "en": "That listing was removed. Create it again in MarkX to relist.",
-        "am": "ያ ምርት ተወግዷል። እንደገና ለመዘርዘር በማርክኤክስ ይፍጠሩት።",
+        "am": "ያ ዕቃ ተወግዷል። እንደገና ለሽያጭ ለማቅረብ በማርክኤክስ እንደ አዲስ ይፍጠሩት።",
     },
-    "err_offer_not_found": {"en": "That listing was not found.", "am": "ያ ምርት አልተገኘም።"},
+    "err_offer_not_found": {"en": "That listing was not found.", "am": "ያ ዕቃ አልተገኘም።"},
 }
 
 # The reason codes the website's services raise that the bot explains in its

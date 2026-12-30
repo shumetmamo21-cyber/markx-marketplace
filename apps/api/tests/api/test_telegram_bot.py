@@ -35,6 +35,7 @@ from markx.telegram_bot.service import offer_ref
 from markx.worker.runner import run_once
 from tests import telegram_play as tg
 from tests.bazaar import A_PHONE, B_PHONE, Bazaar
+from tests.clock import noon_in_a_week
 from tests.conftest import ApiClient
 from tests.factories import add_to_cart, checkout
 
@@ -583,7 +584,7 @@ def test_the_weekly_message_reads_as_figures_in_telegram(bazaar: Bazaar, db: Ses
     _connect(db, B_PHONE, BETA_TG, "am")
     seller_order = _seller_order(db, _order(bazaar))
     _press(OWNER_TG, f"a:{seller_order.id.hex}")
-    next_week = datetime.now(UTC) + timedelta(days=7)
+    next_week = noon_in_a_week()
     settings_store.set_setting(db, "sellers.weekly_report_enabled", True)
     db.commit()
     with session_scope() as session:
@@ -605,7 +606,7 @@ def test_the_weekly_message_is_not_sent_to_someone_who_left_the_store(
     bazaar: Bazaar, db: Session
 ) -> None:
     gone = _member(db, bazaar.a_id, "0911000074", "manager", 720_000_074)
-    next_week = datetime.now(UTC) + timedelta(days=7)
+    next_week = noon_in_a_week()
     with session_scope() as session:
         performance.send_weekly_reports(session, next_week)
     db.execute(update(SellerMember).where(SellerMember.user_id == gone.id).values(is_active=False))

@@ -167,7 +167,7 @@ function theEmail(person, lang, subjects) {
   const order = lang === 'am' ? ['am', 'en'] : ['en', 'am'];
   expect(mail.subject === `MarkX: ${order.map((code) => subjects[code]).join(' / ')}`, `subject: ${mail.subject}`);
   expect(!mail.text.includes(person.name) && !mail.html.includes(person.name), 'the email holds the name the person typed');
-  expect(mail.text.includes('MarkX never asks for your password by email.') && mail.text.includes('በኢሜይል በፍጹም አይጠይቅም'), 'the email does not say what MarkX never asks for');
+  expect(mail.text.includes('MarkX never asks for your password by email.') && mail.text.includes('በኢሜይል ፈጽሞ አይጠይቅም'), 'the email does not say what MarkX never asks for');
   const links = mail.text.match(LINK) ?? [];
   expect(links.length === 2 && links.every((link, i) => link.startsWith(`${BASE}/${order[i]}/`)), `links: ${links.length}`);
   expect(new Set(links.map((link) => link.split('#')[1])).size === 1, 'the two languages have different links');

@@ -38,14 +38,14 @@ TEXTS: dict[str, dict[str, tuple[str, ...]]] = {
             "You: “{words}”",
         ),
         "am": (
-            "ሱቁ ስለ «{product}» ለጠየቁት ገና አልመለሰም። ማርክኤክስ ይህን ያያል።",
+            "ሱቁ ስለ «{product}» ለጠየቁት ገና መልስ አልሰጠም። ማርክኤክስ ይህን ያያል።",
             "እርስዎ፦ «{words}»",
         ),
     },
 }
 HOW = {
     "en": "To answer, reply to this message here.",
-    "am": "ለመመለስ ለዚህ መልእክት እዚሁ ምላሽ (Reply) ይስጡ።",
+    "am": "መልስ ለመስጠት፣ ለዚህ መልዕክት እዚሁ «Reply» በሚለው ይጻፉ።",
 }
 WHO_READS = {
     "en": "Your answer stands on the product's page for everybody. Write no phone number and no "
@@ -66,10 +66,10 @@ NO_OTHERS = {
 }
 SUBJECTS = {
     ASKED: {"en": "A buyer asks your shop", "am": "ገዢ ሱቅዎን ይጠይቃሉ"},
-    ANSWERED: {"en": "The shop answered your question", "am": "ሱቁ ለጥያቄዎ መልሷል"},
+    ANSWERED: {"en": "The shop answered your question", "am": "ሱቁ ለጥያቄዎ መልስ ሰጥቷል"},
     WAITS: {
         "en": "The shop has not answered your question yet",
-        "am": "ሱቁ ለጥያቄዎ ገና አልመለሰም",
+        "am": "ሱቁ ለጥያቄዎ ገና መልስ አልሰጠም",
     },
 }
 BUTTON = {

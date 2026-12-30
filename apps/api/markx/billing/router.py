@@ -197,6 +197,9 @@ class BillOut(ApiModel):
     claim_holds_pause: bool = Field(
         default=False, description="The bill pauses nothing before staff have looked."
     )
+    saying_holds_pause: bool = Field(
+        default=True, description="Whether “I have paid”, said now, would hold the pause back."
+    )
     can_claim: bool = False
 
 

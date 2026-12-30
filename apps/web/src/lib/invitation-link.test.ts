@@ -22,7 +22,7 @@ describe("a phone number never connects Telegram to an existing account (F-36, D
     expect(amharic).toMatch(/[ሀ-፿]/);
     expect(amharic).toContain("በዚያ ኢሜይል አድራሻና በይለፍ ቃሉ ይግቡ፤ ከዚያ በመለያ ገጽዎ ቴሌግራምን ያገናኙ");
     expect(amharic).not.toContain(am.auth.telegram.choose_email);
-    expect(amharic).toContain("የግብዣ ማስፈንጠሪያ");
+    expect(amharic).toContain("የግብዣ ሊንክ");
     expect(amharic).toContain("ድጋፍ");
     expect(amharic).not.toMatch(/[A-Za-z]{4,}/);
   });
@@ -92,7 +92,7 @@ describe("a phone number never connects Telegram to an existing account (F-36, D
 
   it("warns, before the button, that a new link ends the one made before", () => {
     expect(en.invitation.hint).toContain("Making a new link ends the one made here before");
-    expect(am.invitation.hint).toContain("ከዚህ በፊት እዚህ የተፈጠረው ያበቃል");
+    expect(am.invitation.hint).toContain("ከዚህ በፊት እዚህ የተፈጠረው ይቋረጣል");
   });
 
   it("says that a shop adds people once MarkX has approved it, never whether a number uses MarkX", () => {

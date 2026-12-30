@@ -561,7 +561,7 @@ try {
   await cartSays(page, '3', 'after "Add to cart" once more');
   // What the API does not take: why, where that helps.
   cutOff = true;
-  for (const [lang, code, why] of [['en', 'cart_full', 'Your cart is full.'], ['en', 'cart_mixes_digital', 'Digital items are ordered on their own'], ['am', 'cart_full', 'ጋሪዎ ሞልቷል']]) {
+  for (const [lang, code, why] of [['en', 'cart_full', 'Your cart is full.'], ['en', 'cart_mixes_digital', 'Digital items are ordered on their own'], ['am', 'cart_full', 'ቅርጫትዎ ሞልቷል']]) {
     await page.goto(`${BASE}/${lang}/p/${slug}`);
     await page.route('**/api/v1/cart/items/**', (route) => route.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ error: { code, message: '' } }) }));
     await bar.locator('button[type=submit]').tap();

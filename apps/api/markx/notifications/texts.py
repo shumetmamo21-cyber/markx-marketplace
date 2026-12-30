@@ -41,7 +41,7 @@ ORDER_TEXTS: dict[str, dict[str, str]] = {
     "order.placed_for_seller": {
         "en": "MarkX: new order {code}. Accept or decline it in your Seller centre before "
         "the deadline.",
-        "am": "ማርክኤክስ፦ አዲስ ትዕዛዝ {code}። ጊዜው ሳያልፍ በሻጭ ማዕከልዎ ይቀበሉ ወይም ይመልሱ።",
+        "am": "ማርክኤክስ፦ አዲስ ትዕዛዝ {code}። ጊዜው ሳያልፍ በሻጭ ማዕከልዎ ይቀበሉት ወይም አይቀበሉት።",
     },
     "order.approaching_response_deadline": {
         "en": "MarkX: order {code} is still waiting for your answer and expires soon.",
@@ -60,15 +60,19 @@ ORDER_TEXTS: dict[str, dict[str, str]] = {
         "en": "MarkX: the buyer of order {code} says they have paid. Look in your telebirr or "
         "bank account first; then record the payment in your Seller centre, or answer that you "
         "have not received it.",
-        "am": "ማርክኤክስ፦ የትዕዛዝ {code} ገዢ ከፍያለሁ ብለዋል። መጀመሪያ የቴሌብር ወይም የባንክ ሂሳብዎን ይመልከቱ፤ ከዚያ "
-        "በሻጭ ማዕከልዎ ክፍያውን ይመዝግቡ፣ ወይም እንዳልደረሰዎት ይመልሱ።",
+        "am": (
+            "ማርክኤክስ፦ የትዕዛዝ {code} ገዢ ከፍያለሁ ብለዋል። መጀመሪያ የቴሌብር ወይም የባንክ ሂሳብዎን ይመልከቱ፤ ከዚያ በሻጭ ማዕከልዎ "
+            "ክፍያውን ይመዝግቡ፣ ወይም እንዳልደረሰዎት መልስ ይስጡ።"
+        ),
     },
     "order.digital_problem_for_seller": {
         "en": "MarkX: the buyer of order {code} says they have paid and asked MarkX for help. "
         "MarkX staff see this order now. Please check your account and answer in your Seller "
         "centre.",
-        "am": "ማርክኤክስ፦ የትዕዛዝ {code} ገዢ ከፍያለሁ ብለው የማርክኤክስን እርዳታ ጠይቀዋል። የማርክኤክስ ሰራተኞች ይህን ትዕዛዝ አሁን "
-        "ያዩታል። እባክዎ ሂሳብዎን አይተው በሻጭ ማዕከልዎ ይመልሱ።",
+        "am": (
+            "ማርክኤክስ፦ የትዕዛዝ {code} ገዢ ከፍያለሁ ብለው የማርክኤክስን እርዳታ ጠይቀዋል። የማርክኤክስ ሰራተኞች ይህን ትዕዛዝ አሁን "
+            "ያዩታል። እባክዎ ሂሳብዎን አይተው በሻጭ ማዕከልዎ መልስ ይስጡ።"
+        ),
     },
     "order.problem_reported_for_seller": {
         "en": "MarkX: the buyer reported a problem with order {code}. Open it in your Seller centre: "
@@ -79,11 +83,11 @@ ORDER_TEXTS: dict[str, dict[str, str]] = {
     "order.refunded_for_seller": {
         "en": "MarkX decided the problem on order {code}: you refunded the buyer. "
         "Open the order to see whether something is left for you to do.",
-        "am": "ማርክኤክስ በትዕዛዝ {code} ችግር ላይ ወሰነ፦ ለገዢው ገንዘብ መልሰዋል። የሚቀርዎት ሥራ እንዳለ ለማየት ትዕዛዙን ይክፈቱ።",
+        "am": "ማርክኤክስ በትዕዛዝ {code} ችግር ላይ ወስኗል፦ ለገዢው ገንዘብ መልሰዋል። የሚቀርዎት ሥራ እንዳለ ለማየት ትዕዛዙን ይክፈቱ።",
     },
     "dispute.decided_for_seller": {
         "en": "MarkX decided the problem on order {code}. See your Seller centre.",
-        "am": "ማርክኤክስ በትዕዛዝ {code} ችግር ላይ ወሰነ። የሻጭ ማዕከልዎን ይመልከቱ።",
+        "am": "ማርክኤክስ በትዕዛዝ {code} ችግር ላይ ወስኗል። የሻጭ ማዕከልዎን ይመልከቱ።",
     },
     # -- to the buyer --------------------------------------------------------------------
     "order.seller_confirmed": {
@@ -92,11 +96,11 @@ ORDER_TEXTS: dict[str, dict[str, str]] = {
     },
     "order.seller_declined": {
         "en": "MarkX: the shop could not fill order {code}. Open MarkX for other offers.",
-        "am": "ማርክኤክስ፦ ሱቁ ትዕዛዝ {code}ን ማሟላት አልቻለም። ሌሎች ቅናሾችን በማርክኤክስ ይመልከቱ።",
+        "am": "ማርክኤክስ፦ ሱቁ ትዕዛዝ {code}ን ማሟላት አልቻለም። ሌሎች አቅርቦቶችን በማርክኤክስ ይመልከቱ።",
     },
     "order.seller_did_not_answer": {
         "en": "MarkX: the shop did not answer order {code} in time. Open MarkX for other offers.",
-        "am": "ማርክኤክስ፦ ሱቁ ለትዕዛዝ {code} በጊዜው አልመለሰም። ሌሎች ቅናሾችን በማርክኤክስ ይመልከቱ።",
+        "am": "ማርክኤክስ፦ ሱቁ ለትዕዛዝ {code} በጊዜው መልስ አልሰጠም። ሌሎች አቅርቦቶችን በማርክኤክስ ይመልከቱ።",
     },
     "order.ready_for_collection": {
         "en": "MarkX: order {code} is ready to collect at the shop. Bring your handover code "
@@ -111,8 +115,10 @@ ORDER_TEXTS: dict[str, dict[str, str]] = {
     "order.sent_by_transport": {
         "en": "MarkX: order {code} is coming by bus or another transport. With whom, the number and "
         "the day are on your order page. Look at it first, then pay.",
-        "am": "ማርክኤክስ፦ ትዕዛዝ {code} በትራንስፖርት ይመጣል። በማን፣ የሚደወልበት ቁጥርና ቀኑ በትዕዛዝ ገጽዎ ላይ አሉ። መጀመሪያ አይተው "
-        "ከዚያ ይክፈሉ።",
+        "am": (
+            "ማርክኤክስ፦ ትዕዛዝ {code} በአውቶቡስ ወይም በሌላ ትራንስፖርት ይመጣል። በማን፣ የሚደወልበት ቁጥርና ቀኑ በትዕዛዝ ገጽዎ ላይ "
+            "አሉ። መጀመሪያ አይተው ከዚያ ይክፈሉ።"
+        ),
     },
     "order.sent_to_another_town": {
         "en": "MarkX: order {code} is on its way to your town. Your order page says who brings it, "
@@ -157,15 +163,15 @@ ORDER_TEXTS: dict[str, dict[str, str]] = {
     },
     "order.problem_reported": {
         "en": "MarkX: your problem report on order {code} was received.",
-        "am": "ማርክኤክስ፦ በትዕዛዝ {code} ላይ ያቀረቡት የችግር ሪፖርት ደርሶናል።",
+        "am": "ማርክኤክስ፦ በትዕዛዝ {code} ላይ ያሳወቁት ችግር ደርሶናል።",
     },
     "order.refunded": {
         "en": "MarkX decided the problem on order {code}: the shop refunded you.",
-        "am": "ማርክኤክስ በትዕዛዝ {code} ችግር ላይ ወሰነ፦ ሱቁ ገንዘብዎን መልሷል።",
+        "am": "ማርክኤክስ በትዕዛዝ {code} ችግር ላይ ወስኗል፦ ሱቁ ገንዘብዎን መልሷል።",
     },
     "dispute.decided": {
         "en": "MarkX decided the problem on order {code}. Open MarkX to see the decision.",
-        "am": "ማርክኤክስ በትዕዛዝ {code} ችግር ላይ ወሰነ። ውሳኔውን በማርክኤክስ ይመልከቱ።",
+        "am": "ማርክኤክስ በትዕዛዝ {code} ችግር ላይ ወስኗል። ውሳኔውን በማርክኤክስ ይመልከቱ።",
     },
 }
 
@@ -223,12 +229,15 @@ TELEGRAM_TEXTS: dict[str, dict[str, str]] = {
     },
     "order.problem_buyer_added": {
         "en": "MarkX: the buyer added to the problem report on order {code}.",
-        "am": "ማርክኤክስ፦ ገዢው በትዕዛዝ {code} የችግር ሪፖርት ላይ ተጨማሪ ጽፈዋል።",
+        "am": "ማርክኤክስ፦ ገዢው ስለ ትዕዛዝ {code} ችግር ተጨማሪ ጽፈዋል።",
     },
     # How a problem is settled, step by step (D-176).
     "order.problem_reminder_for_seller": {
         "en": "MarkX: the buyer of order {code} still waits for your answer to the problem. If you say nothing, MarkX staff decide without you.",
-        "am": "ማርክኤክስ፦ የትዕዛዝ {code} ገዢ ስለ ችግሩ መልስዎን አሁንም ይጠብቃሉ። ምንም ካልመለሱ የማርክኤክስ ሰራተኞች ያለ እርስዎ ይወስናሉ።",
+        "am": (
+            "ማርክኤክስ፦ የትዕዛዝ {code} ገዢ ስለ ችግሩ መልስዎን አሁንም ይጠብቃሉ። ምንም መልስ ካልሰጡ የማርክኤክስ ሰራተኞች ያለ እርስዎ "
+            "ይወስናሉ።"
+        ),
     },
     "order.problem_agreed_for_seller": {
         "en": "MarkX: the buyer of order {code} says yes to what you offered. Open the order: it says what to do now, and until when.",
@@ -248,7 +257,9 @@ TELEGRAM_TEXTS: dict[str, dict[str, str]] = {
     },
     "order.problem_decided_for_seller": {
         "en": "MarkX decided the problem with order {code}. Open the order: it says what you have to do now, and until when.",
-        "am": "ማርክኤክስ በትዕዛዝ {code} ችግር ላይ ወሰነ። ትዕዛዙን ይክፈቱ፦ አሁን ምን ማድረግ እንዳለብዎትና እስከ መቼ እንደሆነ ይናገራል።",
+        "am": (
+            "ማርክኤክስ በትዕዛዝ {code} ችግር ላይ ወስኗል። ትዕዛዙን ይክፈቱ፦ አሁን ምን ማድረግ እንዳለብዎትና እስከ መቼ እንደሆነ ይናገራል።"
+        ),
     },
     # The weekly message (S-26): counts only, never money, names or products.
     "seller.weekly_report": {
@@ -280,16 +291,20 @@ TELEGRAM_TEXTS: dict[str, dict[str, str]] = {
         "away now. Buyers see your goods and cannot order them. Are you there? One press on the "
         "button below, and they can order again at once. Was it a day of rest? Say your hours, and "
         "no order passes while you are closed.",
-        "am": "ማርክኤክስ፦ የመጨረሻዎቹ {count} ትዕዛዞችዎ ያለ መልስ አልፈዋል፤ ስለዚህ ማርክኤክስ አሁን ሱቅዎ እንደሌለ መዝግቧል። ገዢዎች "
-        "ዕቃዎችዎን ያያሉ፣ ማዘዝ ግን አይችሉም። አሉ? ከታች ያለውን ቁልፍ አንድ ጊዜ ሲጫኑ ወዲያውኑ እንደገና ማዘዝ ይችላሉ። "
-        "የእረፍት ቀን ነበር? የሥራ ሰዓትዎን ያስገቡ፤ ሱቅዎ ዝግ ሲሆን ምንም ትዕዛዝ አያልፍም።",
+        "am": (
+            "ማርክኤክስ፦ የመጨረሻዎቹ {count} ትዕዛዞችዎ ያለ መልስ አልፈዋል፤ ስለዚህ ማርክኤክስ አሁን ሱቅዎን ለጊዜው ዝግ አድርጎ "
+            "መዝግቧል። ገዢዎች ዕቃዎችዎን ያያሉ፣ ማዘዝ ግን አይችሉም። አሉ? ከታች ያለውን ቁልፍ አንድ ጊዜ ሲጫኑ ገዢዎች ወዲያውኑ እንደገና "
+            "ማዘዝ ይችላሉ። የእረፍት ቀን ነበር? የሥራ ሰዓትዎን ያስገቡ፤ ሱቅዎ ዝግ ሲሆን ምንም ትዕዛዝ አያልፍም።"
+        ),
     },
     "seller.back_open": {
         "en": "MarkX: welcome back. Your shop takes orders again. Are your prices and stock still "
         "right? One press on the button below confirms all of them. If a price has changed, open "
         "your products and correct it first.",
-        "am": "ማርክኤክስ፦ እንኳን ደህና ተመለሱ። ሱቅዎ እንደገና ትዕዛዝ ይቀበላል። ዋጋዎችዎና ክምችትዎ አሁንም ትክክል ናቸው? ከታች ያለውን "
-        "ቁልፍ አንድ ጊዜ ሲጫኑ ሁሉም ይረጋገጣሉ። ዋጋው የተቀየረ ካለ መጀመሪያ ምርቶችዎን ከፍተው ያስተካክሉት።",
+        "am": (
+            "ማርክኤክስ፦ እንኳን ደህና ተመለሱ። ሱቅዎ እንደገና ትዕዛዝ ይቀበላል። ዋጋዎችዎና የዕቃ ብዛቶችዎ አሁንም ትክክል ናቸው? ከታች "
+            "ያለውን ቁልፍ አንድ ጊዜ ሲጫኑ ሁሉም ይረጋገጣሉ። ዋጋው የተቀየረ ካለ መጀመሪያ ምርቶችዎን ከፍተው ያስተካክሉት።"
+        ),
     },
     # A shop's prices that nobody confirmed (D-139): counts and a day only.
     "seller.prices_ending": {
@@ -297,18 +312,22 @@ TELEGRAM_TEXTS: dict[str, dict[str, str]] = {
         "a product off sale when its price has not been confirmed for {limit} days. Are your "
         "prices and stock still right? One press on the button below keeps all of them on sale. "
         "If a price has changed, open your products and correct it first.",
-        "am": "ማርክኤክስ፦ ከ{day} ጀምሮ ገዢዎች {soon} ምርቶችዎን ማዘዝ አይችሉም። ማርክኤክስ ዋጋው ለ{limit} ቀናት ያልተረጋገጠ "
-        "ምርትን ከሽያጭ ያወርዳል። ዋጋዎችዎና ክምችትዎ አሁንም ትክክል ናቸው? ከታች ያለውን ቁልፍ አንድ ጊዜ ሲጫኑ ሁሉም ሽያጭ ላይ "
-        "ይቆያሉ። ዋጋው የተቀየረ ካለ መጀመሪያ ምርቶችዎን ከፍተው ያስተካክሉት።",
+        "am": (
+            "ማርክኤክስ፦ ከ{day} ጀምሮ ገዢዎች {soon} ምርቶችዎን ማዘዝ አይችሉም። ማርክኤክስ ዋጋው ለ{limit} ቀናት ያልተረጋገጠ "
+            "ምርትን ከሽያጭ ያወርዳል። ዋጋዎችዎና የዕቃ ብዛቶችዎ አሁንም ትክክል ናቸው? ከታች ያለውን ቁልፍ አንድ ጊዜ ሲጫኑ ሁሉም ሽያጭ ላይ "
+            "ይቆያሉ። ዋጋው የተቀየረ ካለ መጀመሪያ ምርቶችዎን ከፍተው ያስተካክሉት።"
+        ),
     },
     "seller.prices_hidden": {
         "en": "MarkX: buyers can no longer order {hidden} of your products. MarkX takes a product "
         "off sale when its price has not been confirmed for {limit} days. Are your prices and "
         "stock still right? One press on the button below puts all of them back on sale. If a "
         "price has changed, open your products and correct it first.",
-        "am": "ማርክኤክስ፦ ገዢዎች አሁን {hidden} ምርቶችዎን ማዘዝ አይችሉም። ማርክኤክስ ዋጋው ለ{limit} ቀናት ያልተረጋገጠ ምርትን "
-        "ከሽያጭ ያወርዳል። ዋጋዎችዎና ክምችትዎ አሁንም ትክክል ናቸው? ከታች ያለውን ቁልፍ አንድ ጊዜ ሲጫኑ ሁሉም ወደ ሽያጭ ይመለሳሉ። "
-        "ዋጋው የተቀየረ ካለ መጀመሪያ ምርቶችዎን ከፍተው ያስተካክሉት።",
+        "am": (
+            "ማርክኤክስ፦ ገዢዎች አሁን {hidden} ምርቶችዎን ማዘዝ አይችሉም። ማርክኤክስ ዋጋው ለ{limit} ቀናት ያልተረጋገጠ ምርትን "
+            "ከሽያጭ ያወርዳል። ዋጋዎችዎና የዕቃ ብዛቶችዎ አሁንም ትክክል ናቸው? ከታች ያለውን ቁልፍ አንድ ጊዜ ሲጫኑ ሁሉም ወደ ሽያጭ "
+            "ይመለሳሉ። ዋጋው የተቀየረ ካለ መጀመሪያ ምርቶችዎን ከፍተው ያስተካክሉት።"
+        ),
     },
     "seller.prices_hidden_and_ending": {
         "en": "MarkX: buyers can no longer order {hidden} of your products, and {soon} more from "
@@ -316,9 +335,12 @@ TELEGRAM_TEXTS: dict[str, dict[str, str]] = {
         "days. Are your prices and stock still right? One press on the button below puts them "
         "back on sale and keeps the others. If a price has changed, open your products and "
         "correct it first.",
-        "am": "ማርክኤክስ፦ ገዢዎች አሁን {hidden} ምርቶችዎን ማዘዝ አይችሉም፤ ከ{day} ጀምሮ ደግሞ {soon} ተጨማሪ ምርቶችንም ማዘዝ አይችሉም። ማርክኤክስ "
-        "ዋጋው ለ{limit} ቀናት ያልተረጋገጠ ምርትን ከሽያጭ ያወርዳል። ዋጋዎችዎና ክምችትዎ አሁንም ትክክል ናቸው? ከታች ያለውን ቁልፍ "
-        "አንድ ጊዜ ሲጫኑ የወረዱት ይመለሳሉ፣ ሌሎቹም ይቆያሉ። ዋጋው የተቀየረ ካለ መጀመሪያ ምርቶችዎን ከፍተው ያስተካክሉት።",
+        "am": (
+            "ማርክኤክስ፦ ገዢዎች አሁን {hidden} ምርቶችዎን ማዘዝ አይችሉም፤ ከ{day} ጀምሮ ደግሞ {soon} ተጨማሪ ምርቶችንም ማዘዝ "
+            "አይችሉም። ማርክኤክስ ዋጋው ለ{limit} ቀናት ያልተረጋገጠ ምርትን ከሽያጭ ያወርዳል። ዋጋዎችዎና የዕቃ ብዛቶችዎ አሁንም ትክክል "
+            "ናቸው? ከታች ያለውን ቁልፍ አንድ ጊዜ ሲጫኑ የወረዱት ይመለሳሉ፣ ሌሎቹም ይቆያሉ። ዋጋው የተቀየረ ካለ መጀመሪያ ምርቶችዎን ከፍተው "
+            "ያስተካክሉት።"
+        ),
     },
     # Somebody asked for a product that a search did not find (D-140). Not their words:
     # they are the person's own, and MarkX shows them.
@@ -342,7 +364,7 @@ TELEGRAM_TEXTS: dict[str, dict[str, str]] = {
     "bill.covered": {
         "en": "MarkX: your monthly MarkX fee bill is ready, and there is nothing to pay: what you "
         "paid too much before covers it.",
-        "am": "ማርክኤክስ፦ የወሩ የማርክኤክስ ክፍያ የሂሳብ መጠየቂያዎ ዝግጁ ነው፤ የሚከፍሉት የለም፦ ከዚህ በፊት በትርፍ የከፈሉት ይሸፍነዋል።",
+        "am": "ማርክኤክስ፦ የወሩ የማርክኤክስ ክፍያ የሂሳብ መጠየቂያዎ ዝግጁ ነው፤ የሚከፍሉት የለም፦ ከዚህ በፊት በብልጫ የከፈሉት ይሸፍነዋል።",
     },
     "bill.overdue": {
         "en": "MarkX: your MarkX fee bill has reached its due day and is not paid yet. Please pay "
@@ -414,11 +436,11 @@ TELEGRAM_TEXTS: dict[str, dict[str, str]] = {
     "order.placed": {
         "en": "MarkX: your order {code} was sent to the shop. You will hear here as soon as "
         "it answers.",
-        "am": "ማርክኤክስ፦ ትዕዛዝዎ {code} ወደ ሱቁ ተልኳል። ሱቁ እንደመለሰ እዚህ ይነገርዎታል።",
+        "am": "ማርክኤክስ፦ ትዕዛዝዎ {code} ወደ ሱቁ ተልኳል። ሱቁ መልስ እንደሰጠ እዚህ ይነገርዎታል።",
     },
     "order.next_best_offer": {
         "en": "MarkX: another shop has what you ordered in {code}. Open MarkX to see the offer.",
-        "am": "ማርክኤክስ፦ በ{code} ያዘዙትን ሌላ ሱቅ አለው። ቅናሹን በማርክኤክስ ይመልከቱ።",
+        "am": "ማርክኤክስ፦ በ{code} ያዘዙት ዕቃ ሌላ ሱቅ ጋር አለ። አቅርቦቱን በማርክኤክስ ይመልከቱ።",
     },
     "order.ready": {
         "en": "MarkX: order {code} is packed and ready. It will be on its way soon.",
@@ -455,7 +477,7 @@ TELEGRAM_TEXTS: dict[str, dict[str, str]] = {
     },
     "order.problem_seller_replied": {
         "en": "MarkX: the shop answered your problem report on order {code}.",
-        "am": "ማርክኤክስ፦ ሱቁ በትዕዛዝ {code} ላይ ላቀረቡት የችግር ሪፖርት መልስ ሰጥቷል።",
+        "am": "ማርክኤክስ፦ ሱቁ በትዕዛዝ {code} ላይ ላሳወቁት ችግር መልስ ሰጥቷል።",
     },
     # How a problem is settled, step by step (D-176).
     "order.problem_offer": {
@@ -488,7 +510,10 @@ TELEGRAM_TEXTS: dict[str, dict[str, str]] = {
     },
     "order.problem_decided": {
         "en": "MarkX decided the problem with order {code}. The shop has to act now: open the order to see what, and until when.",
-        "am": "ማርክኤክስ በትዕዛዝ {code} ችግር ላይ ወሰነ። አሁን የሚፈጽመው ሱቁ ነው፦ ምን እንደሆነና እስከ መቼ እንደሆነ ለማየት ትዕዛዙን ይክፈቱ።",
+        "am": (
+            "ማርክኤክስ በትዕዛዝ {code} ችግር ላይ ወስኗል። አሁን የሚፈጽመው ሱቁ ነው፦ ምን እንደሆነና እስከ መቼ እንደሆነ ለማየት "
+            "ትዕዛዙን ይክፈቱ።"
+        ),
     },
 }
 
@@ -508,45 +533,55 @@ ACCOUNT_TEXTS: dict[str, dict[str, str]] = {
         "en": "MarkX: this Telegram account is now connected to your MarkX account. You can sign "
         "in with it, and your MarkX messages also come here. If you did not connect it yourself "
         "on MarkX, contact MarkX support at once; “Disconnect Telegram” alone is not enough.",
-        "am": "ማርክኤክስ፦ ይህ የቴሌግራም መለያ አሁን ከማርክኤክስ መለያዎ ጋር ተገናኝቷል። በእሱ መግባት ይችላሉ፤ የማርክኤክስ "
-        "መልዕክቶችዎም ወደዚህ ይመጣሉ። በማርክኤክስ ላይ ያገናኙት እርስዎ ራስዎ ካልሆኑ ወዲያውኑ የማርክኤክስ ድጋፍን ያግኙ፤ "
-        "«ቴሌግራምን አቋርጥ» ብቻውን በቂ አይደለም።",
+        "am": (
+            "ማርክኤክስ፦ ይህ የቴሌግራም መለያ አሁን ከማርክኤክስ መለያዎ ጋር ተገናኝቷል። በእሱ መግባት ይችላሉ፤ የማርክኤክስ መልዕክቶችዎም "
+            "ወደዚህ ይመጣሉ። በማርክኤክስ ላይ ያገናኙት እርስዎ ራስዎ ካልሆኑ ወዲያውኑ የማርክኤክስ ድጋፍን ያነጋግሩ፤ «ቴሌግራምን አቋርጥ» "
+            "ብቻውን በቂ አይደለም።"
+        ),
     },
     "auth.email_added": {
         "en": "MarkX: an email address and a password were just added to your account, and can "
         "sign in to it. If it was not you: sign out on every device on your account page, and "
         "contact MarkX support at once.",
-        "am": "ማርክኤክስ፦ የኢሜይል አድራሻና የይለፍ ቃል አሁን ወደ መለያዎ ተጨምረዋል፤ በእነሱ መግባት ይቻላል። እርስዎ "
-        "ካልሆኑ፦ በመለያ ገጽዎ በሁሉም መሣሪያዎች ይውጡ፣ ወዲያውኑም የማርክኤክስ ድጋፍን ያግኙ።",
+        "am": (
+            "ማርክኤክስ፦ የኢሜይል አድራሻና የይለፍ ቃል አሁን ወደ መለያዎ ተጨምረዋል፤ በእነሱ መግባት ይቻላል። እርስዎ ካልሆኑ፦ በመለያ ገጽዎ "
+            "በሁሉም መሣሪያዎች ይውጡ፣ ወዲያውኑም የማርክኤክስ ድጋፍን ያነጋግሩ።"
+        ),
     },
     "auth.email_corrected": {
         "en": "MarkX: the email address of your account was just corrected. You sign in with the "
         "new one now. If it was not you: change your password, sign out on every device, and "
         "contact MarkX support at once.",
-        "am": "ማርክኤክስ፦ የመለያዎ የኢሜይል አድራሻ አሁን ተስተካክሏል፤ ከአሁን በኋላ በአዲሱ ይገባሉ። እርስዎ ካልሆኑ፦ "
-        "የይለፍ ቃልዎን ይቀይሩ፣ በሁሉም መሣሪያዎች ይውጡ፣ ወዲያውኑም የማርክኤክስ ድጋፍን ያግኙ።",
+        "am": (
+            "ማርክኤክስ፦ የመለያዎ የኢሜይል አድራሻ አሁን ተስተካክሏል፤ ከአሁን በኋላ በአዲሱ ይገባሉ። እርስዎ ካልሆኑ፦ የይለፍ ቃልዎን "
+            "ይቀይሩ፣ በሁሉም መሣሪያዎች ይውጡ፣ ወዲያውኑም የማርክኤክስ ድጋፍን ያነጋግሩ።"
+        ),
     },
     "auth.password_changed": {
         "en": "MarkX: the password of your account was just changed, and every other device was "
         "signed out. If it was not you: choose a new one with “Forgot password?” on the sign-in "
         "page, and contact MarkX support.",
-        "am": "ማርክኤክስ፦ የመለያዎ የይለፍ ቃል አሁን ተቀይሯል፤ ሌሎች መሣሪያዎች ሁሉ ወጥተዋል። እርስዎ ካልሆኑ፦ "
-        "በመግቢያ ገጹ «የይለፍ ቃልዎን ረሱ?» በሚለው አዲስ ይምረጡ፣ የማርክኤክስ ድጋፍንም ያግኙ።",
+        "am": (
+            "ማርክኤክስ፦ የመለያዎ የይለፍ ቃል አሁን ተቀይሯል፤ ሌሎች መሣሪያዎች ሁሉ ከመለያዎ ወጥተዋል። እርስዎ ካልሆኑ፦ በመግቢያ ገጹ "
+            "«የይለፍ ቃልዎን ረሱ?» በሚለው አዲስ ይምረጡ፣ የማርክኤክስ ድጋፍንም ያነጋግሩ።"
+        ),
     },
     "auth.phone_changed": {
         "en": "MarkX: the phone number of your account was changed to the number Telegram "
         "confirmed. If it was not you, contact MarkX support.",
-        "am": "ማርክኤክስ፦ የመለያዎ ስልክ ቁጥር ቴሌግራም ወዳረጋገጠው ቁጥር ተቀይሯል። እርስዎ ካልሆኑ የማርክኤክስ ድጋፍን ያግኙ።",
+        "am": "ማርክኤክስ፦ የመለያዎ ስልክ ቁጥር ቴሌግራም ወዳረጋገጠው ቁጥር ተቀይሯል። እርስዎ ካልሆኑ የማርክኤክስ ድጋፍን ያነጋግሩ።",
     },
     "auth.recovery_code_issued": {
         "en": "MarkX: MarkX support made a recovery code for your account. If you did not ask for "
         "it, sign in to MarkX now and cancel it on your account page: then it never works.",
-        "am": "ማርክኤክስ፦ የማርክኤክስ ድጋፍ ለመለያዎ የማስመለሻ ኮድ አዘጋጅቷል። እርስዎ ካልጠየቁ አሁኑኑ ወደ ማርክኤክስ ይግቡና "
-        "በመለያ ገጽዎ ይሰርዙት፤ ያኔ በፍጹም አይሠራም።",
+        "am": (
+            "ማርክኤክስ፦ የማርክኤክስ ድጋፍ ለመለያዎ የማስመለሻ ኮድ አዘጋጅቷል። እርስዎ ካልጠየቁ አሁኑኑ ወደ ማርክኤክስ ይግቡና በመለያ ገጽዎ "
+            "ይሰርዙት፤ ያኔ ፈጽሞ አይሠራም።"
+        ),
     },
     "auth.recovery_cancelled": {
         "en": "MarkX: a recovery code for your account was cancelled. It will never work.",
-        "am": "ማርክኤክስ፦ ለመለያዎ የተዘጋጀ የማስመለሻ ኮድ ተሰርዟል። በፍጹም አይሠራም።",
+        "am": "ማርክኤክስ፦ ለመለያዎ የተዘጋጀ የማስመለሻ ኮድ ተሰርዟል። ፈጽሞ አይሠራም።",
     },
 }
 # A staff member's own keys (D-151).
@@ -555,25 +590,31 @@ ACCOUNT_TEXTS |= {
         "en": "MarkX: your staff password was changed just now, and every other phone and computer "
         "was signed out. If it was not you, tell another super administrator, or whoever runs "
         "MarkX's server, at once.",
-        "am": "ማርክኤክስ፦ የሰራተኛ የይለፍ ቃልዎ አሁን ተቀይሯል፤ ሌሎች ስልኮችና ኮምፒውተሮች ሁሉ ወጥተዋል። እርስዎ ካልሆኑ ወዲያውኑ ለሌላ "
-        "ዋና አስተዳዳሪ ወይም የማርክኤክስን ሰርቨር ለሚያስተዳድር ሰው ይንገሩ።",
+        "am": (
+            "ማርክኤክስ፦ የሰራተኛ የይለፍ ቃልዎ አሁን ተቀይሯል፤ ሌሎች ስልኮችና ኮምፒውተሮች ሁሉ ከመለያዎ ወጥተዋል። እርስዎ ካልሆኑ ወዲያውኑ "
+            "ለሌላ ዋና አስተዳዳሪ ወይም የማርክኤክስን ሰርቨር ለሚያስተዳድር ሰው ይንገሩ።"
+        ),
     },
     "auth.staff_authenticator_changed": {
         "en": "MarkX: a new authenticator counts for your staff account from now on, and every "
         "other phone and computer was signed out. The old one no longer works. If it was not "
         "you, tell another super administrator, or whoever runs MarkX's server, at once.",
-        "am": "ማርክኤክስ፦ ከአሁን ጀምሮ ለሰራተኛ መለያዎ አዲስ የማረጋገጫ መተግበሪያ ቁልፍ ይሠራል፤ ሌሎች ስልኮችና ኮምፒውተሮች ሁሉ "
-        "ወጥተዋል። የድሮው ከእንግዲህ አይሠራም። እርስዎ ካልሆኑ ወዲያውኑ ለሌላ ዋና አስተዳዳሪ ወይም የማርክኤክስን ሰርቨር ለሚያስተዳድር ሰው "
-        "ይንገሩ።",
+        "am": (
+            "ማርክኤክስ፦ ከአሁን ጀምሮ ለሰራተኛ መለያዎ አዲስ የማረጋገጫ መተግበሪያ ቁልፍ ይሠራል፤ ሌሎች ስልኮችና ኮምፒውተሮች ሁሉ ከመለያዎ "
+            "ወጥተዋል። የድሮው ከእንግዲህ አይሠራም። እርስዎ ካልሆኑ ወዲያውኑ ለሌላ ዋና አስተዳዳሪ ወይም የማርክኤክስን ሰርቨር ለሚያስተዳድር "
+            "ሰው ይንገሩ።"
+        ),
     },
     "auth.staff_authenticator_link": {
         "en": "MarkX: a link was made with which you can come back into your staff account: with a "
         "new password, a new authenticator, or both. Nothing has changed yet. If you did not ask "
         "for it, do not use a link that somebody sends you, and tell another super administrator, "
         "or whoever runs MarkX's server.",
-        "am": "ማርክኤክስ፦ ወደ ሰራተኛ መለያዎ የሚመለሱበት ሊንክ ተሠርቷል፦ በአዲስ የይለፍ ቃል፣ በአዲስ የማረጋገጫ መተግበሪያ ቁልፍ፣ ወይም "
-        "በሁለቱም። እስካሁን የተቀየረ ነገር የለም። እርስዎ ካልጠየቁ ማንም የሚልክልዎትን ሊንክ አይጠቀሙ፤ ለሌላ ዋና አስተዳዳሪ ወይም "
-        "የማርክኤክስን ሰርቨር ለሚያስተዳድር ሰው ይንገሩ።",
+        "am": (
+            "ማርክኤክስ፦ እንደገና ወደ ሰራተኛ መለያዎ የሚገቡበት ሊንክ ተሠርቷል፦ በአዲስ የይለፍ ቃል፣ በአዲስ የማረጋገጫ መተግበሪያ ቁልፍ፣ "
+            "ወይም በሁለቱም። እስካሁን የተቀየረ ነገር የለም። እርስዎ ካልጠየቁ ማንም የሚልክልዎትን ሊንክ አይጠቀሙ፤ ለሌላ ዋና አስተዳዳሪ "
+            "ወይም የማርክኤክስን ሰርቨር ለሚያስተዳድር ሰው ይንገሩ።"
+        ),
     },
 }
 TELEGRAM_TEXTS |= ACCOUNT_TEXTS
@@ -585,8 +626,11 @@ TELEGRAM_TEXTS |= {
         "en": "MarkX: this is your link back into your staff account, from whoever runs MarkX's "
         "server. It works once, for 24 hours, and only for you: do not pass it on. If you did not "
         "ask for it, do not press it, and tell them at once.",
-        "am": "ማርክኤክስ፦ ወደ ሰራተኛ መለያዎ የሚመለሱበት ሊንክ ይህ ነው፤ የላከልዎት የማርክኤክስን ሰርቨር የሚያስተዳድረው ሰው ነው። የሚሠራው "
-        "አንድ ጊዜ ብቻ፣ ለ24 ሰዓት፣ ለእርስዎ ብቻ ነው፤ ለማንም አያስተላልፉት። እርስዎ ካልጠየቁ አይጫኑት፤ ወዲያውኑም ለዚያ ሰው ይንገሩ።",
+        "am": (
+            "ማርክኤክስ፦ እንደገና ወደ ሰራተኛ መለያዎ የሚገቡበት ሊንክ ይህ ነው፤ የላከልዎት የማርክኤክስን ሰርቨር የሚያስተዳድረው ሰው ነው። "
+            "የሚሠራው አንድ ጊዜ ብቻ፣ ለ24 ሰዓት፣ ለእርስዎ ብቻ ነው፤ ለማንም አያስተላልፉት። እርስዎ ካልጠየቁ አይጫኑት፤ ወዲያውኑም ለዚያ "
+            "ሰው ይንገሩ።"
+        ),
     },
 }
 # What the rider said with the link of one delivery (D-161), to the shop.
@@ -621,12 +665,12 @@ TELEGRAM_TEXTS |= {
     "order.talk": {
         "en": "MarkX: there is a new message about your order {code}. Open your order page to read "
         "and answer it.",
-        "am": "ማርክኤክስ፦ ስለ ትዕዛዝዎ {code} አዲስ መልዕክት አለ። ለማንበብና ለመመለስ የትዕዛዝ ገጽዎን ይክፈቱ።",
+        "am": "ማርክኤክስ፦ ስለ ትዕዛዝዎ {code} አዲስ መልዕክት አለ። ለማንበብና መልስ ለመስጠት የትዕዛዝ ገጽዎን ይክፈቱ።",
     },
     "order.talk_for_seller": {
         "en": "MarkX: there is a new message about order {code}. Open the order in your Seller "
         "centre to read and answer it.",
-        "am": "ማርክኤክስ፦ ስለ ትዕዛዝ {code} አዲስ መልዕክት አለ። ለማንበብና ለመመለስ በሻጭ ማዕከልዎ ትዕዛዙን ይክፈቱ።",
+        "am": "ማርክኤክስ፦ ስለ ትዕዛዝ {code} አዲስ መልዕክት አለ። ለማንበብና መልስ ለመስጠት በሻጭ ማዕከልዎ ትዕዛዙን ይክፈቱ።",
     },
     "order.decided_delivered": {
         "en": "MarkX: thank you. MarkX staff decided that order {code} was delivered to you.",
@@ -655,12 +699,14 @@ TELEGRAM_TEXTS |= {
     "order.decided_delivered_for_seller": {
         "en": "MarkX: MarkX staff decided that order {code} was delivered. MarkX’s fee is charged as "
         "for every completed sale. The reason is on the order’s page; please check your stock.",
-        "am": "ማርክኤክስ፦ የማርክኤክስ ሰራተኞች ትዕዛዝ {code} እንደደረሰ ወስነዋል። እንደማንኛውም የተጠናቀቀ ሽያጭ የማርክኤክስ ክፍያ ይታሰባል። "
-        "ምክንያቱ በትዕዛዙ ገጽ ላይ አለ፤ እባክዎ ክምችትዎን ያረጋግጡ።",
+        "am": (
+            "ማርክኤክስ፦ የማርክኤክስ ሰራተኞች ትዕዛዝ {code} እንደደረሰ ወስነዋል። እንደማንኛውም የተጠናቀቀ ሽያጭ የማርክኤክስ ክፍያ "
+            "ይታሰባል። ምክንያቱ በትዕዛዙ ገጽ ላይ አለ፤ እባክዎ የዕቃ ብዛትዎን ያረጋግጡ።"
+        ),
     },
     "order.decided_not_delivered_for_seller": {
         "en": "MarkX: MarkX staff decided that order {code} was not delivered. Nothing is charged.",
-        "am": "ማርክኤክስ፦ የማርክኤክስ ሰራተኞች ትዕዛዝ {code} እንዳልደረሰ ወስነዋል። ምንም ክፍያ አይታሰብም።",
+        "am": "ማርክኤክስ፦ የማርክኤክስ ሰራተኞች ትዕዛዝ {code} እንዳልደረሰ ወስነዋል። ምንም የማርክኤክስ ክፍያ አይታሰብም።",
     },
     "account.data_request_answered": {
         "en": "MarkX: MarkX has answered your request about your data. Open your account page, "
@@ -672,28 +718,38 @@ TELEGRAM_TEXTS["order.digital_not_received"] = {
     "en": "MarkX: the shop says it has not received your payment for order {code}. Open your order "
     "page to check where you paid and the payment’s reference, to correct it, to cancel, or to "
     "ask MarkX for help.",
-    "am": "ማርክኤክስ፦ ሱቁ የትዕዛዝ {code} ክፍያዎ እንዳልደረሰው ይገልጻል። የከፈሉበትንና የክፍያውን መለያ ቁጥር ለማረጋገጥ፣ "
-    "ለማስተካከል፣ ትዕዛዙን ለመሰረዝ ወይም የማርክኤክስን እርዳታ ለመጠየቅ የትዕዛዝ ገጽዎን ይክፈቱ።",
+    "am": (
+        "ማርክኤክስ፦ ሱቁ የትዕዛዝ {code} ክፍያዎ እንዳልደረሰው ይገልጻል። የከፈሉበትንና የክፍያውን የማጣቀሻ ቁጥር ለማረጋገጥ፣ "
+        "ለማስተካከል፣ ትዕዛዙን ለመሰረዝ ወይም የማርክኤክስን እርዳታ ለመጠየቅ የትዕዛዝ ገጽዎን ይክፈቱ።"
+    ),
 }
 TELEGRAM_TEXTS["order.digital_ended_unpaid"] = {
     "en": "MarkX: the shop ended order {code}, because it did not receive your payment. If you did "
     "pay, contact MarkX support and have the payment’s reference at hand.",
-    "am": "ማርክኤክስ፦ ሱቁ ክፍያዎ ስላልደረሰው ትዕዛዝ {code}ን ዘግቷል። ከፍለው ከሆነ የክፍያውን መለያ ቁጥር ይዘው የማርክኤክስ ድጋፍን ያግኙ።",
+    "am": (
+        "ማርክኤክስ፦ ሱቁ ክፍያዎ ስላልደረሰው ትዕዛዝ {code}ን ዘግቷል። ከፍለው ከሆነ የክፍያውን የማጣቀሻ ቁጥር ይዘው የማርክኤክስ "
+        "ድጋፍን ያነጋግሩ።"
+    ),
 }
 # A digital order that was said to be paid, ended by MarkX staff (D-135).
 TELEGRAM_TEXTS["order.ended_by_staff"] = {
     "en": "MarkX: MarkX staff ended order {code}. The reason is on your order page, and you can "
     "answer there for {after_end_days} days. MarkX never held your money: if you paid the shop, ask it to give the "
     "money back.",
-    "am": "ማርክኤክስ፦ የማርክኤክስ ሰራተኞች ትዕዛዝ {code}ን ዘግተዋል። ምክንያቱ በትዕዛዝ ገጽዎ ላይ አለ፤ እዚያ ለ{after_end_days} ቀናት መመለስ ይችላሉ። ማርክኤክስ "
-    "ገንዘብዎን በፍጹም አልያዘም፤ ለሱቁ ከፍለው ከሆነ ገንዘቡን እንዲመልስልዎ ሱቁን ይጠይቁ።",
+    "am": (
+        "ማርክኤክስ፦ የማርክኤክስ ሰራተኞች ትዕዛዝ {code}ን ዘግተዋል። ምክንያቱ በትዕዛዝ ገጽዎ ላይ አለ፤ እዚያ "
+        "በ{after_end_days} ቀናት ውስጥ መልስ መስጠት ይችላሉ። ማርክኤክስ ገንዘብዎን ፈጽሞ አልያዘም፤ ለሱቁ ከፍለው ከሆነ "
+        "ገንዘቡን እንዲመልስልዎ ሱቁን ይጠይቁ።"
+    ),
 }
 TELEGRAM_TEXTS["order.ended_by_staff_for_seller"] = {
     "en": "MarkX: MarkX staff ended order {code}, whose buyer said they had paid. The reason is on "
     "the order’s page, and you can answer there for {after_end_days} days. If you did receive the money, give it "
     "back to the buyer.",
-    "am": "ማርክኤክስ፦ ገዢው ከፍያለሁ ያሉበትን ትዕዛዝ {code} የማርክኤክስ ሰራተኞች ዘግተዋል። ምክንያቱ በትዕዛዙ ገጽ ላይ አለ፤ እዚያ ለ{after_end_days} ቀናት "
-    "መመለስ ይችላሉ። ገንዘቡ ደርሶዎት ከሆነ ለገዢው ይመልሱ።",
+    "am": (
+        "ማርክኤክስ፦ ገዢው ከፍያለሁ ያሉበትን ትዕዛዝ {code} የማርክኤክስ ሰራተኞች ዘግተዋል። ምክንያቱ በትዕዛዙ ገጽ ላይ አለ፤ እዚያ "
+        "በ{after_end_days} ቀናት ውስጥ መልስ መስጠት ይችላሉ። ገንዘቡ ደርሶዎት ከሆነ ለገዢው ይመልሱ።"
+    ),
 }
 # A Telegram account taken off for good (D-135). The first one goes to that very
 # Telegram account, whoever has it now; it names no account and nobody.
@@ -703,36 +759,46 @@ TELEGRAM_TEXTS["telegram.removal_there"] = {
     "account, and its messages no longer come here. It is done in {removal_days} days. If it was you, there is "
     "nothing to do. If the account is yours and it was not you: contact MarkX support at once. If "
     "MarkX sent an email to your own address, the link in it keeps everything as it was.",
-    "am": "ማርክኤክስ፦ የይለፍ ቃሉን አስገብቶ ወደ አንድ የማርክኤክስ መለያ የገባ ሰው ይህ የቴሌግራም መለያ ለዘለቄታው እንዲነሳ ጠይቋል። "
-    "ከአሁን ጀምሮ በዚህ የቴሌግራም መለያ ወደዚያ መግባት አይችሉም፤ መልዕክቶቹም ወደዚህ አይመጡም። በ{removal_days} ቀናት ውስጥ ይፈጸማል። እርስዎ ከሆኑ "
-    "ምንም ማድረግ አያስፈልግዎትም። መለያው የእርስዎ ሆኖ እርስዎ ካልጠየቁ፦ ወዲያውኑ የማርክኤክስ ድጋፍን ያግኙ። ማርክኤክስ ወደ ራስዎ አድራሻ "
-    "ኢሜይል ልኮ ከሆነ፣ በውስጡ ያለው ሊንክ ሁሉንም እንደነበረ ያደርጋል።",
+    "am": (
+        "ማርክኤክስ፦ የይለፍ ቃሉን አስገብቶ ወደ አንድ የማርክኤክስ መለያ የገባ ሰው ይህ የቴሌግራም መለያ ለዘለቄታው እንዲነሳ ጠይቋል። "
+        "ከአሁን ጀምሮ በዚህ የቴሌግራም መለያ ወደዚያ መግባት አይችሉም፤ መልዕክቶቹም ወደዚህ አይመጡም። ከ{removal_days} ቀናት "
+        "በኋላ ይፈጸማል። እርስዎ ከሆኑ ምንም ማድረግ አያስፈልግዎትም። መለያው የእርስዎ ሆኖ እርስዎ ካልጠየቁ፦ ወዲያውኑ የማርክኤክስ "
+        "ድጋፍን ያነጋግሩ። ማርክኤክስ ወደ ራስዎ አድራሻ ኢሜይል ልኮ ከሆነ፣ በውስጡ ያለው ሊንክ ሁሉንም እንደነበረ ያደርጋል።"
+    ),
 }
 TELEGRAM_TEXTS["auth.telegram_removal_asked"] = {
     "en": "MarkX: somebody signed in to your MarkX account asked MarkX staff to take this Telegram "
     "account off it for good. Nothing has changed yet. If it was not you: contact MarkX support at "
     "once.",
-    "am": "ማርክኤክስ፦ ወደ ማርክኤክስ መለያዎ የገባ ሰው ይህ የቴሌግራም መለያ ለዘለቄታው እንዲነሳ የማርክኤክስ ሰራተኞችን ጠይቋል። እስካሁን ምንም "
-    "አልተቀየረም። እርስዎ ካልጠየቁ፦ ወዲያውኑ የማርክኤክስ ድጋፍን ያግኙ።",
+    "am": (
+        "ማርክኤክስ፦ ወደ ማርክኤክስ መለያዎ የገባ ሰው ይህ የቴሌግራም መለያ ለዘለቄታው እንዲነሳ የማርክኤክስ ሰራተኞችን ጠይቋል። እስካሁን "
+        "ምንም አልተቀየረም። እርስዎ ካልጠየቁ፦ ወዲያውኑ የማርክኤክስ ድጋፍን ያነጋግሩ።"
+    ),
 }
 TELEGRAM_TEXTS["auth.telegram_removal_ended"] = {
     "en": "MarkX: the request to take the Telegram account off your MarkX account has ended. Nothing "
     "has changed, and you can ask again. If you did not end it, contact MarkX support.",
-    "am": "ማርክኤክስ፦ የቴሌግራም መለያው ከማርክኤክስ መለያዎ እንዲነሳ የቀረበው ጥያቄ አብቅቷል። ምንም አልተቀየረም፤ እንደገና መጠየቅ "
-    "ይችላሉ። ያበቃው በእርስዎ ካልሆነ የማርክኤክስ ድጋፍን ያግኙ።",
+    "am": (
+        "ማርክኤክስ፦ የቴሌግራም መለያው ከማርክኤክስ መለያዎ እንዲነሳ የቀረበው ጥያቄ አብቅቷል። ምንም አልተቀየረም፤ እንደገና መጠየቅ "
+        "ይችላሉ። ያበቃው በእርስዎ ካልሆነ የማርክኤክስ ድጋፍን ያነጋግሩ።"
+    ),
 }
 TELEGRAM_TEXTS["auth.telegram_removal_called_back"] = {
     "en": "MarkX: this Telegram account stays with your MarkX account and can sign in again. Every "
     "phone and computer was signed out. Somebody who knew your password may have asked to take it "
     "off: sign in and choose a new password now.",
-    "am": "ማርክኤክስ፦ ይህ የቴሌግራም መለያ ከማርክኤክስ መለያዎ ጋር ይቆያል፤ እንደገናም መግባት ይችላል። ሁሉም ስልኮችና ኮምፒውተሮች "
-    "ወጥተዋል። እንዲነሳ የጠየቀው የይለፍ ቃልዎን የሚያውቅ ሰው ሊሆን ይችላል፤ አሁን ገብተው አዲስ የይለፍ ቃል ይምረጡ።",
+    "am": (
+        "ማርክኤክስ፦ ይህ የቴሌግራም መለያ ከማርክኤክስ መለያዎ ጋር ይቆያል፤ እንደገናም መግባት ይችላል። ሁሉም ስልኮችና ኮምፒውተሮች "
+        "ከመለያዎ ወጥተዋል። እንዲነሳ የጠየቀው የይለፍ ቃልዎን የሚያውቅ ሰው ሊሆን ይችላል፤ አሁን ገብተው አዲስ የይለፍ ቃል ይምረጡ።"
+    ),
 }
 TELEGRAM_TEXTS["auth.telegram_removal_refused"] = {
     "en": "MarkX: MarkX staff did not agree to take the Telegram account off your MarkX account. "
     "Nothing has changed. Contact MarkX support if you still want it.",
-    "am": "ማርክኤክስ፦ የማርክኤክስ ሰራተኞች የቴሌግራም መለያውን ከማርክኤክስ መለያዎ ለማንሳት አልተስማሙም። ምንም አልተቀየረም። አሁንም ከፈለጉ "
-    "የማርክኤክስ ድጋፍን ያግኙ።",
+    "am": (
+        "ማርክኤክስ፦ የማርክኤክስ ሰራተኞች የቴሌግራም መለያውን ከማርክኤክስ መለያዎ ለማንሳት አልተስማሙም። ምንም አልተቀየረም። አሁንም "
+        "ከፈለጉ የማርክኤክስ ድጋፍን ያነጋግሩ።"
+    ),
 }
 # D-180. The day stands below (`ARRIVES`).
 TELEGRAM_TEXTS["order.sent_by_transport"] = {
@@ -747,9 +813,11 @@ TELEGRAM_TEXTS["seller.payment_details_changed"] = {
     "If it was you, there is nothing to do. If not: correct it in your Seller centre under "
     "“Where buyers pay you”, change your password, sign out on every device, and contact MarkX "
     "support at once.",
-    "am": "ማርክኤክስ፦ ገዢዎች የሚከፍሉዎት ቦታ አሁን ተጽፏል ወይም ተቀይሯል። እርስዎ ከሆኑ ምንም ማድረግ "
-    "አያስፈልግዎትም። ካልሆኑ፦ በሻጭ ማዕከልዎ «ገዢዎች የሚከፍሉዎት ቦታ» ውስጥ ያስተካክሉት፣ የይለፍ ቃልዎን ይቀይሩ፣ "
-    "በሁሉም መሣሪያዎች ይውጡ፣ ወዲያውኑም የማርክኤክስ ድጋፍን ያግኙ።",
+    "am": (
+        "ማርክኤክስ፦ ገዢዎች የሚከፍሉዎት ቦታ አሁን ተጽፏል ወይም ተቀይሯል። እርስዎ ከሆኑ ምንም ማድረግ አያስፈልግዎትም። ካልሆኑ፦ በሻጭ "
+        "ማዕከልዎ «ገዢዎች የሚከፍሉዎት ቦታ» ውስጥ ያስተካክሉት፣ የይለፍ ቃልዎን ይቀይሩ፣ በሁሉም መሣሪያዎች ይውጡ፣ ወዲያውኑም "
+        "የማርክኤክስ ድጋፍን ያነጋግሩ።"
+    ),
 }
 
 # The placeholders a Telegram text may use, each with the one parameter it
@@ -930,8 +998,8 @@ CLOSED_NOW: dict[str, tuple[str, str]] = {
         "Not every shop is open now. The last of them opens on {when} and answers then.",
     ),
     "am": (
-        "ሱቁ አሁን ዝግ ነው። {when} ይከፈታል፤ ያኔ ይመልሳል።",
-        "ሁሉም ሱቆች አሁን ክፍት አይደሉም። የመጨረሻው {when} ይከፈታል፤ ያኔ ይመልሳል።",
+        "ሱቁ አሁን ዝግ ነው። {when} ይከፈታል፤ ያኔ መልስ ይሰጣል።",
+        "አንዳንድ ሱቆች አሁን ዝግ ናቸው። የመጨረሻው {when} ይከፈታል፤ ያኔ መልስ ይሰጣል።",
     ),
 }
 

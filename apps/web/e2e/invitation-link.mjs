@@ -196,7 +196,7 @@ try {
   await stranger.goto(`${BASE}/am/sign-in`);
   const amRefused = stranger.locator('section[data-telegram-sign-in=refused]');
   await amRefused.getByText('ስልክ ቁጥር ብቻውን ደግሞ መለያን አይከፍትም', { exact: false }).waitFor({ timeout: 15_000 });
-  await amRefused.getByText('የግብዣ ማስፈንጠሪያዎን ይጠይቁ', { exact: false }).waitFor();
+  await amRefused.getByText('የግብዣ ሊንክዎን ይጠይቁ', { exact: false }).waitFor();
   await checkAccessibility(stranger, 'Telegram refused: the number is on an account (am)');
   await fits(stranger, '/am/sign-in, refused');
   await shot(stranger, 'refused-am');
@@ -221,14 +221,14 @@ try {
   expect(copied === `https://t.me/${BOT}?start=${first}`, `copied: ${copied}`);
   await owner.goto(`${BASE}/am/seller/${sellerId}/team`);
   const amRow = owner.locator('main li', { hasText: shownPhone });
-  const second = await makeLink(amRow, 'የግብዣ ማስፈንጠሪያ ፍጠር');
-  await amRow.getByText('የግብዣ ማስፈንጠሪያ — ለዚህ ሰው ብቻ ይስጡ').waitFor();
+  const second = await makeLink(amRow, 'የግብዣ ሊንክ ፍጠር');
+  await amRow.getByText('የግብዣ ሊንክ — ለዚህ ሰው ብቻ ይስጡ').waitFor();
   await checkAccessibility(owner, 'team page, the invitation link shown (am)');
   await fits(owner, '/am/seller/…/team, the link');
   await shot(owner, 'link-am');
   // A browser without a clipboard (inside another app, for example).
   await owner.evaluate(() => Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true }));
-  await amRow.getByRole('button', { name: 'ማስፈንጠሪያውን ቅዳ' }).click();
+  await amRow.getByRole('button', { name: 'ሊንኩን ቅዳ' }).click();
   await amRow.getByText('መቅዳት አልተቻለም', { exact: false }).waitFor();
   await checkAccessibility(owner, 'team page, copying did not work (am)');
   expect(first !== second, 'two links are the same');
@@ -292,7 +292,7 @@ try {
     licence_number: `AA/14/2/${tin.slice(-6)}/2019`, contact_phone: applicantPhone, shop_address: 'Piassa, demo lane (demo)',
   });
   expect(applied.status === 201, `apply: ${applied.status} ${JSON.stringify(applied.body)}`);
-  for (const [lang, words, make] of [['en', 'You can invite team members once it is approved.', 'Make an invitation link'], ['am', 'የቡድን አባላትን መጋበዝ የሚችሉት ሱቅዎ ከጸደቀ በኋላ ነው።', 'የግብዣ ማስፈንጠሪያ ፍጠር']]) {
+  for (const [lang, words, make] of [['en', 'You can invite team members once it is approved.', 'Make an invitation link'], ['am', 'የቡድን አባላትን መጋበዝ የሚችሉት ሱቅዎ ከጸደቀ በኋላ ነው።', 'የግብዣ ሊንክ ፍጠር']]) {
     await applicant.goto(`${BASE}/${lang}/seller/${applied.body.id}/team`);
     await applicant.locator('[data-cannot-invite]').getByText(words, { exact: false }).waitFor();
     expect(await applicant.getByRole('button', { name: make }).count() === 0, `a link is offered before the approval (${lang})`);

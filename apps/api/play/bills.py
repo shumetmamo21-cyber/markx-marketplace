@@ -70,6 +70,8 @@ class Bill:
     paid: list[Paid] = field(default_factory=list)
     carried: list[tuple[Bill, int]] = field(default_factory=list)
     claim: dict[str, Any] | None = None
+    # How often staff have looked and found nothing.
+    nothing: int = 0
     # The shop's bills of before that came to less than nothing are taken off this one.
     credited: Bill | None = None
 
@@ -289,6 +291,7 @@ class Bills:
         self.founder.post(f"/admin/bills/{bill.id}/answer", body)
         said, bill.claim = bill.claim, None
         if found == "nothing":
+            bill.nothing += 1
             self._tell(bill.shop, "bill.nothing")
         else:
             self._came(bill, amount or said["amount_santim"], said["method"], said["reference"])
@@ -310,11 +313,13 @@ class Bills:
         bill.paid.append(paid)
         if bill.left == 0:
             bill.status = "paid"
-        self._tell(bill.shop, "bill.paid" if bill.status == "paid" else "bill.part")
+        # The payment, and that the shop is open again, are one message (D-187).
+        again = "_open_again" if bill.shop.paused else ""
+        self._tell(bill.shop, ("bill.paid" if bill.status == "paid" else "bill.part") + again)
         for other in self._carry_over(bill.shop):
             self._tell(other.shop, "bill.paid" if other.status == "paid" else "bill.part")
         if bill.shop.paused:
-            self._goes_on(bill.shop)
+            self._goes_on(bill.shop, said=True)
 
     def _carry_over(self, shop: Shop) -> list[Bill]:
         """What was too much comes off the oldest bill that is sent and not paid."""
@@ -337,7 +342,7 @@ class Bills:
     def _is_paused(self, bill: Bill) -> None:
         shop = bill.shop
         shop.paused = True
-        self._tell(shop, "bill.paused")
+        self._tell(shop, "bill.paused" if bill.nothing < 2 else "bill.paused_nothing_came")
         self.play._say(f"{shop.name} takes no orders now ({self.ways[shop.name]})")
         self._takes_none(shop)
 
@@ -355,10 +360,11 @@ class Bills:
         )
         self.stage.taken.discard(buyer.name)
 
-    def _goes_on(self, shop: Shop) -> None:
-        """The pause is over: somebody can order there again."""
+    def _goes_on(self, shop: Shop, *, said: bool = False) -> None:
+        """The pause is over: somebody can order there again. `said`: with the payment."""
         shop.paused = False
-        self._tell(shop, "bill.resumed")
+        if not said:
+            self._tell(shop, "bill.resumed")
         self.acts.confirms_prices(shop)
         part = self._somebody_orders(shop)
         if part is None:

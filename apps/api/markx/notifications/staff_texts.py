@@ -71,14 +71,14 @@ _NEWS: dict[str, dict[str, str]] = {
     },
     "digital_help": {
         "en": "The buyer of a digital product asks MarkX for help: order {code}",
-        "am": "የዲጂታል ምርት ገዢ የማርክኤክስን እርዳታ ጠይቀዋል፦ ትዕዛዝ {code}",
+        "am": "የዲጂታል ዕቃ ገዢ የማርክኤክስን እርዳታ ጠይቀዋል፦ ትዕዛዝ {code}",
     },
 }
 _ORDERS: dict[str, dict[str, str]] = {
     "order_came": {"en": "A new order: {code}, from {shop}", "am": "አዲስ ትዕዛዝ፦ {code}፣ ከ{shop}"},
     "order_unanswered": {
         "en": "{shop} has not answered order {code}. Minutes left: {minutes}",
-        "am": "{shop} ለትዕዛዝ {code} ገና አልመለሰም። የቀሩት ደቂቃዎች፦ {minutes}",
+        "am": "{shop} ለትዕዛዝ {code} ገና መልስ አልሰጠም። የቀሩት ደቂቃዎች፦ {minutes}",
     },
     "order_declined": {
         "en": "{shop} said no to order {code}",
@@ -87,7 +87,7 @@ _ORDERS: dict[str, dict[str, str]] = {
     "order_expired": {
         # Another shop may still bring its part of the order.
         "en": "{shop} let the time for order {code} pass. What was ordered from it has ended",
-        "am": "{shop} ለትዕዛዝ {code} በጊዜው አልመለሰም። ከእሱ የታዘዘው አብቅቷል",
+        "am": "{shop} ለትዕዛዝ {code} በጊዜው መልስ አልሰጠም። ከእሱ የታዘዘው አብቅቷል",
     },
     "order_failed": {
         "en": "The delivery of order {code} from {shop} did not work",

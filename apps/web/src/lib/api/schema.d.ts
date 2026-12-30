@@ -8307,6 +8307,12 @@ export interface components {
             /** Sales Santim */
             sales_santim: number;
             /**
+             * Saying Holds Pause
+             * @description Whether “I have paid”, said now, would hold the pause back.
+             * @default true
+             */
+            saying_holds_pause: boolean;
+            /**
              * Seller Id
              * Format: uuid
              */

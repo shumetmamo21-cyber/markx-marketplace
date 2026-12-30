@@ -2530,6 +2530,12 @@
             "title": "Sales Santim",
             "type": "integer"
           },
+          "saying_holds_pause": {
+            "default": true,
+            "description": "Whether “I have paid”, said now, would hold the pause back.",
+            "title": "Saying Holds Pause",
+            "type": "boolean"
+          },
           "seller_id": {
             "format": "uuid",
             "title": "Seller Id",

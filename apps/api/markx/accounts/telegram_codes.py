@@ -52,8 +52,9 @@ COPY_BUTTON = both_on_a_button(am="📋 ኮዱን ቅዳ", en="Copy the code")
 
 # Said with every code (the founder's words, D-130).
 NEVER_GIVE = {
-    "am": "ኮዱን የሚጽፉት እርስዎ ራስዎ በጀመሩበት የማርክኤክስ ገጽ ላይ ብቻ ነው። ለማንም በፍጹም አይስጡት፤ "
-    "ማርክኤክስ ኮዱን በፍጹም አይጠይቅዎትም።",
+    "am": (
+        "ኮዱን የሚጽፉት እርስዎ ራስዎ በጀመሩበት የማርክኤክስ ገጽ ላይ ብቻ ነው። ለማንም ፈጽሞ አይስጡት፤ ማርክኤክስ ኮዱን ፈጽሞ አይጠይቅዎትም።"
+    ),
     "en": "Type it only on the MarkX page where you started yourself. Never give it to anyone. "
     "MarkX never asks you for it.",
 }

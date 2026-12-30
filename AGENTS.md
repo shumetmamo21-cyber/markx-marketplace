@@ -22,7 +22,10 @@ completely before you change anything.
    numbers. An entry may have been changed by a later one; the search shows it.
 4. **`docs/ARCHITECTURE.md`** — how the code is organised.
 5. **`docs/SETUP.md`** — how to run and test the project.
-6. **`docs/HANDOFF.md`** — the previous session's report and the brief it left
+6. **`docs/AMHARIC_WORDS.md`** — one Amharic name for each thing, with an
+   example for each. Read it before you write or change any Amharic text;
+   a test holds it.
+7. **`docs/HANDOFF.md`** — the previous session's report and the brief it left
    for you: the commands, the traps already paid for, and the decisions that
    are the founder's to make, not yours. Read its newest part. Next task:
    waiting for the founder's choice.

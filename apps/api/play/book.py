@@ -160,7 +160,7 @@ ORDER_EMAILS, OTHER_ORDER_EMAILS, WEEK_EMAILS = 120, 72, 24
 # What of the emails counts as news of an order.
 NEWS_BY_EMAIL = (
     "order.", "dispute.", "kept.", "bill.", "seller.away", "seller.back", "question.",
-    "seller.weekly", "seller.orders_waited", "seller.rest_day",
+    "seller.weekly", "seller.orders_", "seller.rest_day",
 )  # fmt: skip
 
 # How long somebody has while a problem is settled (D-176).

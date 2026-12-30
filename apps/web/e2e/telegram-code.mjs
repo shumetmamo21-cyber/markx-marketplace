@@ -6,7 +6,7 @@
 export function codeOf(answer) {
   const match = /^([0-9]{6})\n\n/.exec(answer?.text ?? '');
   if (!match) throw new Error(`the bot showed no code: ${JSON.stringify(answer)}`);
-  if (!/Never give it to anyone/.test(answer.text) || !/ለማንም በፍጹም አይስጡት/.test(answer.text)) throw new Error(`the bot does not say to keep the code: ${answer.text}`);
+  if (!/Never give it to anyone/.test(answer.text) || !/ለማንም ፈጽሞ አይስጡት/.test(answer.text)) throw new Error(`the bot does not say to keep the code: ${answer.text}`);
   if (answer.reply_markup?.inline_keyboard?.[0]?.[0]?.copy_text?.text !== match[1]) throw new Error(`no button copies the code: ${JSON.stringify(answer.reply_markup)}`);
   return match[1];
 }

@@ -796,8 +796,7 @@ def _refuse_digital_for_guest(db: Session, cart: Cart) -> None:
     if cart_is_digital(db, cart.id):
         raise Conflict(
             "digital_needs_account",
-            "A digital item can be downloaded only by its buyer, signed in. Sign in with "
-            "Telegram to order it.",
+            "A digital item can be downloaded only by its buyer, signed in. Sign in to order it.",
         )
 
 
@@ -828,8 +827,8 @@ def build_guest_quote(
         if collected:
             raise Conflict(
                 "guest_collection_unavailable",
-                "Guests pay at the door: choose delivery to your door, or sign in with Telegram "
-                "to collect at the shop.",
+                "Guests pay at the door: choose delivery to your door, or sign in to collect at the "
+                "shop.",
                 details={"store_slugs": collected},
             )
     _refuse_above_new_buyer_value(db, quote, who=limits.Who(guest=True), language=language)
@@ -1388,7 +1387,7 @@ def _guest_network_limit(kind: str, limit: int) -> Conflict:
     return Conflict(
         "guest_network_limit",
         "Too many guest orders are waiting from your connection right now. Try again later, "
-        "or sign in with Telegram.",
+        "or sign in.",
         details={"limit_kind": kind, "limit": limit},
     )
 
@@ -1978,7 +1977,7 @@ GUEST_CHECKOUTS_PER_PHONE_PER_HOUR = 30  # as for an account (`checkout:{user}`)
 def _refuse_while_guest_checkout_is_off(db: Session) -> None:
     if not settings_store.get_bool(db, "guest_checkout.enabled"):
         raise PermissionDenied(
-            "guest_checkout_off", "Ordering as a guest is switched off. Sign in with Telegram."
+            "guest_checkout_off", "Ordering as a guest is switched off. Sign in to order."
         )
 
 

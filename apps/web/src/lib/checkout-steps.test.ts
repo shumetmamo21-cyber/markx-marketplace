@@ -83,7 +83,7 @@ describe("an order the API refuses", () => {
   });
   it("says of a changed price where it is accepted, which a changed delivery fee does not need", () => {
     expect(en.checkout.priceChanged).toContain("cart");
-    expect(am.checkout.priceChanged).toContain("ጋሪ");
+    expect(am.checkout.priceChanged).toContain("ቅርጫት");
     for (const words of [en.checkout, am.checkout]) expect(words.priceChanged).not.toBe(words.totalChanged);
   });
 });

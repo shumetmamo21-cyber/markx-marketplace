@@ -46,6 +46,7 @@ export function ShopSaid({ bill, lang, t, rule = true }: { bill: Bill; lang: Loc
         <p className="text-sm wrap-anywhere">{fill(p.nothingSaid, { said: saidWords(last, lang, t) })}</p>
         <p className="whitespace-pre-line text-sm wrap-anywhere">{fill(p.wrote, { words: last.answer_words ?? "" })}</p>
         <p className="text-sm font-semibold">{bill.status === "sent" ? p.nothingNow : p.nothingPaid}</p>
+        {rule && bill.status === "sent" && !bill.saying_holds_pause ? <p className="text-sm">{p.holdsNot}</p> : null}
       </Note>
     );
   }

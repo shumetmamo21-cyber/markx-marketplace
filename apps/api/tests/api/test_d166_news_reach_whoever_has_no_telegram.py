@@ -217,7 +217,7 @@ def test_it_comes_in_the_persons_own_language_alone(
     (mail,) = [one for one in email_on.taken if one.recipient == BUYER]
     assert mail.message["Subject"] == f"MarkX: ትዕዛዝዎ {order['code']} ወደ ሱቁ ተልኳል"
     said = mail.part("plain")
-    assert "ሱቁ እንደመለሰ እዚህ ይነገርዎታል።" in said
+    assert "ሱቁ መልስ እንደሰጠ እዚህ ይነገርዎታል።" in said
     assert "/am/orders/" in said
     assert "/en/" not in said
     # But for MarkX's own name, the link and the code there is no Latin word in it.

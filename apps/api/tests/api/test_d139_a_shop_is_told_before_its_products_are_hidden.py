@@ -514,9 +514,9 @@ def test_the_telegram_message_says_it_in_both_languages_with_the_button_and_the_
 ) -> None:
     count = _count(db, bazaar.a_id)
     for telegram_id, language, words, button, where in (
-        (7101, "en", f"from 2027-03-15 buyers can no longer order {count} of your products",
+        (7101, "en", f"from 15 Mar 2027 buyers can no longer order {count} of your products",
          "✔ All my prices and stock are still right", "/en/"),
-        (7101, "am", f"ገዢዎች {count} ምርቶችዎን ማዘዝ አይችሉም", "✔ ሁሉም ዋጋዎቼና ክምችቴ አሁንም ትክክል ናቸው", "/am/"),
+        (7101, "am", f"ገዢዎች {count} ምርቶችዎን ማዘዝ አይችሉም", "✔ ሁሉም ዋጋዎቼና የዕቃ ብዛቶቼ አሁንም ትክክል ናቸው", "/am/"),
     ):  # fmt: skip
         user = _telegram(db, A_PHONE, telegram_id, language)
         db.execute(update(PriceReminder).values(day=PriceReminder.day - 30))
@@ -723,7 +723,7 @@ def test_an_owner_without_telegram_gets_one_email(
     text = mail.get_body(("plain",)).get_content()
     assert "Your products will soon be off sale" in str(mail["Subject"])
     assert "ምርቶችዎ በቅርቡ ከሽያጭ ይወርዳሉ" in str(mail["Subject"])
-    assert f"From 2027-03-15 buyers can no longer order {count} of your products." in text
+    assert f"From 15 Mar 2027 buyers can no longer order {count} of your products." in text
     assert f"/en/seller/{bazaar.a_id}/offers" in text
     assert f"/am/seller/{bazaar.a_id}/offers" in text
     # A notice like those of D-130, counted as one.

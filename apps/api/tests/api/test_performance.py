@@ -26,6 +26,7 @@ from markx.performance import service as performance
 from markx.performance.models import SellerWeeklyReport
 from tests.api.test_reviews import Bought
 from tests.bazaar import A_PHONE, B_PHONE, Bazaar
+from tests.clock import noon_in_a_week
 from tests.conftest import ApiClient, error_code
 from tests.db.test_fulfilment_contention import Parcel
 from tests.factories import add_to_cart, checkout
@@ -132,7 +133,7 @@ def _until_the_week_has_turned(now: datetime) -> timedelta:
 def test_the_weekly_message_goes_once_to_every_trading_store(bazaar: Bazaar, db: DbSession) -> None:
     time.sleep(_until_the_week_has_turned(datetime.now(UTC)).total_seconds())
     _alpha_week(bazaar)
-    next_week = datetime.now(UTC) + timedelta(days=7)
+    next_week = noon_in_a_week()
     week = performance.last_complete_week(next_week)
     with session_scope() as session:
         assert performance.send_weekly_reports(session, next_week) == 2  # Alpha and Beta
@@ -251,7 +252,7 @@ def test_no_message_for_a_suspended_store_or_when_switched_off(
     suspended = bazaar.staff.post(f"/admin/sellers/{bazaar.b_id}/suspend",
                                   json={"reason": "Fake documents"})  # fmt: skip
     assert suspended.status_code == 200, suspended.text
-    next_week = datetime.now(UTC) + timedelta(days=7)
+    next_week = noon_in_a_week()
     settings_store.set_setting(db, "sellers.weekly_report_enabled", False)
     db.commit()
     with session_scope() as session:
@@ -330,7 +331,7 @@ def test_one_store_failing_does_not_stop_the_others_weekly_report(
             raise RuntimeError("a broken figure for Alpha only")
         return real_figures(session, seller_id, start, end)
 
-    next_week = datetime.now(UTC) + timedelta(days=7)
+    next_week = noon_in_a_week()
     monkeypatch.setattr(performance, "figures", figures_failing_for_alpha)
     with session_scope() as session:
         assert performance.send_weekly_reports(session, next_week) == 1  # Beta only
