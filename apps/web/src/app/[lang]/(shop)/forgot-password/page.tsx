@@ -7,6 +7,7 @@ import { rulesShown } from "@/components/RulesSentence";
 import { TelegramSignIn } from "@/components/TelegramSignIn";
 import { accountHref } from "@/lib/account-parts";
 import { serverApi } from "@/lib/api/server";
+import { supportContact } from "@/lib/api/support";
 import { turnstileSiteKey } from "@/lib/bot-check";
 import { forgotWords, recoverWords } from "@/lib/email-sign-in";
 import { fill, isLocale } from "@/lib/i18n";
@@ -16,16 +17,6 @@ import { titled } from "@/lib/title";
 import { BUTTON, CARD, HEADING, LINK } from "@/lib/ui";
 
 export const generateMetadata = ({ params }: PageProps<"/[lang]/forgot-password">) => titled(params, (t) => t.email.forgotTitle);
-
-async function supportContact(): Promise<string | null> {
-  try {
-    const api = await serverApi();
-    const { data } = await api.GET("/api/v1/help", {});
-    return data?.support_contact || null;
-  } catch {
-    return null; // the page still says how to recover; the contact is on Help
-  }
-}
 
 // "Forgot password" (D-119). The person recovers through their own Telegram
 // account, or through MarkX staff, who give a one-time code after checking

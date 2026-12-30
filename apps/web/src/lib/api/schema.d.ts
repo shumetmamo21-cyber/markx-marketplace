@@ -1346,6 +1346,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/orders/seller-orders/{seller_order_id}/confirm-by-phone": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Staff Confirm By Phone
+         * @description The buyer cannot show the code, and staff called them (D-183): from now on the part counts as
+         *     handed over, exactly as with the code. The staff password is typed once more; whom they
+         *     reached, and at which number, is written down.
+         */
+        post: operations["staff_confirm_by_phone_api_v1_admin_orders_seller_orders__seller_order_id__confirm_by_phone_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/orders/seller-orders/{seller_order_id}/conversation": {
         parameters: {
             query?: never;
@@ -4095,6 +4117,27 @@ export interface paths {
          *     whether or not another account has the new address.
          */
         post: operations["correct_email_api_v1_me_email_correct_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/email/not-now": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Put The Words About An Address Away
+         * @description Somebody with Telegram alone does not want to read on their open orders that an email address
+         *     with a password opens them on any phone: never again (D-183).
+         */
+        post: operations["put_the_words_about_an_address_away_api_v1_me_email_not_now_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -8574,6 +8617,7 @@ export interface components {
         };
         /** BuyerSellerOrderOut */
         BuyerSellerOrderOut: {
+            by_phone?: components["schemas"]["ByPhoneOut"] | null;
             /** Can Cancel */
             can_cancel: boolean;
             /** Can Confirm Received */
@@ -8658,6 +8702,21 @@ export interface components {
              * @default
              */
             town_name_en: string;
+        };
+        /**
+         * ByPhoneOut
+         * @description For staff: whether the buyer may confirm this part by phone now, and what was written down
+         *     when they did (D-183).
+         */
+        ByPhoneOut: {
+            /** Confirmed At */
+            confirmed_at?: string | null;
+            /** Phone */
+            phone?: string | null;
+            /** Possible */
+            possible: boolean;
+            /** Reached */
+            reached?: string | null;
         };
         /** CancelIn */
         CancelIn: {
@@ -8988,6 +9047,18 @@ export interface components {
             payment_method: "cash" | "telebirr" | "bank_transfer" | "ethqr";
             /** Read */
             read?: components["schemas"]["ReadDeliveryIn"][] | null;
+        };
+        /**
+         * ConfirmByPhoneIn
+         * @description Staff called a buyer who cannot show the code (D-183).
+         */
+        ConfirmByPhoneIn: {
+            /** Password */
+            password: string;
+            /** Phone */
+            phone: string;
+            /** Reached */
+            reached: string;
         };
         /** ConfirmIn */
         ConfirmIn: {
@@ -10715,6 +10786,12 @@ export interface components {
              * @description The corrected address, until the link that goes to it is opened (D-128). Until then the person signs in with `email`. It stands here whether or not another account has it.
              */
             new_email?: string | null;
+            /**
+             * Only Telegram
+             * @description This account opens with one Telegram alone, and its owner has not put away the words that an email address with a password opens it on any phone (D-183).
+             * @default false
+             */
+            only_telegram: boolean;
             /**
              * Password Change Needs Current
              * @description A new password needs the current one: false only within 30 minutes of a sign-in with Telegram, and only where “Forgot password?” by email cannot help this account (D-119, P-119-11; D-130).
@@ -18651,6 +18728,43 @@ export interface operations {
             };
         };
     };
+    staff_confirm_by_phone_api_v1_admin_orders_seller_orders__seller_order_id__confirm_by_phone_post: {
+        parameters: {
+            query?: {
+                lang?: string;
+            };
+            header?: never;
+            path: {
+                seller_order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmByPhoneIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     staff_write_to_both_sides_api_v1_admin_orders_seller_orders__seller_order_id__conversation_post: {
         parameters: {
             query?: {
@@ -23234,6 +23348,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    put_the_words_about_an_address_away_api_v1_me_email_not_now_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ok"];
                 };
             };
         };

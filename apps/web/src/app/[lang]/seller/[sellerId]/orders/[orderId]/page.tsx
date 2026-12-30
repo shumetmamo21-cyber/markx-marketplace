@@ -166,7 +166,7 @@ export default async function SellerOrderPage({ params }: PageProps<"/[lang]/sel
         ) : null}
         {/* What the shop has to do comes first, on a phone's first screen; then where the order is. */}
         {riderFirst ? rider : null}
-        <SellerOrderActions lang={lang} sellerId={sellerId} order={order} done={fill(t.orders.actionDone, { status: statusLabel(t, order.status, order.delivery_method) })} movedOn={t.orders.movedOn} trades={trades} t={sellerOrderWords(t)} />
+        <SellerOrderActions lang={lang} sellerId={sellerId} order={order} done={fill(t.orders.actionDone, { status: statusLabel(t, order.status, order.delivery_method) })} movedOn={t.orders.movedOn} trades={trades} contact={contact} t={sellerOrderWords(t)} />
         {riderFirst ? null : rider}
         {/* The fee of this order stands above the button; what is the same for every order, below it. */}
         {order.status === "placed" && (fee.kind === "estimate" || fee.kind === "founding") ? (

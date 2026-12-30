@@ -1,0 +1,58 @@
+"use client";
+
+import { useId } from "react";
+
+import { browserApi } from "@/lib/api/browser";
+import type { components } from "@/lib/api/schema";
+import { formatDateTime } from "@/lib/format";
+import { fill, type Locale, type Messages } from "@/lib/i18n";
+import { FIELD, LINK } from "@/lib/ui";
+
+import { FoldTitle } from "../Fold";
+import { StaffForm } from "./StaffForm";
+
+type Part = Pick<components["schemas"]["BuyerSellerOrderOut"], "id" | "by_phone">;
+export type ByPhoneWords = Pick<Messages, "apiErrors"> & { admin: Pick<Messages["admin"], "done" | "phoneTitle" | "phoneLead" | "phoneWhat" | "phoneNumbers" | "phoneReached" | "phoneNumber" | "phonePassword" | "phoneDo" | "phoneDone"> };
+
+/** "The buyer has confirmed by phone" (D-183), in place of a code that the buyer cannot show. `who` and
+ * `where`: the name and the place on the order, for the questions; `numbers`: its phone numbers. */
+export function ByPhone({ part, who, where, numbers, lang, t }: { part: Part; who: string; where: string; numbers: string[]; lang: Locale; t: ByPhoneWords }) {
+  const a = t.admin;
+  const id = useId();
+  const said = part.by_phone;
+  if (said?.confirmed_at) return <p className="border-t border-line pt-3 text-sm font-semibold wrap-anywhere" data-by-phone="done">{fill(a.phoneDone, { name: said.reached ?? "", phone: said.phone ?? "", date: formatDateTime(said.confirmed_at, lang) })}</p>;
+  if (!said?.possible) return null;
+  const text = (form: FormData, name: string) => String(form.get(name) ?? "").trim();
+  return (
+    <details className="border-t border-line pt-3" data-by-phone="open">
+      <FoldTitle>{a.phoneTitle}</FoldTitle>
+      <div className="space-y-3 text-sm">
+        <p>{a.phoneLead}</p>
+        <div className="rounded-card border border-line p-3 wrap-anywhere">
+          <p className="font-semibold">{who}</p>
+          <p>{where}</p>
+          <p className="flex flex-wrap gap-x-4">{numbers.map((number) => <a key={number} href={`tel:${number}`} className={LINK}>{number}</a>)}</p>
+        </div>
+        <p>{a.phoneWhat}</p>
+        <StaffForm
+          t={t}
+          label={a.phoneDo}
+          onSubmit={(form) =>
+            browserApi.POST("/api/v1/admin/orders/seller-orders/{seller_order_id}/confirm-by-phone", {
+              params: { path: { seller_order_id: part.id } },
+              body: { reached: text(form, "reached"), phone: text(form, "phone"), password: String(form.get("password") ?? "") },
+            })
+          }
+        >
+          <label className="block space-y-1"><span className="text-sm font-semibold">{a.phoneReached}</span><input name="reached" required minLength={2} maxLength={120} autoComplete="off" className={FIELD} /></label>
+          <label className="block space-y-1">
+            <span className="text-sm font-semibold">{a.phoneNumber}</span>
+            <input name="phone" type="tel" inputMode="tel" required pattern="\+?[0-9][0-9 ]{2,19}" maxLength={21} list={id} autoComplete="off" className={FIELD} />
+            <datalist id={id}>{numbers.map((number) => <option key={number} value={number} />)}</datalist>
+          </label>
+          <label className="block space-y-1"><span className="text-sm font-semibold">{a.phonePassword}</span><input name="password" type="password" autoComplete="current-password" required maxLength={256} className={FIELD} /></label>
+        </StaffForm>
+      </div>
+    </details>
+  );
+}

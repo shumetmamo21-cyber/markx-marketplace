@@ -6,6 +6,7 @@ import { LanguageSwitch } from "@/components/LanguageSwitch";
 import { NeedsScript } from "@/components/NeedsScript";
 import { RiderPage } from "@/components/rider/RiderPage";
 import { Wordmark } from "@/components/Wordmark";
+import { supportContact } from "@/lib/api/support";
 import { isLocale } from "@/lib/i18n";
 import { ONLY_MARKX } from "@/lib/link-card";
 import { getMessages } from "@/lib/messages";
@@ -35,7 +36,7 @@ export default async function RiderLinkPage({ params }: PageProps<"/[lang]/rider
       <main id="main" className="mx-auto w-full max-w-xl flex-1 space-y-4 px-3 py-4">
         <h1 className="text-2xl font-extrabold">{t.rider.title}</h1>
         <NeedsScript words={t.cart.needsScript} />
-        <RiderPage lang={lang} t={riderWords(t)} payment={{ telebirr: t.checkout.pay_telebirr, bank_transfer: t.checkout.pay_bank_transfer, ethqr: t.checkout.pay_ethqr }} />
+        <RiderPage lang={lang} contact={await supportContact()} t={riderWords(t)} payment={{ telebirr: t.checkout.pay_telebirr, bank_transfer: t.checkout.pay_bank_transfer, ethqr: t.checkout.pay_ethqr }} />
       </main>
     </div>
   );

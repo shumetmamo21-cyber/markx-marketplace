@@ -35,7 +35,7 @@ const OLD_MS = 30_000;
 
 const Call = ({ phone, words, look }: { phone: string; words: string; look: string }) => <a href={`tel:${phone}`} className={look}><span>{words}<span className="block text-lg" dir="ltr">{phone}</span></span></a>;
 
-export function RiderPage({ lang, t, payment }: { lang: Locale; t: RiderWords; payment: Record<string, string> }) {
+export function RiderPage({ lang, t, contact = null, payment }: { lang: Locale; t: RiderWords; /** How to reach MarkX, where it is published. */ contact?: string | null; payment: Record<string, string> }) {
   const r = t.rider;
   const token = useEmailLink("rider");
   const [view, setView] = useState<{ of: string; is: View } | null>(null);
@@ -136,7 +136,7 @@ export function RiderPage({ lang, t, payment }: { lang: Locale; t: RiderWords; p
           </>
         )}
       </section>
-      <AtTheDoor token={token} lang={lang} t={t} delivery={delivery} done={(next) => show(token, next)} ended={(error) => refused(token, error)} />
+      <AtTheDoor token={token} lang={lang} t={t} contact={contact} delivery={delivery} done={(next) => show(token, next)} ended={(error) => refused(token, error)} />
     </div>
   );
 }
@@ -189,7 +189,7 @@ function Gate({ token, t }: { token: string; t: RiderWords }) {
 
 /** The two answers. The number of a press is kept until an answer to it has come: the same
  * press sent again is not a second try. */
-function AtTheDoor({ token, lang, t, delivery, done, ended }: { token: string; lang: Locale; t: RiderWords; delivery: Delivery; done: (view: View) => void; ended: (error: unknown) => void }) {
+function AtTheDoor({ token, lang, t, contact, delivery, done, ended }: { token: string; lang: Locale; t: RiderWords; contact: string | null; delivery: Delivery; done: (view: View) => void; ended: (error: unknown) => void }) {
   const r = t.rider;
   const [busy, setBusy] = useState(false);
   const [open, setOpen] = useState(false);
@@ -250,6 +250,7 @@ function AtTheDoor({ token, lang, t, delivery, done, ended }: { token: string; l
           <button type="submit" disabled={busy} className={GREEN}>{r.handedOver}</button>
         </form>
       ) : <><p role="alert" className="text-lg font-bold text-clay">{r.locked}</p>{problem?.of === "code" && problem.text !== r.locked ? <ProblemNotice code={problem.code} text={problem.text} className="text-lg font-bold text-clay" /> : null}<button type="button" disabled={busy} onClick={newCode} className={WHITE}>{r.newCode}</button></>}
+      <p className="text-lg wrap-anywhere">{contact ? fill(r.noCode, { contact }) : r.noCodeHelp}</p>
       {open ? (
         <form method="post" className="space-y-3 border-t-2 border-line pt-3" onSubmit={didNotWork}>
           <fieldset className="min-w-0 space-y-2">
