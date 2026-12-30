@@ -285,6 +285,12 @@ class Order:
     def open(self) -> bool:
         return any(part.status not in OVER for part in self.parts)
 
+    @property
+    def awaited(self) -> bool:
+        """Its buyer still waits for something of it: so long it takes one of their places (D-183)."""
+        there = ("delivered", "disputed", *OVER)
+        return any(part.status not in there for part in self.parts)
+
 
 @dataclass
 class News:
@@ -745,6 +751,14 @@ class Book:
         self.tell_buyer(part, "order.delivered")
         if by == "rider":
             self.tell_shop(part, "order.rider_handed_over_for_seller", "delivered")
+
+    def confirmed_by_phone(self, part: Part) -> None:
+        """In place of the code: from now on everything is as if it had been typed."""
+        if part.status == "delivery_failed":
+            self.moved(part, "out_for_delivery", "staff")
+        self.moved(part, "delivered", "staff")
+        self.tell_buyer(part, "order.confirmed_by_phone")
+        self.tell_shop(part, "order.confirmed_by_phone_for_seller")
 
     def failed(self, part: Part, by: str = "seller") -> None:
         self.moved(part, "delivery_failed", by)

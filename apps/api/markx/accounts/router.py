@@ -178,9 +178,6 @@ def _me(
         new_email=user.new_email,
         email_recovery=email_links.recovers(db, user),
         has_password=user.password_hash is not None,
-        only_telegram=user.email is None
-        and user.telegram_id is not None
-        and user.email_hint_closed_at is None,
         sign_in_method=method,
         password_change_needs_current=passwords.needs_current_password(
             db, user, method, signed_in_at
@@ -698,7 +695,7 @@ def add_email(body: AddEmailIn, request: Request, principal: CurrentPrincipal, d
     )  # fmt: skip
 
 
-@router.post("/me/email/not-now", response_model=Ok, tags=["me"])
+@router.post("/me/orders/any-phone/close", response_model=Ok, tags=["me"])
 def put_the_words_about_an_address_away(principal: CurrentPrincipal, db: Db) -> Ok:
     """Somebody with Telegram alone does not want to read on their open orders that an email address
     with a password opens them on any phone: never again (D-183)."""
@@ -790,7 +787,12 @@ def link_telegram(
 @router.get("/me/news", response_model=NewsOut, tags=["me"])
 def how_news_reaches_me(principal: CurrentPrincipal, db: Db) -> NewsOut:
     """Whether MarkX can tell the signed-in person about their orders outside MarkX (D-166)."""
-    return NewsOut(**asdict(reach.of(db, principal.user)))
+    return NewsOut(
+        **asdict(reach.of(db, principal.user)),
+        only_telegram=principal.user.email is None
+        and principal.user.telegram_id is not None
+        and principal.user.email_hint_closed_at is None,
+    )
 
 
 def _connection_out(connection: telegram_link.Connection) -> TelegramConnectionOut:

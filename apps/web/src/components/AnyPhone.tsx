@@ -19,7 +19,7 @@ export function AnyPhone({ href, t }: { /** Where an address is added. */ href: 
   const [failed, setFailed] = useState("");
   const close = () => act(async () => {
     setFailed("");
-    const { error } = await browserApi.POST("/api/v1/me/email/not-now", {});
+    const { error } = await browserApi.POST("/api/v1/me/orders/any-phone/close", {});
     if (error) setFailed(errorCode(error));
     return !error;
   });

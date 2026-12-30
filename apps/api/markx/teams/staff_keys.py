@@ -89,7 +89,7 @@ def _setup_ended() -> Conflict:
 # -- what both ways share ------------------------------------------------------------------
 
 
-def _locked(db: DbSession, user: User) -> StaffMember:
+def locked(db: DbSession, user: User) -> StaffMember:
     """This person's staff account; whoever changes its keys waits here for the other, and
     then reads what that one left: the request had read the row before."""
     staff = db.scalar(
@@ -103,7 +103,7 @@ def _locked(db: DbSession, user: User) -> StaffMember:
     return staff
 
 
-def _count_try(ip: str | None) -> None:
+def count_try(ip: str | None) -> None:
     """Every try counts, whatever comes of it, on the same counter as the staff sign-in; and
     before any row is locked, because the count has a connection of its own."""
     ratelimit.hit(f"staff-login:ip:{ip or 'unknown'}", 30, timedelta(minutes=15))
@@ -122,19 +122,6 @@ def _prove(
     if step is None:
         raise service.staff_step_failed(db, staff, user, ip, now)
     staff.failed_logins, staff.locked_until, staff.totp_last_step = 0, None, step
-
-
-def prove_password(db: DbSession, user: User, password: str, *, ip: str | None) -> None:
-    """The staff password once more, before an act that stands in the place of something only the
-    buyer has (D-183). A wrong one counts like a wrong sign-in to the staff area, and is
-    remembered although the request fails."""
-    _count_try(ip)
-    staff = _locked(db, user)
-    now = _now()
-    service.refuse_locked_staff(staff, now)
-    if not (staff.is_active and verify_password(staff.password_hash, password)):
-        service.staff_step_failed(db, staff, user, ip, now)
-        raise PermissionDenied("staff_password_wrong", "That is not your staff password.")
 
 
 def _open_setup(db: DbSession, staff: StaffMember, kind: str) -> StaffKeySetup | None:
@@ -305,8 +292,8 @@ def change_password(
         raise ValidationFailed(
             "staff_password_same", "Choose another password than the one you have."
         )
-    _count_try(actor.ip)
-    staff = _locked(db, user)
+    count_try(actor.ip)
+    staff = locked(db, user)
     # Nothing is answered while the account is locked, the lost answer neither.
     service.refuse_locked_staff(staff, _now())
     if _changed_before(staff, new_password, totp_code):
@@ -323,8 +310,8 @@ def begin(
 ) -> NewKey:  # fmt: skip
     """A new authenticator, to be proven with a code from it. The old one works meanwhile.
     Asking again makes another and ends this one."""
-    _count_try(actor.ip)
-    staff = _locked(db, user)
+    count_try(actor.ip)
+    staff = locked(db, user)
     _prove(db, staff, user, password=password, totp_code=totp_code, ip=actor.ip)
     now = _now()
     _replace_open(db, staff, now)
@@ -341,7 +328,7 @@ def begin(
 
 def finish(db: DbSession, actor: Actor, user: User, session: Session, *, totp_code: str) -> None:
     _count_new_code(db, user, "own")
-    staff = _locked(db, user)
+    staff = locked(db, user)
     row = _open_setup(db, staff, "own")
     if row is None or row.expires_at <= _now():
         if row is None and _taken_before(db, staff, _latest(db, staff, "own"), totp_code):
@@ -481,7 +468,7 @@ def begin_with_link(
     """The staff password first, with the limits of the staff sign-in; then the new key.
     Asking again makes another. Who lost both has none to give: it is set with the first code
     from the new key (`finish_with_link`)."""
-    _count_try(actor.ip)
+    count_try(actor.ip)
     staff, row = _of_the_link(db, user, session, token)
     now = _now()
     if not _still_stands(db, row, now) or row.lost == "password":
@@ -551,7 +538,7 @@ def change_password_with_link(
     """A new password for somebody who forgot the old one: a fresh code from the authenticator
     stands for it, with the limits of the staff sign-in."""
     check_password_length(new_password)
-    _count_try(actor.ip)
+    count_try(actor.ip)
     staff, row = _of_the_link(db, user, session, token)
     now = _now()
     # Nothing is answered while the account is locked, the lost answer neither.

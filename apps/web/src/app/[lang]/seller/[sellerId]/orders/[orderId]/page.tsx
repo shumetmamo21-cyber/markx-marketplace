@@ -11,6 +11,7 @@ import { SellerOrderActions } from "@/components/SellerOrderActions";
 import { ShopStatusBadge } from "@/components/StatusBadge";
 import { Steps } from "@/components/Steps";
 import { serverApi } from "@/lib/api/server";
+import { supportContact } from "@/lib/api/support";
 import { feeLine, formatRate, lastFreeDay, shopKeeps } from "@/lib/bills";
 import { formatDate, formatDateTime, formatPrice } from "@/lib/format";
 import { type Locale, fill, isLocale } from "@/lib/i18n";
@@ -61,6 +62,8 @@ export default async function SellerOrderPage({ params }: PageProps<"/[lang]/sel
   const order = allowed(await readOrder(lang, sellerId, orderId));
   if (!order) return <NotAllowed lang={lang} sellerId={sellerId} t={t} />;
   const s = t.seller;
+  // Where the code is typed stands what to do when the buyer cannot show it (D-183).
+  const contact = ["ready", "out_for_delivery"].includes(order.status) ? await supportContact() : null;
   const place = placeOf(order.buyer);
   const agent = place ? ((await headers()).get("user-agent") ?? "") : "";
   const trades = (await shopRefuses(sellerId, "handle_orders", true)) !== "seller_not_active";

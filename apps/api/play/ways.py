@@ -163,6 +163,40 @@ def _paid_late(s: Stage) -> Story:
     s.acts.writes_payment(part, "bank_transfer")
 
 
+@way("brought, the buyer has lost the phone and confirms by phone", days=6)
+def _lost_phone(s: Stage) -> Story:
+    part = _one(s.order("brought"))
+    yield from _on_its_way(s, part)
+    yield s.later(minutes=(30, 120))
+    if s.sometimes(2):
+        # The rider went back first.
+        s.acts.could_not_deliver(part)
+        yield s.next_day("9:35")
+    s.acts.confirms_by_phone(part)
+    s.acts.writes_payment(part, s.a_method())
+    yield from _ends_well(s, part)
+
+
+@way("collected, the buyer has lost the phone and confirms by phone", days=5, group="collected")
+def _lost_phone_at_the_counter(s: Stage) -> Story:
+    part = _one(s.order("collected"))
+    yield from _packed(s, part)
+    yield s.later(hours=(1, 5))
+    s.acts.confirms_by_phone(part)
+    s.acts.writes_payment(part)
+    yield from _ends_well(s, part)
+
+
+@way("a guest has lost the phone and confirms by phone", days=5, group="guest")
+def _guest_lost_phone(s: Stage) -> Story:
+    part = _one(s.guest_order())
+    yield from _on_its_way(s, part)
+    yield s.later(minutes=(30, 120))
+    s.acts.confirms_by_phone(part)
+    s.acts.writes_payment(part)
+    yield s.after_the_window(part)
+
+
 @way("brought by a rider with the link", days=5)
 def _by_rider(s: Stage) -> Story:
     part = _one(s.order("brought"))

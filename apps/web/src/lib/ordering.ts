@@ -14,7 +14,7 @@ type Option = NonNullable<Group["delivery_options"]>[number];
 type Quote = Schemas["QuoteOut"];
 type Choice = Schemas["DeliveryChoiceIn"];
 export type Method = Choice["method"];
-export type Problem = { code: string; text: string };
+export type Problem = { code: string; text: string; way?: { href: string; words: string } };
 type Answer<Data> = Promise<{ data?: Data; error?: unknown }>;
 type Ways = Record<string, Method>;
 /** An order as it was sent, and is sent again. `facts`: all the buyer gave for it. */
@@ -27,6 +27,7 @@ export type Gone = { store: string; before: Method; now: Method };
 
 /** The newest of the orders that were never answered, with its key. */
 const newest = <Order>(lost: ReadonlyMap<string, Order>) => [...lost].at(-1);
+type Refusal = { error?: { details?: { words?: string[]; link?: string; link_words?: string } } } | undefined;
 const choices = (ways: Ways): Choice[] => Object.entries(ways).map(([store_slug, method]) => ({ store_slug, method }));
 const allOf = (given: string, ways: Ways) => JSON.stringify([given, Object.entries(ways).sort()]);
 const getCart = (lang: Locale, zone: string | undefined): Answer<Cart> => browserApi.GET("/api/v1/cart", { params: { query: { lang, zone } } });
@@ -146,11 +147,14 @@ export function useOrdering<Placed>({ lang, zone, given, session, offered, none,
   // a dropped connection can never place the order twice (G.5, D-100).
   // `asked`: the newest change when the API was asked, and the `ways` it was
   // asked for.
-  async function refused(code: string, asked: number, ways: Ways): Promise<void> {
+  async function refused(error: unknown, asked: number, ways: Ways): Promise<void> {
+    const code = errorCode(error);
     if (over.current) return;
     const unanswered = newest(lost.current);
     if (code === "cart_empty" && unanswered) return send(...unanswered);
-    setProblem(says(code));
+    // Of the limits the API says itself what is true for this person, and the way to the open order (D-183).
+    const { words, link, link_words } = (error as Refusal)?.error?.details ?? {};
+    setProblem({ ...says(code), ...(words ? { text: words.join(" ") } : {}), ...(link && link_words ? { way: { href: `/${lang}${link}`, words: link_words } } : {}) });
     if (!cartChanged(code)) return;
     setReview(null);
     // Something else was chosen while the answer was on its way: what stands
@@ -183,7 +187,7 @@ export function useOrdering<Placed>({ lang, zone, given, session, offered, none,
       // Another way to pay was chosen while it was on its way.
       if (sent.facts !== latest.current) setReview(null);
     } else if (!notLookedFor(code)) lost.current.delete(key);
-    await refused(code, asked, ways);
+    await refused(error, asked, ways);
     setBusy(false);
   }
 
@@ -206,7 +210,7 @@ export function useOrdering<Placed>({ lang, zone, given, session, offered, none,
       if (code === "not_authenticated") setProblem(says(code));
       else {
         const now = await take(answer, zone, true);
-        if (now && !data) await refused(code, asked, methods);
+        if (now && !data) await refused(error, asked, methods);
         else if (now?.can_check_out && data) setReview({ quote: data, key: crypto.randomUUID().replaceAll("-", ""), changed: data.grand_total_santim !== before, ways: methods, digital });
       }
     }

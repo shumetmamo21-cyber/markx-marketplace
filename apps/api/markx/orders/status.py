@@ -49,6 +49,14 @@ _HANDED_OVER = frozenset({S.DELIVERED, S.COMPLETED, S.DISPUTED})
 AWAITS_GOODS = OPEN - _HANDED_OVER
 
 
+def may_be_confirmed_by_phone(status: str, *, collected: bool) -> bool:
+    """The goods can change hands now without the code, once staff have called the buyer (D-183,
+    `admin.by_phone`): on their way, or their delivery failed; or packed, and waiting at the shop."""
+    if status == S.READY:
+        return collected
+    return status in (S.OUT_FOR_DELIVERY, S.DELIVERY_FAILED)
+
+
 def move_allowed(current: str, new: str) -> bool:
     try:
         return S(new) in ALLOWED_MOVES[S(current)]

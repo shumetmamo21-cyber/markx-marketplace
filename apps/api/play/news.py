@@ -43,7 +43,8 @@ ALSO_BY_EMAIL = frozenset(
         "order.did_you_get_it", "order.cancelled_not_fulfilled", "order.digital_not_received",
         "order.digital_ended_unpaid", "order.problem_seller_replied", "order.talk",
         "dispute.decided", "order.refunded", "order.decided_delivered",
-        "order.decided_not_delivered", "order.ended_by_staff", *STEPS, "order.problem_settled",
+        "order.decided_not_delivered", "order.ended_by_staff", "order.confirmed_by_phone",
+        "order.confirmed_by_phone_for_seller", *STEPS, "order.problem_settled",
         "dispute.decided_for_seller", "order.refunded_for_seller",
         "order.problem_settled_for_seller",
     }

@@ -13,9 +13,8 @@ export function reasonText(t: Pick<Messages, "orders" | "problemType" | "decisio
     fulfilment_hold_expired: t.orders.reason_fulfilment_hold_expired,
     // The shop ended a digital order that was said to be paid (D-132).
     payment_not_received: t.orders.reason_payment_not_received,
-    // In place of the code (D-183); and what staff decided (D-134).
+    // In place of the code (D-183).
     confirmed_by_phone: t.orders.reason_confirmed_by_phone,
-    received_after_all: t.orders.reason_received_after_all,
     // MarkX staff ended one (D-135); their own words are in its messages.
     ended_by_staff: t.orders.reason_ended_by_staff,
     // What the rider chose at the door (D-161).

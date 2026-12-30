@@ -1356,12 +1356,12 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Staff Confirm By Phone
-         * @description The buyer cannot show the code, and staff called them (D-183): from now on the part counts as
-         *     handed over, exactly as with the code. The staff password is typed once more; whom they
-         *     reached, and at which number, is written down.
+         * Confirm By Phone
+         * @description The buyer cannot show the code, and staff called them: from now on the part counts as handed
+         *     over, exactly as with the code. The staff password is typed once more; whom they reached, and at
+         *     which number, is written down.
          */
-        post: operations["staff_confirm_by_phone_api_v1_admin_orders_seller_orders__seller_order_id__confirm_by_phone_post"];
+        post: operations["confirm_by_phone_api_v1_admin_orders_seller_orders__seller_order_id__confirm_by_phone_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4123,27 +4123,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/me/email/not-now": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Put The Words About An Address Away
-         * @description Somebody with Telegram alone does not want to read on their open orders that an email address
-         *     with a password opens them on any phone: never again (D-183).
-         */
-        post: operations["put_the_words_about_an_address_away_api_v1_me_email_not_now_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/me/news": {
         parameters: {
             query?: never;
@@ -4213,6 +4192,27 @@ export interface paths {
         get: operations["list_my_orders_api_v1_me_orders_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/orders/any-phone/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Put The Words About An Address Away
+         * @description Somebody with Telegram alone does not want to read on their open orders that an email address
+         *     with a password opens them on any phone: never again (D-183).
+         */
+        post: operations["put_the_words_about_an_address_away_api_v1_me_orders_any_phone_close_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -10787,12 +10787,6 @@ export interface components {
              */
             new_email?: string | null;
             /**
-             * Only Telegram
-             * @description This account opens with one Telegram alone, and its owner has not put away the words that an email address with a password opens it on any phone (D-183).
-             * @default false
-             */
-            only_telegram: boolean;
-            /**
              * Password Change Needs Current
              * @description A new password needs the current one: false only within 30 minutes of a sign-in with Telegram, and only where “Forgot password?” by email cannot help this account (D-119, P-119-11; D-130).
              * @default true
@@ -11145,6 +11139,12 @@ export interface components {
              * @description What would let news come by email: confirming the address on the account, or adding one. Null where this server sends no news by email, or the address is confirmed.
              */
             email_to_do?: ("confirm" | "add") | null;
+            /**
+             * Only Telegram
+             * @description This account opens with one Telegram alone, and its owner has not put away the words that an email address with a password opens it on any phone (D-183).
+             * @default false
+             */
+            only_telegram: boolean;
             /**
              * Telegram Refuses
              * @description Telegram is connected, but refused the last message: the person stopped the bot, or never pressed Start there.
@@ -18734,7 +18734,7 @@ export interface operations {
             };
         };
     };
-    staff_confirm_by_phone_api_v1_admin_orders_seller_orders__seller_order_id__confirm_by_phone_post: {
+    confirm_by_phone_api_v1_admin_orders_seller_orders__seller_order_id__confirm_by_phone_post: {
         parameters: {
             query?: {
                 lang?: string;
@@ -23358,26 +23358,6 @@ export interface operations {
             };
         };
     };
-    put_the_words_about_an_address_away_api_v1_me_email_not_now_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Ok"];
-                };
-            };
-        };
-    };
     how_news_reaches_me_api_v1_me_news_get: {
         parameters: {
             query?: never;
@@ -23468,6 +23448,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    put_the_words_about_an_address_away_api_v1_me_orders_any_phone_close_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ok"];
                 };
             };
         };

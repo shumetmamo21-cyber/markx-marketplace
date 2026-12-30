@@ -95,6 +95,11 @@ ROWS: dict[str, dict[str, Any]] = {
     "rule_acceptances": {
         "how": "applied", "seller_id": A_PARENT, "kind": "shops", "version": 1,
     },
+    # The buyer could not show the code, and MarkX called (D-183).
+    "phone_confirmations": {
+        "reached": "Abebe Kebede (example)", "phone": "0911 00 09 50",
+        "status_before": "out_for_delivery", "confirmed_by_user_id": A_PARENT,
+    },
     # Kept away by MarkX; one that the shop said has a day (D-171).
     "rest_days": {"day": "2027-01-07", "name_en": "Christmas", "name_am": "ገና"},
     # Answered, and taken down by staff (D-172).

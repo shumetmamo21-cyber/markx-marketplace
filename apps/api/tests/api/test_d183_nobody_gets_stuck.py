@@ -392,15 +392,17 @@ def test_whoever_has_only_telegram_reads_it_until_it_is_put_away(
     bazaar: Bazaar, db: DbSession
 ) -> None:
     buyer, _ = bazaar.buyer()
-    assert buyer.get("/me").json()["only_telegram"] is False  # no Telegram here: nothing to say
+    assert (
+        buyer.get("/me/news").json()["only_telegram"] is False
+    )  # no Telegram here: nothing to say
     who = buyer.get("/me").json()["id"]
     db.execute(
         update(User).where(User.id == who)
         .values(telegram_id=7183, bound_telegram_id=7183, telegram_linked_at=func.now())
     )  # fmt: skip
     db.commit()
-    assert buyer.get("/me").json()["only_telegram"] is True
+    assert buyer.get("/me/news").json()["only_telegram"] is True
     for _ in range(2):
-        assert buyer.post("/me/email/not-now").status_code == 200
-    assert buyer.get("/me").json()["only_telegram"] is False
-    assert with_email(bazaar)[0].get("/me").json()["only_telegram"] is False
+        assert buyer.post("/me/orders/any-phone/close").status_code == 200
+    assert buyer.get("/me/news").json()["only_telegram"] is False
+    assert with_email(bazaar)[0].get("/me/news").json()["only_telegram"] is False

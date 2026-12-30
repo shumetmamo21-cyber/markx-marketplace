@@ -14,6 +14,7 @@ import { NotForStaff } from "@/components/NotForStaff";
 import { Notices } from "@/components/Notices";
 import { OrderActions } from "@/components/OrderActions";
 import { ProblemCard } from "@/components/ProblemCard";
+import { AnyPhone } from "@/components/AnyPhone";
 import { FarWay, HandoverCode, OrderContact, OrderHistory, OrderItems, OrderPart, orderTotalText, PickUpHere, WholeOrder } from "@/components/OrderParts";
 import { PageLink } from "@/components/PageLink";
 import { ReceivedPart } from "@/components/ReceivedPart";
@@ -28,6 +29,7 @@ import { formatDateTime, formatPrice } from "@/lib/format";
 import { type Locale, fill, isLocale } from "@/lib/i18n";
 import { BACK, PIN, STAR } from "@/lib/icons";
 import { paymentLabel, statusLabel } from "@/lib/labels";
+import { accountHref } from "@/lib/account-parts";
 import { getMessages } from "@/lib/messages";
 import { goesTo } from "@/lib/order-address";
 import { isOver, orderStatus, orderWay } from "@/lib/order-progress";
@@ -120,6 +122,7 @@ export default async function OrderPage({ params }: PageProps<"/[lang]/orders/[i
       </header>
       {/* Of an order that is over nothing more is told. */}
       {over ? again : <NoNews news={news.data} who="buyer" lang={lang} t={t} />}
+      {!over && news.data?.only_telegram ? <AnyPhone href={accountHref(lang, "security")} t={{ orders: { anyPhoneTitle: o.anyPhoneTitle, anyPhone: o.anyPhone, anyPhoneGo: o.anyPhoneGo, anyPhoneNo: o.anyPhoneNo }, apiErrors: t.apiErrors }} /> : null}
 
       {order.seller_orders.map((part) => {
         // A digital order (D-115): the shop confirms, the buyer pays the shop

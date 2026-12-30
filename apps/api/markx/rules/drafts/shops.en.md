@@ -49,6 +49,7 @@ MarkX refuses a product whose words stand on its list of such things. Staff take
 - The price and the days that a buyer read when ordering hold for that order, also when you change them later. The buyer pays you the delivery, with the goods.
 - When goods go to another town, you write with whom they go, a number to call and the day on which they should arrive. The buyer reads it.
 - Let the buyer look at the goods first. Then you are paid and get the code of six digits; for goods that go by bus or another transport both happen by phone. The code says that the buyer received the goods.
+- If the buyer cannot show the code, for example because the phone is lost, keep the goods and call MarkX. MarkX's staff call the buyer and can confirm the order in place of the code. Then hand the goods over.
 - You record how the buyer paid.
 - You cannot order from your own shop.
 

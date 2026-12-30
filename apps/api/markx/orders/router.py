@@ -47,7 +47,7 @@ from markx.core.http import Db, client_ip
 from markx.core.schemas import Ok
 from markx.delivery import ways
 from markx.kept import service as kept
-from markx.orders import aftercare, by_phone, desk, digital, selectors, service
+from markx.orders import aftercare, desk, digital, selectors, service
 from markx.orders.models import Cart, Order
 from markx.orders.schemas import (
     AlternativeOut,
@@ -56,7 +56,6 @@ from markx.orders.schemas import (
     CartItemIn,
     CartOut,
     CheckoutIn,
-    ConfirmByPhoneIn,
     ConfirmIn,
     DecideReceivedIn,
     DeclineIn,
@@ -1239,25 +1238,6 @@ def staff_decide_received(
     part = aftercare.decide_received(
         db, staff.actor(request), seller_order_id, delivered=body.delivered, reason=body.reason
     )
-    return OrderOut.model_validate(selectors.staff_order_by_id(db, part.order_id, lang))
-
-
-@admin_router.post("/seller-orders/{seller_order_id}/confirm-by-phone", response_model=OrderOut)
-def staff_confirm_by_phone(
-    seller_order_id: uuid.UUID,
-    body: ConfirmByPhoneIn,
-    staff: CaseHandler,
-    request: Request,
-    db: Db,
-    lang: LangQuery = "am",
-) -> OrderOut:
-    """The buyer cannot show the code, and staff called them (D-183): from now on the part counts as
-    handed over, exactly as with the code. The staff password is typed once more; whom they
-    reached, and at which number, is written down."""
-    part = by_phone.confirm(
-        db, staff.actor(request), staff.user, seller_order_id,
-        reached=body.reached, phone=body.phone, password=body.password,
-    )  # fmt: skip
     return OrderOut.model_validate(selectors.staff_order_by_id(db, part.order_id, lang))
 
 

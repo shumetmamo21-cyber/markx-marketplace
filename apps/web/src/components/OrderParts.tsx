@@ -124,7 +124,7 @@ export function FarWay({ part, lang, t }: { part: Part; lang: Locale; t: Message
 
 /** Goods that the buyer picks up (D-182): where the shop is, and when it is open. The code stands above
  * once the shop has packed them. */
-export function PickUpHere({ part, lang, t }: { part: Part; lang: Locale; t: Messages }) {
+export function PickUpHere({ part, codeHere = true, lang, t }: { part: Part; /** Whether this page shows the code once the goods are packed. */ codeHere?: boolean; lang: Locale; t: Messages }) {
   const here = part.pick_up;
   const o = t.orders;
   if (!here) return null;
@@ -137,7 +137,7 @@ export function PickUpHere({ part, lang, t }: { part: Part; lang: Locale; t: Mes
       <OpeningLine opening={here.opening} lang={lang} t={t.opening} />
       {here.week ? <WeekTable week={here.week} lang={lang} t={t.hours} /> : null}
       {here.working_hours ? <p className="whitespace-pre-line wrap-anywhere">{here.working_hours}</p> : null}
-      {part.status === "confirmed" ? <p>{o.pickUpWait}</p> : part.handover_code ? null : <p>{o.pickUpCodeElsewhere}</p>}
+      {part.status === "confirmed" ? <p>{codeHere ? o.pickUpWait : o.pickUpWaitElsewhere}</p> : part.handover_code ? null : <p>{o.pickUpCodeElsewhere}</p>}
     </Note>
   );
 }

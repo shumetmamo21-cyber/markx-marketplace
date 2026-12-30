@@ -36,7 +36,7 @@ from markx.delivery.models import (
 )
 from markx.images import gate_photos
 from markx.images.selectors import first_thumbnails
-from markx.orders import by_phone, digital, notice, paying, received, service, settling, talk
+from markx.orders import digital, notice, paying, received, service, settling, talk
 from markx.orders.models import (
     Cart,
     DigitalPayment,
@@ -50,7 +50,13 @@ from markx.orders.models import (
     SellerOrder,
     SellerOrderStatus,
 )
-from markx.orders.status import AWAITING_HANDOVER, OPEN, contact_visible, derive_order_status
+from markx.orders.status import (
+    AWAITING_HANDOVER,
+    OPEN,
+    contact_visible,
+    derive_order_status,
+    may_be_confirmed_by_phone,
+)
 from markx.payments.fees import seller_order_fee
 from markx.payments.models import CommissionRule, FeeCharge, PaymentIntent
 from markx.sellers import buyer_payments, opening
@@ -1178,7 +1184,10 @@ def _staff_order_out(db: Session, order: Order | None, language: str) -> dict[st
         seller_order["can_report_problem"] = False
         said = written.get(seller_order["id"])
         seller_order["by_phone"] = {
-            "possible": by_phone.possible(seller_order["status"], seller_order["delivery_method"]),
+            "possible": may_be_confirmed_by_phone(
+                seller_order["status"],
+                collected=seller_order["delivery_method"] == DeliveryMode.SHOP_COLLECTION,
+            ),
             "reached": said.reached if said else None,
             "phone": said.phone if said else None,
             "confirmed_at": said.confirmed_at if said else None,

@@ -9181,12 +9181,6 @@
             "description": "The corrected address, until the link that goes to it is opened (D-128). Until then the person signs in with `email`. It stands here whether or not another account has it.",
             "title": "New Email"
           },
-          "only_telegram": {
-            "default": false,
-            "description": "This account opens with one Telegram alone, and its owner has not put away the words that an email address with a password opens it on any phone (D-183).",
-            "title": "Only Telegram",
-            "type": "boolean"
-          },
           "password_change_needs_current": {
             "default": true,
             "description": "A new password needs the current one: false only within 30 minutes of a sign-in with Telegram, and only where “Forgot password?” by email cannot help this account (D-119, P-119-11; D-130).",
@@ -10056,6 +10050,12 @@
             ],
             "description": "What would let news come by email: confirming the address on the account, or adding one. Null where this server sends no news by email, or the address is confirmed.",
             "title": "Email To Do"
+          },
+          "only_telegram": {
+            "default": false,
+            "description": "This account opens with one Telegram alone, and its owner has not put away the words that an email address with a password opens it on any phone (D-183).",
+            "title": "Only Telegram",
+            "type": "boolean"
           },
           "telegram_refuses": {
             "default": false,
@@ -27665,8 +27665,8 @@
     },
     "/api/v1/admin/orders/seller-orders/{seller_order_id}/confirm-by-phone": {
       "post": {
-        "description": "The buyer cannot show the code, and staff called them (D-183): from now on the part counts as\nhanded over, exactly as with the code. The staff password is typed once more; whom they\nreached, and at which number, is written down.",
-        "operationId": "staff_confirm_by_phone_api_v1_admin_orders_seller_orders__seller_order_id__confirm_by_phone_post",
+        "description": "The buyer cannot show the code, and staff called them: from now on the part counts as handed\nover, exactly as with the code. The staff password is typed once more; whom they reached, and at\nwhich number, is written down.",
+        "operationId": "confirm_by_phone_api_v1_admin_orders_seller_orders__seller_order_id__confirm_by_phone_post",
         "parameters": [
           {
             "in": "path",
@@ -27722,9 +27722,9 @@
             "description": "Validation Error"
           }
         },
-        "summary": "Staff Confirm By Phone",
+        "summary": "Confirm By Phone",
         "tags": [
-          "admin: orders"
+          "admin: operations"
         ]
       }
     },
@@ -34827,28 +34827,6 @@
         ]
       }
     },
-    "/api/v1/me/email/not-now": {
-      "post": {
-        "description": "Somebody with Telegram alone does not want to read on their open orders that an email address\nwith a password opens them on any phone: never again (D-183).",
-        "operationId": "put_the_words_about_an_address_away_api_v1_me_email_not_now_post",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Ok"
-                }
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
-        "summary": "Put The Words About An Address Away",
-        "tags": [
-          "me"
-        ]
-      }
-    },
     "/api/v1/me/news": {
       "get": {
         "description": "Whether MarkX can tell the signed-in person about their orders outside MarkX (D-166).",
@@ -35006,6 +34984,28 @@
         "summary": "List My Orders",
         "tags": [
           "orders"
+        ]
+      }
+    },
+    "/api/v1/me/orders/any-phone/close": {
+      "post": {
+        "description": "Somebody with Telegram alone does not want to read on their open orders that an email address\nwith a password opens them on any phone: never again (D-183).",
+        "operationId": "put_the_words_about_an_address_away_api_v1_me_orders_any_phone_close_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ok"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Put The Words About An Address Away",
+        "tags": [
+          "me"
         ]
       }
     },

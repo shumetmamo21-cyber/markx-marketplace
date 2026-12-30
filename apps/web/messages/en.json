@@ -56,7 +56,7 @@
     "guestText": "Choose “Order as a guest” on the sign-in page. Give your name, your phone number and where to deliver.",
     "guestDoor": "The shop sends the order, and you pay when it is there.",
     "guestCollect": "The shop sends the order, or you collect it where the shop offers that, and you pay when you get it.",
-    "guestLimits": "At most {amount} for one order, and at most {orders} orders open at a time.",
+    "guestLimits": "At most {amount} for one order, and at most {orders} orders open at a time. An order is open until it is handed over to you.",
     "guestLink": "Keep the order on the page that follows: in your Telegram, by email, or its link. There you see how it stands, and your code. For a digital product you need an account.",
     "codeTitle": "The code of six digits",
     "codeText": "When the shop has packed your order, the page of your order shows a code of six digits. Look at the goods first. When everything is right, give the code to whoever brings them, to the shop when you collect them, or by phone to the shop when they came by bus. It says that you got the order, so give it to nobody before that. MarkX never asks you for it.",
@@ -105,7 +105,8 @@
     "deliveryFar": "Goods for another town may go by bus or another transport. The page of your order then says with whom they go, a number to call and the day on which they should arrive. Look at them there. If they are right, pay the shop by telebirr or at your bank: where to pay stands on that page once the goods are on their way. Then tell the shop your code by phone. If something is wrong, do not pay, and call the shop.",
     "deliveryMarkx": "In Addis Ababa MarkX has a price of its own for each area. It holds where a shop has set none.",
     "deliveryMarkxSome": "In some areas of Addis Ababa MarkX has a price of its own. It holds there where a shop has set none.",
-    "deliveryGuest": "You can do that without an account too."
+    "deliveryGuest": "You can do that without an account too.",
+    "codeLost": "You have lost your phone, or cannot show the code? Tell the shop or MarkX from any phone. MarkX’s staff call, ask what only you know, and then you get the goods without the code. With an email address and a password you can open your orders on any phone."
   },
   "search": {
     "label": "Search products",
@@ -607,12 +608,12 @@
     "pickUpWait": "Come when the shop has packed it. Then this page shows your code.",
     "pickUpMap": "Show it on the map",
     "reason_confirmed_by_phone": "The buyer confirmed it to MarkX by phone, in place of the code.",
-    "reason_received_after_all": "MarkX staff decided that the buyer got it.",
     "anyPhoneTitle": "Open your orders on any phone",
     "anyPhone": "You sign in with Telegram alone. If this phone is lost you cannot show your handover code. An email address with a password opens this order on any phone.",
     "anyPhoneGo": "Add an email address",
     "anyPhoneNo": "Do not show this again",
-    "pickUpCodeElsewhere": "It is packed. The code for picking it up stands on your own order page, once you are signed in."
+    "pickUpCodeElsewhere": "It is packed. The code for picking it up stands on your own order page, once you are signed in.",
+    "pickUpWaitElsewhere": "Come when the shop has packed it. The code for picking it up then stands on your own order page, once you are signed in."
   },
   "status": {
     "placed": "Waiting for the shop",
@@ -3409,7 +3410,8 @@
     "send2": "Say who carries it, your own rider or a bus, and write the price and the days. You can write another price for single regions or towns. An order keeps the price and the days that its buyer read.",
     "send3": "Until you say where you send, nothing of your shop is brought to anybody: your products are for pick-up only.",
     "send4": "The buyer pays you the delivery together with the goods. It may cost at most {most}, and MarkX takes nothing of it.",
-    "send3markx": "Until you say where you send, your products are for pick-up only. In Addis Ababa they also go to the areas for which MarkX has a price, at that price."
+    "send3markx": "Until you say where you send, your products are for pick-up only. In Addis Ababa they also go to the areas for which MarkX has a price, at that price.",
+    "code4": "The buyer cannot show the code, because the phone is lost? Keep the goods and call MarkX. MarkX’s staff call the buyer and can confirm the order in place of the code; then hand the goods over."
   },
   "staffMenu": {
     "today": "Today",
@@ -3746,7 +3748,8 @@
       "zones": "the names of the delivery zones and areas",
       "details": "the names of a product's details, such as its colour",
       "words": "a word for the search: every word for one thing, with ; between them",
-      "places": "the names of the regions and towns"
+      "places": "the names of the regions and towns",
+      "checkoutRefusal": "what the checkout says when an order cannot be placed yet"
     },
     "save": "Send",
     "cancel": "Cancel",

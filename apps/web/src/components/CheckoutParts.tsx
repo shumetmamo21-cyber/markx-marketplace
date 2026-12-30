@@ -178,7 +178,7 @@ export function SoFar({ groups, chosen, digital, lang, t, notice, children }: { 
  * it is put right when that is not here. The button was switched off while it
  * worked, and may be gone with its review: someone who goes by keyboard or by
  * ear goes on from here. */
-export function CheckoutProblem({ problem, stuck, retry, busy, lang, t }: { problem: { code: string; text: string }; stuck: boolean; retry: () => void; busy: boolean; lang: Locale; t: CheckoutText }) {
+export function CheckoutProblem({ problem, stuck, retry, busy, lang, t }: { problem: { code: string; text: string; way?: { href: string; words: string } }; stuck: boolean; retry: () => void; busy: boolean; lang: Locale; t: CheckoutText }) {
   // While the cart is stuck, the way there stands in the button's place.
   const way = stuck && wayOut(problem.code) === "cart" ? null : wayOut(problem.code);
   const box = useRef<HTMLDivElement>(null);
@@ -188,6 +188,7 @@ export function CheckoutProblem({ problem, stuck, retry, busy, lang, t }: { prob
   return (
     <div ref={box} tabIndex={-1} className="space-y-2" data-checkout-problem="">
       <ProblemNotice code={problem.code} text={problem.text} retry={retry} busy={busy} />
+      {problem.way ? <PageLink href={problem.way.href} className={BUTTON_QUIET}>{problem.way.words}</PageLink> : null}
       {way === "cart" ? <PageLink href={`/${lang}/cart`} className={BUTTON_QUIET}>{t.checkout.toCart}</PageLink> : null}
       {way === "sign_in" ? <SignInAgain lang={lang} t={t} /> : null}
     </div>

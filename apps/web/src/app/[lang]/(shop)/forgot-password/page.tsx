@@ -6,7 +6,6 @@ import { PageLink } from "@/components/PageLink";
 import { rulesShown } from "@/components/RulesSentence";
 import { TelegramSignIn } from "@/components/TelegramSignIn";
 import { accountHref } from "@/lib/account-parts";
-import { serverApi } from "@/lib/api/server";
 import { supportContact } from "@/lib/api/support";
 import { turnstileSiteKey } from "@/lib/bot-check";
 import { forgotWords, recoverWords } from "@/lib/email-sign-in";
