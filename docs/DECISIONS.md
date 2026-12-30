@@ -17176,6 +17176,7 @@ Only what the founder allows, and lists that name every table, template and fiel
 | `test_d108_guest_checkout.py`, `test_d108_new_account_limits.py`, `test_d109_new_account_days.py`, `test_d119_email_sign_in.py` | A refusal carries, beside the limit, the words that are true for this person: they check the limit as before, and the words too |
 | `test_d166_news_reach_whoever_has_no_telegram.py`, `no-news.test.ts` | How news reach somebody has one field more |
 | `test_d153_the_rules_of_markx.py` | The sentence of the draft about new accounts, with its numbers from the settings: it checks the part about a number that is not confirmed as well |
+| The journey `lost-and-changed.mjs` | The new words of the refusal of a second order; it checks that they name the open order and lead to it as well |
 | `test_protection.py`, `notifications.test.ts` | The new table, whose names and numbers the role for figures cannot read; the two new messages |
 
 ### 5. New tests
