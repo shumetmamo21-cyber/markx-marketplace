@@ -7,7 +7,7 @@ from __future__ import annotations
 from typing import Any
 
 import pytest
-from sqlalchemy import event, select, text
+from sqlalchemy import Engine, event, text
 from sqlalchemy.dialects import postgresql
 from sqlalchemy.orm import Session as DbSession
 
@@ -15,7 +15,7 @@ from markx.admin import goals, launch
 from markx.core.db import get_engine
 from markx.offers import reminders
 from markx.orders import desk
-from markx.orders.models import NOT_DONE, SellerOrder, SellerOrderStatus
+from markx.orders.models import NOT_DONE, SellerOrderStatus
 from tests.bazaar import Bazaar
 
 
@@ -83,7 +83,10 @@ def test_the_orders_that_need_somebody_are_among_those_that_are_not_done(db: DbS
     assert {"placed", "delivery_failed", "ready", "confirmed", "completed"} <= named
 
 
-def test_the_desk_finds_them_by_that_index(bazaar: Bazaar, db: DbSession) -> None:
+def test_the_desk_finds_them_by_that_index(db: DbSession, migrator_engine: Engine) -> None:
+    """PostgreSQL may use an index with a condition only when the question itself says as much. Which way
+    it prefers on empty tables depends on when they were last counted: so every other way to the orders
+    is taken away, in a transaction that is undone."""
     from datetime import UTC, datetime
 
     asked: list[tuple[str, Any]] = []
@@ -98,12 +101,26 @@ def test_the_desk_finds_them_by_that_index(bazaar: Bazaar, db: DbSession) -> Non
         event.remove(get_engine(), "before_cursor_execute", note)
     db.rollback()
     ((statement, parameters),) = [one for one in asked if "FROM seller_orders" in one[0]]
-    with get_engine().connect() as connection:
-        connection.exec_driver_sql("set enable_seqscan = off")
+    with migrator_engine.connect() as connection:
+        ways = connection.execute(
+            text(
+                "select i.indexrelid::regclass::text, c.conname from pg_index i left join "
+                "pg_constraint c on c.conindid = i.indexrelid and c.conrelid = i.indrelid "
+                "where i.indrelid = 'seller_orders'::regclass"
+            )
+        ).all()
+        assert len(ways) > 3
+        for name, constraint in ways:
+            if constraint is not None:
+                connection.exec_driver_sql(
+                    f"alter table seller_orders drop constraint {constraint} cascade"
+                )
+            elif name != "ix_seller_orders_not_done":
+                connection.exec_driver_sql(f"drop index {name}")
+        connection.exec_driver_sql("set local enable_seqscan = off")
         plan = connection.exec_driver_sql(f"explain {statement}", parameters).scalars().all()
         connection.rollback()
     assert any("ix_seller_orders_not_done" in line for line in plan), plan
-    assert db.scalar(select(SellerOrder.id).limit(1)) is None
 
 
 def test_the_page_before_real_customers_goes_through_all_offers_once(
