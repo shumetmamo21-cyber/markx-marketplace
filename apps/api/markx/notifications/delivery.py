@@ -67,7 +67,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from markx.accounts import recovery_codes
-from markx.accounts.models import User, UserStatus
+from markx.accounts.models import StaffMember, StaffRole, User, UserStatus
 from markx.accounts.permissions import SellerCapability, seller_can
 from markx.core import ratelimit, settings_store
 from markx.core.config import get_config
@@ -75,7 +75,14 @@ from markx.core.db import session_scope
 from markx.core.errors import RateLimited
 from markx.core.ids import uuid7
 from markx.images.selectors import first_main_pictures
-from markx.notifications import order_email_texts, question_texts, shop_texts, sms, texts
+from markx.notifications import (
+    order_email_texts,
+    question_texts,
+    shop_texts,
+    sms,
+    step_texts,
+    texts,
+)
 from markx.notifications import service as notifications
 from markx.notifications.models import (
     FINAL_DELIVERY_STATUSES,
@@ -307,6 +314,20 @@ def _log(
 # -- who may receive it ------------------------------------------------------------------
 
 
+def _is_super_administrator(db: Session, user: User) -> bool:
+    """At this moment: a message about the staff, a fee or a setting (D-190) is for nobody else."""
+    return (
+        db.scalar(
+            select(StaffMember.id).where(
+                StaffMember.user_id == user.id,
+                StaffMember.role == StaffRole.SUPER_ADMIN.value,
+                StaffMember.is_active,
+            )
+        )
+        is not None
+    )
+
+
 def recipient_may_receive(db: Session, notification: Notification, user: User) -> str | None:
     """Why this person must not get the message outside the app now, or None.
 
@@ -380,6 +401,12 @@ def recipient_may_receive(db: Session, notification: Notification, user: User) -
         )
         if may is None or not seller_can(may, SellerCapability.MANAGE_OFFERS):
             return Reason.NOT_AUTHORIZED
+    elif (
+        notification.template in step_texts.TEMPLATES
+        and "seller_id" not in params
+        and not _is_super_administrator(db, user)
+    ):
+        return Reason.NOT_AUTHORIZED
     return None
 
 

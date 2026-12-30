@@ -70,8 +70,10 @@ from markx.core.security import (
     hash_password,
     hash_token,
     keyed_hash,
+    needs_renewal,
     new_token,
     sign,
+    verify_nobodys_password,
     verify_password,
 )
 from markx.notifications import sms
@@ -96,10 +98,6 @@ TELEGRAM_AUTH_MAX_AGE = timedelta(hours=1)
 SESSION_TOUCH_INTERVAL = timedelta(minutes=1)
 MAX_ACTIVE_ADDRESSES = 10
 
-# Verifying against this when no staff account matches keeps the response time
-# the same whether or not the phone number belongs to staff; and, since D-119,
-# whether or not an email address has an account.
-_DUMMY_PASSWORD_HASH = hash_password("timing-equaliser-not-a-real-password")
 # Sessions that may not take the staff step (D-119): the staff step stays on
 # top of Telegram (or an SMS code while SMS is on), exactly as before.
 _NOT_FOR_STAFF = frozenset(
@@ -831,6 +829,9 @@ def _check_staff_credentials(
         or user.status != UserStatus.ACTIVE
     ):
         return None
+    if needs_renewal(staff.password_hash):
+        # Kept as before D-190: made anew now that it is known and right. The caller holds the row.
+        staff.password_hash = hash_password(password)
     return step
 
 
@@ -937,7 +938,7 @@ def staff_sign_in(
     try:
         phone = normalize_phone(raw_phone)
     except InvalidPhoneNumber:
-        verify_password(_DUMMY_PASSWORD_HASH, password)
+        verify_nobodys_password(password, of=raw_phone)
         raise failure from None
 
     now = _now()
@@ -948,7 +949,8 @@ def staff_sign_in(
         .with_for_update(of=StaffMember)
     ).first()
     if row is None:
-        verify_password(_DUMMY_PASSWORD_HASH, password)
+        # The time stays the same whether or not the number belongs to staff.
+        verify_nobodys_password(password, of=phone)
         raise failure
     staff, user = row
     window = _staff_lock_window(db)
@@ -960,8 +962,8 @@ def staff_sign_in(
         staff.locked_until is not None and staff.locked_until > now
     )
     if locked:
-        # The same work and the same answer as a wrong password (M3).
-        verify_password(_DUMMY_PASSWORD_HASH, password)
+        # The same work and the same answer as a wrong password (M3), whatever it is.
+        verify_password(staff.password_hash, password)
         raise failure
 
     step = _check_staff_credentials(staff, user, password=password, totp_code=totp_code, now=now)
@@ -1013,7 +1015,7 @@ def staff_step_up(
     now = _now()
     staff = db.scalar(select(StaffMember).where(StaffMember.user_id == user.id).with_for_update())
     if staff is None:
-        verify_password(_DUMMY_PASSWORD_HASH, password)
+        verify_nobodys_password(password, of=str(user.id))
         raise _staff_failure()
     refuse_locked_staff(staff, now)
     step = _check_staff_credentials(staff, user, password=password, totp_code=totp_code, now=now)

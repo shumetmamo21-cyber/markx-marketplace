@@ -257,6 +257,9 @@ TEXTS: dict[str, dict[str, str]] = {
         "am": "✔ ሁሉም ዋጋዎቼና የዕቃ ብዛቶቼ አሁንም ትክክል ናቸው",
     },
     "btn_staff": {"en": "Open the staff area", "am": "የሰራተኞችን ክፍል ክፈት"},
+    # D-190: who took an important step, and the team it was about.
+    "btn_who": {"en": "See who it was", "am": "ማን እንደሆነ ተመልከት"},
+    "btn_team": {"en": "Open the team", "am": "ቡድኑን ክፈት"},
     "btn_order": {"en": "Open {code}", "am": "{code}ን ክፈት"},
     "btn_all_orders": {"en": "All orders", "am": "ሁሉም ትዕዛዞች"},
     "btn_offers": {"en": "Open my products", "am": "ምርቶቼን ክፈት"},

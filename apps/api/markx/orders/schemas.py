@@ -268,8 +268,11 @@ class KeepOut(ApiModel):
     email_to: str | None = Field(
         default=None, description="Where the news go by email, all but a few letters hidden."
     )
-    email_can_change: bool = Field(
-        default=False, description="The address may still be corrected: once for each order."
+    email_can_change: bool = Field(default=False, description="The address may still be corrected.")
+    addresses_left: int = Field(
+        default=0,
+        description="To how many other email addresses this order can still go: three in all, "
+        "corrected ones included (D-190). 1: the next one is the last.",
     )
     new_codes: int = Field(
         default=0,

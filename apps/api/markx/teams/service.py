@@ -385,9 +385,10 @@ def accepted_person(db: DbSession, row: TeamInvitation) -> User:
     return user
 
 
-def cancel(db: DbSession, actor: Actor, row: TeamInvitation) -> None:
+def cancel(db: DbSession, actor: Actor, row: TeamInvitation) -> bool:
     """Cancel an open invitation (the row is locked). Cancelled twice is
-    cancelled; one that was confirmed is not undone here."""
+    cancelled; one that was confirmed is not undone here. Returns whether it
+    was open until now."""
     now = _now()
     if row.status == TeamInvitationStatus.CONFIRMED:
         raise Conflict(
@@ -395,7 +396,7 @@ def cancel(db: DbSession, actor: Actor, row: TeamInvitation) -> None:
             "This person is in the team already. Remove them from the list instead.",
         )
     if row.status not in OPEN:
-        return
+        return False
     accepted_by = row.accepted_by_user_id if row.expires_at > now else None
     finish(db, row, TeamInvitationStatus.CANCELLED, actor.user_id, now)
     audit.record_by(
@@ -406,6 +407,7 @@ def cancel(db: DbSession, actor: Actor, row: TeamInvitation) -> None:
     if accepted_by is not None:
         # They accepted and were waiting: nothing was added to their account.
         notifications.notify(db, accepted_by, "invitation.not_confirmed", {})
+    return True
 
 
 def end_open_links_of(

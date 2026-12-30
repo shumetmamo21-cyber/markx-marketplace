@@ -61,6 +61,12 @@ class TelegramLinkIn(ApiModel):
     password: str | None = Field(default=None, min_length=1, max_length=256)
 
 
+class ProveIn(ApiModel):
+    """A password typed once more before an important step (D-190)."""
+
+    password: str = Field(min_length=1, max_length=256)
+
+
 class StaffStepUpIn(ApiModel):
     """The staff step on top of a Telegram sign-in (D-101): no phone number,
     which comes from the signed-in account."""
@@ -381,9 +387,10 @@ class MeOut(ApiModel):
     )
     proof_needed: Literal["none", "password", "sign_in"] = Field(
         default="none",
-        description="What connecting Telegram, or adding an email address, needs in this session "
-        "(D-130): nothing within 10 minutes of the sign-in, else the account's password, or a "
-        "new sign-in where the account has no password.",
+        description="What an important step needs in this session, such as connecting Telegram or "
+        "inviting somebody to a team (D-130, D-190): nothing within 10 minutes of the sign-in or "
+        "of the last time the password was given for one, else the account's password, or a new "
+        "sign-in where the account has no password.",
     )
     name: str | None
     language: str

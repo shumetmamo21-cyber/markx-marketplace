@@ -28,7 +28,7 @@ from typing import Any
 
 from markx.core.codes import is_order_code
 from markx.core.ethiopian import date_in_words, day_in_words, moment_in_words
-from markx.notifications import question_texts, shop_texts, staff_texts
+from markx.notifications import question_texts, shop_texts, staff_texts, step_texts
 
 # The parameters a text may use. Nothing else is ever filled in.
 ALLOWED_PLACEHOLDERS = frozenset({"code"})
@@ -1131,6 +1131,11 @@ def render_telegram(template: str, params: Mapping[str, Any], language: str) -> 
             return staff_texts.render(template, params, lang)
         except staff_texts.Unsafe as exc:
             raise UnsafeText(str(exc)) from None
+    if template in step_texts.TEMPLATES:  # an important step of somebody else (D-190)
+        try:
+            return step_texts.render(template, params, lang)
+        except step_texts.Missing as exc:
+            raise UnsafeText(f"text for {template!r} needs {exc}") from None
     if template in question_texts.TEMPLATES:  # a question to a shop (D-172)
         try:
             said = question_texts.lines(template, params, lang, by_email=False)

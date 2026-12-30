@@ -18,6 +18,7 @@ from fastapi import APIRouter, Request
 
 from markx.accounts.deps import CurrentPrincipal
 from markx.core.http import Db
+from markx.core.password_queue import InTurn
 from markx.core.schemas import Ok
 from markx.teams import service, staff_keys
 from markx.teams.schemas import (
@@ -73,7 +74,9 @@ def set_up_staff_sign_in(
     return StaffSetupOut(totp_secret=secret, provisioning_uri=uri)
 
 
-@router.post("/me/team-invitation/accept", response_model=TeamInvitationViewOut)
+@router.post(
+    "/me/team-invitation/accept", response_model=TeamInvitationViewOut, dependencies=[InTurn]
+)
 def accept_team_invitation(
     body: TeamInvitationAcceptIn, request: Request, principal: CurrentPrincipal, db: Db
 ) -> TeamInvitationViewOut:
@@ -112,8 +115,7 @@ def see_authenticator_link(
 
 
 @router.post(
-    "/me/staff-authenticator/begin", response_model=NewAuthenticatorOut, status_code=201,
-)  # fmt: skip
+    "/me/staff-authenticator/begin", response_model=NewAuthenticatorOut, status_code=201, dependencies=[InTurn])  # fmt: skip
 def begin_authenticator_with_link(
     body: AuthenticatorLinkPasswordIn, request: Request, principal: CurrentPrincipal, db: Db
 ) -> NewAuthenticatorOut:
@@ -126,7 +128,7 @@ def begin_authenticator_with_link(
     return NewAuthenticatorOut.of(key)
 
 
-@router.post("/me/staff-authenticator/confirm", response_model=Ok)
+@router.post("/me/staff-authenticator/confirm", response_model=Ok, dependencies=[InTurn])
 def confirm_authenticator_with_link(
     body: AuthenticatorLinkCodeIn, request: Request, principal: CurrentPrincipal, db: Db
 ) -> Ok:
@@ -139,7 +141,7 @@ def confirm_authenticator_with_link(
     return Ok()
 
 
-@router.post("/me/staff-authenticator/password", response_model=Ok)
+@router.post("/me/staff-authenticator/password", response_model=Ok, dependencies=[InTurn])
 def change_password_with_link(
     body: NewPasswordWithLinkIn, request: Request, principal: CurrentPrincipal, db: Db
 ) -> Ok:

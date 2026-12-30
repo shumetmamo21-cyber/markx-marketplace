@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import uuid
 from dataclasses import asdict
-from datetime import datetime
 
 from fastapi import APIRouter, Depends, Request, Response
 from fastapi.responses import JSONResponse
@@ -26,7 +25,7 @@ from markx.accounts.deps import (
     OptionalPrincipal,
     presented_token,
 )
-from markx.accounts.models import Address, SessionKind, SignInMethod, StaffMember, User
+from markx.accounts.models import Address, Session, SessionKind, SignInMethod, StaffMember, User
 from markx.accounts.permissions import staff_capabilities
 from markx.accounts.schemas import (
     AddEmailIn,
@@ -53,6 +52,7 @@ from markx.accounts.schemas import (
     OtpRequestOut,
     OtpVerifyIn,
     ProfileIn,
+    ProveIn,
     RecoveryPendingOut,
     SellerMembershipOut,
     SessionOut,
@@ -80,6 +80,7 @@ from markx.core import settings_store
 from markx.core.config import get_config
 from markx.core.errors import AppError
 from markx.core.http import Db, client_ip
+from markx.core.password_queue import InTurn
 from markx.core.phone import mask_phone
 from markx.core.schemas import Ok
 from markx.delivery.models import DeliveryArea, DeliveryZone, Region, Town
@@ -163,12 +164,13 @@ def _me(
     kind: str,
     token: str,
     staff: StaffMember | None,
-    method: str | None = None,
-    signed_in_at: datetime | None = None,
+    session: Session | SignInMethod,
 ) -> MeOut:
-    """The signed-in person. `method` and `signed_in_at` describe the session
-    (D-119); a session signed in by this very request leaves the time out."""
+    """The signed-in person. `session`: the one that asks (D-119), or how they signed in with this
+    very request."""
     now = service._now()
+    here = session if isinstance(session, Session) else None
+    method = here.sign_in_method if here is not None else str(session)
     pending = recovery_codes.pending(db, user.id, now)
     return MeOut(
         id=user.id,
@@ -180,9 +182,9 @@ def _me(
         has_password=user.password_hash is not None,
         sign_in_method=method,
         password_change_needs_current=passwords.needs_current_password(
-            db, user, method, signed_in_at
+            db, user, method, here.created_at if here is not None else None
         ),
-        proof_needed=passwords.proof_needed(user, signed_in_at, now),
+        proof_needed=passwords.proof_needed(user, here, now),
         name=user.name,
         language=user.language,
         session_kind=kind,
@@ -262,7 +264,7 @@ def verify_otp(body: OtpVerifyIn, request: Request, response: Response, db: Db) 
     )
 
 
-@router.post("/auth/staff/sign-in", response_model=SessionOut, tags=["auth"])
+@router.post("/auth/staff/sign-in", response_model=SessionOut, tags=["auth"], dependencies=[InTurn])
 def staff_sign_in(body: StaffSignInIn, request: Request, response: Response, db: Db) -> SessionOut:
     user, staff, token = service.staff_sign_in(
         db,
@@ -367,7 +369,10 @@ def create_account_from_telegram_sign_in(
 
 
 @router.post(
-    "/auth/telegram/sign-in/connect-email", response_model=TelegramEmailConnectOut, tags=["auth"]
+    "/auth/telegram/sign-in/connect-email",
+    response_model=TelegramEmailConnectOut,
+    tags=["auth"],
+    dependencies=[InTurn],
 )
 def connect_telegram_sign_in_to_email(
     body: EmailSignInIn, request: Request, response: Response, db: Db
@@ -387,6 +392,7 @@ def connect_telegram_sign_in_to_email(
         user_agent=request.headers.get("user-agent"),
         previous_session_token=_previous_token(request),
         browser_token=browser,
+        caller_holds_a_row=True,  # `row`, until the answer
     )
     connected = web_sign_in.connect_chosen(db, row, user)
     response.delete_cookie(TELEGRAM_SIGN_IN_COOKIE, path=_TELEGRAM_SIGN_IN_PATH)
@@ -455,7 +461,7 @@ def _collect_telegram_sign_in(
     )  # fmt: skip
 
 
-@router.post("/auth/staff/step-up", response_model=SessionOut, tags=["auth"])
+@router.post("/auth/staff/step-up", response_model=SessionOut, tags=["auth"], dependencies=[InTurn])
 def staff_step_up(
     body: StaffStepUpIn,
     request: Request,
@@ -510,7 +516,13 @@ def sign_out_everywhere(principal: CurrentPrincipal, response: Response, db: Db)
 # -- email and password (D-119) ------------------------------------------------------------
 
 
-@router.post("/auth/email/register", response_model=SessionOut, status_code=201, tags=["auth"])
+@router.post(
+    "/auth/email/register",
+    response_model=SessionOut,
+    status_code=201,
+    tags=["auth"],
+    dependencies=[InTurn],
+)
 def register_with_email(
     body: EmailRegisterIn,
     request: Request,
@@ -546,7 +558,7 @@ def register_with_email(
     )
 
 
-@router.post("/auth/email/sign-in", response_model=SessionOut, tags=["auth"])
+@router.post("/auth/email/sign-in", response_model=SessionOut, tags=["auth"], dependencies=[InTurn])
 def sign_in_with_email(
     body: EmailSignInIn, request: Request, response: Response, db: Db
 ) -> SessionOut:
@@ -569,7 +581,7 @@ def sign_in_with_email(
     return SessionOut(me=_me(db, user, SessionKind.CUSTOMER, token, None, SignInMethod.PASSWORD))
 
 
-@router.post("/auth/email/recover", response_model=SessionOut, tags=["auth"])
+@router.post("/auth/email/recover", response_model=SessionOut, tags=["auth"], dependencies=[InTurn])
 def recover_with_code(
     body: EmailRecoverIn, request: Request, response: Response, db: Db
 ) -> SessionOut:
@@ -635,7 +647,7 @@ def check_reset_link(body: EmailResetCheckIn, request: Request, db: Db) -> Email
     )
 
 
-@router.post("/auth/email/reset", response_model=SessionOut, tags=["auth"])
+@router.post("/auth/email/reset", response_model=SessionOut, tags=["auth"], dependencies=[InTurn])
 def reset_password_with_link(
     body: EmailResetIn, request: Request, response: Response, db: Db
 ) -> SessionOut:
@@ -662,7 +674,7 @@ def reset_password_with_link(
 def read_me(principal: CurrentPrincipal, db: Db) -> MeOut:
     return _me(
         db, principal.user, principal.session.kind, principal.token, principal.staff,
-        principal.session.sign_in_method, principal.session.created_at,
+        principal.session,
     )  # fmt: skip
 
 
@@ -671,11 +683,11 @@ def update_me(body: ProfileIn, principal: CurrentPrincipal, db: Db) -> MeOut:
     service.update_profile(db, principal.user, name=body.name, language=body.language)
     return _me(
         db, principal.user, principal.session.kind, principal.token, principal.staff,
-        principal.session.sign_in_method, principal.session.created_at,
+        principal.session,
     )  # fmt: skip
 
 
-@router.post("/me/email", response_model=MeOut, tags=["me"])
+@router.post("/me/email", response_model=MeOut, tags=["me"], dependencies=[InTurn])
 def add_email(body: AddEmailIn, request: Request, principal: CurrentPrincipal, db: Db) -> MeOut:
     """Add an email address and a password to the signed-in account (D-119),
     for someone who signs in with Telegram. An address another account has
@@ -691,7 +703,7 @@ def add_email(body: AddEmailIn, request: Request, principal: CurrentPrincipal, d
     )  # fmt: skip
     return _me(
         db, principal.user, principal.session.kind, principal.token, principal.staff,
-        principal.session.sign_in_method, principal.session.created_at,
+        principal.session,
     )  # fmt: skip
 
 
@@ -714,7 +726,9 @@ def ask_for_confirmation(
     return Ok()
 
 
-@router.post("/me/email/correct", response_model=Ok, status_code=202, tags=["me"])
+@router.post(
+    "/me/email/correct", response_model=Ok, status_code=202, tags=["me"], dependencies=[InTurn]
+)
 def correct_email(
     body: EmailCorrectionIn, request: Request, principal: CurrentPrincipal, db: Db
 ) -> Ok:
@@ -741,11 +755,11 @@ def confirm_email(
     )
     return _me(
         db, principal.user, principal.session.kind, principal.token, principal.staff,
-        principal.session.sign_in_method, principal.session.created_at,
+        principal.session,
     )  # fmt: skip
 
 
-@router.post("/me/password", response_model=MeOut, tags=["me"])
+@router.post("/me/password", response_model=MeOut, tags=["me"], dependencies=[InTurn])
 def change_password(
     body: ChangePasswordIn, request: Request, principal: CurrentPrincipal, db: Db
 ) -> MeOut:
@@ -758,8 +772,18 @@ def change_password(
     )  # fmt: skip
     return _me(
         db, principal.user, principal.session.kind, principal.token, principal.staff,
-        principal.session.sign_in_method, principal.session.created_at,
+        principal.session,
     )  # fmt: skip
+
+
+@router.post("/me/prove", response_model=Ok, tags=["me"], dependencies=[InTurn])
+def prove_it_is_me(body: ProveIn, principal: CurrentPrincipal, db: Db) -> Ok:
+    """The account's password once more, before an important step (D-190): who joins a shop's team,
+    closing a shop, where a shop's money goes. It holds for ten minutes in this session. The step
+    itself says when it needs this (`account_password_required`), or a new sign-in where the
+    account has no password (`recent_sign_in_required`)."""
+    passwords.prove(db, principal.user.id, principal.session, password=body.password)
+    return Ok()
 
 
 @router.post("/me/recovery/cancel", response_model=MeOut, tags=["me"])
@@ -769,11 +793,11 @@ def cancel_recovery(request: Request, principal: CurrentPrincipal, db: Db) -> Me
     recovery_codes.cancel_by_owner(db, principal.user.id, service._now(), principal.actor(request))
     return _me(
         db, principal.user, principal.session.kind, principal.token, principal.staff,
-        principal.session.sign_in_method, principal.session.created_at,
+        principal.session,
     )  # fmt: skip
 
 
-@router.post("/me/telegram", response_model=Ok, tags=["me"])
+@router.post("/me/telegram", response_model=Ok, tags=["me"], dependencies=[InTurn])
 def link_telegram(
     body: TelegramConnectIn, request: Request, principal: CurrentPrincipal, db: Db
 ) -> Ok:
@@ -815,7 +839,11 @@ def read_telegram_connection(principal: CurrentPrincipal, db: Db) -> TelegramCon
 
 
 @router.post(
-    "/me/telegram/link", response_model=TelegramConnectionOut, status_code=201, tags=["me"]
+    "/me/telegram/link",
+    response_model=TelegramConnectionOut,
+    status_code=201,
+    tags=["me"],
+    dependencies=[InTurn],
 )
 def start_telegram_link(
     request: Request,
@@ -891,7 +919,11 @@ def read_telegram_removal(principal: CurrentPrincipal, db: Db) -> TelegramRemova
 
 
 @router.post(
-    "/me/telegram/removal", response_model=TelegramRemovalStateOut, status_code=201, tags=["me"]
+    "/me/telegram/removal",
+    response_model=TelegramRemovalStateOut,
+    status_code=201,
+    tags=["me"],
+    dependencies=[InTurn],
 )
 def ask_for_telegram_removal(
     body: TelegramRemovalIn, request: Request, principal: CurrentPrincipal, db: Db
@@ -907,7 +939,12 @@ def ask_for_telegram_removal(
     return _removal_out(db, principal.user)
 
 
-@router.post("/me/telegram/removal/withdraw", response_model=TelegramRemovalStateOut, tags=["me"])
+@router.post(
+    "/me/telegram/removal/withdraw",
+    response_model=TelegramRemovalStateOut,
+    tags=["me"],
+    dependencies=[InTurn],
+)
 def withdraw_telegram_removal(
     body: TelegramRemovalIn, request: Request, principal: CurrentPrincipal, db: Db
 ) -> TelegramRemovalStateOut:

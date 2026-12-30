@@ -23,6 +23,7 @@ from markx.accounts.deps import (
     Principal,
     SellerContext,
     load_seller_context,
+    refuse_unproved,
     require_seller,
     require_staff,
 )
@@ -41,6 +42,7 @@ from markx.billing.router import BillClaimIn, OwedBillsOut
 from markx.core import ratelimit, settings_store
 from markx.core.errors import NotFound, PermissionDenied
 from markx.core.http import Db
+from markx.core.password_queue import InTurn
 from markx.core.schemas import Ok
 from markx.core.storage import public_url
 from markx.delivery import places, shops
@@ -99,13 +101,19 @@ public_router = APIRouter(tags=["stores"])
 AnyMember = Annotated[SellerContext, Depends(require_seller())]
 StoreEditor = Annotated[SellerContext, Depends(require_seller(SellerCapability.EDIT_STORE))]
 TeamManager = Annotated[SellerContext, Depends(require_seller(SellerCapability.MANAGE_STAFF))]
+# Whoever lets somebody into the team has just shown who they are (D-190).
+TeamOpener = Annotated[
+    SellerContext, Depends(require_seller(SellerCapability.MANAGE_STAFF, proved=True))
+]
 LegalOwner = Annotated[
     SellerContext, Depends(require_seller(SellerCapability.CHANGE_LEGAL_DETAILS))
 ]
 PayoutOwner = Annotated[
     SellerContext, Depends(require_seller(SellerCapability.CHANGE_PAYOUT_ACCOUNT))
 ]
-ClosingOwner = Annotated[SellerContext, Depends(require_seller(SellerCapability.TRANSFER_OR_CLOSE))]
+ClosingOwner = Annotated[
+    SellerContext, Depends(require_seller(SellerCapability.TRANSFER_OR_CLOSE, proved=True))
+]
 
 # Blueprint C.4.
 SellerReviewer = Annotated[Principal, Depends(require_staff(StaffCapability.REVIEW_SELLERS))]
@@ -316,11 +324,12 @@ def read_document_content(
 
 
 def _proof(db: Db, context: SellerContext, password: str | None) -> Callable[[], None]:
-    """What the owner shows before money goes somewhere else (D-133)."""
+    """What the owner shows before money goes somewhere else (D-133). A password that came with
+    the step is looked at now, before the shop's row is locked, so that no order waits for it."""
     principal = context.principal
-    return lambda: passwords.prove_owner(
-        db, principal.user.id, principal.session, password=password
-    )
+    if password:
+        passwords.prove(db, principal.user.id, principal.session, password=password)
+    return lambda: refuse_unproved(principal)
 
 
 @router.get("/{seller_id}/payout-accounts", response_model=list[PayoutAccountOut])
@@ -331,7 +340,7 @@ def list_payout_accounts(context: PayoutOwner, db: Db) -> list[PayoutAccountOut]
     ]
 
 
-@router.put("/{seller_id}/payout-account", response_model=PayoutAccountOut)
+@router.put("/{seller_id}/payout-account", response_model=PayoutAccountOut, dependencies=[InTurn])
 def set_payout_account(
     body: PayoutAccountIn, context: PayoutOwner, request: Request, db: Db
 ) -> PayoutAccountOut:
@@ -362,7 +371,11 @@ def read_buyer_payment_account(context: PayoutOwner, db: Db) -> BuyerPaymentAcco
     return _buyer_payment_out(buyer_payments.current(db, context.seller))
 
 
-@router.put("/{seller_id}/buyer-payment-account", response_model=BuyerPaymentAccountOut)
+@router.put(
+    "/{seller_id}/buyer-payment-account",
+    response_model=BuyerPaymentAccountOut,
+    dependencies=[InTurn],
+)
 def change_buyer_payment_account(
     body: BuyerPaymentAccountIn, context: PayoutOwner, request: Request, db: Db
 ) -> BuyerPaymentAccountOut | None:
@@ -575,7 +588,7 @@ def list_team_invitations(context: TeamManager, db: Db) -> TeamRoomOut:
 @router.post("/{seller_id}/invitations", response_model=TeamInvitationMadeOut, status_code=201)
 def make_team_invitation(
     body: TeamInvitationIn,
-    context: TeamManager,
+    context: TeamOpener,
     request: Request,
     db: Db,
     lang: Annotated[Literal["am", "en"], Query()] = "am",
@@ -604,7 +617,7 @@ def make_team_invitation(
 
 @router.post("/{seller_id}/invitations/{invitation_id}/confirm", response_model=MemberOut)
 def confirm_team_invitation(
-    invitation_id: uuid.UUID, context: TeamManager, request: Request, db: Db
+    invitation_id: uuid.UUID, context: TeamOpener, request: Request, db: Db
 ) -> MemberOut:
     """Whoever made the link confirms the person who accepted it
     (`accepted_by` in the list). Only this puts the person in the team:
@@ -629,7 +642,7 @@ def cancel_team_invitation(
 
 @router.post("/{seller_id}/members/{member_id}/restore", response_model=MemberOut)
 def put_member_back(
-    member_id: uuid.UUID, context: TeamManager, request: Request, db: Db
+    member_id: uuid.UUID, context: TeamOpener, request: Request, db: Db
 ) -> MemberOut:
     """The way back after removing the wrong person: whoever removed a team
     member puts them back, with the role they had, for a short while after
@@ -645,7 +658,7 @@ def put_member_back(
     status_code=201,
 )
 def invite_member(
-    member_id: uuid.UUID, context: TeamManager, request: Request, db: Db
+    member_id: uuid.UUID, context: TeamOpener, request: Request, db: Db
 ) -> InvitationLinkOut:
     """An invitation link for a team member the shop added by phone number,
     when nobody has ever signed in to that account (F-36, D-121; the list

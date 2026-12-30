@@ -94,6 +94,15 @@ def get_session_factory() -> sessionmaker[Session]:
     return sessionmaker(bind=get_engine(), expire_on_commit=False, autoflush=False)
 
 
+def let_go(db: Session) -> None:
+    """Before something slow that needs no database: the request's connection goes back meanwhile,
+    and the next question gets one again (D-190). Only where nothing is written yet, nor locked: a
+    refusal afterwards could not undo it."""
+    if db.new or db.dirty or db.deleted:
+        raise RuntimeError("something is written already")
+    db.commit()
+
+
 @contextmanager
 def session_scope() -> Iterator[Session]:
     """One unit of work: commit on success, roll back on any error."""

@@ -43,6 +43,12 @@ class Config(BaseSettings):
     )
     db_pool_size: int = 10
     db_max_overflow: int = 10
+    # PROVISIONAL (P-190-2, D-190): how many passwords one process works out at the same time. Each
+    # needs a processor for some hundredths of a second and 46 MiB (one kept before D-190: 64). The
+    # API has one processor and 512 MB on the smallest server, and there one at a time was the
+    # quickest for everybody, measured with `scripts/measure_passwords.py`. As many as `MARKX_API_CPUS`
+    # gives each of the `MARKX_API_WORKERS` processes; more than that make nobody quicker.
+    password_places: int = Field(default=1, ge=1, le=16)
 
     # Signs CSRF tokens, tracking links, handover codes and document links.
     secret_key: str = Field(default=f"{_DEV_ONLY_MARKER}-secret-key-change-me-0123456789abcdef")
