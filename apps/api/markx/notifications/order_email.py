@@ -111,6 +111,9 @@ _WHILE: dict[str, frozenset[str]] = {
     "order.digital_paid_for_seller": frozenset({_S.CONFIRMED}),
     "order.rider_handed_over_for_seller": frozenset({_S.DELIVERED}),
     "order.rider_did_not_deliver_for_seller": frozenset({_S.DELIVERY_FAILED}),
+    # They ask to report a problem, and to hand the goods over and write the payment down (D-183).
+    "order.confirmed_by_phone": frozenset({_S.DELIVERED}),
+    "order.confirmed_by_phone_for_seller": frozenset({_S.DELIVERED}),
     "order.placed": frozenset({_S.PLACED}),
     "order.seller_confirmed": frozenset({_S.CONFIRMED, _S.READY}),
     "order.digital_confirmed": frozenset({_S.CONFIRMED}),

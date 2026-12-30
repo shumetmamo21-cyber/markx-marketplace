@@ -819,7 +819,11 @@ def test_an_account_without_a_confirmed_phone_is_a_brand_new_buyer_until_telegra
     # ...yet with no confirmed number it pays at the door only as a guest may.
     assert refused.status_code == 409, refused.text
     assert error_code(refused) == "new_buyer_order_too_large"
-    assert refused.json()["error"]["details"] == {"limit_santim": 5_000_000}
+    # The limit, and since D-183 the words that are true for this person.
+    details = refused.json()["error"]["details"]
+    assert details == {"limit_santim": 5_000_000, "words": details["words"]}
+    assert "50,000" in details["words"][0]
+    assert len(details["words"]) == 2
     # Telegram confirms a number (the same account, D-101): the account now
     # counts as its age says, and nothing of its address is kept.
     _connect_telegram(buyer)

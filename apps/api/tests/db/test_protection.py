@@ -349,6 +349,7 @@ READ_FOR_FIGURES = frozenset(
         "products",
         "rate_limit_counters",
         "rating_summaries",
+        "phone_confirmations",
         "received_questions",
         "regions",
         "kept_orders",
@@ -460,6 +461,8 @@ HIDDEN_COLUMNS = {
     "product_requests": {"contact_phone", "note", "answer_note", "asker_hash", "query"},
     "rate_limit_counters": {"bucket"},
     "kept_orders": {"telegram_id", "email", "email_ref"},
+    # Whom staff reached, at which number, and who they were (D-183).
+    "phone_confirmations": {"reached", "phone", "confirmed_by_user_id"},
     "received_questions": {"decision_reason", "decided_by_user_id"},
     "reports": {"note", "resolution_note"},
     "seller_bill_claims": {
