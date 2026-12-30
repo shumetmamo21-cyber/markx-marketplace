@@ -63,6 +63,10 @@ describe("notifications", () => {
       expect(said).toContain("Alpha");
       expect(describeNotification(en, "en", { template, params: { order_id: "o-1", order_code: "MX-ABC123", last_day: "2027-01-12" } }).text).toContain("It is kept until 12 Jan 2027.");
     }
+    // Sent on a day of rest: it says until when the shop is closed (D-186).
+    const closed = { template: "order.pick_up_waits", params: { order_id: "o-1", order_code: "MX-ABC123", last_day: "2027-01-12", closed_until: "2027-01-08T08:00:00+03:00" } };
+    expect(describeNotification(en, "en", closed).text).toBe("Order MX-ABC123 is packed and waits for you at the shop. The shop is closed until 8 Jan 2027, 08:00. It is kept until 12 Jan 2027.");
+    expect(describeNotification(am, "am", closed).text).toContain("ድረስ ዝግ ነው።");
   });
   it("have words for every template in both languages", () => {
     for (const template of TEMPLATES) {

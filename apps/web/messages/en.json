@@ -973,7 +973,7 @@
     "account_not_found": "No account has this email address.",
     "staff_account_not_recoverable": "This account belongs to a member of MarkX staff. It cannot be recovered with a code.",
     "conflict_own_account": "This is your own account, so another staff member must handle it.",
-    "unconfirmed_network_limit": "Too many orders are waiting from your connection right now. Try again later, or connect Telegram on your account page to confirm your phone number.",
+    "unconfirmed_network_limit": "Too many orders are waiting from your connection right now. Try again later, or connect Telegram on your account page and sign in with it once: that confirms your phone number.",
     "telegram_choice_not_waiting": "Nothing is waiting for your choice here any more. Press “Continue with Telegram” again.",
     "telegram_sign_in_busy": "Something changed at this very moment. Please try again.",
     "telegram_not_linked": "No MarkX account uses this Telegram account yet. Create a new account, or sign in with your email address and connect Telegram.",
@@ -2710,7 +2710,8 @@
     "order_pick_up_last_days_for_seller": "The buyer has not picked up order {code} yet. Call them.",
     "order_not_sent_in_time": "Order {code} is late: the time that was promised is over, and the shop has not sent it yet. You can call the shop, or cancel it.",
     "order_not_sent_in_time_for_seller": "Order {code} is late: the time that was promised to the buyer is over. Send it now, or call the buyer, who can cancel it.",
-    "keptUntil": "It is kept until {day}."
+    "keptUntil": "It is kept until {day}.",
+    "closedUntil": "The shop is closed until {when}."
   },
   "catalogue": {
     "nameAm": "Name in Amharic",

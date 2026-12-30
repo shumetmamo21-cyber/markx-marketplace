@@ -76,7 +76,7 @@
 
 **Live:** for testing since 2 December 2026, on one server at a temporary
 address (D-111, D-112), with test data and no real customers. The server runs the
-version the founder last put there; **none of D-126 to D-185 was deployed by the
+version the founder last put there; **none of D-126 to D-186 was deployed by the
 sessions that built them.** Which version runs there now is UNKNOWN from here.
 
 **Not there:** a domain of its own; a payment partner (buyers pay shops directly,
@@ -188,6 +188,13 @@ hardening session (D-099, pull request #7) as `fae2514`; the staff conflict
 and phone digits session (D-098, pull request #6) as `c70b338`; the checks
 and secret-scan session (D-097, pull request #5) as `d01fef7`, and the
 backup trust hardening session (D-096, pull request #4) as `773bbb6`.
+
+## The last check of the four parts (30 December 2026, D-186)
+
+Branch `claude/cool-pasteur-zizi0w-last-check`, from `main` after D-185. A new helper walked eight ways with a clock that it moved, by hand and message by message. Money, stock,
+days, fees, sign-in and privacy came out right; two messages are repaired: a reminder to pick goods up says until when the shop is closed, and a refusal says what really confirms
+a phone number. No migration. **Nothing was
+deployed.** Details: `docs/DECISIONS.md`, D-186.
 
 ## A stock that is right (30 December 2026, D-185)
 

@@ -94,31 +94,33 @@ WORDS: dict[str, dict[str, str]] = {
         "en": "From {day} on these limits are higher for you.",
         "am": "ከ{day} ጀምሮ እነዚህ ገደቦች ለእርስዎ ከፍ ይላሉ።",
     },
+    # Connecting Telegram on the account page confirms no number yet: signing in with it does (D-186).
     "from_day_known": {
         "en": "From {day} on these limits are higher for you, once an order has been handed over to "
-        "you or you have connected Telegram, which confirms your phone number.",
-        "am": "አንድ ትዕዛዝ ከተረከቡ ወይም ስልክ ቁጥርዎን የሚያረጋግጠውን ቴሌግራም ካገናኙ፣ ከ{day} ጀምሮ እነዚህ ገደቦች ለእርስዎ "
-        "ከፍ ይላሉ።",
+        "you, or you have connected Telegram and signed in with it once, which confirms your phone "
+        "number.",
+        "am": "አንድ ትዕዛዝ ከተረከቡ፣ ወይም ቴሌግራም አገናኝተው አንድ ጊዜ በቴሌግራም ከገቡ (ይህ ስልክ ቁጥርዎን ያረጋግጣል)፣ ከ{day} ጀምሮ እነዚህ ገደቦች "
+        "ለእርስዎ ከፍ ይላሉ።",
     },
     "once_known": {
         "en": "These limits are higher for you once an order has been handed over to you, or once you "
-        "have connected Telegram, which confirms your phone number.",
-        "am": "አንድ ትዕዛዝ ሲረከቡ ወይም ስልክ ቁጥርዎን የሚያረጋግጠውን ቴሌግራም ሲያገናኙ እነዚህ ገደቦች ለእርስዎ ከፍ ይላሉ።",
+        "have connected Telegram and signed in with it once, which confirms your phone number.",
+        "am": "አንድ ትዕዛዝ ሲረከቡ፣ ወይም ቴሌግራም አገናኝተው አንድ ጊዜ በቴሌግራም ሲገቡ (ይህ ስልክ ቁጥርዎን ያረጋግጣል)፣ እነዚህ ገደቦች ለእርስዎ ከፍ ይላሉ።",
     },
     # The same for somebody whose only order that was handed over has a problem that is still open.
     "from_day_settled": {
         "en": "From {day} on these limits are higher for you, once an order has been handed over to "
-        "you and no problem with it is open any more, or you have connected Telegram, which confirms "
-        "your phone number.",
-        "am": "አንድ ትዕዛዝ ከተረከቡና በእሱ ላይ ያለ ችግር ሁሉ ከተዘጋ፣ ወይም ስልክ ቁጥርዎን የሚያረጋግጠውን ቴሌግራም ካገናኙ፣ ከ{day} ጀምሮ እነዚህ "
-        "ገደቦች ለእርስዎ ከፍ ይላሉ።",
+        "you and no problem with it is open any more, or you have connected Telegram and signed in "
+        "with it once, which confirms your phone number.",
+        "am": "አንድ ትዕዛዝ ከተረከቡና በእሱ ላይ ያለ ችግር ሁሉ ከተዘጋ፣ ወይም ቴሌግራም አገናኝተው አንድ ጊዜ በቴሌግራም ከገቡ (ይህ ስልክ ቁጥርዎን ያረጋግጣል)፣ "
+        "ከ{day} ጀምሮ እነዚህ ገደቦች ለእርስዎ ከፍ ይላሉ።",
     },
     "once_settled": {
         "en": "These limits are higher for you once an order has been handed over to you and no "
-        "problem with it is open any more, or once you have connected Telegram, which confirms your "
-        "phone number.",
-        "am": "አንድ ትዕዛዝ ተረክበው በእሱ ላይ ያለ ችግር ሁሉ ሲዘጋ፣ ወይም ስልክ ቁጥርዎን የሚያረጋግጠውን ቴሌግራም ሲያገናኙ እነዚህ ገደቦች ለእርስዎ "
-        "ከፍ ይላሉ።",
+        "problem with it is open any more, or once you have connected Telegram and signed in with it "
+        "once, which confirms your phone number.",
+        "am": "አንድ ትዕዛዝ ተረክበው በእሱ ላይ ያለ ችግር ሁሉ ሲዘጋ፣ ወይም ቴሌግራም አገናኝተው አንድ ጊዜ በቴሌግራም ሲገቡ (ይህ ስልክ ቁጥርዎን ያረጋግጣል)፣ "
+        "እነዚህ ገደቦች ለእርስዎ ከፍ ይላሉ።",
     },
     "guest_limits": {
         "en": "These are the limits for an order without an account.",

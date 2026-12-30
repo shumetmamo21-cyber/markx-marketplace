@@ -2464,6 +2464,7 @@
   "nav.waits": ["/*"],
   "nav.you": ["/*"],
   "notifications.*": ["/account","/seller/[sellerId]","/seller/[sellerId]/*"],
+  "notifications.closedUntil": ["/account","/seller/[sellerId]"],
   "notifications.keptUntil": ["/account","/seller/[sellerId]"],
   "notifications.partOfShop": ["/account","/seller/[sellerId]"],
   "notifications.seller_application_rejected": ["/seller/[sellerId]/*"],

@@ -957,6 +957,22 @@ def kept(template: str, params: Mapping[str, Any], lang: str) -> str:
     return words.replace("{day}", day_in_words(day, lang))
 
 
+# D-186: a reminder to pick goods up, while the shop is closed.
+CLOSED_UNTIL: dict[str, str] = {
+    "en": "The shop is closed until {when}.",
+    "am": "ሱቁ እስከ {when} ድረስ ዝግ ነው።",
+}
+SAYS_WHEN_CLOSED = frozenset({"order.pick_up_waits", "order.pick_up_last_days"})
+
+
+def closed_until(params: Mapping[str, Any], lang: str) -> str:
+    try:
+        opens = datetime.fromisoformat(str(params["closed_until"]))
+    except ValueError:
+        raise UnsafeText("until when a shop is closed needs a real moment") from None
+    return CLOSED_UNTIL[lang].replace("{when}", moment_in_words(opens, lang))
+
+
 def words_for_the_rider(store: str, code: str) -> str:
     return "\n".join(
         RIDER_LINK_WORDS[lang].replace("{code}", code).replace("{store}", store)
@@ -1035,6 +1051,8 @@ def render_telegram(template: str, params: Mapping[str, Any], language: str) -> 
         words += "\n" + closed_now(params, lang)
     if template in SENT_FAR and params.get("arrives_on") is not None:
         words += "\n" + arrives(params, lang)
+    if template in SAYS_WHEN_CLOSED and params.get("closed_until") is not None:
+        words += "\n" + closed_until(params, lang)
     if template in SAYS_UNTIL_WHEN and params.get("last_day") is not None:
         words += "\n" + kept(template, params, lang)
     part = params.get(PART_PARAM)
