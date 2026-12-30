@@ -421,9 +421,9 @@ def _problems(
         if for_shop:
             open_to_it = case.stage in (CaseStage.SHOP, CaseStage.BUYER)
             out["piece_left"] = settling.another_piece_is_there(db, case) if open_to_it else None
-            out["goods_to_look_at"] = (
-                case.stage == CaseStage.DONE and case.goods_back and case.goods_good_at is None
-            )
+            part = db.get(SellerOrder, case.seller_order_id)
+            assert part is not None
+            out["goods_to_look_at"] = settling.goods_may_be_back(db, part, case)
         by_order[case.seller_order_id] = by_case[case.id] = out
     if by_case:
         for one in db.scalars(

@@ -86,9 +86,15 @@ class SellerOfferOut(ApiModel):
     offers_shop_collection: bool
     own_town_only: bool = False
     status: str
-    on_hand: int
-    reserved: int
-    available: int
+    on_hand: int = Field(
+        description="What is in the shop now: kept for orders and free to sell together, and nothing "
+        "that is on its way or handed over (D-185)."
+    )
+    reserved: int = Field(description="What of it is kept for orders.")
+    available: int = Field(description="What of it is free to sell.")
+    on_the_way: int = Field(
+        default=0, description="Beside these: with a rider or a bus, or not taken in again yet."
+    )
     low_stock_threshold: int
     is_low_stock: bool
     # Days the shop needs to make it, or null when it is sold from stock (D-114).
@@ -111,6 +117,9 @@ class PriceChangeOut(ApiModel):
 
 
 class MovementOut(ApiModel):
+    """A line of MarkX's own book, in which a piece stays until its order is over (`offers/shelf.py`).
+    What is free to sell after it is `on_hand_after - reserved_after`."""
+
     delta_on_hand: int
     delta_reserved: int
     on_hand_after: int

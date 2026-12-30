@@ -58,6 +58,8 @@ class Play:
         self.told = Told(self.compare)
         self.bills: Bills | None = None
         self.shown = 0
+        self.counter = Random(185)  # noqa: S311
+        self.counted = 0
 
     def _say(self, what: str) -> None:
         self.say(f"[{(time.perf_counter() - self.began) / 60:5.1f} min] {what}")
@@ -83,8 +85,31 @@ class Play:
                 moment = at(day, "09:00") + timedelta(minutes=at_ * 7, seconds=80)
                 stage.at_moment(moment, partial(self._looks_at_the_prices, shop))
         stage.at_moment(at(day, "20:01"), self._prices_that_end)
+        for at_, shop in enumerate(self.book.shops):
+            if at_ % 5 == 1:
+                stage.at_moment(at(day, "21:17") + timedelta(minutes=at_), partial(self._over_the_counter, shop))  # fmt: skip
         if day.weekday() == 0:
             stage.at_moment(at(day, "20:02"), self._weekly_reports)
+
+    def _over_the_counter(self, shop: Shop) -> None:
+        """Some shops sell to whoever walks in too, and count their shelf every evening (D-185): some
+        pieces are gone that MarkX knows nothing of, and now and then new ones came."""
+        self.book.follow_the_pieces()
+        for good in shop.goods:
+            if not good.counted:
+                continue
+            kept = sum(self.book.kept_in_the_shop(good).values())
+            there = self.counter.randint(kept, good.shelf)
+            if there - kept < 2 and self.counter.random() < 0.6:
+                there += self.counter.randint(2, 6)
+            if kept and self.counter.random() < 0.2:
+                self.acts.counts(good, kept - 1)  # the packed ones forgotten: MarkX names them
+            in_the_bot = (
+                shop.owner.telegram_works and not self.world.telegram.away
+                and self.counter.random() < 0.3
+            )  # fmt: skip
+            self.acts.counts(good, there, in_the_bot=in_the_bot)
+        self.counted += 1
 
     def _looks_at_the_prices(self, shop: Shop) -> None:
         if shop.away_since is None:

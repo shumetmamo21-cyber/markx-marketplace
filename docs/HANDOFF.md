@@ -98,6 +98,16 @@ the checks actually printed.
 
 ---
 
+# Part A.00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000 — A stock that is right (30 December 2026, D-185)
+
+Part 4 of the founder's request of 30 December 2026. Branch `claude/cool-pasteur-zizi0w-part4`, from `main` after D-184. **Nothing deployed.** Details:
+`docs/DECISIONS.md`, D-185.
+
+**For the founder, in plain words:** tell a shop that sells over the counter: count what is in the shop in the evening, the packed goods too, and type that number. Leave out
+what the rider has and what the buyer has. MarkX does the rest.
+
+**For the next engineer:** never show `inventory.on_hand` to a shop: ask `offers/shelf.py`. A new state in which held goods are not in the shop belongs into `shelf._places`.
+
 # Part A.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000 — The clock, and who is told (30 December 2026, D-184)
 
 Part 3 of the founder's request of 30 December 2026. Branch `claude/cool-pasteur-zizi0w-part3`, from `main` after D-183. **Nothing deployed.** Details:

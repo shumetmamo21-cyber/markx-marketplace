@@ -244,7 +244,8 @@ class Stage:
         for one in fits:
             if self.book.can_be_ordered(one):
                 return one
-        self.acts.counts(fits[0], fits[0].held + 5)
+        self.book.follow_the_pieces()
+        self.acts.counts(fits[0], fits[0].shelf + 5)
         return fits[0]
 
     def somebody_for(self, good: Good) -> tuple[Person, str]:

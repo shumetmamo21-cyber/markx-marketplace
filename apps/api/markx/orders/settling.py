@@ -37,7 +37,7 @@ from collections.abc import Mapping, Sequence
 from datetime import datetime, timedelta
 from typing import Any
 
-from sqlalchemy import and_, func, or_, select, text, update
+from sqlalchemy import and_, exists, func, or_, select, text, update
 from sqlalchemy.orm import Session
 
 from markx.audit import service as audit
@@ -618,6 +618,30 @@ def another_piece_is_there(db: Session, case: DisputeCase) -> bool:
     return short is None
 
 
+def goods_may_be_back(db: Session, part: SellerOrder, case: DisputeCase) -> bool:
+    """Whether the shop is still to say what of the goods is good to sell again: the money went back
+    and the goods with it; or another piece was sent for one that was wrong, whose first one the
+    shop may have by now (D-185). Only pieces that are counted."""
+    if case.stage != CaseStage.DONE or case.goods_good_at is not None:
+        return False
+    if case.goods_back:
+        return True
+    if case.way != Way.ANOTHER_PIECE or case.decision != CaseDecision.ANOTHER_PIECE:
+        return False
+    return bool(
+        db.scalar(
+            select(
+                exists().where(
+                    InventoryReservation.order_item_id == DisputeItem.order_item_id,
+                    DisputeItem.case_id == case.id,
+                    InventoryReservation.status == ReservationStatus.COMMITTED,
+                    ~InventoryReservation.replacement,
+                )
+            )
+        )
+    )
+
+
 def goods_are_good(
     db: Session,
     actor: Actor,
@@ -635,7 +659,7 @@ def goods_are_good(
     case = _case(db, part)
     if case.goods_good_at is not None:
         return part
-    if case.stage != CaseStage.DONE or not case.goods_back:
+    if not goods_may_be_back(db, part, case):
         raise Conflict("goods_not_back", "No goods of this order go back to you.")
     left = {
         one.order_item_id: one
@@ -645,14 +669,21 @@ def goods_are_good(
             .where(
                 OrderItem.seller_order_id == part.id,
                 InventoryReservation.status == ReservationStatus.COMMITTED,
+                ~InventoryReservation.replacement,
             )
         )
     }
     if set(good) - {item.id for item in _items(db, part)}:
         raise ValidationFailed("problem_items", "Mark goods of this order.")
+    # Another piece was sent in the place of one: the first one comes back, and of a line of three only
+    # as many as were wrong (D-185).
+    wrong = _wrong(db, case) if case.way == Way.ANOTHER_PIECE else None
+    if wrong is not None and set(good) - wrong.keys():
+        raise ValidationFailed("problem_items", "Mark goods that another piece was sent for.")
     for one in sorted((left[i] for i in set(good) if i in left), key=lambda r: (r.offer_id, r.id)):
+        pieces = one.quantity if wrong is None else wrong[one.order_item_id].quantity
         offers.take_back(
-            db, one.offer_id, one.quantity, reference_type="order_item",
+            db, one.offer_id, pieces, reference_type="order_item",
             reference_id=one.order_item_id, actor_user_id=member.user_id,
         )  # fmt: skip
     case.goods_good_at = now

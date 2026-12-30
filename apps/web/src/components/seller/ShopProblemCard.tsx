@@ -71,9 +71,10 @@ export function ShopProblemCard({ order, sellerId, photos, lang, t }: { order: O
             {problem.done_by === "time" ? <p className="text-slate">{s.byTime}</p> : null}
             {problem.goods_to_look_at ? (
               <div className="space-y-2 border-t border-line pt-3">
-                <h3 className="text-base font-bold">{s.goodsTitle}</h3>
-                <p>{s.goodsLead}</p>
-                <GoodsBack {...forms} items={items} />
+                {/* Another piece was sent: of what was wrong the first one may be back (D-185). */}
+                <h3 className="text-base font-bold">{piece ? s.firstTitle : s.goodsTitle}</h3>
+                <p>{piece ? s.firstLead : s.goodsLead}</p>
+                <GoodsBack {...forms} items={piece ? items.flatMap((item) => problem.goods.filter((one) => one.order_item_id === item.id).map((one) => ({ ...item, quantity: one.quantity }))) : items} />
               </div>
             ) : null}
           </>

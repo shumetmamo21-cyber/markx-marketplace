@@ -87,10 +87,16 @@ class Compare:
                     break
                 after = page[-1]["id"]
             self._same(f"goods: how many {shop.name} has", len(seen), len(shop.goods))
+            self.book.follow_the_pieces()
             for good in shop.goods:
                 one = seen[good.offer_id]
-                self._same(f"pieces: {good.name} in {shop.name}",
-                           (one["on_hand"], one["reserved"]), (good.on_hand, good.held))  # fmt: skip
+                # In the shop, kept for orders, free to sell, and on the way (D-185).
+                self._same(
+                    f"pieces: {good.name} in {shop.name}",
+                    (one["on_hand"], one["reserved"], one["available"], one["on_the_way"]),
+                    (good.shelf, sum(self.book.kept_in_the_shop(good).values()), good.free,
+                     self.book.on_the_way(good)) if good.counted else (0, 0, 0, 0),
+                )  # fmt: skip
                 self._same(f"prices: {good.name} in {shop.name}", one["price_santim"], good.price)
                 self._same(
                     f"on sale: {good.name} in {shop.name}", one["status"],

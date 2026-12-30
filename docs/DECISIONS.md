@@ -17319,3 +17319,91 @@ well: the words of the setting for "away" say "on two different days".
 **Where:** `apps/api/markx/sellers/hours.py`, `sellers/opening.py`, `orders/last_days.py`, `orders/desk.py`, `notifications/shop_texts.py`, `notifications/order_email.py`,
 `migrations/versions/20270114_0900_the_clock_and_who_is_told.py`; `apps/web`: `OrderParts.tsx` (`OrderContact`), `lib/notifications.ts`, `lib/guide.ts`. Pictures:
 `docs/design/screenshots/the-clock.md`.
+
+## D-185 A stock that is right (the founder's request of 30 December 2026, part 4)
+
+**Asked for by the founder on 30 December 2026.** A shop that also sells over the counter counts its shelf and types the number. That number was taken wrongly: pieces that
+were handed over stayed in "Stock" until the order completed, up to 72 hours later. Three pieces, one delivered yesterday, one sold in the shop: the shop counts 1 and types
+1, buyers at once read "out of stock", and when the order completes MarkX has 0 while 1 lies on the shelf. Branch `claude/cool-pasteur-zizi0w-part4`, from `main` after
+D-184. **Changes** what the number means that a shop types (`adjust_stock`, blueprint G.7) and D-176 (another piece). **No migration. Nothing deployed; no account, no paid resource, no money.** One
+PROVISIONAL value.
+
+### 1. The number is what is in the shop now
+
+- **A shop reads and types what is in the shop now:** also what is packed for an order, and nothing that was handed over. MarkX's own book (`inventory.on_hand` and
+  `reserved`) stays as it was, and with it what is free to sell, always their difference: **so what buyers can order right before and right after this part is the
+  same.** `offers/shelf.py` says of each held piece where it is: kept in the shop, on the way, or with its buyer. What the shop reads is the book's number without the last
+  two, and what it types is that number: MarkX adds them again.
+- **In the same moment.** The pieces that are away are asked for while the row of the stock is held. Whatever ends, completes or gives back an order changes that row too:
+  it waits, or is waited for. A test types the number while the order is handed over, sent, comes back, completes and is cancelled.
+- **What is on its way is not in the shop** (P-185-1). It stands beside the three numbers when there is some, with what to do when a delivery did not work.
+
+### 2. Three numbers in plain words
+
+"In the shop 5 · kept for orders 2 · free to sell 3", under the field "In the shop now" on the list for quick changes, with one sentence at the top about what to count.
+The bot says the same after `/stock` and in `/offers`; the guide says when to count. The warning about low stock looks at what is free to sell, as before. On the pages of
+staff and in the exports there is no number of pieces in a shop: looked for, and none found.
+
+### 3. A number that is smaller than what is kept
+
+It names the orders for which the pieces lie in the shop, each with its number and a link to it; in the bot with a button to each. An order whose goods are on their way is not
+among them. Nothing is changed until the number fits.
+
+### 4. The first piece, when another one was sent
+
+When a problem ended with another piece (D-176), the shop's page of the order asks whether the first one is back. "Put these on sale again" adds as many as were wrong,
+once; "Put none of them on sale again" ends the question. It says, like the list, the guide and the button of D-176, that a piece which is already in a typed number is not marked: else it would count twice. Only for goods that are counted.
+
+### 5. PROVISIONAL value, one
+
+| Id | Value | Why |
+| --- | --- | --- |
+| P-185-1 | What a rider or a bus has, and what came back from a delivery that did not work until the shop says "goods back on the shelf", is not in the shop | "What is in the shop now, but nothing that was handed over" leaves open what is on the road. A shopkeeper who counts the shelf does not count it: taken into the number, each count while a parcel is away would lose one piece |
+
+### 6. The existing tests that were changed
+
+Only what the founder's rule changes; none checks less than before.
+
+| Where | What changed |
+| --- | --- |
+| `test_telegram_bot.py` | The bot's words after `/stock` and in `/offers`: in the shop, kept, free. A number below what is kept names the orders, with a button to each: that is checked as well |
+| `test_offers.py` | The refusal of such a number carries the orders beside how many are kept |
+| `test_d176_goods_that_are_wrong.py` | "None left" is typed as 0 and no longer as 1 for the piece that lies with its buyer; what MarkX's book holds afterwards is checked as before |
+| `account-and-seller-pages.test.ts` | The three numbers of the page, where there were two |
+| `test_d125_tests_in_parts.py` | Seven parts of the API tests, no longer six; the guard must miss each of them, as before |
+| The journey `browsing.mjs` | The words of the question on the form of a product |
+
+### 7. New tests
+
+`tests/api/test_d185_a_stock_that_is_right.py`, new cases on the page of offers, and the journey `e2e/right-stock.mjs`. They fail on the code before D-185. **The play of
+D-170:** every fifth shop sells over the counter too and counts its shelf every evening, on the page or in the bot, and now and then forgets the packed goods; the book follows each
+piece on its way, never works it out from MarkX's numbers, and compares all four for every product.
+
+The API tests run in seven parts: one had needed 15.6 minutes.
+
+### 8. The independent review
+
+Made by a new helper on Claude Fable 5.2, on a running copy of its own: where each held piece is in every state of an order and of a problem, worked out by hand; two counts, a
+checkout and "goods are good" in the same moment; every place where such a number is read. It found nothing wrong with the numbers, the locks or what buyers can order, and one
+thing to repair:
+
+1. **What came back could count twice.** "Count everything that is in the shop" made a shop count the first piece as well, and the button on the order's page then added it once
+   more. The list, the guide and both questions about goods that came back say now what belongs into the number and what does not.
+
+Repaired as well: more than twenty kept orders end with a link to all orders; the sentence about goods on their way no longer reads as if a delivery had failed; plainer Amharic for
+"what was handed over"; the form of a product and the bot's help ask how many are in the shop now.
+
+Its second look read the words in each situation, in both languages: every way ends at the number that lies in the shop. It found nothing new to repair.
+
+### 9. What remains
+
+- The list of movements that the API keeps for a product is MarkX's own book: a piece leaves it when its order completes. No page shows it.
+- When staff decide a problem in another way after the other piece was sent, that piece counts as in the shop until the next count. MarkX's book did the same before.
+- Goods that a buyer brings back although nothing was agreed about them have no question on the order's page: the shop counts them. The hint does not say so by name, and the
+  bot's answer to `/stock` says nothing about goods that came back; the guide does.
+- The orders that a number names go to everybody who may type it. Today those are the owner and the managers, who read orders as well; before a role for the catalogue alone is
+  opened, this has to be looked at.
+- A native speaker's look at the Amharic.
+
+**Where:** `apps/api/markx/offers/shelf.py`, `offers/service.py` (`_set_in_shop`), `offers/selectors.py`, `orders/settling.py` (`goods_may_be_back`, `goods_are_good`),
+`telegram_bot/service.py`; `apps/web`: `SellerOfferRow.tsx`, `seller/ShopProblemCard.tsx`. Pictures: `docs/design/screenshots/right-stock.md`.

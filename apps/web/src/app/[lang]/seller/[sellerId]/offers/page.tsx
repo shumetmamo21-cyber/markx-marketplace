@@ -60,6 +60,8 @@ export default async function SellerOffersPage({ params, searchParams }: PagePro
             <PageLink href={`/${lang}/seller/${sellerId}/listings/new`} className={LINK}>{s.listItem}</PageLink>
           </div>
           {list.length ? <CheckInButton sellerId={sellerId} label={s.checkIn} doneText={s.checkedIn} t={{ apiErrors: t.apiErrors }} /> : null}
+          {/* What the number is, once for all rows (D-185). */}
+          {list.some((offer) => !offer.made_to_order_days && !offer.digital_delivery) ? <p className="text-sm text-slate">{s.stockHint}</p> : null}
         </>
       ) : (
         // The API takes no change of a shop that is not active, and buyers see nothing of it.

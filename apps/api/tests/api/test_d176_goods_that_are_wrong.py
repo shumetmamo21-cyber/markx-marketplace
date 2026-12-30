@@ -928,7 +928,8 @@ class TwoGoods(Delivered):
 def test_one_of_two_goods_has_none_left(bazaar: Bazaar, db: DbSession) -> None:
     d = TwoGoods(bazaar)
     path = f"/seller/{bazaar.a_id}/offers/{bazaar.a256['id']}/stock"
-    assert bazaar.a.put(path, json={"on_hand": 1}).status_code == 200  # this very one
+    # None is left in the shop: the last one lies with its buyer (D-185).
+    assert bazaar.a.put(path, json={"on_hand": 0}).status_code == 200
     assert _report(d).status_code == 200
     # Neither is held when one of them cannot be.
     assert error_code(_offer(bazaar, d, PIECE)) == "no_piece_left"

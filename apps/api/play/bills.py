@@ -346,7 +346,8 @@ class Bills:
         if good is None:
             # It has sold everything: new pieces come first, or nothing could be refused.
             good = shop.goods[0]
-            self.acts.counts(good, good.on_hand + 2)
+            self.play.book.follow_the_pieces()
+            self.acts.counts(good, good.shelf + 2)
         buyer = self.stage.buyer(0, list(self.stage.market.homes.values()))
         refused(
             lambda: buyer.browser.put(f"/cart/items/{good.offer_id}", {"quantity": 1}),
@@ -381,6 +382,11 @@ class Bills:
 
     def _sells(self, shop: Shop) -> None:
         """One sale in the next month, so that it has a bill off which something can come."""
+        for good in shop.goods:
+            # What it sells over the counter may have left it with nothing (D-185): new pieces came.
+            if good.kind == "stock" and good.free == 0:
+                self.play.book.follow_the_pieces()
+                self.acts.counts(good, good.shelf + 2)
         part = self._somebody_orders(shop)
         assert part is not None, shop.name
         self.acts.packs(part)

@@ -777,8 +777,13 @@ class Acts:
         self.looks(part)
 
     def goods_are_good(self, part: Part) -> None:
-        """The goods came back, and the shop puts them on its shelf again."""
-        ids = [line.item_id for line in part.lines]
+        """The goods came back, and the shop puts them on its shelf again; of another piece the first
+        one alone (D-185)."""
+        assert part.problem is not None
+        other = part.problem.way == "another_piece"
+        ids = [
+            line.item_id for line in part.lines if not other or line.item_id in part.problem.wrong
+        ]
         self._shop(part, "problem/goods-good", {"order_item_ids": ids})
         self.book.goods_are_good(part)
 
@@ -990,12 +995,26 @@ class Acts:
         )
         good.price, good.confirmed_at = price, self.world.clock.now()
 
-    def counts(self, good: Good, on_hand: int) -> None:
-        """The shop counts its shelf and writes the pieces down."""
-        good.shop.owner.browser.put(
-            f"/seller/{good.shop.id}/offers/{good.offer_id}/stock", {"on_hand": on_hand}
-        )
-        good.on_hand = on_hand
+    def counts(self, good: Good, there: int, *, in_the_bot: bool = False) -> None:
+        """The shop counts what lies there and writes the number down (D-185)."""
+        self.book.follow_the_pieces()
+        path = f"/seller/{good.shop.id}/offers/{good.offer_id}/stock"
+        kept = self.book.kept_in_the_shop(good)
+        if there < sum(kept.values()):
+            named = refused(
+                lambda: good.shop.owner.browser.put(path, {"on_hand": there}),
+                "stock_below_reserved",
+            ).details["orders"]
+            assert {one["order_code"]: one["pieces"] for one in named} == kept, (named, kept)
+            return
+        if in_the_bot:
+            ref = good.offer_id.replace("-", "")[-6:]
+            said = good.shop.owner.says(text=f"/stock {ref} {there}")
+            assert str(there) in said["text"], said
+        else:
+            good.shop.owner.browser.put(path, {"on_hand": there})
+        good.on_hand += there - good.shelf
+        good.shelf = there
 
     def confirms_prices(self, shop: Shop) -> None:
         if shop.owner.telegram_works and not self.world.telegram.away and int(shop.tin) % 2:

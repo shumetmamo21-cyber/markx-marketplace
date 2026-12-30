@@ -270,7 +270,9 @@ Blueprint G.9. All of it is in `markx/offers/service.py`.
   buyers cannot both take the last unit: the second UPDATE waits for the
   first, then finds nothing left. It returns `False`; the caller rolls back.
 - `release_stock` and `commit_stock` end a hold. `set_stock` is the seller's
-  count and cannot go below what is held.
+  count of what is in the shop now, and cannot go below what is kept there. `offers/shelf.py`
+  (D-185) says of each held piece whether it is in the shop, on its way or with its buyer: a shop
+  reads and types the first alone, and `set_stock` adds the others.
 - Offer and seller rows are locked with `with_for_update(key_share=True)`,
   never plain `FOR UPDATE` (see D-027: a deadlock found by a test).
 - CHECK constraints on `inventory` refuse negative stock and

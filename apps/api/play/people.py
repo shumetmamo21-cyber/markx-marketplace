@@ -50,13 +50,13 @@ class Refused(Exception):
         self.status, self.code, self.details = status, code, details or {}
 
 
-def refused(act: Callable[[], Any], *codes: str) -> None:
+def refused(act: Callable[[], Any], *codes: str) -> Refused:
     """MarkX must say no to this, in one of these words of its own."""
     try:
         act()
     except Refused as no:
         if no.code in codes:
-            return
+            return no
         raise
     raise AssertionError(f"MarkX took what it must refuse: {codes}")
 
