@@ -515,14 +515,11 @@ def handle(db: Session, row: Outbox) -> None:
                 side, notification, CHANNEL, status=DeliveryStatus.SENDING, provider=PROVIDER,
                 new_attempt=True,
             )  # fmt: skip
-    if (
-        isinstance(record, email.NoRoom)
-        and week
-        and now + WEEK_AGAIN - notification.created_at < WEEK_WAITS
-    ):
-        later(next_morning(now + WEEK_AGAIN) or now + WEEK_AGAIN, Reason.EMAIL_PART_USED)
-        return
     if isinstance(record, email.NoRoom):
+        again_at = next_morning(now + WEEK_AGAIN) or now + WEEK_AGAIN
+        if week and again_at - notification.created_at <= WEEK_WAITS:
+            later(again_at, Reason.EMAIL_PART_USED)
+            return
         end(DeliveryStatus.SKIPPED, Reason.EMAIL_PART_USED)
         return
     try:

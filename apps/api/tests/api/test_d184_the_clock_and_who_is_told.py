@@ -466,6 +466,40 @@ def test_the_figures_of_the_week_come_by_email_last_and_by_day(
     assert "/checkin" not in said
 
 
+@pytest.mark.usefixtures("email_on")
+def test_the_figures_that_found_no_room_are_no_fault_of_the_mail_server(
+    bazaar: Bazaar, db: DbSession, mail_server: SmtpStandIn, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The next try would come on the morning after the three days: they stand on the page alone, and
+    "Operations" does not say that the mail server did not take them."""
+    _set(db, A_PHONE, SHOP)
+    _work()
+    mail_server.taken.clear()
+    _run(db, performance.send_weekly_reports, datetime.now(UTC) + timedelta(days=7))
+    real = order_email.email.has_room
+    monkeypatch.setattr(
+        order_email.email, "has_room",
+        lambda *args, week=False, **more: not week and real(*args, week=week, **more),
+    )  # fmt: skip
+    _work()
+    assert _by_email(db, "seller.weekly_report")[0][1] == "retrying"
+    db.execute(
+        update(Notification)
+        .where(Notification.template == "seller.weekly_report")
+        .values(created_at=datetime.now(UTC) - timedelta(days=2, hours=18))
+    )
+    db.execute(update(Outbox).where(Outbox.status == "pending").values(run_after=func.now()))
+    db.commit()
+    soon = datetime.now(UTC) + timedelta(hours=1)
+    monkeypatch.setattr(
+        order_email, "next_morning", lambda now: None if now < soon else now + timedelta(hours=12)
+    )
+    _work()
+    assert _by_email(db, "seller.weekly_report")[0][1:] == ("skipped", "email_part_used")
+    assert _mails(mail_server, SHOP) == []
+    assert order_email.news(db, datetime.now(UTC)).not_taken == 0
+
+
 def test_the_week_has_the_smallest_part_of_the_emails(db: DbSession) -> None:
     from markx.notifications import email
 
