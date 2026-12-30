@@ -17079,7 +17079,7 @@ Only what the founder allows; none checks less than before.
 | `test_d147_one_sitting.py`, `test_d180_all_of_ethiopia.py` | A shop of Addis Ababa has one first step more, and it is ticked once the shop has said it |
 | `test_d142_the_guide_and_help_say_what_is_so.py` | The answer of `/help` has one field more |
 | `guide.test.ts`, `examples.test.data.ts` | The new sentences, each only where it is so; one field more |
-| The journey `guest-checkout` | A guest is offered collection beside the delivery, and the delivery stays the first choice |
+| The journeys `guest-checkout` and `main-journeys` | A guest is offered collection beside the delivery, and the delivery stays the first choice |
 | The play of D-170 | The book gave a message to the older of two pieces of the same news, although that one had found no room in the day's share of emails and only the second went out: it called two messages lost that were not. It gives it to the last one that it can be now |
 
 ### 6. New tests
