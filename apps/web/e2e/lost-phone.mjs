@@ -234,6 +234,12 @@ with session_scope() as db:
   for (const [page, path] of [[reader, '/checkout'], [guest, '/checkout/guest'], [road, '/rider'], [shop, `/seller/${id}/orders/${part}`]]) heavy.push(await weigh(browser, await page.context().storageState(), `/am${path}`));
   expect(heavy.every(({ all, script }) => all <= 210 && script <= 170), `over the page-weight budget:\n  ${heavy.map(weightOf).join('\n  ')}`);
   console.log(`  ${heavy.map(weightOf).join('; ')}`);
+  // Nothing waits for the shop when the next journey comes.
+  const second = await done(caller(reader)('GET', `/api/v1/me/orders/${reader.url().split('/').at(-1)}`), 'the second order');
+  const { waiting } = await done(asShop('GET', `/api/v1/seller/${id}/hours`), 'what waits');
+  const left = waiting.filter((one) => [second.code, placed.order_code].includes(one.order_code));
+  expect(left.length === 2, `the orders that wait at the end: ${JSON.stringify(waiting)}`);
+  for (const one of left) await done(asShop('POST', `/api/v1/seller/${id}/orders/${one.seller_order_id}/decline`, { reason: 'The end of the journey (DEMO)' }), 'the end');
   // Everybody was refused as the journey asked: the browser notes it.
   nothingElseWentWrong([['staff', 403], ['somebody with an email address', 409], ['somebody with an email address', 409], ['a guest', 409], ['a guest', 409]]);
   console.log('all steps passed');
