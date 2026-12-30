@@ -178,8 +178,9 @@ _SPECS: tuple[SettingSpec, ...] = (
         "sellers.away_after_unanswered",
         3,
         "int",
-        "PROVISIONAL (P-171-4): after so many orders in a row without an answer MarkX says for the "
-        "shop that it is away, until it comes back with one press. 0 switches this off.",
+        "PROVISIONAL (P-171-4): after so many orders in a row without an answer, due on two "
+        "different days at least (D-184), MarkX says for the shop that it is away, until it comes back "
+        "with one press. 0 switches this off.",
         0,
         20,
     ),

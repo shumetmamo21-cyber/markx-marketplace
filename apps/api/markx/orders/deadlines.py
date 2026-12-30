@@ -9,7 +9,7 @@ days of rest and its absence are in `sellers/hours.py` (D-171), and so is the ar
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from markx.sellers.hours import ADDIS_ABABA, Hours, everyday
 
@@ -18,7 +18,7 @@ __all__ = ["ADDIS_ABABA", "response_deadline"]
 
 def response_deadline(
     placed_at: datetime, *, window_minutes: int, after_opening_minutes: int, open_hour: int,
-    close_hour: int,
+    close_hour: int, longest_wait_days: int = 3,
 ) -> datetime:  # fmt: skip
     """`window_minutes` after `placed_at`, or `after_opening_minutes` after the shop opens next.
     Returns UTC.
@@ -27,5 +27,5 @@ def response_deadline(
     business day is taken to be the whole day.
     """
     return Hours(everyday(open_hour, close_hour)).answer_until(
-        placed_at, window_minutes, after_opening_minutes
+        placed_at, window_minutes, after_opening_minutes, timedelta(days=longest_wait_days)
     )
