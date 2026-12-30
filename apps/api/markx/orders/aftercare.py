@@ -191,20 +191,19 @@ def end_reported(
     return part
 
 
-def _delivered_after_all(
-    db: Session, part: SellerOrder, actor_user_id: uuid.UUID | None, now: datetime
+def handed_over_by_staff(
+    db: Session, part: SellerOrder, actor_user_id: uuid.UUID | None, now: datetime, *, reason: str
 ) -> None:
     """The usual way of a part that is still open: on the road again if its
     delivery had failed, then delivered, with the buyer's usual time to report a
-    problem. It completes, and is charged, when that time is over."""
+    problem. It completes, and is charged, when that time is over. `reason`: the buyer
+    got it after all (D-134), or confirmed it by phone (D-183)."""
     shipment = service._shipment(db, part)
     by: dict[str, Any] = {"actor_type": ActorType.STAFF, "actor_user_id": actor_user_id}
     if part.status == SellerOrderStatus.DELIVERY_FAILED:
-        service._move(
-            db, part, SellerOrderStatus.OUT_FOR_DELIVERY, reason="received_after_all", now=now, **by
-        )
+        service._move(db, part, SellerOrderStatus.OUT_FOR_DELIVERY, reason=reason, now=now, **by)
         service._track(db, shipment, ShipmentStatus.OUT_FOR_DELIVERY, **by)
-    service._move(db, part, SellerOrderStatus.DELIVERED, reason="received_after_all", now=now, **by)
+    service._move(db, part, SellerOrderStatus.DELIVERED, reason=reason, now=now, **by)
     part.delivered_at = shipment.delivered_at = now
     part.problem_window_ends_at = now + timedelta(
         hours=settings_store.get_int(db, "orders.problem_window_hours")
@@ -240,7 +239,7 @@ def decide_received(
     said = part.status
     if delivered:
         if part.status in (SellerOrderStatus.DELIVERY_FAILED, SellerOrderStatus.OUT_FOR_DELIVERY):
-            _delivered_after_all(db, part, actor.user_id, now)
+            handed_over_by_staff(db, part, actor.user_id, now, reason="received_after_all")
         else:
             service.charge_fee_for(db, part, now=now)
     audit.record_by(

@@ -47,7 +47,7 @@ from markx.core.http import Db, client_ip
 from markx.core.schemas import Ok
 from markx.delivery import ways
 from markx.kept import service as kept
-from markx.orders import aftercare, desk, digital, selectors, service
+from markx.orders import aftercare, by_phone, desk, digital, selectors, service
 from markx.orders.models import Cart, Order
 from markx.orders.schemas import (
     AlternativeOut,
@@ -56,6 +56,7 @@ from markx.orders.schemas import (
     CartItemIn,
     CartOut,
     CheckoutIn,
+    ConfirmByPhoneIn,
     ConfirmIn,
     DecideReceivedIn,
     DeclineIn,
@@ -326,6 +327,7 @@ def place_order(
         payment_method=body.payment_method,
         expected_total_santim=body.expected_total_santim,
         read=_read(body),
+        language="en" if lang == "en" else "am",
         idempotency_key=body.idempotency_key,
         channel="telegram" if buyer.session.transport == "header" else "web",
         ip=client_ip(request),
@@ -393,7 +395,9 @@ def quote_guest_checkout(
     if cart is None:
         raise ValidationFailed("cart_empty", "Your cart is empty.")
     guest = service.guest_address(db, **_guest_fields(body.guest))
-    quote = service.build_guest_quote(db, cart, guest, deliveries=_choices(body))
+    quote = service.build_guest_quote(
+        db, cart, guest, deliveries=_choices(body), language="en" if lang == "en" else "am"
+    )
     return QuoteOut.model_validate(selectors.quote_out(db, quote, lang, guest=True))
 
 
@@ -1238,6 +1242,25 @@ def staff_decide_received(
     return OrderOut.model_validate(selectors.staff_order_by_id(db, part.order_id, lang))
 
 
+@admin_router.post("/seller-orders/{seller_order_id}/confirm-by-phone", response_model=OrderOut)
+def staff_confirm_by_phone(
+    seller_order_id: uuid.UUID,
+    body: ConfirmByPhoneIn,
+    staff: CaseHandler,
+    request: Request,
+    db: Db,
+    lang: LangQuery = "am",
+) -> OrderOut:
+    """The buyer cannot show the code, and staff called them (D-183): from now on the part counts as
+    handed over, exactly as with the code. The staff password is typed once more; whom they
+    reached, and at which number, is written down."""
+    part = by_phone.confirm(
+        db, staff.actor(request), staff.user, seller_order_id,
+        reached=body.reached, phone=body.phone, password=body.password,
+    )  # fmt: skip
+    return OrderOut.model_validate(selectors.staff_order_by_id(db, part.order_id, lang))
+
+
 @admin_router.get("/{code}", response_model=OrderOut)
 def staff_read_order(
     code: Annotated[str, Path(pattern=r"^MX-[34679ACDEFGHJKMNPQRTUVWXY]{6}$")],
@@ -1257,6 +1280,8 @@ def staff_read_order(
             key: None if key in selectors.HOW_TO_REACH_THE_BUYER else value
             for key, value in order["address"].items()
         }
+        for part in order["seller_orders"]:
+            part["by_phone"] = None  # whom staff reached, and the number (D-183)
     return OrderOut.model_validate(order)
 
 

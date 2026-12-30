@@ -2665,7 +2665,9 @@
     "order_problem_decided": "MarkX decided the problem with order {code}. The order says what the shop has to do now, and until when.",
     "order_sent_by_transport": "Order {code} is on its way by bus or another transport. It should arrive on {day}. With whom, the number to call and what to do then stand on its page.",
     "order_sent_to_another_town": "Order {code} is on its way to your town. It should arrive on {day}. Who brings it and the number to call stand on its page.",
-    "partOfShop": "This is about the part of {shop}. This order has parts from other shops too."
+    "partOfShop": "This is about the part of {shop}. This order has parts from other shops too.",
+    "order_confirmed_by_phone": "Order {code} counts as handed over: it was confirmed to MarkX by phone in your name. If that is not so, or something is wrong, report a problem now.",
+    "order_confirmed_by_phone_for_seller": "Order {code} counts as handed over: the buyer confirmed it to MarkX by phone. Write down the payment."
   },
   "catalogue": {
     "nameAm": "Name in Amharic",

@@ -363,6 +363,11 @@ class MeOut(ApiModel):
         "Said only here, to the person signed in.",
     )
     has_password: bool = False
+    only_telegram: bool = Field(
+        default=False,
+        description="This account opens with one Telegram alone, and its owner has not put away the "
+        "words that an email address with a password opens it on any phone (D-183).",
+    )
     sign_in_method: str | None = Field(
         default=None,
         description="How this session was signed in: sms, telegram, mini_app, password, "

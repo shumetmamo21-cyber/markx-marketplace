@@ -124,6 +124,19 @@ def _prove(
     staff.failed_logins, staff.locked_until, staff.totp_last_step = 0, None, step
 
 
+def prove_password(db: DbSession, user: User, password: str, *, ip: str | None) -> None:
+    """The staff password once more, before an act that stands in the place of something only the
+    buyer has (D-183). A wrong one counts like a wrong sign-in to the staff area, and is
+    remembered although the request fails."""
+    _count_try(ip)
+    staff = _locked(db, user)
+    now = _now()
+    service.refuse_locked_staff(staff, now)
+    if not (staff.is_active and verify_password(staff.password_hash, password)):
+        service.staff_step_failed(db, staff, user, ip, now)
+        raise PermissionDenied("staff_password_wrong", "That is not your staff password.")
+
+
 def _open_setup(db: DbSession, staff: StaffMember, kind: str) -> StaffKeySetup | None:
     return db.scalar(
         select(StaffKeySetup).where(

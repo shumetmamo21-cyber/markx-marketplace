@@ -36,13 +36,14 @@ from markx.delivery.models import (
 )
 from markx.images import gate_photos
 from markx.images.selectors import first_thumbnails
-from markx.orders import digital, notice, paying, received, service, settling, talk
+from markx.orders import by_phone, digital, notice, paying, received, service, settling, talk
 from markx.orders.models import (
     Cart,
     DigitalPayment,
     Order,
     OrderItem,
     OrderStatusEvent,
+    PhoneConfirmation,
     ReceivedAnswer,
     ReceivedDecision,
     ReceivedQuestion,
@@ -1164,9 +1165,24 @@ def _staff_order_out(db: Session, order: Order | None, language: str) -> dict[st
         raise NotFound("order_not_found", "That order was not found.")
     out = _buyer_order_out(db, order, language, for_staff=True)
     out["tracking_path"] = None
+    written = {
+        one.seller_order_id: one
+        for one in db.scalars(
+            select(PhoneConfirmation).where(
+                PhoneConfirmation.seller_order_id.in_([one["id"] for one in out["seller_orders"]])
+            )
+        )
+    }
     for seller_order in out["seller_orders"]:
         seller_order["handover_code"] = None
         seller_order["can_report_problem"] = False
+        said = written.get(seller_order["id"])
+        seller_order["by_phone"] = {
+            "possible": by_phone.possible(seller_order["status"], seller_order["delivery_method"]),
+            "reached": said.reached if said else None,
+            "phone": said.phone if said else None,
+            "confirmed_at": said.confirmed_at if said else None,
+        }
     return out
 
 
