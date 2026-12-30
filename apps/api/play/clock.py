@@ -54,9 +54,13 @@ class Clock:
             if moment <= self.now():
                 return
             self._travel.stop()
-        ahead = moment - datetime.now(UTC)
         self._travel = time_machine.travel(moment, tick=True)
         self._travel.start()
+        # How far the program is ahead by now, so that its database is not ahead of the program: a
+        # message that the database had written some thousandths of a second later than the program's
+        # own moment was not due yet, and went out with the next pass, minutes later, or never (D-189).
+        played = datetime.now(UTC)
+        ahead = played - time_machine.escape_hatch.datetime.datetime.now(UTC)
         with self._engine.begin() as connection:
             connection.execute(
                 text("update public.play_clock set ahead = :ahead"), {"ahead": ahead}

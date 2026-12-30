@@ -269,6 +269,7 @@
   "admin.billMoreTimeHint": ["/admin/bills/[id]"],
   "admin.billMoreTimeLead": ["/admin/bills/[id]"],
   "admin.billMoreTimeLine": ["/admin/bills/[id]"],
+  "admin.billMoreTimeWords": ["/admin/bills/[id]"],
   "admin.billNothing": ["/admin/bills/[id]"],
   "admin.billNothingHint": ["/admin/bills/[id]"],
   "admin.billNothingWords": ["/admin/bills/[id]"],

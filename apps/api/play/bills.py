@@ -275,7 +275,10 @@ class Bills:
                 "went on": sorted(
                     (other.number, amount) for one in bill.paid for other, amount in one.went_on
                 ),
-                "lines": sorted(((k, c or "", v, a, f) for k, c, v, a, f in bill.lines)),
+                # What a closed shop still owes stands on a page of its own, without the single sales.
+                "lines": [] if who == "the shop" and bill.shop.closed else sorted(
+                    ((k, c or "", v, a, f) for k, c, v, a, f in bill.lines)
+                ),
             },
         )  # fmt: skip
 

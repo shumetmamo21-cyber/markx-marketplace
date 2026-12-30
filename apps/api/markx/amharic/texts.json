@@ -4180,6 +4180,7 @@
 {"part": 5, "am": "ሱቁ ለዚህ የሂሳብ መጠየቂያ ተጨማሪ ጊዜ አለው፤ ተነግሮታልም።", "en": "The shop has more time for this bill, and is told.", "where_am": "የማርክኤክስ ሰራተኞች › የሂሳብ መጠየቂያዎች", "where_en": "MarkX staff › Bills"},
 {"part": 5, "am": "የተሰጠ ተጨማሪ ጊዜ", "en": "More time that was given", "where_am": "የማርክኤክስ ሰራተኞች › የሂሳብ መጠየቂያዎች", "where_en": "MarkX staff › Bills"},
 {"part": 5, "am": "እስከ {until}፣ {at} የተሰጠ። የጻፉት፦ {words}", "en": "Until {until}, given on {at}. You wrote: {words}", "where_am": "የማርክኤክስ ሰራተኞች › የሂሳብ መጠየቂያዎች", "where_en": "MarkX staff › Bills"},
+{"part": 5, "am": "ለሱቁ የሚጽፉት", "en": "What you write to the shop", "where_am": "የማርክኤክስ ሰራተኞች › የሂሳብ መጠየቂያዎች", "where_en": "MarkX staff › Bills"},
 {"part": 5, "am": "የማርክኤክስ ክፍያ", "en": "MarkX's fee", "where_am": "የማርክኤክስ ሰራተኞች › የማርክኤክስ ክፍያ", "where_en": "MarkX staff › MarkX fee"},
 {"part": 5, "am": "የማርክኤክስ ክፍያ ከእያንዳንዱ የተጠናቀቀ ሽያጭ የሚወሰድ ድርሻ ነው፤ በሁሉም ምድቦች፣ ዲጂታል ዕቃዎችንም ጨምሮ፣ ለአንድ ትዕዛዝ ከፍተኛ ገደብ አለው። አዲስ ስሪት ከሚጀምርበት ጊዜ በኋላ ለሚገቡ ትዕዛዞች ይሠራል፤ ያለፉ ትዕዛዞችና የሂሳብ መጠየቂያዎች አይቀየሩም።", "en": "The fee is a share of each completed sale, in every category, digital items included, with a maximum per order. A new version applies to orders placed from its start; past orders and bills never change.", "where_am": "የማርክኤክስ ሰራተኞች › የማርክኤክስ ክፍያ", "where_en": "MarkX staff › MarkX fee"},
 {"part": 5, "am": "የማርክኤክስ ክፍያ ደንብ የለም፤ ማርክኤክስ ምንም አያስከፍልም።", "en": "No fee rule: MarkX charges nothing.", "where_am": "የማርክኤክስ ሰራተኞች › የማርክኤክስ ክፍያ", "where_en": "MarkX staff › MarkX fee"},
