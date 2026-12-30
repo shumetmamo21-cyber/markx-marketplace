@@ -8,7 +8,7 @@ import type { components } from "@/lib/api/schema";
 import { goesOf } from "@/lib/goes";
 import { apiErrorText, fill, type Locale, type Messages } from "@/lib/i18n";
 import type { OfferRowWords } from "@/lib/offer-words";
-import { BUTTON, BUTTON_QUIET, CARD } from "@/lib/ui";
+import { BUTTON, BUTTON_QUIET, CARD, LINK } from "@/lib/ui";
 import { langOf } from "@/lib/words-lang";
 
 import { PageLink } from "./PageLink";
@@ -18,6 +18,12 @@ import { ProblemNotice } from "./Resilience";
 import { Mark } from "./StatusBadge";
 
 type Offer = components["schemas"]["SellerOfferOut"];
+/** The orders for which pieces are kept in the shop, when the number that was typed is smaller (D-185). */
+type Kept = { count: number; orders: { seller_order_id: string; order_code: string; pieces: number }[] };
+const keptIn = (error: unknown): Kept | undefined => {
+  const details = (error as { error?: { details?: { reserved?: number; orders?: Kept["orders"] } } } | undefined)?.error?.details;
+  return details?.orders?.length ? { count: details.reserved ?? 0, orders: details.orders } : undefined;
+};
 
 // Quick edit (blueprint I.5): price and stock in place, pause and resume.
 // Prices are typed in birr and sent in santim; the API checks the rest. A
@@ -40,7 +46,7 @@ export function SellerOfferRow({ lang, sellerId, offer, said, hidden, price, t, 
   const digital = offer.digital_delivery ?? null;
   const { busy, act } = useActing();
   const [changed, setChanged] = useState(false);
-  const [note, setNote] = useState<{ ok: boolean; text: string; code: string; retry?: () => void } | null>(null);
+  const [note, setNote] = useState<{ ok: boolean; text: string; code: string; retry?: () => void; kept?: Kept } | null>(null);
   // The fields follow what the server says: a unit that was sold meanwhile, a
   // price somebody else of the shop changed. What was typed and not saved yet
   // stays (D-133): before that the number last typed stood there for good, and
@@ -64,7 +70,8 @@ export function SellerOfferRow({ lang, sellerId, offer, said, hidden, price, t, 
     const { error } = await call();
     if (error) {
       const code = errorCode(error);
-      setNote({ ok: false, text: apiErrorText(t, code), code, retry: () => void run(call, said, saves) });
+      const kept = code === "stock_below_reserved" ? keptIn(error) : undefined;
+      setNote({ ok: false, text: kept ? fill(s.stockKept, { count: kept.count }) : apiErrorText(t, code), code, kept, retry: () => void run(call, said, saves) });
       return false;
     }
     setNote({ ok: true, text: said, code: "" });
@@ -103,7 +110,6 @@ export function SellerOfferRow({ lang, sellerId, offer, said, hidden, price, t, 
       {hidden ? (
         <p className="flex flex-wrap gap-x-4 text-sm">
           <span className="price font-bold">{price}</span>
-          {offer.made_to_order_days || digital ? null : <span>{s.stock}: {offer.on_hand}</span>}
         </p>
       ) : (
         <form
@@ -139,7 +145,7 @@ export function SellerOfferRow({ lang, sellerId, offer, said, hidden, price, t, 
           </label>
           {digital ? null : (
             <label className="space-y-1">
-              <span className="block text-sm font-semibold">{s.stock}</span>
+              <span className="block text-sm font-semibold">{s.stockInShop}</span>
               <input name="stock" type="number" required min={0} inputMode="numeric" defaultValue={offer.on_hand} className="min-h-12 w-24 rounded-card border border-line bg-white px-3" />
             </label>
           )}
@@ -178,11 +184,21 @@ export function SellerOfferRow({ lang, sellerId, offer, said, hidden, price, t, 
           </form>
         </details>
       ) : null}
-      {offer.reserved > 0 ? <p className="text-sm text-slate">{fill(s.held, { count: offer.reserved })}</p> : null}
+      {offer.made_to_order_days || digital ? null : (
+        <div className="space-y-1 text-sm" data-stock="">
+          <p>{fill(s.stockNumbers, { shop: offer.on_hand, kept: offer.reserved, free: offer.available })}</p>
+          {offer.on_the_way ? <p className="text-slate">{fill(s.stockAway, { count: offer.on_the_way })}</p> : null}
+        </div>
+      )}
       {hidden ? <p>{photos}</p> : null}
       {note?.ok ? <p role="status" className="text-sm font-semibold text-highland">{note.text}</p> : null}
       {note?.ok && changed ? <p role="status" className="text-sm font-semibold text-clay">{s.typedNotSaved}</p> : null}
       {note && !note.ok ? <ProblemNotice code={note.code} text={note.text} retry={note.retry} busy={busy} className="text-sm font-semibold text-clay" /> : null}
+      {note?.kept ? (
+        <ul className="flex flex-wrap gap-x-4" data-kept-orders="">
+          {note.kept.orders.map((one) => <li key={one.seller_order_id}><PageLink href={`/${lang}/seller/${sellerId}/orders/${one.seller_order_id}`} className={LINK}>{fill(s.stockKeptOrder, { code: one.order_code, count: one.pieces })}</PageLink></li>)}
+        </ul>
+      ) : null}
     </li>
   );
 }

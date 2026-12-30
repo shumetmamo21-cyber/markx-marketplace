@@ -10948,7 +10948,11 @@ export interface components {
             /** Reason */
             reason: string;
         };
-        /** MovementOut */
+        /**
+         * MovementOut
+         * @description A line of MarkX's own book, in which a piece stays until its order is over (`offers/shelf.py`).
+         *     What is free to sell after it is `on_hand_after - reserved_after`.
+         */
         MovementOut: {
             /**
              * Created At
@@ -14000,7 +14004,10 @@ export interface components {
         };
         /** SellerOfferDetailOut */
         SellerOfferDetailOut: {
-            /** Available */
+            /**
+             * Available
+             * @description What of it is free to sell.
+             */
             available: number;
             /** Condition */
             condition: string;
@@ -14041,8 +14048,17 @@ export interface components {
             needs_confirmation: boolean;
             /** Offers Shop Collection */
             offers_shop_collection: boolean;
-            /** On Hand */
+            /**
+             * On Hand
+             * @description What is in the shop now: kept for orders and free to sell together, and nothing that is on its way or handed over (D-185).
+             */
             on_hand: number;
+            /**
+             * On The Way
+             * @description Beside these: with a rider or a bus, or not taken in again yet.
+             * @default 0
+             */
+            on_the_way: number;
             /**
              * Own Town Only
              * @default false
@@ -14066,7 +14082,10 @@ export interface components {
             product_name: string;
             /** Product Slug */
             product_slug: string;
-            /** Reserved */
+            /**
+             * Reserved
+             * @description What of it is kept for orders.
+             */
             reserved: number;
             /** Status */
             status: string;
@@ -14095,7 +14114,10 @@ export interface components {
         };
         /** SellerOfferOut */
         SellerOfferOut: {
-            /** Available */
+            /**
+             * Available
+             * @description What of it is free to sell.
+             */
             available: number;
             /** Condition */
             condition: string;
@@ -14134,8 +14156,17 @@ export interface components {
             needs_confirmation: boolean;
             /** Offers Shop Collection */
             offers_shop_collection: boolean;
-            /** On Hand */
+            /**
+             * On Hand
+             * @description What is in the shop now: kept for orders and free to sell together, and nothing that is on its way or handed over (D-185).
+             */
             on_hand: number;
+            /**
+             * On The Way
+             * @description Beside these: with a rider or a bus, or not taken in again yet.
+             * @default 0
+             */
+            on_the_way: number;
             /**
              * Own Town Only
              * @default false
@@ -14157,7 +14188,10 @@ export interface components {
             product_name: string;
             /** Product Slug */
             product_slug: string;
-            /** Reserved */
+            /**
+             * Reserved
+             * @description What of it is kept for orders.
+             */
             reserved: number;
             /** Status */
             status: string;

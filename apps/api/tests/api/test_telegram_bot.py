@@ -478,14 +478,19 @@ def test_the_commands_list_listings_and_change_price_and_stock(bazaar: Bazaar, d
     assert "ETB 19,000" in _say(OWNER_TG, f"/price {ref.lower()} 19000")["text"]
     db.rollback()
     assert db.scalar(select(Offer.price_santim).where(Offer.id == offer_id)) == 1_900_000
+    # What is in the shop, what of it is kept for orders, and what is free to sell (D-185).
     assert (
-        _say(OWNER_TG, f"/stock {ref} 9")["text"] == f"✅ {ref}: 9 in stock, 9 available to buyers."
+        _say(OWNER_TG, f"/stock {ref} 9")["text"]
+        == f"✅ {ref}: 9 in the shop, 0 of them kept for orders, 9 free to sell."
     )
     # The website's rules: no zero price, no stock below what open orders hold.
     assert _say(OWNER_TG, f"/price {ref} 0")["text"] == "Enter a price above zero."
     _order(bazaar)
-    refused = _say(OWNER_TG, f"/stock {ref} 0")["text"]
-    assert refused.startswith("Some units are held for open orders")
+    answer = _say(OWNER_TG, f"/stock {ref} 0")
+    assert answer["text"].startswith("Not changed: ")
+    assert "kept in the shop for open orders" in answer["text"]
+    # And which they are, with a button to each.
+    assert any(one.startswith("o:") for one in _buttons(answer["reply_markup"]))
     db.rollback()
     assert db.scalar(select(Inventory.on_hand).where(Inventory.offer_id == offer_id)) == 9
     assert _say(OWNER_TG, "/price nonsense")["text"].startswith("Send it like this")

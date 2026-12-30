@@ -40,7 +40,7 @@ from markx.core.errors import Conflict, NotFound, PermissionDenied, ValidationFa
 from markx.core.ids import uuid7
 from markx.images import copies
 from markx.notifications import service as notifications
-from markx.offers import digital, reminders
+from markx.offers import digital, reminders, shelf
 from markx.offers.models import (
     Condition,
     DigitalDelivery,
@@ -308,17 +308,20 @@ def take_back(
     )  # fmt: skip
 
 
-def _set_on_hand(
+def _set_in_shop(
     db: Session,
     offer: Offer,
-    on_hand: int,
+    in_shop: int,
     *,
     reason: MovementReason,
     actor_user_id: uuid.UUID | None,
 ) -> Inventory:
-    """Set the counted stock. The row lock makes the read-then-write safe
-    against a concurrent hold, which waits and then sees the new count."""
-    if not 0 <= on_hand <= MAX_STOCK:
+    """Set the counted stock: what is in the shop now (D-185, `shelf`). The pieces that are held and
+    away, with a rider or already with their buyer, are added to it. The row lock makes the
+    read-then-write safe against a concurrent hold, which waits and then sees the new count; and
+    against an order that completes, comes back or ends in the same moment, because each of them
+    changes this row too: where those pieces are is asked after the row is held."""
+    if not 0 <= in_shop <= MAX_STOCK:
         raise ValidationFailed("stock_invalid", "Enter a stock count from 0 upward.")
     inventory = db.scalar(
         select(Inventory)
@@ -327,12 +330,15 @@ def _set_on_hand(
         .execution_options(populate_existing=True)
     )
     assert inventory is not None, "an offer is always created with its inventory row"
-    if on_hand < inventory.reserved:
+    elsewhere = shelf.away(db, [offer.id]).get(offer.id, shelf.NOTHING).pieces
+    kept = inventory.reserved - elsewhere
+    if in_shop < kept:
         raise Conflict(
             "stock_below_reserved",
-            f"{inventory.reserved} units are held for open orders; stock cannot go below that.",
-            details={"reserved": inventory.reserved},
+            f"{kept} units in the shop are kept for open orders; stock cannot go below that.",
+            details={"reserved": kept, "orders": shelf.kept_for(db, offer.id)},
         )
+    on_hand = in_shop + elsewhere
     delta = on_hand - inventory.on_hand
     if delta != 0:
         inventory.on_hand = on_hand
@@ -525,7 +531,7 @@ def create_offer(
             .values(low_stock_threshold=data.low_stock_threshold)
         )
     reason = MovementReason.INITIAL if existing is None else MovementReason.SELLER_ADJUST
-    _set_on_hand(db, offer, data.quantity, reason=reason, actor_user_id=actor.user_id)
+    _set_in_shop(db, offer, data.quantity, reason=reason, actor_user_id=actor.user_id)
     if old_price != data.price_santim:
         db.add(
             OfferPriceHistory(
@@ -617,13 +623,13 @@ def set_stock(
     on_hand: int,
     low_stock_threshold: int | None = None,
 ) -> Inventory:
-    """The seller counts the shelf and types the number (`adjust_stock`, G.7).
-    Stock held for open orders stays held."""
+    """The seller counts the shelf and types the number (`adjust_stock`, G.7): `on_hand` is what is
+    in the shop now (D-185). Stock held for open orders stays held."""
     _require_trading(seller)
     offer = get_own_offer(db, seller.id, offer_id, lock=True)
     if offer.status == OfferStatus.REMOVED:
         raise Conflict("offer_removed", "That offer was removed. Create it again to relist.")
-    inventory = _set_on_hand(
+    inventory = _set_in_shop(
         db, offer, on_hand, reason=MovementReason.SELLER_ADJUST, actor_user_id=actor.user_id
     )
     if low_stock_threshold is not None:

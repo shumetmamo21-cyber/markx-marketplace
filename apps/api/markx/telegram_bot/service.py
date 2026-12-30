@@ -51,7 +51,7 @@ from markx.accounts.models import User, UserStatus
 from markx.accounts.permissions import SellerCapability, seller_can
 from markx.audit.service import Actor
 from markx.core import ratelimit
-from markx.core.errors import AppError, RateLimited
+from markx.core.errors import AppError, Conflict, RateLimited
 from markx.core.security import keyed_hash
 from markx.delivery.models import DeliveryMode, Shipment
 from markx.kept import service as keeping
@@ -586,11 +586,15 @@ def _offers(db: Session, press: Press) -> dict[str, Any]:
         name = " ".join(filter(None, [row["product_name"], row["variant_label"]]))
         lines.append(
             say(
-                "offer_line",
+                # Made to order and digital goods have no count (D-114, D-115).
+                "offer_line_uncounted"
+                if row["made_to_order_days"] or row["digital_delivery"]
+                else "offer_line",
                 language,
                 ref=offer_ref(row["id"]),
                 name=name,
                 price=_birr(row["price_santim"]),
+                on_hand=row["on_hand"],
                 available=row["available"],
                 flag=flag,
             )
@@ -676,6 +680,10 @@ def _stock(db: Session, press: Press, args: str, *, replay: bool) -> dict[str, A
         try:
             with db.begin_nested():
                 offers.set_stock(db, actor, seller, offer.id, on_hand=count)
+        except Conflict as exc:
+            if exc.code != "stock_below_reserved":
+                return _reply(press, error_text(exc.code, language))
+            return _reply(press, *_kept(exc.details, language))
         except AppError as exc:
             return _reply(press, error_text(exc.code, language))
     row = _offer_summary(db, press, offer)
@@ -686,9 +694,26 @@ def _stock(db: Session, press: Press, args: str, *, replay: bool) -> dict[str, A
             language,
             ref=offer_ref(offer.id),
             on_hand=row["on_hand"],
+            kept=row["reserved"],
             available=row["available"],
         ),
     )
+
+
+def _kept(details: dict[str, Any], language: str) -> tuple[str, dict[str, Any] | None]:
+    """The number is smaller than what is kept for orders: which they are, a button to each (D-185)."""
+    rows = [
+        [
+            kb.open_order(
+                language, uuid.UUID(one["seller_order_id"]),
+                say("btn_order", language, code=one["order_code"]),
+            )
+        ]
+        for one in details["orders"][: away.ORDERS_NAMED]
+    ]  # fmt: skip
+    if len(details["orders"]) > away.ORDERS_NAMED:
+        rows.append([kb.inbox_button(language)])
+    return say("stock_kept", language, kept=details["reserved"]), kb.markup(rows)
 
 
 def _away(db: Session, press: Press) -> dict[str, Any]:

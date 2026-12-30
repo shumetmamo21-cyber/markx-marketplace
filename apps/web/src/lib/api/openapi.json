@@ -9635,6 +9635,7 @@
       },
       "MovementOut": {
         "additionalProperties": false,
+        "description": "A line of MarkX's own book, in which a piece stays until its order is over (`offers/shelf.py`).\nWhat is free to sell after it is `on_hand_after - reserved_after`.",
         "properties": {
           "created_at": {
             "format": "date-time",
@@ -17582,6 +17583,7 @@
         "additionalProperties": false,
         "properties": {
           "available": {
+            "description": "What of it is free to sell.",
             "title": "Available",
             "type": "integer"
           },
@@ -17678,7 +17680,14 @@
             "type": "boolean"
           },
           "on_hand": {
+            "description": "What is in the shop now: kept for orders and free to sell together, and nothing that is on its way or handed over (D-185).",
             "title": "On Hand",
+            "type": "integer"
+          },
+          "on_the_way": {
+            "default": 0,
+            "description": "Beside these: with a rider or a bus, or not taken in again yet.",
+            "title": "On The Way",
             "type": "integer"
           },
           "own_town_only": {
@@ -17716,6 +17725,7 @@
             "type": "string"
           },
           "reserved": {
+            "description": "What of it is kept for orders.",
             "title": "Reserved",
             "type": "integer"
           },
@@ -17807,6 +17817,7 @@
         "additionalProperties": false,
         "properties": {
           "available": {
+            "description": "What of it is free to sell.",
             "title": "Available",
             "type": "integer"
           },
@@ -17896,7 +17907,14 @@
             "type": "boolean"
           },
           "on_hand": {
+            "description": "What is in the shop now: kept for orders and free to sell together, and nothing that is on its way or handed over (D-185).",
             "title": "On Hand",
+            "type": "integer"
+          },
+          "on_the_way": {
+            "default": 0,
+            "description": "Beside these: with a rider or a bus, or not taken in again yet.",
+            "title": "On The Way",
             "type": "integer"
           },
           "own_town_only": {
@@ -17927,6 +17945,7 @@
             "type": "string"
           },
           "reserved": {
+            "description": "What of it is kept for orders.",
             "title": "Reserved",
             "type": "integer"
           },

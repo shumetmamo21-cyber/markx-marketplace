@@ -289,8 +289,12 @@ TEXTS: dict[str, dict[str, str]] = {
     },
     "offers_empty": {"en": "You have no listings yet.", "am": "እስካሁን ምንም ምርት የለዎትም።"},
     "offer_line": {
-        "en": "{ref} {name}: ETB {price}, {available} available{flag}",
-        "am": "{ref} {name}፦ {price} ብር፣ {available} አለ{flag}",
+        "en": "{ref} {name}: ETB {price}, {on_hand} in the shop, {available} free to sell{flag}",
+        "am": "{ref} {name}፦ {price} ብር፣ በሱቁ {on_hand}፣ ለሽያጭ ነጻ {available}{flag}",
+    },
+    "offer_line_uncounted": {
+        "en": "{ref} {name}: ETB {price}{flag}",
+        "am": "{ref} {name}፦ {price} ብር{flag}",
     },
     "flag_stale": {"en": " (price to confirm)", "am": " (ዋጋው መረጋገጥ አለበት)"},
     "flag_paused": {"en": " (paused)", "am": " (ቆሟል)"},
@@ -299,8 +303,8 @@ TEXTS: dict[str, dict[str, str]] = {
         "am": "✅ {ref}፦ ዋጋው አሁን {price} ብር ነው።",
     },
     "stock_set": {
-        "en": "✅ {ref}: {on_hand} in stock, {available} available to buyers.",
-        "am": "✅ {ref}፦ {on_hand} በክምችት፣ ለገዢዎች {available} አለ።",
+        "en": "✅ {ref}: {on_hand} in the shop, {kept} of them kept for orders, {available} free to sell.",
+        "am": "✅ {ref}፦ በሱቁ {on_hand}፣ ከእነሱ ለትዕዛዝ የተቀመጡ {kept}፣ ለሽያጭ ነጻ {available}።",
     },
     "checked_in": {
         "en": "✅ Thank you: {count} listing(s) confirmed as still right today.",
@@ -369,6 +373,11 @@ TEXTS: dict[str, dict[str, str]] = {
     "err_stock_below_reserved": {
         "en": "Some units are held for open orders; stock cannot go below that.",
         "am": "አንዳንድ ዕቃዎች ለክፍት ትዕዛዞች ተይዘዋል፤ ብዛቱ ከዚያ በታች ሊሆን አይችልም።",
+    },
+    "stock_kept": {
+        "en": "Not changed: {kept} of these are kept in the shop for open orders. Count the packed ones "
+        "too. If one of these orders is gone, open it and say so:",
+        "am": "አልተቀየረም፦ ከእነዚህ {kept} ለክፍት ትዕዛዞች በሱቁ ተቀምጠዋል። የታሸጉትንም ይቁጠሩ። ከእነዚህ ትዕዛዞች አንዱ ከሄደ ከፍተው ይመዝግቡ፦",
     },
     "err_offer_removed": {
         "en": "That listing was removed. Create it again in MarkX to relist.",

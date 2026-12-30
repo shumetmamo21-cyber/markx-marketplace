@@ -940,7 +940,7 @@ describe("a shop's screens, by who asks and how the shop stands", () => {
 describe("a shop's screens while it may not trade, and what waits for it", () => {
   const button = (html: string, name: string) => html.includes(`>${name}</button>`);
   const fields = (html: string) => [...html.matchAll(/<(?:input|textarea|select) [^>]*name="([^"]*)"/g)].map(([, name]) => name);
-  const offer = (over: object = {}) => ({ id: "o", product_id: ID, product_name: "Galaxy A16", variant_label: "", condition: "new", status: "active", price_santim: 9_000_00, on_hand: 4, reserved: 0, is_low_stock: false, needs_confirmation: true, price_confirmed_at: "2026-12-20T09:00:00Z", is_own_listing: false, digital_delivery: null, made_to_order_days: null, thumb_url: "/galaxy.webp", ...over });
+  const offer = (over: object = {}) => ({ id: "o", product_id: ID, product_name: "Galaxy A16", variant_label: "", condition: "new", status: "active", price_santim: 9_000_00, on_hand: 4, reserved: 1, available: 3, on_the_way: 0, is_low_stock: false, needs_confirmation: true, price_confirmed_at: "2026-12-20T09:00:00Z", is_own_listing: false, digital_delivery: null, made_to_order_days: null, thumb_url: "/galaxy.webp", ...over });
   const photo = (status: string) => ({ id: status, status, position: 0, thumb_url: status === "ready" ? "/p.webp" : null, main_url: null, created_at: "2026-12-20T09:00:00Z", removed_reason: null, failure_reason: null });
   const listing = (over: object = {}) => ({ product_id: ID, title: "Blue vase", title_en: "Blue vase", title_am: "Blue vase", description_en: "", description_am: "", slug: "blue-vase", category_name: "Home", price_santim: 500_00, available: 3, made_to_order_days: null, digital_delivery: null, handmade: false, thumb_url: null, status: "approved", offer_status: "active", removed_by_staff: false, shown_to_buyers: true, photos: [photo("ready")], ...over });
   const order = (over: object = {}) => ({ id: ID, order_code: "MX-A", status: "placed", placed_at: "2026-12-01T09:00:00Z", response_deadline: "2026-12-01T09:30:00Z", delivery_method: "seller_rider", delivery_area: { area_name_en: "Bole Atlas" }, total_santim: 100, items_total_santim: 100, delivery_fee_santim: 0, estimated_fee_santim: 0, items: [], events: [], buyer: null, problem: null, closed_reason: null, has_gate_photo: false, handover_attempts_left: 5, shipment: {}, ...over });
@@ -971,7 +971,8 @@ describe("a shop's screens while it may not trade, and what waits for it", () =>
     answers[`${SHOP}/offers`] = [offer(), offer({ id: "p", product_name: "A poem", digital_delivery: "file" })];
     const html = await draw(OffersPage);
     expect(html).toContain(s.offersHidden);
-    expect(words(html)).toContain(`${l.hidden}|ETB 9,000|${s.stock}: 4|`);
+    expect(words(html)).toContain(`${l.hidden}|ETB 9,000|`);
+    expect(words(html)).toContain("In the shop 4 · kept for orders 1 · free to sell 3");
     expect(html).not.toMatch(/<(input|button|form)[ >]/);
     expect(html).not.toContain(s.needsConfirmation);
     expect(links(html)).toContainEqual([`/en/seller/${ID}/photos/${ID}`, s.photosLink]);

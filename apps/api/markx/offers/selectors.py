@@ -32,7 +32,7 @@ from markx.delivery import places, ways
 from markx.delivery.ways import Place, Sends, Way
 from markx.images import selectors as image_selectors
 from markx.images.selectors import first_thumbnails, taken_down_thumbnails
-from markx.offers import digital
+from markx.offers import digital, shelf
 from markx.offers.models import (
     Condition,
     Inventory,
@@ -64,7 +64,7 @@ def _product_names(db: Session, product_ids: set[uuid.UUID], language: str) -> d
 
 def _seller_row(
     offer: Offer, inventory: Inventory, variant: ProductVariant, product: Product, name: str,
-    sink_before: datetime, label: str, thumb: str | None,
+    sink_before: datetime, label: str, thumb: str | None, away: shelf.Away,
 ) -> dict[str, Any]:  # fmt: skip
     available = inventory.on_hand - inventory.reserved
     # Made to order (D-114) and digital (D-115): no stock count.
@@ -89,9 +89,11 @@ def _seller_row(
         "offers_shop_collection": offer.offers_shop_collection,
         "own_town_only": offer.own_town_only,
         "status": offer.status,
-        "on_hand": inventory.on_hand,
-        "reserved": inventory.reserved,
+        # What is in the shop now, and what of it is kept for orders (D-185).
+        "on_hand": inventory.on_hand - away.pieces,
+        "reserved": inventory.reserved - away.pieces,
         "available": available,
+        "on_the_way": away.on_the_way,
         "low_stock_threshold": inventory.low_stock_threshold,
         # Made to order keeps no stock, so it is never "low" (D-114), nor is
         # a digital item (D-115).
@@ -178,10 +180,12 @@ def seller_offers(
     labels = variant_labels(db, (product for *_, product in rows), language)
     thumbs = first_thumbnails(db, sorted({product.id for *_, product in rows}))
     sink_before = _sink_before(db)
+    away = shelf.away(db, [offer.id for offer, *_ in rows])
     return [
         _seller_row(
             offer, inventory, variant, product, names.get(product.id, ""), sink_before,
             labels.get(variant.id, ""), thumbs.get(product.id),
+            away.get(offer.id, shelf.NOTHING),
         )
         for offer, inventory, variant, product in rows
     ]  # fmt: skip
@@ -199,6 +203,7 @@ def seller_offer_detail(
         offer, inventory, variant, product, names.get(product.id, ""), _sink_before(db),
         variant_labels(db, [product], language).get(variant.id, ""),
         first_thumbnails(db, [product.id]).get(product.id),
+        shelf.away(db, [offer.id]).get(offer.id, shelf.NOTHING),
     )  # fmt: skip
     out["price_history"] = [
         {
@@ -857,7 +862,9 @@ def seller_listing_detail(
         "delivers_by_partner_courier": offer.delivers_by_partner_courier,
         "offers_shop_collection": offer.offers_shop_collection,
         "own_town_only": offer.own_town_only,
-        "on_hand": inventory.on_hand,
+        # What is in the shop now (D-185).
+        "on_hand": inventory.on_hand
+        - shelf.away(db, [offer.id]).get(offer.id, shelf.NOTHING).pieces,
         # A digital item (D-115): the file or link it hands over, to its shop.
         **digital.shop_view(db, offer),
         "photos": [
