@@ -4266,7 +4266,8 @@
     "moreTimeHolds": "Until that day is over this bill does not stop your shop's new orders.",
     "stops": "This bill has stopped your shop's new orders since {date}. They go on once what is left is paid.",
     "stopsSay": "Pay it, and then press “I have paid”.",
-    "stopsFrom": "When this bill is still unpaid on {date}, your shop's new orders stop until it is paid. Not while MarkX is still looking at a payment that you have told us of, unless MarkX has already found nothing twice for this bill."
+    "stopsFrom": "When this bill is still unpaid on {date}, your shop's new orders stop until it is paid. Not while MarkX is still looking at a payment that you have told us of, unless MarkX has already found nothing twice for this bill.",
+    "stopsWithAnother": "This bill has stopped your shop's new orders since {date}, and another unpaid bill stops them too. They go on once all of them are paid."
   },
   "settle": {
     "goods": "Which goods are wrong?",

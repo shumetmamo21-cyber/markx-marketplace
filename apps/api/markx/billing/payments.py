@@ -426,6 +426,14 @@ def give_more_time(
             f"Write a word to the shop, in 3 to {WORDS_MAX_CHARS} characters: it reads it.",
         )
     assert bill.pay_by is not None, "a bill that was sent has a due day"
+    before_this = db.scalar(
+        select(BillMoreTime)
+        .where(BillMoreTime.bill_id == bill.id)
+        .order_by(BillMoreTime.id.desc())
+        .limit(1)
+    )
+    if before_this is not None and (before_this.until, before_this.words) == (until, word):
+        return bill  # the same once more: its answer was lost on the way
     first, last = service.more_time_days(bill, now)
     if not first <= until <= last:
         raise ValidationFailed(

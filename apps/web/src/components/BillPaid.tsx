@@ -42,8 +42,8 @@ export function MoreTime({ bill, lang, t, rule = true }: { bill: Bill; lang: Loc
       ) : null}
       {rule && bill.paused_at ? (
         <Note tone="problem" className="space-y-1" data-bill-stops="">
-          <p className="font-semibold">{fill(p.stops, { date: formatDay(bill.paused_at, lang) })}</p>
-          {bill.saying_holds_pause ? <p className="text-sm">{p.stopsSay}</p> : null}
+          <p className="font-semibold">{fill(bill.another_stops ? p.stopsWithAnother : p.stops, { date: formatDay(bill.paused_at, lang) })}</p>
+          {bill.saying_holds_pause && !bill.another_stops ? <p className="text-sm">{p.stopsSay}</p> : null}
         </Note>
       ) : null}
     </>

@@ -1029,6 +1029,7 @@ def bills_out(
             ),
             "more_time": more_time.get(bill.id, []),
             "stops_from": _stops_from(bill, pause_after),
+            "another_stops": bill.paused_at is not None and another_stops(db, bill),
         }
         for bill in bills
     ]

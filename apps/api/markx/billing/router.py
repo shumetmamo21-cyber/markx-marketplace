@@ -218,6 +218,9 @@ class BillOut(ApiModel):
         description="From when on this bill, still unpaid, stops the shop's new orders; not while "
         "staff look at a payment (`claim_holds_pause`).",
     )
+    another_stops: bool = Field(
+        default=False, description="Beside this bill another one stops the shop's new orders too."
+    )
     more_time_first: date | None = Field(
         default=None,
         description="For staff: the first day that can be given for this bill; null when none can.",

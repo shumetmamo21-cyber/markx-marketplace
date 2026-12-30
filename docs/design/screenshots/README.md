@@ -54,6 +54,7 @@ The names say what a picture shows:
 - [Products first](products-first.md): 20 pages, the home page with 500 and with 11 products, and on a phone that asks for the computer version
 - [All of Ethiopia](all-of-ethiopia.md): 33 pages, the home page with 500 and with 11 products, and on a phone that asks for the computer version
 - [A stock that is right](right-stock.md): 5 pages
+- [Bills and settled problems stay fair](fair-and-settled.md): 9 pages
 - [The clock, and who is told](the-clock.md): 15 pages
 - [Nobody gets stuck at the door, or at the second order](nobody-gets-stuck.md): 12 pages
 - [Goods really reach the buyer](goods-reach-the-buyer.md): 16 pages

@@ -66,6 +66,9 @@ describe("a bill that stops the shop's new orders", () => {
     const html = read({ paused_at: "2027-05-01T05:00:00Z" });
     expect(html).toContain("since 1 May 2027. They go on once what is left is paid.");
     expect(html).toContain(en.billPay.stopsSay);
+    const two = read({ paused_at: "2027-05-01T05:00:00Z", another_stops: true });
+    expect(two).toContain("They go on once all of them are paid.");
+    expect(two).not.toContain(en.billPay.stopsSay);
     expect(read({ paused_at: "2027-05-01T05:00:00Z", saying_holds_pause: false })).not.toContain(en.billPay.stopsSay);
   });
 });

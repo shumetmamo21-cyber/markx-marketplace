@@ -8259,6 +8259,12 @@ export interface components {
         /** BillOut */
         BillOut: {
             /**
+             * Another Stops
+             * @description Beside this bill another one stops the shop's new orders too.
+             * @default false
+             */
+            another_stops: boolean;
+            /**
              * Came Santim
              * @default 0
              */

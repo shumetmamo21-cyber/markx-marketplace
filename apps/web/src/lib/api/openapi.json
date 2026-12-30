@@ -2378,6 +2378,12 @@
       "BillOut": {
         "additionalProperties": false,
         "properties": {
+          "another_stops": {
+            "default": false,
+            "description": "Beside this bill another one stops the shop's new orders too.",
+            "title": "Another Stops",
+            "type": "boolean"
+          },
           "came_santim": {
             "default": 0,
             "title": "Came Santim",

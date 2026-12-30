@@ -278,6 +278,9 @@ def test_which_day_and_which_words(bazaar: Bazaar, db: Session, finance: ApiClie
     # At the edges it is given; a second time only for a later day.
     assert _more(finance, bill, 15, "abc").status_code == 200
     assert _told(db, "bill.more_time") == 1
+    # The same press once more, whose answer was lost, changes nothing and tells nobody again.
+    assert _more(finance, bill, 15, "abc").status_code == 200
+    assert (len(_shop_reads(bazaar, bill)["more_time"]), _told(db, "bill.more_time")) == (1, 1)
     assert error_code(_more(finance, bill, 15)) == "bill_more_time_day"
     assert _more(finance, bill, 30, "a" * 500).status_code == 200
     assert [one["words"][:3] for one in _shop_reads(bazaar, bill)["more_time"]] == ["aaa", "abc"]
@@ -336,8 +339,10 @@ def test_more_time_for_one_bill_says_that_another_one_still_stops_the_shop(
     for bill in (old, new):
         _age(db, bill, 22)
     assert _work(db) == 4
+    assert [_shop_reads(bazaar, one)["another_stops"] for one in (old, new)] == [True, True]
     assert _more(finance, old).status_code == 200
     assert _paused(db, bazaar.a_id)
+    assert [_shop_reads(bazaar, one)["another_stops"] for one in (old, new)] == [False, False]
     (told,) = _of_template(db, "bill.more_time_still_stopped")
     now = datetime.now(UTC)
     params = dict(told.params)
