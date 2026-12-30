@@ -17703,6 +17703,7 @@ happened. Repaired:
 | `test_admin_tools.py`, `test_money.py` | More is checked: the carts, and the list of amounts |
 | `bill-amounts.test.ts` | "5 birr" is an amount now; "5 dollars" is refused in its place |
 | `closed-and-changed.test.ts`, `test_d175_two_at_once.py` | The example of a shop has the new numbers; a helper takes another amount |
+| `test_d124_account_and_seller_centre.py`, `order-and-shop-figures.test.ts` | The shop's first page knows the time that staff gave: one field more, and its last day |
 
 None checks less than before. No test held that every part gives three more days: those of D-175 pass as they are.
 
