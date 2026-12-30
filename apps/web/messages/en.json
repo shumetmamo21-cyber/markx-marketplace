@@ -3428,7 +3428,7 @@
     "send3markx": "Until you say where you send, your products are for pick-up only. In Addis Ababa they also go to the areas for which MarkX has a price, at that price.",
     "code4": "The buyer cannot show the code, because the phone is lost? Keep the goods and call MarkX. MarkX’s staff call the buyer and can confirm the order in place of the code; then hand the goods over.",
     "answerRest": "Before a day of rest for everybody MarkX tells you, a week ahead. On that day your shop counts as closed, and one press says that you are open.",
-    "packLate": "Send it in the time that the buyer was promised. When that time is over MarkX reminds you once and tells the buyer, who can then cancel it."
+    "packLate": "Send it in the time that the buyer was promised. When that time is over MarkX tells you once, and the buyer, who can then cancel it."
   },
   "staffMenu": {
     "today": "Today",

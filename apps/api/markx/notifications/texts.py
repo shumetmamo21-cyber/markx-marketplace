@@ -949,7 +949,7 @@ SAYS_UNTIL_WHEN = frozenset(
 
 def kept(template: str, params: Mapping[str, Any], lang: str) -> str:
     try:
-        day = date.fromisoformat(str(params["kept_until"]))
+        day = date.fromisoformat(str(params["last_day"]))
     except ValueError:
         raise UnsafeText("until when an order is kept needs a real day") from None
     to_buyer, to_shop = KEPT[lang]
@@ -1035,7 +1035,7 @@ def render_telegram(template: str, params: Mapping[str, Any], language: str) -> 
         words += "\n" + closed_now(params, lang)
     if template in SENT_FAR and params.get("arrives_on") is not None:
         words += "\n" + arrives(params, lang)
-    if template in SAYS_UNTIL_WHEN and params.get("kept_until") is not None:
+    if template in SAYS_UNTIL_WHEN and params.get("last_day") is not None:
         words += "\n" + kept(template, params, lang)
     part = params.get(PART_PARAM)
     if part is not None:

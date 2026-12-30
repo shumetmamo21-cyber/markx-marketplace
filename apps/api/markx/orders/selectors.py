@@ -627,7 +627,7 @@ def _buyer_order_out(
         now,
     )
     towns = places.of_shops(db, [seller.id for _, seller, _ in rows])
-    ends = last_days.kept_until(db, [part for part, _, _ in rows])
+    ends = last_days.last_days_of(db, [part for part, _, _ in rows])
     late = last_days.late_ones(db, [part for part, _, _ in rows], now)
     seller_orders = []
     for seller_order, seller, store in rows:
@@ -664,7 +664,7 @@ def _buyer_order_out(
                 # Not once a payment is recorded: staff settle that (D-086).
                 "can_cancel": (seller_order.status in _BUYER_MAY_CANCEL or seller_order.id in late)
                 and seller_order.paid_at is None,
-                "kept_until": ends.get(seller_order.id),
+                "last_day": ends.get(seller_order.id),
                 "is_late": seller_order.id in late,
                 "can_confirm_received": seller_order.status == "delivered",
                 "can_report_problem": seller_order.status == "delivered"
@@ -873,7 +873,7 @@ def _seller_order_out(
     where_to_pay_missing: bool = False,
     asked: dict[str, Any] | None = None,
     conversation: dict[str, Any] | None = None,
-    kept_until: date | None = None,
+    last_day: date | None = None,
     is_late: bool = False,
 ) -> dict[str, Any]:
     # One that was still open goes on as every delivered order (D-134).
@@ -908,7 +908,7 @@ def _seller_order_out(
         "ready_by": seller_order.ready_by,
         # A part with an item made to order is confirmed with a ready day (D-114).
         # Until which day it is kept, and whether it should be on its way by now (D-184).
-        "kept_until": kept_until,
+        "last_day": last_day,
         "is_late": is_late,
         "needs_ready_by": any(item.made_to_order_days is not None for item in items),
         "closed_reason": seller_order.closed_reason,
@@ -1033,7 +1033,7 @@ def seller_orders(
     free_sales = _free_sales(db, ids)
     payments, missing = _digital_payments(db, seller_id, rows)
     asked, talks = _asked_and_said(db, [part for part, _ in rows])
-    ends = last_days.kept_until(db, [part for part, _ in rows])
+    ends = last_days.last_days_of(db, [part for part, _ in rows])
     late = last_days.late_ones(db, [part for part, _ in rows], datetime.now(UTC))
     return [
         _seller_order_out(
@@ -1045,7 +1045,7 @@ def seller_orders(
             free_sale_until=free_sales.get(seller_order.id),
             digital_payment=payments.get(seller_order.id), where_to_pay_missing=missing,
             asked=asked.get(seller_order.id), conversation=talks.get(seller_order.id),
-            kept_until=ends.get(seller_order.id), is_late=seller_order.id in late,
+            last_day=ends.get(seller_order.id), is_late=seller_order.id in late,
         )
         for seller_order, order in rows
     ]  # fmt: skip
@@ -1082,7 +1082,7 @@ def seller_order(
         free_sale_until=_free_sales(db, ids).get(found.id),
         digital_payment=payments.get(found.id), where_to_pay_missing=missing,
         asked=asked.get(found.id), conversation=talks.get(found.id),
-        kept_until=last_days.kept_until(db, [found]).get(found.id),
+        last_day=last_days.last_days_of(db, [found]).get(found.id),
         is_late=bool(last_days.late_ones(db, [found], datetime.now(UTC))),
     )  # fmt: skip
 

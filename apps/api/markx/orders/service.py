@@ -2706,8 +2706,8 @@ def mark_ready(
         if shipment.mode == DeliveryMode.SHOP_COLLECTION
         else "order.ready"
     )
-    end = last_days.kept_until(db, [seller_order]).get(seller_order.id)
-    said = {"kept_until": end.isoformat()} if end and template.endswith("collection") else {}
+    end = last_days.last_days_of(db, [seller_order]).get(seller_order.id)
+    said = {"last_day": end.isoformat()} if end and template.endswith("collection") else {}
     _notify_buyer(db, seller_order, order, template, **said)
     return seller_order
 

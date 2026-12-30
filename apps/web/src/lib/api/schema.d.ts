@@ -8661,8 +8661,8 @@ export interface components {
             items: components["schemas"]["OrderItemOut"][];
             /** Items Total Santim */
             items_total_santim: number;
-            /** Kept Until */
-            kept_until?: string | null;
+            /** Last Day */
+            last_day?: string | null;
             opening?: components["schemas"]["OpeningOut"] | null;
             /** Paid At */
             paid_at: string | null;
@@ -14254,8 +14254,8 @@ export interface components {
             items: components["schemas"]["OrderItemOut"][];
             /** Items Total Santim */
             items_total_santim: number;
-            /** Kept Until */
-            kept_until?: string | null;
+            /** Last Day */
+            last_day?: string | null;
             /**
              * Needs Ready By
              * @default false

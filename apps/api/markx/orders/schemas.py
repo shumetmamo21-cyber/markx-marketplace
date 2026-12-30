@@ -726,7 +726,7 @@ class BuyerSellerOrderOut(ApiModel):
     given_back_santim: int = 0
     can_cancel: bool
     # The last whole day on which an accepted order is kept: then MarkX cancels it (D-184).
-    kept_until: date | None = None
+    last_day: date | None = None
     # Accepted, not sent, and the time that was promised is over.
     is_late: bool = False
     can_confirm_received: bool
@@ -1050,7 +1050,7 @@ class SellerOrderOut(ApiModel):
     fee_free_until: datetime | None = None
     fee_after_free_santim: int | None = None
     # As on the buyer's page (D-184).
-    kept_until: date | None = None
+    last_day: date | None = None
     is_late: bool = False
     delivery_method: str
     promised_hours: int | None

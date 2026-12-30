@@ -84,7 +84,7 @@ def _conditions(db: Session, now: datetime) -> dict[str, ColumnElement[bool]]:
             or_(SellerOrder.ready_by.is_(None), SellerOrder.ready_by < today),
         ),
         "not_picked_up": and_(
-            SellerOrder.status == S.READY, collected, entered_current_status() <= waited
+            SellerOrder.status == S.READY, collected, SellerOrder.ready_at <= waited
         ),
         "not_paid": and_(
             SellerOrder.status.in_((S.DELIVERED, S.COMPLETED)),

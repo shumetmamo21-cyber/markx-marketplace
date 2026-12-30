@@ -219,9 +219,9 @@ def _params(db: Session, news: KeptOrderNews, order: Order) -> dict[str, str]:
             out["arrives_on"] = day.isoformat()
     if news.template in texts.SAYS_UNTIL_WHEN and news.seller_order_id is not None:
         part = db.get(SellerOrder, news.seller_order_id, populate_existing=True)
-        end = last_days.kept_until(db, [part]).get(part.id) if part is not None else None
+        end = last_days.last_days_of(db, [part]).get(part.id) if part is not None else None
         if end is not None:
-            out["kept_until"] = end.isoformat()  # D-184
+            out["last_day"] = end.isoformat()  # D-184
     if news.seller_order_id is not None:
         shop = whose_part.shops(db, [news.seller_order_id]).get(news.seller_order_id)
         if shop:

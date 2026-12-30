@@ -1,7 +1,7 @@
 """How long an order is kept, and what is said before its time is over (D-184).
 
 An order that a shop has accepted is kept for `orders.fulfilment_hold_days`; then MarkX cancels it
-(D-043). Buyer and shop read on the order until which day (`kept_until`), and nobody is surprised:
+(D-043). Buyer and shop read on the order until which day (`last_days_of`), and nobody is surprised:
 
 * **Picked up at the shop.** Two days after it was packed the buyer hears that it waits, and two days
   before the end both sides hear that it is kept until then.
@@ -38,7 +38,6 @@ from markx.orders.models import (
     SellerOrderReminder,
     SellerOrderStatus,
 )
-from markx.orders.stalled import entered_current_status
 from markx.sellers import opening
 from markx.sellers.hours import Hours, next_morning
 
@@ -64,7 +63,7 @@ def last_full_day(ends: datetime) -> date:
     return ends.astimezone(ADDIS_ABABA).date() - timedelta(days=1)
 
 
-def kept_until(db: Session, parts: Iterable[SellerOrder]) -> dict[uuid.UUID, date]:
+def last_days_of(db: Session, parts: Iterable[SellerOrder]) -> dict[uuid.UUID, date]:
     """Until which day each accepted part is kept, as `cancel_overdue_fulfilment` counts. Nothing for
     one that is paid, or whose buyer says so: no job ends it."""
     ids = {part.id: part for part in parts if part.status in _KEPT and part.paid_at is None}
@@ -212,7 +211,7 @@ def _pick_up(db: Session, now: datetime, buyer: Tell, shop: Tell) -> int:
         db, *collected,
         or_(SellerOrder.confirmed_at <= nearly, SellerOrder.ready_by <= _today(nearly)),
     )  # fmt: skip
-    ends = kept_until(db, near)
+    ends = last_days_of(db, near)
     for part in near:
         end = ends.get(part.id)
         if end is None or _today(now) < end - BEFORE_THE_END:
@@ -221,18 +220,18 @@ def _pick_up(db: Session, now: datetime, buyer: Tell, shop: Tell) -> int:
             continue
         # Whoever hears of the last days needs no other reminder.
         claim(db, part, ReminderKind.PICK_UP_WAITS, now)
-        said = {"kept_until": end.isoformat()}
+        said = {"last_day": end.isoformat()}
         buyer(part, PICK_UP_LAST, said)
         shop(part, PICK_UP_LAST_FOR_SELLER, said)
         told += 1
     waits = _held(
         db, *collected, _not_yet(ReminderKind.PICK_UP_WAITS),
-        entered_current_status() <= now - WAITS_AT_THE_SHOP,
+        SellerOrder.ready_at <= now - WAITS_AT_THE_SHOP,
     )  # fmt: skip
-    ends = kept_until(db, waits)
+    ends = last_days_of(db, waits)
     for part in waits:
         if part.id in ends and claim(db, part, ReminderKind.PICK_UP_WAITS, now):
-            buyer(part, PICK_UP_WAITS, {"kept_until": ends[part.id].isoformat()})
+            buyer(part, PICK_UP_WAITS, {"last_day": ends[part.id].isoformat()})
             told += 1
     return told
 

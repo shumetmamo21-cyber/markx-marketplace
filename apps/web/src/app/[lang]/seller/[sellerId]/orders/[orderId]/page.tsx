@@ -134,7 +134,7 @@ export default async function SellerOrderPage({ params }: PageProps<"/[lang]/sel
             <p className="text-sm text-slate">{fill(t.orders.placedOn, { date: formatDateTime(order.placed_at, lang) })}</p>
             {order.ready_by ? <p className="font-semibold text-pine">{fill(t.orders.readyBy, { date: formatDate(order.ready_by, lang) })}</p> : null}
             {order.is_late ? <p className="font-semibold text-clay" data-late="">{s.late}</p> : null}
-            {order.kept_until ? <p className="text-sm" data-kept-until="">{fill(s.keptUntil, { day: formatDate(order.kept_until, lang) })}</p> : null}
+            {order.last_day ? <p className="text-sm" data-kept-until="">{fill(s.keptUntil, { day: formatDate(order.last_day, lang) })}</p> : null}
             {order.status === "placed" ? (
               <p>
                 <Countdown deadline={order.response_deadline} byText={fill(s.answerBy, { time: formatDateTime(order.response_deadline, lang) })} leftText={s.answerLeft} lateText={s.answerLate} />

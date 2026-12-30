@@ -3652,7 +3652,7 @@
             "title": "Items Total Santim",
             "type": "integer"
           },
-          "kept_until": {
+          "last_day": {
             "anyOf": [
               {
                 "format": "date",
@@ -3662,7 +3662,7 @@
                 "type": "null"
               }
             ],
-            "title": "Kept Until"
+            "title": "Last Day"
           },
           "opening": {
             "anyOf": [
@@ -18211,7 +18211,7 @@
             "title": "Items Total Santim",
             "type": "integer"
           },
-          "kept_until": {
+          "last_day": {
             "anyOf": [
               {
                 "format": "date",
@@ -18221,7 +18221,7 @@
                 "type": "null"
               }
             ],
-            "title": "Kept Until"
+            "title": "Last Day"
           },
           "needs_ready_by": {
             "default": false,
