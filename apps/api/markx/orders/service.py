@@ -1435,8 +1435,8 @@ def _unconfirmed_network_limit(kind: str, limit: int) -> Conflict:
     return Conflict(
         "unconfirmed_network_limit",
         "Too many orders from accounts without a confirmed phone number are waiting from your "
-        "connection right now. Try again later, or connect Telegram on your account page to "
-        "confirm your number.",
+        "connection right now. Try again later, or connect Telegram on your account page and sign "
+        "in with it once: that confirms your number.",
         details={"limit_kind": kind, "limit": limit},
     )
 

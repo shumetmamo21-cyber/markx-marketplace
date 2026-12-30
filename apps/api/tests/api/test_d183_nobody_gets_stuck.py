@@ -280,8 +280,8 @@ def test_from_the_first_order_with_an_email_address_to_the_fourth(
         "You can have one open order at a time.",
         "As soon as it is handed over to you, you can order again.",
         "You can also cancel it on its page.",
-        f"From {day} on these limits are higher for you, once an order has been handed over to you "
-        "or you have connected Telegram, which confirms your phone number.",
+        f"From {day} on these limits are higher for you, once an order has been handed over to you, "
+        "or you have connected Telegram and signed in with it once, which confirms your phone number.",
     ]
     assert (said["link"], said["link_words"]) == (f"/orders/{first.json()['id']}", f"Open order {code}")  # fmt: skip
     amharic = orders(bazaar, who, "am").json()["error"]["details"]["words"]

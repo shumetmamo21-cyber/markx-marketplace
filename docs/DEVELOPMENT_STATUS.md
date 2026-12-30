@@ -192,7 +192,8 @@ backup trust hardening session (D-096, pull request #4) as `773bbb6`.
 ## The last check of the four parts (30 December 2026, D-186)
 
 Branch `claude/cool-pasteur-zizi0w-last-check`, from `main` after D-185. A new helper walked eight ways with a clock that it moved, by hand and message by message. Money, stock,
-days, sign-in and privacy came out right; one message is repaired: a reminder to pick goods up says until when the shop is closed. No migration. **Nothing was
+days, fees, sign-in and privacy came out right; two messages are repaired: a reminder to pick goods up says until when the shop is closed, and a refusal says what really confirms
+a phone number. No migration. **Nothing was
 deployed.** Details: `docs/DECISIONS.md`, D-186.
 
 ## A stock that is right (30 December 2026, D-185)

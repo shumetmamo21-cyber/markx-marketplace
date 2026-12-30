@@ -14,7 +14,10 @@ from markx.notifications import texts
 from markx.orders import last_days, service
 from markx.orders.models import KeptOrderNews, Order
 from markx.worker import outbox
+from tests import telegram_play
+from tests.api.test_d119_email_sign_in import TG, TG_PHONE, _connect_telegram
 from tests.api.test_d171_open_closed_away import _day, _say
+from tests.api.test_d183_nobody_gets_stuck import older, orders, with_email
 from tests.api.test_d184_the_clock_and_who_is_told import (
     DAY,
     NAMES,
@@ -25,6 +28,7 @@ from tests.api.test_d184_the_clock_and_who_is_told import (
     at,
 )
 from tests.bazaar import Bazaar
+from tests.conftest import ApiClient, error_code
 
 
 @pytest.fixture
@@ -99,3 +103,34 @@ def test_while_the_shop_is_open_or_has_said_no_hours_the_reminder_is_as_it_was(
     said = _reminders(db)[last_days.PICK_UP_LAST]
     assert "closed_until" not in said
     assert "closed" not in texts.render_telegram(last_days.PICK_UP_LAST, said, "en")
+
+
+def test_on_a_day_of_rest_a_shop_that_has_said_no_hours_is_closed_too(
+    bazaar: Bazaar, db: DbSession
+) -> None:
+    order = _order(bazaar, "shop_collection")
+    _accepted(bazaar, order["part"], at(0, "00:01"), ready=at(0, "00:02"))
+    assert bazaar.staff.put(f"/admin/rest-days/{_day(2)}", json=NAMES).status_code == 200
+    assert _run(db, service.remind_of_the_last_days, at(2, "12:00")) == 1
+    until = datetime.fromisoformat(_reminders(db)[last_days.PICK_UP_WAITS]["closed_until"])
+    # It opens with the next working day of MarkX's own hours.
+    assert until >= at(3, "08:00")
+    assert (until.hour, until.minute) == (8, 0)
+
+
+@pytest.mark.founders_new_account_days
+def test_connecting_telegram_confirms_no_number_and_signing_in_with_it_does(
+    bazaar: Bazaar, db: DbSession
+) -> None:
+    """What the refusal of one more order names has to be what really ends the limit."""
+    who = with_email(bazaar)
+    client, _ = who
+    _connect_telegram(client)
+    older(db, client, 31)
+    assert orders(bazaar, who).status_code == 201
+    for lang, words in (("en", "signed in with it once"), ("am", "አንድ ጊዜ በቴሌግራም ሲገቡ")):
+        refused = orders(bazaar, who, lang)
+        assert error_code(refused) == "new_buyer_too_many_open_orders"
+        assert words in refused.json()["error"]["details"]["words"][-1]
+    telegram_play.sign_in(ApiClient(ip="198.51.100.80"), TG, TG_PHONE)
+    assert orders(bazaar, who).status_code == 201

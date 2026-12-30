@@ -150,13 +150,15 @@ def late_ones(db: Session, parts: Iterable[SellerOrder], now: datetime) -> set[u
 
 
 def closed_until(db: Session, part: SellerOrder, now: datetime) -> str | None:
-    """When its shop opens again, for whoever is told to come there; None when it is open now, or has
-    not said its hours. What it has accepted goes on while it is away, and so do its hours."""
-    hours = replace(
-        opening.hours_of(db, {part.seller_id})[part.seller_id], away_since=None, back_on=None
-    )
-    opens = None if not hours.own or hours.is_open(now) else hours.opens_at(now)
-    return opens.isoformat() if opens is not None else None
+    """When its shop opens again, for whoever is told to come there; None when it is open now. Of one
+    that has not said its hours it is said on a day of rest alone, as on the pages. What a shop has
+    accepted goes on while it is away, and so do its hours."""
+    hours = opening.hours_of(db, {part.seller_id})[part.seller_id]
+    said = opening.opening(
+        replace(hours, away_since=None, back_on=None), opening.rest_days(db), now,
+        opening.longest_wait(db),
+    )  # fmt: skip
+    return said.opens_at.isoformat() if said is not None and said.opens_at is not None else None
 
 
 # -- what is said, once --------------------------------------------------------------------
