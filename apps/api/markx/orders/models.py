@@ -21,7 +21,7 @@ from sqlalchemy import (
     func,
     text,
 )
-from sqlalchemy.dialects.postgresql import JSONB, UUID
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from markx.accounts.models import LANGUAGES, PHONE_PATTERN
@@ -734,6 +734,7 @@ class KeptOrder(UUIDPrimaryKey, Base):
         CheckConstraint(
             "by_mail_version is null or channel = 'telegram'", name="by_mail_only_in_telegram"
         ),
+        CheckConstraint("cardinality(address_refs) <= 3", name="three_addresses"),
         UniqueConstraint("order_id", "channel"),
         Index(
             "ix_kept_orders_telegram_id",
@@ -755,7 +756,7 @@ class KeptOrder(UUIDPrimaryKey, Base):
     # A keyed hash, for counting how many emails one address gets.
     email_ref: Mapped[bytes | None] = mapped_column(LargeBinary)
     language: Mapped[str] = mapped_column(Text, nullable=False)
-    # The address was typed wrongly and corrected: that is possible once.
+    # The address was typed wrongly and corrected, the last time.
     corrected_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     stopped_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     stop_reason: Mapped[str | None] = mapped_column(Text)
@@ -766,6 +767,11 @@ class KeptOrder(UUIDPrimaryKey, Base):
     link_version: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("0"))
     # In Telegram: kept there from the page behind such a link. It ends with that link.
     by_mail_version: Mapped[int | None] = mapped_column(Integer)
+    # By email: a keyed hash of every address the order was ever sent to, corrected ones included
+    # (D-190), for as long as it can be kept. The clean-up takes them away with the address.
+    address_refs: Mapped[list[bytes]] = mapped_column(
+        ARRAY(LargeBinary), nullable=False, server_default=text("'{}'::bytea[]")
+    )
 
 
 class OrderEmailRefusal(Base):

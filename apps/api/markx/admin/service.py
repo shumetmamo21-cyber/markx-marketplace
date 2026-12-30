@@ -39,6 +39,7 @@ from markx.core import settings_store
 from markx.core.errors import Conflict, NotFound, PermissionDenied
 from markx.delivery.models import DeliveryMode, DeliveryZone, Shipment, ShipmentStatus
 from markx.notifications import service as notifications
+from markx.notifications import step_texts, steps
 from markx.offers.models import Offer, OfferStatus
 from markx.orders import paying, received
 from markx.orders.deadlines import ADDIS_ABABA
@@ -144,16 +145,24 @@ def list_settings(db: Session, staff_role: str) -> list[dict[str, Any]]:
     ]
 
 
-def change_setting(
-    db: Session, actor: Actor, staff_role: str, key: str, value: Any
-) -> dict[str, Any]:
+def refuse_setting(staff_role: str, key: str) -> None:
     if key not in settings_store.SETTINGS:
         raise NotFound("setting_not_found", "There is no setting with that name.")
     if not staff_can(staff_role, capability_for_setting(key)):
         raise PermissionDenied("permission_denied", "Your role does not allow this.")
+
+
+def change_setting(
+    db: Session, actor: Actor, staff_role: str, key: str, value: Any
+) -> dict[str, Any]:
+    refuse_setting(staff_role, key)
     before, after = settings_store.set_setting(db, key, value)
     record_by(db, actor, "setting.change", "setting", key, before={"value": before},
               after={"value": after})  # fmt: skip
+    if after != before:
+        # A text may be long, or say where money goes: then only its name is told.
+        said = {} if isinstance(after, str) else {"value": after}
+        steps.tell_super_administrators(db, actor, step_texts.SETTING, key=key, **said)
     (row,) = [r for r in list_settings(db, staff_role) if r["key"] == key]
     return row
 
@@ -196,7 +205,23 @@ def staff_invitation(db: Session, actor: Actor, staff_id: uuid.UUID) -> invitati
     staff = db.scalar(select(StaffMember).where(StaffMember.id == staff_id))
     if staff is None:
         raise NotFound("staff_not_found", "That staff account was not found.")
-    return invitations.create(db, actor, user_id=staff.user_id, kind=AccountInvitationKind.STAFF)
+    made = invitations.create(db, actor, user_id=staff.user_id, kind=AccountInvitationKind.STAFF)
+    _tell(db, actor, step_texts.WAY_BACK, person_id=staff.user_id, role=staff.role)
+    return made
+
+
+def _tell(
+    db: Session, actor: Actor, step: str, *, role: str, person_id: uuid.UUID | None = None,
+    you: str | None = None,
+) -> None:  # fmt: skip
+    """The other super administrators hear that MarkX's staff changed (D-190), and with `you` the
+    person themselves, whose account may be switched off by now."""
+    told = person_id if you is not None else None
+    if you is not None and person_id is not None:
+        steps.tell_who_it_is_about(db, actor, you, person_id, role=role)
+    steps.tell_super_administrators(
+        db, actor, step_texts.STAFF + step, person_id=person_id, not_to=told, role=role
+    )
 
 
 def _staff(db: Session, staff_id: uuid.UUID) -> StaffMember:
@@ -258,7 +283,7 @@ def invite_staff(
     """
     _lock_staff_table(db)
     _still_administers(db, actor)
-    return team_invitations.make(
+    made = team_invitations.make(
         db,
         actor,
         kind=AccountInvitationKind.STAFF,
@@ -267,6 +292,8 @@ def invite_staff(
         language=language,
         maker_name=maker_name,
     )
+    _tell(db, actor, step_texts.INVITED, role=role.value)
+    return made
 
 
 def staff_invitations(db: Session, viewer_id: uuid.UUID) -> list[dict[str, Any]]:
@@ -335,6 +362,7 @@ def confirm_staff_invitation(db: Session, actor: Actor, invitation_id: uuid.UUID
         after={"user_id": str(user.id), "role": staff.role},
     )  # fmt: skip
     notifications.notify(db, user.id, "staff.invitation_confirmed", {})
+    _tell(db, actor, step_texts.JOINED, person_id=user.id, role=staff.role)
     return staff
 
 
@@ -346,7 +374,8 @@ def cancel_staff_invitation(db: Session, actor: Actor, invitation_id: uuid.UUID)
     row = team_invitations.locked(
         db, invitation_id, kind=AccountInvitationKind.STAFF, seller_id=None
     )
-    team_invitations.cancel(db, actor, row)
+    if team_invitations.cancel(db, actor, row):
+        _tell(db, actor, step_texts.LINK_ENDED, role=row.role)
 
 
 def change_staff_role(
@@ -373,6 +402,10 @@ def change_staff_role(
     staff_keys.withdraw(db, staff)
     record_by(db, actor, "staff.change_role", "staff_member", staff.id,
               before={"role": before}, after={"role": role.value})  # fmt: skip
+    _tell(
+        db, actor, step_texts.ROLE, person_id=staff.user_id, role=role.value,
+        you=step_texts.YOU_ROLE,
+    )  # fmt: skip
     return staff
 
 
@@ -400,6 +433,11 @@ def set_staff_active(
     record_by(db, actor, "staff.activate" if active else "staff.deactivate", "staff_member",
               staff.id, before={"is_active": not active},
               after={"is_active": active, "reason": reason})  # fmt: skip
+    _tell(
+        db, actor, step_texts.PUT_BACK if active else step_texts.TAKEN_OFF,
+        person_id=staff.user_id, role=staff.role,
+        you=step_texts.YOU_SWITCHED_ON if active else step_texts.YOU_SWITCHED_OFF,
+    )  # fmt: skip
     return staff
 
 
@@ -415,7 +453,9 @@ def make_authenticator_link(
     staff = _staff(db, staff_id)
     if staff.user_id == actor.user_id:
         raise Conflict("own_account", "Ask another super administrator to do this.")
-    return staff_keys.make_link(db, actor, staff, language=language, lost=lost, spoken=spoken)
+    made = staff_keys.make_link(db, actor, staff, language=language, lost=lost, spoken=spoken)
+    _tell(db, actor, step_texts.WAY_BACK, person_id=staff.user_id, role=staff.role)
+    return made
 
 
 def _end_open_staff_links(db: Session, actor: Actor, user_id: uuid.UUID) -> None:

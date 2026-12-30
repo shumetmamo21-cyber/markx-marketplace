@@ -115,7 +115,7 @@ def change(
     accepts from now on; an accepted order keeps what its buyer was told.
     The same details again change nothing and tell nobody. `prove`: whoever
     holds a phone that is signed in is not always its owner
-    (`passwords.prove_owner`, D-133); the first time too, because buyers pay
+    (`deps.refuse_unproved`, D-133, D-190); the first time too, because buyers pay
     to it from then on."""
     # As the payout account's change: one at a time for a shop.
     seller = db.scalars(

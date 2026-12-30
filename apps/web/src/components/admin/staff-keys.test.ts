@@ -44,7 +44,7 @@ describe("staff's own keys", () => {
   it("come with every refusal their part of the API can give, and no others", () => {
     const admin = read("admin/service.py");
     const sources = [
-      ...["teams/staff_keys.py", "accounts/deps.py", "core/http.py", "core/ratelimit.py", "core/errors.py"].map(read),
+      ...["teams/staff_keys.py", "accounts/deps.py", "accounts/proof.py", "core/http.py", "core/ratelimit.py", "core/errors.py", "core/turns/busy.py"].map(read),
       part(read("accounts/service.py"), "def _staff_failure", "def staff_sign_in("),
       part(admin, "def _staff(", "def invite_staff("),
       part(admin, "def make_authenticator_link", "def _end_open_staff_links"),

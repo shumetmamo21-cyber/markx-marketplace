@@ -10,7 +10,7 @@
 //    and the link itself.
 // 2. In Telegram: "Start" keeps it, asks for nothing, and the page says so. The shop accepts, and that
 //    comes there. One press stops it.
-// 3. By email: a wrong address is corrected once. The link comes, and opens the order in another
+// 3. By email: a wrong address is corrected. The link comes, and opens the order in another
 //    browser. The news come there, with nothing about the place.
 // 4. "No more emails" and "This is not mine" each end it with one press on the page, and never by
 //    opening it; the first can be taken back.
@@ -174,7 +174,10 @@ try {
   await region(guest).getByText(k.first).waitFor();
   await types(right);
   await region(guest).getByText('g•••', { exact: false }).waitFor();
-  expect(await button(region(guest), k.correct).count() === 0, 'it can be corrected twice');
+  // One more is possible, the last (D-190); wrong-address.mjs goes there.
+  await button(region(guest), k.correct).tap();
+  await region(guest).getByText(k.last).waitFor();
+  await button(region(guest), k.correct).tap();
   const first = news();
   expect(same(first.map((one) => [one.to, one.subject]), [[right, `MarkX: Your order ${code}: keep this email`]]), `the first email: ${JSON.stringify(first.map((one) => [one.to, one.subject]))}`);
   await step('ready');
@@ -197,7 +200,7 @@ try {
     await checked(elsewhere, `the order's own page (${lang})`);
     await both(elsewhere, 'own-page', lang);
   }
-  console.log('3 a wrong address is corrected once; the link and the news come by email, and say nothing about the place');
+  console.log('3 a wrong address is corrected; the link and the news come by email, and say nothing about the place');
 
   // 4. One press ends it.
   const reader = await open('who reads the email');

@@ -25,11 +25,12 @@ export const optional = (form: FormData, name: string) => text(form, name) || nu
 
 /** One form: runs the call, shows the refusal in words, refreshes on success.
  * `button`: how its button looks where it takes something away. `closed`: it
- * cannot be sent now, and `children` say why. `typed`: what is typed stays on the phone until
+ * cannot be sent now, and `children` say why. `onSubmit` answers null where the step asks something
+ * first (`AskAgain`, D-190): then nothing was done, and nothing is wrong. `typed`: what is typed stays on the phone until
  * it has arrived. */
 export function SellerForm({ t, onSubmit, children, label, done, reset = false, button = BUTTON, closed = false, typed }: {
   t: FrameWords;
-  onSubmit: (form: FormData) => Promise<Result>;
+  onSubmit: (form: FormData) => Promise<Result | null>;
   children: ReactNode;
   label: string;
   done?: string;
@@ -52,7 +53,9 @@ export function SellerForm({ t, onSubmit, children, label, done, reset = false, 
         const element = event.currentTarget;
         void act(async () => {
           setMessage(null);
-          const { error } = await onSubmit(new FormData(element));
+          const answer = await onSubmit(new FormData(element));
+          if (!answer) return false;
+          const { error } = answer;
           setMessage(error ? { ok: false, text: apiErrorText(t, errorCode(error)), code: errorCode(error) } : { ok: true, text: done ?? t.seller.saved, code: "" });
           if (!error) typed?.sent();
           if (!error && reset) element.reset();

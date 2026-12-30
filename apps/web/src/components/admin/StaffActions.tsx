@@ -5,6 +5,7 @@ import { useState } from "react";
 
 import { browserApi, errorCode, getSafely, sendForm } from "@/lib/api/browser";
 import { amountToSantim, santimAsTyped, typedSantim } from "@/lib/amounts";
+import type { AskWords } from "@/lib/ask-again";
 import { birrToSantim, percentToBps } from "@/lib/bills";
 import { apiErrorText, fill, type Locale, type Messages } from "@/lib/i18n";
 import { arrivalBounds } from "@/lib/listing";
@@ -352,7 +353,7 @@ export function ResolveReportForm({ reportId, t }: { reportId: string; t: T }) {
 
 type SettingValue = boolean | number | string;
 
-export function SettingForm({ settingKey, kind, value, t }: { settingKey: string; kind: string; value: SettingValue; t: T }) {
+export function SettingForm({ settingKey, kind, value, asks, t }: { settingKey: string; kind: string; value: SettingValue; asks: AskWords; t: T }) {
   const a = t.admin;
   const typed = (form: FormData): SettingValue => {
     const raw = text(form, "value");
@@ -361,7 +362,7 @@ export function SettingForm({ settingKey, kind, value, t }: { settingKey: string
     return raw;
   };
   return (
-    <StaffForm t={t} label={a.save} onSubmit={(form) => browserApi.PUT("/api/v1/admin/settings/{key}", { params: { path: { key: settingKey } }, body: { value: typed(form) } })}>
+    <StaffForm t={t} asks={asks} label={a.save} onSubmit={(form) => browserApi.PUT("/api/v1/admin/settings/{key}", { params: { path: { key: settingKey } }, body: { value: typed(form) } })}>
       {kind === "bool" ? (
         <select name="value" defaultValue={String(value)} aria-label={settingKey} className={field}>
           <option value="true">{a.on}</option>
@@ -927,11 +928,12 @@ export function SendBillForm({ billId, dueDays, t }: { billId: string; dueDays: 
   );
 }
 
-export function NewFeeRuleForm({ t }: { t: T }) {
+export function NewFeeRuleForm({ asks, t }: { asks: AskWords; t: T }) {
   const a = t.admin;
   return (
     <StaffForm
       t={t}
+      asks={asks}
       label={a.feeNewSave}
       onSubmit={async (form) => {
         const rate = percentToBps(text(form, "rate"));

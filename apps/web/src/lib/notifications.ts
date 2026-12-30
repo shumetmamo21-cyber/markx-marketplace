@@ -1,5 +1,6 @@
 import { accountHref } from "./account-parts";
-import { formatDate, formatDateTime } from "./format";
+import { formatRate } from "./bills";
+import { formatDate, formatDateTime, formatPrice } from "./format";
 import { fill, type Locale, type Messages } from "./i18n";
 import { sayWhen } from "./shop-hours";
 
@@ -8,11 +9,13 @@ type Notification = { template: string; params: Record<string, unknown> };
 /** A notification in the reader's language: its template's words with the
  * order code filled in, and the page it leads to. A template the app has no
  * words for gets a generic line, never the code. */
-export function describeNotification(t: Pick<Messages, "notifications" | "opening">, lang: Locale, n: Notification): { text: string; href: string | null } {
+export function describeNotification(t: Pick<Messages, "notifications" | "opening"> & { labels?: Pick<Messages["labels"], "sellerRole" | "staffRole"> }, lang: Locale, n: Notification): { text: string; href: string | null } {
   const words: Record<string, string> = t.notifications;
   const code = typeof n.params.order_code === "string" ? n.params.order_code : "";
   const opens = whenItOpens(n, lang, t) ?? ordersWaited(n, lang);
-  const said = fill(words[(opens?.template ?? n.template).replace(/\./g, "_")] ?? t.notifications.unknown, { code, when: opens?.when ?? "", days: answerDays(n.params), count: typeof n.params.count === "number" ? n.params.count : 0, ...priceFigures(n.params, lang), ...askedWords(n.params), ...rulesDay(n.params, lang), ...arrivalDay(n.params, lang), ...restDay(n.params, lang) });
+  const filled = fill(words[(opens?.template ?? stepOf(n)).replace(/\./g, "_")] ?? t.notifications.unknown, { code, when: opens?.when ?? "", days: answerDays(n.params), count: typeof n.params.count === "number" ? n.params.count : 0, ...priceFigures(n.params, lang), ...askedWords(n.params), ...rulesDay(n.params, lang), ...arrivalDay(n.params, lang), ...restDay(n.params, lang), ...stepWords(t, n, lang) });
+  // "A member made …", for an account that has neither a name nor a number to call it by (D-190).
+  const said = filled.startsWith(t.notifications.somebody) ? filled.charAt(0).toUpperCase() + filled.slice(1) : filled;
   // One part of an order from several shops (D-181): without the shop it would be said of all of it.
   // A reminder to pick goods up, sent while the shop was closed (D-186).
   const shut = typeof n.params.closed_until === "string" ? `${said} ${fill(t.notifications.closedUntil, { when: formatDateTime(n.params.closed_until, lang) })}` : said;
@@ -38,6 +41,14 @@ export function describeNotification(t: Pick<Messages, "notifications" | "openin
   if (n.template === "staff.order" || n.template === "staff.orders_at_night") return { text, href: `/${lang}/admin/orders${code ? `?code=${code}` : ""}` };
   // Away because orders passed, and back (D-171): the page with the press for each.
   if ((n.template === "seller.away_unanswered" || n.template === "seller.back_open") && typeof p.seller_id === "string") return { text, href: `/${lang}/seller/${p.seller_id}/hours` };
+  // An important step of somebody else (D-190): the team, the fees or the setting it was about.
+  // To the person themselves: nothing that is closed to them, and never the shop.
+  if (n.template === "staff.you_role" || n.template === "staff.you_switched_on") return { text, href: `/${lang}/admin` };
+  if (n.template === "seller.you_taken_off" || n.template === "staff.you_switched_off") return { text, href: null };
+  if (n.template.startsWith("seller.team_") && typeof p.seller_id === "string") return { text, href: `/${lang}/seller/${p.seller_id}/team` };
+  if (n.template.startsWith("staff.team_")) return { text, href: `/${lang}/admin/staff` };
+  if (n.template === "staff.fee_rule") return { text, href: `/${lang}/admin/fees` };
+  if (n.template === "staff.setting") return { text, href: `/${lang}/admin/settings${typeof p.key === "string" ? `#${p.key}` : ""}` };
   // A question to a shop, and what became of it (D-172).
   if (n.template === "question.asked_for_seller" && typeof p.seller_id === "string") return { text, href: `/${lang}/seller/${p.seller_id}/questions` };
   if (n.template.startsWith("question.")) return { text, href: typeof p.product_slug === "string" ? `/${lang}/p/${p.product_slug}#questions` : null };
@@ -67,6 +78,32 @@ function whenItOpens(n: Notification, lang: Locale, t: Pick<Messages, "opening">
 function ordersWaited(n: Notification, lang: Locale): { template: string; when: string } | null {
   if (n.template !== "seller.orders_waited" || typeof n.params.until !== "string") return null;
   return { template: n.params.count === 1 ? "seller.orders_waited_one" : n.template, when: formatDateTime(n.params.until, lang) };
+}
+
+/** What is written in a setting is told only where it is a number or a switch (D-190). */
+function stepOf(n: Notification): string {
+  if (n.template === "staff.setting" && n.params.value === undefined) return "staff.setting_text";
+  return n.template === "staff.fee_rule" && typeof n.params.cap_santim !== "number" ? "staff.fee_rule_no_cap" : n.template;
+}
+
+/** Who took an important step, whom it was about, and what (D-190). */
+function stepWords(t: Parameters<typeof describeNotification>[0], { template, params: p }: Notification, lang: Locale): Record<string, string> {
+  if (typeof p.at !== "string") return {};
+  const w = t.notifications;
+  const name = (value: unknown) => (typeof value === "string" && value ? value : w.somebody);
+  const roles: Record<string, string> = (template.startsWith("seller.") ? t.labels?.sellerRole : t.labels?.staffRole) ?? {};
+  const role = String(p.role ?? "");
+  return {
+    who: name(p.who),
+    person: name(p.person),
+    shop: typeof p.shop_name === "string" ? p.shop_name : "",
+    role: roles[role] ?? role,
+    key: String(p.key ?? ""),
+    value: typeof p.value === "boolean" ? (p.value ? w.on : w.off) : String(p.value ?? ""),
+    ...(typeof p.rate_bps === "number" ? { rate: formatRate(p.rate_bps) } : {}),
+    ...(typeof p.cap_santim === "number" ? { cap: formatPrice(p.cap_santim, lang) } : {}),
+    ...(typeof p.valid_from === "string" ? { day: formatDate(p.valid_from, lang) } : {}),
+  };
 }
 
 /** A day of rest for everybody, with the name that MarkX gave it (D-184). */

@@ -360,7 +360,9 @@ describe("a form that asks for a secret", () => {
   it("never puts it into the address, also when it is sent before the page's scripts run", () => {
     // Without a method the browser itself sends a form as "?password=…".
     const files = readdirSync(src, { recursive: true, encoding: "utf8" }).filter((name) => name.endsWith(".tsx"));
-    const asking = files.filter((name) => /type="password"|one-time-code/.test(read(name)));
+    // Or hold the field of `AskAgain`, inside their own form and not in one of its own (D-190).
+    const askingAgain = (source: string) => [...source.matchAll(/<(?:AskAgain|MoneyProof)\b(?:(?!\/>)[\s\S])*?\/>/g)].some(([one]) => !/ own\b/.test(one));
+    const asking = files.filter((name) => !name.endsWith("MoneyProof.tsx") && (/type="password"|one-time-code/.test(read(name)) || askingAgain(read(name))));
     expect(asking.length).toBeGreaterThanOrEqual(8);
     // A form of the Seller centre stands in the shape that all of them share (D-156).
     const shape = join("components", "seller", "SellerForm.tsx");

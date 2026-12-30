@@ -98,6 +98,17 @@ the checks actually printed.
 
 ---
 
+# Part A.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000 — Signing in stays quick, and important steps ask once more (30 December 2026, D-190)
+
+Part 4 of the founder's request of the evening of 30 December 2026. Branch `claude/sleepy-noether-hc7ulf-part4`, from `main` after D-189. **Nothing deployed.** Details:
+`docs/DECISIONS.md`, D-190.
+
+**For the founder, in plain words:** when you invite somebody, give a role, change a fee or a setting, or switch somebody on again, MarkX asks for your staff password in the same place, unless you signed in or gave it in the last ten minutes. Switching
+somebody off never asks. When another super administrator does such a step, you read it in MarkX and in Telegram: if you know nothing of it, switch off that account at once.
+
+**For the next engineer:** a route that may work out a password says `dependencies=[InTurn]`, or `[InOwnTurn]` for people who are signed in; an important step says `proved=True` where its permission stands, or calls `refuse_unproved`, and `test_d190_important_steps.py` names every route that
+changes something, so a new one has to be decided. On the page use `AskAgain`, never a password field of your own. `let_go` gives the connection back before a password, only where nothing is written or locked yet.
+
 # Part A.000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000 — Bills and settled problems stay fair (30 December 2026, D-189)
 
 Part 3 of the founder's request of the evening of 30 December 2026. Branch `claude/sleepy-noether-hc7ulf-part3`, from `main` after D-188. **Nothing deployed.** Details:

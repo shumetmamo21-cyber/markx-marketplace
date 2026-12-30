@@ -120,7 +120,7 @@ from markx.core import settings_store as settings
 from markx.core.botcheck import REGISTER_ACTION, get_bot_check
 from markx.core.codes import new_numeric_code, normalize_order_code
 from markx.core.config import get_config
-from markx.core.db import session_scope
+from markx.core.db import let_go, session_scope
 from markx.core.errors import (
     AppError,
     Conflict,
@@ -130,7 +130,14 @@ from markx.core.errors import (
     ValidationFailed,
 )
 from markx.core.ids import uuid7
-from markx.core.security import constant_time_equal, hash_password, keyed_hash, verify_password
+from markx.core.security import (
+    constant_time_equal,
+    hash_password,
+    keyed_hash,
+    needs_renewal,
+    verify_nobodys_password,
+    verify_password,
+)
 from markx.notifications import security
 from markx.notifications import service as notifications
 from markx.orders.deadlines import ADDIS_ABABA
@@ -159,7 +166,9 @@ CHANGES_PER_ACCOUNT_PER_HOUR = 10
 TELEGRAM_PROOF_MINUTES = 30
 _TELEGRAM_PROVEN_METHODS = frozenset(m.value for m in TELEGRAM_PROVEN)
 # PROVISIONAL (P-130-2): connecting Telegram, or adding an email address and a
-# password, needs a sign-in no older than this, or the account's password.
+# password, needs a sign-in no older than this, or the account's password. The
+# founder's own number for the important steps of D-190, and for how long one
+# answer holds: `proved_recently`.
 #   Named by the founder as provisional; THE FOUNDER MUST CONFIRM OR CHANGE IT
 #   BEFORE MARKX GOES LIVE.
 RECENT_SIGN_IN_MINUTES = 10
@@ -494,50 +503,90 @@ def signed_in_recently(signed_in_at: datetime | None, now: datetime) -> bool:
     return signed_in_at is None or signed_in_at >= now - timedelta(minutes=RECENT_SIGN_IN_MINUTES)
 
 
+def proved_recently(session: Session, now: datetime) -> bool:
+    """Whether whoever holds this session has shown a short while ago who they are: they signed in,
+    or gave the password for an important step. Then the next steps ask for nothing (D-190)."""
+    return signed_in_recently(session.created_at, now) or (
+        session.proved_at is not None and signed_in_recently(session.proved_at, now)
+    )
+
+
 def proof_needed(user: User, signed_in_at: datetime | None, now: datetime) -> str:
     """What this session needs before it connects Telegram or adds an email
     address (D-130): "none", the account's "password", or a new "sign_in"
-    where the account has no password."""
+    where the account has no password. Asked anew each time: a new way into the
+    account is not one of several steps in a row."""
     if signed_in_recently(signed_in_at, now):
         return "none"
     return "password" if user.password_hash is not None else "sign_in"
 
 
-def prove_it_is_you(
-    db: DbSession, user: User, session: Session, *, password: str | None, now: datetime
-) -> None:
-    """Whoever holds a phone that is signed in is not always its owner. A new
-    way into the account, or a new place for a shop's money (`prove_owner`), needs the account's password, or a sign-in of the
-    last `RECENT_SIGN_IN_MINUTES` (D-130). The caller holds the account's row."""
-    needed = proof_needed(user, session.created_at, now)
-    if needed == "none":
-        return
+def step_proof_needed(user: User, session: Session | None, now: datetime) -> str:
+    """The same before an important step (D-133, D-190), for which one answer holds a while.
+    `session` is None: signed in by this very request."""
+    if session is None or proved_recently(session, now):
+        return "none"
+    return proof_needed(user, session.created_at, now)
+
+
+def _refuse(needed: str) -> None:
     if needed == "sign_in":
         raise PermissionDenied(
             "recent_sign_in_required",
             "You signed in a while ago. Sign in again, then do this within "
             f"{RECENT_SIGN_IN_MINUTES} minutes.",
         )
-    if not password:
+    if needed == "password":
         raise ValidationFailed(
             "account_password_required", "Enter the password of your MarkX account."
         )
+
+
+def refuse_unproved(user: User, session: Session, now: datetime) -> None:
+    """An important step in a session that has not shown lately who holds it (D-190). The page then
+    asks in the same place, sends the password to `POST /me/prove`, and does the step again."""
+    _refuse(step_proof_needed(user, session, now))
+
+
+def _give_password(
+    db: DbSession, user: User, session: Session, password: str | None, needed: str, now: datetime
+) -> bool:
+    """The password where it is needed, else what is needed instead. Returns whether it was given."""
+    if not password or needed != "password":
+        _refuse(needed)
+        return False
     # Counted before it is looked at, with the tries to change it (D-128).
     ratelimit.hit(
         f"password:change:user:{user.id}", CHANGES_PER_ACCOUNT_PER_HOUR, timedelta(hours=1)
     )
     prove_current_password(db, user, session, password, now=now)
+    return True
 
 
-def prove_owner(
-    db: DbSession, user_id: uuid.UUID, session: Session, *, password: str | None
+def prove_it_is_you(
+    db: DbSession, user: User, session: Session, *, password: str | None, now: datetime
 ) -> None:
-    """The same proof before a shop's owner changes where money goes (D-133):
-    where buyers pay, and the payout account. The caller holds the shop's row;
-    this takes the account's after it, the order in which a team's changes
-    take them (D-127)."""
-    user = _lock_user(db, user_id)
-    prove_it_is_you(db, user, session, password=password, now=_now())
+    """Whoever holds a phone that is signed in is not always its owner. A new
+    way into the account needs the account's password, or a sign-in of the
+    last `RECENT_SIGN_IN_MINUTES` (D-130). The caller holds the account's row."""
+    _give_password(db, user, session, password, proof_needed(user, session.created_at, now), now)
+
+
+def prove(db: DbSession, user_id: uuid.UUID, session: Session, *, password: str | None) -> None:
+    """The proof before an important step (D-133, D-190), for the whole session: what comes in the
+    next `RECENT_SIGN_IN_MINUTES` asks for nothing. Before the caller locks a shop, so that nobody
+    else waits for a password. Kept at once, whatever becomes of the step."""
+    _require_customer_session(session)
+    user, now = _lock_user(db, user_id), _now()
+    # A password that comes along is looked at, also while an earlier answer still holds.
+    needed = (
+        proof_needed(user, session.created_at, now)
+        if password
+        else step_proof_needed(user, session, now)
+    )
+    if _give_password(db, user, session, password, needed, now):
+        session.proved_at = now
+    db.commit()
 
 
 def _had_other_sessions(db: DbSession, user_id: uuid.UUID, now: datetime) -> bool:
@@ -607,7 +656,9 @@ def register(
         ) from exc
     email = _parse_new_email(raw_email)
     cleaned = _clean_name(name)
-    password_hash = _new_password_hash(db, password, email)
+    minimum = _check_new_password(db, password, email)
+    let_go(db)
+    password_hash = hash_password(password, min_length=minimum)
     _lock_email(db, email)
     if db.scalar(select(User.id).where(User.email == email)) is not None:
         # A new account is signed in at once, so it cannot be made without
@@ -657,6 +708,7 @@ def sign_in(
     user_agent: str | None,
     previous_session_token: str | None,
     browser_token: str | None = None,
+    caller_holds_a_row: bool = False,
 ) -> tuple[User, str]:
     """Email address and password. A wrong password and an unknown address
     get the same answer after the same work, and count the same. Wrong
@@ -669,19 +721,27 @@ def sign_in(
     _count_attempt(db, ip, known)
     _refuse_while_paused(db, email, ip, known, now)
     _slow_down(db, email, ip, known, now)
+    # Whoever waits for their turn keeps no connection to the database (D-190).
+    if not caller_holds_a_row:
+        let_go(db)
     if user is None or user.password_hash is None:
-        verify_password(service._DUMMY_PASSWORD_HASH, password)
+        verify_nobodys_password(password)
         _count_failure(db, email, ip, known, now)
         raise _not_right()
-    checked = user.password_hash
+    checked, chosen_at = user.password_hash, user.password_changed_at
     if not verify_password(checked, password):
         _count_failure(db, email, ip, known, now)
         raise _not_right()
+    # Kept as before D-190: made anew now that it is known and right.
+    renewed = hash_password(password, min_length=0) if needs_renewal(checked) else None
     # Checking takes a moment, in which the person may have chosen a new
     # password: every session ended then, and the old password must not
     # start another one (D-122).
     user = _lock_user(db, user.id)
-    if user.password_hash != checked:
+    if user.password_hash == checked:
+        user.password_hash = renewed or checked
+    elif renewed is None or user.password_changed_at != chosen_at:
+        # Not only made anew by the same person signing in twice in this moment.
         _count_failure(db, email, ip, known, now)
         raise _not_right()
     if user.status != UserStatus.ACTIVE:
@@ -721,7 +781,9 @@ def add_email(
         f"password:change:user:{user.id}", CHANGES_PER_ACCOUNT_PER_HOUR, timedelta(hours=1)
     )
     email = _parse_new_email(raw_email)
-    password_hash = _new_password_hash(db, password, email)
+    minimum = _check_new_password(db, password, email)
+    let_go(db)
+    password_hash = hash_password(password, min_length=minimum)
     _lock_email(db, email)
     user = _lock_user(db, user.id, new_address=True)
     if user.email is not None:

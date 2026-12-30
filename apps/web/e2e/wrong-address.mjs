@@ -8,6 +8,8 @@
 //    the code for the door.
 // 2. The guest corrects the address on the page that is open. That page says what is true then and shows a
 //    new code; the first link opens nothing any more, and the one that was copied goes on.
+//    A third address is the last one (D-190): the page says so before it is sent, and afterwards that no
+//    other is possible.
 // 3. Another order: "This is not mine" ends the link too, and the guest's page, which stood open, has a new
 //    code as soon as it is looked at again.
 //
@@ -171,6 +173,21 @@ try {
     await copied.goto(second, { waitUntil: 'networkidle' });
     expect(await codeOn(copied) === now, 'the link to the right address does not work');
     console.log(`${lang}: the link to the wrong address ends at once, every other goes on, and the code is a new one`);
+
+    // The third address is the last (D-190).
+    await button(region(guest), k.correct).tap();
+    await region(guest).getByText(k.last).waitFor();
+    await checked(guest, `the third address (${lang})`);
+    await shot(guest, 'third', lang);
+    await region(guest).locator('input[name=email]').fill(`third.${run}@example.com`);
+    await button(region(guest), k.send).tap();
+    await region(guest).getByText(k.noMore).waitFor();
+    await region(guest).getByText(k.corrected).waitFor();
+    expect(await button(region(guest), k.correct).count() === 0, 'a fourth address is offered');
+    await checked(guest, `no other address (${lang})`);
+    await shot(guest, 'no-more', lang);
+    expect(news().some((one) => one.to === `third.${run}@example.com`), 'nothing went to the third address');
+    console.log(`${lang}: the third address is the last one, and the page says so`);
 
     // 3. "This is not mine".
     const another = await orderOf(lang);

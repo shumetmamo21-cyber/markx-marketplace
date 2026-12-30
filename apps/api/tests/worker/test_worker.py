@@ -27,6 +27,7 @@ from markx.notifications.push import read_dev_push_outbox
 from markx.offers import reminders
 from markx.offers.models import Offer
 from markx.ops import staff_news
+from markx.sellers.hours import next_morning
 from markx.sellers.models import SellerPayoutAccount
 from markx.worker import jobs as scheduled
 from markx.worker import outbox
@@ -144,6 +145,9 @@ def test_the_worker_runs_the_jobs_that_were_waiting_for_it(db: Session) -> None:
     # And MarkX's staff that a shop is to be called about it (D-146).
     told = 1 if staff_news.day_has_begun(later) else 0
     assert outcomes.pop("staff.what_waits") == (True, told)
+    # The week's figures too come by day alone (D-187): its first whole week has ended.
+    told = 1 if next_morning(later) is None else 0
+    assert outcomes.pop("sellers.weekly_report") == (True, told)
     assert outcomes == {
         "orders.expire_unanswered": (True, 0),
         "staff.tell_at_once": (True, 0),
@@ -163,7 +167,6 @@ def test_the_worker_runs_the_jobs_that_were_waiting_for_it(db: Session) -> None:
         "sellers.activate_due_payout_accounts": (True, 1),
         "search.rebuild_older": (True, 0),
         "search.rebuild_all": (True, 1),
-        "sellers.weekly_report": (True, 1),  # its first whole week has ended
         "reviews.recount_all": (True, 0),
         "images.sweep_copies": (True, 0),
         "billing.prepare_monthly": (True, 0),

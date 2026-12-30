@@ -1,15 +1,19 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { useActing } from "@/lib/acting";
 import { browserApi, errorCode, isConnectionProblem } from "@/lib/api/browser";
 import type { components } from "@/lib/api/schema";
+import { type AskWords, takeStep } from "@/lib/ask-again";
 import { formatDateTime } from "@/lib/format";
 import { apiErrorText, type ErrorTexts, fill, type Locale, type Messages } from "@/lib/i18n";
 import { safeTeamLink } from "@/lib/invited";
+import { putBack, valuesOf } from "@/lib/typed-kept";
 import { BUTTON, BUTTON_DANGER, BUTTON_QUIET, CARD, FIELD } from "@/lib/ui";
 
+import { proveStaff } from "./admin/prove-staff";
+import { AskAgain, useAskAgain } from "./AskAgain";
 import { DoneLine } from "./DoneLine";
 import { Note } from "./Note";
 import { ProblemNotice } from "./Resilience";
@@ -21,7 +25,9 @@ import { Mark } from "./StatusBadge";
 // only while a place is free. A new link is shown here once, from the API's
 // answer. When somebody has accepted, whoever made the link sees who, and
 // confirms with one tap; nobody is added before that. Everyone else who
-// manages the team only sees that somebody did.
+// manages the team only sees that somebody did. Letting somebody in is an
+// important step, so making a link and confirming ask once more who does it
+// (D-190); ending a link asks for nothing.
 
 type Invitation = components["schemas"]["TeamInvitationOut"];
 type Team = { kind: "shop"; sellerId: string } | { kind: "staff" };
@@ -46,7 +52,15 @@ function cancel(team: Team, id: string) {
     : browserApi.DELETE("/api/v1/admin/staff/invitations/{invitation_id}", { params: { path: { invitation_id: id } } });
 }
 
-export function TeamInvitations({ team, roles, places, cannot, needsName, invitations, roleWords, roleLabel, lang, t }: {
+/** What is typed for a new link. */
+const FIELDS = ["role", "name"] as const;
+
+export function TeamInvitations({ asks, me, signIn, team, roles, places, cannot, needsName, invitations, roleWords, roleLabel, lang, t }: {
+  /** What is said when it asks once more who does it. */
+  asks: AskWords;
+  /** Whose page it is, and the address for a new sign-in that leads back here. */
+  me: string;
+  signIn?: string;
   team: Team;
   /** The roles that can be given today, as the API says. */
   roles: string[];
@@ -64,6 +78,14 @@ export function TeamInvitations({ team, roles, places, cannot, needsName, invita
 }) {
   const i = t.invite;
   const { busy, act } = useActing();
+  const ask = useAskAgain(team.kind === "staff" ? { prove: proveStaff } : {});
+  const form = useRef<HTMLFormElement>(null);
+  const step = team.kind === "shop" ? `invite:${team.sellerId}` : "invite";
+  useEffect(() => {
+    // Back from a new sign-in (D-190).
+    const typed = takeStep(me, step);
+    if (typed && form.current) putBack(form.current, typed, FIELDS);
+  }, [me, step]);
   const [made, setMade] = useState<{ id: string; link: string; expiresAt: string } | null>(null);
   const [copy, setCopy] = useState<"none" | "copied" | "failed">("none");
   const [problem, setProblem] = useState<{ at: string; code: string; text: string } | null>(null);
@@ -71,10 +93,13 @@ export function TeamInvitations({ team, roles, places, cannot, needsName, invita
   const word = (role: string) => roleWords[role] ?? role;
   const whoIs = (one: Invitation) => one.accepted_by?.name ?? one.accepted_by?.phone ?? one.accepted_by?.email ?? i.unnamed;
 
-  const go = (at: string, run: () => Promise<{ error?: unknown }>, words?: string) => act(async () => {
+  /** `lets`: it lets somebody in, and may ask first who does it. Ending a link never waits for that. */
+  const go = (at: string, run: () => Promise<{ error?: unknown }>, words?: string, lets = true): Promise<void> => act(async () => {
     setProblem(null);
     setDone(null);
-    const { error } = await run();
+    const answer = lets ? await ask.run(run, { at, again: () => void go(at, run, words) }) : await run();
+    if (!answer) return false;
+    const { error } = answer;
     if (error) {
       const code = errorCode(error);
       setProblem({ at, code, text: apiErrorText(t, code) });
@@ -124,7 +149,7 @@ export function TeamInvitations({ team, roles, places, cannot, needsName, invita
           const whoId = `accepted-${one.id}`;
           // Under the name, what says that it is really them.
           const details = [person?.name ? person.phone : null, person?.phone ? null : person?.phone_last4 ? `…${person.phone_last4}` : null, person?.name || person?.phone ? person?.email : null].filter(Boolean);
-          const end = () => void go(one.id, () => cancel(team, one.id), i.ended);
+          const end = () => void go(one.id, () => cancel(team, one.id), i.ended, false);
           return (
             <li key={one.id} className="space-y-2 rounded-card border border-line p-3" data-invitation-state={one.status}>
               <p className="flex flex-wrap items-center justify-between gap-2">
@@ -148,6 +173,7 @@ export function TeamInvitations({ team, roles, places, cannot, needsName, invita
                 ) : null}
                 <button type="button" disabled={busy} aria-describedby={person ? whoId : undefined} className={person ? BUTTON_QUIET : BUTTON_DANGER} data-end="" onClick={end}>{person ? i.notThem : i.cancel}</button>
               </div>
+              <AskAgain ask={ask} at={one.id} words={asks} own back={signIn} busy={busy} />
               {notice(one.id)}
             </li>
           );
@@ -169,6 +195,9 @@ export function TeamInvitations({ team, roles, places, cannot, needsName, invita
       <p className="text-slate">{team.kind === "shop" ? i.shopLead : i.staffLead}</p>
       {cannot ? <p className="font-semibold" data-cannot-invite="">{cannot}</p> : (
         <form
+          ref={form}
+          // It may ask for a password (D-190): never into the address.
+          method="post"
           className="space-y-3"
           onSubmit={(event) => {
             event.preventDefault();
@@ -196,7 +225,8 @@ export function TeamInvitations({ team, roles, places, cannot, needsName, invita
             </label>
           ) : null}
           {places ? <p className="text-sm text-slate" data-places="">{fill(i.places, { free: places.free, seats: places.seats })}</p> : null}
-          <button type="submit" disabled={busy} className={BUTTON}>{i.make}</button>
+          <AskAgain ask={ask} at="make" words={asks} back={signIn} keep={{ who: me, step, values: () => (form.current ? valuesOf(form.current, FIELDS) : {}) }} />
+          {ask.at === "make" && ask.needs === "sign_in" ? null : <button type="submit" disabled={busy} className={BUTTON}>{i.make}</button>}
           {notice("make")}
         </form>
       )}

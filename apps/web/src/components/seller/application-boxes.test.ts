@@ -38,7 +38,7 @@ const paper = (doc_type: string, review_status = "pending", more = {}) => ({ id:
 const LEGAL = { town: STANDS, place_name: null, legal_name: "Hana Trading PLC", trade_name: "Hana Phones", tin: "0012345678", licence_number: "L-1", contact_phone: "+251911000000", shop_address: "Bole, by the church" };
 const ACCOUNT = { id: ID, kind: "bank", provider_name: "Demo Bank", account_name: "Hana Trading PLC", account_last4: "6789", status: "active", effective_from: "2026-12-25T09:00:00Z" };
 const applying = (more: object = {}, documents: object[] = [], accounts: object[] = []) => {
-  me = { id: ID, proof_needed: "password", sellers: [{ seller_id: ID, status: "applied", review_state: "draft", capabilities: ["change_legal_details", "change_payout_account"] }] };
+  me = { id: ID, step_proof_needed: "password", sellers: [{ seller_id: ID, status: "applied", review_state: "draft", capabilities: ["change_legal_details", "change_payout_account"] }] };
   answers = {
     [SHOP]: { id: ID, kind: "business", status: "applied", review_state: "draft", role: "owner", verification_level: 0, capabilities: ["change_legal_details"], checks: {}, missing: [], review_note: null, submitted_at: null, store: { name: "Hana Phones" }, ...more },
     [`${SHOP}/documents`]: documents, [`${SHOP}/payout-accounts`]: accounts, [`${SHOP}/legal`]: LEGAL, "/api/v1/seller/owed": { bills: [] },

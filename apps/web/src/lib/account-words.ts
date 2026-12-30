@@ -59,6 +59,7 @@ export const ACCOUNT_ERRORS = [
   "seller_not_found",
   "seller_session_required",
   "server_unavailable",
+  "sign_in_busy",
   "staff_account_keeps_telegram",
   "storage_unavailable",
   "telegram_already_connected",

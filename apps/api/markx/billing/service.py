@@ -70,6 +70,7 @@ from markx.core.errors import Conflict, NotFound, ValidationFailed
 from markx.core.money import Money
 from markx.core.phone import plain_digits
 from markx.notifications import service as notifications
+from markx.notifications import step_texts, steps
 from markx.orders.deadlines import ADDIS_ABABA
 from markx.orders.models import Order, SellerOrder
 from markx.payments import ledger
@@ -220,6 +221,10 @@ def create_rule(
         db, actor, "fee_rule.created", "commission_rule", rule.id,
         after={"rate_bps": rate_bps, "cap_santim": cap_santim,
                "valid_from": rule.valid_from.isoformat()},
+    )  # fmt: skip
+    steps.tell_super_administrators(
+        db, actor, step_texts.FEE_RULE, rate_bps=rate_bps, cap_santim=cap_santim,
+        valid_from=rule.valid_from.isoformat(),
     )  # fmt: skip
     return rule
 

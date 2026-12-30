@@ -36,7 +36,7 @@ import pyotp
 from sqlalchemy import and_, or_, select, update
 from sqlalchemy.orm import Session as DbSession
 
-from markx.accounts import service
+from markx.accounts import passwords, service
 from markx.accounts.models import (
     Session,
     StaffKeySetup,
@@ -57,6 +57,7 @@ from markx.core.security import (
     encrypt_text,
     hash_password,
     keyed_hash,
+    refused_all_the_same,
     verify_password,
 )
 from markx.notifications import security
@@ -122,6 +123,30 @@ def _prove(
     if step is None:
         raise service.staff_step_failed(db, staff, user, ip, now)
     staff.failed_logins, staff.locked_until, staff.totp_last_step = 0, None, step
+
+
+def prove_password(db: DbSession, user: User, password: str, ip: str | None) -> None:
+    """The staff password once more. A wrong one counts like a wrong sign-in to the staff area, and
+    is remembered although the request fails."""
+    count_try(ip)
+    staff = locked(db, user)
+    now = _now()
+    service.refuse_locked_staff(staff, now)
+    if not verify_password(staff.password_hash, password):
+        service.staff_step_failed(db, staff, user, ip, now)
+        raise PermissionDenied("staff_password_wrong", "That is not your staff password.")
+
+
+def prove(db: DbSession, user: User, session: Session, password: str, ip: str | None) -> None:
+    """Before an important step (D-190), for the whole staff sign-in: the next ones ask for nothing
+    for a while (`passwords.proved_recently`)."""
+    if passwords.signed_in_recently(session.created_at, _now()):
+        return
+    prove_password(db, user, password, ip)
+    # The wrong tries stay counted: they limit the codes of the authenticator as well, and only a
+    # whole sign-in, with a code, sets them back.
+    session.proved_at = _now()
+    db.flush()
 
 
 def _open_setup(db: DbSession, staff: StaffMember, kind: str) -> StaffKeySetup | None:
@@ -257,7 +282,16 @@ def _changed_before(staff: StaffMember, new_password: str, totp_code: str) -> bo
     step = service._matching_totp_step(
         decrypt_text(staff.totp_secret_encrypted), totp_code.strip(), _now()
     )
-    return step == staff.totp_last_step and verify_password(staff.password_hash, new_password)
+    return _password_counts(staff, new_password, if_also=step == staff.totp_last_step)
+
+
+def _password_counts(staff: StaffMember, password: str, *, if_also: bool) -> bool:
+    """Whether this is the password that counts, and the rest is right as well (`if_also`). The time
+    of a no never says which of the two was wrong."""
+    right = verify_password(staff.password_hash, password)
+    if right and not if_also:
+        refused_all_the_same(staff.password_hash, password)
+    return right and if_also
 
 
 def _changed(
@@ -513,9 +547,10 @@ def finish_with_link(
     _count_new_code(db, user, "link")
     staff, row = _of_the_link(db, user, session, token)
     if not _still_stands(db, row, _now()):
-        if _taken_before(db, staff, row, totp_code) and (
-            row.lost != "both" or verify_password(staff.password_hash, new_password or "")
-        ):
+        before = _taken_before(db, staff, row, totp_code)
+        if row.lost == "both":
+            before = _password_counts(staff, new_password or "", if_also=before)
+        if before:
             return
         raise link_ended()
     if row.lost == "both" and new_password is None:

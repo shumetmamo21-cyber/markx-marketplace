@@ -5,6 +5,7 @@ import { TeamList } from "@/components/seller/TeamList";
 import { TeamInvitations } from "@/components/TeamInvitations";
 import { allowed } from "@/lib/api/found";
 import { serverApi } from "@/lib/api/server";
+import { askWords } from "@/lib/ask-again";
 import { apiErrorText, isLocale } from "@/lib/i18n";
 import { getMessages } from "@/lib/messages";
 import { getMe } from "@/lib/session";
@@ -38,12 +39,19 @@ export default async function SellerTeamPage({ params }: PageProps<"/[lang]/sell
   if (!members || !room) return <NotAllowed lang={lang} sellerId={sellerId} t={t} />;
   const s = t.seller;
   const apiErrors = teamErrors(t);
+  // Whoever lets somebody in shows once more who they are, in the page or by a new sign-in that
+  // leads back to this part of it (D-190).
+  const asks = askWords(t, "team");
+  const signIn = (part: string) => `/${lang}/sign-in?next=${encodeURIComponent(`/${lang}/seller/${sellerId}/team${part}`)}`;
   const shop = me?.sellers.find((mine) => mine.seller_id === sellerId);
   return (
     <div className="max-w-2xl space-y-4">
       <h1 className="text-2xl font-extrabold">{s.teamTitle}</h1>
-      <TeamList sellerId={sellerId} shop={shop?.trade_name ?? ""} members={members} myId={me?.id ?? ""} lang={lang} t={{ seller: teamListWords(s), apiErrors, invitation: t.invitation, labels: { sellerRole: t.labels.sellerRole } }} />
+      <TeamList sellerId={sellerId} shop={shop?.trade_name ?? ""} members={members} myId={me?.id ?? ""} asks={asks} signIn={signIn("")} lang={lang} t={{ seller: teamListWords(s), apiErrors, invitation: t.invitation, labels: { sellerRole: t.labels.sellerRole } }} />
       <TeamInvitations
+        asks={asks}
+        me={me?.id ?? ""}
+        signIn={signIn("#invite-title")}
         team={{ kind: "shop", sellerId }}
         roles={room.roles}
         places={{ free: room.places_free, seats: room.seats }}

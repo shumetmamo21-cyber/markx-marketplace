@@ -18,7 +18,8 @@ for the delivery stays unconfirmed. The shop sees nothing of it.
   until when, and a signature. Nothing is stored for it. "Start" brings the Telegram account, as
   Telegram says it is, and the order is kept there (`keep_in_telegram`). One Telegram account for
   one order; the last one that opened such a link.
-* **Email:** one address for one order, which can be corrected once. Anybody can type somebody
+* **Email:** one address for one order at a time, and `ADDRESSES_PER_ORDER` in all, with every
+  correction (D-190); until then it could be corrected once. Anybody can type somebody
   else's address, so there are limits for one address, one browser and one network, and every
   email has a link that ends it (`end_by_email`). Whoever says "This is not mine" gets no email of
   this kind for a while, whoever orders (`NOT_MINE_FOR`).
@@ -83,6 +84,9 @@ NEW_CODE = "order.handover_code_reissued"
 TELEGRAM_TOKEN_LIVES = timedelta(hours=1)
 # PROVISIONAL (P-167-2): addresses that one browser may type for its orders in 24 hours.
 ADDRESSES_PER_BROWSER_PER_DAY = 5
+# PROVISIONAL (P-190-4, the founder's own number): the different email addresses that one order ever
+# goes to, corrections included. The database holds it too (`three_addresses`).
+ADDRESSES_PER_ORDER = 3
 # PROVISIONAL (P-167-3): emails about orders without an account that one address gets in 24 hours.
 EMAILS_PER_ADDRESS_PER_DAY = 15
 # PROVISIONAL (P-167-4): how long nothing of this kind goes to an address after "This is not mine".
@@ -245,6 +249,7 @@ class State:
     email_offered: bool
     email_to: str | None
     email_can_change: bool
+    addresses_left: int
     # The link in an email has ended, and the code for the door is another one since (D-174).
     new_codes: int = 0
     # On the guest's own page: a Telegram that came from a link in an email, and ends with it.
@@ -265,6 +270,16 @@ def masked(address: str) -> str:
     """Enough to see a typing mistake in one's own address, too little to learn somebody's."""
     name, _, domain = address.partition("@")
     return f"{name[:1]}•••{name[-1:] if len(name) > 2 else ''}@{domain}"
+
+
+def _went_to(there: KeptOrder | None) -> list[bytes]:
+    """Every address (its keyed hash) that this order was ever sent to. A row from before D-190
+    knows only the one of today, and whether there was another one before it."""
+    if there is None:
+        return []
+    if there.address_refs or there.email_ref is None:
+        return list(there.address_refs)
+    return [bytes(len(there.email_ref))] * (there.corrected_at is not None) + [there.email_ref]
 
 
 def telegram_offered() -> bool:
@@ -291,6 +306,7 @@ def state(
     in_telegram = here is not None and _heard(here) and not _has_ended(db, here)
     # The guest's own page says so, and offers a Telegram that stays (D-174).
     not_from_here = by_mail is None and here is not None and here.by_mail_version is not None
+    left = ADDRESSES_PER_ORDER - len(_went_to(there)) if by_email else 0
     return State(
         open=going,
         telegram_link=_bot(telegram_token(order, now, by_mail))
@@ -303,10 +319,8 @@ def state(
         if by_email and there is not None and there.email and _heard(there)
         else None,
         # Not from the page behind an email: whoever has that link got it at this very address.
-        email_can_change=by_email
-        and by_mail is None
-        and there is not None
-        and there.corrected_at is None,
+        email_can_change=by_mail is None and there is not None and left > 0,
+        addresses_left=left,
         new_codes=_new_codes(db, order) if there is not None and there.link_version > 0 else 0,
     )
 
@@ -523,8 +537,8 @@ def keep_by_email(
     by_mail: int | None = None, now: datetime | None = None,
 ) -> None:  # fmt: skip
     """The order's link, and what becomes of it, to this address from now on. Another address
-    corrects the first one, once, and every link that the first one got ends (D-174). The answer
-    never says what is known about an address."""
+    corrects the one before, and every link that that one got ends (D-174); three different ones
+    in all (D-190). The answer never says what is known about an address."""
     now = now or _now()
     _refuse_without_email(db)
     if not is_open(db, order, now):
@@ -537,10 +551,14 @@ def keep_by_email(
     if there is not None and there.email == address and _heard(there):
         return  # it goes there already; a second press sends nothing
     another = there is not None and there.email != address
-    if there is not None and another and there.corrected_at is not None:
-        raise Conflict(
-            "kept_email_corrected", "The address of this order was corrected once already."
-        )
+    went_to, ref = _went_to(there), inbox_ref(address)
+    if ref not in went_to:
+        if len(went_to) >= ADDRESSES_PER_ORDER:
+            raise Conflict(
+                "kept_email_corrected",
+                "This order has gone to three email addresses already. It can go to no other one.",
+            )
+        went_to.append(ref)
     if by_mail is not None and another:
         raise Conflict(
             "kept_email_from_an_email",
@@ -553,7 +571,7 @@ def keep_by_email(
     # Else the link that the wrong address got ends now, whenever the next email goes out.
     kept = _keep(
         db, order, KeptChannel.EMAIL, language, now,
-        email=address, email_ref=inbox_ref(address),
+        email=address, email_ref=ref, address_refs=went_to,
     )  # fmt: skip
     if kept is None:
         return
@@ -744,7 +762,7 @@ def forget(db: Session, now: datetime) -> int:
     db.execute(
         update(KeptOrder)
         .where(KeptOrder.id.in_(due))
-        .values(telegram_id=None, email=None, email_ref=None, forgotten_at=now)
+        .values(telegram_id=None, email=None, email_ref=None, address_refs=[], forgotten_at=now)
         .execution_options(synchronize_session=False)
     )
     return len(due)

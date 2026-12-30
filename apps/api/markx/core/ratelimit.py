@@ -6,6 +6,9 @@ the count survives even when the request it belongs to is rolled back.
 
 from __future__ import annotations
 
+from collections.abc import Iterable, Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import text
@@ -25,6 +28,33 @@ _HIT = text(
 _PEEK = text(
     "select count from rate_limit_counters where bucket = :bucket and window_start = :window_start"
 )
+_GIVE_BACK = text(
+    "update rate_limit_counters set count = count - 1"
+    " where bucket = :bucket and window_start = :window_start and count > 0"
+)
+
+# What the request in hand has counted so far, where somebody may have to give it back.
+Counted = list[tuple[str, datetime]]
+_counted: ContextVar[Counted | None] = ContextVar("markx_counted", default=None)
+
+
+@contextmanager
+def remembered() -> Iterator[Counted]:
+    """What is counted meanwhile, for `give_back`."""
+    counted: Counted = []
+    token = _counted.set(counted)
+    try:
+        yield counted
+    finally:
+        _counted.reset(token)
+
+
+def give_back(counted: Iterable[tuple[str, datetime]]) -> None:
+    """MarkX itself turned the request away before it had looked at anything (D-190): it was no
+    try, and nobody comes nearer to a limit by it."""
+    with get_side_engine().begin() as connection:
+        for bucket, window_start in counted:
+            connection.execute(_GIVE_BACK, {"bucket": bucket, "window_start": window_start})
 
 
 # The longest window any limit may use. The retention job (F-08) deletes a
@@ -48,6 +78,8 @@ def hit(bucket: str, limit: int, window: timedelta, *, now: datetime | None = No
         count = connection.execute(
             _HIT, {"bucket": bucket, "window_start": window_start}
         ).scalar_one()
+    if (counted := _counted.get()) is not None:
+        counted.append((bucket, window_start))
     if count > limit:
         retry_after = int((window_start + window - now).total_seconds()) + 1
         raise RateLimited(

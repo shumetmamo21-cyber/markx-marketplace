@@ -36,6 +36,8 @@ admin_router = APIRouter(prefix="/admin", tags=["admin: fees and bills"])
 seller_router = APIRouter(prefix="/seller/{seller_id}", tags=["seller: bills"])
 
 FeeChanger = Annotated[Principal, Depends(require_staff(StaffCapability.CHANGE_FEES))]
+# Whoever changes MarkX's fee has just shown who they are (D-190).
+FeeMaker = Annotated[Principal, Depends(require_staff(StaffCapability.CHANGE_FEES, proved=True))]
 MoneyApprover = Annotated[Principal, Depends(require_staff(StaffCapability.APPROVE_MONEY))]
 StatementReader = Annotated[SellerContext, Depends(require_seller(SellerCapability.SEE_STATEMENTS))]
 
@@ -333,9 +335,11 @@ def fee_rules(staff: FeeChanger, db: Db) -> FeeRulesOut:
 
 
 @admin_router.post("/fees/rules", response_model=FeeRuleOut, status_code=201)
-def new_fee_rule(body: FeeRuleIn, staff: FeeChanger, request: Request, db: Db) -> FeeRuleOut:
+def new_fee_rule(body: FeeRuleIn, staff: FeeMaker, request: Request, db: Db) -> FeeRuleOut:
     """A new version of the marketplace-wide rule. It applies to orders placed
-    from its start on; a rule is never changed, and never starts in the past."""
+    from its start on; a rule is never changed, and never starts in the past. It needs the staff
+    password once more, or a staff sign-in of the last ten minutes (D-190); the other super
+    administrators are told."""
     now = _now()
     rule = service.create_rule(
         db, staff.actor(request), rate_bps=body.rate_bps, cap_santim=body.cap_santim,

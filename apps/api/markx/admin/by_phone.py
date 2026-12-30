@@ -14,17 +14,15 @@ typed once more: this stands in the place of the code.
 from __future__ import annotations
 
 import uuid
-from datetime import UTC, datetime
+from datetime import datetime
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from markx.accounts import service as accounts
 from markx.accounts.models import User
 from markx.audit import service as audit
 from markx.audit.service import Actor
-from markx.core.errors import Conflict, PermissionDenied
-from markx.core.security import verify_password
+from markx.core.errors import Conflict
 from markx.delivery.models import DeliveryMode, Shipment
 from markx.orders import aftercare, service
 from markx.orders.models import PhoneConfirmation, SellerOrder
@@ -32,18 +30,6 @@ from markx.orders.status import may_be_confirmed_by_phone
 from markx.teams import staff_keys
 
 REASON = "confirmed_by_phone"
-
-
-def _prove(db: Session, staff: User, password: str, ip: str | None) -> None:
-    """The staff password once more. A wrong one counts like a wrong sign-in to the staff area, and is
-    remembered although the request fails."""
-    staff_keys.count_try(ip)
-    member = staff_keys.locked(db, staff)
-    now = datetime.now(UTC)
-    accounts.refuse_locked_staff(member, now)
-    if not verify_password(member.password_hash, password):
-        accounts.staff_step_failed(db, member, staff, ip, now)
-        raise PermissionDenied("staff_password_wrong", "That is not your staff password.")
 
 
 def confirm(
@@ -59,7 +45,7 @@ def confirm(
 ) -> SellerOrder:
     """The buyer has confirmed by phone. Pressed again, after an answer that was lost, it changes
     nothing."""
-    _prove(db, staff, password, actor.ip)
+    staff_keys.prove_password(db, staff, password, actor.ip)
     part = service._lock_seller_order(db, seller_order_id)
     service._refuse_staff_conflict(db, actor, part, "order.confirm_by_phone")
     if db.get(PhoneConfirmation, part.id) is not None:

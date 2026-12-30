@@ -21,7 +21,7 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Depends, Path, Query, Request
 
 from markx.accounts import data_requests, passwords, telegram_removal
-from markx.accounts.deps import AnyStaff, Principal, require_staff
+from markx.accounts.deps import AnyStaff, Principal, refuse_unproved, require_staff
 from markx.accounts.models import StaffRole
 from markx.accounts.permissions import StaffCapability, staff_can
 from markx.accounts.schemas import (
@@ -31,6 +31,7 @@ from markx.accounts.schemas import (
     DataRequestAnswerIn,
     DataRequestCloseIn,
     InvitationLinkOut,
+    ProveIn,
     RecoveryCheckIn,
     RecoveryCodeOut,
     RecoveryRequestOut,
@@ -58,8 +59,9 @@ from markx.admin.schemas import (
     WaitingOut,
 )
 from markx.core.errors import PermissionDenied
-from markx.core.http import Db
+from markx.core.http import Db, client_ip
 from markx.core.schemas import Ok
+from markx.core.turns.queue import InOwnTurn
 from markx.ops import waiting
 from markx.orders import selectors as order_selectors
 from markx.orders.schemas import ConfirmByPhoneIn, OrderOut
@@ -84,6 +86,11 @@ LaunchItem = Literal[
 ]
 StaffManager = Annotated[
     Principal, Depends(require_staff(StaffCapability.MANAGE_STAFF_AND_SETTINGS))
+]
+# Whoever lets somebody into the staff, or changes what they may do, has just shown who they
+# are (D-190).
+StaffOpener = Annotated[
+    Principal, Depends(require_staff(StaffCapability.MANAGE_STAFF_AND_SETTINGS, proved=True))
 ]
 OrderIntervener = Annotated[Principal, Depends(require_staff(StaffCapability.INTERVENE_IN_ORDERS))]
 DashboardReader = Annotated[Principal, Depends(require_staff(StaffCapability.FIND_ORDERS))]
@@ -146,7 +153,10 @@ def settings(staff: AnyStaff, db: Db) -> list[SettingOut]:
 def change_setting(
     key: SettingKey, body: SettingIn, staff: AnyStaff, request: Request, db: Db
 ) -> SettingOut:
-    """Audit-logged with the value before and after."""
+    """Audit-logged with the value before and after; the other super administrators are told. It
+    needs the staff password once more, or a staff sign-in of the last ten minutes (D-190)."""
+    service.refuse_setting(_role(staff), key)
+    refuse_unproved(staff)
     return SettingOut.model_validate(
         service.change_setting(db, staff.actor(request), _role(staff), key, body.value)
     )
@@ -193,7 +203,7 @@ def list_staff_invitations(staff: StaffManager, db: Db) -> list[TeamInvitationOu
 @router.post("/staff/invitations", response_model=TeamInvitationMadeOut, status_code=201)
 def make_staff_invitation(
     body: StaffInvitationIn,
-    staff: StaffManager,
+    staff: StaffOpener,
     request: Request,
     db: Db,
     lang: Annotated[Literal["am", "en"], Query()] = "am",
@@ -216,7 +226,7 @@ def make_staff_invitation(
 
 @router.post("/staff/invitations/{invitation_id}/confirm", response_model=StaffAccountOut)
 def confirm_staff_invitation(
-    invitation_id: uuid.UUID, staff: StaffManager, request: Request, db: Db
+    invitation_id: uuid.UUID, staff: StaffOpener, request: Request, db: Db
 ) -> StaffAccountOut:
     """Whoever made the link confirms the person who accepted it. Only this
     makes the staff account, with the password and authenticator the person
@@ -239,7 +249,7 @@ def cancel_staff_invitation(
 
 @router.post("/staff/{staff_id}/role", response_model=StaffAccountOut)
 def change_staff_role(
-    staff_id: uuid.UUID, body: StaffRoleIn, staff: StaffManager, request: Request, db: Db
+    staff_id: uuid.UUID, body: StaffRoleIn, staff: StaffOpener, request: Request, db: Db
 ) -> StaffAccountOut:
     """Ends the member's staff sessions: a new role needs a new sign-in."""
     changed = service.change_staff_role(db, staff.actor(request), staff_id, body.role)
@@ -251,7 +261,11 @@ def change_staff_role(
 def set_staff_active(
     staff_id: uuid.UUID, body: StaffActiveIn, staff: StaffManager, request: Request, db: Db
 ) -> StaffAccountOut:
-    """Deactivating takes effect on the member's next request."""
+    """Deactivating takes effect on the member's next request, and is done at once. Switching
+    somebody on again needs the staff password once more, or a staff sign-in of the last ten
+    minutes (D-190)."""
+    if body.active:
+        refuse_unproved(staff)
     changed = service.set_staff_active(
         db, staff.actor(request), staff_id, active=body.active, reason=body.reason
     )
@@ -263,7 +277,7 @@ def set_staff_active(
     "/staff/{staff_id}/authenticator-link", response_model=AuthenticatorLinkOut, status_code=201
 )
 def make_authenticator_link(
-    staff_id: uuid.UUID, staff: StaffManager, request: Request, db: Db,
+    staff_id: uuid.UUID, staff: StaffOpener, request: Request, db: Db,
     lang: Annotated[Literal["am", "en"], Query()] = "am",
     body: StaffLostIn | None = None,
 ) -> AuthenticatorLinkOut:  # fmt: skip
@@ -280,7 +294,16 @@ def make_authenticator_link(
 # -- staff's own keys (D-151) ---------------------------------------------------------------
 
 
-@router.post("/my-sign-in/password", response_model=Ok)
+@router.post("/prove", response_model=Ok, dependencies=[InOwnTurn])
+def prove_it_is_me(body: ProveIn, staff: AnyStaff, request: Request, db: Db) -> Ok:
+    """The staff password once more, before an important step (D-190): who joins the staff or gets
+    another role, a fee, a setting. It holds for ten minutes in this sign-in. The step itself says
+    when it needs this (`staff_password_required`). A wrong one counts like a wrong sign-in."""
+    staff_keys.prove(db, staff.user, staff.session, body.password, client_ip(request))
+    return Ok()
+
+
+@router.post("/my-sign-in/password", response_model=Ok, dependencies=[InOwnTurn])
 def change_my_staff_password(
     body: StaffPasswordIn, staff: AnyStaff, request: Request, db: Db
 ) -> Ok:
@@ -293,7 +316,12 @@ def change_my_staff_password(
     return Ok()
 
 
-@router.post("/my-sign-in/authenticator", response_model=NewAuthenticatorOut, status_code=201)
+@router.post(
+    "/my-sign-in/authenticator",
+    response_model=NewAuthenticatorOut,
+    status_code=201,
+    dependencies=[InOwnTurn],
+)
 def begin_my_new_authenticator(
     body: StaffStepUpIn, staff: AnyStaff, request: Request, db: Db
 ) -> NewAuthenticatorOut:
@@ -317,7 +345,7 @@ def confirm_my_new_authenticator(
 
 @router.post("/staff/{staff_id}/invitation", response_model=InvitationLinkOut, status_code=201)
 def invite_staff(
-    staff_id: uuid.UUID, staff: StaffManager, request: Request, db: Db
+    staff_id: uuid.UUID, staff: StaffOpener, request: Request, db: Db
 ) -> InvitationLinkOut:
     """An invitation link for a member of staff whose account was made by
     phone number, when nobody has ever signed in to it (F-36, D-121; the
@@ -611,7 +639,11 @@ def close_data_request(
 # -- a buyer who cannot show the code (D-183) ---------------------------------------------------
 
 
-@router.post("/orders/seller-orders/{seller_order_id}/confirm-by-phone", response_model=OrderOut)
+@router.post(
+    "/orders/seller-orders/{seller_order_id}/confirm-by-phone",
+    response_model=OrderOut,
+    dependencies=[InOwnTurn],
+)
 def confirm_by_phone(
     seller_order_id: uuid.UUID,
     body: ConfirmByPhoneIn,
