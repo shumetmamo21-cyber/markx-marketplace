@@ -6,6 +6,8 @@
   for a shop that is open all the same.
 * `WEEK`: the figures of the week by email, for whoever has no Telegram. In Telegram they are as they
   were (`texts.TELEGRAM_TEXTS`).
+* `STOPPED` and `GOES_ON` (D-187): new orders stop because of an unpaid bill, and go on again, for
+  whoever handles the orders and does not see the bills. No sum.
 
 Only numbers, days and moments are filled in, the shop's public name on its first line, and the name
 that the super administrator gave to a day of rest.
@@ -23,9 +25,11 @@ from markx.core.ethiopian import day_in_words, moment_in_words
 WAITED = "seller.orders_waited"
 REST_DAY = "seller.rest_day"
 WEEK = "seller.weekly_report"
+STOPPED = "seller.orders_paused"
+GOES_ON = "seller.orders_resumed"
 # In Telegram the words are these too.
-IN_TELEGRAM = frozenset({WAITED, REST_DAY})
-TEMPLATES = frozenset({WAITED, REST_DAY, WEEK})
+IN_TELEGRAM = frozenset({WAITED, REST_DAY, STOPPED, GOES_ON})
+TEMPLATES = frozenset({WAITED, REST_DAY, WEEK, STOPPED, GOES_ON})
 
 SUBJECTS: dict[str, dict[str, str]] = {
     WAITED: {
@@ -37,14 +41,26 @@ SUBJECTS: dict[str, dict[str, str]] = {
         "am": "የእረፍት ቀን፦ ሱቅዎ ክፍት ነው?",
     },
     WEEK: {"en": "Your shop's week on MarkX", "am": "የሱቅዎ ሳምንት በማርክኤክስ"},
+    STOPPED: {
+        "en": "The shop's new orders are paused: a bill is unpaid",
+        "am": "የሱቁ አዳዲስ ትዕዛዞች ቆመዋል፦ ያልተከፈለ የሂሳብ መጠየቂያ አለ",
+    },
+    GOES_ON: {
+        "en": "The shop takes new orders again",
+        "am": "ሱቁ እንደገና አዳዲስ ትዕዛዞችን ይቀበላል",
+    },
 }
 BUTTON: dict[str, dict[str, str]] = {
     WAITED: {"en": "Open the orders", "am": "ትዕዛዞቹን ክፈት"},
     REST_DAY: {"en": "Open the page of your hours", "am": "የሥራ ሰዓትዎን ገጽ ክፈት"},
     WEEK: {"en": "Open your shop", "am": "ሱቅዎን ክፈት"},
+    STOPPED: {"en": "Open the orders", "am": "ትዕዛዞቹን ክፈት"},
+    GOES_ON: {"en": "Open the orders", "am": "ትዕዛዞቹን ክፈት"},
 }
 # Where each leads, below the shop's own part of the Seller centre.
-PATH: dict[str, str] = {WAITED: "/orders", REST_DAY: "/hours", WEEK: ""}
+PATH: dict[str, str] = {
+    WAITED: "/orders", REST_DAY: "/hours", WEEK: "", STOPPED: "/orders", GOES_ON: "/orders",
+}  # fmt: skip
 
 _WAITED = {
     "en": (
@@ -82,6 +98,18 @@ _TO_CHECK = {
     "en": "{to_confirm} of your prices need checking. When they are all still right, one press on "
     "the first page of your shop confirms them.",
     "am": "{to_confirm} ዋጋዎችዎ መረጋገጥ አለባቸው። ሁሉም አሁንም ትክክል ከሆኑ በሱቅዎ የመጀመሪያ ገጽ ላይ በአንድ መንካት ያረጋግጧቸው።",
+}
+_OF_A_BILL: dict[str, dict[str, str]] = {
+    STOPPED: {
+        "en": "New orders are paused, because a MarkX fee bill of the shop is unpaid. Orders already "
+        "placed continue: please go on with them. The shop's owner has the bill.",
+        "am": "የሱቁ አንድ የማርክኤክስ ክፍያ የሂሳብ መጠየቂያ ስላልተከፈለ አዳዲስ ትዕዛዞች ቆመዋል። ቀድመው የገቡ ትዕዛዞች ይቀጥላሉ፦ እባክዎ "
+        "ሥራቸውን ይቀጥሉ። የሂሳብ መጠየቂያው ያለው የሱቁ ባለቤት ዘንድ ነው።",
+    },
+    GOES_ON: {
+        "en": "The shop takes new orders again.",
+        "am": "ሱቁ እንደገና አዳዲስ ትዕዛዞችን ይቀበላል።",
+    },
 }
 _SHOP = {"en": "Shop: {shop}", "am": "ሱቅ፦ {shop}"}
 _NOT_ONE_PLAIN_LINE = re.compile(r"[\x00-\x1f\x7f-\x9f\u2028\u2029]")
@@ -132,6 +160,8 @@ def lines(
         press = _PRESS["email" if by_email else "telegram"][lang]
         # Filled last and alone, so nothing in a name is read as a placeholder.
         said = (words.replace("{name}", _line(params, f"name_{lang}")) + " " + press,)
+    elif template in _OF_A_BILL:
+        said = (_OF_A_BILL[template][lang],)
     else:
         words = _WEEK[lang].replace("{week}", day_in_words(_day(params, "week_start"), lang))
         for name, key in (

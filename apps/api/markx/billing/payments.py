@@ -428,14 +428,14 @@ def _receive(
     # A part that reached another bill of the shop in this way counts there as any other.
     reached = [bill, *_carry_over(db, actor, seller, now)]
     for one in reached:
-        if one.status == BillStatus.PAID:
-            service.tell_shop(db, one, "bill.paid")
-        else:
+        if one.status != BillStatus.PAID:
             _rest_is_due(db, one, now)
-            service.tell_shop(db, one, "bill.part")
-    goes_on = [service.lift_pause(db, actor, seller, one) for one in reached]
-    if any(goes_on):
-        service.tell_shop(db, bill, "bill.resumed")
+    lifted = [service.lift_pause(db, actor, seller, one) for one in reached]  # each of them
+    goes_on = any(lifted)
+    for one in reached:
+        what = "bill.paid" if one.status == BillStatus.PAID else "bill.part"
+        # One message for the payment and for the shop that is open again (D-187).
+        service.tell_shop(db, one, f"{what}_open_again" if goes_on and one is bill else what)
 
 
 def _count(

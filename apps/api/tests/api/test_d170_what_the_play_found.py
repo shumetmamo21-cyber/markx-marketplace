@@ -323,8 +323,5 @@ def test_a_shop_without_telegram_hears_of_its_bill_by_email(
         seen += (new := letters())
         assert new == [subject]
     assert bazaar.staff.post(f"{route}/paid", json={"method": "telebirr"}).status_code == 200
-    # That it is written down, and that the shop sells again (D-175).
-    assert letters() == [
-        "MarkX: Your payment to MarkX is recorded",
-        "MarkX: Your shop takes new orders again",
-    ]
+    # That it is written down, and that the shop sells again (D-175): one letter (D-187).
+    assert letters() == ["MarkX: Your payment is recorded, and your shop takes new orders again"]

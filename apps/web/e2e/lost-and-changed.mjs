@@ -279,7 +279,8 @@ try {
   await setRider(true);
   await reviewIt.tap();
   await review.waitFor();
-  expect((await words(reviewed)).includes('Delivery · Collect at the shop') && (await collect.isChecked()), `the review of what stood chosen: ${await words(reviewed)}`);
+  // What is picked up is no delivery (D-187).
+  expect((await words(reviewed)).includes('Collect at the shop') && !(await words(reviewed)).includes('Delivery') && (await collect.isChecked()), `the review of what stood chosen: ${await words(reviewed)}`);
   const place = main(page).getByRole('button', { name: 'Place order' });
   await place.tap();
   await page.waitForURL(/\/en\/orders\/[0-9a-f-]{36}$/);

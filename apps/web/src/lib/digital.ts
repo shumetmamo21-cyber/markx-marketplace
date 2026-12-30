@@ -1,4 +1,7 @@
 import type { components } from "./api/schema";
+import { DIGITAL_PAYMENTS } from "./digital-checkout";
+
+export { checkoutReady, DIGITAL_PAYMENTS } from "./digital-checkout";
 
 type Payment = components["schemas"]["PaymentRecordIn"]["method"];
 
@@ -20,10 +23,6 @@ const LINK_MAX_CHARS = 500;
  * the file's own bytes, never from its name. */
 export const DIGITAL_FILE_ACCEPT =
   "image/jpeg,image/png,image/webp,application/pdf,application/epub+zip,audio/mpeg,.jpg,.jpeg,.png,.webp,.pdf,.epub,.mp3";
-
-/** A digital item is paid to the shop before it is released, so never in
- * cash at a door (PROVISIONAL P-115-5). */
-export const DIGITAL_PAYMENTS: readonly Payment[] = ["telebirr", "bank_transfer", "ethqr"];
 
 export function isDigitalKind(value: unknown): value is DigitalKind {
   return typeof value === "string" && (DIGITAL_KINDS as readonly string[]).includes(value);
@@ -94,23 +93,6 @@ export function releaseRequest(form: Fields, items: readonly Line[]): { method: 
     digital_keys[item.id] = key;
   }
   return { method, digital_keys };
-}
-
-/** Whether checkout can show its delivery, payment and review steps with
- * the cart it has read. A digital cart can at once: nothing is carried, so
- * it needs no address (which is why the cart is read before one is chosen).
- * Any other cart needs a chosen address and must have been read for that
- * address's zone, so its delivery choices and fees are the zone's own: until
- * then, a quick tap cannot review the order with another zone's choices. */
-export function checkoutReady(state: {
-  cart: { is_digital?: boolean | null } | null;
-  addressId: string;
-  zone: string | undefined;
-  readForZone: string | undefined;
-}): boolean {
-  if (!state.cart) return false;
-  if (state.cart.is_digital) return true;
-  return Boolean(state.addressId) && state.zone !== undefined && state.readForZone === state.zone;
 }
 
 /** Where a digital part of an order is, as its buyer sees it: waiting for

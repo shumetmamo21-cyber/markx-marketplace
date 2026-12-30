@@ -341,7 +341,9 @@ def test_a_pause_is_lifted_when_the_shop_says_that_it_paid_and_comes_back_when_n
     # When it did come after all, everything goes on.
     assert _answer(finance, bill, "all").status_code == 200
     assert (_paused(db, bazaar.a_id), _of(db, bill).status) == (False, "paid")
-    assert _told(db, "bill.resumed") == 3
+    # The payment and the open shop are one message (D-187).
+    assert (_told(db, "bill.resumed"), _told(db, "bill.paid_open_again")) == (2, 1)
+    assert _told(db, "bill.paid") == 0
 
 
 def test_one_bill_takes_so_many_words_a_day(
@@ -524,7 +526,9 @@ def test_a_bill_that_was_paid_twice(bazaar: Bazaar, db: Session, finance: ApiCli
     assert _say(bazaar.a, bazaar.a_id, first, reference="BFG7H2K1LZ").status_code == 200
     assert _answer(finance, first, "all").status_code == 200
     assert (_of(db, later).status, _paused(db, bazaar.a_id)) == ("paid", False)
-    assert (_told(db, "bill.paid"), _told(db, "bill.resumed")) == (3, 1)
+    # The one that opens the shop again says so in the same message (D-187).
+    told = [_told(db, f"bill.{one}") for one in ("paid", "paid_open_again", "resumed")]
+    assert told == [2, 1, 0]
     assert _receivable(db, bazaar.a_id) == -2 * FEE
     # Staff write a third one down: only with what they have seen.
     route = f"/admin/bills/{first}/paid"
@@ -757,8 +761,9 @@ def test_what_is_too_much_counts_as_a_part_of_another_bill(
     assert (row.came_santim, row.paused_at) == (10_000, None)
     assert row.rest_due_at is not None
     assert row.rest_due_at >= before + payments.REST_WITHIN
-    assert (_told(db, "bill.paid"), _told(db, "bill.part")) == (2, 1)
-    assert (_paused(db, bazaar.a_id), _told(db, "bill.resumed")) == (False, 1)
+    # One of the two that are paid says that the shop sells again (D-187).
+    told = [_told(db, f"bill.{one}") for one in ("paid", "paid_open_again", "part", "resumed")]
+    assert (_paused(db, bazaar.a_id), told) == (False, [1, 1, 1, 0])
     assert _work(db, before + payments.REST_WITHIN - timedelta(minutes=1)) == 0
     assert _work(db, datetime.now(UTC) + payments.REST_WITHIN + timedelta(minutes=1)) == 1
     assert _paused(db, bazaar.a_id)

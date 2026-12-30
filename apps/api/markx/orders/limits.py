@@ -35,15 +35,15 @@ Language = Literal["en", "am"]
 WORDS: dict[str, dict[str, str]] = {
     "one": {
         "en": "Order {codes} is still open.",
-        "am": "ትዕዛዝ {codes} ገና ክፍት ነው።",
+        "am": "ትዕዛዝ {codes} ገና አልተጠናቀቀም።",
     },
     "many": {
         "en": "Orders {codes} are still open.",
-        "am": "ትዕዛዞች {codes} ገና ክፍት ናቸው።",
+        "am": "ትዕዛዞች {codes} ገና አልተጠናቀቁም።",
     },
     "guest": {
         "en": "An order with this phone number is still open.",
-        "am": "በዚህ ስልክ ቁጥር የታዘዘ ትዕዛዝ ገና ክፍት ነው።",
+        "am": "በዚህ ስልክ ቁጥር የታዘዘና ገና ያልተጠናቀቀ ትዕዛዝ አለ።",
     },
     "guest_code": {
         "en": "It is order {codes}. You find it with the link that you kept, or under “Find my order”.",
@@ -55,11 +55,11 @@ WORDS: dict[str, dict[str, str]] = {
     },
     "at_a_time_one": {
         "en": "You can have one open order at a time.",
-        "am": "በአንድ ጊዜ አንድ ክፍት ትዕዛዝ ሊኖርዎት ይችላል።",
+        "am": "በአንድ ጊዜ ሊኖርዎት የሚችለው ገና ያልተጠናቀቀ ትዕዛዝ አንድ ነው።",
     },
     "at_a_time_many": {
         "en": "You can have at most {limit} open orders at a time.",
-        "am": "በአንድ ጊዜ ቢበዛ {limit} ክፍት ትዕዛዞች ሊኖሩዎት ይችላሉ።",
+        "am": "በአንድ ጊዜ ቢበዛ {limit} ገና ያልተጠናቀቁ ትዕዛዞች ሊኖሩዎት ይችላሉ።",
     },
     "ends_goods": {
         "en": "As soon as it is handed over to you, you can order again.",

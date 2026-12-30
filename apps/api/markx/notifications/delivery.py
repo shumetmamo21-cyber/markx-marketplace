@@ -117,6 +117,9 @@ WEEKLY_REPORT = "seller.weekly_report"
 SHOP_NEWS: dict[str, SellerCapability] = {
     WEEKLY_REPORT: SellerCapability.SEE_PERFORMANCE,
     shop_texts.WAITED: SellerCapability.HANDLE_ORDERS,  # D-184
+    # A bill stops new orders, and they go on (D-187): whoever handles them.
+    shop_texts.STOPPED: SellerCapability.HANDLE_ORDERS,
+    shop_texts.GOES_ON: SellerCapability.HANDLE_ORDERS,
     # Whoever may say that the shop is open on it.
     shop_texts.REST_DAY: SellerCapability.EDIT_STORE,
     **dict.fromkeys(order_email_texts.BILLS, SellerCapability.SEE_STATEMENTS),
@@ -583,7 +586,10 @@ def _telegram(
         if refused is not None:
             _record(notification, channel, status=DeliveryStatus.SKIPPED, reason=refused)
             return
-    template, params = notification.template, dict(notification.params)
+    from markx.notifications.order_email import as_it_stands
+
+    params = dict(notification.params)
+    template = as_it_stands(db, notification.template, params)
     # A price reminder goes out once, or perhaps not at all (D-139).
     # So does a message to MarkX's staff (D-146).
     about = _ONCE.get(template)

@@ -345,7 +345,7 @@ def _refuse_while_sms_is_off() -> None:
     if not get_config().sms_on:
         raise AppError(
             "sms_sign_in_off",
-            "Signing in with an SMS code is switched off. Sign in with Telegram.",
+            "Signing in with an SMS code is switched off. Sign in with an email address or Telegram.",
             status_code=403,
         )
 

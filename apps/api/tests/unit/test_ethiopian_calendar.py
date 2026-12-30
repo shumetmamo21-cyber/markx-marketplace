@@ -63,9 +63,9 @@ WEEK = {
 
 def test_the_weekly_message_names_its_week_in_the_ethiopian_calendar_in_amharic() -> None:
     amharic = outside_texts.render_telegram("seller.weekly_report", WEEK, "am")
-    assert "ከ7 ኅዳር 2019 (2026-11-16) ጀምሮ" in amharic
+    assert "ከ7 ኅዳር 2019 (16 ኖቬም 2026) ጀምሮ" in amharic
     english = outside_texts.render_telegram("seller.weekly_report", WEEK, "en")
-    assert english.startswith("MarkX weekly report, week from 2026-11-16: 3 orders received")
+    assert english.startswith("MarkX weekly report, week from 16 Nov 2026: 3 orders received")
 
 
 @pytest.mark.parametrize("lang", ["am", "en"])

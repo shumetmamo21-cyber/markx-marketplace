@@ -152,7 +152,7 @@ try {
   const told = news();
   const toShop = told.filter((one) => one.to === shopsMail), toBuyer = told.filter((one) => one.to === buyersMail);
   expect(toShop.length === 1 && toBuyer.length === 1, `one email each: ${JSON.stringify(told.map((one) => [one.to, one.subject]))}`);
-  expect(toShop[0].subject === `MarkX: አዲስ ትዕዛዝ ${second.code}፦ እባክዎ ይመልሱ`, `to the shop: ${toShop[0].subject}`);
+  expect(toShop[0].subject === `MarkX: አዲስ ትዕዛዝ ${second.code}፦ እባክዎ መልስ ይስጡ`, `to the shop: ${toShop[0].subject}`);
   expect(toBuyer[0].subject === `MarkX: Your order ${second.code} was sent to the shop`, `to the buyer: ${toBuyer[0].subject}`);
   const button = (one) => [...one.html.matchAll(/<a href="([^"]+)" style="display:inline-block/g)].map(([, to]) => to);
   expect(same(button(toShop[0]), [`${BASE}/am/seller/${sellerId}/orders/${second.part}`]), `the shop's button: ${button(toShop[0])}`);

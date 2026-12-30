@@ -225,7 +225,7 @@ try {
   await button(main(guest), 'ከዚህ ገጽ አስወግድ').tap();
   await readOut(guest, 'ይህ ገጽ ሊንኩን ከእንግዲህ አያሳይም።', 'after the link was taken away');
   await guest.reload();
-  await main(guest).getByText('ጋሪዎ ባዶ ነው።').first().waitFor();
+  await main(guest).getByText('ቅርጫትዎ ባዶ ነው።').first().waitFor();
   expect(await link.count() === 0, 'the link is shown again after it was taken away');
   // Cancelled again, as the guest may: the goods go back on sale, and the next
   // guest is not one too many from this address (three may wait at once).

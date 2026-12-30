@@ -53,11 +53,11 @@ export const FALLBACK_TEXT: Record<Locale, ResilienceText> = {
     tryAgain: "እንደገና ይሞክሩ",
     retrying: "እንደገና በመሞከር ላይ…",
     pageTitle: "ይህን ገጽ ማሳየት አልተቻለም",
-    pageLead: "በእኛ በኩል ወይም በግንኙነቱ ላይ ችግር ተፈጥሯል። እባክዎ እንደገና ይሞክሩ።",
+    pageLead: "በእኛ በኩል ወይም በኢንተርኔት ግንኙነቱ ላይ ችግር ተፈጥሯል። እባክዎ እንደገና ይሞክሩ።",
     offlineLead: "ከኢንተርኔት ጋር ያልተገናኙ ይመስላል። ግንኙነትዎን ያረጋግጡ፣ ከዚያ እንደገና ይሞክሩ።",
     goHome: "ወደ መነሻ ገጽ ይሂዱ",
     goSeller: "ወደ ሻጭ ማዕከል ይሂዱ",
-    goAdmin: "ወደ ሠራተኞች ክፍል ይሂዱ",
+    goAdmin: "ወደ ሰራተኞች ክፍል ይሂዱ",
   },
   en: {
     lang: "en",

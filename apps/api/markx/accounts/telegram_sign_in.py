@@ -348,8 +348,8 @@ REPLIES: dict[str, str] = {
         "not start this yourself, do nothing: nobody is signed in without the code.",
     ),
     "invalid": telegram_codes.both(
-        am="ይህ የመግቢያ ሊንክ አይሰራም ወይም ጊዜው አልፏል። በማርክኤክስ ገጹ ላይ እንደገና «በቴሌግራም ግባ»ን ይጫኑ።",
-        en="This sign-in link is not valid or has expired. Press “Sign in with Telegram” on the "
+        am="ይህ የመግቢያ ሊንክ አይሠራም ወይም ጊዜው አልፏል። በማርክኤክስ ገጹ ላይ እንደገና «በቴሌግራም ቀጥል»ን ይጫኑ።",
+        en="This sign-in link is not valid or has expired. Press “Continue with Telegram” on the "
         "MarkX page again.",
     ),
     "own_number_only": telegram_codes.both(
@@ -357,8 +357,8 @@ REPLIES: dict[str, str] = {
         en="Please share your own number with the button below.",
     ),
     "nothing_waiting": telegram_codes.both(
-        am="ምንም የሚጠብቅ መግቢያ የለም። በማርክኤክስ ገጹ ላይ «በቴሌግራም ግባ»ን ይጫኑ።",
-        en="No sign-in is waiting. Press “Sign in with Telegram” on the MarkX page.",
+        am="በመጠባበቅ ላይ ያለ የመግቢያ ጥያቄ የለም። በማርክኤክስ ገጹ ላይ «በቴሌግራም ቀጥል»ን ይጫኑ።",
+        en="No sign-in is waiting. Press “Continue with Telegram” on the MarkX page.",
     ),
     "not_ethiopian": telegram_codes.both(
         am="ማርክኤክስ የኢትዮጵያ ሞባይል ቁጥር (+2519… ወይም +2517…) ያስፈልገዋል። ይህ የቴሌግራም መለያ ሌላ ቁጥር አለው።",

@@ -27,7 +27,7 @@ NEW_ORDER = "order.placed_for_seller"
 SUBJECTS: dict[str, dict[str, str]] = {
     NEW_ORDER: {
         "en": "New order {code}: please answer",
-        "am": "አዲስ ትዕዛዝ {code}፦ እባክዎ ይመልሱ",
+        "am": "አዲስ ትዕዛዝ {code}፦ እባክዎ መልስ ይስጡ",
     },
     "order.approaching_response_deadline": {
         "en": "Order {code} still waits for your answer",
@@ -80,7 +80,7 @@ SUBJECTS: dict[str, dict[str, str]] = {
     },
     "dispute.decided_for_seller": {
         "en": "MarkX decided about order {code}",
-        "am": "ማርክኤክስ ስለ ትዕዛዝ {code} ወሰነ",
+        "am": "ማርክኤክስ ስለ ትዕዛዝ {code} ወስኗል",
     },
     "order.refunded_for_seller": {
         "en": "Order {code}: the buyer has the money back",
@@ -137,7 +137,7 @@ SUBJECTS: dict[str, dict[str, str]] = {
     },
     "order.seller_did_not_answer": {
         "en": "The shop did not answer order {code}",
-        "am": "ሱቁ ለትዕዛዝ {code} አልመለሰም",
+        "am": "ሱቁ ለትዕዛዝ {code} መልስ አልሰጠም",
     },
     "order.ready_for_collection": {
         "en": "Order {code} is ready to collect",
@@ -225,7 +225,7 @@ SUBJECTS: dict[str, dict[str, str]] = {
     },
     "order.problem_is_it_there_again": {
         "en": "Order {code}: is it there? Please answer until tomorrow",
-        "am": "ትዕዛዝ {code}፦ ደርሶዎታል? እባክዎ እስከ ነገ ይመልሱ",
+        "am": "ትዕዛዝ {code}፦ ደርሶዎታል? እባክዎ እስከ ነገ መልስ ይስጡ",
     },
     "order.problem_settled": {
         "en": "The problem with order {code} is settled",
@@ -298,6 +298,31 @@ BILL_SUBJECTS: dict[str, dict[str, str]] = {
         "en": "No money came for your MarkX bill",
         "am": "ለማርክኤክስ የሂሳብ መጠየቂያዎ ምንም ገንዘብ አልደረሰም",
     },
+    # D-187
+    "bill.paused_nothing_came": {
+        "en": "Your shop's new orders are paused: no money came for a bill",
+        "am": "የሱቅዎ አዳዲስ ትዕዛዞች ቆመዋል፦ ለሂሳብ መጠየቂያ ገንዘብ አልደረሰም",
+    },
+    "bill.overdue_nothing_came": {
+        "en": "Your MarkX bill is due today: no money came for it",
+        "am": "የማርክኤክስ የሂሳብ መጠየቂያዎ የመክፈያ ቀን ዛሬ ነው፦ ገንዘብ አልደረሰም",
+    },
+    "bill.overdue_closed": {
+        "en": "Your closed shop's MarkX bill is due today",
+        "am": "የተዘጋው ሱቅዎ የማርክኤክስ የሂሳብ መጠየቂያ የመክፈያ ቀን ዛሬ ነው",
+    },
+    "bill.unpaid_closed": {
+        "en": "Your closed shop still has a MarkX bill to pay",
+        "am": "የተዘጋው ሱቅዎ ገና የሚከፈል የማርክኤክስ የሂሳብ መጠየቂያ አለው",
+    },
+    "bill.paid_open_again": {
+        "en": "Your payment is recorded, and your shop takes new orders again",
+        "am": "የከፈሉት ተመዝግቧል፤ ሱቅዎም እንደገና አዳዲስ ትዕዛዞችን ይቀበላል",
+    },
+    "bill.part_open_again": {
+        "en": "Your payment is recorded: a part is left. Your shop takes new orders again",
+        "am": "የከፈሉት ተመዝግቧል፦ ቀሪ አለ፤ ሱቅዎም እንደገና አዳዲስ ትዕዛዞችን ይቀበላል",
+    },
     "bill.resumed": {
         "en": "Your shop takes new orders again",
         "am": "ሱቅዎ እንደገና አዳዲስ ትዕዛዞችን ይቀበላል",
@@ -310,7 +335,7 @@ BILLS = frozenset(BILL_SUBJECTS)
 ABSENCE_SUBJECTS: dict[str, dict[str, str]] = {
     "seller.away_unanswered": {
         "en": "Your shop is away: orders passed without an answer",
-        "am": "ሱቅዎ እንደሌለ ተመዝግቧል፦ ትዕዛዞች ያለ መልስ አልፈዋል",
+        "am": "ሱቅዎ ለጊዜው ዝግ ነው፦ ትዕዛዞች ያለ መልስ አልፈዋል",
     },
     "seller.back_open": {
         "en": "Your shop takes orders again",
@@ -323,15 +348,19 @@ ABSENCE_WORDS: dict[str, dict[str, str]] = {
         "now. Buyers see your goods and cannot order them. Are you there? Open the page and press "
         "“We are back”: they can order again at once. Was it a day of rest? Say your hours there, "
         "and no order passes while you are closed.",
-        "am": "የመጨረሻዎቹ {count} ትዕዛዞችዎ ያለ መልስ አልፈዋል፤ ስለዚህ ማርክኤክስ አሁን ሱቅዎ እንደሌለ መዝግቧል። ገዢዎች ዕቃዎችዎን "
-        "ያያሉ፣ ማዘዝ ግን አይችሉም። አሉ? ገጹን ከፍተው «ተመልሰናል»ን ይጫኑ፦ ወዲያውኑ እንደገና ማዘዝ ይችላሉ። "
-        "የእረፍት ቀን ነበር? የሥራ ሰዓትዎን እዚያው ያስገቡ፤ ሱቅዎ ዝግ ሲሆን ምንም ትዕዛዝ አያልፍም።",
+        "am": (
+            "የመጨረሻዎቹ {count} ትዕዛዞችዎ ያለ መልስ አልፈዋል፤ ስለዚህ ማርክኤክስ አሁን ሱቅዎን ለጊዜው ዝግ አድርጎ መዝግቧል። ገዢዎች "
+            "ዕቃዎችዎን ያያሉ፣ ማዘዝ ግን አይችሉም። አሉ? ገጹን ከፍተው «ተመልሰናል»ን ይጫኑ፦ ገዢዎች ወዲያውኑ እንደገና ማዘዝ ይችላሉ። "
+            "የእረፍት ቀን ነበር? የሥራ ሰዓትዎን እዚያው ያስገቡ፤ ሱቅዎ ዝግ ሲሆን ምንም ትዕዛዝ አያልፍም።"
+        ),
     },
     "seller.back_open": {
         "en": "Welcome back. Your shop takes orders again. Are your prices and stock still right? "
         "Open the page and confirm them with one press.",
-        "am": "እንኳን ደህና ተመለሱ። ሱቅዎ እንደገና ትዕዛዝ ይቀበላል። ዋጋዎችዎና ክምችትዎ አሁንም ትክክል ናቸው? ገጹን ከፍተው በአንድ "
-        "መንካት ያረጋግጧቸው።",
+        "am": (
+            "እንኳን ደህና ተመለሱ። ሱቅዎ እንደገና ትዕዛዝ ይቀበላል። ዋጋዎችዎና የዕቃ ብዛቶችዎ አሁንም ትክክል ናቸው? ገጹን ከፍተው በአንድ "
+            "መንካት ያረጋግጧቸው።"
+        ),
     },
 }
 ABSENCE = frozenset(ABSENCE_SUBJECTS)

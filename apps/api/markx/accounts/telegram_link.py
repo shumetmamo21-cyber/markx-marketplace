@@ -168,7 +168,7 @@ REPLIES: dict[Outcome | str, str] = {
         "own MarkX account, do nothing: nothing is connected without the code.",
     ),
     Outcome.INVALID: telegram_codes.both(
-        am="ይህ የማገናኛ ሊንክ አይሰራም ወይም ጊዜው አልፏል። በማርክኤክስ መለያዎ ውስጥ አዲስ ሊንክ ይጠይቁ።",
+        am="ይህ የማገናኛ ሊንክ አይሠራም ወይም ጊዜው አልፏል። በማርክኤክስ መለያዎ ውስጥ አዲስ ሊንክ ይጠይቁ።",
         en="This connection link is not valid or has expired. Ask for a new one in your MarkX "
         "account.",
     ),
@@ -177,7 +177,7 @@ REPLIES: dict[Outcome | str, str] = {
         en="This Telegram account could not be connected. Return to MarkX and try again.",
     ),
     "help": telegram_codes.both(
-        am="የማርክኤክስ መልዕክቶችን እዚህ ለመቀበል፣ በማርክኤክስ መለያዎ ውስጥ «ቴሌግራም አገናኝ»ን ይጫኑ።",
+        am="የማርክኤክስ ማሳወቂያዎችን እዚህ ለመቀበል፣ በማርክኤክስ መለያዎ ውስጥ «ቴሌግራም አገናኝ»ን ይጫኑ።",
         en="To get MarkX notifications here, open your MarkX account and choose “Connect "
         "Telegram”.",
     ),

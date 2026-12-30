@@ -312,15 +312,15 @@ def test_each_morning_what_waits_for_each_role_and_since_when(
     _work(clock.at(8, 31))
     assert _said("super") == [
         "MarkX: what waits for you\n"
-        "• Seller applications: 2, the oldest since 2027-02-26\n"
-        "• Asked for: 1, the oldest since 2027-03-01\n"
+        "• Seller applications: 2, the oldest since 26 Feb 2027\n"
+        "• Asked for: 1, the oldest since 1 Mar 2027\n"
         "• New since the last message: 2"
     ]
     assert _said("ops") == _said("super")
     assert (
         _said("support")
         == _said("catalogue")
-        == ["MarkX: what waits for you\n• Asked for: 1, the oldest since 2027-03-01"]
+        == ["MarkX: what waits for you\n• Asked for: 1, the oldest since 1 Mar 2027"]
     )
     assert _said("finance") == []  # nothing waits: no message
     # Once a day, and what stood there is not told a second time at once.

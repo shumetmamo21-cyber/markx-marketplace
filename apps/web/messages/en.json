@@ -457,7 +457,16 @@
     "phone2Hint": "For when the first one is off.",
     "fromTown": "From {town},",
     "transportPay": "Something here comes by bus or another transport, so it is not paid in cash. When it is there you look at it first. Then you pay the shop by Telebirr or bank transfer, and tell it your code by phone.",
-    "deliveryChanged": "A shop has just changed the price or the days of its delivery. Read your order again."
+    "deliveryChanged": "A shop has just changed the price or the days of its delivery. Read your order again.",
+    "how": "How do you get it?",
+    "bring": "Bring it to me",
+    "pickUp": "I pick everything up at the shop",
+    "pickUpGone": "Something in your cart cannot be picked up any more. Say where it goes.",
+    "pickUpStep1": "1. Who picks it up",
+    "pickUpStep2": "2. Where you pick it up",
+    "pickUpName": "Name of whoever picks it up",
+    "pickUpPhone": "Phone number",
+    "pickUpBy": "Picked up by"
   },
   "guest": {
     "title": "Order as a guest",
@@ -486,26 +495,27 @@
     "keptHere": "For {minutes} minutes after your order the link stays here, in this tab only, also when you load the page again. On a phone others use too, remove it once you have saved it.",
     "removeLink": "Remove it from this page",
     "removed": "This page does not show the link any more. If you opened your order page here, the browser's history still has it: delete it there too.",
-    "unavailable": "Ordering as a guest is not available right now. Sign in with Telegram to order.",
+    "unavailable": "Ordering as a guest is not available right now. To order, sign in with your email address or with Telegram.",
     "cancelHint": "You can cancel this shop's part until the shop answers. Its goods go back on sale at once.",
     "cancelAsk": "Cancel your order from {shop}? The shop is told at once, and this cannot be undone.",
     "cancelYes": "Yes, cancel it",
     "cancelNo": "Keep my order",
     "errors": {
-      "guest_checkout_off": "Ordering as a guest is switched off right now. Sign in with Telegram to order.",
+      "guest_checkout_off": "Ordering as a guest is switched off right now. To order, sign in with your email address or with Telegram.",
       "guest_checkout_signed_in": "You are signed in: check out from your account instead.",
       "guest_collection_unavailable": "As a guest you have your goods delivered: choose a delivery for every shop, or sign in to collect them at the shop.",
-      "guest_network_limit": "Too many guest orders are waiting from your connection right now. Try again later, or sign in with Telegram.",
+      "guest_network_limit": "Too many guest orders are waiting from your connection right now. Try again later, or sign in with your email address or with Telegram.",
       "bot_check_failed": "We could not confirm you are a person. Complete the check and try again.",
       "area_unknown": "Choose an area from the list.",
       "map_pin_incomplete": "A map pin needs both a latitude and a longitude.",
-      "guest_network_cooldown": "Several guest orders from your connection were cancelled recently, so guest orders from it are paused for a while. Try again later, or sign in with Telegram.",
+      "guest_network_cooldown": "Several guest orders from your connection were cancelled recently, so guest orders from it are paused for a while. Try again later, or sign in with your email address or with Telegram.",
       "order_cannot_be_cancelled": "The shop has already answered, so this part can no longer be cancelled. Refresh the page to see where it is.",
       "tracking_link_invalid": "This link is not valid any more."
     },
     "asFirstSent": "It was placed as you first sent it. What you changed after that is not in it. If it is not right, cancel it before the shop answers, and order again.",
     "noDoorSignIn": "This shop does not send this to {place}. Remove its items, or sign in to pick them up at the shop in {town}.",
-    "cancelLate": "This is late. You can cancel this shop’s part now. The pieces go back on sale at once."
+    "cancelLate": "This is late. You can cancel this shop’s part now. The pieces go back on sale at once.",
+    "pickUpLead": "Give your name and a phone number. You pay at the shop, after you have looked at the goods."
   },
   "orders": {
     "title": "Your orders",
@@ -619,7 +629,8 @@
     "late": "This is late: the time that was promised is over, and the shop has not sent it yet. Call the shop, or cancel this part below.",
     "lateCall": "This is late: the time that was promised is over, and the shop has not sent it yet. Call the shop. Whoever ordered can cancel it on their own order page.",
     "keptUntil": "It is kept for you until {day}. After that MarkX cancels it.",
-    "reason_cancelled_late": "Cancelled by the buyer: it was not sent in time"
+    "reason_cancelled_late": "Cancelled by the buyer: it was not sent in time",
+    "givenBack": "Given back to you"
   },
   "status": {
     "placed": "Waiting for the shop",
@@ -869,11 +880,11 @@
     "network_unavailable": "No connection. Check your internet, then try again.",
     "server_unavailable": "MarkX could not answer just now. Please try again in a moment.",
     "telegram_sign_in_unavailable": "Signing in with Telegram is not available yet.",
-    "sms_sign_in_off": "Signing in with an SMS code is switched off. Sign in with Telegram.",
+    "sms_sign_in_off": "Signing in with an SMS code is switched off. Sign in with your email address or with Telegram.",
     "staff_telegram_required": "Staff sign in with Telegram first, then add their password and code.",
     "telegram_data_used": "This Telegram sign-in was already used. Open MarkX again.",
     "telegram_data_expired": "This Telegram sign-in is too old. Open MarkX again.",
-    "sms_share_spent": "Too many codes were sent from here today. Please try again tomorrow, or sign in with Telegram.",
+    "sms_share_spent": "Too many codes were sent from here today. Please try again tomorrow, or sign in with your email address or with Telegram.",
     "staff_locked": "Too many failed attempts. Try again in a few minutes.",
     "gate_photo_not_available": "There is no gate photo to show.",
     "zone_required": "Choose your delivery area first.",
@@ -910,7 +921,7 @@
     "digital_link_invalid": "Give the full download link, starting with https://.",
     "digital_link_not_accepted": "A download link is given only for a link listing.",
     "digital_listing_only": "Only your own listing can be digital.",
-    "digital_needs_account": "Only its buyer, signed in, can download a digital item. Sign in with Telegram to order it.",
+    "digital_needs_account": "Only its buyer, signed in, can download a digital item. To order it, sign in with your email address or with Telegram.",
     "digital_not_carried": "A digital item is released on MarkX, never delivered.",
     "digital_not_made_to_order": "A digital item is not made to order.",
     "digital_one_copy": "A digital item is bought one copy at a time.",
@@ -1424,7 +1435,7 @@
     "howToPayTitle": "How to pay MarkX",
     "howToPayLead": "Pay by telebirr or bank transfer to MarkX's details below, and write the bill's number beside your payment. Then open the bill and press “I have paid”: MarkX looks whether the money is there, and tells you.",
     "paymentDetailsMissing": "MarkX has not published its payment details yet. MarkX staff will tell you how to pay.",
-    "ordersPaused": "Your shop's new orders are paused since {date} because a bill is unpaid. Orders already placed continue. Pay the bill, open it and press “I have paid”.",
+    "ordersPaused": "Your shop's new orders are paused since {date} because a bill is unpaid. Orders already placed continue. Open the bill: it says how much, where to pay, and how new orders go on again.",
     "overdueRule": "An unpaid bill gets a reminder on its due day; {days} days later the shop's new orders pause until it is paid. Not while MarkX is still looking at a payment that the shop has told us of, unless MarkX has already found nothing twice for this bill.",
     "summaryTitle": "Your shop now",
     "newOrders": "New orders",
@@ -1509,7 +1520,9 @@
     "stockNumbers": "In the shop {shop} · kept for orders {kept} · free to sell {free}",
     "stockAway": "Beside these on the way: {count}. If a delivery fails and the goods come back, say so on the page of the order: then they are counted again.",
     "stockKept": "{count} of these are kept in the shop for open orders. Count the packed ones too. If the goods of one of these orders are gone, open it and say so:",
-    "stockKeptOrder": "Order {code}: {count}"
+    "stockKeptOrder": "Order {code}: {count}",
+    "pickedUp": "The buyer picks it up at your shop.",
+    "noCashByBus": "What went by bus or another transport is not paid in cash. Choose how the buyer paid you: Telebirr, bank transfer or ETHQR."
   },
   "admin": {
     "title": "MarkX staff",
@@ -2224,7 +2237,10 @@
     "phoneNumber": "At which number?",
     "phonePassword": "Your staff password, once more",
     "phoneDo": "Confirmed by phone: count as handed over",
-    "phoneDone": "Confirmed by phone: MarkX’s staff reached {name} at {phone} on {date}."
+    "phoneDone": "Confirmed by phone: MarkX’s staff reached {name} at {phone} on {date}.",
+    "phoneLeadPickUp": "For a buyer who cannot show the code, for example because the phone is lost. Call a number of the order. Ask for what only the buyer knows, and do not say it first: the name on the order, what was ordered, and at which shop. The buyer picks it up there, so the order has no place. Then ask whether the shop may hand it over, or whether it was handed over.",
+    "wentByBus": "It goes by bus or another transport, from {from} to {to}.",
+    "wentFar": "It goes to another town, from {from} to {to}."
   },
   "labels": {
     "staffRole": {
@@ -2578,6 +2594,8 @@
     "order_placed_not_all_open": "Order {code} is placed. Not every shop is open now. The last of them opens {when} and answers then.",
     "seller_away_unanswered": "Your last {count} orders passed without an answer, so MarkX has your shop as away now. Buyers see your goods and cannot order them. Are you there? Press “We are back”: they can order again at once.",
     "seller_back_open": "Welcome back. Your shop takes orders again. Are your prices and stock still right? One press confirms them.",
+    "seller_orders_paused": "New orders of the shop are paused, because a MarkX fee bill is unpaid. Orders already placed continue: please go on with them. The shop's owner has the bill.",
+    "seller_orders_resumed": "The shop takes new orders again.",
     "order_placed_for_seller": "New order {code}: please accept or decline it.",
     "order_seller_confirmed": "The shop accepted order {code}.",
     "order_seller_declined": "The shop could not fill order {code}.",
@@ -2588,7 +2606,7 @@
     "order_cancelled_not_fulfilled": "Order {code} was cancelled because it was not completed in time. Did you get it all the same? Please say yes or no.",
     "order_cancelled_not_fulfilled_for_seller": "Order {code} was cancelled because it was not completed in time.",
     "order_out_for_delivery": "Order {code} is on the way.",
-    "order_delivered": "Order {code} was delivered.",
+    "order_delivered": "Order {code} was handed over to you.",
     "order_delivery_failed": "The shop says that the delivery of order {code} did not succeed. Did you get this order? Please say yes or no.",
     "order_returned": "The shop says that order {code} went back to it. Did you get this order? Please say yes or no.",
     "order_completed": "Order {code} is completed. You can rate your purchase.",
@@ -2632,8 +2650,13 @@
     "order_digital_released": "Your digital item for order {code} is ready on your order page.",
     "bill_sent": "Your monthly MarkX fee bill is ready. Open it to see whether there is something to pay, and how.",
     "bill_overdue": "Your MarkX fee bill has reached its due day. Please pay it soon, and press “I have paid”.",
+    "bill_overdue_nothing_came": "Your MarkX fee bill has reached its due day. MarkX has looked for your payment twice and found no money. Please pay soon: an unpaid bill pauses your shop's new orders.",
+    "bill_overdue_closed": "A MarkX fee bill of your closed shop has reached its due day. Please pay it soon, and press “I have paid”.",
+    "bill_unpaid_closed": "A MarkX fee bill of your closed shop is still unpaid. Please pay it. You can open another shop once it is paid.",
     "bill_paused": "Your shop's new orders are paused until your MarkX fee bill is paid.",
+    "bill_paused_nothing_came": "Your shop's new orders are paused because a MarkX fee bill is unpaid. MarkX has looked for your payment twice and found no money. New orders go on as soon as the money is here.",
     "bill_paid": "Thank you. Your payment is written down, and the bill is paid.",
+    "bill_paid_open_again": "Thank you. Your payment is written down, and the bill is paid. Your shop takes new orders again.",
     "auth_email_added": "An email address and a password were added to your MarkX account. If it was not you, sign out on every device and contact MarkX support at once.",
     "auth_email_corrected": "The email address of your MarkX account was corrected. You sign in with the new one now. If it was not you, change your password, sign out on every device and contact MarkX support at once.",
     "auth_staff_password_changed": "Your staff password was changed, and every other phone and computer was signed out. If it was not you, tell another super administrator at once.",
@@ -2681,6 +2704,7 @@
     "question_waits": "A shop has not answered your question yet. The product's page shows the other shops that have it.",
     "bill_covered": "Your monthly MarkX fee bill is ready, and there is nothing to pay: what you paid too much before covers it.",
     "bill_part": "Your payment is written down. It was a part of the bill: open it to see what is left and until when.",
+    "bill_part_open_again": "Your payment is written down, and your shop takes new orders again. It was a part of the bill: open it to see what is left and until when.",
     "bill_nothing": "We looked for the payment that you told us of, and no money came. Open the bill to see what we looked for.",
     "bill_resumed": "Your shop takes new orders again.",
     "order_problem_reminder_for_seller": "The buyer of order {code} still waits for your answer to the problem.",
@@ -2711,7 +2735,9 @@
     "order_not_sent_in_time": "Order {code} is late: the time that was promised is over, and the shop has not sent it yet. You can call the shop, or cancel it.",
     "order_not_sent_in_time_for_seller": "Order {code} is late: the time that was promised to the buyer is over. Send it now, or call the buyer, who can cancel it.",
     "keptUntil": "It is kept until {day}.",
-    "closedUntil": "The shop is closed until {when}."
+    "closedUntil": "The shop is closed until {when}.",
+    "shopAway": "The shop is taking a break. It is back on {day}. Call it before you go there.",
+    "shopAwayNoDay": "The shop is taking a break. Call it before you go there."
   },
   "catalogue": {
     "nameAm": "Name in Amharic",
@@ -3170,7 +3196,9 @@
     "received": "Received",
     "noAddress": "No address",
     "problem": "Problem reported",
-    "failed": "Delivery failed"
+    "failed": "Delivery failed",
+    "who": "Name",
+    "pickUp": "Pick-up"
   },
   "telegramCode": {
     "leadSignIn": "MarkX's bot shows you a code in Telegram. Type it here to sign in.",
@@ -3408,7 +3436,7 @@
     "fee1": "MarkX takes {rate} of the price of the goods, and never more than {cap} for one order. It takes nothing of the delivery fee.",
     "fee1open": "MarkX takes {rate} of the price of the goods. It takes nothing of the delivery fee.",
     "fee2": "Only a completed sale costs something. An order that was declined, cancelled, returned or refunded costs nothing, unless MarkX staff find that the buyer did get the goods.",
-    "fee3": "A shop that MarkX approves by {date} pays no fee on what it sells in its first {months} months, counted from the approval. Each owner and each business gets this once.",
+    "fee3": "A shop that MarkX approves by {date} pays no MarkX fee on the sales that are completed in its first {months} months, counted from the approval. What you sell in them and what is completed later pays the fee. Each owner and each business gets this once.",
     "fee4": "For each month in which you sold something MarkX sends you a bill; you find it under “Bills”. You have {due} days to pay. An unpaid bill stops new orders {pause} days after that, until it is paid.",
     "neverTitle": "What may never be sold",
     "never1": "Weapons, illegal drugs, fakes, stolen goods, pirated software, adult content, protected animals, and everything else that the law forbids.",

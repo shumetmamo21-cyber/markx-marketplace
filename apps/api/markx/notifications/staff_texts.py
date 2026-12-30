@@ -14,7 +14,7 @@ from datetime import date
 from typing import Any
 
 from markx.core.codes import is_order_code
-from markx.core.ethiopian import amharic_date
+from markx.core.ethiopian import date_in_words
 
 NEWS, WAITING = "staff.news", "staff.waiting"
 # What happened with one order, and with orders at night (D-165).
@@ -71,14 +71,14 @@ _NEWS: dict[str, dict[str, str]] = {
     },
     "digital_help": {
         "en": "The buyer of a digital product asks MarkX for help: order {code}",
-        "am": "የዲጂታል ምርት ገዢ የማርክኤክስን እርዳታ ጠይቀዋል፦ ትዕዛዝ {code}",
+        "am": "የዲጂታል ዕቃ ገዢ የማርክኤክስን እርዳታ ጠይቀዋል፦ ትዕዛዝ {code}",
     },
 }
 _ORDERS: dict[str, dict[str, str]] = {
     "order_came": {"en": "A new order: {code}, from {shop}", "am": "አዲስ ትዕዛዝ፦ {code}፣ ከ{shop}"},
     "order_unanswered": {
         "en": "{shop} has not answered order {code}. Minutes left: {minutes}",
-        "am": "{shop} ለትዕዛዝ {code} ገና አልመለሰም። የቀሩት ደቂቃዎች፦ {minutes}",
+        "am": "{shop} ለትዕዛዝ {code} ገና መልስ አልሰጠም። የቀሩት ደቂቃዎች፦ {minutes}",
     },
     "order_declined": {
         "en": "{shop} said no to order {code}",
@@ -87,7 +87,7 @@ _ORDERS: dict[str, dict[str, str]] = {
     "order_expired": {
         # Another shop may still bring its part of the order.
         "en": "{shop} let the time for order {code} pass. What was ordered from it has ended",
-        "am": "{shop} ለትዕዛዝ {code} በጊዜው አልመለሰም። ከእሱ የታዘዘው አብቅቷል",
+        "am": "{shop} ለትዕዛዝ {code} በጊዜው መልስ አልሰጠም። ከእሱ የታዘዘው አብቅቷል",
     },
     "order_failed": {
         "en": "The delivery of order {code} from {shop} did not work",
@@ -155,7 +155,7 @@ def _day(value: Any, lang: str) -> str:
         day = date.fromisoformat(str(value))
     except ValueError:
         raise Unsafe("a message to staff needs a real date") from None
-    return f"{amharic_date(day)} ({day})" if lang == "am" else str(day)
+    return date_in_words(day, lang)
 
 
 def news_line(one: Mapping[str, Any], language: str) -> str:

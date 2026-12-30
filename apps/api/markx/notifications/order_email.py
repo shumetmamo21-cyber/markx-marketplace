@@ -80,7 +80,7 @@ from markx.orders.models import (
 )
 from markx.orders.status import AWAITING_HANDOVER
 from markx.sellers.hours import ADDIS_ABABA, next_morning
-from markx.sellers.models import RestDay, Seller, ShopRestDay
+from markx.sellers.models import RestDay, Seller, SellerStatus, ShopRestDay
 from markx.trust.models import CaseStage, DisputeCase
 
 logger = logging.getLogger("markx.notifications.order_email")
@@ -238,17 +238,31 @@ def still_true(db: Session, template: str, params: dict[str, Any], now: datetime
     return True
 
 
+def as_it_stands(db: Session, template: str, params: dict[str, Any]) -> str:
+    """The words for a message that goes out now: "and your shop takes new orders again" is left out
+    when another bill has stopped them since (D-187)."""
+    if not template.endswith("_open_again"):
+        return template
+    shop = db.get(Seller, _uuid(params.get("seller_id")), populate_existing=True)
+    if shop is not None and shop.bill_paused_at is None and shop.status != SellerStatus.CLOSED:
+        return template
+    return template.removesuffix("_open_again")
+
+
 def _bill_still(db: Session, template: str, params: dict[str, Any]) -> bool:
     """A bill that is paid, or whose payment staff look at, is not asked for (D-170, D-175)."""
     bill_id = _uuid(params.get("bill_id"))
     bill = db.get(SellerBill, bill_id, populate_existing=True) if bill_id is not None else None
     if bill is None:
         return False
-    if template in ("bill.paid", "bill.covered"):
+    if template in ("bill.paid", "bill.paid_open_again", "bill.covered"):
         return bill.status == BillStatus.PAID
+    shop = db.get(Seller, bill.seller_id, populate_existing=True)
+    if shop is None:
+        return False
+    closed = shop.status == SellerStatus.CLOSED
     if template == "bill.resumed":
-        shop = db.get(Seller, bill.seller_id, populate_existing=True)
-        return shop is not None and shop.bill_paused_at is None
+        return shop.bill_paused_at is None and not closed
     said = db.scalar(
         select(BillClaim)
         .where(BillClaim.bill_id == bill.id, BillClaim.replaced_at.is_(None))
@@ -275,9 +289,13 @@ def _bill_still(db: Session, template: str, params: dict[str, Any]) -> bool:
         )
     if bill.status == BillStatus.PAID:
         return False
-    if template == "bill.paused":
+    if template in ("bill.paused", "bill.paused_nothing_came"):
+        return bill.paused_at is not None and not closed
+    if template == "bill.unpaid_closed":
         return bill.paused_at is not None
-    if template == "bill.overdue":
+    if template in ("bill.overdue", "bill.overdue_nothing_came", "bill.overdue_closed"):
+        if closed != (template == "bill.overdue_closed"):
+            return False  # it closed since: there is nothing to pause any more
         # Not once a part has moved the day to pay past the reminder.
         if bill.reminded_at is None or bill.pay_by is None or bill.pay_by > bill.reminded_at:
             return False
@@ -291,6 +309,13 @@ def _of_the_shop_still(db: Session, template: str, params: dict[str, Any], now: 
     shop_id = _uuid(params.get("seller_id"))
     if shop_id is None:
         return False
+    if template in (shop_texts.STOPPED, shop_texts.GOES_ON):
+        shop = db.get(Seller, shop_id, populate_existing=True)
+        stopped = template == shop_texts.STOPPED
+        return (
+            shop is not None and shop.status != SellerStatus.CLOSED
+            and (shop.bill_paused_at is not None) == stopped
+        )  # fmt: skip
     if template == shop_texts.WAITED:
         return bool(
             db.scalar(
@@ -424,13 +449,14 @@ def _message(db: Session, notification: Notification, user: User) -> email.Outgo
         raise texts.UnsafeText("the question is gone")
     params |= about_question
     language = "en" if user.language == "en" else "am"
+    template = as_it_stands(db, notification.template, params)
     assert user.email is not None
     return email_texts.order_email(
         to=user.email,
         language=language,
-        template=notification.template,
+        template=template,
         params=params,
-        link=_link(notification.template, params, language),
+        link=_link(template, params, language),
         connect=reach.of(db, user).can_connect_telegram,
         contact=settings_store.get_text(db, "support.contact"),
         origin=get_config().public_origin,

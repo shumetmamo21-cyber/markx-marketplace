@@ -54,7 +54,7 @@ describe("the guide for shops", () => {
       "You are told 13 days before, and again 12 days before.",
       "Answer within 107 hours.",
       "MarkX takes 2.5% of the price of the goods, and never more than ETB 115 for one order.",
-      "approves by 31 Mar 2027 pays no fee on what it sells in its first 118 months",
+      "approves by 31 Mar 2027 pays no MarkX fee on the sales that are completed in its first 118 months",
       "You have 116 days to pay. An unpaid bill stops new orders 117 days after that",
       "When only a part came, you have at least 139 days for the rest.",
       "MarkX staff check every application and see your shop: on a visit, or in a video call",
@@ -64,9 +64,9 @@ describe("the guide for shops", () => {
     expect(text).not.toContain("single person");
     const amharic = said(guideSteps(am as Messages, "am", RULES));
     for (const sentence of [
-      "መልስ ለመስጠት 103 ደቂቃ አለዎት። ዝግ ሳሉ ወይም ሊዘጉ ሲሉ ለመጣ ትዕዛዝ፣ እንደገና ከከፈቱ በኋላ 191 ደቂቃ ክፍት እስከሚቆዩ ድረስ መልስ መስጠት ይችላሉ። አዲስ ሱቅ ከሰኞ እስከ ቅዳሜ ከጥዋት 1:00 እስከ ምሽት 3:00 ይጀምራል", "ቢበዛ ከ130 ቀናት በኋላ", "131 ትዕዛዞች በተከታታይ", "ከ134 ሰዓታት በላይ", "ከማለቁ 102 ደቂቃ በፊት", "በ104 ቀናት ውስጥ ያልላኩት", "ከ105 የተሳሳቱ", "ከደረሰ 101 ሰዓታት በኋላ",
+      "መልስ ለመስጠት 103 ደቂቃ አለዎት። ዝግ ሳሉ ወይም ሊዘጉ ሲሉ ለመጣ ትዕዛዝ፣ እንደገና ከከፈቱ በኋላ 191 ደቂቃ ክፍት እስከሚቆዩ ድረስ መልስ መስጠት ይችላሉ። አዲስ ሱቅ ከሰኞ እስከ ቅዳሜ ከጥዋት 1:00 እስከ ምሽት 3:00 ክፍት ሆኖ ይጀምራል", "ቢበዛ ከዛሬ ጀምሮ እስከ 130 ቀናት", "131 ትዕዛዞች በተከታታይ", "ከ134 ሰዓታት በላይ", "ከማለቁ 102 ደቂቃ በፊት", "በ104 ቀናት ውስጥ ያልላኩት", "ከ105 የተሳሳቱ", "ከደረሰ 101 ሰዓታት በኋላ",
       "ለ111 ቀናት ማንም", "ከ110 ቀናት በኋላ", "ከ13 ቀናት በፊት፣ እንደገናም ከ12 ቀናት በፊት", "በ107 ሰዓታት ውስጥ", "ከዕቃው ዋጋ 2.5% ይወስዳል፣ ለአንድ ትዕዛዝ ከ115 ብር", "በመጀመሪያዎቹ 118 ወራት",
-      "ለመክፈል 116 ቀናት አለዎት። ያልተከፈለ ሂሳብ ከዚያ 117 ቀናት በኋላ", "ለቀሪው ቢያንስ 139 ቀናት", "እስከ 112 ማከል", "ቢበዛ 135 ብር ሊሆን ይችላል",
+      "ለመክፈል 116 ቀናት አለዎት። ያልተከፈለ የሂሳብ መጠየቂያ ከዚያ 117 ቀናት በኋላ", "ለቀሪው ቢያንስ 139 ቀናት", "እስከ 112 መጨመር", "ቢበዛ 135 ብር ሊሆን ይችላል",
     ]) expect(amharic).toContain(sentence);
   });
 
@@ -123,7 +123,7 @@ describe("Help", () => {
       "you have to wait 121 days first",
     ]) expect(text).toContain(sentence);
     const amharic = said(helpAnswers(am as Messages, "am", RULES));
-    for (const sentence of ["ቢበዛ 113 ብር", "ቢበዛ 114 ክፍት", "103 ደቂቃ አለው። ሱቁ ዝግ ሳለ ወይም ሊዘጋ ሲል ካዘዙ፣ እንደገና ከተከፈተ በኋላ 191 ደቂቃ ክፍት", "ከ129 ቀናት በላይ አይጠብቅም", "በቀን 132 ጥያቄዎች", "ከ133 ቀናት በኋላ", "በ109 ሰዓታት ውስጥ 108 ትዕዛዞችን", "በ101 ሰዓታት", "በ106 ቀናት", "በ107 ሰዓታት", "በ119 ደቂቃ", "ለ120 ቀናት", "መጀመሪያ 121 ቀናት"]) expect(amharic).toContain(sentence);
+    for (const sentence of ["ቢበዛ 113 ብር", "ቢበዛ 114 ገና ያልተጠናቀቁ", "103 ደቂቃ አለው። ሱቁ ዝግ ሳለ ወይም ሊዘጋ ሲል ካዘዙ፣ እንደገና ከተከፈተ በኋላ 191 ደቂቃ ክፍት", "ከ129 ቀናት በላይ አይጠብቅም", "በቀን 132 ጥያቄዎች", "ከ133 ቀናት በኋላ", "በ109 ሰዓታት ውስጥ 108 ትዕዛዞችን", "በ101 ሰዓታት", "በ106 ቀናት", "በ107 ሰዓታት", "በ119 ደቂቃ", "ለ120 ቀናት", "መጀመሪያ 121 ቀናት"]) expect(amharic).toContain(sentence);
   });
 
   it("has every answer in one group, and the places that the foot of each page leads to", () => {

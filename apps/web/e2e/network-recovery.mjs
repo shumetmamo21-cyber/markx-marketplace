@@ -173,7 +173,7 @@ async function saysAndIsFree(page, words, button) {
   try {
     for (const [lang, title, lead, home] of [
       ['en', 'This page could not be shown', 'Something went wrong on our side or with the connection. Please try again.', 'Go to the home page'],
-      ['am', 'ይህን ገጽ ማሳየት አልተቻለም', 'በእኛ በኩል ወይም በግንኙነቱ ላይ ችግር ተፈጥሯል። እባክዎ እንደገና ይሞክሩ።', 'ወደ መነሻ ገጽ ይሂዱ'],
+      ['am', 'ይህን ገጽ ማሳየት አልተቻለም', 'በእኛ በኩል ወይም በኢንተርኔት ግንኙነቱ ላይ ችግር ተፈጥሯል። እባክዎ እንደገና ይሞክሩ።', 'ወደ መነሻ ገጽ ይሂዱ'],
     ]) {
       await buyer.goto(`${BASE}/${lang}/orders/${orderId}`);
       await buyer.getByRole('heading', { name: title }).waitFor();

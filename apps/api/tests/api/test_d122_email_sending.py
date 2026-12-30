@@ -774,7 +774,7 @@ def _page(html: str) -> _Page:
 def test_every_email_is_in_both_languages_the_pages_own_first(language: str) -> None:
     first, second = ("en", "am") if language == "en" else ("am", "en")
     english = "MarkX never asks for your password by email."
-    amharic = "ማርክኤክስ የይለፍ ቃልዎን በኢሜይል በፍጹም አይጠይቅም።"
+    amharic = "ማርክኤክስ የይለፍ ቃልዎን በኢሜይል ፈጽሞ አይጠይቅም።"
     lines = {"en": english, "am": amharic}
     for kind, message in _all_emails(language).items():
         page = _page(message.html)

@@ -12,7 +12,7 @@ const say = (over: Partial<Opening> = {}, now = SUNDAY) => [openingWords({ ...cl
 
 describe("what is said of a shop's hours", () => {
   it("is when it opens and answers, in Amharic with the Ethiopian clock", () => {
-    expect(say()).toEqual(["Closed now. It opens tomorrow at 8:30 and answers then.", "አሁን ዝግ ነው። ነገ ጥዋት 2:30 ይከፈታል፤ ያኔ ይመልሳል።"]);
+    expect(say()).toEqual(["Closed now. It opens tomorrow at 8:30 and answers then.", "አሁን ዝግ ነው። ነገ ጥዋት 2:30 ይከፈታል፤ ያኔ መልስ ይሰጣል።"]);
     expect(say({ state: "open", opens_at: null })).toEqual(["Open now", "አሁን ክፍት ነው"]);
     expect(openingWords({ ...closed, state: "open" }, "en", en.opening).good).toBe(true);
   });
@@ -20,7 +20,7 @@ describe("what is said of a shop's hours", () => {
   it("names the day of rest, and a day that is further away with its weekday", () => {
     expect(say({ rest_day_en: "Christmas", rest_day_am: "ገና", opens_at: "2027-01-08T05:30:00Z" })).toEqual([
       "Closed now: Christmas. It opens on Friday, 8 January at 8:30 and answers then.",
-      "አሁን ዝግ ነው፦ ገና። ዓርብ፣ 30 ታኅሣሥ (8/1) ጥዋት 2:30 ይከፈታል፤ ያኔ ይመልሳል።",
+      "አሁን ዝግ ነው፦ ገና። ዓርብ፣ 30 ታኅሣሥ (8/1) ጥዋት 2:30 ይከፈታል፤ ያኔ መልስ ይሰጣል።",
     ]);
   });
 

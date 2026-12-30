@@ -117,10 +117,12 @@ LINKS_PER_INVITER_PER_HOUR = 20
 # MarkX. They name no account, shop, phone number or reason.
 REPLIES: dict[str, str] = {
     "share_phone": telegram_codes.both(
-        am="ወደ ማርክኤክስ ተጋብዘዋል። ግብዣውን ለመቀበል ከታች ያለውን «📱 ስልክ ቁጥሬን አጋራ» ቁልፍ ይጫኑ፤ ግብዣው የሚሰራው ለተሠራለት "
-        "ስልክ ቁጥር ብቻ ነው። ግብዣው ለዚያ ቁጥር የተፈጠረ አዲስ የማርክኤክስ መለያ ይከፍታል። በኢሜይል አድራሻ የተከፈተ የማርክኤክስ "
-        "መለያ ካለዎት ይህ ሁለተኛ፣ የተለየ መለያ ይሆናል፤ ከዚያ በኋላ ይህ የቴሌግራም መለያ ከመጀመሪያው መለያዎ ጋር ሊገናኝ አይችልም። "
-        "ከሱቅ ወይም ከማርክኤክስ ሰራተኞች ግብዣ ሲጠብቁ ከነበረ ብቻ ይቀጥሉ።",
+        am=(
+            "ወደ ማርክኤክስ ተጋብዘዋል። ግብዣውን ለመቀበል ከታች ያለውን «📱 ስልክ ቁጥሬን አጋራ» ቁልፍ ይጫኑ፤ ግብዣው የሚሠራው ለተሠራለት "
+            "ስልክ ቁጥር ብቻ ነው። ግብዣው ለዚያ ቁጥር የተፈጠረ አዲስ የማርክኤክስ መለያ ይከፍታል። በኢሜይል አድራሻ የተከፈተ የማርክኤክስ "
+            "መለያ ካለዎት ይህ ሁለተኛ፣ የተለየ መለያ ይሆናል፤ ከዚያ በኋላ ይህ የቴሌግራም መለያ ከመጀመሪያው መለያዎ ጋር ሊገናኝ አይችልም። "
+            "ከሱቅ ወይም ከማርክኤክስ ሰራተኞች ግብዣ ሲጠብቁ ከነበረ ብቻ ይቀጥሉ።"
+        ),
         en="You were invited to MarkX. To accept, press “📱 Share my phone number” below: the "
         "invitation works only for the phone number it was made for. It opens a new MarkX "
         "account made for that number. If you already have a MarkX account with an email "
@@ -134,15 +136,19 @@ REPLIES: dict[str, str] = {
         "“Continue with Telegram” to sign in.",
     ),
     "invalid": telegram_codes.both(
-        am="ይህ የግብዣ ሊንክ አይሰራም፣ ከዚህ በፊት ጥቅም ላይ ውሏል ወይም ጊዜው አልፏል። ግብዣውን አስቀድመው ከተቀበሉ ማርክኤክስን "
-        "ይክፈቱና «በቴሌግራም ቀጥል»ን ይጫኑ። ካልተቀበሉ የጋበዘዎትን ሰው አዲስ ሊንክ ይጠይቁ።",
+        am=(
+            "ይህ የግብዣ ሊንክ አይሠራም፣ ከዚህ በፊት ጥቅም ላይ ውሏል ወይም ጊዜው አልፏል። ግብዣውን አስቀድመው ከተቀበሉ ማርክኤክስን "
+            "ይክፈቱና «በቴሌግራም ቀጥል»ን ይጫኑ። ካልተቀበሉ የጋበዘዎትን ሰው አዲስ ሊንክ ይጠይቁ።"
+        ),
         en="This invitation link is not valid, was already used or has expired. If you have "
         "already accepted it, open MarkX and press “Continue with Telegram”. Otherwise ask "
         "whoever invited you for a new one.",
     ),
     "refused": telegram_codes.both(
-        am="ይህን ግብዣ በዚህ የቴሌግራም መለያ መቀበል አልተቻለም። የሚሰራው ለተሠራለት ስልክ ቁጥር ብቻ እና እስካሁን የማርክኤክስ መለያ "
-        "ለሌለው ሰው ብቻ ነው። የጋበዘዎትን ሰው አዲስ ሊንክ ይጠይቁ፣ ወይም የማርክኤክስ ድጋፍን ያግኙ።",
+        am=(
+            "ይህን ግብዣ በዚህ የቴሌግራም መለያ መቀበል አልተቻለም። የሚሠራው ለተሠራለት ስልክ ቁጥር ብቻ እና እስካሁን የማርክኤክስ መለያ "
+            "ለሌለው ሰው ብቻ ነው። የጋበዘዎትን ሰው አዲስ ሊንክ ይጠይቁ፣ ወይም የማርክኤክስ ድጋፍን ያነጋግሩ።"
+        ),
         en="This invitation could not be accepted with this Telegram account. It works only for "
         "the phone number it was made for, and only for someone who has no MarkX account "
         "yet. Ask whoever invited you for a new link, or contact MarkX support.",

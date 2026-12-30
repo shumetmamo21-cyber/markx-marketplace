@@ -220,7 +220,9 @@ describe("checkout", () => {
     expect(shown).toContain(`|${en.steps.address}: |Hana · Bole Atlas · Blue gate|${en.steps.payment}: |Cash at the door|`);
     const [, first, second] = shown.split("|Shop ");
     expect(first).toMatch(new RegExp(`^a\\|1 × Galaxy A16 · Black\\|.*\\|${en.checkout.delivery} · ${en.checkout.method_seller_rider}\\|`));
-    expect(second).toMatch(new RegExp(`^b\\|3 × Case\\|.*\\|${en.checkout.delivery} · ${en.checkout.method_shop_collection}\\|`));
+    // What is picked up is no delivery (D-187).
+    expect(second).toMatch(new RegExp(`^b\\|3 × Case\\|.*[^·]\\|${en.checkout.method_shop_collection}\\|`));
+    expect(second).not.toContain(`${en.checkout.delivery} · `);
     // What is asked of the shop that makes an item is a part of the order.
     const wallet = group("c", "seller_rider", { product_name: "Wallet", quantity: 1, made_to_order_days: 7, note: "S.B. on the front" });
     expect(words(reviewed({ ...quote, groups: [wallet] }))).toContain(`1 × Wallet|${en.cart.madeToOrder.replace("{days}", "7")}|${en.cart.note}: S.B. on the front|`);

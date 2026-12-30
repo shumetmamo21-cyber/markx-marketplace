@@ -20,7 +20,7 @@ const TEMPLATES = [
   "seller.application_rejected", "seller.documents_requested", "seller.member_added", "seller.payout_account_changed",
   "seller.reinstated", "seller.suspended", "seller.verification_level_changed", "seller.weekly_report",
   "order.digital_paid_for_seller", "order.digital_not_received", "order.digital_problem_for_seller", "order.digital_ended_unpaid", "seller.payment_details_changed",
-  "bill.sent", "bill.overdue", "bill.paused", "bill.paid",
+  "bill.sent", "bill.overdue", "bill.paused", "bill.paid", "bill.overdue_nothing_came", "bill.paused_nothing_came", "bill.overdue_closed", "bill.unpaid_closed", "bill.paid_open_again", "bill.part_open_again", "seller.orders_paused", "seller.orders_resumed",
   "seller.invitation_accepted", "staff.invitation_accepted", "staff.invitation_confirmed", "invitation.not_confirmed",
   "order.did_you_get_it", "order.received_after_all_for_seller", "order.talk", "order.talk_for_seller", "order.decided_delivered", "order.decided_not_delivered",
   "order.decided_delivered_for_seller", "order.decided_not_delivered_for_seller", "account.data_request_answered",
@@ -67,6 +67,11 @@ describe("notifications", () => {
     const closed = { template: "order.pick_up_waits", params: { order_id: "o-1", order_code: "MX-ABC123", last_day: "2027-01-12", closed_until: "2027-01-08T08:00:00+03:00" } };
     expect(describeNotification(en, "en", closed).text).toBe("Order MX-ABC123 is packed and waits for you at the shop. The shop is closed until 8 Jan 2027, 08:00. It is kept until 12 Jan 2027.");
     expect(describeNotification(am, "am", closed).text).toContain("ድረስ ዝግ ነው።");
+    // Or while it takes a break, with the day on which it is back where the shop has said one (D-187).
+    const away = (away_back_on: string) => ({ template: "order.pick_up_waits", params: { order_id: "o-1", order_code: "MX-ABC123", last_day: "2027-01-12", away_back_on } });
+    expect(describeNotification(en, "en", away("2027-01-10")).text).toBe("Order MX-ABC123 is packed and waits for you at the shop. The shop is taking a break. It is back on 10 Jan 2027. Call it before you go there. It is kept until 12 Jan 2027.");
+    expect(describeNotification(en, "en", away("")).text).toContain("The shop is taking a break. Call it before you go there. It is kept");
+    expect(describeNotification(am, "am", away("")).text).toContain("ሱቁ ለጊዜው ዝግ ነው።");
   });
   it("have words for every template in both languages", () => {
     for (const template of TEMPLATES) {

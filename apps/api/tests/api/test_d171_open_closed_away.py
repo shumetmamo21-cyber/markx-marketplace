@@ -182,7 +182,7 @@ def test_the_time_to_answer_runs_only_while_the_shop_is_open(bazaar: Bazaar, db:
     )
     later = {**said.params, "opens_at": "2027-01-04T05:30:00+00:00"}
     amharic = render_telegram("order.placed", later, "am")
-    assert "ሰኞ፣ 26 ታኅሣሥ (4/1) ጥዋት 2:30 ይከፈታል፤ ያኔ ይመልሳል።" in amharic
+    assert "ሰኞ፣ 26 ታኅሣሥ (4/1) ጥዋት 2:30 ይከፈታል፤ ያኔ መልስ ይሰጣል።" in amharic
     # Nobody is reminded and nothing passes before that; and it answers when it likes.
     now = datetime.now(UTC)
     assert orders.remind_approaching_deadline(db, now=now) == 0

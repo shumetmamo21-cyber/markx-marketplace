@@ -2,9 +2,9 @@ from __future__ import annotations
 
 import uuid
 from datetime import date, datetime
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any, Literal, Self
 
-from pydantic import Field, StringConstraints
+from pydantic import Field, StringConstraints, model_validator
 
 from markx.core.schemas import ApiModel, IdempotencyKey, PhoneText, ShortText
 from markx.delivery.schemas import PlaceName
@@ -146,6 +146,9 @@ class CartGroupOut(ApiModel):
     town_name_en: str
     # Null until a delivery zone is given.
     delivery_options: list[DeliveryOptionOut] | None
+    # Every line of the shop can be picked up there (D-187), told without a zone too: whoever picks
+    # everything up is asked for no place.
+    can_collect: bool = False
     # When the shop answers, if it has said its hours (D-171).
     opening: OpeningOut | None = None
     items: list[CartItemOut]
@@ -182,11 +185,29 @@ class ReadDeliveryIn(ApiModel):
     promised_hours: int | None = None
 
 
+PersonName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=2, max_length=80)]
+
+
+class PickUpIn(ApiModel):
+    """Who picks everything up at the shops (D-187): checked as a guest's name and number are."""
+
+    recipient_name: PersonName
+    phone: PhoneText
+
+
 class QuoteIn(ApiModel):
-    # Null for a cart of digital items (D-115), which goes to no address.
+    # Null for a cart of digital items (D-115), which goes to no address, and with `pick_up`.
     address_id: uuid.UUID | None = None
+    # In the place of an address, when every shop's goods are picked up there (D-187).
+    pick_up: PickUpIn | None = None
     # A digital item's way ("digital") may be left out: it is the only one.
     deliveries: Annotated[list[DeliveryChoiceIn], Field(max_length=30)]
+
+    @model_validator(mode="after")
+    def _an_address_or_who_picks_it_up(self) -> Self:
+        if self.address_id is not None and self.pick_up is not None:
+            raise ValueError("give an address, or who picks everything up, not both")
+        return self
 
 
 class CheckoutIn(QuoteIn):
@@ -208,22 +229,35 @@ class GuestDetailsIn(ApiModel):
     """A guest's name, delivery address and phone number (C-07, D-108),
     checked as a saved address is. The number is NOT confirmed: it is used
     for the delivery and for the limits counted per number, never to find,
-    open or join the account that has it."""
+    open or join the account that has it.
 
-    recipient_name: Annotated[
-        str, StringConstraints(strip_whitespace=True, min_length=2, max_length=80)
-    ]
+    Without an area and a landmark (D-187) the guest picks everything up at the shops: then there is
+    a name and a number, and nothing about a place."""
+
+    recipient_name: PersonName
     phone: PhoneText
     phone2: PhoneText | None = None
-    delivery_area_id: uuid.UUID
+    delivery_area_id: uuid.UUID | None = None
     # With "another place" of a region: the name of the town (D-180).
     place_name: PlaceName | None = None
-    landmark: Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, max_length=300)]
+    landmark: (
+        Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, max_length=300)]
+        | None
+    ) = None
     latitude: float | None = Field(default=None, ge=-90, le=90)
     longitude: float | None = Field(default=None, ge=-180, le=180)
     driver_notes: (
         Annotated[str, StringConstraints(strip_whitespace=True, max_length=300)] | None
     ) = None
+
+    @model_validator(mode="after")
+    def _a_whole_place_or_none(self) -> Self:
+        if (self.delivery_area_id is None) != (self.landmark is None):
+            raise ValueError("an area and a landmark belong together")
+        beside = (self.phone2, self.place_name, self.latitude, self.longitude, self.driver_notes)
+        if self.delivery_area_id is None and any(one is not None for one in beside):
+            raise ValueError("without an area there is only a name and a phone number")
+        return self
 
 
 class GuestQuoteIn(ApiModel):
@@ -380,7 +414,8 @@ class QuoteOut(ApiModel):
     delivery_total_santim: int
     grand_total_santim: int
     currency: str
-    # Null for a digital order (D-115): it goes to no address.
+    # Null for a digital order (D-115), and where everything is picked up (D-187): it goes to no
+    # address.
     zone_code: str | None
     is_digital: bool = False
     # False when something comes by bus or another transport: that is paid by phone (D-180).
