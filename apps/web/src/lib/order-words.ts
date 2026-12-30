@@ -21,7 +21,7 @@ export const reportWords = (t: Pick<Messages, "orders" | "settle" | "problemType
 // of them (page weight, D-084, D-134).
 const SELLER = [
   "actionFailed", "attemptsLeft", "codeLabel", "codeLocked", "codeWrong", "confirm", "decline", "declineReason", "deliveryFailed", "dispatch", "failedReason", "formBack", "handover", "handoverHint",
-  "markReady", "paymentMethod", "problemReply", "readyBy", "readyByLead", "recordPayment", "returnReason", "returned", "riderName", "riderPhone", "riderSame", "send", "toDo", "sendFar", "farLead", "farWho", "farRider", "farPhone", "farDay", "codeByPhone", "noCode", "noCodeHelp",
+  "markReady", "paymentMethod", "problemReply", "readyBy", "readyByLead", "recordPayment", "returnReason", "returned", "riderName", "riderPhone", "riderSame", "send", "toDo", "sendFar", "farLead", "farWho", "farRider", "farPhone", "farDay", "codeByPhone", "noCode", "noCodeHelp", "noCashByBus",
 ] as const satisfies readonly (keyof Messages["seller"])[];
 const DIGITAL = ["keyFor", "keyHint", "release", "releaseLead"] as const satisfies readonly (keyof Messages["digital"])[];
 const DIGITAL_PAY = ["sayNotReceived", "sayNotReceivedLead", "endOrder", "endOrderLead"] as const satisfies readonly (keyof Messages["digitalPay"])[];
@@ -35,3 +35,20 @@ export type SellerOrderWords = Pick<Messages, "checkout" | "apiErrors"> & {
 export const sellerOrderWords = (t: Messages): SellerOrderWords => ({
   seller: pick(t.seller, SELLER), digital: pick(t.digital, DIGITAL), digitalPay: pick(t.digitalPay, DIGITAL_PAY), checkout: t.checkout, apiErrors: t.apiErrors,
 });
+
+// What both checkouts leave at home of the words of the cart and of ordering as a guest (D-187): those
+// for other pages. Every word counts there, and Amharic weighs three times as much (D-084).
+const without = <T extends object, K extends keyof T>(from: T, keys: readonly K[]) => Object.fromEntries(Object.entries(from).filter(([key]) => !keys.includes(key as K))) as Omit<T, K>;
+const IN_THE_CART = [
+  "browse", "remove", "acceptChanges", "changesNotice", "problem_price_changed", "perSeller", "saveNote", "emptyLead", "deliveryLater", "accepted", "needsScript", "comesFree", "fetchOnly", "deliveryOnTop",
+] as const satisfies readonly (keyof Messages["cart"])[];
+export type CartAtCheckout = Omit<Messages["cart"], (typeof IN_THE_CART)[number]>;
+export const cartAtCheckout = (cart: Messages["cart"]): CartAtCheckout => without(cart, IN_THE_CART);
+const ELSEWHERE = [
+  "title", "signInInstead", "noTelegram", "orderAsGuest", "unavailable", "cancelHint", "cancelAsk", "cancelYes", "cancelNo", "cancelLate",
+] as const satisfies readonly (keyof Messages["guest"])[];
+export type GuestAtCheckout = Omit<Messages["guest"], (typeof ELSEWHERE)[number]>;
+export const guestAtCheckout = (guest: Messages["guest"]): GuestAtCheckout => without(guest, ELSEWHERE);
+const STEPS = ["checkout", "done", "address", "noAddress", "who", "delivery", "pickUp", "payment", "review"] as const satisfies readonly (keyof Messages["steps"])[];
+export type StepsOfCheckout = Pick<Messages["steps"], (typeof STEPS)[number]>;
+export const stepsOfCheckout = (steps: Messages["steps"]): StepsOfCheckout => pick(steps, STEPS);

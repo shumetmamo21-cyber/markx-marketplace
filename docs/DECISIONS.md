@@ -17452,6 +17452,128 @@ the shop is closed, and checks the new sentence as well. `test_d183_nobody_gets_
 
 **Where:** `apps/api/markx/orders/last_days.py` (`closed_until`), `notifications/texts.py` (`CLOSED_UNTIL`), `kept/news.py`, `orders/limits.py`; `apps/web/src/lib/notifications.ts`.
 
+## D-187 Words that are true (the founder's request of the evening of 30 December 2026, part 1)
+
+**Asked for by the founder on 30 December 2026.** An AI had read the Amharic beside the English and written 266 notes: "offer" was the word for a lower price, "to answer" the
+word for giving back, a shop on a break "did not exist", and many things had two or three names. And some sentences were not true in both languages. Branch
+`claude/sleepy-noether-hc7ulf-part1`, from `main` at `2c12e0c`. **Changes** D-116, D-175 (the messages about a bill), D-069 (when the figures of a week come), D-106 (how a message
+writes a day), D-182 (a guest's place) and D-186 (a reminder to pick goods up). **Builds on** D-157. **No migration. Nothing deployed; no account, no paid resource, no money.** Two PROVISIONAL
+values.
+
+**The founder accepts every PROVISIONAL value of D-182 to D-185 as it is** (30 December 2026): P-182-1, P-182-2, P-183-1, P-183-2, P-184-1 to P-184-7 and P-185-1, twelve in all. They are
+decided and need no more confirming. **What staff write down when a buyer confirms by phone (D-183: whom they reached, and at which number) stays with the order**; for how long it is
+kept was open, and is decided by this.
+
+### 1. One name for each thing
+
+- **`docs/AMHARIC_WORDS.md` is the list, with an example for each; `AGENTS.md` names it.** a. አቅርቦት for a shop's offer. b. ለጊዜው ዝግ ነው for a shop on a break, apart from one that is closed at this
+  hour. c. ቅርጫት for the cart. d. መልስ መስጠት for answering. e. ሊንክ, የማስረከቢያ ኮድ, የማርክኤክስ ክፍያ for MarkX's own fee, ማዘዣ for the way from the cart to the order. f. one name for every other thing.
+  The founder chose a, b and c himself.
+- **Every Amharic text was read beside its English once more,** 4,551 of them, the 427 that are new since `238eade` like the notes' own, and the four drafts of the rules: 1,047 texts are changed. The words of the search
+  are as they were.
+- **The 266 notes:** 169 were taken as proposed (some with a word of the list in them); 43 got a better text; 33 were solved by a word of the list alone, among them the 11 that name a word for all of
+  MarkX; 12 spoke of a text that had changed since, and the new one follows the same words; 9 left the text as it is, because it was right or had the right word already.
+- A test looks at every text and at the drafts and holds a to e. What a reader had marked counts only while a text stays the same, as before (D-157).
+
+### 2. Sentences that are true
+
+- **A bill that stops new orders.** After staff have found nothing twice, "I have paid" starts nothing again (P-175-1): the message says so now, and that new orders go on when the money is there; so does the bill's
+  page. Whoever handles the orders of a shop and does not see its bills hears that new orders stop and go on, without the sum. A shop that has closed reads that its bill is still to be paid, and nothing of orders; nothing is paused there.
+  A payment that opens the shop again is one message, no longer two.
+- **What a new shop pays:** nothing on the sales that are completed in its first months. **To order without a guest's checkout** one signs in with an email address or with Telegram.
+- **A day in a message** stands as on the pages: "13 Sept 2027", and in Amharic the Ethiopian date first (`date_in_words`).
+- **The figures of a week** come on Monday morning, from 8:00.
+- **A reminder to pick goods up** says when the shop is taking a break, and to call it before going there: what it has accepted goes on (D-171).
+- In the list "Amharic to read" one text stood beside the English of another; only a text with English words is taken for the English of a pair now.
+- **Whoever picks everything up at the shop is asked for no place.** Both checkouts begin with "Bring it to me" or "I pick everything up at the shop", where every shop of the cart lets its goods be
+  picked up; then a name and a phone number are enough, for an account and for a guest, and no heading speaks of a delivery, on the way to the order, on its page, at the shop and in the messages. The
+  copy of the address has no place then; the database asks every carried order for a zone, "delivered to, or collected in", and it is the one of the shop's town. Staff who confirm such an order by phone
+  ask for the shop in place of the place. Something that is brought is refused without a place, as before.
+- **After a part of the money came back,** the buyer's page and the guest's have the line in their sums that the shop's page has.
+- **What a bus brought is not paid in cash:** "Record the payment" does not offer it, and the API refuses it. Staff who decide a problem read that the goods went to another town, from where to where, with
+  whom and for which day.
+
+
+### 3. The blueprint
+
+Rows 5 and 21 of section 3.1 of Part One say what D-182 changed, with the founder's approval; nothing else of the blueprint changed.
+
+### 4. PROVISIONAL values, two
+
+| Id | Value | Why |
+| --- | --- | --- |
+| P-187-1 | "Bring it to me" stands chosen first, and a guest who picks everything up gives no second number, no notes and no point on the map: they are refused, not left out silently | Most orders are brought, and nothing is taken that nobody needs |
+| P-187-2 | An order without a place counts in the first zone of the first shop's town. It is used for nothing but the rule of the database and "another shop has it" | A shop says its town, not its area |
+
+### 5. The existing tests that were changed
+
+| Where | What changed |
+| --- | --- |
+| `guide.test.ts` | The new sentence of the guide names two buttons: they are held to their pages like the others |
+| `e2e/every-page-a11y.mjs` | One more page |
+| `checkout-steps`, `guide`, `invitation-link`, `shop-hours`, `notifications` (`.test.ts`); the journeys `browsing`, `email-links`, `invitation-link`, `network-recovery`, `news-by-email`, `side-menu`, `small-repairs`, `telegram-code`; `test_d122`, `test_d139`, `test_d166`, `test_d171_open_closed_away` | An old Amharic sentence is the new one; the guide's sentence about the first months |
+| `test_ethiopian_calendar.py`, `test_d139`, `test_d145`, `test_d146`, `test_telegram_bot.py` | A day in a message stands as on the pages |
+| `test_d170_what_the_play_found.py`, `test_d175_a_shop_pays_its_bill.py` | A payment that opens the shop again is one message: which one, and that no other comes, is checked |
+| `test_performance.py`, `test_telegram_bot.py`, `test_d184` | They ask for the figures of a week at noon; that none come at night is a new test |
+| `order-and-shop-figures`, `account-and-seller-pages`, `keep-order` (`.test.ts`), the journeys `lost-and-changed`, `all-of-ethiopia` | "Collect at the shop" without "Delivery"; "was handed over to you"; one piece of code has a file of its own; no cash for what a bus brought |
+| The play of D-170 | The messages about a bill, the hour of the week's figures, "some shops are closed"; every second person who picks everything up gives no place |
+
+None checks less than before.
+
+### 6. New tests
+
+`tests/api/test_d188_a_price_list.py` lays each list beside the shop's page, the product's page and the cart, product by product; `lib/price-list.test.ts` and the journey `e2e/price-list.mjs`
+hold the rest. They fail on the code before D-188. **The play of D-170** compares the list of every shop at the end of each day with its own book.
+
+### 7. The independent review
+
+Made by a new helper on Claude Fable 5.2, on a running copy of its own: every state of a product and of a shop beside the shop's page, the product's page and the cart; who may make the list; names
+with every kind of sign; lists of 89, 90, 91 and 200 products; the page in both languages at both widths and without a script. It found no product in the list that a buyer cannot order and no
+other price, and two sentences to the shop to repair:
+
+1. **An item whose file is missing** was said to be paused, and "Resume" is refused for it. It has a reason of its own, with the way to the item. Every reason now names first what is really in
+   the way: an item that MarkX took out is not said to be paused either.
+2. **"Make a list of one category"** was also advised where no such list holds more. The page works out what each category's list holds, and says otherwise that the others stand on the shop's page.
+
+Repaired as well: signs that turn the direction of writing are taken out of a name; the bot says "category" as the page does, and makes a list of one category in both languages; an item of the
+shop's own that MarkX took out is not offered to it as one to sell as its own. The question of the other shops on a product's page is P-188-6.
+
+### 8. What remains
+
+- **UNKNOWN, as nothing was sent to Telegram:** how a real phone shows the message, forwards it to a channel, and what its share sheet does with a text as long as this.
+- **UNKNOWN too:** whether Telegram makes links of its own out of an address, `@name` or `#tag` inside a product's name.
+- A digital item stands in the list although the shop's owner has not yet written where buyers pay: buyers can order it, and the shop cannot accept until then (D-132). The page of the list does
+  not say so.
+- Two categories with the same name give two headings that read alike. Somebody in more than five shops finds buttons for five of them in the bot, and no word about the rest.
+- A native speaker's look at the Amharic.
+
+**Where:** `apps/api/markx/offers/price_list.py`, `telegram_bot/price_list.py`, `telegram_bot/texts.py`; `apps/web`: `seller/[sellerId]/price-list`, `components/seller/PassOnList.tsx`,
+`lib/price-list.ts`. The text and the pictures: `docs/design/screenshots/price-list.md`.
+`tests/unit/test_d187_the_words.py`, `tests/api/test_d187_words_that_are_true.py`, `tests/api/test_d187_pick_up_everything.py`, `pick-everything-up.test.ts`, a case in `notifications.test.ts`, and the journey
+`e2e/pick-everything-up.mjs`. They fail on the code before D-187. Every page with a changed text was looked at in Amharic on a screen of 360 pixels: nothing is cut off and no page is wider than the screen.
+
+### 7. The independent review
+
+Made by a new helper on Claude Fable 5.2, which read all changed texts beside their English and tried every state of a bill and a shop. No text says something else than its English but one, whose Amharic lacked a
+sentence about the fee; it has it. Repaired as well: the reminder said that the shop takes a break in Telegram and by email, but not on MarkX's own page; whoever handles the orders heard once for each unpaid bill that
+they stop, and hears it once; a closed shop's bill was told to its finance member too, who can open none of its pages; a late message said that a shop sells again which another bill had stopped since; the
+reminder of a bill asked for a press that does nothing any more; the bot named a button that buyers do not have; and the test of the words held some rules only for known old sentences. It holds them both ways now.
+
+Its second look read the repairs and used the checkout for whoever picks everything up, as a guest and with an account, from one and from two shops, on a phone and on a computer, in both languages, and
+worked out the sums by hand: all of it holds. It found that a name in the database's model had been changed with a word of a message, which is put back.
+
+### 8. What remains
+
+- **A native speaker's look at the Amharic.** It was written and read by an AI.
+- A reminder to pick goods up that is delivered hours late may still speak of a break that is over.
+- Two refusals of the API speak of an area also to somebody who picks everything up; the pages have words of their own for both.
+- The buyer's sums name what was given back under the total of the order, as the shop's page does; what was paid in the end is not worked out there.
+- "Delivered" stands in two messages also for goods that were picked up: to staff, and to a buyer when staff decide.
+
+**Where:** `docs/AMHARIC_WORDS.md`; `apps/api/markx/billing/service.py` (`tell_who_handles_orders`), `billing/payments.py`, `notifications/shop_texts.py`, `notifications/order_email.py` (`as_it_stands`),
+`orders/last_days.py` (`not_there`), `core/ethiopian.py`, `orders/service.py`, `scripts/amharic_sources.py`; `apps/web`: `Checkout.tsx`, `GuestCheckout.tsx`, `CheckoutParts.tsx`, `PlacedOrder.tsx`,
+`admin/HowItWent.tsx`. Pictures: `docs/design/screenshots/words-that-are-true.md`.
+
 ## D-188 A price list for a shop's own channel (the founder's request of 30 December 2026, second of that day, part 2)
 
 **Asked for by the founder on 30 December 2026.** The blueprint promises every shop a price list that it can share in its own Telegram channel (S-10); D-107 wrote down that it was not
@@ -17491,42 +17613,3 @@ Six PROVISIONAL values.
 | P-188-4 | A list of one category still ends with the link of the whole shop | There is no page for one category of one shop |
 | P-188-5 | Goods made to order and digital ones say so in the list | A buyer in a channel would else expect them at once, or in a box |
 | P-188-6 | The name of a product opens its page as every link of the site does. Another shop that sells it cheaper may stand first there; the shop reads so on the page and in the bot, never in the list. **For the founder to choose:** the other way is that the link carries the shop, and its offer stands first for that visit | The shop's own public page links the same way. To put one shop first changes what a buyer sees as the best offer (blueprint D.7, C-04) |
-
-### 5. The existing tests that were changed
-
-| Where | What changed |
-| --- | --- |
-| `guide.test.ts` | The new sentence of the guide names two buttons: they are held to their pages like the others |
-| `e2e/every-page-a11y.mjs` | One more page |
-
-None checks less than before.
-
-### 6. New tests
-
-`tests/api/test_d188_a_price_list.py` lays each list beside the shop's page, the product's page and the cart, product by product; `lib/price-list.test.ts` and the journey `e2e/price-list.mjs`
-hold the rest. They fail on the code before D-188. **The play of D-170** compares the list of every shop at the end of each day with its own book.
-
-### 7. The independent review
-
-Made by a new helper on Claude Fable 5.2, on a running copy of its own: every state of a product and of a shop beside the shop's page, the product's page and the cart; who may make the list; names
-with every kind of sign; lists of 89, 90, 91 and 200 products; the page in both languages at both widths and without a script. It found no product in the list that a buyer cannot order and no
-other price, and two sentences to the shop to repair:
-
-1. **An item whose file is missing** was said to be paused, and "Resume" is refused for it. It has a reason of its own, with the way to the item. Every reason now names first what is really in
-   the way: an item that MarkX took out is not said to be paused either.
-2. **"Make a list of one category"** was also advised where no such list holds more. The page works out what each category's list holds, and says otherwise that the others stand on the shop's page.
-
-Repaired as well: signs that turn the direction of writing are taken out of a name; the bot says "category" as the page does, and makes a list of one category in both languages; an item of the
-shop's own that MarkX took out is not offered to it as one to sell as its own. The question of the other shops on a product's page is P-188-6.
-
-### 8. What remains
-
-- **UNKNOWN, as nothing was sent to Telegram:** how a real phone shows the message, forwards it to a channel, and what its share sheet does with a text as long as this.
-- **UNKNOWN too:** whether Telegram makes links of its own out of an address, `@name` or `#tag` inside a product's name.
-- A digital item stands in the list although the shop's owner has not yet written where buyers pay: buyers can order it, and the shop cannot accept until then (D-132). The page of the list does
-  not say so.
-- Two categories with the same name give two headings that read alike. Somebody in more than five shops finds buttons for five of them in the bot, and no word about the rest.
-- A native speaker's look at the Amharic.
-
-**Where:** `apps/api/markx/offers/price_list.py`, `telegram_bot/price_list.py`, `telegram_bot/texts.py`; `apps/web`: `seller/[sellerId]/price-list`, `components/seller/PassOnList.tsx`,
-`lib/price-list.ts`. The text and the pictures: `docs/design/screenshots/price-list.md`.

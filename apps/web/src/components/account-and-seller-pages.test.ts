@@ -616,7 +616,7 @@ describe("the pages of the account and of a shop", () => {
     answers["/api/v1/me/notifications"] = [message("a", "order.delivered", { order_code: "MX-A", order_id: ID }, null), message("b", "no_such_template", {}, "2026-12-20T10:00:00Z")];
     const html = await draw(AccountPage, { show: "messages" });
     const about = links(html).filter(([href]) => href === `/en/orders/${ID}`);
-    expect(about).toEqual([[`/en/orders/${ID}`, `${a.unread}| Order MX-A was delivered.|20 Dec 2026, 12:00`]]);
+    expect(about).toEqual([[`/en/orders/${ID}`, `${a.unread}| Order MX-A was handed over to you.|20 Dec 2026, 12:00`]]);
     const [, first, second] = html.slice(html.indexOf('aria-labelledby="messages"')).split(/<li[ >]/);
     expect(first).toContain("border-highland");
     expect(second).toContain(en.notifications.unknown);

@@ -4128,6 +4128,11 @@
       "CartGroupOut": {
         "additionalProperties": false,
         "properties": {
+          "can_collect": {
+            "default": false,
+            "title": "Can Collect",
+            "type": "boolean"
+          },
           "delivery_options": {
             "anyOf": [
               {
@@ -4829,6 +4834,16 @@
             ],
             "title": "Payment Method",
             "type": "string"
+          },
+          "pick_up": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PickUpIn"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "read": {
             "anyOf": [
@@ -7302,12 +7317,19 @@
       },
       "GuestDetailsIn": {
         "additionalProperties": false,
-        "description": "A guest's name, delivery address and phone number (C-07, D-108),\nchecked as a saved address is. The number is NOT confirmed: it is used\nfor the delivery and for the limits counted per number, never to find,\nopen or join the account that has it.",
+        "description": "A guest's name, delivery address and phone number (C-07, D-108),\nchecked as a saved address is. The number is NOT confirmed: it is used\nfor the delivery and for the limits counted per number, never to find,\nopen or join the account that has it.\n\nWithout an area and a landmark (D-187) the guest picks everything up at the shops: then there is\na name and a number, and nothing about a place.",
         "properties": {
           "delivery_area_id": {
-            "format": "uuid",
-            "title": "Delivery Area Id",
-            "type": "string"
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delivery Area Id"
           },
           "driver_notes": {
             "anyOf": [
@@ -7322,10 +7344,17 @@
             "title": "Driver Notes"
           },
           "landmark": {
-            "maxLength": 300,
-            "minLength": 3,
-            "title": "Landmark",
-            "type": "string"
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "minLength": 3,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Landmark"
           },
           "latitude": {
             "anyOf": [
@@ -7393,9 +7422,7 @@
         },
         "required": [
           "recipient_name",
-          "phone",
-          "delivery_area_id",
-          "landmark"
+          "phone"
         ],
         "title": "GuestDetailsIn",
         "type": "object"
@@ -11619,6 +11646,30 @@
         "title": "PerformanceOut",
         "type": "object"
       },
+      "PickUpIn": {
+        "additionalProperties": false,
+        "description": "Who picks everything up at the shops (D-187): checked as a guest's name and number are.",
+        "properties": {
+          "phone": {
+            "maxLength": 24,
+            "minLength": 9,
+            "title": "Phone",
+            "type": "string"
+          },
+          "recipient_name": {
+            "maxLength": 80,
+            "minLength": 2,
+            "title": "Recipient Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "recipient_name",
+          "phone"
+        ],
+        "title": "PickUpIn",
+        "type": "object"
+      },
       "PickUpOnlyOut": {
         "additionalProperties": false,
         "description": "A product that is for pick-up only.",
@@ -14229,6 +14280,16 @@
             "maxItems": 30,
             "title": "Deliveries",
             "type": "array"
+          },
+          "pick_up": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PickUpIn"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [

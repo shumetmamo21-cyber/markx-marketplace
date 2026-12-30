@@ -8,7 +8,7 @@ import type { Place } from "./place";
 /** A refusal in words for the guest's page: the guest checkout's own words
  * first (kept in its own section, so no other page carries them, D-107's
  * page weight), then the words every page shares. Never the raw code. */
-export function guestErrorText(t: ErrorTexts & Pick<Messages, "guest">, code: string): string {
+export function guestErrorText(t: ErrorTexts & { guest: Pick<Messages["guest"], "errors"> }, code: string): string {
   const own: Record<string, string> = t.guest.errors;
   return own[code] ?? apiErrorText(t, code);
 }
@@ -56,8 +56,10 @@ export type GuestForm = {
 };
 
 /** The guest's details as the API reads them (`GuestDetailsIn`): trimmed,
- * and the rider's notes left out when empty. The API checks every field. */
-export function guestDetails(form: GuestForm) {
+ * and the rider's notes left out when empty. The API checks every field.
+ * `pickUp`: only who picks everything up (D-187), whatever was typed of a place. */
+export function guestDetails(form: GuestForm, pickUp = false) {
+  if (pickUp) return { recipient_name: form.recipient.trim(), phone: form.phone.trim() };
   const notes = form.notes.trim();
   const phone2 = form.phone2?.trim();
   return {

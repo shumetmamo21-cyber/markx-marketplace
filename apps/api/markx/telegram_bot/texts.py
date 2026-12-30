@@ -95,7 +95,7 @@ TEXTS: dict[str, dict[str, str]] = {
     "btn_kept_all": {"en": "My orders without an account", "am": "ያለ መለያ ያዘዝኳቸው"},
     # -- "We are away" (D-171) ---------------------------------------------------------
     "away_which": {"en": "Which shop is away?", "am": "ለጊዜው የሚዘጋው የትኛው ሱቅ ነው?"},
-    "away_back_on_when": {
+    "away_until_when": {
         "en": "{shop}: on which day are you back? Until then buyers see your goods with that day, "
         "and cannot order them. Orders that you have accepted go on.",
         "am": (

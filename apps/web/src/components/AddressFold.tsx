@@ -7,6 +7,7 @@ import { CARD } from "@/lib/ui";
 
 import { FoldTitle } from "./Fold";
 import type { NewAddress } from "./NewAddress";
+import { useSay } from "./Notices";
 import { ProblemNotice } from "./Resilience";
 import { useLater } from "./useLater";
 
@@ -14,6 +15,7 @@ import { useLater } from "./useLater";
  * full (D-180). `open`: there is no address yet. */
 export function AddressFold({ title, open, ...form }: { title: string; open: boolean } & ComponentProps<typeof NewAddress>) {
   const { later, failed, bring } = useLater(false);
+  const say = useSay();
   const fold = useRef<HTMLDetailsElement>(null);
   const opened = () => {
     if (fold.current?.open) void bring();
@@ -25,7 +27,7 @@ export function AddressFold({ title, open, ...form }: { title: string; open: boo
   return (
     <details ref={fold} open={open} onToggle={opened} className={`${CARD} px-4 pb-4 pt-2`}>
       <FoldTitle>{title}</FoldTitle>
-      {later ? <later.NewAddress {...form} /> : failed ? <ProblemNotice code={NETWORK_FAILED} retry={() => void bring()} /> : <p role="status" className="text-sm text-slate">{form.t.town.loading}</p>}
+      {later ? <later.NewAddress {...form} say={say} /> : failed ? <ProblemNotice code={NETWORK_FAILED} retry={() => void bring()} /> : <p role="status" className="text-sm text-slate">{form.t.town.loading}</p>}
     </details>
   );
 }

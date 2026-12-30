@@ -172,6 +172,10 @@ export function OrderContact({ part, lang, t, time }: { part: Part; lang: Locale
   );
 }
 
+/** What the shop gave back of a sale that stands. Of one that came to nothing the page says that there is
+ * nothing to pay: nobody knows whether it had been paid. */
+const givenBack = (part: Pick<Part, "status" | "given_back_santim">) => (part.status === "completed" ? part.given_back_santim : 0);
+
 /** What was bought from this shop, and what it comes to. */
 export function OrderItems({ part, digital, lang, t }: { part: Part; digital: boolean; lang: Locale; t: Messages }) {
   const o = t.orders;
@@ -197,10 +201,13 @@ export function OrderItems({ part, digital, lang, t }: { part: Part; digital: bo
         {digital ? <p className="text-sm text-slate">{t.digital.noDelivery}</p> : (
           <>
             <AmountLine label={t.cart.itemsTotal} amount={formatPrice(part.items_total_santim, lang)} />
-            <AmountLine label={`${o.deliveryFee} · ${comesBy}`} amount={formatPrice(part.delivery_fee_santim, lang)} />
+            {/* What is picked up is no delivery (D-187). */}
+            <AmountLine label={part.delivery_method === "shop_collection" ? comesBy : `${o.deliveryFee} · ${comesBy}`} amount={formatPrice(part.delivery_fee_santim, lang)} />
           </>
         )}
         <AmountLine label={o.partTotal} amount={formatPrice(part.total_santim, lang)} sum="part" />
+        {/* As on the shop's page: what ended a problem, once it has (D-176). */}
+        {givenBack(part) ? <AmountLine label={o.givenBack} amount={formatPrice(givenBack(part), lang)} /> : null}
         {paidBy ? <p className="text-sm text-slate">{fill(o.payment, { method: paidBy })}{part.paid_at ? ` · ${o.paidAt}` : ""}</p> : null}
       </div>
     </div>
@@ -218,13 +225,15 @@ export function orderTotalText(order: Parameters<typeof orderTotals>[0], lang: L
 export function WholeOrder({ order, lang, t }: { order: Order; lang: Locale; t: Messages }) {
   if (order.seller_orders.length < 2) return null;
   const { lost, total } = orderTotals(order);
+  const back = order.seller_orders.reduce((sum, part) => sum + givenBack(part), 0);
   return (
     <section aria-labelledby="whole" className={`${CARD} space-y-1 p-4`}>
       <h2 id="whole" className={HEADING}>{t.orders.wholeTitle}</h2>
       <AmountLine label={t.cart.itemsTotal} amount={formatPrice(order.items_total_santim, lang)} />
-      <AmountLine label={t.orders.deliveryFee} amount={formatPrice(order.delivery_total_santim, lang)} />
+      <AmountLine label={order.seller_orders.every((part) => part.delivery_method === "shop_collection") ? t.checkout.method_shop_collection : t.orders.deliveryFee} amount={formatPrice(order.delivery_total_santim, lang)} />
       {lost ? <AmountLine label={t.orders.lostParts} amount={`−${formatPrice(lost, lang)}`} /> : null}
       <AmountLine label={t.checkout.grandTotal} amount={formatPrice(total, lang)} sum="whole" />
+      {back ? <AmountLine label={t.orders.givenBack} amount={formatPrice(back, lang)} /> : null}
     </section>
   );
 }

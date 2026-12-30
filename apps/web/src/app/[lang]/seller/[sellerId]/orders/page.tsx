@@ -114,6 +114,8 @@ export default async function SellerOrdersPage({ params, searchParams }: PagePro
                 {order.delivery_method === "digital" ? (
                   // A digital order (D-115) has no area: nothing is carried.
                   <span>{t.digital.badge}</span>
+                ) : order.delivery_method === "shop_collection" ? (
+                  <span>{s.pickedUp}</span>
                 ) : (
                   <span>{fill(s.buyerArea, { area: (lang === "am" ? order.delivery_area.area_name_am : order.delivery_area.area_name_en) ?? "" })}</span>
                 )}

@@ -52,7 +52,8 @@ export default async function SellerCustomersPage({ params, searchParams }: Page
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div className="min-w-0">
                 <p className="font-bold wrap-anywhere">{customer.name}</p>
-                <p className="text-sm text-slate">{customer.area_name}</p>
+                {/* Whoever picked everything up has said no place (D-187). */}
+                {customer.area_name ? <p className="text-sm text-slate">{customer.area_name}</p> : null}
               </div>
               <a href={`tel:${customer.phone}`} className={`${BUTTON_QUIET} max-w-full wrap-anywhere`}>
                 {fill(s.customerCall, { phone: customer.phone })}

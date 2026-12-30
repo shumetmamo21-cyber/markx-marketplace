@@ -61,7 +61,7 @@ def choose_day(db: Session, seller: Seller, language: str, now: datetime) -> Ans
     buttons = [kb.away_day(seller.id, day, language) for day in days]
     rows = [buttons[at : at + 2] for at in range(0, len(buttons), 2)]
     if seller.away_since is None:
-        text = say("away_back_on_when", language, shop=name)
+        text = say("away_until_when", language, shop=name)
     else:
         rows.insert(0, [kb.back_button(language, seller.id)])
         text = is_away(seller, name, language) + "\n" + say("away_other_day", language)
