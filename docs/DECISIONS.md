@@ -17363,7 +17363,13 @@ once; "Put none of them on sale again" ends the question. It says, like the list
 
 Only what the founder's rule changes; none checks less than before.
 
-@@TESTS@@
+| Where | What changed |
+| --- | --- |
+| `test_telegram_bot.py` | The bot's words after `/stock` and in `/offers`: in the shop, kept, free. A number below what is kept names the orders, with a button to each: that is checked as well |
+| `test_offers.py` | The refusal of such a number carries the orders beside how many are kept |
+| `test_d176_goods_that_are_wrong.py` | "None left" is typed as 0 and no longer as 1 for the piece that lies with its buyer; what MarkX's book holds afterwards is checked as before |
+| `account-and-seller-pages.test.ts` | The three numbers of the page, where there were two |
+| The journey `browsing.mjs` | The words of the question on the form of a product |
 
 ### 7. New tests
 
