@@ -8,7 +8,9 @@ MarkX keeps it today and as it did before. The second asks a running API on this
 (`MARKX_ENV=local`, with `MARKX_TRUSTED_PROXIES=127.0.0.1` so that everybody has an address of
 their own): it makes that many accounts, lets them all sign in in the same moment, opens a page that
 asks the database again and again meanwhile, and says how long each took. `--pid` is the API's
-process, whose memory is read while they do.
+process, whose memory is read while they do. With `--one-address` all of them come from
+one address, as behind a phone company, and one more person from elsewhere half a second later (60 at
+the most, as many as may try from one address in an hour).
 
 Never against a real server: it makes accounts.
 """
@@ -90,9 +92,9 @@ def memory(pid: int) -> int:
     return 0
 
 
-def many(api: str, people: int, pid: int | None) -> None:
+def many(api: str, people: int, pid: int | None, *, one_address: bool = False) -> None:
     run = uuid.uuid4().hex[:8]
-    who = [(f"{run}-{n}@example.com", f"10.{n // 250}.{n % 250}.7") for n in range(people)]
+    who = [(f"{run}-{n}@example.com", f"10.{n // 250}.{n % 250}.7") for n in range(people + 1)]
     for email, address in who:
         said = call(
             api, "/auth/email/register",
@@ -102,6 +104,7 @@ def many(api: str, people: int, pid: int | None) -> None:
         )  # fmt: skip
         if said != 201:
             sys.exit(f"no account could be made: {said}")
+    one_more = who.pop()
     took: list[float] = []
     answers: list[int] = []
     pages: list[float] = []
@@ -129,7 +132,19 @@ def many(api: str, people: int, pid: int | None) -> None:
             peak[0] = max(peak[0], memory(pid))
             time.sleep(0.005)
 
+    def from_elsewhere() -> None:
+        time.sleep(0.5)  # the crowd stands in its line now
+        began = time.perf_counter()
+        right = {"email": one_more[0], "password": PASSWORD}
+        said = call(api, "/auth/email/sign-in", right, one_more[1])
+        elsewhere.append((said, time.perf_counter() - began))
+
+    elsewhere: list[tuple[int, float]] = []
+    if one_address:
+        who = [(email, "10.98.0.7") for email, _ in who]
     beside = [threading.Thread(target=look), threading.Thread(target=weigh)]
+    if one_address:
+        beside.append(threading.Thread(target=from_elsewhere))
     crowd = [threading.Thread(target=sign_in, args=one) for one in who]
     for thread in [*beside, *crowd]:
         thread.start()
@@ -147,6 +162,10 @@ def many(api: str, people: int, pid: int | None) -> None:
         f"another page meanwhile: {statistics.median(pages) * 1000:.0f} ms in the middle, "
         f"{pages[-1] * 1000:.0f} ms at the most ({len(pages)} times)\n"
     )
+    for said, waited in elsewhere:
+        sys.stdout.write(
+            f"somebody from elsewhere, half a second later: {said} after {waited:.1f} s\n"
+        )
     if pid:
         sys.stdout.write(f"memory of the API: {before} MiB before, {peak[0]} MiB at the most\n")
 
@@ -156,11 +175,12 @@ def main() -> None:
     parser.add_argument("--api", default="http://127.0.0.1:8000")
     parser.add_argument("--people", type=int, default=0)
     parser.add_argument("--pid", type=int)
+    parser.add_argument("--one-address", action="store_true")
     asked = parser.parse_args()
     if not asked.api.startswith(("http://127.0.0.1:", "http://localhost:")):
         sys.exit("only an API on this computer")
     if asked.people:
-        many(asked.api, asked.people, asked.pid)
+        many(asked.api, asked.people, asked.pid, one_address=asked.one_address)
     else:
         one()
 

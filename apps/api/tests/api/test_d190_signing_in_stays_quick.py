@@ -10,6 +10,7 @@ The first tests run the API as a server does, with a port of its own and real re
 
 from __future__ import annotations
 
+import asyncio
 import json
 import os
 import statistics
@@ -18,7 +19,7 @@ import time
 import urllib.error
 import urllib.request
 from collections.abc import Callable, Iterator
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import Future, ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -36,6 +37,7 @@ from markx.core import settings_store as settings
 from markx.core.db import get_engine
 from markx.core.ids import uuid7
 from markx.core.turns import queue
+from markx.core.turns.busy import SignInBusy
 from markx.main import app
 from markx.teams import staff_keys
 from tests.conftest import ApiClient, error_code
@@ -246,41 +248,150 @@ def test_a_rush_at_the_door_never_keeps_people_who_are_signed_in(
             one.result()
 
 
+def _in_line() -> int:
+    return queue._signing_in.turns.how_many_wait()
+
+
+def _room_for_a_crowd(db: DbSession, monkeypatch: pytest.MonkeyPatch) -> None:
+    """More of one address than may try in an hour (P-119-5), and a machine that may be busy."""
+    settings.set_setting(db, "auth.password_attempts_per_ip_per_hour", 1000)
+    settings.set_setting(db, "auth.password_attempts_per_network_per_hour", 1000)
+    db.commit()
+    monkeypatch.setattr(security, "WAIT_SECONDS", 90)
+
+
 @pytest.mark.parametrize(
-    ("one_place", "another"),
+    ("many", "one_place", "another"),
     [
-        (lambda n: "198.51.100.7", "198.51.100.8"),
-        # Whoever holds a /64 has as many addresses as they like.
-        (lambda n: f"2001:db8:1:2::{n + 1:x}", "2001:db8:1:3::1"),
-        (lambda n: "::ffff:198.51.100.7" if n % 2 else "198.51.100.7", "198.51.100.8"),
+        (80, lambda n: "198.51.100.7", "198.51.100.8"),
+        # Whoever holds a /64 has as many addresses as they like: they are one.
+        (20, lambda n: f"2001:db8:1:2::{n + 1:x}", "2001:db8:1:3::1"),
+        (20, lambda n: "::ffff:198.51.100.7" if n % 2 else "198.51.100.7", "198.51.100.8"),
     ],
 )
-def test_one_address_stands_in_front_of_nobody_with_many(
-    db: DbSession, server: Callable[..., tuple[int, str]],
-    one_place: Callable[[int], str], another: str,
+def test_a_crowd_at_one_address_makes_somebody_from_elsewhere_wait_for_a_few_only(
+    db: DbSession, server: Callable[..., tuple[int, str]], monkeypatch: pytest.MonkeyPatch,
+    many: int, one_place: Callable[[int], str], another: str,
 ) -> None:  # fmt: skip
-    _account(db, "sara@example.com", security.hash_password(PASSWORD))
-    body = {"email": "sara@example.com", "password": WRONG}
+    _room_for_a_crowd(db, monkeypatch)
+    kept = security.hash_password(PASSWORD)
+    for n in range(many + 1):
+        _account(db, f"person{n}@example.com", kept)
+    done: list[int] = []
+
+    def sign_in(n: int, ip: str) -> int:
+        body = {"email": f"person{n}@example.com", "password": PASSWORD}
+        said = server("/auth/email/sign-in", body, ip)[0]
+        done.append(n)
+        return said
+
     taken = [security._places.acquire() for _ in range(security.get_config().password_places)]
-    with ThreadPoolExecutor(31) as crowd:
-        rush = [crowd.submit(server, "/auth/email/sign-in", body, one_place(n)) for n in range(30)]
-        # All but a few are answered at once, though nothing moves, and it was no try.
-        _until(lambda: sum(one.done() for one in rush) == 30 - queue.OF_ONE_ADDRESS)
-        assert {one.result() for one in rush if one.done()} == {(503, "sign_in_busy")}
-        attempts = [n for bucket, n in _counted(db).items() if bucket.startswith("password:ip:")]
-        assert sum(attempts) <= queue.OF_ONE_ADDRESS
-        right = {**body, "password": PASSWORD}
-        other = crowd.submit(server, "/auth/email/sign-in", right, another)
-        time.sleep(0.2)
-        assert not other.done()  # it waits its turn, and is not turned away
+    with ThreadPoolExecutor(many + 1) as crowd:
+        rush = [crowd.submit(sign_in, n, one_place(n)) for n in range(many)]
+        _until(lambda: _waiting_for_a_place() == queue.AT_ONCE)
+        _until(lambda: _in_line() == many - queue.AT_ONCE)
+        late = crowd.submit(sign_in, many, another)
+        _until(lambda: _in_line() == many - queue.AT_ONCE + 1)
+        assert done == []  # nobody was turned away
+        began = time.perf_counter()
         for _ in taken:
             security._places.release()
-        assert other.result()[0] == 200
-        assert sorted(one.result()[0] for one in rush) == [401] * queue.OF_ONE_ADDRESS + [503] * (
-            30 - queue.OF_ONE_ADDRESS
-        )
-    # And their places are free again.
-    assert not queue._signing_in.held
+        assert late.result() == 200
+        took = time.perf_counter() - began
+        before = done.index(many)
+        # Those in hand, one more of the crowd, and what the threads may overtake each other.
+        assert before <= queue.AT_ONCE + 3, (before, took)
+        # And nobody of the crowd is refused.
+        assert [one.result() for one in rush] == [200] * many
+    assert took < (time.perf_counter() - began) / 2
+    assert (_in_line(), queue._signing_in.turns.free) == (0, queue.AT_ONCE)
+
+
+def test_fifty_people_behind_one_address_all_get_in(
+    db: DbSession, server: Callable[..., tuple[int, str]]
+) -> None:
+    kept = security.hash_password(PASSWORD)
+    for n in range(50):
+        _account(db, f"person{n}@example.com", kept)
+    together = threading.Barrier(50)
+
+    def sign_in(n: int) -> int:
+        together.wait()
+        body = {"email": f"person{n}@example.com", "password": PASSWORD}
+        return server("/auth/email/sign-in", body, "198.51.100.7")[0]
+
+    with ThreadPoolExecutor(50) as crowd:
+        assert list(crowd.map(sign_in, range(50))) == [200] * 50
+
+
+def test_with_no_room_left_the_newest_of_the_crowd_is_told_and_nobody_else(
+    db: DbSession, server: Callable[..., tuple[int, str]], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(queue, "MOST_WAITING", 6)
+    _account(db, "sara@example.com", security.hash_password(PASSWORD))
+    body = {"email": "sara@example.com", "password": PASSWORD}
+    taken = [security._places.acquire() for _ in range(security.get_config().password_places)]
+    with ThreadPoolExecutor(20) as many:
+
+        def come(ip: str) -> Future[tuple[int, str]]:
+            return many.submit(server, "/auth/email/sign-in", body, ip)
+
+        crowd = []
+        for n in range(queue.AT_ONCE + 5):
+            crowd.append(come("198.51.100.7"))
+            _until(lambda n=n: _waiting_for_a_place() + _in_line() == n + 1)
+        quiet = come("198.51.101.7")
+        _until(lambda: _in_line() == 6)
+        other = come("198.51.102.7")
+        assert crowd[-1].result() == (503, "sign_in_busy")
+        assert come("198.51.100.7").result() == (503, "sign_in_busy")
+        assert _in_line() == 6
+        assert not any(one.done() for one in [*crowd[:-1], quiet, other])
+        # Whoever was sent away was no try.
+        tries = [n for bucket, n in _counted(db).items() if bucket.startswith("password:ip:")]
+        assert sum(tries) <= queue.AT_ONCE
+        for _ in taken:
+            security._places.release()
+        assert {one.result()[0] for one in [*crowd[:-1], quiet, other]} == {200}
+
+
+def test_turns_go_round_and_whoever_leaves_takes_none_along(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async def played() -> None:
+        turns, order = queue._Turns(1), []
+
+        async def one(name: str, who: str) -> None:
+            await turns.take(who)
+            order.append(name)
+            await asyncio.sleep(0)
+            turns.give()
+
+        await turns.take("somebody")
+        came = {}
+        for name, who in (
+            ("a1", "a"), ("a2", "a"), ("a3", "a"), ("a4", "a"), ("b1", "b"), ("b2", "b"), ("c1", "c"),
+        ):  # fmt: skip
+            came[name] = asyncio.create_task(one(name, who))
+            await asyncio.sleep(0)
+        came["a2"].cancel()  # gone while waiting
+        await asyncio.wait([came["a2"]])
+        turns.give()  # the turn of a1 …
+        came["a1"].cancel()  # … who leaves in the very same moment
+        rest = [task for name, task in came.items() if name not in ("a1", "a2")]
+        await asyncio.gather(*rest)
+        assert order == ["b1", "c1", "a3", "b2", "a4"]
+        assert (turns.free, len(turns.waiting)) == (1, 0)
+        # And whoever waited too long.
+        monkeypatch.setattr(security, "WAIT_SECONDS", 0.02)
+        await turns.take("somebody")
+        with pytest.raises(SignInBusy):
+            await turns.take("a")
+        assert not turns.waiting
+        turns.give()
+        assert turns.free == 1
+
+    asyncio.run(played())
 
 
 # == who waited too long is asked to press again, and it was no try ================================

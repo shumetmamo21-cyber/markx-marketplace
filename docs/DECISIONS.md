@@ -17736,11 +17736,15 @@ Nothing deployed; no account, no paid resource, no money.** Seven PROVISIONAL va
 
 - **A process works out one password at a time** (`core/security.py`). The simple counting of tries comes before that. Whoever waits keeps no thread that a page needs; a sign-in
   and a new account keep no connection to the database either (`core/turns/queue.py`).
-- **There are two lines:** one for whoever is not signed in yet, with six requests in hand, and one with four for people who are signed in and for staff, so that a rush at the
-  door never keeps them from their work. **One address holds six requests of a line at once,** waiting or in hand, an IPv6 /64 as one address; one more is answered at once. So
-  nobody stands in front of everybody with many.
+- **There are two lines:** one for whoever is not signed in yet, and one for people who are signed in and for staff, so that a rush at the door never keeps them from their work.
+  Of each line one request more is in hand than passwords are worked out: with more, whoever has the next turn would stand behind all of those again.
+- **Fair turns.** A phone company puts thousands of people behind one address, so nobody is refused because many come from there. The next place in hand goes round the addresses
+  that wait (an IPv6 /64 is one), and inside one address whoever came first is first. So a crowd at one address makes somebody from elsewhere wait for a few passwords, and not
+  for all of theirs.
+- **At most 300 wait in one line.** Beyond that the newest request of the address that has the most waiting is told to press again, so that a crowd never pushes out somebody
+  else.
 - **That answer, and the one after 15 seconds of waiting, is one friendly sentence: press again.** It was no try: what had been counted is given back, and a code of an
-  authenticator is not used up.
+  authenticator is not used up. The turn of a request that ends while it waits goes to the next.
 - **How a password is kept is OWASP's level now, and that is less than what MarkX had.** The Password Storage Cheat Sheet, read on 30 December 2026: "Use Argon2id with a minimum
   configuration of 19 MiB of memory, an iteration count of 2, and 1 degree of parallelism", and, named as equal to it, "m=47104 (46 MiB), t=1, p=1". MarkX takes the second, which
   needs the most memory of those that OWASP names. Until now it was 64 MiB, three passes and four lanes, and one password took about four times as long: too long for a server
@@ -17755,14 +17759,15 @@ Measured with `scripts/measure_passwords.py`, the API held to one processor of t
 | --- | --- | --- |
 | One right password | 189 ms, 64 MiB | 48 ms, 46 MiB |
 | One wrong password, or an address that has no account | 189 ms, 64 MiB | 240 ms, 64 MiB: the two runs |
-| 50 people in the same moment: the last one is in after | 11.0 s | 5.2 to 5.3 s |
+| 50 people in the same moment: the last one is in after | 11.0 s | 4.3 to 5.2 s |
 | The memory of the API meanwhile, at the most | 1,460 MiB | 223 MiB |
-| Another page meanwhile, at the most | 8.1 s | 0.1 to 0.2 s |
-| 100 people in the same moment | not measured | all are in after 9.2 to 12.0 s |
+| Another page meanwhile, at the most | 8.1 s | 0.1 to 0.3 s |
+| 50 people behind ONE address: the last one is in after | not measured | 4.2 to 4.8 s, all with the first press |
+| Somebody from elsewhere, half a second after those 50 | not measured | 0.3 s |
+| 100 people in the same moment | not measured | all are in after 8.2 to 9.0 s |
 
-"Now" is after the repairs of section 8, three runs, with the right password. Before the repairs it was 4.1 s and
-8.0 s; measured again in the same hour, eight requests in hand, as before the repairs, took as long as six. In an earlier
-run, while other work kept that machine busy, 13 of 100 were asked to press again. **Not measured: a real server with 2 GB of memory.**
+"Now" is with the fair turns, three runs, everybody with the right password. A wrong one takes longer, as the table says. In an earlier run, while other work kept that machine
+busy, 13 of 100 were asked to press again. **Not measured: a real server with 2 GB of memory.**
 
 ### 2. Important steps ask once more
 
@@ -17801,11 +17806,11 @@ keeps a keyed hash of each, for as long as it can be kept; the database holds th
 | --- | --- | --- |
 | P-190-1 | Argon2id with 46 MiB, one pass, one lane | OWASP's level with the most memory, and quick enough for one processor |
 | P-190-2 | One password at a time in a process (`MARKX_PASSWORD_PLACES`) | The quickest for everybody where the API has one processor; a server with more can have more |
-| P-190-3 | A password waits at most 15 seconds; six requests of people who sign in are in hand, and four of people who are signed in | As long as a photo waits (P-133-3); most threads and connections stay free for the pages |
+| P-190-3 | A password waits at most 15 seconds; of each line one request more is in hand than passwords are worked out | As long as a photo waits (P-133-3). The one more has its limits looked at meanwhile; with six in hand nobody was quicker |
 | P-190-4 | Three email addresses for one order | Named by the founder |
 | P-190-5 | What was typed waits 15 minutes for a new sign-in, in the same tab and for the same person | A new sign-in takes a minute or two |
 | P-190-6 | These do not ask: the prices of a delivery, taking back the fee of one sale, publishing rules, inviting a shop to apply | The founder named the steps, and these are not among them |
-| P-190-7 | One address holds six requests of a line at once | People behind one mobile network share an address, and may try sixty times in an hour (P-119-5): six in the same second and a half is a lot. And six passwords are worked out in about that time, which is all that one address can make the others wait |
+| P-190-7 | At most 300 wait in one line, whatever their addresses | About ten people a second were let in with one processor, so about 150 in 15 seconds; this is twice as many. More would wait for nothing, and each keeps a connection and a request in memory |
 
 ### 6. The existing tests that were changed
 
@@ -17822,7 +17827,7 @@ None checks less than before.
 
 ### 7. New tests
 
-`tests/api/test_d190_signing_in_stays_quick.py` (the API with a port of its own and fifty real requests at once, a rush beside somebody who is signed in, and the clock of every no), `tests/api/test_d190_important_steps.py`, which names every
+`tests/api/test_d190_signing_in_stays_quick.py` (the API with a port of its own and fifty real requests at once, a rush beside somebody who is signed in, a crowd of eighty at one address, and the clock of every no), `tests/api/test_d190_important_steps.py`, which names every
 route that changes something for staff or a shop, so that a new one has to be decided, `ask-again.test.ts`, and the journey `e2e/important-steps.mjs`, in both languages on a
 phone of 360 pixels.
 
@@ -17835,13 +17840,18 @@ test weaker. Repaired is what it found:
 - Every wrong password, and every right staff password that is refused all the same, takes the same work, also on a server with several processors; tests compare the ways by the
   clock.
 - Whoever is switched off, taken off a team or given another role hears it themselves.
-- One address holds a few places only, and people who are signed in and staff wait in a line of their own; both are tested with real requests at once.
+- A crowd at one address no longer makes everybody else wait: the turns go round the addresses. And people who are signed in and staff wait in a line of their own. Both are
+  tested with real requests at once. A first repair let one address hold six requests only; it would have refused people with the right password who share an address, and is
+  gone.
 - The right staff password alone takes back no count of wrong tries; a message calls an account without a name by its number; the message about a fee says the most for one order;
   the question says what to do when the password is forgotten, and its words are true for whoever signs in with a code.
 
 ### 9. What remains
 
 - **The numbers of section 1 on a real server.** The script is there; it makes accounts, so it is never run against the live site.
+- **For the founder: at most 60 tries in an hour from one address, right or wrong (P-119-5), and 300 from one network (P-119-6), stay as they are.** Where many more people share
+  one address, the 61st in an hour is asked to wait or to use Telegram, also with the right password, unless that browser signed in to the account before. It keeps out whoever
+  tries many accounts. Staff can change both under settings.
 - Where a server runs several processes of the API, each has its own lines and its own place: MarkX was not measured so, nor behind the real proxy.
 - When a line is full, also somebody who changes where a shop's money goes, or connects Telegram, reads that many people are signing in.
 - Whether a screen reader reads the question well was checked with axe and by the place of the keyboard, not by somebody who listens.

@@ -13,18 +13,21 @@ a place.
 password by a link or a code. `InOwnTurn` is for routes that only somebody signed in can use, staff
 included: a rush at the door never keeps them from their work.
 
-**One address holds `OF_ONE_ADDRESS` requests of a line at once,** waiting or in hand, so that
-nobody stands in front of everybody else with many. One more is answered at once.
+**Fair turns.** A phone company puts thousands of people behind one address, so an address is never
+refused for being many. The next free place in hand goes round the addresses that wait, and inside
+one address whoever came first is first. So a crowd at one address makes somebody from elsewhere
+wait for a few passwords, not for all of theirs.
 
-That answer, and the one after `WAIT_SECONDS`, is one friendly sentence, `sign_in_busy`. It was no
-try: nothing was counted yet, and what a request in hand had counted is given back.
+Whoever waited for `WAIT_SECONDS`, or for whom there is no room (`MOST_WAITING`), reads one friendly
+sentence, `sign_in_busy`. It was no try: nothing was counted yet, and what a request in hand had
+counted is given back.
 """
 
 from __future__ import annotations
 
 import asyncio
 import ipaddress
-from collections import Counter
+from collections import OrderedDict, deque
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from typing import Final
@@ -33,38 +36,104 @@ from fastapi import Depends, Request
 from fastapi.concurrency import run_in_threadpool
 
 from markx.core import ratelimit, security
+from markx.core.config import get_config
 from markx.core.http import client_ip
 from markx.core.turns.busy import SignInBusy
 
-# PROVISIONAL (P-190-3): of the forty threads and twenty connections of a process, ten at most are
-# ever used by requests with a password: six by people who sign in, four by people who are signed in.
-AT_ONCE: Final = 6
-AT_ONCE_SIGNED_IN: Final = 4
-# PROVISIONAL (P-190-7): the people behind one mobile network share an address, and may sixty times
-# in an hour try to sign in from it (P-119-5), so six of them in one second and a half is a lot; and
-# six passwords are worked out in about that time, which is all that one address can make the others
-# wait. The seventh reads "Please press again", and is not counted.
-OF_ONE_ADDRESS: Final = 6
+# PROVISIONAL (P-190-3): in each line one request more than passwords that are worked out at the same
+# time. It has its limits looked at meanwhile, so that no place stands empty; with more in hand,
+# whoever has the next turn would stand behind all of those again.
+AT_ONCE: Final = get_config().password_places + 1
+# PROVISIONAL (P-190-7): how many may wait in one line. A process with one place was measured to let
+# about ten people in each second, so about 150 in `WAIT_SECONDS`; this is twice as many. Whoever
+# comes beyond that would wait for nothing, and each keeps a connection and a request in memory.
+MOST_WAITING: Final = 300
+
+
+class _Turns:
+    """A line in one event loop."""
+
+    def __init__(self, at_once: int) -> None:
+        self.free = at_once
+        # Who waits, by address: the address whose turn is next comes first. With each its number
+        # in the order in which all of them came.
+        self.waiting: OrderedDict[str, deque[tuple[int, asyncio.Future[bool]]]] = OrderedDict()
+        self.came = 0
+
+    def how_many_wait(self) -> int:
+        return sum(len(of_one) for of_one in self.waiting.values())
+
+    async def take(self, who: str) -> None:
+        if self.free:
+            self.free -= 1
+            return
+        mine: asyncio.Future[bool] = asyncio.get_running_loop().create_future()
+        self.came += 1
+        self.waiting.setdefault(who, deque()).append((self.came, mine))
+        if self.how_many_wait() > MOST_WAITING:
+            self._send_one_away()
+        try:
+            async with asyncio.timeout(security.WAIT_SECONDS):
+                my_turn = await mine
+        except BaseException as why:
+            if mine.done() and not mine.cancelled() and mine.result():
+                self.give()  # it came in the very moment of leaving: the next one has it
+            else:
+                self._leave(who, mine)
+            if isinstance(why, TimeoutError):
+                raise SignInBusy from None
+            raise
+        if not my_turn:
+            raise SignInBusy
+
+    def give(self) -> None:
+        """A place in hand is free: round the addresses, one of each."""
+        while self.waiting:
+            who, of_one = next(iter(self.waiting.items()))
+            _, first = of_one.popleft()
+            if of_one:
+                self.waiting.move_to_end(who)
+            else:
+                del self.waiting[who]
+            if not first.done():
+                first.set_result(True)
+                return
+        self.free += 1
+
+    def _send_one_away(self) -> None:
+        """No room: the newest of the address that has the most waiting, so that nobody loses the
+        place to a crowd. Where several have as many, it is whoever came last of all."""
+        who = max(self.waiting, key=lambda one: (len(self.waiting[one]), self.waiting[one][-1][0]))
+        _, newest = self.waiting[who][-1]
+        self._leave(who, newest)
+        if not newest.done():
+            newest.set_result(False)
+
+    def _leave(self, who: str, gone: asyncio.Future[bool]) -> None:
+        left = deque(one for one in self.waiting.get(who, ()) if one[1] is not gone)
+        if left:
+            self.waiting[who] = left  # its turn stays where it was
+        else:
+            self.waiting.pop(who, None)
 
 
 class _Line:
-    """In one event loop: a server has one."""
+    """A server has one event loop, tests have many."""
 
     def __init__(self, at_once: int) -> None:
         self.at_once = at_once
         self.loop: asyncio.AbstractEventLoop | None = None
-        self.hands = asyncio.Semaphore(at_once)
-        self.held: Counter[str] = Counter()
+        self.turns = _Turns(at_once)
 
-    def here(self) -> tuple[asyncio.Semaphore, Counter[str]]:
+    def here(self) -> _Turns:
         loop = asyncio.get_running_loop()
         if self.loop is not loop:
-            self.loop, self.hands, self.held = loop, asyncio.Semaphore(self.at_once), Counter()
-        return self.hands, self.held
+            self.loop, self.turns = loop, _Turns(self.at_once)
+        return self.turns
 
 
 _signing_in = _Line(AT_ONCE)
-_signed_in = _Line(AT_ONCE_SIGNED_IN)
+_signed_in = _Line(AT_ONCE)
 
 
 def _address(request: Request) -> str:
@@ -82,28 +151,17 @@ def _address(request: Request) -> str:
 
 @asynccontextmanager
 async def _turn(line: _Line, who: str) -> AsyncIterator[None]:
-    hands, held = line.here()
-    if held[who] >= OF_ONE_ADDRESS:
-        raise SignInBusy
-    held[who] += 1
+    turns = line.here()
+    await turns.take(who)
     try:
-        try:
-            await asyncio.wait_for(hands.acquire(), security.WAIT_SECONDS)
-        except TimeoutError:
-            raise SignInBusy from None
-        try:
-            with ratelimit.remembered() as counted:
-                try:
-                    yield
-                except SignInBusy:
-                    await run_in_threadpool(ratelimit.give_back, counted)
-                    raise
-        finally:
-            hands.release()
+        with ratelimit.remembered() as counted:
+            try:
+                yield
+            except SignInBusy:
+                await run_in_threadpool(ratelimit.give_back, counted)
+                raise
     finally:
-        held[who] -= 1
-        if held[who] <= 0:
-            del held[who]
+        turns.give()
 
 
 async def in_turn(request: Request) -> AsyncIterator[None]:
