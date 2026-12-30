@@ -17509,8 +17509,6 @@ Rows 5 and 21 of section 3.1 of Part One say what D-182 changed, with the founde
 
 | Where | What changed |
 | --- | --- |
-| `guide.test.ts` | The new sentence of the guide names two buttons: they are held to their pages like the others |
-| `e2e/every-page-a11y.mjs` | One more page |
 | `checkout-steps`, `guide`, `invitation-link`, `shop-hours`, `notifications` (`.test.ts`); the journeys `browsing`, `email-links`, `invitation-link`, `network-recovery`, `news-by-email`, `side-menu`, `small-repairs`, `telegram-code`; `test_d122`, `test_d139`, `test_d166`, `test_d171_open_closed_away` | An old Amharic sentence is the new one; the guide's sentence about the first months |
 | `test_ethiopian_calendar.py`, `test_d139`, `test_d145`, `test_d146`, `test_telegram_bot.py` | A day in a message stands as on the pages |
 | `test_d170_what_the_play_found.py`, `test_d175_a_shop_pays_its_bill.py` | A payment that opens the shop again is one message: which one, and that no other comes, is checked |
@@ -17522,33 +17520,6 @@ None checks less than before.
 
 ### 6. New tests
 
-`tests/api/test_d188_a_price_list.py` lays each list beside the shop's page, the product's page and the cart, product by product; `lib/price-list.test.ts` and the journey `e2e/price-list.mjs`
-hold the rest. They fail on the code before D-188. **The play of D-170** compares the list of every shop at the end of each day with its own book.
-
-### 7. The independent review
-
-Made by a new helper on Claude Fable 5.2, on a running copy of its own: every state of a product and of a shop beside the shop's page, the product's page and the cart; who may make the list; names
-with every kind of sign; lists of 89, 90, 91 and 200 products; the page in both languages at both widths and without a script. It found no product in the list that a buyer cannot order and no
-other price, and two sentences to the shop to repair:
-
-1. **An item whose file is missing** was said to be paused, and "Resume" is refused for it. It has a reason of its own, with the way to the item. Every reason now names first what is really in
-   the way: an item that MarkX took out is not said to be paused either.
-2. **"Make a list of one category"** was also advised where no such list holds more. The page works out what each category's list holds, and says otherwise that the others stand on the shop's page.
-
-Repaired as well: signs that turn the direction of writing are taken out of a name; the bot says "category" as the page does, and makes a list of one category in both languages; an item of the
-shop's own that MarkX took out is not offered to it as one to sell as its own. The question of the other shops on a product's page is P-188-6.
-
-### 8. What remains
-
-- **UNKNOWN, as nothing was sent to Telegram:** how a real phone shows the message, forwards it to a channel, and what its share sheet does with a text as long as this.
-- **UNKNOWN too:** whether Telegram makes links of its own out of an address, `@name` or `#tag` inside a product's name.
-- A digital item stands in the list although the shop's owner has not yet written where buyers pay: buyers can order it, and the shop cannot accept until then (D-132). The page of the list does
-  not say so.
-- Two categories with the same name give two headings that read alike. Somebody in more than five shops finds buttons for five of them in the bot, and no word about the rest.
-- A native speaker's look at the Amharic.
-
-**Where:** `apps/api/markx/offers/price_list.py`, `telegram_bot/price_list.py`, `telegram_bot/texts.py`; `apps/web`: `seller/[sellerId]/price-list`, `components/seller/PassOnList.tsx`,
-`lib/price-list.ts`. The text and the pictures: `docs/design/screenshots/price-list.md`.
 `tests/unit/test_d187_the_words.py`, `tests/api/test_d187_words_that_are_true.py`, `tests/api/test_d187_pick_up_everything.py`, `pick-everything-up.test.ts`, a case in `notifications.test.ts`, and the journey
 `e2e/pick-everything-up.mjs`. They fail on the code before D-187. Every page with a changed text was looked at in Amharic on a screen of 360 pixels: nothing is cut off and no page is wider than the screen.
 
@@ -17613,3 +17584,42 @@ Six PROVISIONAL values.
 | P-188-4 | A list of one category still ends with the link of the whole shop | There is no page for one category of one shop |
 | P-188-5 | Goods made to order and digital ones say so in the list | A buyer in a channel would else expect them at once, or in a box |
 | P-188-6 | The name of a product opens its page as every link of the site does. Another shop that sells it cheaper may stand first there; the shop reads so on the page and in the bot, never in the list. **For the founder to choose:** the other way is that the link carries the shop, and its offer stands first for that visit | The shop's own public page links the same way. To put one shop first changes what a buyer sees as the best offer (blueprint D.7, C-04) |
+
+### 5. The existing tests that were changed
+
+| Where | What changed |
+| --- | --- |
+| `guide.test.ts` | The new sentence of the guide names two buttons: they are held to their pages like the others |
+| `e2e/every-page-a11y.mjs` | One more page |
+
+None checks less than before.
+
+### 6. New tests
+
+`tests/api/test_d188_a_price_list.py` lays each list beside the shop's page, the product's page and the cart, product by product; `lib/price-list.test.ts` and the journey `e2e/price-list.mjs`
+hold the rest. They fail on the code before D-188. **The play of D-170** compares the list of every shop at the end of each day with its own book.
+
+### 7. The independent review
+
+Made by a new helper on Claude Fable 5.2, on a running copy of its own: every state of a product and of a shop beside the shop's page, the product's page and the cart; who may make the list; names
+with every kind of sign; lists of 89, 90, 91 and 200 products; the page in both languages at both widths and without a script. It found no product in the list that a buyer cannot order and no
+other price, and two sentences to the shop to repair:
+
+1. **An item whose file is missing** was said to be paused, and "Resume" is refused for it. It has a reason of its own, with the way to the item. Every reason now names first what is really in
+   the way: an item that MarkX took out is not said to be paused either.
+2. **"Make a list of one category"** was also advised where no such list holds more. The page works out what each category's list holds, and says otherwise that the others stand on the shop's page.
+
+Repaired as well: signs that turn the direction of writing are taken out of a name; the bot says "category" as the page does, and makes a list of one category in both languages; an item of the
+shop's own that MarkX took out is not offered to it as one to sell as its own. The question of the other shops on a product's page is P-188-6.
+
+### 8. What remains
+
+- **UNKNOWN, as nothing was sent to Telegram:** how a real phone shows the message, forwards it to a channel, and what its share sheet does with a text as long as this.
+- **UNKNOWN too:** whether Telegram makes links of its own out of an address, `@name` or `#tag` inside a product's name.
+- A digital item stands in the list although the shop's owner has not yet written where buyers pay: buyers can order it, and the shop cannot accept until then (D-132). The page of the list does
+  not say so.
+- Two categories with the same name give two headings that read alike. Somebody in more than five shops finds buttons for five of them in the bot, and no word about the rest.
+- A native speaker's look at the Amharic.
+
+**Where:** `apps/api/markx/offers/price_list.py`, `telegram_bot/price_list.py`, `telegram_bot/texts.py`; `apps/web`: `seller/[sellerId]/price-list`, `components/seller/PassOnList.tsx`,
+`lib/price-list.ts`. The text and the pictures: `docs/design/screenshots/price-list.md`.
