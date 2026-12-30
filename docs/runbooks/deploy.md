@@ -75,8 +75,11 @@ What it does, and stops at the first failure:
 1. `check` (as above). Then nginx tries the front door's settings of this commit
    (`infra/production/nginx`), in a container of its own. When it refuses them the
    script stops here: nothing was built, saved, migrated or started (D-145).
-2. Builds `<prefix>/api`, `<prefix>/web` and `<prefix>/backup:<release>` from the
-   commit (`MARKX_IMAGE_PREFIX`, default `markx`).
+2. **The three images** (`<prefix>/api`, `<prefix>/web`, `<prefix>/backup:<release>`;
+   `MARKX_IMAGE_PREFIX`, default `markx`): ready-made by GitHub when it is proved that GitHub
+   built them from exactly this commit on `main`, otherwise built here, as before (D-194). One
+   line says which, and why: `images: READY-MADE: …` or `images: BUILT HERE: …`. See "Ready-made
+   images" below.
 3. Runs the new image's configuration check (`python -m markx.ops.preflight
    --config-only --deploying`): every refused setting is named, never its
    value; `--deploying` also refuses `MARKX_ALLOW_NEWER_SCHEMA`, wherever
@@ -97,9 +100,26 @@ What it does, and stops at the first failure:
     code. Those three can be gone back to at once; an older one is built again
     from its commit with `deploy`.
 11. Cuts what the image builder remembers to about 3 GB; the newest part stays, so the
-    next build is not slow (D-145). Nothing else is ever pruned.
+    next build is not slow (D-145). Nothing else is ever pruned. (With ready-made images there is
+    nothing to cut.)
 
 Then the post-deployment verification in `checklists.md`, from outside.
+
+**Ready-made images (D-194).** When every check of a commit on `main` has passed, the workflow "Images"
+builds the three images and GitHub signs them; that is about an hour after a merge. A launch before that
+builds them on the server. `deploy.sh images RELEASE --ready-only` says whether they are there, and builds
+nothing. `MARKX_READY_IMAGES=off` in `/etc/markx/compose.env` makes the server always build. What
+`BUILT HERE` can say:
+
+| Words | What it means |
+| --- | --- |
+| GitHub has no images of this commit, keeps them closed, or did not answer | The checks have not passed yet or did not pass; or the packages are not open to everybody yet (below); or the way out was slow |
+| NOT PROVED that GitHub built them from this commit on main | What lies there under this name was not built by the workflow "Images" on `main` from this commit. **Look into it:** it should never happen |
+| the code here is not exactly one commit | A file was changed by hand, or another commit is checked out than the one that is deployed |
+
+GitHub keeps a new package closed until its owner opens it once: on github.com, the owner's profile,
+"Packages", each of the three (`markx-marketplace/api`, `/web`, `/backup`), "Package settings", "Change
+visibility", "Public". Nothing in them is secret: they hold the code of this public repository.
 
 **The front door's settings.** `deploy.sh status` says whether it runs with those of the
 code on the server, with others, or that nobody can tell. A rollback, too, gives it those of

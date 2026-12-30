@@ -47,7 +47,7 @@ commit_here() { # release
   code="$(cd "$here/../.." && pwd)"
   commit="$(git -c "safe.directory=$code" -C "$code" rev-parse --verify --quiet "$1^{commit}" 2>/dev/null)" || return 1
   [[ "$commit" == "$(git -c "safe.directory=$code" -C "$code" rev-parse HEAD 2>/dev/null)" ]] || return 1
-  [[ -z "$(git -c "safe.directory=$code" -C "$code" status --porcelain --untracked-files=no 2>/dev/null)" ]] || return 1
+  [[ -z "$(git -c "safe.directory=$code" -C "$code" --no-optional-locks status --porcelain --untracked-files=no 2>/dev/null)" ]] || return 1
   printf '%s\n' "$commit"
 }
 
