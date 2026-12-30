@@ -214,7 +214,7 @@ def render(template: str, params: Mapping[str, Any], language: str) -> str:
     elif template != SHOP + LEFT:
         when += " " + _ACT[SHOP if a_shop else "staff."][lang]
     lines = [
-        f"{'MarkX' if lang == 'en' else 'ማርክኤክስ'}{': ' if lang == 'en' else '፦ '}{words}",
+        {"en": "MarkX: ", "am": "ማርክኤክስ፦ "}[lang] + words,
         when,
     ]
     if a_shop:
