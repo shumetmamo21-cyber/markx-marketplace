@@ -562,9 +562,11 @@ def test_the_numbers_of_the_first_drafts_are_the_numbers_of_the_code(db: DbSessi
     said = {
         "buyers": [
             f"at most {_birr(_d('orders.max_order_value_santim'))} birr",
-            f"in its first {_d('risk.new_account_days')} days, and for an account without a "
-            "confirmed phone number, it is at most "
-            f"{_birr(_d('risk.new_account_max_order_value_santim'))} birr",
+            f"in its first {_d('risk.new_account_days')} days it is at most "
+            f"{_birr(_d('risk.new_account_max_order_value_santim'))} birr, with one open order",
+            # D-183: until it has shown itself.
+            "for an account without a confirmed phone number, until it is older than "
+            f"{_d('risk.new_account_days')} days and one order was handed over to it",
             f"for {_d('orders.cancellation_cooldown_hours')} hours",
             f"has {_d('orders.response_window_minutes')} minutes to answer",
             f"within {_d('orders.fulfilment_hold_days')} days ends by itself",
