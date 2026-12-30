@@ -17308,6 +17308,8 @@ well: the words of the setting for "away" say "on two different days".
 
 ### 10. What remains
 
+- Once more than 24 emails about orders go out in 24 hours, the figures of the week wait, and after three days they stand in the Seller centre alone. While MarkX is small this does
+  not happen; when it grows, more emails a day are needed, or a larger share for them (P-184-4).
 - A day of rest that is entered after the message of the opening went out moves the end of those orders, and they bring no second message.
 - One evening and the next morning are two days: orders missed on both can still set a shop to "away".
 - When a day of rest that shops were told of is taken back, they are not told. It has never happened.
