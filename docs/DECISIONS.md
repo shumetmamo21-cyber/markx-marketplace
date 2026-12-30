@@ -17536,10 +17536,6 @@ worked out the sums by hand: all of it holds. It found that a name in the databa
 ### 8. What remains
 
 - **A native speaker's look at the Amharic.** It was written and read by an AI.
-- A reminder to pick goods up that is delivered hours late may still speak of a break that is over.
-- Two refusals of the API speak of an area also to somebody who picks everything up; the pages have words of their own for both.
-- The buyer's sums name what was given back under the total of the order, as the shop's page does; what was paid in the end is not worked out there.
-- "Delivered" stands in two messages also for goods that were picked up: to staff, and to a buyer when staff decide.
 
 **Where:** `docs/AMHARIC_WORDS.md`; `apps/api/markx/billing/service.py` (`tell_who_handles_orders`), `billing/payments.py`, `notifications/shop_texts.py`, `notifications/order_email.py` (`as_it_stands`),
 `orders/last_days.py` (`not_there`), `core/ethiopian.py`, `orders/service.py`, `scripts/amharic_sources.py`; `apps/web`: `Checkout.tsx`, `GuestCheckout.tsx`, `CheckoutParts.tsx`, `PlacedOrder.tsx`,
@@ -17616,9 +17612,6 @@ shop's own that MarkX took out is not offered to it as one to sell as its own. T
 
 - **UNKNOWN, as nothing was sent to Telegram:** how a real phone shows the message, forwards it to a channel, and what its share sheet does with a text as long as this.
 - **UNKNOWN too:** whether Telegram makes links of its own out of an address, `@name` or `#tag` inside a product's name.
-- A digital item stands in the list although the shop's owner has not yet written where buyers pay: buyers can order it, and the shop cannot accept until then (D-132). The page of the list does
-  not say so.
-- Two categories with the same name give two headings that read alike. Somebody in more than five shops finds buttons for five of them in the bot, and no word about the rest.
 - A native speaker's look at the Amharic.
 
 **Where:** `apps/api/markx/offers/price_list.py`, `telegram_bot/price_list.py`, `telegram_bot/texts.py`; `apps/web`: `seller/[sellerId]/price-list`, `components/seller/PassOnList.tsx`,
@@ -17730,8 +17723,6 @@ still called a bill "Past its due day" on the last day of more time; it does not
 - **A native speaker's look at the new Amharic.** It was written by an AI.
 - As the founder asked, "I have paid" holds a pause back again after each part that came, however small, until staff have answered: so staff answer soon, and see all parts on the
   page of the bill.
-- The play does not compare the numbers under "How its orders ended"; the tests do.
-- When the shop's "I have paid" is answered with a later part, new orders stop again within the hour, and the shop is told then.
 - A shop that was called about its goods stays in "Shops to call" until its numbers are better; there is no "I have called".
 
 **Where:** `apps/api/markx/billing/payments.py` (`give_more_time`, `_rest_is_due`, `_moment`), `billing/service.py` (`_nothing_came`, `_hold_sales`, `more_time_days`,
@@ -17864,11 +17855,7 @@ test weaker. Repaired is what it found:
 ### 9. What remains
 
 - **The numbers of section 1 on a real server.** The script is there; it makes accounts, so it is never run against the live site.
-- **For the founder: at most 60 tries in an hour from one address, right or wrong (P-119-5), and 300 from one network (P-119-6), stay as they are.** Where many more people share
-  one address, the 61st in an hour is asked to wait or to use Telegram, also with the right password, unless that browser signed in to the account before. It keeps out whoever
-  tries many accounts. Staff can change both under settings.
 - Where a server runs several processes of the API, each has its own lines and its own place: MarkX was not measured so, nor behind the real proxy.
-- When a line is full, also somebody who changes where a shop's money goes, or connects Telegram, reads that many people are signing in.
 - Whether a screen reader reads the question well was checked with axe and by the place of the keyboard, not by somebody who listens.
 - The journey signs in again with a code by SMS, as every journey on a laptop does. The way back is the same one that Telegram uses, but was not walked with Telegram.
 - **A native speaker's look at the new Amharic.** It was written by an AI.
