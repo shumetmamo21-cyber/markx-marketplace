@@ -28,7 +28,7 @@ export type Gone = { store: string; before: Method; now: Method };
 /** The one way of everything that is picked up (D-187). */
 const COLLECTED = [{ method: "shop_collection", fee_santim: 0 }] as Option[];
 /** Whether all of it can be picked up at its shops, wherever the buyer is. */
-const canCollect = (cart: Cart) => cart.groups.every((group) => group.can_collect);
+const canCollect = (cart: Cart | null) => !!cart?.groups.every((group) => group.can_collect);
 
 /** The newest of the orders that were never answered, with its key. */
 const newest = <Order>(lost: ReadonlyMap<string, Order>) => [...lost].at(-1);
@@ -95,7 +95,7 @@ export function useOrdering<Placed>({ lang, zone: chosen, collects = true, given
   // from before (an empty cart, a price) says nothing any more.
   const over = useRef(false);
 
-  const all = collects && cart !== null && canCollect(cart);
+  const all = collects && canCollect(cart);
   const pickUp = wish && all;
   // Nothing goes anywhere: no place is asked for, and none is asked about.
   const zone = pickUp ? undefined : chosen;
@@ -256,7 +256,7 @@ export function useOrdering<Placed>({ lang, zone: chosen, collects = true, given
     pickUp,
     how: {
       all, pickUp,
-      gone: wish && cart !== null && !all && !digital,
+      gone: wish && !!cart && !all && !digital,
       // Each shop's first way stands again.
       choose: (one: boolean) => {
         setWish(one);

@@ -24,7 +24,8 @@ type Address = components["schemas"]["AddressOut"];
 /** A new saved address (C-08), on the account page and, where `onSaved` takes
  * it, at checkout. `next`: the page it is on, for whoever has to sign in again
  * first. `onClose`: it was opened beside addresses that are there already, and
- * can be closed again. `say`: what says there that it is saved, where nothing takes it. `mine`: where the buyer said that goods should go (D-180). */
+ * can be closed again. `say`: says on the page that it is saved, where no `onSaved` takes it. `mine`: where
+ * the buyer said that goods should go (D-180). */
 export function NewAddress({ lang, t, mine, form, next, say, onSaved, onClose }: { lang: Locale; t: AddressTexts; mine: MyPlace | null; form?: Ref<HTMLFormElement>; next: string; say?: ReturnType<typeof useSay>; onSaved?: (address: Address) => void; onClose?: () => void }) {
   const c = t.checkout;
   const { busy, act } = useActing({ reads: !onSaved });
@@ -90,7 +91,7 @@ export function NewAddress({ lang, t, mine, form, next, say, onSaved, onClose }:
         });
       }}
     >
-      <Field name="recipient" label={c.recipient} type="text" autoComplete="name" required autoFocus={onClose !== undefined} />
+      <Field name="recipient" label={c.recipient} autoComplete="name" required autoFocus={onClose !== undefined} />
       <Field name="phone" label={c.phone} type="tel" autoComplete="tel" required />
       {/* For when the first is off (C-08): never needed. */}
       <Field name="phone2" label={c.phone2} hint={c.phone2Hint} type="tel" autoComplete="off" />

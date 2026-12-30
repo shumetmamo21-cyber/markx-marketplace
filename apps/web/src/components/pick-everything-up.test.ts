@@ -8,7 +8,6 @@ import { describe, expect, it, vi } from "vitest";
 import am from "../../messages/am.json";
 import en from "../../messages/en.json";
 import { guestDetails } from "@/lib/guest-checkout";
-import { deliveryLabel, wayLabel } from "@/lib/labels";
 import type { Messages } from "@/lib/i18n";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({}), usePathname: () => "/en/checkout", useSearchParams: () => new URLSearchParams() }));
@@ -44,7 +43,7 @@ describe("the first step", () => {
   });
 
   it("is named after what it asks for, and the second after what the shop does", () => {
-    const names = (props: object) => words(draw(createElement(CheckoutFrame, { ready: true, reviewed: false, collected: false, t: en, side: null, ...props } as never, null))).split("|").filter((name) => !/^[\d ]|^\(|^ /.test(name));
+    const names = (props: object) => words(draw(createElement(CheckoutFrame, { ready: true, reviewed: false, first: "address", collected: false, t: en, side: null, ...props } as never, null))).split("|").filter((name) => !/^[\d ]|^\(|^ /.test(name));
     expect(names({})).toEqual([en.steps.address, en.steps.delivery, en.steps.payment, en.steps.review]);
     expect(names({ first: "who", collected: true })).toEqual([en.steps.who, en.steps.pickUp, en.steps.payment, en.steps.review]);
     // An address was given, and then the shop's counter was chosen for everything.
@@ -79,11 +78,6 @@ describe("no word of a delivery", () => {
     expect(sums(true)).not.toMatch(delivery(t));
     expect(sums(true)).toContain(t.checkout.method_shop_collection);
     expect(sums(false)).toContain(`|${t.checkout.delivery}|`);
-  });
-
-  it("names every other way beside the delivery", () => {
-    expect(wayLabel(en, "seller_rider")).toBe(`${en.checkout.delivery} · ${en.checkout.method_seller_rider}`);
-    expect(wayLabel(en, "shop_collection")).toBe(deliveryLabel(en, "shop_collection"));
   });
 });
 

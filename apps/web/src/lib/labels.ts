@@ -13,11 +13,6 @@ export function deliveryLabel(t: Pick<Messages, "checkout">, method: string): st
   return (t.checkout as Record<string, string>)[`method_${method}`] ?? method;
 }
 
-/** The same beside its price: what is picked up is no delivery (D-187). */
-export function wayLabel(t: Pick<Messages, "checkout">, method: string): string {
-  return `${method === "shop_collection" ? "" : `${t.checkout.delivery} · `}${deliveryLabel(t, method)}`;
-}
-
 /** How a part of an order is paid, in words. Cash for goods the buyer
  * collects is paid at the shop, not at a door. */
 export function paymentLabel(t: Pick<Messages, "checkout">, method: string, delivery: string): string {

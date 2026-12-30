@@ -33,7 +33,7 @@ type Schemas = components["schemas"];
 type Address = Schemas["AddressOut"];
 type Payment = Schemas["CheckoutIn"]["payment_method"];
 
-const PAYMENTS: Payment[] = ["cash", "telebirr", "bank_transfer", "ethqr"];
+const PAYMENTS: Payment[] = ["cash", ...DIGITAL_PAYMENTS];
 
 // Four short steps (blueprint I.5), with what the order comes to beside them
 // (D-124); what becomes of the order on its way through them is `useOrdering`.
@@ -115,6 +115,7 @@ export function Checkout({ lang, t, addresses: initial, mine, me, empty }: { lan
 
   const ready = pickUp || checkoutReady({ cart, addressId, zone, readForZone: cartZone });
   const stage = checkoutStage({ ready, failed: cartFailed, cartRead: cart !== null, digital, addressId, zone });
+  const comes = pickUp ? who : address;
   const signedOut = cartFailed === "not_authenticated";
   const area = (a: Address) => (lang === "am" ? a.area_name_am : a.area_name_en);
   const byTransport = Object.values(methods).includes("transport");
@@ -134,7 +135,7 @@ export function Checkout({ lang, t, addresses: initial, mine, me, empty }: { lan
       id="step4"
       title={c.step4}
       review={review}
-      to={digital ? null : pickUp ? `${who.recipient_name} · ${who.phone}` : address ? (collected ? [address.recipient_name, address.phone] : [address.recipient_name, area(address), address.landmark]).join(" · ") : null}
+      to={collected ? `${comes?.recipient_name} · ${comes?.phone}` : address && !digital ? `${address.recipient_name} · ${area(address)} · ${address.landmark}` : null}
       payment={paidIn(paidBy(noCash))}
       next={digital ? d.next : c.next}
       busy={busy}
@@ -157,20 +158,19 @@ export function Checkout({ lang, t, addresses: initial, mine, me, empty }: { lan
   );
 
   return (
-    <CheckoutFrame ready={ready} reviewed={review !== null} first={digital ? "noAddress" : pickUp ? "who" : undefined} collected={ready && collected} t={t} side={side}>
+    <CheckoutFrame ready={ready} reviewed={review !== null} first={digital ? "noAddress" : pickUp ? "who" : "address"} collected={ready && collected} t={t} side={side}>
       <CheckoutStep id="step1" title={digital ? d.checkoutStep1 : pickUp ? c.pickUpStep1 : c.step1}>
-        {digital ? <p className="text-sm">{d.checkoutNoAddress}</p> : null}
         <HowItComes how={how} t={t} />
         {pickUp ? (
           <>
             <Field name="who" label={c.pickUpName} autoComplete="name" {...named("recipient_name")} />
-            <Field name="who-phone" label={c.pickUpPhone} type="tel" inputMode="tel" autoComplete="tel" {...named("phone")} />
+            <Field name="who-phone" label={c.pickUpPhone} type="tel" autoComplete="tel" {...named("phone")} />
           </>
         ) : null}
         {/* What was typed of an address stays while it is not needed. */}
-        {digital ? null : (
+        {digital ? <p className="text-sm">{d.checkoutNoAddress}</p> : (
           <div hidden={pickUp} className="space-y-3">
-            {addresses.length ? (
+            {addresses[0] ? (
               <fieldset className="space-y-2">
                 <legend className="sr-only">{c.step1}</legend>
                 {addresses.map((a) => (

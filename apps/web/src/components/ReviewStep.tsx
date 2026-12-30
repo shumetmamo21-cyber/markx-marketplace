@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import type { components } from "@/lib/api/schema";
 import { howLong } from "@/lib/how-long";
 import { fill, type Locale } from "@/lib/i18n";
-import { wayLabel } from "@/lib/labels";
+import { deliveryLabel } from "@/lib/labels";
 import { noticeReady } from "@/lib/order-notice";
 import { formatPrice } from "@/lib/price";
 
@@ -60,7 +60,7 @@ export function ReviewStep({ id, title, review: { quote, changed }, to, payment,
             ))}
           </ul>
           <AmountLine label={t.cart.itemsTotal} amount={formatPrice(group.items_total_santim, lang)} />
-          {quote.is_digital ? null : <AmountLine label={wayLabel(t, group.delivery_method)} amount={formatPrice(group.delivery_fee_santim, lang)} />}
+          {quote.is_digital ? null : <AmountLine label={`${group.delivery_method === "shop_collection" ? "" : `${c.delivery} · `}${deliveryLabel(t, group.delivery_method)}`} amount={formatPrice(group.delivery_fee_santim, lang)} />}
           {group.promised_hours && !isMade(group) ? <p className="text-sm">{group.to_other_town ? `${fill(c.fromTown, { town: lang === "am" ? group.town_name_am : group.town_name_en })} ` : ""}{fill(c.hours, { time: howLong(group.promised_hours, t) })}</p> : null}
           {quote.groups.length > 1 ? <AmountLine label={c.total} amount={formatPrice(group.total_santim, lang)} sum="part" /> : null}
           <p className="text-sm text-slate">{fill(c.seller, { legal: group.seller_legal_name, address: group.shop_address })}</p>

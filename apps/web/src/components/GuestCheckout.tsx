@@ -34,7 +34,7 @@ type Schemas = components["schemas"];
 type Terms = Schemas["GuestCheckoutTermsOut"];
 type Payment = Schemas["GuestCheckoutIn"]["payment_method"];
 
-const PAYMENTS: Payment[] = ["cash", "telebirr", "bank_transfer", "ethqr"];
+const PAYMENTS: Payment[] = ["cash", ...DIGITAL_PAYMENTS];
 const EMPTY: GuestForm = { recipient: "", phone: "", area: "", landmark: "", notes: "" };
 
 const placedOrder = (order: Schemas["GuestOrderOut"], lang: Locale, sent: string | null): Placed => ({ code: order.order_code, href: trackPageHref(order.tracking_path, lang) ?? "", sent });
@@ -288,7 +288,7 @@ export function GuestCheckout({ lang, t, mine, terms, intro, more, empty, siteKe
   return (
     <>
       {head(pickUp ? g.pickUpLead : g.lead)}
-      <CheckoutFrame ready={addressed} reviewed={review !== null} first={pickUp ? "who" : undefined} collected={ready && collected} t={t} side={side}>
+      <CheckoutFrame ready={addressed} reviewed={review !== null} first={pickUp ? "who" : "address"} collected={ready && collected} t={t} side={side}>
         <CheckoutStep id="guest-step1" title={pickUp ? c.pickUpStep1 : g.step1}>
           <HowItComes how={how} t={t} />
           <Field name="recipient" label={g.name} autoComplete="name" required value={form.recipient} onChange={edit("recipient")} />

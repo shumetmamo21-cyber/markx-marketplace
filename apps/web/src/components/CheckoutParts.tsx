@@ -36,7 +36,7 @@ export type CheckoutText = Pick<Messages, "checkout" | "opening" | "time"> & Car
 
 /** The page: the steps, and beside them (`side`) the total so far, then the
  * review. On a phone the one stands under the other. */
-export function CheckoutFrame({ ready, reviewed, first = "address", collected, t, side, children }: { ready: boolean; reviewed: boolean; /** What the first step asks for. */ first?: "address" | "noAddress" | "who"; /** Nothing is brought (D-187). */ collected: boolean; t: CheckoutText; side: ReactNode; children: ReactNode }) {
+export function CheckoutFrame({ ready, reviewed, first, collected, t, side, children }: { ready: boolean; reviewed: boolean; /** What the first step asks for. */ first: "address" | "noAddress" | "who"; /** Nothing is brought (D-187). */ collected: boolean; t: CheckoutText; side: ReactNode; children: ReactNode }) {
   return (
     // `data-checkout`: the way through checkout has no other ways beside it, so
     // a phone's bottom bar is not there. A second tap on a button that has just
@@ -83,18 +83,18 @@ export function Field({ label, hint, ...input }: { label: string; hint?: string 
  * more although the buyer had chosen it (`gone`), it says so, and the reader is taken there. */
 export function HowItComes({ how: { all, pickUp, gone, choose }, t }: { how: ReturnType<typeof useOrdering>["how"]; t: CheckoutText }) {
   const c = t.checkout;
-  if (gone) return <NextHeading id="no-pick-up" as="p">{c.pickUpGone}</NextHeading>;
-  return all ? (
+  if (!all) return gone ? <NextHeading id="how" as="p">{c.pickUpGone}</NextHeading> : null;
+  return (
     <fieldset className="space-y-2">
-      <legend className="pb-2 font-semibold">{c.how}</legend>
+      <legend className="font-semibold wrap-anywhere">{c.how}</legend>
       {[false, true].map((one) => (
-        <label key={`${one}`} className={CHOICE}>
+        <label key={+one} className={CHOICE}>
           <input type="radio" name="how" className="h-5 w-5 shrink-0" checked={pickUp === one} onChange={() => choose(one)} />
-          <span className="min-w-0">{one ? c.pickUp : c.bring}</span>
+          <span>{one ? c.pickUp : c.bring}</span>
         </label>
       ))}
     </fieldset>
-  ) : null;
+  );
 }
 
 /** The shape of the steps that wait for the cart. */
