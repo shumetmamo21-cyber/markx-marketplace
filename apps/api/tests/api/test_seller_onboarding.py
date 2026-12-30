@@ -278,7 +278,8 @@ def test_store_links_are_unique_and_made_from_the_trade_name(staff: ApiClient) -
         "/seller/applications", json=application_body(tin="0011111111", trade_name="አበበ ስልክ")
     )
     assert amharic.status_code == 201
-    assert amharic.json()["store"]["slug"].startswith("store")
+    # By its sound (D-192); until then every one of them was "store".
+    assert amharic.json()["store"]["slug"] == "abebe-silk"
 
 
 def test_an_incomplete_application_cannot_be_submitted(staff: ApiClient) -> None:

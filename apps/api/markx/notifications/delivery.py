@@ -614,9 +614,15 @@ def _telegram(
             _record(notification, channel, status=DeliveryStatus.SKIPPED, reason=refused)
             return
     from markx.notifications.order_email import as_it_stands
+    from markx.orders import when_sent
 
     params = dict(notification.params)
     template = as_it_stands(db, notification.template, params)
+    now_said = when_sent.as_it_is_now(db, template, params, _now())
+    if now_said is None:
+        _record(notification, channel, status=DeliveryStatus.SKIPPED, reason=Reason.NO_LONGER_TRUE)
+        return
+    params = now_said
     # A price reminder goes out once, or perhaps not at all (D-139).
     # So does a message to MarkX's staff (D-146).
     about = _ONCE.get(template)

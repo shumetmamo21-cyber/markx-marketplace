@@ -98,6 +98,17 @@ the checks actually printed.
 
 ---
 
+# Part A.000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000 — Small things that people would notice (30 December 2026, D-192)
+
+Part 1 of the founder's request for the night of 30 December 2026. Branch `claude/busy-turing-qwradv-part1`, from `main` at `89532866`. **Nothing deployed.** Details:
+`docs/DECISIONS.md`, D-192.
+
+**For the founder, in plain words:** "Settings" opens with a field: type a word of what you look for, in Amharic or English. A shop with an Amharic name sees its link while it applies. The drafts of the
+rules are complete now; nothing of them is published.
+
+**For the next engineer:** a session and its helpers use the one model that the founder chose (`AGENTS.md`, 4a). A new key in the browser needs a sentence in the draft about privacy, or
+`what-a-browser-keeps.test.ts` fails; a new setting needs a group (`lib/setting-groups.ts`). A message that says how something is now is worded when it goes out: `last_days.as_it_is_now`.
+
 # Part A.00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000 — The last check of D-187 to D-190 (30 December 2026, D-191)
 
 The last check of the founder's request of the evening of 30 December 2026. Branch `claude/sleepy-noether-hc7ulf-part5`, from `main` after D-190. **Nothing deployed.** Details:

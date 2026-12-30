@@ -467,6 +467,14 @@ jobs:
         working-directory: apps/web
         run: node e2e/staff-keys.mjs "$RUNNER_TEMP/shots"
 
+      # D-192: a shop's link from its Amharic name, too many wrong passwords, a setting found on a phone,
+      # a shop that cannot be closed yet, and a digital product that waits for where buyers pay. It puts
+      # back what it changes.
+      - name: Small things that people would notice
+        if: matrix.part == 3
+        working-directory: apps/web
+        run: node e2e/small-things.mjs "$RUNNER_TEMP/shots"
+
       # D-190: letting somebody into a team or the staff, closing a shop and changing a setting ask once
       # more who does it: in the same place, with what was typed, and once for several steps. The others
       # are told. It has staff, an application and names of its own, and puts back what it changes.

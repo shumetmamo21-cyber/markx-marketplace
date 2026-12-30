@@ -5462,6 +5462,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/seller/link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Link For A Name
+         * @description The link that a shop of this name would get, an Amharic name by its sound (D-192). The
+         *     application shows it before it is sent, and sends it along as `store_slug`.
+         */
+        get: operations["read_link_for_a_name_api_v1_seller_link_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/seller/owed": {
         parameters: {
             query?: never;
@@ -14947,6 +14968,11 @@ export interface components {
             waiting: components["schemas"]["WaitingOrderOut"][];
             /** Week */
             week: (components["schemas"]["DayHours"] | null)[] | null;
+        };
+        /** ShopLinkOut */
+        ShopLinkOut: {
+            /** Slug */
+            slug: string;
         };
         /**
          * ShopPriceListOut
@@ -25860,6 +25886,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EligibilityOut"];
+                };
+            };
+        };
+    };
+    read_link_for_a_name_api_v1_seller_link_get: {
+        parameters: {
+            query: {
+                name: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShopLinkOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

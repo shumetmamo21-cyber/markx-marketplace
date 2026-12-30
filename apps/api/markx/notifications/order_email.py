@@ -69,7 +69,7 @@ from markx.notifications.order_email_texts import (
     TOPIC,
 )
 from markx.notifications.question_texts import ASKED
-from markx.orders import received, whose_part
+from markx.orders import last_days, received, when_sent, whose_part
 from markx.orders.models import (
     KeptChannel,
     KeptNewsStatus,
@@ -218,6 +218,8 @@ def still_true(db: Session, template: str, params: dict[str, Any], now: datetime
     part = db.get(SellerOrder, part_id, populate_existing=True)
     if part is None or (statuses is not None and part.status not in statuses):
         return False
+    if template in last_days.PICK_UP_REMINDERS | texts.WAITS_FOR_AN_ANSWER:
+        return when_sent.as_it_is_now(db, template, params, now) is not None
     if template in _AT_STAGE:
         stage = select(DisputeCase.stage).where(DisputeCase.seller_order_id == part.id)
         return db.scalar(stage) == _AT_STAGE[template]
@@ -465,6 +467,11 @@ def _message(db: Session, notification: Notification, user: User) -> email.Outgo
     params |= about_question
     language = "en" if user.language == "en" else "am"
     template = as_it_stands(db, notification.template, params)
+    # What it says of the shop is so now, and was perhaps not when it was written (D-192).
+    now_said = when_sent.as_it_is_now(db, template, params, datetime.now(UTC))
+    if now_said is None:
+        raise texts.UnsafeText("the reminder is not true any more")
+    params = now_said
     assert user.email is not None
     return email_texts.order_email(
         to=user.email,

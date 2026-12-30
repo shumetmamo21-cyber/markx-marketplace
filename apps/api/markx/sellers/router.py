@@ -86,6 +86,7 @@ from markx.sellers.schemas import (
     SellerAdminOut,
     SellerListItemOut,
     SellerOut,
+    ShopLinkOut,
     StoreBriefOut,
     StoreOut,
     StoreUpdateIn,
@@ -164,6 +165,17 @@ def read_eligibility(principal: CurrentPrincipal, db: Db) -> EligibilityOut:
     """Whether the signed-in person may apply to sell: anyone signed in, unless staff switch
     invitations on again (D-118), or a shop of theirs still owes MarkX a bill (D-131)."""
     return EligibilityOut(**service.application_eligibility(db, principal.user))
+
+
+@router.get("/link", response_model=ShopLinkOut)
+def read_link_for_a_name(
+    principal: CurrentPrincipal,
+    db: Db,
+    name: Annotated[str, Query(min_length=1, max_length=200)],
+) -> ShopLinkOut:
+    """The link that a shop of this name would get, an Amharic name by its sound (D-192). The
+    application shows it before it is sent, and sends it along as `store_slug`."""
+    return ShopLinkOut(slug=service.link_for(db, name))
 
 
 @router.get("/owed", response_model=OwedBillsOut)

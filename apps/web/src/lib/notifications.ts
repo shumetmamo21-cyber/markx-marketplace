@@ -4,12 +4,15 @@ import { formatDate, formatDateTime, formatPrice } from "./format";
 import { fill, type Locale, type Messages } from "./i18n";
 import { sayWhen } from "./shop-hours";
 
+/** Whether a day (`2027-01-10`, or none) has begun in Addis Ababa: from then on the shop is back. */
+const isOver = (day: string, now: Date) => day !== "" && new Date(`${day}T00:00:00+03:00`) <= now;
+
 type Notification = { template: string; params: Record<string, unknown> };
 
 /** A notification in the reader's language: its template's words with the
  * order code filled in, and the page it leads to. A template the app has no
  * words for gets a generic line, never the code. */
-export function describeNotification(t: Pick<Messages, "notifications" | "opening"> & { labels?: Pick<Messages["labels"], "sellerRole" | "staffRole"> }, lang: Locale, n: Notification): { text: string; href: string | null } {
+export function describeNotification(t: Pick<Messages, "notifications" | "opening"> & { labels?: Pick<Messages["labels"], "sellerRole" | "staffRole"> }, lang: Locale, n: Notification, now = new Date()): { text: string; href: string | null } {
   const words: Record<string, string> = t.notifications;
   const code = typeof n.params.order_code === "string" ? n.params.order_code : "";
   const opens = whenItOpens(n, lang, t) ?? ordersWaited(n, lang);
@@ -17,10 +20,10 @@ export function describeNotification(t: Pick<Messages, "notifications" | "openin
   // "A member made …", for an account that has neither a name nor a number to call it by (D-190).
   const said = filled.startsWith(t.notifications.somebody) ? filled.charAt(0).toUpperCase() + filled.slice(1) : filled;
   // One part of an order from several shops (D-181): without the shop it would be said of all of it.
-  // A reminder to pick goods up, sent while the shop was closed (D-186).
-  const shut = typeof n.params.closed_until === "string" ? `${said} ${fill(t.notifications.closedUntil, { when: formatDateTime(n.params.closed_until, lang) })}` : said;
+  // A reminder to pick goods up, sent while the shop was closed (D-186); no longer once it has opened (D-192).
+  const shut = typeof n.params.closed_until === "string" && new Date(n.params.closed_until) > now ? `${said} ${fill(t.notifications.closedUntil, { when: formatDateTime(n.params.closed_until, lang) })}` : said;
   // Or while it takes a break: what it has accepted goes on, so the buyer calls first (D-187).
-  const away = typeof n.params.away_back_on !== "string" ? shut : `${shut} ${n.params.away_back_on ? fill(t.notifications.shopAway, { day: formatDate(n.params.away_back_on, lang) }) : t.notifications.shopAwayNoDay}`;
+  const away = typeof n.params.away_back_on !== "string" || isOver(n.params.away_back_on, now) ? shut : `${shut} ${n.params.away_back_on ? fill(t.notifications.shopAway, { day: formatDate(n.params.away_back_on, lang) }) : t.notifications.shopAwayNoDay}`;
   const kept = typeof n.params.last_day === "string" ? `${away} ${fill(t.notifications.keptUntil, { day: formatDate(n.params.last_day, lang) })}` : away;
   const text = typeof n.params.part_of_shop === "string" ? `${kept} ${fill(t.notifications.partOfShop, { shop: n.params.part_of_shop })}` : kept;
   const p = n.params;

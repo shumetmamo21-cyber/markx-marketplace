@@ -6,6 +6,8 @@ import re
 import secrets
 import unicodedata
 
+from markx.core.sounds import in_latin_letters
+
 _NOT_SLUG = re.compile(r"[^a-z0-9]+")
 MAX_SLUG_LENGTH = 80
 # Of an address that MarkX makes: no letter or digit that is taken for another, and no
@@ -27,3 +29,8 @@ def slugify(text: str) -> str:
     for example when the text is entirely Amharic."""
     ascii_text = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode()
     return _NOT_SLUG.sub("-", ascii_text.lower()).strip("-")[:MAX_SLUG_LENGTH].strip("-")
+
+
+def slug_by_sound(text: str) -> str:
+    """The same for a name in Amharic, or in both: each Ethiopic letter by its sound (D-192)."""
+    return slugify(in_latin_letters(text))

@@ -41,6 +41,7 @@ from tests.factories import (
     make_listing,
     make_offer,
     make_product,
+    say_where_buyers_pay,
     start_application,
 )
 
@@ -240,6 +241,7 @@ def test_only_what_buyers_can_order_and_why_the_rest_is_left_out(
         }.items()
     }  # fmt: skip
     offer = {name: one["offer_id"] for name, one in made.items()}
+    say_where_buyers_pay(shop, shop_id)  # a digital product stands there only then (D-192)
     buyer, address = bazaar.buyer()
     add_to_cart(buyer, offer["all kept"])
     assert checkout(buyer, address, {"alpha": "seller_rider"}).status_code == 201
@@ -344,7 +346,8 @@ def test_a_file_that_is_missing_is_not_said_to_be_paused(bazaar: Bazaar, db: DbS
         files={"file": ("book.png", image_bytes(), "image/png")},
     )
     assert added.status_code == 200, added.text
-    # What the sentence promises: it is on sale.
+    # What the sentence promises: it is on sale, once buyers know where to pay (D-192).
+    say_where_buyers_pay(bazaar.a, bazaar.a_id)
     seen = _agrees(bazaar.a, bazaar.a_id, "alpha", OWNER_TG)
     assert (seen["left_out"], "• A book (digital item) – ETB 2,500" in _lines(seen)) == ([], True)
 

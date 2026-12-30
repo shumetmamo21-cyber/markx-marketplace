@@ -51,7 +51,7 @@ The words that the search knows (`markx/search/words.tsv`) are what people type 
 | to add; to remove; to end (a link, an invitation) | ይጨምሩ; ያስወግዱ; አቋርጥ | |
 | contact MarkX; call somebody | ያነጋግሩ; ለ… ይደውሉ | የማርክኤክስ ድጋፍን ያነጋግሩ |
 | open orders | ገና ያልተጠናቀቁ ትዕዛዞች | |
-| packed | ታሽጓል | |
+| packed: as a state; as the button of the shop | ታሽጓል; አሽጌያለሁ | «አሽጌያለሁ»ን ይጫኑ |
 | never | ፈጽሞ | |
 | spam | ስፓም | |
 

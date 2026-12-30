@@ -19,6 +19,7 @@ describe("the way to put right what keeps a product out of the price list (D-188
       sold_out: "/en/seller/s-1/offers?before=o-2",
       paused: "/en/seller/s-1/offers?before=o-2",
       old_price: "/en/seller/s-1/offers?before=o-2",
+      nowhere_to_pay: "/en/seller/s-1/buyers-pay",
       no_file: "/en/seller/s-1/listings/p-1",
       no_photo: "/en/seller/s-1/listings/p-1",
       no_photo_markx: "/en/help",

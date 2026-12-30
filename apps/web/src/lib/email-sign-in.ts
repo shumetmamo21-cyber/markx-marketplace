@@ -4,6 +4,7 @@
 // the person's language.
 
 import { errorCode } from "@/lib/api/browser";
+import { detailsOf } from "@/lib/api/details";
 import { apiErrorText, type ErrorTexts, fill, type Messages } from "@/lib/i18n";
 
 type Person = { phone: string | null; email?: string | null; name?: string | null };
@@ -17,7 +18,9 @@ export function shownAs(me: Person): string {
 // The API's pauses (D-119, P-119-2 to P-119-7); each says how long is left.
 const PAUSES = new Set(["password_sign_in_paused", "password_attempts_paused", "registrations_paused"]);
 
-type Texts = ErrorTexts & { email: Pick<Messages["email"], "tooShort" | "pausedFor" | "botCheck"> };
+/** `pausedHelp`: where a password was asked for, what else opens the account (D-192). The same words
+ * for everybody, so that they tell nobody whether there is an account, and what it is connected to. */
+type Texts = ErrorTexts & { email: Pick<Messages["email"], "tooShort" | "pausedFor" | "botCheck"> & { pausedHelp?: string } };
 
 /** The words an email form shows for the API's answer: the shortest password
  * allowed, and for a pause the minutes left, when the API says them. */
@@ -26,15 +29,9 @@ export function emailProblem(t: Texts, error: unknown): string {
   const details = detailsOf(error);
   if (code === "password_too_short" && isWhole(details.min_length, 1, 1000)) return fill(t.email.tooShort, { min: details.min_length });
   if (PAUSES.has(code) && isWhole(details.retry_after_seconds, 1, 86_400)) {
-    return fill(t.email.pausedFor, { minutes: Math.ceil(details.retry_after_seconds / 60) });
+    return fill(t.email.pausedHelp ?? t.email.pausedFor, { minutes: Math.ceil(details.retry_after_seconds / 60) });
   }
   return apiErrorText(t, code);
-}
-
-export function detailsOf(error: unknown): Record<string, unknown> {
-  if (!error || typeof error !== "object" || !("error" in error)) return {};
-  const details = (error as { error?: { details?: unknown } }).error?.details;
-  return details && typeof details === "object" ? (details as Record<string, unknown>) : {};
 }
 
 function isWhole(value: unknown, low: number, high: number): value is number {
@@ -50,7 +47,7 @@ export function hintFor(e: Pick<Messages["email"], "passwordHint">, minLength: n
 // The words each email form shows, and no more: a page sends a form only
 // what it shows, so the sign-in page stays within its weight (D-084) and no
 // page carries the texts of the others.
-const SIGN_IN = ["email", "password", "continue", "continuing", "forgot", "tooShort", "pausedFor", "botCheck"] as const;
+const SIGN_IN = ["email", "password", "continue", "continuing", "forgot", "tooShort", "pausedFor", "pausedHelp", "botCheck"] as const;
 const REGISTER = [
   "name", "email", "password", "passwordHint", "create", "creating", "notConfirmedNote", "notConfirmedNoteNoTelegram", "confirmNote",
   "tooShort", "pausedFor", "botCheck",

@@ -5,7 +5,7 @@ import { useState } from "react";
 import { useActing } from "@/lib/acting";
 import { browserApi, errorCode } from "@/lib/api/browser";
 import type { components } from "@/lib/api/schema";
-import { detailsOf } from "@/lib/email-sign-in";
+import { detailsOf } from "@/lib/api/details";
 import { apiErrorText, type Messages } from "@/lib/i18n";
 import { BUTTON, BUTTON_QUIET, FIELD } from "@/lib/ui";
 

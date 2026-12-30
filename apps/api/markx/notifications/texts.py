@@ -529,8 +529,8 @@ TELEGRAM_TEXTS: dict[str, dict[str, str]] = {
         "am": "ማርክኤክስ፦ ሱቁ ለትዕዛዝ {code} ችግር መልስ ሰጥቷል፤ የሚያቀርበውም አለ። ትዕዛዙን ከፍተው «አዎ» ወይም «አይ» ይበሉ።",
     },
     "order.problem_offer_again": {
-        "en": "MarkX: the shop's offer for order {code} still waits for your yes or no. If you say nothing until tomorrow, MarkX staff decide.",
-        "am": "ማርክኤክስ፦ ሱቁ ለትዕዛዝ {code} ያቀረበው አሁንም «አዎ» ወይም «አይ» እንዲሉ ይጠብቃል። እስከ ነገ ምንም ካላሉ የማርክኤክስ ሰራተኞች ይወስናሉ።",
+        "en": "MarkX: the shop's offer for order {code} still waits for your yes or no.",
+        "am": "ማርክኤክስ፦ ሱቁ ለትዕዛዝ {code} ያቀረበው አሁንም «አዎ» ወይም «አይ» እንዲሉ ይጠብቃል።",
     },
     "order.problem_not_agreed": {
         "en": "MarkX: the shop does not agree about order {code}. MarkX staff read both sides and decide. You can still write on the order.",
@@ -741,9 +741,10 @@ TELEGRAM_TEXTS |= {
         "centre to read and answer it.",
         "am": "ማርክኤክስ፦ ስለ ትዕዛዝ {code} አዲስ መልዕክት አለ። ለማንበብና መልስ ለመስጠት በሻጭ ማዕከልዎ ትዕዛዙን ይክፈቱ።",
     },
+    # True of what was brought and of what was picked up (D-187, D-192): never "delivered".
     "order.decided_delivered": {
-        "en": "MarkX: thank you. MarkX staff decided that order {code} was delivered to you.",
-        "am": "ማርክኤክስ፦ እናመሰግናለን። የማርክኤክስ ሰራተኞች ትዕዛዝ {code} እንደደረሰዎት ወስነዋል።",
+        "en": "MarkX: thank you. MarkX staff decided that order {code} was handed over to you.",
+        "am": "ማርክኤክስ፦ እናመሰግናለን። የማርክኤክስ ሰራተኞች ትዕዛዝ {code}ን እንደተረከቡ ወስነዋል።",
     },
     # The buyer could not show the code, and MarkX's staff called them (D-183).
     "order.confirmed_by_phone": {
@@ -761,21 +762,22 @@ TELEGRAM_TEXTS |= {
         "በሞተረኛዎ እጅ ካለ አሁኑኑ ያስረክቡ። ከዚያ ክፍያውን በትዕዛዙ ገጽ ላይ ይመዝግቡ።",
     },
     "order.decided_not_delivered": {
-        "en": "MarkX: MarkX staff decided that order {code} was not delivered. The reason is on "
-        "your order page.",
-        "am": "ማርክኤክስ፦ የማርክኤክስ ሰራተኞች ትዕዛዝ {code} እንዳልደረሰ ወስነዋል። ምክንያቱ በትዕዛዝ ገጽዎ ላይ አለ።",
+        "en": "MarkX: MarkX staff decided that order {code} was not handed over to you. The reason "
+        "is on your order page.",
+        "am": "ማርክኤክስ፦ የማርክኤክስ ሰራተኞች ትዕዛዝ {code}ን እንዳልተረከቡ ወስነዋል። ምክንያቱ በትዕዛዝ ገጽዎ ላይ አለ።",
     },
     "order.decided_delivered_for_seller": {
-        "en": "MarkX: MarkX staff decided that order {code} was delivered. MarkX’s fee is charged as "
-        "for every completed sale. The reason is on the order’s page; please check your stock.",
+        "en": "MarkX: MarkX staff decided that order {code} was handed over. MarkX’s fee is charged "
+        "as for every completed sale. The reason is on the order’s page; please check your stock.",
         "am": (
-            "ማርክኤክስ፦ የማርክኤክስ ሰራተኞች ትዕዛዝ {code} እንደደረሰ ወስነዋል። እንደማንኛውም የተጠናቀቀ ሽያጭ የማርክኤክስ ክፍያ "
+            "ማርክኤክስ፦ የማርክኤክስ ሰራተኞች ገዢው ትዕዛዝ {code}ን እንደተረከቡ ወስነዋል። እንደማንኛውም የተጠናቀቀ ሽያጭ የማርክኤክስ ክፍያ "
             "ይታሰባል። ምክንያቱ በትዕዛዙ ገጽ ላይ አለ፤ እባክዎ የዕቃ ብዛትዎን ያረጋግጡ።"
         ),
     },
     "order.decided_not_delivered_for_seller": {
-        "en": "MarkX: MarkX staff decided that order {code} was not delivered. Nothing is charged.",
-        "am": "ማርክኤክስ፦ የማርክኤክስ ሰራተኞች ትዕዛዝ {code} እንዳልደረሰ ወስነዋል። ምንም የማርክኤክስ ክፍያ አይታሰብም።",
+        "en": "MarkX: MarkX staff decided that order {code} was not handed over. Nothing is "
+        "charged.",
+        "am": "ማርክኤክስ፦ የማርክኤክስ ሰራተኞች ገዢው ትዕዛዝ {code}ን እንዳልተረከቡ ወስነዋል። ምንም የማርክኤክስ ክፍያ አይታሰብም።",
     },
     "account.data_request_answered": {
         "en": "MarkX: MarkX has answered your request about your data. Open your account page, "
@@ -1128,6 +1130,22 @@ def kept(template: str, params: Mapping[str, Any], lang: str) -> str:
     return words.replace("{day}", day_in_words(day, lang))
 
 
+# D-192: until when a buyer says yes or no to what a shop offers for a problem, and what happens then.
+ANSWER_UNTIL: dict[str, str] = {
+    "en": "Answer until {when}. If you have said nothing by then, MarkX staff decide.",
+    "am": "እስከ {when} መልስ ይስጡ። እስከዚያ ምንም ካላሉ የማርክኤክስ ሰራተኞች ይወስናሉ።",
+}
+WAITS_FOR_AN_ANSWER = frozenset({"order.problem_offer", "order.problem_offer_again"})
+
+
+def answer_until(params: Mapping[str, Any], lang: str) -> str:
+    try:
+        moment = datetime.fromisoformat(str(params["answer_until"]))
+    except ValueError:
+        raise UnsafeText("until when to answer needs a real moment") from None
+    return ANSWER_UNTIL[lang].replace("{when}", moment_in_words(moment, lang))
+
+
 # D-186: a reminder to pick goods up, while the shop is closed.
 CLOSED_UNTIL: dict[str, str] = {
     "en": "The shop is closed until {when}.",
@@ -1252,6 +1270,8 @@ def render_telegram(template: str, params: Mapping[str, Any], language: str) -> 
         words += "\n" + closed_now(params, lang)
     if template in SENT_FAR and params.get("arrives_on") is not None:
         words += "\n" + arrives(params, lang)
+    if template in WAITS_FOR_AN_ANSWER and params.get("answer_until") is not None:
+        words += "\n" + answer_until(params, lang)
     if template in SAYS_WHEN_CLOSED and params.get("closed_until") is not None:
         words += "\n" + closed_until(params, lang)
     if template in SAYS_WHEN_CLOSED and params.get("away_back_on") is not None:

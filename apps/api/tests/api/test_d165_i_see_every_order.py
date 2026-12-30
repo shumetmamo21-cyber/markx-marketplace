@@ -349,7 +349,7 @@ def test_each_thing_that_happens_with_an_order_is_a_message_of_its_own_at_once(
     founder.at(10, 1)
     founder.happened()
     founder.work()
-    assert founder.read()[5:] == [f"• Order {a} from Alpha is delivered and paid: 1 of 50"]
+    assert founder.read()[5:] == [f"• Order {a} from Alpha was handed over and paid: 1 of 50"]
     founder.work()  # nothing twice
     assert len(founder.read()) == 6
     # Nobody but the super administrator, and each has a button to its order.
@@ -414,7 +414,7 @@ def test_an_order_from_two_shops_is_one_order(founder: Desk, bazaar: Bazaar, db:
     code = order["code"]
     assert founder.read() == [
         f"• A new order: {code}, from Alpha, Beta",
-        f"• Order {code} from Alpha is delivered and paid: 1 of 50",
+        f"• Order {code} from Alpha was handed over and paid: 1 of 50",
     ]
 
 
@@ -488,8 +488,8 @@ def test_after_the_goal_only_what_needs_somebody_is_told(
     founder.happened()
     founder.work()
     assert founder.read()[-2:] == [
-        f"• Order {done[0]['code']} from Alpha is delivered and paid: 1 of 2",
-        f"• Order {done[1]['code']} from Alpha is delivered and paid: 2 of 2",
+        f"• Order {done[0]['code']} from Alpha was handed over and paid: 1 of 2",
+        f"• Order {done[1]['code']} from Alpha was handed over and paid: 2 of 2",
     ]
     before = len(founder.read())
     later = _order(bazaar)

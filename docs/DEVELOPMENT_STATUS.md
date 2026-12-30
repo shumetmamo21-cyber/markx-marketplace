@@ -77,11 +77,13 @@
   a shop makes a price list for its own Telegram channel with one press, on its page and in the bot (D-188);
   the days for the rest of a bill are given once, staff can give more time, and they hear of a shop whose goods are often wrong (D-189);
   signing in stays quick when many do it at once, important steps ask once more who does them, and the others are told (D-190);
-  whoever closes a shop or waits for a step of a team is told what happened, and some words are truer (D-191).
+  whoever closes a shop or waits for a step of a team is told what happened, and some words are truer (D-191);
+  a right password takes no room from anybody else at its address, a shop's link comes from its Amharic name, a setting is found by its words, and
+  other small things that people would notice (D-192).
 
 **Live:** for testing since 2 December 2026, on one server at a temporary
 address (D-111, D-112), with test data and no real customers. The server runs the
-version the founder last put there; **none of D-126 to D-191 was deployed by the
+version the founder last put there; **none of D-126 to D-192 was deployed by the
 sessions that built them.** Which version runs there now is UNKNOWN from here.
 
 **Not there:** a domain of its own; a payment partner (buyers pay shops directly,
