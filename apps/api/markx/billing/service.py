@@ -330,23 +330,34 @@ def _sold_at() -> Any:
     return func.coalesce(SellerOrder.completed_at, FeeCharge.created_at)
 
 
-def _unbilled_fees(db: Session, seller_id: uuid.UUID, end: datetime) -> list[_Line]:
-    """Completed sales with a fee, or free in the shop's founding months,
-    completed before `end`, on no bill yet. A sale left out of an earlier
-    month (the job did not run) is not lost."""
+def _fee_not_billed(end: datetime) -> ColumnElement[bool]:
     billed = select(SellerBillLine.fee_charge_id).where(
         SellerBillLine.kind == BillLineKind.FEE, SellerBillLine.fee_charge_id.is_not(None)
     )
+    return and_(_sold_at() < end, _billable_fee(), FeeCharge.id.not_in(billed))
+
+
+def _reversal_not_billed(end: datetime) -> ColumnElement[bool]:
+    billed = select(SellerBillLine.fee_charge_id).where(
+        SellerBillLine.kind == BillLineKind.REVERSAL, SellerBillLine.fee_charge_id.is_not(None)
+    )
+    return and_(
+        FeeCharge.reversed_at < end, FeeCharge.amount_santim > 0, FeeCharge.id.not_in(billed)
+    )
+
+
+def _unbilled_fees(
+    db: Session, seller_id: uuid.UUID, end: datetime, *held: ColumnElement[bool]
+) -> list[_Line]:
+    """Completed sales with a fee, or free in the shop's founding months,
+    completed before `end`, on no bill yet. A sale left out of an earlier
+    month (the job did not run) is not lost. `held`: only of these sales."""
     rows = db.execute(
         select(FeeCharge, _sold_at())
         .join(SellerOrder, SellerOrder.id == FeeCharge.seller_order_id)
-        .where(
-            SellerOrder.seller_id == seller_id,
-            _sold_at() < end,
-            _billable_fee(),
-            FeeCharge.id.not_in(billed),
-        )
+        .where(SellerOrder.seller_id == seller_id, _fee_not_billed(end), *held)
         .order_by(_sold_at(), FeeCharge.id)
+        .execution_options(populate_existing=True)
     ).all()
     return [
         _Line(
@@ -361,20 +372,15 @@ def _unbilled_fees(db: Session, seller_id: uuid.UUID, end: datetime) -> list[_Li
     ]
 
 
-def _unbilled_reversals(db: Session, seller_id: uuid.UUID, end: datetime) -> list[_Line]:
-    billed = select(SellerBillLine.fee_charge_id).where(
-        SellerBillLine.kind == BillLineKind.REVERSAL, SellerBillLine.fee_charge_id.is_not(None)
-    )
+def _unbilled_reversals(
+    db: Session, seller_id: uuid.UUID, end: datetime, *held: ColumnElement[bool]
+) -> list[_Line]:
     charges = db.scalars(
         select(FeeCharge)
         .join(SellerOrder, SellerOrder.id == FeeCharge.seller_order_id)
-        .where(
-            SellerOrder.seller_id == seller_id,
-            FeeCharge.reversed_at < end,
-            FeeCharge.amount_santim > 0,
-            FeeCharge.id.not_in(billed),
-        )
+        .where(SellerOrder.seller_id == seller_id, _reversal_not_billed(end), *held)
         .order_by(FeeCharge.reversed_at, FeeCharge.id)
+        .execution_options(populate_existing=True)
     )
     return [
         _Line(
@@ -413,6 +419,24 @@ def _uncarried_credit(db: Session, seller_id: uuid.UUID, before: date) -> _Line 
     )  # fmt: skip
 
 
+def _hold_sales(db: Session, seller_id: uuid.UUID, end: datetime) -> list[uuid.UUID]:
+    """The sales whose fee, or whose fee that was taken back, comes on the shop's next bill, held in
+    the order of their ids: before the fees themselves, as whoever takes a fee back holds them. A line
+    of a bill holds both, and in the other order the two could wait for each other (D-189)."""
+    return list(
+        db.scalars(
+            select(SellerOrder.id)
+            .join(FeeCharge, FeeCharge.seller_order_id == SellerOrder.id)
+            .where(
+                SellerOrder.seller_id == seller_id,
+                or_(_fee_not_billed(end), _reversal_not_billed(end)),
+            )
+            .order_by(SellerOrder.id)
+            .with_for_update(read=True, key_share=True, of=SellerOrder)
+        )
+    )
+
+
 def prepare_bill(db: Session, seller_id: uuid.UUID, month: date) -> SellerBill | None:
     """The draft bill for one shop and month, or None when it has no fee, no
     free sale and no reversal to bill (a credit alone waits for the next
@@ -423,7 +447,9 @@ def prepare_bill(db: Session, seller_id: uuid.UUID, month: date) -> SellerBill |
     if exists is not None:
         return None
     _, end = month_bounds(month)
-    lines = _unbilled_fees(db, seller_id, end) + _unbilled_reversals(db, seller_id, end)
+    # What comes meanwhile is on the next bill.
+    held = SellerOrder.id.in_(_hold_sales(db, seller_id, end))
+    lines = _unbilled_fees(db, seller_id, end, held) + _unbilled_reversals(db, seller_id, end, held)
     if not lines:
         return None
     credit = _uncarried_credit(db, seller_id, month)
@@ -461,30 +487,16 @@ def _shops_to_bill(db: Session, month: date, limit: int) -> list[uuid.UUID]:
     """Shops with a fee, a free sale (D-117) or a reversal not yet billed by
     the end of `month`, and no bill for `month` yet."""
     _, end = month_bounds(month)
-    fee_billed = select(SellerBillLine.fee_charge_id).where(
-        SellerBillLine.kind == BillLineKind.FEE, SellerBillLine.fee_charge_id.is_not(None)
-    )
-    reversal_billed = select(SellerBillLine.fee_charge_id).where(
-        SellerBillLine.kind == BillLineKind.REVERSAL, SellerBillLine.fee_charge_id.is_not(None)
-    )
     has_bill = select(SellerBill.seller_id).where(SellerBill.month == month)
     with_fees = (
         select(SellerOrder.seller_id)
         .join(FeeCharge, FeeCharge.seller_order_id == SellerOrder.id)
-        .where(
-            _sold_at() < end,
-            _billable_fee(),
-            FeeCharge.id.not_in(fee_billed),
-        )
+        .where(_fee_not_billed(end))
     )
     with_reversals = (
         select(SellerOrder.seller_id)
         .join(FeeCharge, FeeCharge.seller_order_id == SellerOrder.id)
-        .where(
-            FeeCharge.reversed_at < end,
-            FeeCharge.amount_santim > 0,
-            FeeCharge.id.not_in(reversal_billed),
-        )
+        .where(_reversal_not_billed(end))
     )
     candidates = with_fees.union(with_reversals).subquery()
     return list(
