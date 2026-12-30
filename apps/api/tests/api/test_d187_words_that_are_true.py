@@ -44,7 +44,7 @@ from tests.api.test_d175_a_shop_pays_its_bill import (
 from tests.api.test_d184_the_clock_and_who_is_told import _accepted, _order, _run, at
 from tests.bazaar import Bazaar
 from tests.conftest import ApiClient
-from tests.factories import join_team, staff_client
+from tests.factories import staff_client
 from tests.money import say_where_shops_pay
 
 
@@ -108,12 +108,9 @@ def test_whoever_handles_the_orders_hears_that_they_stop_and_go_on_without_the_s
         ("catalogue", "0911777003"), ("finance", "0911777004"),
     ):  # fmt: skip
         person = _person(phone)
-        join_team(bazaar.a, bazaar.a_id, person)
         people[role] = uuid.UUID(person.get("/me").json()["id"])
-        # Only managers can be invited so far; the other roles are there.
-        db.execute(
-            update(SellerMember).where(SellerMember.user_id == people[role]).values(role=role)
-        )
+        # Only one manager can be invited so far; every role is there.
+        db.add(SellerMember(seller_id=uuid.UUID(bazaar.a_id), user_id=people[role], role=role))
         db.commit()
     bill = _paused_shop(bazaar, db, finance)
     stopped = _of_template(db, shop_texts.STOPPED)

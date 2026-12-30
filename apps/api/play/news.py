@@ -161,7 +161,7 @@ class Told:
         order = next(one for one in self.book.orders if one.code == code)
         closed = any(closed_when_ordered(self.stage, p.shop, order.placed_at) for p in order.parts)
         said = any(
-            words in heard.text for words in ("closed now", "is open now", "ዝግ ነው", "ክፍት አይደሉም")
+            words in heard.text for words in ("closed now", "is open now", "ዝግ ነው", "ዝግ ናቸው")
         )
         self.compare._same(f"news: {person.name} reads whether {code} waits", said, closed)
 
