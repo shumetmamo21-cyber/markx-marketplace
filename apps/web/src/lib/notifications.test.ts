@@ -68,7 +68,7 @@ describe("notifications", () => {
     expect(describeNotification(en, "en", closed).text).toBe("Order MX-ABC123 is packed and waits for you at the shop. The shop is closed until 8 Jan 2027, 08:00. It is kept until 12 Jan 2027.");
     expect(describeNotification(am, "am", closed).text).toContain("ድረስ ዝግ ነው።");
     // Or while it takes a break, with the day on which it is back where the shop has said one (D-187).
-    const away = (away_until: string) => ({ template: "order.pick_up_waits", params: { order_id: "o-1", order_code: "MX-ABC123", last_day: "2027-01-12", away_until } });
+    const away = (away_back_on: string) => ({ template: "order.pick_up_waits", params: { order_id: "o-1", order_code: "MX-ABC123", last_day: "2027-01-12", away_back_on } });
     expect(describeNotification(en, "en", away("2027-01-10")).text).toBe("Order MX-ABC123 is packed and waits for you at the shop. The shop is taking a break. It is back on 10 Jan 2027. Call it before you go there. It is kept until 12 Jan 2027.");
     expect(describeNotification(en, "en", away("")).text).toContain("The shop is taking a break. Call it before you go there. It is kept");
     expect(describeNotification(am, "am", away("")).text).toContain("ሱቁ ለጊዜው ዝግ ነው።");

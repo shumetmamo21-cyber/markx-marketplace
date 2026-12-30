@@ -1133,7 +1133,7 @@ AWAY: dict[str, tuple[str, str]] = {
 
 
 def away(params: Mapping[str, Any], lang: str) -> str:
-    until, (back, nobody_knows) = str(params["away_until"]), AWAY[lang]
+    until, (back, nobody_knows) = str(params["away_back_on"]), AWAY[lang]
     if not until:
         return nobody_knows
     try:
@@ -1223,7 +1223,7 @@ def render_telegram(template: str, params: Mapping[str, Any], language: str) -> 
         words += "\n" + arrives(params, lang)
     if template in SAYS_WHEN_CLOSED and params.get("closed_until") is not None:
         words += "\n" + closed_until(params, lang)
-    if template in SAYS_WHEN_CLOSED and params.get("away_until") is not None:
+    if template in SAYS_WHEN_CLOSED and params.get("away_back_on") is not None:
         words += "\n" + away(params, lang)
     if template in SAYS_UNTIL_WHEN and params.get("last_day") is not None:
         words += "\n" + kept(template, params, lang)
