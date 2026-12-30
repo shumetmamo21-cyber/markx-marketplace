@@ -299,7 +299,7 @@ class Told:
             # room when each of them found the day's emails used up as far as this may go.
             days = [day_of(news.at) + timedelta(days=ahead) for ahead in range(4)]
             tries = [
-                at(day, clock) for day in days for clock in ("08:00", "11:00", "14:00", "17:00", "20:00")
+                at(day, clock) for day in days for clock in ("08:00", "11:00", "14:00", "17:00")
                 if news.at <= at(day, clock) < news.at + timedelta(days=3)
             ]  # fmt: skip
             return all(
