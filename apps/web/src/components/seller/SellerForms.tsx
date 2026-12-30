@@ -11,6 +11,7 @@ import { tellNextPage } from "@/lib/next-page";
 import { PAPER, shrinkPhoto } from "@/lib/shrink-photo";
 import type { LegalWords } from "@/lib/shop-form-words";
 import { AREA, FIELD, FILE } from "@/lib/ui";
+import type { ListingErrors } from "@/lib/listing-errors";
 import type { GoesWords } from "@/lib/place-words";
 
 import { BirrField } from "../BirrField";
@@ -25,9 +26,12 @@ type Schemas = components["schemas"];
 
 // -- documents -----------------------------------------------------------------------
 
+/** The words of the form for a paper, and only those (D-084). */
+export type PaperWords = Pick<Messages, "apiErrors"> & { seller: Pick<Messages["seller"], "saved" | "docUpload" | "docUploaded" | "docType" | "docFile" | "docExpires"> };
+
 /** Once a shop is approved, or its application is with MarkX: another paper beside the ones
  * that are there. While it applies, each paper has a box of its own (`ApplicationBoxes`). */
-export function DocumentUploadForm({ sellerId, t, types }: { sellerId: string; t: T; types: Messages["labels"]["docType"] }) {
+export function DocumentUploadForm({ sellerId, t, types }: { sellerId: string; t: PaperWords; types: Messages["labels"]["docType"] }) {
   const s = t.seller;
   return (
     <SellerForm
@@ -130,7 +134,7 @@ export function AddOfferForm({ lang, sellerId, said, product, variants, defaultL
   defaultLowStock: number | undefined;
   /** Where the shop sends (D-180). */
   said: Schemas["ShopDeliveryOut"];
-  t: T & { sending: GoesWords };
+  t: Pick<Messages, "seller"> & { apiErrors: ListingErrors; sending: GoesWords };
   conditions: Messages["condition"];
 }) {
   const router = useRouter();
