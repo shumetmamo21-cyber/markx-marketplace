@@ -123,7 +123,7 @@ class Shop:
     goods: list[Good] = field(default_factory=list)
     paused: bool = False
     # Its owner has closed it for good, with a bill that is still to be paid (D-189).
-    closed: bool = False
+    closed_on: date | None = None
     # Its hours, Monday first; `says_hours`: buyers read them (not of a shop from before D-171).
     week: tuple[DayHours, ...] = BEGINS_WITH
     says_hours: bool = True
@@ -135,6 +135,10 @@ class Shop:
     forgets_prices: bool = False
     home: Home = field(default_factory=lambda: Home(towns.CAPITAL))
     sends: Sends = field(default_factory=Sends)
+
+    @property
+    def closed(self) -> bool:
+        return self.closed_on is not None
 
     def is_free_at(self, moment: datetime) -> bool:
         return self.free_until is not None and moment < self.free_until

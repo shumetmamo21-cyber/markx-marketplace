@@ -555,7 +555,7 @@ class Bills:
             self.stage.at_moment(self.now + DAY, partial(self._closes, shop))
             return
         shop.owner.browser.post(f"/seller/{shop.id}/close")
-        shop.closed, shop.paused = True, False
+        shop.closed_on, shop.paused = self.world.clock.today(), False
         self.play._say(f"{shop.name} is closed, with a bill to pay")
 
     def _second_ways(self, to_pay: list[Bill]) -> None:

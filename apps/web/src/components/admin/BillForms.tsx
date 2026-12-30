@@ -120,7 +120,7 @@ export function MoreTimeForm({ billId, first, last, between, t }: { billId: stri
         <span className="block text-sm text-slate">{between}</span>
       </label>
       <label className="block space-y-1">
-        <span className="text-sm font-semibold">{a.billNothingWords}</span>
+        <span className="text-sm font-semibold">{a.billMoreTimeWords}</span>
         <textarea name="words" required minLength={3} maxLength={500} rows={3} className={`${field} py-2`} />
         <span className="block text-sm text-slate">{a.billMoreTimeHint}</span>
       </label>

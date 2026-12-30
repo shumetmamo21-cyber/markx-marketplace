@@ -432,8 +432,9 @@ def give_more_time(
         .order_by(BillMoreTime.id.desc())
         .limit(1)
     )
-    if before_this is not None and (before_this.until, before_this.words) == (until, word):
-        return bill  # the same once more: its answer was lost on the way
+    same = before_this is not None and (before_this.until, before_this.words) == (until, word)
+    if same and until > _today(now):
+        return bill  # once more: its answer was lost on the way
     first, last = service.more_time_days(bill, now)
     if not first <= until <= last:
         raise ValidationFailed(

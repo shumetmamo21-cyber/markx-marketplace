@@ -616,7 +616,9 @@ class Compare:
     def ratings(self, since: datetime) -> None:
         """What everybody reads below a product: its stars, of all that are shown."""
         for good in {
-            id(r["good"]): r["good"] for r in self.book.reviews if r["at"] >= since
+            id(r["good"]): r["good"]
+            for r in self.book.reviews
+            if r["at"] >= since and not r["shop"].closed
         }.values():
             page = self.market.founder.browser.get(f"/catalog/products/{good.slug}/reviews")
             stars = [r["product"] for r in self.book.reviews if r["good"] is good and r["shown"]]

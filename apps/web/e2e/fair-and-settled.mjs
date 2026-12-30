@@ -140,7 +140,7 @@ try {
   await inBoth(staff, desk, 'staff-gives-time', ({ admin: a }) => [a.billMoreTimeLead, a.billMoreTimeDay, a.billMoreTimeHint], ({ admin: a }) => form.getByText(a.billMoreTime, { exact: true }).tap());
   const last = await form.locator('input[type=date]').getAttribute('max');
   await form.locator('input[type=date]').fill(last);
-  await form.getByLabel(en.admin.billNothingWords).fill('Your new goods come next week (DEMO).');
+  await form.getByLabel(en.admin.billMoreTimeWords).fill('Your new goods come next week (DEMO).');
   await button(form, en.admin.billMoreTimeGive).tap();
   await staff.waitForFunction((words) => document.activeElement?.textContent === words, en.admin.billMoreTimeGiven);
   await inBoth(staff, desk, 'staff-gave-time', ({ admin: a }) => [a.billMoreTimeBefore, 'Your new goods come next week (DEMO).']);

@@ -2,14 +2,14 @@
 // bot reads it by the same rules (`typed_birr` in apps/api/markx/core/money.py), and one list of
 // examples holds the two together (apps/api/tests/fixtures/typed_amounts.json).
 
-const CURRENCY = "(?:birr|br\\.?|etb|ብር)";
+const CURRENCY = "(?:birr|br\\.?|etb|\u1265\u122d)"; // the last one is birr in Amharic letters
 // Digits, or groups of three with one sign between them (a comma, the Ethiopic comma, or a space of any
 // kind), and at most two digits after a point or a comma.
 const TYPED = new RegExp(`^(?:${CURRENCY}\\s*)?(\\d+|[1-9]\\d{0,2}([,፣\\s])\\d{3}(?:\\2\\d{3})*)(?:([.,፣])(\\d{1,2}))?(?:\\s*${CURRENCY})?$`, "i");
 const MOST_BIRR_DIGITS = 8;
 /** The same for a field that works without a script: a browser reads it with the `v` flag, and has no
  * way to say that both signs of "1,234,567" are one. The page that reads it looks again. */
-export const AMOUNT_PATTERN = "\\s*(ETB|ብር)?\\s*(\\d{1,8}|[1-9]\\d{0,2}([,፣\\s]\\d{3})+)([.]\\d{1,2})?\\s*([Bb]irr|ETB|ብር)?\\s*";
+export const AMOUNT_PATTERN = "\\s*(ETB|\u1265\u122d)?\\s*(\\d{1,8}|[1-9]\\d{0,2}([,፣\\s]\\d{3})+)([.]\\d{1,2})?\\s*([Bb]irr|ETB|\u1265\u122d)?\\s*";
 
 /** In santim, nothing ("0") included. Null when it is no amount, or could mean two things: "1.500" may
  * be one birr and a half or fifteen hundred, and nobody guesses which. */

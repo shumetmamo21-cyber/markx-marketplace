@@ -127,7 +127,7 @@ class Play:
     def _prices_that_end(self) -> None:
         """Three days before, one day before, and when it has happened, the shop is told."""
         today = self.world.clock.today()
-        for shop in self.book.open_shops:
+        for shop in [s for s in self.book.shops if s.closed_on in (None, today)]:
             goods = [g for g in shop.goods if not g.counted or g.free > 0]
             ends = {day_of(g.confirmed_at + 14 * DAY) for g in goods if g.confirmed_at}
             for end in ends:
