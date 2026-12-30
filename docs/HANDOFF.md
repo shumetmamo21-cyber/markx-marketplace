@@ -98,6 +98,22 @@ the checks actually printed.
 
 ---
 
+# Part A.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000 — The clock, and who is told (30 December 2026, D-184)
+
+Part 3 of the founder's request of 30 December 2026. Branch `claude/cool-pasteur-zizi0w-part3`, from `main` after D-183. **Nothing deployed.** Details:
+`docs/DECISIONS.md`, D-184.
+
+**For the founder, in plain words:**
+
+1. **An order of the night no longer runs out before the shopkeeper is there:** two hours after the opening, and a message at the opening.
+2. **Christmas on 7 January is not entered.** Enter it in "Settings", days of rest: every shop hears of it by itself, and says with one press if it is open.
+3. **"Needs somebody" has a new line:** goods that have waited at the shop for three days. Call the buyer.
+4. **A buyer, and a guest, may cancel what the shop did not send in the time that it promised,** also when it is packed.
+
+**For the next engineer:** when a shop must answer is `Hours.answer_until`; `answer_by` only counts open minutes. Until when an order is kept and whether it is late is
+asked of `orders/last_days.py`, never worked out anew. A new message of the shop's own goes into `notifications/shop_texts.py`, and one of an order that may go out late needs its
+line in `order_email._WHILE`.
+
 # Part A.000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000 — Nobody gets stuck at the door, or at the second order (30 December 2026, D-183)
 
 Part 2 of the founder's request of 30 December 2026. Branch `claude/cool-pasteur-zizi0w-part2`, from `main` after D-182. **Nothing deployed.** Details:
