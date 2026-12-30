@@ -490,7 +490,7 @@ try {
   await shop.getByLabel('Handmade', { exact: true }).check();
   await shop.getByLabel('Description', { exact: true }).fill('Three photos, listed by the browsing journey (DEMO).');
   await shop.getByLabel('Price in birr').fill('640');
-  await shop.getByLabel('How many do you have?').fill('5');
+  await shop.getByLabel('How many are in the shop now?').fill('5');
   await shop.getByLabel('Your own rider delivers').check();
   await shop.getByLabel('I have read the list of things never sold on MarkX, and this item is not one of them.').check();
   await shop.getByRole('button', { name: 'Publish listing' }).click();
