@@ -17938,8 +17938,10 @@ words) and D-188 (what stands in the price list, and in how many shops). **No mi
 ### 2. A shop's link comes from its name, by its sound
 
 - `core/sounds.py` writes each Ethiopic letter by the name that Unicode gives it, a consonant and its vowel: ሰላም ሞባይል is `selam-mobayl`. The sixth form has no vowel; a short "i" stands
-  where consonants could not be spoken together (ክብር `kibr`, አንድነት `andinet`), and not at the beginning of borrowed words (ፕላዛ `plaza`, ስቶር `stor`). Ethiopic numerals are numbers.
-- **The form shows the whole link** as soon as the name stands there (`GET /seller/link`), and the shop can change it. What MarkX wrote follows the name; what the shop wrote stays. Where the
+  where consonants could not be spoken together (መስፍን `mesfin`, አንድነት `andinet`), and not at the beginning of borrowed words (ፕላዛ `plaza`, ስቶር
+  `stor`). ኤ inside a word is a vowel (ዳንኤል `danel`), እ and ዕ there are none. Ethiopic numerals are numbers.
+- **The form shows the whole link** as soon as the name stands there (`GET /seller/link`), and the shop can change it. What MarkX wrote follows the name; what the shop typed stays. While a
+  new link is on its way the field is empty, so that the link of an older name never goes out; the API then writes it when the application arrives. Where the
   link is taken, some letters follow, as before, and the form shows those too.
 - A sound of one or two letters gets `-store` behind it (`ha-store`), because a link has at least three. `store` alone is left for names in which nothing can be read aloud, and for a name
   whose sound would be MarkX's own. A shop that has a link keeps it.
@@ -17953,7 +17955,8 @@ words) and D-188 (what stands in the price list, and in how many shops). **No mi
 - **"Settings"** has thirteen groups that open and a field that finds a setting by its words, in both languages, letters of one sound alike. A card that does not fit is hidden, so what was
   typed in it stays. `#name.of.the.setting` opens its group.
 - **A shop that cannot be closed** reads which orders are open, the oldest first, each with the way to it (P-192-2).
-- **An offer for a problem** says until when the buyer answers and that MarkX's staff decide after that, on the page, in Telegram and by email.
+- **An offer for a problem** says until when the buyer answers and that MarkX's staff decide after that, on the page, in Telegram and by email. In a message that day is read when it goes out
+  (`orders/when_sent.py`).
 - **"አሽጌያለሁ"** is the button of the shop, "ታሽጓል" the state. What was picked up is "handed over" in every message, never "delivered". A reminder to pick goods up is worded when it goes out
   (`last_days.as_it_is_now`): when the shop has opened meanwhile it says no more that it is closed, and when the goods are gone it does not go out.
 - **A digital product** stands in the price list once the shop has said where buyers pay; until then it is left out, with that reason and the way there for the owner.
@@ -17973,6 +17976,7 @@ words) and D-188 (what stands in the price list, and in how many shops). **No mi
 | --- | --- |
 | `test_d119_email_sign_in.py` | The hourly room of an address and a network: wrong passwords use it up now; five right ones before them, and one from each address of the network, use nothing |
 | `test_seller_closing.py` | The answer names the open order too |
+| `test_seller_onboarding.py` | The link of a shop with an Amharic name is its sound, and not "store" |
 | `test_d188_a_price_list.py` | Two tests write down where buyers pay before a digital product stands in the list |
 | `test_d153_the_rules_of_markx.py` | Three more sentences of the drafts are held to the code |
 | `test_d165_i_see_every_order.py` | "was handed over and paid" in place of "is delivered and paid" |
@@ -17988,3 +17992,21 @@ None checks less than before.
 `tests/unit/test_d192_sounds.py`, `small-things.test.ts`, `setting-groups.test.ts`, `what-a-browser-keeps.test.ts`, and the journey `e2e/small-things.mjs`, in both languages on a phone of 360
 pixels.
 
+### 7. The independent review
+
+Made by a new helper, which had built nothing of it, with its own copy, forty sign-ins at once, and the form and the settings on a phone-sized screen. It found nothing wrong for money, stock, privacy
+or the guarding of a sign-in, and no existing test weaker. Repaired is what it found:
+
+- Links by sound: the vowel of ኤ inside a word was lost (ዳንኤል was `danl`), ወ was "wa", the short "i" stood in the wrong place where three consonants end a word (መስፍን was `mesifn`), and ጥላሁን was `tlahun`.
+- A link that a shop had typed could be written over while its name was typed, and with a slow network the link of an older name could go out.
+- "You have 3 days" was not true in a message that came late: it says the day now, read when it goes out.
+- A group of settings that was closed during a search stayed closed for the next word.
+
+### 8. What remains
+
+- **A native speaker's look** at the new Amharic sentences and at how names become links. Both were written by an AI.
+- Whether a real screen reader reads the new link and the number of settings found was checked with axe and in the code, not by somebody who listens.
+
+**Where:** `apps/api/markx/core/sounds.py` (new), `core/slugs.py`, `accounts/passwords.py`, `sellers/service.py`, `orders/last_days.py`, `orders/when_sent.py` (new), `offers/price_list.py`,
+`telegram_bot/`, `rules/drafts/`; `apps/web`: `seller/ShopForms.tsx`, `ApplicationForms.tsx`, `admin/FindSetting.tsx` (new), `lib/setting-groups.ts` (new). Pictures:
+`docs/design/screenshots/small-things.md`.

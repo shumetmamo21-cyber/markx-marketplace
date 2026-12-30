@@ -105,7 +105,7 @@ from markx.notifications.push import (
 )
 from markx.offers import reminders
 from markx.ops import staff_news
-from markx.orders import digital, last_days, whose_part
+from markx.orders import digital, whose_part
 from markx.orders.models import (
     KeptChannel,
     KeptNewsStatus,
@@ -616,10 +616,11 @@ def _telegram(
             _record(notification, channel, status=DeliveryStatus.SKIPPED, reason=refused)
             return
     from markx.notifications.order_email import as_it_stands
+    from markx.orders import when_sent
 
     params = dict(notification.params)
     template = as_it_stands(db, notification.template, params)
-    now_said = last_days.as_it_is_now(db, template, params, _now())
+    now_said = when_sent.as_it_is_now(db, template, params, _now())
     if now_said is None:
         _record(notification, channel, status=DeliveryStatus.SKIPPED, reason=Reason.NO_LONGER_TRUE)
         return

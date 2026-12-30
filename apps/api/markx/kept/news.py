@@ -34,7 +34,7 @@ from markx.notifications.push import (
     PushStatus,
     get_push_sender,
 )
-from markx.orders import last_days, whose_part
+from markx.orders import last_days, when_sent, whose_part
 from markx.orders.models import (
     KeptChannel,
     KeptNewsStatus,
@@ -217,6 +217,11 @@ def _params(db: Session, news: KeptOrderNews, order: Order) -> dict[str, str]:
         )
         if day is not None:
             out["arrives_on"] = day.isoformat()
+    if news.template in texts.WAITS_FOR_AN_ANSWER:
+        about = {"seller_order_id": str(news.seller_order_id)}
+        now_said = when_sent.as_it_is_now(db, news.template, about, datetime.now(UTC)) or {}
+        if "answer_until" in now_said:
+            out["answer_until"] = now_said["answer_until"]
     if news.template in texts.SAYS_UNTIL_WHEN and news.seller_order_id is not None:
         part = db.get(SellerOrder, news.seller_order_id, populate_existing=True)
         end = last_days.last_days_of(db, [part]).get(part.id) if part is not None else None

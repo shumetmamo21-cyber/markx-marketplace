@@ -18,7 +18,7 @@ import { randomBytes, randomInt } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 
-import { accessible, BASE, caller, expect, fits, letters, main, nothingElseWentWrong, PHONE, SHOPS, signIn, signInStaff, until, watch } from './phone.mjs';
+import { accessible, BASE, caller, connection, expect, fits, letters, main, nothingElseWentWrong, PHONE, SHOPS, signIn, signInStaff, until, watch } from './phone.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const [shots] = process.argv.slice(2);
@@ -99,9 +99,50 @@ try {
     await field('trade_name').fill(NAME);
     await until(applicant, (link) => document.querySelector('[name=store_slug]').value === link, LINK, 'an empty field does not follow the name');
   }
-  // What the phone kept (D-156) has the link too, and it still follows.
-  await applicant.reload({ waitUntil: 'networkidle' });
-  expect(await field('trade_name').inputValue() === NAME && await field('store_slug').inputValue() === LINK, 'the phone kept no name or no link');
+  // What the shop typed is its own, also where it is what MarkX would write from half of the name.
+  await field('store_slug').fill(`sheger-${RUN}`);
+  await field('trade_name').fill(`Sheger ${RUN}`);
+  await applicant.waitForTimeout(900);
+  await field('trade_name').fill(`Sheger ${RUN} Mobile`);
+  await applicant.waitForTimeout(900);
+  expect(await field('store_slug').inputValue() === `sheger-${RUN}`, 'a link that the shop typed was written over');
+  // Without a network the link of an older name never stays behind: the API writes it when it arrives.
+  await field('store_slug').fill('');
+  await field('trade_name').fill(`${NAME} ሁለት`);
+  await until(applicant, () => /-hulet$/.test(document.querySelector('[name=store_slug]').value), null, 'an empty field does not follow the name');
+  connection.drop();
+  await applicant.route('**/api/v1/seller/link*', (route) => route.abort('connectionfailed'));
+  await field('trade_name').fill(NAME);
+  await applicant.waitForTimeout(900);
+  expect(await field('store_slug').inputValue() === '' && await shown().innerText() === '', 'the link of an older name is still there');
+  await applicant.unroute('**/api/v1/seller/link*');
+  connection.back();
+  await field('trade_name').fill(`${NAME} `);
+  await until(applicant, (link) => document.querySelector('[name=store_slug]').value === link, LINK, 'the link does not come with the network');
+  await field('trade_name').fill(NAME);
+  await until(applicant, (link) => document.querySelector('[name=store_slug]').value === link, LINK, 'the link is gone');
+  // What the phone kept (D-156) has the link too, shows it whole, and it still follows the name.
+  const again = async (link, what) => {
+    await applicant.reload({ waitUntil: 'networkidle' });
+    await until(applicant, (one) => document.querySelector('[data-shop-link]').textContent.endsWith(`/s/${one}`), link, `${what}: the link is not shown after the page came again`);
+    expect(await field('store_slug').inputValue() === link, `${what}: the field has another link`);
+  };
+  await again(LINK, 'the link that MarkX wrote');
+  expect(await field('trade_name').inputValue() === NAME, 'the phone kept no name');
+  await field('trade_name').fill(`${NAME} ሁለት`);
+  await until(applicant, (link) => document.querySelector('[name=store_slug]').value === link, `${LINK}-hulet`, 'the link does not follow after the page came again');
+  // What the shop typed stays its own then too, also where MarkX would write the same from half of the name.
+  for (const mine of [`own-link-${RUN}`, `sheger-${RUN}`]) {
+    await field('store_slug').fill(mine);
+    await field('trade_name').fill(`Sheger ${RUN}`);
+    await again(mine, 'the link that the shop typed');
+    await field('trade_name').fill(`Sheger ${RUN} Phones`);
+    await applicant.waitForTimeout(1_200);
+    expect(await field('store_slug').inputValue() === mine, 'after the page came again, a link that the shop typed was written over');
+  }
+  await field('store_slug').fill('');
+  await field('trade_name').fill(NAME);
+  await until(applicant, (link) => document.querySelector('[name=store_slug]').value === link, LINK, 'an empty field does not follow the name');
   await field('legal_name').fill('Selam Mobile PLC (DEMO)');
   await field('tin').fill(`8${RUN}${RUN.slice(0, 3)}`);
   await field('contact_phone').fill('0911223344');
@@ -162,6 +203,12 @@ try {
     }
     await checked(boss, `a setting is found (${lang})`);
     await shot(boss, main(boss).locator('[data-find-setting]'), 'setting-found', lang, 'start');
+    // A group that is closed meanwhile is open again for the next word.
+    await groups.locator('summary').filter({ visible: true }).first().tap();
+    await main(boss).locator('li[id="billing.due_days"]').waitFor({ state: 'hidden' });
+    await boss.waitForTimeout(200);
+    await main(boss).locator('[data-find-setting]').fill('billing.due');
+    await main(boss).locator('li[id="billing.due_days"]').waitFor();
     await main(boss).locator('[data-find-setting]').fill('zzzz');
     await main(boss).getByText(a.settingNone).waitFor();
     await main(boss).locator('[data-find-setting]').fill('');

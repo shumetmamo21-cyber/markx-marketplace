@@ -25,7 +25,3 @@ export type PayoutWords = Pick<Messages["seller"], (typeof PAYOUT)[number]>;
 
 export const closeSellerWords = (t: Messages): CloseWords => pick(t.seller, CLOSE);
 export const payoutSellerWords = (t: Messages): PayoutWords => pick(t.seller, PAYOUT);
-
-const MORE_LETTERS = /-[0-9a-f]{6}$/;
-/** Whether MarkX wrote this link from the same name: it may have more letters, where the first was taken. */
-export const wasMadeFrom = (link: string, made: string) => link.replace(MORE_LETTERS, "") === made.replace(MORE_LETTERS, "");

@@ -13,7 +13,7 @@ import type { Messages } from "./i18n";
 import { openOrders } from "./open-orders";
 import { plain } from "./setting-groups";
 import type { Problem } from "./settling";
-import { wasMadeFrom } from "./shop-form-words";
+import { APPLICATION_FIELDS } from "./typed-kept";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: () => {}, push: () => {} }), usePathname: () => "/en" }));
 
@@ -28,8 +28,8 @@ describe("the orders that keep a shop open", () => {
   it("are read from the answer, with how many there are in all", () => {
     expect(openOrders(answer({ open_orders: 40, orders: [{ id: ID, code: "MX-7K3F9Q" }] }))).toEqual({ count: 40, orders: [{ id: ID, code: "MX-7K3F9Q" }] });
   });
-  it("are nothing where the answer has none, or something that is no order", () => {
-    for (const details of [{}, { open_orders: 2 }, { open_orders: 1, orders: [] }, { open_orders: 1, orders: [{ id: "../x", code: "a" }, null] }]) expect(openOrders(answer(details))).toBeNull();
+  it("are nothing where the answer names none", () => {
+    for (const error of [answer({}), answer({ open_orders: 2 }), answer({ open_orders: 1, orders: [] }), answer(null), null, undefined, "x"]) expect(openOrders(error)).toBeNull();
   });
   it("lead to each order, and to the list where there are more", () => {
     const form = source("components", "seller", "ApplicationForms.tsx");
@@ -68,10 +68,9 @@ describe("the words of packing", () => {
 });
 
 describe("the link of a shop in the form", () => {
-  it("counts as MarkX's own also with more letters behind it", () => {
-    expect(wasMadeFrom("selam-mobayl-1a2b3c", "selam-mobayl")).toBe(true);
-    expect(wasMadeFrom("selam-mobayl", "selam-mobayl-1a2b3c")).toBe(true);
-    expect(wasMadeFrom("selam-phones", "selam-mobayl")).toBe(false);
+  it("stays with the word whose it is on the phone, so that a page that comes again does not write over a shop's own", () => {
+    expect(APPLICATION_FIELDS).toContain("store_slug");
+    expect(APPLICATION_FIELDS).toContain("store_slug_by");
   });
 });
 

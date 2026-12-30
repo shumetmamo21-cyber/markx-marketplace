@@ -3,7 +3,7 @@
 import { type ReactNode, useEffect, useState } from "react";
 
 import { fill } from "@/lib/i18n";
-import { says } from "@/lib/setting-groups";
+import { plain, says } from "@/lib/setting-groups";
 import { CARD, FIELD } from "@/lib/ui";
 
 import { FoldTitle } from "../Fold";
@@ -17,10 +17,12 @@ export type SettingsGroup = { id: string; name: string; settings: SettingInGroup
 export function FindSetting({ groups, t }: { groups: SettingsGroup[]; t: { label: string; hint: string; found: string; none: string } }) {
   const [typed, setTyped] = useState("");
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
+  // While something is looked for every group that has it is open, but for those that were closed since.
+  const [shut, setShut] = useState<ReadonlySet<string>>(new Set());
   const [wanted, setWanted] = useState<string | null>(null);
   useEffect(() => {
     const follow = () => {
-      const key = decodeURIComponent(window.location.hash.slice(1));
+      const key = window.location.hash.slice(1);
       const group = groups.find((one) => one.settings.some((setting) => setting.key === key));
       if (!group) return;
       setTyped("");
@@ -37,14 +39,14 @@ export function FindSetting({ groups, t }: { groups: SettingsGroup[]; t: { label
   useEffect(() => {
     if (wanted) document.getElementById(wanted)?.scrollIntoView({ block: "start" });
   }, [wanted]);
-  const asked = typed.trim() !== "";
+  const asked = plain(typed) !== "";
   const fits = (setting: SettingInGroup) => !asked || says(setting.words, typed);
   const found = groups.reduce((sum, group) => sum + group.settings.filter(fits).length, 0);
   return (
     <div className="space-y-3">
       <label className="block max-w-xl space-y-1">
         <span className="block font-semibold">{t.label}</span>
-        <input type="search" value={typed} onChange={(event) => setTyped(event.target.value)} autoComplete="off" autoCapitalize="none" enterKeyHint="search" className={FIELD} data-find-setting="" />
+        <input type="search" value={typed} onChange={(event) => { setTyped(event.target.value); setShut(new Set()); }} autoComplete="off" autoCapitalize="none" enterKeyHint="search" className={FIELD} data-find-setting="" />
         <span className="block text-sm text-slate">{t.hint}</span>
       </label>
       <p role="status" className={asked ? "font-semibold" : "sr-only"}>{asked ? (found ? fill(t.found, { count: found }) : t.none) : ""}</p>
@@ -54,16 +56,13 @@ export function FindSetting({ groups, t }: { groups: SettingsGroup[]; t: { label
           <details
             key={group.id}
             hidden={count === 0}
-            open={asked || open.has(group.id)}
+            open={asked ? !shut.has(group.id) : open.has(group.id)}
             onToggle={(event) => {
               const now = event.currentTarget.open;
-              if (asked || now === open.has(group.id)) return;
-              setOpen((before) => {
-                const next = new Set(before);
-                if (now) next.add(group.id);
-                else next.delete(group.id);
-                return next;
-              });
+              // Those that are named here: the closed ones of a search, and otherwise the open ones.
+              const [named, change] = asked ? [shut, setShut] as const : [open, setOpen] as const;
+              if ((named.has(group.id) !== asked) === now) return;
+              change((before) => (before.has(group.id) ? new Set([...before].filter((id) => id !== group.id)) : new Set(before).add(group.id)));
             }}
             className={CARD}
             data-group={group.id}

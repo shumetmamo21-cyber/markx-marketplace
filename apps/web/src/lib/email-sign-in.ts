@@ -4,6 +4,7 @@
 // the person's language.
 
 import { errorCode } from "@/lib/api/browser";
+import { detailsOf } from "@/lib/api/details";
 import { apiErrorText, type ErrorTexts, fill, type Messages } from "@/lib/i18n";
 
 type Person = { phone: string | null; email?: string | null; name?: string | null };
@@ -31,12 +32,6 @@ export function emailProblem(t: Texts, error: unknown): string {
     return fill(t.email.pausedHelp ?? t.email.pausedFor, { minutes: Math.ceil(details.retry_after_seconds / 60) });
   }
   return apiErrorText(t, code);
-}
-
-export function detailsOf(error: unknown): Record<string, unknown> {
-  if (!error || typeof error !== "object" || !("error" in error)) return {};
-  const details = (error as { error?: { details?: unknown } }).error?.details;
-  return details && typeof details === "object" ? (details as Record<string, unknown>) : {};
 }
 
 function isWhole(value: unknown, low: number, high: number): value is number {
