@@ -263,17 +263,21 @@ class Told:
             return "it was over before it could be told"
         if self.compare.now < open_at + PATIENCE:
             return "wait"
-        if email and (not telegram or late) and self._no_email_left(news, open_at):
+        if email and (not telegram or late) and self._no_email_left(news, open_at, first_pass):
             return "the day's share of emails was used up"
         return None
 
-    def _no_email_left(self, news: News, tried: datetime) -> bool:
+    def _no_email_left(self, news: News, tried: datetime, first: datetime) -> bool:
         """Whether the 24 hours before one of the moments when it was to go out had their share."""
         limit = ORDER_EMAILS if news.kind == "order.placed_for_seller" else OTHER_ORDER_EMAILS
         if news.kind.startswith("question."):
             limit = QUESTION_EMAILS
         went = sorted(when for when, _ in self.order_emails)
         moments = [tried, *(when for when in went if tried <= when <= tried + PATIENCE)]
+        if not news.to.telegram_works:
+            # Tried for the first time while the mail server rested: MarkX asks for room before it
+            # calls the server, and what finds none then is not tried again.
+            moments.append(first)
         return any(
             sum(moment - timedelta(days=1) < when <= moment for when in went) >= limit
             for moment in moments

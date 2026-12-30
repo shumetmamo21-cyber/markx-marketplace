@@ -6,14 +6,16 @@ the order's own page, whose reading is written down (D-133).
 
 **What needs somebody,** the most urgent first (`REASONS`): the shop has not answered and its time
 is nearly over; the delivery did not work; on its way for too long; accepted, and not sent for a
-day; handed over, and no payment written down for a day. Where MarkX has a limit for one of these it
+day; packed, and not picked up for three days (D-184); handed over, and no payment written down for a
+day. Where MarkX has a limit for one of these it
 is that limit (D-092, D-099). `ops/waiting.py` counts the same for "Today" and the morning message.
 
 When the buyer has said that they got it, not the shop but staff have to act: they decide
 (D-134), and the line says so (D-169).
 
 A digital order is none of the last two: its payment comes first, and releases it (D-115). One that
-is packed for its buyer to collect waits for the buyer. A shop that is closed cannot write down a
+is packed for its buyer to collect waits for the buyer first, and after some days for somebody who
+asks. A shop that is closed cannot write down a
 payment any more.
 """
 
@@ -38,7 +40,7 @@ from markx.sellers.models import Seller, SellerStatus, Store
 # `dear_delivery`: its delivery costs more than its goods (D-180, PROVISIONAL P-180-3). The 3% is on
 # the goods, so staff look whether a shop hides its price there.
 Show = Literal["needs", "on_the_way", "all", "dear_delivery"]
-REASONS = ("unanswered", "failed", "on_the_road", "not_sent", "not_paid")
+REASONS = ("unanswered", "failed", "on_the_road", "not_sent", "not_picked_up", "not_paid")
 # So many of those that need somebody stand on the page at most; the number says how many more.
 NEEDS_AT_MOST = 100
 
@@ -57,6 +59,9 @@ def _conditions(db: Session, now: datetime) -> dict[str, ColumnElement[bool]]:
     )
     unpaid = opening.hours_ago(
         db, now, setting("orders.not_paid_after_hours"), SellerOrder.seller_id
+    )
+    waited = opening.hours_ago(
+        db, now, 24 * setting("orders.waits_at_shop_days"), SellerOrder.seller_id
     )
     today = now.astimezone(ADDIS_ABABA).date()
     collected = Shipment.mode == DeliveryMode.SHOP_COLLECTION
@@ -77,6 +82,9 @@ def _conditions(db: Session, now: datetime) -> dict[str, ColumnElement[bool]]:
             SellerOrder.confirmed_at <= unsent,
             # Made to order: not before the day that the shop has named is over (D-114).
             or_(SellerOrder.ready_by.is_(None), SellerOrder.ready_by < today),
+        ),
+        "not_picked_up": and_(
+            SellerOrder.status == S.READY, collected, entered_current_status() <= waited
         ),
         "not_paid": and_(
             SellerOrder.status.in_((S.DELIVERED, S.COMPLETED)),

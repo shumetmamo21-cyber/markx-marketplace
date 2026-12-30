@@ -20,7 +20,7 @@ from html import escape
 from typing import Any
 
 from markx.core.ethiopian import amharic_date
-from markx.notifications import order_email_texts, question_texts, staff_texts
+from markx.notifications import order_email_texts, question_texts, shop_texts, staff_texts
 from markx.notifications.email import OutgoingEmail
 
 LANGUAGES = ("en", "am")
@@ -684,6 +684,8 @@ def order_email(
             if template in order_email_texts.ABSENCE
             else question_texts.BUTTON[template]
             if template in order_email_texts.QUESTIONS
+            else shop_texts.BUTTON[template]
+            if template in order_email_texts.SHOP_DAYS
             else order_email_texts.OPEN_ORDER
         )[language],
         after=(

@@ -14,7 +14,7 @@ from __future__ import annotations
 import uuid
 from collections.abc import Iterable
 from dataclasses import asdict
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
 from sqlalchemy import ColumnElement, func, select
@@ -36,7 +36,7 @@ from markx.delivery.models import (
 )
 from markx.images import gate_photos
 from markx.images.selectors import first_thumbnails
-from markx.orders import digital, notice, paying, received, service, settling, talk
+from markx.orders import digital, last_days, notice, paying, received, service, settling, talk
 from markx.orders.models import (
     Cart,
     DigitalPayment,
@@ -627,6 +627,8 @@ def _buyer_order_out(
         now,
     )
     towns = places.of_shops(db, [seller.id for _, seller, _ in rows])
+    ends = last_days.kept_until(db, [part for part, _, _ in rows])
+    late = last_days.late_ones(db, [part for part, _, _ in rows], now)
     seller_orders = []
     for seller_order, seller, store in rows:
         shipment, intent = shipments[seller_order.id], intents[seller_order.id]
@@ -660,8 +662,10 @@ def _buyer_order_out(
                 "paid_at": seller_order.paid_at,
                 "given_back_santim": seller_order.given_back_santim,
                 # Not once a payment is recorded: staff settle that (D-086).
-                "can_cancel": seller_order.status in _BUYER_MAY_CANCEL
+                "can_cancel": (seller_order.status in _BUYER_MAY_CANCEL or seller_order.id in late)
                 and seller_order.paid_at is None,
+                "kept_until": ends.get(seller_order.id),
+                "is_late": seller_order.id in late,
                 "can_confirm_received": seller_order.status == "delivered",
                 "can_report_problem": seller_order.status == "delivered"
                 and seller_order.problem_window_ends_at is not None
@@ -869,6 +873,8 @@ def _seller_order_out(
     where_to_pay_missing: bool = False,
     asked: dict[str, Any] | None = None,
     conversation: dict[str, Any] | None = None,
+    kept_until: date | None = None,
+    is_late: bool = False,
 ) -> dict[str, Any]:
     # One that was still open goes on as every delivered order (D-134).
     sold_after_all = (
@@ -901,6 +907,9 @@ def _seller_order_out(
         "confirmed_at": seller_order.confirmed_at,
         "ready_by": seller_order.ready_by,
         # A part with an item made to order is confirmed with a ready day (D-114).
+        # Until which day it is kept, and whether it should be on its way by now (D-184).
+        "kept_until": kept_until,
+        "is_late": is_late,
         "needs_ready_by": any(item.made_to_order_days is not None for item in items),
         "closed_reason": seller_order.closed_reason,
         "items_total_santim": seller_order.items_total_santim,
@@ -1024,6 +1033,8 @@ def seller_orders(
     free_sales = _free_sales(db, ids)
     payments, missing = _digital_payments(db, seller_id, rows)
     asked, talks = _asked_and_said(db, [part for part, _ in rows])
+    ends = last_days.kept_until(db, [part for part, _ in rows])
+    late = last_days.late_ones(db, [part for part, _ in rows], datetime.now(UTC))
     return [
         _seller_order_out(
             order, seller_order, items.get(seller_order.id, []), events.get(seller_order.id, []),
@@ -1034,6 +1045,7 @@ def seller_orders(
             free_sale_until=free_sales.get(seller_order.id),
             digital_payment=payments.get(seller_order.id), where_to_pay_missing=missing,
             asked=asked.get(seller_order.id), conversation=talks.get(seller_order.id),
+            kept_until=ends.get(seller_order.id), is_late=seller_order.id in late,
         )
         for seller_order, order in rows
     ]  # fmt: skip
@@ -1070,6 +1082,8 @@ def seller_order(
         free_sale_until=_free_sales(db, ids).get(found.id),
         digital_payment=payments.get(found.id), where_to_pay_missing=missing,
         asked=asked.get(found.id), conversation=talks.get(found.id),
+        kept_until=last_days.kept_until(db, [found]).get(found.id),
+        is_late=bool(last_days.late_ones(db, [found], datetime.now(UTC))),
     )  # fmt: skip
 
 
@@ -1223,7 +1237,8 @@ def tracking_view(db: Session, order: Order, language: str) -> dict[str, Any]:
     anybody. The status says what happened.
 
     Two actions, on a guest's order only: cancelling a shop's part before the
-    shop answers (F-28, D-109; `service.cancel_by_guest` checks again), and
+    shop answers, or once it is late (F-28, D-109, D-184;
+    `service.cancel_by_guest` checks again), and
     reporting a problem and settling it (D-176). A signed-in buyer's link
     still offers none."""
     out = _buyer_order_out(db, order, language)
@@ -1247,7 +1262,7 @@ def tracking_view(db: Session, order: Order, language: str) -> dict[str, Any]:
                 item["buyer_note"] = None
         seller_order["can_cancel"] = (
             guest
-            and seller_order["status"] in _GUEST_MAY_CANCEL
+            and (seller_order["status"] in _GUEST_MAY_CANCEL or seller_order["is_late"])
             and seller_order["paid_at"] is None
         )
         seller_order["can_confirm_received"] = False

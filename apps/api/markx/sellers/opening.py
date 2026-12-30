@@ -11,7 +11,10 @@
 * **A shop that lets orders pass** (`send_away`): after `sellers.away_after_unanswered` in
   a row without an answer, due on two different days at least (D-184), MarkX says for it that it is away, without a day, and tells it why.
 * **Days of rest for everybody** (`say_rest_day`), which the super administrator enters. A shop may
-  say that it is open all the same (`say_open_on_rest_day`).
+  say that it is open all the same (`say_open_on_rest_day`). Each shop hears of one a week before
+  (`tell_of_rest_days`, D-184).
+* **When it opens** (`tell_what_waited`, D-184), whoever handles its orders gets one message for all
+  that came while it was closed.
 
 `sellers/hours.py` holds the arithmetic. Whether an order can be placed is asked of it at the
 checkout; `sellers.orders_from` says the same for lists and the search, a few minutes later at most.
@@ -35,8 +38,16 @@ from markx.audit.service import Actor, record_by
 from markx.core import settings_store
 from markx.core.errors import Conflict, NotFound, ValidationFailed
 from markx.notifications import service as notifications
+from markx.notifications import shop_texts
 from markx.offers.models import InventoryReservation, Offer, OfferStatus, ReservationStatus
-from markx.orders.models import Order, OrderItem, SellerOrder, SellerOrderStatus
+from markx.orders.models import (
+    Order,
+    OrderItem,
+    ReminderKind,
+    SellerOrder,
+    SellerOrderReminder,
+    SellerOrderStatus,
+)
 from markx.sellers.hours import (
     ADDIS_ABABA,
     NOBODY_KNOWS,
@@ -44,9 +55,18 @@ from markx.sellers.hours import (
     NotHours,
     Spans,
     everyday,
+    next_morning,
     read_week,
 )
-from markx.sellers.models import RestDay, Seller, SellerMember, SellerStatus, ShopRestDay, Store
+from markx.sellers.models import (
+    RestDay,
+    RestDayNews,
+    Seller,
+    SellerMember,
+    SellerStatus,
+    ShopRestDay,
+    Store,
+)
 
 BY_SHOP, BY_MARKX = "shop", "markx"
 AWAY_BY_MARKX = "seller.away_unanswered"
@@ -54,6 +74,8 @@ BACK = "seller.back_open"
 TEMPLATES = frozenset({AWAY_BY_MARKX, BACK})
 
 WELCOME_FROM = 8
+# So long before a day of rest its shops hear of it (the founder, D-184).
+TELL_BEFORE = timedelta(days=7)
 # So many of the last orders are read to see on how many days the unanswered ones were due.
 UNANSWERED_LOOKED_AT = 200
 
@@ -362,10 +384,13 @@ def come_back(db: Session, actor: Actor, seller: Seller, *, now: datetime | None
     return seller
 
 
-def _tell(db: Session, seller: Seller, template: str, **params: Any) -> None:
+def _tell(
+    db: Session, seller: Seller, template: str,
+    *, who: SellerCapability = SellerCapability.HANDLE_ORDERS, **params: Any,
+) -> None:  # fmt: skip
     """Whoever is told of the shop's orders; with its name, for somebody who has two."""
     params["shop_name"] = _store(db, seller).name
-    roles = [role.value for role in SELLER_PERMISSIONS[SellerCapability.HANDLE_ORDERS]]
+    roles = [role.value for role in SELLER_PERMISSIONS[who]]
     for user_id in db.scalars(
         select(SellerMember.user_id)
         .where(
@@ -443,6 +468,60 @@ def _nobody_answered(db: Session, seller: Seller, in_a_row: int) -> bool:
     ).all()
     missed = list(takewhile(lambda one: one.status == SellerOrderStatus.EXPIRED, last))
     return len(missed) >= in_a_row and len({_today(one.response_deadline) for one in missed}) > 1
+
+
+def tell_what_waited(db: Session, now: datetime) -> int:
+    """Scheduled job (D-184): a shop has opened, after the night, a break or a day of rest, and
+    orders wait for it that came before. Each is counted in one such message alone, as each is
+    reminded of once. Returns how many shops were told."""
+    told = select(SellerOrderReminder.seller_order_id).where(
+        SellerOrderReminder.seller_order_id == SellerOrder.id,
+        SellerOrderReminder.kind == ReminderKind.SHOP_OPENED.value,
+    )
+    waiting = list(
+        db.scalars(
+            select(SellerOrder)
+            .where(
+                SellerOrder.status == SellerOrderStatus.PLACED,
+                SellerOrder.response_deadline > now,
+                ~told.exists(),
+            )
+            .order_by(SellerOrder.id)
+            .with_for_update(key_share=True, skip_locked=True)
+            .execution_options(populate_existing=True)
+        )
+    )
+    opened = {
+        seller_id: hours.opened_at(now)
+        for seller_id, hours in hours_of(db, {part.seller_id for part in waiting}).items()
+    }
+    of: dict[uuid.UUID, list[SellerOrder]] = {}
+    for part in waiting:
+        since = opened[part.seller_id]
+        if since is not None and part.created_at < since:
+            of.setdefault(part.seller_id, []).append(part)
+    for seller_id, parts in of.items():
+        db.execute(
+            insert(SellerOrderReminder)
+            .values(
+                [
+                    {
+                        "seller_order_id": part.id,
+                        "kind": ReminderKind.SHOP_OPENED.value,
+                        "sent_at": now,
+                    }
+                    for part in parts
+                ]
+            )
+            .on_conflict_do_nothing()
+        )
+        seller = db.get(Seller, seller_id)
+        assert seller is not None
+        _tell(
+            db, seller, shop_texts.WAITED, count=len(parts),
+            until=min(part.response_deadline for part in parts).isoformat(),
+        )  # fmt: skip
+    return len(of)
 
 
 def refresh(db: Session, now: datetime) -> int:
@@ -555,6 +634,58 @@ def say_rest_day(
     row = db.get(RestDay, day, populate_existing=True)
     assert row is not None
     return row
+
+
+def tell_of_rest_days(db: Session, now: datetime) -> int:
+    """Scheduled job (D-184): each active shop hears once of a day of rest for everybody, a week
+    before, or at once when it is nearer, by day alone. Not a shop for which nothing changes: it has
+    said that it is open, it is away until after that day, or it never opens on that day of the week.
+    Returns how many were told."""
+    if next_morning(now) is not None:
+        return 0
+    today = _today(now)
+    coming = {
+        day: rest for day, rest in rest_days(db).items() if today <= day <= today + TELL_BEFORE
+    }
+    if not coming:
+        return 0
+    shops = list(
+        db.scalars(select(Seller).where(Seller.status == SellerStatus.ACTIVE).order_by(Seller.id))
+    )
+    heard = {
+        (seller_id, day)
+        for seller_id, day in db.execute(
+            select(RestDayNews.seller_id, RestDayNews.day).where(RestDayNews.day.in_(coming))
+        )
+    }
+    hours = hours_of(db, [shop.id for shop in shops])
+    told = 0
+    for day, rest in sorted(coming.items()):
+        for shop in shops:
+            if (shop.id, day) in heard or not _changes(hours[shop.id], day, now):
+                continue
+            first = db.scalar(
+                insert(RestDayNews)
+                .values(seller_id=shop.id, day=day, told_at=now)
+                .on_conflict_do_nothing()
+                .returning(RestDayNews.seller_id)
+            )
+            if first is None:
+                continue
+            _tell(
+                db, shop, shop_texts.REST_DAY, who=SellerCapability.EDIT_STORE,
+                day=day.isoformat(), name_en=rest.name_en, name_am=rest.name_am,
+            )  # fmt: skip
+            told += 1
+    return told
+
+
+def _changes(hours: Hours, day: date, now: datetime) -> bool:
+    """Whether this shop would be open on that day, from now on, if it were no day of rest."""
+    if day in hours.works:
+        return False
+    usual = replace(hours, rest=frozenset(hours.rest) - {day})
+    return any(ends > now for _begins, ends in usual.spans(day))
 
 
 def _longer_time(db: Session, day: date) -> None:

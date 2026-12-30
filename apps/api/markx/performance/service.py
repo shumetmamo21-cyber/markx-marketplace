@@ -45,7 +45,7 @@ from markx.performance.models import SellerWeeklyReport
 from markx.questions import service as questions
 from markx.reviews.selectors import summary as rating_summary
 from markx.sellers import opening
-from markx.sellers.models import Seller, SellerMember, SellerStatus
+from markx.sellers.models import Seller, SellerMember, SellerStatus, Store
 from markx.trust.models import (
     CaseStage,
     DisputeCase,
@@ -405,6 +405,7 @@ def _send_one(
     report = SellerWeeklyReport(seller_id=seller_id, week_start=week_start, figures=numbers)
     db.add(report)
     db.flush()
+    name = db.scalar(select(Store.name).where(Store.seller_id == seller_id))
     for user_id in db.scalars(
         select(SellerMember.user_id)
         .where(
@@ -425,6 +426,7 @@ def _send_one(
                 "prices_to_confirm": numbers["prices_to_confirm"],
                 "completed": numbers["completed"],
                 "completed_value_santim": numbers["completed_value_santim"],
+                "shop_name": name,  # on the email alone, for somebody who has two (D-184)
             },
         )  # fmt: skip
 

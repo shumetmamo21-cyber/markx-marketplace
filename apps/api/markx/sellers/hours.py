@@ -314,5 +314,19 @@ class Hours:
 NOBODY_KNOWS = datetime(9999, 1, 1, tzinfo=UTC)
 
 
+# Between eight in the morning and eight in the evening MarkX writes to people of its own accord
+# (P-139-2, P-146-2).
+WRITES_FROM, WRITES_UNTIL = 8, 20
+
+
+def next_morning(now: datetime) -> datetime | None:
+    """When the day begins on which something may be written; None by day, when it may be now."""
+    here = now.astimezone(ADDIS_ABABA)
+    if WRITES_FROM <= here.hour < WRITES_UNTIL:
+        return None
+    day = here.date() + (DAY if here.hour >= WRITES_UNTIL else timedelta(0))
+    return datetime.combine(day, time(WRITES_FROM), ADDIS_ABABA).astimezone(UTC)
+
+
 def _day(moment: datetime) -> date:
     return moment.astimezone(ADDIS_ABABA).date()

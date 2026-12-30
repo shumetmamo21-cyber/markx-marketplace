@@ -94,7 +94,7 @@ from markx.offers.models import (
 )
 from markx.ops import staff_events
 from markx.ops.models import StaffEventKind
-from markx.orders import limits, paying, received, stalled
+from markx.orders import last_days, limits, paying, received, stalled
 from markx.orders.deadlines import ADDIS_ABABA
 from markx.orders.models import (
     MAX_QUANTITY_PER_LINE,
@@ -1126,7 +1126,7 @@ def _order_handlers(db: Session, seller_id: uuid.UUID) -> list[uuid.UUID]:
 
 
 def _notify_seller(
-    db: Session, seller_order: SellerOrder, order: Order, template: str, **more: int
+    db: Session, seller_order: SellerOrder, order: Order, template: str, **more: int | str
 ) -> None:
     for user_id in _order_handlers(db, seller_order.seller_id):
         notifications.notify(
@@ -2379,12 +2379,14 @@ def cancel_by_buyer(
     )
     if seller_order is None:
         raise NotFound("order_not_found", "That order was not found.")
-    if seller_order.status not in _BUYER_MAY_CANCEL_FROM:
-        raise Conflict("order_cannot_be_cancelled", "This order can no longer be cancelled here.")
-    _refuse_if_paid(seller_order, "order_paid_contact_support")
     # Read once this call holds the order (as in resolve_dispute), so its
     # event is never stamped before one that came first.
     now = now or _now()
+    if seller_order.status not in _BUYER_MAY_CANCEL_FROM and not last_days.late_ones(
+        db, [seller_order], now
+    ):
+        raise Conflict("order_cannot_be_cancelled", "This order can no longer be cancelled here.")
+    _refuse_if_paid(seller_order, "order_paid_contact_support")
     _move(
         db, seller_order, SellerOrderStatus.CANCELLED, actor_type=ActorType.BUYER,
         actor_user_id=user.id, reason=reason or "cancelled_by_buyer", now=now,
@@ -2400,7 +2402,9 @@ def cancel_by_buyer(
 # of 25 November 2026; D-109): a shop that has accepted has set the goods
 # aside, and one that declined or let the order expire has ended it. A
 # signed-in buyer may cancel until the goods are packed
-# (`_BUYER_MAY_CANCEL_FROM`).
+# (`_BUYER_MAY_CANCEL_FROM`). Either may cancel what the shop accepted and did
+# not send in the time that was promised, also when it is packed
+# (`last_days.late_ones`, D-184, PROVISIONAL P-184-3).
 GUEST_MAY_CANCEL_FROM = (SellerOrderStatus.PLACED,)
 
 
@@ -2437,11 +2441,13 @@ def cancel_by_guest(
     if seller_order is None:
         raise NotFound("order_not_found", "That order was not found.")
     refuse_an_ended_link(db, order_id, signature)  # it may have ended while this call waited
-    if seller_order.status not in GUEST_MAY_CANCEL_FROM:
-        raise refused
-    _refuse_if_paid(seller_order, "order_paid_contact_support")
     # Read once this call holds the part, as `cancel_by_buyer` does.
     now = now or _now()
+    if seller_order.status not in GUEST_MAY_CANCEL_FROM and not last_days.late_ones(
+        db, [seller_order], now
+    ):
+        raise refused
+    _refuse_if_paid(seller_order, "order_paid_contact_support")
     _move(
         db, seller_order, SellerOrderStatus.CANCELLED, actor_type=ActorType.BUYER,
         actor_user_id=None, reason="cancelled_by_buyer", now=now,
@@ -2677,7 +2683,9 @@ def mark_ready(
         if shipment.mode == DeliveryMode.SHOP_COLLECTION
         else "order.ready"
     )
-    _notify_buyer(db, seller_order, order, template)
+    end = last_days.kept_until(db, [seller_order]).get(seller_order.id)
+    said = {"kept_until": end.isoformat()} if end and template.endswith("collection") else {}
+    _notify_buyer(db, seller_order, order, template, **said)
     return seller_order
 
 
@@ -3272,6 +3280,18 @@ def cancel_overdue_fulfilment(db: Session, *, now: datetime | None = None) -> in
         _notify_buyer(db, seller_order, order, "order.cancelled_not_fulfilled")
         _notify_seller(db, seller_order, order, "order.cancelled_not_fulfilled_for_seller")
     return len(due)
+
+
+def remind_of_the_last_days(db: Session, now: datetime) -> int:
+    """Scheduled job (D-184): `last_days` says what of, and this tells both sides."""
+
+    def buyer(part: SellerOrder, template: str, said: dict[str, str]) -> None:
+        _notify_buyer(db, part, _parent(db, part), template, **said)
+
+    def shop(part: SellerOrder, template: str, said: dict[str, str]) -> None:
+        _notify_seller(db, part, _parent(db, part), template, **said)
+
+    return last_days.remind(db, now, buyer=buyer, shop=shop)
 
 
 def ask_about_the_road(db: Session, *, now: datetime | None = None) -> int:

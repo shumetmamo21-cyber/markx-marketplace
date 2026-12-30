@@ -318,6 +318,12 @@ def _callback(db: Session, callback: dict[str, Any], *, replay: bool) -> dict[st
             replay=replay,
         )  # fmt: skip
         return _reply(press, text, buttons)
+    if match.group("open_shop") is not None:
+        text, buttons = away.open_on(
+            db, user.id, uuid.UUID(match.group("open_shop")), match.group("open_day"),
+            press.language, replay=replay,
+        )  # fmt: skip
+        return _reply(press, text, buttons)
     if match.group("rid") is not None:
         reason = int(match.group("reason"))
         if reason >= len(DECLINE_REASONS):

@@ -28,7 +28,7 @@ from typing import Any
 
 from markx.core.codes import is_order_code
 from markx.core.ethiopian import amharic_date, day_in_words, moment_in_words
-from markx.notifications import question_texts, staff_texts
+from markx.notifications import question_texts, shop_texts, staff_texts
 
 # The parameters a text may use. Nothing else is ever filled in.
 ALLOWED_PLACEHOLDERS = frozenset({"code"})
@@ -186,6 +186,32 @@ TELEGRAM_TEXTS: dict[str, dict[str, str]] = {
         "minutes. Tap Accept or Decline below.",
         "am": "ማርክኤክስ፦ ትዕዛዝ {code} መልስዎን እየጠበቀ ነው፤ በጥቂት ደቂቃዎች ውስጥ ጊዜው ያልፋል። "
         "ከታች «ተቀበል» ወይም «አትቀበል»ን ይጫኑ።",
+    },
+    # The last days of an order that a shop has accepted (D-184). `kept` adds the day.
+    "order.pick_up_waits": {
+        "en": "MarkX: order {code} is packed and waits for you at the shop. Bring your handover code.",
+        "am": "ማርክኤክስ፦ ትዕዛዝ {code} ታሽጎ በሱቁ ይጠብቅዎታል። የማስረከቢያ ኮድዎን ይዘው ይምጡ።",
+    },
+    "order.pick_up_last_days": {
+        "en": "MarkX: order {code} still waits for you at the shop, and not for long any more. Pick it "
+        "up, or call the shop.",
+        "am": "ማርክኤክስ፦ ትዕዛዝ {code} አሁንም በሱቁ ይጠብቅዎታል፤ የቀረው ጊዜ ግን ጥቂት ነው። ይውሰዱት፣ ወይም ለሱቁ ይደውሉ።",
+    },
+    "order.pick_up_last_days_for_seller": {
+        "en": "MarkX: the buyer has not picked up order {code} yet. Call them.",
+        "am": "ማርክኤክስ፦ ገዢው ትዕዛዝ {code}ን ገና አልወሰዱም። ይደውሉላቸው።",
+    },
+    "order.not_sent_in_time": {
+        "en": "MarkX: order {code} is late. The time in which it should have come is over, and the shop "
+        "has not sent it yet. On its page you can call the shop, or cancel it.",
+        "am": "ማርክኤክስ፦ ትዕዛዝ {code} ዘግይቷል። መድረስ የነበረበት ጊዜ አልፏል፤ ሱቁም ገና አልላከውም። በትዕዛዙ ገጽ ላይ ለሱቁ መደወል "
+        "ወይም ትዕዛዙን መሰረዝ ይችላሉ።",
+    },
+    "order.not_sent_in_time_for_seller": {
+        "en": "MarkX: order {code} is late. The time that was promised to the buyer is over, and it is "
+        "not marked as sent. Send it now, or call the buyer, who can cancel it.",
+        "am": "ማርክኤክስ፦ ትዕዛዝ {code} ዘግይቷል። ለገዢው ቃል የተገባው ጊዜ አልፏል፤ እንደተላከም አልተመዘገበም። አሁኑኑ ይላኩት፣ ወይም "
+        "ለገዢው ይደውሉ፤ ገዢው ሊሰርዙት ይችላሉ።",
     },
     "order.completed_for_seller": {
         "en": "MarkX: order {code} is completed.",
@@ -902,6 +928,35 @@ def arrives(params: Mapping[str, Any], lang: str) -> str:
     return ARRIVES[lang].replace("{day}", day_in_words(day, lang))
 
 
+# D-184: until which day an order is kept. Then MarkX cancels it (D-043).
+KEPT: dict[str, tuple[str, str]] = {
+    "en": (
+        "It is kept for you until {day}. After that MarkX cancels it.",
+        "It is kept until {day}. After that MarkX cancels it, and you can sell the pieces again.",
+    ),
+    "am": (
+        "እስከ {day} ድረስ ይቀመጥልዎታል። ከዚያ በኋላ ማርክኤክስ ይሰርዘዋል።",
+        "እስከ {day} ድረስ ይቀመጣል። ከዚያ በኋላ ማርክኤክስ ይሰርዘዋል፤ ዕቃዎቹንም እንደገና መሸጥ ይችላሉ።",
+    ),
+}
+SAYS_UNTIL_WHEN = frozenset(
+    {
+        "order.ready_for_collection", "order.pick_up_waits", "order.pick_up_last_days",
+        "order.pick_up_last_days_for_seller",
+    }
+)  # fmt: skip
+
+
+def kept(template: str, params: Mapping[str, Any], lang: str) -> str:
+    try:
+        day = date.fromisoformat(str(params["kept_until"]))
+    except ValueError:
+        raise UnsafeText("until when an order is kept needs a real day") from None
+    to_buyer, to_shop = KEPT[lang]
+    words = to_shop if template.endswith("_for_seller") else to_buyer
+    return words.replace("{day}", day_in_words(day, lang))
+
+
 def words_for_the_rider(store: str, code: str) -> str:
     return "\n".join(
         RIDER_LINK_WORDS[lang].replace("{code}", code).replace("{store}", store)
@@ -939,6 +994,12 @@ def render_telegram(template: str, params: Mapping[str, Any], language: str) -> 
         except question_texts.Missing:
             raise UnsafeText(f"text for {template!r} needs its question") from None
         return {"en": "MarkX: ", "am": "ማርክኤክስ፦ "}[lang] + "\n".join(said)
+    if template in shop_texts.IN_TELEGRAM:  # of the shop's days (D-184)
+        try:
+            said = shop_texts.lines(template, params, lang, by_email=False)
+        except shop_texts.Missing as exc:
+            raise UnsafeText(f"text for {template!r} needs {exc}") from None
+        return {"en": "MarkX: ", "am": "ማርክኤክስ፦ "}[lang] + "\n".join(said)
     words = (TELEGRAM_TEXTS.get(template) or ORDER_TEXTS.get(template) or GENERIC_TEXT)[lang]
     for name, days in _days_of_the_rules().items():
         words = words.replace("{" + name + "}", str(days))
@@ -974,6 +1035,8 @@ def render_telegram(template: str, params: Mapping[str, Any], language: str) -> 
         words += "\n" + closed_now(params, lang)
     if template in SENT_FAR and params.get("arrives_on") is not None:
         words += "\n" + arrives(params, lang)
+    if template in SAYS_UNTIL_WHEN and params.get("kept_until") is not None:
+        words += "\n" + kept(template, params, lang)
     part = params.get(PART_PARAM)
     if part is not None:
         if not isinstance(part, str) or not part.strip() or _NOT_ONE_PLAIN_LINE.search(part):

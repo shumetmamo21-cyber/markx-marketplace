@@ -75,7 +75,7 @@ from markx.core.db import session_scope
 from markx.core.errors import RateLimited
 from markx.core.ids import uuid7
 from markx.images.selectors import first_main_pictures
-from markx.notifications import order_email_texts, question_texts, sms, texts
+from markx.notifications import order_email_texts, question_texts, shop_texts, sms, texts
 from markx.notifications import service as notifications
 from markx.notifications.models import (
     FINAL_DELIVERY_STATUSES,
@@ -116,6 +116,9 @@ WEEKLY_REPORT = "seller.weekly_report"
 # goes to a shop that is closed: it is to be paid all the same (D-131).
 SHOP_NEWS: dict[str, SellerCapability] = {
     WEEKLY_REPORT: SellerCapability.SEE_PERFORMANCE,
+    shop_texts.WAITED: SellerCapability.HANDLE_ORDERS,  # D-184
+    # Whoever may say that the shop is open on it.
+    shop_texts.REST_DAY: SellerCapability.EDIT_STORE,
     **dict.fromkeys(order_email_texts.BILLS, SellerCapability.SEE_STATEMENTS),
     **dict.fromkeys(order_email_texts.ABSENCE, SellerCapability.HANDLE_ORDERS),
     question_texts.ASKED: SellerCapability.HANDLE_ORDERS,  # D-172
@@ -415,7 +418,7 @@ def _still_true(db: Session, notification: Notification, before: NotificationDel
 
     if before.attempts < MAX_DELIVERY_ATTEMPTS or not (
         notification.template.startswith(("order.", "bill.", "question."))
-        or notification.template in order_email_texts.ABSENCE
+        or notification.template in order_email_texts.ABSENCE | shop_texts.IN_TELEGRAM
     ):
         return True
     return still_true(db, notification.template, dict(notification.params or {}), _now())

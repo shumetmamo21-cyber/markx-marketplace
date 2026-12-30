@@ -206,9 +206,29 @@ _SPECS: tuple[SettingSpec, ...] = (
         "orders.response_window_minutes",
         30,
         "int",
-        "How long a seller has to answer an order, in business hours.",
+        "How long a seller has to answer an order that comes while the shop is open and stays open for "
+        "as long.",
         5,
         1440,
+    ),
+    SettingSpec(
+        "orders.after_opening_minutes",
+        120,
+        "int",
+        "PROVISIONAL (P-184-1): an order that comes while the shop is closed, or so late that it closes "
+        "before the time to answer is over, can be answered until the shop has been open for so many "
+        "minutes.",
+        5,
+        1440,
+    ),
+    SettingSpec(
+        "orders.waits_at_shop_days",
+        3,
+        "int",
+        "PROVISIONAL (P-184-2): goods that are packed and have waited at the shop for so many days, "
+        "without those on which it was closed, stand among the orders that need somebody.",
+        1,
+        14,
     ),
     SettingSpec(
         "orders.business_open_hour",

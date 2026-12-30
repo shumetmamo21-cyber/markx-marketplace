@@ -22,6 +22,8 @@ TEMPLATES = frozenset(
         "order.delivery_failed_by_rider", "order.returned", "order.did_you_get_it",
         "order.cancelled_not_fulfilled", "order.talk", "order.decided_delivered",
         "order.decided_not_delivered", "order.confirmed_by_phone",
+        # The last days of an order that a shop has accepted (D-184).
+        "order.pick_up_waits", "order.pick_up_last_days", "order.not_sent_in_time",
         # A problem with the goods, and what comes of it (D-176).
         "order.problem_seller_replied", "order.problem_offer",
         "order.problem_offer_again", "order.problem_not_agreed", "order.problem_with_staff",

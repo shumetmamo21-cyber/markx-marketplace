@@ -74,6 +74,10 @@ JOBS: tuple[Job, ...] = (
     Job("sellers.send_away", timedelta(minutes=1), opening.send_away),
     # Shops that are back today, and those that close for longer than an order may wait (D-171).
     Job("sellers.hours", timedelta(minutes=5), opening.refresh),
+    # A shop has opened, and orders wait that came while it was closed (D-184).
+    Job("sellers.tell_what_waited", timedelta(minutes=1), opening.tell_what_waited),
+    # A day of rest for everybody comes (D-184).
+    Job("sellers.tell_of_rest_days", timedelta(minutes=10), opening.tell_of_rest_days),
     # The once-only reminder before the deadline (D-092), after the expiry so
     # an order that has just expired is never reminded.
     Job(
@@ -94,6 +98,8 @@ JOBS: tuple[Job, ...] = (
         timedelta(minutes=10),
         lambda db, now: orders.cancel_overdue_fulfilment(db, now=now),
     ),
+    # Goods that wait at the shop, and orders that were not sent in time (D-184).
+    Job("orders.last_days", timedelta(minutes=10), orders.remind_of_the_last_days),
     # A parcel the shop sent out and never spoke of again: its buyer is asked (D-134).
     Job(
         "orders.ask_about_the_road",
