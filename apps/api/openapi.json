@@ -28264,11 +28264,17 @@
             "name": "limit",
             "required": false,
             "schema": {
-              "default": 100,
-              "maximum": 20000,
-              "minimum": 1,
-              "title": "Limit",
-              "type": "integer"
+              "anyOf": [
+                {
+                  "maximum": 20000,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Limit"
             }
           }
         ],

@@ -377,13 +377,13 @@ def _written(table: Table) -> Generator[int | bytes]:
         writer.writerow(table.header)
         # A byte-order mark, so spreadsheet programs read Amharic text as UTF-8.
         piece = b"\xef\xbb\xbf"
-        found = db.execute(table.query, execution_options={"yield_per": ROWS_AT_ONCE})
-        for some in found.partitions():
-            writer.writerows(table.line(row) for row in some)
-            piece += out.getvalue().encode()
-            out.seek(0)
-            out.truncate()
-            yield piece
-            piece = b""
+        with db.execute(table.query, execution_options={"yield_per": ROWS_AT_ONCE}) as found:
+            for some in found.partitions():
+                writer.writerows(table.line(row) for row in some)
+                piece += out.getvalue().encode()
+                out.seek(0)
+                out.truncate()
+                yield piece
+                piece = b""
         if rest := piece + out.getvalue().encode():
             yield rest

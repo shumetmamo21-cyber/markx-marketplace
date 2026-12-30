@@ -164,6 +164,26 @@ describe("search engines", () => {
   });
 });
 
+describe("the list of all public pages, where one file is not enough (D-193)", () => {
+  const LIST = "/api/v1/catalog/public-pages";
+  const file = async (name: string) => (await import("../app/sitemaps/[file]/route")).GET(new Request("https://markx.example"), { params: Promise.resolve({ file: name }) });
+  it("is a list of files, each of them with its pages, and the first with those that are no product and no shop", async () => {
+    answers[LIST] = { products: ["galaxy-a16"], stores: ["hana-phones"], categories: [], files: 3 };
+    const { GET } = await import("../app/sitemap.xml/route");
+    const list = await (await GET()).text();
+    expect(list).toContain("<sitemapindex ");
+    expect([...list.matchAll(/<loc>([^<]+)<\/loc>/g)].map(([, url]) => url)).toEqual([1, 2, 3].map((one) => `https://markx.example/sitemaps/${one}.xml`));
+    const [first, second] = [await (await file("1.xml")).text(), await (await file("2.xml")).text()];
+    expect(first).toContain("<loc>https://markx.example/en/help</loc>");
+    expect(second).not.toContain("/en/help<");
+    expect(second).toContain("<loc>https://markx.example/am/p/galaxy-a16</loc>");
+    for (const name of ["4.xml", "0.xml", "x.xml", "2", "../1.xml"]) expect((await file(name)).status, name).toBe(404);
+    // One that cannot be read is an error and no empty file.
+    delete answers[LIST];
+    await expect(file("2.xml")).rejects.toThrow();
+  });
+});
+
 describe("MarkX's icon", () => {
   it("is there in every measure the browser and the home screen ask for, in the site's green", async () => {
     const manifest = (await import("../app/manifest")).default();

@@ -1,0 +1,166 @@
+"""D-193: the search is written anew once a night, in small pieces, and whatever many products have in
+common still reaches it soon.
+"""
+
+from __future__ import annotations
+
+import uuid
+from datetime import UTC, datetime, timedelta
+
+import pytest
+from sqlalchemy import delete, func, select, update
+from sqlalchemy.orm import Session as DbSession
+
+from markx.notifications.models import Outbox
+from markx.search import service
+from markx.search.models import SearchDocument
+from markx.worker import jobs as scheduled
+from markx.worker.runner import run_once
+from tests.api.test_reviews import Bought
+from tests.bazaar import Bazaar
+from tests.factories import make_offer, make_product
+
+SEARCH_JOBS = tuple(job for job in scheduled.JOBS if job.name.startswith("search.rebuild"))
+# Half past midnight, and two in the morning, in Addis Ababa.
+BEFORE = datetime(2027, 3, 1, 21, 30, tzinfo=UTC)
+AT_TWO = datetime(2027, 3, 1, 23, 0, tzinfo=UTC)
+
+
+@pytest.fixture
+def bazaar(db: DbSession) -> Bazaar:
+    market = Bazaar(db)
+    for slug in ("one", "two", "three"):
+        product = make_product(
+            market.staff, market.catalog, slug=f"phone-{slug}", name_en=f"Phone {slug}"
+        )
+        make_offer(market.a, market.a_id, product["variants"][0]["id"], price_santim=900_000)
+    run_once(datetime.now(UTC))
+    return market
+
+
+def _work(now: datetime) -> dict[str, int | None]:
+    return {one.name: one.result for one in run_once(now, jobs=SEARCH_JOBS).jobs}
+
+
+def _spoil(db: DbSession, product_id: str) -> None:
+    """Something was forgotten: the entry says another price than the shop."""
+    db.rollback()
+    db.execute(
+        update(SearchDocument)
+        .where(SearchDocument.product_id == uuid.UUID(product_id))
+        .values(min_price_santim=1, updated_at=SearchDocument.updated_at)
+    )
+    db.commit()
+
+
+def _price(db: DbSession, product_id: str) -> int | None:
+    db.rollback()
+    return db.scalar(
+        select(SearchDocument.min_price_santim).where(
+            SearchDocument.product_id == uuid.UUID(product_id)
+        )
+    )
+
+
+def test_each_entry_is_written_once_a_night_and_not_every_hour(
+    bazaar: Bazaar, db: DbSession
+) -> None:
+    count = db.scalar(select(func.count()).select_from(SearchDocument))
+    assert count == 4
+    db.execute(update(SearchDocument).values(updated_at=BEFORE - timedelta(hours=8)))
+    db.commit()
+    mine = bazaar.product["id"]
+    _spoil(db, mine)
+    assert _work(BEFORE)["search.rebuild_all"] == 0
+    assert _price(db, mine) == 1
+    assert _work(AT_TWO)["search.rebuild_all"] == 4
+    assert _price(db, mine) == 1_790_000
+    # The whole day after that it has nothing to do.
+    _spoil(db, mine)
+    for hours in (2, 6, 12, 21):
+        assert _work(AT_TWO + timedelta(hours=hours))["search.rebuild_all"] == 0
+    assert _price(db, mine) == 1
+    assert _work(AT_TWO + timedelta(hours=24))["search.rebuild_all"] == 4
+    assert _price(db, mine) == 1_790_000
+
+
+def test_the_night_goes_in_pieces_and_ends(
+    bazaar: Bazaar, db: DbSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    db.execute(update(SearchDocument).values(updated_at=BEFORE))
+    db.commit()
+    (job,) = [one for one in SEARCH_JOBS if one.name == "search.rebuild_all"]
+    monkeypatch.setattr(service, "PIECE", 3)
+    did = [
+        scheduled.run_due_jobs(AT_TWO + timedelta(seconds=n), (job,))[0].result for n in range(3)
+    ]
+    assert did == [3, 1, 0]
+    # By time too: one entry is always written, and after so many seconds the next piece comes.
+    db.execute(update(SearchDocument).values(updated_at=BEFORE))
+    db.commit()
+    monkeypatch.setattr(service, "SECONDS_AT_ONCE", 0.0)
+    assert scheduled.run_due_jobs(AT_TWO + timedelta(hours=2), (job,))[0].result == 1
+
+
+def test_a_products_words_that_it_shares_reach_the_search_soon(
+    bazaar: Bazaar, db: DbSession
+) -> None:
+    def text_of(product_id: str) -> str:
+        db.rollback()
+        found = db.scalar(
+            select(SearchDocument.search_text).where(
+                SearchDocument.product_id == uuid.UUID(product_id)
+            )
+        )
+        return found or ""
+
+    mine = bazaar.product["id"]
+    renamed = bazaar.staff.patch(
+        f"/admin/catalog/categories/{bazaar.catalog['phones']}", json={"name_en": "Talking bricks"}
+    )
+    assert renamed.status_code == 200, renamed.text
+    now = datetime.now(UTC)
+    assert "bricks" not in text_of(mine)
+    done = {one.name: one.result for one in run_once(now + timedelta(minutes=2)).jobs}
+    assert done["search.rebuild_older"] == 4
+    assert "bricks" in text_of(mine)
+    # From which level a shop's goods are shown: nobody finds them any more, and then again.
+    for level, count in ((3, 0), (2, 2)):
+        bazaar.staff.put("/admin/settings/sellers.min_level_to_publish", json={"value": level})
+        now += timedelta(minutes=5)
+        run_once(now)
+        db.rollback()
+        entry = db.get(SearchDocument, uuid.UUID(mine), populate_existing=True)
+        assert entry is not None
+        assert entry.seller_count == count
+
+
+def test_a_sale_that_is_complete_counts_in_the_search_at_once(
+    bazaar: Bazaar, db: DbSession
+) -> None:
+    mine = uuid.UUID(bazaar.product["id"])
+    db.rollback()
+    before = db.scalar(select(SearchDocument.popularity).where(SearchDocument.product_id == mine))
+    assert before == 0
+    Bought(bazaar, [(bazaar.a128, 2)])
+    run_once(datetime.now(UTC), jobs=())
+    db.rollback()
+    after = db.scalar(select(SearchDocument.popularity).where(SearchDocument.product_id == mine))
+    assert after == 2
+    assert not db.scalar(select(func.count()).select_from(Outbox).where(Outbox.status == "failed"))
+
+
+def test_no_piece_repeats_for_ever(bazaar: Bazaar, db: DbSession) -> None:
+    """A product that buyers see and that nobody sells has an entry too: else the search would look
+    for it again and again."""
+    from markx.catalog import visibility
+    from markx.catalog.models import Product
+
+    make_product(bazaar.staff, bazaar.catalog, slug="nobody-sells", name_en="Nobody sells it")
+    run_once(datetime.now(UTC), jobs=())
+    db.execute(delete(SearchDocument))
+    db.commit()
+    seen = db.scalar(select(func.count()).select_from(Product).where(visibility.shown_to_buyers()))
+    assert _work(AT_TWO)["search.rebuild_all"] == seen == 5
+    assert db.scalar(select(func.count()).select_from(SearchDocument)) == seen
+    assert _work(AT_TWO + timedelta(hours=1))["search.rebuild_all"] == 0

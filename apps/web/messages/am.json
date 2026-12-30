@@ -2337,7 +2337,7 @@
     "draftsAsk": "በአጠቃላይ የሚጠይቁት፦ {amount}",
     "draftsLeaveOut": "አንድን ረቂቅ ለመተው ምልክቱን ያንሱ። ረቂቅ ሆኖ ይቆያል።",
     "draftsOwn": "ይህ የእርስዎ ሱቅ ነው፦ የሂሳብ መጠየቂያውን ሌላ ሰራተኛ ይልካል።",
-    "draftsSend": "{count} የሂሳብ መጠየቂያዎችን ወደ ሱቆቻቸው ላክ",
+    "draftsSend": "ወደ ሱቆቹ ላክ፦ {count}",
     "draftsSending": "ከ{count} ውስጥ {sent} ተልከዋል …",
     "draftsSent": "የተላኩ፦ {count}። ለእያንዳንዱ ሱቅ ይነገረዋል።",
     "draftsNotSent": "ያልተላኩ፦ {count}። ምክንያቱ ከእያንዳንዱ አጠገብ አለ። አሁንም ረቂቅ ናቸው።",

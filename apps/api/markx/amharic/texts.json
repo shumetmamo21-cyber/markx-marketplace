@@ -4319,7 +4319,7 @@
 {"part": 5, "am": "በአጠቃላይ የሚጠይቁት፦ {amount}", "en": "They ask for {amount} in all", "where_am": "የማርክኤክስ ሰራተኞች › የሂሳብ መጠየቂያዎች", "where_en": "MarkX staff › Bills"},
 {"part": 5, "am": "አንድን ረቂቅ ለመተው ምልክቱን ያንሱ። ረቂቅ ሆኖ ይቆያል።", "en": "Take the tick away to leave a draft out. It stays a draft.", "where_am": "የማርክኤክስ ሰራተኞች › የሂሳብ መጠየቂያዎች", "where_en": "MarkX staff › Bills"},
 {"part": 5, "am": "ይህ የእርስዎ ሱቅ ነው፦ የሂሳብ መጠየቂያውን ሌላ ሰራተኛ ይልካል።", "en": "This is a shop of yours: another member of staff sends its bill.", "where_am": "የማርክኤክስ ሰራተኞች › የሂሳብ መጠየቂያዎች", "where_en": "MarkX staff › Bills"},
-{"part": 5, "am": "{count} የሂሳብ መጠየቂያዎችን ወደ ሱቆቻቸው ላክ", "en": "Send {count} bills to their shops", "where_am": "የማርክኤክስ ሰራተኞች › የሂሳብ መጠየቂያዎች", "where_en": "MarkX staff › Bills"},
+{"part": 5, "am": "ወደ ሱቆቹ ላክ፦ {count}", "en": "Send to the shops: {count}", "where_am": "የማርክኤክስ ሰራተኞች › የሂሳብ መጠየቂያዎች", "where_en": "MarkX staff › Bills"},
 {"part": 5, "am": "ከ{count} ውስጥ {sent} ተልከዋል …", "en": "{sent} of {count} are sent …", "where_am": "የማርክኤክስ ሰራተኞች › የሂሳብ መጠየቂያዎች", "where_en": "MarkX staff › Bills"},
 {"part": 5, "am": "የተላኩ፦ {count}። ለእያንዳንዱ ሱቅ ይነገረዋል።", "en": "Sent: {count}. Each shop is told.", "where_am": "የማርክኤክስ ሰራተኞች › የሂሳብ መጠየቂያዎች", "where_en": "MarkX staff › Bills"},
 {"part": 5, "am": "ያልተላኩ፦ {count}። ምክንያቱ ከእያንዳንዱ አጠገብ አለ። አሁንም ረቂቅ ናቸው።", "en": "Not sent: {count}. The reason stands beside each. They are still drafts.", "where_am": "የማርክኤክስ ሰራተኞች › የሂሳብ መጠየቂያዎች", "where_en": "MarkX staff › Bills"},

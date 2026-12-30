@@ -712,12 +712,13 @@ SHOPS_SHOWN = 100
 # -- the staff's list ------------------------------------------------------------------------
 
 
-def shops_to_call(db: Session, now: datetime, *, shown: int = SHOPS_SHOWN) -> dict[str, Any]:
+def shops_to_call(db: Session, now: datetime, *, shown: int | None = None) -> dict[str, Any]:
     """The shops whose products are hidden or will be within three days, the longest
     hidden first, with what somebody needs to call them (D-139). `shown`: at most so many for each
     reason; `more` says that one of them has others (D-193)."""
     from markx.orders import went_wrong
 
+    shown = shown or SHOPS_SHOWN
     limit = _limit(db)
     figures = _figures(now, limit).subquery()
     owner = (SellerMember.role == SellerRole.OWNER) & SellerMember.is_active

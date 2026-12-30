@@ -578,7 +578,7 @@ def list_held_offers(
 @admin_router.get("/shops-to-call", response_model=ShopsToCallOut)
 def shops_to_call(
     staff: Annotated[Principal, Depends(require_staff(StaffCapability.HANDLE_CASES))],
-    request: Request, db: Db, limit: Annotated[int, more()] = reminders.SHOPS_SHOWN,
+    request: Request, db: Db, limit: Annotated[int | None, more()] = None,
 ) -> ShopsToCallOut:  # fmt: skip
     """The shops whose products are hidden or soon will be because nobody confirmed
     their prices (D-139), that let orders or questions pass (D-171, D-172), or whose goods are often

@@ -2337,7 +2337,7 @@
     "draftsAsk": "They ask for {amount} in all",
     "draftsLeaveOut": "Take the tick away to leave a draft out. It stays a draft.",
     "draftsOwn": "This is a shop of yours: another member of staff sends its bill.",
-    "draftsSend": "Send {count} bills to their shops",
+    "draftsSend": "Send to the shops: {count}",
     "draftsSending": "{sent} of {count} are sent …",
     "draftsSent": "Sent: {count}. Each shop is told.",
     "draftsNotSent": "Not sent: {count}. The reason stands beside each. They are still drafts.",

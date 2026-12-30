@@ -19151,7 +19151,7 @@ export interface operations {
     shops_to_call_api_v1_admin_offers_shops_to_call_get: {
         parameters: {
             query?: {
-                limit?: number;
+                limit?: number | null;
             };
             header?: never;
             path?: never;

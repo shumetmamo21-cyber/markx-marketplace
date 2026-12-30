@@ -152,14 +152,23 @@ class DrainReport:
 DIED = "the worker stopped in the middle of this message"
 
 
-def _take_next(
+def _take_next(now: datetime, turns: Turns) -> tuple[uuid.UUID, str, int] | None:
+    """Count an attempt at the row whose turn it is, before its handler runs,
+    and put it off until the next one. Returns its id, its topic and which
+    attempt this is, or None when no row is due and free. An attempt of 0: the
+    row was given up instead (its last attempt ended the worker)."""
+    for line in turns.order():
+        taken = _take_oldest(now, turns.not_now, line)
+        if taken is not None:
+            turns.served(line)
+            return taken
+    return None
+
+
+def _take_oldest(
     now: datetime, not_now: Collection[str], line: int
 ) -> tuple[uuid.UUID, str, int] | None:
-    """Count an attempt at the oldest due row of this line that is free, before
-    its handler runs, and put it off until the next one. Returns its id, its
-    topic and which attempt this is, or None when no row is due and free. An
-    attempt of 0: the row was given up instead (its last attempt ended the
-    worker)."""
+    """The oldest due row of this line that is free."""
     with session_scope() as db:
         row = db.scalar(
             select(Outbox)
@@ -203,6 +212,8 @@ class Turns:
 
     def __init__(self) -> None:
         self.in_a_row = 0
+        # Topics that wait for the next pass.
+        self.not_now: Collection[str] = ()
         self.others = deque(line for line in lines.LINES if line != lines.PEOPLE)
 
     def order(self) -> list[int]:
@@ -232,12 +243,9 @@ def _handle_next(
     when no row is due and free. Rows of the topics in `not_now` are left
     alone."""
     turns = turns or Turns()
-    for line in turns.order():
-        taken = _take_next(now, not_now, line)
-        if taken is not None:
-            turns.served(line)
-            break
-    else:
+    turns.not_now = not_now
+    taken = _take_next(now, turns)
+    if taken is None:
         return None
     row_id, topic, attempt = taken
     if attempt == 0:
