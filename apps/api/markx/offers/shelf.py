@@ -49,14 +49,24 @@ def _places() -> tuple[ColumnElement[bool], ColumnElement[bool]]:
     """Of a held piece, joined to its order and to the problem with it: on the way, or with the buyer."""
     from markx.orders.models import SellerOrder
     from markx.orders.models import SellerOrderStatus as S
-    from markx.trust.models import DisputeCase
+    from markx.trust.models import CaseStage, DisputeCase, StaffWhy
 
     first = ~InventoryReservation.replacement
     on_the_way = and_(first, SellerOrder.status.in_((S.OUT_FOR_DELIVERY, S.DELIVERY_FAILED)))
     with_buyer = or_(
         and_(first, SellerOrder.status.in_((S.DELIVERED, S.DISPUTED))),
-        # The shop has said that the other piece is there (D-176).
-        and_(InventoryReservation.replacement, DisputeCase.said_done_at.is_not(None)),
+        # The shop has said that the other piece is there (D-176), and nobody has decided since that it
+        # has still to send one.
+        and_(
+            InventoryReservation.replacement,
+            or_(
+                DisputeCase.stage == CaseStage.CHECK,
+                and_(
+                    DisputeCase.stage == CaseStage.STAFF,
+                    DisputeCase.staff_why == StaffWhy.BUYER_SAYS_NOT,
+                ),
+            ),
+        ),
     )
     return on_the_way, with_buyer
 

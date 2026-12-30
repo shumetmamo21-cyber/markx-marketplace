@@ -346,7 +346,8 @@ class Bills:
         if good is None:
             # It has sold everything: new pieces come first, or nothing could be refused.
             good = shop.goods[0]
-            self.acts.counts(good, good.on_hand + 2)
+            self.play.book.follow_the_pieces()
+            self.acts.counts(good, good.shelf + 2)
         buyer = self.stage.buyer(0, list(self.stage.market.homes.values()))
         refused(
             lambda: buyer.browser.put(f"/cart/items/{good.offer_id}", {"quantity": 1}),

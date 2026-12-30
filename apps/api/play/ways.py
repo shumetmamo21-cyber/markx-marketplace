@@ -485,6 +485,10 @@ def _problem_piece(s: Stage) -> Story:
     s.acts.shop_did_it(part)
     yield s.later(hours=(3 * 24 + 1, 3 * 24 + 4))
     s.acts.looks(part)
+    if part.problem is not None and part.problem.way == "another_piece":
+        # The wrong one is with the shop again, and good to sell (D-185).
+        yield s.later(hours=(1, 8))
+        s.acts.goods_are_good(part)
 
 
 @way("a problem, all of it back, and the goods are good again", days=7)

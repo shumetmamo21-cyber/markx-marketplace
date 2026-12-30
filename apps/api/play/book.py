@@ -71,7 +71,14 @@ class Good:
     on_hand: int
     kind: str = "stock"  # or "made", "file", "key", "link"
     held: int = 0
+    # What lies in the shop, piece by piece (D-185): the book follows each on its way, and never works
+    # it out from the two numbers above.
+    shelf: int = 0
     active: bool = True
+
+    def __post_init__(self) -> None:
+        self.shelf = self.on_hand
+
     confirmed_at: datetime | None = None
     methods: tuple[str, ...] = ()
     days: int = 0  # made to order: how many the shop needs
@@ -181,6 +188,14 @@ class Problem:
     # Goods that came back and that the shop has yet to look at.
     to_look_at: bool = False
 
+    @property
+    def other_is_sent(self) -> bool:
+        """Another piece has left the shop (D-185): it said so, and nobody has said since that it has
+        to send one."""
+        return self.stage in ("check", "done") or (
+            self.stage == "staff" and self.why == "buyer_says_not"
+        )
+
 
 @dataclass
 class Part:
@@ -217,6 +232,9 @@ class Part:
     # What the shop gave back when a problem ended.
     back: int = 0
     reminded: bool = False
+    # Whether its goods have left the shop, and another piece in place of a wrong one (D-185).
+    left: bool = False
+    other_left: dict[str, int] = field(default_factory=dict)
     # What was said of its last days, once each (D-184).
     said: set[str] = field(default_factory=set)
     # What its buyer was told, or longer after a day of rest was entered.
@@ -630,6 +648,57 @@ class Book:
             # Of use while at least one shop has not answered; with one shop that is its part.
             self.tell([order.buyer], "order.placed", order.parts[0], only_while=["placed"])
 
+    # -- what lies in the shop (D-185) ----------------------------------------------------------------
+
+    def follow_the_pieces(self) -> None:
+        """Every parcel that left since the last look, and every one that came back."""
+        away = (
+            "out_for_delivery",
+            "delivery_failed",
+            "delivered",
+            "disputed",
+            "completed",
+            "refunded",
+        )
+        for part in self.parts:
+            gone = part.status in away
+            if gone != part.left:
+                part.left = gone
+                for line in part.lines:
+                    if line.good.counted:
+                        line.good.shelf += line.pieces * (-1 if gone else 1)
+            problem = part.problem
+            if problem is None:
+                continue
+            sent = problem.way == "another_piece" and problem.other_is_sent
+            now = dict(problem.wrong) if sent else {}
+            for line in part.lines:
+                if line.good.counted:
+                    change = now.get(line.item_id, 0) - part.other_left.get(line.item_id, 0)
+                    line.good.shelf -= change
+            part.other_left = now
+
+    def kept_in_the_shop(self, good: Good) -> dict[str, int]:
+        """The code of each order for which pieces lie there, and how many."""
+        kept: dict[str, int] = {}
+        for part in self.parts:
+            for line in part.lines:
+                if line.good is not good:
+                    continue
+                pieces = line.pieces if part.status in ("placed", "confirmed", "ready") else 0
+                problem = part.problem
+                if problem and problem.way == "another_piece" and not problem.other_is_sent:
+                    pieces += problem.wrong.get(line.item_id, 0)
+                if pieces:
+                    kept[part.code] = kept.get(part.code, 0) + pieces
+        return kept
+
+    def on_the_way(self, good: Good) -> int:
+        return sum(
+            line.pieces for part in self.parts for line in part.lines
+            if line.good is good and part.status in ("out_for_delivery", "delivery_failed")
+        )  # fmt: skip
+
     def _back_on_the_shelf(self, part: Part) -> None:
         for line in part.lines:
             if line.good.counted:
@@ -761,7 +830,8 @@ class Book:
                 if line.good.counted and line.item_id in problem.wrong:
                     line.good.held -= problem.wrong[line.item_id]
                     line.good.on_hand -= problem.wrong[line.item_id]
-        problem.to_look_at = problem.goods_back
+        counted = any(line.good.counted for line in part.lines if line.item_id in problem.wrong)
+        problem.to_look_at = problem.goods_back or (problem.way == "another_piece" and counted)
         self.moved(part, "refunded" if problem.way == "all_back" else "completed", by)
         if news:
             self.tell_buyer(part, "order.problem_settled")
@@ -801,9 +871,14 @@ class Book:
     def goods_are_good(self, part: Part) -> None:
         assert part.problem is not None
         part.problem.to_look_at = False
+        # Of another piece only what was wrong comes back (D-185).
+        other = part.problem.way == "another_piece"
+        self.follow_the_pieces()
         for line in part.lines:
             if line.good.counted:
-                line.good.on_hand += line.pieces
+                back = part.problem.wrong.get(line.item_id, 0) if other else line.pieces
+                line.good.on_hand += back
+                line.good.shelf += back
 
     # What people and time did, each with who is told of it.
 
