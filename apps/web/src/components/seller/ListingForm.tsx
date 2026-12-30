@@ -8,6 +8,7 @@ import type { components } from "@/lib/api/schema";
 import { DIGITAL_FILE_ACCEPT, DIGITAL_FILE_MAX_BYTES, DIGITAL_KINDS, type DigitalKind, digitalFileProblem, isDigitalKind } from "@/lib/digital";
 import { goesKept } from "@/lib/goes";
 import { apiErrorText, fill, type Locale, type Messages } from "@/lib/i18n";
+import type { ListingErrors } from "@/lib/listing-errors";
 import { isAsSent, LISTING_CONDITIONS, listingRequest, MADE_TO_ORDER_MAX_DAYS } from "@/lib/listing";
 import { draftOf, dropArrived, dropDraft, keepDraft, type ListingValues, typedIn } from "@/lib/listing-draft";
 import { BUTTON, BUTTON_QUIET, CARD, FIELD, FILE, HEADING, LINK } from "@/lib/ui";
@@ -33,7 +34,7 @@ type Props = {
   categories: { id: string; label: string }[];
   /** Where the shop sends (D-180). */
   said: components["schemas"]["ShopDeliveryOut"];
-  t: Pick<Messages, "listings" | "banned" | "condition" | "apiErrors"> & { digital: ListingDigitalWords; sending: GoesWords };
+  t: Pick<Messages, "listings" | "banned" | "condition"> & { apiErrors: ListingErrors; digital: ListingDigitalWords; sending: GoesWords };
 };
 
 const BANNED = ["weapons", "drugs", "counterfeit", "stolen", "pirated", "adult", "wildlife", "other"] as const;

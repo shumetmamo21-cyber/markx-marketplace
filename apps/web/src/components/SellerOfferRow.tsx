@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import { useActing } from "@/lib/acting";
-import { amountToSantim, santimAsTyped, typedSantim } from "@/lib/amounts";
+import { priceToSantim, santimAsTyped } from "@/lib/amounts";
 import { browserApi, errorCode } from "@/lib/api/browser";
 import type { components } from "@/lib/api/schema";
 import { goesOf } from "@/lib/goes";
@@ -59,7 +59,7 @@ export function SellerOfferRow({ lang, sellerId, offer, said, hidden, price, t, 
     const now = { price: santimAsTyped(offer.price_santim), stock: String(offer.on_hand) };
     for (const name of ["price", "stock"] as const) {
       const field = form.current?.elements.namedItem(name);
-      if (field instanceof HTMLInputElement && typedSantim(field.value) === typedSantim(stood.current[name])) field.value = now[name];
+      if (field instanceof HTMLInputElement && priceToSantim(field.value) === priceToSantim(stood.current[name])) field.value = now[name];
     }
     stood.current = now;
   }, [offer.price_santim, offer.on_hand]);
@@ -83,7 +83,7 @@ export function SellerOfferRow({ lang, sellerId, offer, said, hidden, price, t, 
   const typed = (form: HTMLFormElement) => {
     const answers = new FormData(form);
     // What cannot be read is not saved (the field says so): it is no other price either.
-    return { price: amountToSantim(String(answers.get("price") ?? "")) ?? 0, stock: digital ? offer.on_hand : Number(answers.get("stock")) };
+    return { price: priceToSantim(String(answers.get("price") ?? "")) ?? 0, stock: digital ? offer.on_hand : Number(answers.get("stock")) };
   };
 
   const statusText = s[`offer_${offer.status}` as "offer_active"] ?? offer.status;

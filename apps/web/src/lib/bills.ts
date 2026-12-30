@@ -47,21 +47,22 @@ export function percentToBps(text: string): number | null {
  * maximum (undefined means the text is not a whole number of birr). */
 export function birrToSantim(text: string): number | null | undefined {
   if (text.trim() === "") return null;
-  const santim = typedSantim(text);
+  const santim = typedSantim(text, { price: true });
   return santim && santim % 100 === 0 && santim <= MAX_CAP_SANTIM ? santim : undefined;
 }
 
-type BillState = { status: "draft" | "sent" | "paid"; total_santim: number; due_at?: string | null; claim?: unknown };
+type BillState = { status: "draft" | "sent" | "paid"; total_santim: number; due_at?: string | null; claim?: unknown; more_time?: { until: string }[] };
 
 /** Where a bill stands for the people reading it: a draft staff have not
  * sent, a bill waiting for payment, one that the shop says it has paid (D-175),
  * one past its due day, paid, or one with nothing to pay (its credit moves to
- * the next bill). */
+ * the next bill). Of the time that staff gave the last day is no day too late (D-189). */
 export function billStage(bill: BillState, now: Date = new Date()): "draft" | "due" | "looking" | "overdue" | "paid" | "nothing" {
   if (bill.status === "draft") return "draft";
   if (bill.claim) return "looking";
   if (bill.status === "paid") return "paid";
   if (bill.total_santim <= 0) return "nothing";
+  if (bill.more_time?.[0] && bill.more_time[0].until >= addisDay(now)) return "due";
   if (bill.due_at && new Date(bill.due_at).getTime() <= now.getTime()) return "overdue";
   return "due";
 }

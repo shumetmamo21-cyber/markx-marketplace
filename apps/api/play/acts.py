@@ -1009,12 +1009,12 @@ class Acts:
         if owner.telegram_works and not self.world.telegram.away and self.new_prices % 2:
             # In the bot, as people write an amount (D-189).
             ref = good.offer_id.replace("-", "")[-6:]
-            said = owner.says(text=f"/price {ref} {typed(price)}")
+            said = owner.says(text=f"/price {ref} {typed(price, price=True)}")
             assert said["text"].startswith("✅"), said
         else:
             owner.browser.patch(
                 f"/seller/{good.shop.id}/offers/{good.offer_id}",
-                {"price_santim": in_the_form(price)},
+                {"price_santim": in_the_form(price, price=True)},
             )
         good.price, good.confirmed_at = price, self.world.clock.now()
 

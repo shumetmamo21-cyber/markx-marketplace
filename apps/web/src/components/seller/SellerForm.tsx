@@ -4,7 +4,7 @@ import { type ReactNode, useState } from "react";
 
 import { useActing } from "@/lib/acting";
 import { errorCode } from "@/lib/api/browser";
-import { apiErrorText, type Messages } from "@/lib/i18n";
+import { apiErrorText, type ErrorTexts, type Messages } from "@/lib/i18n";
 import { BUTTON } from "@/lib/ui";
 
 import { DoneLine } from "../DoneLine";
@@ -17,7 +17,7 @@ import type { useTyped } from "./useTyped";
 /** `applying`: the words for what the phone kept, where a form keeps something (D-156). */
 export type T = Pick<Messages, "seller" | "apiErrors"> & { applying?: Pick<Messages["applying"], "kept"> };
 /** What the frame itself says; each form asks for its own words beside these. */
-type FrameWords = Pick<Messages, "apiErrors"> & { seller: Pick<Messages["seller"], "saved">; applying?: Pick<Messages["applying"], "kept"> };
+type FrameWords = ErrorTexts & { seller: Pick<Messages["seller"], "saved">; applying?: Pick<Messages["applying"], "kept"> };
 type Result = { error?: unknown };
 
 export const text = (form: FormData, name: string) => String(form.get(name) ?? "").trim();

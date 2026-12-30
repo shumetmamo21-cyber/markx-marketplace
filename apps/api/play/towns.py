@@ -151,7 +151,11 @@ def as_said(sends: Sends) -> dict[str, object]:
     def price(one: Price | str | None) -> dict[str, object] | None:
         if not isinstance(one, Price):
             return None
-        return {"carrier": one.carrier, "fee_santim": in_the_form(one.fee), "days": one.days}
+        return {
+            "carrier": one.carrier,
+            "fee_santim": in_the_form(one.fee, price=True),
+            "days": one.days,
+        }
 
     return {
         "own_town": "none" if sends.own is None else "shop" if price(sends.own) else "markx",
@@ -162,7 +166,11 @@ def as_said(sends: Sends) -> dict[str, object]:
         "prices": [
             {
                 ("region" if name.startswith("region:") else "town"): name.removeprefix("region:"),
-                **({"fee_santim": in_the_form(there[0]), "days": there[1]} if there else {}),
+                **(
+                    {"fee_santim": in_the_form(there[0], price=True), "days": there[1]}
+                    if there
+                    else {}
+                ),
             }
             for name, there in sends.single.items()
         ],

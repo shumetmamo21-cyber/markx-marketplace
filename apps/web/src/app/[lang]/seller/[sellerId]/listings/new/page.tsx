@@ -10,6 +10,7 @@ import { serverApi } from "@/lib/api/server";
 import { flattenCategories } from "@/lib/categories";
 import { isLocale } from "@/lib/i18n";
 import { BACK } from "@/lib/icons";
+import { listingErrors } from "@/lib/listing-errors";
 import { startLike, startNamed } from "@/lib/listing";
 import { getMessages } from "@/lib/messages";
 import { listingRules } from "@/lib/rules";
@@ -55,7 +56,7 @@ export default async function NewListingPage({ params, searchParams }: PageProps
         said={found(sends)}
         photosAtMost={rules.data?.photos_at_most}
         categories={flattenCategories(found(tree)).map((c) => ({ id: c.id, label: c.label }))}
-        t={{ listings: l, banned: t.banned, condition: t.condition, apiErrors: t.apiErrors, digital: listingDigitalWords(t.digital), sending: goesWords(t.sending) }}
+        t={{ listings: l, banned: t.banned, condition: t.condition, apiErrors: listingErrors(t), digital: listingDigitalWords(t.digital), sending: goesWords(t.sending) }}
       />
     </div>
   );

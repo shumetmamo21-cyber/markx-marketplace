@@ -27,6 +27,8 @@ _TYPED = re.compile(
     rf"(?:\s*{_CURRENCY})?",
     re.IGNORECASE,
 )
+# What nobody sees, and what comes along when a number is copied out of a message.
+_INVISIBLE = re.compile("[\x1c-\x1f\x85\u200b-\u200f\u2060\ufeff]")
 MOST_BIRR_DIGITS = 8
 
 _BIRR_INPUT = re.compile(r"^(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d{1,2}))?$")
@@ -102,12 +104,16 @@ class Money:
         return f"{sign}{self.currency} {number}"
 
 
-def typed_birr(text: str) -> int | None:
+def typed_birr(text: str, *, price: bool = False) -> int | None:
     """An amount of birr as somebody typed it, in santim: "1500", "1,500", "1 500 ብር", "1500.5",
     "1፣500 birr". None when it is no amount, or could mean two things: "1.500" may be one birr and a
-    half or fifteen hundred, and nobody guesses which."""
-    match = _TYPED.fullmatch(text.strip())
-    if match is None:
+    half or fifteen hundred, and nobody guesses which.
+
+    "555,50" is 555 birr and 50 cents of money that was paid. PROVISIONAL (P-189-3): in a `price` a
+    comma before one or two digits is refused, for a shop that means 12,500 and types "12,50" would
+    sell for twelve birr and a half."""
+    match = _TYPED.fullmatch(_INVISIBLE.sub("", text).strip())
+    if match is None or (price and match["point"] in (",", "፣")):
         return None
     if match["between"] and not match["between"].isspace() and match["point"] in (",", "፣"):
         return None  # "1,500,50": the same sign for two things

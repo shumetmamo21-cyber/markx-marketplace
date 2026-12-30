@@ -603,7 +603,7 @@ export function RateForm({ zoneId, method, rate, t }: { zoneId: string; method: 
       onSubmit={(form) =>
         browserApi.PUT("/api/v1/admin/delivery/zones/{zone_id}/rates", {
           params: { path: { zone_id: zoneId } },
-          body: { method, fee_santim: typedSantim(text(form, "fee")) ?? -1, promised_hours: Number(text(form, "hours")), is_active: form.get("active") === "on" },
+          body: { method, fee_santim: typedSantim(text(form, "fee"), { price: true }) ?? -1, promised_hours: Number(text(form, "hours")), is_active: form.get("active") === "on" },
         })
       }
     >

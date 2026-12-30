@@ -15729,6 +15729,8 @@ export interface components {
              * @default 0
              */
             said_paid: number;
+            /** Time Given Until */
+            time_given_until?: string | null;
             /** To Pay Santim */
             to_pay_santim: number;
         };

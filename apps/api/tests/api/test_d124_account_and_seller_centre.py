@@ -717,7 +717,7 @@ def test_a_shop_reads_nothing_of_another_shops_orders_fees_or_bills(
     assert beta["sales"] == {"completed": 0, "value_santim": 0}
     assert beta["fees"] == {
         "month_santim": 0, "bills_to_pay": 0, "to_pay_santim": 0, "due_at": None,
-        "said_paid": 0, "founding_free_until": None,
+        "time_given_until": None, "said_paid": 0, "founding_free_until": None,
     }  # fmt: skip
 
 

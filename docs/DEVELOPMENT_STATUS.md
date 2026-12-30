@@ -202,7 +202,7 @@ deployed.** Details: `docs/DECISIONS.md`, D-190.
 ## Bills and settled problems stay fair (30 December 2026, D-189)
 
 Part 3 of the founder's request of the evening of 30 December 2026. Branch `claude/sleepy-noether-hc7ulf-part3`, from `main` after D-188. A later part of a bill counts as money and gives no new days; staff give more time for one bill, until a day and with a word; the count of "Nothing is here" begins again with money; a shop whose goods are often wrong stands in
-"Shops to call". Amounts are read as people type them. Migration 0073 only adds. Two PROVISIONAL values. **Nothing was
+"Shops to call". Amounts are read as people type them. Migration 0073 only adds. Five PROVISIONAL values. **Nothing was
 deployed.** Details: `docs/DECISIONS.md`, D-189.
 
 ## A price list for a shop's own channel (30 December 2026, D-188)
