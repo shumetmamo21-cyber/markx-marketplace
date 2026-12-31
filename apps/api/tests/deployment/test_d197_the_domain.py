@@ -448,3 +448,30 @@ def test_the_launch_goes_on_when_a_server_has_no_domain_setting_yet(tmp_path: Pa
     """
     done = _launch(script)
     assert done.stdout.strip() == "goes on: [] [35-234-81-91.sslip.io]", done.stderr
+
+
+def test_a_server_whose_number_has_changed_starts_with_a_certificate_for_its_new_address(
+    tmp_path: Path,
+) -> None:
+    """Without a domain the certificate that is there is for the number before, and the check before
+    each start refuses that: the launch first makes one that the front door can start with."""
+    _certificate(tmp_path / "tls", BASE)
+    settings = tmp_path / "compose.env"
+
+    def asked(host: str) -> list[str]:
+        settings.write_text(f"MARKX_SITE_HOSTNAME={host}\n")
+        done = _launch(f"""
+          tls_dir={tmp_path}/tls; config_dir={tmp_path}; compose_env={settings}
+          base_host={host}; host={host}; release=rel2; log_file={tmp_path}/log; : > "$log_file"
+          MARKX_LAUNCH_SKIP_APT=1
+          step() {{ :; }}
+          run_deploy_sh() {{ echo "asked: $*"; }}
+          deploy_and_certify
+        """)
+        assert done.returncode == 0, done.stderr
+        return [line for line in done.stdout.splitlines() if line.startswith("asked: ")]
+
+    assert asked(OTHER_NUMBER)[:3] == [
+        "asked: certificate temporary", "asked: deploy rel2", "asked: certificate issue",
+    ]  # fmt: skip
+    assert asked(BASE)[0] == "asked: deploy rel2"
