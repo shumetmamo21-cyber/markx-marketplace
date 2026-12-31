@@ -201,6 +201,17 @@ def test_what_staff_write_since_the_new_name_stays_letter_for_letter(
     assert "formerly Zuq" in str(ApiClient().get("/rules/privacy?lang=en").json())
 
 
+def test_each_name_is_replaced_once_and_only_the_one_it_was_written_under(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    begins_like_ours = Name(NOW.latin[:4], NOW.amharic[:2], "ZQ", "a")
+    first = Name("Zuq", "ዙቅ", "ZU", "a")
+    monkeypatch.setattr(brand, "EARLIER", (begins_like_ours, first))
+    said = f"A {NOW.latin[:4]} shop (formerly Zuq). የ{NOW.amharic[:2]} ሱቅ"
+    now = f"{A_BRAND_FIRST} shop (formerly Zuq). የ{NOW.amharic} ሱቅ"
+    assert brand.renamed(said, NOW.latin[:4]) == now
+
+
 def test_an_earlier_name_that_is_a_word_too_is_only_changed_where_it_stands_alone(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

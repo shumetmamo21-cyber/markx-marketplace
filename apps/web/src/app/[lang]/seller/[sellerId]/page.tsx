@@ -31,7 +31,7 @@ import { SHOP_ERRORS, withErrors } from "@/lib/page-errors";
 import { pricesText } from "@/lib/notifications";
 import { getMe } from "@/lib/session";
 import { placeName } from "@/lib/my-place";
-import { closeSellerWords } from "@/lib/shop-form-words";
+import { boxesSellerWords, closeSellerWords } from "@/lib/shop-form-words";
 import { mayChangeApplication, newestPaper, PAPERS } from "@/lib/shops";
 import { telegramStatus } from "@/lib/telegram";
 import { titled } from "@/lib/title";
@@ -194,7 +194,7 @@ export default async function SellerOverview({ params }: PageProps<"/[lang]/sell
             proof={me?.step_proof_needed ?? "none"}
             signIn={`/${lang}/sign-in?next=${encodeURIComponent(base)}`}
             owes={Boolean(owed?.data?.bills.length)}
-            t={{ applying: t.applying, seller: t.seller, apiErrors: t.apiErrors, moneyProof: t.moneyProof, labels: { docType: t.labels.docType, payoutKind: t.labels.payoutKind } }}
+            t={{ applying: t.applying, seller: boxesSellerWords(t), apiErrors: t.apiErrors, moneyProof: t.moneyProof, labels: { docType: t.labels.docType, payoutKind: t.labels.payoutKind } }}
           />
           {others.length > 1 ? (
             // Every other paper but the last one, which stands in its box.

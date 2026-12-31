@@ -243,6 +243,8 @@ get_line() { # file key -> value ("" when absent)
   while IFS= read -r line || [[ -n "$line" ]]; do
     [[ "$line" == "$2="* ]] && { printf '%s' "${line#"$2="}"; return 0; }
   done < "$1"
+  # What is not there is no failure: whoever asks stops at one (set -e).
+  return 0
 }
 
 # Replace or add KEY=VALUE, the value never on a command line (printf and

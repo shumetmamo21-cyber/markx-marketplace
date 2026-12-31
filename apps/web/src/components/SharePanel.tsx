@@ -1,4 +1,4 @@
-import { FILE } from "@/lib/brand";
+import { FILE } from "@/lib/called";
 import type { Locale, Messages } from "@/lib/i18n";
 import { fill } from "@/lib/i18n";
 import { type ShareKind, shareLinks } from "@/lib/share";

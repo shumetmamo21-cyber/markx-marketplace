@@ -40,7 +40,7 @@ export function newestPaper<P extends { doc_type: string; review_status: string 
 /** What an application still lacks (the API's codes, `document:owner_id` and
  * the like), as one line of words; "" when it lacks nothing. A code without
  * words stands as it is: better odd than left out. */
-export function stillMissing(t: Pick<Messages, "seller"> & { labels: Pick<Messages["labels"], "docType"> }, lang: Locale, missing: readonly string[]): string {
+export function stillMissing(t: { seller: Pick<Messages["seller"], "payoutTitle"> } & { labels: Pick<Messages["labels"], "docType"> }, lang: Locale, missing: readonly string[]): string {
   const DOCUMENT = "document:";
   const name = (item: string) =>
     item.startsWith(DOCUMENT) ? codeLabel(t, "docType", item.slice(DOCUMENT.length)) : item === "payout_account" ? t.seller.payoutTitle : item;
