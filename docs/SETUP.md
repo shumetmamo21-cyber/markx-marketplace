@@ -55,7 +55,7 @@ uv run alembic upgrade head  # creates the tables
 
 ```bash
 uv run pytest                # every test, against the real database
-uv run python -m play --week # a market, played for a week, and its book (D-170); --month for all of it
+uv run python -m play --week # a market, played for a week, and its book (D-170); --month for all of it, --month 1/2 and 2/2 as GitHub does (D-196)
 uv run python -m play.many   # a copy with 1,000 shops and 100,000 products (D-193); then play.many_times measures it
 uv run ruff check .          # lint
 uv run ruff format --check . # formatting

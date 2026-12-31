@@ -1,4 +1,4 @@
-"""`python -m play --week` or `--month`: exit 1 when the book and MarkX do not say the same."""
+"""`python -m play --week`, `--month`, or half of its orders, `--month 1/2` and `2/2`: exit 1 when the book and MarkX do not say the same."""
 
 from __future__ import annotations
 
@@ -7,14 +7,17 @@ import os
 import sys
 import traceback
 
-from play.calendar import MONTH, WEEK
+from play.calendar import HALVES, MONTH, WEEK
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(prog="python -m play", description=__doc__)
     how = parser.add_mutually_exclusive_group(required=True)
     how.add_argument("--week", action="store_true", help="the last week of the month, short")
-    how.add_argument("--month", action="store_true", help="the whole month")
+    how.add_argument(
+        "--month", nargs="?", const="all", choices=["all", *HALVES],
+        help="the whole month; 1/2 and 2/2 are the pieces that GitHub plays at the same time",
+    )  # fmt: skip
     chosen = parser.parse_args()
 
     from play.month import Play, finished
@@ -23,7 +26,7 @@ def main() -> int:
         sys.stdout.write(what + "\n")
         sys.stdout.flush()
 
-    play = Play(WEEK if chosen.week else MONTH, say)
+    play = Play(WEEK if chosen.week else HALVES.get(chosen.month, MONTH), say)
     try:
         play.play()
     finally:
