@@ -5,12 +5,10 @@
 // In the messages the name is never written out: they have `[[brand]]`, `[[a brand]]`,
 // `[[A brand]]` or `[[brand:am]]`, and `named` fills it in when they are read. What a person
 // typed never goes through it.
+import { BRAND, BRAND_AM, FILE } from "./called";
 import name from "./name.json";
 
-export const BRAND: string = name.latin;
-export const BRAND_AM: string = name.amharic;
-/** Before the names of files that people download. */
-export const FILE: string = name.file;
+export { BRAND, BRAND_AM, FILE };
 /** The first letters of an order's number, "MX": a new order's, and then those of the orders
  * from before a change of the name. */
 export const SHORTS: readonly string[] = name.shorts;

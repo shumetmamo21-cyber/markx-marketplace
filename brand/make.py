@@ -309,6 +309,19 @@ def _icon_svg(sign: list[dict[str, Any]], latin: str) -> str:
     )
 
 
+def _called(name: dict[str, Any]) -> bytes:
+    """The name alone, for the few parts of a page that run in the browser: each letter that goes there
+    is weighed (the page-weight limit), and the sign and the marks have no use there."""
+    return (
+        "// Made by brand/make.py from brand/name.json (D-196). Only the name, for what runs in the browser;\n"
+        "// everything else takes it from `brand.ts`.\n"
+        f"export const BRAND: string = {json.dumps(name['latin'])};\n"
+        f"export const BRAND_AM: string = {json.dumps(name['amharic'], ensure_ascii=False)};\n"
+        "/** Before the names of files that people download. */\n"
+        f"export const FILE: string = {json.dumps(name['file'])};\n"
+    ).encode()
+
+
 # -- everything that follows -------------------------------------------------------------
 
 
@@ -323,6 +336,7 @@ def everything(name: dict[str, Any], svg: str) -> dict[Path, bytes]:
     return {
         API / "markx" / "core" / "name.json": _as_json(name),
         WEB / "src" / "lib" / "name.json": _as_json({**of_the_web, "shorts": shorts, "sign": sign}),
+        WEB / "src" / "lib" / "called.ts": _called(name),
         WEB / "src" / "app" / "icon.svg": _icon_svg(sign, name["latin"]).encode(),
         public / "favicon.ico": _ico(small),
         public / "icon-192.png": _png(icon(sign, 192)),

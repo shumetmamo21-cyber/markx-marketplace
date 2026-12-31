@@ -28,7 +28,7 @@ export function LanguageSwitch({ lang, label, title, onDark = false, className }
       // 48 px to tap; what is drawn is a small pill inside it.
       className={className ?? "group inline-flex min-h-12 items-center px-1"}
     >
-      {className ? label : <span className={`rounded-full border px-2.5 py-1 text-xs font-semibold ${onDark ? "border-white/60 group-hover:bg-white/10" : "border-line group-hover:bg-white"}`}>{label}</span>}
+      {className ? label : <span className={`rounded-full border px-1.5 py-1 min-[360px]:px-2.5 text-xs font-semibold ${onDark ? "border-white/60 group-hover:bg-white/10" : "border-line group-hover:bg-white"}`}>{label}</span>}
     </PageLink>
   );
 }

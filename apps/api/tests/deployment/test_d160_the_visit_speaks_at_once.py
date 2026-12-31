@@ -2,7 +2,7 @@
 
 The founder pasted the line of D-152 on a phone and saw an empty black page: it loaded the
 whole repository before it said a word. Held here: the pasted line itself, run in a shell as
-Cloud Shell has it, says a word before it loads anything, loads two files and nothing else, and
+Cloud Shell has it, says a word before it loads anything, loads two files and the name and nothing else, and
 leaves nothing behind; the visit says that Google may ask for permission before it asks Google;
 an account that cannot see MarkX's project is named, with the way to the right one; whatever
 takes long says that it goes on; and the test restore fetches for itself what it needs.
@@ -54,7 +54,7 @@ for url in [w for w in words if w.startswith("https://")]:
 """
 
 
-def test_the_pasted_line_speaks_first_loads_two_files_and_leaves_nothing(
+def test_the_pasted_line_speaks_first_loads_its_files_and_leaves_nothing(
     world: GoogleAndTheServer, phone: Phone, tmp_path: Path
 ) -> None:
     loaded = tmp_path / "loaded"
@@ -80,7 +80,8 @@ def test_the_pasted_line_speaks_first_loads_two_files_and_leaves_nothing(
     assert text.count("left out") == 5
     files = dict(line.split() for line in loaded.read_text().splitlines())
     assert set(files) == {
-        "infra/production/google_visit.py", "infra/production/google_visit_server.py"
+        "infra/production/google_visit.py", "infra/production/google_visit_server.py",
+        "brand/name.json",  # what the marketplace is called (D-196)
     }  # fmt: skip
     assert sum(map(int, files.values())) < 200_000
     assert not (phone.home / "markx-visit").exists()
@@ -100,7 +101,7 @@ def test_a_file_that_breaks_off_is_loaded_again_and_never_run(
         def do_GET(self) -> None:
             name = self.path.rsplit("/", 1)[1]
             asked.append(name)
-            data = (VISIT.parent / name).read_bytes()
+            data = (ROOT / self.path.split("/main/", 1)[1]).read_bytes()
             self.send_response(200)
             self.send_header("Content-Length", str(len(data)))
             self.end_headers()
@@ -122,7 +123,7 @@ def test_a_file_that_breaks_off_is_loaded_again_and_never_run(
     server.server_close()
     assert done.returncode == 0, done.stdout + done.stderr
     assert done.stdout.count("አሁንም እየሞከርኩ ነው / still trying") == 1
-    assert asked == ["google_visit.py", "google_visit.py", "google_visit_server.py"]
+    assert asked == ["google_visit.py", "google_visit.py", "google_visit_server.py", "name.json"]
     assert done.stdout.count("left out") == 5
 
 

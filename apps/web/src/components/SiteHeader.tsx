@@ -42,7 +42,7 @@ export function SiteHeader({ lang, t, person = null, categories = [], cartItems 
       <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-2 focus:z-30 focus:bg-white focus:p-2 focus:text-ink">
         {t.nav.skip}
       </a>
-      <div className="mx-auto flex max-w-6xl flex-wrap items-center px-2 pb-2 pt-1 wide:flex-nowrap wide:gap-3 wide:px-4 wide:py-2">
+      <div className="mx-auto flex max-w-6xl flex-wrap items-center px-1 pb-2 pt-1 min-[360px]:px-2 wide:flex-nowrap wide:gap-3 wide:px-4 wide:py-2">
         <SideMenu
           lang={lang}
           categories={categories}

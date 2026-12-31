@@ -43,11 +43,12 @@ ARCHITECT = {
 # Words that something is compared with.
 COMPARED = {
     "markx/rules/service.py", "markx/sellers/names.py", "markx/search/words.py",
-    "markx/search/matching.py", "markx/core/public_words.py",
+    "markx/search/matching.py", "markx/core/public_words.py", "markx/core/brand.py",
 }  # fmt: skip
 # In the web app: the marks of a gap in a rule (compared), and the forms for one ("1 ቀን"),
-# which follow the texts of the guide and change with them, by hand.
-WEB_COMPARED = {"src/lib/rule-text.ts", "src/lib/guide.ts"}
+# which follow the texts of the guide and change with them, by hand. And the name alone, which
+# `brand/make.py` writes (D-196).
+WEB_COMPARED = {"src/lib/rule-text.ts", "src/lib/guide.ts", "src/lib/called.ts"}
 
 # Where a module's texts are met: a key of `reading.at` in the messages.
 MET = {
