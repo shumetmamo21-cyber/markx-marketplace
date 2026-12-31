@@ -134,7 +134,7 @@ class World:
         # stands beside the program and never goes away (D-196).
         get_engine().pool._pre_ping = False
         self.clock = Clock(self.engine)
-        self.telegram = Telegram(self.clock.now)
+        self.telegram = Telegram(self.clock.now, BOT)
         self.mail = Mail(self.smtp, self.clock.now)
         self._listen()
         self.passes = 0
@@ -159,9 +159,16 @@ class World:
         with its words here, and nowhere else."""
         from markx.kept import texts as kept_texts
         from markx.notifications import email_texts, push
+        from markx.ops import telegram_setup
         from play.outside import kind_now
 
         push.UrllibTransport = lambda: self.telegram  # type: ignore[assignment, attr-defined, misc]
+
+        def asked(_: Any, method: str, params: dict[str, Any] | None = None) -> Any:
+            return self.telegram.asked(method, params)
+
+        # The worker asks about its bot by itself (D-202): here too, and never the real Telegram.
+        telegram_setup.BotApi.call = asked  # type: ignore[assignment, method-assign]
         real = push.BotApiPushSender.send
 
         def send(sender: Any, *, template: str, **more: Any) -> Any:

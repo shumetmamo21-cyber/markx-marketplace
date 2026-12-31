@@ -46,7 +46,8 @@ kind_now: ContextVar[str] = ContextVar("kind_now", default="")
 class Telegram:
     """Takes the messages of the bot."""
 
-    def __init__(self, now: Callable[[], datetime]) -> None:
+    def __init__(self, now: Callable[[], datetime], bot: str = "") -> None:
+        self.bot = bot
         self.heard: list[Heard] = []
         self.away = False
         # People who have blocked the bot.
@@ -81,6 +82,15 @@ class Telegram:
             )  # fmt: skip
             number = len(self.heard)
         return 200, json.dumps({"ok": True, "result": {"message_id": number}}).encode()
+
+    def asked(self, method: str, _: dict[str, Any] | None = None) -> Any:
+        """What MarkX asks of its bot by itself (D-202): who it is, and to set the button beside its
+        chat. It is not prepared for a page inside Telegram, as the founder's is not today."""
+        from markx.ops.telegram_setup import SetupFailed
+
+        if self.away:
+            raise SetupFailed("telegram_unreachable")
+        return {"username": self.bot, "has_main_web_app": False} if method == "getMe" else True
 
 
 class Mail:
