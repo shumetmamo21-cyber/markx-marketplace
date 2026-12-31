@@ -96,6 +96,17 @@ KNOWN: dict[str, tuple[int, set[str]]] = {
     "secrets versions list": (1, {"format"}),
     # D-197, as in the gcloud reference of release 594 (31 December 2026).
     "compute instances describe": (1, {"zone", "format"}),
+    # D-198.
+    "compute instances list": (0, {"filter", "zones", "format"}),
+    "compute instances start": (1, {"zone"}),
+    "compute instances stop": (1, {"zone"}),
+    "compute instances reset": (1, {"zone"}),
+    "compute instances set-name": (1, {"new-name", "zone"}),
+    "compute instances add-access-config": (1, {"access-config-name", "address", "zone"}),
+    "compute instances delete-access-config": (1, {"access-config-name", "zone"}),
+    "compute instances create": (1, {
+        "zone", "machine-type", "image-family", "image-project", "boot-disk-size", "boot-disk-type",
+        "service-account", "scopes", "tags", "labels", "address"}),
     "compute addresses list": (0, {"filter", "format"}),
     "compute addresses create": (1, {"addresses", "region", "network-tier"}),
     "domains registrations list": (0, {"format"}),
@@ -189,6 +200,11 @@ class GoogleAndTheServer:
     # Lines that stand at whoever else sold the name.
     elsewhere: dict[tuple[str, str], list[str]] = field(default_factory=dict)
     certificate_comes: bool = True
+    # D-198: the machines, by their names. A restart may be all that one needs.
+    machines: dict[str, dict[str, Any]] = field(default_factory=dict)
+    a_restart_helps: bool = False
+    not_yet_open: int = 0  # so many times a new machine lets nobody in
+    brought_back: list[dict[str, Any]] = field(default_factory=list)
     mail_services: dict[str, str] = field(default_factory=lambda: {MAIL_USER: MAIL_PASSWORD})
 
     def __post_init__(self) -> None:
@@ -377,6 +393,8 @@ class GoogleAndTheServer:
         if fails and self.fail_how == "refused":
             return {"code": 255, "out": "", "err": "ERROR: (gcloud.compute.ssh) [255]\n"}
         Path(flags["ssh-key-file"]).write_text("the key of this visit")
+        if "RESCUE-STAND-IN" in command:
+            return self._rescue(stdin)
         self.asked += 1
         try:
             done = subprocess.run(
@@ -516,8 +534,82 @@ class GoogleAndTheServer:
 
     # -- the domain (D-197)
 
+    def a_machine(self, name: str = "markx-server", **more: Any) -> dict[str, Any]:
+        made = {
+            "name": name, "status": "RUNNING", "labels": {},
+            "machineType": "https://www.googleapis.com/compute/v1/projects/x/zones/y/machineTypes/e2-small",
+            "disks": [{"boot": True, "diskSizeGb": "40"}],
+            "tags": {"items": ["http-server", "https-server"]},
+            "serviceAccounts": [{"email": ACCOUNT}],
+            "networkInterfaces": [{"accessConfigs": [{"name": "External NAT", "natIP": self.number}]}],
+        } | more  # fmt: skip
+        self.machines[name] = made
+        return made
+
+    def _machines(self, name: str, words: list[str], flags: dict[str, str]) -> str:
+        what = name.rsplit(" ", 1)[-1]
+        if what == "list":
+            wanted = flags["filter"].removeprefix("name=")
+            return json.dumps([m for n, m in self.machines.items() if n == wanted])
+        if what == "create":
+            if words[0] in self.machines:
+                raise Refusal("ALREADY_EXISTS")
+            if any(w["natIP"] == flags.get("address") for m in self.machines.values()
+                   for w in m["networkInterfaces"][0]["accessConfigs"]):  # fmt: skip
+                raise Refusal("the number is in use")
+            assert flags["scopes"] == "cloud-platform"
+            number = flags.get("address", "35.199.0.7")
+            self.a_machine(
+                words[0], labels=dict([flags["labels"].split("=")]), made_with=dict(flags),
+                networkInterfaces=[{"accessConfigs": [{"name": "external-nat", "natIP": number}]}],
+            )  # fmt: skip
+            return ""
+        machine = self.machines.get(words[0])
+        if machine is None:
+            raise Refusal("NOT_FOUND")
+        ways = machine["networkInterfaces"][0]["accessConfigs"]
+        if what in ("start", "reset"):
+            machine["status"] = "RUNNING"
+            if self.a_restart_helps:
+                self.site_status = 200
+        elif what == "stop":
+            machine["status"] = "TERMINATED"
+        elif what == "set-name":
+            if machine["status"] != "TERMINATED":
+                raise Refusal("the machine must be stopped to get another name")
+            self.machines[flags["new-name"]] = self.machines.pop(words[0]) | {
+                "name": flags["new-name"]
+            }
+        elif what == "delete-access-config":
+            left = [w for w in ways if w["name"] != flags["access-config-name"]]
+            if len(left) == len(ways):
+                raise Refusal("NOT_FOUND")
+            ways[:] = left
+        else:
+            assert what == "add-access-config"
+            ways.append({"name": flags["access-config-name"], "natIP": flags["address"]})
+        return ""
+
+    def _rescue(self, stdin: str) -> dict[str, Any]:
+        """The new machine, while `rescue.sh` runs on it (the real one: the production rehearsal)."""
+        if self.not_yet_open > 0:
+            self.not_yet_open -= 1
+            return {
+                "code": 255,
+                "out": "",
+                "err": "ssh: connect to host port 22: Connection refused\n",
+            }
+        self.brought_back.append(json.loads(stdin))
+        self.site_status = 200
+        return {"code": 0, "err": "", "out": (
+            "== the database, up to the last minutes  /  የውሂብ ጎታው\n"
+            "RESCUE the last order that is there: MX-7K3F9Q 2027-01-20 16:57:03 (Addis Ababa time), after 90 s\n"
+            "a line that is nobody's business\nRESCUE DONE after 240 s\nRESCUE ENDED WITH 0\n")}  # fmt: skip
+
     def _numbers(self, name: str, words: list[str], flags: dict[str, str]) -> str:
         self._need("compute.googleapis.com")
+        if name.startswith("compute instances") and not name.endswith("describe"):
+            return self._machines(name, words, flags)
         if name.endswith("describe"):
             assert (words, flags["zone"]) == (["markx-server"], "europe-west3-a")
             card = {"accessConfigs": [{"natIP": self.number, "networkTier": "PREMIUM"}]}

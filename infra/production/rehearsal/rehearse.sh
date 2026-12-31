@@ -1688,9 +1688,9 @@ for _ in $(seq 60); do [[ -n "$(minutes_state base_at)" ]] && break; sleep 5; do
 launch_compose exec -T postgres psql -U postgres -d markx -qAt -c "select waiting is not null and last_arrived_at > now() - interval '10 minutes' from backup_minutes" 2>/dev/null \
   | grep -qx t && pass "the watch reads when the last piece arrived" || fail "backup_minutes: $(launch_compose exec -T postgres psql -U postgres -d markx -c 'table backup_minutes' 2>&1)"
 # Somebody opens an account three minutes before the loss, and somebody else in its last second.
-new_account() { at "$launch_host" /api/v1/auth/email/register -X POST -H 'Content-Type: application/json' \
+new_account() { at "$launch_host" /api/v1/auth/email/register -X POST -H 'Content-Type: application/json' -H 'X-MarkX-Client: web' \
   -d "{\"name\": \"$1\", \"email\": \"$1@example.com\", \"password\": \"a long password of $1\", \"language\": \"am\"}" -o /dev/null -w '%{http_code}'; }
-signs_in() { at "$launch_host" /api/v1/auth/email/sign-in -X POST -H 'Content-Type: application/json' \
+signs_in() { at "$launch_host" /api/v1/auth/email/sign-in -X POST -H 'Content-Type: application/json' -H 'X-MarkX-Client: web' \
   -d "{\"email\": \"$1@example.com\", \"password\": \"a long password of $1\"}" -o /dev/null -w '%{http_code}'; }
 made="$(new_account almaz)"
 [[ "$made" == 2* && "$(signs_in almaz)" == 2* ]] && pass "an account is made, three minutes before the machine is lost" || fail "a new account: $made"

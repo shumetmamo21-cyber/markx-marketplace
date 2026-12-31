@@ -230,13 +230,51 @@ def put_away(v: Visit, machine: dict[str, Any]) -> None:
         raise Trouble("a_lost_server_is_there_already")
     zone = f"--zone={ZONE}"
 
-    def back(what: str, *words: str) -> None:
-        v.remember(what, lambda: visit._gone(v, *words))
+    # Each looks first how it stands: a call may have been refused, or its answer lost.
+    def the_new_one_is_there() -> bool:
+        """Then the old one stays away: the number is the new one's."""
+        there = _machine(v, SERVER)
+        if there is None or (there.get("labels") or {}).get("markx") != "rescue":
+            return False
+        v.stays = STAYS
+        return True
+
+    def runs_again() -> None:
+        there = None if the_new_one_is_there() else _machine(v, SERVER)
+        if there is not None and there.get("status") == "TERMINATED":
+            v.must(
+                "start the old server again",
+                "compute",
+                "instances",
+                "start",
+                SERVER,
+                zone,
+                timeout=900,
+            )
+
+    def named_again() -> None:
+        if _machine(v, SERVER) is None:
+            v.must(
+                "give it its name again",
+                "compute",
+                "instances",
+                "set-name",
+                LOST,
+                f"--new-name={SERVER}",
+                zone,
+                timeout=900,
+            )
+
+    def numbered_again(name: str, number: str) -> None:
+        there = None if the_new_one_is_there() else _machine(v, LOST)
+        if there is not None and number not in [way.get("natIP") for way in _ways(there)]:
+            v.must("give it its number again", "compute", "instances", "add-access-config", LOST,
+                   f"--access-config-name={name}", f"--address={number}", zone, timeout=900)  # fmt: skip
 
     if machine.get("status") != "TERMINATED":
-        back("start the old server again", "compute", "instances", "start", SERVER, zone)
+        v.remember("the old server runs again", runs_again)
         v.must("stop the old server", "compute", "instances", "stop", SERVER, zone, timeout=900)
-    back("its name", "compute", "instances", "set-name", LOST, f"--new-name={SERVER}", zone)
+    v.remember("its name", named_again)
     v.must(
         "give it another name",
         "compute",
@@ -249,16 +287,7 @@ def put_away(v: Visit, machine: dict[str, Any]) -> None:
     )
     for way in ways:
         name, number = str(way.get("name") or "external-nat"), str(way["natIP"])
-        back(
-            "its number",
-            "compute",
-            "instances",
-            "add-access-config",
-            LOST,
-            f"--access-config-name={name}",
-            f"--address={number}",
-            zone,
-        )
+        v.remember("its number", lambda name=name, number=number: numbered_again(name, number))  # type: ignore[misc]
         v.must(
             "take its number",
             "compute",
