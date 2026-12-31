@@ -33,6 +33,7 @@ from markx.core import images
 from markx.core.brand import BRAND, BRAND_AM
 from markx.orders.models import SellerOrder
 from markx.sellers.models import BuyerPaymentAccount, Seller, SellerPayoutAccount, Store
+from markx.sellers.names import SHORT_LATIN
 from markx.trust.conflict import REFUSED_ACTION
 from markx.worker.runner import run_once
 from tests.api.test_disputes import Delivered
@@ -375,7 +376,8 @@ def test_a_shop_takes_no_name_that_buyers_would_take_for_somebody_else(
         ("24Mark X", "store_name_ours"),
         (f"የ{BRAND_AM}", "store_name_ours"),
         (f"ከ{BRAND_AM} ሱቅ", "store_name_ours"),
-        (f"{BRAND}press", "store_name_ours"),
+        # Of a very short name only a whole word counts (P-196-3).
+        *([(f"{BRAND}press", "store_name_ours")] if len(BRAND) > SHORT_LATIN else []),
         ("Mark\u00d7 Shop", "store_name_ours"),  # a multiplication sign
         ("M\u0251rk X", "store_name_invalid"),  # a letter of phonetic writing
     ):

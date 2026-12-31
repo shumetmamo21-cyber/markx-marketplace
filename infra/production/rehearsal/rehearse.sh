@@ -1257,6 +1257,15 @@ while (( \$# )); do
     --keep-until-expiring) keep=1; shift ;; *) shift ;;
   esac
 done
+sign() { # lineage: a certificate for the names that its request was made with
+  openssl x509 -req -in "\$1/req.csr" -CA "$ca/ca.crt" -CAkey "$ca/ca.key" -CAcreateserial \
+    -days 90 -extfile "\$1/ext" -out "\$1/fullchain.pem" 2>/dev/null
+}
+# Asked to renew, it renews every certificate that it has, and runs the hook once for each.
+if (( ! \${#names[@]} )); then
+  for lineage in "$launch"/letsencrypt/live/*; do sign "\$lineage"; RENEWED_LINEAGE="\$lineage" sh -c "\$hook"; done
+  exit 0
+fi
 domain="\${domain:-\${names[0]}}"
 lineage="$launch/letsencrypt/live/\$domain"
 # Let's Encrypt gives none today, for a domain (D-197).
@@ -1277,8 +1286,7 @@ rm -f "\$webroot/.well-known/acme-challenge/\$challenge"
 mkdir -p "\$lineage"
 openssl req -newkey rsa:2048 -nodes -subj "/CN=\$domain" -keyout "\$lineage/privkey.pem" -out "\$lineage/req.csr" 2>/dev/null
 printf 'subjectAltName=%s\nbasicConstraints=CA:FALSE\nextendedKeyUsage=serverAuth\n' "\$(printf 'DNS:%s,' "\${names[@]}" | sed 's/,\$//')" > "\$lineage/ext"
-openssl x509 -req -in "\$lineage/req.csr" -CA "$ca/ca.crt" -CAkey "$ca/ca.key" -CAcreateserial \
-  -days 90 -extfile "\$lineage/ext" -out "\$lineage/fullchain.pem" 2>/dev/null
+sign "\$lineage"
 RENEWED_LINEAGE="\$lineage" sh -c "\$hook"
 STANDIN
 chmod 700 "$launch/certbot"
@@ -1640,8 +1648,8 @@ said="$(at "$launch_host" /api/v1/telegram/webhook -X POST -H 'Content-Type: app
 [[ "$said" == 200 ]] && [[ "$(at "$launch_host" /api/v1/healthz/ready)" == *ready* ]] \
   && pass "what Telegram still sends to the address before arrives, and whoever looks there from outside is answered" \
   || fail "the webhook at the address before: $said"
-docker logs markx-rehearsal-telegram 2>&1 | grep -q "https://$own/api/v1/telegram/webhook" \
-  && pass "Telegram was told the new address" || fail "Telegram's address: $(docker logs markx-rehearsal-telegram 2>&1 | tail -3)"
+grep -q "webhook set for @markx_rehearsal_bot at https://$own/api/v1/telegram/webhook" "$work/domain-2.txt" \
+  && pass "Telegram was told the new address" || fail "Telegram's address: $(grep -i telegram "$work/domain-2.txt")"
 [[ "$(at "$own" /en -D - -o /dev/null | grep -i '^set-cookie')" != *"Domain="* ]] \
   && [[ "$(at "$own" /robots.txt)" != *Disallow:\ /* ]] && at "$own" /en | grep -q "https://$own" \
   && pass "links on the pages say the domain, and no cookie is for more than this one address" || fail "the pages at the domain"
