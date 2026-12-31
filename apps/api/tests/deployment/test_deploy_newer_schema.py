@@ -24,6 +24,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.standins.install import gives_no_file_away
+
 DEPLOY = Path(__file__).resolve().parents[4] / "infra" / "production" / "deploy.sh"
 
 FAKE_DOCKER = r"""#!/usr/bin/env bash
@@ -108,7 +110,10 @@ def server(tmp_path: Path) -> Server:
     for name in ("api.env", "migrate.env", "postgres.env", "web.env", "backup.env"):
         (config / name).write_text("MARKX_ENV=local\n")
     compose_env = config / "compose.env"
-    compose_env.write_text(f"MARKX_ENV=local\nMARKX_CONFIG_DIR={config}\n")
+    compose_env.write_text(
+        f"MARKX_ENV=local\nMARKX_CONFIG_DIR={config}\nMARKX_BACKUP_HOST_DIR={tmp_path / 'backups'}\n"
+    )
+    gives_no_file_away(docker.parent)
     (config / "releases.log").write_text("2026-11-20T10:00:00Z deploy old\n")
     env = {
         "PATH": f"{bin_dir}:{os.environ['PATH']}",

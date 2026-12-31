@@ -278,6 +278,7 @@ POSTGRES_PASSWORD=$superuser_pw
 MARKX_DB_MIGRATOR_PASSWORD=$migrator_pw
 MARKX_DB_APP_PASSWORD=$app_pw
 MARKX_DB_READONLY_PASSWORD=$readonly_pw
+MARKX_DB_COPIER_PASSWORD=$readonly_pw-copier
 EOF
 # No site key: the production start-up check below must name it.
 echo "MARKX_TURNSTILE_SITE_KEY=" > "$config/web.env"
@@ -285,6 +286,7 @@ echo "MARKX_TURNSTILE_SITE_KEY=" > "$config/web.env"
 # real server refuses MinIO (checked below) and needs s3 or r2.
 cat > "$config/backup.env" <<EOF
 PGPASSWORD=$migrator_pw
+MARKX_BACKUP_COPIER_PASSWORD=$readonly_pw-copier
 MARKX_BACKUP_DESTINATION=minio
 MARKX_BACKUP_DESTINATION_ENDPOINT_URL=http://minio:9000
 MARKX_BACKUP_DESTINATION_BUCKET=markx-backups

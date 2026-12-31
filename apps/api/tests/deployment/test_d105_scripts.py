@@ -26,6 +26,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.standins.install import gives_no_file_away
+
 ROOT = Path(__file__).resolve().parents[4]
 DEPLOY = ROOT / "infra" / "production" / "deploy.sh"
 RECOVERY = ROOT / "infra" / "backup" / "recovery-host.sh"
@@ -97,6 +99,7 @@ def server(tmp_path: Path) -> Server:
     df = bin_dir / "df"
     df.write_text(FAKE_DF)
     df.chmod(0o755)
+    gives_no_file_away(bin_dir)
     config, tls = tmp_path / "etc", tmp_path / "tls"
     config.mkdir()
     tls.mkdir()

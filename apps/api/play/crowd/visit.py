@@ -231,7 +231,9 @@ class Person:
         if not self.reads(3, 8):
             return
         # Whoever ordered in the crowd before may have been stopped with goods of another shop in the cart.
-        self.ask("DELETE", "/api/v1/cart", {})
+        emptied, _ = self.ask("DELETE", "/api/v1/cart", {})
+        if emptied >= 400:
+            self.crowd.seen.troubles.append(f"the cart could not be emptied: {emptied}")
         pieces = 1 if scarce else self.chance.randint(1, 2)
         if not self._says_yes("cart", "PUT", f"/api/v1/cart/items/{good['offer']}", {"quantity": pieces}):  # fmt: skip
             return
@@ -287,12 +289,14 @@ class Person:
                     began - self.crowd.began,
                     time.monotonic() - began,
                     1,
-                    {str(status): 1},
+                    # A "no" in words is an answer as good as a yes; too much at once is none.
+                    {str(status) if status < 400 or status in (401, 409, 429) or status >= 500 else "said no": 1},
                 )
-            )
+            )  # fmt: skip
             if status >= 400:
                 try:
-                    code = json.loads(data)["error"]["code"]
+                    said = json.loads(data)["error"]
+                    code = f"{said['code']} {said.get('details') or ''}".strip()
                 except (ValueError, KeyError, TypeError):
                     code = data[:80].decode("utf-8", "replace")
                 self.crowd.seen.refused.append(f"{kind}: {status} {code}")

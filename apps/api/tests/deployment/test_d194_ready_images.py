@@ -19,6 +19,8 @@ from typing import Any
 import pytest
 import yaml
 
+from tests.standins.install import gives_no_file_away
+
 ROOT = Path(__file__).resolve().parents[4]
 PRODUCTION = ROOT / "infra" / "production"
 FROM = "ghcr.io/shumetmamo21-cyber/markx-marketplace"
@@ -78,7 +80,10 @@ class Machine:
         self.commit = self.git("rev-parse", "HEAD")
         self.release = self.commit[:12]
         self.settings = root / "etc" / "compose.env"
-        self.settings.write_text(f"MARKX_ENV=local\nMARKX_CONFIG_DIR={root / 'etc'}\n")
+        self.settings.write_text(
+            f"MARKX_ENV=local\nMARKX_CONFIG_DIR={root / 'etc'}\nMARKX_BACKUP_HOST_DIR={root / 'backups'}\n"
+        )
+        gives_no_file_away(root / "bin")
         self.env = {
             "PATH": f"{root / 'bin'}:{os.environ['PATH']}", "HOME": str(root),
             "FAKE": str(self.fake), "FORMAT_ARCH": "", "MARKX_COMPOSE_ENV": str(self.settings),
