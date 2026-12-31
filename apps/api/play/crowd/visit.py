@@ -230,6 +230,8 @@ class Person:
         self.page("product", f"/{lang}/p/{good['slug']}")
         if not self.reads(3, 8):
             return
+        # Whoever ordered in the crowd before may have been stopped with goods of another shop in the cart.
+        self.ask("DELETE", "/api/v1/cart", {})
         pieces = 1 if scarce else self.chance.randint(1, 2)
         if not self._says_yes("cart", "PUT", f"/api/v1/cart/items/{good['offer']}", {"quantity": pieces}):  # fmt: skip
             return

@@ -27,7 +27,8 @@ if [[ -n "${MARKX_CROWD_COPY:-}" ]]; then
   compose stop api worker web backup >/dev/null 2>&1
   compose exec -T postgres pg_restore -U postgres -d markx --clean --if-exists < "$MARKX_CROWD_COPY" 2> "$work/restore.err" \
     || { tail -5 "$work/restore.err"; fail "the copy could not be put in"; exit 1; }
-  compose up -d --no-build --wait api web >/dev/null 2>&1
+  # MARKX_CROWD_ALSO=backup: while the last minutes are sent away too (D-198).
+  compose up -d --no-build --wait api web ${MARKX_CROWD_ALSO:-} >/dev/null 2>&1
 fi
 
 echo "== the crowd: the shelves are filled"
@@ -97,6 +98,12 @@ for one in seen:
     for kind, s in one["pages"]:
         kinds.setdefault(kind, []).append(s)
 print("    " + ", ".join(f"{kind} {len(v)}: {sorted(v)[int(len(v) * .95)]:.1f}" for kind, v in sorted(kinds.items())))
+said_no = {}
+for one in seen:
+    for words, n in one["summary"]["refused"].items():
+        said_no[words] = said_no.get(words, 0) + n
+if said_no:
+    print("    said no:", said_no)
 for one in [t for one in seen for t in one["summary"]["troubles"]][:3]:
     print("   ", one[:200])
 PY
