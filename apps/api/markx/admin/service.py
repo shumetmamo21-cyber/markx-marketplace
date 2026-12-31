@@ -170,7 +170,8 @@ def change_setting(
     if after != before:
         # A text may be long, or say where money goes: then only its name is told.
         said = {} if isinstance(after, str) else {"value": after}
-        steps.tell_super_administrators(db, actor, step_texts.SETTING, key=key, **said)
+        called = {f"words_{lang}": settings_store.in_words(key, lang) for lang in ("en", "am")}
+        steps.tell_super_administrators(db, actor, step_texts.SETTING, key=key, **said, **called)
     (row,) = [r for r in list_settings(db, staff_role) if r["key"] == key]
     return row
 

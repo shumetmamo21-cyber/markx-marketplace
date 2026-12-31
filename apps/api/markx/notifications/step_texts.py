@@ -20,6 +20,7 @@ from collections.abc import Mapping
 from datetime import datetime
 from typing import Any, Literal
 
+from markx.core import settings_store
 from markx.core.brand import BRAND, BRAND_AM, named
 from markx.core.ethiopian import moment_in_words
 from markx.core.money import Money
@@ -100,8 +101,8 @@ _WORDS: dict[str, dict[str, str]] = named(
             "am": "ሌላ የ[[brand:am]] ሰራተኛ ለ[[brand:am]] ክፍያ አዲስ ደንብ አውጥቷል፦ {rate}፣ {cap}። ከ{from} ጀምሮ ይሠራል።",
         },
         SETTING: {
-            "en": "Another member of [[brand]]'s staff changed a setting: {key}.",
-            "am": "ሌላ የ[[brand:am]] ሰራተኛ አንድ ቅንብር ቀይሯል፦ {key}።",
+            "en": "Another member of [[brand]]'s staff changed a setting: “{key}”.",
+            "am": "ሌላ የ[[brand:am]] ሰራተኛ አንድ ቅንብር ቀይሯል፦ «{key}»።",
         },
     }
 )
@@ -211,7 +212,9 @@ def render(template: str, params: Mapping[str, Any], language: str) -> str:
         key = params.get("key")
         if not isinstance(key, str) or not _KEY.fullmatch(key):
             raise Missing("key")
-        words = words.replace("{key}", key)
+        # In its own words (D-200); a setting that is gone by now has only its name.
+        there = key in settings_store.SETTINGS
+        words = words.replace("{key}", settings_store.in_words(key, lang) if there else key)
     a_shop = template.startswith("seller.")
     when = _WHEN[lang].replace("{when}", _moment(params, "at", lang))
     if template in YOU:

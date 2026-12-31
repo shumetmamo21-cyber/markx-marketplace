@@ -152,9 +152,7 @@ def test_the_example_names_the_four_settings_and_gives_none_of_their_values() ->
         assert [line for line in lines if name in line and "=" in line] == [f"# {name}="]
     # They are exactly the settings the application reads.
     fields = {f"MARKX_{field.upper()}" for field in Config.model_fields}
-    assert every == {
-        name for name in fields if re.match(r"MARKX_EMAIL_(ADDRESS|SMTP_)", name)
-    }
+    assert every == {name for name in fields if re.match(r"MARKX_EMAIL_(ADDRESS|SMTP_)", name)}
     # And nothing else of what is deployed or built holds one of them.
     value = re.compile(
         r"^\s*(?:-\s*|export\s+)?(MARKX_EMAIL_(?:ADDRESS|SMTP_\w+))\s*[=:]\s*(\S.*)$", re.M

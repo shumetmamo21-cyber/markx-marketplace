@@ -1203,6 +1203,14 @@ def closed_now(params: Mapping[str, Any], lang: str) -> str:
     return words.replace("{when}", moment_in_words(opens, lang))
 
 
+# D-200: an order that came to nothing, while another shop has what was in it (C-26).
+CAME_TO_NOTHING = ("order.seller_declined", "order.seller_did_not_answer")
+ELSEWHERE: dict[str, str] = {
+    "en": "Another shop has what you ordered. You see its offer on the page of the order.",
+    "am": "ያዘዙት ዕቃ ሌላ ሱቅ ጋር አለ። አቅርቦቱን በትዕዛዙ ገጽ ላይ ያያሉ።",
+}
+
+
 # D-180: when goods for another town should arrive.
 ARRIVES: dict[str, str] = {
     "en": "It should arrive on {day}.",
@@ -1390,6 +1398,8 @@ def render_telegram(template: str, params: Mapping[str, Any], language: str) -> 
         words = SHOP_LINE[lang].replace("{shop}", shop) + "\n" + words
     if template == "order.placed" and params.get("opens_at") is not None:
         words += "\n" + closed_now(params, lang)
+    if template in CAME_TO_NOTHING and params.get("elsewhere"):
+        words += "\n" + ELSEWHERE[lang]
     if template in SENT_FAR and params.get("arrives_on") is not None:
         words += "\n" + arrives(params, lang)
     if template in WAITS_FOR_AN_ANSWER and params.get("answer_until") is not None:

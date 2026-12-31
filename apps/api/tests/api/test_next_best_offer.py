@@ -35,13 +35,20 @@ def _order(
 
 
 def _suggestions(db: DbSession) -> list[dict[str, Any]]:
+    """What the buyer was told of another shop: in the very message that says what became of the
+    order, and in no second one (D-200)."""
     db.rollback()
-    return [
-        dict(params)
-        for params in db.scalars(
-            select(Notification.params).where(Notification.template == "order.next_best_offer")
+    rows = db.scalars(
+        select(Notification).where(
+            Notification.channel == "in_app",
+            Notification.template.in_(
+                ("order.seller_declined", "order.seller_did_not_answer", "order.next_best_offer")
+            ),
         )
-    ]
+    ).all()
+    assert "order.next_best_offer" not in {row.template for row in rows}
+    assert len(rows) == 1, "one message"
+    return [dict(row.params) for row in rows if row.params.get("elsewhere")]
 
 
 def _alternatives(buyer: ApiClient, order: dict[str, Any]) -> Any:
@@ -65,15 +72,14 @@ def test_beta_declines_and_alpha_is_suggested(bazaar: Bazaar, db: DbSession) -> 
         "order_id": order["id"],
         "seller_order_id": part["id"],
         "order_code": order["code"],
-        "order_item_id": part["items"][0]["id"],
-        "variant_id": bazaar.v128,
-        "product_slug": bazaar.product["slug"],
-        "offer_id": bazaar.a128["id"],
+        "elsewhere": 1,
     }
     (alternative,) = _alternatives(buyer, order).json()
     assert alternative["order_item_id"] == part["items"][0]["id"]
     assert alternative["quantity"] == 1
     assert alternative["offer"]["id"] == bazaar.a128["id"]
+    assert alternative["offer"]["variant_id"] == bazaar.v128
+    assert alternative["offer"]["product_slug"] == bazaar.product["slug"]
     assert alternative["offer"]["store_slug"] == "alpha"
     assert alternative["offer"]["price_santim"] == 1_850_000
     # Beta's own offer is back in stock after the decline, and is still never
@@ -89,9 +95,10 @@ def test_alpha_stays_silent_and_beta_is_suggested(bazaar: Bazaar, db: DbSession)
     assert {o.name: o.result for o in report.jobs}["orders.expire_unanswered"] == 1
 
     (suggestion,) = _suggestions(db)
-    assert suggestion["offer_id"] == bazaar.b128["id"]
+    assert suggestion["elsewhere"] == 1
     assert suggestion["seller_order_id"] == part["id"]
     (alternative,) = _alternatives(buyer, order).json()
+    assert alternative["offer"]["id"] == bazaar.b128["id"]
     assert (alternative["offer"]["store_slug"], alternative["quantity"]) == ("beta", 2)
 
 

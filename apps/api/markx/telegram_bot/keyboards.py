@@ -83,7 +83,7 @@ def _button(key: str, language: str, data: str) -> dict[str, str]:
 
 def _link(key: str, language: str, path: str) -> dict[str, str]:
     origin = get_config().public_origin.rstrip("/")
-    return {"text": say(key, language), "url": f"{origin}/{lang_of(language)}/{path}"}
+    return {"text": say(key, language), "url": f"{origin}/{lang_of(language)}/{path}".rstrip("/")}
 
 
 def _list(language: str, key: str, path: str) -> dict[str, str]:
@@ -95,6 +95,14 @@ def _list(language: str, key: str, path: str) -> dict[str, str]:
 def markup(rows: list[list[dict[str, str]]]) -> dict[str, Any] | None:
     rows = [row for row in rows if row]
     return {"inline_keyboard": rows} if rows else None
+
+
+def buyer_rows(language: str) -> list[list[dict[str, str]]]:
+    """Where a buyer goes from the bot (D-200)."""
+    return [
+        [_link("btn_my_orders", language, "orders")],
+        [_link("btn_search", language, ""), _link("btn_help", language, "help")],
+    ]
 
 
 def inbox_button(language: str) -> dict[str, str]:

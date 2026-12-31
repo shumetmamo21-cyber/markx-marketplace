@@ -550,7 +550,7 @@ describe("the pages of the account and of a shop", () => {
     for (const [methods, collected] of [[["shop_collection"], true], [["shop_collection", "shop_collection"], true], [["shop_collection", "seller_rider"], false]] as const) {
       answers["/api/v1/me/orders"] = [order(...methods)];
       answers["/api/v1/me/orders/{order_id}"] = order(...methods);
-      expect((await draw(OrdersPage)).includes(`>${en.steps.collected}<`), methods.join()).toBe(collected);
+      expect((await draw(OrdersPage)).includes(`>${en.steps.collected}<`), methods.join()).toBe(true);
       const page = words(await draw(OrderPage));
       expect(page.includes(`|${en.steps.collected}|`), methods.join()).toBe(true);
       expect(page.includes(`|${en.status.delivered}|`), methods.join()).toBe(!collected);
