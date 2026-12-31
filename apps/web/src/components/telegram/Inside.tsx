@@ -4,11 +4,11 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
-import { browserApi, errorCode, sendForm } from "@/lib/api/browser";
+import { browserApi, errorCode, isConnectionProblem, sendForm } from "@/lib/api/browser";
 import { readCookie } from "@/lib/cookies";
 import { apiErrorText, type ErrorTexts, fill, type Locale, type Messages } from "@/lib/i18n";
 import { insidePage, readLaunch } from "@/lib/inside";
-import { ask, forgetInside, inTelegram, knows, listen, on, openOutside, post, rememberInside } from "@/lib/telegram-bridge";
+import { ask, forgetInside, inTelegram, knows, listen, nobodyStays, on, openOutside, post, rememberInside } from "@/lib/telegram-bridge";
 import { COLOURS } from "@/lib/theme";
 import { BUTTON, BUTTON_QUIET } from "@/lib/ui";
 
@@ -22,7 +22,7 @@ import { copyHere, picture, theirPlace } from "./ways";
 
 type Words = ErrorTexts & Pick<Messages, "telegramApp">;
 /** `at`: each one that opens is a new one. */
-type Sheet = { at: number } & ({ is: "file"; href: string; name: string; browser: string } | { is: "print" });
+type Sheet = { at: number } & ({ is: "file"; href: string; name: string; browser: string; /** What the page has drawn is gone soon after. */ drawn: Promise<Blob | null> | null } | { is: "print" | "bought" });
 type Said = { text: string; bad?: boolean } | null;
 
 declare global {
@@ -32,6 +32,8 @@ declare global {
       /** Before the first order: Telegram's own question, whether MarkX may write. */
       beforeOrder: (busy: (now: boolean) => void) => Promise<void>;
       open: (address: string) => void;
+      /** What was bought and is fetched in the browser alone. */
+      outside: () => void;
       print: () => void;
       /** Opens this page anew from Telegram, which then says again who somebody is. */
       again: (path: string) => void;
@@ -41,7 +43,7 @@ declare global {
 
 const TEL = 'input[type="tel"][autocomplete="tel"]';
 
-export function Inside({ lang, t, bot }: { lang: Locale; t: Words; bot: string | null }) {
+export function Inside({ lang, t, bot, chat }: { lang: Locale; t: Words; bot: string | null; chat: string | null }) {
   const a = t.telegramApp;
   const router = useRouter();
   const [sheet, setSheet] = useState<Sheet | null>(null);
@@ -62,7 +64,15 @@ export function Inside({ lang, t, bot }: { lang: Locale; t: Words; bot: string |
     if (launch) {
       history.replaceState(null, "", location.pathname + location.search);
       rememberInside(launch.version, launch.platform);
-      void browserApi.POST("/api/v1/telegram-app/open", { body: { init_data: launch.data } });
+      const open = async (): Promise<void> => {
+        const { data, error } = await browserApi.POST("/api/v1/telegram-app/open", { body: { init_data: launch.data } });
+        if (error && isConnectionProblem(errorCode(error))) return void setTimeout(open, 3_000);
+        const left = error && readCookie("csrf") !== undefined;
+        if (left) await nobodyStays();
+        // The page was made for whoever was signed in here before.
+        if (left || data?.changed) location.reload();
+      };
+      void open();
     }
     post("web_app_ready");
     post("web_app_expand");
@@ -71,21 +81,34 @@ export function Inside({ lang, t, bot }: { lang: Locale; t: Words; bot: string |
     // Scrolling up to the top of a page does not close it.
     if (knows("7.7")) post("web_app_setup_swipe_behavior", { allow_vertical_swipe: false });
     return on("back_button_pressed", () => {
-      const before = location.href;
+      // Nothing is behind the first page: then it closes, as the button of a phone would. A step back
+      // says so itself, also one that stays on the same address: a menu that closes, or a tap that is
+      // taken back while its page is still on the way (D-118, D-123).
+      let went = false;
+      const step = () => void (went = true);
+      window.addEventListener("popstate", step, { capture: true, once: true });
+      window.addEventListener("pagehide", step, { once: true });
       history.back();
-      // Nothing is behind the first page: then it closes, as the button of a phone would.
-      setTimeout(() => location.href === before && post("web_app_close"), 500);
+      setTimeout(() => {
+        window.removeEventListener("popstate", step, true);
+        window.removeEventListener("pagehide", step);
+        if (!went) post("web_app_close");
+      }, 700);
     });
   }, [router]);
 
   useEffect(() => {
     if (!inTelegram()) return;
-    const undo = [copyHere(), theirPlace()];
+    const heard = on("write_access_requested", ({ status }) => {
+      if (status === "allowed") void browserApi.POST("/api/v1/telegram-app/may-write", {});
+    });
+    const undo = [copyHere(), theirPlace(), heard];
     window.markxTg = {
       open: openOutside,
       print: () => setSheet({ at: performance.now(), is: "print" }),
       again: (path) => {
-        const link = insidePage(bot, path);
+        // Until the bot is prepared for such links its chat has the buttons that open this site.
+        const link = insidePage(bot, path) ?? (chat ? `https://t.me/${chat}` : null);
         if (link) openOutside(link);
         setTimeout(() => post("web_app_close"), link ? 400 : 0);
       },
@@ -95,10 +118,11 @@ export function Inside({ lang, t, bot }: { lang: Locale; t: Words; bot: string |
         const { data } = await browserApi.GET("/api/v1/telegram-app", {});
         if (!data?.ask_to_write) return;
         say(a.mayWrite);
-        const answer = await ask("web_app_request_write_access", "write_access_requested");
+        // An order does not wait for long. A yes that comes later counts all the same (`heard`).
+        await ask("web_app_request_write_access", "write_access_requested", "", 15_000);
         setSaid(null);
-        if (answer?.status === "allowed") await browserApi.POST("/api/v1/telegram-app/may-write", {});
       },
+      outside: () => setSheet({ at: performance.now(), is: "bought" }),
     };
     const pressed = (event: MouseEvent) => {
       const link = (event.target as Element | null)?.closest?.("a[href]") as HTMLAnchorElement | null;
@@ -109,7 +133,7 @@ export function Inside({ lang, t, bot }: { lang: Locale; t: Words; bot: string |
         event.preventDefault();
         // A card that the page has drawn is nowhere else: the page that draws it is.
         const drawn = url.protocol === "blob:";
-        return setSheet({ at: performance.now(), is: "file", href: link.href, name: link.download || (url.pathname.split("/").at(-2) ?? "file"), browser: drawn ? location.href : link.href });
+        return setSheet({ at: performance.now(), is: "file", href: link.href, name: link.download || (url.pathname.split("/").at(-2) ?? "file"), browser: drawn ? location.href : link.href, drawn: drawn ? picture(link.href) : null });
       }
       if (url.protocol === "tel:" || url.protocol === "sms:") {
         // Not every one of Telegram's apps calls from a page. The number is copied beside it.
@@ -133,7 +157,7 @@ export function Inside({ lang, t, bot }: { lang: Locale; t: Words; bot: string |
       undo.forEach((one) => one());
       delete window.markxTg;
     };
-  }, [a, bot, say]);
+  }, [a, bot, chat, say]);
 
   // "Take my number from Telegram" under every field for one's own number, wherever it is.
   useEffect(() => {
@@ -181,7 +205,7 @@ function write(input: HTMLInputElement, value: string): void {
 /** The number that Telegram has, with one press and Telegram's own yes (D-202). It goes to the bot,
  * and MarkX gives it to this page: a page alone could say any number. */
 function PhoneFromTelegram({ input, a }: { input: HTMLInputElement; a: Messages["telegramApp"] }) {
-  const [state, setState] = useState<"" | "asking" | "waiting" | "here" | "none" | "old">("");
+  const [state, setState] = useState<"" | "asking" | "waiting" | "here" | "another" | "none" | "old">("");
   const take = async () => {
     if (!knows("6.9")) return setState("old");
     setState("asking");
@@ -194,7 +218,7 @@ function PhoneFromTelegram({ input, a }: { input: HTMLInputElement; a: Messages[
       if (data?.state === "here" && data.phone) {
         write(input, data.phone.replace(/^\+251/, "0"));
         input.focus();
-        return setState("here");
+        return setState(data.of_another ? "another" : "here");
       }
       if (data?.state === "none") break;
       await new Promise((go) => setTimeout(go, 1_000));
@@ -202,7 +226,7 @@ function PhoneFromTelegram({ input, a }: { input: HTMLInputElement; a: Messages[
     setState("none");
   };
   const busy = state === "asking" || state === "waiting";
-  const words = { "": "", asking: a.phoneAsking, waiting: a.phoneWaiting, here: a.phoneHere, none: a.phoneNone, old: a.phoneOld }[state];
+  const words = { "": "", asking: a.phoneAsking, waiting: a.phoneWaiting, here: a.phoneHere, another: a.phoneAnother, none: a.phoneNone, old: a.phoneOld }[state];
   return (
     <div className="space-y-1 pt-2">
       <button type="button" disabled={busy} onClick={() => void take()} className={BUTTON_QUIET} data-phone-from-telegram="">{a.phone}</button>
@@ -222,12 +246,11 @@ function OtherWays({ sheet, lang, t, close }: { sheet: Sheet; lang: Locale; t: W
   const send = async () => {
     if (sheet.is !== "file") return;
     setState({ busy: true });
-    const drawn = sheet.href.startsWith("blob:");
-    const file = await picture(sheet.href);
+    const file = await (sheet.drawn ?? picture(sheet.href));
     const [kind, slug] = document.querySelector("[data-share]")?.getAttribute("data-share")?.split(" ") ?? [];
     const form = new FormData();
     if (file) form.append("file", file, `${sheet.name.replace(/\.\w+$/, "")}.png`);
-    form.append("as_photo", String(drawn));
+    form.append("as_photo", String(sheet.drawn !== null));
     form.append("lang", lang);
     if (kind && slug) for (const [name, value] of [["kind", kind], ["slug", slug]] as const) form.append(name, value);
     const deliver = () => sendForm("/api/v1/telegram-app/send-file", form);
@@ -247,8 +270,8 @@ function OtherWays({ sheet, lang, t, close }: { sheet: Sheet; lang: Locale; t: W
   return (
     <dialog ref={dialog} onClose={close} aria-labelledby="other-ways" className="m-auto w-[min(26rem,calc(100vw-2rem))] rounded-card border border-line bg-white p-5 text-ink" data-other-ways={sheet.is}>
       <div className="space-y-3">
-        <h2 id="other-ways" className="text-lg font-bold">{sheet.is === "file" ? a.fileTitle : a.printTitle}</h2>
-        <p>{sheet.is === "file" ? a.fileLead : a.printLead}</p>
+        <h2 id="other-ways" className="text-lg font-bold">{{ file: a.fileTitle, print: a.printTitle, bought: a.fileTitle }[sheet.is]}</h2>
+        <p>{{ file: a.fileLead, print: a.printLead, bought: a.boughtLead }[sheet.is]}</p>
         {chat ? <button type="button" disabled={state.busy} onClick={() => void send()} className={`${BUTTON} w-full`}>{state.busy ? a.fileSending : a.fileChat}</button> : null}
         {state.done ? <p role="status" className="font-semibold text-highland">{a.fileSent}</p> : null}
         {state.problem ? <p role="alert" className="font-semibold text-clay">{state.problem}</p> : null}

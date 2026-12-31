@@ -46,6 +46,8 @@ export function DigitalItem({ orderId, item, t }: { orderId: string; item: Item;
   if (!item.can_download) return null;
 
   const open = async () => {
+    // A page inside Telegram saves no file, and its browser has a sign-in of its own (D-202).
+    if (window.markxTg) return window.markxTg.outside();
     setBusy(true);
     setProblem(null);
     const { data, error } = await browserApi.POST("/api/v1/me/orders/{order_id}/items/{item_id}/download-link", {
@@ -58,7 +60,6 @@ export function DigitalItem({ orderId, item, t }: { orderId: string; item: Item;
       return;
     }
     // Same site, signed in: the link works only for this buyer, for a few minutes.
-    if (window.markxTg) return window.markxTg.open(data.url);
     window.location.assign(data.url);
   };
 

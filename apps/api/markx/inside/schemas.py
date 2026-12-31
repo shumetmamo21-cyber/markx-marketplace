@@ -28,6 +28,14 @@ class TelegramAppOut(ApiModel):
         description="The bot whose links (`t.me/<bot>?startapp=`) open this site inside Telegram. "
         "Empty until it is prepared for it.",
     )
+    chat: str | None = Field(
+        default=None, description="The bot itself, whose chat has the buttons that open this site."
+    )
+    changed: bool = Field(
+        default=False,
+        description="Only right after opening: somebody was signed in or out by it, so a page that "
+        "was made before says something else.",
+    )
     signed_in: bool = Field(default=False, description="Somebody is signed in on this page.")
     ask_to_write: bool = Field(
         default=False,
@@ -50,6 +58,10 @@ class TelegramAppCreateIn(ApiModel):
 class TelegramAppPhoneOut(ApiModel):
     state: Literal["waiting", "here", "none"]
     phone: str | None = None
+    of_another: bool = Field(
+        default=False,
+        description="Another account has this number, so the signed-in one did not get it.",
+    )
 
 
 class SendPriceListIn(ApiModel):

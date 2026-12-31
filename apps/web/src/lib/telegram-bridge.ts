@@ -4,6 +4,7 @@
 // own for this, of 100 KB, which has to come from Telegram's site or be kept here. What it does for
 // MarkX is this: one call to send something, and one that Telegram calls with the answer. So this
 // stands in its place; the names of the events and what they carry are Telegram's.
+import { browserApi, errorCode, isConnectionProblem } from "./api/browser";
 import { cookieLine, isHttps, readCookie } from "./cookies";
 
 type Proxy = { postEvent: (event: string, data: string) => void };
@@ -103,4 +104,14 @@ export function openOutside(address: string): void {
   const url = new URL(address, location.href);
   if (url.hostname === "t.me") return post("web_app_open_tg_link", { path_full: url.pathname + url.search });
   if (url.protocol === "https:" || url.protocol === "http:") post("web_app_open_link", { url: url.href });
+}
+
+/** Telegram could not say who opened this page: whoever was signed in here goes, for the phone may
+ * have another Telegram account open now. Says why that did not work, or nothing. */
+export async function nobodyStays(): Promise<string> {
+  if (readCookie("csrf") === undefined) return "";
+  const { error } = await browserApi.POST("/api/v1/auth/sign-out", {});
+  const code = error ? errorCode(error) : "";
+  // Signed out already is what was wanted.
+  return isConnectionProblem(code) ? code : "";
 }

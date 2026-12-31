@@ -12,7 +12,7 @@
 //    placed and not before; the news of the order goes into the chat.
 // 3. The next time they are in at once. The button of the bot opens the order.
 // 4. Another Telegram account on the same phone is somebody else. Data that is old or used opens nothing.
-// 5. Somebody with an email address connects it, once.
+// 5. Somebody with an email address signs in with it, and a code from the bot connects this Telegram.
 // 6. A shop: orders, prices, stock, questions and its price list, which goes into the chat with links that
 //    open inside; its sign goes there as a picture; what is printed opens in the browser.
 // 7. The staff area opens in the browser, never there.
@@ -20,12 +20,16 @@
 //    and no other page may stand in a frame there.
 // 9. A browser inside Telegram, with the same cookies, is an ordinary browser. As long as the bot is not
 //    prepared, every link is that of the site.
+// 10. A link that was passed on, with somebody else's start-up data behind it, signs nobody in or out:
+//    not in a browser, and not inside Telegram, where another page led to it. Whoever opens one that
+//    Telegram did not confirm goes on as nobody, and not as the one before.
 import { randomInt } from 'node:crypto';
 import { createRequire } from 'node:module';
 
 import { BRAND, messages } from './name.mjs';
 import { accessible, BASE, caller, expect, main, nothingElseWentWrong, PHONE, SHOPS, signIn } from './phone.mjs';
 import { choosePlace } from './place.mjs';
+import { codeOf, typeCode } from './telegram-code.mjs';
 import { BOT, goneOn, prepared, python, sentTo, startUp, telegramApp, telegramSends } from './telegram-app.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
@@ -39,6 +43,8 @@ const DAWIT = { id: id(), name: 'Dawit', language: 'en' };
 const SARA = { id: id(), name: 'Sara', language: 'en' };
 const OWNER = { id: id(), name: 'Kebede', language: 'en' };
 const EMAIL = `sara-${randomInt(1e9)}@journey.example`;
+// Hers alone: a number that another account has stays with that one.
+const NUMBER = `9${randomInt(1e7, 9.9e7)}`;
 const PASSWORD = 'journey-only-password-1';
 const refusals = [['Hanna', 401], ['Dawit', 401]]; // asked who they are, before anybody was signed in
 const button = (page, name) => main(page).getByRole('button', { name, exact: true });
@@ -74,7 +80,7 @@ try {
   expect(line, 'the demo shop sells nothing that this journey needs');
 
   // 1. From a line in a channel.
-  const phone = await telegramApp(browser, HANNA);
+  const phone = await telegramApp(browser, HANNA, { says: { number: `251${NUMBER}` } });
   const link = `https://t.me/${BOT}?startapp=am_p_${line.slug}_${line.variant.replaceAll('-', '')}`;
   let page = await phone.press(link);
   await goneOn(page);
@@ -117,7 +123,7 @@ try {
   expect(await mine.count() === 1, 'the button for the number stands more than once');
   await mine.first().tap();
   await main(page).getByText(am.telegramApp.phoneHere, { exact: true }).waitFor();
-  expect(await page.locator('input[name=phone]').inputValue() === '0911223344', 'the number is not in the field');
+  expect(await page.locator('input[name=phone]').inputValue() === `0${NUMBER}`, 'the number is not in the field');
   await looked(page, 'the checkout inside Telegram (am)');
   await shot(page, 'checkout', 'am');
   await choosePlace(page, 'Bole Medhanialem');
@@ -147,6 +153,17 @@ try {
   expect((await who(page)).id === hanna.id, 'somebody else');
   // Back closes the page when nothing is behind it.
   await page.waitForFunction(() => window.markxTg);
+  // Behind it is a menu that closes, or a tap that is taken back: then the page stays (D-118, D-123).
+  const back = () => page.evaluate(() => window.Telegram.WebView.receiveEvent('back_button_pressed', null));
+  const menu = page.locator('dialog[open]');
+  await page.locator('header').getByRole('button', { name: am.menu.button, exact: true }).tap();
+  await menu.waitFor();
+  await back();
+  await menu.waitFor({ state: 'detached' });
+  await page.evaluate(() => { history.pushState({ markxOpening: true }, ''); });
+  await back();
+  await page.waitForTimeout(900);
+  expect(phone.last('web_app_close') === undefined, 'Back closed the whole page and not what was open on it');
   await page.evaluate(() => {
     history.back = () => {}; // this browser has an empty page behind the first one, and Telegram has not
     window.Telegram.WebView.receiveEvent('back_button_pressed', null);
@@ -178,6 +195,8 @@ try {
   // An older Telegram: the number is typed, and the page says so.
   expect((await caller(page)('PUT', `/api/v1/cart/items/${line.offer}`, { quantity: 1 })).status === 200, 'the cart');
   await page.goto(`${BASE}/en/checkout/guest`);
+  // Whoever orders without an account is promised no news in this chat, and is not asked.
+  expect((await caller(page)('GET', '/api/v1/telegram-app')).body.ask_to_write === false, 'a guest would be asked');
   await page.locator('[data-phone-from-telegram]').first().tap();
   await page.getByText(en.telegramApp.phoneOld, { exact: true }).waitFor();
   const used = startUp(DAWIT);
@@ -193,6 +212,13 @@ try {
   expect(!copied.url().includes('#'), 'the data stands in the address');
   await looked(copied, 'data that was used (en)');
   await shot(copied, 'not-signed-in', 'en');
+  // Whoever was signed in here before does not stay: this may be somebody else.
+  await goneOn(await phone.open('/en/tg?to=/en'));
+  await other.context.addCookies(await phone.context.cookies());
+  expect((await who(copied)).id === hanna.id, 'nobody is signed in on this phone');
+  await button(copied, en.telegramApp.goOn).tap();
+  await copied.waitForURL((url) => !url.pathname.endsWith('/tg'));
+  expect(!(await who(copied))?.id, 'they went on as the one before');
   console.log('4 another Telegram account on the same phone is somebody else, and old, changed or used data opens nothing');
 
   // 5. An account with an email address.
@@ -212,13 +238,27 @@ try {
   await shot(page, 'email', 'en');
   await page.locator('input[name=email]').fill(EMAIL);
   await page.locator('input[name=password]').fill('not the right one');
-  await button(page, en.auth.telegram.connect_submit).tap();
+  await button(page, en.telegramApp.enter).tap();
   refusals.push(['Sara', 401]);
   await main(page).getByRole('alert').waitFor();
   await page.locator('input[name=password]').fill(PASSWORD);
-  await button(page, en.auth.telegram.connect_submit).tap();
-  await page.waitForURL(/\/en\/account/);
+  await button(page, en.telegramApp.enter).tap();
+  // They are in, and nothing was connected. That takes a code from the bot, in the Telegram that is
+  // really on this phone (D-130).
+  await page.locator('[data-sign-in-inside=connect]').waitFor();
+  await looked(page, 'signed in, and not connected yet (en)');
+  await shot(page, 'connect', 'en');
   expect((await who(page)).email === EMAIL, 'not their account');
+  expect((await caller(page)('GET', '/api/v1/me/telegram')).body.state !== 'connected', 'connected without the code');
+  await main(page).getByRole('link', { name: en.telegramApp.connect, exact: true }).tap();
+  await page.waitForURL(/\/en\/account/);
+  await page.waitForFunction(() => window.markxTg);
+  await button(page, en.account.telegram.connect).tap();
+  await page.locator('a[href^="https://t.me/"]').first().tap();
+  const start = new URLSearchParams(sara.last('web_app_open_tg_link').path_full.split('?')[1]).get('start');
+  const told = await telegramSends(SARA, { text: `/start ${start}` });
+  await typeCode(page, codeOf(told));
+  await main(page).getByText(en.account.telegram.nowConnected).first().waitFor();
   // Signed out, one press brings them back; from a page that has been open for long, Telegram has to.
   await caller(page)('POST', '/api/v1/auth/sign-out');
   await page.goto(`${BASE}/en/sign-in`);
@@ -296,6 +336,8 @@ def superuser_scope():
   await sheet.getByRole('button', { name: en.telegramApp.close }).tap();
   await page.locator('[data-card=telegram]').tap();
   await sheet.waitFor();
+  // Somebody reads it slowly. The page itself throws its picture away after ten seconds.
+  await page.waitForTimeout(11_000);
   await sheet.getByRole('button', { name: en.telegramApp.fileChat }).tap();
   await sheet.getByText(en.telegramApp.fileSent, { exact: true }).waitFor();
   const [qr, card] = sentTo(OWNER.id).filter((one) => one.file);
@@ -307,6 +349,11 @@ def superuser_scope():
   await page.evaluate(() => window.markxTg.print());
   await sheet.getByText(en.telegramApp.printLead, { exact: true }).waitFor();
   await sheet.getByRole('button', { name: en.telegramApp.close }).tap();
+  // What was bought and is fetched as a file opens in the browser.
+  await page.evaluate(() => window.markxTg.outside());
+  await sheet.getByText(en.telegramApp.boughtLead, { exact: true }).waitFor();
+  await sheet.getByRole('button', { name: en.telegramApp.fileBrowser }).tap();
+  expect(shop.last('web_app_open_link').url === page.url(), 'the browser opens another page than the order');
   shop.says.place = { latitude: 9.0123456, longitude: 38.7654321, horizontal_accuracy: 12 };
   const found = await page.evaluate(() => new Promise((done, no) => navigator.geolocation.watchPosition(({ coords }) => done([coords.latitude, coords.accuracy]), no)));
   expect(found[0] === 9.0123456 && found[1] === 12, `the place: ${found}`);
@@ -366,6 +413,22 @@ def superuser_scope():
   await open.goto(`${BASE}/en/s/${SHOP}/share`);
   expect((await main(open).getByRole('link', { name: en.share.telegram }).getAttribute('href')).includes(encodeURIComponent(`${BASE}/en/s/${SHOP}`)), 'the link does not lead to the site');
   console.log('9 a browser inside Telegram is an ordinary one, and until the bot is prepared every link is that of the site');
+
+  // 10. A link that somebody passed on, with their own start-up data behind it.
+  const theirs = () => `${BASE}/en/tg?to=${encodeURIComponent('/en/account')}#${new URLSearchParams({ tgWebAppData: startUp(DAWIT), tgWebAppVersion: '8.0', tgWebAppPlatform: 'android' })}`;
+  await atHome.goto(theirs());
+  await atHome.waitForURL(/\/en\/account/);
+  expect((await who(atHome)).email === EMAIL, 'a link signed somebody out of their own browser');
+  // Inside Telegram another bot's page leads there.
+  page = await sara.open('/en/tg?to=/en/account');
+  await goneOn(page);
+  expect((await who(page)).email === EMAIL, 'the owner is not in');
+  await page.route('https://evil.example/**', (route) => route.fulfill({ contentType: 'text/html', body: '<!doctype html><title>x</title>' }));
+  await page.goto('https://evil.example/');
+  await page.evaluate((address) => { location.href = address; }, theirs());
+  await page.waitForURL(/\/en\/account/);
+  expect((await who(page)).email === EMAIL, 'the page of another bot signed somebody else in');
+  console.log('10 a link that was passed on signs nobody in or out');
 
   await telegramSends(HANNA, { text: '/start' });
   nothingElseWentWrong(refusals);

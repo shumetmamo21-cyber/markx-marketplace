@@ -4,9 +4,9 @@ import { useEffect, useState } from "react";
 
 import { browserApi, errorCode } from "@/lib/api/browser";
 import { readCookie } from "@/lib/cookies";
-import { apiErrorText, type ErrorTexts, type Locale, type Messages } from "@/lib/i18n";
+import { apiErrorText, type ErrorTexts, type Messages } from "@/lib/i18n";
 import { goesOnTo, type Launch, readLaunch } from "@/lib/inside";
-import { inFrame, inTelegram, post, rememberInside } from "@/lib/telegram-bridge";
+import { inFrame, inTelegram, nobodyStays, post, rememberInside } from "@/lib/telegram-bridge";
 import { BUTTON, BUTTON_QUIET, CARD } from "@/lib/ui";
 
 import { ProblemNotice } from "../Resilience";
@@ -16,7 +16,7 @@ type Shown = { is: "opening" } | { is: "frame"; to: string } | { is: "failed"; c
 /** The page that Telegram opens first (D-202): it gives MarkX the signed start-up data, once, and goes
  * on to the page that was meant. Whoever has connected this Telegram account is signed in by then;
  * for anybody else nothing was made, and they look around. */
-export function Entry({ lang, t }: { lang: Locale; t: ErrorTexts & Pick<Messages, "telegramApp"> }) {
+export function Entry({ t }: { t: ErrorTexts & Pick<Messages, "telegramApp"> }) {
   const a = t.telegramApp;
   const [shown, setShown] = useState<Shown>({ is: "opening" });
   const [launch, setLaunch] = useState<Launch | null>(null);
@@ -31,6 +31,15 @@ export function Entry({ lang, t }: { lang: Locale; t: ErrorTexts & Pick<Messages
     setShown({ is: "failed", code, text: code === "telegram_signature_invalid" ? a.notConfirmed : apiErrorText(t, code), to });
   };
 
+  /** Without signing in, and without whoever was signed in here before: that may be somebody else. */
+  const goOn = async (to: string) => {
+    setBusy(true);
+    const code = await nobodyStays();
+    if (!code) return location.replace(to);
+    setBusy(false);
+    setShown({ is: "failed", code, text: apiErrorText(t, code), to });
+  };
+
   useEffect(() => {
     const found = readLaunch(location.hash, location.search);
     const to = goesOnTo({ start: found?.start ?? new URLSearchParams(location.search).get("startapp"), to: new URLSearchParams(location.search).get("to"), chosen: readCookie("lang"), language: found?.language });
@@ -42,13 +51,12 @@ export function Entry({ lang, t }: { lang: Locale; t: ErrorTexts & Pick<Messages
       post("web_app_ready");
       return void setTimeout(() => setShown({ is: "frame", to }), 0);
     }
-    // Opened in an ordinary browser, as by a link that was copied: the page that was meant.
-    if (!found) return location.replace(to);
-    if (inTelegram()) {
-      rememberInside(found.version, found.platform);
-      post("web_app_ready");
-      post("web_app_expand");
-    }
+    // Opened in an ordinary browser, as by a link that was copied: the page that was meant. What the
+    // address says of a Telegram counts for nothing there: whoever made the link wrote it.
+    if (!found || !inTelegram()) return location.replace(to);
+    rememberInside(found.version, found.platform);
+    post("web_app_ready");
+    post("web_app_expand");
     const begin = setTimeout(() => {
       setLaunch(found);
       void open(found, to);
@@ -85,7 +93,7 @@ export function Entry({ lang, t }: { lang: Locale; t: ErrorTexts & Pick<Messages
       <h1 className="text-2xl font-extrabold">{a.failedTitle}</h1>
       <ProblemNotice code={shown.code} text={shown.text} retry={launch ? () => void open(launch, shown.to) : undefined} busy={busy} />
       <div className="flex flex-wrap gap-3">
-        <a href={shown.to} lang={lang} className={BUTTON_QUIET}>{a.goOn}</a>
+        <button type="button" disabled={busy} onClick={() => void goOn(shown.to)} className={BUTTON_QUIET}>{a.goOn}</button>
       </div>
     </section>
   );

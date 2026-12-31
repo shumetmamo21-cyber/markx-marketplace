@@ -25,11 +25,11 @@ You need: Telegram on the phone, signed in with the account that made MarkX's bo
 2. You are signed in at once if your Telegram is connected to your account. If not, you look around, and nobody asks you anything before you order or press "Sign in".
 3. In MarkX open a shop, "Share", "Share on Telegram", and send it to "Saved messages". The link begins with `t.me/`. Tap it: the shop opens inside Telegram.
 4. Send `/offers` to the bot with the account of a shop, make the price list, and tap a product in it.
-5. Order something from the test shop. When you press "Place order", Telegram asks whether the bot may write to you. Say yes: the news of the order comes into the chat.
+5. Order something from the test shop: the news of the order comes into the chat. **You yourself see no question about writing:** the bot may write to you already. Telegram asks "Allow … to write to you?" only a person who has never used the bot, at their first order with an account. To see it, let somebody do steps 3 and 5 whose Telegram has never opened the bot.
 6. Do the same once on an iPhone and once in Telegram on a computer. **On `web.telegram.org`** you see one button instead, "Open in my browser". That is right.
 
 What to look at with care, because nobody could try it on a real phone yet: "Take my number from Telegram" in the address of an order; "Use the place where I am now"; "Send it to me in this chat" under a shop's QR code;
-"Copy"; a phone number to call; the photo of a product; Telegram's Back arrow. If one does not work, write down which phone and what you saw, and send it to a session.
+"Copy"; a phone number to call; the photo of a product; Telegram's Back arrow. **If MarkX says "This page does not know your Telegram" right after Telegram opened it,** that phone tells the page that another site led there: write that down too. If one does not work, write down which phone and what you saw, and send it to a session.
 
 ## Switching it off
 
@@ -40,7 +40,7 @@ At @BotFather: "Bot Settings", "Configure Mini App", **Disable Mini App**. Then 
 
 ## When the address of the site changes
 
-After `deploy.sh domain NAME` do steps 1 to 4 again and give the new address (`https://NAME/tg`). Until you do, the old address leads on to the new one, so nothing stops in between. When the bot itself is another one, all taps are
+After `deploy.sh domain NAME` do steps 1 to 4 again and give the new address (`https://NAME/tg`). Where the Mini App is on already, the button for the address may have another name (perhaps "Edit Mini App URL"; UNKNOWN): take the one that speaks of the address or URL. Until you do, the old address leads on to the new one, so nothing stops in between. When the bot itself is another one, all taps are
 done for the new bot; links with the old bot's name then open the old bot (`the-new-name.md`).
 
 ## For an engineer

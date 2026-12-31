@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 
 import "../globals.css";
@@ -6,6 +7,7 @@ import { EarlyPress } from "@/components/EarlyPress";
 import { ResilienceProvider } from "@/components/Resilience";
 import { EARLY_PRESS, EARLY_SAID } from "@/lib/early-press";
 import { resilienceText } from "@/lib/fallback-text";
+import { FORGET_START_UP, ledByAnotherSite } from "@/lib/foreign";
 import { LOCALES, isLocale } from "@/lib/i18n";
 import { publicPage, siteAddress } from "@/lib/link-card";
 import { getMessages } from "@/lib/messages";
@@ -42,10 +44,12 @@ export default async function RootLayout({ children, params }: LayoutProps<"/[la
   if (!isLocale(lang)) notFound();
   const t = await getMessages(lang);
   // What only a page inside Telegram needs is fetched there alone (D-202).
+  const passedOn = ledByAnotherSite((await headers()).get("sec-fetch-site"));
   const inside = (await isInside()) ? await (await import("@/components/telegram/InsideHere")).insideHere(lang, t) : null;
   return (
     <html lang={lang}>
       <body className="min-h-dvh bg-white text-ink antialiased">
+        {passedOn ? <script dangerouslySetInnerHTML={{ __html: FORGET_START_UP }} /> : null}
         {/* What is pressed before the page can answer is not lost (D-136). */}
         <script dangerouslySetInnerHTML={{ __html: EARLY_PRESS }} />
         <p id={EARLY_SAID} aria-live="polite" className="sr-only" data-words={t.nav.waits} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: "" }} />

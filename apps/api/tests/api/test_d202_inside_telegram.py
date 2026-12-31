@@ -122,7 +122,7 @@ def test_whoever_connected_this_telegram_is_in_at_once_and_their_pages_know_them
     phone = ApiClient()
     assert _open(phone, A_TG) == {
         "standing": "connected", "first_name": None, "fresh": True, "signed_in": True,
-        "ask_to_write": False, "bot": None,
+        "ask_to_write": False, "bot": None, "chat": None, "changed": True,
     }  # fmt: skip
     me = phone.get("/me").json()
     assert (me["phone"], me["sign_in_method"]) == (PHONE_E164, "mini_app")
@@ -180,21 +180,52 @@ def test_the_versions_of_the_rules_are_those_that_the_page_showed(db: DbSession)
     assert _users(db) == 0
 
 
-def test_the_email_address_and_its_password_connect_this_telegram(db: DbSession) -> None:
+def _connect(page: ApiClient, telegram_id: int) -> Any:
+    """What the account page does: the bot shows a code in the Telegram that is really there, and it
+    is typed on the page (D-130)."""
+    asked = page.post("/me/telegram/link", json={})
+    assert asked.status_code in (200, 201), asked.text
+    payload = parse_qs(urlsplit(asked.json()["link"]).query)["start"][0]
+    code = tg.code_of(tg.open_link(payload, telegram_id))
+    return page.post("/me/telegram/code", json={"code": code})
+
+
+def test_the_email_address_signs_in_and_a_code_from_the_bot_connects_this_telegram(
+    db: DbSession,
+) -> None:
     _register(ApiClient(), EMAIL)
     page = ApiClient()
     _open(page, A_TG)
     wrong = page.post(
-        "/telegram-app/connect-email", json={"email": EMAIL, "password": "not this one 1"}
+        "/telegram-app/sign-in-email", json={"email": EMAIL, "password": "not this one 1"}
     )
     assert wrong.status_code == 401
-    assert db.scalars(select(User)).one().telegram_id is None
-    right = page.post("/telegram-app/connect-email", json={"email": EMAIL, "password": PASSWORD})
+    right = page.post("/telegram-app/sign-in-email", json={"email": EMAIL, "password": PASSWORD})
     assert right.status_code == 200, right.text
-    assert (right.json()["telegram_connected"], right.json()["reason"]) == (True, None)
     assert page.get("/me").json()["email"] == EMAIL
     assert _users(db) == 1
+    assert db.scalars(select(User)).one().telegram_id is None
+    done = _connect(page, A_TG)
+    assert (done.status_code, done.json()["state"]) == (200, "connected"), done.text
     # From now on Telegram alone is enough.
+    assert _open(ApiClient(), A_TG)["signed_in"] is True
+
+
+def test_a_link_that_was_passed_on_gives_nobody_the_account_of_whoever_opens_it(
+    db: DbSession,
+) -> None:
+    """The page was opened with the start-up data of B, who sent the link. Its reader signs in with
+    the own email address: B comes in nowhere, and the code goes to the Telegram on this phone."""
+    _register(ApiClient(), EMAIL)
+    page = ApiClient()
+    _open(page, B_TG)
+    done = page.post("/telegram-app/sign-in-email", json={"email": EMAIL, "password": PASSWORD})
+    assert done.status_code == 200, done.text
+    assert _open(ApiClient(), B_TG)["signed_in"] is False
+    assert _connect(page, A_TG).json()["state"] == "connected"
+    db.expire_all()
+    assert db.scalars(select(User)).one().telegram_id == A_TG
+    assert _open(ApiClient(), B_TG)["signed_in"] is False
     assert _open(ApiClient(), A_TG)["signed_in"] is True
 
 
@@ -209,7 +240,8 @@ def test_another_persons_account_is_never_reached_by_a_phone_number(db: DbSessio
     tg.share_phone(B_TG, PHONE)
     took = page.post("/telegram-app/phone").json()
     # The field of the order may have it, and the account does not.
-    assert took == {"state": "here", "phone": PHONE_E164}
+    # The page says so: in a browser that number leads to the other account.
+    assert took == {"state": "here", "phone": PHONE_E164, "of_another": True}
     assert page.get("/me").json()["phone"] is None
     assert page.get("/me").json()["id"] == me["id"] != owner.get("/me").json()["id"]
     assert _users(db) == 2
@@ -260,7 +292,7 @@ def test_a_page_without_the_visit_knows_nobody() -> None:
     assert _state(elsewhere)["standing"] == "none"
     for path, body in (
         ("create", {"language": "en"}),
-        ("connect-email", {"email": EMAIL, "password": PASSWORD}),
+        ("sign-in-email", {"email": EMAIL, "password": PASSWORD}),
         ("phone/ask", None),
         ("phone", None),
         ("may-write", None),
@@ -285,9 +317,7 @@ def test_another_telegram_on_the_same_phone_does_not_go_on_with_the_first(db: Db
     assert phone.get("/me").json()["id"] == first["id"]
 
 
-def test_an_email_account_that_could_not_be_connected_stays_signed_in_there_alone(
-    db: DbSession,
-) -> None:
+def test_an_email_account_stays_signed_in_there_in_the_same_telegram_alone(db: DbSession) -> None:
     """The address belongs to somebody whose account has another Telegram account."""
     page = ApiClient()
     _register(page, EMAIL)
@@ -295,11 +325,8 @@ def test_an_email_account_that_could_not_be_connected_stays_signed_in_there_alon
     assert linked.status_code == 200, linked.text
     phone = ApiClient()
     _open(phone, A_TG)
-    done = phone.post("/telegram-app/connect-email", json={"email": EMAIL, "password": PASSWORD})
-    assert (done.json()["telegram_connected"], done.json()["reason"]) == (
-        False,
-        "account_has_other_telegram",
-    )
+    done = phone.post("/telegram-app/sign-in-email", json={"email": EMAIL, "password": PASSWORD})
+    assert done.status_code == 200, done.text
     # Opened again in the same Telegram: still signed in. In another one: not.
     _open(phone, A_TG)
     assert phone.get("/me").status_code == 200
@@ -324,7 +351,7 @@ def test_after_signing_out_one_press_brings_the_owner_back_for_ten_minutes(db: D
     assert phone.post("/auth/sign-out").status_code == 200
     assert _state(phone) == {
         "standing": "connected", "first_name": "Abebe", "fresh": True, "signed_in": False,
-        "ask_to_write": True, "bot": None,
+        "ask_to_write": False, "bot": None, "chat": TEST_BOT_USERNAME, "changed": False,
     }  # fmt: skip
     back = phone.post("/telegram-app/enter")
     assert back.status_code == 200, back.text
@@ -415,12 +442,20 @@ def test_the_number_comes_from_telegram_with_one_press_and_only_the_persons_own(
     _create(phone)
     # Nothing was asked for: the bot answers as it always did.
     assert tg.share_phone(A_TG, PHONE).get("text")
-    assert phone.post("/telegram-app/phone").json() == {"state": "none", "phone": None}
+    assert phone.post("/telegram-app/phone").json() == {
+        "state": "none",
+        "phone": None,
+        "of_another": False,
+    }
     assert phone.post("/telegram-app/phone/ask").status_code == 200
     assert phone.post("/telegram-app/phone").json()["state"] == "waiting"
     # Somebody else's number, or a forwarded one, is not theirs.
     assert tg.share_phone(A_TG, "251911999999", owner=B_TG) == {"ok": True}
-    assert phone.post("/telegram-app/phone").json() == {"state": "none", "phone": None}
+    assert phone.post("/telegram-app/phone").json() == {
+        "state": "none",
+        "phone": None,
+        "of_another": False,
+    }
     phone.post("/telegram-app/phone/ask")
     tg.share_phone(A_TG, "251911999999", forward_date=1)
     assert phone.post("/telegram-app/phone").json()["state"] == "none"
@@ -430,10 +465,18 @@ def test_the_number_comes_from_telegram_with_one_press_and_only_the_persons_own(
     phone.post("/telegram-app/phone/ask")
     # The bot says nothing in the chat: the page does.
     assert tg.share_phone(A_TG, PHONE) == {"ok": True}
-    assert phone.post("/telegram-app/phone").json() == {"state": "here", "phone": PHONE_E164}
+    assert phone.post("/telegram-app/phone").json() == {
+        "state": "here",
+        "phone": PHONE_E164,
+        "of_another": False,
+    }
     assert phone.get("/me").json()["phone"] == PHONE_E164
     # It is given out once and kept no longer.
-    assert phone.post("/telegram-app/phone").json() == {"state": "none", "phone": None}
+    assert phone.post("/telegram-app/phone").json() == {
+        "state": "none",
+        "phone": None,
+        "of_another": False,
+    }
     assert db.scalar(select(func.count()).where(TelegramAppVisit.phone.is_not(None))) == 0
 
 
@@ -451,8 +494,10 @@ def test_a_visitor_without_an_account_gets_the_number_into_the_field_and_nothing
 def test_telegrams_own_question_comes_with_the_first_order(db: DbSession) -> None:
     page = ApiClient()
     _open(page, A_TG)
-    assert _state(page)["ask_to_write"] is True
+    # Nobody is promised news that would not come: not a guest.
+    assert _state(page)["ask_to_write"] is False
     _create(page)
+    assert _state(page)["ask_to_write"] is True
     user = db.scalars(select(User)).one()
     # A message before the yes was refused.
     user.telegram_refused_at = datetime.now(UTC)
@@ -464,14 +509,19 @@ def test_telegrams_own_question_comes_with_the_first_order(db: DbSession) -> Non
     # Whom the bot may write to already is not asked.
     other = ApiClient()
     _open(other, B_TG, allows_write_to_pm=True)
+    _create(other)
     assert _state(other)["ask_to_write"] is False
-    # Nor whoever has ordered before.
+    # Nor whoever has ordered before; nor somebody whose account has not this Telegram.
+    _register(ApiClient(), "else@example.com")
     _buyer_with_an_order(Bazaar(db), EMAIL)
-    connected = ApiClient()
-    _open(connected, SHOP_TG)
-    connected.post("/telegram-app/connect-email", json={"email": EMAIL, "password": PASSWORD})
-    assert connected.get("/me/orders").status_code == 200
-    assert _state(connected)["ask_to_write"] is False
+    for address in ("else@example.com", EMAIL):
+        there = ApiClient()
+        _open(there, SHOP_TG)
+        there.post("/telegram-app/sign-in-email", json={"email": address, "password": PASSWORD})
+        assert there.get("/me/orders").status_code == 200
+        assert _state(there)["ask_to_write"] is False
+    assert _connect(there, SHOP_TG).json()["state"] == "connected"
+    assert _state(there)["ask_to_write"] is False
 
 
 def test_the_bot_hears_from_telegram_too_that_it_may_write(db: DbSession) -> None:

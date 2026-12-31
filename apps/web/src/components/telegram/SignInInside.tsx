@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { type ReactNode, useState } from "react";
 
+import { accountHref } from "@/lib/account-parts";
 import { browserApi, errorCode } from "@/lib/api/browser";
 import type { components } from "@/lib/api/schema";
 import { apiErrorText, type ErrorTexts, fill, type Locale, type Messages } from "@/lib/i18n";
@@ -26,7 +27,7 @@ export function SignInInside({ lang, t, known, next, rules, rulesSeen }: { lang:
   const [busy, setBusy] = useState(false);
   const [email, setEmail] = useState(false);
   const [problem, setProblem] = useState<{ code: string; text: string } | null>(null);
-  const [notConnected, setNotConnected] = useState<string | null>(null);
+  const [connects, setConnects] = useState(false);
   const [late, setLate] = useState(false);
 
   const done = () => {
@@ -52,25 +53,30 @@ export function SignInInside({ lang, t, known, next, rules, rulesSeen }: { lang:
     const { error } = await browserApi.POST("/api/v1/telegram-app/enter", {});
     return error ? failed(error) : done();
   };
-  const connect = async (form: FormData) => {
+  // The email address opens its account and connects nothing: who may say that this Telegram is theirs
+  // is shown by a code from the bot, which the account page asks for (D-130).
+  const withEmail = async (form: FormData) => {
     setBusy(true);
     setProblem(null);
-    const { data, error } = await browserApi.POST("/api/v1/telegram-app/connect-email", { body: { email: String(form.get("email") ?? ""), password: String(form.get("password") ?? "") } });
-    if (error || !data) return failed(error);
-    if (data.telegram_connected) return done();
+    const { error } = await browserApi.POST("/api/v1/telegram-app/sign-in-email", { body: { email: String(form.get("email") ?? ""), password: String(form.get("password") ?? "") } });
+    if (error) return failed(error);
+    const { data } = await browserApi.GET("/api/v1/me/news", {});
+    if (!data?.can_connect_telegram) return done();
     setBusy(false);
-    setNotConnected(data.reason ? (g[`refused_${data.reason}` as keyof typeof g] ?? g.refused) : g.refused);
+    setConnects(true);
   };
 
   const box = `${CARD} space-y-4 p-5`;
   const { standing } = known;
   const has = standing === "connected" || standing === "disconnected";
-  if (notConnected !== null) {
+  if (connects) {
     return (
-      <section className={box}>
-        <p role="alert" className="font-semibold text-clay">{g.not_connected}</p>
-        <p>{notConnected}</p>
-        <button type="button" onClick={done} className={`${BUTTON} w-full`}>{g.continue}</button>
+      <section aria-labelledby="inside" className={box} data-sign-in-inside="connect">
+        <h2 id="inside" className="text-lg font-bold">{a.connectTitle}</h2>
+        <p role="status">{a.connectLead}</p>
+        {/* Another page than this one is made for somebody who is signed in. */}
+        <a href={`${accountHref(lang, "security")}#telegram`} className={`${BUTTON} w-full`}>{a.connect}</a>
+        <button type="button" onClick={done} className={`${BUTTON_QUIET} w-full`}>{a.connectLater}</button>
       </section>
     );
   }
@@ -96,10 +102,10 @@ export function SignInInside({ lang, t, known, next, rules, rulesSeen }: { lang:
           className="space-y-3"
           onSubmit={(event) => {
             event.preventDefault();
-            void connect(new FormData(event.currentTarget));
+            void withEmail(new FormData(event.currentTarget));
           }}
         >
-          <p className="text-sm">{g.connect_lead}</p>
+          <p className="text-sm">{a.withEmailLead}</p>
           <label className="block space-y-1">
             <span className="block font-semibold">{g.connect_email}</span>
             <input name="email" type="email" inputMode="email" autoComplete="email" autoCapitalize="none" spellCheck={false} required autoFocus maxLength={320} className={FIELD} />
@@ -108,7 +114,7 @@ export function SignInInside({ lang, t, known, next, rules, rulesSeen }: { lang:
             <span className="block font-semibold">{g.connect_password}</span>
             <input name="password" type="password" autoComplete="current-password" required maxLength={256} className={FIELD} />
           </label>
-          <button type="submit" disabled={busy} className={`${BUTTON} w-full`}>{busy ? g.connecting : g.connect_submit}</button>
+          <button type="submit" disabled={busy} className={`${BUTTON} w-full`}>{busy ? g.connecting : a.enter}</button>
           <p><PageLink href={`/${lang}/forgot-password`} className={LINK}>{g.connect_forgot}</PageLink></p>
           <button type="button" disabled={busy} onClick={() => setEmail(false)} className={`${BUTTON_QUIET} w-full`}>{g.choose_back}</button>
         </form>

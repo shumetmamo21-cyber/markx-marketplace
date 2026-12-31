@@ -23167,6 +23167,24 @@
             "description": "The bot whose links (`t.me/<bot>?startapp=`) open this site inside Telegram. Empty until it is prepared for it.",
             "title": "Bot"
           },
+          "changed": {
+            "default": false,
+            "description": "Only right after opening: somebody was signed in or out by it, so a page that was made before says something else.",
+            "title": "Changed",
+            "type": "boolean"
+          },
+          "chat": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The bot itself, whose chat has the buttons that open this site.",
+            "title": "Chat"
+          },
           "first_name": {
             "anyOf": [
               {
@@ -23206,6 +23224,12 @@
       "TelegramAppPhoneOut": {
         "additionalProperties": false,
         "properties": {
+          "of_another": {
+            "default": false,
+            "description": "Another account has this number, so the signed-in one did not get it.",
+            "title": "Of Another",
+            "type": "boolean"
+          },
           "phone": {
             "anyOf": [
               {
@@ -45931,48 +45955,6 @@
         ]
       }
     },
-    "/api/v1/telegram-app/connect-email": {
-      "post": {
-        "description": "F-35: \"Sign in with email and connect Telegram\". The usual sign-in, with every limit of it\n(D-119), then the rules of connecting Telegram; the answer says why it was not connected.",
-        "operationId": "connect_email_inside_telegram_api_v1_telegram_app_connect_email_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/EmailSignInIn"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/TelegramEmailConnectOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Connect Email Inside Telegram",
-        "tags": [
-          "telegram"
-        ]
-      }
-    },
     "/api/v1/telegram-app/create": {
       "post": {
         "description": "F-35: \"Go on with this Telegram account\", a new account. Refused while an account has it.",
@@ -46182,6 +46164,48 @@
           }
         },
         "summary": "Send File To My Chat",
+        "tags": [
+          "telegram"
+        ]
+      }
+    },
+    "/api/v1/telegram-app/sign-in-email": {
+      "post": {
+        "description": "F-35: \"I have an account with an email address\": the usual sign-in, with every limit of it\n(D-119). It connects nothing: that the account page does, with a code from the bot (D-130).",
+        "operationId": "sign_in_with_email_inside_telegram_api_v1_telegram_app_sign_in_email_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailSignInIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Sign In With Email Inside Telegram",
         "tags": [
           "telegram"
         ]

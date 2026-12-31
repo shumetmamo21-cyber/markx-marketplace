@@ -703,7 +703,7 @@ def test_the_clock_says_nothing_at_the_staff_sign_in(db: DbSession) -> None:
 IN_TURN = {
     "POST /auth/staff/sign-in", "POST /auth/staff/step-up", "POST /auth/email/register",
     "POST /auth/email/sign-in", "POST /auth/email/recover", "POST /auth/email/reset",
-    "POST /auth/telegram/sign-in/connect-email", "POST /me/email", "POST /me/email/correct",
+    "POST /auth/telegram/sign-in/connect-email", "POST /telegram-app/sign-in-email", "POST /me/email", "POST /me/email/correct",
     "POST /me/password", "POST /me/prove", "POST /me/telegram", "POST /me/telegram/link",
     "POST /me/telegram/removal", "POST /me/telegram/removal/withdraw",
     "POST /me/team-invitation/accept", "POST /me/staff-authenticator/begin",
