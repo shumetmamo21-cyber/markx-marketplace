@@ -203,6 +203,29 @@ def sender_domain(config: Config) -> str | None:
     return sender if sender == host or host.endswith(f".{sender}") else None
 
 
+def _names_the_service(line: str, include: str | None) -> bool:
+    # "+" is what stands before a word that has no sign (RFC 7208, 4.6.2).
+    return include is None or f"include:{include}" in [
+        word.removeprefix("+") for word in line.lower().split()
+    ]
+
+
+def _one_spf_line(there: list[str], include: str | None) -> str:
+    """The one line that has to stand there: who sends for this name today stays in it. A second
+    line beside the first would stop both (RFC 7208, 4.5)."""
+    words: list[str] = []
+    end = "~all"
+    for line in there:
+        for word in line.split()[1:]:
+            if word.lower().lstrip("+-~?") == "all":
+                end = word
+            elif word.lower() not in [w.lower() for w in words]:
+                words.append(word)
+    if not _names_the_service(" ".join(words), include):
+        words.append(f"include:{include}")
+    return " ".join(["v=spf1", *(words or ["…"]), end])
+
+
 def look(config: Config, domain: str, ask: Ask = txt) -> Look:
     service = next(
         (one for one in SERVICES if (config.email_smtp_server or "").endswith(one.server)), None
@@ -227,11 +250,8 @@ def look(config: Config, domain: str, ask: Ask = txt) -> Look:
     at = f"{config.email_spf_at}." if config.email_spf_at else (service.at if service else "")
     spf = lines(f"{at}{domain}", "v=spf1")
     # Two of them count as none (RFC 7208, 4.5).
-    if spf is not None and not (
-        len(spf) == 1 and (include is None or f"include:{include}" in spf[0].lower().split())
-    ):
-        named = f"include:{include} " if include else "… "
-        missing.append(f'SPF: {at}{domain} TXT "v=spf1 {named}~all"')
+    if spf is not None and not (len(spf) == 1 and _names_the_service(spf[0], include)):
+        missing.append(f'SPF: {at}{domain} TXT "{_one_spf_line(spf, include)}"')
 
     names = config.email_dkim_names or (service.dkim if service else ())
     for name in names:
