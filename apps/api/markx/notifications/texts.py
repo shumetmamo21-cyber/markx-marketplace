@@ -946,6 +946,25 @@ TELEGRAM_TEXTS["telegram.removal_there"] = named(
         ),
     }
 )
+TELEGRAM_TEXTS["auth.deletion_asked"] = named(
+    {
+        "en": (
+            "[[brand]]: Your account will be deleted in 7 days, because somebody who is signed in to it "
+            "asked for it. To keep it, press the button below, then “Keep my account”. If it was "
+            "not you, change your password too."
+        ),
+        "am": (
+            "[[brand:am]]፦ ወደ መለያዎ የገባ ሰው እንዲሰረዝ ስለጠየቀ መለያዎ በ7 ቀናት ውስጥ ይሰረዛል። ለማቆየት ከታች ያለውን ቁልፍ፣ ከዚያም "
+            "«መለያዬ ይቆይ» የሚለውን ይጫኑ። እርስዎ ካልሆኑ የይለፍ ቃልዎንም ይቀይሩ።"
+        ),
+    }
+)
+TELEGRAM_TEXTS["auth.deletion_called_back"] = named(
+    {
+        "en": "[[brand]]: Your account stays. Everything is as it was.",
+        "am": "[[brand:am]]፦ መለያዎ ይቆያል። ሁሉም ነገር እንደነበረ ነው።",
+    }
+)
 TELEGRAM_TEXTS["auth.telegram_removal_asked"] = named(
     {
         "en": "[[brand]]: somebody signed in to your [[brand]] account asked [[brand]] staff to take this Telegram "

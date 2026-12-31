@@ -46,6 +46,7 @@ from markx.images import copies
 from markx.images import service as images
 from markx.kept import news as kept_news
 from markx.kept import service as kept
+from markx.leaving import service as leaving
 from markx.notifications import delivery, lines, order_email, order_email_texts, security
 from markx.notifications.models import Outbox
 from markx.notifications.push import get_push_sender
@@ -132,6 +133,7 @@ HANDLERS: dict[str, Handler] = {
     kept.TOPIC_PHONE: kept_news.handle_phone,
     kept.TOPIC_EMAIL: kept_news.handle_email,
     kept.TOPIC_LOST: kept_news.handle_lost,
+    leaving.TOPIC_FILES: leaving.files_are_gone,
     telegram_removal.TOPIC_EMAIL: telegram_removal.send_email,
     telegram_removal.TOPIC_THERE: telegram_removal.tell_there,
     rider_link.TOPIC: rider_link.handle,

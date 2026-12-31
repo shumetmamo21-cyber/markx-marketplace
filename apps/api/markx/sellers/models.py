@@ -100,7 +100,11 @@ class Seller(UUIDPrimaryKey, Timestamps, Base):
             "case when away_by = 'shop' then back_on is not null else back_on is null end",
             name="away_until_a_day",
         ),
-        CheckConstraint(f"contact_phone ~ '{PHONE_PATTERN}'", name="contact_phone_format"),
+        # Empty once the only owner of a closed shop has deleted the own account (D-204).
+        CheckConstraint(
+            f"contact_phone ~ '{PHONE_PATTERN}' or (contact_phone = '' and status = 'closed')",
+            name="contact_phone_format",
+        ),
         # A business has a TIN; that is what makes it a business seller.
         CheckConstraint("kind <> 'business' or tin is not null", name="business_has_tin"),
         CheckConstraint(

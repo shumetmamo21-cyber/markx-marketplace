@@ -465,6 +465,58 @@ _NOTICE_WORDS["auth.telegram_removed"] = named(
 )
 
 
+# Deleting the own account (D-204).
+_NOTICE_WORDS["auth.deletion_asked"] = named(
+    {
+        "en": _Words(
+            subject="Your account will be deleted in 7 days",
+            before=(
+                "Somebody who is signed in to your [[brand]] account asked us to delete it. In 7 days "
+                "your name, numbers, addresses and everything else about you will be gone, and "
+                "nobody can bring them back.",
+                "To keep the account: open the page below within these 7 days, signed in, and press "
+                "“Keep my account”.",
+                "If it was not you: keep the account, change your password, and contact [[brand]] "
+                "support at once.",
+            ),
+            button="Keep my account",
+        ),
+        "am": _Words(
+            subject="መለያዎ በ7 ቀናት ውስጥ ይሰረዛል",
+            before=(
+                (
+                    "ወደ [[brand:am]] መለያዎ የገባ ሰው መለያውን እንድንሰርዝ ጠይቋል። ከ7 ቀናት በኋላ ስምዎ፣ ስልክ ቁጥሮችዎ፣ አድራሻዎችዎና "
+                    "ስለ እርስዎ ያለው ሌላ ሁሉ ይጠፋል፤ ማንም ሊመልሰው አይችልም።"
+                ),
+                ("መለያውን ለማቆየት፦ በእነዚህ 7 ቀናት ውስጥ ገብተው ከታች ያለውን ገጽ ይክፈቱ፣ «መለያዬ ይቆይ» የሚለውንም ይጫኑ።"),
+                ("እርስዎ ካልሆኑ፦ መለያውን ያቆዩ፣ የይለፍ ቃልዎን ይቀይሩ፣ ወዲያውኑም የ[[brand:am]] ድጋፍን ያነጋግሩ።"),
+            ),
+            button="መለያዬ ይቆይ",
+        ),
+    }
+)
+_NOTICE_WORDS["auth.deletion_called_back"] = named(
+    {
+        "en": _Words(
+            subject="Your account stays",
+            before=(
+                "Your [[brand]] account will not be deleted. Everything is as it was.",
+                "If it was not you who asked us to delete it: change your password now.",
+            ),
+            button="Open sign-in and security",
+        ),
+        "am": _Words(
+            subject="መለያዎ ይቆያል",
+            before=(
+                "የ[[brand:am]] መለያዎ አይሰረዝም። ሁሉም ነገር እንደነበረ ነው።",
+                "እንዲሰረዝ የጠየቁት እርስዎ ካልሆኑ፦ አሁኑኑ የይለፍ ቃልዎን ይቀይሩ።",
+            ),
+            button="መግቢያና ደህንነትን ክፈት",
+        ),
+    }
+)
+
+
 def _removal_words(language: str, days: int) -> _Words:
     if language == "am":
         return _Words(
@@ -639,7 +691,8 @@ def notice_email(
     *, to: str, language: str, template: str, contact: str, origin: str
 ) -> OutgoingEmail:
     """Something about the account's sign-in changed (`notifications.security`)."""
-    links = {code: f"{origin}/{code}/account?show=security" for code in LANGUAGES}
+    page = "delete-account" if template == "auth.deletion_asked" else "account?show=security"
+    links = {code: f"{origin}/{code}/{page}" for code in LANGUAGES}
     return _compose(
         to=to, language=language, words=_NOTICE_WORDS[template], links=links, contact=contact,
         origin=origin,

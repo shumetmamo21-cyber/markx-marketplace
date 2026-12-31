@@ -152,7 +152,12 @@ class Order(UUIDPrimaryKey, CreatedAt, Base):
             name="grand_total_adds_up",
         ),
         # Exactly one buyer: an account or a guest, never both, never neither (D-108).
-        CheckConstraint("(buyer_user_id is null) <> (guest_phone is null)", name="one_buyer"),
+        # Neither once a guest's order was forgotten at the guest's wish (D-204).
+        CheckConstraint(
+            "(buyer_user_id is null) <> (guest_phone is null) "
+            "or (forgotten_at is not null and guest_phone is null)",
+            name="one_buyer",
+        ),
         CheckConstraint(
             f"guest_phone is null or guest_phone ~ '{PHONE_PATTERN}'",
             name="guest_phone_international_format",
@@ -250,6 +255,9 @@ class Order(UUIDPrimaryKey, CreatedAt, Base):
     channel: Mapped[str] = mapped_column(Text, nullable=False, server_default="web")
     language: Mapped[str] = mapped_column(Text, nullable=False, server_default="am")
     idempotency_key: Mapped[str] = mapped_column(Text, nullable=False)
+    # When the buyer's name, number and place were taken off, at the buyer's wish (D-204). The order
+    # stays in the books; its links open nothing any more.
+    forgotten_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 # Of a shop's part of an order: something is still to come, the goods or the payment. Word for word what
@@ -597,7 +605,8 @@ class PhoneConfirmation(Base):
 
     __tablename__ = "phone_confirmations"
     __table_args__ = (
-        CheckConstraint(f"phone ~ '{COURIER_PHONE}'", name="phone_format"),
+        # Empty once the buyer has deleted the account or the order (D-204).
+        CheckConstraint(f"phone ~ '{COURIER_PHONE}' or phone = ''", name="phone_format"),
         CheckConstraint("length(btrim(reached)) between 2 and 120", name="reached_said"),
         CheckConstraint(
             "status_before in ('ready', 'out_for_delivery', 'delivery_failed')",

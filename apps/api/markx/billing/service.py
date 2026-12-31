@@ -1292,6 +1292,21 @@ def open_bills(db: Session, seller_id: uuid.UUID) -> list[SellerBill]:
     )
 
 
+def draft_waits(db: Session, seller_id: uuid.UUID) -> bool:
+    """A bill of this shop is made and MarkX has not sent it yet."""
+    return bool(
+        db.scalar(
+            select(SellerBill.id)
+            .where(
+                SellerBill.seller_id == seller_id,
+                SellerBill.status == BillStatus.DRAFT,
+                SellerBill.total_santim > 0,
+            )
+            .limit(1)
+        )
+    )
+
+
 def not_billed_yet(db: Session, seller_id: uuid.UUID, now: datetime) -> int:
     """MarkX's fees on completed sales that are on no bill yet, less those taken
     back since: what a shop's next bill would come to."""

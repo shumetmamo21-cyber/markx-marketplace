@@ -373,6 +373,8 @@ def for_notification(template: str, params: dict[str, Any], language: str) -> di
         return markup([[_link("btn_open", language, f"p/{params['product_slug']}")]])
     if template == "request.not_yet":
         return markup([[_link("btn_open", language, "account?show=messages")]])
+    if template == "auth.deletion_asked":
+        return markup([[_link("btn_open", language, "delete-account")]])
     if template.startswith("auth."):
         # The person's own sign-in settings, where they can act (D-130). The
         # page asks them to sign in.

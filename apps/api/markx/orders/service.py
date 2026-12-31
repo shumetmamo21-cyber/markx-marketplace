@@ -1348,6 +1348,13 @@ def _cancellation_cooldown_ends(db: Session, whose: Any, now: datetime) -> datet
     return recent[allowed - 1] + period
 
 
+def _refuse_while_it_goes(db: Session, user_id: uuid.UUID) -> None:
+    # Imported here: deleting an account looks at its orders.
+    from markx.leaving.service import refuse_while_it_goes
+
+    refuse_while_it_goes(db, user_id)
+
+
 def _refuse_during_cancellation_cooldown(db: Session, user: User, now: datetime) -> None:
     again_at = _cancellation_cooldown_ends(db, Order.buyer_user_id == user.id, now)
     if again_at is not None:
@@ -1647,6 +1654,7 @@ def place_order(
         return existing, True
     if user.status != UserStatus.ACTIVE:
         raise PermissionDenied("account_not_active", "This account cannot place orders.")
+    _refuse_while_it_goes(db, user.id)
     # D-119: no confirmed phone number, so counted per network address too.
     known = is_known(db, user, now=now)
     network_hash = None if known else _hold_unconfirmed_account(db, ip)
@@ -4095,6 +4103,7 @@ def open_tracking_link(
     if expires < moment or expires > moment + TRACKING_LINK_SECONDS:
         raise _link_invalid()
     order = db.get(Order, order_id)
-    if order is None:
+    # Its buyer had it deleted (D-204): the link opens nothing any more.
+    if order is None or order.forgotten_at is not None:
         raise _link_invalid()
     return order
