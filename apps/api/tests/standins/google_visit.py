@@ -622,7 +622,9 @@ class GoogleAndTheServer:
         if name == "dns managed-zones describe":
             if words[0] not in self.zones:
                 raise Refusal("NOT_FOUND")
-            return json.dumps({"name": words[0], "nameServers": self.zones[words[0]]["nameServers"]})
+            return json.dumps(
+                {"name": words[0], "nameServers": self.zones[words[0]]["nameServers"]}
+            )
         if name == "dns managed-zones delete":
             if words[0] not in self.zones:
                 raise Refusal("NOT_FOUND")
