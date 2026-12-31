@@ -173,6 +173,10 @@ NEWS_BY_EMAIL = (
 SHOP_ANSWERS_WITHIN, SHOP_IS_REMINDED = timedelta(hours=48), timedelta(hours=24)
 SHOP_DOES_WITHIN = timedelta(days=5)
 BUYER_IS_ASKED_AGAIN, BUYER_IS_SILENT = timedelta(days=2), timedelta(days=3)
+# What is counted from one pass of the worker to another is over in the pass that comes exactly so long
+# after it. MarkX and this book each read the clock for themselves in both passes, some thousandths of a
+# second apart; without this the book said "not yet" in the breath in which MarkX was right to say yes.
+ONE_BREATH = timedelta(seconds=30)
 
 
 @dataclass
@@ -875,7 +879,7 @@ class Book:
                     problem.asked_again = now
                     which = "offer" if problem.stage == "buyer" else "is_it_there"
                     self.tell_buyer(part, f"order.problem_{which}_again")
-            elif now - problem.asked_again >= BUYER_IS_SILENT - BUYER_IS_ASKED_AGAIN:
+            elif now - problem.asked_again >= BUYER_IS_SILENT - BUYER_IS_ASKED_AGAIN - ONE_BREATH:
                 if problem.stage == "buyer":
                     self._with_staff(part, "buyer_silent")
                 else:
