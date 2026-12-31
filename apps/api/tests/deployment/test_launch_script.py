@@ -308,6 +308,7 @@ def test_the_summary_is_said_again_in_amharic_line_by_line(tmp_path: Path) -> No
       log_file={tmp_path}/launch.log origin=https://35-234-81-91.sslip.io release=0123456789ab
       launch_branch=main created=(a b) files_bucket=markx-files-1 pictures_bucket=markx-pictures-1
       media_origin=https://markx-pictures-1.storage.googleapis.com
+      images_note="READY-MADE: proved" images_am="በGitHub የተዘጋጁ፣ የተረጋገጠ"
       site_note="ready over HTTPS" site_am="በHTTPS ዝግጁ ነው"
       certificate_note="issued now" certificate_am="አሁን ተሰጥቷል"
       check_note=PASSED check_am=አልፏል
@@ -321,9 +322,9 @@ def test_the_summary_is_said_again_in_amharic_line_by_line(tmp_path: Path) -> No
     english, amharic = done.stdout.split("MarkX launch: DONE", 1)[1].split("\n\n", 1)
     english_items = [line for line in english.splitlines()[1:] if line[2:3].strip()]
     amharic_items = [line for line in amharic.splitlines() if line[2:3].strip()]
-    assert len(english_items) == len(amharic_items) == 14
+    assert len(english_items) == len(amharic_items) == 15
     assert all(ETHIOPIC.search(line.split()[0]) for line in amharic_items), amharic_items
-    for said in ("https://35-234-81-91.sslip.io", "በHTTPS ዝግጁ ነው", "አሁን ተሰጥቷል", "አልፏል",
+    for said in ("https://35-234-81-91.sslip.io", "በGitHub የተዘጋጁ", "በHTTPS ዝግጁ ነው", "አሁን ተሰጥቷል", "አልፏል",
                  "ጠፍቷል (የመሥራቹ የማስጀመሪያ ውሳኔ፣ ጊዜያዊ P-111-1)", "gs://markx-files-1",
                  "የተረጋገጠ ምትኬ በgs://b ውስጥ አለ", "ዌብሁኩ ለ@markx_bot ተዘጋጅቷል", "በርተዋል፦ ይደርሳሉ",
                  "2 ቅንብሮችና ሚስጥሮች", "recovery-test.key", "የመጀመሪያውን የሠራተኛ መለያ"):  # fmt: skip

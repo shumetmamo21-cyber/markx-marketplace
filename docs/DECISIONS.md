@@ -18200,7 +18200,12 @@ nothing took 51 seconds, a whole launch with ready images 59 seconds, and the pr
 
 ### 6. The existing tests that were changed
 
-None. (Two tests of the start of the website were added to; the rehearsal builds the website without the address of the pictures.)
+| Test | What it follows |
+| --- | --- |
+| `test_launch_script.py` | The launch says one line more at its end, in both languages: which images it runs with |
+| `test_d173_fetching_is_tried_again.py` | One image more is fetched with several tries: the registry of the rehearsal |
+
+Neither checks less. (Two tests of the start of the website were added to; the rehearsal builds the website without the address of the pictures.)
 
 ### 7. New tests
 
