@@ -67,7 +67,7 @@ def test_on_todays_machine_nothing_is_different(tmp_path: Path) -> None:
     assert {k: now[k] for k in AS_BEFORE} == AS_BEFORE
     compose = defaults_of_compose()
     others = set(now) - set(AS_BEFORE) - {"MARKX_ENV", "MARKX_SIZES_WRITTEN"}
-    assert len(others) == 14
+    assert len(others) == 15
     assert {k: now[k] for k in others} == {k: compose[k] for k in others}
     assert "different now" not in said
     # And what the Compose file takes for the database by itself is what PostgreSQL takes.
@@ -95,7 +95,7 @@ def test_a_bigger_machine_is_used_from_its_first_launch_on(
         assert mib(now[f"MARKX_{part}_MEMORY"]) > mib(AS_BEFORE[f"MARKX_{part}_MEMORY"])
     for part in ("POSTGRES", "API", "WEB", "WORKER", "PROXY"):
         assert float(now[f"MARKX_{part}_CPUS"]) <= processors
-    # A process of the API never has less than the one of today.
+    # A process of the API has nearly what the one of today has (512), and more from 6 GB on.
     assert mib(now["MARKX_API_MEMORY"]) / processes >= 480
     assert mib(now["MARKX_DB_SHARED_BUFFERS"]) * 2 < mib(now["MARKX_POSTGRES_MEMORY"])
     # All processes and the worker can have all their connections, and somebody else has one too.
@@ -128,20 +128,124 @@ def test_what_somebody_chose_by_hand_stays_on_every_machine(tmp_path: Path) -> N
     assert launch(tmp_path, STANDARD_4)[0]["MARKX_WORKER_MEMORY"] == "768m"
 
 
-def test_more_processors_by_hand_than_there_are_stop_the_launch_with_a_word(tmp_path: Path) -> None:
-    """Docker would not start that part, and the site would be away."""
+def test_more_processors_by_hand_than_there_are_become_those_that_there_are(tmp_path: Path) -> None:
+    """Docker would not start that part, and the founder has only a phone to change a file with."""
     write(tmp_path, **AS_BEFORE, MARKX_POSTGRES_CPUS="3.5")
-    assert run("give_each_its_share", tmp_path, STANDARD_4).returncode == 0
+    assert launch(tmp_path, STANDARD_4)[0]["MARKX_POSTGRES_CPUS"] == "3.5"
+    now, said = launch(tmp_path, MEDIUM)
+    assert now["MARKX_POSTGRES_CPUS"] == "2.0"
+    assert "MARKX_POSTGRES_CPUS=3.5" in said
+    assert "ዝቅ ተደርጓል" in said
+
+
+@pytest.mark.parametrize("machine", [MEDIUM, STANDARD_2, STANDARD_4, (6_800, 8), (63_000, 32)])
+def test_what_depends_on_a_value_by_hand_follows_it(
+    tmp_path: Path, machine: tuple[int, int]
+) -> None:
+    """Else the database is killed again and again: two gigabytes of buffers in a box of 768 MB."""
+
+    def with_(**values: str) -> dict[str, str]:
+        write(tmp_path, **{**AS_BEFORE, **values})
+        now = launch(tmp_path, machine)[0]
+        assert {k: now[k] for k in values} == values
+        # Whatever was chosen, these hold.
+        postgres, apis = mib(now["MARKX_POSTGRES_MEMORY"]), int(now["MARKX_API_WORKERS"])
+        assert postgres >= 512
+        assert mib(now["MARKX_DB_SHARED_BUFFERS"]) * 3 < postgres
+        assert mib(now["MARKX_DB_CACHE"]) < postgres
+        assert int(now["MARKX_DB_CONNECTIONS"]) >= (apis + 1) * 30 + 20
+        assert mib(now["MARKX_API_MEMORY"]) >= apis * 480
+        assert mib(now["MARKX_WEB_MEMORY"]) >= int(now["MARKX_WEB_PROCESSES"]) * 288
+        return now
+
+    with_()
+    with_(MARKX_POSTGRES_MEMORY="768m")
+    assert with_(MARKX_API_MEMORY="600m")["MARKX_API_WORKERS"] == "1"
+    assert with_(MARKX_WEB_MEMORY="400m")["MARKX_WEB_PROCESSES"] == "1"
+    if (
+        machine != MEDIUM
+    ):  # six processes do not fit beside the rest there; nobody would choose that
+        assert mib(with_(MARKX_API_WORKERS="6")["MARKX_API_MEMORY"]) >= 6 * 480
+
+
+def test_a_line_that_a_person_added_at_the_end_counts(tmp_path: Path) -> None:
+    """Docker Compose takes the last line of a key, and so does the launch."""
+    write(tmp_path, **AS_BEFORE)
+    with (tmp_path / "compose.env").open("a") as file:
+        file.write("MARKX_WEB_MEMORY=400m\n")
     done = run("give_each_its_share", tmp_path, MEDIUM)
-    assert done.returncode == 1
-    assert (
-        "MARKX_POSTGRES_CPUS=3.5, chosen by hand, and this machine has only 2 processors"
-        in done.stderr
-    )
-    assert "በእጅ ተመርጧል" in done.stderr
+    assert done.returncode == 0, done.stderr
+    assert "kept: MARKX_WEB_MEMORY=400m" in done.stdout
+    lines = [x for x in (tmp_path / "compose.env").read_text().splitlines() if "WEB_MEMORY" in x]
+    assert lines[-1] == "MARKX_WEB_MEMORY=400m"
+
+
+def test_large_queries_have_room_to_share(tmp_path: Path) -> None:
+    write(tmp_path, **AS_BEFORE)
+    assert launch(tmp_path, SMALL)[0]["MARKX_DB_SHM"] == "256m"
+    now, _ = launch(tmp_path, STANDARD_2)
+    assert (now["MARKX_DB_SHM"], now["MARKX_DB_WORK_MEM"]) == ("1024m", "16MB")
+
+
+def test_a_new_version_of_the_sizes_alone_is_used_at_once(tmp_path: Path) -> None:
+    """The launch starts itself again when main has a newer copy: of this file as well."""
+    folder = tmp_path / "code/infra/production"
+    folder.mkdir(parents=True)
+    for name in ("launch.sh", "sizes.sh"):
+        (folder / name).write_text((LAUNCH.parent / name).read_text())
+    script = f"""
+      launch_dir={tmp_path}/code; log_dir={tmp_path}/log
+      check_the_server() {{ :; }}; install() {{ mkdir -p "$log_dir"; }}; read_the_token() {{ exit 7; }}
+      take_the_code() {{ :; }}
+      exec() {{ echo "STARTED AGAIN"; exit 0; }}
+      main
+    """
+    assert run(script, tmp_path, SMALL).returncode == 7  # the same: it goes on
+    with (folder / "sizes.sh").open("a") as file:
+        file.write("# newer\n")
+    assert "STARTED AGAIN" in run(script, tmp_path, SMALL).stdout
 
 
 def test_every_size_that_the_launch_writes_is_used(tmp_path: Path) -> None:
     (tmp_path / "compose.env").touch()
     now, _ = launch(tmp_path, STANDARD_2)
     assert set(now) - {"MARKX_SIZES_WRITTEN"} <= set(defaults_of_compose())
+
+
+RUNBOOK = ROOT / "docs/runbooks/a-bigger-machine.md"
+
+
+@pytest.mark.parametrize(
+    ("kind", "refuses", "said"),
+    [
+        ("e2-medium", False, "READY"),
+        ("e2-medium", True, "NOT CHANGED"),
+        ("e2-mediun", False, "STOP: no such machine"),
+        ("e2-standard-32", False, "STOP: no such machine"),
+    ],
+)
+def test_the_lines_of_the_runbook_say_what_happened(
+    tmp_path: Path, kind: str, refuses: bool, said: str
+) -> None:
+    lines = RUNBOOK.read_text().split("```bash\n")[1].split("```")[0]
+    assert "KIND=e2-medium\n" in lines
+    (tmp_path / "bin").mkdir()
+    google = tmp_path / "bin/gcloud"
+    google.write_text(f"""#!/bin/bash
+echo "$*" >> {tmp_path}/calls
+case "$*" in
+  *natIP*) echo 35.234.81.91 ;;
+  *"addresses list"*) echo 35.234.81.91 ;;
+  *set-machine-type*) {"exit 1" if refuses else f'echo "${{@: -1}}" | sed "s/.*=//" > {tmp_path}/kind'} ;;
+  *"machineType,status"*) echo "https://google/machineTypes/$(cat {tmp_path}/kind)  RUNNING" ;;
+esac
+""")
+    google.chmod(0o755)
+    (tmp_path / "kind").write_text("e2-small\n")
+    done = subprocess.run(
+        ["bash", "-c", lines.replace("KIND=e2-medium\n", f"KIND={kind}\n")], capture_output=True, text=True,
+        check=False, env={"PATH": f"{tmp_path}/bin:{os.environ['PATH']}"}, timeout=30,
+    )  # fmt: skip
+    assert done.stdout.splitlines()[-1].startswith(said), done.stdout + done.stderr
+    if said.startswith("STOP"):
+        assert "instances stop" not in (tmp_path / "calls").read_text()

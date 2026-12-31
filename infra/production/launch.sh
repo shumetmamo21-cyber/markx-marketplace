@@ -581,7 +581,7 @@ check_everything() {
     backup_am="የተረጋገጠ ምትኬ በgs://$backups_bucket ውስጥ አለ"
   fi
   # BK-5: an encrypted copy of this server's secrets, after any was made.
-  if (( ${#created[@]} > 0 )) || ! compgen -G "$backup_dir/escrow/markx-secrets-*.json" >/dev/null; then
+  if (( ${#created[@]} > 0 )) || [[ -n "$new_shares" ]] || ! compgen -G "$backup_dir/escrow/markx-secrets-*.json" >/dev/null; then
     run_deploy_sh escrow-secrets || {
       backup_note+="; the secrets copy FAILED (see the log)"
       backup_am+="፤ የሚስጥሮቹ ቅጂ አልተሳካም (መዝገቡን ይመልከቱ)"
@@ -667,7 +667,7 @@ summary() {
 
 main() {
   # This copy's own content, to run the newer one if main brings a change.
-  local own; own="$(sha256sum < "${BASH_SOURCE[0]}")"
+  local own; own="$(cat "${BASH_SOURCE[0]}" "$(dirname "${BASH_SOURCE[0]}")/sizes.sh" | sha256sum)"
   check_the_server
   install -d -o 0 -g 0 -m 700 "$log_dir"
   log_file="$log_dir/launch-$(date -u +%Y%m%dT%H%M%SZ).log"
@@ -675,7 +675,7 @@ main() {
   step "the code from $launch_branch" "ኮዱ ከ$launch_branch"
   take_the_code
   # Run the newest copy of this script: the one just taken from main.
-  if [[ -z "${MARKX_LAUNCH_FRESH:-}" && "$own" != "$(sha256sum < "$launch_dir/infra/production/launch.sh")" ]]; then
+  if [[ -z "${MARKX_LAUNCH_FRESH:-}" && "$own" != "$(cat "$launch_dir/infra/production/"{launch,sizes}.sh | sha256sum)" ]]; then
     step "main has a newer copy of this script: running it" "main የዚህ ስክሪፕት አዲስ ቅጂ አለው፦ እሱ ይሠራል"
     export MARKX_LAUNCH_FRESH=1
     exec bash "$launch_dir/infra/production/launch.sh" "$@"

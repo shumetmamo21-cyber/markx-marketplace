@@ -21,28 +21,38 @@ and you have none yet, type `x`. If the number is yours already, it says so.
 ## The change (10 minutes)
 
 1. Open **https://shell.cloud.google.com** and sign in.
-2. Copy these lines together, with the machine that you want in the first one, paste them, press Enter. They look once more whether the number is yours, and stop when it is not:
+2. Copy these lines together, with the machine that you want in the first one, paste them, press Enter. They look whether it is one of the four machines above and whether the number is yours, and touch nothing when it is not:
 
 ```bash
 KIND=e2-medium
 S=markx-server; Z=europe-west3-a; export CLOUDSDK_CORE_PROJECT=project-4a51597a-225e-4707-8f3
 N=$(gcloud compute instances describe $S --zone=$Z --format='value(networkInterfaces[0].accessConfigs[0].natIP)')
-if [ -n "$N" ] && gcloud compute addresses list --format='value(address)' | grep -qx "$N"; then
+case $KIND in e2-small|e2-medium|e2-standard-2|e2-standard-4) ;; *) KIND= ;; esac
+if [ -z "$KIND" ]; then echo "STOP: no such machine in the table / በሰንጠረዡ ውስጥ የሌለ ማሽን"
+elif [ -z "$N" ] || ! gcloud compute addresses list --format='value(address)' | grep -qx "$N"; then
+  echo "STOP: first make the number yours for good / መጀመሪያ ቁጥሩን የራስዎ ያድርጉት"
+else
   gcloud compute instances stop $S --zone=$Z && gcloud compute instances set-machine-type $S --zone=$Z --machine-type=$KIND
-  gcloud compute instances start $S --zone=$Z && echo "READY: now the launch / አሁን ማስጀመሪያው"
-else echo "STOP: first make the number yours for good / መጀመሪያ ቁጥሩን የራስዎ ያድርጉት"; fi
+  gcloud compute instances start $S --zone=$Z
+  case "$(gcloud compute instances describe $S --zone=$Z --format='value(machineType,status)')" in
+    *"/$KIND"*RUNNING*) echo "READY: now the launch / አሁን ማስጀመሪያው" ;;
+    *) echo "NOT CHANGED: paste the lines again / አልተቀየረም፤ መስመሮቹን እንደገና ይለጥፉ" ;;
+  esac
+fi
 ```
 
 3. Wait for **READY** (about two minutes). The site comes back by itself about a minute later, but it still uses only as much as before.
-4. **Start the launch as always.** It reads what the machine has and gives each part its share. It says a line "this machine: … MiB of memory, processors: …", and what is different now. The site is away once more for about a minute, while the database and the others start with their new share.
+4. **Start the launch as always.** (As always it also brings the newest version, if there is one.) It reads what the machine has and gives each part its share. It says a line "this machine: … MiB of memory, processors: …", and what is different now. The site is away once more for about a minute, while the database and the others start with their new share.
 5. Open the site on your phone.
+
+**When it says NOT CHANGED,** look at the site: often it runs on the machine of before. Paste the lines again.
 
 **When it says that Google has no such machine free** (`ZONE_RESOURCE_POOL_EXHAUSTED`): the server is stopped and the site is away. Paste the lines again with `KIND=e2-small`, or with another size.
 
 ## Afterwards
 
 - **Settings:** the number of people that the limits allow stays as it is. Nothing has to be changed.
-- **A size that you or your architect wrote into `/etc/markx/compose.env` by hand stays,** and the launch names it. Take its line away and start the launch: it is reckoned again. When a value that the launch wrote shall stay for ever, take it out of the line `MARKX_SIZES_WRITTEN` there.
+- **A size that you or your architect wrote into `/etc/markx/compose.env` by hand stays,** and the launch names it. Take its line away and start the launch: it is reckoned again. What depends on such a value follows it: a database that is kept small gets small buffers. When a value that the launch wrote shall stay for ever, take it out of the line `MARKX_SIZES_WRITTEN` there.
 - **Back to a smaller one:** the same lines with the smaller machine, then the launch. Between the two the parts want more than there is; so do not wait with the launch.
 
 ## Who does what

@@ -118,7 +118,7 @@ services:
       - ${MARKX_BACKUP_HOST_DIR:-/var/backups/markx}/minutes:/minutes
     networks:
       - backend
-    shm_size: 256m
+    shm_size: ${MARKX_DB_SHM:-256m}
     # A clean shutdown writes a checkpoint; give it time.
     stop_grace_period: 60s
     healthcheck:
