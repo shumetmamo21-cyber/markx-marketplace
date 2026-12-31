@@ -83,6 +83,8 @@
 #                  each link of before leads to the same page, Telegram's
 #                  messages arrive at both addresses, the launch keeps it
 #                  there, and one word leads back
+#   a bigger       (D-199) the launch on a machine twice as large gives each
+#   machine        part more, and back on the small one as much as before
 #   the machine    (D-198) somebody opens an account, three minutes later the
 #   is gone        machine is gone with its disk and settings; from the backups'
 #                  store and the founder's key alone everything comes back
@@ -1341,7 +1343,11 @@ chmod 755 "$launch/proves"
 # build's certificate authority where the builder needs one.
 launch_overrides="$here/compose.standins.yaml"
 [[ -n "${MARKX_BUILD_CA:-}" ]] && launch_overrides+=":$here/compose.build-ca.yaml"
+# D-199: the launch gives each part its share of the machine. Whatever this one has, it plays an e2-small.
+a_machine_with() { printf 'MemTotal:  %s kB\nMemFree: 1 kB\n' "$(( $1 * 1024 ))" > "$launch/meminfo"; }
+a_machine_with 1990
 launch_env=(
+  MARKX_LAUNCH_MEMINFO="$launch/meminfo" MARKX_LAUNCH_PROCESSORS=2
   MARKX_LAUNCH_REHEARSAL=1 MARKX_LAUNCH_ENV=local MARKX_DEPLOY_REHEARSAL=1
   MARKX_LAUNCH_REPOSITORY="$source_repo" MARKX_LAUNCH_BRANCH=main MARKX_LAUNCH_DIR="$launch/opt-markx"
   MARKX_LAUNCH_CONFIG_DIR="$launch_etc" MARKX_LAUNCH_RECOVERY_DIR="$launch_recovery"
@@ -1461,6 +1467,7 @@ grep -q "alerts        OFF: only to the log until a Telegram chat is set" "$work
   && grep -q "ማንቂያዎች         ጠፍተዋል" "$work/launch-1.txt" \
   && pass "without a chat the closing words say that the alarms are off, in English and Amharic" \
   || fail "alerts, off: $(grep alerts "$work/launch-1.txt")"
+all_limits() { # -> total and counted
 total=0; counted=0
 for s in postgres api worker web proxy backup; do
   id="$(launch_compose ps -q "$s" 2>/dev/null)"
@@ -1470,6 +1477,8 @@ for s in postgres api worker web proxy backup; do
   echo "      memory  $s: limit $((limit / 1048576)) MiB, using ${used:-?}"
   total=$(( total + limit )); counted=$(( counted + 1 ))
 done
+}
+all_limits
 (( counted == 6 && total > 0 && total <= 2000 * 1048576 )) \
   && pass "the long-running services' memory limits add up to $((total / 1048576)) MiB (an e2-small has 2 GB and 4 GB of swap)" \
   || fail "memory limits: $counted of 6 services running, $((total / 1048576)) MiB in all"
@@ -1704,6 +1713,27 @@ if launch_deploy domain none > "$work/domain-3.txt" 2>&1 && grep -q "^domain: no
   pass "one word leads back: the site is where it was, the domain leads there, and search engines are asked to stay away"
 else
   fail "the way back"; cat "$work/domain-3.txt"
+fi
+
+# -- 11b2. a bigger machine, and back (D-199) -------------------------------------------------
+
+echo "== a bigger machine (D-199): the launch gives each part more, and on the small one as much as before"
+as_it_was="$(grep -E '^MARKX_.*(MEMORY|CPUS|PIDS|WORKERS|PROCESSES|_DB_.*)=' "$launch_etc/compose.env" | sort)"
+a_machine_with 3920
+if run_launch "$work/launch-bigger.txt" && all_limits && (( counted == 6 && total > 3200 * 1048576 && total < 3700 * 1048576 )) \
+  && [[ "$(launch_compose exec -T postgres psql -U postgres -qAtc 'show max_connections')" == 130 ]] \
+  && [[ "$(launch_compose logs api 2>&1 | grep -c 'Started server process')" -ge 2 ]] \
+  && [[ "$(launch_compose exec -T web printenv MARKX_WEB_PROCESSES)" == 2 ]] && site_is_at "$launch_host"; then
+  pass "on a machine twice as large each part has more: $((total / 1048576)) MiB in all, two processes of the API and of the website, and the site is ready"
+else
+  fail "a bigger machine: $((total / 1048576)) MiB"; tail -30 "$work/launch-bigger.txt"; launch_compose logs --tail 20 api web postgres
+fi
+a_machine_with 1990
+if run_launch "$work/launch-smaller.txt" && all_limits && (( total <= 2000 * 1048576 )) && site_is_at "$launch_host" \
+  && [[ "$(grep -E '^MARKX_.*(MEMORY|CPUS|PIDS|WORKERS|PROCESSES|_DB_.*)=' "$launch_etc/compose.env" | sort)" == "$as_it_was" ]]; then
+  pass "and back on the small one everything is as it was"
+else
+  fail "back on the small machine: $((total / 1048576)) MiB"; tail -30 "$work/launch-smaller.txt"
 fi
 
 # -- 11c. the last minutes, and the machine is gone (D-198) ------------------------------------
