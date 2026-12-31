@@ -1,7 +1,7 @@
 # The day of the new name
 
 The name stands in one place, `brand/name.json` (D-196; `brand/README.md`). On the day you give the name, a session changes that one place, and you do three small things by hand on your phone.
-It can be the same day as the day of the domain (`the-domain.md`): first the name, then the domain.
+It can be the same day as the day of the domain: first the name, then the domain.
 
 ## 1. What you give
 
@@ -14,6 +14,9 @@ It can be the same day as the day of the domain (`the-domain.md`): first the nam
 
 Before you give it, look on your phone whether somebody has it already: in Telegram (search the name), in Google Play, and as a web address. Whether it is free as a trade name in Ethiopia is your own legal check.
 
+**A name that is also an ordinary word** (ገበያ, አዲስ ሱቅ) works everywhere, but it is harder to protect: people read it as a word, a shop called "የገበያ ሱቅ" would be refused, and no check can tell any more whether a text
+means the word or the name. The session's first command says so when it is one. A made-up word, or one that stands in no text of ours, has none of this.
+
 **The message to send to a new session:**
 
 > The new name is: Latin …, Amharic …, letters for orders …, sign …. Do what `docs/runbooks/the-new-name.md` says, part 2, and merge when every check has passed.
@@ -23,6 +26,7 @@ Before you give it, look on your phone whether somebody has it already: in Teleg
 1. From the latest `main`, on a branch of its own, in `apps/api`:
    `uv run python ../../brand/make.py name --latin "…" --amharic "…" --short …`
    This is the one change. It moves the old name to `earlier`, and makes the copies for the programs, all icons and the picture of a link. With `--article an` or `a` when the name is not said as it is written ("a unicorn").
+   When it says that the name is an ordinary word too, go on; tell the founder in the end. The same command corrects a spelling or the two letters later: what was in use before stays known.
 2. For another sign: copy the chosen file over `brand/sign.svg`, and run `make.py` once more.
 3. Take the pictures of the guide for shops again, because the header stands in them: start the site on the session's machine as `.github/workflows/journeys.yml` does, then
    `node e2e/selling-guide.mjs draw` in `apps/web`, on a fresh demo database. `brand/guide-pictures.json` says for which name they were taken, and a check fails until they fit.
@@ -30,7 +34,7 @@ Before you give it, look on your phone whether somebody has it already: in Teleg
 
 ## 3. What you do by hand
 
-**The launch.** When "Images" is green on GitHub, start the launch as always. Its last lines begin with the new name. If the old name still stands in something that people typed (a setting, a published rule), it says where;
+**The launch.** When "Images" is green on GitHub, start the launch as always: the line stands in `docs/DEPLOYMENT.md`, "Launching on the Google Cloud server". Its last lines begin with the new name. If the old name still stands in something that people typed (a setting, a published rule), it says where;
 `sudo /opt/markx/infra/production/deploy.sh old-name` says it again at any time.
 
 **The bot** (3 minutes). Its name and its picture change; everybody stays connected.
@@ -41,6 +45,8 @@ Before you give it, look on your phone whether somebody has it already: in Teleg
 4. Send `/setdescription`, press your bot, and send one sentence: what people read before they press Start.
 5. Send `/setabouttext`, press your bot, and send a short line: it stands on the bot's page.
 6. Open your bot and send `/start`. The answer has the new name.
+
+**Google's watch** (3 minutes). Its alarm still says the old name. Make the visit to Google Cloud once more (`one-visit-to-google-cloud.md`) and say `y` only at step 2, "monitor": it makes the alarm again with the new name and removes the old one.
 
 **The mailbox** (2 minutes). The name beside the address comes from the new version by itself. If the mailbox shows its own name to people, change that too:
 
@@ -78,4 +84,4 @@ So with a new bot: tell the shops one day before, in the old one, and leave the 
 
 ## 6. Back again
 
-The same command with the name before. It becomes the name again and leaves the list of earlier ones; orders that were given meanwhile keep their numbers and go on working.
+The same command with the name before. It becomes the name again and leaves the list of earlier ones; orders that were given meanwhile keep their numbers and go on working. Do part 3 once more too: the bot, Google's watch and the mailbox do not go back by themselves.

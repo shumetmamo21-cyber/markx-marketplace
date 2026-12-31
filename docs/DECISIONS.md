@@ -18275,7 +18275,7 @@ shop answered an order in 0.03 seconds.
 
 **Asked for by the founder on 31 December 2026,** as part 1 of five and a last check. Branch `claude/clever-noether-cnv17l-part1`. **Changes** D-113, D-118 and D-141 (the sign, the icons and the card), D-133 (P-133-4),
 D-150 (P-150-1: the one spelling comes from the one place now), D-157 (the list of the Amharic texts), D-143 and D-152 (what the founder reads), and D-125, D-170 and D-185 (how the checks are shared out).
-**Migration 0076 only widens one rule.** Nothing deployed; no account, no paid resource, no money. Five PROVISIONAL values.
+**Migration 0076 widens one rule and adds one column.** Nothing deployed; no account, no paid resource, no money. Five PROVISIONAL values.
 
 ### What the founder decided on 31 December 2026
 
@@ -18327,7 +18327,7 @@ No shop may take a name that this marketplace ever had, nor a link that says it.
 
 ### 5. What people typed
 
-A draft of a rule that was written under the old name shows today's, and goes out with it; what was published stays as it was agreed to. `deploy.sh old-name` says where the old name still stands (settings, published rules,
+A draft of a rule that was written under the old name shows today's, and goes out with it; an address with the name in it, and what staff write since then, stay letter for letter; what was published stays as it was agreed to. `deploy.sh old-name` says where the old name still stands (settings, published rules,
 categories, the bot's and the mailbox's address) and which shop has the new one in its own; the launch asks it by itself after a change of the name.
 
 ### 6. The proof
@@ -18351,8 +18351,8 @@ the website and the API).
 
 ### 8. The existing tests that were changed
 
-For the name alone: 54 files of the API's tests, 44 of the website's and 66 journeys. Where a text with the name was written out, it takes the name from the one place now (`BRAND`, `BRAND_AM`, `A_BRAND`, `named`, `e2e/name.mjs`); the
-website's unit tests read the messages with the name in them (`vitest.config.ts`). What they check is the same, and they hold with any name: all of them were run with a made-up one. Besides:
+For the name alone: 58 files of the API's tests, 44 of the website's and 66 journeys. Where a text with the name was written out, it takes the name from the one place now (`BRAND`, `BRAND_AM`, `A_BRAND`, `named`, `e2e/name.mjs`); the
+website's unit tests read the messages with the name in them (`vitest.config.ts`). What they check is the same, and they hold with any name. Besides:
 
 | Where | What changed |
 | --- | --- |
@@ -18371,4 +18371,18 @@ None checks less than before.
 ### 9. New tests
 
 `tests/unit/test_d196_one_place_for_the_name.py`, `tests/api/test_d196_a_number_stays.py`, `one-place-for-the-name.test.ts`, the journey `the-name.mjs`, and the workflow "Another name".
+
+### 10. What the review found, and what was repaired
+
+One helper that had built nothing of it. With today's name it found nothing wrong for buyers, shops, money, stock or sign-in. For the day of another name it found seven things, all repaired, each with a test:
+
+| Found | Repaired |
+| --- | --- |
+| A draft of a rule was changed at every reading, also "formerly MarkX" and an address with the name in it | Each draft keeps what the marketplace was called when it was written (migration 0076); only what was written before is changed, and no address |
+| A corrected spelling, or other letters for the orders, lost what had been in use | Each stays among the earlier ones: its order numbers go on working, and no shop may take it |
+| Three files of tests expected `MX-` of a new order | They take the letters from the one place, and "Another name" runs them |
+| With a name that is an ordinary word too, the guards failed | `make.py` finds that out and says so (`common`); the guards leave such a word out, and the runbook says what it means |
+| After going back to the first name, texts that had been read counted as unread | A text is known by the first name of all, which never changes (`first`) |
+| A shop could take the new name with other letters of the same sound (ሰላምታ, ሠላምታ) | They are compared by their sound, as in the search |
+| Google's alarm kept the old name after another visit | Its title and its words are looked at too, and it is made again |
 

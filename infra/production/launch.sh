@@ -513,6 +513,7 @@ check_everything() {
   old_name_note=""
   if ! grep -q '"earlier": \[\]' "$launch_dir/brand/name.json"; then
     old_name_note="$(MARKX_RELEASE="$release" MARKX_COMPOSE_ENV="$compose_env" "$deploy" old-name 2>>"$log_file" || true)"
+    [[ "$old_name_note" != "No earlier name"* ]] || old_name_note=""
   fi
   check_note="PASSED"; check_am="አልፏል"
   run_deploy_sh check || { check_note="FAILED (see the log)"; check_am="አልተሳካም (መዝገቡን ይመልከቱ)"; }

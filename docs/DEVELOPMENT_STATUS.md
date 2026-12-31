@@ -204,7 +204,7 @@ backup trust hardening session (D-096, pull request #4) as `773bbb6`.
 ## One place for the name (31 December 2026, D-196)
 
 Built and tested on `claude/clever-noether-cnv17l-part1`; first, as a small pull request of its own (#119), room for the checks. The name and the sign: `brand/`. The day itself: `docs/runbooks/the-new-name.md`. Pictures:
-`docs/design/screenshots/the-name.md` and `another-name.md`; proposals for a logo: `docs/design/logo-proposals/`. **Not verified:** nothing was tried with the real bot or the real mailbox; whether a bot's @address can be changed is UNKNOWN.
+`docs/design/screenshots/the-name.md` and `another-name.md`; proposals for a logo: `docs/design/logo-proposals/`. **Not verified:** nothing was tried with the real bot or the real mailbox; that a bot's @address cannot be changed was read through a search only.
 
 ## The last check of D-187 to D-190 (30 December 2026, D-191)
 

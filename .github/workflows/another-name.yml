@@ -84,7 +84,9 @@ jobs:
             tests/deployment/test_d143_somebody_looks_from_outside.py tests/api/test_telegram_bot.py \
             tests/api/test_d122_email_sending.py tests/api/test_d133_second_look.py \
             tests/api/test_d153_the_rules_of_markx.py tests/api/test_d157_somebody_reads_all_the_amharic.py \
-            tests/api/test_d166_news_reach_whoever_has_no_telegram.py tests/api/test_exports.py
+            tests/api/test_d166_news_reach_whoever_has_no_telegram.py tests/api/test_exports.py \
+            tests/api/test_checkout.py tests/api/test_d108_guest_checkout.py tests/api/test_reviews.py \
+            tests/api/test_d196_a_number_stays.py tests/deployment/test_d152_google_visit.py
       - name: The tests of the web app
         working-directory: apps/web
         run: npm ci --no-audit --no-fund && npm test

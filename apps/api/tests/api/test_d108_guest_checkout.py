@@ -31,6 +31,7 @@ from sqlalchemy.orm import Session as DbSession
 from markx.accounts.models import Session as UserSession
 from markx.accounts.models import StaffRole, User
 from markx.core import botcheck, ratelimit, settings_store
+from markx.core.brand import NOW
 from markx.core.config import Config, get_config
 from markx.core.db import session_scope
 from markx.notifications.models import Notification
@@ -174,7 +175,7 @@ def test_a_guest_orders_with_a_name_an_address_and_a_phone_and_gets_only_the_tra
     body = placed.json()
     # The secure tracking link and nothing more.
     assert set(body) == {"order_code", "tracking_path", "tracking_expires_at"}
-    assert re.fullmatch(r"MX-[34679ACDEFGHJKMNPQRTUVWXY]{6}", body["order_code"])
+    assert re.fullmatch(rf"{NOW.short}-[34679ACDEFGHJKMNPQRTUVWXY]{{6}}", body["order_code"])
     assert re.fullmatch(
         r"/api/v1/track/[0-9a-f-]{36}\?expires=\d+&signature=[A-Za-z0-9_-]{43}",
         body["tracking_path"],

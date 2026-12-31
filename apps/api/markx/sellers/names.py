@@ -18,8 +18,9 @@ from collections.abc import Sequence
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from markx.core.brand import BRAND, EVER, Name
+from markx.core.brand import BRAND, EVER, JOINED, Name
 from markx.core.errors import Conflict, ValidationFailed
+from markx.core.ethiopic import merge_same_sound_letters
 from markx.sellers.models import Seller, SellerStatus, Store
 
 # PROVISIONAL (P-133-4, D-133): what no shop may have in its name: the name of this marketplace, and
@@ -30,8 +31,6 @@ ALSO_WRITTEN = {"ማርክኤክስ": ("ማርኬክስ",)}
 HONEST_BEFORE_MARK = "(land|den|bench|book|hall|trade|post|birth|ear|water)"
 # A name of so few letters stands inside many honest words, so it counts only as a word of its own.
 SHORT_LATIN, SHORT_AMHARIC = 4, 3
-# What Amharic writes in one word with a name: before it, and behind it.
-_JOINED = ("የ", "በ", "ለ", "ከ", "ስለ", "እንደ", "ወደ", "እና"), ("ን", "ም", "ና", "ዎ")
 # Signs that are read as a letter, and an apostrophe that Unicode calls a letter.
 _READ_AS = str.maketrans({"\u00d7": "x", "\u2715": "x", "\u2716": "x"})
 _APOSTROPHE = "\u02bc"
@@ -42,6 +41,11 @@ def _fold(name: str) -> str:
     accents."""
     apart = unicodedata.normalize("NFKD", name.translate(_READ_AS)).casefold()
     return "".join(c for c in apart if c.isalnum() and c != _APOSTROPHE)
+
+
+def _heard(name: str) -> str:
+    """The same, as the ear compares it: Amharic has several letters for one sound (ሰላም, ሠላም)."""
+    return merge_same_sound_letters(_fold(name))
 
 
 def says_ours(name: str, ever: Sequence[Name] = EVER) -> bool:
@@ -56,11 +60,11 @@ def says_ours(name: str, ever: Sequence[Name] = EVER) -> bool:
 
 
 def _in_amharic(ours: str, name: str) -> bool:
-    folded = _fold(ours)
+    folded = _heard(ours)
     if len(folded) > SHORT_AMHARIC:
-        return any(_fold(one) in _fold(name) for one in (ours, *ALSO_WRITTEN.get(ours, ())))
-    before, behind = ("|".join(some) for some in _JOINED)
-    words = [_fold(word) for word in re.split(r"[\W_]+", name)]
+        return any(_heard(one) in _heard(name) for one in (ours, *ALSO_WRITTEN.get(ours, ())))
+    before, behind = ("|".join(map(_heard, some)) for some in JOINED)
+    words = [_heard(word) for word in re.split(r"[\W_]+", name)]
     return any(re.fullmatch(f"(?:{before})?{folded}(?:{behind})*", word) for word in words) or (
         folded == "".join(words)
     )

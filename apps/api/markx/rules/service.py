@@ -30,7 +30,7 @@ from sqlalchemy.orm import Session
 
 from markx.accounts.models import User
 from markx.audit.service import Actor, record_by
-from markx.core.brand import BRAND, named, renamed
+from markx.core.brand import BRAND, EARLIER, named, renamed
 from markx.core.errors import Conflict, NotFound, ValidationFailed
 from markx.core.ethiopic import written_in
 from markx.core.ids import uuid7
@@ -168,9 +168,8 @@ def draft(db: Session, kind: str) -> Draft:
         return Draft(kind, first_draft(kind, "en"), first_draft(kind, "am"), 0, None, None)
     name = db.scalar(select(User.name).where(User.id == row.updated_by_user_id))
     # Written before the name changed (D-196): what goes out next has today's.
-    return Draft(
-        kind, renamed(row.body_en), renamed(row.body_am), row.revision, row.updated_at, name
-    )
+    body_en, body_am = (renamed(body, row.written_as) for body in (row.body_en, row.body_am))
+    return Draft(kind, body_en, body_am, row.revision, row.updated_at, name)
 
 
 def gaps(body: str) -> int:
@@ -198,14 +197,15 @@ def save_draft(
     assert actor.user_id is not None
     body_en, body_am = _clean(body_en), _clean(body_am)
     row = db.scalar(select(RuleDraft).where(RuleDraft.kind == kind).with_for_update())
-    if row is not None and (row.body_en, row.body_am) == (body_en, body_am):
+    same = row is not None and (row.body_en, row.body_am) == (body_en, body_am)
+    if row is not None and same and (row.written_as == BRAND or not EARLIER):
         return draft(db, kind)
     if (row.revision if row is not None else 0) != revision:
         raise _changed_meanwhile()
     if row is None:
         row = RuleDraft(
             kind=kind, body_en=body_en, body_am=body_am, revision=1,
-            updated_by_user_id=actor.user_id, updated_at=datetime.now(UTC),
+            updated_by_user_id=actor.user_id, updated_at=datetime.now(UTC), written_as=BRAND,
         )  # fmt: skip
         try:
             with db.begin_nested():
@@ -214,7 +214,7 @@ def save_draft(
         except IntegrityError:
             raise _changed_meanwhile() from None
     else:
-        row.body_en, row.body_am = body_en, body_am
+        row.body_en, row.body_am, row.written_as = body_en, body_am, BRAND
         row.revision += 1
         row.updated_by_user_id, row.updated_at = actor.user_id, datetime.now(UTC)
         db.flush()
@@ -235,7 +235,8 @@ def publish(db: Session, actor: Actor, kind: str, *, revision: int, holds_from: 
     )
     if row is None:
         raise Conflict("rules_not_saved", "Save the text first.")
-    body_en, body_am = renamed(row.body_en), renamed(row.body_am)  # as staff read it (D-196)
+    # As staff read it (D-196).
+    body_en, body_am = (renamed(body, row.written_as) for body in (row.body_en, row.body_am))
     every = versions(db, kind)
     newest = every[0] if every else None
     if row.revision != revision:

@@ -10,11 +10,13 @@
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 
-const { earlier } = JSON.parse(readFileSync(new URL('../../../brand/name.json', import.meta.url), 'utf8'));
+const now = JSON.parse(readFileSync(new URL('../../../brand/name.json', import.meta.url), 'utf8'));
+const { earlier } = now;
 if (!earlier.length) throw new Error('give the marketplace another name first: brand/make.py name …');
-const OLD = new RegExp([...earlier.flatMap((one) => [one.latin, one.amharic]), String.raw`\[\[(?:brand|[aA] brand|brand:am)\]\]`].join('|'));
+const OLD = new RegExp([...earlier.flatMap((one) => ['latin', 'amharic'].filter((which) => one[which] !== now[which] && !one.common.includes(which)).map((which) => one[which])), String.raw`\[\[(?:brand|[aA] brand|brand:am)\]\]`].join('|'));
 // An order's number from before stays as it is; only the page for lost orders speaks of its letters.
-const LETTERS = new RegExp(`(?:${earlier.map((one) => one.short).join('|')})-`);
+const before = [...new Set(earlier.map((one) => one.short))].filter((short) => short !== now.short);
+const LETTERS = new RegExp(before.length ? `(?:${before.join('|')})-` : '(?!)');
 // What only programs say to each other: the name of a header in the web app's own code.
 const OF_PROGRAMS = /X-MarkX-Client/gi;
 

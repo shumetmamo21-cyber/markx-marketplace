@@ -4,12 +4,14 @@ Everything that a person sees takes the name of this marketplace from **`name.js
 
 | In `name.json` | What it is |
 | --- | --- |
-| `latin` | The name in Latin letters. Two words are fine: 3 to 14 signs in all |
+| `latin` | The name in Latin letters. One word or two: 2 to 14 signs in all |
 | `amharic` | The name in Amharic letters, as it is spoken |
 | `file` | Small letters without a space, for the names of files that people download |
 | `short` | Two capital letters: every new order gets a number that begins with them |
 | `article` | "a" or "an", as one says it before the name in English |
-| `earlier` | The names before this one. Their order numbers go on working, and no shop may take them |
+| `common` | Which of the two is an ordinary word of the texts too; `make.py` finds it out. The checks leave it out, because nobody can tell the word from the name |
+| `first` | The very first name. It never changes: what people did with a text (read it, corrected it) is kept by it |
+| `earlier` | The names before this one, also a spelling or two letters that were corrected. Their order numbers go on working, and no shop may take them |
 
 **To give it another name,** from `apps/api`:
 

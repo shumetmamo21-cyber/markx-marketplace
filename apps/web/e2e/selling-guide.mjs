@@ -19,7 +19,7 @@ import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 
 import { accessible, BASE, caller, expect, inBothLanguages, main, nothingElseWentWrong, PHONE, SHOPS, signIn, watch } from './phone.mjs';
-import { BRAND, messages } from './name.mjs';
+import { BRAND, BRAND_AM, messages } from './name.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const [asked, only] = process.argv.slice(2);
@@ -163,7 +163,7 @@ os.unlink(sys.argv[1])`);
     await done(asShop('POST', `/api/v1/seller/${id}/offers/check-in`, {}), 'confirming the prices again');
     // Under which name and which sign they were taken: the header stands in each (D-196).
     const place = new URL('../../../brand/', import.meta.url);
-    if (!only) writeFileSync(new URL('guide-pictures.json', place), `${JSON.stringify({ taken_as: BRAND, sign: createHash('sha256').update(readFileSync(new URL('sign.svg', place))).digest('hex') }, null, 2)}\n`);
+    if (!only) writeFileSync(new URL('guide-pictures.json', place), `${JSON.stringify({ taken_as: BRAND, in_amharic: BRAND_AM, sign: createHash('sha256').update(readFileSync(new URL('sign.svg', place))).digest('hex') }, null, 2)}\n`);
   }
 
   // 1. The steps, as somebody with a slow phone reads them.

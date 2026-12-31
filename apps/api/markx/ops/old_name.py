@@ -18,7 +18,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from markx.catalog.models import CategoryTranslation
-from markx.core.brand import BRAND, EARLIER, NOW
+from markx.core.brand import BRAND, EARLIER, NOW, earlier_words
 from markx.core.config import get_config
 from markx.core.db import session_scope
 from markx.core.models import Setting
@@ -28,7 +28,7 @@ from markx.sellers.names import says_ours
 
 
 def _says_an_earlier_one(text: object) -> bool:
-    words = [word for one in EARLIER for word in (one.latin, one.amharic)]
+    words = earlier_words()
     return isinstance(text, str) and any(
         re.search(re.escape(word), text, re.IGNORECASE) for word in words
     )
@@ -67,6 +67,9 @@ def main() -> int:
         return 0
     with session_scope() as db:
         found = list(places(db))
+    if not found:
+        sys.stdout.write(f"No earlier name of {BRAND} stands in what people typed.\n")
+        return 0
     for what, where in found:
         sys.stdout.write(f"{what}  ({where})\n")
     sys.stdout.write(

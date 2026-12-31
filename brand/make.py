@@ -11,6 +11,7 @@ the same pictures wherever it runs.
 from __future__ import annotations
 
 import argparse
+import ast
 import hashlib
 import io
 import json
@@ -18,6 +19,7 @@ import re
 import struct
 import sys
 import xml.etree.ElementTree as ET
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
@@ -46,16 +48,18 @@ class NotAName(ValueError):
 
 def looked_at(name: dict[str, Any]) -> dict[str, Any]:
     """The name, or `NotAName` with the reason."""
-    keys = {"latin", "amharic", "file", "short", "article", "earlier"}
+    keys = {"latin", "amharic", "file", "short", "article", "common", "first", "earlier"}
     if set(name) != keys:
         raise NotAName(f"name.json must have exactly these: {', '.join(sorted(keys))}")
     latin, amharic = name["latin"], name["amharic"]
-    if not re.fullmatch(r"[A-Za-z0-9]+( [A-Za-z0-9]+)*", latin) or not latin[0].isalpha():
-        raise NotAName("latin: Latin letters and numbers, with one space at most between two words")
+    if not re.fullmatch(r"[A-Za-z0-9]+( [A-Za-z0-9]+)?", latin) or not latin[0].isalpha():
+        raise NotAName(
+            "latin: Latin letters and numbers, one word or two with one space between them"
+        )
     if not SHORTEST <= len(latin) <= LONGEST:
         raise NotAName(f"latin: {SHORTEST} to {LONGEST} signs, so that it fits into the header")
-    if not re.fullmatch(r"[\u1200-\u135a]+( [\u1200-\u135a]+)*", amharic) or len(amharic) > LONGEST:
-        raise NotAName(f"amharic: Amharic letters, at most {LONGEST} with the spaces")
+    if not re.fullmatch(r"[\u1200-\u135a]+( [\u1200-\u135a]+)?", amharic) or len(amharic) > LONGEST:
+        raise NotAName(f"amharic: Amharic letters, one word or two, at most {LONGEST} signs")
     if name["file"] != re.sub(r"[^a-z0-9]", "", latin.lower()):
         raise NotAName("file: the Latin name in small letters without a space")
     if not re.fullmatch(r"[A-Z]{2}", name["short"]):
@@ -63,9 +67,14 @@ def looked_at(name: dict[str, Any]) -> dict[str, Any]:
     if name["article"] not in ("a", "an"):
         raise NotAName('article: "a" or "an"')
     for one in name["earlier"]:
-        if set(one) != {"latin", "amharic", "short", "article"}:
-            raise NotAName("earlier: each with latin, amharic, short and article")
-    if latin.casefold() in {one["latin"].casefold() for one in name["earlier"]}:
+        if set(one) != {"latin", "amharic", "short", "article", "common"}:
+            raise NotAName("earlier: each with latin, amharic, short, article and common")
+    for one in (name, *name["earlier"]):
+        if not set(one["common"]) <= {"latin", "amharic"}:
+            raise NotAName('common: nothing, "latin" or "amharic"')
+    if set(name["first"]) != {"latin", "amharic", "short", "article"}:
+        raise NotAName("first: the first name of all, which never changes")
+    if _who(name) in [_who(one) for one in name["earlier"]]:
         raise NotAName("this name is one of the earlier ones too")
     return name
 
@@ -75,15 +84,61 @@ def article_of(latin: str) -> str:
     return "an" if latin[0].lower() in "aeiou" else "a"
 
 
+def _who(name: dict[str, Any]) -> tuple[str, str, str]:
+    return name["latin"], name["amharic"], name["short"]
+
+
+def _texts() -> Iterator[str]:
+    """What people read, before the name is filled in: the messages, and the texts in the programs."""
+    yield from (
+        (WEB / "messages" / f"{one}.json").read_text(encoding="utf-8") for one in ("en", "am")
+    )
+    yield (API / "markx" / "amharic" / "texts.json").read_text(encoding="utf-8")
+    for file in sorted((API / "markx" / "rules" / "drafts").glob("*.md")):
+        yield file.read_text(encoding="utf-8")
+    for file in sorted((API / "markx").rglob("*.py")):
+        tree = ast.parse(file.read_text(encoding="utf-8"))
+        said = {id(one.value) for one in ast.walk(tree) if isinstance(one, ast.Expr)}  # docstrings
+        yield from (
+            one.value for one in ast.walk(tree)
+            if isinstance(one, ast.Constant) and isinstance(one.value, str) and id(one) not in said
+        )  # fmt: skip
+
+
+def common_words(latin: str, amharic: str) -> dict[str, int]:
+    """Which of the two is also an ordinary word, which texts have without meaning the name (or stands
+    inside such words, in Amharic): then nobody can tell from a text alone which of them is meant."""
+    looks = {
+        "latin": re.compile(rf"(?<![A-Za-z]){re.escape(latin)}(?![a-z])"),
+        "amharic": re.compile(re.escape(amharic)),
+    }
+    counts = dict.fromkeys(looks, 0)
+    for text in _texts():
+        for which, look in looks.items():
+            counts[which] += len(look.findall(text))
+    return {which: count for which, count in counts.items() if count}
+
+
 def renamed(now: dict[str, Any], latin: str, amharic: str, short: str, article: str | None) -> dict[str, Any]:  # fmt: skip
-    """The new name, with the one before among the earlier ones. A name that comes back is the
-    name again and no longer an earlier one."""
+    """The new name, with the one before among the earlier ones: also when only its Amharic or its
+    short form is corrected, for that was in use too. A name that comes back is the name again and no
+    longer an earlier one."""
     latin, amharic = " ".join(latin.split()), " ".join(amharic.split())
-    earlier = [{key: now[key] for key in ("latin", "amharic", "short", "article")}, *now["earlier"]]
+    earlier = [
+        {key: now[key] for key in ("latin", "amharic", "short", "article", "common")},
+        *now["earlier"],
+    ]
+    new = {"latin": latin, "amharic": amharic, "short": short.upper()}
+    known = next(
+        (one["common"] for one in earlier if (one["latin"], one["amharic"]) == (latin, amharic)),
+        None,
+    )
     return looked_at({
         "latin": latin, "amharic": amharic, "file": re.sub(r"[^a-z0-9]", "", latin.lower()),
         "short": short.upper(), "article": article or article_of(latin),
-        "earlier": [one for one in earlier if one["latin"].casefold() != latin.casefold()],
+        "common": list(common_words(latin, amharic)) if known is None else known,
+        "first": now["first"],
+        "earlier": [one for one in earlier if _who(one) != _who(new)],
     })  # fmt: skip
 
 
@@ -299,11 +354,15 @@ def guide_fits(name: dict[str, Any]) -> int:
     No program of this folder can take them: a running site is needed."""
     taken = json.loads((HERE / "guide-pictures.json").read_text(encoding="utf-8"))
     sign = hashlib.sha256(SIGN.read_bytes()).hexdigest()
-    if (taken["taken_as"], taken["sign"]) == (name["latin"], sign):
+    if (taken["taken_as"], taken["in_amharic"], taken["sign"]) == (
+        name["latin"],
+        name["amharic"],
+        sign,
+    ):
         sys.stdout.write(f"the guide's pictures were taken as {name['latin']}\n")
         return 0
     sys.stdout.write(
-        f"the guide's pictures were taken as {taken['taken_as']}, or with another sign: take them again, "
+        f"the guide's pictures were taken as {taken['taken_as']} ({taken['in_amharic']}), or with another sign: take them again, "
         "docs/runbooks/the-new-name.md, part 2\n"
     )
     return 1
@@ -330,6 +389,11 @@ def main(argv: list[str]) -> int:
         if chosen.what == "name":
             name = renamed(name, chosen.latin, chosen.amharic, chosen.short, chosen.article)
             NAME.write_bytes(_as_json(name))
+            for which in name["common"]:
+                sys.stdout.write(
+                    f"NOTE: {name[which]} is an ordinary word of our texts too. Everything works with it, but no "
+                    "check can tell the word from the name any more (docs/runbooks/the-new-name.md, part 1)\n"
+                )
         made = everything(name, SIGN.read_text(encoding="utf-8"))
     except NotAName as why:
         sys.stderr.write(f"{why}\n")

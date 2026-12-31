@@ -80,7 +80,7 @@ def _the_name() -> tuple[str, str]:
     from beside this file, where the pasted line puts it, from the repository, or from GitHub, for
     whoever pastes a line from before it. Without any of them the visit goes on without the name."""
     here = Path(__file__).resolve().parent
-    for place in (here / "name.json", here.parents[1] / "brand" / "name.json"):
+    for place in (here / "name.json", *(up / "brand" / "name.json" for up in here.parents[1:2])):
         with contextlib.suppress(OSError, ValueError, KeyError):
             name = json.loads(place.read_text(encoding="utf-8"))
             return str(name["latin"]), str(name["amharic"])
@@ -735,7 +735,7 @@ def step_monitor(v: Visit) -> None:
     there = _all(v, "check")
     for key, path, title in LOOKS:
         name = next((str(c["name"]) for c in there
-                     if _label(c) == "visit" and _looks_at(c, host, path)), "")  # fmt: skip
+                     if _label(c) == "visit" and c.get("displayName") == title and _looks_at(c, host, path)), "")  # fmt: skip
         if not name:
             name = _made(
                 v, f"make the look at {key}", "monitoring", "uptime", "create", title,
@@ -802,6 +802,10 @@ def _same_policy(there: Any, wanted: dict[str, Any]) -> bool:
         now, then = (p["conditions"][0]["conditionThreshold"] for p in (there, wanted))
         return (
             _label(there) == _label(wanted)
+            # The name of the site stands in both (D-196).
+            and there.get("displayName") == wanted["displayName"]
+            and (there.get("documentation") or {}).get("content")
+            == wanted["documentation"]["content"]
             and there.get("enabled") is not False
             # The project stands in a name by its word or by its number.
             and [str(c).rsplit("/", 1)[-1] for c in there["notificationChannels"]]

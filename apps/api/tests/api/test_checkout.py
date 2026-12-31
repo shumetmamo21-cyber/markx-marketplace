@@ -19,6 +19,7 @@ from sqlalchemy.orm import Session as DbSession
 
 from markx.accounts.models import User
 from markx.core import settings_store
+from markx.core.brand import NOW
 from markx.delivery.models import Shipment
 from markx.notifications.models import Notification, Outbox
 from markx.offers.models import InventoryReservation
@@ -68,7 +69,7 @@ def test_one_checkout_becomes_one_order_with_a_seller_order_per_seller(
 ) -> None:
     """Blueprint G.5, step by step, read back from the database."""
     buyer, _, order = _two_seller_order(bazaar)
-    assert re.fullmatch(r"MX-[34679ACDEFGHJKMNPQRTUVWXY]{6}", order["code"])
+    assert re.fullmatch(rf"{NOW.short}-[34679ACDEFGHJKMNPQRTUVWXY]{{6}}", order["code"])
     assert order["status"] == "placed"
     assert order["payment_mode"] == "direct"
     # Totals: 2 x 18,500 + 17,900 in goods, plus Alpha's rider fee.
