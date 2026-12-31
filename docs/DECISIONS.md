@@ -18189,7 +18189,8 @@ Only GitHub can sign as GitHub does; so the proof itself is tried with an image 
 another commit, workflow, repository or name, and when it was changed.
 
 **How long it takes:** on the live server, on 30 December 2026, building took 12 of the 19 minutes of a launch. Those twelve are gone when the images are ready. On the machine of the rehearsal building from
-nothing took 51 seconds, a whole launch with ready images 59 seconds, and the proof and the fetching of all three one second (from a registry beside it; from GitHub it takes as long as the way to it).
+nothing took 51 seconds, a whole launch with ready images 59 seconds, and the proof and the fetching of all three one second (from a registry beside it). **The first real ones,** of `f802d629` on 31 December 2026, were there half an hour after the merge; a machine that knows nobody proved and fetched all three from GitHub in 28 seconds, another
+one, elsewhere, in 24. GitHub had them open to everybody from the beginning.
 
 ### 5. PROVISIONAL values, two
 

@@ -126,7 +126,8 @@ The same version, started once more, keeps the images that it has.
 **"Images" on GitHub** is red when another check of the commit failed: then no images are kept. When that check was started again and passed, open "Images" and press "Re-run all jobs". A yellow note "The images are
 still closed" means that the packages wait to be opened:
 
-GitHub keeps a new package closed until its owner opens it once: on github.com, the owner's profile,
+The three packages are open to everybody since the first day (31 December 2026). If GitHub ever has one closed, its
+owner opens it once: on github.com, the owner's profile,
 "Packages", each of the three (`markx-marketplace/api`, `/web`, `/backup`), "Package settings", "Change
 visibility", "Public". Nothing in them is secret: they hold the code of this public repository.
 
