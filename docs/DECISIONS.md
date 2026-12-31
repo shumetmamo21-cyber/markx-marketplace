@@ -18563,7 +18563,7 @@ Docker packages on a new server; a database of many gigabytes.
 ## D-199 A bigger machine is really used (the founder's request of 31 December 2026, part 4)
 
 **Asked for by the founder on 31 December 2026.** Branch `claude/clever-noether-cnv17l-part4`. **Changes** D-111 (P-111-4) and D-112 (how much each part gets, and how many processes). **Builds on** D-170, D-190 and D-193. **No migration, nothing deployed; on today's machine each part has what it had.**
-One PROVISIONAL rule.
+Two PROVISIONAL rules.
 
 ### 1. What was
 
@@ -18587,7 +18587,7 @@ The launch wrote the sizes of all parts into the server's settings once, for 2 G
 - **Passwords:** each process of the API works out one at a time (D-190), so their number grows with the processes.
 - **The website has several processes on a bigger machine** (`apps/web/deploy/processes.mjs`): they share one port, one that dies is replaced, and when they cannot start the container ends and the watch sees it.
 - **The question whether the backup service is well** is asked of a small program (`markx/backup/alive.py`, 13 MB). Until now it loaded the whole service a second time, 141 MB each, which was more than the 256 MB of today's machine allow; there the swap took it.
-- **When the processors are busy the people come first.** The backup service gets an eighth of what each other service gets, copies a large database no faster than 16 MB a second, packs that copy quickly rather than tightly, and lets the database begin it gently. Before, a copy of 1.5 GB in a busy hour made pages wait (section 4).
+- **When the processors are busy the people come first.** The backup service gets an eighth of what each other service gets, packs the whole copy of the database quickly rather than tightly, lets the database begin it gently, and by day reads it so slowly that it takes up to half an hour. At night, when it is taken as a rule, it goes at 16 MB a second. Before, a copy of 1.5 GB in a busy hour made pages wait (section 4).
 - **The database takes as many connections as all processes together may want.** Without that, people would have read errors with three processes: a test with three found it.
 
 ### 3. Is MarkX right with several processes?
@@ -18608,7 +18608,21 @@ once.
 
 ### 4. How many people each machine carries
 
-MEASURED_TABLE
+Measured on 31 December 2026 with the copy of D-193 (100,500 products, 200,000 orders), the whole production stack held to what each machine has, and its store for bursts used up, as after the first minutes of a busy evening. One in six orders, the others look around and stay 5 to 15 seconds on a page. "Fits": 95 of 100 pages
+stand within two seconds.
+
+| Machine | Processors, all day long | People at the same moment that fit | Measured (people: seconds for 95 of 100 pages) | US dollars a month, Frankfurt |
+| --- | --- | --- | --- | --- |
+| e2-small (today) | half of one | **about 13** | 12: 1.2; 15: 9.6 with the last minutes on; 18: 6.1 | 15.76 |
+| e2-medium | one | **about 28** | 24: 0.9; 36: 9.0 | 31.51 |
+| e2-standard-2 | two | **about 65** | 60: 1.6; 72: 2.5 and 2.9 | 63.02 |
+| e2-standard-4 | four | **about 130, reckoned** | not held by the computer on which this was measured; twice the one before, as each step up to there was | 126.05 |
+
+The price is that of the machine alone (Google's page, read on 31 December 2026). What limits each of them is the processor, never the memory. Beyond its number a machine becomes slow at once, and a page that needs more than 15 seconds for one question to the database is an error. For some minutes a machine that was quiet before carries more, because Google
+lets it save up. Half of the pages stood within 0.2 to 0.3 seconds everywhere.
+
+**The last minutes (D-198)** need 0 to 0.006 of a processor while they go on; with them 12 people had 1.7 seconds in place of 1.2 on the small machine, which lies within what two runs differ by. **A whole copy of a database of 1.5 GB beside 12 people** made 95 of 100 pages wait 16 seconds there, for six minutes. Therefore the rule in section 2;
+it happens by day only when a piece went missing.
 
 ### 5. Another machine
 
@@ -18635,11 +18649,12 @@ One helper that had built nothing of it. It found nothing that is different on t
 | A line that somebody added at the end was not seen | The last line of a key counts, as for Docker Compose |
 | A new version of `sizes.sh` alone was used one launch late | The launch starts itself again for it too |
 
-### 8. PROVISIONAL rule, one
+### 8. PROVISIONAL rules, two
 
 | Id | Rule | Why |
 | --- | --- | --- |
 | P-199-1 | As many processes as there are processors, and at most one for each 1.7 GB; a tenth of the memory stays free; the database gets what is left, a quarter of it as `shared_buffers` | Measured (section 4), and what PostgreSQL's own documentation advises for a machine of its own |
+| P-199-2 | A whole copy by day takes up to half an hour (at least 2 MB a second), at night it goes at 16 MB a second | Measured (section 4) |
 
 ### 9. The existing tests that were changed
 

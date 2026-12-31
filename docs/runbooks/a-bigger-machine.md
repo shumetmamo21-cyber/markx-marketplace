@@ -6,12 +6,12 @@ a quiet hour, such as four in the morning.
 Which one: the table in D-199 (`docs/DECISIONS.md`) says how many people at the same moment each machine carries and what it costs. Prices of Google, Frankfurt, read on 31 December 2026, for a month of 730 hours; the disk, the number and the stores cost what
 they cost today:
 
-| Machine | Memory | US dollars a month |
-| --- | --- | --- |
-| e2-small (today) | 2 GB | 15.76 |
-| e2-medium | 4 GB | 31.51 |
-| e2-standard-2 | 8 GB | 63.02 |
-| e2-standard-4 | 16 GB | 126.05 |
+| Machine | Memory | People at the same moment, about | US dollars a month |
+| --- | --- | --- | --- |
+| e2-small (today) | 2 GB | 13 | 15.76 |
+| e2-medium | 4 GB | 28 | 31.51 |
+| e2-standard-2 | 8 GB | 65 | 63.02 |
+| e2-standard-4 | 16 GB | 130 (reckoned) | 126.05 |
 
 ## Before you begin
 
