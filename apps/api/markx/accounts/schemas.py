@@ -254,10 +254,13 @@ class NewsOut(ApiModel):
     """How news of an order reaches the signed-in person outside MarkX (D-166), and what they
     can do when it does not. Said only to themselves."""
 
-    by: Literal["telegram", "email", "none"] = Field(
-        description="`telegram`: their Telegram takes MarkX's messages. `email`: to their "
-        "confirmed address, because no message in Telegram reaches them. `none`: they read it "
-        "only in MarkX."
+    by: Literal["telegram", "phone", "email", "none"] = Field(
+        description="`telegram`: their Telegram takes MarkX's messages. `phone`: to the phones that "
+        "said yes, because no message in Telegram reaches them (D-203). `email`: to their "
+        "confirmed address, because neither does. `none`: they read it only in MarkX."
+    )
+    phone_offered: bool = Field(
+        default=False, description="A phone can say yes to news here (D-203)."
     )
     only_telegram: bool = Field(
         default=False,

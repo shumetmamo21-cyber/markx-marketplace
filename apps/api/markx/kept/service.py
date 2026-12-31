@@ -402,9 +402,9 @@ class KeptElsewhere(Exception):
 
 
 def _is_the_guests_own(here: KeptOrder | None, by_mail: int | None) -> bool:
-    """A Telegram in which the order was kept from the guest's own page is moved and changed from
-    there alone, also while it hears nothing."""
-    if by_mail is None or here is None or here.telegram_id is None:
+    """A Telegram, or a phone (D-203), on which the order was kept from the guest's own page is moved
+    and changed from there alone, also while it hears nothing."""
+    if by_mail is None or here is None or (here.telegram_id is None and here.phone_id is None):
         return False
     return here.by_mail_version is None
 

@@ -53,9 +53,9 @@ from markx import registry  # noqa: E402, F401
 from markx.core.db import Base, get_engine, get_session_factory, get_side_engine  # noqa: E402
 from markx.main import app  # noqa: E402
 from markx.notifications.push import dev_push_outbox_path  # noqa: E402
-from markx.phones.sender import dev_phone_outbox_path  # noqa: E402
 from markx.notifications.sms import dev_sms_inbox_path, read_dev_sms_inbox  # noqa: E402
 from markx.ops.alerts import dev_alerts_path  # noqa: E402
+from markx.phones.sender import dev_phone_outbox_path  # noqa: E402
 
 API_DIR = Path(__file__).resolve().parents[1]
 REPO_ROOT = API_DIR.parents[1]

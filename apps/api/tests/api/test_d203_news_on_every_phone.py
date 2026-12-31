@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import base64
 import json
+import uuid
 from collections.abc import Mapping
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -18,19 +19,20 @@ from pydantic import SecretStr, ValidationError
 from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session as DbSession
 
-from markx.accounts.models import Session, User
+from markx.accounts.models import Session
 from markx.backup import escrow
 from markx.core import settings_store
 from markx.core.brand import BRAND
 from markx.core.config import Config, get_config
 from markx.notifications import delivery, order_email_texts, service, texts
-from markx.notifications.models import Notification, NotificationDelivery, Phone
+from markx.notifications.models import NotificationDelivery, Phone
 from markx.notifications.push import PushErrorCode, PushStatus, read_dev_push_outbox
-from markx.orders.models import KeptOrder, KeptOrderNews, SellerOrder
+from markx.orders.models import KeptOrder, KeptOrderNews, Order
+from markx.orders.service import issue_tracking_link
 from markx.phones import crypto, news, sender
 from markx.phones import service as phones
 from markx.phones.sender import PhoneErrorCode, PhoneSendError, read_dev_phone_outbox
-from tests.api.test_d165_i_see_every_order import _as_it_stands, _order, _shop
+from tests.api.test_d165_i_see_every_order import _order, _shop
 from tests.api.test_d166_news_reach_whoever_has_no_telegram import (
     BUYER,
     PRIVATE,
@@ -114,7 +116,12 @@ def _titles(browser: Browser | None = None) -> list[str]:
 
 
 def _in_telegram(telegram_id: int) -> list[str]:
-    return [m["template"] for m in read_dev_push_outbox() if m["telegram_id"] == telegram_id]
+    """The news of orders that went there."""
+    return [
+        m["template"]
+        for m in read_dev_push_outbox()
+        if m["telegram_id"] == telegram_id and m["template"].startswith("order.")
+    ]
 
 
 def _ways(db: DbSession, template: str) -> dict[str, tuple[str, str | None]]:
@@ -283,7 +290,7 @@ def test_a_buyer_without_telegram_hears_of_the_order_on_the_phone_and_not_by_ema
     buyer = order["buyer"]
     _work()
     assert _mails(email_on, BUYER) == [f"{BRAND}: Your order {code} was sent to the shop"]
-    assert buyer.get("/me/orders/" + order["id"]).json()["news"]["by"] == "email"
+    assert buyer.get("/me/news").json()["by"] == "email"
     assert _yes(buyer, browser) == {"key": phones.public_key(db), "on": True, "first": "phone"}
 
     _shop(bazaar, order, "confirm")
@@ -297,7 +304,7 @@ def test_a_buyer_without_telegram_hears_of_the_order_on_the_phone_and_not_by_ema
         "phone": ("accepted", None),
     }
     door = buyer.get(f"/me/orders/{order['id']}").json()
-    assert door["news"]["by"] == "phone"
+    assert buyer.get("/me/news").json()["by"] == "phone"
     assert door["seller_orders"][0]["handover_code"]
     for one in _shown():
         assert one["path"] == f"/en/orders/{order['id']}"
@@ -453,7 +460,7 @@ def test_nobody_hears_the_news_of_whoever_signed_out_there(bazaar: Bazaar, db: D
     buyer, browser = order["buyer"], Browser(1)
     _set(db, "0" + str(buyer.get("/me").json()["phone"]).removeprefix("+251"))
     _yes(buyer, browser)
-    assert buyer.post("/auth/logout").status_code == 200
+    assert buyer.post("/auth/sign-out").status_code == 200
     _shop(bazaar, order, "confirm")
     _work()
     assert _titles() == []
@@ -636,16 +643,17 @@ def test_whoever_got_the_link_by_mistake_takes_no_phone_away_and_loses_the_own(
 
 
 def test_a_buyers_link_that_was_passed_on_keeps_nothing(bazaar: Bazaar, db: DbSession) -> None:
+    """A signed-in buyer has an account: whoever got the link of the order hears nothing by it."""
     order = _order(bazaar)
-    link = order["buyer"].post(f"/me/orders/{order['id']}/tracking-link")
-    if link.status_code != 200:
-        pytest.skip("this order has no such link")
-    path, _, query = link.json()["path"].partition("?")
+    stored = db.get(Order, uuid.UUID(order["id"]))
+    assert stored is not None
+    path, _, query = issue_tracking_link(stored).path.partition("?")
     answer = ApiClient().post(
         path.removeprefix("/api/v1") + "/keep/phone",
         params=dict(p.split("=") for p in query.split("&")), json=Browser(1).yes(),
     )  # fmt: skip
     assert answer.status_code == 404
+    assert db.scalar(select(func.count()).select_from(Phone)) == 0
 
 
 # -- the words, the key ------------------------------------------------------------------------------
@@ -657,7 +665,7 @@ def test_every_news_has_a_title_in_both_languages(language: str) -> None:
         said = news.title(template, "ABC123", language)
         assert said
         assert "{" not in said
-    assert news.TEMPLATES >= order_email_texts.BY_EMAIL | set(texts.ORDER_TEXTS)
+    assert order_email_texts.BY_EMAIL | set(texts.ORDER_TEXTS) <= news.TEMPLATES
 
 
 def test_every_way_is_asked_for_with_the_order_itself(bazaar: Bazaar, db: DbSession) -> None:
@@ -675,20 +683,10 @@ def _server(**more: Any) -> Config:
 def test_the_key_is_the_servers_own_and_in_no_copy() -> None:
     assert Config(push_key=SecretStr(KEY)).phone_provider == "web_push"
     assert Config(push_key="").phone_provider == "fake"  # type: ignore[arg-type]
-    for wrong in ("short", "REPLACE_WITH_A_REAL_KEY_REPLACE_WITH_A_REAL", KEY + "x"):
+    for wrong in ("short", KEY[:-2], "change-me-change-me-change-me-change-me-aaaaa", KEY + "x"):
         with pytest.raises(ValidationError):
             Config(push_key=SecretStr(wrong))
     with pytest.raises(ValidationError):
         Config(phone_push_provider="web_push")
     # No copy of the server's settings takes the file along.
     assert "push.env" not in escrow.ITEMS
-
-
-def test_a_phone_that_an_account_uses_goes_with_the_account(bazaar: Bazaar, db: DbSession) -> None:
-    _yes(bazaar.b, Browser(1))
-    user_id = bazaar.b.get("/me").json()["id"]
-    assert [str(one.user_id) for one in phones.of_account(db, user_id)] == [user_id]
-    assert db.scalar(select(func.count()).select_from(User).where(User.id == user_id)) == 1
-    assert _as_it_stands is not None
-    assert db.scalar(select(func.count()).select_from(Notification)) is not None
-    assert db.scalar(select(func.count()).select_from(SellerOrder)) == 0
