@@ -966,6 +966,24 @@ def run_with_retries(
     return result
 
 
+# The nightly set is taken at its hour, and a drill may begin at the same moment: it waits for it.
+OTHER_BACKUP_WAIT = timedelta(minutes=30)
+OTHER_BACKUP_LOOK_SECONDS = 10
+
+
+def run_when_free(
+    run: Callable[[], BackupOutcome], *, sleep: Callable[[float], None] = time.sleep
+) -> BackupOutcome:
+    """One backup, after the one that is being made at this moment, if there is one."""
+    outcome = run()
+    waited = 0.0
+    while outcome.error_code == "already_running" and waited < OTHER_BACKUP_WAIT.total_seconds():
+        sleep(OTHER_BACKUP_LOOK_SECONDS)
+        waited += OTHER_BACKUP_LOOK_SECONDS
+        outcome = run()
+    return outcome
+
+
 def seconds_until(hour: int, now: datetime) -> float:
     target = now.replace(hour=hour, minute=0, second=0, microsecond=0)
     if target <= now:
@@ -979,6 +997,7 @@ __all__ = [
     "DestinationUnavailable",
     "health",
     "run_backup",
+    "run_when_free",
     "run_with_retries",
     "seconds_until",
 ]

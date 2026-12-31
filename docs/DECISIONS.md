@@ -18868,3 +18868,7 @@ Somebody who had built nothing of it read the code, took single rules out to see
 8. One step of the founder's runbook promised a question that he would not have seen.
 
 Of the smaller things it named, these were repaired as well: the number of another account, how long a number is kept, how long an order waits, what "Open it again from Telegram" does while the bot is not prepared, and tests for twelve single rules and for several things at once.
+
+### 10. A recovery drill at the hour of the nightly backup
+
+Found while this part was checked: a drill that begins in the second in which the nightly backup begins gave up, because two backups are never made at once. It now waits for the other one, half an hour at most, and then makes its own (`run_when_free`), as `deploy.sh` did before. Test: `test_backup_commands.py`.
