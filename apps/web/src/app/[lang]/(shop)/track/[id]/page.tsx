@@ -5,6 +5,7 @@ import { cache } from "react";
 import { GuestCancel } from "@/components/GuestCancel";
 import { GuestProblem } from "@/components/GuestProblem";
 import { KeepOrder } from "@/components/KeepOrder";
+import { KeepCodes } from "@/components/phone/KeepCodes";
 import { NeedsScript } from "@/components/NeedsScript";
 import { Note } from "@/components/Note";
 import { Notices } from "@/components/Notices";
@@ -20,6 +21,7 @@ import { keepErrors, ORDER_ERRORS, withErrors } from "@/lib/page-errors";
 import { ANSWER_HOURS } from "@/lib/settling";
 import { type Locale, fill, isLocale } from "@/lib/i18n";
 import { statusLabel } from "@/lib/labels";
+import { keptCodes } from "@/lib/phone/kept-codes";
 import { getMessages } from "@/lib/messages";
 import { awaitsGoods, orderStatus, orderWay } from "@/lib/order-progress";
 import { ONLY_MARKX_AND_PICTURE } from "@/lib/link-card";
@@ -78,6 +80,7 @@ export default async function TrackPage({ params, searchParams }: PageProps<"/[l
   return (
     <div className="mx-auto max-w-3xl space-y-4">
       {order.is_guest ? <NeedsScript words={t.cart.needsScript} /> : null}
+      {order.is_guest ? <KeepCodes mine={false} order={keptCodes(order, lang, t)} /> : null}
       <header className="space-y-1">
         <h1 className="text-2xl font-extrabold">{fill(o.code, { code: order.code })}</h1>
         <p className="text-slate">

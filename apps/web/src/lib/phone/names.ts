@@ -14,8 +14,8 @@ export const KEPT_CODES_DAYS = 60;
 export type KeptOrder = {
   lang: "am" | "en";
   code: string;
-  /** When it was read. */
+  /** When it was read; and the same in words, as every page writes a time. */
   at: number;
-  /** How the orders are followed when the network is back. */
+  when: string;
   parts: { shop: string; status: string; code: string }[];
 };

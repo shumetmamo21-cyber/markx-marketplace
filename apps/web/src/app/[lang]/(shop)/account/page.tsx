@@ -11,6 +11,7 @@ import { LanguageChoice } from "@/components/LanguageChoice";
 import { Note } from "@/components/Note";
 import { Notices } from "@/components/Notices";
 import { NotLoaded } from "@/components/NotLoaded";
+import { PhoneLate } from "@/components/phone/PhoneLate";
 import { PageLink } from "@/components/PageLink";
 import { type Place, Rows } from "@/components/Rows";
 import { SignOutButton } from "@/components/SignOutButton";
@@ -320,6 +321,7 @@ export default async function AccountPage({ params, searchParams }: PageProps<"/
               </div>
             }
           />
+          <PhoneLate who="buyer" lang={lang} />
           {!messages ? <NotLoaded t={t} /> : messages.length === 0 ? <p className="text-slate">{a.notificationsNone}</p> : null}
           <ul className="space-y-2">
             {(messages ?? []).slice(0, NEWEST).map((n) => <Message key={n.id} n={n} />)}

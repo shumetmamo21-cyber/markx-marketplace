@@ -30,7 +30,7 @@ import { BRAND } from "@/lib/brand";
 
 type News = components["schemas"]["NewsOut"];
 const both = [["en", en], ["am", am]] as unknown as ["en" | "am", Messages][];
-const nobody: News = { by: "none", telegram_refuses: false, only_telegram: false, can_connect_telegram: true, email_to_do: "confirm", bot_link: null };
+const nobody: News = { by: "none", telegram_refuses: false, only_telegram: false, can_connect_telegram: true, email_to_do: "confirm", bot_link: null, phone_offered: true };
 const draw = (news: News | undefined, who: "buyer" | "shop", lang: "en" | "am", t: Messages) => renderToStaticMarkup(createElement(NoNews, { news, who, lang, t })).replaceAll("&amp;", "&").replaceAll("&#x27;", "'");
 const buttons = (html: string) => [...html.matchAll(/<a[^>]*href="([^"]+)"[^>]*>([^<]*)</g)].map(([, to, says]) => [to, says]);
 
@@ -62,7 +62,7 @@ describe(`${BRAND} cannot tell you when something happens`, () => {
   });
 
   it(`is not said to whoever hears of it, or while ${BRAND} does not know`, () => {
-    for (const news of [{ ...nobody, by: "telegram" as const }, { ...nobody, by: "email" as const }, undefined]) expect(draw(news, "buyer", "en", en as unknown as Messages)).toBe("");
+    for (const news of [{ ...nobody, by: "telegram" as const }, { ...nobody, by: "phone" as const }, { ...nobody, by: "email" as const }, undefined]) expect(draw(news, "buyer", "en", en as unknown as Messages)).toBe("");
   });
 });
 

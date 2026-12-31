@@ -545,7 +545,7 @@ def keep_on_phone(
     last has it."""
     now = now or _now()
     if not is_open(db, order, now):
-        raise Conflict("order_is_over", "Nothing can happen with this order any more.")
+        raise Conflict("kept_order_over", "This order has ended: nothing more is told about it.")
     phones.count_network(ip)
     _, rows = _hold(db, order.id)
     here = rows.get(KeptChannel.PHONE)

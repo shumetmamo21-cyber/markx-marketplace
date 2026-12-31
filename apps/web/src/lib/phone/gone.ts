@@ -80,7 +80,8 @@ export function gone(w: Window & { markxGone?: { why: string; again?: (why: stri
   // have typed something or a panel is open. A page that is asked for comes from the new one anyway.
   function anew() {
     if (d.visibilityState !== "visible" || away) return;
-    const typed = [...d.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>("input:not([type=hidden]),textarea")].some((field) => (field.type === "checkbox" || field.type === "radio" ? (field as HTMLInputElement).checked !== (field as HTMLInputElement).defaultChecked : field.value !== field.defaultValue));
+// What stands in a field may have been typed: a page cannot tell it from what stood there before.
+    const typed = [...d.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>("input:not([type=hidden]),textarea")].some((field) => (field.type === "checkbox" || field.type === "radio" ? (field as HTMLInputElement).checked !== (field as HTMLInputElement).defaultChecked : !field.readOnly && field.value !== ""));
     if (!typed && !d.querySelector("dialog[open]")) location.reload();
   }
 

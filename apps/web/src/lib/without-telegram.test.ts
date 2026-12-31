@@ -20,6 +20,8 @@ const ONLY_WITH_TELEGRAM = [
   /^admin\.(?!toCall(?:Lead|Away))/,
   /^notifications\.auth_/, /^apiErrors\.(?:telegram|staff_|recovery_through|kept_(?!email))/, /^email\.(?:continue|way|with|change|telegram|register|staffNeed)/, /^help\.(?:telegram|lost)/, /^launch\./, /^reading\./,
   /^lostOrder\.telegram/, /^firstSteps\.telegram$/, /^applying\.nextConnect$/, /^riderLink\.byTelegram$/, /^orders\.anyPhone$/, /^seller\.(?:telegram|priceListBot)/,
+  // Said to whoever hears of the news in Telegram (D-203).
+  /^phone\.telegram(?:First|Shop)$/,
   // One's own channel, and sharing with one's own app: MarkX's bot is no part of it.
   /^share\./, /^seller\.(?:storeTelegram|priceList)/,
 ];

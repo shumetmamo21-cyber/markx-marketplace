@@ -81,11 +81,9 @@ export function worker(w: Scope, given: Given): void {
     if (this_) {
       const { order } = this_;
       const t = given.words[order.lang];
-      const at = new Date(order.at);
-      const when = `${at.getDate()}.${at.getMonth() + 1}. ${String(at.getHours()).padStart(2, "0")}:${String(at.getMinutes()).padStart(2, "0")}`;
       return whole(
         t.order.replace("{code}", order.code),
-        `<div lang="${order.lang}"><p class="note" role="status"><b>${safe(t.title)}</b> ${safe(t.asOf.replace("{when}", when))}</p><h1>${say(t.order, order.code)}</h1>` +
+        `<div lang="${order.lang}"><p class="note" role="status"><b>${safe(t.title)}</b> ${safe(t.asOf.replace("{when}", order.when))}</p><h1>${say(t.order, order.code)}</h1>` +
           order.parts.map((part) => `<section><h2>${safe(part.shop)}</h2><p>${safe(part.status)}</p><p class="b">${safe(t.handover)}</p><p class="code" aria-label="${safe(part.code.split("").join(" "))}">${safe(part.code)}</p><p>${safe(t.warning)}</p></section>`).join("") +
           `<button type="button">${safe(t.again)}</button></div>`,
       );

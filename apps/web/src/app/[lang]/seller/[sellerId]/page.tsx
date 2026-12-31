@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { Icon } from "@/components/Icon";
 import { FoldTitle } from "@/components/Fold";
 import { NoNews } from "@/components/NoNews";
+import { PhoneLate } from "@/components/phone/PhoneLate";
 import { Note } from "@/components/Note";
 import { NotLoaded } from "@/components/NotLoaded";
 import { OwedBills } from "@/components/OwedBills";
@@ -121,6 +122,8 @@ export default async function SellerOverview({ params }: PageProps<"/[lang]/sell
       ) : null}
 
       <NoNews news={news?.data} who="shop" lang={lang} t={t} />
+      {/* The home screen is offered once the shop was approved, and not before (D-203). */}
+      {news?.data?.phone_offered ? <PhoneLate who="shop" home={active} lang={lang} /> : null}
 
       {shop.review_note ? <Note tone="problem">{fill(s.reviewNote, { note: shop.review_note })}</Note> : null}
 

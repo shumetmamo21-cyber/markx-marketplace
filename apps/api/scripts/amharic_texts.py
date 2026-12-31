@@ -158,7 +158,7 @@ OF_THE_GROUP = {
 }  # fmt: skip
 MET_PART = {
     "places": BUYER,
-    "bot": MESSAGES, "sms": MESSAGES, "telegram": MESSAGES, "email": MESSAGES,
+    "bot": MESSAGES, "sms": MESSAGES, "telegram": MESSAGES, "phone": MESSAGES, "email": MESSAGES,
     "staffMessage": MESSAGES, "settings": STAFF, "notice": BUYER, "checkoutRefusal": BUYER, "dates": BUYER,
     "prices": BUYER, "errors": BUYER, "language": BUYER, "words": WORDS,
 }  # fmt: skip

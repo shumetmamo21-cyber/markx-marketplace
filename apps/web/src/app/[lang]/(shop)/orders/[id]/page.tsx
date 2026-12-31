@@ -10,6 +10,8 @@ import { JustDone } from "@/components/JustDone";
 import { NeedsScript } from "@/components/NeedsScript";
 import { Note } from "@/components/Note";
 import { NoNews } from "@/components/NoNews";
+import { KeepCodes } from "@/components/phone/KeepCodes";
+import { PhoneLate } from "@/components/phone/PhoneLate";
 import { NotForStaff } from "@/components/NotForStaff";
 import { Notices } from "@/components/Notices";
 import { OrderActions } from "@/components/OrderActions";
@@ -30,6 +32,7 @@ import { type Locale, fill, isLocale } from "@/lib/i18n";
 import { BACK, PIN, STAR } from "@/lib/icons";
 import { paymentLabel, statusLabel } from "@/lib/labels";
 import { accountHref } from "@/lib/account-parts";
+import { keptCodes } from "@/lib/phone/kept-codes";
 import { getMessages } from "@/lib/messages";
 import { goesTo } from "@/lib/order-address";
 import { isOver, orderStatus, orderWay } from "@/lib/order-progress";
@@ -122,6 +125,8 @@ export default async function OrderPage({ params }: PageProps<"/[lang]/orders/[i
       </header>
       {/* Of an order that is over nothing more is told. */}
       {over ? again : <NoNews news={news.data} who="buyer" lang={lang} t={t} />}
+      {over || !news.data?.phone_offered ? null : <PhoneLate who="buyer" home lang={lang} />}
+      <KeepCodes mine order={keptCodes(order, lang, t)} />
 
       {order.seller_orders.map((part) => {
         // A digital order (D-115): the shop confirms, the buyer pays the shop
