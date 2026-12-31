@@ -33,5 +33,5 @@ def test_only_images_are_fetched_with_it() -> None:
         for line in path.read_text().replace("\\\n", " ").splitlines()
         if "try_again.sh" in line
     ]
-    assert len(uses) == 3
+    assert len(uses) == 4  # with the registry of the rehearsal (D-194)
     assert all(" pull --quiet " in one for one in uses), uses
