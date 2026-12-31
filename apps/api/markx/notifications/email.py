@@ -46,6 +46,7 @@ import time
 import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from email.errors import HeaderParseError
 from email.headerregistry import Address
 from email.message import EmailMessage
 from email.policy import SMTP as SMTP_POLICY
@@ -165,7 +166,11 @@ def build_message(
     message["From"] = Address(display_name=SENDER_NAME, addr_spec=sender)
     message["To"] = Address(addr_spec=email.to)
     if reply_to:
-        message["Reply-To"] = Address(addr_spec=reply_to)
+        try:
+            message["Reply-To"] = Address(addr_spec=reply_to)
+        except (ValueError, HeaderParseError):
+            # An address that nobody can write to never stops an email: it goes out without it.
+            logger.warning("email.reply_to is not an address; the email goes out without it")
     message["Subject"] = email.subject
     message["Date"] = format_datetime(now)
     message["Message-ID"] = make_msgid(domain=sender.rpartition("@")[2])

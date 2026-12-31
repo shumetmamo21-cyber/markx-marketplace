@@ -32,7 +32,7 @@ Rehearsed by `rehearse.sh` up to the lines marked **real server**.
 from inside the server. Then, from OUTSIDE the server:
 
 - [ ] `curl -sS -o /dev/null -w '%{http_code} %{redirect_url}\n' http://<host>/`
-      gives `301 https://<host>/`.
+      gives `302 https://<host>/`.
 - [ ] `curl -sS https://<host>/api/v1/healthz/ready` gives
       `{"status":"ready","database":"up","schema":"current","storage":"up"}`.
 - [ ] `curl -sS https://<host>/api/v1/healthz/worker` gives `"worker":"up"`

@@ -164,3 +164,18 @@ def test_the_watch_alerts_once_escalates_and_reports_the_renewal(
     alerts, states = tls_alerts(later)
     assert [a.resolved_at for a in alerts] == [later]
     assert states == ["opened", "opened", "resolved"]
+
+
+def test_at_its_own_domain_the_address_before_is_watched_too(
+    certificate_file: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """D-197: every old link leads over the address before, and so does the way back."""
+    _certificate(certificate_file, NOW + timedelta(days=60))
+    (certificate_file.parent / "other").mkdir()
+    _certificate(certificate_file.parent / "other" / "fullchain.pem", NOW + timedelta(days=5))
+    assert _findings() == []  # at the address of its number there is only one
+    config = checks.get_config().model_copy(update={"public_origin": "https://abuvo.com"})
+    monkeypatch.setattr(checks, "get_config", lambda: config)
+    (finding,) = _findings()
+    assert (finding.key, finding.severity) == ("tls.other_certificate_expiring", "critical")
+    assert "The certificate of the address before" in finding.summary

@@ -10,6 +10,8 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 from datetime import date
+from email.errors import HeaderParseError
+from email.headerregistry import Address
 from typing import Any, Literal
 
 from sqlalchemy import select
@@ -1372,7 +1374,16 @@ def set_setting(db: Session, key: str, value: Any) -> tuple[Any, Any]:
 
 def is_an_address(value: str) -> bool:
     """One email address and nothing beside it, or nothing at all."""
-    return not value.strip() or _ONE_ADDRESS.fullmatch(value.strip()) is not None
+    value = value.strip()
+    if not value:
+        return True
+    if _ONE_ADDRESS.fullmatch(value) is None:
+        return False
+    try:  # what writes the line into the email has the last word: it knows more rules
+        Address(addr_spec=value)
+    except (ValueError, HeaderParseError):
+        return False
+    return True
 
 
 def _fits_the_mail(key: str, value: bool | int | str) -> None:

@@ -10,7 +10,8 @@
 # name and for www., the front door, the address in every link of messages, emails, cards and the bot, the
 # bot's connection, and the backups' name for this server. NOTHING CHANGES until the name leads here and its
 # certificate is there; if one of them is missing, the site stays where it is, and one line says why.
-# When the site does not answer at the new address after the move, everything is put back.
+# When the site does not answer at the new address after the move, everything is put back. A move that was
+# broken off (the machine was restarted, somebody ended it) is put back by the next command.
 #
 #   deploy.sh search-engines            may search engines list the site?
 #   deploy.sh search-engines open       from now on yes, and only at the domain
@@ -138,6 +139,44 @@ restart_with_the_addresses() {
   compose up -d --wait api worker web && compose up -d --wait --remove-orphans
 }
 
+# A phone that loses its connection must not end a move in the middle: from here on nothing that is said
+# has to be heard, and what Docker says goes into a file.
+go_on_without_a_listener() {
+  trap '' HUP PIPE
+  say() { printf '%s\n' "$*" 2>/dev/null || true; }
+}
+
+# While a move is under way this file names the folder with what was there before. It is locked for as long
+# as somebody is at work on it.
+move_mark="$config_dir/.move-under-way"
+
+put_back_what_was_there() { # folder
+  put_certificate "$1/tls" "$tls_dir"; put_certificate "$1/tls/other" "$tls_dir/other"
+  cp -p "$1/compose.env" "$compose_env.back"; mv -f "$compose_env.back" "$compose_env"
+  cp -p "$1/api.env" "$config_dir/api.env.back"; mv -f "$config_dir/api.env.back" "$config_dir/api.env"
+  site_host="$(setting MARKX_SITE_HOSTNAME)"
+}
+
+# Settings that name one address while the site runs at another would look like a move that is done. So
+# whoever deploys or moves next begins with what was there before; what is wanted (MARKX_DOMAIN) stays.
+after_a_broken_move() {
+  [[ -f "$move_mark" ]] || return 0
+  local folder wanted lock
+  exec {lock}<>"$move_mark"
+  flock -n "$lock" || fail "the site is being moved to another address at this moment; wait until that has ended"
+  folder="$(head -1 "$move_mark")"
+  if [[ -n "$folder" && -f "$folder/compose.env" && -f "$folder/api.env" && -f "$folder/tls/fullchain.pem" ]]; then
+    wanted="$(wanted_domain)"
+    put_back_what_was_there "$folder"
+    set_setting "$compose_env" MARKX_DOMAIN "$wanted"
+    say "   a move of the site was broken off before: first everything is as it was at https://$site_host"
+    broken_move=1
+    rm -rf "$folder"
+  fi
+  rm -f "$move_mark"; exec {lock}>&-
+}
+broken_move=0
+
 # The move itself, there or back. What was there is kept beside it until the site has answered.
 move_to() { # site, others, www, folder with the site's certificate, folder with the other's (or nothing)
   local kept; kept="$(mktemp -d "$config_dir/.before-the-move.XXXXXX")"; chmod 700 "$kept"
@@ -147,20 +186,51 @@ move_to() { # site, others, www, folder with the site's certificate, folder with
   mkdir "$kept/site" "$kept/other"
   cp -L "$4/fullchain.pem" "$4/privkey.pem" "$kept/site/"
   cp -L "${5:-$tls_dir}/fullchain.pem" "${5:-$tls_dir}/privkey.pem" "$kept/other/"
-  local before="$site_host"
+  local before="$site_host" lock
+  printf '%s\n' "$kept" > "$move_mark.new"; sync "$move_mark.new" "$kept"/*.env; mv -f "$move_mark.new" "$move_mark"
+  exec {lock}<>"$move_mark"; flock -n "$lock" || true
   if put_certificate "$kept/site" "$tls_dir" && put_certificate "$kept/other" "$tls_dir/other" \
-     && write_addresses "$1" "$2" "$3" && restart_with_the_addresses && answers_at "$1"; then
-    site_host="$1"; rm -rf "$kept"
+     && write_addresses "$1" "$2" "$3" && restart_with_the_addresses > "$kept/docker.txt" 2>&1 && answers_at "$1"; then
+    site_host="$1"; rm -f "$move_mark"; exec {lock}>&-; rm -rf "$kept"
     compose exec -T api python -m markx.ops.telegram_setup webhook \
       || say "   Telegram was not told the new address: run the launch again; until then the old one passes its messages on"
     return 0
   fi
   say "   the site did not answer at https://$1: everything is put back"
-  put_certificate "$kept/tls" "$tls_dir"; put_certificate "$kept/tls/other" "$tls_dir/other"
-  cp -p "$kept/compose.env" "$compose_env"; cp -p "$kept/api.env" "$config_dir/api.env"
-  restart_with_the_addresses || true
+  [[ ! -s "$kept/docker.txt" ]] || tail -15 "$kept/docker.txt" >&2 || true
+  put_back_what_was_there "$kept"
+  restart_with_the_addresses >> "$kept/docker.txt" 2>&1 || true
+  rm -f "$move_mark"; exec {lock}>&-
   if answers_at "$before"; then rm -rf "$kept"; return 1; fi
   fail "THE SITE DOES NOT ANSWER at https://$before either. What was there lies in $kept; run the launch again, and tell the architect"
+}
+
+# The address before the domain needs a certificate of its own for ever: old links lead over it, and the way
+# back does. certbot renews it. Where it is missing, not for this number, or at its end, it is asked for.
+the_first_address_has_its_certificate() {
+  local base live; base="$(base_host)"; live="$(lineage_of "$base")"
+  certificate_lasts "$tls_dir/other/fullchain.pem" "$base" && return 0
+  if ! certificate_lasts "$live/fullchain.pem" "$base" && [[ "$tls_renewal" == certbot ]] && proxy_running; then
+    local contact=(--register-unsafely-without-email)
+    [[ -n "$acme_email" && "$acme_email" != none ]] && contact=(-m "$acme_email")
+    "$certbot" certonly --non-interactive --agree-tos "${contact[@]}" --keep-until-expiring --cert-name "$base" \
+      --webroot -w "$acme_dir" -d "$base" --deploy-hook "$(deploy_hook)" >&2 || true
+  fi
+  # One that ends soon is still better than none.
+  certificate_is_for "$live/fullchain.pem" "$base" 2>/dev/null || { certificate_is_for "$tls_dir/other/fullchain.pem" "$base" 2>/dev/null; return; }
+  put_certificate "$live" "$tls_dir/other"
+  ! proxy_running || compose exec -T proxy nginx -s reload >/dev/null 2>&1 || true
+}
+certificate_lasts() { # certificate, name: right, and longer than the watch would begin to warn
+  certificate_is_for "$1" "$2" 2>/dev/null && openssl x509 -in "$1" -noout -checkend "$((tls_warn_days * 86400))" >/dev/null 2>&1
+}
+
+# Whether the domain still leads to this server: the site cannot see from inside that nobody reaches it.
+# Only an answer counts, not the silence of a name server.
+where_it_leads_instead() { # domain
+  local found number; number="$(server_number)" || return 0
+  found="$(numbers_of "$1" | tr '\n' ' ')"; found="${found% }"
+  [[ -z "$found" || "$found" == "$number" ]] || echo "$1 leads to $found, and this server is $number. Correct its lines of kind A, and take away those of kind AAAA"
 }
 
 domain_apply() {
@@ -169,8 +239,13 @@ domain_apply() {
   [[ -n "$(setting MARKX_BASE_HOSTNAME)" ]] || set_setting "$compose_env" MARKX_BASE_HOSTNAME "$base"
   other_certificate_is_there
   if [[ -z "$wanted" || "$wanted" == none ]]; then
-    if [[ "$site_host" == "$base" ]]; then domain_line "none; the site is at https://$base"; return 0; fi
+    if [[ "$site_host" == "$base" ]]; then
+      at_home "$base" || return 3
+      domain_line "none; the site is at https://$base"; return 0
+    fi
     local old="$site_host"
+    the_first_address_has_its_certificate \
+      || { domain_line "NOT CHANGED: there is no certificate for https://$base, and none was given (see above). The site stays at https://$old; run this again in an hour"; return 3; }
     # The base's own certificate has been the second one, and is renewed as before.
     if move_to "$base" "$old www.$old" www.unused.invalid "$tls_dir/other" "$tls_dir"; then
       domain_line "none; the site is back at https://$base, and https://$old leads there"; return 0
@@ -179,6 +254,11 @@ domain_apply() {
   fi
   domain_is_well_written "$wanted" || { domain_line "NOT YET: MARKX_DOMAIN=$wanted is no name of a site. The site stays at https://$site_host"; return 3; }
   if [[ "$site_host" == "$wanted" ]] && certificate_is_for "$tls_dir/fullchain.pem" "$wanted" "www.$wanted"; then
+    at_home "$wanted" || return 3
+    the_first_address_has_its_certificate \
+      || say "   the address before, https://$base, has no certificate now: old links show a warning. The next launch asks for one again"
+    why="$(where_it_leads_instead "$wanted")"
+    if [[ -n "$why" ]]; then domain_line "NOT REACHED: $why. The site stays at https://$site_host"; return 3; fi
     domain_line "https://$wanted; https://www.$wanted and https://$base lead there"; return 0
   fi
   why="$(why_not_at "$wanted")"
@@ -192,8 +272,19 @@ domain_apply() {
   domain_line "NOT YET: the site did not answer at https://$wanted. It stays at https://$site_host"; return 3
 }
 
+# Said to be there only when it answers there. After a move that was broken off the settings are right again,
+# and the containers may still be those of the other address.
+at_home() { # address
+  if (( broken_move )) || ! answers_at "$1"; then
+    restart_with_the_addresses >/dev/null 2>&1 || true
+    answers_at "$1" || { domain_line "NOT RIGHT: the site does not answer at https://$1. Run the launch again"; return 1; }
+    compose exec -T api python -m markx.ops.telegram_setup webhook || true
+  fi
+}
+
 cmd_domain() {
   local what="${1:-}"
+  [[ -z "$what" ]] || { go_on_without_a_listener; after_a_broken_move; }
   export MARKX_RELEASE="${MARKX_RELEASE:-$(last_release)}"
   case "$what" in
     "")
@@ -210,6 +301,8 @@ cmd_domain() {
       set_setting "$compose_env" MARKX_DOMAIN "$what" ;;
   esac
   [[ -n "$MARKX_RELEASE" ]] || fail "no release deployed yet; the launch does the rest"
+  # What was stopped on purpose is not started by a move.
+  [[ ! -f "$halt_file" ]] || { domain_line "NOT YET: the last deployment halted, and nothing is started before that is settled (deploy.sh status). The site stays at https://$site_host"; return 3; }
   take_proxy_settings
   local status=0; domain_apply || status=$?
   # The copy of the settings with which a new machine is set up has the address too (D-198).
@@ -234,7 +327,7 @@ cmd_search_engines() {
     *) fail "search-engines: (nothing) | open | closed" ;;
   esac
   export MARKX_RELEASE="${MARKX_RELEASE:-$(last_release)}"
-  [[ -n "$MARKX_RELEASE" ]] || { say "search engines: ${what^^}, from the next launch on"; return 0; }
+  [[ -n "$MARKX_RELEASE" && ! -f "$halt_file" ]] || { say "search engines: ${what^^}, from the next launch on"; return 0; }
   take_proxy_settings
   restart_with_the_addresses || fail "search engines: the word is written, but the site did not start again with it: run the launch"
   say "search engines: ${what^^}"
