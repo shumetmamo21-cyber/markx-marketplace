@@ -409,6 +409,15 @@ jobs:
         if: always() && matrix.part == 1
         run: $COMPOSE up -d --wait api
 
+      # D-203: MarkX on a phone. The network breaks off twice in the middle of an order; news come to the
+      # phone while no page is open (the browser maker's service is played); the code for the door is
+      # there without a network; and one setting takes all of it away. It leaves four orders, one of them
+      # cancelled.
+      - name: On the phone (news without Telegram, the home screen, no network)
+        if: matrix.part == 1
+        working-directory: apps/web
+        run: node e2e/on-the-phone.mjs "$RUNNER_TEMP/shots"
+
       # D-107: search by the total to the door and delivery speed,
       # a shop's share page and cards, a gate photo made smaller on the phone
       # and seen by the delivering shop. Last of the journeys that place

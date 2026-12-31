@@ -98,6 +98,15 @@ the checks actually printed.
 
 ---
 
+# Part A.00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000 — News on every phone, and a page without a network (31 December 2026, D-203)
+
+Part 2 of the same request. Branch `claude/sweet-albattani-u4271i-part2`. **Nothing deployed. Migration 0079 only adds.** Details: `docs/DECISIONS.md`, D-203.
+
+**For the founder, in plain words:** the next launch makes the key for it by itself; there is nothing to do. On the day of the domain every phone has to say yes once more (`docs/runbooks/the-domain.md`, part 3).
+
+**For the next engineer:** news of an order go one way, and `delivery._the_next_way` knows the order: Telegram, phone, email; `kept.service.WAYS` for orders without an account. A new message goes to phones as soon as it is in `order_email_texts.BY_EMAIL`. What the phone's own program does stands in
+`apps/web/src/lib/phone/worker.ts`; it is sent as text, so nothing from outside its function may be used in it. A page needs a network for everything else: do not let that program answer for pages.
+
 # Part A.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000 — MarkX inside Telegram (31 December 2026, D-202)
 
 Part 1 of the founder's request of the evening of 31 December 2026. Branch `claude/sweet-albattani-u4271i-part1`. **Nothing deployed. Migration 0078 only adds.** Details: `docs/DECISIONS.md`, D-202.

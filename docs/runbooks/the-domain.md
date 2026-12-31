@@ -46,6 +46,8 @@ From this day the site stands at a name of its own, such as `abuvo.com`, instead
 | Links on your own cards, in your Telegram group, on Facebook | You, when you like: the old ones lead to the new address |
 | QR codes that shops have printed | Nobody: they go on working |
 | The bot | Nobody: the server tells Telegram the new address by itself |
+| **News on phones** (D-203) | **Each person, once more.** A phone says yes to one address, and a new address is another place for it. From that day no phone hears anything by itself: news go to Telegram and by email, as before. Each person presses "Yes, tell me here" again, on an order, on the account page or on the first page of a shop. **Tell your shops on that day:** "Open MarkX at the new address, sign in, and press *Yes, tell me here* on your first page." |
+| The icon on a home screen (D-203) | Each person, when they like: the old icon opens the old address, which leads to the new one, with the line of the browser above it. Take it off and put the new one there |
 | MarkX inside Telegram | You, when you like: give @BotFather the new address (`inside-telegram.md`, "When the address of the site changes"). Until then the old one leads on |
 
 ## 4. Email from the new address (30 minutes, and some days of waiting)

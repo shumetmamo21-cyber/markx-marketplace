@@ -35,9 +35,11 @@ export function gone(w: Window & { markxGone?: { why: string; again?: (why: stri
       const answer = await fetch("/healthz", { cache: "no-store" });
       if (!answer.ok) throw new Error();
     } catch {
+      clearTimeout(timer);
       timer = setTimeout(look, 4_000);
       return;
     }
+    if (!away) return;
     away = false;
     say("back");
     setTimeout(() => {
@@ -66,14 +68,19 @@ export function gone(w: Window & { markxGone?: { why: string; again?: (why: stri
     if (link.pathname + link.search === location.pathname + location.search) return;
     event.preventDefault();
     event.stopImmediatePropagation();
-    say("gone");
-    void w.caches?.match(link.pathname + link.search).then((kept) => (kept ? location.assign(link.href) : null));
+    // The network may be back since it was last looked for.
+    void look().then(async () => {
+      if (!away) return link.click();
+      say("gone");
+      if (await w.caches?.match(link.pathname + link.search)) location.assign(link.href);
+    });
   }
   function sent(event: Event) {
     if (!away || !(event.target as HTMLFormElement).hasAttribute("action")) return;
     event.preventDefault();
     event.stopImmediatePropagation();
-    say("gone");
+    const form = event.target as HTMLFormElement;
+    void look().then(() => (away ? say("gone") : form.requestSubmit()));
   }
 
   // A new version is there. The page is read anew the next time somebody comes back to it, unless they

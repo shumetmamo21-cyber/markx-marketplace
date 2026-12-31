@@ -21,6 +21,7 @@ current is kept: restoring an older backup needs the secrets of its time
 | --- | --- | --- | --- |
 | A database role's password | `postgres.env` and the URL in `api.env`, `migrate.env` or `backup.env` | 1. `alter role markx_app password '<new>'` as the superuser inside the postgres container. 2. Change the files. 3. Restart. The variable in `postgres.env` only matters for a new volume, a restore or a drill | api, worker (app role); backup (migrator) |
 | `POSTGRES_PASSWORD` | `postgres.env` | `alter role postgres password '<new>'`, then the file | nothing running |
+| `MARKX_PUSH_KEY` | `push.env` | The key for news on phones (D-203). The launch makes it, and no copy of the secrets takes it along. Delete the line and start the launch: it makes another one, and every phone has to say yes once more | api, worker |
 | `MARKX_SECRET_KEY` | `api.env` | Change it and restart. Links already sent (tracking links, document links, links by email) stop working; sessions and anti-forgery tokens are reissued at the next sign-in | api, worker |
 | `MARKX_ENCRYPTION_KEY` | `api.env` | **Not by replacing it**: staff authenticator secrets and payout account numbers encrypted with it become unreadable. Re-encryption needs a small tool that does not exist yet; build it before the first rotation | — |
 | A staff member's password or authenticator (D-151, D-158) | the database | The person changes both on "My sign-in" in the staff area. Who forgot the password or lost the authenticator: [staff-authenticator.md](staff-authenticator.md) | nobody |

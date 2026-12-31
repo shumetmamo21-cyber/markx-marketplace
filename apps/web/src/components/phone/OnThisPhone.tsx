@@ -94,6 +94,7 @@ function NewsHere({ who, guest, lang, t }: { who: "buyer" | "shop" | "guest"; gu
   };
 
   const busy = state === "asking";
+  const wrong = state === "refused" ? p.refused : state === "failed" ? p.failed : problem;
   return (
     <Note as="section" tone={stand.on ? "good" : "ask"} aria-labelledby="on-this-phone" className="space-y-3" data-on-this-phone={stand.on ? "on" : "off"}>
       <h2 id="on-this-phone" className={HEADING}>{p.title}</h2>
@@ -101,7 +102,7 @@ function NewsHere({ who, guest, lang, t }: { who: "buyer" | "shop" | "guest"; gu
       {stand.first === "telegram" ? <p className="text-sm">{who === "shop" ? p.telegramShop : p.telegramFirst}</p> : null}
       {can.able ? null : <p>{p.iphone}</p>}
       <p role="status" className="font-semibold text-highland empty:hidden">{busy ? p.asking : stand.on ? p.on : state === "stopped" ? p.stopped : ""}</p>
-      <p role="alert" className="font-semibold text-clay empty:hidden">{state === "refused" ? p.refused : state === "failed" ? p.failed : problem}</p>
+      {wrong ? <p role="alert" className="font-semibold text-clay">{wrong}</p> : null}
       {!can.able ? null : stand.on ? (
         <button type="button" disabled={busy} onClick={() => void no()} className={BUTTON_QUIET}>{p.no}</button>
       ) : (
