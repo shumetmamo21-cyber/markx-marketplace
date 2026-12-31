@@ -94,13 +94,15 @@ next_piece() { # waits for it, at most so many seconds
   local was; was="$(state last_piece)"
   for _ in $(seq "$1"); do [[ "$(state last_piece)" != "$was" ]] && return 0; sleep 1; done; return 1
 }
+# The piece in which the newest change stands has arrived; one from before it may come first.
+what_was_written_is_there() { # seconds at most
+  local holds_it; holds_it="$(sql "$live" "select pg_walfile_name(pg_current_wal_lsn())")"
+  for _ in $(seq "$1"); do [[ "$(state last_piece)" == None || "$(state last_piece)" < "$holds_it" ]] || return 0; sleep 1; done; return 1
+}
 docker restart -t 60 "$live" >/dev/null
 for _ in $(seq 60); do docker exec "$live" pg_isready -q -h 127.0.0.1 -U postgres && break; sleep 1; done
 order after-the-restart >/dev/null; begun=$SECONDS
-# The piece in which that order stands; one from before the restart may arrive first.
-holds_it="$(sql "$live" "select pg_walfile_name(pg_current_wal_lsn())")"
-for _ in $(seq 280); do [[ "$(state last_piece)" < "$holds_it" ]] || break; sleep 1; done
-[[ ! "$(state last_piece)" < "$holds_it" ]] || die "nothing left for $((SECONDS - begun)) s after a restart: the checkpointer was not woken (alive.sh): $(docker inspect "$live" --format '{{json .State.Health}}' | tail -c 600)"
+what_was_written_is_there 280 || die "nothing left for $((SECONDS - begun)) s after a restart: the checkpointer was not woken (alive.sh): $(docker inspect "$live" --format '{{json .State.Health}}' | tail -c 600)"
 (( SECONDS - begun <= seconds + 60 )) && pass "after a restart an order has left within $((SECONDS - begun)) seconds" || die "it took $((SECONDS - begun)) seconds"
 # A moment after which nothing is written until its piece is closed: PostgreSQL finds no end there.
 sleep 30; quiet="$(now)"
@@ -177,7 +179,7 @@ serve
 state() { "${py[@]}" -c 'import json, sys; print(json.load(open(sys.argv[1])).get(sys.argv[2]))' "$work/second-backups/minutes/state.json" "$1" 2>/dev/null || true; }
 for _ in $(seq 120); do [[ "$(state last_piece)" == 00000002* && "$(state base_at)" != None ]] && break; sleep 1; done
 [[ "$(state last_piece)" == 00000002* ]] || { cat "$work/service.txt"; die "nothing left the second machine"; }
-order at-the-end-of-the-second >/dev/null; next_piece 60 || die "no second piece from the second machine"
+order at-the-end-of-the-second >/dev/null; what_was_written_is_there 90 || die "no second piece from the second machine"
 docker kill "$live" >/dev/null; kill "$service"; wait "$service" 2>/dev/null || true
 # As if it had been lost before its first whole copy had arrived.
 comm -13 <(echo "$before") <(find "$work/store" -name base.json | sort) | while read -r one; do rm -r "$(dirname "$one")"; done
