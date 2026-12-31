@@ -33,7 +33,7 @@ LIVE. They are settings, so changing them needs no code.
   accepted (D-101, M4), kept `TELEGRAM_INIT_DATA_KEPT` (2 days): data older
   than an hour is refused for its age anyway (`TELEGRAM_AUTH_MAX_AGE`).
 * `telegram_app_visits`: whose Telegram a page was open in (D-202), gone once it may not be open
-  any longer (`telegram_app.VISIT_HOURS`).
+  any longer (`inside.service.VISIT_HOURS`).
 * `known_browsers`: browsers that signed in to an account (D-119, the fix of
   the outside review's D1), kept `auth.known_browser_days` (365, PROVISIONAL
   P-119-15) after their last sign-in there. A row holds a keyed hash of the

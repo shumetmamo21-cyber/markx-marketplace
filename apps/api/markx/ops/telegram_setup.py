@@ -157,12 +157,12 @@ def _look_at_the_app() -> tuple[str, ...]:
     """Whether the bot is prepared for MarkX inside Telegram (D-202): asked at every launch and after
     every move to another address. The worker asks again by itself, so nothing here fails a launch."""
     from markx.core.db import session_scope
-    from markx.telegram_bot import inside
+    from markx.inside import links
 
     try:
         with session_scope() as db:
-            inside.look(db)
-            opens = inside.bot_of(db) is not None
+            links.look(db)
+            opens = links.bot_of(db) is not None
     except Exception:  # the webhook is what the launch needs
         return ()
     return (

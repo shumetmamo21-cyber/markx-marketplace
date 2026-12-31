@@ -6,7 +6,7 @@ from typing import Annotated, Any, Literal, Self
 
 from pydantic import AfterValidator, Field, StringConstraints, model_validator
 
-from markx.core.schemas import ApiModel, Language
+from markx.core.schemas import ApiModel
 from markx.offers.digital import LINK_MAX_CHARS
 from markx.offers.service import MADE_TO_ORDER_MAX_DAYS, MAX_PRICE_SANTIM, MAX_STOCK
 from markx.sellers.opening_schemas import OpeningOut
@@ -279,11 +279,6 @@ class PriceListLeftOutOut(ApiModel):
     is_own_listing: bool
     # With this `before` the shop's list of offers begins with this one.
     offers_before: uuid.UUID
-
-
-class SendPriceListIn(ApiModel):
-    list_lang: Language = "am"
-    category: str | None = Field(default=None, max_length=80)
 
 
 class ShopPriceListOut(ApiModel):

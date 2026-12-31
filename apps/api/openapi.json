@@ -23122,8 +23122,11 @@
           "rules_seen": {
             "anyOf": [
               {
-                "additionalProperties": {
-                  "type": "integer"
+                "maxProperties": 2,
+                "patternProperties": {
+                  "^(buyers|privacy)$": {
+                    "type": "integer"
+                  }
                 },
                 "type": "object"
               },
@@ -44685,7 +44688,7 @@
     },
     "/api/v1/seller/{seller_id}/price-list/send": {
       "post": {
-        "description": "The same list as a message of the bot in the chat of whoever asks, with a link on each\nproduct, ready to be forwarded to the shop's channel (D-202). For a page inside Telegram, where\nneither sharing nor copying works on every phone.",
+        "description": "The shop's price list as a message of the bot in the chat of whoever asks, with a link on each\nproduct, ready to be forwarded to the shop's channel (D-202). For a page inside Telegram, where\nneither sharing nor copying works on every phone.",
         "operationId": "send_price_list_to_my_chat_api_v1_seller__seller_id__price_list_send_post",
         "parameters": [
           {

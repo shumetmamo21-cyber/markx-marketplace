@@ -46,6 +46,17 @@ export async function shopRefuses(sellerId: string, capability: string, trading 
   return whyNot((await getMe())?.sellers ?? [], sellerId, capability, trading);
 }
 
+/** Whether Telegram opened this page (D-202), as its entry left it said. The page itself looks again
+ * (`components/telegram/Inside.tsx`): a browser inside Telegram has the same cookies. */
+export const isInside = () => hasCookie("in_tg");
+
+export type InsideTelegram = components["schemas"]["TelegramAppOut"];
+
+/** What MarkX knows of the Telegram in which this page is open. */
+export async function getInsideTelegram(): Promise<InsideTelegram | null> {
+  return (await (await serverApi()).GET("/api/v1/telegram-app", {})).data ?? null;
+}
+
 export type SignInMethods = components["schemas"]["SignInMethodsOut"];
 
 /** Which ways of signing in the server offers (D-101). When the API cannot
@@ -60,7 +71,7 @@ export async function getSignInMethods(): Promise<SignInMethods> {
     // The API is unreachable: the error page and "try again" are for pages
     // that need data; a sign-in page still renders and says so.
   }
-  return { email: false, telegram: false, sms: false, staff_phone_password: false, password_min_length: 0 };
+  return { email: false, telegram: false, telegram_app: null, sms: false, staff_phone_password: false, password_min_length: 0 };
 }
 
 export type EmailOffer = components["schemas"]["EmailOfferOut"];

@@ -18,9 +18,9 @@ from sqlalchemy.orm import Session
 
 from markx.accounts.permissions import SellerCapability
 from markx.core.errors import AppError
+from markx.inside import links
 from markx.offers import price_list
 from markx.sellers.models import Seller, Store
-from markx.telegram_bot import inside
 from markx.telegram_bot import keyboards as kb
 from markx.telegram_bot.products import shorten
 from markx.telegram_bot.texts import refusal, say
@@ -77,9 +77,7 @@ def message(
     if group is not None:
         there = price_list.make(db, seller, language, reader=reader).groups
         slug = next((one.slug for one in there if one.key == group), "")
-    made = price_list.make(
-        db, seller, language, category=slug, reader=reader, bot=inside.bot_of(db)
-    )
+    made = price_list.make(db, seller, language, category=slug, reader=reader, bot=links.bot_of(db))
     if made.text is None:
         rows = _none_now(db, user_id, seller, reader)
         return words(

@@ -22,8 +22,8 @@ from typing import Any
 from markx.core.codes import is_order_code
 from markx.core.config import get_config
 from markx.core.ethiopian import day_in_words
+from markx.inside import links
 from markx.notifications import question_texts, shop_texts, staff_texts, step_texts
-from markx.telegram_bot import inside
 from markx.telegram_bot.texts import DECLINE_REASONS, lang_of, say
 
 # o: open one order, a: accept, d: decline (choose a reason), dr: decline with
@@ -91,8 +91,8 @@ def _link(key: str, language: str, path: str) -> Button:
     """To a page of MarkX: inside Telegram once the bot is prepared for it (D-202), else, and always
     for staff, in the browser."""
     language, text = lang_of(language), say(key, language)
-    if not _ONLY_IN_THE_BROWSER.fullmatch(path) and inside.bot() is not None:
-        return {"text": text, "web_app": {"url": inside.entry(language, path)}}
+    if not _ONLY_IN_THE_BROWSER.fullmatch(path) and links.bot() is not None:
+        return {"text": text, "web_app": {"url": links.entry(language, path)}}
     origin = get_config().public_origin.rstrip("/")
     return {"text": text, "url": f"{origin}/{language}/{path}".rstrip("/")}
 
@@ -100,7 +100,7 @@ def _link(key: str, language: str, path: str) -> Button:
 def keyed_page(text: str, url: str) -> Button:
     """To a page that its own link opens, without signing in (an order without an account): Telegram
     opens that very page, and the link stands in no other address (D-108)."""
-    return {"text": text, **({"web_app": {"url": url}} if inside.bot() else {"url": url})}
+    return {"text": text, **({"web_app": {"url": url}} if links.bot() else {"url": url})}
 
 
 def _list(language: str, key: str, path: str) -> Button:
@@ -384,7 +384,7 @@ def for_notification(template: str, params: dict[str, Any], language: str) -> di
         # without signing in and never shows the handover code (D.14). It was
         # made for this message; it expires on its own (`TRACKING_LINK_SECONDS`). Inside
         # Telegram its buyer is signed in, and reads the whole order.
-        if inside.bot() is not None:
+        if links.bot() is not None:
             return markup([[_link("btn_open", language, f"orders/{order_id}")]])
         return markup(
             [[_link("btn_open", language, f"track/{tracking.group(1)}{tracking.group(2)}")]]

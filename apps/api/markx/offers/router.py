@@ -28,10 +28,11 @@ from markx.core import ratelimit, settings_store
 from markx.core.errors import Conflict
 from markx.core.http import Db
 from markx.core.paging import more
-from markx.core.schemas import ApiModel, IdempotencyKey, Ok
+from markx.core.schemas import ApiModel, IdempotencyKey
 from markx.images import selectors as image_selectors
 from markx.images import service as images
 from markx.images.schemas import ImageOut
+from markx.inside import links
 from markx.offers import digital, listings, price_list, reminders, selectors, service
 from markx.offers.schemas import (
     CheckInIn,
@@ -54,15 +55,12 @@ from markx.offers.schemas import (
     SellerListingOut,
     SellerOfferDetailOut,
     SellerOfferOut,
-    SendPriceListIn,
     ShopPriceListOut,
     ShopsToCallOut,
     StaffListingOut,
     StockIn,
 )
 from markx.sellers.models import SellerStatus
-from markx.telegram_bot import inside, to_chat
-from markx.telegram_bot import price_list as bot_list
 
 router = APIRouter(prefix="/seller/{seller_id}", tags=["seller: offers"])
 public_router = APIRouter(prefix="/catalog", tags=["catalog"])
@@ -169,24 +167,10 @@ def channel_price_list(
             price_list.make(
                 db, context.seller, list_lang, category=category, reader=lang, bot=bot
             ).text
-            if made.text is not None and (bot := inside.bot_of(db)) is not None
+            if made.text is not None and (bot := links.bot_of(db)) is not None
             else None
         ),
     )
-
-
-@router.post("/price-list/send", response_model=Ok)
-def send_price_list_to_my_chat(context: AnyMember, body: SendPriceListIn, db: Db) -> Ok:
-    """The same list as a message of the bot in the chat of whoever asks, with a link on each
-    product, ready to be forwarded to the shop's channel (D-202). For a page inside Telegram, where
-    neither sharing nor copying works on every phone."""
-    made = price_list.make(
-        db, context.seller, body.list_lang, category=body.category, bot=inside.bot_of(db)
-    )
-    if made.text is None:
-        raise Conflict("price_list_empty", made.why_words or "There is no list now.")
-    to_chat.send_message(context.principal.user, {"text": made.text, **bot_list.as_message(made)})
-    return Ok()
 
 
 # Declared before `/offers/{offer_id}` so "check-in" is not read as an id.

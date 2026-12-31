@@ -22,6 +22,12 @@ export const EARLY_SAID = "early-said";
 
 /** Runs in the page before anything else: plain, and as old as any phone's browser. */
 function keep(w: Window, d: Document) {
+  // Telegram opened this page itself (D-202), and nothing says so yet: then once more, as a page for there.
+  if ("TelegramWebviewProxy" in w && d.cookie.indexOf("in_tg=") < 0) {
+    const secure = w.location.protocol === "https:";
+    d.cookie = (secure ? "__Host-" : "markx_") + "in_tg=6.0-; Path=/; SameSite=Lax" + (secure ? "; Secure" : "");
+    if (d.cookie.indexOf("in_tg=") >= 0) w.location.reload();
+  }
   const early: Early = {
     button: null,
     fields: [],

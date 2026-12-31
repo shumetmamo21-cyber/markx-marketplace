@@ -635,7 +635,7 @@ _WRITTEN: tuple[SettingSpec, ...] = (
         "Nothing is made until they choose. On: the founder's decision F-35 (D-120). Off makes "
         "the new account at once, as before D-120.",
     ),
-    # D-202: whether the bot is prepared for it Telegram says itself (`telegram_bot/inside.py`).
+    # D-202: whether the bot is prepared for it Telegram says itself (`inside/links.py`).
     SettingSpec(
         "telegram.open_inside",
         True,

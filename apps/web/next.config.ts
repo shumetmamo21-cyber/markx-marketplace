@@ -60,6 +60,10 @@ const securityHeaders = [
   ...(/^\d+$/.test(hstsMaxAge) ? [{ key: "Strict-Transport-Security", value: `max-age=${hstsMaxAge}` }] : []),
 ];
 
+const framedByTelegram = securityHeaders
+  .filter(({ key }) => key !== "X-Frame-Options")
+  .map((header) => (header.key === "Content-Security-Policy" ? { ...header, value: csp.replace("frame-ancestors 'none'", "frame-ancestors https://web.telegram.org") } : header));
+
 // The production image (apps/web/Dockerfile, D-091) builds the minimal
 // self-contained server; `npm run build` and `npm run start` on a laptop and
 // in CI keep the ordinary output, which `next start` needs. Like everything in
@@ -76,8 +80,13 @@ const nextConfig: NextConfig = {
     return [{ source: "/api/:path*", destination: `${apiOrigin}/api/:path*` }];
   },
   async headers() {
-    // Not /api: the API sets its own headers on its own responses.
-    return [{ source: "/((?!api/).*)", headers: securityHeaders }];
+    // Not /api: the API sets its own headers on its own responses. And for the one page that Telegram
+    // opens first (D-202) all the same but this: Telegram's own site may show it in a frame. It shows
+    // nothing about anybody there, only the button that opens the site beside it.
+    return [
+      { source: "/((?!api/|(?:am|en)/tg$).*)", headers: securityHeaders },
+      { source: "/:lang(am|en)/tg", headers: framedByTelegram },
+    ];
   },
 };
 

@@ -9,6 +9,7 @@ import { resilienceText } from "@/lib/fallback-text";
 import { LOCALES, isLocale } from "@/lib/i18n";
 import { publicPage, siteAddress } from "@/lib/link-card";
 import { getMessages } from "@/lib/messages";
+import { isInside } from "@/lib/session";
 import { COLOURS } from "@/lib/theme";
 
 export const dynamicParams = false;
@@ -40,6 +41,8 @@ export default async function RootLayout({ children, params }: LayoutProps<"/[la
   const { lang } = await params;
   if (!isLocale(lang)) notFound();
   const t = await getMessages(lang);
+  // What only a page inside Telegram needs is fetched there alone (D-202).
+  const inside = (await isInside()) ? await (await import("@/components/telegram/InsideHere")).insideHere(lang, t) : null;
   return (
     <html lang={lang}>
       <body className="min-h-dvh bg-white text-ink antialiased">
@@ -49,6 +52,7 @@ export default async function RootLayout({ children, params }: LayoutProps<"/[la
         {/* The words for a failed call and the error pages (D-100). */}
         <ResilienceProvider text={resilienceText(lang, t)}>{children}</ResilienceProvider>
         <EarlyPress />
+        {inside}
       </body>
     </html>
   );

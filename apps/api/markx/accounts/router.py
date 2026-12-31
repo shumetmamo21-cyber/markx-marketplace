@@ -84,12 +84,12 @@ from markx.core.phone import mask_phone
 from markx.core.schemas import Ok
 from markx.core.turns.queue import InOwnTurn, InTurn
 from markx.delivery.models import DeliveryArea, DeliveryZone, Region, Town
+from markx.inside import links
 from markx.notifications import reach
 from markx.notifications import service as notifications
 from markx.notifications.texts import PART_PARAM
 from markx.orders import whose_part
 from markx.sellers import selectors as seller_selectors
-from markx.telegram_bot import inside
 
 router = APIRouter()
 
@@ -278,7 +278,7 @@ def sign_in_methods(db: Db) -> SignInMethodsOut:
     return SignInMethodsOut(
         email=True,
         telegram=web_sign_in.available(),
-        telegram_app=inside.bot_of(db),
+        telegram_app=links.bot_of(db),
         sms=sms_on,
         staff_phone_password=sms_on,
         password_min_length=settings_store.get_int(db, "auth.password_min_length"),

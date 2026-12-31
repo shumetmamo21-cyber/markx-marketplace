@@ -37,13 +37,13 @@ from markx.core import settings_store
 from markx.core.config import get_config
 from markx.core.ethiopian import date_in_words, day_in_words, moment_in_words
 from markx.core.money import Money
+from markx.inside import links as inside
 from markx.offers import digital, selectors
 from markx.offers.models import Condition, Inventory, Offer, OfferStatus
 from markx.sellers import buyer_payments, opening
 from markx.sellers.hours import ADDIS_ABABA
 from markx.sellers.models import Seller, SellerStatus, Store
 from markx.sellers.opening import Opening
-from markx.telegram_bot import inside
 from markx.telegram_bot.products import clean as one_line
 from markx.telegram_bot.texts import lang_of, say
 
@@ -258,7 +258,7 @@ def make(
 ) -> PriceList:
     """The list in `language`, of all products or of one `category` (its slug). The names of the
     categories to choose from, and what is said to the shop, are in the language of its `reader`.
-    `bot`: it goes to Telegram, and its links open MarkX inside Telegram (D-202, `inside.bot`)."""
+    `bot`: it goes to Telegram, and its links open MarkX inside Telegram (D-202, `inside/links.py`)."""
     language, reader = lang_of(language), lang_of(reader or language)
     now = now or datetime.now(UTC)
     store = db.scalars(select(Store).where(Store.seller_id == seller.id)).one()

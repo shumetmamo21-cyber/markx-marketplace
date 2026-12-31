@@ -37,7 +37,7 @@ from markx.core.brand import BRAND
 from markx.core.config import get_config
 from markx.core.db import session_scope
 
-logger = logging.getLogger("markx.telegram_bot.inside")
+logger = logging.getLogger("markx.inside.links")
 
 # How long this process goes by what it read last: a message more or less in the old way does no harm.
 KEPT_SECONDS = 20.0

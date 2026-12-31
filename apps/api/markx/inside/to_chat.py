@@ -21,7 +21,7 @@ from markx.core.errors import AppError, Conflict, ValidationFailed
 from markx.notifications.push import TELEGRAM_API, dev_push_outbox_path
 from markx.notifications.sms import Transport, UrllibTransport
 
-logger = logging.getLogger("markx.telegram_bot.to_chat")
+logger = logging.getLogger("markx.inside.to_chat")
 
 # PROVISIONAL (P-202-2): so many in an hour. A shop sends its sign, its cards and its lists.
 SENDS_PER_HOUR = 30
@@ -48,7 +48,7 @@ def _count(user: User) -> int:
 def send_message(user: User, message: dict[str, Any]) -> None:
     """A message with its text, links and buttons, as the Bot API's `sendMessage` takes it."""
     body = json.dumps({**message, "chat_id": _count(user)}, ensure_ascii=False).encode()
-    _call("sendMessage", body, "application/json; charset=utf-8", message)
+    _call(user, "sendMessage", body, "application/json; charset=utf-8", message)
 
 
 def send_file(
@@ -79,18 +79,24 @@ def send_file(
     )
     body = b"".join([*parts, data, f"\r\n--{mark}--\r\n".encode()])
     _call(
-        method, body, f"multipart/form-data; boundary={mark}",
+        user, method, body, f"multipart/form-data; boundary={mark}",
         {"file": file_name, "bytes": len(data), "caption": caption},
     )  # fmt: skip
 
 
-def _call(method: str, body: bytes, content_type: str, record: dict[str, Any]) -> None:
+def _call(user: User, method: str, body: bytes, content_type: str, record: dict[str, Any]) -> None:
     config = get_config()
     if config.push_provider == "fake" and not config.is_real_environment:
         path = dev_push_outbox_path()
         path.parent.mkdir(parents=True, exist_ok=True)
         with path.open("a", encoding="utf-8") as handle:
-            handle.write(json.dumps({"to_chat": method, **record}, ensure_ascii=False) + "\n")
+            line = {
+                "telegram_id": user.telegram_id,
+                "template": "to_chat",
+                "to_chat": method,
+                **record,
+            }
+            handle.write(json.dumps(line, ensure_ascii=False) + "\n")
         return
     if config.push_provider != "bot_api" or not config.telegram_bot_token:
         raise AppError(

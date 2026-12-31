@@ -166,8 +166,12 @@ def add_to_team_by_number(
 
 
 def telegram_init_data(
-    telegram_id: int, *, auth_date: int | None = None, bot_token: str | None = None,
-    query_id: str = "AAHdF6IQAAAAAN0XohDhrOrc", **extra: Any,
+    telegram_id: int,
+    *,
+    auth_date: int | None = None,
+    bot_token: str | None = None,
+    query_id: str = "AAHdF6IQAAAAAN0XohDhrOrc",
+    **extra: Any,
 ) -> str:
     """Build start-up data exactly as Telegram signs it for a Mini App."""
     token = bot_token or os.environ["MARKX_TELEGRAM_BOT_TOKEN"]

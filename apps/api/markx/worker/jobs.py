@@ -24,6 +24,7 @@ from markx.accounts import telegram_removal
 from markx.billing import service as billing
 from markx.core.db import session_scope
 from markx.images import copies
+from markx.inside import links
 from markx.offers import reminders
 from markx.offers import service as offers
 from markx.ops import retention, staff_news
@@ -37,7 +38,6 @@ from markx.rules import telling
 from markx.search import service as search
 from markx.sellers import opening
 from markx.sellers import service as sellers
-from markx.telegram_bot import inside
 from markx.worker.models import ScheduledJob
 
 logger = logging.getLogger("markx.worker.jobs")
@@ -164,7 +164,7 @@ JOBS: tuple[Job, ...] = (
     # were told how to call it back (D-135).
     Job("accounts.cut_telegram", timedelta(minutes=10), telegram_removal.cut_due),
     # Whether the bot is prepared for MarkX inside Telegram, as Telegram itself says (D-202).
-    Job("telegram.look_at_the_app", timedelta(minutes=10), inside.look),
+    Job("telegram.look_at_the_app", timedelta(minutes=10), links.look),
     # A new version of the terms for buyers or of the privacy notice (D-155).
     Job("rules.tell_everybody", timedelta(minutes=1), telling.tell_everybody),
     # Deleting old search logs and rate-limit counters (H.2). PROVISIONAL

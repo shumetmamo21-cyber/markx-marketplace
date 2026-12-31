@@ -11,7 +11,7 @@ import { turnstileSiteKey } from "@/lib/bot-check";
 import { forgotWords, recoverWords } from "@/lib/email-sign-in";
 import { fill, isLocale } from "@/lib/i18n";
 import { getMessages } from "@/lib/messages";
-import { getEmailOffer, getMe, getSignInMethods } from "@/lib/session";
+import { getEmailOffer, getMe, getSignInMethods, isInside } from "@/lib/session";
 import { titled } from "@/lib/title";
 import { BUTTON, CARD, HEADING, LINK } from "@/lib/ui";
 
@@ -27,7 +27,8 @@ export default async function ForgotPasswordPage({ params }: PageProps<"/[lang]/
   if (!isLocale(lang)) notFound();
   const t = await getMessages(lang);
   const rules = await rulesShown(lang, t);
-  const [me, methods, contact, offer] = await Promise.all([getMe(), getSignInMethods(), supportContact(), getEmailOffer()]);
+  const [me, offered, contact, offer, inside] = await Promise.all([getMe(), getSignInMethods(), supportContact(), getEmailOffer(), isInside()]);
+  const methods = { ...offered, telegram: offered.telegram && !inside };
   const e = t.email;
   const byEmail = offer.on && methods.email;
   const account = `${accountHref(lang, "security")}#sign-in-ways`;
@@ -50,7 +51,7 @@ export default async function ForgotPasswordPage({ params }: PageProps<"/[lang]/
         </section>
       ) : null}
 
-      {/* Where Telegram is switched off this is no way (D-200). */}
+      {/* Where Telegram is switched off this is no way (D-200); inside Telegram it was the first one (D-202). */}
       {methods.telegram ? <section aria-labelledby="way-telegram" className={`${CARD} space-y-3 p-5`}>
         <h2 id="way-telegram" className={HEADING}>{byEmail ? e.wayTelegramSecond : e.wayTelegramTitle}</h2>
         <p>{byEmail ? e.wayTelegramTextEmail : e.wayTelegramText}</p>

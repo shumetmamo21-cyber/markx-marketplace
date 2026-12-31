@@ -79,3 +79,8 @@ export async function shareWords(text: string, share: ((data: { text: string }) 
     return error instanceof Error && error.name === "AbortError" ? "closed" : "no";
   }
 }
+
+const ERRORS = ["price_list_empty", "telegram_may_not_write", "telegram_messages_off", "telegram_not_connected", "telegram_unreachable", "network_unavailable", "rate_limited", "unknown"];
+
+/** The words for a list that could not be sent into the chat (D-202). */
+export const listErrors = (t: Pick<Messages, "apiErrors">) => Object.fromEntries(Object.entries(t.apiErrors).filter(([code]) => ERRORS.includes(code))) as Pick<Messages["apiErrors"], "unknown">;

@@ -1155,12 +1155,11 @@
     "bill_asks_changed": "This bill asks for another amount by now. Look at it again, then send it.",
     "telegram_app_open_again": "This page has been open for a long time. Open it again from Telegram.",
     "telegram_app_has_account": "This Telegram account has [[a brand]] account already. Press “Sign in”.",
-    "telegram_signature_invalid": "Telegram could not confirm who opened this page. Open [[brand]] again from Telegram.",
     "telegram_may_not_write": "Telegram does not let the [[brand]] bot write to you yet. Allow it, then try again.",
     "telegram_not_connected": "This account is not connected to Telegram, so nothing can be sent to your chat. Open it in your browser.",
     "telegram_unreachable": "Telegram could not be reached. Try again, or open it in your browser.",
     "telegram_messages_off": "Messages in Telegram are switched off at the moment. Open it in your browser.",
-    "telegram_being_removed": "This Telegram account is being taken off its [[brand]] account, so it cannot sign in there.",
+    "telegram_app_being_removed": "This Telegram account is being taken off its [[brand]] account, so it cannot sign in there.",
     "file_not_for_the_chat": "This file cannot be sent to the chat. Open it in your browser.",
     "price_list_empty": "There is no list at the moment. Open the page again to see why."
   },
@@ -4729,7 +4728,8 @@
     "copyForTelegram": "Copy for Telegram",
     "copyForElsewhere": "Copy for everywhere else",
     "copyLead": "The list for Telegram ends with a link that opens your shop inside Telegram. The other one leads to the site.",
-    "mayWrite": "Telegram asks you now whether [[brand]] may write to you. After a yes the news of this order come here."
+    "mayWrite": "Telegram asks you now whether [[brand]] may write to you. After a yes the news of this order come here.",
+    "notConfirmed": "Telegram could not confirm who opened this page. Open [[brand]] again from Telegram."
   },
   "withoutTelegram": {
     "help": {

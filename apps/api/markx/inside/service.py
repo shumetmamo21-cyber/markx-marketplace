@@ -59,7 +59,7 @@ from markx.core.security import hash_token, keyed_hash, new_token
 from markx.orders.models import Order
 from markx.rules import service as rules
 
-logger = logging.getLogger("markx.accounts.telegram_app")
+logger = logging.getLogger("markx.inside")
 
 # PROVISIONAL (P-202-1): so long a page may stay open inside Telegram and still be known. Whoever
 # comes back later opens MarkX from Telegram again, which takes one press.
@@ -307,7 +307,7 @@ def enter(
         raise PermissionDenied("account_blocked", "This account cannot sign in.")
     if standing is Standing.BEING_REMOVED:
         raise Conflict(
-            "telegram_being_removed", "This Telegram account is being taken off its account."
+            "telegram_app_being_removed", "This Telegram account is being taken off its account."
         )
     if standing is Standing.NEW or user.bound_telegram_id != visit.telegram_id:
         raise telegram_sign_in._busy()

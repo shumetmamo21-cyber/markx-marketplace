@@ -12,11 +12,11 @@ import { ShareCards } from "./ShareCards";
 // SVG picture from this site; the cards are drawn on the phone (ShareCards).
 // Used on the share pages and the shop's own settings, never on the product
 // page itself, whose weight is budgeted (D.26).
-export function SharePanel({ origin, lang, kind, slug, name, lines, t, heading, priceList }: { origin: string; lang: Locale; kind: ShareKind; slug: string; name: string; lines: string[]; t: Messages; heading?: string; /** The shop's own people: where they make its price list (D-188). */ priceList?: string | null }) {
-  const links = shareLinks(origin, lang, kind, slug, name);
+export function SharePanel({ origin, lang, kind, slug, name, lines, t, heading, priceList, bot }: { origin: string; /** Whose links open the site inside Telegram (D-202). */ bot?: string | null; lang: Locale; kind: ShareKind; slug: string; name: string; lines: string[]; t: Messages; heading?: string; /** The shop's own people: where they make its price list (D-188). */ priceList?: string | null }) {
+  const links = shareLinks(origin, lang, kind, slug, name, bot);
   const s = t.share;
   return (
-    <section aria-labelledby={`share-${kind}`} className={`${CARD} space-y-3 p-4`}>
+    <section aria-labelledby={`share-${kind}`} data-share={`${kind} ${slug}`} className={`${CARD} space-y-3 p-4`}>
       <h2 id={`share-${kind}`} className={HEADING}>{heading ?? s.title}</h2>
       <p className="text-sm text-slate">{kind === "store" ? s.storeLead : s.productLead}</p>
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start">

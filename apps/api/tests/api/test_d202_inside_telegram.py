@@ -34,9 +34,10 @@ from markx.audit.models import AuditLog
 from markx.core import settings_store
 from markx.core.brand import BRAND
 from markx.core.config import get_config
+from markx.inside import links, to_chat
 from markx.notifications import push
 from markx.ops import retention
-from markx.telegram_bot import inside, keyboards, to_chat
+from markx.telegram_bot import keyboards
 from tests import telegram_play as tg
 from tests.api.test_d119_email_sign_in import PASSWORD, _buyer_with_an_order, _register
 from tests.bazaar import A_PHONE, Bazaar
@@ -65,9 +66,9 @@ def prepared(db: DbSession) -> Iterator[None]:
         )
     )
     db.commit()
-    inside.forget()
+    links.forget()
     yield
-    inside.forget()
+    links.forget()
 
 
 _launches = itertools.count(1)
@@ -570,7 +571,7 @@ def test_the_staff_area_opens_in_the_browser_always() -> None:
 
 
 def test_until_the_bot_is_prepared_every_link_is_that_of_the_site() -> None:
-    inside.forget()
+    links.forget()
     ((kind, url),) = _urls(keyboards.for_notification("order.confirmed", ORDER, "en"))
     assert (kind, url) == ("browser", f"{ORIGIN}/en/orders/{ORDER['order_id']}")
     assert ApiClient().get("/auth/methods").json()["telegram_app"] is None
@@ -581,7 +582,7 @@ def test_one_setting_leads_everything_back_to_the_site(db: DbSession) -> None:
     assert ApiClient().get("/auth/methods").json()["telegram_app"] == TEST_BOT_USERNAME
     settings_store.set_setting(db, "telegram.open_inside", False)
     db.commit()
-    inside.forget()
+    links.forget()
     assert ApiClient().get("/auth/methods").json()["telegram_app"] is None
     ((kind, _),) = _urls(keyboards.for_notification("order.confirmed", ORDER, "en"))
     assert kind == "browser"
@@ -592,16 +593,16 @@ def test_one_setting_leads_everything_back_to_the_site(db: DbSession) -> None:
 
 def test_a_link_names_a_page_in_the_signs_that_telegram_takes() -> None:
     version = uuid.uuid4()
-    assert inside.product_link("the_bot", "am", "tecno-spark-20", version) == (
+    assert links.product_link("the_bot", "am", "tecno-spark-20", version) == (
         f"https://t.me/the_bot?startapp=am_p_tecno-spark-20_{version.hex}"
     )
-    assert inside.shop_link("the_bot", "en", "bole") == "https://t.me/the_bot?startapp=en_s_bole"
-    page = inside.page_link("the_bot", "am", "account?show=security")
+    assert links.shop_link("the_bot", "en", "bole") == "https://t.me/the_bot?startapp=en_s_bole"
+    page = links.page_link("the_bot", "am", "account?show=security")
     assert page is not None
     packed = page.split("_x_")[1]
     assert base64.urlsafe_b64decode(packed + "=" * (-len(packed) % 4)) == b"account?show=security"
     # Longer than Telegram takes: whoever asks gives the usual link.
-    assert inside.product_link("the_bot", "am", "a" * 520) is None
+    assert links.product_link("the_bot", "am", "a" * 520) is None
 
 
 @pytest.mark.usefixtures("prepared")
@@ -612,9 +613,7 @@ def test_the_price_list_for_telegram_opens_inside_and_the_other_one_on_the_site(
     asked = bazaar.a.get(
         f"/seller/{bazaar.a_id}/price-list", params={"list_lang": "en", "lang": "en"}
     ).json()
-    slug = db.scalar(
-        text("select slug from stores where seller_id = :s"), {"s": bazaar.a_id}
-    )
+    slug = db.scalar(text("select slug from stores where seller_id = :s"), {"s": bazaar.a_id})
     assert asked["text"].endswith(f"{ORIGIN}/en/s/{slug}")
     assert asked["text_for_telegram"].endswith(
         f"https://t.me/{TEST_BOT_USERNAME}?startapp=en_s_{slug}"
@@ -632,15 +631,13 @@ def test_the_price_list_for_telegram_opens_inside_and_the_other_one_on_the_site(
     db.commit()
     made = tg.press(SHOP_TG, f"l:{uuid.UUID(str(bazaar.a_id)).hex}:en")
     assert made["text"] == asked["text_for_telegram"]
-    links = [one["url"] for one in made["entities"]]
-    assert links
-    for url in links:
+    addresses = [one["url"] for one in made["entities"]]
+    assert addresses
+    for url in addresses:
         assert url.startswith(f"https://t.me/{TEST_BOT_USERNAME}?startapp=en_"), url
     assert made["link_preview_options"] == {"url": f"{ORIGIN}/en/s/{slug}"}
     # "Send it to me in this chat": the same message.
-    sent = bazaar.a.post(
-        f"/seller/{bazaar.a_id}/price-list/send", json={"list_lang": "en"}
-    )
+    sent = bazaar.a.post(f"/seller/{bazaar.a_id}/price-list/send", json={"list_lang": "en"})
     assert sent.status_code == 200, sent.text
     (last,) = [one for one in push.read_dev_push_outbox() if one.get("to_chat")]
     assert (last["text"], last["entities"]) == (made["text"], made["entities"])
@@ -662,47 +659,47 @@ def telegram(monkeypatch: pytest.MonkeyPatch) -> Iterator[TelegramStandIn]:
             "telegram_push_provider": "bot_api", "public_origin": "https://site.example",
         }
     )  # fmt: skip
-    monkeypatch.setattr(inside, "get_config", lambda: config)
+    monkeypatch.setattr(links, "get_config", lambda: config)
     yield standin
     standin.stop()
-    inside.forget()
+    links.forget()
 
 
 def test_the_worker_hears_from_telegram_that_the_bot_is_prepared(
     db: DbSession, telegram: TelegramStandIn
 ) -> None:
     telegram.username = TEST_BOT_USERNAME
-    assert inside.look(db) == 0
-    assert (inside.bot_of(db), telegram.menu_button) == (None, None)
+    assert links.look(db) == 0
+    assert (links.bot_of(db), telegram.menu_button) == (None, None)
     telegram.has_main_web_app = True
-    assert inside.look(db) == 1
-    assert inside.bot_of(db) == TEST_BOT_USERNAME
+    assert links.look(db) == 1
+    assert links.bot_of(db) == TEST_BOT_USERNAME
     assert telegram.menu_button == {
         "type": "web_app", "text": BRAND, "web_app": {"url": "https://site.example/tg"},
     }  # fmt: skip
     # Asked again, nothing is set anew.
     calls = len(telegram.calls)
-    assert inside.look(db) == 0
+    assert links.look(db) == 0
     assert len(telegram.calls) == calls + 1
     # Telegram cannot be reached: it stays as it was.
     telegram.stop()
-    assert inside.look(db) == 0
-    assert inside.bot_of(db) == TEST_BOT_USERNAME
+    assert links.look(db) == 0
+    assert links.bot_of(db) == TEST_BOT_USERNAME
 
 
 def test_a_bot_that_lost_it_and_a_setting_that_is_off_take_the_button_away(
     db: DbSession, telegram: TelegramStandIn
 ) -> None:
     telegram.username, telegram.has_main_web_app = TEST_BOT_USERNAME, True
-    inside.look(db)
+    links.look(db)
     settings_store.set_setting(db, "telegram.open_inside", False)
-    assert inside.look(db) == 1
+    assert links.look(db) == 1
     assert telegram.menu_button == {"type": "default"}
     settings_store.set_setting(db, "telegram.open_inside", True)
-    assert inside.look(db) == 1
+    assert links.look(db) == 1
     telegram.has_main_web_app = False
-    assert inside.look(db) == 1
-    assert (inside.bot_of(db), telegram.menu_button) == (None, {"type": "default"})
+    assert links.look(db) == 1
+    assert (links.bot_of(db), telegram.menu_button) == (None, {"type": "default"})
 
 
 # -- into the chat -------------------------------------------------------------------------------
@@ -767,8 +764,8 @@ def test_the_page_says_in_words_what_each_answer_means() -> None:
         said = json.loads((messages / f"{lang}.json").read_text(encoding="utf-8"))["apiErrors"]
         for code in (
             "telegram_app_open_again", "telegram_app_has_account", "telegram_data_expired",
-            "telegram_data_used", "telegram_signature_invalid", "telegram_may_not_write",
+            "telegram_data_used", "telegram_may_not_write",
             "telegram_not_connected", "telegram_unreachable", "telegram_messages_off",
-            "file_not_for_the_chat", "telegram_being_removed", "price_list_empty",
+            "file_not_for_the_chat", "telegram_app_being_removed", "price_list_empty",
         ):  # fmt: skip
             assert said.get(code), (lang, code)

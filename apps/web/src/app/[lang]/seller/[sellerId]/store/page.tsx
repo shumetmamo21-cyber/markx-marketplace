@@ -10,7 +10,7 @@ import { serverApi } from "@/lib/api/server";
 import { isLocale } from "@/lib/i18n";
 import { getMessages } from "@/lib/messages";
 import { SHOP_ERRORS, withErrors } from "@/lib/page-errors";
-import { getMe, shopRefuses } from "@/lib/session";
+import { getMe, getSignInMethods, shopRefuses } from "@/lib/session";
 import { publicOrigin, storeLines } from "@/lib/share";
 import { shopTitled } from "@/lib/title";
 import { CARD } from "@/lib/ui";
@@ -34,11 +34,12 @@ export default async function SellerStorePage({ params }: PageProps<"/[lang]/sel
   // page, so a printed code never leads nowhere.
   const origin = publicOrigin(process.env);
   const shown = origin ? (await api.GET("/api/v1/catalog/stores/{slug}", { params: { path: { slug: data.slug } } })).data : undefined;
+  const bot = (await getSignInMethods()).telegram_app;
   return (
     <div className="max-w-2xl space-y-4">
       <h1 className="text-2xl font-extrabold">{t.seller.storeTitle}</h1>
       <StoreLogo sellerId={sellerId} storeName={data.name} logoUrl={data.logo_url} t={{ seller: t.seller, store: t.store, apiErrors: t.apiErrors }} />
-      {origin && shown ? <SignTaken sellerId={sellerId}><SharePanel origin={origin} lang={lang} kind="store" slug={shown.slug} name={shown.name} lines={storeLines(t, shown.verification_level)} t={t} heading={t.seller.shareTitle} priceList={`/${lang}/seller/${sellerId}/price-list`} /></SignTaken> : null}
+      {origin && shown ? <SignTaken sellerId={sellerId}><SharePanel origin={origin} lang={lang} bot={bot} kind="store" slug={shown.slug} name={shown.name} lines={storeLines(t, shown.verification_level)} t={t} heading={t.seller.shareTitle} priceList={`/${lang}/seller/${sellerId}/price-list`} /></SignTaken> : null}
       <section className={`${CARD} p-4`}>
         <StoreForm sellerId={sellerId} store={data} fixed={status !== "applied"} t={{ seller: t.seller, apiErrors: t.apiErrors }} />
       </section>

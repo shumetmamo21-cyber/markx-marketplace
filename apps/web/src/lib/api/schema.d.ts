@@ -6887,7 +6887,7 @@ export interface paths {
         put?: never;
         /**
          * Send Price List To My Chat
-         * @description The same list as a message of the bot in the chat of whoever asks, with a link on each
+         * @description The shop's price list as a message of the bot in the chat of whoever asks, with a link on each
          *     product, ready to be forwarded to the shop's channel (D-202). For a page inside Telegram, where
          *     neither sharing nor copying works on every phone.
          */

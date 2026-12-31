@@ -3,6 +3,7 @@
 
 import { formatPrice } from "./format";
 import { fill, type Locale, type Messages } from "./i18n";
+import { insideLink } from "./inside";
 
 export type ShareKind = "store" | "product";
 export type CardFormat = "telegram" | "tiktok";
@@ -40,14 +41,15 @@ export function publicOrigin(env: { MARKX_PUBLIC_ORIGIN?: string; NODE_ENV?: str
 const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
 /** Every link the share panel offers for one shop or product. */
-export function shareLinks(origin: string, lang: Locale, kind: ShareKind, slug: string, text: string) {
+export function shareLinks(origin: string, lang: Locale, kind: ShareKind, slug: string, text: string, bot?: string | null) {
   if (!SLUG.test(slug)) throw new Error("not a slug");
   const path = `/${lang}/${kind === "store" ? "s" : "p"}/${slug}`;
   const page = `${origin}${path}`;
   return {
     page,
-    // Telegram's own share page: the link and a line of text, nothing else.
-    telegram: `https://t.me/share/url?url=${encodeURIComponent(page)}&text=${encodeURIComponent(text)}`,
+    // Telegram's own share page: the link and a line of text, nothing else. The link opens the
+    // page inside Telegram, once the bot is prepared for it (D-202).
+    telegram: `https://t.me/share/url?url=${encodeURIComponent(insideLink(bot, lang, kind, slug) ?? page)}&text=${encodeURIComponent(text)}`,
     qr: `${path}/qr`,
   };
 }

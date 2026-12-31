@@ -1,0 +1,374 @@
+// MarkX inside Telegram (D-202), on a phone, in a real browser against a running API (8000) and web app
+// (3000) filled by scripts/seed_demo.py (DEMO data). Telegram and its app are played by
+// `telegram-app.mjs`: nothing is sent to Telegram, and nothing here proves how a real one behaves.
+//
+//   MARKX_TELEGRAM_BOT_TOKEN=... MARKX_TELEGRAM_BOT_USERNAME=... MARKX_TELEGRAM_WEBHOOK_SECRET=... \
+//     node e2e/inside-telegram.mjs [screenshot-folder]
+//
+// 1. A line in a channel opens the product inside Telegram, with its version. Whoever is new looks
+//    around and fills the cart; nobody was made or asked.
+// 2. At the order they are asked once, with two buttons. One press, and they are in, with their cart.
+//    The number comes from Telegram with one press; Telegram's own question comes when the order is
+//    placed and not before; the news of the order goes into the chat.
+// 3. The next time they are in at once. The button of the bot opens the order.
+// 4. Another Telegram account on the same phone is somebody else. Data that is old or used opens nothing.
+// 5. Somebody with an email address connects it, once.
+// 6. A shop: orders, prices, stock, questions and its price list, which goes into the chat with links that
+//    open inside; its sign goes there as a picture; what is printed opens in the browser.
+// 7. The staff area opens in the browser, never there.
+// 8. In a frame of Telegram's own site one button opens the page beside it; no other site may frame it,
+//    and no other page may stand in a frame there.
+// 9. A browser inside Telegram, with the same cookies, is an ordinary browser. As long as the bot is not
+//    prepared, every link is that of the site.
+import { randomInt } from 'node:crypto';
+import { createRequire } from 'node:module';
+
+import { BRAND, messages } from './name.mjs';
+import { accessible, BASE, caller, expect, main, nothingElseWentWrong, PHONE, SHOPS, signIn } from './phone.mjs';
+import { choosePlace } from './place.mjs';
+import { BOT, goneOn, prepared, python, sentTo, startUp, telegramApp, telegramSends } from './telegram-app.mjs';
+
+const { chromium } = createRequire(import.meta.url)('playwright');
+const shots = process.argv[2];
+const WORDS = { en: messages('en'), am: messages('am') };
+const { en, am } = WORDS;
+const SHOP = 'piassa-electronics';
+const id = () => 7_000_000_000 + randomInt(900_000_000);
+const HANNA = { id: id(), name: 'Hanna', language: 'am' };
+const DAWIT = { id: id(), name: 'Dawit', language: 'en' };
+const SARA = { id: id(), name: 'Sara', language: 'en' };
+const OWNER = { id: id(), name: 'Kebede', language: 'en' };
+const EMAIL = `sara-${randomInt(1e9)}@journey.example`;
+const PASSWORD = 'journey-only-password-1';
+const refusals = [['Hanna', 401], ['Dawit', 401]]; // asked who they are, before anybody was signed in
+const button = (page, name) => main(page).getByRole('button', { name, exact: true });
+
+const shot = async (page, name, lang) => {
+  if (!shots) return;
+  await page.screenshot({ path: `${shots}/inside-telegram-${name}-phone-${lang}.png`, fullPage: true });
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await page.waitForTimeout(150);
+  await page.screenshot({ path: `${shots}/inside-telegram-${name}-desktop-${lang}.png`, fullPage: true });
+  await page.setViewportSize({ width: 360, height: 740 });
+};
+const looked = async (page, label) => {
+  await page.waitForTimeout(300);
+  await accessible(page, label);
+  await page.setViewportSize({ width: 320, height: 640 });
+  await accessible(page, `${label}, 320 pixels`);
+  await page.setViewportSize({ width: 360, height: 740 });
+};
+const who = async (page) => (await caller(page)('GET', '/api/v1/me')).body;
+
+const browser = await chromium.launch();
+try {
+  prepared(true);
+  const open = await browser.newPage();
+  const search = await (await fetch(`${BASE}/api/v1/search?q=&lang=en&limit=50`)).json();
+  let line;
+  for (const { slug } of search.results) {
+    const { offers } = await (await fetch(`${BASE}/api/v1/catalog/products/${slug}/offers?zone=bole`)).json();
+    const one = offers.find((offer) => offer.store_slug === SHOP && offer.in_stock && !offer.digital_delivery && offer.made_to_order_days === null && offer.delivery_method === 'seller_rider');
+    if (one) { line = { slug, variant: one.variant_id, offer: one.offer_id ?? one.id }; break; }
+  }
+  expect(line, 'the demo shop sells nothing that this journey needs');
+
+  // 1. From a line in a channel.
+  const phone = await telegramApp(browser, HANNA);
+  const link = `https://t.me/${BOT}?startapp=am_p_${line.slug}_${line.variant.replaceAll('-', '')}`;
+  let page = await phone.press(link);
+  await goneOn(page);
+  expect(page.url() === `${BASE}/am/p/${line.slug}?variant=${line.variant}`, `the line led to ${page.url()}`);
+  expect(await who(page).then((me) => !me?.id), 'somebody was signed in without a yes');
+  await page.waitForFunction(() => window.markxTg);
+  for (const event of ['web_app_ready', 'web_app_expand']) expect(phone.last(event) !== undefined, `Telegram was not told ${event}`);
+  expect(phone.last('web_app_setup_back_button')?.is_visible === true, 'no Back button');
+  expect(phone.last('web_app_setup_swipe_behavior')?.allow_vertical_swipe === false, 'a scroll may close the page');
+  await looked(page, 'a product inside Telegram (am)');
+  await shot(page, 'product', 'am');
+  await main(page).locator('form').getByRole('button', { name: am.product.addToCart }).first().tap();
+  await page.waitForFunction(() => document.querySelector('header')?.textContent?.match(/[1-9]/));
+  console.log('1 a line in a channel opens the product inside Telegram, and whoever is new only looks around');
+
+  // 2. The order.
+  await page.goto(`${BASE}/am/checkout`);
+  const box = page.locator('[data-sign-in-inside=new]');
+  await box.waitFor();
+  expect((await box.innerText()).includes('Hanna'), 'the question does not say who they are');
+  for (const lang of ['en', 'am']) {
+    await page.goto(`${BASE}/${lang}/sign-in?next=/${lang}/checkout`);
+    await box.waitFor();
+    const words = (await main(page).innerText()).toLowerCase();
+    expect(await box.getByRole('button').count() === 2, 'more or less than two buttons');
+    expect(!(await main(page).locator('input').count()), 'something is to be typed');
+    expect(!words.includes(WORDS[lang].auth.telegram.start.toLowerCase()), 'the way of the website stands there as well');
+    await looked(page, `the one question (${lang})`);
+    await shot(page, 'question', lang);
+  }
+  await button(page, am.telegramApp.create).tap();
+  await page.waitForURL(`${BASE}/am/checkout`);
+  const hanna = await who(page);
+  expect(hanna.name === 'Hanna' && hanna.phone === null && hanna.email === null, `the account: ${JSON.stringify(hanna)}`);
+  expect(phone.last('web_app_request_write_access') === undefined, 'Telegram asked before the order');
+  await page.locator('input[name=recipient]').fill('Hanna Bekele');
+  await page.locator('input[name=landmark]').fill('Demo building, second floor');
+  const mine = page.locator('[data-phone-from-telegram]');
+  await mine.first().waitFor();
+  expect(await mine.count() === 1, 'the button for the number stands more than once');
+  await mine.first().tap();
+  await main(page).getByText(am.telegramApp.phoneHere, { exact: true }).waitFor();
+  expect(await page.locator('input[name=phone]').inputValue() === '0911223344', 'the number is not in the field');
+  await looked(page, 'the checkout inside Telegram (am)');
+  await shot(page, 'checkout', 'am');
+  await choosePlace(page, 'Bole Medhanialem');
+  await button(page, am.checkout.saveAddress).tap();
+  await button(page, am.checkout.review).first().tap();
+  const place = main(page).getByRole('button', { name: new RegExp(`^${am.checkout.place}`) });
+  await place.waitFor();
+  expect(phone.last('web_app_request_write_access') === undefined, 'Telegram asked before the order');
+  await place.tap();
+  await page.waitForURL(/\/am\/orders\/[0-9a-f-]{36}/);
+  const order = page.url().split('/').at(-1).split('?')[0];
+  expect(phone.asked.filter(([event]) => event === 'web_app_request_write_access').length === 1, 'Telegram did not ask once');
+  python('from markx.worker import runner; runner.main(["--once"])');
+  const news = sentTo(HANNA.id);
+  const placed = news.find((one) => one.template === 'order.placed');
+  expect(placed, `the news did not go into the chat: ${JSON.stringify(news.map((one) => one.template))}`);
+  const press = placed.reply_markup.inline_keyboard[0][0];
+  expect(press.web_app?.url === `${BASE}/am/tg?to=${encodeURIComponent(`/am/orders/${order}`)}`, `the button leads to ${JSON.stringify(press)}`);
+  await looked(page, 'the order inside Telegram (am)');
+  await shot(page, 'order', 'am');
+  console.log('2 one question with two buttons, one press, the number from Telegram, its own question with the order, and the news in the chat');
+
+  // 3. The next time.
+  page = await phone.open(press.web_app.url);
+  await goneOn(page);
+  expect(page.url() === `${BASE}/am/orders/${order}`, `the button opened ${page.url()}`);
+  expect((await who(page)).id === hanna.id, 'somebody else');
+  // Back closes the page when nothing is behind it.
+  await page.waitForFunction(() => window.markxTg);
+  await page.evaluate(() => {
+    history.back = () => {}; // this browser has an empty page behind the first one, and Telegram has not
+    window.Telegram.WebView.receiveEvent('back_button_pressed', null);
+  });
+  await page.waitForTimeout(900);
+  expect(phone.last('web_app_close') !== undefined, 'Back on the first page does nothing');
+  // A second order asks for nothing any more.
+  expect((await caller(page)('GET', '/api/v1/telegram-app')).body.ask_to_write === false, 'they would be asked once more');
+  // A phone without a clipboard, a number to call, and the map.
+  await page.goto(`${BASE}/am/orders`);
+  await page.waitForFunction(() => window.markxTg);
+  await page.evaluate(() => { document.body.insertAdjacentHTML('beforeend', '<a id="t1" href="tel:+251911000903">x</a><a id="t2" href="geo:9.01,38.76?q=9.01,38.76">x</a><a id="t3" href="https://t.me/somebody">x</a><a id="t4" href="https://wa.me/251911">x</a>'); });
+  for (const one of ['t2', 't3', 't4']) await page.locator(`#${one}`).dispatchEvent('click');
+  expect(phone.last('web_app_open_tg_link')?.path_full === '/somebody', 'a chat does not open in Telegram');
+  const outside = phone.asked.filter(([event]) => event === 'web_app_open_link').map(([, { url }]) => url);
+  expect(outside.some((url) => url.startsWith('https://www.openstreetmap.org/?mlat=9.01&mlon=38.76')) && outside.includes('https://wa.me/251911'), `outside: ${outside}`);
+  await page.evaluate(() => { document.execCommand = (what) => { window.byHand = [what, document.activeElement.value]; return true; }; });
+  await page.locator('#t1').dispatchEvent('click');
+  await page.getByText('+251911000903').first().waitFor();
+  console.log('3 the button of the bot opens the order, and its owner is in at once');
+
+  // 4. Somebody else on the same phone.
+  const other = await telegramApp(browser, DAWIT, { version: '6.7' });
+  await other.context.addCookies(await phone.context.cookies());
+  page = await other.press(`https://t.me/${BOT}?startapp=en_s_${SHOP}`);
+  await goneOn(page);
+  expect(page.url() === `${BASE}/en/s/${SHOP}`, `the shop's link led to ${page.url()}`);
+  expect(!(await who(page))?.id, 'one Telegram account went on as another one');
+  // An older Telegram: the number is typed, and the page says so.
+  expect((await caller(page)('PUT', `/api/v1/cart/items/${line.offer}`, { quantity: 1 })).status === 200, 'the cart');
+  await page.goto(`${BASE}/en/checkout/guest`);
+  await page.locator('[data-phone-from-telegram]').first().tap();
+  await page.getByText(en.telegramApp.phoneOld, { exact: true }).waitFor();
+  const used = startUp(DAWIT);
+  for (const [data, status] of [[startUp(DAWIT, { at: Date.now() - 6 * 60_000 }), 403], [used.replace('Dawit', 'Hanna'), 403], [used, 200]]) {
+    const answer = await fetch(`${BASE}/api/v1/telegram-app/open`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-MarkX-Client': 'web' }, body: JSON.stringify({ init_data: data }) });
+    expect(answer.status === status, `start-up data: ${answer.status} for ${status}`);
+  }
+  const copied = await other.context.newPage();
+  await copied.goto(`${BASE}/en/tg#${new URLSearchParams({ tgWebAppData: used, tgWebAppVersion: '8.0', tgWebAppPlatform: 'ios' })}`);
+  refusals.push(['Dawit', 403]);
+  await copied.locator('[data-entry=failed]').waitFor();
+  await copied.getByText(en.apiErrors.telegram_data_used, { exact: true }).waitFor();
+  expect(!copied.url().includes('#'), 'the data stands in the address');
+  await looked(copied, 'data that was used (en)');
+  await shot(copied, 'not-signed-in', 'en');
+  console.log('4 another Telegram account on the same phone is somebody else, and old, changed or used data opens nothing');
+
+  // 5. An account with an email address.
+  const home = await browser.newContext();
+  const atHome = await home.newPage();
+  await atHome.goto(`${BASE}/en/register`);
+  await atHome.locator('input[name=name]').fill('Sara Alemu');
+  await atHome.locator('input[name=email]').fill(EMAIL);
+  await atHome.locator('input[name=password]').first().fill(PASSWORD);
+  await atHome.getByRole('button', { name: en.email.create, exact: true }).click();
+  await atHome.waitForURL(/\/en\/account/);
+  const sara = await telegramApp(browser, SARA, { platform: 'ios' });
+  page = await sara.press(`https://t.me/${BOT}?startapp=en_x_${Buffer.from('register').toString('base64url')}`);
+  await page.locator('[data-sign-in-inside=new]').waitFor();
+  await button(page, en.telegramApp.withEmail).tap();
+  await looked(page, 'the email address inside Telegram (en)');
+  await shot(page, 'email', 'en');
+  await page.locator('input[name=email]').fill(EMAIL);
+  await page.locator('input[name=password]').fill('not the right one');
+  await button(page, en.auth.telegram.connect_submit).tap();
+  refusals.push(['Sara', 401]);
+  await main(page).getByRole('alert').waitFor();
+  await page.locator('input[name=password]').fill(PASSWORD);
+  await button(page, en.auth.telegram.connect_submit).tap();
+  await page.waitForURL(/\/en\/account/);
+  expect((await who(page)).email === EMAIL, 'not their account');
+  // Signed out, one press brings them back; from a page that has been open for long, Telegram has to.
+  await caller(page)('POST', '/api/v1/auth/sign-out');
+  await page.goto(`${BASE}/en/sign-in`);
+  await page.locator('[data-sign-in-inside=connected]').waitFor();
+  await looked(page, 'signing in again (en)');
+  python('from sqlalchemy import text\nfrom markx.core.db import session_scope\nwith session_scope() as db: db.execute(text("update telegram_app_visits set created_at = created_at - interval \'11 minutes\'"))');
+  await page.goto(`${BASE}/en/sign-in?next=/en/orders`);
+  await page.locator('[data-sign-in-inside=again]').waitFor();
+  await looked(page, 'a page that was open for long (en)');
+  await shot(page, 'open-again', 'en');
+  await button(page, en.telegramApp.again).tap();
+  await page.waitForTimeout(700);
+  expect(sara.last('web_app_open_tg_link')?.path_full === `/${BOT}?startapp=en_x_${Buffer.from('orders').toString('base64url')}`, `opened again: ${JSON.stringify(sara.last('web_app_open_tg_link'))}`);
+  console.log('5 an account with an email address is connected once, and one press brings its owner back');
+
+  // 6. A shop's day.
+  const desk = await browser.newContext(PHONE);
+  const owner = await desk.newPage();
+  await owner.goto(`${BASE}/en/sign-in?next=/en/seller`);
+  await signIn(owner, SHOPS[SHOP]);
+  await owner.waitForURL((url) => !url.pathname.endsWith('/sign-in'));
+  python(`
+import sys
+from sqlalchemy import text
+from markx.core.db import session_scope
+with session_scope() as db:
+    db.execute(text("update users set telegram_id = null, telegram_linked_at = null where telegram_id is not null and phone = '+251911000903'"))
+    db.execute(text("alter table users disable trigger user"))
+    db.execute(text("update users set telegram_id = :t, bound_telegram_id = :t, telegram_linked_at = now() where phone = '+251911000903'"), {"t": int(sys.argv[1])})
+    db.execute(text("alter table users enable trigger user"))
+`.replaceAll('session_scope', 'superuser_scope').replace('from markx.core.db import superuser_scope', `
+import os
+from contextlib import contextmanager
+from sqlalchemy import create_engine
+@contextmanager
+def superuser_scope():
+    engine = create_engine(f"postgresql+psycopg://{os.environ.get('PGUSER', 'postgres')}:{os.environ.get('PGPASSWORD', 'postgres_dev_only')}@127.0.0.1:5432/markx")
+    with engine.begin() as connection: yield connection`), OWNER.id);
+  const shop = await telegramApp(browser, OWNER);
+  page = await shop.open(`/en/tg?to=${encodeURIComponent('/en/seller')}`);
+  await goneOn(page);
+  const me = await who(page);
+  const seller = me.sellers.find((one) => one.store_slug === SHOP).seller_id;
+  for (const where of ['', '/orders', '/offers', '/listings/new', '/questions', '/hours', '/bills', '/price-list']) {
+    await page.goto(`${BASE}/en/seller/${seller}${where}`);
+    await page.waitForFunction(() => window.markxTg);
+    expect(page.url() === `${BASE}/en/seller/${seller}${where}`, `${where} led to ${page.url()}`);
+  }
+  for (const lang of ['am', 'en']) {
+    await page.goto(`${BASE}/${lang}/seller/${seller}/price-list`);
+    await button(page, WORDS[lang].telegramApp.listChat).waitFor();
+    await looked(page, `the price list inside Telegram (${lang})`);
+    await shot(page, 'price-list', lang);
+  }
+  await button(page, en.telegramApp.listChat).tap();
+  await main(page).getByText(en.telegramApp.listSent, { exact: true }).waitFor();
+  const list = sentTo(OWNER.id).findLast((one) => one.to_chat === 'sendMessage');
+  expect(list.entities.length > 1 && list.entities.every(({ url }) => url.startsWith(`https://t.me/${BOT}?startapp=en_`)), 'the links of the list do not open inside');
+  // Whoever gets it presses one: it opens the product.
+  const reader = await phone.press(list.entities[0].url);
+  await goneOn(reader);
+  expect(/\/en\/p\/[a-z0-9-]+\?variant=[0-9a-f-]{36}$/.test(reader.url()), `a line of the list led to ${reader.url()}`);
+  // Its sign.
+  await page.goto(`${BASE}/en/seller/${seller}/store`);
+  await page.waitForFunction(() => window.markxTg);
+  expect((await main(page).getByRole('link', { name: en.share.telegram }).getAttribute('href')).includes(encodeURIComponent(`https://t.me/${BOT}?startapp=en_s_${SHOP}`)), 'sharing in Telegram gives the usual link');
+  expect(await main(page).locator('[data-share] input[readonly]').inputValue() === `${BASE}/en/s/${SHOP}`, 'the link for everywhere else changed');
+  const sheet = page.locator('dialog[data-other-ways]');
+  await main(page).getByRole('link', { name: en.share.qrDownload }).tap();
+  await sheet.waitFor();
+  await looked(page, 'what Telegram cannot save (en)');
+  await shot(page, 'other-ways', 'en');
+  await sheet.getByRole('button', { name: en.telegramApp.fileChat }).tap();
+  await sheet.getByText(en.telegramApp.fileSent, { exact: true }).waitFor();
+  await sheet.getByRole('button', { name: en.telegramApp.close }).tap();
+  await page.locator('[data-card=telegram]').tap();
+  await sheet.waitFor();
+  await sheet.getByRole('button', { name: en.telegramApp.fileChat }).tap();
+  await sheet.getByText(en.telegramApp.fileSent, { exact: true }).waitFor();
+  const [qr, card] = sentTo(OWNER.id).filter((one) => one.file);
+  expect(qr.to_chat === 'sendDocument' && card.to_chat === 'sendPhoto' && qr.bytes > 1000 && card.bytes > 10_000, `sent: ${JSON.stringify([qr, card])}`);
+  expect([qr, card].every(({ caption }) => caption === `https://t.me/${BOT}?startapp=en_s_${SHOP}`), 'the picture has no link that opens inside');
+  await sheet.getByRole('button', { name: en.telegramApp.fileBrowser }).tap();
+  expect(shop.last('web_app_open_link').url === page.url(), 'the browser opens something else');
+  // Printing, and Telegram's own place of the phone.
+  await page.evaluate(() => window.markxTg.print());
+  await sheet.getByText(en.telegramApp.printLead, { exact: true }).waitFor();
+  await sheet.getByRole('button', { name: en.telegramApp.close }).tap();
+  shop.says.place = { latitude: 9.0123456, longitude: 38.7654321, horizontal_accuracy: 12 };
+  const found = await page.evaluate(() => new Promise((done, no) => navigator.geolocation.watchPosition(({ coords }) => done([coords.latitude, coords.accuracy]), no)));
+  expect(found[0] === 9.0123456 && found[1] === 12, `the place: ${found}`);
+  console.log('6 a shop does its day there: its pages, its price list and its sign in the chat, and the browser for what is printed');
+
+  // 7. Staff.
+  await page.goto(`${BASE}/en/admin/orders?show=all`);
+  await page.locator('[data-staff-in-the-browser]').waitFor();
+  await page.waitForFunction(() => window.markxTg);
+  await looked(page, 'the staff area inside Telegram (en)');
+  await shot(page, 'staff', 'en');
+  await main(page).getByRole('link', { name: en.telegramApp.frameOpen }).tap();
+  expect(shop.last('web_app_open_link').url === `${BASE}/en/admin/orders?show=all`, `the staff area opens at ${JSON.stringify(shop.last('web_app_open_link'))}`);
+  console.log('7 the staff area opens in the browser');
+
+  // 8. Telegram in a browser.
+  // This browser would not let another site show one of this machine's own at all, whatever that says.
+  const framing = await chromium.launch({ args: ['--disable-features=LocalNetworkAccessChecks,BlockInsecurePrivateNetworkRequests'] });
+  const web = await framing.newContext();
+  const frame = async (house, address) => {
+    const tab = await web.newPage();
+    await tab.route(`${house}/**`, (route) => route.fulfill({ contentType: 'text/html', body: `<!doctype html><title>x</title><script>window.heard = []; addEventListener('message', (event) => window.heard.push(event.data));</script><iframe src="${address}" width="360" height="600" sandbox="allow-scripts allow-same-origin allow-forms allow-popups"></iframe>` }));
+    await tab.goto(`${house}/k/`);
+    await tab.waitForTimeout(2_500);
+    return tab;
+  };
+  const data = new URLSearchParams({ tgWebAppData: startUp(HANNA), tgWebAppVersion: '8.0', tgWebAppPlatform: 'web' });
+  let tab = await frame('https://web.telegram.org', `${BASE}/en/tg?to=${encodeURIComponent('/en/orders')}#${data}`);
+  const inner = tab.frameLocator('iframe');
+  await inner.locator('[data-entry=frame]').waitFor();
+  await inner.getByRole('link', { name: en.telegramApp.frameOpen }).click();
+  const heard = await tab.evaluate(() => window.heard.map((one) => JSON.parse(one)));
+  expect(heard.some(({ eventType, eventData }) => eventType === 'web_app_open_link' && eventData.url === `${BASE}/en/orders`), `Telegram's site heard ${JSON.stringify(heard)}`);
+  if (shots) await tab.screenshot({ path: `${shots}/inside-telegram-frame-desktop-en.png` });
+  tab = await frame('https://evil.example', `${BASE}/en/tg`);
+  expect(await tab.frames()[1].locator('[data-entry]').count() === 0, 'another site has it in a frame');
+  tab = await frame('https://web.telegram.org', `${BASE}/en`);
+  expect(await tab.frames()[1].locator('header').count() === 0, 'another page stands in a frame');
+  await framing.close();
+  console.log('8 where Telegram runs in a browser one button opens the page beside it, and nobody else frames it');
+
+  // 9. A browser inside Telegram, and a bot that is not prepared.
+  const plain = await browser.newContext(PHONE);
+  await plain.addCookies(await phone.context.cookies());
+  const ordinary = await plain.newPage();
+  await ordinary.goto(`${BASE}/en/admin`, { waitUntil: 'networkidle' });
+  await ordinary.waitForURL(/\/en\/admin\/sign-in/);
+  expect(await ordinary.locator('[data-staff-in-the-browser]').count() === 0, 'an ordinary browser is kept from the staff area');
+  expect(!(await plain.cookies()).some(({ name }) => name === 'markx_in_tg'), 'the mark stays');
+  await open.goto(`${BASE}/en/tg?to=${encodeURIComponent('/en/help')}`);
+  await open.waitForURL(`${BASE}/en/help`);
+  await open.goto(`${BASE}/en/tg?to=${encodeURIComponent('//evil.example')}`);
+  await open.waitForURL((url) => url.href === `${BASE}/en` || url.href === `${BASE}/am`);
+  prepared(false);
+  await open.goto(`${BASE}/en/s/${SHOP}/share`);
+  expect((await main(open).getByRole('link', { name: en.share.telegram }).getAttribute('href')).includes(encodeURIComponent(`${BASE}/en/s/${SHOP}`)), 'the link does not lead to the site');
+  console.log('9 a browser inside Telegram is an ordinary one, and until the bot is prepared every link is that of the site');
+
+  await telegramSends(HANNA, { text: '/start' });
+  nothingElseWentWrong(refusals);
+  console.log(`\n${BRAND} inside Telegram: done.`);
+} finally {
+  prepared(false);
+  await browser.close();
+}

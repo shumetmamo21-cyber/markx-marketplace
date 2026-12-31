@@ -6,7 +6,7 @@ import { serverApi } from "@/lib/api/server";
 import { fill, isLocale } from "@/lib/i18n";
 import { getMessages } from "@/lib/messages";
 import { publicOrigin, storeLines } from "@/lib/share";
-import { getMe } from "@/lib/session";
+import { getMe, getSignInMethods } from "@/lib/session";
 import { titled } from "@/lib/title";
 import { LINK } from "@/lib/ui";
 
@@ -21,13 +21,14 @@ export default async function ShareStorePage({ params }: PageProps<"/[lang]/s/[s
   const { data: store } = await api.GET("/api/v1/catalog/stores/{slug}", { params: { path: { slug } } });
   if (!store || !origin) notFound();
   const t = await getMessages(lang);
+  const bot = (await getSignInMethods()).telegram_app;
   // The shop's own people make its price list here too (D-188); nobody else sees that it is there.
   const mine = (await getMe())?.sellers.find((one) => one.store_slug === store.slug && one.status !== "closed");
   return (
     <div className="mx-auto max-w-2xl space-y-4">
       <p><PageLink href={`/${lang}/s/${store.slug}`} className={LINK}>{store.name}</PageLink></p>
       <h1 className="text-2xl font-extrabold">{fill(t.share.titleOf, { name: store.name })}</h1>
-      <SharePanel origin={origin} lang={lang} kind="store" slug={store.slug} name={store.name} lines={storeLines(t, store.verification_level)} t={t} priceList={mine ? `/${lang}/seller/${mine.seller_id}/price-list` : null} />
+      <SharePanel origin={origin} lang={lang} bot={bot} kind="store" slug={store.slug} name={store.name} lines={storeLines(t, store.verification_level)} t={t} priceList={mine ? `/${lang}/seller/${mine.seller_id}/price-list` : null} />
     </div>
   );
 }
