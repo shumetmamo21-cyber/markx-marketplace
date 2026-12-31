@@ -39,13 +39,14 @@ seconds="${MARKX_MINUTES_SECONDS:-120}"
 # The very settings of the production file, not a copy of them.
 mapfile -t settings < <(docker compose -f "$repo/infra/production/compose.yaml" --env-file /dev/null config --no-interpolate 2>/dev/null \
   | awk '/^  postgres:/{p=1} p && /^    command:/{c=1; next} c && /^      - /{sub(/^      - /, ""); print; next} c{exit}' \
-  | sed -E "s/^'(.*)'\$/\\1/; s/\\\$\\{MARKX_MINUTES:-off\\}/on/; s/\\\$\\{MARKX_MINUTES_SECONDS:-120\\}/$seconds/")
+  | sed -E "s/^'(.*)'\$/\\1/; s/\\\$\\{MARKX_MINUTES:-off\\}/on/; s/\\\$\\{MARKX_MINUTES_SECONDS:-120\\}/$seconds/; s/\\\$\\{[A-Z_]+:-([^}]*)\\}/\\1/g")
 (( ${#settings[@]} > 6 )) || die "the database's settings could not be read from the production file"
+# Made for more people at once than the one on which it is brought back: a new machine may be smaller.
 docker run -d --name "$live" -p "127.0.0.1:$port:5432" \
   -e POSTGRES_PASSWORD=drill-only-superuser -e MARKX_DB_MIGRATOR_PASSWORD="$PGPASSWORD" -e MARKX_DB_COPIER_PASSWORD="$copier_pw" \
   -e POSTGRES_INITDB_ARGS="--locale-provider=builtin --builtin-locale=C.UTF-8 --encoding=UTF8 --data-checksums" \
   -v "$repo/infra/postgres:/markx-bootstrap:ro" -v "$repo/infra/compose/initdb.sh:/docker-entrypoint-initdb.d/10-markx.sh:ro" \
-  -v "$work/backups/minutes:/minutes" "$image" "${settings[@]}" >/dev/null
+  -v "$work/backups/minutes:/minutes" "$image" "${settings[@]}" -c max_connections=190 >/dev/null
 for _ in $(seq 60); do
   docker logs "$live" 2>&1 | grep -q "init process complete" && docker exec "$live" pg_isready -q -h 127.0.0.1 -U postgres && break; sleep 1
 done

@@ -360,7 +360,10 @@ def test_a_moment_is_brought_back_with_the_copy_before_it_and_the_pieces_after_i
         not in (world.folder / "last/data/postgresql.auto.conf").read_text()
     )
     minutes_back.forget_how_it_was_brought_back(folder / "data")
-    assert "restore_command" not in (folder / "data/postgresql.auto.conf").read_text()
+    left = (folder / "data/postgresql.auto.conf").read_text()
+    assert "hot_standby = off" in said  # the pieces may come from a bigger machine
+    assert "restore_command" not in left
+    assert "hot_standby" not in left
 
 
 def test_what_cannot_be_brought_back_is_said_and_nothing_is_put_over_anything(world: World) -> None:

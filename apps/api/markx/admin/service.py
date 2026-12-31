@@ -37,7 +37,7 @@ from markx.catalog import visibility
 from markx.catalog.models import ProductVariant
 from markx.core import settings_store
 from markx.core.brand import BRAND
-from markx.core.errors import Conflict, NotFound, PermissionDenied
+from markx.core.errors import Conflict, NotFound, PermissionDenied, ValidationFailed
 from markx.delivery.models import DeliveryMode, DeliveryZone, Shipment, ShipmentStatus
 from markx.notifications import service as notifications
 from markx.notifications import step_texts, steps
@@ -157,6 +157,13 @@ def change_setting(
     db: Session, actor: Actor, staff_role: str, key: str, value: Any
 ) -> dict[str, Any]:
     refuse_setting(staff_role, key)
+    # In words for whoever enters it (D-197); the store refuses the same.
+    if key == "email.daily_total" and isinstance(value, int) \
+            and settings_store.most_emails_a_day() < value <= settings_store.MOST_A_DAY:  # fmt: skip
+        raise ValidationFailed("setting_gmail_limit", "With Gmail at most 399 emails a day.")
+    if key == "email.reply_to" and isinstance(value, str) \
+            and not settings_store.is_an_address(value):  # fmt: skip
+        raise ValidationFailed("setting_not_an_address", "This is not one email address.")
     before, after = settings_store.set_setting(db, key, value)
     record_by(db, actor, "setting.change", "setting", key, before={"value": before},
               after={"value": after})  # fmt: skip
