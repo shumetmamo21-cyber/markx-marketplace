@@ -24,11 +24,12 @@ function box() {
 function phone(program: { toString: () => string }, ...more: unknown[]) {
   const heard: Record<string, (event: never) => void> = {};
   const boxes: Record<string, ReturnType<typeof box>> = { [MINE_KEY]: box(), [KEPT_KEY]: box() };
+  const still = [{ close: vi.fn() }];
   const scope = {
     addEventListener: (event: string, does: (event: never) => void) => (heard[event] = does),
     skipWaiting: vi.fn(async () => undefined),
     clients: { claim: vi.fn(async () => undefined), matchAll: vi.fn(async () => [] as { url: string; focus: () => unknown }[]), openWindow: vi.fn(async () => null) },
-    registration: { showNotification: vi.fn(async () => undefined), unregister: vi.fn(async () => true), pushManager: { getSubscription: async () => ({ unsubscribe }), subscribe: vi.fn() } },
+    registration: { getNotifications: vi.fn(async () => still), showNotification: vi.fn(async () => undefined), unregister: vi.fn(async () => true), pushManager: { getSubscription: async () => ({ unsubscribe }), subscribe: vi.fn() } },
     caches: { has: async (name: string) => name in boxes, open: async (name: string) => boxes[name]!, delete: vi.fn(async (name: string) => delete boxes[name]) },
     location: { origin: HOUSE },
     fetch: vi.fn(async (): Promise<Response> => new Response("from the server")),
@@ -44,7 +45,7 @@ function phone(program: { toString: () => string }, ...more: unknown[]) {
     return answer ? await answer : undefined;
   };
   const asks = (path: string, { method = "GET", mode = "navigate" } = {}) => on("fetch", { request: { url: path.startsWith("http") ? path : HOUSE + path, method, mode }, preloadResponse: Promise.resolve(undefined) });
-  return { scope, boxes, on, asks, unsubscribe };
+  return { scope, boxes, on, asks, unsubscribe, still };
 }
 
 describe("a page", () => {
@@ -108,6 +109,14 @@ describe("a page", () => {
 });
 
 describe("the news", () => {
+  it("that still stand on the screen go with whoever signs out", async () => {
+    const { asks, still } = phone(worker, given);
+    await asks("/api/v1/auth/email/sign-in", { method: "POST", mode: "cors" });
+    expect(still[0]!.close).not.toHaveBeenCalled();
+    await asks("/api/v1/auth/sign-out", { method: "POST", mode: "cors" });
+    expect(still[0]!.close).toHaveBeenCalledOnce();
+  });
+
   it("are shown as they came, under their own tag", async () => {
     const { on, scope } = phone(worker, given);
     await on("push", { data: { json: () => ({ title: "Order", body: "On the way", path: "/en/orders/1", lang: "en", tag: "n1" }) } });
@@ -145,11 +154,13 @@ it("each page starts it, holds the browser's own question back, and leaves an ol
   const heard: Record<string, (event: { preventDefault: () => void }) => void> = {};
   const dropped: string[] = [];
   const w = { caches: { delete: (name: string) => dropped.push(name) }, navigator: { serviceWorker: { controller: null, addEventListener: () => undefined, register: vi.fn(() => Promise.resolve({})) } }, addEventListener: (name: string, does: never) => (heard[name] = does) } as Record<string, unknown>;
-  const run = (cookie: string, of: object) => new Function("window", "document", startPhone(MINE_KEY))(of, { cookie, addEventListener: () => undefined });
+  const run = (cookie: string, of: object, ended = false) => new Function("window", "document", startPhone(MINE_KEY, ended))(of, { cookie, addEventListener: () => undefined });
   run("markx_csrf=1", w);
   expect(dropped).toEqual([]);
   run("markx_lang=am", w); // nobody is signed in
   expect(dropped).toEqual([MINE_KEY]);
+  run("markx_csrf=1", w, true); // the sign-in was ended on another phone
+  expect(dropped).toEqual([MINE_KEY, MINE_KEY]);
   const preventDefault = vi.fn();
   heard.beforeinstallprompt!({ preventDefault });
   expect(preventDefault).toHaveBeenCalledOnce();

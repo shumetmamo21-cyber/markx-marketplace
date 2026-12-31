@@ -8,6 +8,9 @@ export function gone(w: Window & { markxGone?: { why: string; again?: (why: stri
   let away = false;
   let bar: HTMLElement | null = null;
   let timer: ReturnType<typeof setTimeout> | undefined;
+  // Since when something could not be sent, and how often it was sent again without a press.
+  let since = 0;
+  let tries = 0;
   const first = d.documentElement.lang === "en" ? (["en", "am"] as const) : (["am", "en"] as const);
 
   function say(what: "gone" | "back") {
@@ -47,21 +50,48 @@ export function gone(w: Window & { markxGone?: { why: string; again?: (why: stri
       bar?.remove();
       bar = null;
     }, 4_000);
-    // What did not arrive is sent once more, by the page's own button for it. An order, a message or a
-    // photo has a key of its own, so that it arrives once (D-100, D-128).
-    for (const again of d.querySelectorAll<HTMLButtonElement>("button[data-retry]:not(:disabled)")) if (again.offsetParent) again.click();
+    again();
+  }
+
+  // What did not arrive is sent once more, by the page's own button for it: only what may go twice and
+  // counts once, such as an order with its own key (`itself` in `Resilience.tsx`), only while nothing
+  // was changed since, only for ten minutes, and three times at most, each after a longer while. A
+  // price, a payment or a half-written sentence waits for a press.
+  function again() {
+    if (tries > 2 || Date.now() - since > 600_000) return;
+    for (const one of d.querySelectorAll<HTMLButtonElement>('button[data-retry="itself"]:not(:disabled)')) {
+      if (!one.offsetParent) continue;
+      tries++;
+      one.click();
+    }
+  }
+  function changed(event: Event) {
+    if (event.isTrusted) d.querySelectorAll('button[data-retry="itself"]').forEach((one) => one.setAttribute("data-retry", ""));
   }
 
   function lost() {
+    if (!away && !tries) since = Date.now();
     away = true;
     say("gone");
     clearTimeout(timer);
     timer = setTimeout(look, 4_000);
   }
+  // One call broke off. That alone is no lost network, and nothing is said of one: it is looked for first.
+  function broke() {
+    if (away) return;
+    if (!tries) since = Date.now();
+    clearTimeout(timer);
+    fetch("/healthz", { cache: "no-store" }).then(
+      (answer) => (answer.ok ? void (timer = setTimeout(again, 2_000 * 4 ** tries)) : lost()),
+      lost,
+    );
+  }
 
   // Another page cannot come now, and what is typed on this one would be lost: it stays. An order whose
   // code is kept here opens all the same.
   function pressed(event: Event) {
+    // Somebody tries by hand: from here it is counted anew.
+    if (event.isTrusted && (event.target as Element | null)?.closest?.("[data-retry]")) tries = 0;
     if (!away) return;
     const link = (event.target as Element | null)?.closest?.("a[href]") as HTMLAnchorElement | null;
     if (!link || link.origin !== location.origin || link.hasAttribute("download")) return;
@@ -87,19 +117,21 @@ export function gone(w: Window & { markxGone?: { why: string; again?: (why: stri
   // have typed something or a panel is open. A page that is asked for comes from the new one anyway.
   function anew() {
     if (d.visibilityState !== "visible" || away) return;
-// What stands in a field may have been typed: a page cannot tell it from what stood there before.
-    const typed = [...d.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>("input:not([type=hidden]),textarea")].some((field) => (field.type === "checkbox" || field.type === "radio" ? (field as HTMLInputElement).checked !== (field as HTMLInputElement).defaultChecked : !field.readOnly && field.value !== ""));
+    // What stands in a field may have been typed: a page cannot tell it from what stood there before.
+    const typed = [...d.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>("input:not([type=hidden]),textarea")].some((field) => (field.type === "checkbox" || field.type === "radio" ? (field as HTMLInputElement).checked !== (field as HTMLInputElement).defaultChecked : !field.readOnly && field.value !== "")) || [...d.querySelectorAll("option")].some((one) => one.selected !== one.defaultSelected && one.parentElement?.querySelector("[selected]"));
     if (!typed && !d.querySelector("dialog[open]")) location.reload();
   }
 
   function why(what: string) {
     if (what === "new") d.addEventListener("visibilitychange", anew);
-    else lost();
+    else broke();
   }
   d.addEventListener("click", pressed, true);
   d.addEventListener("submit", sent, true);
+  d.addEventListener("input", changed, true);
+  d.addEventListener("change", changed, true);
   w.addEventListener("offline", lost);
-  w.addEventListener("markx-lost", lost);
+  w.addEventListener("markx-lost", broke);
   w.addEventListener("online", () => away && void look());
   const asked = w.markxGone;
   if (asked) {

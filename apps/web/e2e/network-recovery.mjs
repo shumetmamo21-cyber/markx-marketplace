@@ -151,7 +151,7 @@ async function saysAndIsFree(page, words, button) {
   expect(reached === 0, 'the order went out while offline');
   console.log('3 "Place order" offline: message, "Try again", button free; no order placed');
   await context.setOffline(false);
-  // The page sends it once more by itself (D-203), and goes on doing so while no answer comes.
+  // The page sends it once more by itself (D-203), and again after a while, three times at most.
   for (const end = Date.now() + 15_000; reached < 1 && Date.now() < end;) await buyer.waitForTimeout(100);
   expect(reached >= 1, 'the page did not go on by itself');
   await saysAndIsFree(buyer, 'No connection. Check your internet, then try again.', 'Place order');

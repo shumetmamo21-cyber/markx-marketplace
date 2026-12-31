@@ -8727,6 +8727,12 @@
             "title": "On A Phone",
             "type": "boolean"
           },
+          "on_this_phone": {
+            "default": false,
+            "description": "That phone is the one that asks. Said only where it gave its own address.",
+            "title": "On This Phone",
+            "type": "boolean"
+          },
           "open": {
             "description": "Something can still happen with the order: it can be kept.",
             "title": "Open",
@@ -47210,68 +47216,6 @@
       }
     },
     "/api/v1/track/{order_id}/keep/phone": {
-      "delete": {
-        "operationId": "guest_ends_the_news_on_the_phone_api_v1_track__order_id__keep_phone_delete",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "order_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Order Id",
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "expires",
-            "required": true,
-            "schema": {
-              "minimum": 0,
-              "title": "Expires",
-              "type": "integer"
-            }
-          },
-          {
-            "in": "query",
-            "name": "signature",
-            "required": true,
-            "schema": {
-              "maxLength": 64,
-              "minLength": 20,
-              "title": "Signature",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/KeepOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Guest Ends The News On The Phone",
-        "tags": [
-          "orders"
-        ]
-      },
       "post": {
         "description": "What becomes of the order is said on this phone from now on, where no Telegram says it\n(D-203).",
         "operationId": "guest_keeps_the_order_on_this_phone_api_v1_track__order_id__keep_phone_post",
@@ -47341,6 +47285,155 @@
           }
         },
         "summary": "Guest Keeps The Order On This Phone",
+        "tags": [
+          "orders"
+        ]
+      }
+    },
+    "/api/v1/track/{order_id}/keep/phone/here": {
+      "post": {
+        "description": "Whether its news come to the browser that asks: its own address is not written into a link.",
+        "operationId": "is_the_order_kept_on_this_phone_api_v1_track__order_id__keep_phone_here_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Order Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "expires",
+            "required": true,
+            "schema": {
+              "minimum": 0,
+              "title": "Expires",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "signature",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 20,
+              "title": "Signature",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PhoneHereIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KeepOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Is The Order Kept On This Phone",
+        "tags": [
+          "orders"
+        ]
+      }
+    },
+    "/api/v1/track/{order_id}/keep/phone/no": {
+      "post": {
+        "operationId": "guest_ends_the_news_on_this_phone_api_v1_track__order_id__keep_phone_no_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Order Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "expires",
+            "required": true,
+            "schema": {
+              "minimum": 0,
+              "title": "Expires",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "signature",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 20,
+              "title": "Signature",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PhoneHereIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KeepOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Guest Ends The News On This Phone",
         "tags": [
           "orders"
         ]

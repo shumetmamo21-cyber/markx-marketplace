@@ -253,7 +253,7 @@ export function Checkout({ lang, t, addresses: initial, mine, me, empty }: { lan
         </>
       ) : stage === "failed" ? (
         <div className="space-y-2">
-          <ProblemNotice code={cartFailed} text={signedOut ? apiErrorText(t, cartFailed) : t.cart.failed} retry={readCart} always={!signedOut} />
+          <ProblemNotice code={cartFailed} text={signedOut ? apiErrorText(t, cartFailed) : t.cart.failed} retry={readCart} always={!signedOut} itself />
           {signedOut ? <SignInAgain lang={lang} t={t} /> : null}
         </div>
       ) : stage === "closed" ? (

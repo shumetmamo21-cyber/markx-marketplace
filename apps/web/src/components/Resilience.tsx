@@ -39,11 +39,14 @@ type Retry = (() => void) | "submit";
  * elsewhere `retry` repeats the call. `always`: also after any other failure,
  * where the page shows nothing until the call works. The alert itself stays a
  * `<p>`, as before, so screen readers and the journeys read the same element. */
-export function ProblemNotice({ code, text, retry, always = false, busy = false, quiet = false, className = "font-semibold text-clay" }: {
+export function ProblemNotice({ code, text, retry, always = false, itself = false, busy = false, quiet = false, className = "font-semibold text-clay" }: {
   code: string;
   text?: string;
   retry?: Retry;
   always?: boolean;
+  /** Once the network is back the page may press it by itself (D-203): only for a call that counts
+   * once however often it arrives, and that nobody would want to look at again first. */
+  itself?: boolean;
   busy?: boolean;
   /** Read out already, where it stood a moment ago: not a second time (D-127). */
   quiet?: boolean;
@@ -68,7 +71,7 @@ export function ProblemNotice({ code, text, retry, always = false, busy = false,
           type={retry === "submit" ? "submit" : "button"}
           onClick={retry === "submit" ? undefined : retry}
           disabled={busy}
-          data-retry=""
+          data-retry={itself && code === NETWORK_FAILED ? "itself" : ""}
           className={BUTTON_QUIET}
         >
           {busy ? r.retrying : r.tryAgain}

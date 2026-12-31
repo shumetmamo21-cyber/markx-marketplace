@@ -14,7 +14,7 @@ import { Note } from "../Note";
 
 type Keep = components["schemas"]["KeepOut"];
 /** An order without an account, by its own link. */
-export type GuestOrder = { id: string; expires: number; signature: string; key: string | null; on: boolean; now: (keep: Keep) => void };
+export type GuestOrder = { id: string; expires: number; signature: string; key: string | null; now: (keep: Keep) => void };
 type T = PhoneWords;
 type Stand = { key: string; on: boolean; first: "telegram" | "phone" | "email" | "none" };
 
@@ -30,6 +30,8 @@ export function OnThisPhone({ who, guest, home = false, pressed = false, lang, t
   );
 }
 
+const byLink = ({ id, expires, signature }: GuestOrder) => ({ params: { path: { order_id: id }, query: { expires, signature } } });
+
 function NewsHere({ who, guest, pressed, lang, t }: { who: "buyer" | "shop" | "guest"; guest?: GuestOrder; pressed: boolean; lang: Locale; t: T }) {
   const p = t.phone;
   const router = useRouter();
@@ -38,7 +40,7 @@ function NewsHere({ who, guest, pressed, lang, t }: { who: "buyer" | "shop" | "g
   const [state, setState] = useState<"" | "asking" | "refused" | "failed" | "stopped">("");
   const [problem, setProblem] = useState("");
   const key = guest?.key;
-  const kept = guest?.on ?? false;
+  const { id = "", expires = 0, signature = "" } = guest ?? {};
   const done = useRef(false);
   const go = useEffectEvent((found: Stand) => (found.on ? null : yes(found)));
 
@@ -53,8 +55,11 @@ function NewsHere({ who, guest, pressed, lang, t }: { who: "buyer" | "shop" | "g
     if (typeof given === "string") return setState(given);
     const body = { ...given, language: lang };
     if (guest) {
-      const { data, error } = await browserApi.POST("/api/v1/track/{order_id}/keep/phone", { params: { path: { order_id: guest.id }, query: { expires: guest.expires, signature: guest.signature } }, body });
-      if (data) guest.now(data);
+      const { data, error } = await browserApi.POST("/api/v1/track/{order_id}/keep/phone", { ...byLink(guest), body });
+      if (data) {
+        guest.now(data);
+        setStand({ ...now, on: data.on_this_phone });
+      }
       return ended(error);
     }
     const { data, error } = await browserApi.POST("/api/v1/phone/yes", { body });
@@ -66,8 +71,13 @@ function NewsHere({ who, guest, pressed, lang, t }: { who: "buyer" | "shop" | "g
   useEffect(() => {
     let here = true;
     const read = async () => {
-      if (key !== undefined) return key ? { key, on: kept, first: "none" as const } : null;
+      if (key === null) return null;
       const has = can.able ? await subscriptionHere() : null;
+      if (key !== undefined) {
+        // Of this very phone: the news of the order may go to another one.
+        const { data } = has ? await browserApi.POST("/api/v1/track/{order_id}/keep/phone/here", { params: { path: { order_id: id }, query: { expires, signature } }, body: { endpoint: has.endpoint } }) : {};
+        return { key, on: data?.on_this_phone ?? false, first: "none" as const };
+      }
       const { data } = has ? await browserApi.POST("/api/v1/phone/here", { body: { endpoint: has.endpoint } }) : await browserApi.GET("/api/v1/phone", {});
       return data?.key ? { key: data.key, on: data.on, first: data.first } : null;
     };
@@ -83,7 +93,7 @@ function NewsHere({ who, guest, pressed, lang, t }: { who: "buyer" | "shop" | "g
     return () => {
       here = false;
     };
-  }, [can, key, kept, pressed]);
+  }, [can, key, id, expires, signature, pressed]);
 
   if (!stand) return null;
   // An iPhone shows news of a site only once it stands on the home screen; and a guest's order is not
@@ -92,12 +102,15 @@ function NewsHere({ who, guest, pressed, lang, t }: { who: "buyer" | "shop" | "g
 
   const no = async () => {
     setState("asking");
+    const has = await subscriptionHere();
     if (guest) {
-      const { data, error } = await browserApi.DELETE("/api/v1/track/{order_id}/keep/phone", { params: { path: { order_id: guest.id }, query: { expires: guest.expires, signature: guest.signature } } });
-      if (data) guest.now(data);
+      const { data, error } = await browserApi.POST("/api/v1/track/{order_id}/keep/phone/no", { ...byLink(guest), body: { endpoint: has?.endpoint ?? "https://none.invalid/" } });
+      if (data) {
+        guest.now(data);
+        setStand({ ...stand, on: data.on_this_phone });
+      }
       return ended(error, "stopped");
     }
-    const has = await subscriptionHere();
     const { data, error } = await browserApi.POST("/api/v1/phone/no", { body: { endpoint: has?.endpoint ?? "https://none.invalid/" } });
     if (data) setStand({ ...stand, on: data.on, first: data.first });
     ended(error, "stopped");

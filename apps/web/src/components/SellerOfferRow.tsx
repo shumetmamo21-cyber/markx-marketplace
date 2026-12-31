@@ -73,7 +73,8 @@ export function SellerOfferRow({ lang, sellerId, offer, said, hidden, price, t, 
     if (error) {
       const code = errorCode(error);
       const kept = code === "stock_below_reserved" ? keptIn(error) : undefined;
-      setNote({ ok: false, text: kept ? fill(s.stockKept, { count: kept.count }) : apiErrorText(t, code), code, kept, retry: () => void run(call, said, saves) });
+      setNote({ ok: false, text: kept ? fill(s.stockKept, { count: kept.count }) : apiErrorText(t, code), code, kept, // What stands in the fields now, not what stood there when it did not arrive.
+        retry: () => (saves ? form.current?.requestSubmit() : void run(call, said, saves)) });
       return false;
     }
     setNote({ ok: true, text: said, code: "" });

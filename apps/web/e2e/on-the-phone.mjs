@@ -129,7 +129,8 @@ try {
   // 2. The network breaks off.
   await page.goto(`${BASE}/en/register`);
   await page.locator('input[name=name]').fill('Hanna Bekele (DEMO)');
-  await page.locator('input[name=email]').fill(`hanna-${randomInt(1e9)}@journey.example`);
+  const email = `hanna-${randomInt(1e9)}@journey.example`;
+  await page.locator('input[name=email]').fill(email);
   await page.locator('input[name=password]').first().fill('journey-only-password-1');
   await page.getByRole('button', { name: en.email.create, exact: true }).tap();
   await page.waitForURL(/\/en\/account/);
@@ -271,7 +272,23 @@ try {
   await page.getByText(en.phone.goneTitle, { exact: true }).waitFor();
   await back(buyer);
   await main(page).getByRole('heading', { name: en.orders.title, exact: true }).waitFor();
+  // Signed out on every device, from another one: the next page takes the code away here too.
+  const kept = () => page.evaluate(async () => (await caches.has('markx-mine')) && (await (await caches.open('markx-mine')).keys()).length);
+  expect(await kept(), 'no code is kept');
+  const elsewhere = await phoneOf('elsewhere');
+  await elsewhere.page.goto(`${BASE}/en/help`);
+  const signsIn = async (there) => expect((await caller(there)('POST', '/api/v1/auth/email/sign-in', { email, password: 'journey-only-password-1' })).status === 200, 'signing in');
+  await signsIn(elsewhere.page);
+  expect((await caller(elsewhere.page)('POST', '/api/v1/auth/sign-out-everywhere')).status === 200, 'signing out everywhere');
+  await page.goto(`${BASE}/en`);
+  await until(page, async () => !(await caches.has('markx-mine')), undefined, 'the code stays after the sign-in was ended on another phone');
+  await signsIn(page);
+  await page.goto(`${BASE}/en/orders/${order}`);
+  await main(page).locator('[data-handover-code]').waitFor();
+  await until(page, async () => (await (await caches.open('markx-mine')).keys()).length > 0, undefined, 'the code is not kept again');
+  const again = page.locator('[data-on-this-phone=off]');
   await page.goto(`${BASE}/en/account`);
+  if (await again.count()) { await again.getByRole('button', { name: en.phone.yes }).tap(); await page.locator('[data-on-this-phone=on]').waitFor(); }
   await page.getByRole('button', { name: en.auth.signOut }).first().tap();
   await page.waitForURL(`${BASE}/en`);
   await cut(buyer);
@@ -346,6 +363,21 @@ try {
   work();
   const [ring] = sent(shop.endpoint);
   expect(ring?.urgent && new RegExp(`^/(am|en)/seller/${seller}/orders/`).test(ring.path) && !/Sara|\+251|09\d{8}/.test(JSON.stringify(ring)), `the shop's phone got ${JSON.stringify(ring)}`);
+  // A price that did not arrive waits for a press: it may be another one by now.
+  await shop.page.goto(`${BASE}/en/seller/${seller}/offers`);
+  const row = main(shop.page).locator('li').filter({ has: shop.page.locator('input[name=price]') }).first();
+  const field = row.locator('input[name=price]');
+  const before = await field.inputValue();
+  await field.fill('111');
+  await cut(shop);
+  await row.getByRole('button', { name: en.seller.save, exact: true }).tap();
+  await row.getByRole('alert').waitFor();
+  await back(shop);
+  await shop.page.waitForTimeout(12_000);
+  expect(await row.locator('[data-retry]').isVisible(), 'the page sent a price by itself');
+  await shop.page.reload();
+  expect(await field.inputValue() === before, 'the price was changed without a press');
+  connection.back();
   console.log("7 a shop's phone rings for a new order, without the buyer's name or number");
 
   // 8. A new version.

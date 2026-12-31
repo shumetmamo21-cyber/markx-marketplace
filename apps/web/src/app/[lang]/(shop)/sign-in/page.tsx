@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 
 import { EmailSignInForm } from "@/components/EmailForms";
 import { PageLink } from "@/components/PageLink";
+import { NobodyHere } from "@/components/phone/NobodyHere";
 import { rulesShown } from "@/components/RulesSentence";
 import { SignInForm } from "@/components/SignInForm";
 import { SignOutButton } from "@/components/SignOutButton";
@@ -71,6 +72,7 @@ export default async function SignInPage({ params, searchParams }: PageProps<"/[
   ) : null;
   return (
     <div className="mx-auto max-w-md space-y-5">
+      {me ? null : <NobodyHere />}
       <h1 className="text-2xl font-extrabold">{me ? t.nav.account : t.auth.title}</h1>
       {selling && !me ? sell : null}
       {me ? (

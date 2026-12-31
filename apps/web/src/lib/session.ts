@@ -38,6 +38,17 @@ export async function getSignedIn(): Promise<Me | null> {
   return answer.response.status === 401 ? null : found(answer);
 }
 
+/** The sign-in that this browser still carries has ended: on another phone, or by its time (D-203).
+ * An API that could not answer says nothing of it. */
+export async function hasEnded(): Promise<boolean> {
+  if (!(await hasCookie("session"))) return false;
+  try {
+    return (await askMe()).response.status === 401;
+  } catch {
+    return false;
+  }
+}
+
 /** Why a screen of a shop does not work for this person, or null when it
  * does, by what the API says of their shops. Such a screen asks first, so that
  * nobody fills in a form the API then refuses (D-124); the API checks every

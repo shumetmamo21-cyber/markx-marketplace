@@ -41,7 +41,9 @@ _silent: dict[str, float] = {}
 
 class PhoneErrorCode(StrEnum):
     GONE = "phone_gone"  # 404, 410: the browser was removed, or its owner said no there
-    OTHER_KEY = "phone_other_key"  # 401, 403: it said yes to another key
+    NOT_SIGNED = (
+        "phone_signature_refused"  # 401, 403: the fault is on this side, such as a wrong clock
+    )
     REFUSED = "phone_refused"  # another 4xx
     RATE_LIMITED = "rate_limited"
     PROVIDER_UNAVAILABLE = "provider_unavailable"
@@ -50,19 +52,21 @@ class PhoneErrorCode(StrEnum):
     CONNECTION_LOST = "connection_lost"  # it may have been taken
 
 
-# The phone takes nothing from MarkX any more: it is forgotten.
-FORGET = frozenset({PhoneErrorCode.GONE, PhoneErrorCode.OTHER_KEY})
-# Nothing was wrong with the message: later once more. The phone shows a message once, also when it
-# comes twice (`Message.tag`), so one that may have been taken is sent again too.
+# The phone takes nothing from MarkX any more: it is forgotten. Not when a signature is refused: a
+# phone that said yes to another key is left out before (`service.of_account`), so then something is
+# wrong here, and every phone would go.
+FORGET = frozenset({PhoneErrorCode.GONE})
+# It certainly did not go out, and nothing was wrong with the message: later once more.
 AGAIN = frozenset(
     {
         PhoneErrorCode.RATE_LIMITED,
         PhoneErrorCode.PROVIDER_UNAVAILABLE,
         PhoneErrorCode.CONNECTION_FAILED,
-        PhoneErrorCode.TIMEOUT,
-        PhoneErrorCode.CONNECTION_LOST,
+        PhoneErrorCode.NOT_SIGNED,
     }
 )
+# The phone may have it: never a second time, there or anywhere else. (One tag shows a message once
+# only as long as the first still stands on the screen.)
 PERHAPS = frozenset({PhoneErrorCode.TIMEOUT, PhoneErrorCode.CONNECTION_LOST})
 
 
@@ -88,7 +92,7 @@ class Message:
     # A path of this site, which opens when it is pressed.
     path: str
     language: str
-    # The same message has the same tag: a phone shows it once.
+    # What has the same tag takes the place of what still stands on the screen.
     tag: str
     # How long the service keeps it for a phone that is switched off.
     lives: timedelta = timedelta(days=1)
@@ -146,7 +150,7 @@ def _status(status: int) -> PhoneErrorCode | None:
     if status in (404, 410):
         return PhoneErrorCode.GONE
     if status in (401, 403):
-        return PhoneErrorCode.OTHER_KEY
+        return PhoneErrorCode.NOT_SIGNED
     if status == 429:
         return PhoneErrorCode.RATE_LIMITED
     if status >= 500:

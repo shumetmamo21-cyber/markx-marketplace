@@ -47,7 +47,7 @@ function PlacedLate(props: ComponentProps<typeof PlacedOrder>) {
   if (!failed) return <CheckoutLoading words={props.t.checkout.reviewing} />;
   return (
     <>
-      <ProblemNotice code={NETWORK_FAILED} retry={() => void bring()} />
+      <ProblemNotice code={NETWORK_FAILED} retry={() => void bring()} itself />
       <a href={props.placed.href} className={BUTTON}>{props.t.guest.openOrder}</a>
     </>
   );
@@ -57,7 +57,7 @@ function PlacedLate(props: ComponentProps<typeof PlacedOrder>) {
 function BotCheck(props: Omit<ComponentProps<typeof TurnstileWidget>, "action">) {
   const { later, failed, bring } = useLater(true);
   if (later) return <later.TurnstileWidget {...props} action={later.GUEST_CHECKOUT_ACTION} />;
-  return failed ? <ProblemNotice code={NETWORK_FAILED} retry={() => void bring()} /> : null;
+  return failed ? <ProblemNotice code={NETWORK_FAILED} retry={() => void bring()} itself /> : null;
 }
 
 /** Nothing is in the cart. That is also so after an order was placed in this
@@ -353,7 +353,7 @@ export function GuestCheckout({ lang, t, mine, terms, intro, more, empty, siteKe
           </>
         ) : cartFailed ? (
           <div className="space-y-2">
-            <ProblemNotice code={cartFailed} text={closed ? guestErrorText(t, cartFailed) : t.cart.failed} retry={readCart} always={!closed} />
+            <ProblemNotice code={cartFailed} text={closed ? guestErrorText(t, cartFailed) : t.cart.failed} retry={readCart} always={!closed} itself />
           </div>
         ) : area ? (
           <CheckoutLoading words={t.cart.loading} />
