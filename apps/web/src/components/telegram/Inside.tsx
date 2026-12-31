@@ -8,7 +8,7 @@ import { browserApi, errorCode, isConnectionProblem, sendForm } from "@/lib/api/
 import { readCookie } from "@/lib/cookies";
 import { apiErrorText, type ErrorTexts, fill, type Locale, type Messages } from "@/lib/i18n";
 import { insidePage, readLaunch } from "@/lib/inside";
-import { ask, forgetInside, inTelegram, knows, listen, nobodyStays, on, openOutside, post, rememberInside } from "@/lib/telegram-bridge";
+import { ask, forgetInside, inTelegram, knows, listen, nobodyStays, on, openedByTelegram, openOutside, post, rememberInside } from "@/lib/telegram-bridge";
 import { COLOURS } from "@/lib/theme";
 import { BUTTON, BUTTON_QUIET } from "@/lib/ui";
 
@@ -61,8 +61,8 @@ export function Inside({ lang, t, bot, chat }: { lang: Locale; t: Words; bot: st
     listen();
     // A page that a button of the bot opened directly: an order without an account.
     const launch = readLaunch(location.hash, location.search);
-    if (launch) {
-      history.replaceState(null, "", location.pathname + location.search);
+    if (launch) history.replaceState(null, "", location.pathname + location.search);
+    if (launch && openedByTelegram()) {
       rememberInside(launch.version, launch.platform);
       const open = async (): Promise<void> => {
         const { data, error } = await browserApi.POST("/api/v1/telegram-app/open", { body: { init_data: launch.data } });

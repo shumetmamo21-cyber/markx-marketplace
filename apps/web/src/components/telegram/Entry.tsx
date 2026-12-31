@@ -6,7 +6,7 @@ import { browserApi, errorCode } from "@/lib/api/browser";
 import { readCookie } from "@/lib/cookies";
 import { apiErrorText, type ErrorTexts, type Messages } from "@/lib/i18n";
 import { goesOnTo, type Launch, readLaunch } from "@/lib/inside";
-import { inFrame, inTelegram, nobodyStays, post, rememberInside } from "@/lib/telegram-bridge";
+import { inFrame, nobodyStays, openedByTelegram, post, rememberInside } from "@/lib/telegram-bridge";
 import { BUTTON, BUTTON_QUIET, CARD } from "@/lib/ui";
 
 import { ProblemNotice } from "../Resilience";
@@ -53,7 +53,7 @@ export function Entry({ t }: { t: ErrorTexts & Pick<Messages, "telegramApp"> }) 
     }
     // Opened in an ordinary browser, as by a link that was copied: the page that was meant. What the
     // address says of a Telegram counts for nothing there: whoever made the link wrote it.
-    if (!found || !inTelegram()) return location.replace(to);
+    if (!found || !openedByTelegram()) return location.replace(to);
     rememberInside(found.version, found.platform);
     post("web_app_ready");
     post("web_app_expand");

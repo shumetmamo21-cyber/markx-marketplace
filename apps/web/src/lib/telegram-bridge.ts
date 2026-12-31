@@ -22,6 +22,11 @@ const here = () => window as TelegramWindow;
 /** Whether this very page is open inside Telegram's app, whatever a cookie says. */
 export const inTelegram = (): boolean => typeof window !== "undefined" && here().TelegramWebviewProxy !== undefined;
 
+/** Whether Telegram itself opened this page. One that another page led to, of this site or of any
+ * other, is not opened by it, and what its address says of a Telegram counts for nothing. (A page that is loaded once
+ * more, as the first one is for its cookie, was led to by itself.) */
+export const openedByTelegram = (): boolean => inTelegram() && ["", location.href.split("#")[0]].includes(document.referrer);
+
 /** Telegram in a browser shows the page inside its own. */
 export const inFrame = (): boolean => {
   try {
