@@ -96,6 +96,7 @@ from markx.orders.schemas import (
     SellerOrderOut,
     WithoutSaleListOut,
 )
+from markx.phones.schemas import PhoneYesIn
 from markx.trust.models import CaseDecision
 
 router = APIRouter()
@@ -820,6 +821,39 @@ def guest_keeps_the_order_by_email(
         db, order, raw_email=body.email, language=body.language, ip=client_ip(request),
         by_mail=by_mail,
     )  # fmt: skip
+    return KeepOut(**asdict(kept.state(db, order, by_mail=by_mail)))
+
+
+@router.post("/track/{order_id}/keep/phone", response_model=KeepOut, tags=["orders"])
+def guest_keeps_the_order_on_this_phone(
+    order_id: uuid.UUID,
+    body: PhoneYesIn,
+    expires: Annotated[int, Query(ge=0)],
+    signature: Annotated[str, Query(min_length=20, max_length=64)],
+    request: Request,
+    db: Db,
+) -> KeepOut:
+    """What becomes of the order is said on this phone from now on, where no Telegram says it
+    (D-203)."""
+    order = _guests_order(db, order_id, expires, signature)
+    by_mail = service.mail_version(signature)
+    kept.keep_on_phone(
+        db, order, given=body.given(), language=body.language, ip=client_ip(request),
+        by_mail=by_mail,
+    )  # fmt: skip
+    return KeepOut(**asdict(kept.state(db, order, by_mail=by_mail)))
+
+
+@router.delete("/track/{order_id}/keep/phone", response_model=KeepOut, tags=["orders"])
+def guest_ends_the_news_on_the_phone(
+    order_id: uuid.UUID,
+    expires: Annotated[int, Query(ge=0)],
+    signature: Annotated[str, Query(min_length=20, max_length=64)],
+    db: Db,
+) -> KeepOut:
+    order = _guests_order(db, order_id, expires, signature)
+    by_mail = service.mail_version(signature)
+    kept.not_on_phone(db, order, by_mail=by_mail)
     return KeepOut(**asdict(kept.state(db, order, by_mail=by_mail)))
 
 

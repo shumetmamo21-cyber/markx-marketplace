@@ -23,6 +23,9 @@ for the delivery stays unconfirmed. The shop sees nothing of it.
   else's address, so there are limits for one address, one browser and one network, and every
   email has a link that ends it (`end_by_email`). Whoever says "This is not mine" gets no email of
   this kind for a while, whoever orders (`NOT_MINE_FOR`).
+* **The phone itself** (D-203): where its owner says yes on the page, the news come there, unless a
+  Telegram takes them. It is as much the guest's own as their Telegram: kept from the page behind an
+  email it ends with that link, and nobody with such a link takes the guest's own away.
 * **"I lost my order"** (`lost`) sends the links of the open orders of an address there, and says
   the same whether there are any.
 * **A wrong address** (D-174): the link in an email is of a kind of its own. When the address is
@@ -71,11 +74,20 @@ from markx.orders.models import (
     SellerOrder,
     SellerOrderStatus,
 )
+from markx.phones import service as phones
 from markx.sellers import opening
 
 TOPIC_TELEGRAM = "guest.telegram"
+TOPIC_PHONE = "guest.phone"
 TOPIC_EMAIL = "email.guest"
 TOPIC_LOST = "email.guest_lost"
+TOPICS = {
+    KeptChannel.TELEGRAM: TOPIC_TELEGRAM,
+    KeptChannel.PHONE: TOPIC_PHONE,
+    KeptChannel.EMAIL: TOPIC_EMAIL,
+}
+# One of them brings the news (D-166, D-203): the first that can.
+WAYS = (KeptChannel.TELEGRAM, KeptChannel.PHONE, KeptChannel.EMAIL)
 # The order's own link, as the first message; its words are in `texts`.
 LINK = "kept.link"
 # To a Telegram only: the page of the order shows the code itself.
@@ -176,16 +188,18 @@ def _end_the_links(
     that waits for it gets a new one."""
     from markx.orders.service import new_codes_for_a_guest
 
-    by_email, here = kept[KeptChannel.EMAIL], kept.get(KeptChannel.TELEGRAM)
-    by_email.link_version += 1
-    if here is not None and here.by_mail_version is not None and here.stopped_at is None:
-        here.stopped_at, here.stop_reason = now, KeptStop.STOPPED.value
+    kept[KeptChannel.EMAIL].link_version += 1
+    elsewhere = [kept[way] for way in (KeptChannel.TELEGRAM, KeptChannel.PHONE) if way in kept]
+    for here in elsewhere:
+        if here.by_mail_version is not None and here.stopped_at is None:
+            here.stopped_at, here.stop_reason = now, KeptStop.STOPPED.value
     db.flush()
     renewed = new_codes_for_a_guest(db, parts)
-    if here is not None and _heard(here):
-        # The page shows it; whoever has the order in Telegram hears of it too.
+    told = next((here for here in elsewhere if hears(db, here)), None)
+    if told is not None:
+        # The page shows it; whoever has the order in Telegram, or on the phone, hears of it too.
         for part in renewed:
-            tell(db, here, NEW_CODE, part.id, now)
+            tell(db, told, NEW_CODE, part.id, now)
 
 
 def _new_codes(db: Session, order: Order) -> int:
@@ -255,6 +269,9 @@ class State:
     new_codes: int = 0
     # On the guest's own page: a Telegram that came from a link in an email, and ends with it.
     telegram_by_email: bool = False
+    # News on a phone (D-203): what a browser needs to say yes, and whether one did.
+    phone_key: str | None = None
+    on_a_phone: bool = False
 
 
 def of(db: Session, order: Order, channel: KeptChannel) -> KeptOrder | None:
@@ -265,6 +282,13 @@ def of(db: Session, order: Order, channel: KeptChannel) -> KeptOrder | None:
 
 def _heard(kept: KeptOrder | None) -> bool:
     return kept is not None and kept.stopped_at is None and kept.forgotten_at is None
+
+
+def hears(db: Session, kept: KeptOrder | None) -> bool:
+    """Whether news can go there now: a phone may have stopped taking them (D-203)."""
+    if kept is None or not _heard(kept):
+        return False
+    return kept.channel != KeptChannel.PHONE or phones.of_order(db, kept) is not None
 
 
 def masked(address: str) -> str:
@@ -302,6 +326,7 @@ def state(
     """`by_mail`: the page was opened with the link in an email of this version."""
     now = now or _now()
     here, there = of(db, order, KeptChannel.TELEGRAM), of(db, order, KeptChannel.EMAIL)
+    phone = of(db, order, KeptChannel.PHONE)
     going = is_open(db, order, now)
     by_email = going and email_offered(db)
     in_telegram = here is not None and _heard(here) and not _has_ended(db, here)
@@ -323,6 +348,8 @@ def state(
         email_can_change=by_mail is None and there is not None and left > 0,
         addresses_left=left,
         new_codes=_new_codes(db, order) if there is not None and there.link_version > 0 else 0,
+        phone_key=phones.public_key(db) if going else None,
+        on_a_phone=going and phone is not None and hears(db, phone) and not _has_ended(db, phone),
     )
 
 
@@ -488,21 +515,58 @@ def hear_in_telegram(
     db: Session, kept: KeptOrder, *, on: bool, now: datetime | None = None
 ) -> None:
     """The button under a message in Telegram. "Nothing more" ends the news of this order, also
-    those that would come by email instead (D-168); "again" brings back what it ended."""
+    those that would come to the phone or by email instead (D-168, D-203); "again" brings back what
+    it ended."""
     now = now or _now()
-    there = db.scalar(
+    others = db.scalars(
         select(KeptOrder)
-        .where(KeptOrder.order_id == kept.order_id, KeptOrder.channel == KeptChannel.EMAIL.value)
+        .where(KeptOrder.order_id == kept.order_id, KeptOrder.id != kept.id)
+        .order_by(KeptOrder.channel.desc())
         .with_for_update()
-    )
-    together = (
-        there is not None
-        and there.stop_reason != KeptStop.NOT_MINE
+    ).all()
+    together = [
+        there
+        for there in others
+        if there.stop_reason != KeptStop.NOT_MINE
         and (there.stopped_at == kept.stopped_at if on else there.stopped_at is None)
-    )
-    hear(db, kept, on=on, now=now)
-    if there is not None and together:
-        hear(db, there, on=on, now=now)
+    ]
+    for one in (kept, *together):
+        hear(db, one, on=on, now=now)
+
+
+# -- on the phone (D-203) --------------------------------------------------------------------------
+
+
+def keep_on_phone(
+    db: Session, order: Order, *, given: phones.Given, language: str, ip: str | None,
+    by_mail: int | None, now: datetime | None = None,
+) -> None:  # fmt: skip
+    """The page's reader said yes to news of this order on this very phone. The one that said yes
+    last has it."""
+    now = now or _now()
+    if not is_open(db, order, now):
+        raise Conflict("order_is_over", "Nothing can happen with this order any more.")
+    phones.count_network(ip)
+    _, rows = _hold(db, order.id)
+    here = rows.get(KeptChannel.PHONE)
+    if by_mail is not None and _version_now(db, order.id) != by_mail:
+        raise NotFound("order_not_found", "That order was not found.")
+    phone = phones.yes_for_order(db, given, language)
+    if _is_the_guests_own(here, by_mail) and hears(db, here):
+        assert here is not None
+        if here.phone_id != phone.id:
+            raise Conflict("order_on_another_phone", "The news of this order go to another phone.")
+        by_mail = None  # it is theirs, and stays so
+    _keep(db, order, KeptChannel.PHONE, language, now, phone_id=phone.id, by_mail_version=by_mail)
+
+
+def not_on_phone(db: Session, order: Order, *, by_mail: int | None) -> None:
+    """No more news of this order on the phone. Whoever came with the link in an email ends only
+    what came from there."""
+    _, rows = _hold(db, order.id)
+    here = rows.get(KeptChannel.PHONE)
+    if here is not None and not _is_the_guests_own(here, by_mail):
+        hear(db, here, on=False)
 
 
 # -- email ----------------------------------------------------------------------------------------
@@ -707,8 +771,9 @@ def tell(
     )  # fmt: skip
     db.add(news)
     db.flush()
-    topic = TOPIC_TELEGRAM if kept.channel == KeptChannel.TELEGRAM else TOPIC_EMAIL
-    notifications.enqueue(db, topic, {"news_id": str(news.id), "deferred": 0})
+    notifications.enqueue(
+        db, TOPICS[KeptChannel(kept.channel)], {"news_id": str(news.id), "deferred": 0}
+    )
 
 
 def tell_whoever_keeps(
@@ -720,15 +785,15 @@ def tell_whoever_keeps(
     now: datetime | None = None,
 ) -> None:
     """In the transaction of the change: the same news as a buyer with an account gets (D-166), in
-    Telegram or by email, never in both. Email only where the order is not kept in Telegram, or
-    when Telegram certainly did not take it (`news`)."""
+    Telegram, on the phone or by email, never in two of them. The next one only where the order is
+    not kept in the one before, or when that certainly did not take it (`news`)."""
     from markx.kept.texts import TEMPLATES
 
     if template not in TEMPLATES:
         return
-    for channel in (KeptChannel.TELEGRAM, KeptChannel.EMAIL):
+    for channel in WAYS:
         kept = of(db, order, channel)
-        if kept is not None and _heard(kept):
+        if kept is not None and hears(db, kept):
             tell(db, kept, template, seller_order_id, now or _now())
             return
 
@@ -765,7 +830,14 @@ def forget(db: Session, now: datetime) -> int:
     db.execute(
         update(KeptOrder)
         .where(KeptOrder.id.in_(due))
-        .values(telegram_id=None, email=None, email_ref=None, address_refs=[], forgotten_at=now)
+        .values(
+            telegram_id=None,
+            phone_id=None,
+            email=None,
+            email_ref=None,
+            address_refs=[],
+            forgotten_at=now,
+        )
         .execution_options(synchronize_session=False)
     )
     return len(due)

@@ -644,6 +644,16 @@ _WRITTEN: tuple[SettingSpec, ...] = (
         "there) open [[brand]] inside Telegram, once the bot is prepared for it at @BotFather. Off: "
         "they open the site in the browser. Links that were given before go on working (D-202).",
     ),
+    # D-203: the one switch for everything that MarkX does on a phone by itself.
+    SettingSpec(
+        "phone.enabled",
+        True,
+        "bool",
+        "[[brand]] on the phone itself: news without Telegram and without email for whoever says yes, "
+        "an icon on the home screen with a window of its own, and pages that answer without a "
+        "network. Off: no news go to phones, nothing of it is offered, and every phone takes it off "
+        "by itself the next time it opens [[brand]] (D-203).",
+    ),
     # F-36, decided by the founder (D-121): a phone number never connects
     # Telegram to an existing account; an invitation link made for the person
     # does. PROVISIONAL (P-121-1, D-121): how long a link lives is the

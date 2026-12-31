@@ -223,6 +223,13 @@ class Config(BaseSettings):
     # in the tests and "none" on a real server: no bot exists yet.
     telegram_push_provider: Literal["none", "fake", "bot_api"] | None = None
     telegram_push_timeout_seconds: float = Field(default=8.0, gt=0, le=30)
+    # News on a phone, without Telegram (D-203, Web Push). The server's own key: 32 random bytes in
+    # base64url. The launch makes it, in a file of its own (`push.env`), and it never leaves the
+    # server: no copy of the settings holds it. Unset: no news on phones. "fake" writes to a
+    # development file, for a laptop and the tests alone.
+    push_key: SecretStr | None = None
+    phone_push_provider: Literal["none", "fake", "web_push"] | None = None
+    phone_push_timeout_seconds: float = Field(default=6.0, gt=0, le=30)
     # Connecting a person's Telegram to their MarkX account (D-093): the
     # one-time link `POST /me/telegram/link`, the bot's webhook
     # `POST /telegram/webhook` and the Mini App's `POST /me/telegram`. OFF by
@@ -484,6 +491,24 @@ class Config(BaseSettings):
             raise ValueError("Email: " + "; ".join(problems))
         return self
 
+    @field_validator("push_key", mode="before")
+    @classmethod
+    def _no_push_key_is_none(cls, value: object) -> object:
+        return None if value == "" else value
+
+    @model_validator(mode="after")
+    def _news_on_phones_need_the_key(self) -> Config:
+        if self.phone_push_provider == "fake" and self.is_real_environment:
+            raise ValueError("MARKX_PHONE_PUSH_PROVIDER=fake is for a laptop and the tests only")
+        if self.push_key is None:
+            if self.phone_push_provider == "web_push":
+                raise ValueError("MARKX_PUSH_KEY must be set for web_push")
+            return self
+        text = self.push_key.get_secret_value().rstrip("=")
+        if not re.fullmatch(r"[A-Za-z0-9_-]{43}", text) or _looks_like_a_placeholder(text):
+            raise ValueError("MARKX_PUSH_KEY must be 32 random bytes in base64url (43 characters)")
+        return self
+
     @model_validator(mode="after")
     def _bot_api_needs_the_token(self) -> Config:
         if self.telegram_push_provider == "bot_api" and not (self.telegram_bot_token or "").strip():
@@ -661,6 +686,15 @@ class Config(BaseSettings):
         """The Telegram push provider in effect (D-092)."""
         if self.telegram_push_provider is not None:
             return self.telegram_push_provider
+        return "none" if self.is_real_environment else "fake"
+
+    @property
+    def phone_provider(self) -> str:
+        """Who carries news to phones (D-203)."""
+        if self.phone_push_provider is not None:
+            return self.phone_push_provider
+        if self.push_key is not None:
+            return "web_push"
         return "none" if self.is_real_environment else "fake"
 
     @property

@@ -239,8 +239,10 @@ class DeliveryChannel(StrEnum):
 
     TELEGRAM = "telegram"
     SMS = "sms"
-    # News of an order, only where Telegram certainly did not take it (D-166).
+    # News of an order, only where Telegram certainly did not take it (D-166), and no phone (D-203).
     EMAIL = "email"
+    # On the phones whose owner said yes: where Telegram did not take it (D-203).
+    PHONE = "phone"
 
 
 class DeliveryStatus(StrEnum):
@@ -334,3 +336,46 @@ class NotificationDelivery(UUIDPrimaryKey, Base):
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class Phone(UUIDPrimaryKey, Base):
+    """A browser on somebody's phone or computer that shows MarkX's news also while it is closed,
+    because its owner said yes there (D-203). `endpoint` is the address at the browser maker's own
+    service, `point` and `secret` what messages to it are encrypted with. It is for one account, as
+    long as the sign-in in that browser lasts; or for orders without an account that are kept on it
+    (`kept_orders.phone_id`); or for both. One that is not reached any more is deleted."""
+
+    __tablename__ = "phones"
+    __table_args__ = (
+        CheckConstraint(
+            "endpoint like 'https://%' and length(endpoint) <= 1024", name="endpoint_is_an_address"
+        ),
+        CheckConstraint(
+            "octet_length(point) = 65 and octet_length(secret) = 16", name="key_lengths"
+        ),
+        CheckConstraint("language in ('am', 'en')", name="language_valid"),
+        CheckConstraint("(user_id is null) = (session_id is null)", name="account_by_a_sign_in"),
+        CheckConstraint("length(key_ref) = 16", name="key_ref_length"),
+        UniqueConstraint("endpoint"),
+        Index("ix_phones_user_id", "user_id", postgresql_where=text("user_id is not null")),
+        Index(
+            "ix_phones_session_id", "session_id", postgresql_where=text("session_id is not null")
+        ),
+    )
+
+    endpoint: Mapped[str] = mapped_column(Text, nullable=False)
+    point: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+    secret: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+    language: Mapped[str] = mapped_column(Text, nullable=False)
+    # The address of the site and the server's key it said yes to: with another one of either it
+    # takes nothing, and is asked again.
+    origin: Mapped[str] = mapped_column(Text, nullable=False)
+    key_ref: Mapped[str] = mapped_column(Text, nullable=False)
+    user_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE")
+    )
+    session_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("sessions.id", ondelete="CASCADE")
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    said_yes_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)

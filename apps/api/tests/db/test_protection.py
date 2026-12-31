@@ -414,6 +414,7 @@ HIDDEN_FROM_ANALYSIS = frozenset(
         "otp_locks",
         "outbox",
         "payment_claims",
+        "phones",  # where a browser is reached, and for whose account (D-203)
         "rider_links",
         "rule_acceptances",
         "rule_drafts",
@@ -465,7 +466,7 @@ HIDDEN_COLUMNS = {
     },
     "product_requests": {"contact_phone", "note", "answer_note", "asker_hash", "query"},
     "rate_limit_counters": {"bucket"},
-    "kept_orders": {"telegram_id", "email", "email_ref", "address_refs"},
+    "kept_orders": {"telegram_id", "phone_id", "email", "email_ref", "address_refs"},
     # Whom staff reached, at which number, and who they were (D-183).
     "phone_confirmations": {"reached", "phone", "confirmed_by_user_id"},
     "received_questions": {"decision_reason", "decided_by_user_id"},

@@ -53,6 +53,7 @@ from markx import registry  # noqa: E402, F401
 from markx.core.db import Base, get_engine, get_session_factory, get_side_engine  # noqa: E402
 from markx.main import app  # noqa: E402
 from markx.notifications.push import dev_push_outbox_path  # noqa: E402
+from markx.phones.sender import dev_phone_outbox_path  # noqa: E402
 from markx.notifications.sms import dev_sms_inbox_path, read_dev_sms_inbox  # noqa: E402
 from markx.ops.alerts import dev_alerts_path  # noqa: E402
 
@@ -136,7 +137,9 @@ def _clean_slate(migrator_engine: Engine) -> None:
             )
         for table in kept:
             connection.execute(text(PUT_BACK[table]))
-    for fake_outbox in (dev_sms_inbox_path(), dev_push_outbox_path(), dev_alerts_path()):
+    for fake_outbox in (
+        dev_sms_inbox_path(), dev_push_outbox_path(), dev_alerts_path(), dev_phone_outbox_path(),
+    ):  # fmt: skip
         if fake_outbox.exists():
             fake_outbox.unlink()
 
