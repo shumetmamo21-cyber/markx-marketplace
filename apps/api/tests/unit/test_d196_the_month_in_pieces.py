@@ -28,7 +28,9 @@ def test_the_pieces_together_are_at_least_the_month() -> None:
     )
     for piece in HALVES.values():
         # The same days, shops, goods and people: a whole market each.
-        assert replace(piece, each_way=3, a_day=16, seed=170) == MONTH
+        assert replace(piece, each_way=3, a_day=16, seed=170, goods_on=None) == MONTH
+    # Each product on every day, in one of the two.
+    assert {piece.goods_on for piece in HALVES.values()} == {0, 1}
 
 
 def test_main_plays_every_piece_and_a_pull_request_the_week() -> None:

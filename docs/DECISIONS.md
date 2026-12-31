@@ -18291,9 +18291,12 @@ On `main` at `e4567968` the played month took 37 of its 40 minutes, and the slow
 
 - **The month is played in two pieces at the same time.** Measured, four fifths of its time go to the worker, which comes by a hundred times on every day of the play, however few orders there are. So the days
   cannot be shared out, and the orders are: each piece is a whole market for the whole month, with all 30 shops, all 500 products, 200 buyers and the same three troubles, and has half of the orders
-  (`play/calendar.py`, `HALVES`). Together they play every way of an order at least four times, before at least three times; each piece lays its own book beside MarkX every day, so more is compared than before.
+  (`play/calendar.py`, `HALVES`). Together they play every way of an order at least four times, before at least three times; each piece lays its own book beside MarkX every day: orders, money,
+  news and everything that staff see in both, and each single product of each shop on every second day, in one piece on the odd days and in the other on the even ones.
   `python -m play --month` still plays all of it at once.
-- **Its database stands on the machine's own network,** without the detour through Docker's: each of its questions is answered in half the time.
+- **Its database stands on the machine's own network,** without the detour through Docker's: each of its questions is answered in half the time. In the quiet weeks after the
+  month, in which only bills are paid, the worker comes once an hour.
+- **How long it takes:** 22 minutes in the first try of the two pieces, before the products were shared out by days; the numbers since are in the session's report.
 - **The API tests have an eighth part.** Nobody keeps a list of what runs where; the guard that every test ran exactly once is as it was.
 
 **The existing test that was changed:** `test_d125_tests_in_parts.py` says eight parts, and misses each of the eight. New: `tests/unit/test_d196_the_month_in_pieces.py`.

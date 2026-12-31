@@ -119,6 +119,7 @@ class World:
         from sqlalchemy import create_engine
 
         from markx import registry  # noqa: F401
+        from markx.core.db import get_engine
         from markx.worker.jobs import JOBS
         from play.clock import Clock
         from play.outside import Mail, Telegram
@@ -129,6 +130,9 @@ class World:
             f"postgresql+psycopg://{superuser['PGUSER']}:{superuser['PGPASSWORD']}"
             f"@{superuser['PGHOST']}:{superuser['PGPORT']}/{DATABASE}"
         )
+        # Before each use of a connection MarkX asks whether the database is still there. Here it
+        # stands beside the program and never goes away (D-196).
+        get_engine().pool._pre_ping = False
         self.clock = Clock(self.engine)
         self.telegram = Telegram(self.clock.now)
         self.mail = Mail(self.smtp, self.clock.now)

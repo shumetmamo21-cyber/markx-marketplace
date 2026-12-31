@@ -55,7 +55,7 @@ class Play:
             if number % 4 == 0:
                 self._newcomer(number)
         self._say(f"{len(self.book.goods)} products, {len(self.market.buyers)} buyers")
-        self.compare = Compare(self.stage)
+        self.compare = Compare(self.stage, plan.goods_on)
         self.told = Told(self.compare)
         self.bills: Bills | None = None
         self.shown = 0

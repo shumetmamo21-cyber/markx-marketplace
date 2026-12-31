@@ -7,7 +7,9 @@ week is the last one of the same month, with the same ends.
 On GitHub the month is played in two pieces at the same time (D-196): most of the time goes to the
 days themselves, however few orders they have, so the stories are shared out and not the days. Each
 piece is a whole market for the whole month, with every shop, all goods and the same three troubles,
-and half of the orders; together they play each way at least four times.
+and half of the orders; together they play each way at least four times. Orders, money, news and
+everything that staff see are laid beside the book every day in both; each product of each shop on
+every second day, in one piece on the odd days and in the other on the even ones.
 """
 
 from __future__ import annotations
@@ -41,13 +43,18 @@ class Plan:
     buyers: int
     products: int
     seed: int
+    # On which days every single product is laid beside the book: every one, or every second, of
+    # which this piece has the odd ones (1) or the even ones (0).
+    goods_on: int | None = None
 
 
 MONTH = Plan(
     date(2027, 4, 1), date(2027, 4, 30), each_way=3, a_day=16, buyers=200, products=500, seed=170
 )
 HALVES = {
-    f"{number}/2": replace(MONTH, each_way=2, a_day=9, seed=MONTH.seed + number - 1)
+    f"{number}/2": replace(
+        MONTH, each_way=2, a_day=9, seed=MONTH.seed + number - 1, goods_on=number % 2
+    )
     for number in (1, 2)
 }
 WEEK = Plan(

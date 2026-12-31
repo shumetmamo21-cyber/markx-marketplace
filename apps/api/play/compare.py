@@ -34,7 +34,8 @@ GOAL = {"shops": 30, "products": 500, "orders": 50}
 
 
 class Compare:
-    def __init__(self, stage: Stage) -> None:
+    def __init__(self, stage: Stage, goods_on: int | None = None) -> None:
+        self.goods_on = goods_on
         self.stage, self.book, self.market = stage, stage.book, stage.market
         self.acts = stage.acts
         self.differs: list[str] = []
@@ -58,7 +59,9 @@ class Compare:
     def day(self, *, everything: bool = False) -> None:
         """At the end of a day. `everything`: also what did not change today."""
         since = datetime.min.replace(tzinfo=ADDIS) if everything else at(self.compared, "00:00")
-        self.pieces()
+        goods = everything or self.goods_on in (None, day_of(self.now).toordinal() % 2)
+        if goods:
+            self.pieces()
         self.orders(since)
         self.desk(since)
         self.today()
@@ -66,8 +69,10 @@ class Compare:
             self.dashboard(days)
         for shop in self.book.open_shops:
             self.shop(shop, (7, 30) if everything else (7,))
-            self.price_list(shop)
-        self.doors(everything)
+            if goods:
+                self.price_list(shop)
+        if goods:
+            self.doors(everything)
         self.exports(day_of(since) if not everything else self.first_day(), day_of(self.now))
         self.ratings(since)
         if self.questions is not None:
