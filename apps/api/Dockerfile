@@ -67,7 +67,7 @@ FROM ${POSTGRES_IMAGE} AS pgclient
 # Python image lacks; the C library and the loader stay the system's own.
 RUN set -eu; \
     mkdir -p /pgclient/bin /pgclient/lib; \
-    for tool in pg_dump pg_restore psql; do cp "/usr/lib/postgresql/17/bin/$tool" /pgclient/bin/; done; \
+    for tool in pg_dump pg_restore psql pg_basebackup; do cp "/usr/lib/postgresql/17/bin/$tool" /pgclient/bin/; done; \
     ldd /pgclient/bin/* | awk '$2 == "=>" && $3 ~ /^\// {print $3}' | sort -u \
       | grep -v -E '/(libc|libm|libdl|libpthread|librt|ld-linux[^/]*)\.so' \
       | while read -r lib; do cp -L "$lib" /pgclient/lib/; done
@@ -96,12 +96,12 @@ FROM app AS backup
 COPY --from=pgclient /pgclient /opt/pgclient
 USER root
 RUN set -eu; \
-    for tool in pg_dump pg_restore psql; do \
+    for tool in pg_dump pg_restore psql pg_basebackup; do \
       printf '#!/bin/sh\nLD_LIBRARY_PATH=/opt/pgclient/lib exec /opt/pgclient/bin/%s "$@"\n' "$tool" \
         > "/usr/local/bin/$tool"; \
       chmod 755 "/usr/local/bin/$tool"; \
     done; \
-    pg_dump --version && pg_restore --version && psql --version \
+    pg_dump --version && pg_restore --version && psql --version && pg_basebackup --version \
     && mkdir -p /backups && chown markx:markx /backups && chmod 700 /backups
 USER ${MARKX_UID}:${MARKX_GID}
 HEALTHCHECK --interval=5m --timeout=30s --start-period=30m --retries=2 \

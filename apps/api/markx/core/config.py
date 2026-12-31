@@ -156,6 +156,9 @@ class Config(BaseSettings):
     email_dkim: str = ""
     email_spf_include: str | None = None
     email_spf_at: str | None = None
+    # Every change of the database is sent away within minutes (D-198); the same word as the backup
+    # service and the database have it (infra/production/compose.yaml).
+    minutes: Literal["on", "off"] = "off"
     # One word opens the site to search engines, and only at its own domain (D-197): "allow".
     search_engines: str = ""
     # The longest one email may keep the worker waiting, from the first
@@ -697,6 +700,11 @@ class Config(BaseSettings):
     @property
     def is_real_environment(self) -> bool:
         return self.env in ("staging", "production")
+
+    @property
+    def minutes_watched(self) -> bool:
+        """D-198: whether the last minutes are sent away, so that the watch looks for them."""
+        return self.minutes == "on" and self.backup_watched
 
     @property
     def backup_watched(self) -> bool:

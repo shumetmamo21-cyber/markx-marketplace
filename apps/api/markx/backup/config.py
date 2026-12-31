@@ -83,6 +83,12 @@ class BackupConfig(BaseSettings):
     pg_restore_command: str = "pg_restore"
     psql_command: str = "psql"
 
+    # -- the last minutes (D-198): each piece of PostgreSQL's own log, sent within minutes, and
+    # a whole copy of the database every night (`minutes.py`). The copy is taken by the role
+    # markx_copier, which may do nothing else (infra/postgres/copier.sh).
+    minutes: Literal["on", "off"] = "off"
+    copier_password: SecretStr | None = None
+    pg_basebackup_command: str = "pg_basebackup"
     # -- the keys (docs/runbooks/backup-and-restore.md, "Keys") -----------------
     # The recipient's PUBLIC key: the server can encrypt, never decrypt.
     public_key_file: Path | None = None
@@ -169,6 +175,10 @@ class BackupConfig(BaseSettings):
     @property
     def heartbeat(self) -> str | None:
         return self.heartbeat_url.get_secret_value() if self.heartbeat_url else None
+
+    @property
+    def copier(self) -> str:
+        return self.copier_password.get_secret_value() if self.copier_password else ""
 
     @property
     def is_real_environment(self) -> bool:

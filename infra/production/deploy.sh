@@ -424,6 +424,18 @@ source "$here/domain.sh"
 
 # -- deploy -----------------------------------------------------------------------------
 
+# D-198: the one folder that the database shares with the backup service. Both run as uid 999.
+make_the_minutes_folder() {
+  install -d -o 999 -g 999 -m 700 "$backup_dir/minutes" "$backup_dir/minutes/from-database"
+}
+
+# The role with which the backup service takes a whole copy of the database.
+the_role_that_copies() {
+  [[ "$(setting MARKX_MINUTES)" == on ]] || { say "   the last minutes: OFF (MARKX_MINUTES in $compose_env)"; return 0; }
+  compose exec -T postgres bash /markx-bootstrap/copier.sh \
+    || fail "the role markx_copier could not be made: MARKX_DB_COPIER_PASSWORD belongs in postgres.env, and the same in backup.env as MARKX_BACKUP_COPIER_PASSWORD (D-198)"
+}
+
 preflight() { # extra arguments for markx.ops.preflight
   compose run --rm --no-deps -T api python -m markx.ops.preflight "$@"
 }
@@ -593,7 +605,9 @@ cmd_deploy() {
   # Production's file stores are outside (S3 or R2); the rehearsal adds its
   # MinIO here (MARKX_DEPENDENCY_SERVICES="postgres minio").
   # shellcheck disable=SC2086
+  make_the_minutes_folder
   compose up -d --wait ${MARKX_DEPENDENCY_SERVICES:-postgres}
+  the_role_that_copies
   preflight --allow-pending-migrations --deploying
   backup_now
   say "== the one-time migration step"

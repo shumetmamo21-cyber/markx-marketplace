@@ -34,6 +34,7 @@ import os
 import re
 import signal
 import sys
+import threading
 import time
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -42,10 +43,11 @@ from typing import Any
 
 from pydantic import ValidationError
 
-from markx.backup import crypto, escrow, heartbeat
+from markx.backup import crypto, escrow, heartbeat, minutes_back
 from markx.backup.config import BackupConfig
 from markx.backup.database import PgServer
 from markx.backup.destination import DestinationError, make_destination
+from markx.backup.minutes import Minutes, PieceRefused
 from markx.backup.place import HERE, where_it_goes
 from markx.backup.records import Recorder, RunRecord
 from markx.backup.restore import (
@@ -275,6 +277,9 @@ def cmd_serve(args: argparse.Namespace) -> int:
           f"{ctx.destination.identity} ({'off-server' if ctx.destination.offsite else 'NOT off-server'})",
           flush=True)  # fmt: skip
     say(_heartbeat_state(config), flush=True)
+    minutes = _start_the_minutes(ctx) if config.minutes == "on" else None
+    say("the last minutes: " + ("ON: every change is sent away within minutes (D-198)" if minutes
+        else "OFF (MARKX_MINUTES): a loss of this server loses everything since the last set"), flush=True)  # fmt: skip
     at_night = False
     while not _stop:
         attempts = run_with_retries(
@@ -282,6 +287,8 @@ def cmd_serve(args: argparse.Namespace) -> int:
             delay_seconds=config.retry_delay_seconds, sleep=_sleep,
         )  # fmt: skip
         _report_outcome(attempts.outcomes[-1])
+        if minutes is not None and at_night and not _stop:
+            say(f"whole copy of the database: {'arrived' if minutes.take_base() else 'FAILED'}")
         # The weekly check of the sets themselves (BK-11): at night, so not after the
         # first set, which is made whenever the service starts.
         if at_night and not _stop and due(ctx, datetime.now(UTC)):
@@ -290,6 +297,74 @@ def cmd_serve(args: argparse.Namespace) -> int:
                 + (f" ({checked.error_code})" if checked.error_code else ""), flush=True)  # fmt: skip
         _sleep(seconds_until(config.hour_utc, datetime.now(UTC)))
         at_night = True
+    return 0
+
+
+# How often the service looks whether the database has put a piece of its log there.
+MINUTES_LOOK_SECONDS = 10
+
+
+def _start_the_minutes(ctx: BackupContext) -> Minutes:
+    """Beside the sets, which may take long: one thread sends the pieces, another takes a whole copy
+    when one is needed, so that neither waits for the other."""
+    minutes = Minutes.open(ctx)
+
+    def send() -> None:
+        while not _stop:
+            minutes.turn()
+            if minutes.base_is_needed() and not minutes.copying.locked():
+                threading.Thread(target=minutes.take_base, name="whole-copy", daemon=True).start()
+            _sleep(MINUTES_LOOK_SECONDS)
+
+    threading.Thread(target=send, name="minutes", daemon=True).start()
+    return minutes
+
+
+def cmd_minutes(args: argparse.Namespace) -> int:
+    """One turn by hand, or how it stands."""
+    config = _config(service=True)
+    ctx = _context(config)
+    minutes = Minutes.open(ctx)
+    if args.send:
+        minutes.turn()
+    if args.base:
+        if not minutes.take_base():
+            say(f"no whole copy: {minutes.state.error}", file=sys.stderr)
+            return EXIT_FAILED
+        say(f"a whole copy arrived: {minutes.state.base_bytes / 1e6:.1f} MB")
+    state = minutes.state
+    say(f"last arrived: {state.last_arrived_at or 'never'} ({state.last_piece or '-'}); waiting here: "
+        f"{state.waiting}; missing since: {state.gap_since or 'nothing is missing'}; newest whole copy: "
+        f"{state.base_at or 'none'}" + (f"; the last error: {state.error}" if state.error else ""))  # fmt: skip
+    return EXIT_FAILED if state.error or state.gap_since else 0
+
+
+def cmd_bring_back(args: argparse.Namespace) -> int:
+    """The database as it was at a moment, into a new folder, for a PostgreSQL of its own."""
+    config = _config(service=False)
+    _not_on_a_server(config, "bringing the database back", _RECOVERY_KEY_STAYS_OFF)
+    at = None
+    if args.at != "last":
+        try:
+            at = datetime.fromisoformat(args.at.replace("Z", "+00:00"))
+        except ValueError:
+            raise SystemExit("--at: a moment such as 2027-01-31T16:57:00+03:00, or last") from None
+        if at.tzinfo is None:
+            raise SystemExit("--at: say the time zone too, +03:00 for Addis Ababa")
+    begun = time.monotonic()
+    try:
+        brought = minutes_back.fetch(
+            make_destination(config), keys=_keys(args.recovery_key), signers=_signers(args.signer),
+            data=Path(args.data), log=Path(args.pieces), at=at, say=say,
+        )  # fmt: skip
+    except (minutes_back.CannotBringBack, PieceRefused, crypto.DecryptionError) as exc:
+        say(f"NOT BROUGHT BACK: {exc}", file=sys.stderr)
+        return EXIT_FAILED
+    minutes_back.make_ready(Path(args.data), brought, pieces_there=args.pieces_there)
+    for name in brought.missing[:5]:
+        say(f"piece {name} is missing: nothing after it can be brought back from this copy")
+    say(f"fetched in {time.monotonic() - begun:.0f} s. Start PostgreSQL on {args.data} now: it plays the "
+        "pieces by itself.")  # fmt: skip
     return 0
 
 
@@ -810,6 +885,19 @@ def main(argv: list[str] | None = None) -> int:
             p.add_argument("--target-public-bucket")
             p.add_argument("--no-files", action="store_true", help="restore the database only")
             p.add_argument("--accept-incomplete", action="store_true")
+    p = sub.add_parser("minutes", help="the last minutes (D-198): how they stand")
+    p.add_argument("--send", action="store_true", help="send what waits now")
+    p.add_argument("--base", action="store_true", help="take a whole copy of the database now")
+    p.set_defaults(func=cmd_minutes)
+    p = sub.add_parser("bring-back", help="the database as it was at any minute (D-198)")
+    p.add_argument("--at", required=True, help="2027-01-31T16:57:00+03:00, or: last")
+    p.add_argument("--recovery-key", action="append", required=True)
+    p.add_argument("--signer", action="append", required=True)
+    p.add_argument("--data", required=True, help="a new folder for the database")
+    p.add_argument("--pieces", required=True, help="a new folder for the pieces of its log")
+    p.add_argument("--pieces-there", default=minutes_back.PIECES_THERE,
+                   help="where PostgreSQL will see that folder")  # fmt: skip
+    p.set_defaults(func=cmd_bring_back)
     p = sub.add_parser("drill", help="the recovery drill")
     p.add_argument("--recovery-key", action="append", required=True)
     p.add_argument("--signer", action="append", default=[])

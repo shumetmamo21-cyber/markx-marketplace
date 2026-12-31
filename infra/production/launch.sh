@@ -309,7 +309,7 @@ make_the_settings() {
   install -d -o 0 -g 0 -m 700 "$recovery_dir" "$log_dir"
   local postgres="$config_dir/postgres.env" api="$config_dir/api.env" migrate="$config_dir/migrate.env"
   local web="$config_dir/web.env" backup="$config_dir/backup.env" name
-  for name in POSTGRES_PASSWORD MARKX_DB_MIGRATOR_PASSWORD MARKX_DB_APP_PASSWORD MARKX_DB_READONLY_PASSWORD; do
+  for name in POSTGRES_PASSWORD MARKX_DB_MIGRATOR_PASSWORD MARKX_DB_APP_PASSWORD MARKX_DB_READONLY_PASSWORD MARKX_DB_COPIER_PASSWORD; do
     ensure_line "$postgres" "$name" "$(random_secret)"
   done
   local app_pw migrator_pw
@@ -346,6 +346,8 @@ make_the_settings() {
   ensure_line "$web" MARKX_TURNSTILE_SITE_KEY ""
 
   ensure_line "$backup" PGPASSWORD "$migrator_pw"
+  # D-198: the role that may take a whole copy of the database, and nothing else.
+  ensure_line "$backup" MARKX_BACKUP_COPIER_PASSWORD "$(get_line "$postgres" MARKX_DB_COPIER_PASSWORD)"
   ensure_line "$backup" MARKX_BACKUP_DESTINATION gcs
   ensure_line "$backup" MARKX_BACKUP_DESTINATION_BUCKET "$backups_bucket"
   ensure_line "$backup" MARKX_BACKUP_DESTINATION_PREFIX markx/production
@@ -395,6 +397,8 @@ make_the_settings() {
   ensure_line "$compose_env" MARKX_TLS_RENEWAL certbot 644
   ensure_line "$compose_env" MARKX_ACME_EMAIL "${MARKX_LAUNCH_ACME_EMAIL:-none}" 644
   ensure_line "$compose_env" MARKX_BACKUP_HOST_DIR "$backup_dir" 644
+  # D-198: every change of the database leaves this server within minutes. `off` stops it.
+  ensure_line "$compose_env" MARKX_MINUTES on 644
   # D-111: the founder's launch without the bot check (PROVISIONAL P-111-1).
   ensure_line "$compose_env" MARKX_BOT_CHECK_PROVIDER off 644
   # Memory for an e2-small (2 GB, with 4 GB of swap): the long-running
