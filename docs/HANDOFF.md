@@ -98,6 +98,15 @@ the checks actually printed.
 
 ---
 
+# Part A.00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000 — The day of the domain (31 December 2026, D-197)
+
+Part 2 of the founder's request of 31 December 2026. Branch `claude/clever-noether-cnv17l-part2`. **Nothing deployed, no migration.** Details: `docs/DECISIONS.md`, D-197.
+
+**For the founder, in plain words:** `docs/runbooks/the-domain.md` leads you on your phone from buying the name to the first email from it. After the next launch everybody signs in once more, and on the day of the domain once again.
+
+**For the next engineer:** a cookie's name comes from `markx/core/cookies.py` and `lib/cookies.ts`, never written out. A new setting with the address in it belongs into `write_addresses` of `domain.sh`. Whether the site has a name of its own says
+`own_name` (`markx/core/addresses.py`); the website and the script have the same list. When `google_visit_server.py` changes, its checksum in `google_visit.py` changes too.
+
 # Part A.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000 — One place for the name (31 December 2026, D-196)
 
 Part 1 of the founder's request of 31 December 2026. Branch `claude/clever-noether-cnv17l-part1`. **Nothing deployed.** Details: `docs/DECISIONS.md`, D-196.

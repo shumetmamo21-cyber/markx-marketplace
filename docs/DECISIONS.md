@@ -18389,3 +18389,67 @@ One helper that had built nothing of it. With today's name it found nothing wron
 | A shop could take the new name with other letters of the same sound (ሰላምታ, ሠላምታ) | They are compared by their sound, as in the search |
 | Google's alarm kept the old name after another visit | Its title and its words are looked at too, and it is made again |
 
+## D-197 The day of the domain (the founder's request of 31 December 2026, part 2)
+
+**Asked for by the founder on 31 December 2026.** Branch `claude/clever-noether-cnv17l-part2`. **Decides** F-17 (the domain and its certificate) and F-33 (cookies); **changes** D-111 (one address), D-122 (P-122-1: 399 with every mail
+service), D-141 (P-141-3), D-152 (two steps more) and D-162 (mark 2). F-15 stays: the pictures stay where they are. **No migration.** Nothing deployed, nothing bought; no account, no paid resource. Five PROVISIONAL values.
+
+### 1. The domain is one setting
+
+`deploy.sh domain NAME` writes `MARKX_DOMAIN` and moves the site; every launch asks again (`domain apply`). `infra/production/domain.sh`:
+
+- **First it looks, and changes nothing:** the name and www. must lead to this server and nowhere else, and Let's Encrypt must have given one certificate for both. If something is missing, one line says what, and the site stays where it is.
+- **Then it moves:** the certificate, the front door, the address in every link of messages, emails, cards and the bot, the bot's connection, the list for search engines. Then it asks the site at the new address. When that does not answer,
+  everything is put back and asked again.
+- **The old address goes on for ever** with a certificate of its own, renewed as before. It leads each link to the same page, letter for letter. What Telegram sends in the moment of the move arrives there too; whoever looks at the site from
+  outside is answered; and a page that was open says in its own words that it has to be opened again (`site_moved`), instead of failing.
+- **`deploy.sh domain none` goes back.** Then the domain leads to the old address.
+- When the server has another number, the launch writes the new one; the domain only needs its line changed.
+
+### 2. The visit to Google Cloud: "the domain" and "email"
+
+- **The domain** makes the server's number the project's own, asks for the name, shows whether it is free and what it costs each year, and buys it only after two yes, the second with the price in it. The order is first looked at by Google without
+  buying. It is sent once and never by itself a second time; when the answer is lost, only Google's own list says whether it was bought. What Google asks about the owner goes to Google alone: not to the server, not on the screen again, not into
+  a line for the architect, and the file with it is gone at once. Then it writes the two lines and moves the site. For a name bought elsewhere it shows the lines to type there.
+- **Email** takes the lines that a mail service shows and writes them (an SPF line takes the place of the one before, for two count as none), adds DMARC, and sets up the service on the server: a test email decides whether it stays.
+- Every call of both steps was made to fail once, refused and with its answer lost: nothing is paid twice, and the step succeeds when it is done again.
+
+### 3. Email with any mail service
+
+- **A sign-in name of its own** (`MARKX_EMAIL_SMTP_USER`), and an address for people's answers (`email.reply_to`, in the staff's settings).
+- **The limit is what the founder enters** (`email.daily_total`). With Gmail 399 stays the most, whatever stands there. The parts for confirmations, notices and news of orders are parts of 399 and grow in the same measure.
+- **MarkX looks itself whether its emails can be seen to be genuine** (`markx/notifications/genuine.py`): SPF, DKIM and DMARC, with the server's own name server, and names the missing line as it has to be written: on "Before real
+  customers", in an alarm, and behind the test email.
+
+### 4. Cookies and search engines
+
+- **Each cookie is bound to exactly this one address** (`__Host-`, over HTTPS): another site beside it can neither read nor set one. Everybody signs in once more with the first version that has this.
+- **One word opens the site for search engines** (`deploy.sh search-engines open`), and only at a domain of its own: the website asks for both.
+- **"Before real customers"**, mark 2, shows the domain, the email, whether it is genuine, and the search engines, by itself.
+
+### 5. PROVISIONAL values, five
+
+| Id | Value | Why |
+| --- | --- | --- |
+| P-197-1 | With another service than Gmail at most 100,000 emails a day can be entered | A slip of the finger should not cost money |
+| P-197-2 | A name bought at Google is renewed and paid for each year by itself | Google switches that on; a name that is lost leads every old link to strangers |
+| P-197-3 | DMARC begins with `p=none` | It tells others to look and to change nothing yet; stricter once every email is seen to be right |
+| P-197-4 | From one domain to another the first one leads nowhere | One certificate more and one name more to pay for; it is easy to keep when the founder wants it |
+| P-197-5 | Mark 2 of "Before real customers" is only done when search engines may list the site | Buyers who do not know MarkX come from there; it is the last word to say |
+
+### 6. The existing tests that were changed
+
+| Where | What changed |
+| --- | --- |
+| `test_d122_email_sending.py` | At most 399 emails a day with Gmail, and as long as no mail server is set; the largest number that can be entered is another one now |
+| `test_d157_…`, `conftest.py`, `my-place.test.ts`, `what-a-browser-keeps.test.ts` | The names of the cookies, and that each is for the whole address |
+| `test_d162_before_real_customers.py`, `launch.test.ts` | Two facts more |
+| `test_d152_google_visit.py` | Seven steps instead of five |
+
+None checks less than before.
+
+### 7. New tests, and what they do not prove
+
+`test_d197_cookies.py`, `test_d197_the_sites_own_email.py`, `tests/deployment/test_d197_the_domain.py`, `tests/deployment/test_d197_the_visit.py`, `cookies.test.ts`, and the section "the domain" of the rehearsal: with the real front door, database
+and programs a name that leads nowhere, a certificate that does not come, the move, yesterday's links, the launch once more, both certificates renewed, and the way back. **Never tried:** the real Google, Let's Encrypt for a
+domain, or a real mail service.

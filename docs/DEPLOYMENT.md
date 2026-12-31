@@ -13,6 +13,9 @@ files), `docs/DECISIONS.md` D-091 (why it is built this way).
 
 ## Launching on the Google Cloud server (D-111)
 
+**With a domain of its own** (D-197): `docs/runbooks/the-domain.md`. Until then, and after `deploy.sh domain none`, the site stands at the
+address that is made of the server's number, as below.
+
 **What exists** (the founder's facts; nothing in a Claude session can reach
 it): Google Cloud project `project-4a51597a-225e-4707-8f3`, zone
 `europe-west3-a`, server `markx-server` (e2-small: 2 GB of memory and 4 GB of
@@ -530,6 +533,7 @@ never a value, if a rule below is broken (**Tested**:
 | `MARKX_GCS_METADATA_URL` | no | `gcs` only: where the machine's token comes from; must be left empty on a real server (Google's metadata server, `http://169.254.169.254`). The backup service reads the same setting |
 | `MARKX_PUBLIC_MEDIA_BASE_URL` | no | `https://` on a host other than the site's (F.6). **Founder** (F-15) |
 | `MARKX_EMAIL_ADDRESS`, `MARKX_EMAIL_SMTP_SERVER`, `MARKX_EMAIL_SMTP_PORT`, `MARKX_EMAIL_SMTP_PASSWORD` | **all four** | optional: email is off until all four are set, and nothing is sent (D-122; "Email, before the domain exists" above). The port is `587` or `465`, always encrypted; the server is a real host name, not this machine. **Founder**: the mailbox and its app password |
+| `MARKX_EMAIL_SMTP_USER`, `MARKX_EMAIL_DKIM`, `MARKX_EMAIL_SPF_INCLUDE`, `MARKX_EMAIL_SPF_AT` | no | a mail service's own sign-in name, and how it calls its lines at the domain (D-197; `docs/runbooks/the-domain.md`) |
 | `MARKX_EMAIL_TIMEOUT_SECONDS` | no | default 20 (at most 60): the longest one email may keep the worker waiting, from the first connection to the server's last answer |
 | `MARKX_TELEGRAM_BOT_TOKEN`, `MARKX_ALERT_TELEGRAM_CHAT_ID` | the token | optional; without both, alerts stand on the staff area's Operations page and in the log but are sent to nobody, and the API and worker say so at start-up (new). **Founder** |
 | `MARKX_TELEGRAM_PUSH_PROVIDER`, `MARKX_TELEGRAM_PUSH_TIMEOUT_SECONDS` | no (the token above is) | unset or `none` today: no bot exists, every Telegram delivery is recorded `unavailable` and a start-up warning says so; `fake` is refused; `bot_api` needs `MARKX_TELEGRAM_BOT_TOKEN` (D-092). **Founder** (N-1) |
@@ -557,7 +561,7 @@ The web container refuses to start on staging or production without these
 | `MARKX_MEDIA_ORIGIN` | Compose | `https://` origin on another host |
 | `MARKX_TURNSTILE_SITE_KEY` | `web.env` | set, not a Cloudflare test key; not needed while `MARKX_BOT_CHECK_PROVIDER=off` (D-111), when the pages show no widget |
 | `MARKX_BOT_CHECK_PROVIDER` | Compose (from `compose.env`) | `off`: no site key needed, and the web server says at every start that the check is off |
-| `MARKX_SEARCH_ENGINES` | `compose.env` | empty (as now), or `allow`: `allow` lets search engines list the site; anything else asks them on every page not to (D-141, PROVISIONAL P-141-3). Change it when MarkX has a domain of its own |
+| `MARKX_SEARCH_ENGINES` | `compose.env` | empty (as now), or `allow`: `allow` lets search engines list the site, only at its own domain; anything else asks them on every page not to. `deploy.sh search-engines open` and `closed` write it (D-141, D-197) |
 | `MARKX_HSTS_MAX_AGE` | — | must NOT be set at run time; the proxy sends HSTS |
 
 ### Database (`postgres.env`)
