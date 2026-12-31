@@ -792,7 +792,7 @@
     "tin_invalid": "A TIN has ten digits.",
     "tin_required": "A business needs its TIN.",
     "tin_taken": "A shop with that TIN is already registered.",
-    "site_moved": "[[brand]] has a new address now. Open this page again, or the link that led you here: it leads you there.",
+    "site_moved": "The site has a new address now. Open this page again, or the link that led you here: it leads you there.",
     "setting_gmail_limit": "With Gmail [[brand]] may send at most 399 emails a day. For more, set up another mail service first.",
     "setting_not_an_address": "This is not one email address.",
     "store_slug_invalid": "Use 3 to 60 small letters, numbers and dashes.",

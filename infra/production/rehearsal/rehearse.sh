@@ -1669,7 +1669,7 @@ leads_to "$launch_host" "/am/track/01a2?expires=1&signature=a%2Bb" "/am/track/01
   && leads_to "www.$own" "/am/p/x" "/am/p/x" \
   && pass "each link of before leads to the same page at the domain, letter for letter, and so does www." || fail "the links of before"
 said="$(at "$launch_host" /api/v1/auth/email -X POST -d '{}' -w ' %{http_code}')"
-[[ "$said" == *site_moved*" 409" ]] && pass "a page that was open while the site moved is told to load again" || fail "the open page: $said"
+[[ "$said" == *site_moved*'"en":"The site has a new address now.'*'"am":"ድረ-ገጹ አዲስ አድራሻ አለው።'*" 409" ]] && pass "a page that was open while the site moved is told so, in both languages" || fail "the open page: $said"
 said="$(at "$launch_host" /api/v1/telegram/webhook -X POST -H 'Content-Type: application/json' \
   -H "X-Telegram-Bot-Api-Secret-Token: $secret_now" -d '{"update_id": 1}' -o /dev/null -w '%{http_code}')"
 [[ "$said" == 200 ]] && [[ "$(at "$launch_host" /api/v1/healthz/ready)" == *ready* ]] \

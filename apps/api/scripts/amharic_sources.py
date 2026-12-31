@@ -106,15 +106,11 @@ WEB_WORDS: dict[str, tuple[str, ...]] = {
         *(f"{day} (a day of the week)" for day in _WEEKDAYS),
     ),
     "src/lib/format.ts": ("this minute",),
-    "src/lib/i18n.ts": (
-        "[[brand]] has a new address now. Open this page again, or the link that led you here: it "
-        "leads you there.",
-    ),
     "src/lib/price.ts": ("ETB {digits}",),
 }  # fmt: skip
 WEB_MET = {
     "src/lib/ethiopian.ts": "dates", "src/lib/format.ts": "dates", "src/lib/price.ts": "prices",
-    "src/lib/fallback-text.ts": "errors", "src/lib/i18n.ts": "errors",
+    "src/lib/fallback-text.ts": "errors",
 }  # fmt: skip
 
 

@@ -1,7 +1,7 @@
 // Languages and their messages (blueprint F.1, I.7). The address carries the
 // language: /am/... and /en/... Amharic is the default.
 import type en from "../../messages/en.json";
-import { BRAND, BRAND_AM } from "./called";
+import { moved } from "./api/code";
 
 export const LOCALES = ["am", "en"] as const;
 export type Locale = (typeof LOCALES)[number];
@@ -42,18 +42,11 @@ export function around(message: string, key: string): [string, string] {
  * it has the generic line (`reportTexts` gives a report form its part). */
 export type ErrorTexts = { apiErrors: Partial<Messages["apiErrors"]> & Pick<Messages["apiErrors"], "unknown"> };
 
-// What the front door says to a page that was open while the site moved to its own name (D-197). Every
-// page can meet it, and most parts have only their own share of the table, so it stands here (D-201).
-const MOVED = {
-  en: `${BRAND} has a new address now. Open this page again, or the link that led you here: it leads you there.`,
-  am: `${BRAND_AM} አዲስ አድራሻ አለው። ይህን ገጽ፣ ወይም ወደዚህ ያመጣዎትን ሊንክ እንደገና ይክፈቱ፤ ወደዚያ ይመራዎታል።`,
-};
-
 /** The API's error code in words, in the page's language; a generic line for
  * codes without a message, never the raw code. Only the table's own words:
  * a code such as "constructor" is not one of them. */
 export function apiErrorText(t: ErrorTexts, code: string): string {
-  if (code === "site_moved" && typeof document !== "undefined") return MOVED[document.documentElement.lang === "en" ? "en" : "am"];
+  if (code === "site_moved" && moved.words) return moved.words[document.documentElement.lang]!;
   const texts: Partial<Record<string, string>> = t.apiErrors;
   return (Object.prototype.hasOwnProperty.call(texts, code) ? texts[code] : undefined) ?? t.apiErrors.unknown;
 }

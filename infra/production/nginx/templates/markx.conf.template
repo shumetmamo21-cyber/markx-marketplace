@@ -89,10 +89,11 @@ server {
         return 302 https://${MARKX_SITE_HOSTNAME}$request_uri;
     }
     # A page that was open while the site moved: a browser does not let it call another address. It
-    # says in its own words that it has to be opened again (`apiErrors.site_moved`).
+    # says that it has to be opened again. The words come from here, in both languages, as they stand in
+    # the messages (`apiErrors.site_moved`): no page has room for what is needed once in its life (D-201).
     location /api/ {
-        default_type application/json;
-        return 409 '{"error":{"code":"site_moved","message_key":"errors.site_moved","message":"The site has a new address. Open the page again.","details":{}}}';
+        default_type "application/json; charset=utf-8";
+        return 409 '{"error":{"code":"site_moved","message_key":"errors.site_moved","message":"The site has a new address now. Open this page again, or the link that led you here: it leads you there.","details":{"en":"The site has a new address now. Open this page again, or the link that led you here: it leads you there.","am":"ድረ-ገጹ አዲስ አድራሻ አለው። ይህን ገጽ፣ ወይም ወደዚህ ያመጣዎትን ሊንክ እንደገና ይክፈቱ፤ ወደዚያ ይመራዎታል።"}}}';
     }
     location / {
         if ($request_method !~ ^(GET|HEAD)$) { return 307 https://${MARKX_SITE_HOSTNAME}$request_uri; }
