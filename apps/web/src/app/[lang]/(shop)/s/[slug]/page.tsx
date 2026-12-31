@@ -181,7 +181,7 @@ export default async function StorePage({ params, searchParams }: PageProps<"/[l
               {checks.map((key) => (
                 <li key={key} className="flex items-start gap-2">
                   <Icon d={CHECK} className="h-5 w-5 shrink-0 text-highland" />
-                  {checkWords(key)}
+                  <span className="min-w-0 wrap-anywhere">{checkWords(key)}</span>
                 </li>
               ))}
             </ul>

@@ -301,7 +301,7 @@ export default async function SellerOverview({ params }: PageProps<"/[lang]/sell
           {checks.length ? (
             <ul className="grid gap-1 sm:grid-cols-2">
               {checks.map((key) => (
-                <li key={key} className="flex items-start gap-2"><Icon d={CHECK} className="mt-0.5 h-5 w-5 text-highland" /><span>{t.store[`check_${key}` as keyof Messages["store"]] ?? key}</span></li>
+                <li key={key} className="flex items-start gap-2"><Icon d={CHECK} className="mt-0.5 h-5 w-5 text-highland" /><span className="min-w-0 wrap-anywhere">{t.store[`check_${key}` as keyof Messages["store"]] ?? key}</span></li>
               ))}
             </ul>
           ) : null}
