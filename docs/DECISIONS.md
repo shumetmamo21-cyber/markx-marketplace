@@ -18506,7 +18506,21 @@ images and front door: somebody opens an account, three minutes later the machin
 
 ### 5. What it costs
 
-MEASURED_COSTS
+**For the server.** Measured with a real PostgreSQL's pieces: a quiet piece (one every two minutes) needs 0.07 seconds of a processor and is 17 to 93 KB when it is sealed; one that is full of changes 0.6 seconds and 6 MB. So a quiet day takes less
+than a thousandth of one processor, and a day in which every piece were full half a hundredth. It never held more than 142 MB of the backup service's 256. The whole copy is taken at night, at the pace that PostgreSQL calls "spread".
+
+**At Google,** in US dollars a month (Frankfurt, prices of 31 December 2026: storage 0.023 for a GiB, writing 0.005 for a thousand objects, reading 0.0004):
+
+| | Today | A thousand orders a day |
+| --- | --- | --- |
+| Writing and reading back 21,600 pieces | 0.13 | 0.13 |
+| The pieces of one month | at most 2 GB: 0.05 | about 1.4 GB: 0.03 |
+| The nightly whole copies of one month | about 0.5 GB: 0.01 | in the first month about 1 GB: 0.02; after a year about 18 GB: 0.40 |
+| **In the first month** | **about 0.20** | **about 0.20** |
+| **After a year** | **at most 0.80** | **about 3.20** |
+
+It is under one dollar a month today, so it is switched on. It grows because the server can remove nothing at the store, and nothing else does. The numbers for a thousand orders are reckoned: 12.5 KB of log for an order in a played market of 43 days and 6,666 orders, taken ten times as much because
+a real day writes whole pages anew after each checkpoint; and 538 MB for a sealed copy with 100,000 products and 200,000 orders.
 
 ### 6. PROVISIONAL values, five
 
