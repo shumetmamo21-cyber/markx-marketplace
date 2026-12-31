@@ -2884,7 +2884,7 @@
     "staff_fee_rule_no_cap": "{who} made a new rule for [[brand]]'s fee: {rate}, with no maximum, from {day}.",
     "seller_product_added": "{product}, which you suggested, is in [[brand]]'s catalogue now. Say your price, and buyers can order it.",
     "seller_product_merged": "{product}, which you suggested, is in [[brand]]'s catalogue already, under another name. Say your price there.",
-    "review_hidden": "Your review of {product} is hidden. Buyers do not see it any more. The reason:{note}",
+    "review_hidden": "Your review of {product} is hidden: buyers do not see it. The reason:{note}",
     "seller_product_declined": "[[brand]] did not take {product}, which you suggested, into its catalogue.{note}",
     "seller_paper_refused": "[[brand]] did not accept a paper that your shop sent.{note} Send another one."
   },

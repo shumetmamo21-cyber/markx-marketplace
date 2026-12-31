@@ -162,5 +162,6 @@ def test_every_setting_has_words_that_fit_into_a_message(language: str) -> None:
         # Alone in a message it must say what it is, and name no value that once was.
         leans = r"the same|of th|how many of th|minutes such|ተመሳሳዩ|ከእነዚህ|እንዲህ ያለ|ይህ "
         assert not re.match(leans, words), key
+        assert not re.search(r"[a-z_]+\.[a-z_]{6,}|\([^)]*$| below|ከታች ባለ", words), key
         if key not in ("billing.founding_period_ends", "billing.founding_free_months"):
             assert not re.search(r"founder.?s? (?:chose|decision)|መሥራቹ የመረጡ|የመሥራቹ ውሳኔ", words), key

@@ -48,7 +48,7 @@ _OF_THEIR_OWN: dict[str, tuple[str, str]] = {
     ),
     "email.daily_notices": (
         "emails that may tell people of a change on their account in 24 hours",
-        "በ24 ሰዓት ውስጥ በመለያ ላይ የተደረገ ለውጥን ለሰዎች የሚናገሩ ኢሜይሎች ከፍተኛ ቁጥር",
+        "በ24 ሰዓት ውስጥ በመለያ ላይ የተደረገን ለውጥ ለሰዎች የሚናገሩ ኢሜይሎች ከፍተኛ ቁጥር",
     ),
     "email.daily_order_news": (
         "emails that may bring news of orders in 24 hours",
@@ -61,6 +61,26 @@ _OF_THEIR_OWN: dict[str, tuple[str, str]] = {
     "auth.recovery_wait_hours": (
         "hours before a recovery code made by [[brand]] staff begins to work",
         "የ[[brand:am]] ሰራተኞች የሠሩት የማስመለሻ ኮድ መሥራት እስኪጀምር ድረስ ያሉ ሰዓታት",
+    ),
+    "auth.sign_in_slow_seconds": (
+        "seconds between two tries of one network, while many wrong passwords or codes are tried for one account",
+        "ለአንድ መለያ ብዙ የተሳሳቱ የይለፍ ቃሎች ወይም ኮዶች ሲሞከሩ በአንድ ኔትወርክ ሁለት ሙከራዎች መካከል ያሉ ሰከንዶች",
+    ),
+    "auth.password_failures_before_pause": (
+        "wrong passwords for one email address from one network address before it has to wait",
+        "አንድ የኔትወርክ አድራሻ መጠበቅ ከመጀመሩ በፊት ለአንድ ኢሜይል አድራሻ የሚፈቀዱለት የተሳሳቱ የይለፍ ቃሎች",
+    ),
+    "auth.recovery_code_minutes": (
+        "minutes for which a recovery code made by [[brand]] staff works, once it has begun to",
+        "የ[[brand:am]] ሰራተኞች የሠሩት የማስመለሻ ኮድ መሥራት ከጀመረ በኋላ የሚሠራባቸው ደቂቃዎች",
+    ),
+    "auth.sms_daily_share_per_phone_percent": (
+        "the largest share of a day's SMS, in percent, that codes to one phone number may use",
+        "ወደ አንድ ስልክ ቁጥር የሚላኩ ኮዶች ከቀኑ ኤስኤምኤስ ሊጠቀሙት የሚችሉት ከፍተኛው ድርሻ፣ በመቶኛ",
+    ),
+    "orders.cancellations_before_cooldown": (
+        "orders that a buyer may cancel before new orders are refused for a while",
+        "አዲስ ትዕዛዞች ለጥቂት ጊዜ ከመቆማቸው በፊት ገዢ ሊሰርዛቸው የሚችላቸው ትዕዛዞች",
     ),
     "auth.recovery_telegram_block_days": (
         "days after a recovery with a staff code in which no Telegram account can be connected",
@@ -83,4 +103,6 @@ def in_words(key: str, language: str) -> str:
     ).strip()
     if len(first) > _LONGEST_WORDS:
         first = first[:_LONGEST_WORDS].rsplit(" ", 1)[0].rstrip(",፣:፦ ") + "…"
+    if first.count("(") > first.count(")"):  # it was cut inside a bracket
+        first = first[: first.rindex("(")].rstrip()
     return first

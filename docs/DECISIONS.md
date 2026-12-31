@@ -18679,9 +18679,9 @@ One helper that had built nothing of it. Nothing of sign-in or stock was wrong. 
 | Found | Repaired |
 | --- | --- |
 | A shop did not read any more which version it offers where there is only one | It stands there |
-| A buyer whose review is hidden read that nobody else sees it, and its shop does | "Buyers do not see it any more" |
+| A buyer whose review is hidden read that nobody else sees it, and its shop does | "Buyers do not see it" |
 | "Another shop has what you ordered" stood there also when it has only a part | "or a part of it" |
-| Twelve settings were named by words that lean on another setting, or say a value of before | Words of their own (`core/setting_words.py`) |
+| Seventeen settings were named by words that lean on another setting, or say a value of before | Words of their own (`core/setting_words.py`) |
 | With Telegram off three texts still named it: two of staff, one of guests | A second wording, and the test looks at these too |
 | The notice before a digital order had changed and kept its version | A new version |
 
