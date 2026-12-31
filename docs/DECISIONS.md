@@ -18517,6 +18517,80 @@ None but the number of lines that the launch's own test counts.
 `tests/unit/test_d198_the_last_minutes.py`, `tests/api/test_d198_the_alarm.py`, `tests/deployment/test_d198_the_machine_is_gone.py`, the drill, and the section "the machine is gone" of the rehearsal. **Never tried:** the real Google; Ubuntu's own
 Docker packages on a new server; a database of many gigabytes.
 
+## D-199 A bigger machine is really used (the founder's request of 31 December 2026, part 4)
+
+**Asked for by the founder on 31 December 2026.** Branch `claude/clever-noether-cnv17l-part4`. **Changes** D-111 (P-111-4) and D-112 (how much each part gets, and how many processes). **Builds on** D-170, D-190 and D-193. **No migration, nothing deployed, nothing changes on today's machine.**
+One PROVISIONAL rule.
+
+### 1. What was
+
+The launch wrote the sizes of all parts into the server's settings once, for 2 GB, and they stayed. On a machine with 8 GB the database would have had 512 MB as before, the API one process and the website one.
+
+### 2. What is now
+
+**At each launch `infra/production/sizes.sh` reads what the machine has** and gives each part its share: memory, processors, the processes of the API and of the website, and the database's own settings (`shared_buffers`, `effective_cache_size`, `work_mem`, `maintenance_work_mem`, `max_connections`).
+
+| | e2-small (today) | e2-medium | e2-standard-2 | e2-standard-4 |
+| --- | --- | --- | --- | --- |
+| Processes of the API / of the website | 1 / 1 | 2 / 2 | 2 / 2 | 4 / 4 |
+| Memory of the database | 512m | 1128m | 3699m | 8759m |
+| Memory of the API / the website | 512m / 288m | 960m / 576m | 1280m / 896m | 2560m / 1792m |
+| Memory of the worker / the backup | 352m / 256m | 448m / 320m | 768m / 384m | 768m / 384m |
+| `shared_buffers` / connections | 128MB / 100 | 282MB / 130 | 924MB / 130 | 2189MB / 190 |
+
+- **Today's machine gets exactly what it had.** A test lays each value beside the one of before, and beside what the Compose file and PostgreSQL take by themselves.
+- **What somebody chose by hand stays.** `MARKX_SIZES_WRITTEN` in `compose.env` says what the launch wrote. A value that is another one was changed by a person: it stays on every machine, and the launch names it. The line is in the copy of the secrets too, so a machine that is brought back knows it.
+- **Passwords:** each process of the API works out one at a time (D-190), so their number grows with the processes.
+- **The website has several processes on a bigger machine** (`apps/web/deploy/processes.mjs`): they share one port, one that dies is replaced, and when they cannot start the container ends and the watch sees it.
+- **The database takes as many connections as all processes together may want.** Without that, people would have read errors with three processes: a test with three found it.
+
+### 3. Is MarkX right with several processes?
+
+Everything that a process keeps for itself was looked for:
+
+| What | Where it is kept | With several |
+| --- | --- | --- |
+| How often somebody tried a password or a code, orders and questions a day | the database | One count for all |
+| Sessions, carts, settings, stock, the key of an order | the database | One for all |
+| Turns for passwords, large papers and photos | each process | Meant so: they protect the memory and the processor of that process. A crowd has as many lines as there are processes, each fair in itself |
+| What is the same for everybody, five seconds (D-170) | each process of the website | Asked for a little more often |
+| Google's token, whether the stores answer, whether emails are genuine | each process | The same answer, asked for once in each |
+| The jobs | rows in the database that are locked (D-035) | One worker, as before; two would be right too |
+
+`tests/deployment/test_d199_several_processes.py` starts the API as on a bigger machine, with three processes. Eight buyers press three times each for the last three pieces: three orders, no more. Twenty-four wrong passwords at once: five are looked at, as the setting says. Who signs out is signed out in all. Thirty people sign in at
+once.
+
+### 4. How many people each machine carries
+
+MEASURED_TABLE
+
+### 5. Another machine
+
+`docs/runbooks/a-bigger-machine.md`: the founder, on a phone. The number of the server has to be the founder's for good first (D-197). A database that ran on a bigger machine can be brought back on a smaller one (D-198).
+
+### 6. What comes after one machine
+
+Nothing of this is built.
+
+- **Fits already:** files and pictures lie in Google's stores. No process keeps anything of a person. Counts, locks and jobs are in the database, and migrations run once. The images are the same on every server.
+- **The database on a machine of its own** is the first step, because it needs most of the memory. Missing: its address is written into the settings as `postgres:5432` by the launch; the way to it is a network inside one machine, without encryption; the last minutes reach the backup through a folder that both share; and from about ten
+  processes on something has to stand between that shares the connections.
+- **Several web servers** come after that. Missing: something in front that shares the visitors, and holds the certificate (today nginx and certbot on the one server); the limits for one address in nginx, which count on each server alone; a launch that brings a new version to all of them, one after the other.
+
+### 7. PROVISIONAL rule, one
+
+| Id | Rule | Why |
+| --- | --- | --- |
+| P-199-1 | As many processes as there are processors, and at most one for each 1.7 GB; a tenth of the memory stays free; the database gets what is left, a quarter of it as `shared_buffers` | Measured (section 4), and what PostgreSQL's own documentation advises for a machine of its own |
+
+### 8. The existing tests that were changed
+
+`test_d112_launch_fixes.py`: how many processes the launch writes is asked of the new rule: one on 2 GB as before; from 4 GB as many as there are processors, where it was one below 4 GB and two above.
+
+### 9. New tests
+
+`tests/deployment/test_d199_sizes.py`, `tests/deployment/test_d199_several_processes.py`, `apps/web/src/lib/processes.test.ts`. By hand: `rehearse.sh --crowd` with `MARKX_CROWD_MACHINE`, `MARKX_CROWD_COPY` and `MARKX_CROWD_HOW_MANY` (`crowd.sh`).
+
 ## D-200 Small things that the last report left open (the founder's request of 31 December 2026, part 5)
 
 **Asked for by the founder on 31 December 2026,** as ten points. Branch `claude/clever-noether-cnv17l-part5`. **Changes** D-187 and D-189 (words), the messages of C-26 (what a buyer is told after a decline), D-145 (the lists of staff) and D-193 (the search at night). **No migration.** Nothing deployed. One PROVISIONAL

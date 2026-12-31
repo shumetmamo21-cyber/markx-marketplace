@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import json
 import sys
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from random import Random
 from typing import Any
@@ -37,7 +38,9 @@ def fill() -> dict[str, Any]:
         # In a copy that is full already (`play.many`, D-199) these come beside what is there: they are
         # what the crowd orders, and it looks around in all of it.
         full = db.scalar(select(func.count()).select_from(Seller)) or 0
-        market.fill_shelves(db, market.goods())
+        goods = market.goods()
+        # The brands are there already.
+        market.fill_shelves(db, [replace(one, brand="") for one in goods] if full else goods)
         first = db.scalar(select(Store.seller_id).where(Store.slug == "pretend-market"))
         for number in range(2, SHOPS + 1):
             shop = Seller(

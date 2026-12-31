@@ -56,6 +56,11 @@ restarts() { local s; for s in postgres api worker web proxy; do docker inspect 
 # after the first minutes of a busy evening. It ends with the first number that needs too long.
 if [[ -n "${MARKX_CROWD_HOW_MANY:-}" ]]; then
   processors="$(nproc)"; crowds=$(( processors > 3 ? 2 : 1 ))
+  # First some people for two minutes with all that the machine has: afterwards the database has in its
+  # memory what a site that has run all day has there.
+  python3 "$api_source/play/crowd/visit.py" --seed "$work/seed.json" --out "$work/warm.json" --connect "$proxy_ip:8443" \
+    --host "$host" --ca "$tls/fullchain.pem" --pause 1 3 --look 12 --order 2 --minutes "${MARKX_CROWD_WARM:-2}" \
+    --from-addresses "$net.101-$net.160" > "$work/warm.txt" 2>&1 || { tail -5 "$work/warm.txt"; fail "nobody came"; }
   for many in $MARKX_CROWD_HOW_MANY; do
     like=""
     if [[ -z "$crowd_like" ]]; then
@@ -87,10 +92,17 @@ work = (int(open(usage).read()) - int(before)) / 1e9 / (float(minutes) * 60)
 print(f"MEASURED {machine} people={many} pages={len(pages)} half={at(.5):.2f} of95={at(.95):.2f} longest={pages[-1]:.2f}"
       f" orders={sum(one['summary']['orders'] for one in seen)} asked_a_second={sum(one['summary']['requests_a_second'] for one in seen):.0f}"
       f" processors_used={work:.2f} errors={bad}")
+kinds = {}
+for one in seen:
+    for kind, s in one["pages"]:
+        kinds.setdefault(kind, []).append(s)
+print("    " + ", ".join(f"{kind} {len(v)}: {sorted(v)[int(len(v) * .95)]:.1f}" for kind, v in sorted(kinds.items())))
+for one in [t for one in seen for t in one["summary"]["troubles"]][:3]:
+    print("   ", one[:200])
 PY
     docker stats --no-stream --format '{{.Name}} {{.MemUsage}} {{.CPUPerc}}' | grep "${COMPOSE_PROJECT_NAME:-markx}" || true
     grep -q "errors={}" "$work/last.txt" || break
-    awk -v most="$crowd_seconds" '{ sub(/.*of95=/, ""); exit !($1 + 0 <= most) }' "$work/last.txt" || break
+    grep MEASURED "$work/last.txt" | awk -v most="$crowd_seconds" '{ sub(/.*of95=/, ""); exit !($1 + 0 <= most) }' || break
     sleep 5
   done
   exit 0
