@@ -98,6 +98,12 @@ the checks actually printed.
 
 ---
 
+# Part A.000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000 — What the last check found (31 December 2026, D-201)
+
+The last part of the founder's request of 31 December 2026. Branch `claude/clever-noether-cnv17l-last`. **Nothing deployed, no migration.** Details: `docs/DECISIONS.md`, D-201.
+
+**For the next engineer:** whatever counts minutes in which people must act has to know that MarkX itself may have been away: see `after_a_pause` in `markx/worker/jobs.py`. Whoever takes a public file out of the store keeps its private copy: the way back after a loss makes it again from there.
+
 # Part A.00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000 — Small things (31 December 2026, D-200)
 
 Part 5 of the founder's request of 31 December 2026. Branch `claude/clever-noether-cnv17l-part5`. **Nothing deployed, no migration.** Details: `docs/DECISIONS.md`, D-200.

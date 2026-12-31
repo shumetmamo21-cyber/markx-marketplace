@@ -195,7 +195,8 @@ key** in `/root/markx-recovery/` (below).
 - **Alerts** stand on the staff area's Operations page, but until the staff
   Telegram group exists they reach nobody's phone, only the log: set
   `MARKX_ALERT_TELEGRAM_CHAT_ID` in `/etc/markx/api.env`, run the launch
-  again, then `deploy.sh alert-test`. The closing words of the launch say whether
+  again, then `deploy.sh alert-test`. The launch also puts what was written by hand into
+  the encrypted copy of the settings, so that it comes back after a loss (D-201). The closing words of the launch say whether
   they are on (D-150).
 - **Email** stays off until the architect writes its four secret settings
   into `/etc/markx/api.env`: "Email, before the domain exists" below says

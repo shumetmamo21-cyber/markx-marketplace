@@ -16,7 +16,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
@@ -246,6 +246,35 @@ def _run_if_due(job: Job, now: datetime) -> JobOutcome | None:
             row.round_since = None
         logger.info("scheduled job ran", extra={"job": job.name, "result": result})
         return JobOutcome(job.name, ok=True, result=result, more=more)
+
+
+# PROVISIONAL (P-201-1): as long as this without one job done, and shops could not answer. A
+# deployment takes the worker away for a minute or two.
+AWAY = timedelta(minutes=10)
+
+
+def after_a_pause(now: datetime | None = None) -> int:
+    """Before the first pass of a worker (D-201). When no job was done for a while, the machine stood
+    still or was lost and came back from its backup, and the orders that wait would all expire in
+    this pass although no shop could answer. They get their time again. Its row says at once that
+    it is done, so that a second start gives nothing twice."""
+    now = now or datetime.now(UTC)
+    with session_scope() as db:
+        row = db.scalar(
+            select(ScheduledJob)
+            .where(ScheduledJob.name == "orders.expire_unanswered")
+            .with_for_update()
+        )
+        last = db.scalar(select(func.max(ScheduledJob.last_succeeded_at)))
+        if row is None or last is None or now - last < AWAY:
+            return 0
+        longer = orders.give_time_to_answer_again(db, now=now)
+        row.last_succeeded_at = now
+    logger.warning(
+        "the worker was away; orders that wait have their time to answer again",
+        extra={"orders": longer, "away_minutes": int((now - last).total_seconds() // 60)},
+    )
+    return longer
 
 
 def run_due_jobs(now: datetime | None = None, jobs: Sequence[Job] = JOBS) -> list[JobOutcome]:

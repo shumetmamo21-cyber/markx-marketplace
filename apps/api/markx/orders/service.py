@@ -29,7 +29,7 @@ import logging
 import re
 import uuid
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, date, datetime, time, timedelta
 from types import EllipsisType
 from typing import Any
@@ -2574,6 +2574,54 @@ def expire_unanswered_orders(db: Session, *, now: datetime | None = None) -> int
         _notify_seller(db, seller_order, order, "order.expired_unanswered")
         staff_events.note_order(db, StaffEventKind.ORDER_EXPIRED, seller_order)
     return len(due)
+
+
+def give_time_to_answer_again(db: Session, *, now: datetime | None = None) -> int:
+    """MarkX was away for a while, because its machine stood still or was lost: no shop could answer
+    (D-201). Every order that waits has the whole time to answer again from now, by the hours of its
+    shop, as if it had come this moment; one that has more than that keeps it. The hold on the
+    stock goes on as long. Returns how many got more time."""
+    now = now or _now()
+    waiting = list(
+        db.scalars(
+            select(SellerOrder)
+            .where(SellerOrder.status == SellerOrderStatus.PLACED)
+            .order_by(SellerOrder.id)
+            .with_for_update(key_share=True)
+        )
+    )
+    window = settings_store.get_int(db, "orders.response_window_minutes")
+    after_opening = settings_store.get_int(db, "orders.after_opening_minutes")
+    longest, _ = opening.longest_wait(db)
+    hours = opening.hours_of(db, {seller_order.seller_id for seller_order in waiting})
+    longer = 0
+    for seller_order in waiting:
+        # Its absence does not count, as nowhere for an order that it has (D-184).
+        shop = replace(hours[seller_order.seller_id], away_since=None, back_on=None)
+        until = shop.answer_until(now, window, after_opening, longest)
+        if until <= seller_order.response_deadline:
+            continue
+        seller_order.response_deadline = until
+        db.execute(
+            update(InventoryReservation)
+            .where(
+                InventoryReservation.status == ReservationStatus.HELD,
+                InventoryReservation.order_item_id.in_(
+                    select(OrderItem.id).where(OrderItem.seller_order_id == seller_order.id)
+                ),
+            )
+            .values(expires_at=until)
+        )
+        # The shop is reminded before the new end as well.
+        db.execute(
+            delete(SellerOrderReminder).where(
+                SellerOrderReminder.seller_order_id == seller_order.id,
+                SellerOrderReminder.kind == ReminderKind.RESPONSE_DEADLINE.value,
+            )
+        )
+        longer += 1
+    db.flush()
+    return longer
 
 
 def remind_approaching_deadline(db: Session, *, now: datetime | None = None) -> int:

@@ -201,6 +201,10 @@ and phone digits session (D-098, pull request #6) as `c70b338`; the checks
 and secret-scan session (D-097, pull request #5) as `d01fef7`, and the
 backup trust hardening session (D-096, pull request #4) as `773bbb6`.
 
+## What the last check found (31 December 2026, D-201)
+
+One helper walked everything to its end: a new name, the move to a domain and back, a lost machine in the middle of 1,358 orders, a machine twice as large, a month of bills and digital orders. Money, stock and backups held. Repaired: the way back does not stop at a picture that was changed in the last minutes; no order ends because MarkX was away; settings written by hand come back too; what an open page, the bot about a digital order and a bill on its due day say; and the checks hold with another name.
+
 ## Small things (31 December 2026, D-200)
 
 Built and tested on `claude/clever-noether-cnv17l-part5`: Amharic hours, names and commas as people write them; "handed over"; one message after a decline; /start for buyers and for shops; a hidden review is told; a search that can write nothing alarms; and where Telegram is switched off nobody is sent there.

@@ -104,7 +104,7 @@ def test_without_an_address_none_is_sent() -> None:
 
 
 def test_the_hostname_is_compared_without_case() -> None:
-    assert _check(Cloudflare(_ok(hostname=f"{BRAND}.Example"))).verify(TOKEN, None) is True
+    assert _check(Cloudflare(_ok(hostname="MARKX.Example"))).verify(TOKEN, None) is True
 
 
 # ------------------------------------------------- tokens that are refused
@@ -245,7 +245,7 @@ def test_turnstile_needs_both_keys() -> None:
 
 
 def test_the_allowed_hostname_defaults_to_the_public_origin() -> None:
-    config = Config(public_origin=f"https://www.{BRAND}.example", bot_check_provider="turnstile",
+    config = Config(public_origin="https://www.MARKX.example", bot_check_provider="turnstile",
                     turnstile_secret_key=SECRET, turnstile_site_key=SITE_KEY)  # fmt: skip
     assert config.turnstile_hostnames == ["www.markx.example"]
     config = Config(turnstile_allowed_hostnames="markx.example, www.markx.example")
@@ -256,7 +256,7 @@ def test_the_allowed_hostname_defaults_to_the_public_origin() -> None:
     ("value", "expected"),
     [
         ("markx.et", "markx.et"),
-        (f"{BRAND}.et, www.markx.et", "markx.et,www.markx.et"),
+        ("MARKX.et, www.markx.et", "markx.et,www.markx.et"),
         (" localhost ", "localhost"),
         ("staging.markx.et,markx.et,www.markx.et", "staging.markx.et,markx.et,www.markx.et"),
         ("xn--mgbh0fb.et", "xn--mgbh0fb.et"),

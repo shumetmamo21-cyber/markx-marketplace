@@ -18,7 +18,7 @@ import { randomInt } from 'node:crypto';
 import { createRequire } from 'node:module';
 
 import { accessible, BASE, birr, caller, expect, fits, letters, main, nothingElseWentWrong, PHONE, signInStaff, until, watch } from './phone.mjs';
-import { BRAND, messages } from './name.mjs';
+import { BRAND, FILE, messages } from './name.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const [shots] = process.argv.slice(2);
@@ -189,7 +189,7 @@ for month in sys.argv[1:]:
     expect(got.status === 200 && got.text.trimEnd().split('\r\n').length === got.rows + 1, `${kind}: ${got.rows} are said, ${got.text.trimEnd().split('\r\n').length - 1} are there`);
   }
   const [file] = await Promise.all([staff.waitForEvent('download'), page.getByRole('listitem').filter({ hasText: words.en.admin.exportFees }).getByRole('button').tap()]);
-  expect(/^markx-fees-.*\.csv$/.test(file.suggestedFilename()), file.suggestedFilename());
+  expect(file.suggestedFilename().startsWith(`${FILE}-fees-`) && file.suggestedFilename().endsWith('.csv'), file.suggestedFilename());
   console.log(`3 a year is exported, with as many lines as ${BRAND} says`);
 } finally {
   const left = [];

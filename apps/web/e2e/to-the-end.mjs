@@ -16,7 +16,7 @@ import { randomInt } from 'node:crypto';
 import { createRequire } from 'node:module';
 
 import { accessible, BASE, expect, fits, letters, main, nothingElseWentWrong, PHONE, SHOPS, signIn, signInStaff, watch } from './phone.mjs';
-import { messages } from './name.mjs';
+import { FILE, messages } from './name.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const [shots] = process.argv.slice(2);
@@ -156,7 +156,7 @@ db.execute(text("update seller_documents set expires_on = cast(nullif(:day, '') 
     await main(staff).locator('[name=first_day]').fill('2026-02-03');
     await main(staff).locator('[name=last_day]').fill('2026-11-05');
     const [file] = await Promise.all([staff.waitForEvent('download'), main(staff).getByRole('button', { name: words[lang].admin.download, exact: true }).first().tap()]);
-    expect(file.suggestedFilename() === 'markx-fees-2026-02-03-to-2026-11-05.csv', `the file is of other days: ${file.suggestedFilename()}`);
+    expect(file.suggestedFilename() === `${FILE}-fees-2026-02-03-to-2026-11-05.csv`, `the file is of other days: ${file.suggestedFilename()}`);
     await checked(staff, `exports (${lang})`);
     await shot(staff, main(staff).locator('#export-days'), 'exports', lang);
   }

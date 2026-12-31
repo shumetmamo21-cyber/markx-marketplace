@@ -114,7 +114,10 @@ describe("the last day of the time that staff gave", () => {
   it("is not called past its day", () => {
     const bill = { status: "sent" as const, total_santim: 5, due_at: "2027-05-10T05:00:00Z" };
     const now = new Date("2027-05-10T09:00:00Z");
-    expect(billStage(bill, now)).toBe("overdue");
+    // On its day it is not past its day (D-201), and from midnight in Addis Ababa it is.
+    expect(billStage(bill, now)).toBe("due");
+    expect(billStage(bill, new Date("2027-05-10T20:59:59Z"))).toBe("due");
+    expect(billStage(bill, new Date("2027-05-10T21:00:00Z"))).toBe("overdue");
     expect(billStage({ ...bill, more_time: [{ until: "2027-05-10" }] }, now)).toBe("due");
     expect(billStage({ ...bill, more_time: [{ until: "2027-05-10" }] }, new Date("2027-05-10T21:00:00Z"))).toBe("overdue");
   });

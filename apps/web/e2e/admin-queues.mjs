@@ -20,7 +20,7 @@ import { createRequire } from 'node:module';
 
 import { proveStaff, teamToken } from './phone.mjs';
 import { unusedCode } from './staff-code.mjs';
-import { BRAND } from './name.mjs';
+import { BRAND, FILE } from './name.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const BASE = process.env.MARKX_WEB_ORIGIN || 'http://localhost:3000';
@@ -449,7 +449,7 @@ function expect(condition, message) {
   const feesRow = staff.locator('main li', { hasText: 'Fees charged on completed shop orders' });
   const [download] = await Promise.all([staff.waitForEvent('download'), feesRow.getByRole('button', { name: 'Download' }).click()]);
   const fileName = download.suggestedFilename();
-  expect(/^markx-fees-\d{4}-\d{2}-01-to-\d{4}-\d{2}-\d{2}\.csv$/.test(fileName), `export file name ${fileName}`);
+  expect(fileName.startsWith(`${FILE}-fees-`) && /-fees-\d{4}-\d{2}-01-to-\d{4}-\d{2}-\d{2}\.csv$/.test(fileName), `export file name ${fileName}`);
   const firstLine = (await (await download.createReadStream()).toArray()).map(String).join('').split('\n')[0].replace(/^\uFEFF/, '');
   await staff.goto(`${BASE}/en/admin/exports?first_day=2026-11-10&last_day=2026-11-01`);
   refusalExpected = true;

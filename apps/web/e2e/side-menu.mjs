@@ -108,7 +108,7 @@ async function itemNames(page) {
   const header = visitor.getByRole('banner');
   expect((await header.evaluate((el) => getComputedStyle(el).backgroundColor)) === PINE, 'the header is not the dark green bar');
   const button = header.getByRole('button', { name: 'Menu' });
-  const mark = header.getByRole('link', { name: /Mark\s?X/ });
+  const mark = header.getByRole('link', { name: BRAND });
   const [buttonBox, markBox] = [await button.boundingBox(), await mark.boundingBox()];
   expect(buttonBox.x < markBox.x && buttonBox.x < 40, `the menu button is not on the left (at ${buttonBox.x}px, the mark at ${markBox.x}px)`);
   expect((await button.locator('svg path').getAttribute('d')) === 'M4 7h16M4 12h16M4 17h16', 'the menu button is not three lines');

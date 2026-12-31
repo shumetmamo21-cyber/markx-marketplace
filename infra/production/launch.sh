@@ -580,13 +580,14 @@ check_everything() {
     backup_note="a verified set in gs://$backups_bucket"
     backup_am="የተረጋገጠ ምትኬ በgs://$backups_bucket ውስጥ አለ"
   fi
-  # BK-5: an encrypted copy of this server's secrets, after any was made.
-  if (( ${#created[@]} > 0 )) || [[ -n "$new_shares" ]] || ! compgen -G "$backup_dir/escrow/markx-secrets-*.json" >/dev/null; then
-    run_deploy_sh escrow-secrets || {
-      backup_note+="; the secrets copy FAILED (see the log)"
-      backup_am+="፤ የሚስጥሮቹ ቅጂ አልተሳካም (መዝገቡን ይመልከቱ)"
-    }
-  fi
+  # BK-5: an encrypted copy of this server's secrets, after any was made or written by hand (D-201).
+  local always=""
+  compgen -G "$backup_dir/escrow/markx-secrets-*.json" >/dev/null || always=yes
+  # shellcheck disable=SC2046
+  run_deploy_sh escrow-secrets $([[ -n "$always" ]] || echo --if-changed) || {
+    backup_note+="; the secrets copy FAILED (see the log)"
+    backup_am+="፤ የሚስጥሮቹ ቅጂ አልተሳካም (መዝገቡን ይመልከቱ)"
+  }
 }
 
 summary() {

@@ -63,7 +63,7 @@ export function billStage(bill: BillState, now: Date = new Date()): "draft" | "d
   if (bill.status === "paid") return "paid";
   if (bill.total_santim <= 0) return "nothing";
   if (bill.more_time?.[0] && bill.more_time[0].until >= addisDay(now)) return "due";
-  if (bill.due_at && new Date(bill.due_at).getTime() <= now.getTime()) return "overdue";
+  if (bill.due_at && addisDay(new Date(bill.due_at)) < addisDay(now)) return "overdue";
   return "due";
 }
 

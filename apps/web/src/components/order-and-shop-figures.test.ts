@@ -65,8 +65,10 @@ describe("the seller centre's first numbers", () => {
     const bill = (fees: object, lang: "en" | "am" = "en") => links(centre(summary(fees), lang)).at(-1)?.[1];
     expect(bill({ bills_to_pay: 0, to_pay_santim: 0, due_at: null })).toBe("ETB 0|Fees and bills|Nothing to pay now|Fee this month: ETB 370");
     expect(bill({ due_at: "2026-12-22T09:00:01Z" })).toContain("|To pay by 22 Dec 2026|");
-    expect(bill({ due_at: "2026-12-22T09:00:00Z" })).toBe("ETB 1,026|Fees and bills|Past its due day|To pay by 22 Dec 2026|Fee this month: ETB 370");
-    expect(bill({ due_at: "2026-12-22T09:00:00Z" }, "am")).toContain(`|${am.seller.billStage_overdue}|`);
+    // The whole day itself is in time (D-201).
+    expect(bill({ due_at: "2026-12-22T05:00:00Z" })).toContain("|Fees and bills|To pay by 22 Dec 2026|");
+    expect(bill({ due_at: "2026-12-21T09:00:00Z" })).toBe("ETB 1,026|Fees and bills|Past its due day|To pay by 21 Dec 2026|Fee this month: ETB 370");
+    expect(bill({ due_at: "2026-12-21T09:00:00Z" }, "am")).toContain(`|${am.seller.billStage_overdue}|`);
     expect(centre(summary({ due_at: "2026-12-19T09:00:00Z" }))).toMatch(new RegExp(`<span class="[^"]*text-clay">${en.seller.billStage_overdue}<`));
     // The last day of the time that staff gave is no day too late (D-189).
     expect(bill({ due_at: "2026-12-22T05:00:00Z", time_given_until: "2026-12-22" })).toBe("ETB 1,026|Fees and bills|To pay by 22 Dec 2026|Fee this month: ETB 370");
