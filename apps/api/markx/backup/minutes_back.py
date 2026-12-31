@@ -67,7 +67,8 @@ class BroughtBack:
         end = f"{self.until:%Y-%m-%d %H:%M:%S} UTC" if self.until else "the whole copy"
         if self.at is not None and (self.until is None or self.at > self.until):
             return f"the pieces that are there end at {end}: nothing later can be brought back"
-        if self.missing and self.at is None:
+        # A hole behind the moment never comes here: the fetching ends before it.
+        if self.missing:
             return f"piece {self.missing[0]} is missing or changed: nothing after {end} can be brought back"  # fmt: skip
         return None
 

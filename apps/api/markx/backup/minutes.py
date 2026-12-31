@@ -46,6 +46,7 @@ from markx.backup.destination import (
     ObjectMissing,
     VerificationFailed,
 )
+from markx.backup.models import MENDED
 from markx.backup.runner import BackupContext
 
 logger = logging.getLogger("markx.backup.minutes")
@@ -57,8 +58,6 @@ MAGIC = b"MXW1\n"
 KIND_PIECE, KIND_BASE = "markx-minutes-piece/1", "markx-minutes-base/1"
 _READ = 1024 * 1024
 _HEAD_LIMIT = 8192
-# How a hole is called that a newer whole copy has mended: only the minutes before it are gone.
-MENDED = "before a newer whole copy"
 # A whole copy that failed is tried again after this long, and not at every turn.
 BASE_AGAIN = timedelta(minutes=30)
 # A copy that takes longer hangs: it is ended, and tried again like one that failed.
@@ -640,9 +639,8 @@ def look_through(
             for piece in (base.first_piece, base.last_piece)
             if piece[:8] == timeline
         }
-        of_it = [base for base in used if base.first_piece[:8] == timeline]
-        newer = max((base.first_piece for base in of_it), default="")
         for lost in missing_between(min(needed), max(needed), names):
-            word = f"missing, {MENDED}" if lost < newer else "missing"
+            # Also when that copy is of the timeline after this one: the database was brought back.
+            word = f"missing, {MENDED}" if lost < newest.first_piece else "missing"
             out.problems.append(f"piece {lost}: {word}")
     return out

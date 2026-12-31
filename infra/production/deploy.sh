@@ -500,6 +500,7 @@ verified() {
 # waiting: it reports healthy only once a set newer than 26 hours exists,
 # which is not this script's to decide.
 start_built_release() {
+  make_the_minutes_folder  # an older start may not have come so far, and the database reads it
   # The front door last: one that gets other settings stops first, and may only do so
   # once what stands behind it runs (D-145).
   compose up -d --wait --no-build api worker web || { say "   the release did not become healthy"; return 1; }

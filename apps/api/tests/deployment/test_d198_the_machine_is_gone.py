@@ -233,6 +233,38 @@ def test_closed_after_the_old_one_was_put_away_the_new_one_is_made_like_it(
     assert set(world.machines) == {SERVER, LOST}
 
 
+def test_closed_before_its_number_was_taken_it_is_taken_now(world: GoogleAndTheServer) -> None:
+    """The old one has its other name already, and still the number: the new one could not get it."""
+    world.a_machine(LOST, status="TERMINATED")
+    text, code, _ = _go(world)
+    assert code == 0, text
+    assert _number_of(world.machines[SERVER]) == [world.number]
+    assert _number_of(world.machines[LOST]) == []
+
+
+def test_a_new_server_that_lets_nobody_in_can_be_put_away_too(world: GoogleAndTheServer) -> None:
+    world.a_machine(LOST, status="TERMINATED", networkInterfaces=[{"accessConfigs": []}])
+    world.not_yet_open = 12
+    text, code, prompts = _go(world, ("Shall I make another new server", "y"))
+    assert code == 0, text
+    assert set(world.machines) == {SERVER, LOST, f"{LOST}-2"}
+    assert _number_of(world.machines[SERVER]) == [world.number]
+    assert world.machines[SERVER]["labels"] == world.machines[f"{LOST}-2"]["labels"] == {}
+    assert sum("Shall I make the new server" in p for p in prompts) == 2  # each with its price
+    assert not [c for c in world.calls if "instances delete " in c]
+
+
+def test_a_stopped_server_that_a_restart_does_not_help_is_put_away_at_once(
+    world: GoogleAndTheServer,
+) -> None:
+    """It runs again when it is put away, and must be stopped first to get another name."""
+    world.a_machine(status="TERMINATED")
+    text, code, _ = _go(world)
+    assert code == 0, text
+    assert "The site still does not answer" in text
+    assert set(world.machines) == {SERVER, LOST}
+
+
 def _on_the_server(tmp_path: Path, *, docker: str) -> tuple[subprocess.CompletedProcess[str], Path]:
     """What the new server is told, with programs of its own in place of those that change a machine."""
     import google_rescue

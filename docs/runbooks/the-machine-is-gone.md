@@ -42,7 +42,7 @@ Whatever it had changed is put back, or it says what stays; one line begins with
 | It says | What it means |
 | --- | --- |
 | `the_paper_is_wrong` | One of the 17 groups is not as it stands on the paper. Begin again |
-| `a_lost_server_is_there_already` | A server called `markx-server-lost` is there from an earlier time. Delete it on Google's page when you are sure that nothing on it is needed |
+| The new server lets nobody in | It can put that one away too and make another: `y`. Each one that was put away has a name of its own (`markx-server-lost`, `markx-server-lost-2`), and is never deleted by this |
 | `not_everything_came_back` | The new server is there, and something on it did not end well. Paste the line again; if it stops at the same place, call your architect |
 
 ## For the architect

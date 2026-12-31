@@ -136,7 +136,7 @@ write_addresses() { # site, others, www
 }
 
 restart_with_the_addresses() {
-  compose up -d --wait api worker web && compose up -d --wait --remove-orphans
+  make_the_minutes_folder && compose up -d --wait api worker web && compose up -d --wait --remove-orphans
 }
 
 # A phone that loses its connection must not end a move in the middle: from here on nothing that is said

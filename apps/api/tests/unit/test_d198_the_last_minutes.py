@@ -562,6 +562,28 @@ def test_an_earlier_state_than_asked_for_is_said(world: World) -> None:
     assert names[54] in (_back(world, None, "hole").short or "")
 
 
+def test_a_hole_before_the_moment_is_said_also_when_the_database_went_on_elsewhere(
+    world: World,
+) -> None:
+    """The pieces of the next timeline are later than the moment, and still do not hold it."""
+    names = _names(12)
+    for number, name in enumerate(names):
+        if number == 6:
+            continue
+        world.piece(name)
+        world.minutes.turn()
+        if number == 0:
+            world.database.piece = names[1]
+            assert world.minutes.take_base()
+        world.now += timedelta(minutes=2)
+    world.piece("00000002" + following(names[-1])[8:])
+    world.minutes.turn()
+    brought = _back(world, BEGAN + timedelta(minutes=17))
+    assert names[6] in (brought.short or "")
+    # A moment before the hole is that moment.
+    assert _back(world, BEGAN + timedelta(minutes=9), "before").short is None
+
+
 def test_when_nothing_was_written_after_the_moment_all_of_it_is_played(world: World) -> None:
     """PostgreSQL ends then, because it finds no end; what is there is exactly that moment."""
     _eight_days(world)

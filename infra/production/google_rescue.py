@@ -117,6 +117,24 @@ def _finished(v: Visit) -> None:
            "--labels=markx", f"--zone={ZONE}")  # fmt: skip
 
 
+def _lost_ones(v: Visit) -> list[dict[str, Any]]:
+    """The servers that were put away, the newest last: nothing is ever deleted here, so there may be
+    more than one."""
+    there: list[dict[str, Any]] = []
+    while (one := _machine(v, _lost_name(len(there)))) is not None:
+        there.append(one)
+    return there
+
+
+def _lost_name(before: int) -> str:
+    return LOST if before == 0 else f"{LOST}-{before + 1}"
+
+
+def _take_its_number(v: Visit, name: str, way: dict[str, Any]) -> None:
+    v.must("take its number", "compute", "instances", "delete-access-config", name,
+           f"--access-config-name={way.get('name') or 'external-nat'}", f"--zone={ZONE}", timeout=900)  # fmt: skip
+
+
 def _last(text: object) -> str:
     return str(text or "").rsplit("/", 1)[-1]
 
@@ -134,18 +152,23 @@ def look(v: Visit) -> tuple[dict[str, Any] | None, str]:
     number = str(ways[0]["natIP"]) if ways else NUMBER
     if machine is None:
         v.say(f"{SERVER} የሚባል ሰርቨር የለም።", f"There is no server called {SERVER}.")
-        away = _machine(v, LOST)
-        if away is not None:  # this program was closed after it had put the old one away
-            v.say(f"የድሮው ሰርቨር አስቀድሞ ተነስቷል ({LOST})፤ አዲሱን እንደ እርሱ እሠራለሁ።",
-                  f"The old server was put away already ({LOST}); I make the new one like it.")  # fmt: skip
-        return away, _the_number(v)
+        away = _lost_ones(v)[-1:]
+        if not away:
+            return None, _the_number(v)
+        # This program was closed after it had put the old one away, or in the middle of that.
+        v.say(f"የድሮው ሰርቨር አስቀድሞ ተነስቷል ({away[0]['name']})፤ አዲሱን እንደ እርሱ እሠራለሁ።",
+              f"The old server was put away already ({away[0]['name']}); I make the new one like it.")  # fmt: skip
+        ways = _ways(away[0])
+        return away[0], str(ways[0]["natIP"]) if ways else _the_number(v)
     if _unfinished(machine) and machine.get("status") == "RUNNING" and _site(v, number):
         _finished(v)
         machine = {**machine, "labels": {}}
     if _unfinished(machine):
         if machine.get("status") != "RUNNING":
-            v.say("አዲሱ ሰርቨር ቆሟል፤ አስነሳዋለሁ። ዋጋው ሲሠራ የተነገረው ነው።",
-                  "The new server stands still; I start it. It costs what was said when it was made.")  # fmt: skip
+            v.say("አዲሱ ሰርቨር ቆሟል። ዋጋው ሲሠራ የተነገረው ነው።",
+                  "The new server stands still. It costs what was said when it was made.")  # fmt: skip
+            if not v.yes("አዲሱን ሰርቨር ላስነሳው?", "Shall I start the new server?"):
+                raise Leave
             v.must("start the new server", "compute", "instances", "start", SERVER, f"--zone={ZONE}", timeout=900)  # fmt: skip
             number = str(next(iter(_ways(_machine(v, SERVER) or {})), {}).get("natIP") or number)
         v.say(
@@ -254,15 +277,14 @@ def the_key(v: Visit) -> tuple[str, list[str]]:
 
 def put_away(v: Visit, machine: dict[str, Any]) -> None:
     ways = _ways(machine)
-    v.say(f"የድሮው ሰርቨር ይቆማል፣ {LOST} ይባላል፣ ቁጥሩንም ለአዲሱ ይለቃል። አይሰረዝም።\n"
+    lost = _lost_name(len(_lost_ones(v)))
+    v.say(f"የድሮው ሰርቨር ይቆማል፣ {lost} ይባላል፣ ቁጥሩንም ለአዲሱ ይለቃል። አይሰረዝም።\n"
           "ዋጋ፦ የቆመ ሰርቨር ራሱ አያስከፍልም፤ ዲስኩ ግን እንደ ዛሬው ይከፈልበታል፣ በኋላ እስኪሰርዙት ድረስ።",
-          f"The old server is stopped, is called {LOST}, and gives its number to the new one. It is not deleted.\n"
+          f"The old server is stopped, is called {lost}, and gives its number to the new one. It is not deleted.\n"
           "Price: a stopped server costs nothing by itself; its disk goes on costing what it costs today, until you "
           "delete it later.")  # fmt: skip
     if not v.yes("ይህን ላድርገው?", "Shall I do this?"):
         raise Leave
-    if _machine(v, LOST) is not None:
-        raise Trouble("a_lost_server_is_there_already")
     zone = f"--zone={ZONE}"
 
     # Each looks first how it stands: a call may have been refused, or its answer lost.
@@ -293,16 +315,16 @@ def put_away(v: Visit, machine: dict[str, Any]) -> None:
                 "compute",
                 "instances",
                 "set-name",
-                LOST,
+                lost,
                 f"--new-name={SERVER}",
                 zone,
                 timeout=900,
             )
 
     def numbered_again(name: str, number: str) -> None:
-        there = None if the_new_one_is_there() else _machine(v, LOST)
+        there = None if the_new_one_is_there() else _machine(v, lost)
         if there is not None and number not in [way.get("natIP") for way in _ways(there)]:
-            v.must("give it its number again", "compute", "instances", "add-access-config", LOST,
+            v.must("give it its number again", "compute", "instances", "add-access-config", lost,
                    f"--access-config-name={name}", f"--address={number}", zone, timeout=900)  # fmt: skip
 
     if machine.get("status") != "TERMINATED":
@@ -315,23 +337,14 @@ def put_away(v: Visit, machine: dict[str, Any]) -> None:
         "instances",
         "set-name",
         SERVER,
-        f"--new-name={LOST}",
+        f"--new-name={lost}",
         zone,
         timeout=900,
     )
     for way in ways:
         name, number = str(way.get("name") or "external-nat"), str(way["natIP"])
         v.remember("its number", lambda name=name, number=number: numbered_again(name, number))  # type: ignore[misc]
-        v.must(
-            "take its number",
-            "compute",
-            "instances",
-            "delete-access-config",
-            LOST,
-            f"--access-config-name={name}",
-            zone,
-            timeout=900,
-        )
+        _take_its_number(v, lost, way)
 
 
 # -- 3. the new one -------------------------------------------------------------------------------
@@ -453,14 +466,33 @@ def rescue(v: Visit) -> None:
     machine, number = look(v)
     v.step = "key"
     key, signers = the_key(v)
-    if not _unfinished(machine):
-        if machine is not None and machine.get("name") == SERVER:
-            v.step = "away"
-            put_away(v, machine)
-        v.step = "new"
-        number = make_new(v, machine, number)
-    v.step = "back"
-    bring_back(v, key, signers)
+    while True:
+        if not _unfinished(machine):
+            if machine is not None and machine.get("name") == SERVER:
+                v.step = "away"
+                # As it stands now: it may have been started since it was looked at.
+                machine = _machine(v, SERVER) or machine
+                put_away(v, machine)
+            elif machine is not None:
+                for way in _ways(machine):  # closed before its number was taken
+                    _take_its_number(v, str(machine["name"]), way)
+            v.step = "new"
+            number = make_new(v, machine, number)
+        v.step = "back"
+        try:
+            bring_back(v, key, signers)
+            break
+        except Trouble as trouble:
+            if trouble.code != "server_not_reached":
+                raise
+            v.say("አዲሱ ሰርቨር ማንንም አያስገባም። ይህንንም አንስቼ ሌላ መሥራት እችላለሁ፤ ከመሥራቴ በፊት ዋጋውን እንደገና እናገራለሁ።",
+                  "The new server lets nobody in. I can put it away as well and make another one; before that I say "
+                  "the price again.")  # fmt: skip
+            if not v.yes("ሌላ አዲስ ሰርቨር ልሥራ?", "Shall I make another new server?"):
+                raise
+            _finished(v)
+            v.stays = None
+            machine = _machine(v, SERVER)
     v.step = "answer"
     for _ in range(20):
         if _site(v, number):
