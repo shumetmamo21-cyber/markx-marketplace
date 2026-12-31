@@ -89,6 +89,7 @@ import { OwedBills } from "./OwedBills";
 import { BottomNav } from "./BottomNav";
 import { SellerNav } from "./seller/SellerNav";
 import { SiteHeader } from "./SiteHeader";
+import { BRAND } from "@/lib/brand";
 
 const ID = "00000000-0000-4000-8000-000000000001";
 /** What an owner may do (C.3), as `/me` and the shop's own answer say it. */
@@ -703,12 +704,12 @@ describe("a shop's screens, by who asks and how the shop stands", () => {
     expect(await draw(NewOfferPage)).not.toContain(suggest);
   });
 
-  it("say of a closed shop, and of an application MarkX refused, what became of it and what to do next", async () => {
+  it(`say of a closed shop, and of an application ${BRAND} refused, what became of it and what to do next`, async () => {
     const note = "The licence cannot be read.";
     me.sellers = [shop({ status: "closed", review_state: "rejected", review_note: note })];
     const refused = await draw(frame);
     expect(heading(refused)).toBe(en.notifications.seller_application_rejected);
-    expect(refused).toContain(`MarkX's note: ${note}`);
+    expect(refused).toContain(`${BRAND}'s note: ${note}`);
     const again = ["/en/seller", a.becomeSeller];
     expect(links(refused)).toEqual(expect.arrayContaining([again, ["/en/help", en.menu.help]]));
     // The account leads to what became of it, and to a new application.
@@ -718,7 +719,7 @@ describe("a shop's screens, by who asks and how the shop stands", () => {
     me.sellers = [shop({ status: "closed" })];
     const closed = await draw(frame);
     expect(heading(closed)).toBe(en.apiErrors.seller_closed);
-    expect(closed).not.toContain("MarkX's note");
+    expect(closed).not.toContain(`${BRAND}'s note`);
     expect(links(closed)).toContainEqual(again);
 
     // Whoever has another shop that is open is not asked to open one more.
@@ -732,7 +733,7 @@ describe("a shop's screens, by who asks and how the shop stands", () => {
   it("tell a suspended shop so on its first screen, whom to ask, and offer it nothing to add", async () => {
     answers[SHOP] = { ...(answers[SHOP] as object), status: "suspended" };
     const html = await draw(OverviewPage);
-    expect(html).toMatch(/role="alert"[^>]*><p>Your shop is suspended\. Contact MarkX\.<\/p>/);
+    expect(html).toMatch(new RegExp(String.raw`role="alert"[^>]*><p>Your shop is suspended\. Contact ${BRAND}\.</p>`));
     const all = links(html).map(([href]) => href);
     expect(all).toContain("/en/help#help-contact");
     expect(all).toContain(`/en/seller/${ID}/orders?tab=placed`);
@@ -750,7 +751,7 @@ describe("a shop's screens, by who asks and how the shop stands", () => {
     expect(html).toContain(`>${s.submit}</button>`);
   });
 
-  it("tell every member that MarkX paused the shop's orders, and why only to who may see the bills", async () => {
+  it(`tell every member that ${BRAND} paused the shop's orders, and why only to who may see the bills`, async () => {
     answers[`${SHOP}/summary`] = { ...(answers[`${SHOP}/summary`] as object), orders_paused_since: "2026-12-20T08:00:00Z" };
     const told = async (capabilities: string[]) => {
       answers[SHOP] = { ...(answers[SHOP] as object), capabilities };
@@ -1059,7 +1060,7 @@ describe("a shop's screens while it may not trade, and what waits for it", () =>
     const at = async (over: object) => {
       answers[`${SHOP}/orders/{seller_order_id}`] = order({ total_santim: 1_000_00, items_total_santim: 1_000_00, fee_rate_bps: 300, ...over });
       const html = await draw(SellerOrderPage);
-      return ["MarkX's fee is ETB", `>${s.confirm}<`, s.feeBilledMonthly, "never more than ETB 500"].map((text) => html.indexOf(text));
+      return [`${BRAND}'s fee is ETB`, `>${s.confirm}<`, s.feeBilledMonthly, "never more than ETB 500"].map((text) => html.indexOf(text));
     };
     const [fee, accept, monthly, cap] = await at({ estimated_fee_santim: 30_00, fee_cap_santim: 500_00 });
     expect([fee! > 0, accept! > fee!, cap! > accept!, monthly! > cap!]).toEqual([true, true, true, true]);
@@ -1181,7 +1182,7 @@ describe("a shop's screens while it may not trade, and what waits for it", () =>
     expect(await draw(OffersPage)).not.toContain("Offer added");
   });
 
-  it("say of a trading shop how it stands beside its name, and what MarkX checked at the end", async () => {
+  it(`say of a trading shop how it stands beside its name, and what ${BRAND} checked at the end`, async () => {
     const html = words(await draw(OverviewPage));
     expect(html).toMatch(/^Hana Phones\|Shop: Active · Application: Approved\|/);
     const level = `${s.homeLevel.replace("{level}", "2")} · ${s.homeRole.replace("{role}", en.labels.sellerRole.owner)}`;
@@ -1264,7 +1265,7 @@ describe("a shop's screens while it may not trade, and what waits for it", () =>
     me.name = before;
   });
 
-  it("tell MarkX staff, where they refuse a shop's application, that the shop reads their reason", () => {
+  it(`tell ${BRAND} staff, where they refuse a shop's application, that the shop reads their reason`, () => {
     const form = renderToStaticMarkup(createElement(SellerDecision, { sellerId: ID, t: en as unknown as Messages }));
     const [, hint] = /<input (?=[^>]*name="reason")(?=[^>]*aria-describedby="([^"]*)")[^>]*>/.exec(form) ?? [];
     expect(form).toContain(`<p id="${hint}" class="text-sm text-slate">${en.admin.rejectReasonHint}</p>`);
@@ -1314,7 +1315,7 @@ describe("the bills to pay (D-175)", () => {
 });
 
 describe("the cart and checkout", () => {
-  it("say to MarkX staff that they cannot shop in this session, before anything is filled in", async () => {
+  it(`say to ${BRAND} staff that they cannot shop in this session, before anything is filled in`, async () => {
     me.session_kind = "staff";
     for (const page of [CartPage, CheckoutPage]) {
       asked = [];

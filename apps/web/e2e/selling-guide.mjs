@@ -13,12 +13,13 @@
 // `draw` makes what the pictures show (a listing, orders, a digital listing's place to
 // pay) in a demo shop, and photographs the real pages. Run it when one of them changes.
 import { spawnSync } from 'node:child_process';
-import { randomInt } from 'node:crypto';
-import { existsSync, readFileSync } from 'node:fs';
+import { createHash, randomInt } from 'node:crypto';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 
 import { accessible, BASE, caller, expect, inBothLanguages, main, nothingElseWentWrong, PHONE, SHOPS, signIn, watch } from './phone.mjs';
+import { BRAND, BRAND_AM, messages } from './name.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const [asked, only] = process.argv.slice(2);
@@ -26,7 +27,7 @@ const draws = asked === 'draw';
 const shots = draws ? undefined : asked;
 const STEPS = ['open', 'send', 'product', 'price', 'answer', 'questions', 'pack', 'code', 'pay', 'confirm', 'digital', 'fee', 'never'];
 const LANGS = ['en', 'am'];
-const words = Object.fromEntries(LANGS.map((lang) => [lang, JSON.parse(readFileSync(new URL(`../messages/${lang}.json`, import.meta.url), 'utf8'))]));
+const words = Object.fromEntries(LANGS.map((lang) => [lang, messages(lang)]));
 const run = `${randomInt(1e5, 1e6)}`;
 const FOLDER = fileURLToPath(new URL('../public/guide/', import.meta.url));
 
@@ -160,6 +161,9 @@ os.unlink(sys.argv[1])`);
     }
     markxPrices('on');
     await done(asShop('POST', `/api/v1/seller/${id}/offers/check-in`, {}), 'confirming the prices again');
+    // Under which name and which sign they were taken: the header stands in each (D-196).
+    const place = new URL('../../../brand/', import.meta.url);
+    if (!only) writeFileSync(new URL('guide-pictures.json', place), `${JSON.stringify({ taken_as: BRAND, in_amharic: BRAND_AM, sign: createHash('sha256').update(readFileSync(new URL('sign.svg', place))).digest('hex') }, null, 2)}\n`);
   }
 
   // 1. The steps, as somebody with a slow phone reads them.

@@ -27,7 +27,7 @@ type Schemas = components["schemas"];
 /** `missing`: what is still missing, in words, empty when nothing is; the page
  * has a list with the way to each of them above. The button cannot be pressed
  * until then, and says why beforehand (D-128). The API checks it all the same. */
-export function SubmitApplicationForm({ sellerId, missing, waits, t }: { sellerId: string; missing: string; /** Why it has to wait though nothing is missing. */ waits?: string; t: T }) {
+export function SubmitApplicationForm({ sellerId, missing, waits, t }: { sellerId: string; missing: string; /** Why it has to wait though nothing is missing. */ waits?: string; t: Pick<Messages, "apiErrors"> & { seller: Pick<Messages["seller"], "saved" | "submit" | "submitWaits" | "submitted"> } }) {
   if (missing || waits) {
     return (
       <div className="space-y-2" data-still-missing="">

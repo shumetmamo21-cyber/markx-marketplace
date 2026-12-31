@@ -343,7 +343,7 @@ function Form({ lang, sellerId, like, categories, photosAtMost, said: sends, sta
           {BANNED.map((key) => <li key={key}>{t.banned[key]}</li>)}
         </ul>
         <p className="text-sm"><PageLink href={`/${lang}/banned-items`} className={LINK}>{l.bannedLink}</PageLink></p>
-        <label className="flex min-h-12 items-start gap-3 py-2"><input type="checkbox" name="banned" required className="mt-1 h-5 w-5 shrink-0" />{l.bannedConfirm}</label>
+        <label className="flex min-h-12 items-start gap-3 py-2"><input type="checkbox" name="banned" required className="mt-1 h-5 w-5 shrink-0" /><span className="min-w-0 wrap-anywhere">{l.bannedConfirm}</span></label>
       </Note>
 
       <button type="submit" disabled={busy || reading} className={`${BUTTON} w-full sm:w-auto`}>{busy ? (digital && kind === "file" ? d.uploading : l.publishing) : l.publish}</button>

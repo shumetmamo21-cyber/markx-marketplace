@@ -17,576 +17,580 @@ from __future__ import annotations
 
 from typing import Any
 
-TEXTS: dict[str, dict[str, str]] = {
-    # -- general ---------------------------------------------------------------------
-    "help": {
-        "en": "MarkX seller bot. Commands:\n"
-        "/orders – orders waiting for you, with Accept, Decline, Ready and Sent buttons\n"
-        "/offers – your listings and their references\n"
-        "/price REF AMOUNT – a new price in birr, for example /price 4F2A9C 12500\n"
-        "/stock REF COUNT – how many are in the shop now, for example /stock 4F2A9C 3\n"
-        "/checkin – all your prices and stock are still right\n"
-        "/away – we are away until a day that you choose, or we are back\n"
-        "/help – this list",
-        "am": (
-            "የማርክኤክስ የሻጭ ቦት። የሚጽፏቸው ቃላት፦\n"
-            "/orders – እርስዎን የሚጠብቁ ትዕዛዞች፣ ከ«ተቀበል»፣ «አትቀበል»፣ «ዝግጁ» እና «ተልኳል» ቁልፎች ጋር\n"
-            "/offers – ዕቃዎችዎና የዕቃ ኮዶቻቸው\n"
-            "/price ኮድ ዋጋ – አዲስ ዋጋ በብር፣ ለምሳሌ /price 4F2A9C 12500\n"
-            "/stock ኮድ ብዛት – አሁን በሱቁ ያለው ብዛት፣ ለምሳሌ /stock 4F2A9C 3\n"
-            "/checkin – ዋጋዎችዎና የዕቃ ብዛቶችዎ ሁሉ አሁንም ትክክል ናቸው\n"
-            "/away – እስከመረጡት ቀን ድረስ ለጊዜው ዝግ ነን፣ ወይም ተመልሰናል\n"
-            "/help – ይህ ዝርዝር"
-        ),
-    },
-    "not_a_seller": {
-        "en": "Your MarkX account does not handle a store's orders or listings, so there is "
-        "nothing for you here yet.",
-        "am": "የማርክኤክስ መለያዎ የሱቅ ትዕዛዞችን ወይም ዕቃዎችን አያስተዳድርም፤ ስለዚህ እዚህ ለእርስዎ ገና ምንም የለም።",
-    },
-    "failed": {
-        "en": "MarkX could not do that. Open MarkX to see why.",
-        "am": "ማርክኤክስ ይህን ማድረግ አልቻለም። ምክንያቱን በማርክኤክስ ይመልከቱ።",
-    },
-    # -- an order without an account, kept in this Telegram (D-167) ----------------------
-    "kept_here": {
-        "en": "MarkX: your order {code} is kept in this Telegram. The button opens it, with your "
-        "handover code once the goods are packed. What becomes of it you hear here. Do not "
-        "pass this message on: whoever has the link can see the order, cancel it, and settle a "
-        "problem with it in your name.",
-        "am": (
-            "ማርክኤክስ፦ ትዕዛዝዎ {code} በዚህ ቴሌግራም ውስጥ ተቀምጧል። ቁልፉ ትዕዛዙን ይከፍታል፤ ዕቃው ከታሸገ በኋላ የማስረከቢያ ኮዱም "
-            "እዚያ አለ። ትዕዛዙ የት እንደደረሰ እዚህ ይነገርዎታል። ይህን መልዕክት ለማንም አያስተላልፉ፦ ሊንኩ ያለው ሰው ትዕዛዙን ማየት፣ "
-            "መሰረዝ፣ እንዲሁም ችግር ካለ በእርስዎ ስም መስማማት ይችላል።"
-        ),
-    },
-    "kept_stopped": {
-        "en": "MarkX: you hear nothing more of order {code}. The button still opens it.",
-        "am": "ማርክኤክስ፦ ስለ ትዕዛዝ {code} ከእንግዲህ አይነገርዎትም። ቁልፉ ግን አሁንም ይከፍተዋል።",
-    },
-    "kept_again": {
-        "en": "MarkX: you hear again here what becomes of order {code}.",
-        "am": "ማርክኤክስ፦ ትዕዛዝ {code} የት እንደደረሰ እንደገና እዚህ ይነገርዎታል።",
-    },
-    "kept_too_old": {
-        "en": "MarkX: this link does not work any more. Open the page of your order and press “In "
-        "my Telegram” once more.",
-        "am": "ማርክኤክስ፦ ይህ ሊንክ ከእንግዲህ አይሠራም። የትዕዛዝዎን ገጽ ከፍተው «በቴሌግራሜ ውስጥ»ን እንደገና ይጫኑ።",
-    },
-    "kept_elsewhere": {
-        "en": "MarkX: this order is kept in another Telegram already. Whoever ordered can change "
-        "that, on the page where they placed the order.",
-        "am": "ማርክኤክስ፦ ይህ ትዕዛዝ አስቀድሞ በሌላ ቴሌግራም ውስጥ ተቀምጧል። ይህን መቀየር የሚችለው ያዘዘው ሰው ነው፤ ትዕዛዙን ባዘዘበት ገጽ ላይ።",
-    },
-    "kept_list": {
-        "en": "MarkX: the orders without an account that are kept in this Telegram.",
-        "am": "ማርክኤክስ፦ በዚህ ቴሌግራም ውስጥ የተቀመጡ፣ ያለ መለያ የታዘዙ ትዕዛዞች።",
-    },
-    "kept_none": {
-        "en": "MarkX: no order without an account is kept in this Telegram. To keep one, press “In "
-        "my Telegram” on the page after the order. Did you choose email? Then “I lost my order” on "
-        "MarkX sends you the link again.",
-        "am": "ማርክኤክስ፦ በዚህ ቴሌግራም ውስጥ ያለ መለያ የታዘዘ ትዕዛዝ አልተቀመጠም። ለማስቀመጥ ከትዕዛዙ በኋላ በሚመጣው ገጽ ላይ «በቴሌግራሜ "
-        "ውስጥ»ን ይጫኑ። ኢሜይል መርጠው ነበር? እንግዲያው በማርክኤክስ ላይ «ትዕዛዜ ጠፋብኝ» ሊንኩን እንደገና ይልክልዎታል።",
-    },
-    "btn_kept_open": {"en": "Open order {code}", "am": "ትዕዛዝ {code}ን ክፈት"},
-    "btn_kept_stop": {"en": "Tell me nothing more of it", "am": "ስለእሱ ከእንግዲህ አትንገሩኝ"},
-    "btn_kept_again": {"en": "Tell me again", "am": "እንደገና ንገሩኝ"},
-    "btn_kept_all": {"en": "My orders without an account", "am": "ያለ መለያ ያዘዝኳቸው"},
-    # -- "We are away" (D-171) ---------------------------------------------------------
-    "away_which": {"en": "Which shop is away?", "am": "ለጊዜው የሚዘጋው የትኛው ሱቅ ነው?"},
-    "away_until_when": {
-        "en": "{shop}: on which day are you back? Until then buyers see your goods with that day, "
-        "and cannot order them. Orders that you have accepted go on.",
-        "am": (
-            "{shop}፦ በየትኛው ቀን ይመለሳሉ? እስከዚያ ድረስ ገዢዎች ዕቃዎችዎን ሱቅዎ የሚከፈትበት ቀን ተጽፎባቸው ያያሉ፣ ማዘዝ ግን "
-            "አይችሉም። የተቀበሏቸው ትዕዛዞች ይቀጥላሉ።"
-        ),
-    },
-    "away_other_day": {
-        "en": "Choose another day, or press “We are back”.",
-        "am": "ሌላ ቀን ይምረጡ፣ ወይም «ተመልሰናል»ን ይጫኑ።",
-    },
-    "away_orders_first": {
-        "en": "{count} order(s) still wait for your answer. Answer them first, then say that you are "
-        "away.",
-        "am": "{count} ትዕዛዝ(ዞች) አሁንም መልስዎን ይጠብቃሉ። መጀመሪያ ለእነሱ መልስ ይስጡ፣ ከዚያ ለጊዜው ዝግ መሆንዎን ይናገሩ።",
-    },
-    "away_now": {
-        "en": "✅ {shop} is away. It is back on {day}, by itself. Are you back earlier? One press "
-        "is enough.",
-        "am": "✅ {shop} ለጊዜው ዝግ ነው። {day} በራሱ እንደገና ይከፈታል። ቀደም ብለው ከተመለሱ አንድ ጊዜ መጫን ይበቃል።",
-    },
-    "away_by_markx": {
-        "en": "{shop} is away, because orders passed without an answer. Buyers can order again as "
-        "soon as you press “We are back”.",
-        "am": "ትዕዛዞች ያለ መልስ ስላለፉ {shop} ለጊዜው ዝግ ተብሎ ተመዝግቧል። «ተመልሰናል»ን እንደተጫኑ ገዢዎች እንደገና ማዘዝ ይችላሉ።",
-    },
-    "away_is_back": {
-        "en": "✅ {shop} is back. Buyers can order again. Are your prices and stock still right?",
-        "am": "✅ {shop} ተመልሷል። ገዢዎች እንደገና ማዘዝ ይችላሉ። ዋጋዎችዎና የዕቃ ብዛቶችዎ አሁንም ትክክል ናቸው?",
-    },
-    "btn_we_are_open": {"en": "✅ We are open", "am": "✅ ክፍት ነን"},
-    "open_on_rest_day": {
-        "en": "✅ {shop} is open on {day}. Buyers can order as on any other day.",
-        "am": "✅ {shop} {day} ክፍት ነው። ገዢዎች እንደ ማንኛውም ቀን ማዘዝ ይችላሉ።",
-    },
-    "btn_away_again": {"en": "All answered: we are away", "am": "ሁሉም መልስ አገኙ፦ ለጊዜው ዝግ ነን"},
-    "btn_we_are_back": {"en": "✅ We are back", "am": "✅ ተመልሰናል"},
-    "btn_hours": {"en": "Opening hours and other days", "am": "የሥራ ሰዓትና ሌሎች ቀናት"},
-    # -- a question answered by a reply (D-172) ----------------------------------------
-    "question_answered": {
-        "en": "✅ Your answer went to the buyer, and stands on the product's page. To correct it, "
-        "open your questions.",
-        "am": "✅ መልስዎ ለገዢው ደርሷል፤ በምርቱ ገጽ ላይም ይታያል። ለማስተካከል ጥያቄዎችዎን ይክፈቱ።",
-    },
-    "question_answered_private": {
-        "en": "✅ Your answer went to the buyer, and only they read it. To correct it, open your "
-        "questions.",
-        "am": "✅ መልስዎ ለገዢው ደርሷል፤ የሚያነቡት እርሳቸው ብቻ ናቸው። ለማስተካከል ጥያቄዎችዎን ይክፈቱ።",
-    },
-    "question_too_long": {
-        "en": "Your answer is too long: at most {most} signs. Please write it shorter, as a reply "
-        "to the same message.",
-        "am": "መልስዎ በጣም ረጅም ነው፤ ቢበዛ {most} ፊደላት። እባክዎ አሳጥረው ለዚያው መልዕክት መልስ ይስጡ።",
-    },
-    "question_not_yours": {
-        "en": "Not sent: you do not answer for this shop any more.",
-        "am": "አልተላከም፦ ከእንግዲህ ይህን ሱቅ ወክለው መልስ መስጠት አይችሉም።",
-    },
-    "question_in_words": {
-        "en": "Not sent: please answer in words, as a reply to the same message. A voice message, a "
-        "photo or a file does not reach the buyer.",
-        "am": "አልተላከም፦ እባክዎ ለዚያው መልዕክት በጽሑፍ መልስ ይስጡ። የድምፅ መልዕክት፣ ፎቶ ወይም ፋይል ለገዢው አይደርስም።",
-    },
-    "btn_questions": {"en": "Open the questions", "am": "ጥያቄዎቹን ክፈት"},
-    "err_question_leads_elsewhere": {
-        "en": "Not sent: your answer has a phone number, a website or a name in a messenger. Please "
-        "reply again without it. The buyer sees your number after you accept the order.",
-        "am": (
-            "አልተላከም፦ መልስዎ ስልክ ቁጥር፣ ድረ-ገጽ ወይም በመልዕክት መተግበሪያ ላይ የሚጠቀሙበት ስም አለበት። እባክዎ ያለእሱ እንደገና "
-            "መልስ ይስጡ። እርስዎ ትዕዛዙን ከተቀበሉ በኋላ ገዢው ስልክ ቁጥርዎን ያያሉ።"
-        ),
-    },
-    "err_restricted_goods": {
-        "en": "Not sent: your answer names something that is never sold on MarkX.",
-        "am": "አልተላከም፦ መልስዎ በማርክኤክስ ላይ ፈጽሞ የማይሸጥ ነገር ይጠቅሳል።",
-    },
-    "err_question_answered": {
-        "en": "This question already has an answer. To correct it, open your questions.",
-        "am": "ለዚህ ጥያቄ አስቀድሞ መልስ ተሰጥቷል። ለማስተካከል ጥያቄዎችዎን ይክፈቱ።",
-    },
-    "err_question_not_found": {
-        "en": "This question is not there any more.",
-        "am": "ይህ ጥያቄ ከእንግዲህ የለም።",
-    },
-    # -- the order inbox (S-07) --------------------------------------------------------
-    "inbox_title": {
-        "en": "Orders waiting for you:",
-        "am": "እርስዎን የሚጠብቁ ትዕዛዞች፦",
-    },
-    "inbox_empty": {
-        "en": "No order is waiting for you. New orders arrive here with Accept and Decline "
-        "buttons.",
-        "am": "እርስዎን የሚጠብቅ ትዕዛዝ የለም። አዲስ ትዕዛዞች ከ«ተቀበል» እና «አትቀበል» ቁልፎች ጋር እዚህ ይደርሳሉ።",
-    },
-    "inbox_more": {
-        "en": "…and {more} more. Open MarkX to see them all.",
-        "am": "…እና ሌሎች {more}። ሁሉንም በማርክኤክስ ይመልከቱ።",
-    },
-    "order_line": {
-        "en": "{code}: {state}, {items} item(s)",
-        "am": "{code}፦ {state}፣ {items} ዕቃ",
-    },
-    # The products ordered (F-26, D-104), on the line under the order.
-    "order_products": {
-        "en": "   Products: {products}",
-        "am": "   ምርቶች፦ {products}",
-    },
-    "products_more": {
-        "en": "{names} and {more} more",
-        "am": "{names} እና ሌሎች {more}",
-    },
-    "minutes_left": {
-        "en": "{minutes} min left to answer",
-        "am": "መልስ ለመስጠት {minutes} ደቂቃ ቀርቷል",
-    },
-    "choose_reason": {
-        "en": "Why can you not fill order {code}? The buyer is told and shown other offers.",
-        "am": "ትዕዛዝ {code}ን ለምን ማሟላት አይችሉም? ገዢው ይነገራቸዋል፤ ሌሎች አቅርቦቶችም ይታያቸዋል።",
-    },
-    "done_accepted": {"en": "✅ You accepted order {code}.", "am": "✅ ትዕዛዝ {code}ን ተቀብለዋል።"},
-    "done_declined": {"en": "You declined order {code}.", "am": "ትዕዛዝ {code}ን አልተቀበሉም።"},
-    "done_ready": {
-        "en": "✅ Order {code} is marked packed and ready.",
-        "am": "✅ ትዕዛዝ {code} ታሽጎ ዝግጁ መሆኑ ተመዝግቧል።",
-    },
-    "done_sent": {
-        "en": "✅ Order {code} is marked on its way.",
-        "am": "✅ ትዕዛዝ {code} መላኩ ተመዝግቧል።",
-    },
-    # Only when the message for the rider really follows (D-161).
-    "done_sent_with_link": {
-        "en": "✅ Order {code} is marked on its way. The next message is for the rider: forward it. "
-        "Its link shows where the parcel goes, so send it to nobody else.",
-        "am": "✅ ትዕዛዝ {code} መላኩ ተመዝግቧል። የሚቀጥለው መልዕክት ለሞተረኛው ነው፤ ያስተላልፉለት። ሊንኩ ዕቃው የት እንደሚደርስ "
-        "ያሳያል፤ ስለዚህ ለሌላ ሰው አይላኩት።",
-    },
-    "handover_on_web": {
-        "en": "Enter the buyer's handover code in MarkX when you hand the order over. "
-        "Never type it here.",
-        "am": "ትዕዛዙን ሲያስረክቡ የገዢውን የማስረከቢያ ኮድ በማርክኤክስ ያስገቡ። እዚህ ፈጽሞ አይጻፉት።",
-    },
-    # -- buttons -----------------------------------------------------------------------
-    "btn_accept": {"en": "✅ Accept", "am": "✅ ተቀበል"},
-    "btn_decline": {"en": "✖ Decline", "am": "✖ አትቀበል"},
-    # What the shop says that it has done; as a state it is "ታሽጓል" (D-192).
-    "btn_ready": {"en": "📦 Packed and ready", "am": "📦 አሽጌያለሁ፣ ዝግጁ ነው"},
-    "btn_sent": {"en": "🛵 On its way", "am": "🛵 ተልኳል"},
-    # A parcel that goes out once more (D-164). The rider's name does not stand in Telegram.
-    "btn_sent_same": {"en": "🛵 On its way, with the same rider", "am": "🛵 ተልኳል፣ በዚያው ሞተረኛ"},
-    # Goods for another town, or by bus (D-180): with whom, the number and the day are written there.
-    "btn_sent_on_web": {"en": "🚌 On its way: say with whom", "am": "🚌 ተልኳል፦ በማን እንደሆነ ይጻፉ"},
-    "btn_inbox": {"en": "📥 Orders waiting", "am": "📥 የሚጠብቁ ትዕዛዞች"},
-    "btn_open": {"en": "Open in MarkX", "am": "በማርክኤክስ ክፈት"},
-    "btn_bill": {"en": "Open the bill", "am": "የሂሳብ መጠየቂያውን ክፈት"},
-    "btn_back": {"en": "‹ Back", "am": "‹ ተመለስ"},
-    "btn_checkin": {"en": "✔ All still right", "am": "✔ ሁሉም አሁንም ትክክል ነው"},
-    # Under a price reminder (D-139): the same button in full words.
-    "btn_checkin_prices": {
-        "en": "✔ All my prices and stock are still right",
-        "am": "✔ ሁሉም ዋጋዎቼና የዕቃ ብዛቶቼ አሁንም ትክክል ናቸው",
-    },
-    "btn_staff": {"en": "Open the staff area", "am": "የሰራተኞችን ክፍል ክፈት"},
-    # D-190: who took an important step, and the team it was about.
-    "btn_who": {"en": "See who it was", "am": "ማን እንደሆነ ተመልከት"},
-    "btn_team": {"en": "Open the team", "am": "ቡድኑን ክፈት"},
-    "btn_order": {"en": "Open {code}", "am": "{code}ን ክፈት"},
-    "btn_all_orders": {"en": "All orders", "am": "ሁሉም ትዕዛዞች"},
-    "btn_offers": {"en": "Open my products", "am": "ምርቶቼን ክፈት"},
-    # The decline reasons a button can give (PROVISIONAL P-102-2). Stored on the
-    # order in the seller's language, as a reason typed on the website is.
-    "reason_0": {"en": "Out of stock", "am": "ዕቃው አልቋል"},
-    "reason_1": {"en": "The price has changed", "am": "ዋጋው ተቀይሯል"},
-    "reason_2": {
-        "en": "Cannot deliver to this area in time",
-        "am": "ወደዚህ አካባቢ በጊዜው ማድረስ አይቻልም",
-    },
-    # -- order states, as the seller reads them ----------------------------------------
-    "state_placed": {"en": "waiting for your answer", "am": "መልስዎን እየጠበቀ"},
-    "state_confirmed": {"en": "accepted, to pack", "am": "ተቀብለዋል፣ መታሸግ አለበት"},
-    "state_paid": {"en": "paid, to pack", "am": "ተከፍሏል፣ መታሸግ አለበት"},
-    "state_ready": {"en": "packed, to send", "am": "ታሽጓል፣ መላክ አለበት"},
-    "state_ready_collection": {
-        "en": "packed, waiting for the buyer to collect",
-        "am": "ታሽጓል፣ ገዢው እስኪወስድ እየጠበቀ",
-    },
-    "state_out_for_delivery": {"en": "on its way", "am": "በመንገድ ላይ"},
-    "state_delivery_failed": {
-        "en": "delivery failed, to send again",
-        "am": "ማድረስ አልተሳካም፣ እንደገና መላክ",
-    },
-    "state_delivered": {"en": "handed over", "am": "ገዢው ተረክበዋል"},
-    "state_completed": {"en": "completed", "am": "ተጠናቋል"},
-    "state_declined": {"en": "declined", "am": "አልተቀበሉትም"},
-    "state_expired": {"en": "expired, not answered in time", "am": "በጊዜው መልስ ስላላገኘ ጊዜው አልፏል"},
-    "state_cancelled": {"en": "cancelled", "am": "ተሰርዟል"},
-    "state_returned": {"en": "returned to the shop", "am": "ወደ ሱቁ ተመልሷል"},
-    "state_disputed": {"en": "problem reported", "am": "ችግር ተነግሯል"},
-    "state_refunded": {"en": "refunded", "am": "ገንዘቡ ተመልሷል"},
-    # -- listings (S-24) ---------------------------------------------------------------
-    "offers_title": {
-        "en": "Your listings (REF, product, price, stock):",
-        "am": "ዕቃዎችዎ (የዕቃ ኮድ፣ ምርት፣ ዋጋ፣ ብዛት)፦",
-    },
-    # For whoever works in many shops (D-192): one press for each.
-    "offers_which": {
-        "en": "You work in {count} shops. Which one do you want to see?",
-        "am": "በ{count} ሱቆች ውስጥ ይሠራሉ። የትኛውን ማየት ይፈልጋሉ?",
-    },
-    "btn_more_shops": {"en": "More shops ›", "am": "ሌሎች ሱቆች ›"},
-    "btn_all_shops": {"en": "‹ All shops", "am": "‹ ሁሉም ሱቆች"},
-    "offers_empty": {"en": "You have no listings yet.", "am": "እስካሁን ለሽያጭ ያቀረቡት ዕቃ የለም።"},
-    "offer_line": {
-        "en": "{ref} {name}: ETB {price}, {on_hand} in the shop, {available} free to sell{flag}",
-        "am": "{ref} {name}፦ {price} ብር፣ በሱቁ {on_hand}፣ ሊሸጥ የሚችል {available}{flag}",
-    },
-    "offer_line_uncounted": {
-        "en": "{ref} {name}: ETB {price}{flag}",
-        "am": "{ref} {name}፦ {price} ብር{flag}",
-    },
-    # More than stand in one message (D-195).
-    "offers_more": {
-        "en": "{shown} of {count}. The next ones: /offers {page}",
-        "am": "ከ{count} ውስጥ {shown}። ቀጣዮቹ፦ /offers {page}",
-    },
-    "offers_page": {"en": "{shown} of {count}.", "am": "ከ{count} ውስጥ {shown}።"},
-    "flag_stale": {"en": " (price to confirm)", "am": " (ዋጋው መረጋገጥ አለበት)"},
-    "flag_paused": {"en": " (paused)", "am": " (ቆሟል)"},
-    # -- the price list for a shop's own channel (S-10, D-188) ----------------------------
-    # Under /offers.
-    "btn_price_list": {"en": "📋 Price list for my channel", "am": "📋 የዋጋ ዝርዝር ለቻናሌ"},
-    "btn_price_list_of": {"en": "📋 Price list: {shop}", "am": "📋 የዋጋ ዝርዝር፦ {shop}"},
-    "btn_price_list_more": {
-        "en": "Price list: another language, one category",
-        "am": "የዋጋ ዝርዝር፦ በሌላ ቋንቋ፣ የአንድ ምድብ",
-    },
-    "btn_list_am": {"en": "All products, in Amharic", "am": "ሁሉም ምርቶች፣ በአማርኛ"},
-    "btn_list_en": {"en": "All products, in English", "am": "ሁሉም ምርቶች፣ በእንግሊዝኛ"},
-    # The name of a category says by itself in which language its list comes.
-    "btn_list_group": {"en": "{group} ({count})", "am": "{group} ({count})"},
-    "list_choose": {
-        "en": "The price list of {shop}. Products in it now: {count}. It comes as a message of its "
-        "own: forward it to your channel as it is. MarkX posts nothing by itself. Which one would "
-        "you like?",
-        "am": (
-            "የ{shop} የዋጋ ዝርዝር። አሁን በውስጡ ያሉ ምርቶች፦ {count}። ዝርዝሩ ለብቻው በአንድ መልዕክት ይመጣል፦ እንዳለ ወደ ቻናልዎ "
-            "ያስተላልፉት። ማርክኤክስ በራሱ ምንም አይለጥፍም። የትኛውን ይፈልጋሉ?"
-        ),
-    },
-    # One message holds so many (D-195).
-    "list_too_many": {
-        "en": "One message holds {shown} of them. For the other {more}, make a list of one category.",
-        "am": "አንድ መልዕክት ከእነሱ {shown}ን ብቻ ይይዛል። ለቀሩት {more} የአንድ ምድብ ዝርዝር ያዘጋጁ።",
-    },
-    "list_too_many_no_category": {
-        "en": "One message holds {shown} of them. The other {more} stand on your shop's page, to which the "
-        "end of the list leads.",
-        "am": "አንድ መልዕክት ከእነሱ {shown}ን ብቻ ይይዛል። የቀሩት {more} በሱቅዎ ገጽ ላይ አሉ፤ የዝርዝሩ መጨረሻ ወደዚያ ይመራል።",
-    },
-    "list_choose_category": {
-        "en": "A category comes in the language in which its button stands.",
-        "am": "የአንድ ምድብ ዝርዝር ቁልፉ በተጻፈበት ቋንቋ ይመጣል።",
-    },
-    # Another shop may stand first there (P-188-6).
-    "list_opens": {
-        "en": "The name of a product opens its page. When several shops sell it, all of them stand "
-        "there with their prices.",
-        "am": "የምርቱ ስም ገጹን ይከፍታል። ምርቱን በርካታ ሱቆች የሚሸጡት ከሆነ ሁሉም ከነዋጋዎቻቸው እዚያ ይታያሉ።",
-    },
-    "list_left_out": {
-        "en": "Left out, because buyers cannot order it now:",
-        "am": "ገዢዎች አሁን ማዘዝ ስለማይችሉ ያልተካተቱ፦",
-    },
-    # The list itself, for buyers.
-    "list_title": {"en": "Price list, {day}", "am": "የዋጋ ዝርዝር፣ {day}"},
-    "list_used": {"en": "used", "am": "ያገለገለ"},
-    "list_refurbished": {"en": "refurbished", "am": "የታደሰ"},
-    "list_open_box": {"en": "open box", "am": "ሳጥኑ የተከፈተ"},
-    "list_made_to_order": {"en": "made to order", "am": "በትዕዛዝ የሚሠራ"},
-    "list_digital": {"en": "digital item", "am": "ዲጂታል ዕቃ"},
-    "list_more": {"en": "and {more} more products", "am": "እና ሌሎች {more} ምርቶች"},
-    "list_more_one": {"en": "and 1 more product", "am": "እና ሌላ 1 ምርት"},
-    "list_link": {"en": "See and order here:", "am": "ለማየትና ለማዘዝ፦"},
-    # Why a product is left out, and what to do.
-    "left_sold_out": {
-        "en": "Sold out. Do you have more? Type how many are in the shop now.",
-        "am": "አልቋል። ተጨማሪ አለዎት? አሁን በሱቁ ያለውን ብዛት ያስገቡ።",
-    },
-    "left_paused": {
-        "en": "It is paused. “Resume” puts it back on sale.",
-        "am": "ሽያጩ ቆሟል። «ቀጥል» እንደገና ያስጀምረዋል።",
-    },
-    "left_old_price": {
-        "en": "It is off sale, because its price has not been confirmed for a long time. Is it "
-        "still right? Then confirm it.",
-        "am": "ዋጋው ለረጅም ጊዜ ስላልተረጋገጠ ከሽያጭ ወርዷል። አሁንም ትክክል ነው? እንግዲያው ያረጋግጡት።",
-    },
-    "left_no_file": {
-        "en": "The file or the link that it sells is missing. Add it, and it goes on sale.",
-        "am": "የሚሸጠው ፋይል ወይም ሊንክ የለም። ሲጨምሩት ለሽያጭ ይወጣል።",
-    },
-    "left_nowhere_to_pay": {
-        "en": "Buyers pay for it before they get it, and the shop has not said yet where they pay. "
-        "Its owner writes it under “Where buyers pay you”; then it stands in the list.",
-        "am": "ገዢዎች የሚከፍሉት ዕቃውን ከማግኘታቸው በፊት ነው፤ ሱቁ ግን የት እንደሚከፍሉ ገና አልተናገረም። የሱቁ ባለቤት "
-        "«ገዢዎች የሚከፍሉዎት ቦታ» በሚለው ሥር ይጽፈዋል፤ ከዚያ በዝርዝሩ ውስጥ ይገባል።",
-    },
-    "left_no_photo": {
-        "en": "It has no photo that is ready. Add one, or wait a moment if you have just added it.",
-        "am": "ዝግጁ የሆነ ፎቶ የለውም። ፎቶ ይጨምሩ፤ አሁን ጨምረው ከሆነ ደግሞ ጥቂት ይጠብቁ።",
-    },
-    "left_no_photo_markx": {
-        "en": "MarkX has no photo of this product now. MarkX has to add one: contact MarkX.",
-        "am": "ማርክኤክስ አሁን የዚህ ምርት ፎቶ የለውም። ፎቶውን መጨመር ያለበት ማርክኤክስ ነው፦ ማርክኤክስን ያነጋግሩ።",
-    },
-    "left_being_checked": {
-        "en": "MarkX is still looking at this product. Nothing is to be done.",
-        "am": "ማርክኤክስ ይህን ምርት ገና እየመረመረ ነው። እርስዎ ማድረግ ያለብዎት ነገር የለም።",
-    },
-    "left_not_in_catalogue": {
-        "en": "MarkX has taken this product, or this version of it, out of its catalogue. You can "
-        "sell it as your own item.",
-        "am": "ማርክኤክስ ይህን ምርት፣ ወይም ይህን የምርቱን ዓይነት፣ ከካታሎጉ አውጥቷል። እንደ ራስዎ ዕቃ ሊሸጡት ይችላሉ።",
-    },
-    "left_taken_down": {
-        "en": "MarkX took it down. Contact MarkX.",
-        "am": "ማርክኤክስ ከገጹ አስወግዶታል። ማርክኤክስን ያነጋግሩ።",
-    },
-    "left_other": {
-        "en": "Buyers cannot order it at this moment. Make the list again in a little while.",
-        "am": "ገዢዎች በዚህ ቅጽበት ማዘዝ አይችሉም። ከጥቂት ጊዜ በኋላ ዝርዝሩን እንደገና ያዘጋጁ።",
-    },
-    # Why there is no list now.
-    "no_list_not_open": {
-        "en": "There is no price list yet: buyers see your shop once MarkX has approved it.",
-        "am": "የዋጋ ዝርዝር ገና የለም፦ ገዢዎች ሱቅዎን የሚያዩት ማርክኤክስ ካጸደቀው በኋላ ነው።",
-    },
-    "no_list_suspended": {
-        "en": "There is no price list now: MarkX has suspended your shop, and buyers do not see it. "
-        "Contact MarkX.",
-        "am": "አሁን የዋጋ ዝርዝር የለም፦ ማርክኤክስ ሱቅዎን አግዶታል፤ ገዢዎችም አያዩትም። ማርክኤክስን ያነጋግሩ።",
-    },
-    "no_list_bill": {
-        "en": "There is no price list now: a bill of MarkX is unpaid, so new orders are paused and "
-        "nobody can order from you. The list is there again when new orders go on.",
-        "am": (
-            "አሁን የዋጋ ዝርዝር የለም፦ የማርክኤክስ የሂሳብ መጠየቂያ ስላልተከፈለ አዳዲስ ትዕዛዞች ቆመዋል፤ ማንም ከእርስዎ ማዘዝ አይችልም። አዳዲስ "
-            "ትዕዛዞች ሲቀጥሉ ዝርዝሩ እንደገና ይኖራል።"
-        ),
-    },
-    "no_list_level": {
-        "en": "There is no price list now: buyers see your shop once MarkX has checked it further.",
-        "am": "አሁን የዋጋ ዝርዝር የለም፦ ገዢዎች ሱቅዎን የሚያዩት ማርክኤክስ ተጨማሪ ማረጋገጫ ካደረገ በኋላ ነው።",
-    },
-    "no_list_away": {
-        "en": "There is no price list now: your shop is away until {day}, and nobody can order "
-        "before. Are you there already? Press “We are back”.",
-        "am": (
-            "አሁን የዋጋ ዝርዝር የለም፦ ሱቅዎ ለጊዜው ዝግ ነው፤ {day} እንደገና ይከፈታል፣ ከዚያ በፊት ማንም ማዘዝ አይችልም። አሁን ተመልሰዋል? "
-            "«ተመልሰናል»ን ይጫኑ።"
-        ),
-    },
-    "no_list_away_by_markx": {
-        "en": "There is no price list now: your shop is away, because orders passed without an "
-        "answer, and nobody can order. Are you there? Press “We are back”.",
-        "am": (
-            "አሁን የዋጋ ዝርዝር የለም፦ ትዕዛዞች ያለ መልስ ስላለፉ ሱቅዎ ለጊዜው ዝግ ተብሎ ተመዝግቧል፤ ማንም ማዘዝ አይችልም። አሉ? "
-            "«ተመልሰናል»ን ይጫኑ።"
-        ),
-    },
-    "no_list_closed": {
-        "en": "There is no price list now: your shop is closed for so long that nobody can order. "
-        "Orders are possible again from {when}.",
-        "am": "አሁን የዋጋ ዝርዝር የለም፦ ሱቅዎ ለረጅም ጊዜ ዝግ ስለሆነ ማንም ማዘዝ አይችልም። እንደገና ማዘዝ የሚቻለው ከ{when} ጀምሮ ነው።",
-    },
-    "no_list_closed_long": {
-        "en": "There is no price list now: your shop is closed for so long that nobody can order. "
-        "Look at your opening hours.",
-        "am": "አሁን የዋጋ ዝርዝር የለም፦ ሱቅዎ ለረጅም ጊዜ ዝግ ስለሆነ ማንም ማዘዝ አይችልም። የሥራ ሰዓትዎን ይመልከቱ።",
-    },
-    "no_list_nothing": {
-        "en": "There is no price list now: buyers can order none of your products at the moment.",
-        "am": "አሁን የዋጋ ዝርዝር የለም፦ ገዢዎች በአሁኑ ጊዜ ከምርቶችዎ አንዱንም ማዘዝ አይችሉም።",
-    },
-    "no_list_empty": {
-        "en": "There is no price list yet: your shop has no product on sale.",
-        "am": "የዋጋ ዝርዝር ገና የለም፦ ሱቅዎ ለሽያጭ ያቀረበው ምርት የለም።",
-    },
-    "no_list_group": {
-        "en": "Buyers can order nothing of this category now. Choose another one, or all products.",
-        "am": "ገዢዎች አሁን ከዚህ ምድብ ምንም ማዘዝ አይችሉም። ሌላ ምድብ ወይም ሁሉንም ምርቶች ይምረጡ።",
-    },
-    "price_set": {
-        "en": "✅ {ref}: the price is now ETB {price}.",
-        "am": "✅ {ref}፦ ዋጋው አሁን {price} ብር ነው።",
-    },
-    "stock_set": {
-        "en": "✅ {ref}: {on_hand} in the shop, {kept} of them kept for orders, {available} free to sell.",
-        "am": "✅ {ref}፦ በሱቁ {on_hand}፣ ከእነሱ ለትዕዛዝ የተቀመጡ {kept}፣ ሊሸጥ የሚችል {available}።",
-    },
-    "checked_in": {
-        "en": "✅ Thank you: {count} listing(s) confirmed as still right today.",
-        "am": "✅ እናመሰግናለን፦ {count} ዕቃ(ዎች) ዛሬም ትክክል መሆናቸው ተረጋግጧል።",
-    },
-    "price_unclear": {
-        "en": "I could not read that price, so nothing has changed. Write it like 1500, 1,500 or "
-        "1500.50, for example: /price 4F2A9C 1500",
-        "am": "ዋጋውን ማንበብ አልቻልኩም፤ ስለዚህ ምንም አልተለወጠም። እንደ 1500፣ 1,500 ወይም 1500.50 አድርገው ይጻፉ፤ ለምሳሌ፦ "
-        "/price 4F2A9C 1500",
-    },
-    "usage_price": {
-        "en": "Send it like this: /price 4F2A9C 12500 (the REF from /offers, then birr).",
-        "am": "እንዲህ ይላኩ፦ /price 4F2A9C 12500 (ከ/offers ያገኙት የዕቃ ኮድ፣ ከዚያ ብር)።",
-    },
-    "usage_stock": {
-        "en": "Send it like this: /stock 4F2A9C 3 (the REF from /offers, then the count).",
-        "am": "እንዲህ ይላኩ፦ /stock 4F2A9C 3 (ከ/offers ያገኙት የዕቃ ኮድ፣ ከዚያ ብዛቱ)።",
-    },
-    "offer_unknown": {
-        "en": "No listing of yours has that REF. Send /offers to see them.",
-        "am": "ያ የዕቃ ኮድ ያለው ዕቃ የለዎትም። ለማየት /offers ይላኩ።",
-    },
-    # -- why something was refused (the same rules as the website) --------------------
-    "err_order_not_found": {"en": "That order was not found.", "am": "ያ ትዕዛዝ አልተገኘም።"},
-    "err_permission_denied": {
-        "en": "Your role in this store does not allow this.",
-        "am": "በዚህ ሱቅ ያለዎት ሚና ይህን አይፈቅድም።",
-    },
-    "err_seller_closed": {"en": "This store is closed.", "am": "ይህ ሱቅ ተዘግቷል።"},
-    "err_seller_not_active": {
-        "en": "Your store must be approved and active to do this.",
-        "am": "ይህን ለማድረግ ሱቅዎ የጸደቀና ንቁ መሆን አለበት።",
-    },
-    "err_where_to_pay_missing": {
-        "en": "Order {code} is for a digital product. The shop’s owner must first write where "
-        "buyers pay: MarkX, Seller centre, “Where buyers pay you”.",
-        "am": "ትዕዛዝ {code} የዲጂታል ዕቃ ነው። የሱቁ ባለቤት መጀመሪያ ገዢዎች የት እንደሚከፍሉ መጻፍ አለባቸው፦ ማርክኤክስ፣ "
-        "የሻጭ ማዕከል፣ «ገዢዎች የሚከፍሉዎት ቦታ»።",
-    },
-    "err_order_not_awaiting_response": {
-        "en": "Order {code} is no longer waiting for your answer.",
-        "am": "ትዕዛዝ {code} ከእንግዲህ መልስዎን አይጠብቅም።",
-    },
-    "err_response_window_closed": {
-        "en": "The time to answer order {code} has passed.",
-        "am": "ለትዕዛዝ {code} መልስ ለመስጠት የነበረው ጊዜ አልፏል።",
-    },
-    "err_order_move_not_allowed": {
-        "en": "Order {code} cannot do that now.",
-        "am": "ትዕዛዝ {code} አሁን ይህን ማድረግ አይችልም።",
-    },
-    "err_collection_order": {
-        "en": "The buyer collects order {code} at the shop: enter their handover code in MarkX.",
-        "am": "ገዢው ትዕዛዝ {code}ን ከሱቁ ይወስዳሉ፤ የማስረከቢያ ኮዳቸውን በማርክኤክስ ያስገቡ።",
-    },
-    "err_way_details_missing": {
-        "en": "Order {code} goes to another town. Open it in MarkX and write with whom it goes, a "
-        "number to call and the day on which it should arrive. The buyer is waiting for this.",
-        "am": "ትዕዛዝ {code} ወደ ሌላ ከተማ ይሄዳል። በማርክኤክስ ይክፈቱትና በማን እንደሚሄድ፣ የሚደወልበትን ቁጥርና መድረስ ያለበትን ቀን "
-        "ይጻፉ። ገዢው ይህን ይጠብቃል።",
-    },
-    "err_away_day_out_of_range": {
-        "en": "That day is too near or too far. Choose another one.",
-        "am": "ያ ቀን በጣም ቅርብ ወይም በጣም ሩቅ ነው። ሌላ ይምረጡ።",
-    },
-    "err_rest_day_not_found": {
-        "en": "That day is over, or it is no day of rest any more. Nothing is to be done.",
-        "am": "ያ ቀን አልፏል፣ ወይም ከእንግዲህ የእረፍት ቀን አይደለም። ማድረግ ያለብዎት ነገር የለም።",
-    },
-    "err_price_invalid": {"en": "Enter a price above zero.", "am": "ከዜሮ በላይ ዋጋ ያስገቡ።"},
-    "err_stock_invalid": {
-        "en": "Enter a stock count from 0 upward.",
-        "am": "ከ0 ጀምሮ ያለ ብዛት ያስገቡ።",
-    },
-    "err_stock_below_reserved": {
-        "en": "Some units are held for open orders; stock cannot go below that.",
-        "am": "አንዳንድ ዕቃዎች ገና ላልተጠናቀቁ ትዕዛዞች ተይዘዋል፤ ብዛቱ ከዚያ በታች ሊሆን አይችልም።",
-    },
-    "stock_kept": {
-        "en": "Not changed: {kept} of these are kept in the shop for open orders. Count the packed ones "
-        "too. If one of these orders is gone, open it and say so:",
-        "am": (
-            "አልተቀየረም፦ ከእነዚህ {kept} ገና ላልተጠናቀቁ ትዕዛዞች በሱቁ ተቀምጠዋል። የታሸጉትንም ይቁጠሩ። ከእነዚህ ትዕዛዞች አንዱ "
-            "ከሄደ ከፍተው ይመዝግቡ፦"
-        ),
-    },
-    "err_offer_removed": {
-        "en": "That listing was removed. Create it again in MarkX to relist.",
-        "am": "ያ ዕቃ ተወግዷል። እንደገና ለሽያጭ ለማቅረብ በማርክኤክስ እንደ አዲስ ይፍጠሩት።",
-    },
-    "err_offer_not_found": {"en": "That listing was not found.", "am": "ያ ዕቃ አልተገኘም።"},
-}
+from markx.core.brand import named
+
+TEXTS: dict[str, dict[str, str]] = named(
+    {
+        # -- general ---------------------------------------------------------------------
+        "help": {
+            "en": "[[brand]] seller bot. Commands:\n"
+            "/orders – orders waiting for you, with Accept, Decline, Ready and Sent buttons\n"
+            "/offers – your listings and their references\n"
+            "/price REF AMOUNT – a new price in birr, for example /price 4F2A9C 12500\n"
+            "/stock REF COUNT – how many are in the shop now, for example /stock 4F2A9C 3\n"
+            "/checkin – all your prices and stock are still right\n"
+            "/away – we are away until a day that you choose, or we are back\n"
+            "/help – this list",
+            "am": (
+                "የ[[brand:am]] የሻጭ ቦት። የሚጽፏቸው ቃላት፦\n"
+                "/orders – እርስዎን የሚጠብቁ ትዕዛዞች፣ ከ«ተቀበል»፣ «አትቀበል»፣ «ዝግጁ» እና «ተልኳል» ቁልፎች ጋር\n"
+                "/offers – ዕቃዎችዎና የዕቃ ኮዶቻቸው\n"
+                "/price ኮድ ዋጋ – አዲስ ዋጋ በብር፣ ለምሳሌ /price 4F2A9C 12500\n"
+                "/stock ኮድ ብዛት – አሁን በሱቁ ያለው ብዛት፣ ለምሳሌ /stock 4F2A9C 3\n"
+                "/checkin – ዋጋዎችዎና የዕቃ ብዛቶችዎ ሁሉ አሁንም ትክክል ናቸው\n"
+                "/away – እስከመረጡት ቀን ድረስ ለጊዜው ዝግ ነን፣ ወይም ተመልሰናል\n"
+                "/help – ይህ ዝርዝር"
+            ),
+        },
+        "not_a_seller": {
+            "en": "Your [[brand]] account does not handle a store's orders or listings, so there is "
+            "nothing for you here yet.",
+            "am": "የ[[brand:am]] መለያዎ የሱቅ ትዕዛዞችን ወይም ዕቃዎችን አያስተዳድርም፤ ስለዚህ እዚህ ለእርስዎ ገና ምንም የለም።",
+        },
+        "failed": {
+            "en": "[[brand]] could not do that. Open [[brand]] to see why.",
+            "am": "[[brand:am]] ይህን ማድረግ አልቻለም። ምክንያቱን በ[[brand:am]] ይመልከቱ።",
+        },
+        # -- an order without an account, kept in this Telegram (D-167) ----------------------
+        "kept_here": {
+            "en": "[[brand]]: your order {code} is kept in this Telegram. The button opens it, with your "
+            "handover code once the goods are packed. What becomes of it you hear here. Do not "
+            "pass this message on: whoever has the link can see the order, cancel it, and settle a "
+            "problem with it in your name.",
+            "am": (
+                "[[brand:am]]፦ ትዕዛዝዎ {code} በዚህ ቴሌግራም ውስጥ ተቀምጧል። ቁልፉ ትዕዛዙን ይከፍታል፤ ዕቃው ከታሸገ በኋላ የማስረከቢያ ኮዱም "
+                "እዚያ አለ። ትዕዛዙ የት እንደደረሰ እዚህ ይነገርዎታል። ይህን መልዕክት ለማንም አያስተላልፉ፦ ሊንኩ ያለው ሰው ትዕዛዙን ማየት፣ "
+                "መሰረዝ፣ እንዲሁም ችግር ካለ በእርስዎ ስም መስማማት ይችላል።"
+            ),
+        },
+        "kept_stopped": {
+            "en": "[[brand]]: you hear nothing more of order {code}. The button still opens it.",
+            "am": "[[brand:am]]፦ ስለ ትዕዛዝ {code} ከእንግዲህ አይነገርዎትም። ቁልፉ ግን አሁንም ይከፍተዋል።",
+        },
+        "kept_again": {
+            "en": "[[brand]]: you hear again here what becomes of order {code}.",
+            "am": "[[brand:am]]፦ ትዕዛዝ {code} የት እንደደረሰ እንደገና እዚህ ይነገርዎታል።",
+        },
+        "kept_too_old": {
+            "en": "[[brand]]: this link does not work any more. Open the page of your order and press “In "
+            "my Telegram” once more.",
+            "am": "[[brand:am]]፦ ይህ ሊንክ ከእንግዲህ አይሠራም። የትዕዛዝዎን ገጽ ከፍተው «በቴሌግራሜ ውስጥ»ን እንደገና ይጫኑ።",
+        },
+        "kept_elsewhere": {
+            "en": "[[brand]]: this order is kept in another Telegram already. Whoever ordered can change "
+            "that, on the page where they placed the order.",
+            "am": "[[brand:am]]፦ ይህ ትዕዛዝ አስቀድሞ በሌላ ቴሌግራም ውስጥ ተቀምጧል። ይህን መቀየር የሚችለው ያዘዘው ሰው ነው፤ ትዕዛዙን ባዘዘበት ገጽ ላይ።",
+        },
+        "kept_list": {
+            "en": "[[brand]]: the orders without an account that are kept in this Telegram.",
+            "am": "[[brand:am]]፦ በዚህ ቴሌግራም ውስጥ የተቀመጡ፣ ያለ መለያ የታዘዙ ትዕዛዞች።",
+        },
+        "kept_none": {
+            "en": "[[brand]]: no order without an account is kept in this Telegram. To keep one, press “In "
+            "my Telegram” on the page after the order. Did you choose email? Then “I lost my order” on "
+            "[[brand]] sends you the link again.",
+            "am": "[[brand:am]]፦ በዚህ ቴሌግራም ውስጥ ያለ መለያ የታዘዘ ትዕዛዝ አልተቀመጠም። ለማስቀመጥ ከትዕዛዙ በኋላ በሚመጣው ገጽ ላይ «በቴሌግራሜ "
+            "ውስጥ»ን ይጫኑ። ኢሜይል መርጠው ነበር? እንግዲያው በ[[brand:am]] ላይ «ትዕዛዜ ጠፋብኝ» ሊንኩን እንደገና ይልክልዎታል።",
+        },
+        "btn_kept_open": {"en": "Open order {code}", "am": "ትዕዛዝ {code}ን ክፈት"},
+        "btn_kept_stop": {"en": "Tell me nothing more of it", "am": "ስለእሱ ከእንግዲህ አትንገሩኝ"},
+        "btn_kept_again": {"en": "Tell me again", "am": "እንደገና ንገሩኝ"},
+        "btn_kept_all": {"en": "My orders without an account", "am": "ያለ መለያ ያዘዝኳቸው"},
+        # -- "We are away" (D-171) ---------------------------------------------------------
+        "away_which": {"en": "Which shop is away?", "am": "ለጊዜው የሚዘጋው የትኛው ሱቅ ነው?"},
+        "away_until_when": {
+            "en": "{shop}: on which day are you back? Until then buyers see your goods with that day, "
+            "and cannot order them. Orders that you have accepted go on.",
+            "am": (
+                "{shop}፦ በየትኛው ቀን ይመለሳሉ? እስከዚያ ድረስ ገዢዎች ዕቃዎችዎን ሱቅዎ የሚከፈትበት ቀን ተጽፎባቸው ያያሉ፣ ማዘዝ ግን "
+                "አይችሉም። የተቀበሏቸው ትዕዛዞች ይቀጥላሉ።"
+            ),
+        },
+        "away_other_day": {
+            "en": "Choose another day, or press “We are back”.",
+            "am": "ሌላ ቀን ይምረጡ፣ ወይም «ተመልሰናል»ን ይጫኑ።",
+        },
+        "away_orders_first": {
+            "en": "{count} order(s) still wait for your answer. Answer them first, then say that you are "
+            "away.",
+            "am": "{count} ትዕዛዝ(ዞች) አሁንም መልስዎን ይጠብቃሉ። መጀመሪያ ለእነሱ መልስ ይስጡ፣ ከዚያ ለጊዜው ዝግ መሆንዎን ይናገሩ።",
+        },
+        "away_now": {
+            "en": "✅ {shop} is away. It is back on {day}, by itself. Are you back earlier? One press "
+            "is enough.",
+            "am": "✅ {shop} ለጊዜው ዝግ ነው። {day} በራሱ እንደገና ይከፈታል። ቀደም ብለው ከተመለሱ አንድ ጊዜ መጫን ይበቃል።",
+        },
+        "away_by_markx": {
+            "en": "{shop} is away, because orders passed without an answer. Buyers can order again as "
+            "soon as you press “We are back”.",
+            "am": "ትዕዛዞች ያለ መልስ ስላለፉ {shop} ለጊዜው ዝግ ተብሎ ተመዝግቧል። «ተመልሰናል»ን እንደተጫኑ ገዢዎች እንደገና ማዘዝ ይችላሉ።",
+        },
+        "away_is_back": {
+            "en": "✅ {shop} is back. Buyers can order again. Are your prices and stock still right?",
+            "am": "✅ {shop} ተመልሷል። ገዢዎች እንደገና ማዘዝ ይችላሉ። ዋጋዎችዎና የዕቃ ብዛቶችዎ አሁንም ትክክል ናቸው?",
+        },
+        "btn_we_are_open": {"en": "✅ We are open", "am": "✅ ክፍት ነን"},
+        "open_on_rest_day": {
+            "en": "✅ {shop} is open on {day}. Buyers can order as on any other day.",
+            "am": "✅ {shop} {day} ክፍት ነው። ገዢዎች እንደ ማንኛውም ቀን ማዘዝ ይችላሉ።",
+        },
+        "btn_away_again": {"en": "All answered: we are away", "am": "ሁሉም መልስ አገኙ፦ ለጊዜው ዝግ ነን"},
+        "btn_we_are_back": {"en": "✅ We are back", "am": "✅ ተመልሰናል"},
+        "btn_hours": {"en": "Opening hours and other days", "am": "የሥራ ሰዓትና ሌሎች ቀናት"},
+        # -- a question answered by a reply (D-172) ----------------------------------------
+        "question_answered": {
+            "en": "✅ Your answer went to the buyer, and stands on the product's page. To correct it, "
+            "open your questions.",
+            "am": "✅ መልስዎ ለገዢው ደርሷል፤ በምርቱ ገጽ ላይም ይታያል። ለማስተካከል ጥያቄዎችዎን ይክፈቱ።",
+        },
+        "question_answered_private": {
+            "en": "✅ Your answer went to the buyer, and only they read it. To correct it, open your "
+            "questions.",
+            "am": "✅ መልስዎ ለገዢው ደርሷል፤ የሚያነቡት እርሳቸው ብቻ ናቸው። ለማስተካከል ጥያቄዎችዎን ይክፈቱ።",
+        },
+        "question_too_long": {
+            "en": "Your answer is too long: at most {most} signs. Please write it shorter, as a reply "
+            "to the same message.",
+            "am": "መልስዎ በጣም ረጅም ነው፤ ቢበዛ {most} ፊደላት። እባክዎ አሳጥረው ለዚያው መልዕክት መልስ ይስጡ።",
+        },
+        "question_not_yours": {
+            "en": "Not sent: you do not answer for this shop any more.",
+            "am": "አልተላከም፦ ከእንግዲህ ይህን ሱቅ ወክለው መልስ መስጠት አይችሉም።",
+        },
+        "question_in_words": {
+            "en": "Not sent: please answer in words, as a reply to the same message. A voice message, a "
+            "photo or a file does not reach the buyer.",
+            "am": "አልተላከም፦ እባክዎ ለዚያው መልዕክት በጽሑፍ መልስ ይስጡ። የድምፅ መልዕክት፣ ፎቶ ወይም ፋይል ለገዢው አይደርስም።",
+        },
+        "btn_questions": {"en": "Open the questions", "am": "ጥያቄዎቹን ክፈት"},
+        "err_question_leads_elsewhere": {
+            "en": "Not sent: your answer has a phone number, a website or a name in a messenger. Please "
+            "reply again without it. The buyer sees your number after you accept the order.",
+            "am": (
+                "አልተላከም፦ መልስዎ ስልክ ቁጥር፣ ድረ-ገጽ ወይም በመልዕክት መተግበሪያ ላይ የሚጠቀሙበት ስም አለበት። እባክዎ ያለእሱ እንደገና "
+                "መልስ ይስጡ። እርስዎ ትዕዛዙን ከተቀበሉ በኋላ ገዢው ስልክ ቁጥርዎን ያያሉ።"
+            ),
+        },
+        "err_restricted_goods": {
+            "en": "Not sent: your answer names something that is never sold on [[brand]].",
+            "am": "አልተላከም፦ መልስዎ በ[[brand:am]] ላይ ፈጽሞ የማይሸጥ ነገር ይጠቅሳል።",
+        },
+        "err_question_answered": {
+            "en": "This question already has an answer. To correct it, open your questions.",
+            "am": "ለዚህ ጥያቄ አስቀድሞ መልስ ተሰጥቷል። ለማስተካከል ጥያቄዎችዎን ይክፈቱ።",
+        },
+        "err_question_not_found": {
+            "en": "This question is not there any more.",
+            "am": "ይህ ጥያቄ ከእንግዲህ የለም።",
+        },
+        # -- the order inbox (S-07) --------------------------------------------------------
+        "inbox_title": {
+            "en": "Orders waiting for you:",
+            "am": "እርስዎን የሚጠብቁ ትዕዛዞች፦",
+        },
+        "inbox_empty": {
+            "en": "No order is waiting for you. New orders arrive here with Accept and Decline "
+            "buttons.",
+            "am": "እርስዎን የሚጠብቅ ትዕዛዝ የለም። አዲስ ትዕዛዞች ከ«ተቀበል» እና «አትቀበል» ቁልፎች ጋር እዚህ ይደርሳሉ።",
+        },
+        "inbox_more": {
+            "en": "…and {more} more. Open [[brand]] to see them all.",
+            "am": "…እና ሌሎች {more}። ሁሉንም በ[[brand:am]] ይመልከቱ።",
+        },
+        "order_line": {
+            "en": "{code}: {state}, {items} item(s)",
+            "am": "{code}፦ {state}፣ {items} ዕቃ",
+        },
+        # The products ordered (F-26, D-104), on the line under the order.
+        "order_products": {
+            "en": "   Products: {products}",
+            "am": "   ምርቶች፦ {products}",
+        },
+        "products_more": {
+            "en": "{names} and {more} more",
+            "am": "{names} እና ሌሎች {more}",
+        },
+        "minutes_left": {
+            "en": "{minutes} min left to answer",
+            "am": "መልስ ለመስጠት {minutes} ደቂቃ ቀርቷል",
+        },
+        "choose_reason": {
+            "en": "Why can you not fill order {code}? The buyer is told and shown other offers.",
+            "am": "ትዕዛዝ {code}ን ለምን ማሟላት አይችሉም? ገዢው ይነገራቸዋል፤ ሌሎች አቅርቦቶችም ይታያቸዋል።",
+        },
+        "done_accepted": {"en": "✅ You accepted order {code}.", "am": "✅ ትዕዛዝ {code}ን ተቀብለዋል።"},
+        "done_declined": {"en": "You declined order {code}.", "am": "ትዕዛዝ {code}ን አልተቀበሉም።"},
+        "done_ready": {
+            "en": "✅ Order {code} is marked packed and ready.",
+            "am": "✅ ትዕዛዝ {code} ታሽጎ ዝግጁ መሆኑ ተመዝግቧል።",
+        },
+        "done_sent": {
+            "en": "✅ Order {code} is marked on its way.",
+            "am": "✅ ትዕዛዝ {code} መላኩ ተመዝግቧል።",
+        },
+        # Only when the message for the rider really follows (D-161).
+        "done_sent_with_link": {
+            "en": "✅ Order {code} is marked on its way. The next message is for the rider: forward it. "
+            "Its link shows where the parcel goes, so send it to nobody else.",
+            "am": "✅ ትዕዛዝ {code} መላኩ ተመዝግቧል። የሚቀጥለው መልዕክት ለሞተረኛው ነው፤ ያስተላልፉለት። ሊንኩ ዕቃው የት እንደሚደርስ "
+            "ያሳያል፤ ስለዚህ ለሌላ ሰው አይላኩት።",
+        },
+        "handover_on_web": {
+            "en": "Enter the buyer's handover code in [[brand]] when you hand the order over. "
+            "Never type it here.",
+            "am": "ትዕዛዙን ሲያስረክቡ የገዢውን የማስረከቢያ ኮድ በ[[brand:am]] ያስገቡ። እዚህ ፈጽሞ አይጻፉት።",
+        },
+        # -- buttons -----------------------------------------------------------------------
+        "btn_accept": {"en": "✅ Accept", "am": "✅ ተቀበል"},
+        "btn_decline": {"en": "✖ Decline", "am": "✖ አትቀበል"},
+        # What the shop says that it has done; as a state it is "ታሽጓል" (D-192).
+        "btn_ready": {"en": "📦 Packed and ready", "am": "📦 አሽጌያለሁ፣ ዝግጁ ነው"},
+        "btn_sent": {"en": "🛵 On its way", "am": "🛵 ተልኳል"},
+        # A parcel that goes out once more (D-164). The rider's name does not stand in Telegram.
+        "btn_sent_same": {"en": "🛵 On its way, with the same rider", "am": "🛵 ተልኳል፣ በዚያው ሞተረኛ"},
+        # Goods for another town, or by bus (D-180): with whom, the number and the day are written there.
+        "btn_sent_on_web": {"en": "🚌 On its way: say with whom", "am": "🚌 ተልኳል፦ በማን እንደሆነ ይጻፉ"},
+        "btn_inbox": {"en": "📥 Orders waiting", "am": "📥 የሚጠብቁ ትዕዛዞች"},
+        "btn_open": {"en": "Open in [[brand]]", "am": "በ[[brand:am]] ክፈት"},
+        "btn_bill": {"en": "Open the bill", "am": "የሂሳብ መጠየቂያውን ክፈት"},
+        "btn_back": {"en": "‹ Back", "am": "‹ ተመለስ"},
+        "btn_checkin": {"en": "✔ All still right", "am": "✔ ሁሉም አሁንም ትክክል ነው"},
+        # Under a price reminder (D-139): the same button in full words.
+        "btn_checkin_prices": {
+            "en": "✔ All my prices and stock are still right",
+            "am": "✔ ሁሉም ዋጋዎቼና የዕቃ ብዛቶቼ አሁንም ትክክል ናቸው",
+        },
+        "btn_staff": {"en": "Open the staff area", "am": "የሰራተኞችን ክፍል ክፈት"},
+        # D-190: who took an important step, and the team it was about.
+        "btn_who": {"en": "See who it was", "am": "ማን እንደሆነ ተመልከት"},
+        "btn_team": {"en": "Open the team", "am": "ቡድኑን ክፈት"},
+        "btn_order": {"en": "Open {code}", "am": "{code}ን ክፈት"},
+        "btn_all_orders": {"en": "All orders", "am": "ሁሉም ትዕዛዞች"},
+        "btn_offers": {"en": "Open my products", "am": "ምርቶቼን ክፈት"},
+        # The decline reasons a button can give (PROVISIONAL P-102-2). Stored on the
+        # order in the seller's language, as a reason typed on the website is.
+        "reason_0": {"en": "Out of stock", "am": "ዕቃው አልቋል"},
+        "reason_1": {"en": "The price has changed", "am": "ዋጋው ተቀይሯል"},
+        "reason_2": {
+            "en": "Cannot deliver to this area in time",
+            "am": "ወደዚህ አካባቢ በጊዜው ማድረስ አይቻልም",
+        },
+        # -- order states, as the seller reads them ----------------------------------------
+        "state_placed": {"en": "waiting for your answer", "am": "መልስዎን እየጠበቀ"},
+        "state_confirmed": {"en": "accepted, to pack", "am": "ተቀብለዋል፣ መታሸግ አለበት"},
+        "state_paid": {"en": "paid, to pack", "am": "ተከፍሏል፣ መታሸግ አለበት"},
+        "state_ready": {"en": "packed, to send", "am": "ታሽጓል፣ መላክ አለበት"},
+        "state_ready_collection": {
+            "en": "packed, waiting for the buyer to collect",
+            "am": "ታሽጓል፣ ገዢው እስኪወስድ እየጠበቀ",
+        },
+        "state_out_for_delivery": {"en": "on its way", "am": "በመንገድ ላይ"},
+        "state_delivery_failed": {
+            "en": "delivery failed, to send again",
+            "am": "ማድረስ አልተሳካም፣ እንደገና መላክ",
+        },
+        "state_delivered": {"en": "handed over", "am": "ገዢው ተረክበዋል"},
+        "state_completed": {"en": "completed", "am": "ተጠናቋል"},
+        "state_declined": {"en": "declined", "am": "አልተቀበሉትም"},
+        "state_expired": {"en": "expired, not answered in time", "am": "በጊዜው መልስ ስላላገኘ ጊዜው አልፏል"},
+        "state_cancelled": {"en": "cancelled", "am": "ተሰርዟል"},
+        "state_returned": {"en": "returned to the shop", "am": "ወደ ሱቁ ተመልሷል"},
+        "state_disputed": {"en": "problem reported", "am": "ችግር ተነግሯል"},
+        "state_refunded": {"en": "refunded", "am": "ገንዘቡ ተመልሷል"},
+        # -- listings (S-24) ---------------------------------------------------------------
+        "offers_title": {
+            "en": "Your listings (REF, product, price, stock):",
+            "am": "ዕቃዎችዎ (የዕቃ ኮድ፣ ምርት፣ ዋጋ፣ ብዛት)፦",
+        },
+        # For whoever works in many shops (D-192): one press for each.
+        "offers_which": {
+            "en": "You work in {count} shops. Which one do you want to see?",
+            "am": "በ{count} ሱቆች ውስጥ ይሠራሉ። የትኛውን ማየት ይፈልጋሉ?",
+        },
+        "btn_more_shops": {"en": "More shops ›", "am": "ሌሎች ሱቆች ›"},
+        "btn_all_shops": {"en": "‹ All shops", "am": "‹ ሁሉም ሱቆች"},
+        "offers_empty": {"en": "You have no listings yet.", "am": "እስካሁን ለሽያጭ ያቀረቡት ዕቃ የለም።"},
+        "offer_line": {
+            "en": "{ref} {name}: ETB {price}, {on_hand} in the shop, {available} free to sell{flag}",
+            "am": "{ref} {name}፦ {price} ብር፣ በሱቁ {on_hand}፣ ሊሸጥ የሚችል {available}{flag}",
+        },
+        "offer_line_uncounted": {
+            "en": "{ref} {name}: ETB {price}{flag}",
+            "am": "{ref} {name}፦ {price} ብር{flag}",
+        },
+        # More than stand in one message (D-195).
+        "offers_more": {
+            "en": "{shown} of {count}. The next ones: /offers {page}",
+            "am": "ከ{count} ውስጥ {shown}። ቀጣዮቹ፦ /offers {page}",
+        },
+        "offers_page": {"en": "{shown} of {count}.", "am": "ከ{count} ውስጥ {shown}።"},
+        "flag_stale": {"en": " (price to confirm)", "am": " (ዋጋው መረጋገጥ አለበት)"},
+        "flag_paused": {"en": " (paused)", "am": " (ቆሟል)"},
+        # -- the price list for a shop's own channel (S-10, D-188) ----------------------------
+        # Under /offers.
+        "btn_price_list": {"en": "📋 Price list for my channel", "am": "📋 የዋጋ ዝርዝር ለቻናሌ"},
+        "btn_price_list_of": {"en": "📋 Price list: {shop}", "am": "📋 የዋጋ ዝርዝር፦ {shop}"},
+        "btn_price_list_more": {
+            "en": "Price list: another language, one category",
+            "am": "የዋጋ ዝርዝር፦ በሌላ ቋንቋ፣ የአንድ ምድብ",
+        },
+        "btn_list_am": {"en": "All products, in Amharic", "am": "ሁሉም ምርቶች፣ በአማርኛ"},
+        "btn_list_en": {"en": "All products, in English", "am": "ሁሉም ምርቶች፣ በእንግሊዝኛ"},
+        # The name of a category says by itself in which language its list comes.
+        "btn_list_group": {"en": "{group} ({count})", "am": "{group} ({count})"},
+        "list_choose": {
+            "en": "The price list of {shop}. Products in it now: {count}. It comes as a message of its "
+            "own: forward it to your channel as it is. [[brand]] posts nothing by itself. Which one would "
+            "you like?",
+            "am": (
+                "የ{shop} የዋጋ ዝርዝር። አሁን በውስጡ ያሉ ምርቶች፦ {count}። ዝርዝሩ ለብቻው በአንድ መልዕክት ይመጣል፦ እንዳለ ወደ ቻናልዎ "
+                "ያስተላልፉት። [[brand:am]] በራሱ ምንም አይለጥፍም። የትኛውን ይፈልጋሉ?"
+            ),
+        },
+        # One message holds so many (D-195).
+        "list_too_many": {
+            "en": "One message holds {shown} of them. For the other {more}, make a list of one category.",
+            "am": "አንድ መልዕክት ከእነሱ {shown}ን ብቻ ይይዛል። ለቀሩት {more} የአንድ ምድብ ዝርዝር ያዘጋጁ።",
+        },
+        "list_too_many_no_category": {
+            "en": "One message holds {shown} of them. The other {more} stand on your shop's page, to which the "
+            "end of the list leads.",
+            "am": "አንድ መልዕክት ከእነሱ {shown}ን ብቻ ይይዛል። የቀሩት {more} በሱቅዎ ገጽ ላይ አሉ፤ የዝርዝሩ መጨረሻ ወደዚያ ይመራል።",
+        },
+        "list_choose_category": {
+            "en": "A category comes in the language in which its button stands.",
+            "am": "የአንድ ምድብ ዝርዝር ቁልፉ በተጻፈበት ቋንቋ ይመጣል።",
+        },
+        # Another shop may stand first there (P-188-6).
+        "list_opens": {
+            "en": "The name of a product opens its page. When several shops sell it, all of them stand "
+            "there with their prices.",
+            "am": "የምርቱ ስም ገጹን ይከፍታል። ምርቱን በርካታ ሱቆች የሚሸጡት ከሆነ ሁሉም ከነዋጋዎቻቸው እዚያ ይታያሉ።",
+        },
+        "list_left_out": {
+            "en": "Left out, because buyers cannot order it now:",
+            "am": "ገዢዎች አሁን ማዘዝ ስለማይችሉ ያልተካተቱ፦",
+        },
+        # The list itself, for buyers.
+        "list_title": {"en": "Price list, {day}", "am": "የዋጋ ዝርዝር፣ {day}"},
+        "list_used": {"en": "used", "am": "ያገለገለ"},
+        "list_refurbished": {"en": "refurbished", "am": "የታደሰ"},
+        "list_open_box": {"en": "open box", "am": "ሳጥኑ የተከፈተ"},
+        "list_made_to_order": {"en": "made to order", "am": "በትዕዛዝ የሚሠራ"},
+        "list_digital": {"en": "digital item", "am": "ዲጂታል ዕቃ"},
+        "list_more": {"en": "and {more} more products", "am": "እና ሌሎች {more} ምርቶች"},
+        "list_more_one": {"en": "and 1 more product", "am": "እና ሌላ 1 ምርት"},
+        "list_link": {"en": "See and order here:", "am": "ለማየትና ለማዘዝ፦"},
+        # Why a product is left out, and what to do.
+        "left_sold_out": {
+            "en": "Sold out. Do you have more? Type how many are in the shop now.",
+            "am": "አልቋል። ተጨማሪ አለዎት? አሁን በሱቁ ያለውን ብዛት ያስገቡ።",
+        },
+        "left_paused": {
+            "en": "It is paused. “Resume” puts it back on sale.",
+            "am": "ሽያጩ ቆሟል። «ቀጥል» እንደገና ያስጀምረዋል።",
+        },
+        "left_old_price": {
+            "en": "It is off sale, because its price has not been confirmed for a long time. Is it "
+            "still right? Then confirm it.",
+            "am": "ዋጋው ለረጅም ጊዜ ስላልተረጋገጠ ከሽያጭ ወርዷል። አሁንም ትክክል ነው? እንግዲያው ያረጋግጡት።",
+        },
+        "left_no_file": {
+            "en": "The file or the link that it sells is missing. Add it, and it goes on sale.",
+            "am": "የሚሸጠው ፋይል ወይም ሊንክ የለም። ሲጨምሩት ለሽያጭ ይወጣል።",
+        },
+        "left_nowhere_to_pay": {
+            "en": "Buyers pay for it before they get it, and the shop has not said yet where they pay. "
+            "Its owner writes it under “Where buyers pay you”; then it stands in the list.",
+            "am": "ገዢዎች የሚከፍሉት ዕቃውን ከማግኘታቸው በፊት ነው፤ ሱቁ ግን የት እንደሚከፍሉ ገና አልተናገረም። የሱቁ ባለቤት "
+            "«ገዢዎች የሚከፍሉዎት ቦታ» በሚለው ሥር ይጽፈዋል፤ ከዚያ በዝርዝሩ ውስጥ ይገባል።",
+        },
+        "left_no_photo": {
+            "en": "It has no photo that is ready. Add one, or wait a moment if you have just added it.",
+            "am": "ዝግጁ የሆነ ፎቶ የለውም። ፎቶ ይጨምሩ፤ አሁን ጨምረው ከሆነ ደግሞ ጥቂት ይጠብቁ።",
+        },
+        "left_no_photo_markx": {
+            "en": "[[brand]] has no photo of this product now. [[brand]] has to add one: contact [[brand]].",
+            "am": "[[brand:am]] አሁን የዚህ ምርት ፎቶ የለውም። ፎቶውን መጨመር ያለበት [[brand:am]] ነው፦ [[brand:am]]ን ያነጋግሩ።",
+        },
+        "left_being_checked": {
+            "en": "[[brand]] is still looking at this product. Nothing is to be done.",
+            "am": "[[brand:am]] ይህን ምርት ገና እየመረመረ ነው። እርስዎ ማድረግ ያለብዎት ነገር የለም።",
+        },
+        "left_not_in_catalogue": {
+            "en": "[[brand]] has taken this product, or this version of it, out of its catalogue. You can "
+            "sell it as your own item.",
+            "am": "[[brand:am]] ይህን ምርት፣ ወይም ይህን የምርቱን ዓይነት፣ ከካታሎጉ አውጥቷል። እንደ ራስዎ ዕቃ ሊሸጡት ይችላሉ።",
+        },
+        "left_taken_down": {
+            "en": "[[brand]] took it down. Contact [[brand]].",
+            "am": "[[brand:am]] ከገጹ አስወግዶታል። [[brand:am]]ን ያነጋግሩ።",
+        },
+        "left_other": {
+            "en": "Buyers cannot order it at this moment. Make the list again in a little while.",
+            "am": "ገዢዎች በዚህ ቅጽበት ማዘዝ አይችሉም። ከጥቂት ጊዜ በኋላ ዝርዝሩን እንደገና ያዘጋጁ።",
+        },
+        # Why there is no list now.
+        "no_list_not_open": {
+            "en": "There is no price list yet: buyers see your shop once [[brand]] has approved it.",
+            "am": "የዋጋ ዝርዝር ገና የለም፦ ገዢዎች ሱቅዎን የሚያዩት [[brand:am]] ካጸደቀው በኋላ ነው።",
+        },
+        "no_list_suspended": {
+            "en": "There is no price list now: [[brand]] has suspended your shop, and buyers do not see it. "
+            "Contact [[brand]].",
+            "am": "አሁን የዋጋ ዝርዝር የለም፦ [[brand:am]] ሱቅዎን አግዶታል፤ ገዢዎችም አያዩትም። [[brand:am]]ን ያነጋግሩ።",
+        },
+        "no_list_bill": {
+            "en": "There is no price list now: a bill of [[brand]] is unpaid, so new orders are paused and "
+            "nobody can order from you. The list is there again when new orders go on.",
+            "am": (
+                "አሁን የዋጋ ዝርዝር የለም፦ የ[[brand:am]] የሂሳብ መጠየቂያ ስላልተከፈለ አዳዲስ ትዕዛዞች ቆመዋል፤ ማንም ከእርስዎ ማዘዝ አይችልም። አዳዲስ "
+                "ትዕዛዞች ሲቀጥሉ ዝርዝሩ እንደገና ይኖራል።"
+            ),
+        },
+        "no_list_level": {
+            "en": "There is no price list now: buyers see your shop once [[brand]] has checked it further.",
+            "am": "አሁን የዋጋ ዝርዝር የለም፦ ገዢዎች ሱቅዎን የሚያዩት [[brand:am]] ተጨማሪ ማረጋገጫ ካደረገ በኋላ ነው።",
+        },
+        "no_list_away": {
+            "en": "There is no price list now: your shop is away until {day}, and nobody can order "
+            "before. Are you there already? Press “We are back”.",
+            "am": (
+                "አሁን የዋጋ ዝርዝር የለም፦ ሱቅዎ ለጊዜው ዝግ ነው፤ {day} እንደገና ይከፈታል፣ ከዚያ በፊት ማንም ማዘዝ አይችልም። አሁን ተመልሰዋል? "
+                "«ተመልሰናል»ን ይጫኑ።"
+            ),
+        },
+        "no_list_away_by_markx": {
+            "en": "There is no price list now: your shop is away, because orders passed without an "
+            "answer, and nobody can order. Are you there? Press “We are back”.",
+            "am": (
+                "አሁን የዋጋ ዝርዝር የለም፦ ትዕዛዞች ያለ መልስ ስላለፉ ሱቅዎ ለጊዜው ዝግ ተብሎ ተመዝግቧል፤ ማንም ማዘዝ አይችልም። አሉ? "
+                "«ተመልሰናል»ን ይጫኑ።"
+            ),
+        },
+        "no_list_closed": {
+            "en": "There is no price list now: your shop is closed for so long that nobody can order. "
+            "Orders are possible again from {when}.",
+            "am": "አሁን የዋጋ ዝርዝር የለም፦ ሱቅዎ ለረጅም ጊዜ ዝግ ስለሆነ ማንም ማዘዝ አይችልም። እንደገና ማዘዝ የሚቻለው ከ{when} ጀምሮ ነው።",
+        },
+        "no_list_closed_long": {
+            "en": "There is no price list now: your shop is closed for so long that nobody can order. "
+            "Look at your opening hours.",
+            "am": "አሁን የዋጋ ዝርዝር የለም፦ ሱቅዎ ለረጅም ጊዜ ዝግ ስለሆነ ማንም ማዘዝ አይችልም። የሥራ ሰዓትዎን ይመልከቱ።",
+        },
+        "no_list_nothing": {
+            "en": "There is no price list now: buyers can order none of your products at the moment.",
+            "am": "አሁን የዋጋ ዝርዝር የለም፦ ገዢዎች በአሁኑ ጊዜ ከምርቶችዎ አንዱንም ማዘዝ አይችሉም።",
+        },
+        "no_list_empty": {
+            "en": "There is no price list yet: your shop has no product on sale.",
+            "am": "የዋጋ ዝርዝር ገና የለም፦ ሱቅዎ ለሽያጭ ያቀረበው ምርት የለም።",
+        },
+        "no_list_group": {
+            "en": "Buyers can order nothing of this category now. Choose another one, or all products.",
+            "am": "ገዢዎች አሁን ከዚህ ምድብ ምንም ማዘዝ አይችሉም። ሌላ ምድብ ወይም ሁሉንም ምርቶች ይምረጡ።",
+        },
+        "price_set": {
+            "en": "✅ {ref}: the price is now ETB {price}.",
+            "am": "✅ {ref}፦ ዋጋው አሁን {price} ብር ነው።",
+        },
+        "stock_set": {
+            "en": "✅ {ref}: {on_hand} in the shop, {kept} of them kept for orders, {available} free to sell.",
+            "am": "✅ {ref}፦ በሱቁ {on_hand}፣ ከእነሱ ለትዕዛዝ የተቀመጡ {kept}፣ ሊሸጥ የሚችል {available}።",
+        },
+        "checked_in": {
+            "en": "✅ Thank you: {count} listing(s) confirmed as still right today.",
+            "am": "✅ እናመሰግናለን፦ {count} ዕቃ(ዎች) ዛሬም ትክክል መሆናቸው ተረጋግጧል።",
+        },
+        "price_unclear": {
+            "en": "I could not read that price, so nothing has changed. Write it like 1500, 1,500 or "
+            "1500.50, for example: /price 4F2A9C 1500",
+            "am": "ዋጋውን ማንበብ አልቻልኩም፤ ስለዚህ ምንም አልተለወጠም። እንደ 1500፣ 1,500 ወይም 1500.50 አድርገው ይጻፉ፤ ለምሳሌ፦ "
+            "/price 4F2A9C 1500",
+        },
+        "usage_price": {
+            "en": "Send it like this: /price 4F2A9C 12500 (the REF from /offers, then birr).",
+            "am": "እንዲህ ይላኩ፦ /price 4F2A9C 12500 (ከ/offers ያገኙት የዕቃ ኮድ፣ ከዚያ ብር)።",
+        },
+        "usage_stock": {
+            "en": "Send it like this: /stock 4F2A9C 3 (the REF from /offers, then the count).",
+            "am": "እንዲህ ይላኩ፦ /stock 4F2A9C 3 (ከ/offers ያገኙት የዕቃ ኮድ፣ ከዚያ ብዛቱ)።",
+        },
+        "offer_unknown": {
+            "en": "No listing of yours has that REF. Send /offers to see them.",
+            "am": "ያ የዕቃ ኮድ ያለው ዕቃ የለዎትም። ለማየት /offers ይላኩ።",
+        },
+        # -- why something was refused (the same rules as the website) --------------------
+        "err_order_not_found": {"en": "That order was not found.", "am": "ያ ትዕዛዝ አልተገኘም።"},
+        "err_permission_denied": {
+            "en": "Your role in this store does not allow this.",
+            "am": "በዚህ ሱቅ ያለዎት ሚና ይህን አይፈቅድም።",
+        },
+        "err_seller_closed": {"en": "This store is closed.", "am": "ይህ ሱቅ ተዘግቷል።"},
+        "err_seller_not_active": {
+            "en": "Your store must be approved and active to do this.",
+            "am": "ይህን ለማድረግ ሱቅዎ የጸደቀና ንቁ መሆን አለበት።",
+        },
+        "err_where_to_pay_missing": {
+            "en": "Order {code} is for a digital product. The shop’s owner must first write where "
+            "buyers pay: [[brand]], Seller centre, “Where buyers pay you”.",
+            "am": "ትዕዛዝ {code} የዲጂታል ዕቃ ነው። የሱቁ ባለቤት መጀመሪያ ገዢዎች የት እንደሚከፍሉ መጻፍ አለባቸው፦ [[brand:am]]፣ "
+            "የሻጭ ማዕከል፣ «ገዢዎች የሚከፍሉዎት ቦታ»።",
+        },
+        "err_order_not_awaiting_response": {
+            "en": "Order {code} is no longer waiting for your answer.",
+            "am": "ትዕዛዝ {code} ከእንግዲህ መልስዎን አይጠብቅም።",
+        },
+        "err_response_window_closed": {
+            "en": "The time to answer order {code} has passed.",
+            "am": "ለትዕዛዝ {code} መልስ ለመስጠት የነበረው ጊዜ አልፏል።",
+        },
+        "err_order_move_not_allowed": {
+            "en": "Order {code} cannot do that now.",
+            "am": "ትዕዛዝ {code} አሁን ይህን ማድረግ አይችልም።",
+        },
+        "err_collection_order": {
+            "en": "The buyer collects order {code} at the shop: enter their handover code in [[brand]].",
+            "am": "ገዢው ትዕዛዝ {code}ን ከሱቁ ይወስዳሉ፤ የማስረከቢያ ኮዳቸውን በ[[brand:am]] ያስገቡ።",
+        },
+        "err_way_details_missing": {
+            "en": "Order {code} goes to another town. Open it in [[brand]] and write with whom it goes, a "
+            "number to call and the day on which it should arrive. The buyer is waiting for this.",
+            "am": "ትዕዛዝ {code} ወደ ሌላ ከተማ ይሄዳል። በ[[brand:am]] ይክፈቱትና በማን እንደሚሄድ፣ የሚደወልበትን ቁጥርና መድረስ ያለበትን ቀን "
+            "ይጻፉ። ገዢው ይህን ይጠብቃል።",
+        },
+        "err_away_day_out_of_range": {
+            "en": "That day is too near or too far. Choose another one.",
+            "am": "ያ ቀን በጣም ቅርብ ወይም በጣም ሩቅ ነው። ሌላ ይምረጡ።",
+        },
+        "err_rest_day_not_found": {
+            "en": "That day is over, or it is no day of rest any more. Nothing is to be done.",
+            "am": "ያ ቀን አልፏል፣ ወይም ከእንግዲህ የእረፍት ቀን አይደለም። ማድረግ ያለብዎት ነገር የለም።",
+        },
+        "err_price_invalid": {"en": "Enter a price above zero.", "am": "ከዜሮ በላይ ዋጋ ያስገቡ።"},
+        "err_stock_invalid": {
+            "en": "Enter a stock count from 0 upward.",
+            "am": "ከ0 ጀምሮ ያለ ብዛት ያስገቡ።",
+        },
+        "err_stock_below_reserved": {
+            "en": "Some units are held for open orders; stock cannot go below that.",
+            "am": "አንዳንድ ዕቃዎች ገና ላልተጠናቀቁ ትዕዛዞች ተይዘዋል፤ ብዛቱ ከዚያ በታች ሊሆን አይችልም።",
+        },
+        "stock_kept": {
+            "en": "Not changed: {kept} of these are kept in the shop for open orders. Count the packed ones "
+            "too. If one of these orders is gone, open it and say so:",
+            "am": (
+                "አልተቀየረም፦ ከእነዚህ {kept} ገና ላልተጠናቀቁ ትዕዛዞች በሱቁ ተቀምጠዋል። የታሸጉትንም ይቁጠሩ። ከእነዚህ ትዕዛዞች አንዱ "
+                "ከሄደ ከፍተው ይመዝግቡ፦"
+            ),
+        },
+        "err_offer_removed": {
+            "en": "That listing was removed. Create it again in [[brand]] to relist.",
+            "am": "ያ ዕቃ ተወግዷል። እንደገና ለሽያጭ ለማቅረብ በ[[brand:am]] እንደ አዲስ ይፍጠሩት።",
+        },
+        "err_offer_not_found": {"en": "That listing was not found.", "am": "ያ ዕቃ አልተገኘም።"},
+    }
+)
 
 # The reason codes the website's services raise that the bot explains in its
 # own words; anything else is "failed" (open MarkX to see why).

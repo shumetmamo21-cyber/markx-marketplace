@@ -17,14 +17,14 @@
 // The pictures show a made-up key and a made-up link, never the ones that work here.
 import { spawnSync } from 'node:child_process';
 import { randomInt } from 'node:crypto';
-import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 
 import { accessible, BASE, caller, connection, expect, fits, letters, main, nothingElseWentWrong, PHONE, proveStaff, signIn, signInStaff, totp, watch } from './phone.mjs';
+import { BRAND, messages } from './name.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const [shots] = process.argv.slice(2);
-const words = Object.fromEntries(['en', 'am'].map((lang) => [lang, JSON.parse(readFileSync(new URL(`../messages/${lang}.json`, import.meta.url), 'utf8'))]));
+const words = Object.fromEntries(['en', 'am'].map((lang) => [lang, messages(lang)]));
 const k = words.en.staffKeys;
 const phone = `0916${String(randomInt(1e6)).padStart(6, '0')}`;
 const name = `Demo Keys ${randomInt(1e4)}`;
@@ -148,7 +148,7 @@ try {
   // What a picture shows is made up: this answer comes from here, and MarkX is not asked.
   const pretend = (page, path) => page.route(`**${path}`, (route) => route.fulfill({
     status: 201, contentType: 'application/json',
-    body: JSON.stringify({ totp_secret: MADE_UP, provisioning_uri: `otpauth://totp/MarkX:%2B251900000000%202026-12-27?secret=${MADE_UP}&issuer=MarkX`, expires_at: new Date(Date.now() + 9e5).toISOString() }),
+    body: JSON.stringify({ totp_secret: MADE_UP, provisioning_uri: `otpauth://totp/${BRAND}:%2B251900000000%202026-12-27?secret=${MADE_UP}&issuer=${BRAND}`, expires_at: new Date(Date.now() + 9e5).toISOString() }),
   }));
   const BEGIN = '/api/v1/admin/my-sign-in/authenticator';
   await pretend(mine, BEGIN);
@@ -173,7 +173,7 @@ try {
   const made = await box(mine).locator('code').innerText();
   expect(/^[A-Z2-7]{32}$/.test(made), 'the key as text is not a key');
   const address = await box(mine).getByRole('link', { name: k.open }).getAttribute('href');
-  expect(address.startsWith('otpauth://totp/MarkX') && new URL(address).searchParams.get('secret') === made, 'the button does not open the app with this key');
+  expect(address.startsWith(`otpauth://totp/${BRAND}`) && new URL(address).searchParams.get('secret') === made, 'the button does not open the app with this key');
   expect((await box(mine).getByRole('img', { name: k.qrAlt }).getAttribute('src')).startsWith('data:image/svg+xml,'), 'there is no picture to scan');
   await box(mine).getByRole('button', { name: k.copy }).tap();
   await box(mine).getByText(k.copied).waitFor();

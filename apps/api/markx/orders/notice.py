@@ -40,112 +40,117 @@ from typing import Any
 from sqlalchemy.orm import Session
 
 from markx.core import settings_store
+from markx.core.brand import named
 from markx.orders.digital import DOWNLOAD_LINK_SECONDS
 
 VERSION = "c27-draft-2026-12-28"
 PROVISIONAL = True
 
-TEXT: dict[str, dict[str, str]] = {
-    "en": {
-        "title": "Before you place your order",
-        "who_sells": (
-            "You are buying from {sellers}. Each shop sells its own goods and is responsible "
-            "for them. MarkX connects you with the shop: it does not sell the goods and never "
-            "holds your money."
-        ),
-        "pay_at_door": (
-            "You pay the shop when you receive your order, in the way you chose. Do not pay "
-            "anyone before the goods are in front of you."
-        ),
-        "check_goods": (
-            "Check the goods before you pay: that they are what you ordered, that they work and "
-            "that nothing is damaged. Give your handover code only after you have checked them. "
-            "If something is wrong, do not pay and do not give the code."
-        ),
-        "problem_account": (
-            "If there is a problem after you receive the goods, report it from your order page "
-            "within {hours} hours. You and the shop settle it there; if you cannot, MarkX staff "
-            "decide. The shop pays money back to you directly."
-        ),
-        "problem_guest": (
-            "If there is a problem after you receive the goods, report it within {hours} hours on "
-            "the page behind your order's link: keep that link. You and the shop settle it there; "
-            "if you cannot, MarkX staff decide. Until the shop answers, you can cancel there; once "
-            "it confirms, its phone number is shown."
-        ),
-    },
-    "am": {
-        "title": "ትዕዛዝዎን ከማስገባትዎ በፊት",
-        "who_sells": (
-            "የሚገዙት ከ{sellers} ነው። እያንዳንዱ ሱቅ የራሱን ዕቃ ይሸጣል፤ ለዕቃውም ኃላፊነት አለበት። "
-            "ማርክኤክስ ከሱቁ ጋር ያገናኝዎታል፦ ዕቃውን አይሸጥም፤ ገንዘብዎንም ፈጽሞ አይይዝም።"
-        ),
-        "pay_at_door": (
-            "ክፍያውን ለሱቁ የሚፈጽሙት ትዕዛዝዎን ሲቀበሉ ነው፣ በመረጡት የክፍያ መንገድ። ዕቃው በፊትዎ ሳይቀርብ ለማንም አይክፈሉ።"
-        ),
-        "check_goods": (
-            "ከመክፈልዎ በፊት ዕቃውን ይፈትሹ፦ ያዘዙት መሆኑን፣ እንደሚሠራና ምንም ጉዳት እንደሌለበት። "
-            "የማስረከቢያ ኮድዎን የሚሰጡት ከፈተሹ በኋላ ብቻ ነው። ችግር ካለ አይክፈሉ፤ ኮዱንም አይስጡ።"
-        ),
-        "problem_account": (
-            "ዕቃውን ከተቀበሉ በኋላ ችግር ካጋጠመዎ፣ በ{hours} ሰዓት ውስጥ ከትዕዛዝ ገጽዎ ያሳውቁ። እዚያው ከሱቁ ጋር ትፈቱታላችሁ፤ "
-            "ካልተስማማችሁ የማርክኤክስ ሰራተኞች ይወስናሉ። ገንዘብ ከተመለሰ በቀጥታ የሚከፍልዎት ሱቁ ነው።"
-        ),
-        "problem_guest": (
-            "ዕቃውን ከተቀበሉ በኋላ ችግር ካጋጠመዎ፣ በ{hours} ሰዓት ውስጥ በትዕዛዝዎ ሊንክ በሚከፈተው ገጽ ላይ ያሳውቁ፦ ሊንኩን "
-            "ያስቀምጡ። እዚያው ከሱቁ ጋር ትፈቱታላችሁ፤ ካልተስማማችሁ የማርክኤክስ ሰራተኞች ይወስናሉ። ሱቁ መልስ እስኪሰጥ ድረስ እዚያው "
-            "መሰረዝ ይችላሉ፤ ሱቁ ካረጋገጠ በኋላ ስልክ ቁጥሩ ይታያል።"
-        ),
-    },
-}
+TEXT: dict[str, dict[str, str]] = named(
+    {
+        "en": {
+            "title": "Before you place your order",
+            "who_sells": (
+                "You are buying from {sellers}. Each shop sells its own goods and is responsible "
+                "for them. [[brand]] connects you with the shop: it does not sell the goods and never "
+                "holds your money."
+            ),
+            "pay_at_door": (
+                "You pay the shop when you receive your order, in the way you chose. Do not pay "
+                "anyone before the goods are in front of you."
+            ),
+            "check_goods": (
+                "Check the goods before you pay: that they are what you ordered, that they work and "
+                "that nothing is damaged. Give your handover code only after you have checked them. "
+                "If something is wrong, do not pay and do not give the code."
+            ),
+            "problem_account": (
+                "If there is a problem after you receive the goods, report it from your order page "
+                "within {hours} hours. You and the shop settle it there; if you cannot, [[brand]] staff "
+                "decide. The shop pays money back to you directly."
+            ),
+            "problem_guest": (
+                "If there is a problem after you receive the goods, report it within {hours} hours on "
+                "the page behind your order's link: keep that link. You and the shop settle it there; "
+                "if you cannot, [[brand]] staff decide. Until the shop answers, you can cancel there; once "
+                "it confirms, its phone number is shown."
+            ),
+        },
+        "am": {
+            "title": "ትዕዛዝዎን ከማስገባትዎ በፊት",
+            "who_sells": (
+                "የሚገዙት ከ{sellers} ነው። እያንዳንዱ ሱቅ የራሱን ዕቃ ይሸጣል፤ ለዕቃውም ኃላፊነት አለበት። "
+                "[[brand:am]] ከሱቁ ጋር ያገናኝዎታል፦ ዕቃውን አይሸጥም፤ ገንዘብዎንም ፈጽሞ አይይዝም።"
+            ),
+            "pay_at_door": (
+                "ክፍያውን ለሱቁ የሚፈጽሙት ትዕዛዝዎን ሲቀበሉ ነው፣ በመረጡት የክፍያ መንገድ። ዕቃው በፊትዎ ሳይቀርብ ለማንም አይክፈሉ።"
+            ),
+            "check_goods": (
+                "ከመክፈልዎ በፊት ዕቃውን ይፈትሹ፦ ያዘዙት መሆኑን፣ እንደሚሠራና ምንም ጉዳት እንደሌለበት። "
+                "የማስረከቢያ ኮድዎን የሚሰጡት ከፈተሹ በኋላ ብቻ ነው። ችግር ካለ አይክፈሉ፤ ኮዱንም አይስጡ።"
+            ),
+            "problem_account": (
+                "ዕቃውን ከተቀበሉ በኋላ ችግር ካጋጠመዎ፣ በ{hours} ሰዓት ውስጥ ከትዕዛዝ ገጽዎ ያሳውቁ። እዚያው ከሱቁ ጋር ትፈቱታላችሁ፤ "
+                "ካልተስማማችሁ የ[[brand:am]] ሰራተኞች ይወስናሉ። ገንዘብ ከተመለሰ በቀጥታ የሚከፍልዎት ሱቁ ነው።"
+            ),
+            "problem_guest": (
+                "ዕቃውን ከተቀበሉ በኋላ ችግር ካጋጠመዎ፣ በ{hours} ሰዓት ውስጥ በትዕዛዝዎ ሊንክ በሚከፈተው ገጽ ላይ ያሳውቁ፦ ሊንኩን "
+                "ያስቀምጡ። እዚያው ከሱቁ ጋር ትፈቱታላችሁ፤ ካልተስማማችሁ የ[[brand:am]] ሰራተኞች ይወስናሉ። ሱቁ መልስ እስኪሰጥ ድረስ እዚያው "
+                "መሰረዝ ይችላሉ፤ ሱቁ ካረጋገጠ በኋላ ስልክ ቁጥሩ ይታያል።"
+            ),
+        },
+    }
+)
 
 DIGITAL_VERSION = "d115-draft-2026-12-28"
 
-DIGITAL_TEXT: dict[str, dict[str, str]] = {
-    "en": {
-        "title": "Before you place your order",
-        "how_it_works": (
-            "This is a digital item: nothing is carried to you, so no delivery address is "
-            "needed. The shop confirms your order first."
-        ),
-        "pay_shop": (
-            "Once the shop confirms, pay the shop directly in the way you chose: telebirr, bank "
-            "transfer or ETHQR. Your order page shows the amount. Cash is not used for digital "
-            "items, and MarkX never holds your money."
-        ),
-        "release": (
-            "As soon as the shop records your payment, MarkX gives you the item on your order "
-            "page, and in a Telegram message if your account is linked to Telegram: a file to "
-            "download, a licence key or the shop's own link. A download link works only for "
-            "you, signed in, for {minutes} minutes; you can ask for a new one at any time."
-        ),
-        "problem": (
-            "If the item is not what was described or does not work, report a problem from "
-            "your order page within {hours} hours of receiving it. You and the shop settle it "
-            "there; if you cannot, MarkX staff decide."
-        ),
-    },
-    "am": {
-        "title": "ትዕዛዝዎን ከማስገባትዎ በፊት",
-        "how_it_works": (
-            "ይህ ዲጂታል ዕቃ ነው፦ ወደ እርስዎ የሚላክ ነገር ስለሌለ የማድረሻ አድራሻ አያስፈልግም። መጀመሪያ ሱቁ ትዕዛዝዎን ያረጋግጣል።"
-        ),
-        "pay_shop": (
-            "ሱቁ ካረጋገጠ በኋላ በመረጡት መንገድ ለሱቁ በቀጥታ ይክፈሉ፦ በቴሌብር፣ በባንክ ዝውውር ወይም በኢቲኪውአር። "
-            "የሚከፍሉት መጠን በትዕዛዝ ገጽዎ ላይ ይታያል። ለዲጂታል ዕቃዎች በጥሬ ገንዘብ አይከፈልም፤ "
-            "ማርክኤክስም ገንዘብዎን ፈጽሞ አይይዝም።"
-        ),
-        "release": (
-            "ሱቁ ክፍያዎን እንደመዘገበ ማርክኤክስ ዕቃውን በትዕዛዝ ገጽዎ ላይ፣ መለያዎ ከቴሌግራም ጋር ከተገናኘም በቴሌግራም መልዕክት "
-            "ይሰጥዎታል፦ የሚወርድ ፋይል፣ የፈቃድ ቁልፍ ወይም የሱቁ የራሱ ሊንክ። የማውረጃ ሊንክ የሚሠራው ለእርስዎ ብቻ፣ ገብተው ሳሉ፣ "
-            "ለ{minutes} ደቂቃ ነው፤ አዲስ ሊንክ በማንኛውም ጊዜ መጠየቅ ይችላሉ።"
-        ),
-        "problem": (
-            "ዕቃው እንደተገለጸው ካልሆነ ወይም ካልሠራ፣ ከተቀበሉት በኋላ በ{hours} ሰዓት ውስጥ ከትዕዛዝ ገጽዎ ችግሩን ያሳውቁ። እዚያው "
-            "ከሱቁ ጋር ትፈቱታላችሁ፤ ካልተስማማችሁ የማርክኤክስ ሰራተኞች ይወስናሉ።"
-        ),
-    },
-}
+DIGITAL_TEXT: dict[str, dict[str, str]] = named(
+    {
+        "en": {
+            "title": "Before you place your order",
+            "how_it_works": (
+                "This is a digital item: nothing is carried to you, so no delivery address is "
+                "needed. The shop confirms your order first."
+            ),
+            "pay_shop": (
+                "Once the shop confirms, pay the shop directly in the way you chose: telebirr, bank "
+                "transfer or ETHQR. Your order page shows the amount. Cash is not used for digital "
+                "items, and [[brand]] never holds your money."
+            ),
+            "release": (
+                "As soon as the shop records your payment, [[brand]] gives you the item on your order "
+                "page, and in a Telegram message if your account is linked to Telegram: a file to "
+                "download, a licence key or the shop's own link. A download link works only for "
+                "you, signed in, for {minutes} minutes; you can ask for a new one at any time."
+            ),
+            "problem": (
+                "If the item is not what was described or does not work, report a problem from "
+                "your order page within {hours} hours of receiving it. You and the shop settle it "
+                "there; if you cannot, [[brand]] staff decide."
+            ),
+        },
+        "am": {
+            "title": "ትዕዛዝዎን ከማስገባትዎ በፊት",
+            "how_it_works": (
+                "ይህ ዲጂታል ዕቃ ነው፦ ወደ እርስዎ የሚላክ ነገር ስለሌለ የማድረሻ አድራሻ አያስፈልግም። መጀመሪያ ሱቁ ትዕዛዝዎን ያረጋግጣል።"
+            ),
+            "pay_shop": (
+                "ሱቁ ካረጋገጠ በኋላ በመረጡት መንገድ ለሱቁ በቀጥታ ይክፈሉ፦ በቴሌብር፣ በባንክ ዝውውር ወይም በኢቲኪውአር። "
+                "የሚከፍሉት መጠን በትዕዛዝ ገጽዎ ላይ ይታያል። ለዲጂታል ዕቃዎች በጥሬ ገንዘብ አይከፈልም፤ "
+                "[[brand:am]]ም ገንዘብዎን ፈጽሞ አይይዝም።"
+            ),
+            "release": (
+                "ሱቁ ክፍያዎን እንደመዘገበ [[brand:am]] ዕቃውን በትዕዛዝ ገጽዎ ላይ፣ መለያዎ ከቴሌግራም ጋር ከተገናኘም በቴሌግራም መልዕክት "
+                "ይሰጥዎታል፦ የሚወርድ ፋይል፣ የፈቃድ ቁልፍ ወይም የሱቁ የራሱ ሊንክ። የማውረጃ ሊንክ የሚሠራው ለእርስዎ ብቻ፣ ገብተው ሳሉ፣ "
+                "ለ{minutes} ደቂቃ ነው፤ አዲስ ሊንክ በማንኛውም ጊዜ መጠየቅ ይችላሉ።"
+            ),
+            "problem": (
+                "ዕቃው እንደተገለጸው ካልሆነ ወይም ካልሠራ፣ ከተቀበሉት በኋላ በ{hours} ሰዓት ውስጥ ከትዕዛዝ ገጽዎ ችግሩን ያሳውቁ። እዚያው "
+                "ከሱቁ ጋር ትፈቱታላችሁ፤ ካልተስማማችሁ የ[[brand:am]] ሰራተኞች ይወስናሉ።"
+            ),
+        },
+    }
+)
 
 _PLACEHOLDER = re.compile(r"\{(sellers|hours|minutes)\}")
 

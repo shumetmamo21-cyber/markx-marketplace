@@ -26,6 +26,7 @@ import { randomInt } from 'node:crypto';
 import { createRequire } from 'node:module';
 
 import { checkAccessibility } from './a11y.mjs';
+import { BRAND } from './name.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const BASE = process.env.MARKX_WEB_ORIGIN || 'http://localhost:3000';
@@ -113,9 +114,9 @@ async function itemNames(page) {
   expect((await button.locator('svg path').getAttribute('d')) === 'M4 7h16M4 12h16M4 17h16', 'the menu button is not three lines');
   const markColours = await mark.locator('svg path').evaluateAll((paths) => paths.map((p) => getComputedStyle(p).stroke));
   const markText = await mark.evaluate((el) => getComputedStyle(el.querySelector('span')).color);
-  expect(markColours.every((c) => c === WHITE) && markText === WHITE, `the MarkX mark is not white: ${markColours.join(', ')} / ${markText}`);
+  expect(markColours.every((c) => c === WHITE) && markText === WHITE, `the ${BRAND} mark is not white: ${markColours.join(', ')} / ${markText}`);
   await fitsThePhone(visitor, 'the home page');
-  console.log('1 the header: a dark green bar, the three-line button on the left of the white MarkX mark');
+  console.log(`1 the header: a dark green bar, the three-line button on the left of the white ${BRAND} mark`);
 
   await openMenu(visitor);
   const tree = (await caller(visitor)('GET', '/api/v1/catalog/categories?lang=en')).body;
@@ -172,7 +173,7 @@ async function itemNames(page) {
   await menu(visitor).getByRole('link', { name: 'Help', exact: true }).tap();
   await visitor.waitForURL(`${BASE}/en/help`);
   await visitor.getByRole('heading', { level: 1, name: 'Help' }).waitFor();
-  await visitor.getByRole('heading', { name: 'Contact MarkX' }).waitFor();
+  await visitor.getByRole('heading', { name: `Contact ${BRAND}` }).waitFor();
   await checkAccessibility(visitor, 'help (en)');
   console.log('3 Help opened from the menu:', await visitor.locator('section[aria-labelledby=help-contact] p').innerText());
 
@@ -201,11 +202,11 @@ async function itemNames(page) {
   await menu(visitor).getByRole('link', { name: 'Sign in', exact: true }).tap();
   await visitor.waitForURL(`${BASE}/en/sign-in`);
   const sell = visitor.locator('section[aria-labelledby=sell]');
-  await sell.getByRole('heading', { name: 'Sell on MarkX' }).waitFor();
+  await sell.getByRole('heading', { name: `Sell on ${BRAND}` }).waitFor();
   await sell.getByRole('link', { name: 'Become a seller' }).tap();
   await visitor.waitForURL(/\/en\/sign-in\?next=/);
-  await sell.getByText('Sign in to apply to sell on MarkX.').waitFor();
-  console.log('  a visitor: "Sell on MarkX" on the sign-in page asks them to sign in first, then brings them to the application');
+  await sell.getByText(`Sign in to apply to sell on ${BRAND}.`).waitFor();
+  console.log(`  a visitor: "Sell on ${BRAND}" on the sign-in page asks them to sign in first, then brings them to the application`);
   await visitorContext.close();
 
   // 5. A new demo phone, signed in.
@@ -225,22 +226,22 @@ async function itemNames(page) {
   await checkAccessibility(buyer, 'side menu open, signed in (en)');
   await menu(buyer).getByRole('link', { name: 'Become a seller' }).tap();
   await buyer.waitForURL(`${BASE}/en/seller`);
-  await buyer.getByRole('heading', { level: 1, name: 'Open a shop on MarkX' }).waitFor();
+  await buyer.getByRole('heading', { level: 1, name: `Open a shop on ${BRAND}` }).waitFor();
   expect(!(await buyer.getByText('by invitation for now').count()), 'the application still asks for an invitation');
   console.log('5 a new phone, signed in: Become a seller in the menu opens the seller application, with no invitation');
   // The account page.
   await buyer.goto(`${BASE}/en/account`);
   const accountSell = buyer.locator('section[aria-labelledby=sell]');
-  await accountSell.getByRole('heading', { name: 'Sell on MarkX' }).waitFor();
+  await accountSell.getByRole('heading', { name: `Sell on ${BRAND}` }).waitFor();
   await accountSell.getByRole('link', { name: 'Become a seller' }).tap();
   await buyer.waitForURL(`${BASE}/en/seller`);
-  await buyer.getByRole('heading', { level: 1, name: 'Open a shop on MarkX' }).waitFor();
+  await buyer.getByRole('heading', { level: 1, name: `Open a shop on ${BRAND}` }).waitFor();
   // The sign-in page, signed in.
   await buyer.goto(`${BASE}/en/sign-in`);
   await buyer.locator('section[aria-labelledby=sell]').getByRole('link', { name: 'Become a seller' }).tap();
   await buyer.waitForURL(`${BASE}/en/seller`);
-  await buyer.getByRole('heading', { level: 1, name: 'Open a shop on MarkX' }).waitFor();
-  console.log('  "Sell on MarkX" on the account page and on the sign-in page opens the application too');
+  await buyer.getByRole('heading', { level: 1, name: `Open a shop on ${BRAND}` }).waitFor();
+  console.log(`  "Sell on ${BRAND}" on the account page and on the sign-in page opens the application too`);
   // Sign out from the menu.
   await buyer.goto(`${BASE}/en/cart`);
   await openMenu(buyer);

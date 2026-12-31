@@ -18,6 +18,7 @@ let ways: object | undefined;
 vi.mock("@/lib/api/server", () => ({ serverApi: async () => ({ GET: async () => (ways ? { data: ways, response: { status: 200 } } : { error: {}, response: { status: 500 } }) }) }));
 
 import LostOrderPage from "../app/[lang]/(shop)/lost-order/page";
+import { BRAND, SHORTS } from "@/lib/brand";
 
 const both = [["en", en], ["am", am]] as unknown as ["en" | "am", Messages][];
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
@@ -26,17 +27,20 @@ const page = async (lang: "en" | "am") => renderToStaticMarkup(createElement("di
 describe("“I lost my order”", () => {
   it.each(both)("has the ways this server has, and says what is left without them (%s)", async (lang, t) => {
     const l = t.lostOrder;
+    // The letters of today's numbers, and of those from before a change of the name (D-196).
+    const nowhere = l.nowhereText.replace("{letters}", SHORTS.map((short) => l.letters.replace("{short}", short)).join(l.or));
+    expect(nowhere).toContain(`${SHORTS[0]}-`);
     ways = { telegram_link: "https://t.me/demo_bot?start=kept", email: true };
     const all = await page(lang);
-    for (const words of [l.telegramText, l.emailText, l.nowhereText, l.account]) expect(all).toContain(words);
+    for (const words of [l.telegramText, l.emailText, nowhere, l.account]) expect(all).toContain(words);
     expect(all).toContain('href="https://t.me/demo_bot?start=kept"');
     ways = { telegram_link: null, email: false };
     const none = await page(lang);
     for (const words of [l.telegramText, l.emailText]) expect(none).not.toContain(words);
-    expect(none).toContain(l.nowhereText);
+    expect(none).toContain(nowhere);
     // Nor when MarkX does not answer.
     ways = undefined;
-    expect(await page(lang)).toContain(l.nowhereText);
+    expect(await page(lang)).toContain(nowhere);
   });
 
   it.each(both)("stands in Help and beside the way for guests (%s)", (lang, t) => {
@@ -74,7 +78,7 @@ describe("“Keep your order”", () => {
     for (const [, t] of both) expect(Object.values(keepErrors(t)).every(Boolean)).toBe(true);
   });
 
-  it("says no more that MarkX cannot send the link again", () => {
+  it(`says no more that ${BRAND} cannot send the link again`, () => {
     expect(JSON.stringify(en)).not.toMatch(/cannot send it (?:to you )?again/);
     expect(JSON.stringify(am.guest) + am.orders.guestNote).not.toContain("እንደገና ሊልክ");
   });

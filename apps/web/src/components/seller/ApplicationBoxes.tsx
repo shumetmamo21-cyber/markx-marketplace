@@ -12,6 +12,7 @@ import { stillMissing } from "@/lib/shops";
 import { PAPER, shrinkPhoto } from "@/lib/shrink-photo";
 import { END_FIELDS } from "@/lib/typed-kept";
 import { BUTTON, BUTTON_QUIET, CARD, FIELD } from "@/lib/ui";
+import type { BoxesWords } from "@/lib/shop-form-words";
 
 import { Icon } from "../Icon";
 import { PaperPhoto } from "../PaperPhoto";
@@ -28,7 +29,7 @@ import { useTyped } from "./useTyped";
 type Schemas = components["schemas"];
 export type Paper = Schemas["DocumentOut"];
 export type PaperType = "owner_id" | "business_licence" | "tin_certificate" | "shop_photo" | "other";
-type T = Pick<Messages, "applying" | "seller" | "apiErrors" | "moneyProof"> & { labels: Pick<Messages["labels"], "docType" | "payoutKind"> };
+type T = Pick<Messages, "applying" | "apiErrors" | "moneyProof"> & { seller: BoxesWords; labels: Pick<Messages["labels"], "docType" | "payoutKind"> };
 
 /** The papers that say until when they hold; nobody is asked for the day of the others. */
 const ENDS: ReadonlySet<string> = new Set<PaperType>(["owner_id", "business_licence"]);

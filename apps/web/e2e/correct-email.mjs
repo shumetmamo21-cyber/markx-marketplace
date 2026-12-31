@@ -27,6 +27,7 @@ import { createRequire } from 'node:module';
 
 import { playMailServer } from './mail.mjs';
 import { accessible, BASE, caller, expect, fits, letters, main, nothingElseWentWrong, PHONE, readOut, watch } from './phone.mjs';
+import { BRAND } from './name.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const shots = process.argv[2];
@@ -34,7 +35,7 @@ const RUN = `${randomInt(1e7, 1e8)}`;
 const PASSWORD = `journey correct ${randomInt(1e5, 1e6)}`;
 const TYPO = `sara.${RUN}@exmaple.com`;
 const RIGHT = `sara.${RUN}@example.com`;
-const SENT = 'If no other MarkX account has this address, a link is on its way to it. It works once, for 24 hours. Look in the inbox and in the spam folder.';
+const SENT = `If no other ${BRAND} account has this address, a link is on its way to it. It works once, for 24 hours. Look in the inbox and in the spam folder.`;
 const button = (part, name) => part.getByRole('button', { name, exact: true });
 const shot = (page, name) => (shots ? page.screenshot({ path: `${shots}/correct-email-${name}.png`, fullPage: true }) : null);
 
@@ -134,7 +135,7 @@ try {
   expect((await ways(page).innerText()).includes(RIGHT) && !(await ways(page).innerText()).includes(TYPO), 'the account page does not show the corrected address');
   expect(await ways(page).locator('[data-new-email], [data-correct-email]').count() === 0, 'a confirmed address can still be corrected here');
   await page.goto(`${BASE}/en/account?show=messages`);
-  await main(page).getByText('The email address of your MarkX account was corrected.', { exact: false }).first().waitFor();
+  await main(page).getByText(`The email address of your ${BRAND} account was corrected.`, { exact: false }).first().waitFor();
   expect(await signsIn(RIGHT) && !(await signsIn(TYPO)), 'after the confirmation the wrong address signs in');
   console.log('3 the link names the new address; confirmed, it is the account\'s, and the old one opens nothing');
 

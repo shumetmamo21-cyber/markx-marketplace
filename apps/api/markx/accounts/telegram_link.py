@@ -87,6 +87,7 @@ from markx.accounts.models import (
 from markx.audit import service as audit
 from markx.audit.service import Actor
 from markx.core import ratelimit
+from markx.core.brand import BRAND, named
 from markx.core.config import get_config
 from markx.core.db import session_scope
 from markx.core.errors import (
@@ -158,30 +159,32 @@ class Outcome(StrEnum):
 
 # The bot's answers, in both languages because the sender may not have a
 # MarkX account at all. They name no account, phone number or reason.
-REPLIES: dict[Outcome | str, str] = {
-    # With the code on a line of its own above it (`telegram_codes.message`).
-    Outcome.CODE_SHOWN: telegram_codes.both(
-        am=f"ይህ ኮድ ይህን የቴሌግራም መለያ ከማርክኤክስ መለያዎ ጋር ያገናኛል። {telegram_codes.NEVER_GIVE['am']} "
-        "በማርክኤክስ መለያዎ «ቴሌግራም አገናኝ»ን እርስዎ ራስዎ ካልጫኑ ምንም አያድርጉ፤ ኮዱ ሳይጻፍ ምንም አይገናኝም።",
-        en="This code connects this Telegram account to your MarkX account. "
-        f"{telegram_codes.NEVER_GIVE['en']} If you did not press “Connect Telegram” in your "
-        "own MarkX account, do nothing: nothing is connected without the code.",
-    ),
-    Outcome.INVALID: telegram_codes.both(
-        am="ይህ የማገናኛ ሊንክ አይሠራም ወይም ጊዜው አልፏል። በማርክኤክስ መለያዎ ውስጥ አዲስ ሊንክ ይጠይቁ።",
-        en="This connection link is not valid or has expired. Ask for a new one in your MarkX "
-        "account.",
-    ),
-    Outcome.REFUSED: telegram_codes.both(
-        am="ይህን የቴሌግራም መለያ ማገናኘት አልተቻለም። ወደ ማርክኤክስ ይመለሱና እንደገና ይሞክሩ።",
-        en="This Telegram account could not be connected. Return to MarkX and try again.",
-    ),
-    "help": telegram_codes.both(
-        am="የማርክኤክስ ማሳወቂያዎችን እዚህ ለመቀበል፣ በማርክኤክስ መለያዎ ውስጥ «ቴሌግራም አገናኝ»ን ይጫኑ።",
-        en="To get MarkX notifications here, open your MarkX account and choose “Connect "
-        "Telegram”.",
-    ),
-}
+REPLIES: dict[Outcome | str, str] = named(
+    {
+        # With the code on a line of its own above it (`telegram_codes.message`).
+        Outcome.CODE_SHOWN: telegram_codes.both(
+            am=f"ይህ ኮድ ይህን የቴሌግራም መለያ ከ[[brand:am]] መለያዎ ጋር ያገናኛል። {telegram_codes.NEVER_GIVE['am']} "
+            "በ[[brand:am]] መለያዎ «ቴሌግራም አገናኝ»ን እርስዎ ራስዎ ካልጫኑ ምንም አያድርጉ፤ ኮዱ ሳይጻፍ ምንም አይገናኝም።",
+            en="This code connects this Telegram account to your [[brand]] account. "
+            f"{telegram_codes.NEVER_GIVE['en']} If you did not press “Connect Telegram” in your "
+            "own [[brand]] account, do nothing: nothing is connected without the code.",
+        ),
+        Outcome.INVALID: telegram_codes.both(
+            am="ይህ የማገናኛ ሊንክ አይሠራም ወይም ጊዜው አልፏል። በ[[brand:am]] መለያዎ ውስጥ አዲስ ሊንክ ይጠይቁ።",
+            en="This connection link is not valid or has expired. Ask for a new one in your [[brand]] "
+            "account.",
+        ),
+        Outcome.REFUSED: telegram_codes.both(
+            am="ይህን የቴሌግራም መለያ ማገናኘት አልተቻለም። ወደ [[brand:am]] ይመለሱና እንደገና ይሞክሩ።",
+            en="This Telegram account could not be connected. Return to [[brand]] and try again.",
+        ),
+        "help": telegram_codes.both(
+            am="የ[[brand:am]] ማሳወቂያዎችን እዚህ ለመቀበል፣ በ[[brand:am]] መለያዎ ውስጥ «ቴሌግራም አገናኝ»ን ይጫኑ።",
+            en="To get [[brand]] notifications here, open your [[brand]] account and choose “Connect "
+            "Telegram”.",
+        ),
+    }
+)
 REPLIES[Outcome.EXPIRED] = REPLIES[Outcome.INVALID]
 
 
@@ -496,7 +499,7 @@ def link_with_init_data(
         # someone else is not this caller's business.
         raise Conflict(
             "telegram_already_linked",
-            "This Telegram account cannot be connected to this MarkX account.",
+            f"This Telegram account cannot be connected to this {BRAND} account.",
         )
 
 

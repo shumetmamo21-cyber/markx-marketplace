@@ -14,6 +14,7 @@ import sys
 from datetime import UTC, datetime
 
 from markx.amharic import service
+from markx.core.brand import BRAND
 from markx.core.db import session_scope
 
 
@@ -28,7 +29,7 @@ def main() -> int:
             for one in service.corrections(db, "taken")
         ]  # fmt: skip
     sys.stdout.write(json.dumps({"taken": taken}, ensure_ascii=False, indent=1) + "\n")
-    sys.stderr.write(f"{len(taken)} corrections were taken and are not on MarkX yet.\n")
+    sys.stderr.write(f"{len(taken)} corrections were taken and are not on {BRAND} yet.\n")
     return 0
 
 

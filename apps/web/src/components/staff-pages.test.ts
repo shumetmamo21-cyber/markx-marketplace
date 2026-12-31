@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import en from "../../messages/en.json";
+import { BRAND } from "@/lib/brand";
 
 // The staff's lists (D-148): a list that could not be read never says that nothing waits,
 // and one that a role may not open says that.
@@ -35,7 +36,7 @@ describe("the staff's lists", () => {
     answer = { status: 403 };
     expect(await page(name)).toContain(en.admin.notAllowed);
   });
-  it("say that nothing waits when that is what MarkX answers", async () => {
+  it(`say that nothing waits when that is what ${BRAND} answers`, async () => {
     answer = { status: 200, data: [] };
     expect(await page("problems/")).toContain(en.admin.noProblems);
     expect(await page("sellers/")).toContain(en.admin.noSellers);

@@ -1,7 +1,8 @@
 # The words of MarkX in Amharic
 
 One name for each thing, everywhere: on the pages, in Telegram, in emails, in the guide, in Help and in the drafts of the rules (D-187). **Read this before you
-write or change any Amharic text.** The founder chose a, b and c himself; d, e and f are his architect's advice. `tests/unit/test_d187_the_words.py` holds a to e.
+write or change any Amharic text.** The name of the marketplace is never written out (D-196): `[[brand:am]]` stands for it, with what is joined to it right before or behind, as in የ[[brand:am]]ን, and in
+English `[[brand]]`, `[[a brand]]` or `[[A brand]]` (`brand/README.md`). The founder chose a, b and c himself; d, e and f are his architect's advice. `tests/unit/test_d187_the_words.py` holds a to e.
 The words that the search knows (`markx/search/words.tsv`) are what people type and are not bound by this list.
 
 ## The rules that a test holds
@@ -14,7 +15,7 @@ The words that the search knows (`markx/search/words.tsv`) are what people type 
 | d | **መልስ መስጠት** | to answer | መመለስ, which is to give money or goods back, or to come back | ሱቁ መልስ አልሰጠም (The shop did not answer) |
 | e | **ሊንክ** | a link | ማስፈንጠሪያ; አገናኝ stays only as the verb "connect" | የዚህን ምርት ሊንክ ይላኩ |
 | e | **የማስረከቢያ ኮድ** | the code at the door | የርክክብ ኮድ, በደጃፍ የሚሰጥ ኮድ | የማስረከቢያ ኮድዎ |
-| e | **የማርክኤክስ ክፍያ** | MarkX's own fee, always with MarkX's name | ክፍያ alone, which is the buyer's payment. A fee is ይታሰባል, not ይከፈላል | የታሰበ የማርክኤክስ ክፍያ፦ {amount} |
+| e | **የ[[brand:am]] ክፍያ** | MarkX's own fee, always with MarkX's name | ክፍያ alone, which is the buyer's payment. A fee is ይታሰባል, not ይከፈላል | የታሰበ የ[[brand:am]] ክፍያ፦ {amount} |
 | e | **ማዘዣ** | the way from the cart to the order (checkout) | ክፍያ: nobody pays there | ወደ ማዘዣ ቀጥል (Continue to checkout) |
 | e | **የማድረሻ ዋጋ** | the price of a delivery | የማድረሻ ክፍያ | የማድረሻው ዋጋ ሲያዝዙ ይጨመራል። |
 
@@ -49,7 +50,7 @@ The words that the search knows (`markx/search/words.tsv`) are what people type 
 | sign of a shop; landmark | ታፔላ; የአካባቢ ምልክት | |
 | reminder; note | ማሳሰቢያ; ማስታወሻ | |
 | to add; to remove; to end (a link, an invitation) | ይጨምሩ; ያስወግዱ; አቋርጥ | |
-| contact MarkX; call somebody | ያነጋግሩ; ለ… ይደውሉ | የማርክኤክስ ድጋፍን ያነጋግሩ |
+| contact MarkX; call somebody | ያነጋግሩ; ለ… ይደውሉ | የ[[brand:am]] ድጋፍን ያነጋግሩ |
 | open orders | ገና ያልተጠናቀቁ ትዕዛዞች | |
 | packed: as a state; as the button of the shop | ታሽጓል; አሽጌያለሁ | «አሽጌያለሁ»ን ይጫኑ |
 | never | ፈጽሞ | |

@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 
 import { allFree, billStage, birrToSantim, feeLine, formatMonth, formatRate, lastFreeDay, percentToBps, stillFree } from "./bills";
+import { BRAND } from "@/lib/brand";
 
-describe("MarkX's fee and monthly bills (D-116)", () => {
+describe(`${BRAND}'s fee and monthly bills (D-116)`, () => {
   it("shows a rate as a percentage", () => {
     expect(formatRate(300)).toBe("3%");
     expect(formatRate(250)).toBe("2.5%");

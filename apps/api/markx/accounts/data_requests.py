@@ -22,6 +22,7 @@ from sqlalchemy.orm import Session
 
 from markx.accounts.models import DataRequest, DataRequestAnswer, User
 from markx.audit.service import Actor, record_by, record_view
+from markx.core.brand import BRAND
 from markx.core.errors import Conflict, NotFound
 from markx.notifications import service as notifications
 from markx.trust.conflict import refuse_conflict
@@ -88,7 +89,7 @@ def ask(db: Session, user: User, *, kind: str, note: str | None) -> dict[str, An
     if int(waiting or 0) >= OPEN_AT_MOST:
         raise Conflict(
             "data_requests_waiting",
-            "MarkX has your earlier requests and has not answered them yet. Please wait for them.",
+            f"{BRAND} has your earlier requests and has not answered them yet. Please wait for them.",
         )
     request = DataRequest(user_id=user.id, kind=kind, note=(note or "").strip() or None)
     db.add(request)

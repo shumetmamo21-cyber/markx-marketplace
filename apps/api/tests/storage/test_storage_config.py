@@ -10,6 +10,7 @@ import pytest
 from pydantic import ValidationError
 
 from markx.core import storage
+from markx.core.brand import BRAND
 from markx.core.config import Config
 from markx.core.storage import (
     LocalPrivateStorage,
@@ -61,7 +62,7 @@ def _production(**overrides: Any) -> dict[str, Any]:
         "sms_provider": "http",
         "sms_api_url": "https://sms.provider.example/v1/messages",
         "sms_api_key": "test-only-sms-api-key",
-        "sms_sender_id": "MarkX",
+        "sms_sender_id": f"{BRAND}",
         "public_media_base_url": "https://media.markx.example",
         **_object_storage("r2"),
     }

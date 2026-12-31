@@ -20,18 +20,18 @@
 // Everything in English and in Amharic, with the accessibility check.
 import { spawnSync } from 'node:child_process';
 import { randomInt } from 'node:crypto';
-import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 
 import { accessible, BASE, birr, caller, expect, fits, main, nothingElseWentWrong, PHONE, proveStaff, signIn, signInStaff, watch } from './phone.mjs';
 import { choosePlace } from './place.mjs';
+import { BRAND, SHORT, messages } from './name.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const shots = process.argv[2];
 const TOTP = process.env.MARKX_DEMO_TOTP_SECRET;
 expect(TOTP, 'set MARKX_DEMO_TOTP_SECRET to the demo staff secret the seed printed');
 const LANGS = ['am', 'en'];
-const WORDS = Object.fromEntries(LANGS.map((lang) => [lang, JSON.parse(readFileSync(new URL(`../messages/${lang}.json`, import.meta.url), 'utf8'))]));
+const WORDS = Object.fromEntries(LANGS.map((lang) => [lang, messages(lang)]));
 const { en } = WORDS;
 const RUN = `${randomInt(1e7, 1e8)}`;
 const TOWN = `Melka Demo ${RUN.slice(0, 4)}`; // on no list
@@ -360,8 +360,8 @@ try {
   await visitor.locator('main input[type=radio][name^=delivery]').first().waitFor();
   await visitor.locator('[data-so-far]').getByRole('button', { name: 'Review' }).tap();
   await main(visitor).getByRole('button', { name: /^Place order/ }).tap();
-  await main(visitor).getByRole('heading', { name: /Your order MX-[A-Z0-9]{6} is placed\./ }).waitFor();
-  const placed = (await main(visitor).innerText()).match(/MX-[A-Z0-9]{6}/)[0];
+  await main(visitor).getByRole('heading', { name: new RegExp(String.raw`Your order ${SHORT}-[A-Z0-9]{6} is placed\.`) }).waitFor();
+  const placed = (await main(visitor).innerText()).match(new RegExp(String.raw`${SHORT}-[A-Z0-9]{6}`))[0];
   await inBoth(staff, '/admin/orders?show=dear_delivery', 'dear-delivery', () => [placed]);
   await inBoth(staff, '/admin/places', 'places', (t) => [t.places.title, TOWN]);
   await done(asStaff('POST', '/api/v1/admin/delivery/towns', { region: 'oromia', name_en: TOWN, name_am: `መልካ ማሳያ ${RUN.slice(0, 4)}` }), 'the new town');
@@ -405,9 +405,9 @@ try {
   await inBoth(buyer, '', 'home', (t, lang) => [`${t.town.deliverTo} ${lang === 'am' ? 'መቀሌ' : 'Mekelle'}`]);
   const { offers } = await done(caller(visitor)('GET', '/api/v1/catalog/products/tecno-spark-20/offers?zone=bole'), 'the offers in Addis Ababa');
   const brought = offers.find((one) => one.delivery_method === 'seller_rider');
-  expect(brought?.delivery_fee_santim === 15_000 && brought.delivery_promised_hours === 24, `in Addis Ababa MarkX's price no longer holds: ${JSON.stringify(brought)}`);
+  expect(brought?.delivery_fee_santim === 15_000 && brought.delivery_promised_hours === 24, `in Addis Ababa ${BRAND}'s price no longer holds: ${JSON.stringify(brought)}`);
   for (const [who, path, name, says] of [[visitor, '/help', 'help', (t) => [t.help.deliveryText]], [visitor, '/selling', 'guide', (t) => [t.guide.sendTitle]], [staff, '/admin/delivery', 'staff-prices', (t) => [t.admin.deliveryTitle]]]) await inBoth(who, path, name, says);
-  console.log('6 the shops of Addis Ababa sell at MarkX\'s prices as before; elsewhere their products say that they are not sent there');
+  console.log(`6 the shops of Addis Ababa sell at ${BRAND}'s prices as before; elsewhere their products say that they are not sent there`);
 
   nothingElseWentWrong([['the shop', 422], ['the buyer', 409], ...(shots ? [['the buyer', 409]] : [])]);
   console.log('ALL OF ETHIOPIA: ALL PASSED');

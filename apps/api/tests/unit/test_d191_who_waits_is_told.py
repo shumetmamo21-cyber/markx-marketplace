@@ -8,6 +8,7 @@ import uuid
 
 import pytest
 
+from markx.core.brand import BRAND, BRAND_AM
 from markx.notifications import texts
 from markx.telegram_bot import keyboards
 
@@ -28,7 +29,7 @@ def test_a_step_of_a_team_is_said_in_telegram_with_the_way_to_it(
     params, way = STEPS[template]
     said = texts.render_telegram(template, params, language)
     assert said != texts.GENERIC_TEXT[language]
-    assert said.startswith({"en": "MarkX: ", "am": "ማርክኤክስ፦ "}[language])
+    assert said.startswith({"en": f"{BRAND}: ", "am": f"{BRAND_AM}፦ "}[language])
     buttons = json.dumps(keyboards.for_notification(template, dict(params), language))
     assert f"/{language}/{way}" in buttons
 
@@ -39,5 +40,5 @@ def test_a_new_order_in_telegram_says_where_the_fee_stands() -> None:
         lang: texts.render_telegram("order.placed_for_seller", params, lang)
         for lang in ("en", "am")
     }
-    assert "The order's page says MarkX's fee." in said["en"]
-    assert "የማርክኤክስ ክፍያው በትዕዛዙ ገጽ ላይ ይታያል።" in said["am"]
+    assert f"The order's page says {BRAND}'s fee." in said["en"]
+    assert f"የ{BRAND_AM} ክፍያው በትዕዛዙ ገጽ ላይ ይታያል።" in said["am"]

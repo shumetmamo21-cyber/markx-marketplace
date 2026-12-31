@@ -22,6 +22,7 @@ from typing import Any
 import pytest
 import yaml
 
+from markx.core.brand import BRAND, named
 from tests.standins.smtp import make_certificate
 
 REPO = Path(__file__).resolve().parents[4]
@@ -29,7 +30,9 @@ SCRIPT = REPO / ".github" / "scripts" / "outside_check.py"
 WORKFLOW = (REPO / ".github" / "workflows" / "outside-check.yml").read_text()
 ROBOT = "github-actions[bot]"
 # The home page as people get it: its title, in Amharic, from the site's own words.
-TITLE = json.loads((REPO / "apps" / "web" / "messages" / "am.json").read_text())["meta"]["title"]
+TITLE = named(
+    json.loads((REPO / "apps" / "web" / "messages" / "am.json").read_text())["meta"]["title"]
+)
 HOME = f"<title>{TITLE}</title>"
 
 spec = importlib.util.spec_from_file_location("outside_check", SCRIPT)
@@ -201,7 +204,7 @@ def test_a_site_that_answers_is_looked_at_once_and_nothing_is_written(
     ("path", "answer", "why"),
     [
         ("/am", (502, ""), "HTTP 502"),
-        ("/am", (200, "Welcome to nginx!"), "not with MarkX's page"),
+        ("/am", (200, "Welcome to nginx!"), f"not with {BRAND}'s page"),
         ("/api/v1/healthz/ready", (503, "{}"), "HTTP 503"),
         ("/api/v1/healthz/worker", (503, "{}"), "HTTP 503"),
         ("/api/v1/healthz/ready", (0, ""), "RemoteDisconnected"),
@@ -446,7 +449,10 @@ def test_the_workflow_may_only_read_the_code_and_write_issues_and_only_on_main()
     )
     assert "permissions" not in job
     checkout, look = job["steps"]
-    assert checkout["with"] == {"persist-credentials": False, "sparse-checkout": ".github/scripts"}
+    assert checkout["with"] == {
+        "persist-credentials": False,
+        "sparse-checkout": ".github/scripts\nbrand\n",
+    }
     assert look["run"] == "python3 .github/scripts/outside_check.py"
     # GitHub's own token, given for each run; nothing written down.
     assert look["env"] == {"GITHUB_TOKEN": "${{ github.token }}"}

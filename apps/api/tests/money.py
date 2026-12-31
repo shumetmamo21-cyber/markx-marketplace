@@ -5,11 +5,12 @@ from __future__ import annotations
 from sqlalchemy.orm import Session as DbSession
 
 from markx.core import settings_store
+from markx.core.brand import BRAND
 from markx.payments.models import CommissionRule
 from tests.bazaar import Bazaar
 from tests.factories import add_to_cart, new_idempotency_key
 
-WHERE_TO_PAY = "telebirr 0911 000 000 (MarkX)"
+WHERE_TO_PAY = f"telebirr 0911 000 000 ({BRAND})"
 
 
 def say_where_shops_pay(db: DbSession) -> None:

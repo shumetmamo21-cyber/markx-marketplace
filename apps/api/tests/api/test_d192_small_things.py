@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session as DbSession
 
 from markx.accounts.models import User
 from markx.accounts.permissions import SellerRole
+from markx.core.brand import BRAND, BRAND_AM
 from markx.core.ethiopian import moment_in_words
 from markx.core.ids import uuid7
 from markx.notifications import delivery, order_email, texts
@@ -197,7 +198,7 @@ def test_the_message_about_an_offer_says_until_when_and_what_then(
     for later in (timedelta(0), timedelta(hours=23)):  # Telegram was away for a day
         now_said = said("order.problem_offer", later)
         assert now_said is not None
-        for language, then in (("en", "MarkX staff decide"), ("am", "የማርክኤክስ ሰራተኞች ይወስናሉ")):
+        for language, then in (("en", f"{BRAND} staff decide"), ("am", f"የ{BRAND_AM} ሰራተኞች ይወስናሉ")):
             words = texts.render_telegram("order.problem_offer", now_said, language)
             assert moment_in_words(until, language) in words, words
             assert then in words, words

@@ -9,6 +9,7 @@ import pytest
 from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session as DbSession
 
+from markx.core.brand import BRAND
 from markx.notifications import order_email, texts
 from markx.notifications.models import Notification, NotificationDelivery, Outbox
 from markx.notifications.push import read_dev_push_outbox
@@ -396,8 +397,8 @@ def test_a_shop_without_telegram_hears_the_end_of_an_order_by_email(
     _work()
     assert sorted(_mails(mail_server, SHOP)) == sorted(
         [
-            f"MarkX: Order {ran_out['code']} ended: it was not answered in time",
-            f"MarkX: MarkX cancelled order {forgotten['code']}: it was not completed in time",
+            f"{BRAND}: Order {ran_out['code']} ended: it was not answered in time",
+            f"{BRAND}: {BRAND} cancelled order {forgotten['code']}: it was not completed in time",
         ]
     )
 
@@ -418,7 +419,8 @@ def test_the_new_messages_go_by_email_too(
     _work()
     waited, rest = mail_server.taken
     assert (
-        waited.message["Subject"] == "MarkX: Orders came while your shop was closed: please answer"
+        waited.message["Subject"]
+        == f"{BRAND}: Orders came while your shop was closed: please answer"
     )
     assert "One order came while your shop was closed" in waited.part("plain")
     assert f"/en/seller/{bazaar.a_id}/orders" in waited.part("plain")
@@ -460,7 +462,7 @@ def test_the_figures_of_the_week_come_by_email_last_and_by_day(
     assert _by_email(db, "seller.weekly_report")[0][1:] == ("retrying", "email_part_used")
     room[0] = True
     again()
-    assert _mails(mail_server, SHOP) == ["MarkX: Your shop's week on MarkX"]
+    assert _mails(mail_server, SHOP) == [f"{BRAND}: Your shop's week on {BRAND}"]
     said = mail_server.taken[0].part("plain")
     assert "Shop: Alpha" in said
     assert "orders received" in said

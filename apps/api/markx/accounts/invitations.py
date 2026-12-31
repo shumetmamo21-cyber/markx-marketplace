@@ -94,6 +94,7 @@ from markx.audit import service as audit
 from markx.audit.service import Actor
 from markx.core import ratelimit
 from markx.core import settings_store as settings
+from markx.core.brand import BRAND, named
 from markx.core.errors import Conflict
 from markx.core.ids import uuid7
 from markx.core.phone import InvalidPhoneNumber, normalize_phone
@@ -115,45 +116,47 @@ LINKS_PER_INVITER_PER_HOUR = 20
 
 # The bot's answers, in both languages because the person has never used
 # MarkX. They name no account, shop, phone number or reason.
-REPLIES: dict[str, str] = {
-    "share_phone": telegram_codes.both(
-        am=(
-            "ወደ ማርክኤክስ ተጋብዘዋል። ግብዣውን ለመቀበል ከታች ያለውን «📱 ስልክ ቁጥሬን አጋራ» ቁልፍ ይጫኑ፤ ግብዣው የሚሠራው ለተሠራለት "
-            "ስልክ ቁጥር ብቻ ነው። ግብዣው ለዚያ ቁጥር የተፈጠረ አዲስ የማርክኤክስ መለያ ይከፍታል። በኢሜይል አድራሻ የተከፈተ የማርክኤክስ "
-            "መለያ ካለዎት ይህ ሁለተኛ፣ የተለየ መለያ ይሆናል፤ ከዚያ በኋላ ይህ የቴሌግራም መለያ ከመጀመሪያው መለያዎ ጋር ሊገናኝ አይችልም። "
-            "ከሱቅ ወይም ከማርክኤክስ ሰራተኞች ግብዣ ሲጠብቁ ከነበረ ብቻ ይቀጥሉ።"
+REPLIES: dict[str, str] = named(
+    {
+        "share_phone": telegram_codes.both(
+            am=(
+                "ወደ [[brand:am]] ተጋብዘዋል። ግብዣውን ለመቀበል ከታች ያለውን «📱 ስልክ ቁጥሬን አጋራ» ቁልፍ ይጫኑ፤ ግብዣው የሚሠራው ለተሠራለት "
+                "ስልክ ቁጥር ብቻ ነው። ግብዣው ለዚያ ቁጥር የተፈጠረ አዲስ የ[[brand:am]] መለያ ይከፍታል። በኢሜይል አድራሻ የተከፈተ የ[[brand:am]] "
+                "መለያ ካለዎት ይህ ሁለተኛ፣ የተለየ መለያ ይሆናል፤ ከዚያ በኋላ ይህ የቴሌግራም መለያ ከመጀመሪያው መለያዎ ጋር ሊገናኝ አይችልም። "
+                "ከሱቅ ወይም ከ[[brand:am]] ሰራተኞች ግብዣ ሲጠብቁ ከነበረ ብቻ ይቀጥሉ።"
+            ),
+            en="You were invited to [[brand]]. To accept, press “📱 Share my phone number” below: the "
+            "invitation works only for the phone number it was made for. It opens a new [[brand]] "
+            "account made for that number. If you already have [[a brand]] account with an email "
+            "address, this will be a second, separate one, and this Telegram account cannot be "
+            "connected to your first account afterwards. Only continue if you expected an "
+            "invitation from a shop or from [[brand]] staff.",
         ),
-        en="You were invited to MarkX. To accept, press “📱 Share my phone number” below: the "
-        "invitation works only for the phone number it was made for. It opens a new MarkX "
-        "account made for that number. If you already have a MarkX account with an email "
-        "address, this will be a second, separate one, and this Telegram account cannot be "
-        "connected to your first account afterwards. Only continue if you expected an "
-        "invitation from a shop or from MarkX staff.",
-    ),
-    "accepted": telegram_codes.both(
-        am="✅ ቴሌግራምዎ ከማርክኤክስ መለያዎ ጋር ተገናኝቷል። ማርክኤክስን ይክፈቱና ለመግባት «በቴሌግራም ቀጥል»ን ይጫኑ።",
-        en="✅ Your Telegram is now connected to your MarkX account. Open MarkX and press "
-        "“Continue with Telegram” to sign in.",
-    ),
-    "invalid": telegram_codes.both(
-        am=(
-            "ይህ የግብዣ ሊንክ አይሠራም፣ ከዚህ በፊት ጥቅም ላይ ውሏል ወይም ጊዜው አልፏል። ግብዣውን አስቀድመው ከተቀበሉ ማርክኤክስን "
-            "ይክፈቱና «በቴሌግራም ቀጥል»ን ይጫኑ። ካልተቀበሉ የጋበዘዎትን ሰው አዲስ ሊንክ ይጠይቁ።"
+        "accepted": telegram_codes.both(
+            am="✅ ቴሌግራምዎ ከ[[brand:am]] መለያዎ ጋር ተገናኝቷል። [[brand:am]]ን ይክፈቱና ለመግባት «በቴሌግራም ቀጥል»ን ይጫኑ።",
+            en="✅ Your Telegram is now connected to your [[brand]] account. Open [[brand]] and press "
+            "“Continue with Telegram” to sign in.",
         ),
-        en="This invitation link is not valid, was already used or has expired. If you have "
-        "already accepted it, open MarkX and press “Continue with Telegram”. Otherwise ask "
-        "whoever invited you for a new one.",
-    ),
-    "refused": telegram_codes.both(
-        am=(
-            "ይህን ግብዣ በዚህ የቴሌግራም መለያ መቀበል አልተቻለም። የሚሠራው ለተሠራለት ስልክ ቁጥር ብቻ እና እስካሁን የማርክኤክስ መለያ "
-            "ለሌለው ሰው ብቻ ነው። የጋበዘዎትን ሰው አዲስ ሊንክ ይጠይቁ፣ ወይም የማርክኤክስ ድጋፍን ያነጋግሩ።"
+        "invalid": telegram_codes.both(
+            am=(
+                "ይህ የግብዣ ሊንክ አይሠራም፣ ከዚህ በፊት ጥቅም ላይ ውሏል ወይም ጊዜው አልፏል። ግብዣውን አስቀድመው ከተቀበሉ [[brand:am]]ን "
+                "ይክፈቱና «በቴሌግራም ቀጥል»ን ይጫኑ። ካልተቀበሉ የጋበዘዎትን ሰው አዲስ ሊንክ ይጠይቁ።"
+            ),
+            en="This invitation link is not valid, was already used or has expired. If you have "
+            "already accepted it, open [[brand]] and press “Continue with Telegram”. Otherwise ask "
+            "whoever invited you for a new one.",
         ),
-        en="This invitation could not be accepted with this Telegram account. It works only for "
-        "the phone number it was made for, and only for someone who has no MarkX account "
-        "yet. Ask whoever invited you for a new link, or contact MarkX support.",
-    ),
-}
+        "refused": telegram_codes.both(
+            am=(
+                "ይህን ግብዣ በዚህ የቴሌግራም መለያ መቀበል አልተቻለም። የሚሠራው ለተሠራለት ስልክ ቁጥር ብቻ እና እስካሁን የ[[brand:am]] መለያ "
+                "ለሌለው ሰው ብቻ ነው። የጋበዘዎትን ሰው አዲስ ሊንክ ይጠይቁ፣ ወይም የ[[brand:am]] ድጋፍን ያነጋግሩ።"
+            ),
+            en="This invitation could not be accepted with this Telegram account. It works only for "
+            "the phone number it was made for, and only for someone who has no [[brand]] account "
+            "yet. Ask whoever invited you for a new link, or contact [[brand]] support.",
+        ),
+    }
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -255,7 +258,7 @@ def _not_available() -> Conflict:
     return Conflict(
         "invitation_not_available",
         "An invitation link cannot be made for this person. A link is only for someone who "
-        "was added by phone number and has never signed in to MarkX. Anyone else signs in "
+        f"was added by phone number and has never signed in to {BRAND}. Anyone else signs in "
         "to their own account.",
     )
 

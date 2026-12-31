@@ -17,6 +17,7 @@ import { spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 
 import { BASE, caller, expect, inBothLanguages, main, nothingElseWentWrong, PHONE, SHOPS, signIn, signInStaff, watch } from './phone.mjs';
+import { BRAND } from './name.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const shots = process.argv[2];
@@ -71,7 +72,7 @@ try {
   // 2. The message, by day.
   python('print(reminders.send_price_reminders(db, now if reminders.may_send(now) else reminders.next_opening(now)))', sellerId);
   const message = (one, lang) => main(one).locator(`a[href="/${lang}${centre}/offers"]`);
-  await inBothLanguages(page, '/account?show=messages', message, 'the message in MarkX', { shots, name: 'prices-message' });
+  await inBothLanguages(page, '/account?show=messages', message, `the message in ${BRAND}`, { shots, name: 'prices-message' });
   await page.goto(`${BASE}/en/account?show=messages`);
   await message(page, 'en').first().click();
   await page.waitForURL(`${BASE}/en${centre}/offers`);

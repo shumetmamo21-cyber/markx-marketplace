@@ -39,6 +39,7 @@ import { createRequire } from 'node:module';
 
 import { accessible, BASE, caller, connection, expect, fits, letters, main, menu, nameTheInviter, nothingElseWentWrong, PHONE, readOut, SHOPS, signIn, tapTwice, teamToken, totp, until, watch } from './phone.mjs';
 import { unusedCode } from './staff-code.mjs';
+import { BRAND } from './name.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const shots = process.argv[2];
@@ -273,7 +274,7 @@ try {
   expect((await caller(mail)('POST', '/api/v1/me/team-invitation/accept', { token: passedOn })).status === 200, 'the link was not accepted');
   await mailContext.close();
   await owner.reload();
-  await asking.getByText('MarkX cannot say who this is', { exact: false }).waitFor();
+  await asking.getByText(`${BRAND} cannot say who this is`, { exact: false }).waitFor();
   await accessible(owner, 'the team, somebody accepted who is only a name (en)');
   await shot(owner, 'only-a-name-phone-en');
   await owner.goto(team.replace('/en/', '/am/'));
@@ -296,7 +297,7 @@ try {
     // A code already taken in this half minute is refused once (replay protection).
     for (let attempt = 1; ; attempt++) {
       await desk.fill('input[name=totp]', await unusedCode(SECRET));
-      await desk.getByRole('button', { name: 'Sign in' }).click();
+      await desk.getByRole('button', { name: 'Sign in', exact: true }).click();
       const went = await Promise.race([desk.waitForURL(/\/en\/admin(?!\/sign-in)/).then(() => 'in'), desk.locator('form [role=alert]').waitFor().then(() => 'refused')]);
       if (went === 'in') break;
       expect(attempt < 3, 'the administrator cannot sign in');
@@ -312,9 +313,9 @@ try {
     await shot(desk, 'staff-link-desktop-en');
     await person.goto(staffLink);
     const joining = main(person).locator('[data-invited-to=staff]');
-    await joining.getByText("MarkX's staff", { exact: false }).first().waitFor();
+    await joining.getByText(`${BRAND}'s staff`, { exact: false }).first().waitFor();
     await joining.getByText('Your role: Support').waitFor();
-    await accessible(person, "an invitation to MarkX's staff (en)");
+    await accessible(person, `an invitation to ${BRAND}'s staff (en)`);
     await shot(person, 'staff-phone-en');
     // Half an hour after signing in MarkX wants a fresh one. Nobody waits here
     // that long: its two answers are played. The page says what to do now, to
@@ -326,7 +327,7 @@ try {
     }, { times: 1 });
     await button(joining, 'Set up my authenticator app').tap();
     await readOut(person, 'You signed in a while ago.', 'when the last sign-in is too long ago');
-    await accessible(person, "an invitation to MarkX's staff, too long after signing in (en)");
+    await accessible(person, `an invitation to ${BRAND}'s staff, too long after signing in (en)`);
     await person.reload({ waitUntil: 'networkidle' });
     await joining.waitFor();
     // By keyboard: the reader is taken to the secret, not to "Decline".
@@ -374,13 +375,13 @@ try {
     await newcomer.fill('input[name=phone]', PERSON);
     await newcomer.fill('input[name=password]', password);
     await newcomer.fill('input[name=totp]', totp(secret, 1));
-    await newcomer.getByRole('button', { name: 'Sign in' }).click();
+    await newcomer.getByRole('button', { name: 'Sign in', exact: true }).click();
     await newcomer.waitForURL(/\/en\/admin(?!\/sign-in)/);
     await newcomer.getByText('Role: Support').first().waitFor();
     const asDesk = caller(desk);
     const account = (await asDesk('GET', '/api/v1/admin/staff')).body.find((one) => one.name === NAME && one.phone_last4 === PERSON.slice(-4));
     expect((await asDesk('POST', `/api/v1/admin/staff/${account.id}/active`, { active: false, reason: 'Only a trial (DEMO).' })).status === 200, 'the demo account is not switched off');
-    console.log("7 MarkX's staff: a link for support; the person chooses their own password and authenticator; staff only after the administrator confirmed, who saw a name and four digits; switched off again");
+    console.log(`7 ${BRAND}'s staff: a link for support; the person chooses their own password and authenticator; staff only after the administrator confirmed, who saw a name and four digits; switched off again`);
   } else {
     console.log("7 skipped: set MARKX_DEMO_TOTP_SECRET for the staff part");
   }

@@ -8,6 +8,7 @@
 // fallback-text.test.ts fails if the two ever differ. Change the message
 // files, then this file.
 
+import { BRAND, BRAND_AM } from "./called";
 import type { Locale, Messages } from "./i18n";
 
 export type ResilienceText = {
@@ -48,7 +49,7 @@ export const FALLBACK_TEXT: Record<Locale, ResilienceText> = {
   am: {
     lang: "am",
     network: "ግንኙነት የለም። ኢንተርኔትዎን ያረጋግጡ፣ ከዚያ እንደገና ይሞክሩ።",
-    server: "ማርክኤክስ አሁን መልስ መስጠት አልቻለም። እባክዎ ትንሽ ቆይተው እንደገና ይሞክሩ።",
+    server: `${BRAND_AM} አሁን መልስ መስጠት አልቻለም። እባክዎ ትንሽ ቆይተው እንደገና ይሞክሩ።`,
     unknown: "የሆነ ችግር ተፈጥሯል። እባክዎ እንደገና ይሞክሩ።",
     tryAgain: "እንደገና ይሞክሩ",
     retrying: "እንደገና በመሞከር ላይ…",
@@ -62,7 +63,7 @@ export const FALLBACK_TEXT: Record<Locale, ResilienceText> = {
   en: {
     lang: "en",
     network: "No connection. Check your internet, then try again.",
-    server: "MarkX could not answer just now. Please try again in a moment.",
+    server: `${BRAND} could not answer just now. Please try again in a moment.`,
     unknown: "Something went wrong. Please try again.",
     tryAgain: "Try again",
     retrying: "Trying again…",

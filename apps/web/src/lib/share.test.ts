@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import am from "../../messages/am.json";
 import en from "../../messages/en.json";
 import { CARD_SIZES, cardFormat, cardLayout, insideCard, productLines, publicOrigin, shareLinks, storeLines } from "./share";
+import { BRAND, BRAND_AM } from "@/lib/brand";
 
 describe("publicOrigin (S-10)", () => {
   it("uses the site's configured https address", () => {
@@ -60,9 +61,9 @@ describe("shareLinks (S-10)", () => {
 
 describe("the cards' words (S-10)", () => {
   it("say a shop's level, and verified from Level 2, in both languages", () => {
-    expect(storeLines(en, 2)).toEqual(["Level 2 shop", "Verified on MarkX"]);
+    expect(storeLines(en, 2)).toEqual(["Level 2 shop", `Verified on ${BRAND}`]);
     expect(storeLines(en, 1)).toEqual(["Level 1 shop"]);
-    expect(storeLines(am, 2)[1]).toBe("በማርክኤክስ የተረጋገጠ");
+    expect(storeLines(am, 2)[1]).toBe(`በ${BRAND_AM} የተረጋገጠ`);
   });
   it("say a product's lowest price and how many shops", () => {
     expect(productLines(en, "en", 1_200_000, 2)).toEqual(["from ETB 12,000", "2 sellers"]);

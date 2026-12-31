@@ -17,6 +17,7 @@ from urllib.parse import urlsplit
 from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from markx.core.brand import BRAND
 from markx.core.gcs import GOOGLE_METADATA_SERVER, GOOGLE_STORAGE_API, GCSSettings
 
 Environment = Literal["local", "test", "staging", "production"]
@@ -227,7 +228,7 @@ class Config(BaseSettings):
     # How long a connection link stays usable, in minutes.
     telegram_link_ttl_minutes: int = Field(default=10, ge=2, le=30)
 
-    totp_issuer: str = "MarkX"
+    totp_issuer: str = BRAND
 
     # Session lifetimes, in minutes.
     customer_session_idle_minutes: int = 60 * 24 * 30
@@ -348,7 +349,7 @@ class Config(BaseSettings):
         # characters, or a number of at most 15 digits.
         if not (_SENDER_NAME.fullmatch(value) or _SENDER_NUMBER.fullmatch(value)):
             raise ValueError(
-                "MARKX_SMS_SENDER_ID must be at most 11 letters and digits (such as MarkX) "
+                "MARKX_SMS_SENDER_ID must be at most 11 letters and digits (such as a name) "
                 "or a number of at most 15 digits"
             )
         return value

@@ -20,7 +20,7 @@ from play.hours import closed_when_ordered
 from play.outside import Heard
 from play.people import Person
 
-CODE = re.compile(r"MX-[0-9A-Z]{6}")
+CODE = re.compile(r"[A-Z]{2}-[0-9A-Z]{6}")
 AMHARIC = re.compile(r"[\u1200-\u137f]")
 # After an outage MarkX tries again at growing distances, at most an hour apart.
 PATIENCE = timedelta(minutes=75)
@@ -126,6 +126,9 @@ class Told:
                 self._wrong(f"a message went to {heard.to}, who is nobody of the play")
                 continue
             self.compare.market.guard.saw(person.name, f"a message: {heard.kind}", heard.text)
+            self.compare.market.guard.reads_the_name(
+                person.name, f"what stands beside {heard.kind}", heard.beside
+            )
             for link in heard.links:
                 self.compare.market.guard.saw(person.name, f"a link in {heard.kind}", link)
             self._language(person, heard)

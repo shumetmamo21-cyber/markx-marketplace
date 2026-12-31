@@ -23,5 +23,10 @@ const PAYOUT = ["payoutAccountName", "payoutAccountNumber", "payoutKind", "payou
 export type CloseWords = Pick<Messages["seller"], (typeof CLOSE)[number]>;
 export type PayoutWords = Pick<Messages["seller"], (typeof PAYOUT)[number]>;
 
+/** The boxes of an application: the account's own form, and the button that sends it all. */
+const BOXES = [...PAYOUT, "payoutEnding", "payoutTitle", "submit", "submitWaits", "submitted"] as const satisfies readonly (keyof Messages["seller"])[];
+export type BoxesWords = Pick<Messages["seller"], (typeof BOXES)[number]>;
+export const boxesSellerWords = (t: Messages): BoxesWords => pick(t.seller, BOXES);
+
 export const closeSellerWords = (t: Messages): CloseWords => pick(t.seller, CLOSE);
 export const payoutSellerWords = (t: Messages): PayoutWords => pick(t.seller, PAYOUT);

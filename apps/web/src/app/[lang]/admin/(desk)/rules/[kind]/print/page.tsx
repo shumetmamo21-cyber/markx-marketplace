@@ -1,3 +1,4 @@
+import { BRAND } from "@/lib/brand";
 import { notFound } from "next/navigation";
 
 import { PageLink } from "@/components/PageLink";
@@ -40,7 +41,7 @@ export default async function PrintRulePage({ params }: Props) {
       </div>
       {both.map(([language, words, body], index) => (
         <article key={language} lang={language} data-new-sheet={index ? "" : undefined} className="space-y-3 border-t border-line pt-4">
-          <p className="text-xl font-extrabold">MarkX · {words.names[kind]}</p>
+          <p className="text-xl font-extrabold">{BRAND} · {words.names[kind]}</p>
           <p className="text-sm font-semibold">{fill(words.printDraftLine, { date: text.updated_at ? formatDateTime(text.updated_at, language) : "–" })}</p>
           <RuleText body={body} />
         </article>

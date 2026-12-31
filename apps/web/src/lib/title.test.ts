@@ -8,6 +8,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import am from "../../messages/am.json";
 import en from "../../messages/en.json";
+import { BRAND } from "@/lib/brand";
 
 vi.mock("server-only", () => ({}));
 let answers: Record<string, unknown> = {};
@@ -91,7 +92,7 @@ describe("a page's name", () => {
   });
 });
 
-describe("a page's name when MarkX does not answer", () => {
+describe(`a page's name when ${BRAND} does not answer`, () => {
   it("is the site's own where it had to be read, and the page's own everywhere else: the page that says so in its place has a name", async () => {
     away = true;
     const read = [];

@@ -82,6 +82,17 @@ https_port="${MARKX_LAUNCH_HTTPS_PORT:-443}"
 compose_env="$config_dir/compose.env"
 created=()   # what this run made, for the summary (names only)
 
+# What the marketplace is called, from its one place in the code (D-196): this copy's until the
+# newest code is there.
+brand="The site"; brand_am="ድረ-ገጹ"
+read_the_name() { # the file; code from before D-196 has none
+  [[ -f "$1" ]] || return 0
+  brand="$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1], encoding="utf-8"))["latin"])' "$1")" \
+    && brand_am="$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1], encoding="utf-8"))["amharic"])' "$1")" \
+    || fail "the name could not be read from $1" "ስሙ ከ$1 ሊነበብ አልቻለም።"
+}
+read_the_name "$(dirname "${BASH_SOURCE[0]}")/../../brand/name.json"
+
 # -- 1. the code from main ------------------------------------------------------------------
 
 # The code is public and goes into images whose programs run as other
@@ -112,6 +123,7 @@ take_the_code() {
   code_readable_by_all
   release="$(git -C "$launch_dir" rev-parse --short=12 HEAD)"
   deploy="$launch_dir/infra/production/deploy.sh"
+  read_the_name "$launch_dir/brand/name.json"
 }
 
 # -- 2. this server ---------------------------------------------------------------------------
@@ -202,14 +214,14 @@ check_google() {
     [[ "$status" =~ ^[0-9]{3}$ ]] || status=000
     if [[ "$status" != 200 ]]; then
       if [[ "$bucket" == "$pictures_bucket" ]]; then
-        say "The bucket for pictures, $bucket, does not answer (HTTP $status). MarkX keeps public"
+        say "The bucket for pictures, $bucket, does not answer (HTTP $status). $brand keeps public"
         say "pictures apart from documents (blueprint F.6). Create it once (it costs storage only):"
         say "  gcloud storage buckets create gs://$bucket --location=europe-west3 --uniform-bucket-level-access"
         say "  gcloud storage buckets add-iam-policy-binding gs://$bucket --member=serviceAccount:\$(curl -s -H 'Metadata-Flavor: Google' $metadata_url/computeMetadata/v1/instance/service-accounts/default/email) --role=roles/storage.objectAdmin"
         say "  gcloud storage buckets add-iam-policy-binding gs://$bucket --member=allUsers --role=roles/storage.legacyObjectReader"
         say "The last one lets everybody open a picture by its address, and nobody list the pictures."
         say "(docs/DEPLOYMENT.md, 'Launching on the Google Cloud server'). Then run this again."
-        say "የሥዕሎቹ ባልዲ $bucket መልስ አይሰጥም (HTTP $status)። ማርክኤክስ የወል ሥዕሎችን ከሰነዶች ለይቶ ያስቀምጣል"
+        say "የሥዕሎቹ ባልዲ $bucket መልስ አይሰጥም (HTTP $status)። $brand_am የወል ሥዕሎችን ከሰነዶች ለይቶ ያስቀምጣል"
         say "(blueprint F.6)። ከላይ ባሉት ሦስት ትዕዛዞች አንድ ጊዜ ይፍጠሩት (የማከማቻ ወጪ ብቻ ነው)፤ ከዚያ ይህን እንደገና ያስኪዱት።"
         say "የመጨረሻው ትዕዛዝ ማንም ሰው ሥዕልን በአድራሻው እንዲከፍት ይፈቅዳል፤ የሥዕሎቹን ዝርዝር ግን ማንም ማየት አይችልም።"
       fi
@@ -497,6 +509,12 @@ check_everything() {
   [[ -n "$telegram_am" ]] || telegram_am="$telegram_note"
   printf '%s\n' "$telegram_out" >> "$log_file"
   step "the checks" "ፍተሻዎቹ"
+  # What people typed into the site keeps an earlier name until they change it (D-196).
+  old_name_note=""
+  if ! grep -q '"earlier": \[\]' "$launch_dir/brand/name.json"; then
+    old_name_note="$(MARKX_RELEASE="$release" MARKX_COMPOSE_ENV="$compose_env" "$deploy" old-name 2>>"$log_file" || true)"
+    [[ "$old_name_note" != "No earlier name"* ]] || old_name_note=""
+  fi
   check_note="PASSED"; check_am="አልፏል"
   run_deploy_sh check || { check_note="FAILED (see the log)"; check_am="አልተሳካም (መዝገቡን ይመልከቱ)"; }
   local cacert=() ready
@@ -544,7 +562,7 @@ check_everything() {
 summary() {
   local recovery_keys; recovery_keys="$(compgen -G "$recovery_dir/recovery-*.key" | tr '\n' ' ' || true)"
   say ""
-  say "MarkX launch: DONE   /   ማርክኤክስ ማስጀመሪያ፦ ተጠናቋል"
+  say "$brand launch: DONE   /   $brand_am ማስጀመሪያ፦ ተጠናቋል"
   say "  address       $origin"
   say "  release       $release (from $launch_branch)"
   say "  images        $images_note"
@@ -573,6 +591,10 @@ summary() {
     say "                no backup can ever be opened, and with it on the server a thief can open them"
   fi
   say "  next          create the first staff account (docs/DEPLOYMENT.md, 'After the launch')"
+  if [[ -n "${old_name_note:-}" ]]; then
+    say "  earlier name  still stands in what people typed; each is changed on its own page:"
+    say "$(sed 's/^/                /' <<<"$old_name_note")"
+  fi
   say "  log           $log_file"
   say ""
   # The same, in Amharic.
@@ -604,6 +626,9 @@ summary() {
     say "                 ሊከፈት አይችልም፤ በሰርቨሩ ላይ ካለ ደግሞ ሌባ ሊከፍታቸው ይችላል"
   fi
   say "  ቀጣይ            የመጀመሪያውን የሠራተኛ መለያ ይፍጠሩ (docs/DEPLOYMENT.md፣ 'After the launch')"
+  if [[ -n "${old_name_note:-}" ]]; then
+    say "  የቀድሞው ስም        ሰዎች በጻፉት ውስጥ አሁንም አለ፤ ከላይ ያለው ዝርዝር የት እንደሆነና የት እንደሚቀየር ይናገራል"
+  fi
   say "  መዝገብ           $log_file"
   return 0
 }

@@ -40,7 +40,7 @@ def production(**overrides: Any) -> dict[str, Any]:
         "turnstile_allowed_hostnames": "markx.example,www.markx.example",
         "sms_provider": "http",
         "sms_api_url": "https://sms.provider.example/v1/messages",
-        "sms_sender_id": "MarkX",
+        "sms_sender_id": "TestShop",
         "file_storage_provider": "r2",
         "storage_endpoint_url": "https://0123456789abcdef0123456789abcdef.r2.cloudflarestorage.com",
         "storage_private_bucket": "markx-documents",

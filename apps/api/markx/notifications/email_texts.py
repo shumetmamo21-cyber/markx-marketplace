@@ -19,6 +19,7 @@ from datetime import date
 from html import escape
 from typing import Any
 
+from markx.core.brand import A_BRAND, BRAND, BRAND_AM, named
 from markx.core.ethiopian import date_in_words
 from markx.notifications import order_email_texts, question_texts, shop_texts, staff_texts
 from markx.notifications.email import OutgoingEmail
@@ -41,11 +42,13 @@ class _Words:
 
 
 # In every email, so people learn what a false one looks like.
-_NEVER = {
-    "en": "MarkX never asks for your password by email.",
-    "am": "ማርክኤክስ የይለፍ ቃልዎን በኢሜይል ፈጽሞ አይጠይቅም።",
-}
-_SUPPORT = {"en": "MarkX support: {contact}", "am": "የማርክኤክስ ድጋፍ፦ {contact}"}
+_NEVER = named(
+    {
+        "en": "[[brand]] never asks for your password by email.",
+        "am": "[[brand:am]] የይለፍ ቃልዎን በኢሜይል ፈጽሞ አይጠይቅም።",
+    }
+)
+_SUPPORT = named({"en": "[[brand]] support: {contact}", "am": "የ[[brand:am]] ድጋፍ፦ {contact}"})
 # While `support.contact` is empty: the Help page, which says so too.
 _HELP_PAGE = {"en": "Help: {url}", "am": "እርዳታ፦ {url}"}
 _COPY = {
@@ -69,18 +72,18 @@ def _confirm_words(language: str, hours: int, recovers: bool, corrected: bool) -
     # has not shown yet that they are the person.
     where = {
         "en": (
-            "It works only while you are signed in to the MarkX account whose address you "
+            f"It works only while you are signed in to the {BRAND} account whose address you "
             "corrected. This address does not sign you in yet: sign in with the one you used "
             "until now."
             if corrected
-            else "It works only while you are signed in to the MarkX account that has this "
-            "address; if you are not, MarkX asks you to sign in first."
+            else f"It works only while you are signed in to the {BRAND} account that has this "
+            f"address; if you are not, {BRAND} asks you to sign in first."
         ),
         "am": (
-            "የሚሠራውም አድራሻውን ባስተካከሉበት የማርክኤክስ መለያ ገብተው ሳሉ ብቻ ነው። ይህ አድራሻ ገና "
+            f"የሚሠራውም አድራሻውን ባስተካከሉበት የ{BRAND_AM} መለያ ገብተው ሳሉ ብቻ ነው። ይህ አድራሻ ገና "
             "አያስገባም፤ እስካሁን በተጠቀሙበት አድራሻ ይግቡ።"
             if corrected
-            else "የሚሠራውም ይህ አድራሻ ባለበት የማርክኤክስ መለያ ገብተው ሳሉ ብቻ ነው፤ ካልገቡ ማርክኤክስ መጀመሪያ እንዲገቡ ይጠይቅዎታል።"
+            else f"የሚሠራውም ይህ አድራሻ ባለበት የ{BRAND_AM} መለያ ገብተው ሳሉ ብቻ ነው፤ ካልገቡ {BRAND_AM} መጀመሪያ እንዲገቡ ይጠይቅዎታል።"
         ),
     }[language]
     # What a confirmed address is good for. Not for staff: their password is
@@ -88,10 +91,12 @@ def _confirm_words(language: str, hours: int, recovers: bool, corrected: bool) -
     good_for = (
         {
             "en": (
-                "Once the address is confirmed, MarkX can email you a link to choose a new "
+                f"Once the address is confirmed, {BRAND} can email you a link to choose a new "
                 "password if you ever forget yours.",
             ),
-            "am": ("አድራሻው ከተረጋገጠ በኋላ የይለፍ ቃልዎን ቢረሱ፣ አዲስ የሚመርጡበትን ሊንክ ማርክኤክስ በኢሜይል ሊልክልዎ ይችላል።",),
+            "am": (
+                f"አድራሻው ከተረጋገጠ በኋላ የይለፍ ቃልዎን ቢረሱ፣ አዲስ የሚመርጡበትን ሊንክ {BRAND_AM} በኢሜይል ሊልክልዎ ይችላል።",
+            ),
         }[language]
         if recovers
         else ()
@@ -104,7 +109,7 @@ def _confirm_words(language: str, hours: int, recovers: bool, corrected: bool) -
             after=(
                 f"ሊንኩ የሚሠራው አንድ ጊዜ ብቻ፣ ለ{lives} ነው። {where}",
                 *good_for,
-                "ይህን አድራሻ ለማርክኤክስ የሰጡት እርስዎ ካልሆኑ ይህን ኢሜይል ችላ ይበሉት፤ አድራሻው ሳይረጋገጥ ይቆያል።",
+                f"ይህን አድራሻ ለ{BRAND_AM} የሰጡት እርስዎ ካልሆኑ ይህን ኢሜይል ችላ ይበሉት፤ አድራሻው ሳይረጋገጥ ይቆያል።",
             ),
         )
     return _Words(
@@ -114,7 +119,7 @@ def _confirm_words(language: str, hours: int, recovers: bool, corrected: bool) -
         after=(
             f"The link works once, for {lives}. {where}",
             *good_for,
-            "If you did not give MarkX this address, ignore this email: the address stays "
+            f"If you did not give {BRAND} this address, ignore this email: the address stays "
             "unconfirmed.",
         ),
     )
@@ -127,13 +132,13 @@ def _reset_words(language: str, minutes: int, confirmed: bool) -> _Words:
     unconfirmed: dict[str, tuple[str, ...]] = {
         "en": (
             "Nobody has confirmed yet that this address is theirs. If you choose a new password, "
-            "MarkX takes it as yours, and whoever typed it before is signed out. If you never "
-            "made a MarkX account, somebody typed your address, perhaps by mistake.",
+            f"{BRAND} takes it as yours, and whoever typed it before is signed out. If you never "
+            f"made {A_BRAND} account, somebody typed your address, perhaps by mistake.",
         ),
         "am": (
             (
-                "ይህ አድራሻ የራሱ መሆኑን እስካሁን ማንም አላረጋገጠም። አዲስ የይለፍ ቃል ከመረጡ ማርክኤክስ አድራሻውን የእርስዎ አድርጎ ይይዛል፤ "
-                "ከዚህ በፊት የጻፈው ሰውም ከመለያው ይወጣል። የማርክኤክስ መለያ ፈጥረው የማያውቁ ከሆነ፣ ሌላ ሰው ምናልባት በስህተት አድራሻዎን "
+                f"ይህ አድራሻ የራሱ መሆኑን እስካሁን ማንም አላረጋገጠም። አዲስ የይለፍ ቃል ከመረጡ {BRAND_AM} አድራሻውን የእርስዎ አድርጎ ይይዛል፤ "
+                f"ከዚህ በፊት የጻፈው ሰውም ከመለያው ይወጣል። የ{BRAND_AM} መለያ ፈጥረው የማያውቁ ከሆነ፣ ሌላ ሰው ምናልባት በስህተት አድራሻዎን "
                 "ጽፎታል።"
             ),
         ),
@@ -143,7 +148,7 @@ def _reset_words(language: str, minutes: int, confirmed: bool) -> _Words:
         return _Words(
             subject="አዲስ የይለፍ ቃል ይምረጡ",
             before=(
-                "ይህ የኢሜይል አድራሻ ላለው የማርክኤክስ መለያ አዲስ የይለፍ ቃል ለመምረጥ ተጠይቋል። የጠየቁት እርስዎ "
+                f"ይህ የኢሜይል አድራሻ ላለው የ{BRAND_AM} መለያ አዲስ የይለፍ ቃል ለመምረጥ ተጠይቋል። የጠየቁት እርስዎ "
                 "ከሆኑ ይህን ሊንክ ይክፈቱ።",
             ),
             button="አዲስ የይለፍ ቃል ምረጥ",
@@ -155,13 +160,13 @@ def _reset_words(language: str, minutes: int, confirmed: bool) -> _Words:
                 "ሊያነብ ይችላል ብለው ካሰቡ፣ በመለያ ገጽዎ የይለፍ ቃልዎን ይቀይሩ፤ ያኔ ይህ ሊንክ መሥራት ያቆማል።"
                 if confirmed
                 else "የጠየቁት እርስዎ ካልሆኑ ይህን ኢሜይል ችላ ይበሉት፦ ምንም አይቀየርም።",
-                "ይህን ሊንክ ለማንም አይስጡ፣ ለማርክኤክስ ሰራተኞችም ቢሆን።",
+                f"ይህን ሊንክ ለማንም አይስጡ፣ ለ{BRAND_AM} ሰራተኞችም ቢሆን።",
             ),
         )
     return _Words(
         subject="Choose a new password",
         before=(
-            "Someone asked to choose a new password for the MarkX account that has this email "
+            f"Someone asked to choose a new password for the {BRAND} account that has this email "
             "address. If it was you, open this link.",
         ),
         button="Choose a new password",
@@ -174,220 +179,226 @@ def _reset_words(language: str, minutes: int, confirmed: bool) -> _Words:
             "then stops working."
             if confirmed
             else "If it was not you, ignore this email: nothing changes.",
-            "Never give this link to anyone, not even to MarkX staff.",
+            f"Never give this link to anyone, not even to {BRAND} staff.",
         ),
     )
 
 
 # What changed on an account, told to its owner (D-130). None names a person,
 # an order or the other address: the reader may not be the account's owner.
-_NOTICE_WORDS: dict[str, dict[str, _Words]] = {
-    "seller.payment_details_changed": {
-        "en": _Words(
-            subject="Where your buyers pay you was changed",
-            before=(
-                "Where the buyers of your shop’s digital products pay you was just written or "
-                "changed on MarkX.",
-                "If it was you, there is nothing to do.",
-                "If it was not you: correct it in your Seller centre under “Where buyers pay "
-                "you”, change your password, sign out on every device, and contact MarkX support "
-                "at once.",
-            ),
-            button="Open sign-in and security",
-        ),
-        "am": _Words(
-            subject="ገዢዎች የሚከፍሉዎት ቦታ ተቀይሯል",
-            before=(
-                "የሱቅዎ ዲጂታል ዕቃዎች ገዢዎች የሚከፍሉዎት ቦታ አሁን በማርክኤክስ ላይ ተጽፏል ወይም ተቀይሯል።",
-                "እርስዎ ከሆኑ ምንም ማድረግ አያስፈልግዎትም።",
-                (
-                    "እርስዎ ካልሆኑ፦ በሻጭ ማዕከልዎ «ገዢዎች የሚከፍሉዎት ቦታ» ውስጥ ያስተካክሉት፣ የይለፍ ቃልዎን ይቀይሩ፣ በሁሉም መሣሪያዎች "
-                    "ይውጡ፣ ወዲያውኑም የማርክኤክስ ድጋፍን ያነጋግሩ።"
+_NOTICE_WORDS: dict[str, dict[str, _Words]] = named(
+    {
+        "seller.payment_details_changed": {
+            "en": _Words(
+                subject="Where your buyers pay you was changed",
+                before=(
+                    "Where the buyers of your shop’s digital products pay you was just written or "
+                    "changed on [[brand]].",
+                    "If it was you, there is nothing to do.",
+                    "If it was not you: correct it in your Seller centre under “Where buyers pay "
+                    "you”, change your password, sign out on every device, and contact [[brand]] support "
+                    "at once.",
                 ),
+                button="Open sign-in and security",
             ),
-            button="መግቢያና ደህንነትን ክፈት",
-        ),
-    },
-    "auth.telegram_connected": {
-        "en": _Words(
-            subject="Telegram was connected to your account",
-            before=(
-                "A Telegram account was just connected to your MarkX account. It can sign in to "
-                "your account, and your MarkX messages also go there.",
-                "If it was you, there is nothing to do.",
-                "If it was not you: change your password, sign out on every device, and contact "
-                "MarkX support at once. “Disconnect Telegram” alone is not enough: that Telegram "
-                "account could still sign in.",
-            ),
-            button="Open sign-in and security",
-        ),
-        "am": _Words(
-            subject="ቴሌግራም ከመለያዎ ጋር ተገናኝቷል",
-            before=(
-                "አንድ የቴሌግራም መለያ አሁን ከማርክኤክስ መለያዎ ጋር ተገናኝቷል። በእሱ ወደ መለያዎ መግባት ይቻላል፤ "
-                "የማርክኤክስ መልዕክቶችዎም ወደዚያ ይላካሉ።",
-                "ያገናኙት እርስዎ ከሆኑ ምንም ማድረግ አያስፈልግዎትም።",
-                (
-                    "እርስዎ ካልሆኑ፦ የይለፍ ቃልዎን ይቀይሩ፣ በሁሉም መሣሪያዎች ይውጡ፣ ወዲያውኑም የማርክኤክስ ድጋፍን ያነጋግሩ። «ቴሌግራምን "
-                    "አቋርጥ» ብቻውን በቂ አይደለም፤ ያ የቴሌግራም መለያ አሁንም መግባት ይችላል።"
+            "am": _Words(
+                subject="ገዢዎች የሚከፍሉዎት ቦታ ተቀይሯል",
+                before=(
+                    "የሱቅዎ ዲጂታል ዕቃዎች ገዢዎች የሚከፍሉዎት ቦታ አሁን በ[[brand:am]] ላይ ተጽፏል ወይም ተቀይሯል።",
+                    "እርስዎ ከሆኑ ምንም ማድረግ አያስፈልግዎትም።",
+                    (
+                        "እርስዎ ካልሆኑ፦ በሻጭ ማዕከልዎ «ገዢዎች የሚከፍሉዎት ቦታ» ውስጥ ያስተካክሉት፣ የይለፍ ቃልዎን ይቀይሩ፣ በሁሉም መሣሪያዎች "
+                        "ይውጡ፣ ወዲያውኑም የ[[brand:am]] ድጋፍን ያነጋግሩ።"
+                    ),
                 ),
+                button="መግቢያና ደህንነትን ክፈት",
             ),
-            button="መግቢያና ደህንነትን ክፈት",
-        ),
-    },
-    "auth.email_added": {
-        "en": _Words(
-            subject="An email address was added to your account",
-            before=(
-                "An email address and a password were just added to your MarkX account. They can "
-                "sign in to it.",
-                "If it was you, there is nothing to do.",
-                "If it was not you: sign out on every device and contact MarkX support at once.",
-            ),
-            button="Open sign-in and security",
-        ),
-        "am": _Words(
-            subject="የኢሜይል አድራሻ ወደ መለያዎ ተጨምሯል",
-            before=(
-                "የኢሜይል አድራሻና የይለፍ ቃል አሁን ወደ ማርክኤክስ መለያዎ ተጨምረዋል። በእነሱ ወደ መለያዎ መግባት ይቻላል።",
-                "የጨመሩት እርስዎ ከሆኑ ምንም ማድረግ አያስፈልግዎትም።",
-                "እርስዎ ካልሆኑ፦ በሁሉም መሣሪያዎች ይውጡ፣ ወዲያውኑም የማርክኤክስ ድጋፍን ያነጋግሩ።",
-            ),
-            button="መግቢያና ደህንነትን ክፈት",
-        ),
-    },
-    "auth.email_corrected": {
-        "en": _Words(
-            subject="Your account has a new email address",
-            before=(
-                "The email address of your MarkX account was just corrected to this one. You sign "
-                "in with it from now on.",
-                "If it was you, there is nothing to do.",
-                "If it was not you: change your password, sign out on every device, and contact "
-                "MarkX support at once.",
-            ),
-            button="Open sign-in and security",
-        ),
-        "am": _Words(
-            subject="መለያዎ አዲስ የኢሜይል አድራሻ አለው",
-            before=(
-                "የማርክኤክስ መለያዎ የኢሜይል አድራሻ አሁን ወደዚህ ተስተካክሏል። ከአሁን በኋላ በዚህ ይገባሉ።",
-                "ያስተካከሉት እርስዎ ከሆኑ ምንም ማድረግ አያስፈልግዎትም።",
-                "እርስዎ ካልሆኑ፦ የይለፍ ቃልዎን ይቀይሩ፣ በሁሉም መሣሪያዎች ይውጡ፣ ወዲያውኑም የማርክኤክስ ድጋፍን ያነጋግሩ።",
-            ),
-            button="መግቢያና ደህንነትን ክፈት",
-        ),
-    },
-    "auth.password_changed": {
-        "en": _Words(
-            subject="Your password was changed",
-            before=(
-                "The password of your MarkX account was just changed, and every other phone and "
-                "computer was signed out.",
-                "If it was you, there is nothing to do.",
-                "If it was not you: open “Forgot password?” on the sign-in page and choose a new "
-                "password with a link sent to this address. Then contact MarkX support.",
-            ),
-            button="Open sign-in and security",
-        ),
-        "am": _Words(
-            subject="የይለፍ ቃልዎ ተቀይሯል",
-            before=(
-                "የማርክኤክስ መለያዎ የይለፍ ቃል አሁን ተቀይሯል፤ ሌሎች ስልኮችና ኮምፒውተሮች ሁሉ ከመለያዎ ወጥተዋል።",
-                "የቀየሩት እርስዎ ከሆኑ ምንም ማድረግ አያስፈልግዎትም።",
-                (
-                    "እርስዎ ካልሆኑ፦ በመግቢያ ገጹ «የይለፍ ቃልዎን ረሱ?»ን ይክፈቱ፣ ወደዚህ አድራሻ በሚላክ ሊንክ አዲስ የይለፍ ቃል ይምረጡ። ከዚያ "
-                    "የማርክኤክስ ድጋፍን ያነጋግሩ።"
+        },
+        "auth.telegram_connected": {
+            "en": _Words(
+                subject="Telegram was connected to your account",
+                before=(
+                    "A Telegram account was just connected to your [[brand]] account. It can sign in to "
+                    "your account, and your [[brand]] messages also go there.",
+                    "If it was you, there is nothing to do.",
+                    "If it was not you: change your password, sign out on every device, and contact "
+                    "[[brand]] support at once. “Disconnect Telegram” alone is not enough: that Telegram "
+                    "account could still sign in.",
                 ),
+                button="Open sign-in and security",
             ),
-            button="መግቢያና ደህንነትን ክፈት",
-        ),
-    },
-    "auth.recovery_code_issued": {
-        "en": _Words(
-            subject="A recovery code was made for your account",
-            before=(
-                "Someone told MarkX support that they forgot the password of the MarkX account "
-                "with this email address, and support made a recovery code for it. The code only "
-                "starts working after a waiting period.",
-                "If it was you, there is nothing to do: wait for the time support told you.",
-                "If it was not you: sign in to your account now. Signing in stops the code. If "
-                "you cannot sign in, contact MarkX support at once.",
-            ),
-            button="Open sign-in and security",
-        ),
-        "am": _Words(
-            subject="ለመለያዎ የማስመለሻ ኮድ ተፈጥሯል",
-            before=(
-                (
-                    "ይህ የኢሜይል አድራሻ ላለው የማርክኤክስ መለያ የይለፍ ቃሉን እንደረሳ አንድ ሰው ለማርክኤክስ ድጋፍ ነግሯል፤ ድጋፍም የማስመለሻ "
-                    "ኮድ አዘጋጅቷል። ኮዱ መሥራት የሚጀምረው ከተወሰነ የመቆያ ጊዜ በኋላ ብቻ ነው።"
+            "am": _Words(
+                subject="ቴሌግራም ከመለያዎ ጋር ተገናኝቷል",
+                before=(
+                    "አንድ የቴሌግራም መለያ አሁን ከ[[brand:am]] መለያዎ ጋር ተገናኝቷል። በእሱ ወደ መለያዎ መግባት ይቻላል፤ "
+                    "የ[[brand:am]] መልዕክቶችዎም ወደዚያ ይላካሉ።",
+                    "ያገናኙት እርስዎ ከሆኑ ምንም ማድረግ አያስፈልግዎትም።",
+                    (
+                        "እርስዎ ካልሆኑ፦ የይለፍ ቃልዎን ይቀይሩ፣ በሁሉም መሣሪያዎች ይውጡ፣ ወዲያውኑም የ[[brand:am]] ድጋፍን ያነጋግሩ። «ቴሌግራምን "
+                        "አቋርጥ» ብቻውን በቂ አይደለም፤ ያ የቴሌግራም መለያ አሁንም መግባት ይችላል።"
+                    ),
                 ),
-                "የጠየቁት እርስዎ ከሆኑ ምንም ማድረግ አያስፈልግዎትም፤ ድጋፍ የነገረዎትን ጊዜ ይጠብቁ።",
-                "እርስዎ ካልሆኑ፦ አሁኑኑ ወደ መለያዎ ይግቡ። መግባትዎ ኮዱን ያስቆመዋል። መግባት ካልቻሉ ወዲያውኑ የማርክኤክስ ድጋፍን ያነጋግሩ።",
+                button="መግቢያና ደህንነትን ክፈት",
             ),
-            button="መግቢያና ደህንነትን ክፈት",
-        ),
-    },
-}
+        },
+        "auth.email_added": {
+            "en": _Words(
+                subject="An email address was added to your account",
+                before=(
+                    "An email address and a password were just added to your [[brand]] account. They can "
+                    "sign in to it.",
+                    "If it was you, there is nothing to do.",
+                    "If it was not you: sign out on every device and contact [[brand]] support at once.",
+                ),
+                button="Open sign-in and security",
+            ),
+            "am": _Words(
+                subject="የኢሜይል አድራሻ ወደ መለያዎ ተጨምሯል",
+                before=(
+                    "የኢሜይል አድራሻና የይለፍ ቃል አሁን ወደ [[brand:am]] መለያዎ ተጨምረዋል። በእነሱ ወደ መለያዎ መግባት ይቻላል።",
+                    "የጨመሩት እርስዎ ከሆኑ ምንም ማድረግ አያስፈልግዎትም።",
+                    "እርስዎ ካልሆኑ፦ በሁሉም መሣሪያዎች ይውጡ፣ ወዲያውኑም የ[[brand:am]] ድጋፍን ያነጋግሩ።",
+                ),
+                button="መግቢያና ደህንነትን ክፈት",
+            ),
+        },
+        "auth.email_corrected": {
+            "en": _Words(
+                subject="Your account has a new email address",
+                before=(
+                    "The email address of your [[brand]] account was just corrected to this one. You sign "
+                    "in with it from now on.",
+                    "If it was you, there is nothing to do.",
+                    "If it was not you: change your password, sign out on every device, and contact "
+                    "[[brand]] support at once.",
+                ),
+                button="Open sign-in and security",
+            ),
+            "am": _Words(
+                subject="መለያዎ አዲስ የኢሜይል አድራሻ አለው",
+                before=(
+                    "የ[[brand:am]] መለያዎ የኢሜይል አድራሻ አሁን ወደዚህ ተስተካክሏል። ከአሁን በኋላ በዚህ ይገባሉ።",
+                    "ያስተካከሉት እርስዎ ከሆኑ ምንም ማድረግ አያስፈልግዎትም።",
+                    "እርስዎ ካልሆኑ፦ የይለፍ ቃልዎን ይቀይሩ፣ በሁሉም መሣሪያዎች ይውጡ፣ ወዲያውኑም የ[[brand:am]] ድጋፍን ያነጋግሩ።",
+                ),
+                button="መግቢያና ደህንነትን ክፈት",
+            ),
+        },
+        "auth.password_changed": {
+            "en": _Words(
+                subject="Your password was changed",
+                before=(
+                    "The password of your [[brand]] account was just changed, and every other phone and "
+                    "computer was signed out.",
+                    "If it was you, there is nothing to do.",
+                    "If it was not you: open “Forgot password?” on the sign-in page and choose a new "
+                    "password with a link sent to this address. Then contact [[brand]] support.",
+                ),
+                button="Open sign-in and security",
+            ),
+            "am": _Words(
+                subject="የይለፍ ቃልዎ ተቀይሯል",
+                before=(
+                    "የ[[brand:am]] መለያዎ የይለፍ ቃል አሁን ተቀይሯል፤ ሌሎች ስልኮችና ኮምፒውተሮች ሁሉ ከመለያዎ ወጥተዋል።",
+                    "የቀየሩት እርስዎ ከሆኑ ምንም ማድረግ አያስፈልግዎትም።",
+                    (
+                        "እርስዎ ካልሆኑ፦ በመግቢያ ገጹ «የይለፍ ቃልዎን ረሱ?»ን ይክፈቱ፣ ወደዚህ አድራሻ በሚላክ ሊንክ አዲስ የይለፍ ቃል ይምረጡ። ከዚያ "
+                        "የ[[brand:am]] ድጋፍን ያነጋግሩ።"
+                    ),
+                ),
+                button="መግቢያና ደህንነትን ክፈት",
+            ),
+        },
+        "auth.recovery_code_issued": {
+            "en": _Words(
+                subject="A recovery code was made for your account",
+                before=(
+                    "Someone told [[brand]] support that they forgot the password of the [[brand]] account "
+                    "with this email address, and support made a recovery code for it. The code only "
+                    "starts working after a waiting period.",
+                    "If it was you, there is nothing to do: wait for the time support told you.",
+                    "If it was not you: sign in to your account now. Signing in stops the code. If "
+                    "you cannot sign in, contact [[brand]] support at once.",
+                ),
+                button="Open sign-in and security",
+            ),
+            "am": _Words(
+                subject="ለመለያዎ የማስመለሻ ኮድ ተፈጥሯል",
+                before=(
+                    (
+                        "ይህ የኢሜይል አድራሻ ላለው የ[[brand:am]] መለያ የይለፍ ቃሉን እንደረሳ አንድ ሰው ለ[[brand:am]] ድጋፍ ነግሯል፤ ድጋፍም የማስመለሻ "
+                        "ኮድ አዘጋጅቷል። ኮዱ መሥራት የሚጀምረው ከተወሰነ የመቆያ ጊዜ በኋላ ብቻ ነው።"
+                    ),
+                    "የጠየቁት እርስዎ ከሆኑ ምንም ማድረግ አያስፈልግዎትም፤ ድጋፍ የነገረዎትን ጊዜ ይጠብቁ።",
+                    "እርስዎ ካልሆኑ፦ አሁኑኑ ወደ መለያዎ ይግቡ። መግባትዎ ኮዱን ያስቆመዋል። መግባት ካልቻሉ ወዲያውኑ የ[[brand:am]] ድጋፍን ያነጋግሩ።",
+                ),
+                button="መግቢያና ደህንነትን ክፈት",
+            ),
+        },
+    }
+)
 
 # A staff member's own keys (D-151).
-_NOT_ME = {
-    "en": "If it was not you: sign out on every device on the page below, and tell another super "
-    "administrator, or whoever runs MarkX's server, at once.",
-    "am": "እርስዎ ካልሆኑ፦ ከታች ባለው ገጽ በሁሉም መሣሪያዎች ይውጡ፣ ወዲያውኑም ለሌላ ዋና አስተዳዳሪ ወይም የማርክኤክስን ሰርቨር "
-    "ለሚያስተዳድር ሰው ይንገሩ።",
-}
+_NOT_ME = named(
+    {
+        "en": "If it was not you: sign out on every device on the page below, and tell another super "
+        "administrator, or whoever runs [[brand]]'s server, at once.",
+        "am": "እርስዎ ካልሆኑ፦ ከታች ባለው ገጽ በሁሉም መሣሪያዎች ይውጡ፣ ወዲያውኑም ለሌላ ዋና አስተዳዳሪ ወይም የ[[brand:am]]ን ሰርቨር "
+        "ለሚያስተዳድር ሰው ይንገሩ።",
+    }
+)
 _OPEN_SECURITY = {"en": "Open sign-in and security", "am": "መግቢያና ደህንነትን ክፈት"}
-_STAFF_KEYS: dict[str, dict[str, tuple[str, ...]]] = {
-    "auth.staff_password_changed": {
-        "en": (
-            "Your staff password was changed",
-            "The password you use for MarkX's staff area was just changed, and every other phone "
-            "and computer was signed out.",
-            "If it was you, there is nothing to do.",
-        ),
-        "am": (
-            "የሰራተኛ የይለፍ ቃልዎ ተቀይሯል",
-            "ለማርክኤክስ የሰራተኞች ክፍል የሚጠቀሙበት የይለፍ ቃል አሁን ተቀይሯል፤ ሌሎች ስልኮችና ኮምፒውተሮች ሁሉ ከመለያዎ ወጥተዋል።",
-            "የቀየሩት እርስዎ ከሆኑ ምንም ማድረግ አያስፈልግዎትም።",
-        ),
-    },
-    "auth.staff_authenticator_changed": {
-        "en": (
-            "Your staff account has a new authenticator",
-            "From now on the codes for MarkX's staff area come from a new entry in an "
-            "authenticator app. The old one no longer works, and every other phone and computer "
-            "was signed out.",
-            "If it was you, there is nothing to do.",
-        ),
-        "am": (
-            "የሰራተኛ መለያዎ አዲስ የማረጋገጫ መተግበሪያ ቁልፍ አለው",
-            (
-                "ከአሁን ጀምሮ የማርክኤክስ የሰራተኞች ክፍል ኮዶች የሚመጡት በማረጋገጫ መተግበሪያ ካለ አዲስ ቁልፍ ነው። የድሮው ከእንግዲህ "
-                "አይሠራም፤ ሌሎች ስልኮችና ኮምፒውተሮች ሁሉ ከመለያዎ ወጥተዋል።"
+_STAFF_KEYS: dict[str, dict[str, tuple[str, ...]]] = named(
+    {
+        "auth.staff_password_changed": {
+            "en": (
+                "Your staff password was changed",
+                "The password you use for [[brand]]'s staff area was just changed, and every other phone "
+                "and computer was signed out.",
+                "If it was you, there is nothing to do.",
             ),
-            "የቀየሩት እርስዎ ከሆኑ ምንም ማድረግ አያስፈልግዎትም።",
-        ),
-    },
-    "auth.staff_authenticator_link": {
-        "en": (
-            "A link back into your staff account was made for you",
-            "Somebody made a link with which you can come back into MarkX's staff area: with a new "
-            "password, a new authenticator, or both. Nothing has changed yet, and this email never "
-            "holds the link.",
-            "If you asked for it, use the link you were given by that person.",
-        ),
-        "am": (
-            "ወደ ሰራተኛ መለያዎ የሚመለሱበት ሊንክ ተሠርቶልዎታል",
-            (
-                "ወደ ማርክኤክስ የሰራተኞች ክፍል የሚመለሱበት ሊንክ ተሠርቷል፦ በአዲስ የይለፍ ቃል፣ በአዲስ የማረጋገጫ መተግበሪያ ቁልፍ፣ ወይም "
-                "በሁለቱም። እስካሁን የተቀየረ ነገር የለም፤ ይህ ኢሜይልም ሊንኩን ፈጽሞ አይይዝም።"
+            "am": (
+                "የሰራተኛ የይለፍ ቃልዎ ተቀይሯል",
+                "ለ[[brand:am]] የሰራተኞች ክፍል የሚጠቀሙበት የይለፍ ቃል አሁን ተቀይሯል፤ ሌሎች ስልኮችና ኮምፒውተሮች ሁሉ ከመለያዎ ወጥተዋል።",
+                "የቀየሩት እርስዎ ከሆኑ ምንም ማድረግ አያስፈልግዎትም።",
             ),
-            "የጠየቁት እርስዎ ከሆኑ ያ ሰው የሰጠዎትን ሊንክ ይጠቀሙ።",
-        ),
-    },
-}
+        },
+        "auth.staff_authenticator_changed": {
+            "en": (
+                "Your staff account has a new authenticator",
+                "From now on the codes for [[brand]]'s staff area come from a new entry in an "
+                "authenticator app. The old one no longer works, and every other phone and computer "
+                "was signed out.",
+                "If it was you, there is nothing to do.",
+            ),
+            "am": (
+                "የሰራተኛ መለያዎ አዲስ የማረጋገጫ መተግበሪያ ቁልፍ አለው",
+                (
+                    "ከአሁን ጀምሮ የ[[brand:am]] የሰራተኞች ክፍል ኮዶች የሚመጡት በማረጋገጫ መተግበሪያ ካለ አዲስ ቁልፍ ነው። የድሮው ከእንግዲህ "
+                    "አይሠራም፤ ሌሎች ስልኮችና ኮምፒውተሮች ሁሉ ከመለያዎ ወጥተዋል።"
+                ),
+                "የቀየሩት እርስዎ ከሆኑ ምንም ማድረግ አያስፈልግዎትም።",
+            ),
+        },
+        "auth.staff_authenticator_link": {
+            "en": (
+                "A link back into your staff account was made for you",
+                "Somebody made a link with which you can come back into [[brand]]'s staff area: with a new "
+                "password, a new authenticator, or both. Nothing has changed yet, and this email never "
+                "holds the link.",
+                "If you asked for it, use the link you were given by that person.",
+            ),
+            "am": (
+                "ወደ ሰራተኛ መለያዎ የሚመለሱበት ሊንክ ተሠርቶልዎታል",
+                (
+                    "ወደ [[brand:am]] የሰራተኞች ክፍል የሚመለሱበት ሊንክ ተሠርቷል፦ በአዲስ የይለፍ ቃል፣ በአዲስ የማረጋገጫ መተግበሪያ ቁልፍ፣ ወይም "
+                    "በሁለቱም። እስካሁን የተቀየረ ነገር የለም፤ ይህ ኢሜይልም ሊንኩን ፈጽሞ አይይዝም።"
+                ),
+                "የጠየቁት እርስዎ ከሆኑ ያ ሰው የሰጠዎትን ሊንክ ይጠቀሙ።",
+            ),
+        },
+    }
+)
 _NOTICE_WORDS |= {
     template: {
         code: _Words(
@@ -398,56 +409,60 @@ _NOTICE_WORDS |= {
     for template, words in _STAFF_KEYS.items()
 }
 
-_NOTICE_WORDS["auth.telegram_removal_called_back"] = {
-    "en": _Words(
-        subject="Your Telegram account stays",
-        before=(
-            "Taking the Telegram account off your MarkX account was called back. That Telegram "
-            "account can sign in again, and every phone and computer was signed out.",
-            "Somebody who knew your password may have asked for it. Sign in and choose a new "
-            "password now.",
-            "If it was not you: contact MarkX support at once.",
-        ),
-        button="Open sign-in and security",
-    ),
-    "am": _Words(
-        subject="የቴሌግራም መለያዎ ይቆያል",
-        before=(
-            (
-                "የቴሌግራም መለያውን ከማርክኤክስ መለያዎ የማንሳቱ ጥያቄ ተሰርዟል። ያ የቴሌግራም መለያ እንደገና መግባት ይችላል፤ ሁሉም ስልኮችና "
-                "ኮምፒውተሮች ከመለያዎ ወጥተዋል።"
+_NOTICE_WORDS["auth.telegram_removal_called_back"] = named(
+    {
+        "en": _Words(
+            subject="Your Telegram account stays",
+            before=(
+                "Taking the Telegram account off your [[brand]] account was called back. That Telegram "
+                "account can sign in again, and every phone and computer was signed out.",
+                "Somebody who knew your password may have asked for it. Sign in and choose a new "
+                "password now.",
+                "If it was not you: contact [[brand]] support at once.",
             ),
-            "ይህን የጠየቀው የይለፍ ቃልዎን የሚያውቅ ሰው ሊሆን ይችላል። አሁን ገብተው አዲስ የይለፍ ቃል ይምረጡ።",
-            "እርስዎ ካልሆኑ፦ ወዲያውኑ የማርክኤክስ ድጋፍን ያነጋግሩ።",
+            button="Open sign-in and security",
         ),
-        button="መግቢያና ደህንነትን ክፈት",
-    ),
-}
-_NOTICE_WORDS["auth.telegram_removed"] = {
-    "en": _Words(
-        subject="The Telegram account was taken off",
-        before=(
-            "The Telegram account, and the phone number that came with it, no longer belong to "
-            "your MarkX account. You sign in with your email address and password.",
-            "You can connect another Telegram account in your account, under “Sign-in and "
-            "security”.",
-            "If it was not you: change your password and contact MarkX support at once.",
-        ),
-        button="Open sign-in and security",
-    ),
-    "am": _Words(
-        subject="የቴሌግራም መለያው ተነስቷል",
-        before=(
-            (
-                "የቴሌግራም መለያውና ከእሱ ጋር የመጣው ስልክ ቁጥር ከእንግዲህ ከማርክኤክስ መለያዎ ጋር የተያያዙ አይደሉም። በኢሜይል አድራሻዎና "
-                "በይለፍ ቃልዎ ይገባሉ።"
+        "am": _Words(
+            subject="የቴሌግራም መለያዎ ይቆያል",
+            before=(
+                (
+                    "የቴሌግራም መለያውን ከ[[brand:am]] መለያዎ የማንሳቱ ጥያቄ ተሰርዟል። ያ የቴሌግራም መለያ እንደገና መግባት ይችላል፤ ሁሉም ስልኮችና "
+                    "ኮምፒውተሮች ከመለያዎ ወጥተዋል።"
+                ),
+                "ይህን የጠየቀው የይለፍ ቃልዎን የሚያውቅ ሰው ሊሆን ይችላል። አሁን ገብተው አዲስ የይለፍ ቃል ይምረጡ።",
+                "እርስዎ ካልሆኑ፦ ወዲያውኑ የ[[brand:am]] ድጋፍን ያነጋግሩ።",
             ),
-            "በመለያዎ «መግቢያና ደህንነት» ውስጥ ሌላ የቴሌግራም መለያ ማገናኘት ይችላሉ።",
-            "እርስዎ ካልሆኑ፦ የይለፍ ቃልዎን ይቀይሩ፣ ወዲያውኑም የማርክኤክስ ድጋፍን ያነጋግሩ።",
+            button="መግቢያና ደህንነትን ክፈት",
         ),
-        button="መግቢያና ደህንነትን ክፈት",
-    ),
-}
+    }
+)
+_NOTICE_WORDS["auth.telegram_removed"] = named(
+    {
+        "en": _Words(
+            subject="The Telegram account was taken off",
+            before=(
+                "The Telegram account, and the phone number that came with it, no longer belong to "
+                "your [[brand]] account. You sign in with your email address and password.",
+                "You can connect another Telegram account in your account, under “Sign-in and "
+                "security”.",
+                "If it was not you: change your password and contact [[brand]] support at once.",
+            ),
+            button="Open sign-in and security",
+        ),
+        "am": _Words(
+            subject="የቴሌግራም መለያው ተነስቷል",
+            before=(
+                (
+                    "የቴሌግራም መለያውና ከእሱ ጋር የመጣው ስልክ ቁጥር ከእንግዲህ ከ[[brand:am]] መለያዎ ጋር የተያያዙ አይደሉም። በኢሜይል አድራሻዎና "
+                    "በይለፍ ቃልዎ ይገባሉ።"
+                ),
+                "በመለያዎ «መግቢያና ደህንነት» ውስጥ ሌላ የቴሌግራም መለያ ማገናኘት ይችላሉ።",
+                "እርስዎ ካልሆኑ፦ የይለፍ ቃልዎን ይቀይሩ፣ ወዲያውኑም የ[[brand:am]] ድጋፍን ያነጋግሩ።",
+            ),
+            button="መግቢያና ደህንነትን ክፈት",
+        ),
+    }
+)
 
 
 def _removal_words(language: str, days: int) -> _Words:
@@ -456,7 +471,7 @@ def _removal_words(language: str, days: int) -> _Words:
             subject="የቴሌግራም መለያ ከመለያዎ እየተነሳ ነው",
             before=(
                 (
-                    "በማርክኤክስ መለያዎ ገብቶ የይለፍ ቃሉን ያስገባ ሰው የቴሌግራም መለያው ለዘለቄታው እንዲነሳ ጠይቋል። ያ የቴሌግራም መለያና ከእሱ "
+                    f"በ{BRAND_AM} መለያዎ ገብቶ የይለፍ ቃሉን ያስገባ ሰው የቴሌግራም መለያው ለዘለቄታው እንዲነሳ ጠይቋል። ያ የቴሌግራም መለያና ከእሱ "
                     "ጋር የመጣው ስልክ ቁጥር ከአሁን ጀምሮ መግባት አይችሉም፤ ሌሎች ስልኮችና ኮምፒውተሮች ሁሉ ከመለያዎ ወጥተዋል።"
                 ),
                 f"እርስዎ ከሆኑ ምንም ማድረግ አያስፈልግዎትም፤ ከ{days} ቀናት በኋላ ይፈጸማል።",
@@ -468,7 +483,7 @@ def _removal_words(language: str, days: int) -> _Words:
     return _Words(
         subject="A Telegram account is being taken off your account",
         before=(
-            "Somebody who is signed in to your MarkX account, and typed its password, asked to "
+            f"Somebody who is signed in to your {BRAND} account, and typed its password, asked to "
             "take the Telegram account off for good. That Telegram account, and the phone number "
             "that came with it, cannot sign in from now on, and every other phone and computer "
             "was signed out.",
@@ -481,22 +496,24 @@ def _removal_words(language: str, days: int) -> _Words:
     )
 
 
-_TEST_WORDS = {
-    "en": _Words(
-        subject="Test email",
-        before=(
-            "This is a test email from MarkX. If you can read it, this server can send email. "
-            "There is nothing you need to do.",
+_TEST_WORDS = named(
+    {
+        "en": _Words(
+            subject="Test email",
+            before=(
+                "This is a test email from [[brand]]. If you can read it, this server can send email. "
+                "There is nothing you need to do.",
+            ),
         ),
-    ),
-    "am": _Words(
-        subject="የሙከራ ኢሜይል",
-        before=(
-            "ይህ ከማርክኤክስ የተላከ የሙከራ ኢሜይል ነው። ማንበብ ከቻሉ ይህ ሰርቨር ኢሜይል መላክ ይችላል ማለት ነው። "
-            "ምንም ማድረግ አያስፈልግዎትም።",
+        "am": _Words(
+            subject="የሙከራ ኢሜይል",
+            before=(
+                "ይህ ከ[[brand:am]] የተላከ የሙከራ ኢሜይል ነው። ማንበብ ከቻሉ ይህ ሰርቨር ኢሜይል መላክ ይችላል ማለት ነው። "
+                "ምንም ማድረግ አያስፈልግዎትም።",
+            ),
         ),
-    ),
-}
+    }
+)
 
 
 def _footer(language: str, contact: str, origin: str) -> tuple[str, str]:
@@ -567,15 +584,15 @@ def _letter(to: str, language: str, subject: str, text: str, blocks: str) -> Out
     """MarkX's name above, and the page around it, for the text and for the HTML."""
     return OutgoingEmail(
         to=to,
-        subject=f"MarkX: {subject}",
-        text=f"MarkX\n\n{text}\n",
+        subject=f"{BRAND}: {subject}",
+        text=f"{BRAND}\n\n{text}\n",
         html=(
             f'<!doctype html><html lang="{language}"><head><meta charset="utf-8">'
             '<meta name="viewport" content="width=device-width, initial-scale=1">'
-            '<title>MarkX</title></head><body style="margin:0;padding:20px;background:#ffffff">'
+            f'<title>{BRAND}</title></head><body style="margin:0;padding:20px;background:#ffffff">'
             '<div style="max-width:520px;margin:0 auto;font-family:sans-serif;font-size:16px;'
             f'line-height:1.55"><p style="margin:0 0 18px;font-size:22px;font-weight:bold;'
-            f'color:{_GREEN}">MarkX</p>{blocks}</div></body></html>'
+            f'color:{_GREEN}">{BRAND}</p>{blocks}</div></body></html>'
         ),
     )
 
@@ -634,7 +651,7 @@ def _price_words(
 ) -> _Words:
     day = date_in_words(first_day, code) if first_day else ""
     if code == "am":
-        because = f"ማርክኤክስ ዋጋው ለ{limit_days} ቀናት ያልተረጋገጠ ምርትን ከሽያጭ ያወርዳል።"
+        because = f"{BRAND_AM} ዋጋው ለ{limit_days} ቀናት ያልተረጋገጠ ምርትን ከሽያጭ ያወርዳል።"
         press = (
             "ዋጋዎችዎና የዕቃ ብዛቶችዎ አሁንም ትክክል ከሆኑ፦ ምርቶችዎን ከፍተው «ሁሉም ዋጋዎቼና የዕቃ ብዛቶቼ አሁንም ትክክል ናቸው»ን አንድ "
             "ጊዜ ይጫኑ። ዋጋው የተቀየረ ካለ መጀመሪያ ያስተካክሉት።"
@@ -650,7 +667,7 @@ def _price_words(
             ),
             button="ምርቶቼን ክፈት",
         )
-    because = f"MarkX takes a product off sale when its price has not been confirmed for {limit_days} days."
+    because = f"{BRAND} takes a product off sale when its price has not been confirmed for {limit_days} days."
     press = (
         "If your prices and stock are still right: open your products and press “All my prices and "
         "stock are still right” once. If a price has changed, correct it first."

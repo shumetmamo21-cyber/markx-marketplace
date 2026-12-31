@@ -118,6 +118,7 @@ from markx.audit import service as audit
 from markx.audit.service import Actor
 from markx.core import ratelimit
 from markx.core import settings_store as settings
+from markx.core.brand import BRAND, BRAND_AM, named
 from markx.core.config import get_config
 from markx.core.errors import AppError, RateLimited
 from markx.core.ids import uuid7
@@ -333,85 +334,87 @@ def check(
 
 # -- 2. and 3. what Telegram tells the bot ----------------------------------------------------
 
-REPLIES: dict[str, str] = {
-    "share_phone": telegram_codes.both(
-        am="ወደ ማርክኤክስ ለመግባት ከታች ያለውን «📱 ስልክ ቁጥሬን አጋራ» ቁልፍ ይጫኑ። ይህን የሚያደርጉት እርስዎ ራስዎ አሁን ወደ "
-        "ማርክኤክስ ለመግባት ከጀመሩ ብቻ ነው፤ ሌላ ሰው ሊንኩን ከላከልዎ አይቀጥሉ።",
-        en="To sign in to MarkX, press “📱 Share my phone number” below. Only continue if you "
-        "started signing in to MarkX yourself just now; if someone sent you this link, stop.",
-    ),
-    # With the code on a line of its own above it (`telegram_codes.message`).
-    "code": telegram_codes.both(
-        am=f"ይህ ወደ ማርክኤክስ የሚገቡበት ኮድዎ ነው። {telegram_codes.NEVER_GIVE['am']} እርስዎ ራስዎ ካልጀመሩ ምንም "
-        "አያድርጉ፤ ኮዱ ሳይጻፍ ማንም አይገባም።",
-        en=f"This is your code to sign in to MarkX. {telegram_codes.NEVER_GIVE['en']} If you did "
-        "not start this yourself, do nothing: nobody is signed in without the code.",
-    ),
-    "invalid": telegram_codes.both(
-        am="ይህ የመግቢያ ሊንክ አይሠራም ወይም ጊዜው አልፏል። በማርክኤክስ ገጹ ላይ እንደገና «በቴሌግራም ቀጥል»ን ይጫኑ።",
-        en="This sign-in link is not valid or has expired. Press “Continue with Telegram” on the "
-        "MarkX page again.",
-    ),
-    "own_number_only": telegram_codes.both(
-        am="እባክዎ ከታች ያለውን ቁልፍ ተጠቅመው የራስዎን ቁጥር ያጋሩ።",
-        en="Please share your own number with the button below.",
-    ),
-    "nothing_waiting": telegram_codes.both(
-        am="በመጠባበቅ ላይ ያለ የመግቢያ ጥያቄ የለም። በማርክኤክስ ገጹ ላይ «በቴሌግራም ቀጥል»ን ይጫኑ።",
-        en="No sign-in is waiting. Press “Continue with Telegram” on the MarkX page.",
-    ),
-    "not_ethiopian": telegram_codes.both(
-        am="ማርክኤክስ የኢትዮጵያ ሞባይል ቁጥር (+2519… ወይም +2517…) ያስፈልገዋል። ይህ የቴሌግራም መለያ ሌላ ቁጥር አለው።",
-        en="MarkX needs an Ethiopian mobile number (+2519… or +2517…). This Telegram account "
-        "has another number.",
-    ),
-    "refused": telegram_codes.both(
-        am="በዚህ የቴሌግራም መለያ መግባት አልተቻለም። ለምን እንደሆነ በማርክኤክስ ገጹ ላይ ያያሉ።",
-        en="Signing in with this Telegram account was not possible. The MarkX page says why.",
-    ),
-    "press_again": telegram_codes.both(
-        am="ትንሽ ቆይተው ቁልፉን እንደገና ይጫኑ።",
-        en="Please press the button again in a moment.",
-    ),
-    # F-35 (D-120): no MarkX account has this Telegram account yet. With the
-    # code above it, as "code" (D-130).
-    "choose": telegram_codes.both(
-        am=f"ይህ የማርክኤክስ ኮድዎ ነው። {telegram_codes.NEVER_GIVE['am']} እርስዎ ራስዎ ካልጀመሩ ምንም አያድርጉ።\n"
-        "ይህን የቴሌግራም መለያ የሚጠቀም የማርክኤክስ መለያ እስካሁን የለም። አዲስ መለያ ይፍጠሩ፤ ወይም በኢሜይል አድራሻ የተከፈተ "
-        "የማርክኤክስ መለያ ካለዎት ሁለተኛ መለያ እንዳይኖርዎ በኢሜይል ይግቡና ቴሌግራምን ያገናኙ። ከታች ወይም በማርክኤክስ ገጹ ላይ "
-        "ይምረጡ። ኮዱን በገጹ ላይ እስኪጽፉ ድረስ ምንም አይፈጠርም፣ ምንም አይገናኝም።",
-        en=f"This is your MarkX code. {telegram_codes.NEVER_GIVE['en']} If you did not start "
-        "this yourself, do nothing.\n"
-        "No MarkX account uses this Telegram account yet. Create a new account, or, if you "
-        "already have a MarkX account with an email address, sign in with email and connect "
-        "Telegram, so you do not get a second account. Choose below or on the MarkX page. "
-        "Nothing is made or connected until you type the code on that page.",
-    ),
-    "create_after_code": telegram_codes.both(
-        am=f"እሺ፦ አዲስ መለያ። የሚፈጠረው ኮዱን ሲጽፉ ነው። {telegram_codes.NEVER_GIVE['am']}",
-        en="All right: a new account. It is made when you type the code. "
-        f"{telegram_codes.NEVER_GIVE['en']}",
-    ),
-    "email_after_code": telegram_codes.both(
-        am="እሺ፦ በኢሜይል። መጀመሪያ ኮዱን ይጻፉ፣ ከዚያ እዚያው ገጽ ላይ በመለያዎ ኢሜይል አድራሻና የይለፍ ቃል ይግቡ፤ ያኔ ይህ የቴሌግራም "
-        f"መለያ ከዚያ መለያ ጋር ይገናኛል። አዲስ መለያ አይፈጠርም። {telegram_codes.NEVER_GIVE['am']}",
-        en="All right: with email. First type the code, then sign in on that page with your "
-        "account's email address and password; this Telegram account is connected to that "
-        f"account then. No new account is made. {telegram_codes.NEVER_GIVE['en']}",
-    ),
-    # Pressed once the code was typed on the page.
-    "created": telegram_codes.both(
-        am="✅ አዲሱ የማርክኤክስ መለያዎ ተፈጥሯል። አሁን ወደ ማርክኤክስ ገጹ ይመለሱ።",
-        en="✅ Your new MarkX account is made. Go back to the MarkX page now.",
-    ),
-    "use_email": telegram_codes.both(
-        am="ወደ ማርክኤክስ ገጹ ይመለሱና በመለያዎ ኢሜይል አድራሻና የይለፍ ቃል ይግቡ። ከዚያ ይህ የቴሌግራም መለያ ከዚያ መለያ ጋር "
-        "ይገናኛል። አዲስ መለያ አይፈጠርም።",
-        en="Go back to the MarkX page and sign in there with your account's email address and "
-        "password. This Telegram account is then connected to that account. No new account "
-        "is made.",
-    ),
-}
+REPLIES: dict[str, str] = named(
+    {
+        "share_phone": telegram_codes.both(
+            am="ወደ [[brand:am]] ለመግባት ከታች ያለውን «📱 ስልክ ቁጥሬን አጋራ» ቁልፍ ይጫኑ። ይህን የሚያደርጉት እርስዎ ራስዎ አሁን ወደ "
+            "[[brand:am]] ለመግባት ከጀመሩ ብቻ ነው፤ ሌላ ሰው ሊንኩን ከላከልዎ አይቀጥሉ።",
+            en="To sign in to [[brand]], press “📱 Share my phone number” below. Only continue if you "
+            "started signing in to [[brand]] yourself just now; if someone sent you this link, stop.",
+        ),
+        # With the code on a line of its own above it (`telegram_codes.message`).
+        "code": telegram_codes.both(
+            am=f"ይህ ወደ [[brand:am]] የሚገቡበት ኮድዎ ነው። {telegram_codes.NEVER_GIVE['am']} እርስዎ ራስዎ ካልጀመሩ ምንም "
+            "አያድርጉ፤ ኮዱ ሳይጻፍ ማንም አይገባም።",
+            en=f"This is your code to sign in to [[brand]]. {telegram_codes.NEVER_GIVE['en']} If you did "
+            "not start this yourself, do nothing: nobody is signed in without the code.",
+        ),
+        "invalid": telegram_codes.both(
+            am="ይህ የመግቢያ ሊንክ አይሠራም ወይም ጊዜው አልፏል። በ[[brand:am]] ገጹ ላይ እንደገና «በቴሌግራም ቀጥል»ን ይጫኑ።",
+            en="This sign-in link is not valid or has expired. Press “Continue with Telegram” on the "
+            "[[brand]] page again.",
+        ),
+        "own_number_only": telegram_codes.both(
+            am="እባክዎ ከታች ያለውን ቁልፍ ተጠቅመው የራስዎን ቁጥር ያጋሩ።",
+            en="Please share your own number with the button below.",
+        ),
+        "nothing_waiting": telegram_codes.both(
+            am="በመጠባበቅ ላይ ያለ የመግቢያ ጥያቄ የለም። በ[[brand:am]] ገጹ ላይ «በቴሌግራም ቀጥል»ን ይጫኑ።",
+            en="No sign-in is waiting. Press “Continue with Telegram” on the [[brand]] page.",
+        ),
+        "not_ethiopian": telegram_codes.both(
+            am="[[brand:am]] የኢትዮጵያ ሞባይል ቁጥር (+2519… ወይም +2517…) ያስፈልገዋል። ይህ የቴሌግራም መለያ ሌላ ቁጥር አለው።",
+            en="[[brand]] needs an Ethiopian mobile number (+2519… or +2517…). This Telegram account "
+            "has another number.",
+        ),
+        "refused": telegram_codes.both(
+            am="በዚህ የቴሌግራም መለያ መግባት አልተቻለም። ለምን እንደሆነ በ[[brand:am]] ገጹ ላይ ያያሉ።",
+            en="Signing in with this Telegram account was not possible. The [[brand]] page says why.",
+        ),
+        "press_again": telegram_codes.both(
+            am="ትንሽ ቆይተው ቁልፉን እንደገና ይጫኑ።",
+            en="Please press the button again in a moment.",
+        ),
+        # F-35 (D-120): no MarkX account has this Telegram account yet. With the
+        # code above it, as "code" (D-130).
+        "choose": telegram_codes.both(
+            am=f"ይህ የ[[brand:am]] ኮድዎ ነው። {telegram_codes.NEVER_GIVE['am']} እርስዎ ራስዎ ካልጀመሩ ምንም አያድርጉ።\n"
+            "ይህን የቴሌግራም መለያ የሚጠቀም የ[[brand:am]] መለያ እስካሁን የለም። አዲስ መለያ ይፍጠሩ፤ ወይም በኢሜይል አድራሻ የተከፈተ "
+            "የ[[brand:am]] መለያ ካለዎት ሁለተኛ መለያ እንዳይኖርዎ በኢሜይል ይግቡና ቴሌግራምን ያገናኙ። ከታች ወይም በ[[brand:am]] ገጹ ላይ "
+            "ይምረጡ። ኮዱን በገጹ ላይ እስኪጽፉ ድረስ ምንም አይፈጠርም፣ ምንም አይገናኝም።",
+            en=f"This is your [[brand]] code. {telegram_codes.NEVER_GIVE['en']} If you did not start "
+            "this yourself, do nothing.\n"
+            "No [[brand]] account uses this Telegram account yet. Create a new account, or, if you "
+            "already have [[a brand]] account with an email address, sign in with email and connect "
+            "Telegram, so you do not get a second account. Choose below or on the [[brand]] page. "
+            "Nothing is made or connected until you type the code on that page.",
+        ),
+        "create_after_code": telegram_codes.both(
+            am=f"እሺ፦ አዲስ መለያ። የሚፈጠረው ኮዱን ሲጽፉ ነው። {telegram_codes.NEVER_GIVE['am']}",
+            en="All right: a new account. It is made when you type the code. "
+            f"{telegram_codes.NEVER_GIVE['en']}",
+        ),
+        "email_after_code": telegram_codes.both(
+            am="እሺ፦ በኢሜይል። መጀመሪያ ኮዱን ይጻፉ፣ ከዚያ እዚያው ገጽ ላይ በመለያዎ ኢሜይል አድራሻና የይለፍ ቃል ይግቡ፤ ያኔ ይህ የቴሌግራም "
+            f"መለያ ከዚያ መለያ ጋር ይገናኛል። አዲስ መለያ አይፈጠርም። {telegram_codes.NEVER_GIVE['am']}",
+            en="All right: with email. First type the code, then sign in on that page with your "
+            "account's email address and password; this Telegram account is connected to that "
+            f"account then. No new account is made. {telegram_codes.NEVER_GIVE['en']}",
+        ),
+        # Pressed once the code was typed on the page.
+        "created": telegram_codes.both(
+            am="✅ አዲሱ የ[[brand:am]] መለያዎ ተፈጥሯል። አሁን ወደ [[brand:am]] ገጹ ይመለሱ።",
+            en="✅ Your new [[brand]] account is made. Go back to the [[brand]] page now.",
+        ),
+        "use_email": telegram_codes.both(
+            am="ወደ [[brand:am]] ገጹ ይመለሱና በመለያዎ ኢሜይል አድራሻና የይለፍ ቃል ይግቡ። ከዚያ ይህ የቴሌግራም መለያ ከዚያ መለያ ጋር "
+            "ይገናኛል። አዲስ መለያ አይፈጠርም።",
+            en="Go back to the [[brand]] page and sign in there with your account's email address and "
+            "password. This Telegram account is then connected to that account. No new account "
+            "is made.",
+        ),
+    }
+)
 
 SHARE_BUTTON = telegram_codes.both_on_a_button(am="📱 ስልክ ቁጥሬን አጋራ", en="Share my phone number")
 _ASK_FOR_PHONE = {
@@ -589,7 +592,7 @@ def _rules_of_a_new_account(db: DbSession) -> str:
     origin = get_config().public_origin.rstrip("/")
     names = {
         "buyers": ("አዲስ መለያ ሲፈጥሩ የገዢዎችን ደንብ ይቀበላሉ፦", "By making a new account you accept the terms for buyers:"),
-        "privacy": ("ማርክኤክስ የትኛውን መረጃ እንደሚይዝ፦", "Which data MarkX keeps:"),
+        "privacy": (f"{BRAND_AM} የትኛውን መረጃ እንደሚይዝ፦", f"Which data {BRAND} keeps:"),
     }  # fmt: skip
     held = [kind for kind in names if rules.in_force(db, kind) is not None]
     return "".join(

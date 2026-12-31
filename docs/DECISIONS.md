@@ -18273,7 +18273,17 @@ shop answered an order in 0.03 seconds.
 
 ## D-196 One place for the name (the founder's request of 31 December 2026, part 1)
 
-**Asked for by the founder on 31 December 2026,** as part 1 of five and a last check. **Changes** D-125, D-170 and D-185 (how the checks are shared out). Nothing deployed; no account, no paid resource, no money.
+**Asked for by the founder on 31 December 2026,** as part 1 of five and a last check. Branch `claude/clever-noether-cnv17l-part1`. **Changes** D-113, D-118 and D-141 (the sign, the icons and the card), D-133 (P-133-4),
+D-150 (P-150-1: the one spelling comes from the one place now), D-157 (the list of the Amharic texts), D-143 and D-152 (what the founder reads), and D-125, D-170 and D-185 (how the checks are shared out).
+**Migration 0076 widens one rule and adds one column.** Nothing deployed; no account, no paid resource, no money. Five PROVISIONAL values.
+
+### What the founder decided on 31 December 2026
+
+- **The name MarkX will be changed.** The founder chooses the new one in about two days. Until then everything is built so that it can be put in at one place; no session chooses a name.
+- **MarkX is a huge project, not a prototype.** Each part is built so that it still holds with thousands of shops and many buyers every day.
+- **The domain comes as soon as the name is there.** The money for it is there.
+- D-187 to D-195 are live since 31 December 2026, 6:43 in the morning. Christmas, 7 January, is entered there as a day of rest.
+- **Every PROVISIONAL value of D-192 to D-195 is accepted as it is.**
 
 ### 0. First, room for the checks (a small pull request of its own)
 
@@ -18290,3 +18300,94 @@ On `main` at `e4567968` the played month took 37 of its 40 minutes, and the slow
 - **The API tests have an eighth part.** Nobody keeps a list of what runs where; the guard that every test ran exactly once is as it was.
 
 **The existing test that was changed:** `test_d125_tests_in_parts.py` says eight parts, and misses each of the eight. New: `tests/unit/test_d196_the_month_in_pieces.py`.
+
+### 1. The one place
+
+- **`brand/name.json`** has the name in Latin and in Amharic letters, in small letters for the names of files, the two letters for the numbers of orders, "a" or "an", and the names before it.
+  **`brand/sign.svg`** has the sign. `brand/make.py name --latin … --amharic … --short …` is the one small change: it moves the old name among the earlier ones and makes the two copies for the programs, all icons and
+  the picture of a link. It draws with Pillow and the site's own font, so it needs no browser. `brand/README.md` says how.
+- **A text never writes the name out.** It has `[[brand]]`, `[[a brand]]`, `[[A brand]]` or `[[brand:am]]`; the website fills it in when it reads its messages, the API where a text is made (`named`,
+  `markx/core/brand.py`). What people typed never goes through it. In Amharic what is joined to the name is written right before or behind the mark (`የ[[brand:am]]ን`), which is right with any name, also with one of two
+  words; in English the article comes from the one place.
+- **The list of the Amharic texts** (D-157) has the marks too. A text stays the same text, and stays read, when only the name in it changes; a correction that was written under an earlier name still finds its text.
+- **Two guards** find a name that somebody writes into a text again, in the API, the website, the files of texts, the first drafts, the launch, the visit to Google Cloud and the look from outside. A third finds a mark
+  that nobody filled in.
+
+### 2. The sign, until there is a logo
+
+The tick alone, which was in the X, and beside it the name in the letters of the site. On the smallest phone (320 pixels) it stands in one row with the menu, the language and the cart with 3 letters and with 14: the letters get
+smaller by how wide the name is, a name of two words stands on two lines, and where a long one needs the room the way to the account goes from the header of that phone alone; it is in the menu and in the bar at the bottom. Three
+proposals: `docs/design/logo-proposals/`, each drawn as a `sign.svg` that can take its place.
+
+### 3. Numbers of orders
+
+New orders begin with the letters of the one place. **Every number that was given stays as it is and works everywhere,** in an address, in the search of staff, in the bot, on a bill and in the files: whatever reads one takes any two capital
+letters. Whoever types a number without its letters is understood too, also one from before a change (and one whose first signs look like the letters, which was refused before).
+
+### 4. Shops' names
+
+No shop may take a name that this marketplace ever had, nor a link that says it. A very short name counts only as a word of its own ("The Zuq Shop", and not "Mezzuqi"), in Amharic with what is joined to it.
+
+### 5. What people typed
+
+A draft of a rule that was written under the old name shows today's, and goes out with it; an address with the name in it, and what staff write since then, stay letter for letter; what was published stays as it was agreed to. `deploy.sh old-name` says where the old name still stands (settings, published rules,
+categories, the bot's and the mailbox's address) and which shop has the new one in its own; the launch asks it by itself after a change of the name.
+
+### 6. The proof
+
+The workflow **"Another name"** gives MarkX three made-up names, one after the other, as on the day itself: a short one, one of fourteen letters and one of two words. Then a week of the market is played, in which everything that anybody
+gets is read (every message, email, answer of the bot, page and file, `play/guard.py`), and a browser walks through the pages of a visitor, a buyer, a guest, a shop, a rider and staff in both languages, with
+`scripts/no-old-name.mjs` in front, which reads all that comes over the network and all that stands on a page. The old name is found nowhere.
+
+**What keeps the first name:** what only engineers see (the packages, the settings `MARKX_…`, the containers, the stores, this repository, the names of the cookies and of what a page keeps in a browser, one header between
+the website and the API).
+
+### 7. PROVISIONAL values, five
+
+| Id | Value | Why |
+| --- | --- | --- |
+| P-196-1 | Until there is a logo the sign is the tick alone | Named by the founder |
+| P-196-2 | A name has 2 to 14 signs | Longer ones do not fit beside the buttons of a small phone in letters that can be read |
+| P-196-3 | Of a name with at most four Latin or three Amharic letters only a whole word is refused to shops | It stands inside many honest words |
+| P-196-4 | A draft of a rule takes the new name by itself; a published rule does not | What people agreed to is not changed behind their backs |
+| P-196-5 | On a phone narrower than 360 pixels (390 with a very long name) the header leaves out the account when the name needs the room | It stands in the menu and at the bottom too |
+
+### 8. The existing tests that were changed
+
+For the name alone: 58 files of the API's tests, 44 of the website's and 66 journeys. Where a text with the name was written out, it takes the name from the one place now (`BRAND`, `BRAND_AM`, `A_BRAND`, `named`, `e2e/name.mjs`); the
+website's unit tests read the messages with the name in them (`vitest.config.ts`). What they check is the same, and they hold with any name. Besides:
+
+| Where | What changed |
+| --- | --- |
+| `test_codes.py` | The letters before a number come from the one place, of every name that there was; `AB-7K3F9Q` may be a number now, `A1-`, `ABC-` and `mx-` may not |
+| `link-card.test.ts` | The sign of the icon is that beside the name, from the one place, not the drawn X; the card is `/card.png` |
+| `keep-order.test.ts` | "I kept it nowhere" says with which letters the numbers begin, those of every name |
+| `price-list.test.ts` | The reasons are found in the bot's texts however deep they stand |
+| `test_d143_somebody_looks_from_outside.py` | The look from outside takes the folder with the name along |
+| `test_sms_adapter.py`, `test_production_config.py` | The made-up sender of an SMS is `TestShop`, not the marketplace's name |
+| `test_d178_journeys_in_parts.py` (through `journey_parts.py`) | One file more that the journeys share |
+| `test_d173_fetching_is_tried_again.py`, `test_d152_google_visit.py`, `test_d160_the_visit_speaks_at_once.py` | One place more that fetches images with several tries; the line for Cloud Shell fetches the name too and says none itself |
+| Twelve journeys | "Sign in" is the button of exactly that name: with Telegram on there is a second one |
+
+None checks less than before.
+
+### 9. New tests
+
+`tests/unit/test_d196_one_place_for_the_name.py`, `tests/api/test_d196_a_number_stays.py`, `one-place-for-the-name.test.ts`, the journey `the-name.mjs`, and the workflow "Another name".
+
+### 10. What the review found, and what was repaired
+
+One helper that had built nothing of it. With today's name it found nothing wrong for buyers, shops, money, stock or sign-in. For the day of another name it found seven things, all repaired, each with a test:
+
+| Found | Repaired |
+| --- | --- |
+| A draft of a rule was changed at every reading, also "formerly MarkX" and an address with the name in it | Each draft keeps what the marketplace was called when it was written (migration 0076); only what was written before is changed, and no address |
+| A corrected spelling, or other letters for the orders, lost what had been in use | Each stays among the earlier ones: its order numbers go on working, and no shop may take it |
+| Three files of tests expected `MX-` of a new order | They take the letters from the one place, and "Another name" runs them |
+| With a name that is an ordinary word too, the guards failed | `make.py` finds that out and says so (`common`); the guards leave such a word out, and the runbook says what it means |
+| After going back to the first name, texts that had been read counted as unread | A text is known by the first name of all, which never changes (`first`) |
+| A shop could take the new name with other letters of the same sound (ሰላምታ, ሠላምታ) | They are compared by their sound, as in the search |
+| Google's alarm kept the old name after another visit | Its title and its words are looked at too, and it is made again |
+
+It looked at the repairs once more and found all seven right. Two of its small remarks were taken in as well: a name is replaced once and only where it was written under it, and the runbook warns of a name that stands in the demo data.
+

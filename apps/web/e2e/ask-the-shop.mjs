@@ -13,17 +13,17 @@
 // English and Amharic, axe on every page, 320 pixels, letters twice as large.
 import { randomInt } from 'node:crypto';
 import { createRequire } from 'node:module';
-import { readFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 
 import { accessible, BASE, caller, expect, fits, letters, main, nothingElseWentWrong, PHONE, SHOPS, signIn, signInStaff, watch, weigh, weightOf } from './phone.mjs';
+import { messages } from './name.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const shots = process.argv[2];
 const STORE = 'merkato-mobile';
 const PRODUCT = 'tecno-spark-20';
 const run = randomInt(1e5, 1e6);
-const words = Object.fromEntries(['en', 'am'].map((lang) => [lang, JSON.parse(readFileSync(new URL(`../messages/${lang}.json`, import.meta.url), 'utf8'))]));
+const words = Object.fromEntries(['en', 'am'].map((lang) => [lang, messages(lang)]));
 const q = words.en.questions;
 const QUESTION = `Is the box of number ${run} still closed?`;
 const ANSWER = 'Yes. It is closed, and the charger is inside.';

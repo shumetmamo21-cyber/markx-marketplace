@@ -1,13 +1,14 @@
 import type { MetadataRoute } from "next";
 
+import { BRAND } from "@/lib/brand";
 import { COLOURS } from "@/lib/theme";
 
 // MarkX on a phone's home screen (D-141): its icon and its name. It opens as a normal
 // page in the browser (PROVISIONAL P-141-4).
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "MarkX",
-    short_name: "MarkX",
+    name: BRAND,
+    short_name: BRAND,
     start_url: "/",
     display: "browser",
     background_color: COLOURS.paper,

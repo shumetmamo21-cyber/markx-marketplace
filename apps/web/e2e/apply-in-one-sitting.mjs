@@ -20,13 +20,14 @@
 // The photos are drawn by the journey itself: no real paper and no real person.
 import { spawnSync } from 'node:child_process';
 import { randomInt } from 'node:crypto';
-import { mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { mkdtempSync, rmSync, statSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { accessible, BASE, caller, connection, expect, fits, main, nothingElseWentWrong, signIn, signInStaff, watch, weigh, weightOf } from './phone.mjs';
 import { choosePlace } from './place.mjs';
+import { messages } from './name.mjs';
 
 const engines = createRequire(import.meta.url)('playwright');
 const ENGINE = process.env.MARKX_BROWSER || 'chromium';
@@ -34,7 +35,7 @@ const SLOW = process.env.MARKX_PHONE === 'small-and-slow';
 const [shots] = process.argv.slice(2);
 const secret = process.env.MARKX_DEMO_TOTP_SECRET;
 expect(secret, 'MARKX_DEMO_TOTP_SECRET is not set (the secret that seed_demo.py prints)');
-const words = Object.fromEntries(['en', 'am'].map((lang) => [lang, JSON.parse(readFileSync(new URL(`../messages/${lang}.json`, import.meta.url), 'utf8'))]));
+const words = Object.fromEntries(['en', 'am'].map((lang) => [lang, messages(lang)]));
 const { applying: a, seller: s, labels, admin } = words.en;
 const RUN = String(randomInt(1e7, 1e8));
 const PATIENCE = SLOW ? 150_000 : 60_000;

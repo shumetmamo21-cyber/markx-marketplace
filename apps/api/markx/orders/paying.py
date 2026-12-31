@@ -42,6 +42,7 @@ from sqlalchemy import and_, exists, or_, select
 from sqlalchemy.orm import Session
 
 from markx.core import settings_store
+from markx.core.brand import BRAND
 from markx.core.errors import Conflict, ValidationFailed
 from markx.orders.models import (
     ClaimAnswer,
@@ -148,7 +149,7 @@ def _reported(db: Session, seller_order: SellerOrder) -> DigitalPayment:
     payment = db.get(DigitalPayment, seller_order.id, populate_existing=True)
     if payment is None or payment.problem_reported_at is None:
         raise Conflict(
-            "payment_not_reported", "The buyer has not asked MarkX for help with this order."
+            "payment_not_reported", f"The buyer has not asked {BRAND} for help with this order."
         )
     return payment
 
@@ -264,7 +265,7 @@ def check_may_end(db: Session, seller_order: SellerOrder, *, now: datetime) -> N
     if reported_at is not None:
         raise Conflict(
             "payment_problem_with_markx",
-            "The buyer asked MarkX for help with this order. MarkX staff look at it first.",
+            f"The buyer asked {BRAND} for help with this order. {BRAND} staff look at it first.",
         )
     raise Conflict(
         "order_not_yet_endable",

@@ -20,6 +20,7 @@ from markx.admin import service as admin
 from markx.audit.models import AuditLog
 from markx.audit.service import Actor
 from markx.core import settings_store
+from markx.core.brand import BRAND
 from markx.core.errors import Conflict
 from markx.worker.runner import run_once
 from tests.api.test_fulfilment import _both_parts_delivered, _confirm, _two_seller_order
@@ -173,7 +174,7 @@ def test_staff_accounts_are_created_changed_and_switched_off_safely(
     assert hana.get("/admin/dashboard").status_code == 401
     # Switched off: refused at once, even with a fresh session.
     off = super_admin.post(f"/admin/staff/{staff_id}/active", json={"active": False,
-                                                                  "reason": "Left MarkX"})  # fmt: skip
+                                                                  "reason": f"Left {BRAND}"})  # fmt: skip
     assert off.json()["is_active"] is False
     again = ApiClient().post(
         "/auth/staff/sign-in",

@@ -24,12 +24,12 @@
 // English and Amharic, axe, on a phone's and on a desktop's screen.
 import { spawnSync } from 'node:child_process';
 import { randomInt } from 'node:crypto';
-import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 
 import { playMailServer } from './mail.mjs';
 import { accessible, BASE, caller, expect, findOffers, inBothLanguages, main, nothingElseWentWrong, PHONE, signInStaff, watch } from './phone.mjs';
 import { codeOf } from './telegram-code.mjs';
+import { messages } from './name.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const API = process.env.MARKX_API_ORIGIN || 'http://127.0.0.1:8000';
@@ -39,7 +39,7 @@ const SECRET = process.env.MARKX_TELEGRAM_WEBHOOK_SECRET;
 expect(TOTP && SECRET, 'set MARKX_DEMO_TOTP_SECRET and MARKX_TELEGRAM_WEBHOOK_SECRET to the test-only values');
 const RUN = `${randomInt(1e7, 1e8)}`;
 const PASSWORD = 'a made-up journey password';
-const words = Object.fromEntries(['en', 'am'].map((lang) => [lang, JSON.parse(readFileSync(new URL(`../messages/${lang}.json`, import.meta.url), 'utf8'))]));
+const words = Object.fromEntries(['en', 'am'].map((lang) => [lang, messages(lang)]));
 const w = words.en.telegramOff;
 const button = (part, name) => part.getByRole('button', { name, exact: true });
 const SECURITY = '/account?show=security';

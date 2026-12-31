@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { BRAND } from "@/lib/brand";
 
 // What a reader said and MarkX does not have yet (D-157).
 const PUT = vi.fn();
@@ -23,7 +24,7 @@ beforeEach(() => {
 });
 
 describe("an answer that is on its way", () => {
-  it("stays on a reader's phone until MarkX has it, also when the page is closed meanwhile", async () => {
+  it(`stays on a reader's phone until ${BRAND} has it, also when the page is closed meanwhile`, async () => {
     let one = await fresh();
     one.beginAnswers(false);
     PUT.mockResolvedValueOnce(broken);
@@ -75,7 +76,7 @@ describe("an answer that is on its way", () => {
     expect(one.leftBehind(seen as never, [])).toEqual([A]);
   });
 
-  it("keeps no other one waiting when MarkX refuses it; without a network the rest is not tried", async () => {
+  it(`keeps no other one waiting when ${BRAND} refuses it; without a network the rest is not tried`, async () => {
     const one = await fresh();
     one.beginAnswers(false);
     PUT.mockResolvedValue(broken);
@@ -100,7 +101,7 @@ describe("an answer that is on its way", () => {
     expect(PUT.mock.calls[0]![0]).toBe("/api/v1/admin/amharic/texts/{text_hash}");
   });
 
-  it("is over when MarkX no longer has the text", async () => {
+  it(`is over when ${BRAND} no longer has the text`, async () => {
     const one = await fresh();
     one.beginAnswers(false);
     PUT.mockResolvedValueOnce({ error: { error: { code: "reading_text_changed" } } });

@@ -55,6 +55,7 @@ from markx.catalog.models import (
     ProductVariant,
 )
 from markx.core import settings_store
+from markx.core.brand import BRAND
 from markx.core.errors import Conflict, NotFound, PermissionDenied, ValidationFailed
 from markx.core.ids import uuid7
 from markx.core.images import (
@@ -139,7 +140,7 @@ def too_many_pixels() -> ValidationFailed:
     """The same words for every photo that is sent to MarkX (D-156)."""
     return ValidationFailed(
         "image_too_many_pixels",
-        "This photo has more pixels than MarkX can read. Take it again with the camera's "
+        f"This photo has more pixels than {BRAND} can read. Take it again with the camera's "
         "ordinary setting.",
     )
 
@@ -411,7 +412,7 @@ def _own_listing(
         .limit(1)
     ):
         # Staff took it down, perhaps because of its photos (D-133).
-        raise Conflict("offer_removed_by_staff", "MarkX staff took this listing down.")
+        raise Conflict("offer_removed_by_staff", f"{BRAND} staff took this listing down.")
     return product
 
 
@@ -523,7 +524,7 @@ def add_real_photo(
         .limit(1)
     ):
         # Its photos of this product are out of sight, perhaps because of one (D-137).
-        raise Conflict("offer_removed_by_staff", "MarkX staff took this listing down.")
+        raise Conflict("offer_removed_by_staff", f"{BRAND} staff took this listing down.")
     upload = clean_upload(db, data)
     _lock_product_uploads(db, product.id)
     limit = settings_store.get_int(db, "images.max_real_photos_per_seller")

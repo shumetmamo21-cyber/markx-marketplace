@@ -32,6 +32,7 @@ from sqlalchemy.orm import Session as DbSession
 from markx.accounts import email_links
 from markx.accounts.models import EmailLinkPurpose
 from markx.core import settings_store
+from markx.core.brand import BRAND, BRAND_AM
 from markx.core.config import Config
 from markx.core.db import session_scope
 from markx.core.errors import ValidationFailed
@@ -53,7 +54,7 @@ PASSWORD = TEST_MAILBOX_PASSWORD
 TO = "abebe@example.com"
 AMHARIC = "አዲስ የይለፍ ቃል ይምረጡ"
 EMAIL = OutgoingEmail(
-    to=TO, subject=f"MarkX: test / {AMHARIC}", text=f".first line\n{AMHARIC}\n", html="<p>.x</p>"
+    to=TO, subject=f"{BRAND}: test / {AMHARIC}", text=f".first line\n{AMHARIC}\n", html="<p>.x</p>"
 )
 
 
@@ -144,7 +145,7 @@ def test_an_app_password_works_with_or_without_the_spaces_it_is_shown_with(
 @pytest.mark.parametrize(
     ("setting", "value"),
     [
-        ("email_address", "MarkX <markx-test@mail.example>"),
+        ("email_address", f"{BRAND} <markx-test@mail.example>"),
         ("email_address", "markx-test@mail.example, other@mail.example"),
         ("email_address", "markx-test@mail.example\nBcc: other@mail.example"),
         ("email_address", "markx-test"),
@@ -197,7 +198,7 @@ def test_an_email_arrives_over_an_encrypted_signed_in_connection(
     (taken,) = mail_server.taken
     assert (taken.sender, taken.recipient) == (ADDRESS, TO)
     message = taken.message
-    assert str(message["From"]) == f"MarkX <{ADDRESS}>"
+    assert str(message["From"]) == f"{BRAND} <{ADDRESS}>"
     assert str(message["To"]) == TO
     assert str(message["Subject"]) == EMAIL.subject  # Amharic letters included
     assert message["Auto-Submitted"] == "auto-generated"
@@ -773,8 +774,8 @@ def _page(html: str) -> _Page:
 @pytest.mark.parametrize("language", ["en", "am"])
 def test_every_email_is_in_both_languages_the_pages_own_first(language: str) -> None:
     first, second = ("en", "am") if language == "en" else ("am", "en")
-    english = "MarkX never asks for your password by email."
-    amharic = "ማርክኤክስ የይለፍ ቃልዎን በኢሜይል ፈጽሞ አይጠይቅም።"
+    english = f"{BRAND} never asks for your password by email."
+    amharic = f"{BRAND_AM} የይለፍ ቃልዎን በኢሜይል ፈጽሞ አይጠይቅም።"
     lines = {"en": english, "am": amharic}
     for kind, message in _all_emails(language).items():
         page = _page(message.html)
@@ -785,7 +786,7 @@ def test_every_email_is_in_both_languages_the_pages_own_first(language: str) -> 
         blocks = message.text.split("----------")
         assert len(blocks) == 2, kind
         assert blocks[0].count("\n\n") == blocks[1].count("\n\n") + 1, kind  # "MarkX" on top
-        assert message.subject.startswith("MarkX: "), kind
+        assert message.subject.startswith(f"{BRAND}: "), kind
         assert re.search("[\u1200-\u137f]", message.subject), kind
         assert ("html", {"lang": first}) in page.tags, kind
         assert [a["lang"] for t, a in page.tags if t == "div" and "lang" in a] == [first, second]
@@ -810,14 +811,14 @@ def test_the_links_open_each_languages_own_page_and_the_time_is_said() -> None:
 def test_every_email_shows_the_support_contact_or_the_help_page() -> None:
     for kind, message in _all_emails("en").items():
         for body in (message.text, _page(message.html).words):
-            assert f"MarkX support: {CONTACT}" in body, kind
-            assert f"የማርክኤክስ ድጋፍ፦ {CONTACT}" in body, kind
+            assert f"{BRAND} support: {CONTACT}" in body, kind
+            assert f"የ{BRAND_AM} ድጋፍ፦ {CONTACT}" in body, kind
         assert "<000>" not in message.html  # escaped, never markup
     # Before the founder has set it: the Help page, never an empty line.
     for kind, message in _all_emails("am", contact="  ").items():
         assert "https://markx.example/am/help" in message.text, kind
         assert "https://markx.example/en/help" in message.text, kind
-        assert "MarkX support:" not in message.text, kind
+        assert f"{BRAND} support:" not in message.text, kind
 
 
 def test_an_email_loads_nothing_and_follows_nobody() -> None:
@@ -840,8 +841,8 @@ def test_the_test_email_arrives_and_is_counted(
     assert email_test.main([TO]) == 0
     (taken,) = email_on.taken
     assert taken.recipient == TO
-    assert "This is a test email from MarkX" in taken.part("plain")
-    assert "ይህ ከማርክኤክስ የተላከ የሙከራ ኢሜይል ነው" in taken.part("plain")
+    assert f"This is a test email from {BRAND}" in taken.part("plain")
+    assert f"ይህ ከ{BRAND_AM} የተላከ የሙከራ ኢሜይል ነው" in taken.part("plain")
     assert "0911000999" in taken.part("plain")
     said = capsys.readouterr().out
     assert said.startswith("SENT: ")
@@ -897,7 +898,7 @@ def test_the_test_command_never_blames_the_encryption_or_the_network_for_somethi
     assert "NOT SENT: the mail server was reached, but it offers no signing in" in said
     assert email_test.main(["=?utf-8?q?a?=@example.com"]) == 1
     said = capsys.readouterr().out
-    assert "NOT SENT: MarkX cannot write an email to the address you gave." in said
+    assert f"NOT SENT: {BRAND} cannot write an email to the address you gave." in said
     # Why, by its kind, is in the log line above it, which the command prints.
     log = [json.loads(line) for line in said.splitlines() if line.startswith("{")]
     assert [entry["email_error"] for entry in log] == ["message_invalid"]

@@ -83,6 +83,7 @@ from markx.audit import service as audit
 from markx.audit.service import Actor
 from markx.core import ratelimit
 from markx.core import settings_store as settings
+from markx.core.brand import BRAND
 from markx.core.config import get_config
 from markx.core.errors import Conflict, NotFound, PermissionDenied, ValidationFailed
 from markx.core.ids import uuid7
@@ -644,7 +645,7 @@ def staff_setup(db: DbSession, user: User, session: Session, token: str) -> tupl
     secret = pyotp.random_base32()
     row.staff_totp_secret_encrypted = encrypt_text(secret)
     db.flush()
-    label = user.phone or user.email or "MarkX"
+    label = user.phone or user.email or f"{BRAND}"
     uri = pyotp.TOTP(secret).provisioning_uri(name=label, issuer_name=get_config().totp_issuer)
     return secret, uri
 

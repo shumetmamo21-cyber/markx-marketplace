@@ -31,6 +31,7 @@ from markx.accounts.models import StaffRole
 from markx.audit.models import AuditLog
 from markx.billing import service as billing
 from markx.billing.models import SellerBill, SellerBillLine
+from markx.core.brand import BRAND
 from markx.notifications.models import Notification
 from markx.ops import checks
 from markx.orders.models import OrderItem
@@ -414,7 +415,7 @@ def test_paying_a_bill(bazaar: Bazaar, db: Session, rule: CommissionRule) -> Non
     assert (_bill(db, bazaar.a_id).status, "bill.sent" in _templates(db)) == ("draft", False)
     too_long = admin.put(details, json={"value": "9" * 301})
     assert (too_long.status_code, error_code(too_long)) == (422, "setting_invalid")
-    filled = admin.put(details, json={"value": "telebirr 0911 000 000 (MarkX)"})
+    filled = admin.put(details, json={"value": f"telebirr 0911 000 000 ({BRAND})"})
     assert filled.status_code == 200, filled.text
     sent = finance.post(f"/admin/bills/{bill.id}/send")
     assert sent.status_code == 200, sent.text
@@ -425,7 +426,7 @@ def test_paying_a_bill(bazaar: Bazaar, db: Session, rule: CommissionRule) -> Non
     mine = bazaar.a.get(f"/seller/{bazaar.a_id}/bills").json()
     assert ([b["total_santim"] for b in mine["bills"]], mine["payment_details"]) == (
         [55_500],
-        "telebirr 0911 000 000 (MarkX)",
+        f"telebirr 0911 000 000 ({BRAND})",
     )
     # The overdue rule is shown with the bills (PROVISIONAL P-116-4).
     assert (mine["due_days"], mine["pause_after_days"], mine["orders_paused_since"]) == (
@@ -434,7 +435,7 @@ def test_paying_a_bill(bazaar: Bazaar, db: Session, rule: CommissionRule) -> Non
         None,
     )
     detail = bazaar.a.get(f"/seller/{bazaar.a_id}/bills/{bill.id}").json()
-    assert detail["payment_details"] == "telebirr 0911 000 000 (MarkX)"
+    assert detail["payment_details"] == f"telebirr 0911 000 000 ({BRAND})"
     assert [line["amount_santim"] for line in detail["bill"]["lines"]] == [55_500]
     # Another shop never sees it.
     other = bazaar.b.get(f"/seller/{bazaar.a_id}/bills/{bill.id}")

@@ -19,10 +19,10 @@
 // picture the names, numbers and places are made up.
 import { spawnSync } from 'node:child_process';
 import { randomInt } from 'node:crypto';
-import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 
 import { accessible, BASE, caller, connection, expect, fits, letters, main, nothingElseWentWrong, PHONE, SHOPS, signIn, signInStaff, watch, weigh, weightOf } from './phone.mjs';
+import { BRAND, BRAND_AM, messages } from './name.mjs';
 
 const { chromium, webkit, firefox } = createRequire(import.meta.url)('playwright');
 const engine = { chromium, webkit, firefox }[process.env.MARKX_BROWSER || 'chromium'];
@@ -30,7 +30,7 @@ const engine = { chromium, webkit, firefox }[process.env.MARKX_BROWSER || 'chrom
 const SLOW = process.env.MARKX_PHONE === 'small-and-slow';
 const shots = process.argv[2];
 const RUN = `${randomInt(1e5, 1e6)}`;
-const words = Object.fromEntries(['en', 'am'].map((lang) => [lang, JSON.parse(readFileSync(new URL(`../messages/${lang}.json`, import.meta.url), 'utf8'))]));
+const words = Object.fromEntries(['en', 'am'].map((lang) => [lang, messages(lang)]));
 const { rider: r, riderLink: k, orders: o } = words.en;
 const COVER = 'iVBORw0KGgoAAAANSUhEUgAAAHgAAABaCAIAAAD8YgW4AAAA4UlEQVR4nO3QQRHAIADAMEDIdCIRWVOx8liioNf57DP43rod8BdGR4yOGB0xOmJ0xOiI0RGjI0ZHjI4YHTE6YnTE6IjREaMjRkeMjhgdMTpidMToiNERoyNGR4yOGB0xOmJ0xOiI0RGjI0ZHjI4YHTE6YnTE6IjREaMjRkeMjhgdMTpidMToiNERoyNGR4yOGB0xOmJ0xOiI0RGjI0ZHjI4YHTE6YnTE6IjREaMjRkeMjhgdMTpidMToiNERoyNGR4yOGB0xOmJ0xOiI0RGjI0ZHjI4YHTE6YnTE6IjREaMjRkeMjhgdMTpidMToiNERoyNGR4yOGB0xOmJ0xOiI0RGjI0ZHjI4YHTE6YnTE6IjREaMjL6p6AhINcwbMAAAAAElFTkSuQmCC';
 const LINK = /^https?:\/\/[^/]+\/am\/rider#[0-9a-f]{64}$/;
@@ -159,7 +159,7 @@ try {
   await shop.waitForTimeout(1_100);
   await panel.getByRole('button', { name: k.send }).tap();
   const [shared] = await shop.evaluate(() => window.shared);
-  expect(LINK.test(shared.url) && shared.text.includes(order.code) && shared.text.includes('ማርክኤክስ') && shared.text.includes('MarkX'), `what is shared: ${JSON.stringify(shared)}`);
+  expect(LINK.test(shared.url) && shared.text.includes(order.code) && shared.text.includes(`${BRAND_AM}`) && shared.text.includes(`${BRAND}`), `what is shared: ${JSON.stringify(shared)}`);
   for (const nobody of [who.recipient_name, '900000000', who.landmark, 'blue gate']) expect(!shared.text.includes(nobody), 'the words name the buyer');
   await panel.locator('summary').tap();
   const hrefs = await panel.locator('a').evaluateAll((all) => all.map((one) => one.getAttribute('href')));

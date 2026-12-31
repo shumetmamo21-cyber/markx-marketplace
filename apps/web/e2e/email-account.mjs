@@ -35,6 +35,7 @@ import { createRequire } from 'node:module';
 import { checkAccessibility } from './a11y.mjs';
 import { unusedCode } from './staff-code.mjs';
 import { choosePlace } from './place.mjs';
+import { BRAND } from './name.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const BASE = process.env.MARKX_WEB_ORIGIN || 'http://localhost:3000';
@@ -191,10 +192,10 @@ try {
   // 2. Make an account.
   await create.tap();
   await page.waitForURL(`${BASE}/en/register`);
-  await page.getByRole('heading', { level: 1, name: 'Create your MarkX account' }).waitFor();
+  await page.getByRole('heading', { level: 1, name: `Create your ${BRAND} account` }).waitFor();
   // People who already use MarkX with Telegram are told, before the form,
   // that they have an account; only where this server has Telegram.
-  const telegramUsers = page.getByText('Already use MarkX with Telegram? Then you have an account');
+  const telegramUsers = page.getByText(`Already use ${BRAND} with Telegram? Then you have an account`);
   if (methods.telegram) {
     await telegramUsers.waitFor();
     expect(await before(telegramUsers, page.getByLabel('Your name')), 'the note for Telegram users comes after the form');
@@ -216,7 +217,7 @@ try {
   const ways = page.locator('section#sign-in-ways');
   await ways.getByText(`Email address: ${EMAIL}`).waitFor();
   await ways.getByText('Not yet confirmed', { exact: true }).waitFor();
-  await ways.getByText(methods.telegram ? 'Connect Telegram below' : 'If you forget your password, MarkX support can help you back in').waitFor();
+  await ways.getByText(methods.telegram ? 'Connect Telegram below' : `If you forget your password, ${BRAND} support can help you back in`).waitFor();
   // "Forgot it?" under the password form: this account has no Telegram, so
   // it is sent to MarkX support, never to a Telegram sign-in (a second account).
   await ways.getByText('Forgot it? Sign out, then open “Forgot password?” on the sign-in page').waitFor();
@@ -239,7 +240,7 @@ try {
   // "Forgot password?" says how to recover.
   await page.getByRole('link', { name: 'Forgot password?' }).tap();
   await page.waitForURL(`${BASE}/en/forgot-password`);
-  for (const name of ['1. With Telegram', '2. With MarkX support']) await page.getByRole('heading', { name }).waitFor();
+  for (const name of ['1. With Telegram', `2. With ${BRAND} support`]) await page.getByRole('heading', { name }).waitFor();
   await checkAccessibility(page, 'forgot password (en)');
   await fits(page, '/en/forgot-password');
   await shot(page, 'forgot-password');
@@ -252,7 +253,7 @@ try {
   await page.waitForURL(`${BASE}/en/orders`, { timeout: 20_000 });
   const again = (await call('GET', '/api/v1/me')).body;
   expect(again.id === me.id && again.sign_in_method === 'password', 'signing in again did not open the same account');
-  console.log('3 signed out; a wrong password and an unknown address got the same words; "Forgot password?" names Telegram and MarkX staff; signed in again (address in capitals), the same account');
+  console.log(`3 signed out; a wrong password and an unknown address got the same words; "Forgot password?" names Telegram and ${BRAND} staff; signed in again (address in capitals), the same account`);
 
   // 4. Order the Tecno.
   await page.goto(`${BASE}/en/p/tecno-spark-20?zone=bole`);
@@ -284,7 +285,7 @@ try {
   await menu(page).getByText(EMAIL).waitFor();
   await menu(page).getByRole('link', { name: 'Become a seller' }).tap();
   await page.waitForURL(`${BASE}/en/seller`);
-  await page.getByRole('heading', { level: 1, name: 'Open a shop on MarkX' }).waitFor();
+  await page.getByRole('heading', { level: 1, name: `Open a shop on ${BRAND}` }).waitFor();
   await checkAccessibility(page, 'seller application, an email account (en)');
   await fits(page, '/en/seller');
   await page.getByLabel('Legal name, as on the licence').fill('Demo Email Journey PLC');
@@ -315,10 +316,10 @@ try {
       window.saidSent ||= document.body.innerText.includes(words);
     };
     new MutationObserver(look).observe(document.body, { childList: true, subtree: true, characterData: true });
-  }, 'Sent. MarkX will review your shop and tell you.');
+  }, `Sent. ${BRAND} will review your shop and tell you.`);
   await page.getByRole('button', { name: 'Send my application for review' }).tap();
   // What stays: what comes next, and where the application stands, without loading the page anew.
-  await page.getByRole('heading', { name: 'Your application is with MarkX' }).waitFor();
+  await page.getByRole('heading', { name: `Your application is with ${BRAND}` }).waitFor();
   await page.getByText('Application: Waiting for review').waitFor();
   expect(await page.evaluate(() => window.saidSent) === true, 'the page never said that the application was sent');
   await page.reload();

@@ -39,6 +39,7 @@ import { fileURLToPath } from 'node:url';
 
 import { checkAccessibility } from './a11y.mjs';
 import { codeOf, signInBox, typeCode } from './telegram-code.mjs';
+import { BRAND } from './name.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const BASE = process.env.MARKX_WEB_ORIGIN || 'http://localhost:3000';
@@ -179,7 +180,7 @@ try {
   watch(stranger);
   await stranger.goto(`${BASE}/en/sign-in`);
   const asked = await continueWithTelegram(stranger, 'Continue with Telegram', strangerTelegram, phone);
-  expect(/No MarkX account uses this Telegram account yet/.test(asked.text), `bot: ${JSON.stringify(asked)}`);
+  expect(new RegExp(String.raw`No ${BRAND} account uses this Telegram account yet`).test(asked.text), `bot: ${JSON.stringify(asked)}`);
   const question = stranger.locator('section[data-telegram-sign-in=choosing]');
   await question.getByRole('button', { name: 'Create a new account' }).waitFor({ timeout: 15_000 });
   expect(await signedIn(stranger) === 401, 'signed in before choosing');
@@ -236,7 +237,7 @@ try {
   expect(/not valid, was already used or has expired/.test(stale.text), `the older link: ${JSON.stringify(stale)}`);
   // The newer link with another number: refused, and used up.
   const opened = await telegramSends(personTelegram, { text: `/start ${second}` });
-  expect(/You were invited to MarkX/.test(opened.text) && opened.reply_markup?.keyboard?.[0]?.[0]?.request_contact === true, `the bot did not ask for the number: ${JSON.stringify(opened)}`);
+  expect(new RegExp(String.raw`You were invited to ${BRAND}`).test(opened.text) && opened.reply_markup?.keyboard?.[0]?.[0]?.request_contact === true, `the bot did not ask for the number: ${JSON.stringify(opened)}`);
   const wrong = await shares(personTelegram, `2519${digits(8)}`);
   expect(/could not be accepted/.test(wrong.text), `another number: ${JSON.stringify(wrong)}`);
   const again = await telegramSends(personTelegram, { text: `/start ${second}` });
@@ -246,7 +247,7 @@ try {
   const third = await makeLink(owner.locator('main li', { hasText: shownPhone }), 'Make an invitation link');
   await telegramSends(personTelegram, { text: `/start ${third}` });
   const accepted = await shares(personTelegram, phone);
-  expect(/Your Telegram is now connected to your MarkX account/.test(accepted.text), `accepted: ${JSON.stringify(accepted)}`);
+  expect(new RegExp(String.raw`Your Telegram is now connected to your ${BRAND} account`).test(accepted.text), `accepted: ${JSON.stringify(accepted)}`);
   console.log('3 the link: copied, or said not to be; an older one ends, another number is refused and uses it up, the right number connects Telegram');
 
   // 4. The person signs in with Telegram, at once, and has the shop.

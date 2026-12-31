@@ -25,6 +25,7 @@ import uuid
 
 from markx.accounts.models import User
 from markx.audit.service import Actor, record_by
+from markx.core.brand import BRAND
 from markx.core.db import session_scope
 from markx.notifications import texts
 from markx.notifications.push import PushSendError, get_push_sender
@@ -112,10 +113,10 @@ def main(argv: list[str] | None = None) -> int:
         _say("No link was made: that is not what stands there.")
         return 1
     if reachable:
-        way = _ask("Where to? Type telegram: MarkX's bot sends it to this person's own Telegram "
+        way = _ask(f"Where to? Type telegram: {BRAND}'s bot sends it to this person's own Telegram "
                    "account, and it stands on no screen. Type screen: it is shown here:")  # fmt: skip
     else:
-        way = _ask("MarkX's bot cannot write to this person here. Type screen to see the link "
+        way = _ask(f"{BRAND}'s bot cannot write to this person here. Type screen to see the link "
                    "here and pass it on yourself:")  # fmt: skip
     if way not in (("telegram", "screen") if reachable else ("screen",)):
         _say("No link was made.")

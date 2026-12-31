@@ -36,6 +36,7 @@ from sqlalchemy.orm import Session
 
 from markx.audit.service import Actor, record_by
 from markx.billing.models import BillPayment, SellerBill
+from markx.core.brand import FILE
 from markx.core.db import read_as_of_now
 from markx.core.errors import ValidationFailed
 from markx.orders.deadlines import ADDIS_ABABA
@@ -361,7 +362,7 @@ def export(db: Session, actor: Actor, kind: str, p: Period) -> Export:
         lines.close()
         raise
     return Export(
-        filename=f"markx-{kind}-{p.first_day.isoformat()}-to-{p.last_day.isoformat()}.csv",
+        filename=f"{FILE}-{kind}-{p.first_day.isoformat()}-to-{p.last_day.isoformat()}.csv",
         rows=count,
         lines=lines,  # type: ignore[arg-type]
     )

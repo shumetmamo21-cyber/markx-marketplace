@@ -29290,7 +29290,7 @@
             "name": "code",
             "required": true,
             "schema": {
-              "pattern": "^MX-[34679ACDEFGHJKMNPQRTUVWXY]{6}$",
+              "pattern": "^[A-Z]{2}-[34679ACDEFGHJKMNPQRTUVWXY]{6}$",
               "title": "Code",
               "type": "string"
             }

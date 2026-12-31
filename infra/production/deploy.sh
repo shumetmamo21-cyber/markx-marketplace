@@ -44,6 +44,9 @@
 #                                                 the corrections of the Amharic that the founder
 #                                                 took, as JSON on the output (D-157;
 #                                                 docs/runbooks/amharic-corrections.md)
+#   infra/production/deploy.sh old-name           where an earlier name of the marketplace still stands
+#                                                 in what people typed into it, and which shop has the
+#                                                 new one (D-196; docs/runbooks/the-new-name.md)
 #   infra/production/deploy.sh watch              alert when a container stays unhealthy or stopped
 #   infra/production/deploy.sh watch install-timer
 #                                                 the systemd timer that runs "watch" every 5 minutes
@@ -935,6 +938,15 @@ cmd_amharic_corrections() {
     || fail "amharic-corrections: the list was not read"
 }
 
+# D-196: after a change of the name. It reads the database and changes nothing.
+cmd_old_name() {
+  [[ $# -eq 0 ]] || fail "old-name takes nothing"
+  export MARKX_RELEASE="${MARKX_RELEASE:-$(last_release)}"
+  [[ -n "$MARKX_RELEASE" ]] || fail "no release deployed yet; give MARKX_RELEASE"
+  compose run --rm -T --no-deps api python -m markx.ops.old_name < /dev/null \
+    || fail "old-name: the database was not read"
+}
+
 # The services that must always be running (migrate is a one-time step).
 watched_services=(postgres api worker web proxy backup)
 
@@ -1110,6 +1122,7 @@ case "$command" in
   email-test) cmd_email_test "$@" ;;
   staff-authenticator) cmd_staff_authenticator "$@" ;;
   amharic-corrections) cmd_amharic_corrections "$@" ;;
+  old-name) cmd_old_name "$@" ;;
   watch) case "${1:-}" in
            "") cmd_watch ;;
            install-timer) install_timer markx-watch ;;

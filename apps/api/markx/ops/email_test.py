@@ -23,6 +23,7 @@ from pydantic import ValidationError
 
 from markx.accounts.passwords import parse_email
 from markx.core import settings_store
+from markx.core.brand import BRAND, named
 from markx.core.config import get_config
 from markx.core.db import session_scope
 from markx.core.errors import AppError
@@ -33,49 +34,51 @@ from markx.notifications.models import EmailPurpose, EmailStatus
 
 EXIT_NOT_SENT = 1
 
-WHAT_TO_DO: dict[EmailErrorCode, str] = {
-    EmailErrorCode.AUTH_FAILED: (
-        "the mail server does not accept the mailbox and its app password. Check "
-        "MARKX_EMAIL_ADDRESS, then make a new app password for that mailbox and put it in "
-        "MARKX_EMAIL_SMTP_PASSWORD. An app password ends when the mailbox's own password is "
-        "changed, and needs 2-step verification to stay on."
-    ),
-    EmailErrorCode.SIGN_IN_NOT_OFFERED: (
-        "the mail server was reached, but it offers no signing in with a password. Check "
-        "MARKX_EMAIL_SMTP_SERVER and MARKX_EMAIL_SMTP_PORT."
-    ),
-    EmailErrorCode.RATE_LIMITED: (
-        "the mailbox has sent as much as its provider allows for now. Try again tomorrow."
-    ),
-    EmailErrorCode.PROVIDER_UNAVAILABLE: (
-        "the mail server says: not now, try again later. Try again in some minutes. If it keeps "
-        "saying so, sign in to the mailbox in a browser and look for a message from the provider."
-    ),
-    EmailErrorCode.TLS_FAILED: (
-        "the connection could not be encrypted, so neither the mailbox nor its password was "
-        "said. Check MARKX_EMAIL_SMTP_SERVER and MARKX_EMAIL_SMTP_PORT: 587 for STARTTLS, 465 "
-        "for TLS."
-    ),
-    EmailErrorCode.TIMEOUT: (
-        "the mail server did not answer in time. Check MARKX_EMAIL_SMTP_SERVER and "
-        "MARKX_EMAIL_SMTP_PORT, and that this server may connect out to that port."
-    ),
-    EmailErrorCode.CONNECTION_FAILED: (
-        "the mail server could not be reached. Check MARKX_EMAIL_SMTP_SERVER and "
-        "MARKX_EMAIL_SMTP_PORT, and that this server may connect out to that port."
-    ),
-    EmailErrorCode.RECIPIENT_REFUSED: "the mail server refuses the address you gave. Check it.",
-    EmailErrorCode.EMAIL_DEFERRED: (
-        "the mail server accepted the mailbox and its password, but did not take this email just "
-        "now. Check the address you gave, or try another one, or try again in some minutes."
-    ),
-    EmailErrorCode.MESSAGE_REFUSED: (
-        "the mail server refuses the email itself. Sign in to the mailbox in a browser and look "
-        "for a message from the provider."
-    ),
-    EmailErrorCode.MESSAGE_INVALID: "MarkX cannot write an email to the address you gave.",
-    EmailErrorCode.SEND_ERROR: "something went wrong inside MarkX: the line above says what kind.",
-}
+WHAT_TO_DO: dict[EmailErrorCode, str] = named(
+    {
+        EmailErrorCode.AUTH_FAILED: (
+            "the mail server does not accept the mailbox and its app password. Check "
+            "MARKX_EMAIL_ADDRESS, then make a new app password for that mailbox and put it in "
+            "MARKX_EMAIL_SMTP_PASSWORD. An app password ends when the mailbox's own password is "
+            "changed, and needs 2-step verification to stay on."
+        ),
+        EmailErrorCode.SIGN_IN_NOT_OFFERED: (
+            "the mail server was reached, but it offers no signing in with a password. Check "
+            "MARKX_EMAIL_SMTP_SERVER and MARKX_EMAIL_SMTP_PORT."
+        ),
+        EmailErrorCode.RATE_LIMITED: (
+            "the mailbox has sent as much as its provider allows for now. Try again tomorrow."
+        ),
+        EmailErrorCode.PROVIDER_UNAVAILABLE: (
+            "the mail server says: not now, try again later. Try again in some minutes. If it keeps "
+            "saying so, sign in to the mailbox in a browser and look for a message from the provider."
+        ),
+        EmailErrorCode.TLS_FAILED: (
+            "the connection could not be encrypted, so neither the mailbox nor its password was "
+            "said. Check MARKX_EMAIL_SMTP_SERVER and MARKX_EMAIL_SMTP_PORT: 587 for STARTTLS, 465 "
+            "for TLS."
+        ),
+        EmailErrorCode.TIMEOUT: (
+            "the mail server did not answer in time. Check MARKX_EMAIL_SMTP_SERVER and "
+            "MARKX_EMAIL_SMTP_PORT, and that this server may connect out to that port."
+        ),
+        EmailErrorCode.CONNECTION_FAILED: (
+            "the mail server could not be reached. Check MARKX_EMAIL_SMTP_SERVER and "
+            "MARKX_EMAIL_SMTP_PORT, and that this server may connect out to that port."
+        ),
+        EmailErrorCode.RECIPIENT_REFUSED: "the mail server refuses the address you gave. Check it.",
+        EmailErrorCode.EMAIL_DEFERRED: (
+            "the mail server accepted the mailbox and its password, but did not take this email just "
+            "now. Check the address you gave, or try another one, or try again in some minutes."
+        ),
+        EmailErrorCode.MESSAGE_REFUSED: (
+            "the mail server refuses the email itself. Sign in to the mailbox in a browser and look "
+            "for a message from the provider."
+        ),
+        EmailErrorCode.MESSAGE_INVALID: "[[brand]] cannot write an email to the address you gave.",
+        EmailErrorCode.SEND_ERROR: "something went wrong inside [[brand]]: the line above says what kind.",
+    }
+)
 
 
 def _say(text: str) -> None:
@@ -121,7 +124,7 @@ def send_test(raw_address: str) -> int:
         )
         if isinstance(reserved, email.NoRoom):
             return _not_sent(
-                "MarkX has sent all the emails it may send in 24 hours "
+                f"{BRAND} has sent all the emails it may send in 24 hours "
                 "(the setting email.daily_total)."
             )
         record_id = reserved.id
@@ -146,7 +149,7 @@ def send_test(raw_address: str) -> int:
         "SENT: the mail server took the test email. Now look in the inbox of the address you "
         "gave, and in its spam folder: only there can you see that it arrived."
     )
-    _say(f"Links in MarkX's emails open {config.public_origin} (MARKX_PUBLIC_ORIGIN).")
+    _say(f"Links in {BRAND}'s emails open {config.public_origin} (MARKX_PUBLIC_ORIGIN).")
     return 0
 
 

@@ -29,6 +29,7 @@ import { join } from 'node:path';
 
 import { checkAccessibility } from './a11y.mjs';
 import { choosePlace } from './place.mjs';
+import { SHORT } from './name.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const BASE = process.env.MARKX_WEB_ORIGIN || 'http://localhost:3000';
@@ -117,14 +118,14 @@ try {
   await checkAccessibility(guest, 'guest checkout, review (en)');
   await guest.screenshot({ path: join(SHOTS, 'guest-review-en.png'), fullPage: true });
   await guest.getByRole('button', { name: 'Place order' }).click();
-  const placed = guest.getByRole('heading', { name: /Your order MX-[A-Z0-9]{6} is placed\./ });
+  const placed = guest.getByRole('heading', { name: new RegExp(String.raw`Your order ${SHORT}-[A-Z0-9]{6} is placed\.`) });
   const refusal = guest.locator('main [role=alert]');
   await placed.or(refusal).first().waitFor();
   if (await refusal.count()) {
     await guest.screenshot({ path: join(SHOTS, 'guest-refused.png'), fullPage: true });
     throw new Error(`the guest order was refused: ${await refusal.first().innerText()}`);
   }
-  const code = (await placed.innerText()).match(/MX-[A-Z0-9]{6}/)[0];
+  const code = (await placed.innerText()).match(new RegExp(String.raw`${SHORT}-[A-Z0-9]{6}`))[0];
   await guest.getByText('Keep your order. Without its link you cannot follow it').waitFor();
   const link = await guest.locator('[data-guest-link]').innerText();
   expect(new RegExp(`^${BASE}/en/track/[0-9a-f-]{36}\\?expires=\\d+&signature=[A-Za-z0-9_-]{43}$`).test(link), `link: ${link}`);
@@ -231,11 +232,11 @@ try {
   await second.getByRole('button', { name: 'Review' }).click();
   await second.getByText('Grand total').waitFor();
   await second.getByRole('button', { name: 'Place order' }).click();
-  const secondPlaced = second.getByRole('heading', { name: /Your order MX-[A-Z0-9]{6} is placed\./ });
+  const secondPlaced = second.getByRole('heading', { name: new RegExp(String.raw`Your order ${SHORT}-[A-Z0-9]{6} is placed\.`) });
   const secondRefusal = second.locator('main [role=alert]');
   await secondPlaced.or(secondRefusal).first().waitFor();
   if (await secondRefusal.count()) throw new Error(`the second guest order was refused: ${await secondRefusal.first().innerText()}`);
-  const secondCode = (await secondPlaced.innerText()).match(/MX-[A-Z0-9]{6}/)[0];
+  const secondCode = (await secondPlaced.innerText()).match(new RegExp(String.raw`${SHORT}-[A-Z0-9]{6}`))[0];
   const secondLink = await second.locator('[data-guest-link]').innerText();
   const held = async () => (await asOtherShop('GET', `/api/v1/seller/${otherSellerId}/offers`)).body.find((o) => o.id === other.id)?.reserved;
   const heldPlaced = await held();

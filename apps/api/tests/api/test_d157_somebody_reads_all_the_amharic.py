@@ -18,6 +18,7 @@ from markx.accounts.models import StaffRole
 from markx.amharic import service, taken, texts
 from markx.amharic.models import AmharicReaderLink, AmharicReading
 from markx.audit.models import AuditLog
+from markx.core.brand import BRAND
 from markx.main import app
 from tests.conftest import ApiClient, error_code
 from tests.factories import staff_client
@@ -87,13 +88,13 @@ def test_a_text_is_there_from_everywhere_with_its_english_and_its_place(
     by_english = {one["en"]: one for one in every.values()}
     for english, part, where in (
         ("Your cart", 1, "Your cart"),
-        ("MarkX: new order {code}. Accept or decline it in your Seller centre before the "
+        (f"{BRAND}: new order {{code}}. Accept or decline it in your Seller centre before the "
          "deadline.", 2, "a message in Telegram or by SMS"),
         ("Confirm your email address", 1, "an email"),
-        ("MarkX code: {code}. It expires in 5 minutes. Never share it.", 2, "an SMS"),
-        ("Please share your own number with the button below.", 2, "MarkX's bot in Telegram"),
-        ("Orders waiting for you:", 2, "MarkX's bot in Telegram"),
-        ("Audit trail", 5, "MarkX staff"),
+        (f"{BRAND} code: {{code}}. It expires in 5 minutes. Never share it.", 2, "an SMS"),
+        ("Please share your own number with the button below.", 2, f"{BRAND}'s bot in Telegram"),
+        ("Orders waiting for you:", 2, f"{BRAND}'s bot in Telegram"),
+        ("Audit trail", 5, f"{BRAND} staff"),
         ("Meskerem (a month)", 1, "dates and times"),
     ):  # fmt: skip
         found = by_english[english]

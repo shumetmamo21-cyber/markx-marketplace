@@ -37,7 +37,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          sparse-checkout: .github/scripts
+          sparse-checkout: |
+            .github/scripts
+            brand
       - name: The home page, the API, the worker and the certificate
         run: python3 .github/scripts/outside_check.py
         env:

@@ -58,6 +58,7 @@ from sqlalchemy import ColumnElement, func, select
 from sqlalchemy.orm import Session as DbSession
 
 from markx.core import settings_store
+from markx.core.brand import named
 from markx.core.config import get_config
 from markx.core.db import session_scope
 from markx.core.ids import uuid7
@@ -69,7 +70,7 @@ logger = logging.getLogger("markx.email")
 # TLS from the first byte ("SMTPS", RFC 8314); any other port uses STARTTLS.
 IMPLICIT_TLS_PORT = 465
 # The name shown beside the address.
-SENDER_NAME = "MarkX"
+SENDER_NAME = named("[[brand]]")
 # The first key of the advisory lock taken while a place in the total is
 # taken. "MXEB".
 _TOTAL_LOCK = 0x4D584542

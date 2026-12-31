@@ -95,6 +95,9 @@ set -euo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 prod="$(cd "$here/.." && pwd)"
 repo="$(cd "$prod/../.." && pwd)"
+# What the marketplace is called, from its one place (D-196).
+brand="$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1], encoding="utf-8"))["latin"])' "$repo/brand/name.json")"
+brand_am="$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1], encoding="utf-8"))["amharic"])' "$repo/brand/name.json")"
 [[ $EUID -eq 0 ]] || { echo "run as root (sudo -E): it sets file owners as a server would" >&2; exit 2; }
 
 work="$(mktemp -d "${RUNNER_TEMP:-/tmp}/markx-rehearsal.XXXXXX")"
@@ -499,12 +502,12 @@ grep -qi '^server: nginx$' "$work/page.h" && pass "the Server header has no vers
 # D-141: MarkX's own picture and its icon are in the image; search engines are asked to
 # stay away while `MARKX_SEARCH_ENGINES` is empty, and nothing is closed to a chat.
 grep -qi '^x-robots-tag: noindex, nofollow$' "$work/page.h" && pass "search engines are asked not to list the site" || fail "X-Robots-Tag"
-for file in /markx-card.png /icon-192.png /icon.svg /favicon.ico /apple-touch-icon.png /manifest.webmanifest /robots.txt /sitemap.xml; do
+for file in /card.png /icon-192.png /icon.svg /favicon.ico /apple-touch-icon.png /manifest.webmanifest /robots.txt /sitemap.xml; do
   [[ "$(code "$url$file")" == 200 ]] && pass "$file is served" || fail "$file is missing in the image"
 done
 https -o "$work/robots.txt" "$url/robots.txt"; https -o "$work/home.html" "$url/en"
 grep -qi '^disallow: /' "$work/robots.txt" && fail "robots.txt closes pages to the chats too" || pass "robots.txt closes nothing"
-grep -q "property=\"og:image\" content=\"https://$host/markx-card.png\"" "$work/home.html" && pass "the card of a link names the site's own address" || fail "the card's picture address"
+grep -q "property=\"og:image\" content=\"https://$host/card.png\"" "$work/home.html" && pass "the card of a link names the site's own address" || fail "the card's picture address"
 
 https -D - -o "$work/ready.json" "$url/api/v1/healthz/ready" | tr -d '\r' > "$work/ready.h"
 grep -q '"status":"ready"' "$work/ready.json" && pass "the API is ready through the proxy" || fail "readiness: $(cat "$work/ready.json")"
@@ -1350,7 +1353,7 @@ if run_launch "$work/launch-1.txt"; then
 else
   fail "the launch script's first run"; tail -40 "$work/launch-1.txt"; tail -60 "$launch"/log/*.log 2>/dev/null
 fi
-grep -q "MarkX launch: DONE" "$work/launch-1.txt" && grep -q "ማርክኤክስ ማስጀመሪያ፦ ተጠናቋል" "$work/launch-1.txt" \
+grep -q "$brand launch: DONE" "$work/launch-1.txt" && grep -q "$brand_am ማስጀመሪያ፦ ተጠናቋል" "$work/launch-1.txt" \
   && grep -q "አድራሻ          https://$launch_host" "$work/launch-1.txt" \
   && grep -q "ጣቢያው           በHTTPS ዝግጁ ነው" "$work/launch-1.txt" \
   && grep -q "ሰርተፊኬት         አሁን ተሰጥቷል" "$work/launch-1.txt" \
@@ -1368,7 +1371,7 @@ code_is_readable() {
 }
 check "D-112: the launch made the strict checkout readable by all, writable by none but its owner" code_is_readable
 # The summary as the architect sees it (checked above to hold no secret).
-sed -n '/^MarkX launch: DONE/,$p' "$work/launch-1.txt" | sed 's/^/      | /'
+sed -n "/^$brand launch: DONE/,\$p" "$work/launch-1.txt" | sed 's/^/      | /'
 grep -q "address       https://$launch_host" "$work/launch-1.txt" \
   && pass "the address is the sslip.io name of the server's IP ($launch_host)" || fail "address in the summary"
 grep -q "site          ready over HTTPS" "$work/launch-1.txt" \
@@ -1542,7 +1545,7 @@ box, reader = sys.argv[1:]
 message = email.message_from_bytes(open(name, "rb").read(), policy=policy.default)
 text = message.get_body(("plain",)).get_content()
 assert message["From"].addresses[0].addr_spec == box and message["To"].addresses[0].addr_spec == reader
-assert "This is a test email from MarkX" in text and "የሙከራ ኢሜይል" in text
+assert "This is a test email from '"$brand"'" in text and "የሙከራ ኢሜይል" in text
 assert "Test email" in message["Subject"] and "የሙከራ ኢሜይል" in message["Subject"]
 ' "$mail_box" "$mail_reader"; then
   pass "one email arrived: from the mailbox in api.env, to the address given, in English and Amharic"

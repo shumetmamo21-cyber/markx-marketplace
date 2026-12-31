@@ -7,6 +7,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import am from "../../messages/am.json";
 import { SENDS, STANDS } from "@/lib/api/examples.test.data";
 import en from "../../messages/en.json";
+import { BRAND } from "@/lib/brand";
 
 vi.mock("server-only", () => ({}));
 vi.mock("next/navigation", async (original) => ({ ...(await original<object>()), useRouter: () => ({}) }));
@@ -37,7 +38,7 @@ describe("the staff's applications", () => {
     answers = (_, query) => (query.after ? [shop(1, "approved")] : [shop(60, "pending"), shop(59, "needs_documents"), shop(58, "rejected"), ...Array.from({ length: 48 }, (_unused, n) => shop(57 - n, "approved"))]);
     const html = await page("admin/(desk)/sellers", {}, { show: "closed" });
     expect(asked).toEqual([{ path: "/api/v1/admin/sellers", query: { status: "closed", newest_first: true, limit: 51, after: undefined } }]);
-    expect(html.match(/Closed before MarkX decided/g)).toHaveLength(2);
+    expect(html.match(new RegExp(String.raw`Closed before ${BRAND} decided`, "g"))).toHaveLength(2);
     expect(html).not.toContain(en.labels.reviewState.pending);
     expect(html).toContain(en.labels.reviewState.rejected);
     expect(html.match(/<li>/g)!.length).toBeGreaterThanOrEqual(50);

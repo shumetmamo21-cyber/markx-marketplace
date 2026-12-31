@@ -22,22 +22,22 @@
 // and shops. The texts in it are examples.
 import { spawnSync } from 'node:child_process';
 import { randomInt } from 'node:crypto';
-import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 
 import { accessible, BASE, caller, expect, fits, letters, main, nothingElseWentWrong, PHONE, same, SHOPS, signIn, signInStaff, watch, weigh, weightOf } from './phone.mjs';
 import { choosePlace } from './place.mjs';
+import { BRAND, BRAND_AM, messages } from './name.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const [shots] = process.argv.slice(2);
 const secret = process.env.MARKX_DEMO_TOTP_SECRET;
 expect(secret, 'MARKX_DEMO_TOTP_SECRET is not set (the secret that seed_demo.py prints)');
-const words = Object.fromEntries(['en', 'am'].map((lang) => [lang, JSON.parse(readFileSync(new URL(`../messages/${lang}.json`, import.meta.url), 'utf8'))]));
+const words = Object.fromEntries(['en', 'am'].map((lang) => [lang, messages(lang)]));
 const r = words.en.rules;
 const KINDS = ['buyers', 'shops', 'privacy', 'returns'];
 const EXAMPLE = {
-  en: { title: 'Who sells', text: 'EXAMPLE TEXT, not a real rule. The shop sells, **not MarkX**.', points: ['The shop sets the price.', 'You pay the shop.'] },
-  am: { title: 'ማን ይሸጣል', text: 'የምሳሌ ጽሑፍ፣ እውነተኛ ደንብ አይደለም። የሚሸጠው ሱቁ ነው፣ **ማርክኤክስ አይደለም**።', points: ['ዋጋውን የሚወስነው ሱቁ ነው።', 'የሚከፍሉት ለሱቁ ነው።'] },
+  en: { title: 'Who sells', text: `EXAMPLE TEXT, not a real rule. The shop sells, **not ${BRAND}**.`, points: ['The shop sets the price.', 'You pay the shop.'] },
+  am: { title: 'ማን ይሸጣል', text: `የምሳሌ ጽሑፍ፣ እውነተኛ ደንብ አይደለም። የሚሸጠው ሱቁ ነው፣ **${BRAND_AM} አይደለም**።`, points: ['ዋጋውን የሚወስነው ሱቁ ነው።', 'የሚከፍሉት ለሱቁ ነው።'] },
 };
 const written = (lang, more = '') => `# ${EXAMPLE[lang].title}\n\n${EXAMPLE[lang].text}\n\n${EXAMPLE[lang].points.map((point) => `- ${point}`).join('\n')}${more}`;
 const addis = (days = 0) => new Date(Date.now() + (3 + 24 * days) * 3_600_000).toISOString().slice(0, 10);
@@ -379,7 +379,7 @@ try {
   console.log('8 everybody with an account finds one message about it, which leads to that version');
 
   nothingElseWentWrong([['a visitor', 422], ...Array.from({ length: 4 }, () => ['somebody whose form stands open', 409]), ...Array.from({ length: refusals }, () => ['the super administrator', 401])]);
-  console.log('the rules of MarkX: PASSED');
+  console.log(`the rules of ${BRAND}: PASSED`);
 } finally {
   await browser.close();
 }

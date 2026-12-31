@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session as DbSession
 
 from markx.accounts.models import AccountRecoveryCode, StaffMember, StaffRole, User
 from markx.audit.models import AuditLog
+from markx.core.brand import BRAND, BRAND_AM
 from markx.core.db import session_scope
 from markx.notifications import delivery, staff_texts, texts
 from markx.notifications.models import EmailRecord, Notification, NotificationDelivery, Outbox
@@ -153,7 +154,7 @@ def test_a_shop_that_applies_or_comes_back_is_told_at_once_to_who_may_open_that_
     _came_in(db, clock.at(10))
     _work(clock.at(10, 1))
     line = "• A shop applied: Selam Shoes"
-    assert _said("super")[-1] == _said("ops")[-1] == f"MarkX, for the staff:\n{line}"
+    assert _said("super")[-1] == _said("ops")[-1] == f"{BRAND}, for the staff:\n{line}"
     # Support, the catalogue and finance may not open the applications.
     assert not any(
         "Selam" in one for who in ("support", "catalogue", "finance") for one in _said(who)
@@ -168,7 +169,7 @@ def test_a_shop_that_applies_or_comes_back_is_told_at_once_to_who_may_open_that_
     _work(clock.at(12, 1))
     assert _said("ops")[-1].endswith("• A shop came back with what was missing: Selam Shoes")
     assert _said("ops", "am")[-1] == (
-        "ማርክኤክስ፣ ለሰራተኞች፦\n• ሱቅ የጎደለውን አሟልቶ ተመልሷል፦ Selam Shoes"
+        f"{BRAND_AM}፣ ለሰራተኞች፦\n• ሱቅ የጎደለውን አሟልቶ ተመልሷል፦ Selam Shoes"
     )  # fmt: skip
     # Later passes say nothing more.
     said = len(_said("ops"))
@@ -218,9 +219,9 @@ def test_a_problem_and_a_buyer_who_asks_for_help_are_told_to_who_handles_cases(
     ]
     (said,) = [one for one in _said("support") if "for the staff" in one]
     assert said == (
-        "MarkX, for the staff:\n"
+        f"{BRAND}, for the staff:\n"
         f"• A problem with order {codes[0]} needs a decision\n"
-        f"• The buyer of a digital product asks MarkX for help: order {codes[1]}"
+        f"• The buyer of a digital product asks {BRAND} for help: order {codes[1]}"
     )
     assert _said("finance") == []
     # Decided, or no longer waiting, before the message went out: nothing is said of it.
@@ -311,7 +312,7 @@ def test_each_morning_what_waits_for_each_role_and_since_when(
     assert _said("super") == []
     _work(clock.at(8, 31))
     assert _said("super") == [
-        "MarkX: what waits for you\n"
+        f"{BRAND}: what waits for you\n"
         "• Seller applications: 2, the oldest since 26 Feb 2027\n"
         "• Asked for: 1, the oldest since 1 Mar 2027\n"
         "• New since the last message: 2"
@@ -320,7 +321,7 @@ def test_each_morning_what_waits_for_each_role_and_since_when(
     assert (
         _said("support")
         == _said("catalogue")
-        == ["MarkX: what waits for you\n• Asked for: 1, the oldest since 1 Mar 2027"]
+        == [f"{BRAND}: what waits for you\n• Asked for: 1, the oldest since 1 Mar 2027"]
     )
     assert _said("finance") == []  # nothing waits: no message
     # Once a day, and what stood there is not told a second time at once.

@@ -22,6 +22,7 @@ from anyio.from_thread import BlockingPortal, start_blocking_portal
 from fastapi.testclient import TestClient
 from PIL import Image
 
+from markx.core.brand import BRAND
 from play.guard import Guard
 from play.outside import Heard
 from play.world import WEBHOOK_SECRET, World
@@ -58,7 +59,7 @@ def refused(act: Callable[[], Any], *codes: str) -> Refused:
         if no.code in codes:
             return no
         raise
-    raise AssertionError(f"MarkX took what it must refuse: {codes}")
+    raise AssertionError(f"{BRAND} took what it must refuse: {codes}")
 
 
 class Browser:
@@ -89,6 +90,9 @@ class Browser:
         path = path if path.startswith("/api/") else f"/api/v1{path}"
         self.calls += 1
         answer = self.http.request(method, path, headers=headers, **more)
+        if answer.headers.get("content-type", "").startswith(("text/", "application/")):
+            head = answer.headers.get("content-disposition", "")
+            self.guard.reads_the_name(self.owner, f"{method} {path}", f"{head}\n{answer.text}")
         # A page never shows an error of the server.
         no_email_now = answer.status_code == 503 and "email_unavailable_now" in answer.text
         assert answer.status_code < 500 or no_email_now, (

@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 
 import { accountHref } from "@/lib/account-parts";
+import { BRAND } from "@/lib/brand";
 import { fill, type Locale, type Messages } from "@/lib/i18n";
 import { CART, PERSON, RECEIPT } from "@/lib/icons";
 import type { MenuCategory } from "@/lib/side-menu";
@@ -11,7 +12,7 @@ import { LanguageSwitch } from "./LanguageSwitch";
 import { PageLink } from "./PageLink";
 import { SearchForm } from "./SearchForm";
 import { SideMenu } from "./SideMenu";
-import { Wordmark } from "./Wordmark";
+import { sizeOf, Wordmark } from "./Wordmark";
 
 // Who the header is for: no one signed in, or someone signed in, who may
 // also sell (then the menu offers "Your shop", the seller centre of `shopId`,
@@ -41,7 +42,7 @@ export function SiteHeader({ lang, t, person = null, categories = [], cartItems 
       <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-2 focus:z-30 focus:bg-white focus:p-2 focus:text-ink">
         {t.nav.skip}
       </a>
-      <div className="mx-auto flex max-w-6xl flex-wrap items-center px-2 pb-2 pt-1 wide:flex-nowrap wide:gap-3 wide:px-4 wide:py-2">
+      <div className="mx-auto flex max-w-6xl flex-wrap items-center px-1 pb-2 pt-1 min-[360px]:px-2 wide:flex-nowrap wide:gap-3 wide:px-4 wide:py-2">
         <SideMenu
           lang={lang}
           categories={categories}
@@ -68,7 +69,7 @@ export function SiteHeader({ lang, t, person = null, categories = [], cartItems 
               <span className={ICON_WORDS}>{t.nav.orders}</span>
             </PageLink>
           ) : null}
-          <PageLink href={accountHref(lang, "menu")} className={`inline-flex ${ICON_LINK}`}>
+          <PageLink href={accountHref(lang, "menu")} className={`${sizeOf(BRAND).account} ${ICON_LINK}`}>
             <Icon d={PERSON} className="h-6 w-6" />
             <span className={ICON_WORDS}>{signedIn ? t.nav.account : t.nav.signIn}</span>
           </PageLink>

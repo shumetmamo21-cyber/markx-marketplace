@@ -7,6 +7,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import am from "../../messages/am.json";
 import en from "../../messages/en.json";
+import { BRAND, BRAND_AM } from "@/lib/brand";
 
 vi.mock("server-only", () => ({}));
 vi.mock("next/navigation", async (original) => ({
@@ -108,8 +109,8 @@ describe("the name, and what is sold", () => {
   const texts = (value: unknown): string[] => (typeof value === "string" ? [value] : Object.values(value as object).flatMap(texts));
 
   it("is written in one way on the Amharic pages", () => {
-    expect(texts(am).filter((words) => words.includes("MarkX"))).toEqual([]);
-    expect(texts(am).filter((words) => words.includes("ማርክኤክስ")).length).toBeGreaterThan(300);
+    expect(texts(am).filter((words) => words.includes(`${BRAND}`))).toEqual([]);
+    expect(texts(am).filter((words) => words.includes(`${BRAND_AM}`)).length).toBeGreaterThan(300);
   });
 
   it("says in both languages that anything legal is sold here", () => {

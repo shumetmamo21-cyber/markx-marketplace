@@ -22,10 +22,10 @@
 //
 // It leaves a few readings in the demo data; it can run again.
 import { randomInt } from 'node:crypto';
-import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 
 import { accessible, BASE, caller, connection, expect, fits, letters, main, nothingElseWentWrong, signInStaff, until, watch, weigh, weightOf } from './phone.mjs';
+import { BRAND, messages } from './name.mjs';
 
 const engines = createRequire(import.meta.url)('playwright');
 const ENGINE = process.env.MARKX_BROWSER || 'chromium';
@@ -33,7 +33,7 @@ const SLOW = process.env.MARKX_PHONE === 'small-and-slow';
 const [shots] = process.argv.slice(2);
 const secret = process.env.MARKX_DEMO_TOTP_SECRET;
 expect(secret, 'MARKX_DEMO_TOTP_SECRET is not set (the secret that seed_demo.py prints)');
-const words = Object.fromEntries(['en', 'am'].map((lang) => [lang, JSON.parse(readFileSync(new URL(`../messages/${lang}.json`, import.meta.url), 'utf8'))]));
+const words = Object.fromEntries(['en', 'am'].map((lang) => [lang, messages(lang)]));
 const [en, am] = [words.en.reading, words.am.reading];
 const NAME = `Reader ${randomInt(100, 1000)} (DEMO)`;
 const button = (part, name) => part.getByRole('button', { name, exact: true });
@@ -241,7 +241,7 @@ try {
   }
   await reader.goto(`${BASE}/en/admin/amharic`);
   await reader.waitForURL(/\/en\/admin\/sign-in/);
-  console.log('5 nothing else of MarkX opens with the link');
+  console.log(`5 nothing else of ${BRAND} opens with the link`);
 
   // 6. The founder decides.
   await boss.goto(`${BASE}/en/admin/amharic`);

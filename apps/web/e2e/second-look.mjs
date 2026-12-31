@@ -16,15 +16,15 @@
 //
 // English and Amharic. It leaves the demo shop as it was.
 import { spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 
 import { accessible, BASE, caller, expect, main, nothingElseWentWrong, PHONE, SHOPS, signIn, watch } from './phone.mjs';
+import { messages } from './name.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const shots = process.argv[2];
 const PASSWORD = 'a made-up demo password';
-const words = Object.fromEntries(['en', 'am'].map((lang) => [lang, JSON.parse(readFileSync(new URL(`../messages/${lang}.json`, import.meta.url), 'utf8'))]));
+const words = Object.fromEntries(['en', 'am'].map((lang) => [lang, messages(lang)]));
 const button = (part, name) => part.getByRole('button', { name, exact: true });
 /** `part` as it stands on the page, on the phone and on a computer. */
 const shot = async (page, part, name) => {

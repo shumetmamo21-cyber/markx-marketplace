@@ -8,6 +8,7 @@ import { DRAFT_KEY, forgetDrafts } from "./api/browser";
 import { listingRequest, startLike } from "./listing";
 import { draftOf, dropArrived, dropDraft, dropOldDrafts, keepDraft, KEPT_FIELDS, KEPT_HOURS } from "./listing-draft";
 import { corrected, given, langOf, writtenIn } from "./words-lang";
+import { BRAND } from "@/lib/brand";
 
 // A shop puts up its products in one sitting (D-147).
 
@@ -33,7 +34,7 @@ describe("the language of a shop's words", () => {
 
 describe("correcting a product", () => {
   const one = (words: string) => ({ en: words, am: words });
-  it("sends the page's own field alone while there is one text for both languages: MarkX sees whether it is a translation", () => {
+  it(`sends the page's own field alone while there is one text for both languages: ${BRAND} sees whether it is a translation`, () => {
     expect(corrected(one(NAME), { en: "White gabi", am: "" }, "en")).toEqual({ en: "White gabi" });
     expect(corrected(one("Samsung A15"), { en: "", am: "Samsung A25" }, "am")).toEqual({ am: "Samsung A25" });
   });

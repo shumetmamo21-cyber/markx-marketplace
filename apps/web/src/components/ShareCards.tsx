@@ -20,7 +20,7 @@ export type CardText = {
 // on the phone and saved as PNG. Only on the share page, so no other page
 // carries this script or the font. The font is Noto Sans Ethiopic (OFL,
 // assets/fonts), so Amharic is drawn the same on every phone.
-const FONT_FAMILY = "MarkX Card";
+const FONT_FAMILY = "Share Card";
 const FONTS = [
   new URL("../../assets/fonts/noto-sans-ethiopic-ethiopic-700-normal.woff", import.meta.url),
   new URL("../../assets/fonts/noto-sans-ethiopic-latin-700-normal.woff", import.meta.url),

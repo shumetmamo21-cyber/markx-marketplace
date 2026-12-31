@@ -17,24 +17,24 @@
 // Everything in English and in Amharic, with the accessibility check.
 import { spawnSync } from 'node:child_process';
 import { randomInt } from 'node:crypto';
-import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 
 import { accessible, BASE, caller, expect, fits, main, nothingElseWentWrong, PHONE, signIn, signInStaff, watch } from './phone.mjs';
 import { choosePlace } from './place.mjs';
+import { BRAND, BRAND_AM, messages } from './name.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const shots = process.argv[2];
 const TOTP = process.env.MARKX_DEMO_TOTP_SECRET;
 expect(TOTP, 'set MARKX_DEMO_TOTP_SECRET to the demo staff secret the seed printed');
 const LANGS = ['am', 'en'];
-const WORDS = Object.fromEntries(LANGS.map((lang) => [lang, JSON.parse(readFileSync(new URL(`../messages/${lang}.json`, import.meta.url), 'utf8'))]));
+const WORDS = Object.fromEntries(LANGS.map((lang) => [lang, messages(lang)]));
 const { en } = WORDS;
 const RUN = `${randomInt(1e7, 1e8)}`;
 const put = (words, values) => words.replace(/\{(\w+)\}/g, (_, name) => values[name] ?? '');
 const button = (part, name) => part.getByRole('button', { name, exact: true });
 const TOWN = { en: 'Addis Ababa', am: 'አዲስ አበባ' };
-const PROMISE = /MarkX.s (own )?price|price of its own|የማርክኤክስ ዋጋ|በማርክኤክስ ዋጋ/;
+const PROMISE = new RegExp(String.raw`${BRAND}.s (own )?price|price of its own|የ${BRAND_AM} ዋጋ|በ${BRAND_AM} ዋጋ`);
 
 const shot = async (page, name, lang) => {
   if (!shots) return;
@@ -53,7 +53,7 @@ const inBoth = async (page, path, name, says, never = () => []) => {
     const words = (await main(page).innerText()).replace(/\s+/g, ' ');
     for (const part of says(WORDS[lang], lang)) expect(words.includes(part), `${name} (${lang}) does not say "${part}": ${words.slice(0, 2500)}`);
     for (const part of never(WORDS[lang], lang)) expect(!words.includes(part), `${name} (${lang}) says "${part}"`);
-    expect(!PROMISE.test(words), `${name} (${lang}) promises MarkX's price: ${words.match(PROMISE)?.[0]}`);
+    expect(!PROMISE.test(words), `${name} (${lang}) promises ${BRAND}'s price: ${words.match(PROMISE)?.[0]}`);
     await accessible(page, `${name} (${lang})`);
     await fits(page, `${name} (${lang})`);
     await shot(page, name, lang);
@@ -69,7 +69,7 @@ const browser = await chromium.launch();
 const staff = await (await browser.newContext(PHONE)).newPage();
 let prices = [];
 const setPrices = async (is_active) => {
-  for (const { zone, ...rate } of prices) await done(caller(staff)('PUT', `/api/v1/admin/delivery/zones/${zone}/rates`, { ...rate, is_active }), "MarkX's price");
+  for (const { zone, ...rate } of prices) await done(caller(staff)('PUT', `/api/v1/admin/delivery/zones/${zone}/rates`, { ...rate, is_active }), `${BRAND}'s price`);
 };
 try {
   const open = async (who, phone, next = '/en') => {
@@ -87,7 +87,7 @@ try {
   const asStaff = caller(staff);
   const zones = await done(asStaff('GET', '/api/v1/admin/delivery/zones'), 'the zones');
   prices = zones.flatMap((zone) => zone.rates.filter((rate) => rate.is_active).map(({ method, fee_santim, promised_hours }) => ({ zone: zone.id, method, fee_santim, promised_hours })));
-  expect(prices.length > 0, "the demo data has no price of MarkX's");
+  expect(prices.length > 0, `the demo data has no price of ${BRAND}'s`);
   await setPrices(false);
   await inBoth(staff, '/admin/delivery', 'staff-prices', (t) => [t.admin.deliveryLead]);
 
@@ -147,7 +147,7 @@ try {
   await inBoth(visitor, `/s/${slug}`, 'shop-page', (t, lang) => [put(t.sends.nowhere, { town: TOWN[lang] })]);
   await inBoth(visitor, '/help', 'help', (t) => [t.help.deliveryGuest, t.help.guestCollect]);
   await inBoth(visitor, '/selling', 'guide', (t) => [t.guide.send3]);
-  console.log("1 a new shop in Addis Ababa reads that nothing of it is brought to anybody yet; no page promises MarkX's price where there is none");
+  console.log(`1 a new shop in Addis Ababa reads that nothing of it is brought to anybody yet; no page promises ${BRAND}'s price where there is none`);
 
   // 2. Somebody without an account picks it up.
   await at(visitor, 'en', `/p/${pots[0].slug}`);
@@ -189,7 +189,7 @@ try {
   await main(owner).locator('section[aria-labelledby=nothing-sent]').getByRole('link', { name: en.sending.sayWhere }).tap();
   await owner.waitForURL(`${BASE}/en/seller/${id}/delivery`);
   const w = en.sending;
-  expect(await main(owner).getByText(w.ownMarkx).count() === 0, "MarkX's price can be chosen although there is none");
+  expect(await main(owner).getByText(w.ownMarkx).count() === 0, `${BRAND}'s price can be chosen although there is none`);
   await main(owner).getByLabel(w.ownShop).check();
   const near = main(owner).locator('fieldset').first();
   await near.getByLabel(w.price).fill('130');

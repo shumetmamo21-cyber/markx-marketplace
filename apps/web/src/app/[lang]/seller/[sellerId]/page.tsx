@@ -31,7 +31,7 @@ import { SHOP_ERRORS, withErrors } from "@/lib/page-errors";
 import { pricesText } from "@/lib/notifications";
 import { getMe } from "@/lib/session";
 import { placeName } from "@/lib/my-place";
-import { closeSellerWords } from "@/lib/shop-form-words";
+import { boxesSellerWords, closeSellerWords } from "@/lib/shop-form-words";
 import { mayChangeApplication, newestPaper, PAPERS } from "@/lib/shops";
 import { telegramStatus } from "@/lib/telegram";
 import { titled } from "@/lib/title";
@@ -194,7 +194,7 @@ export default async function SellerOverview({ params }: PageProps<"/[lang]/sell
             proof={me?.step_proof_needed ?? "none"}
             signIn={`/${lang}/sign-in?next=${encodeURIComponent(base)}`}
             owes={Boolean(owed?.data?.bills.length)}
-            t={{ applying: t.applying, seller: t.seller, apiErrors: t.apiErrors, moneyProof: t.moneyProof, labels: { docType: t.labels.docType, payoutKind: t.labels.payoutKind } }}
+            t={{ applying: t.applying, seller: boxesSellerWords(t), apiErrors: t.apiErrors, moneyProof: t.moneyProof, labels: { docType: t.labels.docType, payoutKind: t.labels.payoutKind } }}
           />
           {others.length > 1 ? (
             // Every other paper but the last one, which stands in its box.
@@ -283,7 +283,7 @@ export default async function SellerOverview({ params }: PageProps<"/[lang]/sell
 
       {/* The guide for whoever sells online for the first time (D-142). */}
       <PageLink href={`/${lang}/selling`} className={`${CARD} flex min-h-12 items-center justify-between gap-2 p-4 font-semibold hover:underline`}>
-        {t.guide.title}
+        <span className="min-w-0 wrap-anywhere">{t.guide.title}</span>
         <Icon d={NEXT} className="h-4 w-4 text-slate" />
       </PageLink>
 
@@ -301,7 +301,7 @@ export default async function SellerOverview({ params }: PageProps<"/[lang]/sell
           {checks.length ? (
             <ul className="grid gap-1 sm:grid-cols-2">
               {checks.map((key) => (
-                <li key={key} className="flex items-start gap-2"><Icon d={CHECK} className="mt-0.5 h-5 w-5 text-highland" /><span>{t.store[`check_${key}` as keyof Messages["store"]] ?? key}</span></li>
+                <li key={key} className="flex items-start gap-2"><Icon d={CHECK} className="mt-0.5 h-5 w-5 text-highland" /><span className="min-w-0 wrap-anywhere">{t.store[`check_${key}` as keyof Messages["store"]] ?? key}</span></li>
               ))}
             </ul>
           ) : null}

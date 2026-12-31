@@ -8,6 +8,7 @@
 import { createRequire } from 'node:module';
 
 import { BASE, expect } from './phone.mjs';
+import { BRAND } from './name.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const shots = process.argv[2];
@@ -32,7 +33,7 @@ const [store] = pages.stores;
 // 1. A product and a shop, in the language of the link; a photo a chat can read.
 for (const lang of ['en', 'am']) {
   const { tags, answer, html } = await read(`/${lang}/p/${product}`);
-  expect(tags['og:title'] && tags['og:title'] !== 'MarkX', `no name: ${JSON.stringify(tags)}`);
+  expect(tags['og:title'] && tags['og:title'] !== `${BRAND}`, `no name: ${JSON.stringify(tags)}`);
   expect(tags['og:image'].startsWith(`${BASE}/api/v1/cards/products/${product}.jpg`), tags['og:image']);
   expect(tags['og:locale'] === (lang === 'am' ? 'am_ET' : 'en_US'), tags['og:locale']);
   expect(!/ETB|ብር/.test(Object.entries(tags).filter(([name]) => /^(og|twitter):/.test(name)).join()), 'a price stands on the card');
@@ -57,10 +58,10 @@ console.log('1 a product and a shop show their name and picture, in both languag
 // 2. Every other public page: MarkX's own picture.
 for (const path of ['/en', '/am', '/en/help', '/am/categories', '/en/banned-items']) {
   const { tags } = await read(path);
-  expect(tags['og:image'] === `${BASE}/markx-card.png`, `${path}: ${tags['og:image']}`);
+  expect(tags['og:image'] === `${BASE}/card.png`, `${path}: ${tags['og:image']}`);
 }
-expect((await picture(`${BASE}/markx-card.png`)).type === 'image/png', 'MarkX\'s own picture');
-console.log('2 every other public page shows MarkX\'s own picture');
+expect((await picture(`${BASE}/card.png`)).type === 'image/png', `${BRAND}'s own picture`);
+console.log(`2 every other public page shows ${BRAND}'s own picture`);
 
 // 3. What is nobody's business says MarkX, and a product that is not there has no photo.
 const own = (await read('/en')).tags;
@@ -69,12 +70,12 @@ for (const path of [`/en/orders/${nobody}`, `/en/track/${nobody}?expires=1&signa
   const { tags, answer } = await read(path);
   // An address with nothing behind it has the "not found" page, which is the site's own.
   if (answer.status === 404) expect(tags['og:title'] === own['og:title'] && tags['og:image'] === own['og:image'], `${path}: ${JSON.stringify(tags)}`);
-  else expect(tags['og:title'] === 'MarkX' && !tags['og:image'] && !tags['og:description'], `${path}: ${JSON.stringify(tags)}`);
+  else expect(tags['og:title'] === `${BRAND}` && !tags['og:image'] && !tags['og:description'], `${path}: ${JSON.stringify(tags)}`);
 }
 const gone = await read('/en/p/no-such-product-at-all');
 expect(gone.answer.status === 404 && !/cards\/products/.test(gone.html), 'a product that is not there has a photo');
 expect((await fetch(`${BASE}/api/v1/cards/products/no-such-product-at-all.jpg`)).status === 404, 'a card of nothing');
-console.log('3 a link to an order, an account, an invitation, a team or the staff says only MarkX');
+console.log(`3 a link to an order, an account, an invitation, a team or the staff says only ${BRAND}`);
 
 // 4. The lists for search engines, the icon and the home screen.
 const robots = await (await fetch(`${BASE}/robots.txt`)).text();

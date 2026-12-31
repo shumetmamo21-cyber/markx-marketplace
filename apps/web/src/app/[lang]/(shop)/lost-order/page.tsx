@@ -6,7 +6,8 @@ import { PageLink } from "@/components/PageLink";
 import { tried } from "@/lib/api/found";
 import { serverApi } from "@/lib/api/server";
 import { turnstileSiteKey } from "@/lib/bot-check";
-import { isLocale } from "@/lib/i18n";
+import { SHORTS } from "@/lib/brand";
+import { fill, isLocale } from "@/lib/i18n";
 import { getMessages } from "@/lib/messages";
 import { titled } from "@/lib/title";
 import { BUTTON, CARD, HEADING, LINK } from "@/lib/ui";
@@ -52,7 +53,7 @@ export default async function LostOrderPage({ params }: PageProps<"/[lang]/lost-
       ) : null}
       <section aria-labelledby="lost-nowhere" className={`${CARD} space-y-2 p-5`}>
         <h3 id="lost-nowhere" className={HEADING}>{l.nowhereTitle}</h3>
-        <p>{l.nowhereText}</p>
+        <p>{fill(l.nowhereText, { letters: SHORTS.map((short) => fill(l.letters, { short })).join(l.or) })}</p>
         <PageLink href={`/${lang}/help#help-contact`} className={LINK}>{t.help.contactTitle}</PageLink>
       </section>
     </div>

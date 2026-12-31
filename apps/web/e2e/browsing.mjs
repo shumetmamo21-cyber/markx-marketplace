@@ -62,6 +62,7 @@ import { createRequire } from 'node:module';
 import { join } from 'node:path';
 
 import { checkAccessibility } from './a11y.mjs';
+import { BRAND } from './name.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const BASE = process.env.MARKX_WEB_ORIGIN || 'http://localhost:3000';
@@ -492,7 +493,7 @@ try {
   await shop.getByLabel('Price in birr').fill('640');
   await shop.getByLabel('How many are in the shop now?').fill('5');
   await shop.getByLabel('Your own rider delivers').check();
-  await shop.getByLabel('I have read the list of things never sold on MarkX, and this item is not one of them.').check();
+  await shop.getByLabel(`I have read the list of things never sold on ${BRAND}, and this item is not one of them.`).check();
   await shop.getByRole('button', { name: 'Publish listing' }).click();
   await shop.getByText('Your listing is live.').or(shop.locator('main [role=alert]')).first().waitFor({ timeout: 30_000 });
   const productId = shop.url().match(/\/listings\/([0-9a-f-]{36})\?created=1$/)?.[1];

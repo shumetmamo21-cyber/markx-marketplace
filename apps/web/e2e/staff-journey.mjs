@@ -108,7 +108,7 @@ async function signIn(page, phone) {
   signingIn = true;
   for (let attempt = 1; ; attempt++) {
     await staff.fill('input[name=totp]', SECRET ? await unusedCode(SECRET) : process.env.MARKX_DEMO_TOTP);
-    await staff.getByRole('button', { name: 'Sign in' }).click();
+    await staff.getByRole('button', { name: 'Sign in', exact: true }).click();
     const refusal = staff.locator('form [role=alert]');
     const outcome = await Promise.race([
       staff.waitForURL(/\/en\/admin$/).then(() => 'in'),

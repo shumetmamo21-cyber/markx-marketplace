@@ -19,6 +19,7 @@ from sqlalchemy.orm import Session as DbSession
 from markx.accounts.models import StaffRole, User
 from markx.audit.models import AuditLog
 from markx.core import settings_store
+from markx.core.brand import BRAND, NOW
 from markx.core.errors import Conflict
 from markx.notifications.models import Notification
 from markx.reviews import service as reviews
@@ -214,10 +215,10 @@ def test_suspicious_reviews_wait_for_staff_and_are_never_counted_meanwhile(
     assert published.json()["status"] == "published"
     hidden = support.post(
         f"/admin/reviews/{contact.json()['id']}/moderate",
-        json={"action": "hide", "reason": "Moves buyers off MarkX"},
+        json={"action": "hide", "reason": f"Moves buyers off {BRAND}"},
     )
     assert (hidden.json()["status"], hidden.json()["moderation_reason"]) == (
-        "hidden", "Moves buyers off MarkX",
+        "hidden", f"Moves buyers off {BRAND}",
     )  # fmt: skip
     _recount()
     assert _public(bazaar)["summary"]["count"] == 2
@@ -426,7 +427,7 @@ def _identifiers(value: Any) -> set[str]:
         try:
             uuid.UUID(value)
         except ValueError:
-            if value.startswith("MX-"):
+            if value.startswith(f"{NOW.short}-"):
                 found.add(value)
         else:
             found.add(value)

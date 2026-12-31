@@ -37,6 +37,7 @@ import { fill, type Messages } from "@/lib/i18n";
 import { describeNotification } from "@/lib/notifications";
 import { stillMissing } from "@/lib/shops";
 import { SubmitApplicationForm } from "./seller/ApplicationForms";
+import { BRAND } from "@/lib/brand";
 
 type Page = (props: never) => Promise<ReactElement>;
 const ID = "11111111-1111-4111-8111-111111111111";
@@ -84,8 +85,8 @@ describe("an address that is not confirmed yet (F-38, D-128)", () => {
       expect(shown).toContain("sara@exmaple.com");
     }
     // What is said then is true for an address somebody has as well as for a free one.
-    expect(en.email.waitingFor).toContain("No link comes if another MarkX account has it.");
-    expect(en.email.correctSent).toMatch(/^If no other MarkX account has this address, /);
+    expect(en.email.waitingFor).toContain(`No link comes if another ${BRAND} account has it.`);
+    expect(en.email.correctSent).toMatch(new RegExp(String.raw`^If no other ${BRAND} account has this address, `));
     // The same words when it is asked for again: the link from before then still works (D-122).
     for (const t of [en, am]) expect(t.email.correctSent).not.toMatch(/[Oo]lder links|የቀድሞዎቹ/);
     // Asked for again, too: the words of a link that surely comes are for the account's own address.
@@ -144,7 +145,7 @@ describe("an application (D-128)", () => {
   });
 });
 
-describe("a problem that MarkX has decided (D-128)", () => {
+describe(`a problem that ${BRAND} has decided (D-128)`, () => {
   it("shows the shop the decision and takes nothing more; what was said last stands under the heading", async () => {
     const problem = { stage: "done", wish: "unknown", goods: [], offer: null, settled_by: null, done_by: null, staff_why: null, problem_type: "damaged", description: "The box was open.", status: "resolved", decision: "seller_refunded", decision_due_at: "2026-12-05T09:00:00Z", messages: [] };
     const order = {

@@ -27,6 +27,7 @@ import pytest
 from cryptography.fernet import Fernet
 
 from markx.backup import crypto
+from markx.core.brand import BRAND
 from tests.standins.gcs import ADD, READ, GCSStandIn
 
 ROOT = Path(__file__).resolve().parents[4]
@@ -319,7 +320,7 @@ def test_the_summary_is_said_again_in_amharic_line_by_line(tmp_path: Path) -> No
     """
     done = _bash(script)
     assert done.returncode == 0, done.stderr
-    english, amharic = done.stdout.split("MarkX launch: DONE", 1)[1].split("\n\n", 1)
+    english, amharic = done.stdout.split(f"{BRAND} launch: DONE", 1)[1].split("\n\n", 1)
     english_items = [line for line in english.splitlines()[1:] if line[2:3].strip()]
     amharic_items = [line for line in amharic.splitlines() if line[2:3].strip()]
     assert len(english_items) == len(amharic_items) == 15

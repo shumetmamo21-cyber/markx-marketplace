@@ -17,16 +17,16 @@
 //
 // English and Amharic, axe on every page that changed, 320 pixels, letters twice as large. Names, numbers and places are made up.
 import { randomInt } from 'node:crypto';
-import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 
 import { accessible, BASE, caller, expect, findOffers, fits, letters, main, nothingElseWentWrong, PHONE, SHOPS, signIn, signInStaff, watch } from './phone.mjs';
 import { choosePlace } from './place.mjs';
+import { SHORT, messages } from './name.mjs';
 
 const { chromium, webkit, firefox } = createRequire(import.meta.url)('playwright');
 const engine = { chromium, webkit, firefox }[process.env.MARKX_BROWSER || 'chromium'];
 const shots = process.argv[2];
-const words = Object.fromEntries(['en', 'am'].map((lang) => [lang, JSON.parse(readFileSync(new URL(`../messages/${lang}.json`, import.meta.url), 'utf8'))]));
+const words = Object.fromEntries(['en', 'am'].map((lang) => [lang, messages(lang)]));
 const said = (text, values) => Object.entries(values).reduce((all, [name, value]) => all.replaceAll(`{${name}}`, value), text);
 // Somewhere in the middle of the town, and nobody's door.
 const POINT = { latitude: 9.0123, longitude: 38.7654 };
@@ -196,7 +196,7 @@ try {
   await main(guest).getByRole('button', { name: words.en.checkout.place }).tap();
   await guest.locator('[data-guest-link]').waitFor();
   const link = (await guest.locator('[data-guest-link]').innerText()).trim();
-  const code = (await guest.locator('#guest-placed').innerText()).match(/MX-[0-9A-Z]{6}/)[0];
+  const code = (await guest.locator('#guest-placed').innerText()).match(new RegExp(String.raw`${SHORT}-[0-9A-Z]{6}`))[0];
   await guest.goto(link, { waitUntil: 'networkidle' });
   await noNumbers(guest, 'the page behind the guest\'s link');
   console.log(`2 the guest's order ${code} went out with the place where the phone was`);

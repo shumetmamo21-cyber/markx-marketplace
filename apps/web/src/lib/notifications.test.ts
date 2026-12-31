@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import am from "../../messages/am.json";
 import en from "../../messages/en.json";
 import { describeNotification, pricesText } from "./notifications";
+import { BRAND, BRAND_AM } from "@/lib/brand";
 
 // Every template the API sends (markx/*/service.py: notifications.notify,
 // including the ones a condition chooses, like order.ready_for_collection).
@@ -121,13 +122,13 @@ describe("notifications", () => {
   });
   it("tell whoever asked for a product the answer, and lead to it (D-140)", () => {
     const params = { request_id: "r-1", words: "Kenwood mixer", note: "The red one." };
-    expect(describeNotification(en, "en", { template: "request.added", params: { ...params, product_slug: "kenwood-mixer" } })).toEqual({ text: "MarkX has what you asked for: “Kenwood mixer”. Open it here. The red one.", href: "/en/p/kenwood-mixer" });
-    expect(describeNotification(am, "am", { template: "request.not_yet", params: { ...params, note: null } })).toEqual({ text: "«Kenwood mixer» ጠይቀው ነበር። ማርክኤክስ ላይ ገና የለም።", href: null });
+    expect(describeNotification(en, "en", { template: "request.added", params: { ...params, product_slug: "kenwood-mixer" } })).toEqual({ text: `${BRAND} has what you asked for: “Kenwood mixer”. Open it here. The red one.`, href: "/en/p/kenwood-mixer" });
+    expect(describeNotification(am, "am", { template: "request.not_yet", params: { ...params, note: null } })).toEqual({ text: `«Kenwood mixer» ጠይቀው ነበር። ${BRAND_AM} ላይ ገና የለም።`, href: null });
   });
-  it("say from which day MarkX's rules hold, and lead to that version (D-155)", () => {
+  it(`say from which day ${BRAND}'s rules hold, and lead to that version (D-155)`, () => {
     const params = { version: 3, holds_from: "2027-03-15" };
     const said = describeNotification(en, "en", { template: "rules.buyers", params });
-    expect(said).toEqual({ text: "MarkX has published version 3 of its terms for buyers. It holds from 15 Mar 2027. Tap to read it. There is nothing you need to do.", href: "/en/rules/buyers?version=3" });
+    expect(said).toEqual({ text: `${BRAND} has published version 3 of its terms for buyers. It holds from 15 Mar 2027. Tap to read it. There is nothing you need to do.`, href: "/en/rules/buyers?version=3" });
     const other = describeNotification(am, "am", { template: "rules.privacy", params });
     expect(other.href).toBe("/am/rules/privacy?version=3");
     expect(other.text).not.toMatch(/[{}]/);
@@ -148,7 +149,7 @@ describe("notifications", () => {
   it("lead a shop's bill messages to the bill (D-116)", () => {
     const params = { seller_id: "x", bill_id: "b-1", month: "2026-11-01" };
     expect(describeNotification(en, "en", { template: "bill.sent", params })).toEqual({
-      text: "Your monthly MarkX fee bill is ready. Open it to see whether there is something to pay, and how.",
+      text: `Your monthly ${BRAND} fee bill is ready. Open it to see whether there is something to pay, and how.`,
       href: "/en/seller/x/bills/b-1",
     });
     expect(describeNotification(am, "am", { template: "bill.paused", params }).href).toBe("/am/seller/x/bills/b-1");
@@ -182,7 +183,7 @@ describe("notifications", () => {
   it("never show a template code the app does not know", () => {
     expect(describeNotification(en, "en", { template: "something.new", params: {} })).toEqual({ text: en.notifications.unknown, href: null });
     // To MarkX's own staff (D-146): a number, and the way to the staff area.
-    expect(describeNotification(en, "en", { template: "staff.news", params: { notice_id: "n-1", count: 2 } })).toEqual({ text: "New for MarkX staff: 2. Open the staff area to see it.", href: "/en/admin" });
+    expect(describeNotification(en, "en", { template: "staff.news", params: { notice_id: "n-1", count: 2 } })).toEqual({ text: `New for ${BRAND} staff: 2. Open the staff area to see it.`, href: "/en/admin" });
     expect(describeNotification(am, "am", { template: "staff.waiting", params: { notice_id: "n-1", count: 3 } })).toEqual({ text: expect.stringContaining("3"), href: "/am/admin" });
   });
 });

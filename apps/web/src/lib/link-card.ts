@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 
+import { BRAND } from "./brand";
 import { LOCALES, type Locale, type Messages } from "./i18n";
 import { publicOrigin } from "./share";
 
@@ -8,8 +9,8 @@ import { publicOrigin } from "./share";
 // when the link was sent (PROVISIONAL P-141-1).
 
 /** MarkX's own picture, for every public page without one of its own. Drawn once
- * (`assets/brand/link-card.svg`), 1200 × 630. */
-const OWN_CARD = "/markx-card.png";
+ * (`brand/make.py`), 1200 × 630. */
+const OWN_CARD = "/card.png";
 export const CARD = { width: 1200, height: 630 } as const;
 
 /** Whether search engines may list this site. One setting of the server
@@ -77,11 +78,11 @@ export function publicPage({ lang, t, path, title, description: text, picture }:
 export const ONLY_MARKX = {
   description: null,
   alternates: null,
-  openGraph: { title: "MarkX" },
+  openGraph: { title: BRAND },
   twitter: null,
 } satisfies Metadata;
 
 /** The same for a page about an order that opens without signing in: it names MarkX's
  * own picture, because some chats look for one on the page when none is named, and this
  * page has the photos of what somebody bought. */
-export const ONLY_MARKX_AND_PICTURE = { title: "MarkX", images: [OWN_CARD] };
+export const ONLY_MARKX_AND_PICTURE = { title: BRAND, images: [OWN_CARD] };

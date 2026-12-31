@@ -13,15 +13,15 @@
 //
 // English and Amharic, axe on every page, 320 pixels, letters twice as large. At the end the shop is as before.
 import { createRequire } from 'node:module';
-import { readFileSync } from 'node:fs';
 
 import { accessible, BASE, caller, expect, fits, letters, main, nothingElseWentWrong, PHONE, SHOPS, signIn, signInStaff, watch } from './phone.mjs';
+import { SHORT, messages } from './name.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const shots = process.argv[2];
 const STORE = 'bole-phone-house';
 const PRODUCT = 'xiaomi-redmi-13c';
-const words = Object.fromEntries(['en', 'am'].map((lang) => [lang, JSON.parse(readFileSync(new URL(`../messages/${lang}.json`, import.meta.url), 'utf8'))]));
+const words = Object.fromEntries(['en', 'am'].map((lang) => [lang, messages(lang)]));
 const { opening: say, hours: own } = words.en;
 /** The calendar day in Addis Ababa, so many days from now. */
 const day = (ahead) => new Date(Date.now() + 3 * 3_600_000 + ahead * 86_400_000).toISOString().slice(0, 10);
@@ -118,7 +118,7 @@ try {
   await both(shop, `${base}/hours`, (page, t) => main(page).getByText(t.hours.answerFirst), 'going away while an order waits', 'answer-first');
   const refused = await askShop('PUT', `/api/v1${base}/away`, { back_on: day(5) });
   expect(refused.body.error.code === 'orders_wait_for_answer', `away while an order waits: ${JSON.stringify(refused.body)}`);
-  await main(shop).getByRole('link', { name: /MX-/ }).tap();
+  await main(shop).getByRole('link', { name: new RegExp(String.raw`${SHORT}-`) }).tap();
   await main(shop).getByRole('button', { name: words.en.seller.confirm }).tap();
   await main(shop).getByRole('button', { name: words.en.seller.markReady }).waitFor();
   await shop.goto(`${BASE}/en${base}/hours`);

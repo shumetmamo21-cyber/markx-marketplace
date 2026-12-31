@@ -20,6 +20,7 @@ import pytest
 from sqlalchemy.orm import Session as DbSession
 
 from markx.core import settings_store
+from markx.core.brand import BRAND
 from markx.orders import notice
 from markx.sellers.models import Seller
 from tests.bazaar import Bazaar
@@ -115,7 +116,7 @@ def test_the_review_step_carries_the_notice_in_english(bazaar: Bazaar, db: DbSes
     who, pay, check, problem = shown["points"]
     # Who sells: the shop's legal name, exactly as the review step shows it.
     assert quote["groups"][0]["seller_legal_name"] in who
-    assert "MarkX" in who
+    assert f"{BRAND}" in who
     assert "pay" in pay
     assert "receive" in pay
     assert "Check the goods before you pay" in check

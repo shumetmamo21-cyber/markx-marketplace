@@ -14,6 +14,7 @@ import { openOrders } from "./open-orders";
 import { plain } from "./setting-groups";
 import type { Problem } from "./settling";
 import { APPLICATION_FIELDS } from "./typed-kept";
+import { BRAND, BRAND_AM } from "@/lib/brand";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: () => {}, push: () => {} }), usePathname: () => "/en" }));
 
@@ -46,8 +47,8 @@ describe("an offer of the shop for a problem", () => {
   it("says until when the buyer answers, and what happens after that", () => {
     for (const lang of ["en", "am"] as const) {
       const html = renderToStaticMarkup(createElement(ProblemCard, { whose: { orderId: "o-1", partId: "p-1" } as never, part: { problem, items: [] }, digital: false, photos: [], photoPath: "/x", lang, t: T[lang] }));
-      expect(html).toContain(lang === "en" ? "Answer until 7 Jan 2027, 12:00. When you have said nothing by then, MarkX&#x27;s staff decide too." : "እስከ");
-      if (lang === "am") expect(html).toContain("እስከዚያ ምንም ካላሉም የማርክኤክስ ሰራተኞች ይወስናሉ።");
+      expect(html).toContain(lang === "en" ? `Answer until 7 Jan 2027, 12:00. When you have said nothing by then, ${BRAND}&#x27;s staff decide too.` : "እስከ");
+      if (lang === "am") expect(html).toContain(`እስከዚያ ምንም ካላሉም የ${BRAND_AM} ሰራተኞች ይወስናሉ።`);
     }
   });
 });

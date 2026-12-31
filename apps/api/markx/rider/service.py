@@ -29,6 +29,7 @@ from markx.accounts.deps import Principal
 from markx.accounts.permissions import SellerCapability, seller_can
 from markx.audit.service import Actor, record_by
 from markx.core import ratelimit
+from markx.core.brand import BRAND
 from markx.core.errors import Conflict, NotFound, PermissionDenied
 from markx.core.security import constant_time_equal, keyed_hash
 from markx.delivery import rider_links
@@ -201,7 +202,7 @@ def _wrong_again(shipment: Shipment) -> None:
     left = MAX_HANDOVER_ATTEMPTS - shipment.handover_attempts
     if left <= 0:
         raise Conflict(
-            "handover_code_locked", "Too many wrong codes. Ask MarkX to issue the buyer a new code.",
+            "handover_code_locked", f"Too many wrong codes. Ask {BRAND} to issue the buyer a new code.",
             details={"attempts_left": 0},
         )  # fmt: skip
     raise Conflict(

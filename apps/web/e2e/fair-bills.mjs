@@ -20,18 +20,18 @@
 //
 // Each run makes two new people and two shops, and leaves them in the demo data.
 import { spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
 import { randomInt } from 'node:crypto';
 import { createRequire } from 'node:module';
 
 import { accessible, BASE, caller, expect, fits, main, nothingElseWentWrong, PHONE, signIn, watch } from './phone.mjs';
 import { unusedCode } from './staff-code.mjs';
+import { BRAND, messages } from './name.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const shots = process.argv[2];
 const TOTP = process.env.MARKX_DEMO_TOTP_SECRET;
 expect(TOTP, 'set MARKX_DEMO_TOTP_SECRET to the demo staff secret the seed printed');
-const [am, en] = ['am', 'en'].map((lang) => JSON.parse(readFileSync(new URL(`../messages/${lang}.json`, import.meta.url), 'utf8')));
+const [am, en] = ['am', 'en'].map((lang) => messages(lang));
 const digits = (count) => Array.from({ length: count }, () => randomInt(10)).join('');
 const TIN = `9${digits(9)}`;
 const NAME = `Selam Phones ${digits(4)} (DEMO)`;
@@ -90,7 +90,7 @@ shop.review_state, shop.status, shop.reviewed_at = "approved", "active", now
 db.add(SellerBill(seller_id=shop.id, month=date(2026, 10, 1), status="sent", sales_santim=1850000, fees_santim=55500, reversals_santim=0, credit_santim=0, total_santim=55500, sent_at=now, due_at=now + timedelta(days=7)))`, shopId);
   const closed = await caller(owner)('POST', `/api/v1/seller/${shopId}/close`);
   expect(closed.status === 200, `closing the shop: ${closed.status} ${JSON.stringify(closed.body)}`);
-  for (const [lang, title, month] of [['am', am.seller.owesTitle, null], ['en', 'First pay the MarkX bill of your earlier shop', 'October 2026']]) {
+  for (const [lang, title, month] of [['am', am.seller.owesTitle, null], ['en', `First pay the ${BRAND} bill of your earlier shop`, 'October 2026']]) {
     await owner.goto(`${BASE}/${lang}/seller`, { waitUntil: 'networkidle' });
     await main(owner).getByRole('heading', { name: title }).waitFor();
     const owed = main(owner).locator('[data-owed-bills]');
@@ -121,7 +121,7 @@ db.add(SellerBill(seller_id=shop.id, month=date(2026, 10, 1), status="sent", sal
     const said = main(owner).locator('[data-bill-said=looking]').getByText(`BFG7H2K1L${lang === 'am' ? 'M' : 'N'}`);
     await said.waitFor();
     await owner.waitForFunction((words) => document.activeElement?.textContent === words, p.sent);
-    await accessible(owner, `the bills to pay, MarkX is looking (${lang})`);
+    await accessible(owner, `the bills to pay, ${BRAND} is looking (${lang})`);
     await both(owner, 'owed', lang);
     await owner.waitForLoadState('networkidle');
   }
@@ -138,7 +138,7 @@ db.add(SellerBill(seller_id=shop.id, month=date(2026, 10, 1), status="sent", sal
   let refusals = 0;
   for (;;) {
     await staff.fill('input[name=totp]', await unusedCode(TOTP));
-    await staff.getByRole('button', { name: 'Sign in' }).click();
+    await staff.getByRole('button', { name: 'Sign in', exact: true }).click();
     if ((await Promise.race([staff.waitForURL(/\/en\/admin(?!\/sign-in)/).then(() => 'in'), staff.locator('form [role=alert]').waitFor().then(() => 'refused')])) === 'in') break;
     refusals += 1;
     expect(refusals < 3, 'the administrator cannot sign in');
@@ -161,7 +161,7 @@ db.add(SellerBill(seller_id=shop.id, month=date(2026, 11, 1), status="sent", sal
     await fits(owner, `an application, and then a bill (${lang})`);
     await shot(owner, `begun-${lang}`);
   }
-  console.log('2 once MarkX has recorded the payment, the application is open; a bill that comes while it is written stands on its page, in place of the button');
+  console.log(`2 once ${BRAND} has recorded the payment, the application is open; a bill that comes while it is written stands on its page, in place of the button`);
 
   // 3. The same TIN, another person.
   const other = await person('somebody else with the same TIN');
@@ -201,8 +201,8 @@ db.add(SellerBill(seller_id=shop.id, month=date(2026, 11, 1), status="sent", sal
     await row.getByRole('link').click();
     await staff.waitForURL(`${BASE}/${lang}/admin/sellers/${secondId}`);
     await staff.locator('[data-earlier-shops="1"]').waitFor();
-    expect(await main(staff).getByRole('button', { name: a.rejectApplication }).count() === 0, `a decision is offered that MarkX refuses (${lang})`);
-    await accessible(staff, `a shop that was closed before MarkX decided (${lang})`);
+    expect(await main(staff).getByRole('button', { name: a.rejectApplication }).count() === 0, `a decision is offered that ${BRAND} refuses (${lang})`);
+    await accessible(staff, `a shop that was closed before ${BRAND} decided (${lang})`);
     await both(staff, 'closed-shop', lang);
   }
   console.log('4 closed while its application waited: no longer counted or on the list, found among the closed shops with the earlier one; English and Amharic');

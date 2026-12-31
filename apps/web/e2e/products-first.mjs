@@ -19,14 +19,14 @@
 // English and Amharic, axe on every page, 320 pixels, letters twice as large.
 import { spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
-import { readFileSync } from 'node:fs';
 
 import { accessible, BASE, caller, expect, fits, inSight, letters, main, nothingElseWentWrong, PHONE, same, watch } from './phone.mjs';
+import { messages } from './name.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const shots = process.argv[2];
 const LANGS = ['en', 'am'];
-const words = Object.fromEntries(LANGS.map((lang) => [lang, JSON.parse(readFileSync(new URL(`../messages/${lang}.json`, import.meta.url), 'utf8'))]));
+const words = Object.fromEntries(LANGS.map((lang) => [lang, messages(lang)]));
 const SMALL = { viewport: { width: 360, height: 640 }, hasTouch: true, isMobile: true };
 // As the browser of a phone lays a page out when it is asked for the computer version.
 const COMPUTER = { viewport: { width: 980, height: 1740 }, screen: { width: 360, height: 640 }, hasTouch: true, isMobile: true };

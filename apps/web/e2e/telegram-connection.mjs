@@ -23,6 +23,7 @@ import { randomInt } from 'node:crypto';
 import { createRequire } from 'node:module';
 
 import { codeOf, typeCode } from './telegram-code.mjs';
+import { BRAND, BRAND_AM } from './name.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const BASE = process.env.MARKX_WEB_ORIGIN || 'http://localhost:3000';
@@ -181,7 +182,7 @@ try {
     // 5. Start alone connects nothing (F-25, D-130): the bot shows a code, the
     // page asks for it by itself, and only the right one connects.
     const opened = await telegramSends(`/start ${token}`);
-    expect(opened.status === 200 && opened.body.method === 'sendMessage' && /connects this Telegram account to your MarkX account/.test(opened.body.text), `opened: ${JSON.stringify(opened.body)}`);
+    expect(opened.status === 200 && opened.body.method === 'sendMessage' && new RegExp(String.raw`connects this Telegram account to your ${BRAND} account`).test(opened.body.text), `opened: ${JSON.stringify(opened.body)}`);
     const code = codeOf(opened.body);
     await statusIs(page, 'code');
     await section(page).getByText('Nothing is connected until you type the code here.', { exact: false }).waitFor();
@@ -288,7 +289,7 @@ try {
     const added = await mailCall('POST', '/api/v1/me/email', { email: `journey.connect.${digits(8)}@example.com`, password });
     expect(added.status === 200, `an address: ${added.status} ${JSON.stringify(added.body)}`);
     signedInAnHourAgo(added.body.id);
-    for (const [lang, words] of [['am', 'ቴሌግራምን ለማገናኘት የማርክኤክስ መለያዎን የይለፍ ቃል ያስገቡ።'], ['en', 'To connect Telegram, enter the password of your MarkX account.']]) {
+    for (const [lang, words] of [['am', `ቴሌግራምን ለማገናኘት የ${BRAND_AM} መለያዎን የይለፍ ቃል ያስገቡ።`], ['en', `To connect Telegram, enter the password of your ${BRAND} account.`]]) {
       await mailPage.goto(`${BASE}/${lang}/account?show=security`);
       await section(mailPage).getByText(words).waitFor();
       await fits(mailPage, `/${lang}/account, the password`);

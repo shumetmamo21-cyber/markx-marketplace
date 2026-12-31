@@ -1,23 +1,23 @@
 # Who keeps your data
 
-MarkX keeps the data that this text speaks of. The shop from which you order gets a part of it.
+[[brand]] keeps the data that this text speaks of. The shop from which you order gets a part of it.
 
-[FOR THE LAWYER: MarkX's full legal name and address, and who answers questions about data.]
+[FOR THE LAWYER: [[brand]]'s full legal name and address, and who answers questions about data.]
 
-# What MarkX keeps, and why
+# What [[brand]] keeps, and why
 
-- **Your account:** your name, phone number, email address and language, your password in a form that cannot be read back, and the number of your Telegram account when you connect it. It is there so that you can sign in and be told about your orders. MarkX tells you in Telegram; when no message reaches you there, and you have confirmed your email address, by email.
+- **Your account:** your name, phone number, email address and language, your password in a form that cannot be read back, and the number of your Telegram account when you connect it. It is there so that you can sign in and be told about your orders. [[brand]] tells you in Telegram; when no message reaches you there, and you have confirmed your email address, by email.
 - **Your places of delivery:** names, up to two phone numbers, the town or the area, landmarks, a note for the rider, a photo of your gate if you add one, and the point on the map where you are, if you press the button for it there. Your phone is asked for that point only then, and you can take it away again; an order that you have placed keeps the point it was placed with. It is there so that your goods find you.
-- **Your orders:** what you ordered, from whom, the price, the place, how it went, and what was written about it; and, when you confirmed by phone that an order may be handed over without the code, whom MarkX's staff reached and at which number. For an order as a guest the same, with the name and phone number you gave; and, if you choose to keep the order in Telegram or by email, the number of that Telegram account or the email address, for this order only. MarkX makes no account of them.
-- **Problems, reviews and reports:** what you write and the photos you add. MarkX takes the place and the camera out of every photo.
-- **Payments:** which way you paid, and the reference number you type for a digital product. MarkX never sees your bank account or your telebirr account.
-- **What you searched for,** and what you asked MarkX to find, with the phone number you left for it.
+- **Your orders:** what you ordered, from whom, the price, the place, how it went, and what was written about it; and, when you confirmed by phone that an order may be handed over without the code, whom [[brand]]'s staff reached and at which number. For an order as a guest the same, with the name and phone number you gave; and, if you choose to keep the order in Telegram or by email, the number of that Telegram account or the email address, for this order only. [[brand]] makes no account of them.
+- **Problems, reviews and reports:** what you write and the photos you add. [[brand]] takes the place and the camera out of every photo.
+- **Payments:** which way you paid, and the reference number you type for a digital product. [[brand]] never sees your bank account or your telebirr account.
+- **What you searched for,** and what you asked [[brand]] to find, with the phone number you left for it.
 - **Questions to a shop:** what you asked about a product, and the answer. The words stay on the product's page, without your name, unless you chose “Only I read the answer”.
-- **Signing in and what you do:** when, from which network address, and with which kind of browser. MarkX also writes down important steps, such as a new account, a new password or the download of a digital product, mostly with the network address. It is there to protect your account and to stop misuse.
-- **Messages:** the messages that MarkX sent you, and whether they went out.
+- **Signing in and what you do:** when, from which network address, and with which kind of browser. [[brand]] also writes down important steps, such as a new account, a new password or the download of a digital product, mostly with the network address. It is there to protect your account and to stop misuse.
+- **Messages:** the messages that [[brand]] sent you, and whether they went out.
 - **The rules you were shown:** which version of the terms and of this notice stood there when you made your account, and when. It is there to prove what was agreed.
 
-# What MarkX keeps about a shop
+# What [[brand]] keeps about a shop
 
 - The legal name, trade name, tax number, licence number, phone number, town and address, where it sends its goods, and whether staff saw the shop on a visit or in a video call, and when.
 - Photos of the owner's identity card, the business licence and the TIN certificate, and a photo of the shop.
@@ -32,27 +32,27 @@ MarkX keeps the data that this text speaks of. The shop from which you order get
 - **You** see the shop's phone number after it accepts, and the whole number of the account into which you pay: for a digital product, and for goods that come by bus or another transport once they are on their way. Everybody can see the shop's name and address.
 - **Everybody** can read your review. Your name does not stand there.
 - **A shop that you ask** about a product sees the question, and neither your name nor your number.
-- **MarkX's staff** see what their work needs. When they help with a delivery, they can see the photo of your gate and the place too. The documents of a shop are open only to the staff who check shops. Whoever opens an order or a document is written down.
+- **[[brand]]'s staff** see what their work needs. When they help with a delivery, they can see the photo of your gate and the place too. The documents of a shop are open only to the staff who check shops. Whoever opens an order or a document is written down.
 - **Whoever has the link to an order** can follow it. A signed-in buyer's link shows no name, number or place. A guest's link also shows the code for the door, and can cancel the order, report a problem with it and settle it: keep it to yourself. If you choose Telegram or email, the messages there hold this link.
 
-MarkX does not sell your data, shows no advertising of others, and uses no service that follows people from site to site.
+[[brand]] does not sell your data, shows no advertising of others, and uses no service that follows people from site to site.
 
 # Where it lies
 
-- MarkX runs on a server of Google Cloud in Frankfurt, Germany. Pictures, documents and backups lie in Google's store, apart from the server.
+- [[brand]] runs on a server of Google Cloud in Frankfurt, Germany. Pictures, documents and backups lie in Google's store, apart from the server.
 - Each night a backup is made. It is locked before it leaves the server.
 
-[FOR THE LAWYER: MarkX still has to write here in which country Google's store lies, and where the key that opens the backups is kept. MarkX also tries out now and then whether a backup opens; for some minutes a full copy then lies on a machine of Google's. And what the law asks when data about people in Ethiopia lies in another country.]
+[FOR THE LAWYER: [[brand]] still has to write here in which country Google's store lies, and where the key that opens the backups is kept. [[brand]] also tries out now and then whether a backup opens; for some minutes a full copy then lies on a machine of Google's. And what the law asks when data about people in Ethiopia lies in another country.]
 
 # Who else gets something
 
 - **Telegram,** when you connect it, or keep an order as a guest there: messages about your orders, with the number of the order and, for a shop, the names of the products; for the buyer of a digital product, its key. Never a buyer's name, phone number or place. The link for a rider passes through Telegram, or another app for messages, when the shop sends it there.
 - **The map on the phone of the shop or the rider,** Google's, Apple's or OpenStreetMap, when they press "Open the map": the point, and nothing about you.
-- **Google's mail service,** when MarkX sends you an email: your address and what the email says. News of an order holds the number of the order and, for a shop, the names of the products; never a buyer's name, phone number or place, the code for the door, or the key of a digital product.
+- **Google's mail service,** when [[brand]] sends you an email: your address and what the email says. News of an order holds the number of the order and, for a shop, the names of the products; never a buyer's name, phone number or place, the code for the door, or the key of a digital product.
 
-[FOR THE LAWYER: which contracts MarkX needs with these companies. Two more must be named here on the day MarkX switches them on: a service that sends SMS, and one that checks that a person is typing.]
+[FOR THE LAWYER: which contracts [[brand]] needs with these companies. Two more must be named here on the day [[brand]] switches them on: a service that sends SMS, and one that checks that a person is typing.]
 
-# How long MarkX keeps it
+# How long [[brand]] keeps it
 
 - Sign-in codes: 24 hours after they end.
 - Counters that stop misuse: about two days.
@@ -64,43 +64,43 @@ MarkX does not sell your data, shows no advertising of others, and uses no servi
 - The Telegram number and the email address where a guest keeps an order: 30 days after the order has ended; when it never ends, 30 days after its link stops working.
 - That somebody said "This is not mine" at an address: 30 days, in a form that cannot be read back.
 - What was searched for: 180 days.
-- Messages in MarkX: one year after you read them. A message nobody has read stays.
+- Messages in [[brand]]: one year after you read them. A message nobody has read stays.
 - Backups: at least 44 days.
 - The server's own list of the pages that were asked for, with network addresses: until it is full, and then the oldest goes. No number of days is set.
-- Accounts, places of delivery, carts, orders, problems, reviews, reports, requests about data, the words of a request for a product, bills, and the documents of a shop: MarkX has no end for these yet.
-- The record of important steps, by buyers, shops and staff, among them each sign-in with a password, mostly with the network address: MarkX never deletes it.
-- Which rules you were shown or accepted: MarkX never deletes this either.
+- Accounts, places of delivery, carts, orders, problems, reviews, reports, requests about data, the words of a request for a product, bills, and the documents of a shop: [[brand]] has no end for these yet.
+- The record of important steps, by buyers, shops and staff, among them each sign-in with a password, mostly with the network address: [[brand]] never deletes it.
+- Which rules you were shown or accepted: [[brand]] never deletes this either.
 
-[FOR THE LAWYER: how long the law asks MarkX to keep orders, bills and the documents of a shop, and after which time the rest must go. MarkX must then build that end.]
+[FOR THE LAWYER: how long the law asks [[brand]] to keep orders, bills and the documents of a shop, and after which time the rest must go. [[brand]] must then build that end.]
 
 # What your browser keeps
 
-- That you are signed in: for 90 days, or until you have not used MarkX for 30 days.
+- That you are signed in: for 90 days, or until you have not used [[brand]] for 30 days.
 - That this browser is known to you: one year.
 - Your cart as a visitor: 30 days.
 - Your language, and the town or the area where your goods should go, once you have said it: one year.
 - For some minutes: the steps of signing in with Telegram, and what you typed for an important step of your shop while you sign in again.
 - A question that you typed for a shop before you signed in: for half an hour, in this window alone, until it is sent.
 - When you order as a guest: a key with which the page shows you the link to your order again, for 30 minutes, in this window alone.
-- When you open a link that MarkX or a shop gave you, for example for a new password, an invitation or one delivery: that link, in this window alone, until it is used or the window is closed.
+- When you open a link that [[brand]] or a shop gave you, for example for a new password, an invitation or one delivery: that link, in this window alone, until it is used or the window is closed.
 - When somebody applies with a shop: what is typed and not sent, among it the names, the tax number, the licence number, the phone number and the address, for 7 days. Never the number of the account into which the shop is paid, and never a password.
 - On the page where a shop writes a product: what is not saved yet, for one day.
-- When you read MarkX's Amharic texts with a link: the link, for at most 60 days, and your answers that did not arrive yet, until they have arrived.
+- When you read [[brand]]'s Amharic texts with a link: the link, for at most 60 days, and your answers that did not arrive yet, until they have arrived.
 - On the page where the super administrator writes these texts: what is not saved yet, until it is saved.
 
-When you sign out, what you typed and did not send goes from this browser, except the answers of a reader. MarkX uses nothing of this for advertising.
+When you sign out, what you typed and did not send goes from this browser, except the answers of a reader. [[brand]] uses nothing of this for advertising.
 
 # What you can ask for
 
-- On your account, under "Your data", you can ask for a copy, for a correction, or that your account is deleted. MarkX's staff answer you there in writing.
+- On your account, under "Your data", you can ask for a copy, for a correction, or that your account is deleted. [[brand]]'s staff answer you there in writing.
 - You can change your name, language, places, password and Telegram account yourself, and end every sign-in at once.
 - There is no button that deletes an account by itself.
 
-[FOR THE LAWYER: what MarkX must keep although somebody asks to be deleted, which rights the law gives, within how many days MarkX must answer, how a guest asks, and to which office one can complain.]
+[FOR THE LAWYER: what [[brand]] must keep although somebody asks to be deleted, which rights the law gives, within how many days [[brand]] must answer, how a guest asks, and to which office one can complain.]
 
 # Children
 
-[FOR THE LAWYER: whether MarkX may keep data about somebody under a certain age. MarkX does not ask for an age.]
+[FOR THE LAWYER: whether [[brand]] may keep data about somebody under a certain age. [[brand]] does not ask for an age.]
 
 # This text
 

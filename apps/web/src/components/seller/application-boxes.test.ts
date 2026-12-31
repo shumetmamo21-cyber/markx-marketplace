@@ -12,6 +12,7 @@ import en from "../../../messages/en.json";
 import { PAPERS } from "../../lib/shops";
 import { PAPER, shrinkPlan } from "../../lib/shrink-photo";
 import { ACCOUNT_FIELDS, APPLICATION_FIELDS, dropTyped, END_FIELDS, KEPT_DAYS, keepTyped, LEGAL_FIELDS, typedBefore } from "../../lib/typed-kept";
+import { BRAND } from "@/lib/brand";
 
 const ID = "0193a7c2-0000-7000-8000-000000000001";
 let me: object = {};
@@ -49,7 +50,7 @@ const boxes = (html: string) => [...html.matchAll(/data-box="(sent|missing)"[^>]
 beforeEach(() => applying());
 
 describe("the page of an application", () => {
-  it("has a box for each paper that MarkX asks for, and for the account, and no list to choose from", async () => {
+  it(`has a box for each paper that ${BRAND} asks for, and for the account, and no list to choose from`, async () => {
     const api = readFileSync(fileURLToPath(new URL("../../../../api/markx/sellers/service.py", import.meta.url)), "utf8");
     for (const [kind, types] of Object.entries(PAPERS)) {
       const asked = new RegExp(`SellerKind\\.${kind.toUpperCase()}: \\(([^)]*)\\)`).exec(api)![1]!;

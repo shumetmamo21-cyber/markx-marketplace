@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest";
 import am from "../../messages/am.json";
 import en from "../../messages/en.json";
 import { emailProblem, hintFor, recoverWords, recoveryCodeDigits, registerWords, shownAs, signInWords } from "./email-sign-in";
+import { BRAND } from "@/lib/brand";
 
 /** A source file of the app, under src/. */
 const read = (...parts: string[]) => readFileSync(join(fileURLToPath(new URL("..", import.meta.url)), ...parts), "utf8");
@@ -165,7 +166,7 @@ describe("one sign-in page and one registration page for everyone", () => {
     for (const messages of [en, am]) expect(messages.email.leadEmailOnly).not.toMatch(/Telegram|ቴሌግራም/);
   });
 
-  it("point to Telegram for recovery only where this server can connect it, otherwise to MarkX support", () => {
+  it(`point to Telegram for recovery only where this server can connect it, otherwise to ${BRAND} support`, () => {
     const forms = read("components", "EmailForms.tsx");
     expect(forms).toContain("{telegram ? e.notConfirmedNote : e.notConfirmedNoteNoTelegram}");
     expect(read("app", "[lang]", "(shop)", "register", "page.tsx")).toContain("telegram={methods.telegram}");
@@ -178,7 +179,7 @@ describe("one sign-in page and one registration page for everyone", () => {
     }
   });
 
-  it("say plainly how to recover an account: through Telegram, or through MarkX support", () => {
+  it(`say plainly how to recover an account: through Telegram, or through ${BRAND} support`, () => {
     const page = read("app", "[lang]", "(shop)", "forgot-password", "page.tsx");
     expect(page.indexOf("e.wayTelegramText")).toBeGreaterThan(-1);
     expect(page.indexOf("e.wayStaffText")).toBeGreaterThan(page.indexOf("e.wayTelegramText"));

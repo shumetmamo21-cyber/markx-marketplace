@@ -25,6 +25,7 @@ from sqlalchemy.orm import Session as DbSession
 from markx.accounts import telegram_codes, telegram_link, telegram_sign_in
 from markx.accounts.models import Session, TelegramLinkToken, TelegramSignIn, User
 from markx.audit.models import AuditLog
+from markx.core.brand import BRAND
 from tests import telegram_play as tg
 from tests.api.test_d119_email_sign_in import PASSWORD, _register
 from tests.conftest import ApiClient, error_code
@@ -308,9 +309,9 @@ def test_the_bot_says_what_the_code_is_for_and_makes_copying_easy() -> None:
     pressed = [tg.press(SENDER_TG, data) for data in ("si:create", "si:email")]
     for answer in (known, new, connecting, *pressed):
         words = tg.words_of(answer)
-        assert "Type it only on the MarkX page where you started yourself" in words
+        assert f"Type it only on the {BRAND} page where you started yourself" in words
         assert "Never give it to anyone" in words
-        assert "MarkX never asks you for it" in words
+        assert f"{BRAND} never asks you for it" in words
         assert telegram_codes.NEVER_GIVE["am"] in words
         assert len(ETHIOPIC.findall(words)) > 40
         # One tap copies it: a button for that, and the digits marked as code.

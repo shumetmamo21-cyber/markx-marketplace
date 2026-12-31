@@ -27,6 +27,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { unusedCode } from './staff-code.mjs';
+import { BRAND } from './name.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const BASE = process.env.MARKX_WEB_ORIGIN || 'http://localhost:3000';
@@ -119,7 +120,7 @@ async function staffSignIn(page) {
   signingIn = true;
   for (let attempt = 1; ; attempt++) {
     await page.fill('input[name=totp]', await unusedCode(SECRET));
-    await page.getByRole('button', { name: 'Sign in' }).click();
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
     // The form's own refusal, not Next.js's route announcer (also an alert).
     const refusal = page.locator('form [role=alert]');
     const outcome = await Promise.race([
@@ -290,7 +291,7 @@ async function decideLeftovers(asStaff) {
   await visitor.getByText('Report this shop').click();
   await visitor.getByRole('form', { name: 'Report this shop' }).getByLabel('What is wrong?').selectOption('fraud');
   await visitor.getByRole('button', { name: 'Send report' }).click();
-  await visitor.getByRole('status').filter({ hasText: 'MarkX will look at it' }).waitFor();
+  await visitor.getByRole('status').filter({ hasText: `${BRAND} will look at it` }).waitFor();
   console.log('9 a signed-out visitor reported the shop');
   for (const attempt of [1, 2]) {
     await buyer.goto(`${BASE}/en/p/${offer.product_slug}`);
@@ -299,7 +300,7 @@ async function decideLeftovers(asStaff) {
     await item.getByLabel('What is wrong?').selectOption('spam');
     refusalExpected = attempt === 2;
     await item.getByRole('button', { name: 'Send report' }).click();
-    if (attempt === 1) await item.getByRole('status').filter({ hasText: 'MarkX will look at it' }).waitFor();
+    if (attempt === 1) await item.getByRole('status').filter({ hasText: `${BRAND} will look at it` }).waitFor();
     else console.log('  second time:', await item.getByRole('alert').innerText());
     refusalExpected = false;
   }

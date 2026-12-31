@@ -15,17 +15,17 @@
 // its end; its bills are of a year of long ago.
 import { spawnSync } from 'node:child_process';
 import { randomInt } from 'node:crypto';
-import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 
 import { accessible, BASE, birr, caller, expect, fits, letters, main, nothingElseWentWrong, PHONE, signInStaff, until, watch } from './phone.mjs';
+import { BRAND, messages } from './name.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const [shots] = process.argv.slice(2);
 const TOTP = process.env.MARKX_DEMO_TOTP_SECRET;
 expect(TOTP, 'set MARKX_DEMO_TOTP_SECRET to the demo staff secret the seed printed');
 const LANGS = ['am', 'en'];
-const words = Object.fromEntries(LANGS.map((lang) => [lang, JSON.parse(readFileSync(new URL(`../messages/${lang}.json`, import.meta.url), 'utf8'))]));
+const words = Object.fromEntries(LANGS.map((lang) => [lang, messages(lang)]));
 const SHOP = 'merkato-mobile';
 // A year in which nothing else bills.
 const YEAR = 1950 + randomInt(45);
@@ -109,7 +109,7 @@ db.execute(text("update product_variants set is_active = false where attribute_k
     await main(buyer).getByRole('heading', { level: 1 }).filter({ hasText: word }).waitFor();
     const everywhere = (await caller(buyer)('GET', `/api/v1/search?q=${encodeURIComponent(word)}&lang=${lang}`)).body;
     const here = (await caller(buyer)('GET', `/api/v1/search?q=${encodeURIComponent(word)}&store=${SHOP}&lang=${lang}`)).body;
-    expect(here.total >= 1 && here.total <= everywhere.total, `${word}: ${here.total} here, ${everywhere.total} in all of MarkX`);
+    expect(here.total >= 1 && here.total <= everywhere.total, `${word}: ${here.total} here, ${everywhere.total} in all of ${BRAND}`);
     await checked(buyer, `the search in one shop (${lang})`);
     await shot(buyer, 'in-one-shop', lang);
     // A filter keeps the shop and the word; the shop's level is no choice here.
@@ -139,7 +139,7 @@ for month in sys.argv[1:]:
   const call = caller(staff);
   const SETTING = 'billing.markx_payment_details';
   const before = (await call('GET', '/api/v1/admin/settings')).body.find((one) => one.key === SETTING).value;
-  await call('PUT', `/api/v1/admin/settings/${SETTING}`, { value: 'telebirr 0911 000 000\nMarkX (DEMO)' });
+  await call('PUT', `/api/v1/admin/settings/${SETTING}`, { value: `telebirr 0911 000 000\n${BRAND} (DEMO)` });
   undo.push(() => call('PUT', `/api/v1/admin/settings/${SETTING}`, { value: before }));
   const desk = (lang, path) => staff.goto(`${BASE}/${lang}/admin${path}`, { waitUntil: 'networkidle' });
   const page = main(staff);
@@ -190,7 +190,7 @@ for month in sys.argv[1:]:
   }
   const [file] = await Promise.all([staff.waitForEvent('download'), page.getByRole('listitem').filter({ hasText: words.en.admin.exportFees }).getByRole('button').tap()]);
   expect(/^markx-fees-.*\.csv$/.test(file.suggestedFilename()), file.suggestedFilename());
-  console.log('3 a year is exported, with as many lines as MarkX says');
+  console.log(`3 a year is exported, with as many lines as ${BRAND} says`);
 } finally {
   const left = [];
   for (const one of undo.reverse()) await Promise.resolve().then(one).catch((error) => left.push(error.message));

@@ -30,6 +30,7 @@ from markx.audit.models import AuditLog
 from markx.billing import payments
 from markx.billing import service as billing
 from markx.core import settings_store
+from markx.core.brand import BRAND, BRAND_AM
 from markx.core.db import get_engine
 from markx.core.settings_store import SETTINGS
 from markx.ops import retention
@@ -42,8 +43,8 @@ from tests.api.test_d116_fees_and_bills import _migration
 from tests.conftest import ApiClient, error_code, latest_code, let_resend_cooldown_pass
 from tests.factories import application_body, make_seller, staff_client
 
-EN = "# Who sells\n\nThe shop sells, **not MarkX**.\n\n- One\n- Two"
-AM = "# ማን ይሸጣል\n\nየሚሸጠው ሱቁ ነው፣ **ማርክኤክስ አይደለም**።\n\n- አንድ\n- ሁለት"
+EN = f"# Who sells\n\nThe shop sells, **not {BRAND}**.\n\n- One\n- Two"
+AM = f"# ማን ይሸጣል\n\nየሚሸጠው ሱቁ ነው፣ **{BRAND_AM} አይደለም**።\n\n- አንድ\n- ሁለት"
 BOSS = "0911990180"
 
 
@@ -541,7 +542,7 @@ def test_a_first_draft_says_the_same_in_both_languages(kind: str) -> None:
 
     assert numbers(en) == numbers(am)
     assert "ሠራተኛ" not in am
-    assert "MarkX" not in am.replace("MARKX", "")
+    assert f"{BRAND}" not in am.replace("MARKX", "")
 
 
 def _d(key: str) -> int:
@@ -595,7 +596,7 @@ def test_the_numbers_of_the_first_drafts_are_the_numbers_of_the_code(db: DbSessi
             f"you have at least {payments.REST_WITHIN.days} days for the rest",
             # D-189: once for each bill.
             "once for each bill, after the first part that came: a later part counts as money and "
-            "gives no new days. MarkX can give you more time for one bill",
+            f"gives no new days. {BRAND} can give you more time for one bill",
             # D-192: where the money goes that was too much (`payments._carry_over`).
             "comes off your oldest bill that is not paid yet; when there is none, off your next",
             f"within {_d('orders.problem_window_hours')} hours",

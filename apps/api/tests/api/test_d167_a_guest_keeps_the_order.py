@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session as DbSession
 
 from markx.accounts.models import Session, User
 from markx.core import settings_store
+from markx.core.brand import BRAND
 from markx.core.config import get_config
 from markx.core.db import session_scope
 from markx.kept import news as kept_news
@@ -319,8 +320,8 @@ def test_the_link_comes_by_email_and_then_what_becomes_of_the_order(
     _work()
     subjects = [str(m.message["Subject"]) for m in _mails(email_on)]
     assert subjects == [
-        f"MarkX: Your order {order.code}: keep this email",
-        f"MarkX: Order {order.code} is on the way",
+        f"{BRAND}: Your order {order.code}: keep this email",
+        f"{BRAND}: Order {order.code} is on the way",
     ]
     door = _track(order.placed["tracking_path"])["seller_orders"][0]["handover_code"]
     assert door
@@ -357,8 +358,8 @@ def test_the_address_is_corrected_and_the_first_one_gets_nothing_more(
     # What still waited for the first address was never sent.
     assert _mails(email_on, "wrong@example.com") == []
     assert [str(m.message["Subject"]) for m in _mails(email_on)] == [
-        f"MarkX: Your order {order.code}: keep this email",
-        f"MarkX: The shop accepted order {order.code}",
+        f"{BRAND}: Your order {order.code}: keep this email",
+        f"{BRAND}: The shop accepted order {order.code}",
     ]
     db.rollback()
     assert db.scalar(select(func.count(KeptOrder.id))) == 1

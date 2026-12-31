@@ -17,11 +17,11 @@
 // English and Amharic. Each run lists one key and makes one new buyer.
 import { spawnSync } from 'node:child_process';
 import { randomInt } from 'node:crypto';
-import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 
 import { accessible, BASE, caller, connection, expect, main, nothingElseWentWrong, PHONE, SHOPS, signIn, watch } from './phone.mjs';
 import { unusedCode } from './staff-code.mjs';
+import { BRAND, messages } from './name.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const shots = process.argv[2];
@@ -31,7 +31,7 @@ const RUN = `${randomInt(1e5, 1e6)}`;
 // Made up, and saying so: nobody pays anything to this number, and the key opens nothing.
 const NUMBER = '0911 000 998';
 const KEY = `TEST-ONLY-${RUN}-ABCD`;
-const words = Object.fromEntries(['en', 'am'].map((lang) => [lang, JSON.parse(readFileSync(new URL(`../messages/${lang}.json`, import.meta.url), 'utf8'))]));
+const words = Object.fromEntries(['en', 'am'].map((lang) => [lang, messages(lang)]));
 const COVER = 'iVBORw0KGgoAAAANSUhEUgAAAHgAAABaCAIAAAD8YgW4AAAA4UlEQVR4nO3QQRHAIADAMEDIdCIRWVOx8liioNf57DP43rod8BdGR4yOGB0xOmJ0xOiI0RGjI0ZHjI4YHTE6YnTE6IjREaMjRkeMjhgdMTpidMToiNERoyNGR4yOGB0xOmJ0xOiI0RGjI0ZHjI4YHTE6YnTE6IjREaMjRkeMjhgdMTpidMToiNERoyNGR4yOGB0xOmJ0xOiI0RGjI0ZHjI4YHTE6YnTE6IjREaMjRkeMjhgdMTpidMToiNERoyNGR4yOGB0xOmJ0xOiI0RGjI0ZHjI4YHTE6YnTE6IjREaMjL6p6AhINcwbMAAAAAElFTkSuQmCC';
 const button = (part, name) => part.getByRole('button', { name, exact: true });
 const shot = (page, name) => (shots ? page.screenshot({ path: `${shots}/digital-paying-${name}.png`, fullPage: true }) : null);
@@ -113,14 +113,14 @@ try {
   await pay.locator('[data-retry]').tap();
   await pay.getByText(`reference DEMO${RUN}.`, { exact: false }).waitFor();
   await pay.getByText('This order is not cancelled by itself now.', { exact: false }).waitFor();
-  await pay.getByText(/If the shop does not answer by .+, you can ask MarkX for help here\./).waitFor();
+  await pay.getByText(new RegExp(String.raw`If the shop does not answer by .+, you can ask ${BRAND} for help here\.`)).waitFor();
   expect(await button(pay, 'Report a problem').count() === 0, 'a problem can be reported before the shop had its time');
   await button(main(buyer), 'Cancel this part').tap();
   await main(buyer).getByText('You said you have paid Bole Phone House', { exact: false }).waitFor();
   await button(main(buyer), 'Keep my order').tap();
   await read(buyer, mine, 'am', 'said to be paid', 'said');
   await read(buyer, mine, 'en', 'said to be paid', 'said');
-  console.log('1 "I have paid": what the shop does now, from when MarkX helps, and a warning before cancelling');
+  console.log(`1 "I have paid": what the shop does now, from when ${BRAND} helps, and a warning before cancelling`);
 
   // 2. "I have not received it", and the correction.
   await read(shop, theirs, 'am', 'the buyer says they paid', 'shop');
@@ -133,7 +133,7 @@ try {
   await read(buyer, mine, 'am', 'the shop received nothing', 'not-received');
   await read(buyer, mine, 'en', 'the shop received nothing', 'not-received');
   await pay.getByText('The shop says it has not received this payment', { exact: false }).waitFor();
-  await pay.getByText(/If you do nothing, the shop can end this order from .+\. If you have paid, correct the reference or ask MarkX for help before then\./).waitFor();
+  await pay.getByText(new RegExp(String.raw`If you do nothing, the shop can end this order from .+\. If you have paid, correct the reference or ask ${BRAND} for help before then\.`)).waitFor();
   await say(`right${RUN}`, 'Correct the reference');
   await pay.getByText(`reference RIGHT${RUN}.`, { exact: false }).waitFor();
   await shop.reload();
@@ -142,12 +142,12 @@ try {
 
   // 3. MarkX is asked for help.
   await button(pay, 'Report a problem').tap();
-  await pay.getByText('MarkX never holds your money', { exact: false }).waitFor();
+  await pay.getByText(`${BRAND} never holds your money`, { exact: false }).waitFor();
   await pay.getByLabel('Tell us what happened').fill('Demo: I paid and got no key.');
   await button(pay, 'Send report').tap();
-  await pay.getByText(/You reported this to MarkX on /).waitFor();
-  await read(buyer, mine, 'am', 'reported to MarkX', 'reported');
-  await read(buyer, mine, 'en', 'reported to MarkX', 'reported');
+  await pay.getByText(new RegExp(String.raw`You reported this to ${BRAND} on `)).waitFor();
+  await read(buyer, mine, 'am', `reported to ${BRAND}`, 'reported');
+  await read(buyer, mine, 'en', `reported to ${BRAND}`, 'reported');
   expect(!(await main(buyer).innerText()).includes(KEY), 'the key is shown before the payment was recorded');
   const staff = await (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
   watch(staff, 'staff');
@@ -158,7 +158,7 @@ try {
   // A code already taken in this half minute is refused once (replay protection).
   for (;;) {
     await staff.fill('input[name=totp]', await unusedCode(TOTP));
-    await staff.getByRole('button', { name: 'Sign in' }).click();
+    await staff.getByRole('button', { name: 'Sign in', exact: true }).click();
     if ((await Promise.race([staff.waitForURL(/\/en\/admin(?!\/sign-in)/).then(() => 'in'), staff.locator('form [role=alert]').waitFor().then(() => 'refused')])) === 'in') break;
     refusals += 1;
     expect(refusals < 3, 'the administrator cannot sign in');
@@ -172,11 +172,11 @@ try {
     const told = await staff.locator('[data-staff-paid]').innerText();
     expect(told.includes(`DEMO${RUN}`) && told.includes(`RIGHT${RUN}`) && told.includes('Demo: I paid and got no key.') && told.includes('0998') && !told.includes('911000998'), `what staff read (${lang}): ${told}`);
   }
-  console.log('3 the buyer asked MarkX for help; staff see the order in their list and everything that was said; nothing was released');
+  console.log(`3 the buyer asked ${BRAND} for help; staff see the order in their list and everything that was said; nothing was released`);
 
   // 4. The money is there after all.
   await shop.reload({ waitUntil: 'networkidle' });
-  await main(shop).getByText(/The buyer asked MarkX for help on /).waitFor();
+  await main(shop).getByText(new RegExp(String.raw`The buyer asked ${BRAND} for help on `)).waitFor();
   await button(main(shop), 'Record the payment and release the item').tap();
   const release = main(shop).locator('form', { has: shop.locator('select[name=method]') });
   await release.getByLabel('Licence key for', { exact: false }).fill(KEY);

@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session
 
 from markx.audit.service import Actor, record_by
 from markx.core import settings_store
+from markx.core.brand import BRAND
 from markx.core.errors import Conflict, ValidationFailed
 from markx.delivery import places
 from markx.delivery.models import Region, ShopDelivery, ShopDeliveryPrice, Town
@@ -63,7 +64,7 @@ def _refuse_too_dear(db: Session, fees: Sequence[int]) -> None:
     if any(fee > most for fee in fees):
         raise ValidationFailed(
             "delivery_fee_too_high",
-            "This delivery price is above the highest that MarkX allows.",
+            f"This delivery price is above the highest that {BRAND} allows.",
             details={"max_santim": most},
         )
 
@@ -79,7 +80,7 @@ def say(db: Session, actor: Actor, seller: Seller, said: Said) -> None:
     town = db.get_one(Town, seller.town_id)
     if said.own_town == "markx" and not _markx_has_prices(db, town):
         raise ValidationFailed(
-            "no_markx_prices", "MarkX has no delivery prices for your town: say your own."
+            "no_markx_prices", f"{BRAND} has no delivery prices for your town: say your own."
         )
     if (said.own_town == "shop") != (said.own is not None):
         raise ValidationFailed(

@@ -7,12 +7,13 @@ import { KEPT_MS } from "./ask-again";
 import { KEPT_MINUTES } from "./guest-order";
 import { KEPT_HOURS } from "./listing-draft";
 import { KEPT_DAYS } from "./typed-kept";
+import { BRAND, named } from "@/lib/brand";
 
 // MarkX's first draft about privacy names everything that a browser keeps (D-192). A key or a cookie
 // that nobody has written down here fails: then the draft needs a sentence more.
 
 const API = join(process.cwd(), "../api/markx");
-const draft = (lang: "en" | "am") => readFileSync(join(API, `rules/drafts/privacy.${lang}.md`), "utf8");
+const draft = (lang: "en" | "am") => named(readFileSync(join(API, `rules/drafts/privacy.${lang}.md`), "utf8"));
 /** The part about the browser, from its heading to the next. */
 const part = (text: string, heading: string) => text.slice(text.indexOf(heading)).split("\n# ")[0]!;
 
@@ -35,11 +36,11 @@ const SAID: Record<string, string> = {
   markx_step: "what you typed for an important step of your shop while you sign in again",
   markx_asked: "A question that you typed for a shop before you signed in: for half an hour",
   "markx-guest-order": "When you order as a guest: a key",
-  "markx.confirm-email": "When you open a link that MarkX or a shop gave you",
+  "markx.confirm-email": `When you open a link that ${BRAND} or a shop gave you`,
   "markx.reset-password": "for example for a new password",
   "markx.invitation": "an invitation",
-  "markx.keep-telegram": "When you open a link that MarkX or a shop gave you",
-  "markx.new-authenticator": "When you open a link that MarkX or a shop gave you",
+  "markx.keep-telegram": `When you open a link that ${BRAND} or a shop gave you`,
+  "markx.new-authenticator": `When you open a link that ${BRAND} or a shop gave you`,
   "markx.rider": "or one delivery",
   markx_typed: `When somebody applies with a shop: what is typed and not sent, among it the names, the tax number, the licence number, the phone number and the address, for ${KEPT_DAYS} days`,
   markx_draft: "On the page where a shop writes a product: what is not saved yet, for one day",

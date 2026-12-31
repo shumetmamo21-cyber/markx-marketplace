@@ -30,6 +30,7 @@ from sqlalchemy.orm import Session
 
 from markx.accounts.models import User
 from markx.audit.service import Actor, record_by
+from markx.core.brand import BRAND, EARLIER, named, renamed
 from markx.core.errors import Conflict, NotFound, ValidationFailed
 from markx.core.ethiopic import written_in
 from markx.core.ids import uuid7
@@ -140,7 +141,7 @@ def read(db: Session, kind: str, version: int | None) -> Reading:
         else next((row for row in every if row.version == version), None)
     )
     if chosen is None:
-        raise NotFound("rules_not_found", "MarkX has not published this text.")
+        raise NotFound("rules_not_found", f"{BRAND} has not published this text.")
     return Reading(chosen, every)
 
 
@@ -158,7 +159,7 @@ class Draft:
 
 
 def first_draft(kind: str, language: str) -> str:
-    return (FIRST_DRAFTS / f"{kind}.{language}.md").read_text(encoding="utf-8").strip()
+    return named((FIRST_DRAFTS / f"{kind}.{language}.md").read_text(encoding="utf-8").strip())
 
 
 def draft(db: Session, kind: str) -> Draft:
@@ -166,7 +167,9 @@ def draft(db: Session, kind: str) -> Draft:
     if row is None:
         return Draft(kind, first_draft(kind, "en"), first_draft(kind, "am"), 0, None, None)
     name = db.scalar(select(User.name).where(User.id == row.updated_by_user_id))
-    return Draft(kind, row.body_en, row.body_am, row.revision, row.updated_at, name)
+    # Written before the name changed (D-196): what goes out next has today's.
+    body_en, body_am = (renamed(body, row.written_as) for body in (row.body_en, row.body_am))
+    return Draft(kind, body_en, body_am, row.revision, row.updated_at, name)
 
 
 def gaps(body: str) -> int:
@@ -194,14 +197,15 @@ def save_draft(
     assert actor.user_id is not None
     body_en, body_am = _clean(body_en), _clean(body_am)
     row = db.scalar(select(RuleDraft).where(RuleDraft.kind == kind).with_for_update())
-    if row is not None and (row.body_en, row.body_am) == (body_en, body_am):
+    same = row is not None and (row.body_en, row.body_am) == (body_en, body_am)
+    if row is not None and same and (row.written_as == BRAND or not EARLIER):
         return draft(db, kind)
     if (row.revision if row is not None else 0) != revision:
         raise _changed_meanwhile()
     if row is None:
         row = RuleDraft(
             kind=kind, body_en=body_en, body_am=body_am, revision=1,
-            updated_by_user_id=actor.user_id, updated_at=datetime.now(UTC),
+            updated_by_user_id=actor.user_id, updated_at=datetime.now(UTC), written_as=BRAND,
         )  # fmt: skip
         try:
             with db.begin_nested():
@@ -210,7 +214,7 @@ def save_draft(
         except IntegrityError:
             raise _changed_meanwhile() from None
     else:
-        row.body_en, row.body_am = body_en, body_am
+        row.body_en, row.body_am, row.written_as = body_en, body_am, BRAND
         row.revision += 1
         row.updated_by_user_id, row.updated_at = actor.user_id, datetime.now(UTC)
         db.flush()
@@ -231,33 +235,35 @@ def publish(db: Session, actor: Actor, kind: str, *, revision: int, holds_from: 
     )
     if row is None:
         raise Conflict("rules_not_saved", "Save the text first.")
+    # As staff read it (D-196).
+    body_en, body_am = (renamed(body, row.written_as) for body in (row.body_en, row.body_am))
     every = versions(db, kind)
     newest = every[0] if every else None
     if row.revision != revision:
         raise _changed_meanwhile()
     if newest is not None and (newest.body_en, newest.body_am, newest.holds_from) == (
-        row.body_en, row.body_am, holds_from,
+        body_en, body_am, holds_from,
     ):  # fmt: skip
         return newest  # the same press again
-    if not row.body_en or not row.body_am:
+    if not body_en or not body_am:
         raise ValidationFailed("rules_language_missing", "Both languages are needed.")
-    if written_in(row.body_en) != "en" or written_in(row.body_am) != "am":
+    if written_in(body_en) != "en" or written_in(body_am) != "am":
         raise ValidationFailed(
             "rules_language_swapped", "The English and the Amharic text are not in their places."
         )
-    if gaps(row.body_en) or gaps(row.body_am):
+    if gaps(body_en) or gaps(body_am):
         raise ValidationFailed(
             "rules_gap_left",
             "The text still has a gap for the lawyer.",
-            details={"en": gaps(row.body_en), "am": gaps(row.body_am)},
+            details={"en": gaps(body_en), "am": gaps(body_am)},
         )
     if holds_from < today():
         raise ValidationFailed("rules_day_is_over", "Choose today or a later day.")
     if holds_from > today() + FURTHEST_DAY:
         raise ValidationFailed("rules_day_too_far", "Choose a day within a year.")
     made = RuleText(
-        id=uuid7(), kind=kind, version=newest.version + 1 if newest else 1, body_en=row.body_en,
-        body_am=row.body_am, holds_from=holds_from, published_by_user_id=actor.user_id,
+        id=uuid7(), kind=kind, version=newest.version + 1 if newest else 1, body_en=body_en,
+        body_am=body_am, holds_from=holds_from, published_by_user_id=actor.user_id,
     )  # fmt: skip
     db.add(made)
     db.flush()

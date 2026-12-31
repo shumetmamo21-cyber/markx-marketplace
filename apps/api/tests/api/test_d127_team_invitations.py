@@ -26,6 +26,7 @@ from markx.admin import service as admin_service
 from markx.audit.models import AuditLog
 from markx.audit.service import Actor
 from markx.core import settings_store
+from markx.core.brand import BRAND
 from markx.core.db import get_session_factory
 from markx.notifications.models import Notification
 from markx.ops import retention
@@ -1251,7 +1252,7 @@ def test_a_confirmed_staff_link_says_nothing_once_the_account_is_switched_off(
     assert accepted.status_code == 200, accepted.text
     account = admin.post(f"/admin/staff/invitations/{invitation_id}/confirm").json()
     assert _view(person, token).json()["state"] == "joined"
-    off = {"active": False, "reason": "left MarkX"}
+    off = {"active": False, "reason": f"left {BRAND}"}
     assert admin.post(f"/admin/staff/{account['id']}/active", json=off).status_code == 200
     _ended(_view(person, token))
 
@@ -1306,7 +1307,7 @@ def test_the_links_of_an_administrator_who_stops_being_one_end_with_that(
     path, body = (
         ("role", {"role": "support"})
         if change == "another role"
-        else ("active", {"active": False, "reason": "left MarkX"})
+        else ("active", {"active": False, "reason": f"left {BRAND}"})
     )
     assert admin.post(f"/admin/staff/{row['id']}/{path}", json=body).status_code == 200
     ended = _row(db, waiting_id)
@@ -1339,7 +1340,7 @@ def test_an_administrator_switched_off_while_their_request_waits_does_nothing_mo
     with ThreadPoolExecutor(max_workers=1) as pool, get_session_factory()() as switching:
         admin_service.set_staff_active(
             switching, Actor(type="staff", user_id=admin_id), uuid.UUID(theirs["id"]),
-            active=False, reason="left MarkX",
+            active=False, reason=f"left {BRAND}",
         )  # fmt: skip
         body = {"role": "support", "name": INVITER} if method == "POST" else None
         asking = pool.submit(other.request, method, path, json=body)

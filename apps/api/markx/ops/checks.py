@@ -35,6 +35,7 @@ from markx.backup.models import BackupRun
 from markx.billing.models import BillCarried, BillClaim, BillPayment, BillStatus, SellerBill
 from markx.catalog.models import ImageStatus, ProductImage
 from markx.core import ratelimit, settings_store
+from markx.core.brand import BRAND, named
 from markx.core.config import get_config
 from markx.core.storage import (
     GCSObjectStore,
@@ -690,21 +691,23 @@ def sms_unfinished(db: Session, now: datetime) -> list[Finding]:
 # PROVISIONAL (P-122-13): so many emails that did not go out, with none that
 # did in between, are reported; what no waiting mends is at the first one.
 EMAIL_FAILURES_ALERT = 3
-_EMAIL_AT_ONCE = {
-    email.EmailErrorCode.AUTH_FAILED: (
-        "The mail server does not accept MarkX's mailbox or its app password: no email goes "
-        "out. Make a new app password and put it in the server's secret settings "
-        "(docs/DEPLOYMENT.md, Email)."
-    ),
-    email.EmailErrorCode.SIGN_IN_NOT_OFFERED: (
-        "The mail server offers no signing in with a password: no email goes out. Check the "
-        "server and the port in the server's secret settings (docs/DEPLOYMENT.md, Email)."
-    ),
-    email.EmailErrorCode.RATE_LIMITED: (
-        "MarkX's mailbox has sent as much as its provider allows: no email goes out until that "
-        "is over, up to a day. Is the mailbox used for anything else?"
-    ),
-}
+_EMAIL_AT_ONCE = named(
+    {
+        email.EmailErrorCode.AUTH_FAILED: (
+            "The mail server does not accept [[brand]]'s mailbox or its app password: no email goes "
+            "out. Make a new app password and put it in the server's secret settings "
+            "(docs/DEPLOYMENT.md, Email)."
+        ),
+        email.EmailErrorCode.SIGN_IN_NOT_OFFERED: (
+            "The mail server offers no signing in with a password: no email goes out. Check the "
+            "server and the port in the server's secret settings (docs/DEPLOYMENT.md, Email)."
+        ),
+        email.EmailErrorCode.RATE_LIMITED: (
+            "[[brand]]'s mailbox has sent as much as its provider allows: no email goes out until that "
+            "is over, up to a day. Is the mailbox used for anything else?"
+        ),
+    }
+)
 
 
 def email_budget(db: Session, now: datetime) -> list[Finding]:
@@ -716,18 +719,18 @@ def email_budget(db: Session, now: datetime) -> list[Finding]:
     findings: list[Finding] = []
     for key, sent, limit, what, used_up in (
         (
-            "email.budget", used.total, total, "emails MarkX may send in 24 hours",
+            "email.budget", used.total, total, f"emails {BRAND} may send in 24 hours",
             "nobody gets an email until some hours have passed",
         ),
         (
             "email.confirmations", used.confirmations, confirmations,
-            "emails that confirm an address which MarkX may send in 24 hours",
+            f"emails that confirm an address which {BRAND} may send in 24 hours",
             "new accounts get none until some hours have passed. “Forgot password?” still works",
         ),
         (
             "email.notices", used.notices, notices,
-            "emails about changes on an account which MarkX may send in 24 hours",
-            "people are told of such changes in MarkX and in Telegram only until some hours "
+            f"emails about changes on an account which {BRAND} may send in 24 hours",
+            f"people are told of such changes in {BRAND} and in Telegram only until some hours "
             "have passed",
         ),
     ):  # fmt: skip
@@ -755,20 +758,20 @@ def _order_news(sent: int, part: email.Parts) -> list[Finding]:
         (
             "critical",
             "used up. Until some hours have passed whoever has no Telegram reads of an order only "
-            "in MarkX. Call the shops that have a new order",
+            f"in {BRAND}. Call the shops that have a new order",
         )
         if sent >= part.orders
         else (
             "warning",
             "used but for what is kept for the shops' new orders. Until some hours have passed "
-            "buyers without Telegram read of their orders only in MarkX",
+            f"buyers without Telegram read of their orders only in {BRAND}",
         )
     )
     return [
         Finding(
             key="email.order_news",
             severity=severity,
-            summary="The emails with news of orders which MarkX may send in 24 hours are "
+            summary=f"The emails with news of orders which {BRAND} may send in 24 hours are "
             f"{words} ({sent} of {part.orders}).",
             details={"sent": sent, "limit": part.orders},
         )

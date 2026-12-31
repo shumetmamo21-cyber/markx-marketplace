@@ -47,6 +47,7 @@ from typing import IO, Any
 import psycopg
 
 from markx.backup.crypto import Encryptor, RecipientKey, StreamDigest
+from markx.core.brand import BRAND
 
 _READ = 1024 * 1024
 _SAFE_DB = re.compile(r"^[a-z_][a-z0-9_]{0,62}$")
@@ -267,7 +268,7 @@ def create_database(
     existing = existing_markx_roles(server)
     if given and existing:
         raise RestoreFailed(
-            "roles_exist_passwords_given: the MarkX roles already exist on this PostgreSQL "
+            f"roles_exist_passwords_given: the {BRAND} roles already exist on this PostgreSQL "
             "server and a restore never resets their passwords; unset "
             + ", ".join(given)
             + " (log in with MARKX_RESTORE_OWNER_PASSWORD instead), or restore on a "

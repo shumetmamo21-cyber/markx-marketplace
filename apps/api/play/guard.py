@@ -12,11 +12,21 @@ from collections.abc import Iterable, Iterator
 from typing import Any
 from urllib.parse import unquote
 
+from markx.core.brand import earlier_words
+
 # As words are written, and as they stand in a link or behind a colon.
 _WORDS = (re.compile(r"[^\s\"'<>(),;]+"), re.compile(r"[^\s\"'<>(),;:/?&=#፦።፣«»“”]+"))
 # The places of the play, wherever in a text they stand (`acts.Acts.knows`).
 PLACES = ("The green gate number", "Ring twice, bell")
 _PLACES = re.compile(rf"(?:{'|'.join(PLACES)}) \d+")
+
+
+_OTHER_NAMES = re.compile(
+    "|".join(
+        [r"\[\[(?:brand|[aA] brand|brand:am)\]\]",
+         *map(re.escape, earlier_words(common=False))]
+    )
+)  # fmt: skip
 
 
 class Guard:
@@ -39,9 +49,16 @@ class Guard:
         for one in {secret, _digits(secret)} & self._belongs.keys():
             self._belongs[one][1].update(to)
 
+    def reads_the_name(self, who: str, where: str, text: str) -> None:
+        """No earlier name of the marketplace reaches anybody, and no mark where the name should
+        stand (D-196). While it has had one name only, there is nothing to look for but the marks."""
+        for one in _OTHER_NAMES.findall(text):
+            self.leaks.append((who, one, f"{who} read {one} in {where}"))
+
     def saw(self, who: str, where: str, seen: Any) -> None:
         self.read += 1
         for text in _texts(seen):
+            self.reads_the_name(who, where, text)
             for one in _parts(text) & self._belongs.keys():
                 what, people = self._belongs[one]
                 if who not in people:

@@ -35,6 +35,7 @@ from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta, timezone
+from pathlib import Path
 from urllib.parse import urlsplit
 
 # Seconds for one answer from the network, and for one place as a whole: a site that sends
@@ -43,8 +44,15 @@ TIMEOUT = 20
 PLACE_SECONDS = 40
 # A certificate that ends sooner is told.
 CERTIFICATE_DAYS = 14
-# One of these stands on the home page: its title is in Amharic, where it leads first.
-NAMES = ("ማርክኤክስ", "MarkX")
+# The name, from its one place (D-196). One of these stands on the home page: its title is in Amharic,
+# where it leads first. An earlier name is right too, until the new version is on the server.
+_NAME = json.loads(
+    (Path(__file__).resolve().parents[2] / "brand" / "name.json").read_text(encoding="utf-8")
+)
+BRAND, BRAND_AM = str(_NAME["latin"]), str(_NAME["amharic"])
+NAMES = tuple(
+    str(one[letters]) for one in (_NAME, *_NAME["earlier"]) for letters in ("amharic", "latin")
+)
 ROBOT = "github-actions[bot]"
 # Between two tries of a call to GitHub.
 RETRY_SECONDS = 5
@@ -56,8 +64,8 @@ PLACES = (
     ("/api/v1/healthz/worker", "the worker (messages, deadlines, hiding old prices)",
      "ሠራተኛው ፕሮግራም (መልዕክቶች፣ የጊዜ ገደቦች፣ የቆዩ ዋጋዎችን መደበቅ)"),
 )  # fmt: skip
-DOWN = "MarkX does not answer / ማርክኤክስ አይመልስም"
-CERTIFICATE = "MarkX's certificate ends soon / የማርክኤክስ የምስክር ወረቀት በቅርቡ ያበቃል"
+DOWN = f"{BRAND} does not answer / {BRAND_AM} አይመልስም"
+CERTIFICATE = f"{BRAND}'s certificate ends soon / የ{BRAND_AM} የምስክር ወረቀት በቅርቡ ያበቃል"
 
 
 @dataclass(frozen=True)
@@ -114,7 +122,7 @@ def look(site: str) -> list[Failure]:
                 if answer.status != 200:
                     why = f"HTTP {answer.status}"
                 elif path == "/" and not any(name.encode() in body for name in NAMES):
-                    why = "it answers, but not with MarkX's page"
+                    why = f"it answers, but not with {BRAND}'s page"
         except urllib.error.HTTPError as error:
             why = f"HTTP {error.code}"
         except Exception as error:  # a timeout, a refused connection, a bad certificate

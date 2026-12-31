@@ -18,6 +18,7 @@ import { ReviewStep } from "./ReviewStep";
 import { OrderContact, OrderHistory, OrderItems, OrderPart, WholeOrder } from "./OrderParts";
 import { ProblemsLine, QuickActions, SellerSummary } from "./seller/SellerSummary";
 import { Steps } from "./Steps";
+import { BRAND } from "@/lib/brand";
 
 type Schemas = components["schemas"];
 const t = en as Messages;
@@ -83,7 +84,7 @@ describe("the seller centre's first numbers", () => {
   it("say until when a founding shop pays no fee, by the last free day, and this month's fee afterwards", () => {
     const fee = (until: string) => links(centre(summary({ founding_free_until: until }))).at(-1)?.[1]?.split("|").at(-1);
     // The first moment of 10 March in Addis Ababa.
-    expect(fee("2027-03-09T21:00:00Z")).toBe("No MarkX fee until 9 Mar 2027");
+    expect(fee("2027-03-09T21:00:00Z")).toBe(`No ${BRAND} fee until 9 Mar 2027`);
     expect(fee("2026-12-21T21:00:00Z")).toBe("Fee this month: ETB 370");
   });
 
@@ -196,7 +197,7 @@ describe("a shop's part of an order", () => {
     const late = shown("ready", { is_late: true, can_cancel: true, last_day: "2027-01-12" });
     expect(late).toContain(en.orders.late);
     expect(late).not.toContain("Expected within");
-    expect(late).toContain("It is kept for you until 12 Jan 2027. After that MarkX cancels it.");
+    expect(late).toContain(`It is kept for you until 12 Jan 2027. After that ${BRAND} cancels it.`);
     // Behind the link of a buyer with an account nobody can cancel.
     expect(shown("ready", { is_late: true, can_cancel: false })).toContain(en.orders.lateCall);
     expect(shown("ready", { is_late: false })).toContain("Expected within 4 hours");

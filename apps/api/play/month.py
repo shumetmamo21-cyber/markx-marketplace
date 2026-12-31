@@ -9,6 +9,7 @@ from datetime import date, datetime, timedelta
 from functools import partial
 from random import Random
 
+from markx.core.brand import BRAND
 from play.bills import Bills
 from play.book import Shop
 from play.calendar import Plan, begin_all
@@ -279,7 +280,7 @@ class Play:
         if self.compare.differs:
             lines += [f"{len(self.compare.differs)} DIFFERENCES:", *lines_of(self.compare.differs)]
         else:
-            lines.append("The book and MarkX say the same.")
+            lines.append(f"The book and {BRAND} say the same.")
         return "\n".join(lines)
 
 

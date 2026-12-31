@@ -9,40 +9,44 @@ import re
 from collections.abc import Mapping
 from typing import Any
 
+from markx.core.brand import named
+
 ASKED, ANSWERED, WAITS = "question.asked_for_seller", "question.answered", "question.waits"
 TEMPLATES = frozenset({ASKED, ANSWERED, WAITS})
 SHOP, PRODUCT, WORDS = "_shop", "_product", "_words"
 ANSWER, PRIVATE = "_answer", "_only_for_me"
 COUNT = "count"
 
-TEXTS: dict[str, dict[str, tuple[str, ...]]] = {
-    ASKED: {
-        "en": ("A buyer asks {shop} about “{product}”:", "“{words}”"),
-        "am": ("ለ{shop}፦ አንድ ገዢ ስለ «{product}» ይጠይቃሉ።", "«{words}»"),
-    },
-    ANSWERED: {
-        "en": (
-            "The shop answered your question about “{product}”.",
-            "You: “{words}”",
-            "The shop: “{answer}”",
-        ),
-        "am": (
-            "ሱቁ ስለ «{product}» ለጠየቁት መልስ ሰጥቷል።",
-            "እርስዎ፦ «{words}»",
-            "ሱቁ፦ «{answer}»",
-        ),
-    },
-    WAITS: {
-        "en": (
-            "The shop has not answered your question about “{product}” yet. MarkX sees that.",
-            "You: “{words}”",
-        ),
-        "am": (
-            "ሱቁ ስለ «{product}» ለጠየቁት ገና መልስ አልሰጠም። ማርክኤክስ ይህን ያያል።",
-            "እርስዎ፦ «{words}»",
-        ),
-    },
-}
+TEXTS: dict[str, dict[str, tuple[str, ...]]] = named(
+    {
+        ASKED: {
+            "en": ("A buyer asks {shop} about “{product}”:", "“{words}”"),
+            "am": ("ለ{shop}፦ አንድ ገዢ ስለ «{product}» ይጠይቃሉ።", "«{words}»"),
+        },
+        ANSWERED: {
+            "en": (
+                "The shop answered your question about “{product}”.",
+                "You: “{words}”",
+                "The shop: “{answer}”",
+            ),
+            "am": (
+                "ሱቁ ስለ «{product}» ለጠየቁት መልስ ሰጥቷል።",
+                "እርስዎ፦ «{words}»",
+                "ሱቁ፦ «{answer}»",
+            ),
+        },
+        WAITS: {
+            "en": (
+                "The shop has not answered your question about “{product}” yet. [[brand]] sees that.",
+                "You: “{words}”",
+            ),
+            "am": (
+                "ሱቁ ስለ «{product}» ለጠየቁት ገና መልስ አልሰጠም። [[brand:am]] ይህን ያያል።",
+                "እርስዎ፦ «{words}»",
+            ),
+        },
+    }
+)
 HOW = {
     "en": "To answer, reply to this message here.",
     "am": "መልስ ለመስጠት፣ ለዚህ መልዕክት እዚሁ «Reply» በሚለው ይጻፉ።",

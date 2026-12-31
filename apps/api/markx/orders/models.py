@@ -25,6 +25,7 @@ from sqlalchemy.dialects.postgresql import ARRAY, JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from markx.accounts.models import LANGUAGES, PHONE_PATTERN
+from markx.core.codes import ORDER_CODE_PATTERN
 from markx.core.db import Base, CreatedAt, Timestamps, UUIDPrimaryKey, in_check
 from markx.delivery.models import COURIER_PHONE
 from markx.offers.models import Condition, DigitalDelivery
@@ -143,7 +144,7 @@ class Order(UUIDPrimaryKey, CreatedAt, Base):
         in_check("currency", ("ETB",)),
         in_check("channel", ("web", "telegram")),
         in_check("language", LANGUAGES),
-        CheckConstraint("code ~ '^MX-[34679ACDEFGHJKMNPQRTUVWXY]{6}$'", name="code_format"),
+        CheckConstraint(f"code ~ '{ORDER_CODE_PATTERN}'", name="code_format"),
         CheckConstraint("items_total_santim > 0", name="items_total_positive"),
         CheckConstraint("delivery_total_santim >= 0", name="delivery_total_non_negative"),
         CheckConstraint(

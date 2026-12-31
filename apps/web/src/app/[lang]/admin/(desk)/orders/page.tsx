@@ -1,3 +1,4 @@
+import { SHORTS } from "@/lib/brand";
 import { notFound } from "next/navigation";
 
 import { DispatchForm, FeeReversalForm, ReissueCodeForm, ResolveProblemForm } from "@/components/admin/StaffActions";
@@ -34,7 +35,7 @@ import { BACK } from "@/lib/icons";
 import { BUTTON, CARD, FIELD, HEADING, LINK } from "@/lib/ui";
 
 const PART = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
-const CODE = /^MX-[34679ACDEFGHJKMNPQRTUVWXY]{6}$/;
+const CODE = /^[A-Z]{2}-[34679ACDEFGHJKMNPQRTUVWXY]{6}$/;
 
 export const generateMetadata = ({ params }: PageProps<"/[lang]/admin/orders">) => staffTitled(params, (t) => t.admin.navOrders);
 
@@ -83,7 +84,7 @@ export default async function OrdersDeskPage({ params, searchParams }: PageProps
       <form method="get" className="flex max-w-md items-end gap-2">
         <label className="flex-1 space-y-1">
           <span className="block text-sm font-semibold">{a.findCode}</span>
-          <input name="code" defaultValue={code} placeholder="MX-…" autoCapitalize="characters" autoComplete="off" className={`${FIELD} uppercase`} />
+          <input name="code" defaultValue={code} placeholder={`${SHORTS[0]}-…`} autoCapitalize="characters" autoComplete="off" className={`${FIELD} uppercase`} />
         </label>
         <button type="submit" className={BUTTON}>{a.find}</button>
       </form>

@@ -13,6 +13,7 @@ from pathlib import Path
 import pytest
 
 from markx.amharic import texts
+from markx.core.brand import named
 from scripts import amharic_sources, amharic_texts, take_amharic
 from scripts.amharic_sources import every_text
 
@@ -77,7 +78,8 @@ def test_every_name_in_brackets_is_a_word() -> None:
 def test_every_text_can_be_corrected_where_it_stands(copy: Path) -> None:
     """Every one of them at once, written into a copy and read again."""
     before = every_text()
-    pairs = {(one.am, one.en) for one in before}
+    # As whoever read them saw them, with the name in it (D-196).
+    pairs = {(named(one.am), named(one.en)) for one in before}
     entries = [_entry(am, en, am + BETTER) for am, en in sorted(pairs)]
     files, took, refused = take_amharic.take(entries)
     assert refused == []
@@ -96,7 +98,7 @@ def test_a_long_text_with_something_filled_in_goes_into_code_that_runs(copy: Pat
     long = "ቃል " * 60
     entry = next(one for one in every_text() if one.en.startswith("The link works once, for"))
     better = f'{long}«{{lives}}» "ሁለት" {long}{{where}}'.strip()
-    files, _, refused = take_amharic.take([_entry(entry.am, entry.en, better)])
+    files, _, refused = take_amharic.take([_entry(named(entry.am), named(entry.en), better)])
     assert refused == []
     [(file, text)] = files.items()
     file.write_text(text, encoding="utf-8")

@@ -20,6 +20,7 @@ from markx.audit.models import AuditLog
 from markx.billing import payments
 from markx.billing import service as billing
 from markx.billing.models import BillMoreTime, BillPayment
+from markx.core.brand import BRAND, BRAND_AM
 from markx.notifications import order_email, order_email_texts, texts
 from markx.offers.models import Offer
 from markx.ops import waiting
@@ -199,7 +200,10 @@ def test_a_part_says_that_another_bill_stops_the_shop_too(
     assert order_email.still_true(db, told.template, dict(told.params), now)
     assert order_email.as_it_stands(db, told.template, dict(told.params)) == told.template
     assert order_email.as_it_stands(db, "bill.part_still_stopped", dict(told.params)) == "bill.part"
-    for language, words in (("en", "another MarkX fee bill is unpaid"), ("am", "ሌላ የማርክኤክስ ክፍያ")):
+    for language, words in (
+        ("en", f"another {BRAND} fee bill is unpaid"),
+        ("am", f"ሌላ የ{BRAND_AM} ክፍያ"),
+    ):
         assert words in texts.render_telegram(told.template, told.params, language)
     # The other one is paid: they go on, and the message is not true any more.
     _part(finance, old, FEE, 0)

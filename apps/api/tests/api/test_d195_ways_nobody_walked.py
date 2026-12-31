@@ -23,6 +23,7 @@ from sqlalchemy import select, update
 from sqlalchemy.orm import Session as DbSession
 
 from markx.accounts.models import StaffRole
+from markx.core.brand import BRAND, BRAND_AM
 from markx.notifications import texts
 from markx.notifications.models import Notification
 from markx.offers import price_list
@@ -234,7 +235,7 @@ def test_telegram_says_what_happened_and_leads_there(language: str) -> None:
         params = {"seller_id": seller} if path.startswith("seller/") else {}
         said = texts.render_telegram(template, params, language)
         assert said != texts.GENERIC_TEXT[language], template
-        assert said.startswith({"en": "MarkX", "am": "ማርክኤክስ"}[language])
+        assert said.startswith({"en": f"{BRAND}", "am": f"{BRAND_AM}"}[language])
         keys = keyboards.for_notification(template, params, language)
         assert keys is not None, template
         ((button,),) = keys["inline_keyboard"]

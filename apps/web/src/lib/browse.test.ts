@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import openapi from "./api/openapi.json";
 import { address, chosen, LAST_PAGE, needsArea, pageCount, PAGE_SIZE, productAddress, readFilters, searchQuery, withoutGone } from "./browse";
+import { BRAND } from "@/lib/brand";
 
 // D-123: the filters and the order of a page of products live in its address.
 
@@ -19,7 +20,7 @@ describe("what the address asks for", () => {
     expect(all).toEqual({ q: "tecno", category: "phones", condition: "used", max: "9000", stock: true, rating: "4", level: "2", zone: "bole", speed: "24", sort: "total", page: 3 });
   });
 
-  it("leaves out what is no choice of MarkX's", () => {
+  it(`leaves out what is no choice of ${BRAND}'s`, () => {
     const odd = readFilters({ category: "Phones & more", condition: "broken", max: "-5", rating: "5", level: "9", zone: "Bole; drop", speed: "1", sort: "cheapest", stock: "yes", page: "-2" });
     expect(odd).toEqual(none);
     for (const max of ["", "0", "abc", "1e400", "9007199254740991"]) expect(readFilters({ max }).max, max).toBe("");
@@ -93,7 +94,7 @@ describe("the address of a change", () => {
   });
 });
 
-describe("what MarkX does not have any more", () => {
+describe(`what ${BRAND} does not have any more`, () => {
   it("is left out, and the rest is kept", () => {
     const old = readFilters({ q: "tecno", category: "pagers", zone: "bole", stock: "1", page: "2" });
     const category = withoutGone(old, "category_not_found");

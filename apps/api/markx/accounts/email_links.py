@@ -118,6 +118,7 @@ from markx.audit.service import Actor
 from markx.core import ratelimit
 from markx.core import settings_store as settings
 from markx.core.botcheck import FORGOT_PASSWORD_ACTION, get_bot_check
+from markx.core.brand import BRAND
 from markx.core.config import get_config
 from markx.core.db import session_scope
 from markx.core.errors import AppError, Conflict, PermissionDenied, RateLimited
@@ -252,7 +253,7 @@ def _refuse_while_off() -> None:
     if not get_config().email_on:
         raise AppError(
             "email_sending_off",
-            "MarkX does not send email yet. Use another way.",
+            f"{BRAND} does not send email yet. Use another way.",
             status_code=403,
         )
 
@@ -430,7 +431,7 @@ def refuse_while_none_goes_out(db: DbSession, purpose: EmailPurpose, now: dateti
     if waits or not email.has_room(db, purpose, now):
         raise AppError(
             "email_unavailable_now",
-            "MarkX cannot send email right now. Please try again later.",
+            f"{BRAND} cannot send email right now. Please try again later.",
             status_code=503,
         )
 
@@ -930,7 +931,7 @@ def _confirm_corrected(db: DbSession, user: User, found: EmailLink, actor: Actor
         raise _not_valid()
     taken = Conflict(
         "email_in_use",
-        "This email address belongs to another MarkX account. Use another address, or "
+        f"This email address belongs to another {BRAND} account. Use another address, or "
         "sign in to that account with it.",
     )
     if _taken(db, user, address):

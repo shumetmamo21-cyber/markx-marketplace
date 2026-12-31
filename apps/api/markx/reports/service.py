@@ -24,6 +24,7 @@ from sqlalchemy.orm import Session
 from markx.audit.service import Actor, record_by
 from markx.catalog import visibility
 from markx.catalog.models import Product, ProductVariant
+from markx.core.brand import BRAND
 from markx.core.errors import Conflict, NotFound
 from markx.notifications import service as notifications
 from markx.offers.models import Offer, OfferStatus
@@ -104,7 +105,7 @@ def file_report(
         )
     ):
         raise Conflict(
-            "already_reported", "You have already reported this. MarkX is looking at it."
+            "already_reported", f"You have already reported this. {BRAND} is looking at it."
         )
     report = Report(
         target_type=target_type.value,
@@ -119,7 +120,7 @@ def file_report(
             db.flush()
     except IntegrityError as exc:  # the same person, twice at once
         raise Conflict(
-            "already_reported", "You have already reported this. MarkX is looking at it."
+            "already_reported", f"You have already reported this. {BRAND} is looking at it."
         ) from exc
     return report
 

@@ -10,6 +10,7 @@ import en from "../../messages/en.json";
 import { cleanReference, copiedNumber, lastSaid, shownNumber } from "./digital-pay";
 import { fill } from "./i18n";
 import { describeNotification } from "./notifications";
+import { BRAND, BRAND_AM } from "@/lib/brand";
 
 const claim = { id: "c-1", method: "telebirr", reference: "TESTONLY01", claimed_at: "2026-12-23T08:00:00Z", answer: null, answered_at: null };
 const payment = { can_end: false, ended_by_staff: false, can_answer_staff: false, answer_staff_days: 9, hold_back: null, pay_to: null, claims: [], can_claim: true, can_answer: false, can_report_problem: false, problem_opens_at: null, problem_reported_at: null, problem_text: null };
@@ -50,9 +51,9 @@ describe("paying for a digital item (D-132)", () => {
       expect(says(false, false)).toBe("");
     }
   });
-  it("says in both languages that MarkX holds no money, and to look for the name", () => {
-    expect(en.digitalPay.helpLead).toContain("MarkX never holds your money");
-    expect(am.digitalPay.helpLead).toContain("ማርክኤክስ ገንዘብዎን ፈጽሞ አይይዝም");
+  it(`says in both languages that ${BRAND} holds no money, and to look for the name`, () => {
+    expect(en.digitalPay.helpLead).toContain(`${BRAND} never holds your money`);
+    expect(am.digitalPay.helpLead).toContain(`${BRAND_AM} ገንዘብዎን ፈጽሞ አይይዝም`);
     expect(en.digitalPay.buyerSaidDo).toContain("Look in your own telebirr or bank account");
     expect(am.digitalPay.buyerSaidDo).toContain("የራስዎን የቴሌብር ወይም የባንክ ሂሳብ ይመልከቱ");
     expect(Object.keys(am.digitalPay)).toEqual(Object.keys(en.digitalPay));

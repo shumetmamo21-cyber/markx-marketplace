@@ -72,6 +72,7 @@ from markx.audit import service as audit
 from markx.audit.service import Actor
 from markx.core import ratelimit
 from markx.core import settings_store as settings
+from markx.core.brand import BRAND
 from markx.core.config import get_config
 from markx.core.db import session_scope
 from markx.core.errors import AppError, Conflict, NotFound, PermissionDenied, ValidationFailed
@@ -204,7 +205,7 @@ def ask(
     if service.active_staff_for(db, user.id) is not None:
         raise PermissionDenied(
             "staff_account_keeps_telegram",
-            "This is the account of a member of MarkX staff. A super administrator switches the "
+            f"This is the account of a member of {BRAND} staff. A super administrator switches the "
             "staff role off first.",
         )
     if user.email is None or user.password_hash is None:
@@ -217,7 +218,7 @@ def ask(
         raise Conflict("telegram_removal_open", "You have asked for this already.")
     if not password:
         raise ValidationFailed(
-            "account_password_required", "Enter the password of your MarkX account."
+            "account_password_required", f"Enter the password of your {BRAND} account."
         )
     passwords.prove_current_password(db, user, session, password, now=now)
     until = _not_before(db, user, now)
@@ -284,13 +285,13 @@ def withdraw(
         raise Conflict("telegram_removal_not_waiting", "This request does not wait any more.")
     if not password:
         raise ValidationFailed(
-            "account_password_required", "Enter the password of your MarkX account."
+            "account_password_required", f"Enter the password of your {BRAND} account."
         )
     passwords.prove_current_password(db, user, session, password, now=_now())
     if _password_is_newer(user, row):
         raise Conflict(
             "telegram_removal_after_recovery",
-            "The password of this account is new. Contact MarkX support.",
+            f"The password of this account is new. Contact {BRAND} support.",
         )
     recovery_codes.end_removal_for_staff(db, user.id, _now(), actor, "withdrawn")
 

@@ -28,6 +28,7 @@ from pathlib import Path
 from typing import Any
 
 from markx.amharic.texts import LETTER, brackets
+from markx.core.brand import EVER, marked, with_name
 from scripts.amharic_sources import AMHARIC_COLUMN, API, Found, every_text
 
 LINE = 84  # characters of one piece of a long text in Python, before what stands around it
@@ -104,7 +105,7 @@ def _in_json(text: str, changes: list[tuple[Found, str]]) -> str:
     return json.dumps(tree, ensure_ascii=False, indent=2) + "\n"
 
 
-def _python_pieces(better: str, names: dict[str, str]) -> list[str]:
+def _python_pieces(better: str, names: dict[str, str], marks: dict[str, str]) -> list[str]:
     """The text as string literals, one to a line; `f` only where something is filled in."""
     lines, piece = [], ""
     for word in re.findall(r"\S*\s|\S+$", better):
@@ -120,6 +121,9 @@ def _python_pieces(better: str, names: dict[str, str]) -> list[str]:
     for line in lines:
         written = line.replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n")
         filled = False
+        for mark, code in marks.items():
+            if mark in written:
+                written, filled = written.replace(mark, code), True
         for name, code in names.items():
             if f"{{{name}}}" in written:
                 written, filled = written.replace(f"{{{name}}}", code), True
@@ -127,17 +131,28 @@ def _python_pieces(better: str, names: dict[str, str]) -> list[str]:
     return out
 
 
+# How the name is written in the pieces of an f-string.
+_IN_F_STRINGS = {
+    "[[brand:am]]": "{BRAND_AM}", "[[brand]]": "{BRAND}",
+    "[[a brand]]": "{A_BRAND}", "[[A brand]]": "{A_BRAND_FIRST}",
+}  # fmt: skip
+
+
 def _in_code(text: str, changes: list[tuple[Found, str]], *, python: bool) -> str:
     for found, better in sorted(changes, key=lambda one: one[0].span, reverse=True):
         start, end = found.span
         names = dict(found.names)
+        by_name = "BRAND" in text[start:end]  # the name stands there by its name, not as a mark
         if python:
-            pieces = _python_pieces(better.join(found.around), names)
+            marks = _IN_F_STRINGS if by_name else {}
+            pieces = _python_pieces(better.join(found.around), names, marks)
             # In brackets of its own a text may take several lines wherever it stands.
             new = pieces[0] if len(pieces) == 1 else "(" + "\n".join(pieces) + ")"
         else:
             for name, code in names.items():
                 better = better.replace(f"{{{name}}}", code)
+            for mark, code in _IN_F_STRINGS.items():
+                better = better.replace(mark, f"${code}")
             quote = text[start]
             new = f"{quote}{better}{quote}"
         text = text[:start] + new + text[end:]
@@ -161,7 +176,9 @@ def _in_words(text: str, changes: list[tuple[Found, str]]) -> str:
 def _places() -> dict[tuple[str, str], list[Found]]:
     out: dict[tuple[str, str], list[Found]] = defaultdict(list)
     for found in every_text():
-        out[found.am, found.en].append(found)
+        # As whoever read it saw it, under this name or an earlier one (D-196).
+        for read in {(with_name(found.am, name), with_name(found.en, name)) for name in EVER}:
+            out[read].append(found)
     return out
 
 
@@ -188,7 +205,7 @@ def take(entries: list[dict[str, str]]) -> tuple[dict[Path, str], list[str], lis
                 raise DoesNotFit("it stands in the web app's own code: put it in by hand")
             seen.add((am, en))
             for found in places[am, en]:
-                by_file[found.file].append((found, better))
+                by_file[found.file].append((found, marked(better, found.am)))
             took.append(f"{name}: in {', '.join(found.place for found in places[am, en])}")
         except DoesNotFit as reason:
             refused.append(f"{name}: {reason}")

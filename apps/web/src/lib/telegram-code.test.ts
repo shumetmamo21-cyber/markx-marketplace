@@ -12,6 +12,7 @@ import openapi from "./api/openapi.json";
 import { telegramPanel } from "./telegram";
 import { codeDigits } from "./telegram-code";
 import { signInStep } from "./telegram-sign-in";
+import { BRAND } from "@/lib/brand";
 
 const ETHIOPIC = /[ሀ-፿]/;
 const read = (path: string) => readFileSync(join(__dirname, "..", path), "utf8");
@@ -22,7 +23,7 @@ describe("the code from the bot (F-25, D-130)", () => {
     expect(codeDigits(" 123 456 ")).toBe("123456");
     expect(codeDigits("123-456")).toBe("123456");
     // The bot's whole message: the code stands first in it.
-    expect(codeDigits("012345\n\nThis is your code to sign in to MarkX. 24 hours")).toBe("012345");
+    expect(codeDigits(`012345\n\nThis is your code to sign in to ${BRAND}. 24 hours`)).toBe("012345");
     expect(codeDigits("٠١٢٣٤٥")).toBe("012345"); // Arabic-Indic
     expect(codeDigits("１２３４５６")).toBe("123456"); // full width
     expect(codeDigits("९८७६५४")).toBe("987654"); // Devanagari

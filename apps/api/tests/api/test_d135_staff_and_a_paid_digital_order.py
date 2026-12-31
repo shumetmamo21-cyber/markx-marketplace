@@ -19,6 +19,7 @@ from sqlalchemy.orm import Session as DbSession
 
 from markx.accounts.models import StaffRole
 from markx.audit.models import AuditLog
+from markx.core.brand import BRAND
 from markx.notifications import texts
 from markx.offers.models import InventoryReservation
 from markx.ops import checks
@@ -37,7 +38,7 @@ from tests.bazaar import Bazaar
 from tests.conftest import ApiClient, error_code
 from tests.factories import join_team, say_where_buyers_pay, staff_client
 
-REASON = "Nobody can show the payment, so MarkX ends this order."
+REASON = f"Nobody can show the payment, so {BRAND} ends this order."
 
 
 @pytest.fixture

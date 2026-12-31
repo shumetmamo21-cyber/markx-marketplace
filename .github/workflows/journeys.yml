@@ -26,6 +26,7 @@ on:
     paths:
       - "apps/**"
       - "infra/**"
+      - "brand/**"
       - ".github/workflows/journeys.yml"
       - ".github/scripts/journey_*"
   push:
@@ -33,6 +34,7 @@ on:
     paths:
       - "apps/**"
       - "infra/**"
+      - "brand/**"
       - ".github/workflows/journeys.yml"
       - ".github/scripts/journey_*"
 
@@ -938,6 +940,12 @@ jobs:
         if: matrix.part == 4
         working-directory: apps/web
         run: node e2e/every-page-a11y.mjs "$RUNNER_TEMP/shots"
+
+      # D-196: the name and its sign on the smallest phone, in titles and in the names of files.
+      - name: The name and its sign
+        if: matrix.part == 1
+        working-directory: apps/web
+        run: node e2e/the-name.mjs "$RUNNER_TEMP/shots"
 
       # D-085: the same build, served again with a Turnstile site key. The
       # journey answers every request to challenges.cloudflare.com itself, so

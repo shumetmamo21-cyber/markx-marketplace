@@ -66,6 +66,8 @@ class RuleDraft(Base):
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
+    # What this marketplace was called when it was written, in Latin letters (D-196); null: before that.
+    written_as: Mapped[str | None] = mapped_column(Text)
 
 
 class RuleText(UUIDPrimaryKey, CreatedAt, Base):

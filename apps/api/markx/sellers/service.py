@@ -44,6 +44,7 @@ from markx.audit.service import Actor, record_by
 from markx.billing import founding
 from markx.billing import service as billing
 from markx.core import settings_store
+from markx.core.brand import A_BRAND, BRAND
 from markx.core.errors import Conflict, NotFound, PermissionDenied, ValidationFailed
 from markx.core.ids import uuid7
 from markx.core.images import (
@@ -387,8 +388,8 @@ def _refuse_while_owing(db: Session, user_id: uuid.UUID) -> None:
     if billing.owes(db, user_id):
         raise Conflict(
             "earlier_bill_unpaid",
-            "A shop you opened earlier has a MarkX bill that is not paid yet. Pay it first; you "
-            "can apply as soon as MarkX has recorded the payment.",
+            f"A shop you opened earlier has {A_BRAND} bill that is not paid yet. Pay it first; you "
+            f"can apply as soon as {BRAND} has recorded the payment.",
         )
 
 
@@ -414,7 +415,7 @@ def start_application(db: Session, actor: Actor, user: User, data: ApplicationIn
     invitation = _open_invitation(db, user.phone, lock=True) if user.phone else None
     if invitation is None and settings_store.get_bool(db, "sellers.invite_only"):
         raise PermissionDenied(
-            "invitation_required", "MarkX is onboarding sellers by invitation for now."
+            "invitation_required", f"{BRAND} is onboarding sellers by invitation for now."
         )
 
     # One application at a time per person. The user's row is the lock, so two
@@ -462,6 +463,7 @@ def start_application(db: Session, actor: Actor, user: User, data: ApplicationIn
     names.check_what_it_says(data.trade_name)
     slug = data.store_slug
     if slug is not None:
+        names.check_link(slug)
         if db.scalar(select(Store.id).where(Store.slug == slug)) is not None:
             raise Conflict("store_slug_taken", "That store link is taken.")
     else:
@@ -1300,6 +1302,7 @@ def update_store(
             )
         if not _SLUG.fullmatch(slug) or not SHORTEST_LINK <= len(slug) <= 60:
             raise ValidationFailed("store_slug_invalid", "Use 3 to 60 letters, digits and hyphens.")
+        names.check_link(slug)
         store.slug = slug
     if name is not None and name != store.name:
         store.name = names.check_new_name(db, seller.id, name)
@@ -1435,7 +1438,7 @@ def _closed_to_new_people(seller: Seller) -> Conflict | PermissionDenied | None:
     if seller.review_state != ReviewState.APPROVED:
         return Conflict(
             "member_needs_approved_shop",
-            "MarkX has not approved this shop yet. You can invite team members once it is "
+            f"{BRAND} has not approved this shop yet. You can invite team members once it is "
             "approved.",
         )
     return None
