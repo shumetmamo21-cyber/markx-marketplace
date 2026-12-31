@@ -81,6 +81,8 @@ def upgrade() -> None:
     op.execute("revoke delete, truncate on account_deletions from markx_app")
 
     op.add_column("orders", sa.Column("forgotten_at", moment))
+    # A time, and nothing of anybody: figures may count them.
+    op.execute("grant select (forgotten_at) on orders to markx_readonly")
     _wider(
         "orders",
         "ck_orders_one_buyer",

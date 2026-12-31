@@ -256,9 +256,8 @@ def _hold(db: DbSession, user_id: uuid.UUID) -> User:
     ).scalar_one()
 
 
-def ask(
-    db: DbSession, user: User, session: Session, actor: Actor, *, password: str | None
-) -> AccountDeletion:
+def ask(db: DbSession, user: User, session: Session, actor: Actor) -> AccountDeletion:
+    """The page asks for the password, or a new sign-in, as before every important step (D-190)."""
     passwords._require_customer_session(session)
     now = _now()
     user = _hold(db, user.id)
@@ -266,7 +265,7 @@ def ask(
     if already is not None:
         return already
     _refuse(stands_in_the_way(db, user.id, now))
-    passwords.prove_it_is_you(db, user, session, password=password, now=now)
+    passwords.refuse_unproved(user, session, now)
     row = AccountDeletion(user_id=user.id, asked_at=now, goes_at=now + WAIT)
     db.add(row)
     db.flush()

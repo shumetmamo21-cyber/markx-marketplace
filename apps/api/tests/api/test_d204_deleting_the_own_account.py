@@ -76,7 +76,11 @@ def _bought(bazaar: Bazaar) -> tuple[ApiClient, dict[str, Any], str]:
 
 
 def _ask(client: ApiClient, password: str | None = PASSWORD) -> Any:
-    return client.post("/me/deletion", json={"password": password})
+    if password is not None:
+        proved = client.post("/me/prove", json={"password": password})
+        if proved.status_code != 200:
+            return proved
+    return client.post("/me/deletion")
 
 
 def _due(db: DbSession) -> None:

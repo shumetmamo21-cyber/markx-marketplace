@@ -74,6 +74,7 @@ export function describeNotification(t: Pick<Messages, "notifications" | "openin
   if (n.template === "account.data_request_answered") return { text, href: `${accountHref(lang, "help")}#privacy` };
   // About signing in: the part of the account where it is put right. "Sign out
   // on every device" is what the warning about a strange sign-in asks for.
+  if (n.template === "auth.deletion_asked") return { text, href: `/${lang}/delete-account` };
   if (n.template.startsWith("auth.")) return { text, href: `${accountHref(lang, "security")}${n.template === "auth.new_sign_in" ? "#security" : ""}` };
   return { text, href: null };
 }

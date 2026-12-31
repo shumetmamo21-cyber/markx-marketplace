@@ -14,7 +14,7 @@ from markx.accounts.models import AccountDeletion
 from markx.core.errors import NotFound
 from markx.core.http import Db
 from markx.leaving import service
-from markx.leaving.schemas import LeavingIn, LeavingOut
+from markx.leaving.schemas import LeavingOut
 from markx.orders import service as orders
 from markx.orders.models import Order
 
@@ -44,13 +44,9 @@ def is_my_account_going(principal: CurrentPrincipal, db: Db) -> LeavingOut:
 
 
 @router.post("/me/deletion", response_model=LeavingOut, tags=["me"])
-def delete_my_account(
-    body: LeavingIn, principal: CurrentPrincipal, request: Request, db: Db
-) -> LeavingOut:
-    """In seven days. With the account's password, or right after signing in."""
-    service.ask(
-        db, principal.user, principal.session, principal.actor(request), password=body.password
-    )
+def delete_my_account(principal: CurrentPrincipal, request: Request, db: Db) -> LeavingOut:
+    """In seven days. Somebody who has not shown lately who they are is asked first."""
+    service.ask(db, principal.user, principal.session, principal.actor(request))
     return _of_account(db, principal.user.id)
 
 

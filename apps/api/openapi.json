@@ -8979,6 +8979,79 @@
         "title": "LaunchSayIn",
         "type": "object"
       },
+      "LeavingOut": {
+        "additionalProperties": false,
+        "description": "Whether this account, or this order without an account, is about to be deleted (D-204).",
+        "properties": {
+          "asked_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asked At"
+          },
+          "bills": {
+            "items": {
+              "$ref": "#/components/schemas/OpenBillOut"
+            },
+            "title": "Bills",
+            "type": "array"
+          },
+          "goes_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "From then on it is deleted; until then it can be called back.",
+            "title": "Goes At"
+          },
+          "orders": {
+            "items": {
+              "$ref": "#/components/schemas/OpenOrderOut"
+            },
+            "title": "Orders",
+            "type": "array"
+          },
+          "problems": {
+            "items": {
+              "$ref": "#/components/schemas/OpenOrderOut"
+            },
+            "title": "Problems",
+            "type": "array"
+          },
+          "shops": {
+            "items": {
+              "$ref": "#/components/schemas/OpenShopOut"
+            },
+            "title": "Shops",
+            "type": "array"
+          },
+          "staff": {
+            "default": false,
+            "title": "Staff",
+            "type": "boolean"
+          },
+          "wait_days": {
+            "title": "Wait Days",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "wait_days"
+        ],
+        "title": "LeavingOut",
+        "type": "object"
+      },
       "LegalOut": {
         "additionalProperties": false,
         "properties": {
@@ -10669,6 +10742,68 @@
         "title": "Ok",
         "type": "object"
       },
+      "OpenBillOut": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null: its fees come with the next bill.",
+            "title": "Id"
+          },
+          "seller_id": {
+            "format": "uuid",
+            "title": "Seller Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "seller_id"
+        ],
+        "title": "OpenBillOut",
+        "type": "object"
+      },
+      "OpenOrderOut": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "seller_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Of a closed shop of this person: the shop, and `id` is its part.",
+            "title": "Seller Id"
+          }
+        },
+        "required": [
+          "id",
+          "code"
+        ],
+        "title": "OpenOrderOut",
+        "type": "object"
+      },
       "OpenProblemOut": {
         "additionalProperties": false,
         "properties": {
@@ -10806,6 +10941,26 @@
           "decision_due_at"
         ],
         "title": "OpenProblemOut",
+        "type": "object"
+      },
+      "OpenShopOut": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "OpenShopOut",
         "type": "object"
       },
       "OpeningOut": {
@@ -36139,6 +36294,67 @@
         ]
       }
     },
+    "/api/v1/me/deletion": {
+      "delete": {
+        "operationId": "keep_my_account_api_v1_me_deletion_delete",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeavingOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Keep My Account",
+        "tags": [
+          "me"
+        ]
+      },
+      "get": {
+        "description": "Whether this account is about to be deleted, and what must be done first.",
+        "operationId": "is_my_account_going_api_v1_me_deletion_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeavingOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Is My Account Going",
+        "tags": [
+          "me"
+        ]
+      },
+      "post": {
+        "description": "In seven days. Somebody who has not shown lately who they are is asked first.",
+        "operationId": "delete_my_account_api_v1_me_deletion_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeavingOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Delete My Account",
+        "tags": [
+          "me"
+        ]
+      }
+    },
     "/api/v1/me/email": {
       "post": {
         "description": "Add an email address and a password to the signed-in account (D-119),\nfor someone who signs in with Telegram. An address another account has\nis refused: one person, one account. Where this server sends email, a\nlink that confirms the address goes out (D-122).",
@@ -46659,6 +46875,195 @@
           }
         },
         "summary": "Track Order",
+        "tags": [
+          "orders"
+        ]
+      }
+    },
+    "/api/v1/track/{order_id}/deletion": {
+      "delete": {
+        "operationId": "keep_my_order_api_v1_track__order_id__deletion_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Order Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "expires",
+            "required": true,
+            "schema": {
+              "minimum": 0,
+              "title": "Expires",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "signature",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 20,
+              "title": "Signature",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeavingOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Keep My Order",
+        "tags": [
+          "orders"
+        ]
+      },
+      "get": {
+        "operationId": "is_my_order_going_api_v1_track__order_id__deletion_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Order Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "expires",
+            "required": true,
+            "schema": {
+              "minimum": 0,
+              "title": "Expires",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "signature",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 20,
+              "title": "Signature",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeavingOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Is My Order Going",
+        "tags": [
+          "orders"
+        ]
+      },
+      "post": {
+        "description": "Name, number and place of an order made without an account, in seven days.",
+        "operationId": "delete_what_this_order_says_of_me_api_v1_track__order_id__deletion_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Order Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "expires",
+            "required": true,
+            "schema": {
+              "minimum": 0,
+              "title": "Expires",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "signature",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 20,
+              "title": "Signature",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeavingOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete What This Order Says Of Me",
         "tags": [
           "orders"
         ]

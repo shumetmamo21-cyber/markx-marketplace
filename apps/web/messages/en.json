@@ -1164,7 +1164,10 @@
     "price_list_empty": "There is no list at the moment. Open the page again to see why.",
     "phone_cannot": "This browser cannot show news.",
     "phone_off": "News on phones are switched off at the moment.",
-    "order_on_another_phone": "The news of this order already come to another phone."
+    "order_on_another_phone": "The news of this order already come to another phone.",
+    "account_going": "You asked us to delete this account, so it cannot order any more. To order again, open “Delete your account” and press “Keep my account”.",
+    "something_is_open": "Something is still open. Load the page again: it says what must be finished first.",
+    "staff_account_stays": "This is the account of a member of [[brand]]'s staff. A super administrator switches the staff role off first."
   },
   "seller": {
     "title": "Seller centre",
@@ -2603,7 +2606,7 @@
     "markRead": "Mark all as read",
     "unread": "New",
     "privacyTitle": "Your data",
-    "privacyLead": "Ask [[brand]] for a copy of your data, to correct it, or to delete your account. [[brand]] answers each request and keeps what the law requires (orders and payments records).",
+    "privacyLead": "Ask [[brand]] for a copy of your data, or to correct it. [[brand]] answers each request.",
     "requestKind": "What do you want?",
     "requestNote": "Anything [[brand]] should know (optional)",
     "requestSend": "Send request",
@@ -2898,7 +2901,9 @@
     "seller_product_merged": "{product}, which you suggested, is in [[brand]]'s catalogue already, under another name. Say your price there.",
     "review_hidden": "Your review of {product} is hidden: buyers do not see it. The reason:{note}",
     "seller_product_declined": "[[brand]] did not take {product}, which you suggested, into its catalogue.{note}",
-    "seller_paper_refused": "[[brand]] did not accept a paper that your shop sent.{note} Send another one."
+    "seller_paper_refused": "[[brand]] did not accept a paper that your shop sent.{note} Send another one.",
+    "auth_deletion_asked": "Your account will be deleted in 7 days, because somebody who is signed in to it asked for it. Press here to keep it. If it was not you, change your password too.",
+    "auth_deletion_called_back": "Your account stays. Everything is as it was."
   },
   "catalogue": {
     "nameAm": "Name in Amharic",
@@ -4842,5 +4847,63 @@
     "goneAsOf": "This is how the order stood on {when}.",
     "gone": "No network. What you typed stays here, and [[brand]] goes on by itself when it is back.",
     "back": "The network is back."
+  },
+  "leaving": {
+    "title": "Delete your account",
+    "lead": "Your account goes for good, with everything about you. For {days} days you can still keep it.",
+    "goesTitle": "What goes",
+    "goes": [
+      "Your name, your phone numbers, your email address and your Telegram",
+      "Your addresses, with their places on the map and the photos of your gate",
+      "What you searched for, your messages, and every sign-in",
+      "Your name behind questions and reviews: the words of a review stay",
+      "What you wrote to shops in an order or about a problem, and the photos you added there"
+    ],
+    "staysTitle": "What stays, without your name and number",
+    "stays": [
+      "Your orders, bills and payments, and the record of what was done: shops and [[brand]] must keep their books",
+      "Of a shop that you closed: the name it was opened with, its papers and its bills"
+    ],
+    "afterTitle": "Afterwards",
+    "after": [
+      "Nobody can bring the account back, [[brand]] neither.",
+      "Your orders cannot be opened any more: for a guarantee, write down the order number and the shop first.",
+      "Files that you bought cannot be downloaded any more: download them first."
+    ],
+    "backups": "[[brand]]'s encrypted backups keep older copies for a while. If one ever has to be used, your account is deleted again.",
+    "button": "Delete my account",
+    "ask": "Delete your account in {days} days, for good?",
+    "yes": "Yes, delete it",
+    "no": "No, keep it",
+    "proof": "This cannot be undone later, so we ask whether it is you.",
+    "goingTitle": "Your account will be deleted",
+    "going": "It goes on {date}. Until then everything stays as it is; only new orders are not possible.",
+    "keep": "Keep my account",
+    "kept": "Your account stays.",
+    "asked": "We noted it. You can still change your mind.",
+    "firstTitle": "First finish what is open",
+    "waitsTitle": "It waits until this is finished",
+    "staff": "This is the account of a member of [[brand]]'s staff. A super administrator switches the staff role off first.",
+    "openOrder": "Order {code} is not finished, or not paid yet",
+    "openProblem": "The problem with order {code} is not settled",
+    "openBill": "A shop of yours has a bill of [[brand]] that is not paid, or not sent yet",
+    "openShop": "You are the only owner of {shop}: close the shop first",
+    "signInTitle": "With an account",
+    "signInLead": "Sign in, then the button stands here. The app is not needed: this page does the same.",
+    "signIn": "Sign in",
+    "guestTitle": "Ordered without an account?",
+    "guestLead": "Open the link of your order. At its end you can have your name, number and address taken off.",
+    "guestFind": "I do not have the link",
+    "orderTitle": "Delete your name and number from order {code}",
+    "orderLead": "Your name, phone number, address and what you wrote are taken off this order for good. For {days} days you can still change your mind. The order itself, without you, stays in the books of the shop and of [[brand]], and its link opens nothing any more.",
+    "orderButton": "Delete my name and number",
+    "orderAsk": "Take your name and number off this order in {days} days, for good?",
+    "orderGoingTitle": "Your name and number will be deleted",
+    "orderGoing": "It happens on {date}. Until then the order's link works as before.",
+    "orderKeep": "Do not delete",
+    "orderKept": "Everything stays as it is.",
+    "orderBack": "Back to the order",
+    "orderLink": "Delete my name and number from this order",
+    "accountLink": "Delete my account"
   }
 }

@@ -281,7 +281,7 @@ def cmd_serve(args: argparse.Namespace) -> int:
     minutes = _start_the_minutes(ctx) if config.minutes == "on" else None
     say("the last minutes: " + ("ON: every change is sent away within minutes (D-198)" if minutes
         else "OFF (MARKX_MINUTES): a loss of this server loses everything since the last set"), flush=True)  # fmt: skip
-    _tell_who_is_gone(ctx)
+    lists = gone.Gone(ctx)
     at_night = False
     while not _stop:
         attempts = run_with_retries(
@@ -289,6 +289,9 @@ def cmd_serve(args: argparse.Namespace) -> int:
             delay_seconds=config.retry_delay_seconds, sleep=_sleep,
         )  # fmt: skip
         _report_outcome(attempts.outcomes[-1])
+        # With the last minutes on, this goes with them, every few seconds.
+        if minutes is None and not _stop:
+            _tell_who_is_gone(lists)
         if minutes is not None and at_night and not _stop:
             say(
                 f"whole copy of the database: {'arrived' if minutes.take_base(by_night=True) else 'FAILED'}"
@@ -304,24 +307,13 @@ def cmd_serve(args: argparse.Namespace) -> int:
     return 0
 
 
-# How often the service looks whether somebody was deleted (D-204).
-GONE_LOOK_SECONDS = 60
-
-
-def _tell_who_is_gone(ctx: BackupContext) -> None:
-    """A thread of its own: neither the sets nor the last minutes wait for it."""
-    lists = gone.Gone(ctx)
-
-    def send() -> None:
-        while not _stop:
-            try:
-                if lists.turn():
-                    say("the list of who was deleted: arrived", flush=True)
-            except Exception:  # this thread must outlive whatever happens to the machine
-                logging.getLogger("markx.backup.gone").exception("who was deleted: next turn")
-            _sleep(GONE_LOOK_SECONDS)
-
-    threading.Thread(target=send, name="gone", daemon=True).start()
+def _tell_who_is_gone(lists: gone.Gone) -> None:
+    """Whom MarkX deleted, beside the backups (D-204). Nothing else waits for it or fails with it."""
+    try:
+        if lists.turn():
+            say("the list of who was deleted: arrived", flush=True)
+    except Exception:
+        logging.getLogger("markx.backup.gone").exception("who was deleted: next turn")
 
 
 # How often the service looks whether the database has put a piece of its log there.
@@ -332,9 +324,11 @@ def _start_the_minutes(ctx: BackupContext) -> Minutes:
     """Beside the sets, which may take long: one thread sends the pieces, another takes a whole copy
     when one is needed, so that neither waits for the other."""
     minutes = Minutes.open(ctx)
+    lists = gone.Gone(ctx)
 
     def send() -> None:
         while not _stop:
+            _tell_who_is_gone(lists)
             try:
                 minutes.turn()
                 if minutes.base_is_needed() and not minutes.copying.locked():

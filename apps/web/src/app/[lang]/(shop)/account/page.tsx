@@ -393,6 +393,7 @@ export default async function AccountPage({ params, searchParams }: PageProps<"/
               <p className="text-sm">{a.requestsNone}</p>
             )}
             <DataRequestForm t={text} kinds={t.labels.dataRequestKind} />
+            <PageLink href={`/${lang}/delete-account`} className={LINK}>{t.leaving.accountLink}</PageLink>
           </section>
         </>
       ) : null}

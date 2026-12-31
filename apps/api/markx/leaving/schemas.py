@@ -8,10 +8,6 @@ from pydantic import Field
 from markx.core.schemas import ApiModel
 
 
-class LeavingIn(ApiModel):
-    password: str | None = Field(default=None, max_length=200)
-
-
 class OpenOrderOut(ApiModel):
     id: uuid.UUID
     code: str

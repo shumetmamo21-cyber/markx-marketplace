@@ -164,7 +164,7 @@ export function DataRequestForm({ t, kinds }: { t: T; kinds: Messages["labels"][
     >
       <fieldset className="space-y-2">
         <legend className="mb-2 text-sm font-semibold">{a.requestKind}</legend>
-        {(["export", "correct", "delete"] as const).map((kind) => (
+        {(["export", "correct"] as const).map((kind) => (
           <label key={kind} className={CHOICE}>
             <input type="radio" name="kind" value={kind} defaultChecked={kind === "export"} className="h-5 w-5" />
             {kinds[kind]}

@@ -414,6 +414,7 @@ HIDDEN_FROM_ANALYSIS = frozenset(
         "otp_locks",
         "outbox",
         "payment_claims",
+        "account_deletions",  # who asked to be deleted (D-204)
         "phones",  # where a browser is reached, and for whose account (D-203)
         "rider_links",
         "rule_acceptances",
