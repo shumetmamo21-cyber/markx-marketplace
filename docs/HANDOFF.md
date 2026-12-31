@@ -98,6 +98,13 @@ the checks actually printed.
 
 ---
 
+# Part A.00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000 — Small things (31 December 2026, D-200)
+
+Part 5 of the founder's request of 31 December 2026. Branch `claude/clever-noether-cnv17l-part5`. **Nothing deployed, no migration.** Details: `docs/DECISIONS.md`, D-200.
+
+**For the next engineer:** a text that sends somebody to Telegram gets a second wording under the same name in `withoutTelegram` (`messages/*.json`); `without-telegram.test.ts` finds the one that lacks it. Several things in a row go through `listed` (`lib/i18n.ts`), never through a comma of one's own. **Before 15 January 2027:** as soon as Pillow 13.1.0 is
+out, take it in and remove its exception.
+
 # Part A.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000 — A bigger machine is really used (31 December 2026, D-199)
 
 Part 4 of the founder's request of 31 December 2026. Branch `claude/clever-noether-cnv17l-part4`. **Nothing deployed, no migration, nothing changes on today's machine.** Details: `docs/DECISIONS.md`, D-199.

@@ -201,6 +201,11 @@ and phone digits session (D-098, pull request #6) as `c70b338`; the checks
 and secret-scan session (D-097, pull request #5) as `d01fef7`, and the
 backup trust hardening session (D-096, pull request #4) as `773bbb6`.
 
+## Small things (31 December 2026, D-200)
+
+Built and tested on `claude/clever-noether-cnv17l-part5`: Amharic hours, names and commas as people write them; "handed over"; one message after a decline; /start for buyers and for shops; a hidden review is told; a search that can write nothing alarms; and where Telegram is switched off nobody is sent there.
+**Open:** Pillow 13.1.0 is not out yet. Its exception ends on 15 January 2027 (`.github/security/pip-audit-allowlist.json`).
+
 ## A bigger machine is really used (31 December 2026, D-199)
 
 Built and tested on `claude/clever-noether-cnv17l-part4`. At each launch every part gets its share of what the machine has; on today's machine nothing changes. Which machine carries how many people: D-199, section 4. Changing it: `docs/runbooks/a-bigger-machine.md`.
