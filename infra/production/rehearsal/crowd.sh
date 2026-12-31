@@ -123,7 +123,10 @@ for one in [t for one in seen for t in one["summary"]["troubles"]][:3]:
 PY
     [[ -z "${MARKX_CROWD_COPY_NOW:-}" ]] || wait "$copy_watch"
     docker stats --no-stream --format '{{.Name}} {{.MemUsage}} {{.CPUPerc}}' | grep "${COMPOSE_PROJECT_NAME:-markx}" || true
-    grep -q "errors={}" "$work/last.txt" || break
+    if ! grep -q "errors={}" "$work/last.txt"; then
+      compose logs --since "$(( crowd_minutes + 1 ))m" api web proxy 2>/dev/null | grep -E '"level": "ERROR"|Error|\[error\]|" 50[0-9] ' | cut -c1-600 | tail -12
+      break
+    fi
     grep MEASURED "$work/last.txt" | awk -v most="$crowd_seconds" '{ sub(/.*of95=/, ""); exit !($1 + 0 <= most) }' || break
     sleep 5
   done
