@@ -6,6 +6,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, File, Form, Request, Response, UploadFile
 
+from markx.accounts import telegram_link
 from markx.accounts.deps import (
     CurrentPrincipal,
     OptionalPrincipal,
@@ -20,7 +21,7 @@ from markx.accounts.router import (
     _set_browser_cookie,
     _set_session_cookies,
 )
-from markx.accounts.schemas import EmailSignInIn, SessionOut, TelegramEmailConnectOut
+from markx.accounts.schemas import EmailSignInIn, SessionOut
 from markx.core import cookies
 from markx.core.errors import Conflict
 from markx.core.http import Db, client_ip
@@ -73,8 +74,9 @@ def open_inside_telegram(
     elif opened.ended:
         _clear_session_cookies(response)
     return TelegramAppOut(
-        standing=opened.standing, signed_in=opened.session_token is not None, fresh=True
-    )
+        standing=opened.standing, signed_in=opened.session_token is not None, fresh=True,
+        changed=opened.session_token is not None or opened.ended,
+    )  # fmt: skip
 
 
 @router.get("", response_model=TelegramAppOut)
@@ -85,6 +87,7 @@ def read_inside_telegram(request: Request, principal: OptionalPrincipal, db: Db)
     return TelegramAppOut(
         standing=found.standing, first_name=found.first_name, fresh=found.fresh,
         signed_in=principal is not None, ask_to_write=found.ask_to_write, bot=links.bot_of(db),
+        chat=telegram_link.bot_username() if telegram_link.linking_available() else None,
     )  # fmt: skip
 
 
@@ -128,25 +131,22 @@ def create_inside_telegram(
     return _session_out(request, response, db, done, browser, is_new=True)
 
 
-@router.post("/connect-email", response_model=TelegramEmailConnectOut, dependencies=[InTurn])
-def connect_email_inside_telegram(
+@router.post("/sign-in-email", response_model=SessionOut, dependencies=[InTurn])
+def sign_in_with_email_inside_telegram(
     body: EmailSignInIn, request: Request, response: Response, db: Db
-) -> TelegramEmailConnectOut:
-    """F-35: "Sign in with email and connect Telegram". The usual sign-in, with every limit of it
-    (D-119), then the rules of connecting Telegram; the answer says why it was not connected."""
+) -> SessionOut:
+    """F-35: "I have an account with an email address": the usual sign-in, with every limit of it
+    (D-119). It connects nothing: that the account page does, with a code from the bot (D-130)."""
     browser = _browser_token_or_new(request)
-    done = service.connect_email(
+    user, token = service.sign_in_with_email(
         db, visit_token=_visit(request), email=body.email, password=body.password,
         ip=client_ip(request), user_agent=request.headers.get("user-agent"),
         session_token=cookies.read(request, "session"), browser_token=browser,
     )  # fmt: skip
-    _signed_in(response, db, done.session_token, browser)
-    return TelegramEmailConnectOut(
-        me=_me(
-            db, done.user, SessionKind.CUSTOMER, done.session_token, None, SignInMethod.PASSWORD
-        ),
-        telegram_connected=done.refused is None,
-        reason=done.refused,
+    _signed_in(response, db, token, browser)
+    return SessionOut(
+        me=_me(db, user, SessionKind.CUSTOMER, token, None, SignInMethod.PASSWORD),
+        is_new_account=False,
     )
 
 
@@ -166,7 +166,9 @@ def take_the_phone_from_telegram(
     took = service.take_phone(
         db, _visit(request), principal.user if principal is not None else None
     )
-    return TelegramAppPhoneOut.model_validate({"state": took.state, "phone": took.phone})
+    return TelegramAppPhoneOut.model_validate(
+        {"state": took.state, "phone": took.phone, "of_another": took.of_another}
+    )
 
 
 @router.post("/may-write", response_model=Ok)

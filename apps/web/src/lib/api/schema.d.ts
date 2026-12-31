@@ -7255,27 +7255,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/telegram-app/connect-email": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Connect Email Inside Telegram
-         * @description F-35: "Sign in with email and connect Telegram". The usual sign-in, with every limit of it
-         *     (D-119), then the rules of connecting Telegram; the answer says why it was not connected.
-         */
-        post: operations["connect_email_inside_telegram_api_v1_telegram_app_connect_email_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/telegram-app/create": {
         parameters: {
             query?: never;
@@ -7417,6 +7396,27 @@ export interface paths {
          *     it is about, whose link then stands under it.
          */
         post: operations["send_file_to_my_chat_api_v1_telegram_app_send_file_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/telegram-app/sign-in-email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sign In With Email Inside Telegram
+         * @description F-35: "I have an account with an email address": the usual sign-in, with every limit of it
+         *     (D-119). It connects nothing: that the account page does, with a code from the bot (D-130).
+         */
+        post: operations["sign_in_with_email_inside_telegram_api_v1_telegram_app_sign_in_email_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -16475,6 +16475,17 @@ export interface components {
              */
             bot?: string | null;
             /**
+             * Changed
+             * @description Only right after opening: somebody was signed in or out by it, so a page that was made before says something else.
+             * @default false
+             */
+            changed: boolean;
+            /**
+             * Chat
+             * @description The bot itself, whose chat has the buttons that open this site.
+             */
+            chat?: string | null;
+            /**
              * First Name
              * @description As Telegram says it, for the question before an account is made.
              */
@@ -16499,6 +16510,12 @@ export interface components {
         };
         /** TelegramAppPhoneOut */
         TelegramAppPhoneOut: {
+            /**
+             * Of Another
+             * @description Another account has this number, so the signed-in one did not get it.
+             * @default false
+             */
+            of_another: boolean;
             /** Phone */
             phone?: string | null;
             /**
@@ -29997,39 +30014,6 @@ export interface operations {
             };
         };
     };
-    connect_email_inside_telegram_api_v1_telegram_app_connect_email_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["EmailSignInIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TelegramEmailConnectOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     create_inside_telegram_api_v1_telegram_app_create_post: {
         parameters: {
             query?: never;
@@ -30196,6 +30180,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Ok"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    sign_in_with_email_inside_telegram_api_v1_telegram_app_sign_in_email_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmailSignInIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionOut"];
                 };
             };
             /** @description Validation Error */

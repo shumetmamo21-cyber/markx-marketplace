@@ -24,6 +24,13 @@ The pages as they stand inside Telegram's app, since D-202: English on the left,
 <p><img src="inside-telegram-email-desktop-en.png" width="48%" alt="I have an account with an email address, computer, English">
 <img src="inside-telegram-email-desktop-am.png" width="48%" alt="I have an account with an email address, computer, Amharic"></p>
 
+## Signed in with the email address: this Telegram is connected with a code from the bot
+
+<p><img src="inside-telegram-connect-phone-en.png" width="48%" alt="Signed in with the email address: this Telegram is connected with a code from the bot, phone, English">
+<img src="inside-telegram-connect-phone-am.png" width="48%" alt="Signed in with the email address: this Telegram is connected with a code from the bot, phone, Amharic"></p>
+<p><img src="inside-telegram-connect-desktop-en.png" width="48%" alt="Signed in with the email address: this Telegram is connected with a code from the bot, computer, English">
+<img src="inside-telegram-connect-desktop-am.png" width="48%" alt="Signed in with the email address: this Telegram is connected with a code from the bot, computer, Amharic"></p>
+
 ## The number from Telegram, with one press
 
 <p><img src="inside-telegram-number-phone-en.png" width="48%" alt="The number from Telegram, with one press, phone, English">

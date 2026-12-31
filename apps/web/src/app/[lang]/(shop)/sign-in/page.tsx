@@ -62,6 +62,13 @@ export default async function SignInPage({ params, searchParams }: PageProps<"/[
       </div>
     </section>
   ) : null;
+  const byEmail = methods?.email ? (
+    <section aria-labelledby="email-sign-in" className={`${CARD} space-y-4 p-5`}>
+      <h2 id="email-sign-in" className="sr-only">{e.continue}</h2>
+      <p className="text-slate">{methods.telegram ? e.lead : e.leadEmailOnly}</p>
+      <EmailSignInForm lang={lang} t={{ email: signInWords(e), apiErrors: t.apiErrors }} next={next} />
+    </section>
+  ) : null;
   return (
     <div className="mx-auto max-w-md space-y-5">
       <h1 className="text-2xl font-extrabold">{me ? t.nav.account : t.auth.title}</h1>
@@ -78,17 +85,14 @@ export default async function SignInPage({ params, searchParams }: PageProps<"/[
       ) : inside ? (
         <>
           <Late name="SignInInside" props={{ lang, t: { telegramApp: t.telegramApp, telegram: t.auth.telegram, apiErrors: t.apiErrors }, known: inside, next, ...rules }}><p role="status" className="font-semibold">{t.telegramApp.opening}</p></Late>
-          {order}
+          {/* A page that does not know its Telegram: the address still opens an account. */}
+          {inside.standing === "none" ? byEmail : null}
+          {/* Not beside "You are signed in". */}
+          <div className="[[data-sign-in-inside=connect]~&]:hidden">{order}</div>
         </>
       ) : (
         <>
-          {methods?.email ? (
-            <section aria-labelledby="email-sign-in" className={`${CARD} space-y-4 p-5`}>
-              <h2 id="email-sign-in" className="sr-only">{e.continue}</h2>
-              <p className="text-slate">{methods.telegram ? e.lead : e.leadEmailOnly}</p>
-              <EmailSignInForm lang={lang} t={{ email: signInWords(e), apiErrors: t.apiErrors }} next={next} />
-            </section>
-          ) : null}
+          {byEmail}
           {methods?.telegram ? (
             <>
               {methods.email ? <p className="text-center font-semibold text-slate">{e.or}</p> : <p className="text-slate">{t.auth.leadTelegram}</p>}

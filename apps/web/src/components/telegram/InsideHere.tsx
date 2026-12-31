@@ -10,5 +10,6 @@ const ERRORS = ["file_not_for_the_chat", "telegram_may_not_write", "telegram_mes
 /** What the root layout adds to a page that is open inside Telegram (D-202). */
 export async function insideHere(lang: Locale, t: Messages) {
   const errors = Object.fromEntries(ERRORS.map((code) => [code, t.apiErrors[code]])) as Pick<Messages["apiErrors"], (typeof ERRORS)[number]>;
-  return <Late name="Inside" props={{ lang, t: { telegramApp: t.telegramApp, apiErrors: errors }, bot: (await getInsideTelegram())?.bot ?? null }} />;
+  const known = await getInsideTelegram();
+  return <Late name="Inside" props={{ lang, t: { telegramApp: t.telegramApp, apiErrors: errors }, bot: known?.bot ?? null, chat: known?.chat ?? null }} />;
 }

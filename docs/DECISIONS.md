@@ -18791,7 +18791,10 @@ deployed; no account, no paid resource, no money. The bot and Telegram were not 
 
 - Telegram's signed start-up data is good once and for five minutes, as before (D-101). Its use leaves a **visit**: in whose Telegram this page is open, for twelve hours at the most, known by a cookie that no script reads.
 - **Whoever connected this Telegram account is in at once.** Whoever took it off is asked before it is connected again. **Whoever is new** looks around; where an account is needed they are asked once, with two buttons: go on with this Telegram account
-  (a new account, which has no number and no email address), or sign in with the email address and connect it (F-35). A phone number never decides (F-36).
+  (a new account, which has no number and no email address), or sign in with the email address of the one they have (F-35). A phone number never decides (F-36).
+- **The email address signs in and connects nothing.** To connect this Telegram the account page asks for the code that the bot shows in it, as everywhere (D-130). For the start-up data says whose Telegram signed it, not whose phone shows the page.
+- **So the data counts only where Telegram itself opened the page:** not in an ordinary browser, and not when another site or another bot's page led there (the browser says so: `Sec-Fetch-Site`). There it is thrown away unread, and nobody is signed in or out (`lib/foreign.ts`).
+- **When the opening fails,** whoever was signed in there before does not stay: the phone may have another Telegram account open now.
 - **The session is a cookie.** D-012 and F.4 wanted a header, because cookies were said to be unreliable there. MarkX's pages are made on the server, and a page that a link opens carries cookies and no header. Telegram's apps show the page by itself, so the cookies are those of the site.
 - **Two Telegram accounts on one phone share the cookies.** So what one signed in to ends when the other one opens MarkX, and its cart is not shown.
 - After signing out one press brings the owner back while the page is as fresh as a "recent" sign-in must be (ten minutes, D-130); later Telegram has to open it anew. "Sign out on every device" ends the visits too.
@@ -18799,8 +18802,8 @@ deployed; no account, no paid resource, no money. The bot and Telegram were not 
 
 ### 3. What only Telegram can
 
-- **The number with one press** goes from Telegram to the bot, never through the page, which could say any. It stands in the field, can be changed, and becomes the account's number if nobody else has it.
-- **Telegram's own question, whether MarkX may write,** comes when the first order is placed. After a yes the news comes into the chat. After a no the order's page says how it can (D-166); nobody is asked with every order.
+- **The number with one press** goes from Telegram to the bot, never through the page, which could say any. It stands in the field, can be changed, and becomes the account's number if nobody else has it. If somebody has, the page says so, and that an email address opens this account in a browser. A number that no page took is gone after three minutes.
+- **Telegram's own question, whether MarkX may write,** comes when the first order is placed, to whoever has an account with this very Telegram: only then news comes here. A guest is not asked, and keeps the order in Telegram with the button on the page after it (D-167). After a yes the news comes into the chat. An order waits for the answer for 15 seconds; a later yes counts too. After a no the order's page says how it can (D-166); nobody is asked with every order.
 
 ### 4. What does not work there on every phone, and what stands in its place
 
@@ -18813,7 +18816,8 @@ deployed; no account, no paid resource, no money. The bot and Telegram were not 
 | The place of the phone | Telegram's own question for it (version 8.0), else the browser's |
 | A number to call | It calls where the app allows it, and the number is copied beside it |
 | A map, WhatsApp, any other site | The browser |
-| A digital product that was bought | Its link opens in the browser |
+| A digital product that was bought | The order's page opens in the browser, which asks to sign in first |
+| Telegram's Back arrow | It closes what is open on the page, then goes a page back; behind the first page it closes MarkX |
 
 telebirr has no address that opens it: the number is copied, as before. **No program of Telegram's is loaded or kept:** what MarkX needs of it is one call out and one in (`lib/telegram-bridge.ts`, 4 KB instead of 100). What only Telegram needs is fetched only there; the other pages carry 0.3 KB for it, and
 0.4 KB went elsewhere.
@@ -18838,12 +18842,29 @@ with a real bot or a real phone:** how each of Telegram's apps behaves with a nu
 | --- | --- |
 | `what-a-browser-keeps.test.ts` | Two cookies more, each with its sentence in the draft about privacy |
 | `small-things.test.ts` | Its stand-in for the session knows one more question that the page asks |
-| `test_worker.py` | The list of the worker's jobs has the new one |
+| `account-and-seller-pages.test.ts` | The same |
+| `test_worker.py` | The lists of the worker's jobs have the two new ones |
+| `test_protection.py` | The two new tables stand in its lists; the role for figures reads nothing of a visit |
+| `test_proxy_upload_routes.py` | Thirteen routes take a file, with the one for the own chat |
+| `test_d190_important_steps.py`, `test_d190_signing_in_stays_quick.py` | Their lists of routes have the new ones |
 
 None checks less than before. The buttons of the bot are the same as before until the bot is prepared, so no test of them had to change.
 
 ### 8. New tests
 
-`tests/api/test_d202_inside_telegram.py` (34), `inside.test.ts`, and the journey `inside-telegram.mjs`, which plays Telegram and its app (`e2e/telegram-app.mjs`). The pages: `docs/design/screenshots/inside-telegram.md`.
+`tests/api/test_d202_inside_telegram.py` (35), `test_d202_inside_telegram_rules.py` (11: each rule by itself, and several things at once), `foreign.test.ts`, `inside.test.ts`, and the journey `inside-telegram.mjs`, which plays Telegram and its app (`e2e/telegram-app.mjs`). The pages: `docs/design/screenshots/inside-telegram.md`.
 
-@@REVIEW@@
+### 9. The independent review
+
+Somebody who had built nothing of it read the code, took single rules out to see whether a test noticed, and played it in a browser. It found eight things that had to be repaired. All are, each with a test:
+
+1. A link that carried somebody else's start-up data could connect their Telegram to the account of whoever signed in with an email address behind it. Now nothing is connected without the bot's code, and such data is not read.
+2. The same link could change who is signed in in an ordinary browser. Now it does nothing there.
+3. Telegram's Back arrow closed MarkX where only a menu was open, or a tap was taken back.
+4. A digital product that was bought could not be fetched. Now the order's page opens in the browser.
+5. A card could not be sent into the chat ten seconds after it was drawn.
+6. A guest was asked for a permission and promised news that would not have come.
+7. When an opening failed, whoever was signed in before stayed.
+8. One step of the founder's runbook promised a question that he would not have seen.
+
+Of the smaller things it named, these were repaired as well: the number of another account, how long a number is kept, how long an order waits, what "Open it again from Telegram" does while the bot is not prepared, and tests for twelve single rules and for several things at once.

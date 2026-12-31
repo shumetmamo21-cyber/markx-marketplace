@@ -4729,7 +4729,14 @@
     "copyForElsewhere": "Copy for everywhere else",
     "copyLead": "The list for Telegram ends with a link that opens your shop inside Telegram. The other one leads to the site.",
     "mayWrite": "Telegram asks you now whether [[brand]] may write to you. After a yes the news of this order come here.",
-    "notConfirmed": "Telegram could not confirm who opened this page. Open [[brand]] again from Telegram."
+    "notConfirmed": "Telegram could not confirm who opened this page. Open [[brand]] again from Telegram.",
+    "boughtLead": "What you bought opens in your browser. It may ask you to sign in there first; then you are back on this order, and press the same button there.",
+    "phoneAnother": "Your number stands in the field. Another [[brand]] account has this number, so this one stays without it. To open this account in a browser too, add an email address to it.",
+    "connectTitle": "You are signed in",
+    "connectLead": "Connect this Telegram too, and the next time you are in at once. The [[brand]] bot shows you a code, and you type it on your account page.",
+    "connect": "Connect Telegram",
+    "connectLater": "Not now",
+    "withEmailLead": "Sign in with the email address of your account. Nothing is connected by it."
   },
   "withoutTelegram": {
     "help": {

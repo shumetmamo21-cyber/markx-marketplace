@@ -58,7 +58,7 @@
 - Counters that stop misuse: about two days.
 - A corrected email address that nobody confirmed: 7 days.
 - Steps of signing in with Telegram, and records of emails: 30 days.
-- In whose Telegram a page of [[brand]] was open, with the first name there: at most two days.
+- In whose Telegram a page of [[brand]] was open, with the first name there: at most two days. The phone number that you let Telegram give to that page: until the page has it, at most a few minutes.
 - The list of where you are signed in: 90 days after each ends. Records of emails with news of an order, and of sent Telegram messages: 90 days. When a guest keeps an order, that a message was sent stays with the order, without the number or address.
 - The phone number you left when you asked for a product: 90 days after the answer.
 - That it was you who asked a shop a question: 90 days. The question and the answer stay without you.

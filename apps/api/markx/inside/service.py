@@ -7,7 +7,13 @@ Telegram opens MarkX with signed start-up data, which says whose Telegram it is.
 * **They disconnected it:** they are asked first. Nobody else can have it (D-101, rule 2a).
 * **Nobody has it:** nothing is made. They look around, and where an account is needed the page asks
   the one question of F-35: go on with this Telegram account as a new account (`create`), or sign in
-  with the email address and connect it (`connect_email`). A phone number never decides (F-36).
+  with the email address (`sign_in_with_email`). A phone number never decides (F-36).
+
+**The start-up data says whose Telegram signed it, not whose phone shows the page:** somebody can put
+their own behind the address of a link and pass that on. So the page uses it only inside Telegram's
+app and only when Telegram opened the page itself (`apps/web/src/lib/foreign.ts`), and an account that
+is there already is never connected by it: whoever signs in with an email address connects Telegram as
+on the website, with a code that the bot shows in the Telegram which is really on that phone (D-130).
 
 **The start-up data is good once and for minutes** (D-101, audit M4). Whoever looks around first and
 orders later has to be known for longer, so its first use leaves a *visit*: whose Telegram the page
@@ -45,7 +51,6 @@ from markx.accounts.models import (
     SessionKind,
     SignInMethod,
     TelegramAppVisit,
-    TelegramSignInFailure,
     User,
     UserStatus,
 )
@@ -280,9 +285,14 @@ def known(db: DbSession, visit_token: str | None, user: User | None) -> Known:
     if visit is None:
         return Known(Standing.NONE)
     # Telegram's own question comes with somebody's first order. Whoever said no then is not asked
-    # with every other one: the page of the order says how news can come there (D-166).
-    ask = not visit.may_write and (
-        user is None or not db.scalar(select(exists().where(Order.buyer_user_id == user.id)))
+    # with every other one: the page of the order says how news can come there (D-166). Only news of
+    # an account with this very Telegram come here: nobody else is promised any. A guest keeps the
+    # order in their Telegram from the page after it (D-167).
+    ask = (
+        not visit.may_write
+        and user is not None
+        and user.telegram_id == visit.telegram_id
+        and not db.scalar(select(exists().where(Order.buyer_user_id == user.id)))
     )
     return Known(standing_of(db, visit.telegram_id), visit.first_name, ask, _fresh(visit, _now()))
 
@@ -356,19 +366,12 @@ def create(
     )  # fmt: skip
 
 
-@dataclass(frozen=True, slots=True)
-class WithEmail:
-    user: User
-    session_token: str
-    refused: str | None  # why Telegram was not connected; the person is signed in all the same
-
-
-def connect_email(
+def sign_in_with_email(
     db: DbSession, *, visit_token: str | None, email: str, password: str, ip: str | None,
     user_agent: str | None, session_token: str | None, browser_token: str | None,
-) -> WithEmail:  # fmt: skip
-    """ "Sign in with the email address and connect it": the usual sign-in with every limit of it
-    (D-119), and then the rules of connecting Telegram. No account is made."""
+) -> tuple[User, str]:  # fmt: skip
+    """ "I have an account with an email address": the usual sign-in with every limit of it (D-119),
+    which ends when another Telegram account opens MarkX here. It connects nothing."""
     telegram_link.require_linking_available()
     visit = _needed(db, visit_token)
     user, token = passwords.sign_in(
@@ -377,19 +380,7 @@ def connect_email(
         caller_holds_a_row=True,  # the visit
     )  # fmt: skip
     _mark(db, token, visit.telegram_id)
-    user = telegram_link._lock_user(db, user.id)
-    failure = telegram_link._attach(
-        db, user, visit.telegram_id, _now(), Actor(type="user", user_id=user.id, ip=ip),
-        "mini_app_email",
-    )  # fmt: skip
-    refused = (
-        None
-        if failure is None
-        else telegram_sign_in._LINK_REFUSALS.get(
-            failure, TelegramSignInFailure.ACCOUNT_INACTIVE
-        ).value
-    )
-    return WithEmail(user, token, refused)
+    return user, token
 
 
 # -- the phone number ------------------------------------------------------------------------
@@ -442,6 +433,8 @@ def phone_from_telegram(db: DbSession, message: dict[str, Any], telegram_id: int
 class Phone:
     state: str  # waiting, here, none
     phone: str | None = None
+    # Another account has this number, so this one stays without it.
+    of_another: bool = False
 
 
 def take_phone(db: DbSession, visit_token: str | None, user: User | None) -> Phone:
@@ -456,26 +449,45 @@ def take_phone(db: DbSession, visit_token: str | None, user: User | None) -> Pho
     phone, visit.phone, visit.phone_asked_at = visit.phone, None, None
     db.flush()
     if user is not None and user.phone is None and user.bound_telegram_id == visit.telegram_id:
-        _add_phone(db, user, phone)
+        return Phone("here", phone, of_another=not _add_phone(db, user, phone))
     return Phone("here", phone)
 
 
-def _add_phone(db: DbSession, user: User, phone: str) -> None:
+def forget_numbers(db: DbSession, now: datetime) -> int:
+    """Numbers that Telegram sent and no page took in time: the page was closed."""
+    late = db.scalars(
+        update(TelegramAppVisit)
+        .where(
+            TelegramAppVisit.phone.is_not(None),
+            TelegramAppVisit.phone_asked_at < now - PHONE_WAITS,
+        )
+        .values(phone=None, phone_asked_at=None)
+        .returning(TelegramAppVisit.id)
+        .execution_options(synchronize_session=False)
+    ).all()
+    return len(late)
+
+
+def _add_phone(db: DbSession, user: User, phone: str) -> bool:
+    """Whether the account has it now. False: another account does."""
     user = telegram_link._lock_user(db, user.id)
     telegram_sign_in._lock_phone(db, phone)
-    if user.phone is not None or db.scalar(select(exists().where(User.phone == phone))):
-        return
+    if user.phone is not None:
+        return True
+    if db.scalar(select(exists().where(User.phone == phone))):
+        return False
     try:
         with db.begin_nested():
             user.phone = phone
             db.flush()
     except IntegrityError:
         db.refresh(user)
-        return
+        return False
     audit.record_by(
         db, Actor(type="user", user_id=user.id), "account.phone_added", "user", user.id,
         after={"phone": mask_phone(phone), "confirmed_by": "telegram"},
     )  # fmt: skip
+    return True
 
 
 # -- messages --------------------------------------------------------------------------------

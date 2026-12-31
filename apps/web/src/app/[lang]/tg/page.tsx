@@ -22,7 +22,7 @@ export default async function TelegramEntryPage({ params }: PageProps<"/[lang]/t
     <main id="main" className="mx-auto max-w-md space-y-5 px-4 py-12">
       <Wordmark label={t.brand.tagline} />
       <NeedsScript words={t.cart.needsScript} />
-      <Entry lang={lang} t={{ telegramApp: t.telegramApp, apiErrors: errors }} />
+      <Entry t={{ telegramApp: t.telegramApp, apiErrors: errors }} />
     </main>
   );
 }
