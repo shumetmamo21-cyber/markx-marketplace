@@ -177,7 +177,34 @@ def test_a_line_that_a_person_added_at_the_end_counts(tmp_path: Path) -> None:
     assert done.returncode == 0, done.stderr
     assert "kept: MARKX_WEB_MEMORY=400m" in done.stdout
     lines = [x for x in (tmp_path / "compose.env").read_text().splitlines() if "WEB_MEMORY" in x]
-    assert lines[-1] == "MARKX_WEB_MEMORY=400m"
+    assert lines == ["MARKX_WEB_MEMORY=400m"]
+    # Taken away again, as the runbook says: it is reckoned anew, and no older line comes to light.
+    now = settings(tmp_path)
+    del now["MARKX_WEB_MEMORY"]
+    write(tmp_path, **now)
+    assert launch(tmp_path, STANDARD_2)[0]["MARKX_WEB_MEMORY"] == "896m"
+
+
+@pytest.mark.parametrize(
+    ("written", "means"),
+    [("768m", 768), ("768M", 768), ("768mb", 768), ("768MB", 768), ("768MiB", 768), ("768 m", 768),
+     ('"768m"', 768), ("'768m'", 768), ("768m # small", 768), ("768m  ", 768), ("1g", 1024),
+     ("1.5g", 1536), ("0.75g", 768), ("786432k", 768), ("805306368", 768), ("805306368b", 768),
+     ("1GiB", 1024), ("1t", 1048576), ("0", None), ("what", 512)],
+)  # fmt: skip
+def test_a_size_is_read_as_docker_reads_it(tmp_path: Path, written: str, means: int | None) -> None:
+    write(tmp_path, **AS_BEFORE, MARKX_POSTGRES_CPUS='"3.5"')
+    with (tmp_path / "compose.env").open("a") as file:
+        file.write(f"MARKX_POSTGRES_MEMORY={written}\n")
+    done = run("give_each_its_share", tmp_path, STANDARD_4)
+    assert done.returncode == 0, done.stderr
+    assert "kept: " in done.stdout
+    buffers = mib(settings(tmp_path)["MARKX_DB_SHARED_BUFFERS"])
+    # 0 is no limit: then it is what the machine gives. Never nothing, with which it would not start.
+    assert buffers == (means // 4 if means else 2_189)
+    assert settings(tmp_path)["MARKX_POSTGRES_CPUS"] in ('"3.5"', "3.5")
+    assert run("give_each_its_share", tmp_path, MEDIUM).returncode == 0
+    assert settings(tmp_path)["MARKX_POSTGRES_CPUS"] == "2.0"
 
 
 def test_large_queries_have_room_to_share(tmp_path: Path) -> None:
@@ -220,6 +247,7 @@ RUNBOOK = ROOT / "docs/runbooks/a-bigger-machine.md"
     [
         ("e2-medium", False, "READY"),
         ("e2-medium", True, "NOT CHANGED"),
+        ("e2-standard-4", False, "THE SERVER STANDS STILL"),
         ("e2-mediun", False, "STOP: no such machine"),
         ("e2-standard-32", False, "STOP: no such machine"),
     ],
@@ -237,7 +265,7 @@ case "$*" in
   *natIP*) echo 35.234.81.91 ;;
   *"addresses list"*) echo 35.234.81.91 ;;
   *set-machine-type*) {"exit 1" if refuses else f'echo "${{@: -1}}" | sed "s/.*=//" > {tmp_path}/kind'} ;;
-  *"machineType,status"*) echo "https://google/machineTypes/$(cat {tmp_path}/kind)  RUNNING" ;;
+  *"machineType,status"*) echo "https://google/machineTypes/$(cat {tmp_path}/kind)  {"TERMINATED" if "STILL" in said else "RUNNING"}" ;;
 esac
 """)
     google.chmod(0o755)

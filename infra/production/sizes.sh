@@ -14,13 +14,17 @@ sizes_before_d199="MARKX_POSTGRES_MEMORY=512m MARKX_API_MEMORY=512m MARKX_WORKER
 # What a person chose, by its key. What depends on such a value is reckoned from it, and not from the
 # machine: a database that is kept at 768 MB must not take 2 GB for its buffers.
 declare -A by_hand=()
-hand_mib() { # key, what the machine would give it -> MiB
-  local value="${by_hand[$1]:-}" number unit
-  if [[ "$value" =~ ^([0-9]+)(\.[0-9]+)?([bkmgBKMG]?)b?$ ]]; then
-    number="${BASH_REMATCH[1]}${BASH_REMATCH[2]}"; unit="${BASH_REMATCH[3],,}"
-    awk -v n="$number" -v u="$unit" 'BEGIN { f["g"] = 1024; f["m"] = 1; f["k"] = 1 / 1024
-      printf "%d\n", n * (u in f ? f[u] : 1 / 1048576) }'
-  else echo "$2"; fi
+hand_mib() { # key, what the machine would give it -> MiB. Read as Docker reads it: 768m, 768MiB, 1.5g, 1 GB
+  local value="${by_hand[$1]:-}" number unit mib
+  [[ -n "$value" ]] || { echo "$2"; return; }
+  value="${value,,}"
+  # One that nobody can read is taken for a small one: too little of the rest never hurts.
+  [[ "$value" =~ ^([0-9]+)(\.[0-9]+)?\ ?([bkmgt]?)i?b?$ ]] || { at_most 512 "$2"; return; }
+  number="${BASH_REMATCH[1]}${BASH_REMATCH[2]}"; unit="${BASH_REMATCH[3]}"
+  mib="$(awk -v n="$number" -v u="$unit" 'BEGIN { f["t"] = 1048576; f["g"] = 1024; f["m"] = 1; f["k"] = 1 / 1024
+    printf "%d", n * (u in f ? f[u] : 1 / 1048576) }')"
+  # 0 is "no limit" for Docker: then the part has what the machine would give it, and more.
+  (( mib >= 1 )) && echo "$mib" || echo "$2"
 }
 hand_number() { [[ "${by_hand[$1]:-}" =~ ^[1-9][0-9]{0,2}$ ]] && echo "${by_hand[$1]}" || echo "$2"; }
 at_most() { (( $1 <= $2 )) && echo "$1" || echo "$(( $2 < 1 ? 1 : $2 ))"; }
@@ -138,8 +142,12 @@ give_each_its_share() {
   written="${written//,/ }"
   [[ -n "$written" ]] || written="$sizes_before_d199"
   written=" $(tr -s ' \n' ' ' <<<"$written") "
-  # The last line of a key counts, as for Docker Compose: a person may have added one at the end.
-  now_in_file() { sed -n "s/^$1=//p" "$compose_env" 2>/dev/null | tail -1; }
+  # The last line of a key counts, as for Docker Compose: a person may have added one at the end. And as
+  # there, what stands behind a " #" is a remark, and quotes around a value are not part of it.
+  now_in_file() {
+    sed -n "s/^$1=//p" "$compose_env" 2>/dev/null | tail -1 \
+      | sed -E "s/^\"([^\"]*)\".*/\1/; t; s/^'([^']*)'.*/\1/; t; s/[[:space:]]+#.*//; s/[[:space:]]+\$//"
+  }
   by_hand=()
   for key in $(sizes_for "$mem" "$cpus" | sed 's/=.*//'); do
     now="$(now_in_file "$key")"
@@ -152,7 +160,12 @@ give_each_its_share() {
   done
   for one in $(sizes_for "$mem" "$cpus"); do
     key="${one%%=*}"; value="${one#*=}"; now="$(now_in_file "$key")"
-    if [[ -n "${by_hand[$key]:-}" ]]; then kept+=("$key=$now"); continue; fi
+    if [[ -n "${by_hand[$key]:-}" ]]; then
+      kept+=("$key=$now")
+      # One line of it: when a person takes it away again, no older one must come to light behind it.
+      (( $(grep -c "^$key=" "$compose_env") == 1 )) || set_line "$compose_env" "$key" "$now" 644
+      continue
+    fi
     note+=("$one")
     [[ "$now" == "$value" ]] && continue
     [[ -z "$now" ]] || changed+=("$key: $now -> $value")

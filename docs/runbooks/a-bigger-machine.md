@@ -36,7 +36,8 @@ else
   gcloud compute instances start $S --zone=$Z
   case "$(gcloud compute instances describe $S --zone=$Z --format='value(machineType,status)')" in
     *"/$KIND"*RUNNING*) echo "READY: now the launch / አሁን ማስጀመሪያው" ;;
-    *) echo "NOT CHANGED: paste the lines again / አልተቀየረም፤ መስመሮቹን እንደገና ይለጥፉ" ;;
+    *RUNNING*) echo "NOT CHANGED: paste the lines again / አልተቀየረም፤ መስመሮቹን እንደገና ይለጥፉ" ;;
+    *) echo "THE SERVER STANDS STILL: paste the lines again with KIND=e2-small / ሰርቨሩ ቆሟል፤ መስመሮቹን በ KIND=e2-small እንደገና ይለጥፉ" ;;
   esac
 fi
 ```
