@@ -231,7 +231,7 @@ def look(config: Config, domain: str, ask: Ask = txt) -> Look:
         len(spf) == 1 and (include is None or f"include:{include}" in spf[0].lower().split())
     ):
         named = f"include:{include} " if include else "… "
-        missing.append(f"SPF: {at}{domain} TXT v=spf1 {named}~all")
+        missing.append(f'SPF: {at}{domain} TXT "v=spf1 {named}~all"')
 
     names = config.email_dkim_names or (service.dkim if service else ())
     for name in names:
@@ -246,7 +246,7 @@ def look(config: Config, domain: str, ask: Ask = txt) -> Look:
 
     policy = lines(f"_dmarc.{domain}", "v=dmarc1")
     if policy is not None and not (len(policy) == 1 and "p=" in policy[0].lower().replace(" ", "")):
-        missing.append(f"DMARC: _dmarc.{domain} TXT v=DMARC1; p=none")
+        missing.append(f'DMARC: _dmarc.{domain} TXT "v=DMARC1; p=none"')
     return Look(tuple(missing), unseen, unnamed=not names)
 
 

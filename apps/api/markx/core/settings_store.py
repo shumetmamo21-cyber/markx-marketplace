@@ -1370,15 +1370,21 @@ def set_setting(db: Session, key: str, value: Any) -> tuple[Any, Any]:
     return before, new_value
 
 
+def is_an_address(value: str) -> bool:
+    """One email address and nothing beside it, or nothing at all."""
+    return not value.strip() or _ONE_ADDRESS.fullmatch(value.strip()) is not None
+
+
 def _fits_the_mail(key: str, value: bool | int | str) -> None:
-    """What only makes sense together with the mail service (D-197)."""
+    """What only makes sense together with the mail service (D-197). Staff are told in their own
+    words before (`admin/service.py`)."""
     if key == "email.daily_total" and int(value) > most_emails_a_day():
         raise ValidationFailed(
-            "setting_gmail_limit",
+            "setting_invalid",
             f"With Gmail at most {GMAIL_A_DAY} emails a day. For more, set another mail service first.",
         )
-    if key == "email.reply_to" and value and not _ONE_ADDRESS.fullmatch(str(value).strip()):
-        raise ValidationFailed("setting_not_an_address", "This is not one email address.")
+    if key == "email.reply_to" and not is_an_address(str(value)):
+        raise ValidationFailed("setting_invalid", "This is not one email address.")
 
 
 def list_settings(db: Session) -> list[dict[str, Any]]:
