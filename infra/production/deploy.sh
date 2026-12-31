@@ -424,6 +424,24 @@ source "$here/domain.sh"
 
 # -- deploy -----------------------------------------------------------------------------
 
+# D-198: the one folder that the database shares with the backup service. Both run as uid 999.
+make_the_minutes_folder() {
+  install -d -o 999 -g 999 -m 700 "$backup_dir/minutes" "$backup_dir/minutes/from-database"
+  # What the database itself reads while it runs, apart from the code (compose.yaml says why).
+  local one to="$config_dir/database"
+  install -d -m 755 "$to"
+  for one in archive.sh alive.sh pg_hba.conf; do
+    install -m 755 "$here/../postgres/$one" "$to/.$one.new"; mv -f "$to/.$one.new" "$to/$one"
+  done
+}
+
+# The role with which the backup service takes a whole copy of the database.
+the_role_that_copies() {
+  [[ "$(setting MARKX_MINUTES)" == on ]] || { say "   the last minutes: OFF (MARKX_MINUTES in $compose_env)"; return 0; }
+  compose exec -T postgres bash /markx-bootstrap/copier.sh \
+    || fail "the role markx_copier could not be made: MARKX_DB_COPIER_PASSWORD belongs in postgres.env, and the same in backup.env as MARKX_BACKUP_COPIER_PASSWORD (D-198)"
+}
+
 preflight() { # extra arguments for markx.ops.preflight
   compose run --rm --no-deps -T api python -m markx.ops.preflight "$@"
 }
@@ -482,6 +500,7 @@ verified() {
 # waiting: it reports healthy only once a set newer than 26 hours exists,
 # which is not this script's to decide.
 start_built_release() {
+  make_the_minutes_folder  # an older start may not have come so far, and the database reads it
   # The front door last: one that gets other settings stops first, and may only do so
   # once what stands behind it runs (D-145).
   compose up -d --wait --no-build api worker web || { say "   the release did not become healthy"; return 1; }
@@ -593,8 +612,10 @@ cmd_deploy() {
   say "== the database"
   # Production's file stores are outside (S3 or R2); the rehearsal adds its
   # MinIO here (MARKX_DEPENDENCY_SERVICES="postgres minio").
+  make_the_minutes_folder
   # shellcheck disable=SC2086
   compose up -d --wait ${MARKX_DEPENDENCY_SERVICES:-postgres}
+  the_role_that_copies
   preflight --allow-pending-migrations --deploying
   backup_now
   say "== the one-time migration step"
@@ -789,7 +810,13 @@ cert_install() { # folder holding fullchain.pem and privkey.pem
 
 # What certbot has renewed, in its own place: the site's certificate, or that of the other address
 # (D-197). One that is for neither is left alone: a domain is asked for before the site moves there.
+# Then the copy of the settings is made anew (D-198): it has the certificate in it, and with one that has
+# expired meanwhile a new machine would have to ask for another before it can start.
 cert_install_renewed() { # folder
+  put_the_renewed_one "$1"
+  [[ -z "$(last_release)" ]] || (cmd_escrow_secrets) || say "   the copy of the settings was not made: deploy.sh escrow-secrets"
+}
+put_the_renewed_one() { # folder
   if certificate_is_for "$1/fullchain.pem" "$site_host"; then cert_install "$1"; return; fi
   local other
   for other in $(setting MARKX_OTHER_HOSTNAMES); do
@@ -861,12 +888,19 @@ cert_issue() {
   # --keep-until-expiring (D-111): asked again, certbot keeps a certificate that
   # is not yet due instead of ordering a duplicate (Let's Encrypt allows five
   # of the same names a week), so issuing is safe to repeat.
-  local names=(-d "$site_host")
+  local names=(-d "$site_host") base; base="$(base_host)"
   # The domain's certificate is for www. as well, and has the domain's own name (D-197).
   [[ "$site_host" != "$(wanted_domain)" ]] || names=(--cert-name "$site_host" -d "$site_host" -d "www.$site_host")
   "$certbot" certonly --non-interactive --agree-tos "${contact[@]}" --keep-until-expiring \
     --webroot -w "$acme_dir" "${names[@]}" --deploy-hook "$(deploy_hook)" \
     || fail "certbot could not get a certificate for $site_host"
+  # At a domain the address before leads there with a certificate of its own. On a new machine it is asked
+  # for anew too (D-198); a server that has it already is only told that it is not due.
+  if [[ "$site_host" != "$base" ]]; then
+    "$certbot" certonly --non-interactive --agree-tos "${contact[@]}" --keep-until-expiring \
+      --webroot -w "$acme_dir" -d "$base" --deploy-hook "$(deploy_hook)" \
+      || say "   no certificate for $base, the address before: links from there are not led on yet"
+  fi
   cert_check
 }
 

@@ -136,7 +136,7 @@ write_addresses() { # site, others, www
 }
 
 restart_with_the_addresses() {
-  compose up -d --wait api worker web && compose up -d --wait --remove-orphans
+  make_the_minutes_folder && compose up -d --wait api worker web && compose up -d --wait --remove-orphans
 }
 
 # A phone that loses its connection must not end a move in the middle: from here on nothing that is said
@@ -328,7 +328,10 @@ cmd_domain() {
   # The settings are as before the move that was broken off; the containers may still be those of the other
   # address, and both answer whoever asks after their health.
   if (( broken_move )); then starts_again_at "$site_host" || return 3; fi
-  domain_apply
+  local status=0; domain_apply || status=$?
+  # The copy of the settings with which a new machine is set up has the address too (D-198).
+  (( status )) || (cmd_escrow_secrets) || say "   the copy of the settings was not made: deploy.sh escrow-secrets"
+  return "$status"
 }
 
 # One word opens the site for search engines. It holds only at the domain (apps/web/src/lib/link-card.ts asks

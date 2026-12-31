@@ -18462,3 +18462,101 @@ None checks less than before.
 `test_d197_cookies.py`, `test_d197_the_sites_own_email.py`, `tests/deployment/test_d197_the_domain.py`, `tests/deployment/test_d197_the_visit.py`, `cookies.test.ts`, and the section "the domain" of the rehearsal: with the real front door, database
 and programs a name that leads nowhere, a certificate that does not come, the move, yesterday's links, the launch once more, both certificates renewed, a move that is cut in the middle, and the way back. **Never tried:** the real Google, Let's Encrypt for a
 domain, or a real mail service.
+
+## D-198 No order is ever lost (the founder's request of 31 December 2026, part 3)
+
+**Asked for by the founder on 31 December 2026.** Branch `claude/clever-noether-cnv17l-part3`. **Builds on** D-094, D-096, D-105, D-111, D-138 and D-152. **Migration 0077 adds one small table.** Nothing deployed; no new right at Google, no account,
+no paid resource. Five PROVISIONAL values.
+
+### 1. What was, and what is now
+
+A whole backup is made once a night. Between two of them everything lay on one disk: a loss at five in the afternoon would have taken all orders of that day. Now **every change of the database leaves the server within about two minutes**,
+encrypted to the same recovery key and signed like the sets, and **any minute of the last seven days can be brought back** on another machine.
+
+### 2. How
+
+- PostgreSQL writes every change into its own log. It closes a piece of it when it is full, or after 120 seconds, and `infra/postgres/archive.sh` copies the piece into a folder of the server. It never waits for the network.
+- The backup service (`markx/backup/minutes.py`) looks there every ten seconds: it packs, encrypts, signs and sends the piece, reads it back, and removes the raw one. At the store it only adds, as with the sets. A piece says in its signed
+  head which one it is, so none can take another's place.
+- After a start PostgreSQL would sleep for five minutes before it looks for the first time whether a piece is old enough. The question whether the database is well (`infra/postgres/alive.sh`) wakes it, so the promise holds after a restart too.
+- Every night after the set it takes a whole copy of the database as it lies on the disk (`pg_basebackup`), with a role that may enter no single database. A moment is brought back from the newest copy before it and the pieces after it.
+- **120 seconds, and not five minutes:** the founder asked for an order back that came three minutes before the loss, and at most five minutes may be missing.
+- **The store does not answer:** sealed pieces wait on the server. A made-up day of 720 pieces took 1.8 MB beyond what was in them. The raw pieces, 16 MB each, would have been 11 GB.
+- **Nobody collects the pieces** (the backup service is off, or an older version runs): at most a gigabyte of them waits.
+- **The disk gets full:** then pieces are given up and an alarm comes. PostgreSQL would keep what it cannot hand over until the disk is full, and the whole site would stand still: that would be worse than some minutes.
+- **A piece is missing,** whatever the reason: it is noticed at once, a whole copy follows, and everything after it can be brought back again. A second one that goes missing while that copy is taken needs another copy.
+- **After a bringing-back** the new database hands over from its first moment on where it goes on from. So a second loss, before its first whole copy, loses nothing more than the first.
+
+### 3. Seen and proven
+
+- An alarm comes when nothing has arrived for 15 minutes, when a piece is missing, when no whole copy has ever arrived within two hours, and when none has been taken for three days.
+- The weekly check reads every piece of the last seven days, looks for each by its name, and says which is missing or changed. A hole is said also when a newer whole copy was taken behind it: the minutes between the two are gone, and the
+  founder asked for any minute. Then it is a warning, and not critical.
+- `infra/backup/minutes-drill.sh`, on GitHub with every pull request, with the database's settings read from the production file itself: an order that came three minutes before the loss is there; no order is there by half; after a restart an
+  order leaves as soon as before; the database can be brought back as it was at one moment, busy or quiet; the machine on which it was brought back is lost too, and the third has the orders of both; another key opens nothing.
+
+### 4. "The machine is gone"
+
+One line in Google Cloud Shell (`google_rescue.py`; `docs/runbooks/the-machine-is-gone.md`). It first looks whether starting the server again is enough. If not, it puts the old server away without deleting it, makes a new one at the same
+number, and there `rescue.sh` brings back the settings from their encrypted copy, the database up to the last minutes and the newest version, and runs the launch as always. Each step says its price and asks. The key comes from Secret Manager or
+from the founder's paper. The copy of the settings is made again after the site has moved to a domain or back, because it has the address in it, and after each renewal of the certificate. With one that has expired all the same, the launch makes a temporary one first. When all is back the new server is one as any other, and this way helps again.
+
+Every call to Google was made to fail once, refused and with its answer lost: at every moment exactly one server has the number, and the line pasted again finishes the work. `rescue.sh` runs in the production rehearsal with the real database,
+images and front door: somebody opens an account, three minutes later the machine is gone with its disk and its settings, and from the store and the key alone the site comes back with that account.
+
+### 5. What it costs
+
+**For the server.** Measured with a real PostgreSQL's pieces: a quiet piece (one every two minutes) needs 0.07 seconds of a processor and is 17 to 93 KB when it is sealed; one that is full of changes 0.6 seconds and 6 MB. So a quiet day takes less
+than a thousandth of one processor, and a day in which every piece were full half a hundredth. It never held more than 142 MB of the backup service's 256. The whole copy is taken at night, at the pace that PostgreSQL calls "spread".
+
+**At Google,** in US dollars a month (Frankfurt, prices of 31 December 2026: storage 0.023 for a GiB, writing 0.005 for a thousand objects, reading 0.0004):
+
+| | Today | A thousand orders a day |
+| --- | --- | --- |
+| Writing and reading back 21,600 pieces | 0.13 | 0.13 |
+| The pieces of one month | at most 2 GB: 0.05 | about 1.4 GB: 0.03 |
+| The nightly whole copies of one month | about 0.5 GB: 0.01 | in the first month about 1 GB: 0.02; after a year about 18 GB: 0.40 |
+| **In the first month** | **about 0.20** | **about 0.20** |
+| **After a year** | **at most 0.80** | **about 3.20** |
+
+It is under one dollar a month today, so it is switched on. It grows because the server can remove nothing at the store, and nothing else does. The numbers for a thousand orders are reckoned: 12.5 KB of log for an order in a played market of 43 days and 6,666 orders, taken ten times as much because
+a real day writes whole pages anew after each checkpoint; and 538 MB for a sealed copy with 100,000 products and 200,000 orders.
+
+### 6. PROVISIONAL values, five
+
+| Id | Value | Why |
+| --- | --- | --- |
+| P-198-1 | A piece of the log is closed after 120 seconds | Section 2 |
+| P-198-2 | Below a tenth of the disk, or 1.5 GB, pieces are given up | The site comes first |
+| P-198-3 | A whole copy every night, and one after a missing piece, tried every half hour | A day of pieces is played in a minute or two |
+| P-198-4 | A missing piece is a warning, and critical after two hours | It usually mends itself within minutes |
+| P-198-5 | For "the machine is gone" the recovery key goes to the new server, into its memory, until the database is back | The server gets all the data in the same minute anyway; to bring it back elsewhere and carry it over would need a second machine and much longer. Whoever wants that has `bring-back` |
+
+### 7. What the review found, and what was repaired
+
+One helper that had built nothing of it. The way in was right on a normal day; the way back and some alarms had holes. All are repaired, each with a test that fails without the repair:
+
+| Found | Repaired |
+| --- | --- |
+| A whole copy whose last piece had not arrived yet blocked the whole way back | The one before it is taken, and it is said |
+| A quiet moment could not be brought back: PostgreSQL found no end | All of its piece is exactly that moment (`play-all`) |
+| The weekly check passed over holes that a newer copy had mended, over a copy without its own pieces, and over pieces without any copy | Section 3 |
+| A copy that failed every time was forgotten after ten seconds | It has a place of its own, and an alarm |
+| A new machine stopped at a certificate that had expired in the copy of the settings | Section 4 |
+| On a full disk half a copy stayed, and the sending could end for good | It looks for room first, always tidies up, and nothing ends the thread that sends |
+| Pieces that nobody collected could fill the disk in a day | A gigabyte at most |
+| After a bringing-back a second loss could lose more; another piece under the same name was taken for ours | Section 2; the signed head has the sum of what is in the piece |
+| For five minutes after each start nothing left | `alive.sh` |
+| The way from the phone helped once only, could forget how large the old server was, and stood still when it had been closed between two steps or the new server let nobody in | Section 4; each server that is put away has a name of its own, and another new one can be made |
+| The database could not start where the folder that it reads was not there yet | It is made before every start |
+| The key could stay on a new server when Ubuntu's programs did not come | It is taken only after them, into memory that is never swapped, and is gone whatever happens |
+
+### 8. Existing tests that were changed
+
+None but the number of lines that the launch's own test counts.
+
+### 9. New tests, and what they do not prove
+
+`tests/unit/test_d198_the_last_minutes.py`, `tests/api/test_d198_the_alarm.py`, `tests/deployment/test_d198_the_machine_is_gone.py`, the drill, and the section "the machine is gone" of the rehearsal. **Never tried:** the real Google; Ubuntu's own
+Docker packages on a new server; a database of many gigabytes.
+

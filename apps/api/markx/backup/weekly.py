@@ -39,13 +39,14 @@ import json
 import logging
 import time
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
 from markx.backup import manifest as manifest_mod
 from markx.backup.destination import Destination, DestinationError, ObjectMissing
+from markx.backup.minutes import Look, look_through
 from markx.backup.records import RunRecord
 from markx.backup.restore import SetRefused, list_sets, read_manifest
 from markx.backup.runner import (
@@ -62,6 +63,8 @@ logger = logging.getLogger("markx.backup.weekly")
 EVERY = timedelta(days=6, hours=12)
 # PROVISIONAL (P-138-4): a check that takes longer is broken off and said.
 AT_MOST = timedelta(hours=6)
+# The founder's own number (D-198): any minute of so many days can be brought back.
+MINUTES_DAYS = 7
 _READ = 1024 * 1024
 _STATE = "weekly-checks.json"
 
@@ -242,6 +245,7 @@ def run_weekly_check(ctx: BackupContext, *, stop: Callable[[], bool] = lambda: F
     ctx.recorder.start(record)
     results: list[SetCheck] = []
     broke_off: str | None = None
+    minutes: Look | None = None
 
     def enough() -> bool:
         nonlocal broke_off
@@ -282,6 +286,9 @@ def run_weekly_check(ctx: BackupContext, *, stop: Callable[[], bool] = lambda: F
                 result.problems.append("found damaged before, and not comparable now")
             if not result.problems:
                 notes.read[backup_id] = started.isoformat()
+        if broke_off is None and ctx.config.minutes == "on":
+            minutes = look_through(ctx.destination, ctx.signing, stop=enough,
+                                   since=started - timedelta(days=MINUTES_DAYS), now=ctx.clock())  # fmt: skip
         damaged = [one.backup_id for one in results if one.problems and one.backup_id in there]
         well = {one.backup_id for one in results if not one.problems and one.broke_off is None}
         notes.damaged = sorted({*damaged, *(set(notes.damaged) & set(there)) - well})
@@ -297,8 +304,11 @@ def run_weekly_check(ctx: BackupContext, *, stop: Callable[[], bool] = lambda: F
         broke_off = f"unexpected:{type(exc).__name__}"
 
     # What was found stands, whatever happened afterwards.
+    lost = minutes.problems if minutes else []
     if any(one.problems for one in results):
         record.status, record.error_code = "failed", "a_set_is_damaged"
+    elif lost:
+        record.status, record.error_code = "failed", "a_piece_of_the_minutes_is_missing"
     elif broke_off == "stopped":
         record.status = "skipped"
     elif broke_off is not None:
@@ -311,8 +321,12 @@ def run_weekly_check(ctx: BackupContext, *, stop: Callable[[], bool] = lambda: F
         record.status, record.verified = "succeeded", True
     record.backup_id = results[0].backup_id if results else None
     record.object_count = sum(one.blobs for one in results)
-    record.details = {"sets": [one.as_dict() for one in results], "broke_off": broke_off}
+    record.details = {
+        "sets": [one.as_dict() for one in results], "broke_off": broke_off,
+        "minutes": asdict(minutes) | {"problems": minutes.problems[:20]} if minutes else None,
+    }  # fmt: skip
     problems = [f"{one.backup_id}: {problem}" for one in results for problem in one.problems]
+    problems += lost
     record.error_summary = "; ".join(problems)[:500] or None
     record.finished_at = max(ctx.clock(), started)
     ctx.recorder.finish(record)

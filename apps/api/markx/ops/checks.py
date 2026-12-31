@@ -33,7 +33,7 @@ from markx.accounts.models import (
     UserStatus,
 )
 from markx.audit.models import AuditLog
-from markx.backup.models import BackupRun
+from markx.backup.models import MENDED, BackupMinutes, BackupRun
 from markx.billing.models import BillCarried, BillClaim, BillPayment, BillStatus, SellerBill
 from markx.catalog.models import ImageStatus, ProductImage
 from markx.core import ratelimit, settings_store
@@ -1327,13 +1327,28 @@ def backup_weekly_check(db: Session, now: datetime) -> list[Finding]:
             BackupRun.kind == "verify",
             or_(
                 BackupRun.status.in_(("succeeded", "incomplete")),
-                BackupRun.error_code == "a_set_is_damaged",
+                BackupRun.error_code.in_(("a_set_is_damaged", "a_piece_of_the_minutes_is_missing")),
             ),
         )
         .order_by(BackupRun.started_at.desc())
         .limit(1)
     )
-    if read is not None and read.status == "failed":
+    if read is not None and read.error_code == "a_piece_of_the_minutes_is_missing":
+        # A newer whole copy was taken behind each hole: only the minutes between them are gone.
+        problems = ((read.details or {}).get("minutes") or {}).get("problems") or [""]
+        mended = all(str(one).endswith(MENDED) for one in problems)
+        findings.append(
+            Finding(
+                key="backup.minutes_damaged",
+                severity="warning" if mended else "critical",
+                summary="Not every minute of the last week could be brought back: the weekly check "
+                f"misses pieces, or found one changed ({(read.error_summary or '')[:160]}). "
+                + ("Everything since the newest whole copy is there. " if mended else "")
+                + "docs/runbooks/backup-and-restore.md, 'The last minutes'.",
+                details={**_run_facts(read), "minutes": (read.details or {}).get("minutes")},
+            )
+        )
+    elif read is not None and read.status == "failed":
         findings.append(
             Finding(
                 key="backup.set_damaged",
@@ -1376,6 +1391,77 @@ def backup_weekly_check(db: Session, now: datetime) -> list[Finding]:
                 summary=f"No weekly check of the backup sets has ended well for "
                 f"{(now - since).days} days (docs/runbooks/backup-and-restore.md).",
                 details={"last": good.started_at.isoformat() if good is not None else None},
+            )
+        )
+    return findings
+
+
+# The founder's own number (D-198): so long nothing of the last minutes has arrived.
+MINUTES_LATE = timedelta(minutes=15)
+# PROVISIONAL (P-198-4): a missing piece is mended with a whole copy of the database, which is
+# tried every half hour; after this long it is no small thing any more.
+MINUTES_GAP_CRITICAL = timedelta(hours=2)
+MINUTES_BASE_DAYS = 3
+
+
+def backup_minutes(db: Session, now: datetime) -> list[Finding]:
+    """The last minutes do not leave this server (D-198), or a piece of them is missing."""
+    if not get_config().minutes_watched:
+        return []
+    row = db.get(BackupMinutes, 1)
+    since = max(filter(None, (row.began_at, row.last_arrived_at))) if row is not None else None
+    findings: list[Finding] = []
+    guide = "docs/runbooks/backup-and-restore.md, 'The last minutes'"
+    if row is None or since is None or now - since > MINUTES_LATE:
+        long = f"for {int((now - since).total_seconds() // 60)} minutes" if since else "yet"
+        waits = f" {row.waiting} piece(s) wait on this server." if row and row.waiting else ""
+        findings.append(
+            Finding(
+                key="backup.minutes_late",
+                severity="critical",
+                summary=f"The newest orders are only on this server: nothing of the database has "
+                f"arrived at the backups' store {long}.{waits} The backup service goes on trying "
+                f"({guide}).",
+                details={
+                    "last": since.isoformat() if since else None,
+                    "waiting": row.waiting if row else None,
+                    "error_code": row.error_code if row else None,
+                },
+            )
+        )
+    if row is not None and row.gap_since is not None:
+        long_ago = now - row.gap_since > MINUTES_GAP_CRITICAL
+        findings.append(
+            Finding(
+                key="backup.minutes_gap",
+                severity="critical" if long_ago else "warning",
+                summary=f"A piece of the last minutes is missing since {row.gap_since:%Y-%m-%d %H:%M} "
+                "UTC. The backup service takes a whole copy of the database, from which it goes on "
+                f"({guide}).",
+                details={"since": row.gap_since.isoformat(), "error_code": row.error_code},
+            )
+        )
+    if row is not None and row.base_at is None and now - row.began_at > MINUTES_GAP_CRITICAL:
+        why = f" The last try: {row.base_error_code}." if row.base_error_code else ""
+        findings.append(
+            Finding(
+                key="backup.minutes_no_base",
+                severity="critical",
+                summary="No whole copy of the database has ever arrived at the backups' store. Without one "
+                f"the last minutes that are sent there are of no use.{why} The backup service tries again "
+                f"every half hour ({guide}).",
+                details={"since": row.began_at.isoformat(), "error_code": row.base_error_code},
+            )
+        )
+    copied = row.base_at if row is not None else None
+    if row is not None and copied is not None and now - copied > timedelta(days=MINUTES_BASE_DAYS):
+        findings.append(
+            Finding(
+                key="backup.minutes_base_old",
+                severity="warning",
+                summary=f"No whole copy of the database has been taken for {(now - copied).days} "
+                f"days: to bring it back would take longer and longer ({guide}).",
+                details={"last": copied.isoformat(), "error_code": row.base_error_code},
             )
         )
     return findings
@@ -1530,6 +1616,7 @@ WATCH: tuple[Check, ...] = (
     restore_drills,
     backup_overwrites,
     backup_weekly_check,
+    backup_minutes,
     backup_seen_by_strangers,
     tls_certificate,
 )

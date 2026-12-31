@@ -303,6 +303,7 @@ READ_FOR_FIGURES = frozenset(
         "attribute_translations",
         "attributes",
         "audit_log",
+        "backup_minutes",
         "backup_runs",
         "brands",
         "cart_items",

@@ -7,7 +7,7 @@
 # says "dev-only", no longer hides anything on that line. The laptop-only
 # defaults, which the API refuses to start with on staging or production
 # (markx/core/config.py), and test fixtures. Besides those, one line in each
-# of two old commits (D-127 and D-197, the last entries). Never add a real value here;
+# of three old commits (D-127, D-197 and D-198, the last entries). Never add a real value here;
 # if Gitleaks finds a real secret, revoke it first, then remove it.
 title = "MarkX"
 
@@ -59,3 +59,12 @@ commits = ["af8086b9e5d83a654d08ffaf54d7de5066f38cfb"]
 paths = ['''^apps/api/markx/accounts/router\.py$''']
 regexTarget = "secret"
 regexes = ['''^max_age=minutes$''']
+
+[[allowlists]]
+description = "One false alarm in one commit (D-198): a word of a command behind the word password"
+# `"--no-password", "--label=markx-minutes"`: what pg_basebackup is told, and no value. As above.
+condition = "AND"
+commits = ["e55311e7f6c33aa53f27a80f691f8ffcc893dee1"]
+paths = ['''^apps/api/markx/backup/minutes\.py$''']
+regexTarget = "secret"
+regexes = ['''^--label=markx-minutes$''']

@@ -25,6 +25,9 @@ migrates the database down; there is no down-migration on a server.
    database (tried with its own tests). While an older release runs: a photo that a shop has
    replaced stands in the list of its papers again (before D-156), and a link for a forgotten
    staff password is of no use (before D-158).
+   **D-198 (migration `0077`)** only adds a table. An older release sends no minutes away: every order since the
+   last nightly set is then on this server alone, and no alarm says so. Go back only for as long as it takes
+   to roll forward; the newer release then takes a whole copy by itself.
 3. **Migrations ran and are not backward-compatible, or nobody knows**: do
    not run old code against the new schema. Roll **forward** with a fix
    instead. If data is damaged and a fix cannot wait, restore the database

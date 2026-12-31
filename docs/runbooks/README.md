@@ -18,6 +18,7 @@ rehearsal is possible, and says so.
 | [staff-authenticator.md](staff-authenticator.md) | Somebody of the staff forgot the password or lost the authenticator, or one of them is to be changed (D-151, D-158) |
 | [the-new-name.md](the-new-name.md) | The marketplace gets another name: what the founder gives, what a session changes, what the founder does on the phone (D-196) |
 | [the-domain.md](the-domain.md) | The site gets a name of its own, and sends its email from there: from buying the name to the first email, on a phone (D-197) |
+| [the-machine-is-gone.md](the-machine-is-gone.md) | The server is broken, deleted or does not start: the founder brings everything back from a phone (D-198) |
 | [amharic-corrections.md](amharic-corrections.md) | The founder took corrections of the Amharic, and they are to come into the next version (D-157) |
 | [telegram-linking.md](telegram-linking.md) | Connecting people's Telegram accounts: the protocol, and switching it on once the founder authorises the bot (D-093) |
 

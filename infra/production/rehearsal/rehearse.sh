@@ -83,6 +83,10 @@
 #                  each link of before leads to the same page, Telegram's
 #                  messages arrive at both addresses, the launch keeps it
 #                  there, and one word leads back
+#   the machine    (D-198) somebody opens an account, three minutes later the
+#   is gone        machine is gone with its disk and settings; from the backups'
+#                  store and the founder's key alone everything comes back
+#                  (rescue.sh), that account too
 #   ready-made     (D-194) GitHub's own program says yes to an image that GitHub
 #   images         really signed, for its commit, and no to everything else; then,
 #                  with a registry on this machine and a stand-in for the
@@ -339,6 +343,8 @@ build_took=$((SECONDS - build_began))
 # From somebody else's server: asked again when it does not answer.
 "$repo/.github/scripts/try_again.sh" docker compose "${compose_files[@]}" --env-file "$MARKX_COMPOSE_ENV" \
   pull --quiet postgres minio proxy
+# What deploy.sh puts there before it starts the database (D-198).
+install -d -m 755 "$config/database"; install -m 755 "$prod"/../postgres/{archive.sh,alive.sh,pg_hba.conf} "$config/database/"
 compose up -d --wait postgres
 compose run --rm --no-deps -T -e MARKX_ENV=production api python -c "import markx.main" > "$work/api-refusal.txt" 2>&1 || true
 if grep -q "MARKX_SMS_PROVIDER must be a real SMS provider" "$work/api-refusal.txt" \
@@ -1685,6 +1691,63 @@ if launch_deploy domain none > "$work/domain-3.txt" 2>&1 && grep -q "^domain: no
 else
   fail "the way back"; cat "$work/domain-3.txt"
 fi
+
+# -- 11c. the last minutes, and the machine is gone (D-198) ------------------------------------
+
+echo "== the last minutes (D-198): every change leaves the server; then the machine is gone"
+minutes_state() { launch_compose exec -T backup python -c \
+  "import json; print(json.load(open('/backups/minutes/state.json')).get('$1') or '')" 2>/dev/null; }
+for _ in $(seq 60); do [[ -n "$(minutes_state base_at)" ]] && break; sleep 5; done
+[[ -n "$(minutes_state base_at)" ]] && launch_compose exec -T backup python -m markx.backup minutes > "$work/minutes.txt" 2>&1 \
+  && pass "a whole copy of the database and the pieces of its log are in Google's store: $(cut -c1-160 "$work/minutes.txt")" \
+  || { fail "the last minutes"; cat "$work/minutes.txt" 2>/dev/null; launch_compose logs --tail 30 backup postgres; }
+launch_compose exec -T postgres psql -U postgres -d markx -qAt -c "select waiting is not null and last_arrived_at > now() - interval '10 minutes' from backup_minutes" 2>/dev/null \
+  | grep -qx t && pass "the watch reads when the last piece arrived" || fail "backup_minutes: $(launch_compose exec -T postgres psql -U postgres -d markx -c 'table backup_minutes' 2>&1)"
+# Somebody opens an account three minutes before the loss, and somebody else in its last second.
+new_account() { at "$launch_host" /api/v1/auth/email/register -X POST -H 'Content-Type: application/json' -H 'X-MarkX-Client: web' \
+  -d "{\"name\": \"$1\", \"email\": \"$1@example.com\", \"password\": \"a long password of $1\", \"language\": \"am\"}" -o /dev/null -w '%{http_code}'; }
+signs_in() { at "$launch_host" /api/v1/auth/email/sign-in -X POST -H 'Content-Type: application/json' -H 'X-MarkX-Client: web' \
+  -d "{\"email\": \"$1@example.com\", \"password\": \"a long password of $1\"}" -o /dev/null -w '%{http_code}'; }
+made="$(new_account almaz)"
+[[ "$made" == 2* && "$(signs_in almaz)" == 2* ]] && pass "an account is made, three minutes before the machine is lost" || fail "a new account: $made"
+sleep 180
+new_account bereket >/dev/null
+lost_at=$SECONDS
+# The machine, its disk, its certificates and its settings are gone; the founder has the key, Google the store.
+safe="$launch/safe"; mkdir -p "$safe"; cp "$launch_recovery"/recovery-*.key "$launch_recovery"/signer-public-*.key "$safe/"
+launch_compose --profile migrate kill >/dev/null 2>&1 || true
+launch_compose --profile migrate down -v --remove-orphans >/dev/null 2>&1 || true
+rm -rf "$launch_etc" "$launch/backups" "$launch/opt-markx" "$launch/letsencrypt" "$launch/acme" "$launch_recovery"
+python3 - "$safe" "markx-backups-$project_number" > "$launch/given.json" <<'GIVEN'
+import json, pathlib, sys
+safe = pathlib.Path(sys.argv[1])
+read = lambda pattern: [p.read_text().strip() for p in sorted(safe.glob(pattern))]
+print(json.dumps({"key": read("recovery-*.key")[-1], "signers": read("signer-public-*.key"),
+                  "bucket": sys.argv[2], "prefix": "markx/production", "at": "last"}))
+GIVEN
+rescue() { env "${launch_env[@]}" MARKX_RESCUE_DIR="$launch/rescue" MARKX_RESCUE_KEYS="$launch/keys-in-memory" \
+  bash "$source_repo/infra/production/rescue.sh" < "$launch/given.json" > "$1" 2>&1; }
+if rescue "$work/rescue.txt" && grep -q "^RESCUE DONE after" "$work/rescue.txt"; then
+  pass "on an empty machine, with nothing but Google's store and the founder's key, everything is brought back"
+else
+  fail "the rescue"; tail -40 "$work/rescue.txt"; tail -40 "$launch"/log/rescue-*.log 2>/dev/null
+fi
+echo "TIME  from the loss to the site that answers again: $((SECONDS - lost_at)) s on this machine (its images were there already)"
+[[ "$(at "$launch_host" /api/v1/healthz/ready)" == *'"status":"ready"'* && "$(signs_in almaz)" == 2* ]] \
+  && pass "the site answers at the same address, and whoever came three minutes before the loss signs in" \
+  || fail "after the rescue: $(at "$launch_host" /api/v1/healthz/ready) $(signs_in almaz)"
+[[ ! -e "$launch/keys-in-memory" ]] && ! grep -rqlF "MARKX-BACKUP-RECOVERY-KEY-1" "$launch_etc" "$launch/rescue" "$launch/log" "$work/rescue.txt" 2>/dev/null \
+  && pass "the recovery key is nowhere on the new machine" || fail "the recovery key stayed"
+rescued_id="$(launch_compose ps -q postgres)"
+[[ -n "$rescued_id" ]] && launch_compose exec -T postgres psql -U postgres -d markx -qAt -c "select count(*) from alembic_version" | grep -qx 1 \
+  && for _ in $(seq 60); do [[ -n "$(minutes_state base_at)" ]] && break; sleep 5; done
+[[ -n "$(minutes_state base_at)" ]] && pass "and the last minutes leave the new machine as they left the old one" || fail "the minutes of the new machine"
+if rescue "$work/rescue-again.txt"; then pass "run once more it brings nothing back a second time, and starts the site as it is"
+else fail "the rescue once more"; tail -20 "$work/rescue-again.txt"; fi
+rm -rf "$launch/rescue"
+if rescue "$work/rescue-full.txt"; then fail "the rescue went over a server that has settings"
+else grep -q "it is no new one, and nothing is put over it" "$work/rescue-full.txt" && pass "on a server that has settings it stops and touches nothing" || fail "$(tail -3 "$work/rescue-full.txt")"; fi
+mkdir -p "$launch_recovery"; cp "$safe"/*.key "$launch_recovery/"
 
 # -- 12. images that GitHub built (D-194) ------------------------------------------------
 

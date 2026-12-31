@@ -311,7 +311,7 @@ make_the_settings() {
   install -d -o 0 -g 0 -m 700 "$recovery_dir" "$log_dir"
   local postgres="$config_dir/postgres.env" api="$config_dir/api.env" migrate="$config_dir/migrate.env"
   local web="$config_dir/web.env" backup="$config_dir/backup.env" name
-  for name in POSTGRES_PASSWORD MARKX_DB_MIGRATOR_PASSWORD MARKX_DB_APP_PASSWORD MARKX_DB_READONLY_PASSWORD; do
+  for name in POSTGRES_PASSWORD MARKX_DB_MIGRATOR_PASSWORD MARKX_DB_APP_PASSWORD MARKX_DB_READONLY_PASSWORD MARKX_DB_COPIER_PASSWORD; do
     ensure_line "$postgres" "$name" "$(random_secret)"
   done
   local app_pw migrator_pw
@@ -348,6 +348,8 @@ make_the_settings() {
   ensure_line "$web" MARKX_TURNSTILE_SITE_KEY ""
 
   ensure_line "$backup" PGPASSWORD "$migrator_pw"
+  # D-198: the role that may take a whole copy of the database, and nothing else.
+  ensure_line "$backup" MARKX_BACKUP_COPIER_PASSWORD "$(get_line "$postgres" MARKX_DB_COPIER_PASSWORD)"
   ensure_line "$backup" MARKX_BACKUP_DESTINATION gcs
   ensure_line "$backup" MARKX_BACKUP_DESTINATION_BUCKET "$backups_bucket"
   ensure_line "$backup" MARKX_BACKUP_DESTINATION_PREFIX markx/production
@@ -397,6 +399,8 @@ make_the_settings() {
   ensure_line "$compose_env" MARKX_TLS_RENEWAL certbot 644
   ensure_line "$compose_env" MARKX_ACME_EMAIL "${MARKX_LAUNCH_ACME_EMAIL:-none}" 644
   ensure_line "$compose_env" MARKX_BACKUP_HOST_DIR "$backup_dir" 644
+  # D-198: every change of the database leaves this server within minutes. `off` stops it.
+  ensure_line "$compose_env" MARKX_MINUTES on 644
   # D-111: the founder's launch without the bot check (PROVISIONAL P-111-1).
   ensure_line "$compose_env" MARKX_BOT_CHECK_PROVIDER off 644
   # Memory for an e2-small (2 GB, with 4 GB of swap): the long-running
@@ -488,7 +492,9 @@ deploy_and_certify() {
   fi
   # D-197: also when the server's number has changed, and with it the address: the certificate that is there
   # is for the one before, and nothing starts with it. A broken move is settled by deploy.sh itself.
+  # D-198: nor with one that has expired, as the copy of the settings may have it for a new machine.
   if [[ ! -f "$tls_dir/fullchain.pem" || ! -f "$tls_dir/privkey.pem" ]] \
+     || ! openssl x509 -in "$tls_dir/fullchain.pem" -noout -checkend 0 >/dev/null 2>&1 \
      || { [[ "$host" == "$base_host" && ! -f "$config_dir/.move-under-way" ]] \
           && ! openssl x509 -in "$tls_dir/fullchain.pem" -noout -checkhost "$host" 2>/dev/null | grep -q "does match"; }; then
     step "a temporary certificate, so the web server can start" "ጊዜያዊ ሰርተፊኬት፣ የድር ሰርቨሩ እንዲጀምር"
