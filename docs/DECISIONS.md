@@ -18588,7 +18588,7 @@ The launch wrote the sizes of all parts into the server's settings once, for 2 G
 - **The website has several processes on a bigger machine** (`apps/web/deploy/processes.mjs`): they share one port, one that dies is replaced, and when they cannot start the container ends and the watch sees it.
 - **The question whether the backup service is well** is asked of a small program (`markx/backup/alive.py`, 13 MB). Until now it loaded the whole service a second time, 141 MB each, which was more than the 256 MB of today's machine allow; there the swap took it.
 - **When the processors are busy the people come first.** The backup service gets an eighth of what each other service gets, packs the whole copy of the database quickly rather than tightly, lets the database begin it gently, and by day reads it so slowly that it takes up to half an hour. At night, when it is taken as a rule, it goes at 16 MB a second. Before, a copy of 1.5 GB in a busy hour made pages wait (section 4).
-- **The database takes as many connections as all processes together may want.** Without that, people would have read errors with three processes: a test with three found it.
+- **The database takes as many connections as all processes together may want.** Without that, people would have read errors with three processes: a test with three found it. And each process has one pool of them now, also when many ask in its first moment (`core/db.py`): before, each of those who asked at once made one of its own.
 
 ### 3. Is MarkX right with several processes?
 
@@ -18621,8 +18621,8 @@ stand within two seconds.
 The price is that of the machine alone (Google's page, read on 31 December 2026). What limits each of them is the processor, never the memory. Beyond its number a machine becomes slow at once, and a page that needs more than 15 seconds for one question to the database is an error. For some minutes a machine that was quiet before carries more, because Google
 lets it save up. Half of the pages stood within 0.2 to 0.3 seconds everywhere.
 
-**The last minutes (D-198)** need 0 to 0.006 of a processor while they go on; with them 12 people had 1.7 seconds in place of 1.2 on the small machine, which lies within what two runs differ by. **A whole copy of a database of 1.5 GB beside 12 people** made 95 of 100 pages wait 16 seconds there, for six minutes. Therefore the rule in section 2;
-it happens by day only when a piece went missing.
+**The last minutes (D-198)** need 0 to 0.006 of a processor while they go on; with them 12 people had 1.7 seconds in place of 1.2 on the small machine, which lies within what two runs differ by. **A whole copy of a database of 1.5 GB beside 12 people** made 95 of 100 pages wait 16 seconds there, for six minutes. Therefore the rule in section 2:
+now the same copy takes ten minutes, 8 people have 1.7 seconds beside it, and 12 have 7 seconds, half of their pages within one. It happens by day only when a piece went missing.
 
 ### 5. Another machine
 
