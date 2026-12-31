@@ -224,7 +224,8 @@ jobs:
           node e2e/selling-guide.mjs draw
           (cd ../api && uv run python ../../brand/make.py --check-guide)
           echo "::endgroup::"
-          for journey in link-card main-journeys guest-checkout rider-link the-door price-list shop-pays-its-bill rules \
+          # The price list first: its shop goes away for a moment, which no shop can while orders wait for it.
+          for journey in link-card price-list main-journeys guest-checkout rider-link the-door shop-pays-its-bill rules \
               release1-d107 every-page-a11y the-name; do
             echo "::group::$journey"
             node "e2e/$journey.mjs" "$RUNNER_TEMP/shots"
