@@ -93,6 +93,9 @@ read_the_name() { # the file; code from before D-196 has none
 }
 read_the_name "$(dirname "${BASH_SOURCE[0]}")/../../brand/name.json"
 
+# shellcheck source=sizes.sh
+. "$(dirname "${BASH_SOURCE[0]}")/sizes.sh"
+
 # -- 1. the code from main ------------------------------------------------------------------
 
 # The code is public and goes into images whose programs run as other
@@ -290,20 +293,6 @@ raw_keypair() { # algorithm, private label, public label, private file, public f
   rm -f "$der"
 }
 
-# D-112: how many API processes this server runs. Below 4 GB of memory
-# (MemTotal under 4 GiB; a machine sold as 4 GB usually reports a little
-# less, and so gets one): one, which uvicorn runs without a parent process
-# or health check. From 4 GB: two, each given the Compose file's health
-# check time. On 2 December 2026, two on markx-server (2 GB, one
-# processor) were killed while they started.
-api_workers() {
-  local meminfo="${MARKX_LAUNCH_MEMINFO:-/proc/meminfo}" kb
-  kb="$(awk '$1 == "MemTotal:" {print $2}' "$meminfo" 2>/dev/null || true)"
-  [[ "$kb" =~ ^[0-9]+$ ]] || fail "the server's memory could not be read from $meminfo" \
-    "የሰርቨሩ ማህደረ ትውስታ መጠን ከ$meminfo ሊነበብ አልቻለም።"
-  if (( kb < 4 * 1024 * 1024 )); then echo 1; else echo 2; fi
-}
-
 make_the_settings() {
   install -d -o 0 -g 0 -m 700 "$config_dir"
   install -d -o 0 -g 0 -m 755 "$tls_dir" "$acme_dir" "$acme_dir/.well-known" "$acme_dir/.well-known/acme-challenge"
@@ -403,17 +392,8 @@ make_the_settings() {
   ensure_line "$compose_env" MARKX_MINUTES on 644
   # D-111: the founder's launch without the bot check (PROVISIONAL P-111-1).
   ensure_line "$compose_env" MARKX_BOT_CHECK_PROVIDER off 644
-  # Memory for an e2-small (2 GB, with 4 GB of swap): the long-running
-  # services' limits add up to 1.9 GB; swap takes a peak (P-111-4).
-  # D-112: one API process below 4 GB of memory, two from 4 GB.
-  ensure_line "$compose_env" MARKX_API_WORKERS "$(api_workers)" 644
-  ensure_line "$compose_env" MARKX_POSTGRES_MEMORY 512m 644
-  ensure_line "$compose_env" MARKX_API_MEMORY 512m 644
-  ensure_line "$compose_env" MARKX_WORKER_MEMORY 352m 644
-  ensure_line "$compose_env" MARKX_WEB_MEMORY 288m 644
-  ensure_line "$compose_env" MARKX_PROXY_MEMORY 64m 644
-  ensure_line "$compose_env" MARKX_BACKUP_MEMORY 256m 644
-  ensure_line "$compose_env" MARKX_MIGRATE_MEMORY 384m 644
+  # D-199: what this machine has, shared out at each launch.
+  give_each_its_share
   if [[ "$rehearsal" == 1 ]]; then
     set_line "$compose_env" MARKX_HTTP_PORT "${MARKX_LAUNCH_HTTP_PORT:-80}" 644
     set_line "$compose_env" MARKX_HTTPS_PORT "$https_port" 644

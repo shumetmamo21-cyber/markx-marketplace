@@ -8,6 +8,8 @@
 // The API has its own, stricter check (apps/api/markx/core/config.py); this
 // one covers what only the web server reads.
 
+import { howManyProcesses } from "./processes.mjs";
+
 const REAL = new Set(["staging", "production"]);
 const KNOWN = new Set(["", "local", "test", "staging", "production"]);
 
@@ -63,6 +65,11 @@ export function webEnvironmentProblems(env) {
   if (!REAL.has(stage)) return [];
 
   const problems = [];
+  try {
+    howManyProcesses(env);
+  } catch (error) {
+    problems.push(error.message);
+  }
   if (env.NODE_ENV !== "production") problems.push("NODE_ENV must be production");
 
   const api = origin(env.MARKX_API_ORIGIN ?? "");

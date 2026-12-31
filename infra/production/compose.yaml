@@ -87,6 +87,18 @@ services:
       - archive_command=/markx-bootstrap/archive.sh "%p" "%f"
       - -c
       - archive_timeout=${MARKX_MINUTES_SECONDS:-120}
+      # D-199: its share of the machine, written by each launch (sizes.sh). What stands here is what
+      # PostgreSQL takes by itself.
+      - -c
+      - shared_buffers=${MARKX_DB_SHARED_BUFFERS:-128MB}
+      - -c
+      - effective_cache_size=${MARKX_DB_CACHE:-4GB}
+      - -c
+      - work_mem=${MARKX_DB_WORK_MEM:-4MB}
+      - -c
+      - maintenance_work_mem=${MARKX_DB_MAINTENANCE_MEM:-64MB}
+      - -c
+      - max_connections=${MARKX_DB_CONNECTIONS:-100}
     env_file:
       # POSTGRES_PASSWORD and the four MARKX_DB_*_PASSWORD values.
       - ${MARKX_CONFIG_DIR:-/etc/markx}/postgres.env
@@ -162,8 +174,8 @@ services:
       - markx.main:app
       - --host=0.0.0.0
       - --port=8000
-      # D-112: one process unless compose.env says more (launch.sh writes 1
-      # below 4 GB of memory, 2 above). With more than one, uvicorn's parent
+      # D-112: one process unless compose.env says more (each launch writes as
+      # many as the machine carries: sizes.sh, D-199). With more than one, uvicorn's parent
       # pings each process and kills one that does not answer in time; its
       # default, 5 seconds, is shorter than importing the app on one
       # processor (about 7 seconds on markx-server), so every process was
@@ -275,6 +287,8 @@ services:
       # D-141: "allow" once MarkX has a domain of its own; anything else asks search
       # engines not to list the site.
       MARKX_SEARCH_ENGINES: ${MARKX_SEARCH_ENGINES:-}
+      # D-199: how many processes share the pages (deploy/start.mjs). Each launch writes it.
+      MARKX_WEB_PROCESSES: ${MARKX_WEB_PROCESSES:-1}
       # D-111: the same bot check setting as the API's (see x-api-environment):
       # "off" shows no Turnstile widget and needs no site key.
       MARKX_BOT_CHECK_PROVIDER:
