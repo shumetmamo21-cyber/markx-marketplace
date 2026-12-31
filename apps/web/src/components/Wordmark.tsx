@@ -6,22 +6,31 @@ import { BRAND, SIGN } from "@/lib/brand";
 // green on a white page, light mint on the dark green bars. On the shop's dark green
 // header all of it is white (D-118). Drawn here, borrowed from no one.
 
-/** A name of two words stands on two lines where there is little room; so the longest
- * word says how large the letters can be beside the buttons of the smallest phone. */
-export function sizeOf(name: string): string {
-  const words = name.split(" ").map((word) => word.length);
-  const longest = Math.max(...words);
-  if (longest <= 6 && words.length === 1) return "text-xl";
-  if (longest <= 9) return words.length === 1 ? "text-base wide:text-xl" : "text-sm wide:text-xl";
-  return "text-xs wide:text-xl";
+/** How wide a word is in bold letters, as a part of their size: nearly right for every font
+ * that a phone may have. */
+const widthOf = (word: string) => [...word].reduce((sum, letter) => sum + (/[MWmw]/.test(letter) ? 0.93 : /[iljtfrI1]/.test(letter) ? 0.4 : /[A-Z]/.test(letter) ? 0.72 : 0.62), 0);
+
+/** The classes for the letters, and for the way to the account beside them. The smallest phone
+ * (320 pixels) has 58 pixels for the letters between the menu and the buttons, and an ordinary one
+ * 98. A name that needs more gets smaller letters, and on such a phone the way to the account
+ * makes room: it stands in the menu and in the bar at the bottom too. A name of two words stands on
+ * two lines there, so its longer word counts. */
+export function sizeOf(name: string): { letters: string; account: string } {
+  const words = name.split(" ");
+  const wide = Math.max(...words.map(widthOf));
+  if (wide * 18 <= 60 && words.length === 1) return { letters: "text-lg min-[360px]:text-xl", account: "inline-flex" };
+  if (wide * 16 <= 60) return { letters: "text-base wide:text-xl", account: "inline-flex" };
+  if (wide * 16 <= 98) return { letters: "text-base wide:text-xl", account: "hidden min-[360px]:inline-flex" };
+  if (wide * 14 <= 98) return { letters: "text-sm wide:text-xl", account: "hidden min-[360px]:inline-flex" };
+  return { letters: "text-xs wide:text-xl", account: "hidden min-[390px]:inline-flex" };
 }
 
 export function Wordmark({ label, onDark = false, white = false, name = BRAND }: { label: string; onDark?: boolean; white?: boolean; name?: string }) {
   const colour = white ? "currentColor" : onDark ? "var(--color-mint)" : "var(--color-highland)";
   const words = name.split(" ");
   return (
-    <span className={`inline-flex items-center gap-1 font-extrabold tracking-tight ${sizeOf(name)}`}>
-      <svg aria-hidden="true" viewBox="0 0 24 24" className="h-6 w-6 shrink-0" focusable="false">
+    <span className={`inline-flex items-center gap-0.5 font-extrabold tracking-tight min-[360px]:gap-1 ${sizeOf(name).letters}`}>
+      <svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5 shrink-0 min-[360px]:h-6 min-[360px]:w-6" focusable="false">
         {SIGN.map(({ d, width }) => width
           ? <path key={d} d={d} fill="none" stroke={colour} strokeWidth={width} strokeLinecap="round" strokeLinejoin="round" />
           : <path key={d} d={d} fill={colour} />)}

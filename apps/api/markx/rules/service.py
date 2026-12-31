@@ -30,7 +30,7 @@ from sqlalchemy.orm import Session
 
 from markx.accounts.models import User
 from markx.audit.service import Actor, record_by
-from markx.core.brand import BRAND, named
+from markx.core.brand import BRAND, named, renamed
 from markx.core.errors import Conflict, NotFound, ValidationFailed
 from markx.core.ethiopic import written_in
 from markx.core.ids import uuid7
@@ -167,7 +167,10 @@ def draft(db: Session, kind: str) -> Draft:
     if row is None:
         return Draft(kind, first_draft(kind, "en"), first_draft(kind, "am"), 0, None, None)
     name = db.scalar(select(User.name).where(User.id == row.updated_by_user_id))
-    return Draft(kind, row.body_en, row.body_am, row.revision, row.updated_at, name)
+    # Written before the name changed (D-196): what goes out next has today's.
+    return Draft(
+        kind, renamed(row.body_en), renamed(row.body_am), row.revision, row.updated_at, name
+    )
 
 
 def gaps(body: str) -> int:
@@ -232,33 +235,34 @@ def publish(db: Session, actor: Actor, kind: str, *, revision: int, holds_from: 
     )
     if row is None:
         raise Conflict("rules_not_saved", "Save the text first.")
+    body_en, body_am = renamed(row.body_en), renamed(row.body_am)  # as staff read it (D-196)
     every = versions(db, kind)
     newest = every[0] if every else None
     if row.revision != revision:
         raise _changed_meanwhile()
     if newest is not None and (newest.body_en, newest.body_am, newest.holds_from) == (
-        row.body_en, row.body_am, holds_from,
+        body_en, body_am, holds_from,
     ):  # fmt: skip
         return newest  # the same press again
-    if not row.body_en or not row.body_am:
+    if not body_en or not body_am:
         raise ValidationFailed("rules_language_missing", "Both languages are needed.")
-    if written_in(row.body_en) != "en" or written_in(row.body_am) != "am":
+    if written_in(body_en) != "en" or written_in(body_am) != "am":
         raise ValidationFailed(
             "rules_language_swapped", "The English and the Amharic text are not in their places."
         )
-    if gaps(row.body_en) or gaps(row.body_am):
+    if gaps(body_en) or gaps(body_am):
         raise ValidationFailed(
             "rules_gap_left",
             "The text still has a gap for the lawyer.",
-            details={"en": gaps(row.body_en), "am": gaps(row.body_am)},
+            details={"en": gaps(body_en), "am": gaps(body_am)},
         )
     if holds_from < today():
         raise ValidationFailed("rules_day_is_over", "Choose today or a later day.")
     if holds_from > today() + FURTHEST_DAY:
         raise ValidationFailed("rules_day_too_far", "Choose a day within a year.")
     made = RuleText(
-        id=uuid7(), kind=kind, version=newest.version + 1 if newest else 1, body_en=row.body_en,
-        body_am=row.body_am, holds_from=holds_from, published_by_user_id=actor.user_id,
+        id=uuid7(), kind=kind, version=newest.version + 1 if newest else 1, body_en=body_en,
+        body_am=body_am, holds_from=holds_from, published_by_user_id=actor.user_id,
     )  # fmt: skip
     db.add(made)
     db.flush()

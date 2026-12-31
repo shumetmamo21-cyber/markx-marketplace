@@ -9,11 +9,13 @@ import pytest
 from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
-from markx.core import codes, settings_store
-from markx.core.brand import EVER, NOW, Name
+from markx.core import brand, codes, settings_store
+from markx.core.brand import A_BRAND_FIRST, EVER, NOW, Name
 from markx.notifications import texts
 from markx.notifications.models import Notification
+from markx.ops import old_name
 from markx.orders import service as orders
+from markx.rules import service as rules
 from markx.sellers.names import says_ours
 from tests.bazaar import Bazaar
 from tests.conftest import ApiClient, error_code
@@ -130,3 +132,58 @@ def test_nor_a_link_that_says_it(db: Session, bazaar: Bazaar, ours: str) -> None
         body = application_body(tin="0011111111", store_slug=slug, trade_name="Selam Mobile")
         answer = bazaar.buyer()[0].post("/seller/applications", json=body)
         assert error_code(answer) == "store_name_ours", slug
+
+
+# -- what people typed, after a change of the name ------------------------------------------------
+
+
+@pytest.fixture
+def renamed_from_zuq(monkeypatch: pytest.MonkeyPatch) -> None:
+    before = Name("Zuq", "ዙቅ", "ZQ", "a")
+    monkeypatch.setattr(brand, "EARLIER", (before,))
+    monkeypatch.setattr(old_name, "EARLIER", (before,))
+
+
+@pytest.mark.usefixtures("renamed_from_zuq")
+def test_a_draft_of_a_rule_goes_out_with_todays_name(bazaar: Bazaar, db: Session) -> None:
+    page = "/admin/rules/returns"
+    first = bazaar.staff.get(page).json()
+    body = {
+        "body_en": "# Returns\n\nA Zuq shop takes it back. Zuq's staff help.",
+        "body_am": "# መመለስ\n\nየዙቅ ሱቅ ይቀበላል። ዙቅን ይጠይቁ።",
+        "revision": first["revision"],
+    }
+    kept = bazaar.staff.put(page, json=body)
+    assert kept.status_code == 200, kept.text
+    now = bazaar.staff.get(page).json()
+    assert (
+        now["body_en"]
+        == f"# Returns\n\n{A_BRAND_FIRST} shop takes it back. {NOW.latin}'s staff help."
+    )
+    done = bazaar.staff.post(
+        f"{page}/publish",
+        json={"revision": now["revision"], "holds_from": rules.today().isoformat()},
+    )
+    assert done.status_code == 200, done.text
+    public = ApiClient().get("/rules/returns?lang=en").json()
+    assert f"{A_BRAND_FIRST} shop takes it back" in str(public)
+    assert "Zuq" not in str(public)
+    assert now["body_am"] == f"# መመለስ\n\nየ{NOW.amharic} ሱቅ ይቀበላል። {NOW.amharic}ን ይጠይቁ።"
+
+
+@pytest.mark.usefixtures("renamed_from_zuq")
+def test_whoever_runs_the_server_reads_where_the_old_name_still_stands(
+    bazaar: Bazaar, db: Session
+) -> None:
+    assert list(old_name.places(db)) == []
+    settings_store.set_setting(db, "support.contact", "Telegram: @zuq_help")
+    db.execute(
+        text("update stores set name = :name where seller_id = :id"),
+        {"name": f"{NOW.latin} Phones", "id": bazaar.a_id},
+    )
+    db.commit()
+    found = [what for what, _ in old_name.places(db)]
+    assert found == [
+        "the setting support.contact",
+        f"the shop “{NOW.latin} Phones” has the new name in its own",
+    ]

@@ -217,6 +217,11 @@ jobs:
           NODE_OPTIONS: --import ${{ github.workspace }}/apps/web/e2e/no-old-name.mjs
         run: |
           mkdir -p "$RUNNER_TEMP/shots"
+          # As on the day itself: the pictures of the guide for shops are taken again.
+          echo "::group::the guide's pictures"
+          node e2e/selling-guide.mjs draw
+          (cd ../api && uv run python ../../brand/make.py --check-guide)
+          echo "::endgroup::"
           for journey in link-card main-journeys guest-checkout rider-link the-door price-list shop-pays-its-bill rules \
               release1-d107 every-page-a11y the-name; do
             echo "::group::$journey"

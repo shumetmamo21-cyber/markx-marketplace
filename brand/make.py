@@ -11,6 +11,7 @@ the same pictures wherever it runs.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import io
 import json
 import re
@@ -104,8 +105,12 @@ def paths_of_the_sign(svg: str) -> list[dict[str, Any]]:
             raise NotAName("sign.svg: only paths")
         line = one.get("stroke") == "currentColor"
         if line == (one.get("fill") == "currentColor"):
-            raise NotAName("sign.svg: each path has currentColor either as its stroke or as its fill")
-        out.append({"d": one.attrib["d"], "width": float(one.get("stroke-width", "1")) if line else 0})
+            raise NotAName(
+                "sign.svg: each path has currentColor either as its stroke or as its fill"
+            )
+        out.append(
+            {"d": one.attrib["d"], "width": float(one.get("stroke-width", "1")) if line else 0}
+        )
     return out
 
 
@@ -136,7 +141,9 @@ def _points(d: str) -> list[list[tuple[float, float]]]:
             command = "l" if near else "L"
             continue
         if command in "Cc":
-            ends = [((x if near else 0) + number(), (y if near else 0) + number()) for _ in range(3)]
+            ends = [
+                ((x if near else 0) + number(), (y if near else 0) + number()) for _ in range(3)
+            ]
             for step in range(1, 25):
                 t = step / 24
                 w = ((1 - t) ** 3, 3 * t * (1 - t) ** 2, 3 * t * t * (1 - t), t**3)
@@ -167,7 +174,9 @@ def draw_sign(draw: ImageDraw.ImageDraw, sign: list[dict[str, Any]], at: tuple[f
             wide = path["width"] * scale
             draw.line(points, fill=colour, width=round(wide))
             for px, py in points:  # round ends and round corners
-                draw.ellipse((px - wide / 2, py - wide / 2, px + wide / 2, py + wide / 2), fill=colour)
+                draw.ellipse(
+                    (px - wide / 2, py - wide / 2, px + wide / 2, py + wide / 2), fill=colour
+                )
 
 
 # -- the pictures -----------------------------------------------------------------------
@@ -285,9 +294,31 @@ def _same(path: Path, made: bytes) -> bool:
     return all(high <= 24 for _, high in difference.getextrema())  # type: ignore[misc]
 
 
+def guide_fits(name: dict[str, Any]) -> int:
+    """The pictures of the guide for shops are taken from the real pages, so the header stands in them.
+    No program of this folder can take them: a running site is needed."""
+    taken = json.loads((HERE / "guide-pictures.json").read_text(encoding="utf-8"))
+    sign = hashlib.sha256(SIGN.read_bytes()).hexdigest()
+    if (taken["taken_as"], taken["sign"]) == (name["latin"], sign):
+        sys.stdout.write(f"the guide's pictures were taken as {name['latin']}\n")
+        return 0
+    sys.stdout.write(
+        f"the guide's pictures were taken as {taken['taken_as']}, or with another sign: take them again, "
+        "docs/runbooks/the-new-name.md, part 2\n"
+    )
+    return 1
+
+
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(prog="make.py", description=__doc__)
-    parser.add_argument("--check", action="store_true", help="change nothing; exit 1 when something is out of date")
+    parser.add_argument(
+        "--check", action="store_true", help="change nothing; exit 1 when something is out of date"
+    )
+    parser.add_argument(
+        "--check-guide",
+        action="store_true",
+        help="were the guide's pictures taken with this name and sign?",
+    )
     new = parser.add_subparsers(dest="what").add_parser("name", help="give it another name")
     new.add_argument("--latin", required=True)
     new.add_argument("--amharic", required=True)
@@ -303,6 +334,8 @@ def main(argv: list[str]) -> int:
     except NotAName as why:
         sys.stderr.write(f"{why}\n")
         return 2
+    if chosen.check_guide:
+        return guide_fits(name)
     old = [path for path, data in made.items() if not _same(path, data)]
     for path in old:
         if not chosen.check:

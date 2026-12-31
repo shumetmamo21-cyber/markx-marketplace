@@ -76,9 +76,10 @@ try {
   const shop = await open('a shop');
   await shop.goto(`${BASE}/en/sign-in?next=/en/cart`);
   await signIn(shop, '0911000901');
-  await shop.waitForURL(/\/en\/cart/);
-  const { sellers } = (await caller(shop)('GET', '/api/v1/me')).body;
-  const id = sellers.find((one) => one.store_slug === 'merkato-mobile').seller_id;
+  await shop.waitForURL((url) => url.pathname === '/en/cart');
+  const me = await caller(shop)('GET', '/api/v1/me');
+  expect(me.status === 200, `the shop is not signed in: ${me.status}`);
+  const id = me.body.sellers.find((one) => one.store_slug === 'merkato-mobile').seller_id;
   for (const lang of ['en', 'am']) {
     await shop.goto(`${BASE}/${lang}/seller/${id}`);
     await header(shop, `/${lang}/seller/…`);
@@ -94,7 +95,7 @@ try {
   const file = await staff.request.get(`${BASE}/api/v1/admin/exports/seller-orders?first_day=${from}&last_day=${to}`);
   expect(file.status() === 200 && file.headers()['content-disposition'].includes(`filename="${FILE}-seller-orders-`), `the export: ${file.status()} ${file.headers()['content-disposition']}`);
   console.log('3 a printed rule, and the name of a file that staff download');
-  nothingElseWentWrong();
+  nothingElseWentWrong([]);
 } finally {
   await browser.close();
 }

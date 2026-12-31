@@ -13,13 +13,13 @@
 // `draw` makes what the pictures show (a listing, orders, a digital listing's place to
 // pay) in a demo shop, and photographs the real pages. Run it when one of them changes.
 import { spawnSync } from 'node:child_process';
-import { randomInt } from 'node:crypto';
-import { existsSync } from 'node:fs';
+import { createHash, randomInt } from 'node:crypto';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 
 import { accessible, BASE, caller, expect, inBothLanguages, main, nothingElseWentWrong, PHONE, SHOPS, signIn, watch } from './phone.mjs';
-import { messages } from './name.mjs';
+import { BRAND, messages } from './name.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const [asked, only] = process.argv.slice(2);
@@ -161,6 +161,9 @@ os.unlink(sys.argv[1])`);
     }
     markxPrices('on');
     await done(asShop('POST', `/api/v1/seller/${id}/offers/check-in`, {}), 'confirming the prices again');
+    // Under which name and which sign they were taken: the header stands in each (D-196).
+    const place = new URL('../../../brand/', import.meta.url);
+    if (!only) writeFileSync(new URL('guide-pictures.json', place), `${JSON.stringify({ taken_as: BRAND, sign: createHash('sha256').update(readFileSync(new URL('sign.svg', place))).digest('hex') }, null, 2)}\n`);
   }
 
   // 1. The steps, as somebody with a slow phone reads them.

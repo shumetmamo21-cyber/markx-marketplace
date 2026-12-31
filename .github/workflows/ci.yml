@@ -175,17 +175,23 @@ jobs:
         run: |
           uv run ruff check .
           # D-152: the two programs outside this folder that Python runs.
-          uv run ruff check --config pyproject.toml ../../infra/production
+          uv run ruff check --config pyproject.toml ../../infra/production ../../brand
       - name: Formatting
         run: |
           uv run ruff format --check .
-          uv run ruff format --config pyproject.toml --check ../../infra/production
+          uv run ruff format --config pyproject.toml --check ../../infra/production ../../brand
       - name: Strict type checks
         run: |
           uv run mypy markx play
           # Cloud Shell and the server have Python 3.12.
           uv run mypy --python-version 3.12 ../../infra/production/google_visit.py
           uv run mypy --python-version 3.12 ../../infra/production/google_visit_server.py
+          uv run mypy ../../brand/make.py
+      # D-196: the header, with the name and its sign, stands in the pictures of the guide for shops too.
+      - name: Everything that follows from the name is made, the guide's pictures as well
+        run: |
+          uv run python ../../brand/make.py --check
+          uv run python ../../brand/make.py --check-guide
       - name: Migrations apply and match the models
         run: |
           uv run alembic upgrade head

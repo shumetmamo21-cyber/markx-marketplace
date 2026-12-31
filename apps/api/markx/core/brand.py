@@ -86,6 +86,17 @@ def marked(text: str, like: str) -> str:
     return text
 
 
+def renamed(text: str) -> str:
+    """What somebody wrote under an earlier name, with today's name in its place: a draft that waits
+    to be published, and nothing that was said to anybody already."""
+    for name in EARLIER:
+        for mark in ("[[A brand]]", "[[a brand]]", "[[brand]]", "[[brand:am]]"):
+            # In Amharic small words are joined to it, before it and behind it.
+            begins = "" if mark == "[[brand:am]]" else r"\b"
+            text = re.sub(begins + re.escape(name.in_place_of(mark)), NOW.in_place_of(mark), text)
+    return text
+
+
 def as_first_named(text: str) -> str:
     """With the first name that this marketplace ever had. What people did with a text, such as reading
     it, stays with the text when only the name in it changes."""

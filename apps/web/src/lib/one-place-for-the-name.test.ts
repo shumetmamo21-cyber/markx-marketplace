@@ -64,9 +64,14 @@ describe("the name of the marketplace (D-196)", () => {
       expect(read(drawn(name))).toBe(`${name}, Everything`);
       for (const { d } of SIGN) expect(drawn(name)).toContain(`d="${d}"`);
     }
-    // The longer the name, the smaller its letters on a phone; on a wide screen they are the same.
-    expect(["Zuq", "MarkX", "Abuvotel", "Ovelindasquare", "Abuvo Telisk"].map(sizeOf)).toEqual([
-      "text-xl", "text-xl", "text-base wide:text-xl", "text-xs wide:text-xl", "text-sm wide:text-xl",
+    // The longer the name, the smaller its letters on a phone, and on the smallest one the way to the
+    // account makes room, which stands in the menu and at the bottom too.
+    expect(["Zuq", "MarkX", "Hiwotmart", "Ovelindasquare", "Abuvo Telisk"].map((name) => sizeOf(name))).toEqual([
+      { letters: "text-lg min-[360px]:text-xl", account: "inline-flex" },
+      { letters: "text-lg min-[360px]:text-xl", account: "inline-flex" },
+      { letters: "text-base wide:text-xl", account: "hidden min-[360px]:inline-flex" },
+      { letters: "text-xs wide:text-xl", account: "hidden min-[390px]:inline-flex" },
+      { letters: "text-base wide:text-xl", account: "inline-flex" },
     ]);
   });
 

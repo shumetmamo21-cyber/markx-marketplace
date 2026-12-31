@@ -506,6 +506,11 @@ check_everything() {
   [[ -n "$telegram_am" ]] || telegram_am="$telegram_note"
   printf '%s\n' "$telegram_out" >> "$log_file"
   step "the checks" "ፍተሻዎቹ"
+  # What people typed into the site keeps an earlier name until they change it (D-196).
+  old_name_note=""
+  if ! grep -q '"earlier": \[\]' "$launch_dir/brand/name.json"; then
+    old_name_note="$(MARKX_RELEASE="$release" MARKX_COMPOSE_ENV="$compose_env" "$deploy" old-name 2>>"$log_file" || true)"
+  fi
   check_note="PASSED"; check_am="አልፏል"
   run_deploy_sh check || { check_note="FAILED (see the log)"; check_am="አልተሳካም (መዝገቡን ይመልከቱ)"; }
   local cacert=() ready
@@ -582,6 +587,10 @@ summary() {
     say "                no backup can ever be opened, and with it on the server a thief can open them"
   fi
   say "  next          create the first staff account (docs/DEPLOYMENT.md, 'After the launch')"
+  if [[ -n "${old_name_note:-}" ]]; then
+    say "  earlier name  still stands in what people typed; each is changed on its own page:"
+    say "$(sed 's/^/                /' <<<"$old_name_note")"
+  fi
   say "  log           $log_file"
   say ""
   # The same, in Amharic.
@@ -613,6 +622,9 @@ summary() {
     say "                 ሊከፈት አይችልም፤ በሰርቨሩ ላይ ካለ ደግሞ ሌባ ሊከፍታቸው ይችላል"
   fi
   say "  ቀጣይ            የመጀመሪያውን የሠራተኛ መለያ ይፍጠሩ (docs/DEPLOYMENT.md፣ 'After the launch')"
+  if [[ -n "${old_name_note:-}" ]]; then
+    say "  የቀድሞው ስም        ሰዎች በጻፉት ውስጥ አሁንም አለ፤ ከላይ ያለው ዝርዝር የት እንደሆነና የት እንደሚቀየር ይናገራል"
+  fi
   say "  መዝገብ           $log_file"
   return 0
 }

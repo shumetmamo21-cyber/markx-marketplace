@@ -83,10 +83,12 @@ def _the_name() -> tuple[str, str]:
         with contextlib.suppress(OSError, ValueError, KeyError):
             name = json.loads(place.read_text(encoding="utf-8"))
             return str(name["latin"]), str(name["amharic"])
-    with contextlib.suppress(OSError, ValueError, KeyError, http.client.HTTPException):
-        with urllib.request.urlopen(f"{RAW}/brand/name.json", timeout=10) as answer:
-            name = json.loads(answer.read(100_000))
-            return str(name["latin"]), str(name["amharic"])
+    with (
+        contextlib.suppress(OSError, ValueError, KeyError, http.client.HTTPException),
+        urllib.request.urlopen(f"{RAW}/brand/name.json", timeout=10) as answer,
+    ):
+        name = json.loads(answer.read(100_000))
+        return str(name["latin"]), str(name["amharic"])
     return "The site", "ድረ-ገጹ"
 
 
