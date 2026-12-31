@@ -121,6 +121,12 @@ def world(tmp_path: Path) -> World:
     return World(tmp_path)
 
 
+def _change(file: Path) -> None:
+    """One bit of it. (A byte that is written over may have been that byte before.)"""
+    kept = file.read_bytes()
+    file.write_bytes(kept[:-1] + bytes([kept[-1] ^ 1]))
+
+
 def _names(count: int, first: str = FIRST) -> list[str]:
     out = [first]
     while len(out) < count:
@@ -441,7 +447,7 @@ def test_the_weekly_look_sees_that_nothing_is_missing_and_what_is(world: World) 
     (folder / piece_key(str(SYSTEM), names[45])).unlink()
     (folder / piece_key(str(SYSTEM), names[55])).unlink()
     changed = folder / piece_key(str(SYSTEM), names[57])
-    changed.write_bytes(changed.read_bytes()[:-1] + b"?")
+    _change(changed)
     assert sorted(world.look().problems) == [
         f"piece {names[45]}: missing, before a newer whole copy",
         f"piece {names[55]}: missing",
@@ -543,11 +549,11 @@ def test_a_copy_that_somebody_changed_is_never_opened(
 ) -> None:
     names = _eight_days(world)
     copies = sorted((world.folder / "store/markx/production").rglob("base.mxb2"))
-    copies[-1].write_bytes(copies[-1].read_bytes()[:-1] + b"?")
+    _change(copies[-1])
     # The one before it is good, and every piece since is there.
     assert _back(world, None).base.first_piece == names[41]
     for copy in copies[:-1]:
-        copy.write_bytes(copy.read_bytes()[:-1] + b"?")
+        _change(copy)
     opened: list[str] = []
     monkeypatch.setattr(tarfile, "open", lambda *_: opened.append("opened"))
     with pytest.raises(minutes_back.CannotBringBack, match="no whole copy that is there"):
@@ -564,7 +570,7 @@ def test_a_copy_whose_last_piece_is_not_there_gives_way_to_the_one_before(
     names = _eight_days(world)
     piece = world.folder / "store/markx/production" / piece_key(str(SYSTEM), names[51])
     if what == "changed":
-        piece.write_bytes(piece.read_bytes()[:-1] + b"?")
+        _change(piece)
     else:
         for name in names[51:]:
             (piece.parent / name).unlink()

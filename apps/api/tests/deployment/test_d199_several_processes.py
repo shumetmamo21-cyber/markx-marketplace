@@ -25,6 +25,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from markx.accounts.models import User
+from markx.core import db as db_module
 from markx.core import settings_store as settings
 from markx.core.ids import uuid7
 from markx.core.security import hash_password
@@ -39,8 +40,8 @@ NOW = datetime(2026, 12, 1, tzinfo=UTC)
 
 
 class Site:
-    def __init__(self, port: int, pids: list[int]) -> None:
-        self.port, self.pids = port, pids
+    def __init__(self, port: int, pids: list[int], log: Path) -> None:
+        self.port, self.pids, self.log = port, pids, log
 
     def ask(self, method: str, path: str, body: Any = None, who: ApiClient | None = None,
             ip: str = "203.0.113.7") -> tuple[int, Any]:  # fmt: skip
@@ -57,7 +58,11 @@ class Site:
             with urllib.request.urlopen(request, timeout=90) as answer:  # noqa: S310
                 return answer.status, json.loads(answer.read() or b"null")
         except urllib.error.HTTPError as refused:
-            return refused.code, json.loads(refused.read())["error"]
+            said = json.loads(refused.read())["error"]
+            # Whatever went wrong inside is said by its own log.
+            if refused.code >= 500:
+                pytest.fail(f"{said}\n{self.log.read_text()[-6000:]}")
+            return refused.code, said
 
     def worked(self) -> list[int]:
         """So much of a processor's time each process has used."""
@@ -72,12 +77,16 @@ def site(_database: None, tmp_path_factory: pytest.TempPathFactory) -> Iterator[
 
     # The database of the tests takes 100 connections, and has the tests themselves as well. On a real
     # machine it takes as many as all processes together may want (sizes.sh, MARKX_DB_CONNECTIONS).
+    # So these processes take few (four, and ten beside), and what the tests before this one still hold in
+    # this process is given back first.
+    db_module.get_engine().dispose()
+    db_module.get_side_engine().dispose()
     port = _free_port()
     with log.open("w") as out:
         api = subprocess.Popen(
             [sys.executable, "-m", "uvicorn", "markx.main:app", "--host=127.0.0.1", f"--port={port}",
              f"--workers={PROCESSES}", "--timeout-worker-healthcheck=60", "--no-proxy-headers"],
-            cwd=API, env={**os.environ, "MARKX_DB_POOL_SIZE": "3", "MARKX_DB_MAX_OVERFLOW": "3"}, stdout=out, stderr=out,
+            cwd=API, env={**os.environ, "MARKX_DB_POOL_SIZE": "2", "MARKX_DB_MAX_OVERFLOW": "2"}, stdout=out, stderr=out,
         )  # fmt: skip
     try:
         until = time.monotonic() + 90
@@ -88,7 +97,7 @@ def site(_database: None, tmp_path_factory: pytest.TempPathFactory) -> Iterator[
         started = [
             line for line in log.read_text().splitlines() if "Started server process" in line
         ]
-        yield Site(port, [int(line.split("[")[1].split("]")[0]) for line in started])
+        yield Site(port, [int(line.split("[")[1].split("]")[0]) for line in started], log)
     finally:
         api.terminate()
         api.wait(timeout=30)

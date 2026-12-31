@@ -6,8 +6,9 @@ the application can tell which rule a rejected write broke.
 
 from __future__ import annotations
 
+import threading
 import uuid
-from collections.abc import Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from contextlib import contextmanager
 from datetime import datetime
 from functools import lru_cache
@@ -75,7 +76,27 @@ def _engine(pool_size: int, max_overflow: int) -> Engine:
     )
 
 
-@lru_cache
+class _MadeOnce:
+    """One engine for the whole process, whoever asks first. `lru_cache` alone lets several threads that
+    ask in the same first moment each make one, with connections of its own that nobody counted (D-199)."""
+
+    def __init__(self, make: Callable[[], Engine]) -> None:
+        self._make = make
+        self._made: Engine | None = None
+        self._making = threading.Lock()
+
+    def __call__(self) -> Engine:
+        with self._making:
+            if self._made is None:
+                self._made = self._make()
+            return self._made
+
+    def cache_clear(self) -> None:
+        with self._making:
+            self._made = None
+
+
+@_MadeOnce
 def get_engine() -> Engine:
     config = get_config()
     return _engine(config.db_pool_size, config.db_max_overflow)
@@ -85,7 +106,7 @@ def get_engine() -> Engine:
 _BESIDE = 5
 
 
-@lru_cache
+@_MadeOnce
 def get_side_engine() -> Engine:
     """A few connections for what is counted in a transaction of its own while a request has one
     already (`ratelimit`), apart from those of the requests (D-170). Whoever has one of these asks
