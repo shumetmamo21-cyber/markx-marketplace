@@ -67,3 +67,4 @@ The names say what a picture shows:
 - [Goods really reach the buyer](goods-reach-the-buyer.md): 16 pages
 - [The name and its sign](the-name.md): one place for the name (D-196)
 - [Ten pages with a made-up name](another-name.md): one change is enough
+- [The day of the domain](the-domain.md): what the staff area says of the domain and its email (D-197)
