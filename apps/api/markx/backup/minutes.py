@@ -62,6 +62,9 @@ _HEAD_LIMIT = 8192
 BASE_AGAIN = timedelta(minutes=30)
 # A copy that takes longer hangs: it is ended, and tried again like one that failed.
 BASE_AT_MOST = timedelta(hours=3)
+# How fast the database is read for it, in MB a second: at night, and beside people who are buying. By
+# day it may take half an hour, so that a small machine hardly notices (D-199, section 4).
+BY_NIGHT, BY_DAY_AT_LEAST, BY_DAY_WITHIN = 16, 2, timedelta(minutes=30)
 # Below this the site needs the disk itself (the same two numbers stand in infra/postgres/archive.sh).
 ROOM_FOR_THE_SITE = 1536 * 1024 * 1024
 # The newest copy's own last piece may still be on its way there for so long.
@@ -409,16 +412,16 @@ class Minutes:
         tried = state.base_tried_at
         return tried is None or self.ctx.clock() - datetime.fromisoformat(tried) >= BASE_AGAIN
 
-    def take_base(self) -> bool:
+    def take_base(self, *, by_night: bool = False) -> bool:
         """The database as it is on the disk, while it goes on working. True when it arrived."""
         with self.copying:
-            return self._try_a_base()
+            return self._try_a_base(by_night)
 
-    def _try_a_base(self) -> bool:
+    def _try_a_base(self, by_night: bool) -> bool:
         self.state.base_tried_at = self._now()
         gaps = self.state.gaps
         try:
-            self._take_base()
+            self._take_base(by_night)
         except Exception as exc:
             code = exc.reason if isinstance(exc, DestinationError) else type(exc).__name__
             self.state.base_error = f"base:{code}"[:200]
@@ -434,33 +437,35 @@ class Minutes:
         self._tell()
         return self.state.base_error is None
 
-    def _take_base(self) -> None:
+    def _take_base(self, by_night: bool) -> None:
         path = self.folder / "base.mxb2"
         try:
-            self._copy_and_send(path)
+            self._copy_and_send(path, by_night)
         finally:  # whatever happened: it is large, and of no use here
             path.unlink(missing_ok=True)
 
-    def _copy_and_send(self, path: Path) -> None:
+    def _copy_and_send(self, path: Path, by_night: bool) -> None:
         ctx, config = self.ctx, self.ctx.config
         assert self.state.system is not None
-        if room_left(self.folder) < min(self._size_now(), 2 * self.state.base_bytes or 2**62):
+        large = self._size_now()
+        if room_left(self.folder) < min(large, 2 * self.state.base_bytes or 2**62):
             raise NoRoom
+        within = large / 1e6 / BY_DAY_WITHIN.total_seconds()
+        rate = BY_NIGHT if by_night else min(max(BY_DAY_AT_LEAST, round(within)), 1000)
         # Before it begins the database writes down what it has in its memory: over some minutes, so
         # that nobody notices, also in the middle of the day when a piece went missing. Only the very
         # first copy, without which no piece is of any use, does not wait for that.
         pace = "fast" if self.state.base_at is None else "spread"
         began = ctx.clock()
         first = self._log_now()
-        # Packed quickly rather than tightly, and read no faster than this: a large database is copied
-        # beside people who are buying (D-199). A database of 10 GB needs about ten minutes.
+        # Packed quickly rather than tightly: it is large, and the processor belongs to the people.
         packer = zlib.compressobj(1)
         size = looked_at = 0
         copier = ctx.server.child_environment() | {
             "PGUSER": "markx_copier", "PGPASSWORD": config.copier, "LC_ALL": "C",
         }  # fmt: skip
         words = [*config.pg_basebackup_command.split(), "--pgdata=-", "--format=tar", "--wal-method=none",
-                 f"--checkpoint={pace}", "--max-rate=16M", "--label=markx-minutes", "--no-password"]  # fmt: skip
+                 f"--checkpoint={pace}", f"--max-rate={rate}M", "--label=markx-minutes", "--no-password"]  # fmt: skip
         with path.open("wb") as out, (self.folder / "base.stderr").open("wb") as said:
             encryptor = Encryptor(ctx.recipient, out)
             process = subprocess.Popen(words, stdout=subprocess.PIPE, stderr=said, env=copier)  # noqa: S603

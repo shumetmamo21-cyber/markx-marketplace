@@ -53,6 +53,7 @@ class Database:
     def __init__(self) -> None:
         self.told: list[dict[str, Any]] = []
         self.piece = FIRST
+        self.size = 3_000_000
 
     def connect(self, *_: Any, **__: Any) -> Database:
         return self
@@ -67,7 +68,7 @@ class Database:
         if params is not None:
             self.told.append(params)
         size = "pg_database_size" in query
-        return SimpleNamespace(fetchone=lambda: (3_000_000 if size else self.piece,))
+        return SimpleNamespace(fetchone=lambda: (self.size if size else self.piece,))
 
     def child_environment(self) -> dict[str, str]:
         return {"PATH": os.environ["PATH"]}
@@ -260,8 +261,8 @@ def test_a_piece_that_goes_missing_while_the_copy_is_taken_needs_another_copy(
     world.minutes.turn()
     really = Minutes._copy_and_send
 
-    def meanwhile(self: Minutes, path: Path) -> None:
-        really(self, path)
+    def meanwhile(self: Minutes, path: Path, by_night: bool) -> None:
+        really(self, path, by_night)
         world.piece(names[5])
         world.minutes.turn()
 
@@ -273,6 +274,32 @@ def test_a_piece_that_goes_missing_while_the_copy_is_taken_needs_another_copy(
     world.now += timedelta(minutes=1)
     assert world.minutes.take_base()
     assert world.minutes.state.gap_since is None
+
+
+def test_a_copy_by_day_is_a_gentle_one(world: World) -> None:
+    """D-199: beside people who are buying a large database is read slowly; at night it goes quickly.
+    A very large one is still there within about half an hour."""
+    asked = world.folder / "asked"
+    program = world.folder / "pg_basebackup"
+    program.write_text(
+        program.read_text().replace("#!/bin/sh\n", f'#!/bin/sh\necho "$@" >> {asked}\n')
+    )
+    world.piece(FIRST)
+    world.minutes.turn()
+
+    def rate(*, by_night: bool, gigabytes: float) -> str:
+        world.now += timedelta(minutes=1)
+        world.database.size = int(gigabytes * 1e9)
+        assert world.minutes.take_base(by_night=by_night)
+        line = asked.read_text().splitlines()[-1]
+        assert "--checkpoint=" in line
+        return next(word for word in line.split() if word.startswith("--max-rate="))
+
+    assert rate(by_night=False, gigabytes=1.5) == "--max-rate=2M"
+    assert "--checkpoint=fast" in asked.read_text().splitlines()[0]  # only the very first
+    assert rate(by_night=True, gigabytes=1.5) == "--max-rate=16M"
+    assert rate(by_night=False, gigabytes=54) == "--max-rate=30M"
+    assert "--checkpoint=fast" not in "".join(asked.read_text().splitlines()[1:])
 
 
 def test_a_full_disk_is_not_made_worse_and_the_sending_goes_on(
