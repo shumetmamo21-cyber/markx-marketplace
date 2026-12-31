@@ -84,16 +84,14 @@ created=()   # what this run made, for the summary (names only)
 
 # What the marketplace is called, from its one place in the code (D-196): this copy's until the
 # newest code is there.
-name_from_the_code() { # latin|amharic [file] -> the name
-  python3 -c 'import json, sys; print(json.load(open(sys.argv[1], encoding="utf-8"))[sys.argv[2]])' \
-    "${2:-$launch_dir/brand/name.json}" "$1" \
-    || fail "the name could not be read from $launch_dir/brand/name.json" "ስሙ ከ$launch_dir/brand/name.json ሊነበብ አልቻለም።"
-}
-own_name="$(dirname "${BASH_SOURCE[0]}")/../../brand/name.json"
 brand="The site"; brand_am="ድረ-ገጹ"
-if [[ -f "$own_name" ]]; then
-  brand="$(name_from_the_code latin "$own_name")"; brand_am="$(name_from_the_code amharic "$own_name")"
-fi
+read_the_name() { # the file; code from before D-196 has none
+  [[ -f "$1" ]] || return 0
+  brand="$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1], encoding="utf-8"))["latin"])' "$1")" \
+    && brand_am="$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1], encoding="utf-8"))["amharic"])' "$1")" \
+    || fail "the name could not be read from $1" "ስሙ ከ$1 ሊነበብ አልቻለም።"
+}
+read_the_name "$(dirname "${BASH_SOURCE[0]}")/../../brand/name.json"
 
 # -- 1. the code from main ------------------------------------------------------------------
 
@@ -125,8 +123,7 @@ take_the_code() {
   code_readable_by_all
   release="$(git -C "$launch_dir" rev-parse --short=12 HEAD)"
   deploy="$launch_dir/infra/production/deploy.sh"
-  brand="$(name_from_the_code latin)"
-  brand_am="$(name_from_the_code amharic)"
+  read_the_name "$launch_dir/brand/name.json"
 }
 
 # -- 2. this server ---------------------------------------------------------------------------
