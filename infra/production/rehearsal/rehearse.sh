@@ -1669,7 +1669,7 @@ leads_to "$launch_host" "/am/track/01a2?expires=1&signature=a%2Bb" "/am/track/01
   && leads_to "www.$own" "/am/p/x" "/am/p/x" \
   && pass "each link of before leads to the same page at the domain, letter for letter, and so does www." || fail "the links of before"
 said="$(at "$launch_host" /api/v1/auth/email -X POST -d '{}' -w ' %{http_code}')"
-[[ "$said" == *site_moved*" 409" ]] && pass "a page that was open while the site moved is told to load again" || fail "the open page: $said"
+[[ "$said" == *site_moved*'"en":"The site has a new address now.'*'"am":"ድረ-ገጹ አዲስ አድራሻ አለው።'*" 409" ]] && pass "a page that was open while the site moved is told so, in both languages" || fail "the open page: $said"
 said="$(at "$launch_host" /api/v1/telegram/webhook -X POST -H 'Content-Type: application/json' \
   -H "X-Telegram-Bot-Api-Secret-Token: $secret_now" -d '{"update_id": 1}' -o /dev/null -w '%{http_code}')"
 [[ "$said" == 200 ]] && [[ "$(at "$launch_host" /api/v1/healthz/ready)" == *ready* ]] \
@@ -1754,7 +1754,32 @@ signs_in() { at "$launch_host" /api/v1/auth/email/sign-in -X POST -H 'Content-Ty
   -d "{\"email\": \"$1@example.com\", \"password\": \"a long password of $1\"}" -o /dev/null -w '%{http_code}'; }
 made="$(new_account almaz)"
 [[ "$made" == 2* && "$(signs_in almaz)" == 2* ]] && pass "an account is made, three minutes before the machine is lost" || fail "a new account: $made"
+# D-201: a shop has a logo, and changes it in the very minutes that are lost. Its public file is then with the
+# private ones already, and the database that comes back still counts on it.
+a_logo() { launch_compose exec -T api python - "$1" <<'LOGO'
+import sys
+from sqlalchemy import select
+from markx.core.db import session_scope
+from markx.core.storage import get_private_storage, get_public_storage
+from markx.sellers.logos import kept_logo_file, logo_file
+from markx.sellers.models import Seller, Store
+key, public, private = "stores/rehearsal/logo", get_public_storage(), get_private_storage()
+if sys.argv[1] == "given":
+    public.put(logo_file(key), b"RIFF\x04\x00\x00\x00WEBP", "image/webp")
+    with session_scope() as db:
+        shop = Seller(kind="individual", legal_name="Rehearsal", trade_name="Rehearsal", contact_phone="+251911000000", shop_address="Bole")
+        db.add(shop); db.flush()
+        db.add(Store(seller_id=shop.id, slug="rehearsal", name="Rehearsal", logo_key=key))
+elif sys.argv[1] == "changed":
+    private.put(kept_logo_file(key), public.get(logo_file(key)), "image/webp")
+    public.delete(logo_file(key))
+with session_scope() as db:
+    print("counted on" if db.scalar(select(Store.id).where(Store.logo_key == key)) else "unknown", public.exists(logo_file(key)))
+LOGO
+}
+[[ "$(a_logo given)" == "counted on True" ]] || fail "a shop with a logo"
 sleep 180
+[[ "$(a_logo changed)" == "counted on False" ]] || fail "the logo is changed"
 new_account bereket >/dev/null
 lost_at=$SECONDS
 # The machine, its disk, its certificates and its settings are gone; the founder has the key, Google the store.
@@ -1780,6 +1805,8 @@ echo "TIME  from the loss to the site that answers again: $((SECONDS - lost_at))
 [[ "$(at "$launch_host" /api/v1/healthz/ready)" == *'"status":"ready"'* && "$(signs_in almaz)" == 2* ]] \
   && pass "the site answers at the same address, and whoever came three minutes before the loss signs in" \
   || fail "after the rescue: $(at "$launch_host" /api/v1/healthz/ready) $(signs_in almaz)"
+[[ "$(a_logo asked)" == "counted on True" ]] && pass "a logo that was changed in the lost minutes is there again, and did not stop the way back" \
+  || fail "the logo: $(a_logo asked)"
 [[ ! -e "$launch/keys-in-memory" ]] && ! grep -rqlF "MARKX-BACKUP-RECOVERY-KEY-1" "$launch_etc" "$launch/rescue" "$launch/log" "$work/rescue.txt" 2>/dev/null \
   && pass "the recovery key is nowhere on the new machine" || fail "the recovery key stayed"
 rescued_id="$(launch_compose ps -q postgres)"

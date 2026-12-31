@@ -18741,3 +18741,24 @@ One helper that had built nothing of it. Nothing of sign-in or stock was wrong. 
 
 `test_d200_the_bot_says_it_once.py`, `test_d200_small_things.py`, `amharic-signs.test.ts`, `without-telegram.test.ts`, `add-offer.test.ts`, and more in `ethiopian.test.ts`.
 
+
+## D-201 What the last check found (the founder's request of 31 December 2026, the last check)
+
+**Asked for by the founder on 31 December 2026:** one more helper walks everything to its end, and what is wrong is repaired. Branch `claude/clever-noether-cnv17l-last`. **Changes** D-171 (how long a shop may answer), D-189 and D-175 (when a bill is late), D-196 (which names can be given), D-197 (what an open page says) and D-198 (the way back). One PROVISIONAL value. No migration.
+
+1. **The way back does not stop at a picture.** The database comes back as it was up to two minutes before the loss, the stored pictures as they were at the loss. A logo changed in those minutes has no public file any more, so no backup was complete and the launch stopped. `rescue.sh` now has the public pictures looked at first (`markx/images/brought_back.py`), and each that is missing is made again from its private copy, which is never removed.
+2. **No order ends because MarkX was away.** Before its first pass the worker sees when the last job was done. After more than 10 minutes without one (PROVISIONAL, P-201-1) every order that waits has its whole time to answer again, by the hours of its shop, and its stock is held as long. An order that has more time than that keeps it. A shop that was reminded before is reminded again.
+3. **Settings that somebody wrote by hand come back too.** `deploy.sh escrow-secrets --if-changed`, which each launch runs, copies them again whenever a file is not as it was at the last copy.
+4. **A page that was open while the site moved** says that the site has a new address, on every page. Most parts of a page have only their own share of the error texts, and said "try again". The front door sends the words itself, in both languages: no page has room for what is needed once.
+5. **The bot and digital orders.** Never "to be packed", and no button for it: "waiting for the buyer's payment", or "the buyer says it is paid".
+6. **A bill is past its due day from the next day on,** no longer on the day itself.
+7. **The day of the new name:** the checks no longer look for today's name in the names of files, and a name has letters only, no numbers (`brand/make.py` says so).
+
+**Tests that were changed**
+
+| Where | What changed |
+| --- | --- |
+| `fair-and-settled.test.ts`, `order-and-shop-figures.test.ts` | A bill is not late on its due day (6) |
+| `test_turnstile.py`; journeys `admin-queues`, `room-for-many`, `to-the-end`, `side-menu` | They take the name from its one place (7) |
+
+**New tests:** `test_d201_after_an_outage.py`, `the-site-moved.test.ts`, one more in `test_d105_scripts.py`, and in the production rehearsal a shop that changes its logo in the minutes that are lost.

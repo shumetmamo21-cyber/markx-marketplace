@@ -294,6 +294,14 @@ TEXTS: dict[str, dict[str, str]] = named(
         # -- order states, as the seller reads them ----------------------------------------
         "state_placed": {"en": "waiting for your answer", "am": "መልስዎን እየጠበቀ"},
         "state_confirmed": {"en": "accepted, to pack", "am": "ተቀብለዋል፣ መታሸግ አለበት"},
+        "state_waits_for_payment": {
+            "en": "accepted, waiting for the buyer's payment",
+            "am": "ተቀብለዋል፣ የገዢውን ክፍያ እየጠበቀ",
+        },
+        "state_says_paid": {
+            "en": "the buyer says it is paid: look in your account, and answer in [[brand]]",
+            "am": "ገዢው ከፍያለሁ ብለዋል፦ ሂሳብዎን ይመልከቱና በ[[brand:am]] ላይ መልስ ይስጡ",
+        },
         "state_paid": {"en": "paid, to pack", "am": "ተከፍሏል፣ መታሸግ አለበት"},
         "state_ready": {"en": "packed, to send", "am": "ታሽጓል፣ መላክ አለበት"},
         "state_ready_collection": {

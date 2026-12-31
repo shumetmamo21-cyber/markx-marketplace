@@ -1,6 +1,7 @@
 // Languages and their messages (blueprint F.1, I.7). The address carries the
 // language: /am/... and /en/... Amharic is the default.
 import type en from "../../messages/en.json";
+import { moved } from "./api/code";
 
 export const LOCALES = ["am", "en"] as const;
 export type Locale = (typeof LOCALES)[number];
@@ -45,6 +46,7 @@ export type ErrorTexts = { apiErrors: Partial<Messages["apiErrors"]> & Pick<Mess
  * codes without a message, never the raw code. Only the table's own words:
  * a code such as "constructor" is not one of them. */
 export function apiErrorText(t: ErrorTexts, code: string): string {
+  if (code === "site_moved" && moved.words) return moved.words[document.documentElement.lang]!;
   const texts: Partial<Record<string, string>> = t.apiErrors;
   return (Object.prototype.hasOwnProperty.call(texts, code) ? texts[code] : undefined) ?? t.apiErrors.unknown;
 }

@@ -57,7 +57,8 @@
 #   infra/production/deploy.sh watch              alert when a container stays unhealthy or stopped
 #   infra/production/deploy.sh watch install-timer
 #                                                 the systemd timer that runs "watch" every 5 minutes
-#   infra/production/deploy.sh escrow-secrets     an encrypted copy of the server's secrets, locked
+#   infra/production/deploy.sh escrow-secrets [--if-changed]
+#                                                 an encrypted copy of the server's secrets, locked
 #                                                 to the recovery key, also put in the backup bucket
 #                                                 (BK-5; docs/runbooks/backup-and-restore.md)
 #
@@ -617,6 +618,11 @@ cmd_deploy() {
   compose up -d --wait ${MARKX_DEPENDENCY_SERVICES:-postgres}
   the_role_that_copies
   preflight --allow-pending-migrations --deploying
+  if [[ -n "${MARKX_BROUGHT_BACK:-}" ]]; then
+    # D-201: only rescue.sh says so. The database is some minutes older than the stored pictures.
+    say "== public pictures that were taken out in the minutes that are lost"
+    compose run --rm --no-deps -T api python -m markx.images.brought_back || fail "the pictures could not be looked at; nothing was changed"
+  fi
   backup_now
   say "== the one-time migration step"
   # PostgreSQL runs the migrations in one transaction: a failed migration
@@ -1150,7 +1156,10 @@ install_timer() { # unit name
 # them to the recovery key's PUBLIC half, signs the copy, writes it to
 # $backup_dir/escrow and puts it in the backup bucket (read back, locked).
 # Nothing secret is printed; only file names.
-cmd_escrow_secrets() {
+#
+# With --if-changed (D-201): only when a file is not as it was at the last copy, so that what
+# somebody wrote by hand comes back after a loss as well. One word for all of them is kept beside the copies.
+cmd_escrow_secrets() { # [--if-changed]
   export MARKX_RELEASE="${MARKX_RELEASE:-$(last_release)}"
   [[ -n "$MARKX_RELEASE" ]] || fail "no release deployed yet; give MARKX_RELEASE"
   local settings=() tls=() name
@@ -1161,6 +1170,11 @@ cmd_escrow_secrets() {
   for name in privkey.pem fullchain.pem; do
     [[ -f "$tls_dir/$name" && ! -L "$tls_dir/$name" ]] && tls+=("$name")
   done
+  local word_file="$backup_dir/escrow/settings.word" word
+  word="$({ (cd "$config_dir" && sha256sum "${settings[@]}"); (( ${#tls[@]} == 0 )) || (cd "$tls_dir" && sha256sum "${tls[@]}"); } | sha256sum | cut -d' ' -f1)"
+  if [[ "${1:-}" == --if-changed && "$word" == "$(cat "$word_file" 2>/dev/null)" ]]; then
+    say "the secrets are as they were when they were copied last"; return
+  fi
   say "== an encrypted copy of this server's secrets (BK-5)"
   say "   from $config_dir: ${settings[*]}"
   say "   from $tls_dir: ${tls[*]:-(no certificate files)}"
@@ -1170,6 +1184,7 @@ cmd_escrow_secrets() {
   tar "${args[@]}" | compose run --rm --no-deps -T backup python -m markx.backup escrow-secrets \
     --from-tar --out-dir /backups/escrow --upload \
     || fail "no secrets copy was made (see above)"
+  (umask 077; mkdir -p "$backup_dir/escrow"; printf '%s\n' "$word" > "$word_file")
   say "The copy is in $backup_dir/escrow and in the backup bucket. Give the founder a copy to keep"
   say "with the recovery key (F-19; docs/runbooks/backup-and-restore.md, 'The secrets copy')."
 }
@@ -1207,6 +1222,6 @@ case "$command" in
            install-timer) install_timer markx-watch ;;
            *) fail "watch: (nothing) | install-timer" ;;
          esac ;;
-  escrow-secrets) cmd_escrow_secrets ;;
+  escrow-secrets) cmd_escrow_secrets "$@" ;;
   *) sed -n '2,/So: the automatic return checks the$/p' "$0"; exit 2 ;;
 esac

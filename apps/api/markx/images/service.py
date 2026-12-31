@@ -596,7 +596,11 @@ def render_product_image(db: Session, image_id: uuid.UUID) -> ProductImage | Non
 def draw_copies(image: ProductImage) -> tuple[RenderedImage, RenderedImage]:
     """The thumbnail and the main picture, drawn from the private original."""
     assert image.source_key is not None, "a picture that is drawn has its original"
-    picture = decode_clean(get_private_storage().get(image.source_key))
+    return draw_from(image.source_key)
+
+
+def draw_from(source_key: str) -> tuple[RenderedImage, RenderedImage]:
+    picture = decode_clean(get_private_storage().get(source_key))
     return (
         render_webp(picture, longest_side=THUMB_SIDE, max_bytes=THUMB_MAX_BYTES),
         render_webp(picture, longest_side=MAIN_SIDE, max_bytes=MAIN_MAX_BYTES),

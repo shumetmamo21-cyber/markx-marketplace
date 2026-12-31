@@ -21,6 +21,8 @@ from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from pathlib import Path
 
+from sqlalchemy.exc import OperationalError
+
 from markx.core.config import get_config
 from markx.core.logging import configure_logging
 from markx.worker import heartbeat, outbox
@@ -114,6 +116,24 @@ def heartbeat_is_fresh(path: Path, *, now: float | None = None) -> bool:
     return heartbeat.is_fresh(path, now=now)
 
 
+def _look_whether_it_was_away(stop: threading.Event, pause: float, tries: int = 6) -> None:
+    """Before an order expires (D-201). While the database does not answer there is no first pass
+    either: it is asked again for as long as that lasts. Any other trouble does not keep the worker
+    from its work for ever."""
+    while not stop.is_set():
+        try:
+            scheduled.after_a_pause()
+            return
+        except OperationalError:
+            logger.warning("the database does not answer yet; no order expires until it does")
+        except Exception:
+            logger.exception("could not see whether the worker was away")
+            tries -= 1
+            if tries <= 0:
+                return
+        stop.wait(pause)
+
+
 def run_forever(stop: threading.Event | None = None) -> None:
     config = get_config()
     stop = stop or threading.Event()
@@ -121,6 +141,7 @@ def run_forever(stop: threading.Event | None = None) -> None:
     touch_heartbeat(config.worker_heartbeat_file)
     before = outbox.told_to_stop.set(stop)
     try:
+        _look_whether_it_was_away(stop, config.worker_poll_seconds)
         while not stop.is_set():
             report = run_once()
             touch_heartbeat(config.worker_heartbeat_file)

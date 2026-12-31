@@ -277,6 +277,26 @@ def test_escrow_secrets_pipes_the_secrets_and_prints_none(server: Server) -> Non
     assert "test-only" not in result.stdout + result.stderr + run
 
 
+def test_the_launch_copies_the_settings_again_when_somebody_wrote_into_them(server: Server) -> None:
+    """D-201: the alarm chat, written by hand, was not there after a loss."""
+
+    def copies() -> int:
+        return len([line for line in server.log if "markx.backup escrow-secrets" in line])
+
+    (server.config / "api.env").write_text("MARKX_SECRET_KEY=test-only-a\n")
+    assert server.deploy_sh("escrow-secrets", "--if-changed").returncode == 0
+    assert copies() == 1
+    result = server.deploy_sh("escrow-secrets", "--if-changed")
+    assert (result.returncode, copies()) == (0, 1), result.stderr
+    (server.config / "api.env").write_text(
+        "MARKX_SECRET_KEY=test-only-a\nMARKX_ALERT_TELEGRAM_CHAT_ID=-100\n"
+    )
+    assert server.deploy_sh("escrow-secrets", "--if-changed").returncode == 0
+    assert copies() == 2
+    assert server.deploy_sh("escrow-secrets").returncode == 0  # asked for by hand: always
+    assert copies() == 3
+
+
 # -- RN-2, RN-3, RN-4: the recovery machine's PostgreSQL ------------------------------------------
 
 FAKE_RECOVERY_DOCKER = r"""#!/usr/bin/env bash

@@ -60,6 +60,7 @@ from markx.offers import selectors as offer_selectors
 from markx.offers import service as offers
 from markx.offers.models import Offer
 from markx.offers.service import MAX_PRICE_SANTIM, MAX_STOCK
+from markx.orders import paying
 from markx.orders import service as orders
 from markx.orders.models import Order, OrderItem, SellerOrder, SellerOrderStatus
 from markx.sellers.models import Seller, SellerMember, SellerStatus
@@ -372,6 +373,8 @@ class _OrderView:
     products: str  # the product names (F-26, D-104); "" if none
     rider_known: bool  # whether somebody is named for the last time it went out
     far: bool = False  # with whom it goes, the number and the day must be written (D-180)
+    digital: bool = False
+    says_paid: bool = False  # the buyer's word waits for the shop's answer (D-132)
 
 
 def _views(db: Session, seller_orders: list[SellerOrder], language: str | None) -> list[_OrderView]:
@@ -397,6 +400,7 @@ def _views(db: Session, seller_orders: list[SellerOrder], language: str | None) 
         for parcel in db.scalars(select(Shipment).where(Shipment.seller_order_id.in_(ids)))
     }
     names = products.for_seller_orders(db, ids, language)
+    said_paid = paying.claims_of(db, ids)
     return [
         _OrderView(
             seller_order=s,
@@ -406,6 +410,8 @@ def _views(db: Session, seller_orders: list[SellerOrder], language: str | None) 
             products=names.get(s.id, ""),
             rider_known=bool(parcels[s.id].rider_name or parcels[s.id].rider_phone),
             far=orders.says_who_and_when(parcels[s.id]),
+            digital=parcels[s.id].mode == DeliveryMode.DIGITAL,
+            says_paid=any(one.answered_at is None for one in said_paid.get(s.id, ())[-1:]),
         )
         for s in seller_orders
     ]
@@ -415,10 +421,14 @@ def _state(view: _OrderView, language: str, now: datetime) -> str:
     status = view.seller_order.status
     if status == SellerOrderStatus.READY and view.collection:
         return say("state_ready_collection", language)
+    if status == SellerOrderStatus.CONFIRMED and view.digital:
+        return say("state_says_paid" if view.says_paid else "state_waits_for_payment", language)
     words = say(f"state_{status}", language)
     if status == SellerOrderStatus.PLACED and view.seller_order.response_deadline > now:
         minutes = max(1, int((view.seller_order.response_deadline - now).total_seconds() // 60))
-        words += ", " + say("minutes_left", language, minutes=minutes)
+        words += ("፣ " if language == "am" else ", ") + say(
+            "minutes_left", language, minutes=minutes
+        )
     return words
 
 
@@ -437,7 +447,7 @@ def _next_steps(view: _OrderView, language: str, now: datetime) -> list[list[dic
     status = seller_order.status
     if status == SellerOrderStatus.PLACED and seller_order.response_deadline > now:
         return [kb.answer_row(language, seller_order.id)]
-    if status in (SellerOrderStatus.CONFIRMED, SellerOrderStatus.PAID):
+    if status in (SellerOrderStatus.CONFIRMED, SellerOrderStatus.PAID) and not view.digital:
         return [kb.ready_row(language, seller_order.id)]
     if (
         status in (SellerOrderStatus.READY, SellerOrderStatus.DELIVERY_FAILED)

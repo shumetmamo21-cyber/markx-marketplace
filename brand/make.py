@@ -52,9 +52,9 @@ def looked_at(name: dict[str, Any]) -> dict[str, Any]:
     if set(name) != keys:
         raise NotAName(f"name.json must have exactly these: {', '.join(sorted(keys))}")
     latin, amharic = name["latin"], name["amharic"]
-    if not re.fullmatch(r"[A-Za-z0-9]+( [A-Za-z0-9]+)?", latin) or not latin[0].isalpha():
+    if not re.fullmatch(r"[A-Za-z]+( [A-Za-z]+)?", latin):
         raise NotAName(
-            "latin: Latin letters and numbers, one word or two with one space between them"
+            "latin: Latin letters without numbers, one word or two with one space between them"
         )
     if not SHORTEST <= len(latin) <= LONGEST:
         raise NotAName(f"latin: {SHORTEST} to {LONGEST} signs, so that it fits into the header")

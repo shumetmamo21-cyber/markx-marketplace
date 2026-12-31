@@ -10,6 +10,7 @@ The front door's own rules are tried with the real nginx in the rehearsal.
 from __future__ import annotations
 
 import fcntl
+import json
 import re
 import subprocess
 from pathlib import Path
@@ -482,10 +483,15 @@ def test_the_front_door_keeps_every_link_of_the_old_address() -> None:
     old = text.split("server_name ${MARKX_OTHER_HOSTNAMES};")[1].split("\nserver {")[0]
     assert old.count("https://${MARKX_SITE_HOSTNAME}$request_uri") == 3  # path and query, whole
     assert "location = /api/v1/telegram/webhook" in old
-    assert "site_moved" in old
-    for language in ("en", "am"):
+    # The page has no words of its own for it (D-201): they come from here, and are those of the messages.
+    said = re.search(r"return 409 '(\{.*\})';", old)
+    assert said is not None
+    error = json.loads(said[1])["error"]
+    assert error["code"] == "site_moved"
+    assert set(error["details"]) == {"en", "am"}
+    for language, words in error["details"].items():
         messages = (ROOT / "apps" / "web" / "messages" / f"{language}.json").read_text()
-        assert '"site_moved"' in messages
+        assert json.loads(messages)["apiErrors"]["site_moved"] == words
     assert DEPLOY.read_text().count('source "$here/domain.sh"') == 1
 
 

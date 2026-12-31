@@ -7,8 +7,8 @@ It can be the same day as the day of the domain: first the name, then the domain
 
 | | What | An example | The rule |
 | --- | --- | --- | --- |
-| 1 | The name in Latin letters | `Abuvo Telisk` | 2 to 14 signs, one or two words, letters and numbers only |
-| 2 | The same name in Amharic letters | `አቡቮ ተሊስክ` | As people will say it |
+| 1 | The name in Latin letters | `Abuvo Telisk` | 2 to 14 signs, one or two words, letters only, no numbers |
+| 2 | The same name in Amharic letters | `አቡቮ ተሊስክ` | As people will say it, in letters only |
 | 3 | Two capital letters for the numbers of orders | `AT` | Any two letters. New orders are then called `AT-7K3F9Q`. Avoid O and I: they look like numbers |
 | 4 | One of the three signs, or none | "the bag" | `docs/design/logo-proposals/`. Without a choice the tick stays |
 
@@ -85,4 +85,4 @@ So with a new bot: tell the shops one day before, in the old one, and leave the 
 
 ## 6. Back again
 
-The same command with the name before. It becomes the name again and leaves the list of earlier ones; orders that were given meanwhile keep their numbers and go on working. Do part 3 once more too: the bot, Google's watch and the mailbox do not go back by themselves.
+The same command with the name before. It becomes the name again and leaves the list of earlier ones; orders that were given meanwhile keep their numbers and go on working. The pictures of the guide are taken again as well (part 2, step 3). Do part 3 once more too: the bot, Google's watch and the mailbox do not go back by themselves.

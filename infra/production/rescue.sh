@@ -204,7 +204,7 @@ main_of_the_rescue() {
   forget_the_key
   say "RESCUE the last order that is there: ${last_order:-none} (Addis Ababa time), after $((SECONDS - began)) s"
   step "the launch, as always" "ማስጀመሪያው፣ እንደ ሁልጊዜው"
-  MARKX_LAUNCH_FRESH=1 bash "$launch_dir/infra/production/launch.sh" || fail "the launch did not end well; everything that was brought back is there. Run this once more" \
+  MARKX_BROUGHT_BACK=1 MARKX_LAUNCH_FRESH=1 bash "$launch_dir/infra/production/launch.sh" || fail "the launch did not end well; everything that was brought back is there. Run this once more" \
     "ማስጀመሪያው አልተሳካም፤ የተመለሰው ሁሉ ግን አለ። ይህን እንደገና ያስኪዱት።"
   step "new certificates, so that they are renewed here from now on" "አዲስ ሰርተፊኬቶች፣ ከአሁን በኋላ እዚህ እንዲታደሱ"
   run_deploy_sh certificate issue || say "   not yet: the certificate that was brought back goes on until it ends; run: deploy.sh certificate issue"

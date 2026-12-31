@@ -27,6 +27,9 @@ cd ~ && echo "አንድ አፍታ / one moment" && rm -rf markx-visit && until c
 6. **The new server:** it says what it costs, as much as the old one. `y`.
 7. Now wait. It says what it is doing. If your phone loses the connection the work goes on: paste the same line again, and it goes on from there.
 8. At the end it says **which order is the last one that is there, and of what time.** Whoever ordered after that: the shops know it (they saw it in Telegram), or the buyer calls. Ask the shops once.
+   - **What shops did with older orders in the last two minutes is gone too:** such an order waits for an answer again, or stands one step back. The shop does the step once more.
+   - Every order that waits for an answer has its whole time again, counted from the moment when the new server runs. No order ends because the server was away.
+   - **What staff did in the last two minutes** (a photo taken down, a shop paused) has to be done again.
 
 ## Afterwards
 
