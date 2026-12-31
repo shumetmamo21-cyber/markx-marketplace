@@ -110,17 +110,29 @@ def renamed(text: str, written_as: str | None) -> str:
     if written_as == NOW.latin:
         return text
     before, behind = ("|".join(some) for some in JOINED)
+    words: dict[str, tuple[str, str]] = {}  # each in its group: what is looked for, what it becomes
     for name in EARLIER:
+        if written_as is not None and name.latin != written_as:
+            continue  # "Abuvo, formerly MarkX" was written as Abuvo: MarkX stays
         for mark in ("[[A brand]]", "[[a brand]]", "[[brand]]", "[[brand:am]]"):
-            words = re.escape(name.in_place_of(mark))
+            look = re.escape(name.in_place_of(mark))
             if mark != "[[brand:am]]":
-                words = rf"(?<![\w@./-]){words}(?![\w@/-]|\.\w)"
+                look = rf"(?<![\w@./-]){look}(?![\w@/-]|\.\w)"
             elif "amharic" in name.common:
                 # An ordinary word too: only where it stands alone, with the small words around it.
-                words = rf"(?<!\w)((?:{before}){{0,2}}){words}(?=(?:{behind})*(?!\w))"
-            new = NOW.in_place_of(mark)
-            text = re.sub(words, lambda m, new=new: "".join(m.groups()) + new, text)  # type: ignore[misc]
-    return text
+                look = rf"(?<=(?<!\w)){look}(?=(?:{behind})*(?!\w))|(?<!\w)(?:{before}){{1,2}}{look}(?=(?:{behind})*(?!\w))"
+            words[f"w{len(words)}"] = look, NOW.in_place_of(mark)
+
+    def today(found: re.Match[str]) -> str:
+        group = str(found.lastgroup)
+        old, new = found.group(), words[group][1]
+        # The small words before an Amharic name stay before it.
+        at = max((old.rfind(one.amharic) for one in EARLIER if one.amharic in old), default=0)
+        return old[: max(at, 0)] + new
+
+    # All of them in one pass: what was put in is not looked at again.
+    pattern = "|".join(f"(?P<{key}>{look})" for key, (look, _) in words.items())
+    return re.sub(pattern, today, text) if words else text
 
 
 def earlier_words(*, common: bool = True) -> list[str]:

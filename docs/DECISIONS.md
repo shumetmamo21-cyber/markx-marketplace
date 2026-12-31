@@ -18389,6 +18389,9 @@ One helper that had built nothing of it. With today's name it found nothing wron
 | A shop could take the new name with other letters of the same sound (ሰላምታ, ሠላምታ) | They are compared by their sound, as in the search |
 | Google's alarm kept the old name after another visit | Its title and its words are looked at too, and it is made again |
 
+It looked at the repairs once more and found all seven right. Two of its small remarks were taken in as well: a name is replaced once and only where it was written under it, and the runbook warns of a name that stands in the demo data.
+
+
 ## D-197 The day of the domain (the founder's request of 31 December 2026, part 2)
 
 **Asked for by the founder on 31 December 2026.** Branch `claude/clever-noether-cnv17l-part2`. **Decides** F-17 (the domain and its certificate) and F-33 (cookies); **changes** D-111 (one address), D-122 (P-122-1: 399 with every mail
