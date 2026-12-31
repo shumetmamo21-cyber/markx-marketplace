@@ -2186,7 +2186,7 @@
     "removalPasswordNew": "A new password was chosen after this was asked, with nothing but a sign-in with Telegram. It may be the other person’s: speak with the owner, and make a recovery code for them afterwards.",
     "navRules": "Rules of MarkX",
     "sellersWaiting": "Waiting",
-    "sellersClosed": "Closed shops",
+    "sellersClosed": "Closed",
     "noClosedSellers": "No shop is closed.",
     "closedUndecided": "Closed before MarkX decided",
     "closedPages": {
@@ -2348,7 +2348,7 @@
     "draftsAll": "Choose all again",
     "draftsLink": "Send the drafts of one month together",
     "draftsBefore": "Sent before, perhaps by somebody else: {count}.",
-    "sellersToCheck": "To check again",
+    "sellersToCheck": "To check",
     "noSellersToCheck": "No shop needs its yearly check now.",
     "reviewStands": "Buyers read this review now. Closing the report does not hide it: hide it here first, when it breaks the rules.",
     "reviewGone": "Buyers do not read this review."
