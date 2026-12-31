@@ -442,6 +442,17 @@ def product_offers(
         "offer_count": len(offers),
         "lowest_price_santim": min(in_stock_prices) if in_stock_prices else None,
         "offers": offers,
+        "only_on_the_site": not shell.sells_digital()
+        and bool(
+            db.scalar(
+                select(Offer.id)
+                .join(ProductVariant, ProductVariant.id == Offer.variant_id)
+                .where(
+                    ProductVariant.product_id == product.id, Offer.digital_delivery.is_not(None)
+                )
+                .limit(1)
+            )
+        ),
     }
 
 

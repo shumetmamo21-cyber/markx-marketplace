@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by brand/make.py. -->
+<resources>
+    <color name="brand">#11694e</color>
+    <color name="paper">#ffffff</color>
+</resources>

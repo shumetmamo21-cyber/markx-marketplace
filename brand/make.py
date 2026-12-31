@@ -29,6 +29,8 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 NAME = HERE / "name.json"
 SIGN = HERE / "sign.svg"
+ANDROID = ROOT / "apps" / "android"
+STORE = ROOT / "docs" / "google-play"
 API, WEB = ROOT / "apps" / "api", ROOT / "apps" / "web"
 FONTS = WEB / "assets" / "fonts"
 LATIN_FONT = FONTS / "noto-sans-ethiopic-latin-700-normal.woff"
@@ -264,12 +266,24 @@ def badge(sign: list[dict[str, Any]], size: int) -> Image.Image:
     return out
 
 
-def card(sign: list[dict[str, Any]], latin: str) -> Image.Image:
-    """What a chat shows for a link without a photo of its own, 1200 × 630 (D-141)."""
-    wide, high = 1200 * 2, 630 * 2
+def front(sign: list[dict[str, Any]], size: int) -> Image.Image:
+    """The sign alone, white on nothing, in the middle: Android lays it on the green and cuts its own
+    shape out of both (D-204)."""
+    inside = badge(sign, size // 2)
+    out = Image.new("RGBA", (size, size), (*WHITE, 0))
+    out.paste(inside, ((size - inside.width) // 2,) * 2)
+    return out
+
+
+def card(
+    sign: list[dict[str, Any]], latin: str, wide_high: tuple[int, int] = (1200, 630)
+) -> Image.Image:
+    """What a chat shows for a link without a photo of its own, 1200 × 630 (D-141); and the large
+    picture in the store of Google Play (D-204)."""
+    wide, high = wide_high[0] * 2, wide_high[1] * 2
     out = Image.new("RGB", (wide, high), DARK_GREEN)
     draw = ImageDraw.Draw(out)
-    draw.rectangle((0, 606 * 2, wide, high), fill=GREEN)
+    draw.rectangle((0, high - 24 * 2, wide, high), fill=GREEN)
     size = 180 * 2
     while True:
         font = ImageFont.truetype(LATIN_FONT, size)
@@ -282,7 +296,7 @@ def card(sign: list[dict[str, Any]], latin: str) -> Image.Image:
     x, base = (wide - whole) / 2, high / 2 + size * 0.3
     draw_sign(draw, sign, (x, base - size * 0.36 - mark / 2), mark, WHITE)
     draw.text((x + mark + gap - left, base), latin, font=font, fill=WHITE, anchor="ls")
-    return out.resize((1200, 630), Image.Resampling.LANCZOS)
+    return out.resize(wide_high, Image.Resampling.LANCZOS)
 
 
 def _png(image: Image.Image) -> bytes:
@@ -336,6 +350,37 @@ def _called(name: dict[str, Any]) -> bytes:
 # -- everything that follows -------------------------------------------------------------
 
 
+def _for_android(name: dict[str, Any], sign: list[dict[str, Any]]) -> dict[Path, bytes]:
+    """The app's name, colours and icon (D-204)."""
+    res = ANDROID / "app" / "src" / "main" / "res"
+    head = '<?xml version="1.0" encoding="utf-8"?>\n<!-- Written by brand/make.py. -->\n'
+
+    def called(said: str) -> bytes:
+        return f'{head}<resources>\n    <string name="app_name">{said}</string>\n</resources>\n'.encode()
+
+    colour = "#{:02x}{:02x}{:02x}".format
+    return {
+        res / "values" / "name.xml": called(name["latin"]),
+        res / "values-am" / "name.xml": called(name["amharic"]),
+        res / "values" / "colours.xml": (
+            f'{head}<resources>\n    <color name="brand">{colour(*GREEN)}</color>\n'
+            f'    <color name="paper">{colour(*WHITE)}</color>\n</resources>\n'
+        ).encode(),
+        res / "mipmap-anydpi-v26" / "icon.xml": (
+            f'{head}<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">\n'
+            '    <background android:drawable="@color/brand" />\n'
+            '    <foreground android:drawable="@drawable/icon_front" />\n'
+            '    <monochrome android:drawable="@drawable/icon_front" />\n</adaptive-icon>\n'
+        ).encode(),
+        res / "mipmap-xxxhdpi" / "icon.png": _png(icon(sign, 192)),
+        res / "drawable-xxxhdpi" / "icon_front.png": _png(front(sign, 432)),
+        res / "drawable-xxxhdpi" / "notice.png": _png(badge(sign, 96)),
+        # For the page in the store: Google cuts the corners itself.
+        STORE / "icon-512.png": _png(icon(sign, 512, corners=False, of_it=0.7).convert("RGBA")),
+        STORE / "large-picture.png": _png(card(sign, name["latin"], (1024, 500))),
+    }
+
+
 def everything(name: dict[str, Any], svg: str) -> dict[Path, bytes]:
     sign = paths_of_the_sign(svg)
     public = WEB / "public"
@@ -357,6 +402,7 @@ def everything(name: dict[str, Any], svg: str) -> dict[Path, bytes]:
         public / "icon-badge.png": _png(badge(sign, 96)),
         public / "apple-touch-icon.png": _png(icon(sign, 180, corners=False)),
         public / "card.png": _png(card(sign, name["latin"])),
+        **_for_android(name, sign),
     }
 
 
@@ -429,6 +475,7 @@ def main(argv: list[str]) -> int:
     old = [path for path, data in made.items() if not _same(path, data)]
     for path in old:
         if not chosen.check:
+            path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(made[path])
         sys.stdout.write(f"{'out of date' if chosen.check else 'made'}: {path.relative_to(ROOT)}\n")
     if not old:

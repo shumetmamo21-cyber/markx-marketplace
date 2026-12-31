@@ -1,0 +1,139 @@
+# The app for Android (D-204; apps/android/README.md). It builds two things and publishes nothing:
+#
+# - a trial for the founder's own phone, signed with a key that is made here and thrown away;
+# - the file for Google Play, not signed: that is done with the founder's own key, which never comes
+#   here (infra/google-play/sign.sh). Only when the name of its package is given.
+#
+# docs/runbooks/google-play.md says how it gets onto the phone and into the store.
+name: The app
+
+on:
+  workflow_dispatch:
+    inputs:
+      package:
+        description: "For Google Play only: the app's name for machines, such as com.example.app. It can never change."
+        required: false
+        default: ""
+  pull_request:
+    paths: &paths
+      - "apps/android/**"
+      - "brand/**"
+      - "infra/google-play/**"
+      - ".github/workflows/app.yml"
+  push:
+    branches: [main]
+    paths: *paths
+
+permissions:
+  contents: read
+
+concurrency:
+  group: app-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || format('run-{0}', github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    name: The app is built, signed and looked at
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    env:
+      GRADLE_VERSION: "8.13"
+      GRADLE_SHA256: 20f1b1176237254a6fc204d8434196fa11a4cfb387567519c61556e8710aed78
+      PACKAGE: ${{ inputs.package }}
+      # Google Play takes a file only with a larger number than the last one.
+      VERSION: ${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: What it is built from
+        run: |
+          # The one place where GitHub knows the address of the site.
+          site="$(sed -n 's/^  MARKX_SITE: //p' .github/workflows/outside-check.yml)"
+          file="$(jq -r .file brand/name.json | tr -cd 'a-z0-9')"
+          [[ "$site" == https://* && "$file" == [a-z]* ]] || { echo "no address or no name"; exit 1; }
+          {
+            echo "SITE=$site"
+            echo "TRIAL=trial.$file.app"
+            echo "JAVA_HOME=$JAVA_HOME_17_X64"
+            echo "TOOLS=$ANDROID_HOME/build-tools/36.0.0"
+          } >> "$GITHUB_ENV"
+      - name: The program that builds it
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -sSfL --retry 5 --retry-all-errors --retry-delay 3 -o gradle.zip "https://services.gradle.org/distributions/gradle-$GRADLE_VERSION-bin.zip"
+          echo "$GRADLE_SHA256  gradle.zip" | sha256sum --check --strict -
+          unzip -q gradle.zip
+          echo "$RUNNER_TEMP/gradle-$GRADLE_VERSION/bin" >> "$GITHUB_PATH"
+      - name: The trial, with a key of its own that is thrown away
+        run: |
+          word="$(openssl rand -hex 24)"; echo "::add-mask::$word"
+          keytool -genkeypair -alias trial -keyalg RSA -keysize 3072 -validity 365 -storetype PKCS12 \
+            -keystore "$RUNNER_TEMP/trial.p12" -storepass "$word" -dname 'CN=trial'
+          gradle -p apps/android --no-daemon --console=plain :app:assembleRelease \
+            -Psite="$SITE" -PappId="$TRIAL" -PappVersion="$VERSION" -PkeyFile="$RUNNER_TEMP/trial.p12" -PkeyWord="$word"
+          rm -f "$RUNNER_TEMP/trial.p12"
+          mkdir -p out/trial
+          cp apps/android/app/build/outputs/apk/release/app-release.apk out/trial/trial.apk
+      - name: It is what it should be
+        run: |
+          "$TOOLS/aapt2" dump badging out/trial/trial.apk | tee badging.txt | grep -E "^(package|sdkVersion|targetSdkVersion|application-label|uses-permission)"
+          name="$(jq -r .latin brand/name.json)"
+          grep -qF "package: name='$TRIAL' versionCode='$VERSION'" badging.txt
+          grep -qF "targetSdkVersion:'36'" badging.txt
+          grep -qF "application-label:'$name'" badging.txt
+          grep -qF "application-label-am:'$(jq -r .amharic brand/name.json)'" badging.txt
+          "$TOOLS/aapt2" dump xmltree out/trial/trial.apk --file AndroidManifest.xml > manifest.txt
+          grep -qF "\"${SITE#https://}\"" manifest.txt
+          "$TOOLS/aapt2" dump resources out/trial/trial.apk | grep -qF "\"$SITE\""
+          # Nothing else is asked of the phone than news, and what the browser's own library brings.
+          grep -oE "uses-permission: name='[^']+" badging.txt | cut -d"'" -f2 | sort > asked.txt
+          printf '%s\n' "$TRIAL.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION" android.permission.POST_NOTIFICATIONS | sort > allowed.txt
+          cat asked.txt; [[ -z "$(comm -23 asked.txt allowed.txt)" ]]
+          "$TOOLS/apksigner" verify --print-certs out/trial/trial.apk | tee certs.txt
+          print="$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' certs.txt | sed 's/../&:/g; s/:$//' | tr a-f A-F)"
+          [[ ${#print} -eq 95 ]]
+          {
+            echo "### The trial"
+            echo "Download **trial** below, unpack it on the phone and open \`trial.apk\` (docs/runbooks/google-play.md, part 1)."
+            echo
+            echo "For the setting \`app.trusted\` (only then the bar with the address goes away):"
+            echo '```'
+            echo "$TRIAL $print"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: The file for Google Play, not signed here
+        run: |
+          rm -rf apps/android/app/build
+          gradle -p apps/android --no-daemon --console=plain :app:bundleRelease \
+            -Psite="$SITE" -PappId="${PACKAGE:-com.example.app}" -PappVersion="$VERSION"
+          mkdir -p out/store
+          cp apps/android/app/build/outputs/bundle/release/app-release.aab out/store/app.aab
+          ! unzip -l out/store/app.aab | grep -E 'META-INF/[^/]*\.(RSA|EC|DSA)$'
+      - name: The founder's script signs it, tried with another key
+        run: |
+          (cd out/store && zip -q "$RUNNER_TEMP/for-the-store.zip" app.aab)
+          export MARKX_APP_KEY_DIR="$RUNNER_TEMP/key" MARKX_APP_OUT="$RUNNER_TEMP/signed.aab"
+          bash infra/google-play/sign.sh "$RUNNER_TEMP/for-the-store.zip" | tee first.txt
+          bash infra/google-play/sign.sh "$RUNNER_TEMP/for-the-store.zip" | tee second.txt
+          # The same key the second time, and a file that is signed already is refused.
+          [[ "$(grep fingerprint first.txt)" == "$(grep fingerprint second.txt)" ]]
+          jarsigner -verify "$RUNNER_TEMP/signed.aab" | grep -q 'jar verified'
+          ! bash infra/google-play/sign.sh "$RUNNER_TEMP/signed.aab"
+          rm -rf "$RUNNER_TEMP/key"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: trial
+          path: out/trial/trial.apk
+          if-no-files-found: error
+          retention-days: 14
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: inputs.package != ''
+        with:
+          name: for-the-store
+          path: out/store/app.aab
+          if-no-files-found: error
+          retention-days: 14

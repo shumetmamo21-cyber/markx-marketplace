@@ -61,6 +61,9 @@ export async function shopRefuses(sellerId: string, capability: string, trading 
  * (`components/telegram/Inside.tsx`): a browser inside Telegram has the same cookies. */
 export const isInside = () => hasCookie("in_tg");
 
+/** Whether the page is open inside Telegram or in the app (D-204): nothing digital is for sale there. */
+export const inAShell = () => hasCookie("in_tg", "shell");
+
 export type InsideTelegram = components["schemas"]["TelegramAppOut"];
 
 /** What MarkX knows of the Telegram in which this page is open, and whose links open it there. */

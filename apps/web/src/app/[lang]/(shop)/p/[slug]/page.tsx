@@ -338,6 +338,7 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
             </section>
           ) : null}
 
+          {offers.only_on_the_site ? <Note data-not-here="">{t.digital.notHere}</Note> : null}
           {best ? (
             <>
               <div>
@@ -346,7 +347,7 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
                 <OfferTerms offer={best} lang={lang} t={t} />
               </div>
               <Buy offer={best} lang={lang} t={t} bar />
-              {allDigital ? <DigitalBuyerSteps t={t.digital} />
+              {allDigital ? <><DigitalBuyerSteps t={t.digital} /><p className="text-sm text-slate" data-only-here="">{t.digital.onlyHere}</p></>
                 : best.in_stock && best.takes_orders !== false ? <Delivery best={best} area={area} back={back} lang={lang} t={t} />
                 : null}
             </>

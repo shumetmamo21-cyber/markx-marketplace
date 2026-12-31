@@ -1167,7 +1167,8 @@
     "order_on_another_phone": "The news of this order already come to another phone.",
     "account_going": "You asked us to delete this account, so it cannot order any more. To order again, open “Delete your account” and press “Keep my account”.",
     "something_is_open": "Something is still open. Load the page again: it says what must be finished first.",
-    "staff_account_stays": "This is the account of a member of [[brand]]'s staff. A super administrator switches the staff role off first."
+    "staff_account_stays": "This is the account of a member of [[brand]]'s staff. A super administrator switches the staff role off first.",
+    "digital_not_here": "Files, keys and links cannot be bought here. Take them out of the cart to order something else."
   },
   "seller": {
     "title": "Seller centre",
@@ -3152,7 +3153,10 @@
     "stepPrice": "3. Price",
     "stepGets": "4. What the buyer gets",
     "signIn": "Sign in to order",
-    "how0": "First, once: the shop’s owner writes where buyers pay, in the Seller centre."
+    "how0": "First, once: the shop’s owner writes where buyers pay, in the Seller centre.",
+    "onlyHere": "Files, keys and links are sold here on the site alone, not in the app and not inside Telegram.",
+    "notHere": "This product cannot be bought here.",
+    "payNotHere": "This order cannot be paid for here. It stays as it is."
   },
   "email": {
     "lead": "Sign in with your email address and password, or with Telegram.",

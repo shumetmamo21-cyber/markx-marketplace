@@ -25,7 +25,8 @@ export function rememberingFetch(ask: (request: Request) => Promise<Response>, s
   return async (request: Request): Promise<Response> => {
     const { pathname, search } = new URL(request.url);
     if (seconds <= 0 || request.method !== "GET" || !SAME_FOR_ALL.has(pathname)) return ask(request);
-    const question = pathname + search;
+    // Inside Telegram and in the app nothing digital is shown (D-204).
+    const question = `${pathname}${search} ${request.headers.has("x-markx-shell")}`;
     let one = kept.get(question);
     let own = false;
     if (!one || one.until <= now()) {

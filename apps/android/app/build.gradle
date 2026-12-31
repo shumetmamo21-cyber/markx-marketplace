@@ -1,0 +1,65 @@
+// gradle assembleRelease -Psite=https://… -PappId=… -PappVersion=7 [-PkeyFile=… -PkeyWord=…]
+plugins {
+    id 'com.android.application'
+}
+
+def given = { String name -> providers.gradleProperty(name).getOrElse('') }
+def site = given('site')
+def itsId = given('appId')
+def version = given('appVersion')
+if (!(site ==~ /https:\/\/[a-z0-9-]+(\.[a-z0-9-]+)+/)) throw new GradleException('-Psite: https:// and the name of the server, nothing after it')
+if (!(itsId ==~ /[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+/)) throw new GradleException('-PappId: such as com.example.app')
+if (!(version ==~ /[1-9][0-9]{0,8}/)) throw new GradleException('-PappVersion: a number, larger each time')
+def host = site.substring('https://'.length())
+
+android {
+    namespace 'site.app'
+    compileSdk 36
+
+    defaultConfig {
+        applicationId itsId
+        minSdk 24
+        // Google Play asks for 36 since 31 August 2026, and for a newer one each year.
+        targetSdk 36
+        versionCode version.toInteger()
+        versionName "1.${version}"
+        manifestPlaceholders = [host: host]
+        resValue 'string', 'site', site
+        // The app says which site it belongs to; the site says the same of the app
+        // (/.well-known/assetlinks.json). Only then the bar with the address goes away.
+        resValue 'string', 'its_site', """[{\\"relation\\":[\\"delegate_permission/common.handle_all_urls\\"],\\"target\\":{\\"namespace\\":\\"web\\",\\"site\\":\\"${site}\\"}}]"""
+    }
+
+    signingConfigs {
+        trial {
+            if (given('keyFile')) {
+                storeFile file(given('keyFile'))
+                storePassword given('keyWord')
+                keyAlias 'trial'
+                keyPassword given('keyWord')
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            // Without a key it is not signed: that is done where the founder's own key is.
+            if (given('keyFile')) signingConfig signingConfigs.trial
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    lint {
+        abortOnError true
+        checkReleaseBuilds true
+    }
+}
+
+dependencies {
+    implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.7.2'
+}

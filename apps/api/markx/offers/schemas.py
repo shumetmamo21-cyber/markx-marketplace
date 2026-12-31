@@ -202,6 +202,10 @@ class ProductOffersOut(ApiModel):
     offer_count: int
     lowest_price_santim: int | None
     offers: list[RankedOfferOut]
+    only_on_the_site: bool = Field(
+        default=False,
+        description="A digital product, asked for inside Telegram or in the app, where none is sold.",
+    )
 
 
 class PriceStepOut(ApiModel):

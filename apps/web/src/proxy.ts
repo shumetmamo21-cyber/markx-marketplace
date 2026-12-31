@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 
-import { cookieName, isSecure } from "@/lib/cookies";
+import { cookieLine, cookieName, isSecure } from "@/lib/cookies";
 import { DEFAULT_LOCALE, isLocale } from "@/lib/i18n";
 import { searchEnginesMayList } from "@/lib/link-card";
 import { NOT_FOUND_HEADER, hasPage } from "@/lib/pages";
@@ -23,6 +23,15 @@ const GONE_COOKIE = "markx_lite";
 
 function answer(request: NextRequest): NextResponse {
   const { pathname } = request.nextUrl;
+  if (request.nextUrl.searchParams.has("app")) {
+    // The app asks for a page of the site (D-204). The page goes on without the word, and its tab knows.
+    const to = request.nextUrl.clone();
+    to.searchParams.delete("app");
+    to.hash = "app";
+    const response = NextResponse.redirect(to);
+    response.headers.append("Set-Cookie", cookieLine("shell", "app", null, isSecure()));
+    return response;
+  }
   const [, first = "", word = ""] = pathname.split("/");
   if (isLocale(first)) {
     if (word === "admin" || word === "seller") {
