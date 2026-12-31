@@ -339,6 +339,8 @@ def for_notification(template: str, params: dict[str, Any], language: str) -> di
     if template in APPLICATION_TEMPLATES and seller_id is not None:
         # The shop's own page, which says what was decided and what to do (D-159).
         return markup([[_link("btn_open", language, f"seller/{seller_id}")]])
+    if template == "review.hidden":
+        return markup([[_link("btn_open", language, "reviews")]])
     if template == "seller.product_declined":
         return markup([[_link("btn_open", language, "account?show=messages")]])
     slug = str(params.get("product_slug") or "")

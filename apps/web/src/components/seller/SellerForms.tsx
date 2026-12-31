@@ -164,11 +164,14 @@ export function AddOfferForm({ lang, sellerId, said, product, variants, defaultL
         return { error };
       }}
     >
-      <Field label={s.addOfferVariant}>
-        <select name="variant_id" className={FIELD}>
-          {variants.map((variant) => <option key={variant.id} value={variant.id}>{variant.label}</option>)}
-        </select>
-      </Field>
+      {/* Where there is only one, there is nothing to choose (D-200). */}
+      {variants.length === 1 ? <input type="hidden" name="variant_id" value={variants[0]!.id} /> : (
+        <Field label={s.addOfferVariant}>
+          <select name="variant_id" className={FIELD}>
+            {variants.map((variant) => <option key={variant.id} value={variant.id}>{variant.label}</option>)}
+          </select>
+        </Field>
+      )}
       <Field label={s.addOfferCondition}>
         <select name="condition" className={FIELD}>
           {(["new", "open_box", "refurbished", "used"] as const).map((condition) => <option key={condition} value={condition}>{conditions[condition]}</option>)}

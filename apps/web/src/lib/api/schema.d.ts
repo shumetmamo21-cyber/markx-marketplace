@@ -15573,11 +15573,15 @@ export interface components {
         };
         /** StaffProductRow */
         StaffProductRow: {
+            /** Category */
+            category: string;
             /**
              * Created At
              * Format: date-time
              */
             created_at: string;
+            /** Description */
+            description: string;
             /**
              * Id
              * Format: uuid

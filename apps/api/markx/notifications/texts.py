@@ -375,6 +375,12 @@ TELEGRAM_TEXTS: dict[str, dict[str, str]] = named(
             "below to read more.",
             "am": "[[brand:am]]፦ የጠቆሙት ምርት በካታሎጉ ውስጥ አልገባም። ተጨማሪ ለማንበብ ከታች ያለውን ቁልፍ ይጫኑ።",
         },
+        # To the buyer whose review staff hid (D-200): the reason stands behind the button.
+        "review.hidden": {
+            "en": "[[brand]]: your review is hidden, so nobody else sees it now. Press the button below to read "
+            "why.",
+            "am": "[[brand:am]]፦ ግምገማዎ ተደብቋል፤ አሁን ከእርስዎ በቀር ማንም አያየውም። ምክንያቱን ለማንበብ ከታች ያለውን ቁልፍ ይጫኑ።",
+        },
         # A shop that is away (D-171).
         "seller.away_unanswered": {
             "en": "[[brand]]: your last {count} orders passed without an answer, so [[brand]] has your shop as "

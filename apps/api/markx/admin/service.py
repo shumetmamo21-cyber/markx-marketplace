@@ -169,9 +169,9 @@ def change_setting(
               after={"value": after})  # fmt: skip
     if after != before:
         # A text may be long, or say where money goes: then only its name is told.
-        said = {} if isinstance(after, str) else {"value": after}
-        called = {f"words_{lang}": settings_store.in_words(key, lang) for lang in ("en", "am")}
-        steps.tell_super_administrators(db, actor, step_texts.SETTING, key=key, **said, **called)
+        said: dict[str, Any] = {} if isinstance(after, str) else {"value": after}
+        said |= {f"words_{lang}": settings_store.in_words(key, lang) for lang in ("en", "am")}
+        steps.tell_super_administrators(db, actor, step_texts.SETTING, key=key, **said)
     (row,) = [r for r in list_settings(db, staff_role) if r["key"] == key]
     return row
 

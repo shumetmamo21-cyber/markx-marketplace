@@ -1225,7 +1225,7 @@ _WRITTEN: tuple[SettingSpec, ...] = (
         "",
         "str",
         "Where shops pay [[brand]]'s monthly bill: [[brand]]'s own telebirr number or bank account, "
-        "shown on every bill. Empty until the founder fills it in.",
+        "a line for each way to pay, shown on every bill and in its email. Empty until the founder fills it in.",
         None,
         300,
     ),

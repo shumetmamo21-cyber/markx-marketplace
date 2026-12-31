@@ -429,7 +429,29 @@ def subject(template: str, code: str, language: str) -> str:
     return SUBJECTS[template][language].replace("{code}", code)
 
 
+# D-200: an email that asks for a bill says where to pay it, a line for each way, as the bill does.
+# Added when it is sent, so it is what the setting says then.
+WHERE_TO_PAY = "where_to_pay"
+ASKS_FOR_THE_BILL = frozenset(
+    {
+        "bill.sent", "bill.overdue", "bill.overdue_nothing_came", "bill.overdue_closed",
+        "bill.paused", "bill.paused_nothing_came", "bill.unpaid_closed", "bill.nothing",
+        "bill.part", "bill.part_open_again", "bill.part_still_stopped", "bill.part_another_stops",
+    }
+)  # fmt: skip
+_PAY_HERE = {"en": "Pay here:", "am": "እዚህ ይክፈሉ፦"}
+
+
 def lines(template: str, params: Mapping[str, Any], language: str) -> tuple[str, ...]:
+    """What the email says, a paragraph for each line."""
+    said = _lines(template, params, language)
+    where = params.get(WHERE_TO_PAY)
+    if template not in ASKS_FOR_THE_BILL or not isinstance(where, str):
+        return said
+    return (*said, _PAY_HERE[language], *where.split("\n"))
+
+
+def _lines(template: str, params: Mapping[str, Any], language: str) -> tuple[str, ...]:
     """What the message in Telegram says, a paragraph for each of its lines."""
     if template in ABSENCE:
         shop = texts.SHOP_LINE[language].replace("{shop}", str(params[texts.SHOP_PARAM]))

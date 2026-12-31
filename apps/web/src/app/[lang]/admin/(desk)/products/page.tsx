@@ -59,6 +59,11 @@ export default async function ProductsPage({ params, searchParams }: PageProps<"
           <li key={product.id}>
             <Link href={`/${lang}/admin/products/${product.id}`} className="flex flex-wrap items-baseline justify-between gap-2 rounded-card border border-line bg-white p-3 hover:border-highland">
               <span className="min-w-0 font-semibold wrap-anywhere"><span lang={langOf(product.name, lang)}>{product.name}</span> <span className="text-sm font-normal text-slate">({product.slug})</span></span>
+              {/* What it is, so that whoever looks through the suggestions need not open each (D-200). */}
+              <span className="order-last w-full space-y-1 text-sm text-slate">
+                <span className="block font-semibold">{product.category}</span>
+                {product.description ? <span lang={langOf(product.description, lang)} className="line-clamp-2 wrap-anywhere">{product.description}</span> : null}
+              </span>
               <span className="text-sm text-slate">{product.proposed_by_seller_id ? `${a.proposedByShop} · ` : ""}{fill(a.photoCount, { count: product.photo_count })} · {formatDateTime(product.created_at, lang)}</span>
             </Link>
           </li>

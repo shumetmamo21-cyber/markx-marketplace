@@ -2884,6 +2884,7 @@
     "staff_fee_rule_no_cap": "{who} ለ[[brand:am]] ክፍያ አዲስ ደንብ አውጥተዋል፦ {rate}፣ ከፍተኛ ገደብ የለውም፣ ከ{day} ጀምሮ።",
     "seller_product_added": "የጠቆሙት {product} አሁን በ[[brand:am]] ካታሎግ ውስጥ ነው። ዋጋዎን ያስገቡ፤ ከዚያ ገዢዎች ማዘዝ ይችላሉ።",
     "seller_product_merged": "የጠቆሙት {product} ቀድሞውኑ በሌላ ስም በ[[brand:am]] ካታሎግ ውስጥ አለ። ዋጋዎን እዚያ ያስገቡ።",
+    "review_hidden": "ስለ «{product}» የጻፉት ግምገማ ተደብቋል። አሁን ከእርስዎ በቀር ማንም አያየውም። ምክንያቱ፦{note}",
     "seller_product_declined": "የጠቆሙት {product} በ[[brand:am]] ካታሎግ ውስጥ አልገባም።{note}",
     "seller_paper_refused": "[[brand:am]] ሱቅዎ የላከውን ሰነድ አልተቀበለም።{note} ሌላ ሰነድ ይላኩ።"
   },

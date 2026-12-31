@@ -57,9 +57,10 @@ export default async function SettingsPage({ params }: PageProps<"/[lang]/admin/
     <div className="space-y-4">
       <h1 className="text-2xl font-extrabold">{a.settingsTitle}</h1>
       <p className="text-slate">{a.settingsLead}</p>
-      {/* Only for the super administrator (D-171); the API refuses it to anybody else. */}
-      {rest.data ? <RestDays days={rest.data} first={addisDay()} lang={lang} words={t.restDays} t={{ admin: { done: a.done }, apiErrors: t.apiErrors }} /> : null}
-      <FindSetting groups={groups} t={{ label: a.settingFind, hint: a.settingFindHint, found: a.settingFound, none: a.settingNone }} />
+      <FindSetting groups={groups} t={{ label: a.settingFind, hint: a.settingFindHint, found: a.settingFound, none: a.settingNone }}>
+        {/* Only for the super administrator (D-171); the API refuses it to anybody else. */}
+        {rest.data ? <RestDays days={rest.data} first={addisDay()} lang={lang} words={t.restDays} t={{ admin: { done: a.done }, apiErrors: t.apiErrors }} /> : null}
+      </FindSetting>
     </div>
   );
 }

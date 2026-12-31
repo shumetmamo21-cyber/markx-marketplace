@@ -227,6 +227,9 @@ class StaffProductRow(ApiModel):
     slug: str
     status: str
     name: str
+    # What it is, for whoever looks through what shops suggest (D-200).
+    category: str
+    description: str
     proposed_by_seller_id: uuid.UUID | None
     # The shop whose own listing this is (D-114).
     owner_seller_id: uuid.UUID | None = None

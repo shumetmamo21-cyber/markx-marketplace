@@ -21280,9 +21280,17 @@
       "StaffProductRow": {
         "additionalProperties": false,
         "properties": {
+          "category": {
+            "title": "Category",
+            "type": "string"
+          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",
+            "type": "string"
+          },
+          "description": {
+            "title": "Description",
             "type": "string"
           },
           "id": {
@@ -21340,6 +21348,8 @@
           "slug",
           "status",
           "name",
+          "category",
+          "description",
           "proposed_by_seller_id",
           "created_at",
           "photo_count",

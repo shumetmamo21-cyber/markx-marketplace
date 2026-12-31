@@ -405,13 +405,18 @@ def staff_products(
         )
     products = list(db.scalars(query))
     names: dict[uuid.UUID, dict[str, str]] = {}
+    told: dict[uuid.UUID, dict[str, str]] = {}
+    sorts: dict[uuid.UUID, dict[str, str]] = {}
     photos: dict[uuid.UUID, int] = {}
     if products:
         ids = [p.id for p in products]
+        sorts = _category_names(db, list({p.category_id for p in products}))
         for t in db.scalars(
             select(ProductTranslation).where(ProductTranslation.product_id.in_(ids))
         ):
             names.setdefault(t.product_id, {})[t.language] = t.name
+            if t.description:
+                told.setdefault(t.product_id, {})[t.language] = t.description
         photos = _ready_photo_counts(db, ids)
     shown = visibility.shown_ids(db, {p.id for p in products})
     return [
@@ -420,6 +425,9 @@ def staff_products(
             "slug": p.slug,
             "status": p.status,
             "name": _pick(names.get(p.id, {}), language),
+            "category": _pick(sorts.get(p.category_id, {}), language),
+            # Its beginning: the whole of it stands on the product's own page.
+            "description": " ".join(_pick(told.get(p.id, {}), language).split())[:200],
             "proposed_by_seller_id": p.proposed_by_seller_id,
             "owner_seller_id": p.owner_seller_id,
             "created_at": p.created_at,

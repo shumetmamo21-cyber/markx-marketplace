@@ -1201,10 +1201,11 @@ def founding_free_until(db: Session, seller_id: uuid.UUID) -> datetime | None:
 
 
 def payment_details(db: Session) -> str | None:
-    """Where shops pay MarkX: the founder's setting, empty until filled."""
+    """Where shops pay MarkX: the founder's setting, a line for each way to pay (D-200), empty until
+    filled."""
     value = settings_store.get_setting(db, "billing.markx_payment_details")
-    text_value = str(value).strip()
-    return text_value or None
+    lines = [line.strip() for line in str(value).splitlines()]
+    return "\n".join(line for line in lines if line) or None
 
 
 def owned_shops(user_id: uuid.UUID) -> Select[uuid.UUID]:
