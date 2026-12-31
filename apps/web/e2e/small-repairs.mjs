@@ -324,7 +324,7 @@ try {
   // A code already taken in this half minute is refused once (replay protection).
   for (;;) {
     await staff.fill('input[name=totp]', await unusedCode(SECRET));
-    await staff.getByRole('button', { name: 'Sign in' }).click();
+    await staff.getByRole('button', { name: 'Sign in', exact: true }).click();
     if ((await Promise.race([staff.waitForURL(/\/en\/admin(?!\/sign-in)/).then(() => 'in'), staff.locator('form [role=alert]').waitFor().then(() => 'refused')])) === 'in') break;
     refusals += 1;
     expect(refusals < 3, 'the administrator cannot sign in');

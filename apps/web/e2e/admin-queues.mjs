@@ -71,7 +71,7 @@ async function staffSignIn(page, phone, password, secret, landing) {
   signingIn = true;
   for (let attempt = 1; ; attempt++) {
     await page.fill('input[name=totp]', await unusedCode(secret));
-    await page.getByRole('button', { name: 'Sign in' }).click();
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
     // The form's own refusal, not Next.js's route announcer (also an alert).
     const refusal = page.locator('form [role=alert]');
     const outcome = await Promise.race([

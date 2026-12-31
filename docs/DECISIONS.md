@@ -18348,3 +18348,26 @@ the website and the API).
 | P-196-3 | Of a name with at most four Latin or three Amharic letters only a whole word is refused to shops | It stands inside many honest words |
 | P-196-4 | A draft of a rule takes the new name by itself; a published rule does not | What people agreed to is not changed behind their backs |
 | P-196-5 | On a phone narrower than 360 pixels (390 with a very long name) the header leaves out the account when the name needs the room | It stands in the menu and at the bottom too |
+
+### 8. The existing tests that were changed
+
+For the name alone: 54 files of the API's tests, 44 of the website's and 66 journeys. Where a text with the name was written out, it takes the name from the one place now (`BRAND`, `BRAND_AM`, `A_BRAND`, `named`, `e2e/name.mjs`); the
+website's unit tests read the messages with the name in them (`vitest.config.ts`). What they check is the same, and they hold with any name: all of them were run with a made-up one. Besides:
+
+| Where | What changed |
+| --- | --- |
+| `test_codes.py` | The letters before a number come from the one place, of every name that there was; `AB-7K3F9Q` may be a number now, `A1-`, `ABC-` and `mx-` may not |
+| `link-card.test.ts` | The sign of the icon is that beside the name, from the one place, not the drawn X; the card is `/card.png` |
+| `keep-order.test.ts` | "I kept it nowhere" says with which letters the numbers begin, those of every name |
+| `price-list.test.ts` | The reasons are found in the bot's texts however deep they stand |
+| `test_d143_somebody_looks_from_outside.py` | The look from outside takes the folder with the name along |
+| `test_sms_adapter.py`, `test_production_config.py` | The made-up sender of an SMS is `TestShop`, not the marketplace's name |
+| `test_d178_journeys_in_parts.py` (through `journey_parts.py`) | One file more that the journeys share |
+| Twelve journeys | "Sign in" is the button of exactly that name: with Telegram on there is a second one |
+
+None checks less than before.
+
+### 9. New tests
+
+`tests/unit/test_d196_one_place_for_the_name.py`, `tests/api/test_d196_a_number_stays.py`, `one-place-for-the-name.test.ts`, the journey `the-name.mjs`, and the workflow "Another name".
+

@@ -138,7 +138,7 @@ db.add(SellerBill(seller_id=shop.id, month=date(2026, 10, 1), status="sent", sal
   let refusals = 0;
   for (;;) {
     await staff.fill('input[name=totp]', await unusedCode(TOTP));
-    await staff.getByRole('button', { name: 'Sign in' }).click();
+    await staff.getByRole('button', { name: 'Sign in', exact: true }).click();
     if ((await Promise.race([staff.waitForURL(/\/en\/admin(?!\/sign-in)/).then(() => 'in'), staff.locator('form [role=alert]').waitFor().then(() => 'refused')])) === 'in') break;
     refusals += 1;
     expect(refusals < 3, 'the administrator cannot sign in');

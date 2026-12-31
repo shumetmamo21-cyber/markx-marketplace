@@ -77,7 +77,7 @@ try {
   await staff.fill('input[name=phone]', '0911000900');
   await staff.fill('input[name=password]', process.env.MARKX_DEMO_STAFF_PASSWORD || 'demo-only-staff-password-1');
   await staff.fill('input[name=totp]', await unusedCode(TOTP));
-  await staff.getByRole('button', { name: 'Sign in' }).tap();
+  await staff.getByRole('button', { name: 'Sign in', exact: true }).tap();
   await staff.waitForURL(/\/en\/admin(?!\/sign-in)/);
   const setting = '/api/v1/admin/settings/billing.markx_payment_details';
   const { body: settings } = await caller(staff)('GET', '/api/v1/admin/settings');

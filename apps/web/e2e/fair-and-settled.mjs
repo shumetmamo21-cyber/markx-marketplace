@@ -114,7 +114,7 @@ try {
   await staff.fill('input[name=phone]', '0911000900');
   await staff.fill('input[name=password]', process.env.MARKX_DEMO_STAFF_PASSWORD || 'demo-only-staff-password-1');
   await staff.fill('input[name=totp]', await unusedCode(TOTP));
-  await staff.getByRole('button', { name: 'Sign in' }).tap();
+  await staff.getByRole('button', { name: 'Sign in', exact: true }).tap();
   await staff.waitForURL(/\/en\/admin(?!\/sign-in)/);
   const asStaff = caller(staff);
   // What a journey that stopped in the middle left unpaid would stop the shop too.

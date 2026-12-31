@@ -297,7 +297,7 @@ try {
     // A code already taken in this half minute is refused once (replay protection).
     for (let attempt = 1; ; attempt++) {
       await desk.fill('input[name=totp]', await unusedCode(SECRET));
-      await desk.getByRole('button', { name: 'Sign in' }).click();
+      await desk.getByRole('button', { name: 'Sign in', exact: true }).click();
       const went = await Promise.race([desk.waitForURL(/\/en\/admin(?!\/sign-in)/).then(() => 'in'), desk.locator('form [role=alert]').waitFor().then(() => 'refused')]);
       if (went === 'in') break;
       expect(attempt < 3, 'the administrator cannot sign in');
@@ -375,7 +375,7 @@ try {
     await newcomer.fill('input[name=phone]', PERSON);
     await newcomer.fill('input[name=password]', password);
     await newcomer.fill('input[name=totp]', totp(secret, 1));
-    await newcomer.getByRole('button', { name: 'Sign in' }).click();
+    await newcomer.getByRole('button', { name: 'Sign in', exact: true }).click();
     await newcomer.waitForURL(/\/en\/admin(?!\/sign-in)/);
     await newcomer.getByText('Role: Support').first().waitFor();
     const asDesk = caller(desk);

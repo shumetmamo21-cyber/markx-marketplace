@@ -66,7 +66,7 @@ async function staffSignIn(page) {
   signingIn = true;
   for (let attempt = 1; ; attempt++) {
     await page.fill('input[name=totp]', await unusedCode(SECRET));
-    await page.getByRole('button', { name: 'Sign in' }).click();
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
     const refusal = page.locator('form [role=alert]');
     const outcome = await Promise.race([
       page.waitForURL(/\/en\/admin(?!\/sign-in)/, { waitUntil: 'commit' }).then(() => 'in'),

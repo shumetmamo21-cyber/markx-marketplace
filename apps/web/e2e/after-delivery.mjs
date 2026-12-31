@@ -147,7 +147,7 @@ try {
   let refusals = 0;
   for (; refusals < 3; refusals += 1) {
     await staff.fill('input[name=totp]', await unusedCode(TOTP));
-    await staff.getByRole('button', { name: 'Sign in' }).click();
+    await staff.getByRole('button', { name: 'Sign in', exact: true }).click();
     if ((await Promise.race([staff.waitForURL(/\/en\/admin(?!\/sign-in)/).then(() => 'in'), staff.locator('form [role=alert]').waitFor().then(() => 'refused')])) === 'in') break;
     await staff.waitForTimeout(30_000 - (Date.now() % 30_000) + 1_000);
   }

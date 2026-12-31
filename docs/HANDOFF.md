@@ -98,6 +98,16 @@ the checks actually printed.
 
 ---
 
+# Part A.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000 — One place for the name (31 December 2026, D-196)
+
+Part 1 of the founder's request of 31 December 2026. Branch `claude/clever-noether-cnv17l-part1`. **Nothing deployed.** Details: `docs/DECISIONS.md`, D-196.
+
+**For the founder, in plain words:** when you have the name, send it to a session with its Amharic form and two letters for the numbers of orders. `docs/runbooks/the-new-name.md` has the message to send, what the session does, and
+your own taps on the phone.
+
+**For the next engineer:** never write the name into a text: `[[brand]]`, `[[a brand]]`, `[[A brand]]`, `[[brand:am]]`, or `{BRAND}` in an f-string (`brand/README.md`). A new table of texts in the API goes through `named(...)`. A
+journey takes the name and the messages from `e2e/name.mjs`. When a page in the guide's pictures changes, or the sign does: `node e2e/selling-guide.mjs draw`.
+
 # Part A.000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000 — The last check of the night of 30 December 2026 (D-195)
 
 Branch `claude/busy-turing-qwradv-part4`, from `main` with D-194. **Nothing deployed, no migration.** Details: `docs/DECISIONS.md`, D-195. **Next task:** waiting for the founder's choice.

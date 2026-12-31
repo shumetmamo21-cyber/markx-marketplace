@@ -1,6 +1,6 @@
 # Development status
 
-## The state in short (30 December 2026)
+## The state in short (31 December 2026)
 
 **Built and tested** (the code is on `main`; what is on a branch says so below):
 
@@ -83,12 +83,13 @@
   there is room for a thousand shops and a hundred thousand products: the search is written anew at night in pieces, messages to people go first, one
   can search inside one shop, a month's bills go out with one press, and lists and exports have no silent end (D-193);
   GitHub builds, keeps and signs the images of each version, and the server takes them when that is proved, instead of building for twelve minutes (D-194); what a last check of all of it found is
-  repaired: a shop hears what became of a suggestion, the yearly check of a shop waits on "Today", Telegram says what happened (D-195).
+  repaired: a shop hears what became of a suggestion, the yearly check of a shop waits on "Today", Telegram says what happened (D-195);
+  the name of the marketplace stands in one place, one small change gives it another one, and a check on GitHub walks through all of it with made-up names (D-196).
 
 **Live:** for testing since 2 December 2026, on one server at a temporary
 address (D-111, D-112), with test data and no real customers. The server runs the
-version the founder last put there; **none of D-126 to D-195 was deployed by the
-sessions that built them.** Which version runs there now is UNKNOWN from here.
+version the founder last put there; **none of D-126 to D-196 was deployed by the
+sessions that built them.** The founder says that D-187 to D-195 are live since 31 December 2026, 6:43 in the morning.
 
 **Not there:** a domain of its own; a payment partner (buyers pay shops directly,
 MarkX holds no money); a courier's system; an outside monitor of its own (GitHub looks since D-143) and a restore of a
@@ -199,6 +200,11 @@ hardening session (D-099, pull request #7) as `fae2514`; the staff conflict
 and phone digits session (D-098, pull request #6) as `c70b338`; the checks
 and secret-scan session (D-097, pull request #5) as `d01fef7`, and the
 backup trust hardening session (D-096, pull request #4) as `773bbb6`.
+
+## One place for the name (31 December 2026, D-196)
+
+Built and tested on `claude/clever-noether-cnv17l-part1`; first, as a small pull request of its own (#119), room for the checks. The name and the sign: `brand/`. The day itself: `docs/runbooks/the-new-name.md`. Pictures:
+`docs/design/screenshots/the-name.md` and `another-name.md`; proposals for a logo: `docs/design/logo-proposals/`. **Not verified:** nothing was tried with the real bot or the real mailbox; whether a bot's @address can be changed is UNKNOWN.
 
 ## The last check of D-187 to D-190 (30 December 2026, D-191)
 
