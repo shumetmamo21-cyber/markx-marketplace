@@ -11,6 +11,10 @@
 # bot's connection, and the backups' name for this server. NOTHING CHANGES until the name leads here and its
 # certificate is there; if one of them is missing, the site stays where it is, and one line says why.
 # When the site does not answer at the new address after the move, everything is put back.
+#
+#   deploy.sh search-engines            may search engines list the site?
+#   deploy.sh search-engines open       from now on yes, and only at the domain
+#   deploy.sh search-engines closed     from now on they are asked not to
 
 # The address made of the server's number, which never goes away. The launch writes it; before D-197 it was
 # the site's own.
@@ -208,4 +212,27 @@ cmd_domain() {
   [[ -n "$MARKX_RELEASE" ]] || fail "no release deployed yet; the launch does the rest"
   take_proxy_settings
   domain_apply
+}
+
+# One word opens the site for search engines. It holds only at the domain (apps/web/src/lib/link-card.ts asks
+# too), so nobody finds the address of the server's number there, also after a way back.
+cmd_search_engines() {
+  local what="${1:-}" now; now="$(setting MARKX_SEARCH_ENGINES)"
+  case "$what" in
+    "") if [[ "$now" == allow && "$site_host" != "$(base_host)" ]]; then say "search engines: OPEN: they may list https://$site_host"
+        elif [[ "$now" == allow ]]; then say "search engines: CLOSED until the site is at its domain; then they may list it"
+        else say "search engines: CLOSED: they are asked not to list the site"; fi
+        return 0 ;;
+    open)
+      [[ "$site_host" == "$(wanted_domain)" ]] && domain_is_well_written "$site_host" \
+        || fail "search engines: not opened: the site is at https://$site_host, which is not its domain. First: deploy.sh domain NAME"
+      set_setting "$compose_env" MARKX_SEARCH_ENGINES allow ;;
+    closed) set_setting "$compose_env" MARKX_SEARCH_ENGINES "" ;;
+    *) fail "search-engines: (nothing) | open | closed" ;;
+  esac
+  export MARKX_RELEASE="${MARKX_RELEASE:-$(last_release)}"
+  [[ -n "$MARKX_RELEASE" ]] || { say "search engines: ${what^^}, from the next launch on"; return 0; }
+  take_proxy_settings
+  restart_with_the_addresses || fail "search engines: the word is written, but the site did not start again with it: run the launch"
+  say "search engines: ${what^^}"
 }

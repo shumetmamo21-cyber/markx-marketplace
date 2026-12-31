@@ -44,7 +44,7 @@ from markx.core.storage import (
     get_private_storage,
     get_public_storage,
 )
-from markx.notifications import delivery, email
+from markx.notifications import delivery, email, genuine
 from markx.notifications.models import (
     DeliveryChannel,
     DeliveryStatus,
@@ -778,6 +778,25 @@ def _order_news(sent: int, part: email.Parts) -> list[Finding]:
     ]
 
 
+def email_genuine(db: Session, now: datetime) -> list[Finding]:
+    """MarkX sends from its own domain, and a line that shows the email to be genuine is missing
+    there (D-197): inboxes take such emails for spam or refuse them."""
+    seen = genuine.now()
+    if seen is None or not seen.missing:
+        return []
+    return [
+        Finding(
+            key="email.not_genuine",
+            severity="warning",
+            summary=f"The domain does not show yet that {BRAND}'s emails are genuine, and many inboxes "
+            "take them for spam. Missing at the domain: "
+            + "; ".join(seen.missing)
+            + " (docs/runbooks/the-domain.md).",
+            details={"missing": list(seen.missing)},
+        )
+    ]
+
+
 def email_failures(db: Session, now: datetime) -> list[Finding]:
     """Emails do not go out (D-122). Decided by everything since the last one
     that did, however long ago: it closes with the next email that goes out
@@ -1480,6 +1499,7 @@ WATCH: tuple[Check, ...] = (
     sms_failures,
     sms_unfinished,
     email_budget,
+    email_genuine,
     email_failures,
     staff_sign_in_failures,
     notification_sms_budget,

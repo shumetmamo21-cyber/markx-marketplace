@@ -28,7 +28,7 @@ from markx.core.config import get_config
 from markx.core.db import session_scope
 from markx.core.errors import AppError
 from markx.core.logging import configure_logging
-from markx.notifications import email, email_texts
+from markx.notifications import email, email_texts, genuine
 from markx.notifications.email import EmailErrorCode
 from markx.notifications.models import EmailPurpose, EmailStatus
 
@@ -39,8 +39,10 @@ WHAT_TO_DO: dict[EmailErrorCode, str] = named(
         EmailErrorCode.AUTH_FAILED: (
             "the mail server does not accept the mailbox and its app password. Check "
             "MARKX_EMAIL_ADDRESS, then make a new app password for that mailbox and put it in "
-            "MARKX_EMAIL_SMTP_PASSWORD. An app password ends when the mailbox's own password is "
-            "changed, and needs 2-step verification to stay on."
+            "MARKX_EMAIL_SMTP_PASSWORD. (With a mail service: its own sign-in name belongs in "
+            "MARKX_EMAIL_SMTP_USER, and it must know the address or its domain.) An app "
+            "password ends when the mailbox's own password is changed, and needs 2-step "
+            "verification to stay on."
         ),
         EmailErrorCode.SIGN_IN_NOT_OFFERED: (
             "the mail server was reached, but it offers no signing in with a password. Check "
@@ -150,7 +152,25 @@ def send_test(raw_address: str) -> int:
         "gave, and in its spam folder: only there can you see that it arrived."
     )
     _say(f"Links in {BRAND}'s emails open {config.public_origin} (MARKX_PUBLIC_ORIGIN).")
+    _say(_genuine())
     return 0
+
+
+def _genuine() -> str:
+    """What the domain says about these emails (D-197)."""
+    seen = genuine.now(fresh=True)
+    if seen is None:
+        return "GENUINE: nothing to look at: it was not sent from the site's own domain."
+    if seen.missing:
+        return "GENUINE: NOT YET. Missing at the domain: " + "; ".join(seen.missing)
+    if seen.unseen:
+        return "GENUINE: NOT KNOWN: the names of the domain could not be asked for. Try again."
+    if seen.unnamed:
+        return (
+            "GENUINE: SPF and DMARC are there. DKIM: enter how the mail service calls its lines "
+            "(what stands before ._domainkey) in MARKX_EMAIL_DKIM."
+        )
+    return "GENUINE: yes: SPF, DKIM and DMARC stand at the domain."
 
 
 def main(argv: list[str] | None = None) -> int:

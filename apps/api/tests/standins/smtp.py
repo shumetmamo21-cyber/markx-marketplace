@@ -110,6 +110,8 @@ class SmtpStandIn:
     key: Path
     implicit_tls: bool = False
     offer_starttls: bool = True
+    # A mail service's own sign-in name (D-197); a mailbox signs in with its address.
+    user: str | None = None
     # A careless server: it offers signing in, and takes everything, in the
     # clear as well. What MarkX must never use, however willing it is.
     takes_all_in_the_clear: bool = False
@@ -295,7 +297,7 @@ class _Conversation(socketserver.BaseRequestHandler):
         else:
             self._say("504 5.7.4 unrecognized authentication type")
             return
-        if (user, password) != (self.state.address, self.state.password):
+        if (user, password) != (self.state.user or self.state.address, self.state.password):
             self._say("535-5.7.8 Username and Password not accepted.\r\n535 5.7.8 stand-in")
             if "AUTH" in self.state.hang_up_after:
                 self._hang_up()

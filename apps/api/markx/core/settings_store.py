@@ -16,6 +16,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from markx.core.brand import named
+from markx.core.config import get_config
 from markx.core.errors import NotFound, ValidationFailed
 from markx.core.models import Setting
 from markx.core.settings_am import DESCRIPTIONS_AM
@@ -37,6 +38,20 @@ class SettingSpec:
     minimum: int | None = None
     # For a number its largest value; for text its most characters (D-116).
     maximum: int | None = None
+
+
+# The founder's rule for Gmail (P-122-1): under 400 in any 24 hours; a mailbox there may send 500.
+GMAIL_A_DAY = 399
+# For any other mail service the founder enters what it allows (D-197, PROVISIONAL P-197-1).
+MOST_A_DAY = 100_000
+_ONE_ADDRESS = re.compile(r"[A-Za-z0-9._%+-]{1,64}@([A-Za-z0-9-]{1,63}\.)+[A-Za-z]{2,24}")
+
+
+def most_emails_a_day() -> int:
+    """399 with Gmail, and as long as no mail server is set."""
+    server = get_config().email_smtp_server or "smtp.gmail.com"
+    google = server.endswith((".gmail.com", ".googlemail.com")) or server.endswith(".google.com")
+    return GMAIL_A_DAY if google else MOST_A_DAY
 
 
 _WRITTEN: tuple[SettingSpec, ...] = (
@@ -896,17 +911,28 @@ _WRITTEN: tuple[SettingSpec, ...] = (
         399,
         "int",
         "PROVISIONAL (P-122-1), to be confirmed before going live: emails [[brand]] may send in any "
-        "24 hours, all kinds and test emails together. Never 400 or more (the founder's rule; "
-        "the mailbox's own limit is higher). 0 stops all email.",
+        "24 hours, all kinds and test emails together. With Gmail never 400 or more (the founder's "
+        "rule; the mailbox's own limit is higher). With another mail service as many as it allows "
+        "you: the parts for confirmations, notices and news of orders then grow in the same "
+        "measure (D-197). 0 stops all email.",
         0,
-        399,
+        MOST_A_DAY,
+    ),
+    SettingSpec(
+        "email.reply_to",
+        "",
+        "str",
+        "The email address to which people's answers to [[brand]]'s emails go: one that somebody "
+        "reads. Empty: to the address that the emails come from (D-197).",
+        maximum=254,
     ),
     SettingSpec(
         "email.daily_confirmations",
         300,
         "int",
         "PROVISIONAL (P-122-2), to be confirmed before going live: of those emails, how many may "
-        "confirm an email address. The rest stays free for people who forgot their password. "
+        "confirm an email address: a part of 399, which grows with a higher total. The rest stays "
+        "free for people who forgot their password. "
         "Always fewer than all of them less the part for news of orders, the notices and a "
         "part for forgotten passwords (D-166).",
         0,
@@ -919,7 +945,8 @@ _WRITTEN: tuple[SettingSpec, ...] = (
         "PROVISIONAL (P-130-4), to be confirmed before going live: of those emails, how many may "
         "tell people that something changed on their account (Telegram connected, a new "
         "password, an email address). The warning about a recovery code made by staff is not "
-        "held by this number, only by the total.",
+        "held by this number, only by the total. It is a part of 399, which grows with a higher "
+        "total.",
         0,
         399,
     ),
@@ -929,7 +956,8 @@ _WRITTEN: tuple[SettingSpec, ...] = (
         "int",
         "PROVISIONAL (P-166-1), to be confirmed before going live: of those emails, how many may "
         "bring news of an order to people whom no message in Telegram reaches; never more than a "
-        "third of all. New accounts leave this part free. 0: no news of orders goes by email.",
+        "third of all. New accounts leave this part free. It is a part of 399, which grows with a "
+        "higher total. 0: no news of orders goes by email.",
         0,
         399,
     ),
@@ -1330,6 +1358,7 @@ def set_setting(db: Session, key: str, value: Any) -> tuple[Any, Any]:
     if spec is None:
         raise NotFound("setting_not_found", f"no setting named {key}")
     new_value = _coerce(spec, value)
+    _fits_the_mail(key, new_value)
     before = get_setting(db, key)
     row = db.get(Setting, key)
     if row is None:
@@ -1339,6 +1368,17 @@ def set_setting(db: Session, key: str, value: Any) -> tuple[Any, Any]:
     db.flush()
     db.info.pop(_KEPT, None)
     return before, new_value
+
+
+def _fits_the_mail(key: str, value: bool | int | str) -> None:
+    """What only makes sense together with the mail service (D-197)."""
+    if key == "email.daily_total" and int(value) > most_emails_a_day():
+        raise ValidationFailed(
+            "setting_gmail_limit",
+            f"With Gmail at most {GMAIL_A_DAY} emails a day. For more, set another mail service first.",
+        )
+    if key == "email.reply_to" and value and not _ONE_ADDRESS.fullmatch(str(value).strip()):
+        raise ValidationFailed("setting_not_an_address", "This is not one email address.")
 
 
 def list_settings(db: Session) -> list[dict[str, Any]]:

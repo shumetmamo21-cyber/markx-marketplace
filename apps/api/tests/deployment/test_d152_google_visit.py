@@ -52,6 +52,8 @@ ETHIOPIC = re.compile("[\u1200-\u137f]")
 OLD, NEW = "roles/storage.objectViewer", "roles/storage.legacyObjectReader"
 EMAIL = "founder.alerts@example.com"
 STEPS = ("pictures", "monitor", "key", "drill", "secrets")
+# With the two of D-197, which tests/deployment/test_d197_the_visit.py walks.
+ALL_STEPS = (*STEPS, "domain", "email")
 KEYS = crypto.generate_keys()
 KEY = crypto.encode_recovery(KEYS.recovery).strip()
 SIGNER = crypto.encode_signer(KEYS.signing.signer).strip()
@@ -86,8 +88,8 @@ class Phone:
         paper: dict[int, str] = {}
 
         def begin(question: str) -> str:
-            number = int(re.findall(r"=+ (\d) / 5 =+", self.seen)[-1])
-            return "y" if STEPS[number - 1] in steps else "n"
+            number = int(re.findall(r"=+ (\d) / 7 =+", self.seen)[-1])
+            return "y" if ALL_STEPS[number - 1] in steps else "n"
 
         def write_down(question: str) -> str:
             number = int(re.findall(r"group (\d+) of 17", question)[-1])
@@ -265,7 +267,7 @@ def test_a_visit_without_a_single_yes_changes_nothing(
     done = phone.visit()
     assert done.code == 0
     assert world.calls == ["gcloud auth list", "gcloud projects describe"]
-    assert done.text.count("left out") == 5
+    assert done.text.count("left out") == len(ALL_STEPS)
 
 
 def test_every_question_is_asked_in_amharic_and_in_english(
@@ -288,7 +290,7 @@ def test_closing_in_the_middle_puts_back_and_leaves_nothing(
     assert done.code == 1
     assert "closed_by_the_founder" in done.lines[0]
     assert (world.checks, world.policies, world.channels) == ({}, {}, {})
-    assert "3 / 5" not in done.text
+    assert "3 / 7" not in done.text
     _nothing_left_behind(phone)
 
 
@@ -296,7 +298,7 @@ def test_an_empty_answer_decides_nothing(world: GoogleAndTheServer, phone: Phone
     answers = iter(["", ""])
     done = phone.visit(rules=[("Shall I do this now", lambda _: next(answers, "n"))])
     assert done.code == 0
-    assert done.text.count("Shall I do this now") == 7
+    assert done.text.count("Shall I do this now") == len(ALL_STEPS) + 2
     assert len(world.calls) == 2
 
 
@@ -415,7 +417,7 @@ def _one_call_fails(folder: Path, step: str, how: str, index: int) -> None:
         where = f"{step} {how} at {index}: {world.calls[index]}\n{done.text}"
         _no_secret_in(done.text)
         _nothing_left_behind_unless_said(phone, done, where)
-        assert "5 / 5" in done.text, where  # the next steps are offered
+        assert "7 / 7" in done.text, where  # the next steps are offered
         if done.code == 0:
             # Nothing that was asked for depended on this one call.
             assert world.calls[index] in _MAY_FAIL_UNSEEN, where

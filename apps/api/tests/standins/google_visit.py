@@ -44,6 +44,7 @@ ACCOUNT = f"{NUMBER}-compute@developer.gserviceaccount.com"
 OLD_TOKEN = "7000000001:TEST-ONLY-OLD-AAbbCCddEEffGGhhIIjj"
 NEW_TOKEN = "7000000001:TEST-ONLY-NEW-AAbbCCddEEffGGhhIIjj"
 OTHER_BOTS_TOKEN = "7000000002:TEST-ONLY-OTHER-AAbbCCddEEffGGhhII"
+MAIL_USER, MAIL_PASSWORD = "AKIATESTONLYUSER", "BTESTonly/of+the=service"
 OLD_PASSWORD, NEW_PASSWORD = "oldoldoldoldoldo", "newnewnewnewnewn"
 
 CLIENT = """#!{python} -IS
@@ -93,6 +94,22 @@ KNOWN: dict[str, tuple[int, set[str]]] = {
     "secrets versions add": (1, {"data-file"}),
     "secrets versions access": (1, {"secret"}),
     "secrets versions list": (1, {"format"}),
+    # D-197, as in the gcloud reference of release 594 (31 December 2026).
+    "compute instances describe": (1, {"zone", "format"}),
+    "compute addresses list": (0, {"filter", "format"}),
+    "compute addresses create": (1, {"addresses", "region", "network-tier"}),
+    "domains registrations list": (0, {"format"}),
+    "domains registrations get-register-parameters": (1, {"format"}),
+    "domains registrations register": (1, {
+        "contact-data-from-file", "contact-privacy", "yearly-price", "cloud-dns-zone", "notices",
+        "validate-only", "quiet"}),
+    "dns managed-zones list": (0, {"format"}),
+    "dns managed-zones create": (1, {"dns-name", "description"}),
+    "dns managed-zones delete": (1, set()),
+    "dns record-sets list": (0, {"zone", "name", "type", "format"}),
+    "dns record-sets create": (1, {"zone", "type", "ttl", "rrdatas"}),
+    "dns record-sets update": (1, {"zone", "type", "ttl", "rrdatas"}),
+    "dns record-sets delete": (1, {"zone", "type"}),
 }  # fmt: skip
 
 
@@ -161,6 +178,18 @@ class GoogleAndTheServer:
     drills: list[dict[str, Any]] = field(default_factory=list)
     images: set[str] = field(default_factory=lambda: {"sha256:there-before"})
     counter: int = 0
+    # D-197: the server's number, the names that somebody has, what they cost, and what was bought.
+    number: str = "35.234.81.91"
+    numbers: dict[str, str] = field(default_factory=dict)
+    names_of_others: set[str] = field(default_factory=lambda: {"taken.com"})
+    offers: dict[str, dict[str, Any]] = field(default_factory=dict)
+    bought: dict[str, dict[str, Any]] = field(default_factory=dict)
+    paid: list[str] = field(default_factory=list)
+    zones: dict[str, dict[str, Any]] = field(default_factory=dict)
+    # Lines that stand at whoever else sold the name.
+    elsewhere: dict[tuple[str, str], list[str]] = field(default_factory=dict)
+    certificate_comes: bool = True
+    mail_services: dict[str, str] = field(default_factory=lambda: {MAIL_USER: MAIL_PASSWORD})
 
     def __post_init__(self) -> None:
         self.lock = threading.RLock()
@@ -229,6 +258,7 @@ class GoogleAndTheServer:
         (recovery / "signer-public-20261202T101112Z.key").write_text(signer + "\n")
         code = self.server_root / "opt/markx"
         self._program(code / "infra/production/deploy.sh", "deploy.sh")
+        (code / "infra/production/domain.sh").write_text("# the release that can move (D-197)\n")
         self.make_the_code(code)
         (config / "releases.log").write_text(
             f"2026-12-02T10:11:12Z deploy {self.commit[:12]}\n2026-12-03T00:00:00Z failed 0123456\n"
@@ -403,6 +433,14 @@ class GoogleAndTheServer:
         if name.startswith("secrets"):
             self._need("secretmanager.googleapis.com")
             return self._secrets(name, words, flags, stdin)
+        if name.startswith("compute"):
+            return self._numbers(name, words, flags)
+        if name.startswith("domains"):
+            self._need("domains.googleapis.com")
+            return self._names(name, words, flags)
+        if name.startswith("dns"):
+            self._need("dns.googleapis.com")
+            return self._lines(name, words, flags)
         self._need("monitoring.googleapis.com")
         return self._monitoring(name, words, flags)
 
@@ -476,6 +514,138 @@ class GoogleAndTheServer:
         store[made["name"]] = made
         return made["name"] + "\n"
 
+    # -- the domain (D-197)
+
+    def _numbers(self, name: str, words: list[str], flags: dict[str, str]) -> str:
+        self._need("compute.googleapis.com")
+        if name.endswith("describe"):
+            assert (words, flags["zone"]) == (["markx-server"], "europe-west3-a")
+            card = {"accessConfigs": [{"natIP": self.number, "networkTier": "PREMIUM"}]}
+            return json.dumps({"name": words[0], "networkInterfaces": [card]})
+        if name.endswith("list"):
+            wanted = flags["filter"].removeprefix("address=")
+            return json.dumps([{"name": n, "address": a, "status": "IN_USE"}
+                               for n, a in self.numbers.items() if a == wanted])  # fmt: skip
+        assert (flags["region"], flags["network-tier"]) == ("europe-west3", "PREMIUM")
+        if words[0] in self.numbers or flags["addresses"] != self.number:
+            raise Refusal("the number cannot be kept")
+        self.numbers[words[0]] = flags["addresses"]
+        return ""
+
+    def _names(self, name: str, words: list[str], flags: dict[str, str]) -> str:
+        if name.endswith("list"):
+            return json.dumps(list(self.bought.values()))
+        offer = {
+            "domainName": words[0], "availability": "AVAILABLE", "domainNotices": [],
+            "supportedPrivacy": ["PUBLIC_CONTACT_DATA", "REDACTED_CONTACT_DATA"],
+            "yearlyPrice": {"currencyCode": "USD", "units": "12"},
+        } | self.offers.get(words[0], {})  # fmt: skip
+        if words[0] in self.names_of_others or words[0] in self.bought:
+            offer = {"domainName": words[0], "availability": "UNAVAILABLE"}
+        if name.endswith("get-register-parameters"):
+            return json.dumps(offer)
+        if offer["availability"] != "AVAILABLE":
+            raise Refusal("the name is not free")
+        price = offer["yearlyPrice"]
+        cost = f"{price['units']}.{price.get('nanos', 0) // 10_000_000:02d} {price['currencyCode']}"
+        given = Path(flags["contact-data-from-file"])
+        assert given.stat().st_mode & 0o077 == 0
+        owner = json.loads(given.read_text())["allContacts"]
+        if flags["yearly-price"] != cost:
+            raise Refusal(f"the price is {cost}")
+        if not re.fullmatch(r"\+\d{1,3}\.\d{6,14}", owner["phoneNumber"]):
+            raise Refusal("the phone number is not like +1.8005550123")
+        assert {"regionCode", "locality", "addressLines", "recipients"} <= set(
+            owner["postalAddress"]
+        )
+        privacy = flags["contact-privacy"].replace("-", "_").upper()
+        assert privacy in offer["supportedPrivacy"]
+        notices = set(filter(None, flags.get("notices", "").split(",")))
+        needed = {x.lower().replace("_", "-") for x in offer["domainNotices"]}
+        if privacy == "PUBLIC_CONTACT_DATA":
+            needed.add("public-contact-data-acknowledgement")
+        if notices != needed:
+            raise Refusal(f"these notices have to be acknowledged: {needed}")
+        assert self.zones[flags["cloud-dns-zone"]]["dnsName"] == f"{words[0]}."
+        if "validate-only" not in flags:
+            self.paid.append(f"{words[0]} {cost}")
+            self.bought[words[0]] = {
+                "domainName": words[0], "state": "ACTIVE", "contactSettings": owner,
+            }  # fmt: skip
+        return ""
+
+    def _lines(self, name: str, words: list[str], flags: dict[str, str]) -> str:
+        if name == "dns managed-zones list":
+            return json.dumps([{"name": n, "dnsName": z["dnsName"], "visibility": "public"}
+                               for n, z in self.zones.items()])  # fmt: skip
+        if name == "dns managed-zones create":
+            if words[0] in self.zones:
+                raise Refusal("ALREADY_EXISTS")
+            assert re.fullmatch(r"[a-z][a-z0-9-]{0,61}[a-z0-9]", words[0])
+            self.zones[words[0]] = {"dnsName": flags["dns-name"], "lines": {}}
+            return ""
+        if name == "dns managed-zones delete":
+            if words[0] not in self.zones:
+                raise Refusal("NOT_FOUND")
+            if self.zones[words[0]]["lines"]:
+                raise Refusal("the zone is not empty")
+            del self.zones[words[0]]
+            return ""
+        lines = self.zones[flags["zone"]]["lines"]
+        if name.endswith("list"):
+            found = lines.get((flags["name"], flags["type"]))
+            return json.dumps([found] if found else [])
+        key = (words[0], flags["type"])
+        if name.endswith("delete"):
+            if lines.pop(key, None) is None:
+                raise Refusal("NOT_FOUND")
+            return ""
+        assert key[0].endswith(self.zones[flags["zone"]]["dnsName"])
+        if (key in lines) == name.endswith("create"):
+            raise Refusal("ALREADY_EXISTS" if key in lines else "NOT_FOUND")
+        text, between = flags["rrdatas"], ","
+        if text.startswith("^"):
+            between, text = text[1:].split("^", 1)
+        lines[key] = {
+            "name": key[0],
+            "type": key[1],
+            "ttl": int(flags["ttl"]),
+            "rrdatas": text.split(between),
+        }
+        return ""
+
+    def leads_to(self, name: str) -> list[str]:
+        """Where a name leads, for whoever asks from outside."""
+        for zone in self.zones.values():
+            if f"{name}." == zone["dnsName"] or f"{name}.".endswith("." + zone["dnsName"]):
+                found = zone["lines"].get((f"{name}.", "A"))
+                return list(found["rrdatas"]) if found else []
+        return self.elsewhere.get((name, "A"), [])
+
+    def compose_file(self) -> str:
+        return (self.server_root / "etc/markx/compose.env").read_text()
+
+    def _set_compose(self, **values: str) -> None:
+        path = self.server_root / "etc/markx/compose.env"
+        lines = [x for x in path.read_text().splitlines() if x.split("=")[0] not in values]
+        path.write_text("\n".join([*lines, *(f"{k}={v}" for k, v in values.items())]) + "\n")
+
+    def _domain(self, name: str) -> tuple[int, str]:
+        """`deploy.sh domain NAME`, as `domain.sh` answers it (tests/deployment/test_d197_the_domain.py)."""
+        self._set_compose(MARKX_DOMAIN=name, MARKX_BASE_HOSTNAME=HOST)
+        site = re.findall(r"^MARKX_SITE_HOSTNAME=(.*)$", self.compose_file(), re.M)[-1]
+        stays = f"The site stays at https://{site}"
+        for one in (name, f"www.{name}"):
+            if self.leads_to(one) != [self.number]:
+                return (
+                    3,
+                    f"domain: NOT YET: {one} leads nowhere yet. A line of kind A for it. {stays}\n",
+                )
+        if not self.certificate_comes:
+            return 3, f"domain: NOT YET: Let's Encrypt gave no certificate for {name}. {stays}\n"
+        self._set_compose(MARKX_SITE_HOSTNAME=name)
+        return 0, f"== the front door's settings\ndomain: https://{name} since now\n"
+
     def _secrets(self, name: str, words: list[str], flags: dict[str, str], stdin: str) -> str:
         if name == "secrets list":
             return "".join(f"{n}\n" for n in self.secrets)
@@ -521,7 +691,18 @@ class GoogleAndTheServer:
         if program == "deploy.sh":
             if argv[0] == "escrow-secrets":
                 return 0, "The copy is made\n"
+            if argv[0] == "domain":
+                return self._domain(argv[1])
+            if argv[0] == "search-engines":
+                self._set_compose(MARKX_SEARCH_ENGINES="allow" if argv[1] == "open" else "")
+                return 0, f"search engines: {argv[1].upper()}\n"
             assert argv[0] == "email-test"
+            user = re.findall(r"^MARKX_EMAIL_SMTP_USER='(.*)'$", env, re.M)
+            if user and self.mail_services.get(user[-1]) == password:
+                return (
+                    0,
+                    "SENT: taken\nGENUINE: yes: SPF, DKIM and DMARC stand at the domain.\nemail-test: PASSED\n",
+                )
             if password in self.app_passwords:
                 return 0, "SENT: the mail server took the test email\nemail-test: PASSED\n"
             return 1, '{"log": "x"}\nNOT SENT: the mail server does not accept the mailbox\n'

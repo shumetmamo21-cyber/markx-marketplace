@@ -17,6 +17,10 @@ that starts with `MARKX-ANSWER:`, JSON again.
                     one the visit has a proven copy of
     new-secrets     a new bot token, a new app password: written, tried,
                     and put back when Telegram or the mail server refuses
+    move            the site to its own domain, through `deploy.sh domain`, which leaves it
+                    where it is when the name or the certificate is not there yet (D-197)
+    search-engines  open or close the site for them, only at the domain
+    new-email       the settings of a mail service, tried and put back like the others
     record-drill    enter the report of a drill run on another machine
 
 Only the Python of Ubuntu itself is used (3.12), and Docker through the
@@ -251,6 +255,13 @@ def facts(_given: dict[str, Any]) -> dict[str, Any]:
         "account": account,
         "mailbox": _masked(get_line(api, "MARKX_EMAIL_ADDRESS")),
         "bot": get_line(api, "MARKX_TELEGRAM_BOT_USERNAME"),
+        # D-197: the address made of the server's number, the domain that is asked for, and whether the
+        # release that runs here can move there.
+        "base": get_line(compose_env, "MARKX_BASE_HOSTNAME")
+        or get_line(compose_env, "MARKX_SITE_HOSTNAME"),
+        "domain": get_line(compose_env, "MARKX_DOMAIN"),
+        "search_engines": get_line(compose_env, "MARKX_SEARCH_ENGINES"),
+        "can_move": (CODE / "infra/production/domain.sh").is_file(),
     }
 
 
@@ -547,6 +558,86 @@ def _try_the_secrets(
     return answer
 
 
+# -- the domain and its email (D-197) -----------------------------------------------------------
+
+DOMAIN = re.compile(r"(?=.{4,190}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}")
+
+
+def move(given: dict[str, Any]) -> dict[str, Any]:
+    name = str(given.get("domain") or "")
+    if not DOMAIN.fullmatch(name):
+        raise Refused("not_a_domain")
+    if (CONFIG / "deploy-halted").exists():
+        raise Refused("a_deployment_is_halted")
+    with _only_one():
+        done = deploy_sh("domain", name, timeout=1500)
+    said = [x[8:].strip() for x in done.stdout.splitlines() if x.startswith("domain: ")]
+    host = get_line(CONFIG / "compose.env", "MARKX_SITE_HOSTNAME")
+    if done.returncode == 0 and host == name:
+        return {"moved": True, "why": ""}
+    if not said:
+        raise Refused("the_move_did_not_answer", _last_words(done, []))
+    return {"moved": False, "why": _without(said[-1], [])}
+
+
+def search_engines(given: dict[str, Any]) -> dict[str, Any]:
+    with _only_one():
+        done = deploy_sh("search-engines", "open" if given.get("open") is True else "closed")
+    if done.returncode != 0:
+        raise Refused("search_engines_not_changed", _last_words(done, []))
+    return {}
+
+
+def new_email(given: dict[str, Any]) -> dict[str, Any]:
+    """A mail service in place of the mailbox: all of its settings at once, tried with one test email;
+    when it does not go out, the ones before come back."""
+    texts = {
+        k: str(given.get(k) or "").strip()
+        for k in ("address", "server", "user", "password", "dkim", "send_to")
+    }
+    if not EMAIL.fullmatch(texts["address"]) or not EMAIL.fullmatch(texts["send_to"]):
+        raise Refused("not_an_email_address")
+    if not DOMAIN.fullmatch(texts["server"]):
+        raise Refused("not_a_mail_server")
+    if not re.fullmatch(r"[!-&(-\[\]-~]{2,254}", texts["user"]) or not re.fullmatch(
+        r"[!-&(-\[\]-~]{8,250}", texts["password"]
+    ):
+        raise Refused("not_a_name_and_password")
+    if not re.fullmatch(r"[A-Za-z0-9_.,-]{0,300}", texts["dkim"]):
+        raise Refused("not_a_dkim_name")
+    if (CONFIG / "deploy-halted").exists():
+        raise Refused("a_deployment_is_halted")
+    hide = [texts["password"], texts["user"]]
+    with _only_one():
+        settings = Settings()
+        try:
+            settings.take("email", {
+                "MARKX_EMAIL_ADDRESS": f"'{texts['address']}'",
+                "MARKX_EMAIL_SMTP_SERVER": f"'{texts['server']}'",
+                "MARKX_EMAIL_SMTP_PORT": "'587'",
+                "MARKX_EMAIL_SMTP_USER": f"'{texts['user']}'",
+                "MARKX_EMAIL_SMTP_PASSWORD": f"'{texts['password']}'",
+                "MARKX_EMAIL_DKIM": f"'{texts['dkim']}'",
+            })  # fmt: skip
+            tried = deploy_sh("email-test", texts["send_to"])
+            if tried.returncode != 0:
+                settings.put_back("email")
+                return {"email": "put_back", "why": _last_words(tried, hide)}
+            if not _start(tries=3):
+                raise Refused("api_did_not_start")
+        except BaseException as exc:
+            why = exc.code if isinstance(exc, Refused) else type(exc).__name__
+            _all_as_before(settings, why, asked_for_a_token=False)
+            raise
+    genuine = [x for x in tried.stdout.splitlines() if x.startswith("GENUINE: ")]
+    copied = deploy_sh("escrow-secrets")
+    return {
+        "email": "new",
+        "genuine": _without(genuine[-1], hide) if genuine else "",
+        "secrets_copy": "made" if copied.returncode == 0 else "failed",
+    }
+
+
 # -- the drill's result -----------------------------------------------------------------------
 
 
@@ -580,6 +671,9 @@ COMMANDS: dict[str, Callable[[dict[str, Any]], dict[str, Any]]] = {
     "try-secret": try_secret,
     "take-key-away": take_key_away,
     "new-secrets": new_secrets,
+    "move": move,
+    "search-engines": search_engines,
+    "new-email": new_email,
     "record-drill": record_drill,
 }
 

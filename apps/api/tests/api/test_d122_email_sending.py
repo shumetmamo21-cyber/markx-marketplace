@@ -628,9 +628,10 @@ def test_an_error_in_our_own_code_never_leaves_a_record_open(
 
 
 def test_never_400_emails_in_any_24_hours(db: DbSession) -> None:
-    """The founder's rule. The shipped total is 399, and no one can raise it."""
+    """The founder's rule for Gmail, and as long as no mail server is set (D-197). The shipped total is
+    399, and no one can raise it."""
     spec = settings_store.SETTINGS["email.daily_total"]
-    assert (spec.default, spec.maximum) == (399, 399)
+    assert (spec.default, settings_store.most_emails_a_day()) == (399, 399)
     with pytest.raises(ValidationFailed):
         settings_store.set_setting(db, "email.daily_total", 400)
     db.rollback()
@@ -1087,7 +1088,7 @@ def test_the_email_settings_are_provisional_in_both_languages() -> None:
     """Each with the number the founder was told (D-122), and the least and the
     most the staff can make of it."""
     shipped = {
-        "email.daily_total": (1, 399, 0, 399),
+        "email.daily_total": (1, 399, 0, settings_store.MOST_A_DAY),
         "email.daily_confirmations": (2, 300, 0, 399),
         "auth.email_requests_per_ip_per_hour": (3, 20, 1, 1000),
         "auth.email_requests_per_network_per_day": (3, 100, 1, 10000),

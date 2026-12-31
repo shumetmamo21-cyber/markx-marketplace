@@ -53,6 +53,8 @@ x-api-environment: &api-environment
   # and a value in api.env is NOT used: the API then falls back to the fake,
   # which staging and production refuse to start with, naming the setting.
   MARKX_BOT_CHECK_PROVIDER:
+  # D-197: the same word as the web server has it, for the page "Before real customers".
+  MARKX_SEARCH_ENGINES: ${MARKX_SEARCH_ENGINES:-}
 
 x-hardening: &hardening
   init: true

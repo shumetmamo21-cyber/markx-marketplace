@@ -48,6 +48,9 @@
 #                                                 the site's own domain: move there, back, or say
 #                                                 where it is and why (D-197; domain.sh;
 #                                                 docs/runbooks/the-domain.md)
+#   infra/production/deploy.sh search-engines [open|closed]
+#                                                 whether search engines may list the site, only at
+#                                                 its domain (D-197)
 #   infra/production/deploy.sh old-name           where an earlier name of the marketplace still stands
 #                                                 in what people typed into it, and which shop has the
 #                                                 new one (D-196; docs/runbooks/the-new-name.md)
@@ -1152,6 +1155,7 @@ case "$command" in
   amharic-corrections) cmd_amharic_corrections "$@" ;;
   old-name) cmd_old_name "$@" ;;
   domain) cmd_domain "$@" ;;
+  search-engines) cmd_search_engines "$@" ;;
   watch) case "${1:-}" in
            "") cmd_watch ;;
            install-timer) install_timer markx-watch ;;
