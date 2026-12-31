@@ -18587,6 +18587,7 @@ The launch wrote the sizes of all parts into the server's settings once, for 2 G
 - **Passwords:** each process of the API works out one at a time (D-190), so their number grows with the processes.
 - **The website has several processes on a bigger machine** (`apps/web/deploy/processes.mjs`): they share one port, one that dies is replaced, and when they cannot start the container ends and the watch sees it.
 - **The question whether the backup service is well** is asked of a small program (`markx/backup/alive.py`, 13 MB). Until now it loaded the whole service a second time, 141 MB each, which was more than the 256 MB of today's machine allow; there the swap took it.
+- **When the processors are busy the people come first.** The backup service gets an eighth of what each other service gets, copies a large database no faster than 16 MB a second, packs that copy quickly rather than tightly, and lets the database begin it gently. Before, a copy of 1.5 GB in a busy hour made pages wait (section 4).
 - **The database takes as many connections as all processes together may want.** Without that, people would have read errors with three processes: a test with three found it.
 
 ### 3. Is MarkX right with several processes?

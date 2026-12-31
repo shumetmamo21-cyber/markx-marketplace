@@ -446,18 +446,21 @@ class Minutes:
         assert self.state.system is not None
         if room_left(self.folder) < min(self._size_now(), 2 * self.state.base_bytes or 2**62):
             raise NoRoom
-        # Before it begins the database writes down what it has in its memory: at night over some
-        # minutes, so that nobody notices; when a copy is missing, at once.
-        pace = "fast" if self.state.base_at is None or self.state.gap_since else "spread"
+        # Before it begins the database writes down what it has in its memory: over some minutes, so
+        # that nobody notices, also in the middle of the day when a piece went missing. Only the very
+        # first copy, without which no piece is of any use, does not wait for that.
+        pace = "fast" if self.state.base_at is None else "spread"
         began = ctx.clock()
         first = self._log_now()
-        packer = zlib.compressobj(6)
+        # Packed quickly rather than tightly, and read no faster than this: a large database is copied
+        # beside people who are buying (D-199). A database of 10 GB needs about ten minutes.
+        packer = zlib.compressobj(1)
         size = looked_at = 0
         copier = ctx.server.child_environment() | {
             "PGUSER": "markx_copier", "PGPASSWORD": config.copier, "LC_ALL": "C",
         }  # fmt: skip
         words = [*config.pg_basebackup_command.split(), "--pgdata=-", "--format=tar", "--wal-method=none",
-                 f"--checkpoint={pace}", "--label=markx-minutes", "--no-password"]  # fmt: skip
+                 f"--checkpoint={pace}", "--max-rate=16M", "--label=markx-minutes", "--no-password"]  # fmt: skip
         with path.open("wb") as out, (self.folder / "base.stderr").open("wb") as said:
             encryptor = Encryptor(ctx.recipient, out)
             process = subprocess.Popen(words, stdout=subprocess.PIPE, stderr=said, env=copier)  # noqa: S603

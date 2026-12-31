@@ -231,7 +231,7 @@ class Person:
         if not self.reads(3, 8):
             return
         # Whoever ordered in the crowd before may have been stopped with goods of another shop in the cart.
-        emptied, _ = self.ask("DELETE", "/api/v1/cart", {})
+        emptied, _ = self.ask("DELETE", "/api/v1/cart", {}, **JSON)
         if emptied >= 400:
             self.crowd.seen.troubles.append(f"the cart could not be emptied: {emptied}")
         pieces = 1 if scarce else self.chance.randint(1, 2)
@@ -247,7 +247,7 @@ class Person:
         }
         quoted = self._says_yes("quote", "POST", "/api/v1/checkout/quote", choices)
         if quoted is None or not self.reads(2, 6):
-            self.ask("DELETE", "/api/v1/cart", {})
+            self.ask("DELETE", "/api/v1/cart", {}, **JSON)
             return
         body = {
             **choices, "payment_method": "cash", "idempotency_key": secrets.token_urlsafe(18),
@@ -268,7 +268,7 @@ class Person:
             ]  # fmt: skip
         placed = next((one for one in made if one is not None), None)
         if placed is None:
-            self.ask("DELETE", "/api/v1/cart", {})
+            self.ask("DELETE", "/api/v1/cart", {}, **JSON)
         else:
             self.page("order", f"/{lang}/orders/{placed['id']}")
 
