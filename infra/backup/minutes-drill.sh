@@ -39,9 +39,12 @@ copier_pw=drill-only-copier-password
 export PGPASSWORD=drill-only-migrator PGHOST=127.0.0.1 PGPORT="$port" PGUSER=markx_migrator
 seconds="${MARKX_MINUTES_SECONDS:-120}"
 # The very settings of the production file, not a copy of them.
-mapfile -t settings < <(docker compose -f "$repo/infra/production/compose.yaml" --env-file /dev/null config --no-interpolate 2>/dev/null \
-  | awk '/^  postgres:/{p=1} p && /^    command:/{c=1; next} c && /^      - /{sub(/^      - /, ""); print; next} c{exit}' \
-  | sed -E "s/^'(.*)'\$/\\1/; s/\\\$\\{MARKX_MINUTES:-off\\}/on/; s/\\\$\\{MARKX_MINUTES_SECONDS:-120\\}/$seconds/; s/\\\$\\{[A-Z_]+:-([^}]*)\\}/\\1/g")
+mapfile -t settings < <((cd "$repo/apps/api" && "${py[@]}" -c '
+import re, sys, yaml
+known = {"MARKX_MINUTES": "on", "MARKX_MINUTES_SECONDS": sys.argv[2]}
+for word in yaml.safe_load(open(sys.argv[1]))["services"]["postgres"]["command"]:
+    print(re.sub(r"\$\{([A-Z_]+):-([^}]*)\}", lambda m: known.get(m[1], m[2]), word))
+' "$repo/infra/production/compose.yaml" "$seconds"))
 (( ${#settings[@]} > 6 )) || die "the database's settings could not be read from the production file"
 health=(--health-cmd /markx-database/alive.sh --health-interval 5s --health-start-period 30s -v "$repo/infra/postgres:/markx-database:ro")
 # Made for more people at once than the one on which it is brought back: a new machine may be smaller.
@@ -188,7 +191,7 @@ bring_back last third
 [[ "$(sql "$again" "select count(*) from drill_orders where code in ('three-minutes-before', 'on-the-second-machine', 'at-the-end-of-the-second')")" == 3 ]] \
   && pass "what was ordered on the first machine and on the second is there on the third" || die "$(sql "$again" 'select code, at from drill_orders')"
 
-say "without the right key, and with a piece that somebody took away"
+say "without the right key"
 backup keygen --out "$work/others" >/dev/null
 if backup bring-back --at last --recovery-key "$work/others/recovery.key" --signer "$work/keys/signer-public.key" --data "$work/x" --pieces "$work/xp" >/dev/null 2>&1; then
   die "another key opened it"; else pass "another key opens nothing"; fi
