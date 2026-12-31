@@ -77,7 +77,7 @@ class User(UUIDPrimaryKey, Timestamps, Base):
     """One row per person, keyed on the phone number (blueprint C.1) or,
     since D-119, the email address: an account made with an email and a
     password has no phone number until Telegram confirms one. Every account
-    has at least one of the two.
+    has at least one of the two, or a Telegram account (D-202).
 
     The email address is stored in lower case and is unique, so two
     spellings that differ only in capital letters are one address. It is
@@ -92,8 +92,12 @@ class User(UUIDPrimaryKey, Timestamps, Base):
     __tablename__ = "users"
     __table_args__ = (
         CheckConstraint(f"phone ~ '{PHONE_PATTERN}'", name="phone_international_format"),
-        # D-119: an account is a phone number, an email address, or both.
-        CheckConstraint("phone is not null or email is not null", name="phone_or_email"),
+        # D-119: an account is a phone number, an email address, or both; or, since D-202, a
+        # Telegram account alone, for whoever went on with it inside Telegram.
+        CheckConstraint(
+            "phone is not null or email is not null or bound_telegram_id is not null",
+            name="phone_or_email",
+        ),
         CheckConstraint(
             f"email is null or (email = lower(email) and length(email) <= {EMAIL_MAX_LENGTH} "
             f"and email ~ '{EMAIL_PATTERN}')",
@@ -231,6 +235,9 @@ class Session(UUIDPrimaryKey, CreatedAt, Base):
         in_check("transport", ("cookie", "header")),
         in_check("sign_in_method", SignInMethod),
         CheckConstraint("expires_at > created_at", name="expires_after_creation"),
+        CheckConstraint(
+            "telegram_ref is null or octet_length(telegram_ref) = 32", name="telegram_ref_length"
+        ),
         Index("ix_sessions_user_id", "user_id"),
     )
 
@@ -252,6 +259,9 @@ class Session(UUIDPrimaryKey, CreatedAt, Base):
     ip: Mapped[str | None] = mapped_column(INET)
     # When whoever holds it last gave the right password for an important step (D-190).
     proved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Signed in on a page that is open inside somebody's Telegram: a keyed hash of whose it is
+    # (D-202). Another Telegram account on the same phone does not go on with it.
+    telegram_ref: Mapped[bytes | None] = mapped_column(LargeBinary)
 
 
 class StaffMember(UUIDPrimaryKey, Timestamps, Base):
@@ -953,6 +963,65 @@ class TelegramInitDataUse(Base):
     used_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
+
+
+class TelegramAppVisit(UUIDPrimaryKey, CreatedAt, Base):
+    """A page that is open inside Telegram, and whose Telegram that is (D-202).
+
+    Telegram's signed start-up data is good once and for minutes; somebody who looks around first
+    and orders later still has to be known. So its first use leaves this, and the page's cookie
+    holds the token, of which only the hash is kept. It signs nobody in by itself.
+    """
+
+    __tablename__ = "telegram_app_visits"
+    __table_args__ = (
+        CheckConstraint(
+            "octet_length(token_hash) = 32 and octet_length(data_digest) = 32", name="hash_lengths"
+        ),
+        CheckConstraint("telegram_id > 0", name="telegram_id"),
+        in_check("language", LANGUAGES, name="language_valid"),
+        CheckConstraint("expires_at > created_at", name="expires_after_creation"),
+        CheckConstraint(
+            f"phone is null or (phone_asked_at is not null and phone ~ '{PHONE_PATTERN}')",
+            name="phone_was_asked_for",
+        ),
+        Index("ix_telegram_app_visits_telegram_id", "telegram_id"),
+        Index("ix_telegram_app_visits_expires_at", "expires_at"),
+    )
+
+    token_hash: Mapped[bytes] = mapped_column(LargeBinary, unique=True, nullable=False)
+    # The start-up data that opened it: the same page loaded again is the same visit.
+    data_digest: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+    telegram_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    # As Telegram says it; the name of a new account, which its owner can change.
+    first_name: Mapped[str | None] = mapped_column(Text)
+    language: Mapped[str] = mapped_column(Text, nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Telegram lets the bot write to them; else the page has it ask with the first order.
+    may_write: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("false"))
+    # "My number from Telegram": when it was asked for, and the number until the page has it.
+    phone_asked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    phone: Mapped[str | None] = mapped_column(Text)
+
+
+class TelegramAppState(Base):
+    """Whether the bot is prepared for pages inside Telegram (D-202): what Telegram itself said when
+    it was last asked (`getMe`, `has_main_web_app`). One row."""
+
+    __tablename__ = "telegram_app_state"
+    __table_args__ = (
+        CheckConstraint("id = 1", name="one_row"),
+        CheckConstraint("ready = (ready_since is not null)", name="since_when"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=False)
+    ready: Mapped[bool] = mapped_column(Boolean, nullable=False)
+    username: Mapped[str] = mapped_column(Text, nullable=False)
+    ready_since: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    looked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    # What the button beside the bot's chat opens, as it was set last; empty: the bot's commands.
+    menu_url: Mapped[str | None] = mapped_column(Text)
 
 
 # Why a staff recovery code stopped working before it was used (D-119;

@@ -6,7 +6,7 @@ from typing import Annotated, Any, Literal, Self
 
 from pydantic import AfterValidator, Field, StringConstraints, model_validator
 
-from markx.core.schemas import ApiModel
+from markx.core.schemas import ApiModel, Language
 from markx.offers.digital import LINK_MAX_CHARS
 from markx.offers.service import MADE_TO_ORDER_MAX_DAYS, MAX_PRICE_SANTIM, MAX_STOCK
 from markx.sellers.opening_schemas import OpeningOut
@@ -281,6 +281,11 @@ class PriceListLeftOutOut(ApiModel):
     offers_before: uuid.UUID
 
 
+class SendPriceListIn(ApiModel):
+    list_lang: Language = "am"
+    category: str | None = Field(default=None, max_length=80)
+
+
 class ShopPriceListOut(ApiModel):
     """The price list for the shop's own channel (S-10, D-188), as the bot sends it too: the text
     of one Telegram message, or why there is none now."""
@@ -297,6 +302,9 @@ class ShopPriceListOut(ApiModel):
     left_out: list[PriceListLeftOutOut]
     # The bot's name, when this person's Telegram is connected: there the names are links.
     bot: str | None
+    # The same list for Telegram, with a link at its end that opens the shop inside Telegram (D-202).
+    # Empty while the bot is not prepared for it.
+    text_for_telegram: str | None = None
 
 
 class HeldOfferOut(ApiModel):

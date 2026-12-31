@@ -32,6 +32,8 @@ LIVE. They are settings, so changing them needs no code.
 * `telegram_init_data_uses`: keyed hashes of Mini App start-up data already
   accepted (D-101, M4), kept `TELEGRAM_INIT_DATA_KEPT` (2 days): data older
   than an hour is refused for its age anyway (`TELEGRAM_AUTH_MAX_AGE`).
+* `telegram_app_visits`: whose Telegram a page was open in (D-202), gone once it may not be open
+  any longer (`telegram_app.VISIT_HOURS`).
 * `known_browsers`: browsers that signed in to an account (D-119, the fix of
   the outside review's D1), kept `auth.known_browser_days` (365, PROVISIONAL
   P-119-15) after their last sign-in there. A row holds a keyed hash of the
@@ -122,6 +124,7 @@ from markx.accounts.models import (
     OtpChallenge,
     Session,
     TeamInvitation,
+    TelegramAppVisit,
     TelegramInitDataUse,
     TelegramLinkStatus,
     TelegramLinkToken,
@@ -250,6 +253,8 @@ def prune(db: DbSession, now: datetime) -> int:
             )
         )
     )
+    # D-202: whose Telegram a page was open in.
+    visits = _deleted(db.execute(delete(TelegramAppVisit).where(TelegramAppVisit.expires_at < now)))
     known = browsers.forget_old(db, now)
     invitations = _deleted(
         db.execute(
@@ -318,7 +323,7 @@ def prune(db: DbSession, now: datetime) -> int:
     # D-172: who asked a shop a question.
     askers = questions.forget_askers(db, now)
     total = (
-        searches + counters + updates + links + sign_ins + init_data + known + invitations
+        searches + counters + updates + links + sign_ins + init_data + visits + known + invitations
         + emails + email_links + team_links + codes + sessions + sms + deliveries + messages
     )  # fmt: skip
     if (
@@ -339,6 +344,7 @@ def prune(db: DbSession, now: datetime) -> int:
                 "rate_limit_counters_before": counter_cutoff.isoformat(),
                 "telegram_updates": updates, "telegram_link_tokens": links,
                 "telegram_sign_ins": sign_ins, "telegram_init_data_uses": init_data,
+                "telegram_app_visits": visits,
                 "known_browsers": known, "account_invitations": invitations,
                 "email_messages": emails, "email_links": email_links,
                 "team_invitations": team_links, "team_invitations_ended": ended,

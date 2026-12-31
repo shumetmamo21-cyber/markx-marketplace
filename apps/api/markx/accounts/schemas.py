@@ -75,6 +75,45 @@ class StaffStepUpIn(ApiModel):
     totp_code: OtpCode
 
 
+class TelegramAppOut(ApiModel):
+    """What MarkX knows of the Telegram in which this page is open (D-202)."""
+
+    standing: str = Field(
+        description="none (not open inside Telegram, or for too long), connected, disconnected, "
+        "new (no account has this Telegram account), being_removed or blocked."
+    )
+    first_name: str | None = Field(
+        default=None, description="As Telegram says it, for the question before an account is made."
+    )
+    fresh: bool = Field(
+        default=False,
+        description="An account that is there can be entered from this page. Otherwise Telegram "
+        "has to open the page anew.",
+    )
+    signed_in: bool = Field(default=False, description="Somebody is signed in on this page.")
+    ask_to_write: bool = Field(
+        default=False,
+        description="This is the person's first order and Telegram does not let the bot write to "
+        "them yet: the page has Telegram ask them now, not before.",
+    )
+
+
+class TelegramAppOpenIn(ApiModel):
+    init_data: str = Field(min_length=1, max_length=8192)
+
+
+class TelegramAppCreateIn(ApiModel):
+    language: Literal["am", "en"] = "am"
+    rules_seen: dict[str, int] | None = Field(
+        default=None, description="The versions of the rules that the page showed (D-153)."
+    )
+
+
+class TelegramAppPhoneOut(ApiModel):
+    state: Literal["waiting", "here", "none"]
+    phone: str | None = None
+
+
 class SignInMethodsOut(ApiModel):
     """Which ways of signing in this server offers (D-101, decision SI-1;
     D-119: email and password for everyone, everywhere)."""
@@ -85,6 +124,11 @@ class SignInMethodsOut(ApiModel):
         "(D-119). On every server.",
     )
     telegram: bool = Field(description="Signing in with Telegram is set up and switched on.")
+    telegram_app: str | None = Field(
+        default=None,
+        description="The bot whose links (`t.me/<bot>?startapp=`) open this site inside Telegram. "
+        "Empty until it is prepared for it (D-202).",
+    )
     sms: bool = Field(description="Signing in with an SMS code is switched on (a backup).")
     staff_phone_password: bool = Field(
         description="Staff may sign in with phone, password and code without Telegram. "

@@ -763,7 +763,7 @@ def handle_update(db: DbSession, body: bytes) -> dict[str, Any]:
     ):
         return _ignored("not_a_private_chat_with_a_person")
     # Imported here: the sign-in and invitation modules build on this one.
-    from markx.accounts import invitations, telegram_sign_in
+    from markx.accounts import invitations, telegram_app, telegram_sign_in
     from markx.telegram_bot import kept
 
     if contact:
@@ -771,6 +771,9 @@ def handle_update(db: DbSession, body: bytes) -> dict[str, Any]:
         # waits for the number; otherwise the number is for a sign-in.
         for_invitation, answer = invitations.contact_from_telegram(db, message, sender_id)
         if not for_invitation:
+            # A page inside this Telegram asked for the number (D-202): it says there what came.
+            if telegram_app.phone_from_telegram(db, message, sender_id):
+                return WebhookReply.nothing()
             answer = telegram_sign_in.contact_from_telegram(db, message, sender_id)
         return answer if answer is not None else _ignored("rate_limited")
     assert isinstance(text, str)

@@ -125,3 +125,15 @@ def sign_in(browser: ApiClient, telegram_id: int, phone_number: str) -> dict[str
     assert response.status_code == 200, response.text
     assert response.json()["state"] == "signed_in", response.json()
     return dict(response.json())
+
+
+def sign_in_new(browser: ApiClient, telegram_id: int, phone_number: str) -> dict[str, Any]:
+    """The same for somebody new, as MarkX ships: the question of F-35 comes, and they choose a new
+    account."""
+    payload = start(browser)
+    open_link(payload, telegram_id)
+    asked = type_code(browser, share_phone(telegram_id, phone_number))
+    assert asked.json()["state"] == "choosing", asked.text
+    made = browser.post("/auth/telegram/sign-in/create")
+    assert made.json()["state"] == "signed_in", made.text
+    return dict(made.json())

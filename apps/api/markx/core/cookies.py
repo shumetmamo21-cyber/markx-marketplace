@@ -16,7 +16,7 @@ from fastapi import Request, Response
 
 from markx.core.config import get_config
 
-Base = Literal["session", "csrf", "cart", "browser", "reading", "tg_sign_in"]
+Base = Literal["session", "csrf", "cart", "browser", "reading", "tg_sign_in", "tg_app"]
 
 
 def name_of(cookie: Base) -> str:

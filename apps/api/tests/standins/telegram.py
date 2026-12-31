@@ -1,5 +1,5 @@
 """A stand-in for the Telegram Bot API methods the launch uses (D-111, D-150):
-getMe, setWebhook, getWebhookInfo and, for the chats of `chats` and the channels of
+getMe, setWebhook, getWebhookInfo, setChatMenuButton (D-202) and, for the chats of `chats` and the channels of
 `channels` (each with whether the bot may post), getChat, getChatMember and
 sendChatAction, for one bot whose token it knows. Any
 other token is refused as Telegram does (401 Unauthorized). Standard library
@@ -25,6 +25,9 @@ class TelegramStandIn:
     def __init__(self, token: str, username: str = "markx_test_bot") -> None:
         self.token = token
         self.username = username
+        # D-202: whether the bot has its main Mini App, and the button beside its chat.
+        self.has_main_web_app = False
+        self.menu_button: dict[str, Any] | None = None
         self.webhook: dict[str, Any] = {}
         self.calls: list[tuple[str, dict[str, Any]]] = []
         self.last_error_message: str | None = None
@@ -56,7 +59,11 @@ class TelegramStandIn:
             return 401, {"ok": False, "error_code": 401, "description": "Unauthorized"}
         if method == "getMe":
             return 200, {"ok": True, "result": {"id": 7000000001, "is_bot": True,
-                                                "first_name": "The bot", "username": self.username}}  # fmt: skip
+                                                "first_name": "The bot", "username": self.username,
+                                                "has_main_web_app": self.has_main_web_app}}  # fmt: skip
+        if method == "setChatMenuButton":
+            self.menu_button = params.get("menu_button")
+            return 200, {"ok": True, "result": True}
         if method == "setWebhook":
             url = params.get("url", "")
             if not str(url).startswith("https://"):

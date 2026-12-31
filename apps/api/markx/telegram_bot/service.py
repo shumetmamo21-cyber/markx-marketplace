@@ -441,7 +441,7 @@ def _line(view: _OrderView, language: str, now: datetime) -> str:
     return line
 
 
-def _next_steps(view: _OrderView, language: str, now: datetime) -> list[list[dict[str, str]]]:
+def _next_steps(view: _OrderView, language: str, now: datetime) -> list[list[kb.Button]]:
     """The buttons the order's state allows; the service checks again."""
     seller_order = view.seller_order
     status = seller_order.status

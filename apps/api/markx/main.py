@@ -14,6 +14,7 @@ from sqlalchemy import text
 
 from markx.accounts.router import router as accounts_router
 from markx.accounts.schemas import DevSmsOut
+from markx.accounts.telegram_app_router import router as telegram_app_router
 from markx.admin.router import router as admin_router
 from markx.amharic.router import admin_router as amharic_admin_router
 from markx.amharic.router import router as reading_router
@@ -144,6 +145,7 @@ def create_app() -> FastAPI:
     api = APIRouter(prefix=API_PREFIX)
     api.include_router(_health_router())
     api.include_router(accounts_router)
+    api.include_router(telegram_app_router)
     api.include_router(teams_router)
     api.include_router(delivery_router)
     api.include_router(delivery_admin_router)

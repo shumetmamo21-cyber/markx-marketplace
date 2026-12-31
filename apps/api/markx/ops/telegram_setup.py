@@ -153,6 +153,24 @@ def register_webhook(
     return info
 
 
+def _look_at_the_app() -> tuple[str, ...]:
+    """Whether the bot is prepared for MarkX inside Telegram (D-202): asked at every launch and after
+    every move to another address. The worker asks again by itself, so nothing here fails a launch."""
+    from markx.core.db import session_scope
+    from markx.telegram_bot import inside
+
+    try:
+        with session_scope() as db:
+            inside.look(db)
+            opens = inside.bot_of(db) is not None
+    except Exception:  # the webhook is what the launch needs
+        return ()
+    return (
+        f"inside Telegram: {'ON' if opens else 'not yet (docs/runbooks/inside-telegram.md)'}",
+        f"በቴሌግራም ውስጥ፦ {'በርቷል' if opens else 'ገና አልተዘጋጀም (docs/runbooks/inside-telegram.md)'}",
+    )
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m markx.ops.telegram_setup",
                                      description="Telegram's side of the launch (D-111)")  # fmt: skip
@@ -186,12 +204,15 @@ def main(argv: list[str] | None = None) -> int:
         _say(f"telegram: FAILED: {failed.reason}")
         _say(f"ቴሌግራም፦ አልተሳካም፦ {failed.amharic}")
         return 1
+    app_lines = _look_at_the_app()
     pending = info.get("pending_update_count", 0)
     error = _safe_text(info.get("last_error_message"), config.telegram_bot_token)
     _say(f"telegram: webhook set for @{config.telegram_bot_username} at {info['url']} "
          f"(updates waiting: {pending}; last error: {error or 'none'})")  # fmt: skip
     _say(f"ቴሌግራም፦ ዌብሁኩ ለ@{config.telegram_bot_username} ተዘጋጅቷል "
          f"(የሚጠብቁ መልዕክቶች፦ {pending}፤ የመጨረሻ ስህተት፦ {error or 'የለም'})")  # fmt: skip
+    for line in app_lines:  # behind the two that the launch reads
+        _say(line)
     return 0
 
 
