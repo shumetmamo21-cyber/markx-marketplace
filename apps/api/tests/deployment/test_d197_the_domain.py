@@ -16,6 +16,7 @@ from pathlib import Path
 import pytest
 
 from tests.deployment.test_d105_scripts import DEPLOY, ROOT, Server, server  # noqa: F401  (fixture)
+from tests.deployment.test_launch_script import _bash as _launch
 
 BASE = "35-234-81-91.sslip.io"
 NUMBER = "35.234.81.91"
@@ -275,3 +276,18 @@ def test_the_front_door_keeps_every_link_of_the_old_address() -> None:
         messages = (ROOT / "apps" / "web" / "messages" / f"{language}.json").read_text()
         assert '"site_moved"' in messages
     assert DEPLOY.read_text().count('source "$here/domain.sh"') == 1
+
+
+def test_the_launch_goes_on_when_a_server_has_no_domain_setting_yet(tmp_path: Path) -> None:
+    """Every server from before D-197 is one. The launch stops at any command that fails, and to ask
+    for a setting that is not there is no failure (the rehearsal found it)."""
+    settings = tmp_path / "compose.env"
+    settings.write_text("MARKX_SITE_HOSTNAME=35-234-81-91.sslip.io\nMARKX_ENV=production\n")
+    script = f"""
+      set -euo pipefail
+      wanted="$(get_line {settings} MARKX_DOMAIN)"
+      site="$(get_line {settings} MARKX_SITE_HOSTNAME)"
+      echo "goes on: [$wanted] [$site]"
+    """
+    done = _launch(script)
+    assert done.stdout.strip() == "goes on: [] [35-234-81-91.sslip.io]", done.stderr
