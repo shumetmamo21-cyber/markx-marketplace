@@ -215,6 +215,14 @@ def test_who_sends_for_the_name_today_stays_in_the_line() -> None:
     )
 
 
+def test_an_spf_line_that_points_to_another_one_keeps_its_sender() -> None:
+    """Beside "all" the word "redirect" counts no more (RFC 7208, 6.1)."""
+    seen = _seen(GOOD | {"abuvo.com": ["v=spf1 redirect=_spf.example.net"]})
+    assert seen.missing == (
+        'SPF: abuvo.com TXT "v=spf1 include:_spf.example.net include:amazonses.com ~all"',
+    )
+
+
 def test_a_service_that_is_not_known_is_told_in_the_settings() -> None:
     other = _config(email_smtp_server="mail.service.example", email_dkim="")
     there = {
