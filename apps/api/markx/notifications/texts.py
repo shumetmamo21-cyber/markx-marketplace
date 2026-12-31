@@ -377,9 +377,10 @@ TELEGRAM_TEXTS: dict[str, dict[str, str]] = named(
         },
         # To the buyer whose review staff hid (D-200): the reason stands behind the button.
         "review.hidden": {
-            "en": "[[brand]]: your review is hidden, so nobody else sees it now. Press the button below to read "
-            "why.",
-            "am": "[[brand:am]]፦ ግምገማዎ ተደብቋል፤ አሁን ከእርስዎ በቀር ማንም አያየውም። ምክንያቱን ለማንበብ ከታች ያለውን ቁልፍ ይጫኑ።",
+            # Its shop still reads it, so it is not said that nobody does.
+            "en": "[[brand]]: your review is hidden, so buyers do not see it any more. Press the button below "
+            "to read why.",
+            "am": "[[brand:am]]፦ ግምገማዎ ተደብቋል፤ ገዢዎች ከእንግዲህ አያዩትም። ምክንያቱን ለማንበብ ከታች ያለውን ቁልፍ ይጫኑ።",
         },
         # A shop that is away (D-171).
         "seller.away_unanswered": {
@@ -1212,8 +1213,9 @@ def closed_now(params: Mapping[str, Any], lang: str) -> str:
 # D-200: an order that came to nothing, while another shop has what was in it (C-26).
 CAME_TO_NOTHING = ("order.seller_declined", "order.seller_did_not_answer")
 ELSEWHERE: dict[str, str] = {
-    "en": "Another shop has what you ordered. You see its offer on the page of the order.",
-    "am": "ያዘዙት ዕቃ ሌላ ሱቅ ጋር አለ። አቅርቦቱን በትዕዛዙ ገጽ ላይ ያያሉ።",
+    # Of an order of several goods it may be only one of them.
+    "en": "Another shop has what you ordered, or a part of it. You see what there is on the page of the order.",
+    "am": "ያዘዙት ዕቃ ወይም ከፊሉ ሌላ ሱቅ ጋር አለ። ያለውን በትዕዛዙ ገጽ ላይ ያያሉ።",
 }
 
 

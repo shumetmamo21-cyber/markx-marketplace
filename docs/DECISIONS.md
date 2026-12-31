@@ -18666,19 +18666,32 @@ The field that finds a setting is the first thing on its page. The list of sugge
 
 ### 6. The other four
 
-- "Add an offer" does not ask for a version where there is only one.
+- "Add an offer" does not ask for a version where there is only one, and says which it is.
 - A buyer whose review is hidden is told, with the reason of staff on MarkX, and outside without it.
 - **A search job in which every single entry fails, fails itself,** so it is tried again and staff hear of it after the third time. One bad entry still holds up none of the others: before the job gives up, it tries five others (P-200-1), and undoes that trial.
 - **Where Telegram is switched off nobody is sent there.** The messages have a second wording under the same names (`withoutTelegram` in `messages/*.json`), and `getMessages` takes it while `/auth/methods` says that Telegram is off. "Forgot password?", Help, the guide, the seller centre and the account leave out what
   is only about Telegram. The emails do not speak of it either. What stays: sharing a page or a price list with one's own Telegram.
 
-### 7. PROVISIONAL value, one
+### 7. What the review found, and what was repaired
+
+One helper that had built nothing of it. Nothing of sign-in or stock was wrong. Repaired, each with a test:
+
+| Found | Repaired |
+| --- | --- |
+| A shop did not read any more which version it offers where there is only one | It stands there |
+| A buyer whose review is hidden read that nobody else sees it, and its shop does | "Buyers do not see it any more" |
+| "Another shop has what you ordered" stood there also when it has only a part | "or a part of it" |
+| Twelve settings were named by words that lean on another setting, or say a value of before | Words of their own (`core/setting_words.py`) |
+| With Telegram off three texts still named it: two of staff, one of guests | A second wording, and the test looks at these too |
+| The notice before a digital order had changed and kept its version | A new version |
+
+### 8. PROVISIONAL value, one
 
 | Id | Value | Why |
 | --- | --- | --- |
 | P-200-1 | Five other entries are tried before the search job is called failed | One that can be written shows that it is not all of them |
 
-### 8. The existing tests that were changed
+### 9. The existing tests that were changed
 
 | Where | What changed |
 | --- | --- |
@@ -18689,7 +18702,7 @@ The field that finds a setting is the first thing on its page. The list of sugge
 | `email-link.test.ts` | "Forgot password?" has no words for a Telegram that is switched off; that the section is then not there is checked instead |
 | `what-a-browser-keeps.test.ts` | The new sentence of the draft |
 
-### 9. New tests
+### 10. New tests
 
-`test_d200_the_bot_says_it_once.py`, `test_d200_small_things.py`, `amharic-signs.test.ts`, `without-telegram.test.ts`, and more in `ethiopian.test.ts`.
+`test_d200_the_bot_says_it_once.py`, `test_d200_small_things.py`, `amharic-signs.test.ts`, `without-telegram.test.ts`, `add-offer.test.ts`, and more in `ethiopian.test.ts`.
 

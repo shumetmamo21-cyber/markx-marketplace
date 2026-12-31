@@ -48,6 +48,9 @@ def test_whose_review_is_hidden_reads_that_and_why(bazaar: Bazaar, db: Session) 
     # Outside MarkX only that it is so: the reason may name somebody.
     for language in ("en", "am"):
         said = texts.render_telegram("review.hidden", told["params"], language)
+        # Its shop still reads it, so nobody is told that nobody does.
+        assert "nobody else" not in said
+        assert "ማንም" not in said
         assert why not in said
         assert said != texts.render_telegram("nothing.of_this_name", {}, language)
     # Shown again: nobody is told a second time that it is hidden.

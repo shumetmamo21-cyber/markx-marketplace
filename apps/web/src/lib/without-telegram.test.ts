@@ -15,8 +15,10 @@ const TELEGRAM = /telegram|ቴሌግራም|t\.me|\/(?:stock|offers|away)\b/i;
 
 // What is only drawn where Telegram is there, or about a Telegram account that somebody has.
 const ONLY_WITH_TELEGRAM = [
-  /^withoutTelegram\./, /^telegram/, /^auth\./, /^account\.telegram/, /^account\.recoveryWarning/, /^keep\./, /^reach\./, /^staffKeys\./, /^invitation\./, /^invited\./, /^admin\./,
-  /^notifications\.auth_/, /^apiErrors\.(?:telegram|staff_|recovery_through|kept_)/, /^email\.(?:continue|way|with|change|telegram|register|staffNeed)/, /^help\.(?:telegram|lost)/, /^launch\./, /^reading\./,
+  /^withoutTelegram\./, /^telegram/, /^auth\./, /^account\.telegram/, /^account\.recoveryWarning/, /^keep\./, /^reach\./, /^staffKeys\./, /^invitation\./, /^invited\./,
+  // Staff see who is reached how, and whose bot it is.
+  /^admin\.(?!toCall(?:Lead|Away))/,
+  /^notifications\.auth_/, /^apiErrors\.(?:telegram|staff_|recovery_through|kept_(?!email))/, /^email\.(?:continue|way|with|change|telegram|register|staffNeed)/, /^help\.(?:telegram|lost)/, /^launch\./, /^reading\./,
   /^lostOrder\.telegram/, /^firstSteps\.telegram$/, /^applying\.nextConnect$/, /^riderLink\.byTelegram$/, /^orders\.anyPhone$/, /^seller\.(?:telegram|priceListBot)/,
   // One's own channel, and sharing with one's own app: MarkX's bot is no part of it.
   /^share\./, /^seller\.(?:storeTelegram|priceList)/,

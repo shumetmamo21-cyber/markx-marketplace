@@ -2715,7 +2715,7 @@
     "order_seller_declined": "The shop could not fill order {code}.",
     "order_seller_did_not_answer": "The shop did not answer order {code} in time.",
     "order_expired_unanswered": "Order {code} expired: you did not answer in time.",
-    "elsewhere": "Another shop has what you ordered. You see its offer on the page of the order.",
+    "elsewhere": "Another shop has what you ordered, or a part of it. You see what there is on the page of the order.",
     "order_next_best_offer": "Another shop has what was in order {code}.",
     "order_cancelled_by_buyer": "The buyer cancelled order {code}.",
     "order_cancelled_not_fulfilled": "Order {code} was cancelled because it was not completed in time. Did you get it all the same? Please say yes or no.",
@@ -2884,7 +2884,7 @@
     "staff_fee_rule_no_cap": "{who} made a new rule for [[brand]]'s fee: {rate}, with no maximum, from {day}.",
     "seller_product_added": "{product}, which you suggested, is in [[brand]]'s catalogue now. Say your price, and buyers can order it.",
     "seller_product_merged": "{product}, which you suggested, is in [[brand]]'s catalogue already, under another name. Say your price there.",
-    "review_hidden": "Your review of {product} is hidden. Nobody else sees it now. The reason:{note}",
+    "review_hidden": "Your review of {product} is hidden. Buyers do not see it any more. The reason:{note}",
     "seller_product_declined": "[[brand]] did not take {product}, which you suggested, into its catalogue.{note}",
     "seller_paper_refused": "[[brand]] did not accept a paper that your shop sent.{note} Send another one."
   },
@@ -4701,6 +4701,7 @@
       }
     },
     "apiErrors": {
+      "kept_email_corrected": "This order has gone to three email addresses already, and it can go to no other one. Keep the link itself.",
       "sms_sign_in_off": "Signing in with an SMS code is switched off. Sign in with your email address.",
       "sms_share_spent": "Too many codes were sent from here today. Please try again tomorrow, or sign in with your email address.",
       "digital_needs_account": "Only its buyer, signed in, can download a digital item. To order it, sign in with your email address.",
@@ -4736,6 +4737,8 @@
       "nextTelegram": "[[brand]] tells you in your messages here as soon as it has decided."
     },
     "admin": {
+      "toCallLead": "A shop that let several orders in a row pass without an answer stands first: it is away until it says that it is back. After it the shops whose goods are often wrong. Then the shops whose products are off sale because nobody confirmed the price for {days} days, or will be within {soon} days: one press in the Seller centre puts all of them back on sale. Last the shops that let a buyer's question wait for too long. Only the shop can do any of it, never staff. That you opened this list is written down.",
+      "toCallAway": "[[brand]] has this shop as away since {date}, because orders passed without an answer: nobody can order from it. It comes back with one press on “We are back” in the Seller centre. Ask whether they are there.",
       "askedLead": "A search found nothing, and they asked for it. The same words stand together. Whoever was signed in is told your answer in [[brand]]. Whoever only left a number stays under “To call” until somebody has called."
     },
     "staffKeys": {

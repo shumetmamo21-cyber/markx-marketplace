@@ -164,8 +164,14 @@ export function AddOfferForm({ lang, sellerId, said, product, variants, defaultL
         return { error };
       }}
     >
-      {/* Where there is only one, there is nothing to choose (D-200). */}
-      {variants.length === 1 ? <input type="hidden" name="variant_id" value={variants[0]!.id} /> : (
+      {/* Where there is only one, there is nothing to choose (D-200); but the shop reads which one it is, so
+          that nobody offers the phone with 128 GB for the one with 256. */}
+      {variants.length === 1 ? (
+        <>
+          <input type="hidden" name="variant_id" value={variants[0]!.id} />
+          {variants[0]!.label ? <p className="text-sm"><span className="font-semibold">{s.addOfferVariant}{lang === "am" ? "፦" : ":"}</span> {variants[0]!.label}</p> : null}
+        </>
+      ) : (
         <Field label={s.addOfferVariant}>
           <select name="variant_id" className={FIELD}>
             {variants.map((variant) => <option key={variant.id} value={variant.id}>{variant.label}</option>)}

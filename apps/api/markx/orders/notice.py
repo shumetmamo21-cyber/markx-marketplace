@@ -102,7 +102,7 @@ TEXT: dict[str, dict[str, str]] = named(
     }
 )
 
-DIGITAL_VERSION = "d115-draft-2026-12-28"
+DIGITAL_VERSION = "d115-draft-2026-12-31"
 
 DIGITAL_TEXT: dict[str, dict[str, str]] = named(
     {

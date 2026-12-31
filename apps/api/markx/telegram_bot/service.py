@@ -600,7 +600,7 @@ def _offers(
     language = press.language
     stores = _stores(db, press.user, None)  # the website lists offers for any member
     if not stores:
-        return _reply(press, say("not_a_seller", language))
+        return _reply(press, say("not_a_seller", language), kb.markup(kb.buyer_rows(language)))
     many = len(stores) > price_list.SHOPS_NAMED
     # Of a shop that this person has left, or that has closed, the choice stands there anew.
     chosen = [store for store in stores if store.id == of] if many else stores
