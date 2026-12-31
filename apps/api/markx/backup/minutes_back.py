@@ -254,6 +254,9 @@ def make_ready(data: Path, brought: BroughtBack, *, pieces_there: str = PIECES_T
         f"restore_command = 'cp {pieces_there}/%f \"%p\"'",
         "recovery_target_timeline = 'latest'",
         "recovery_target_action = 'promote'",
+        # Nobody reads it before it is there. With this on, PostgreSQL would refuse the pieces of a machine
+        # that was made for more people at once than the one on which they are played.
+        "hot_standby = off",
     ]
     # A moment after the last change would be no end that PostgreSQL finds: then all of it is played.
     if brought.at is not None and brought.until is not None and brought.at < brought.until:
@@ -272,7 +275,9 @@ def forget_how_it_was_brought_back(data: Path) -> None:
     path = data / "postgresql.auto.conf"
     kept = [
         line for line in path.read_text(encoding="ascii").splitlines()
-        if not line.startswith(("restore_command", "recovery_target", "# Bringing the database back"))
+        if not line.startswith(
+            ("restore_command", "recovery_target", "hot_standby", "# Bringing the database back")
+        )
     ]  # fmt: skip
     new = path.with_suffix(".new")
     new.write_text("\n".join(kept) + "\n", encoding="ascii")
