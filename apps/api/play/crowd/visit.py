@@ -170,7 +170,7 @@ class Person:
             self.page("home", f"/{lang}")
             if not self.reads(*self.crowd.pause):
                 return
-            good = self.chance.choice(seed["products"])
+            good = self.chance.choice(seed["look"])
             self.page("category", f"/{lang}/c/{good['category']}")
             if not self.reads(*self.crowd.pause):
                 return
@@ -180,7 +180,7 @@ class Person:
             for _ in range(self.chance.randint(1, 3)):
                 if not self.reads(*self.crowd.pause):
                     return
-                good = self.chance.choice(seed["products"])
+                good = self.chance.choice(seed["look"])
                 self.page("product", f"/{lang}/p/{good['slug']}")
             if not self.reads(*self.crowd.pause):
                 return
@@ -299,15 +299,15 @@ class Person:
 class Crowd:
     def __init__(
         self, seed: dict[str, Any], connect: tuple[str, int], host: str, ca: str,
-        pause: tuple[float, float],
+        pause: tuple[float, float], part: tuple[int, int] = (0, 1),
     ) -> None:  # fmt: skip
-        self.pause = pause
+        self.pause, self.part = pause, part
         self.seed, self.connect, self.host = seed, connect, host
         self.tls = ssl.create_default_context(cafile=ca)
         self.seen = Seen()
         self.over = threading.Event()
         self.began = time.monotonic()
-        self._accounts = list(seed["people"])
+        self._accounts = list(seed["people"])[part[0] :: part[1]]
         self._lock = threading.Lock()
 
     def next_account(self) -> dict[str, str] | None:
@@ -318,7 +318,7 @@ class Crowd:
         self.began = time.monotonic()
         people = [
             Person(self, n, sources[n % len(sources)] if sources else None)
-            for n in range(look + order)
+            for n in range(self.part[0], (look + order) * self.part[1], self.part[1])
         ]
         habits: list[Callable[[], None]] = [p.looks_around for p in people[:look]]
         habits += [p.orders_again_and_again for p in people[look:]]
@@ -379,12 +379,19 @@ def main() -> None:
     parser.add_argument("--from-addresses")
     # How long somebody who looks around stays on a page: between so many seconds and so many.
     parser.add_argument("--pause", type=float, nargs=2, default=(5, 15))
+    # One of so many crowds that come at the same moment: a process of Python fills one processor.
+    parser.add_argument("--part", type=int, nargs=2, default=(0, 1))
     chosen = parser.parse_args()
     host, port = chosen.connect.rsplit(":", 1)
     seed = json.loads(Path(chosen.seed).read_text(encoding="utf-8"))
-    crowd = Crowd(seed, (host, int(port)), chosen.host, chosen.ca, tuple(chosen.pause))
+    crowd = Crowd(
+        seed, (host, int(port)), chosen.host, chosen.ca, tuple(chosen.pause), tuple(chosen.part)
+    )
     crowd.comes(chosen.look, chosen.order, chosen.minutes, addresses(chosen.from_addresses))
-    out = {"summary": summary(crowd.seen, chosen.minutes), "orders": crowd.seen.orders}
+    out = {
+        "summary": summary(crowd.seen, chosen.minutes), "orders": crowd.seen.orders,
+        "pages": [[one.kind, round(one.seconds, 3)] for one in crowd.seen.pages],
+    }  # fmt: skip
     Path(chosen.out).write_text(json.dumps(out, ensure_ascii=False), encoding="utf-8")
     print(json.dumps(out["summary"], ensure_ascii=False, indent=1))  # noqa: T201
 

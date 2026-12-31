@@ -20,6 +20,16 @@ crowd_inside() { # a command in the API's image, with the play beside it
     -v "$api_source/search_eval:/app/search_eval:ro" -e PYTHONPATH=/app api python "$@"
 }
 
+# D-199: MARKX_CROWD_COPY is a dump of the copy with 100,000 products (`play.many`; made with
+# `pg_dump -Fc markx_many`). The crowd then looks around in that.
+if [[ -n "${MARKX_CROWD_COPY:-}" ]]; then
+  echo "== the crowd: the copy with very many shops and goods is put in"
+  compose stop api worker web backup >/dev/null 2>&1
+  compose exec -T postgres pg_restore -U postgres -d markx --clean --if-exists < "$MARKX_CROWD_COPY" 2> "$work/restore.err" \
+    || { tail -5 "$work/restore.err"; fail "the copy could not be put in"; exit 1; }
+  compose up -d --no-build --wait api web >/dev/null 2>&1
+fi
+
 echo "== the crowd: the shelves are filled"
 crowd_inside -m play.crowd.seed > "$work/seed.json" 2> "$work/seed.err" || { tail -5 "$work/seed.err"; fail "the shelves could not be filled"; exit 1; }
 compose exec -T postgres psql -U postgres -d markx -qc 'vacuum analyze' >/dev/null
@@ -40,6 +50,51 @@ crowd_comes() { # name, further arguments
 }
 of() { python3 -c "import json,sys; s=json.load(open('$work/$1.json'))['summary']; print($2)"; }
 restarts() { local s; for s in postgres api worker web proxy; do docker inspect "$(compose ps -q "$s")" --format '{{.RestartCount}} {{.State.OOMKilled}}'; done | sort -u; }
+
+# D-199: how many at the same moment, on this machine: MARKX_CROWD_HOW_MANY="60 90 120". One in six
+# orders. Each number comes for MARKX_CROWD_MINUTES, on a machine whose store for bursts is used up, as
+# after the first minutes of a busy evening. It ends with the first number that needs too long.
+if [[ -n "${MARKX_CROWD_HOW_MANY:-}" ]]; then
+  processors="$(nproc)"; crowds=$(( processors > 3 ? 2 : 1 ))
+  for many in $MARKX_CROWD_HOW_MANY; do
+    like=""
+    if [[ -z "$crowd_like" ]]; then
+      python3 "$here/like_e2_small.py" "$crowd_group" "$crowd_machine" empty > "$work/processor.txt" & like=$!
+    fi
+    before="$(python3 -c "print(open('$crowd_usage').read())")"
+    waiting=()
+    for (( part = 0; part < crowds; part++ )); do
+      taskset -c "2-$(( processors - 1 ))" python3 "$api_source/play/crowd/visit.py" --seed "$work/seed.json" \
+        --out "$work/m$many-$part.json" --connect "$proxy_ip:8443" --host "$host" --ca "$tls/fullchain.pem" \
+        --pause ${MARKX_CROWD_PAUSE:-5 15} --look $(( many * 5 / 6 / crowds )) --order $(( many / 6 / crowds )) \
+        --minutes "$crowd_minutes" --from-addresses "$net.101-$net.160" --part "$part" "$crowds" > "$work/m$many-$part.txt" 2>&1 &
+      waiting+=($!)
+    done
+    wait "${waiting[@]}" || { tail -5 "$work/m$many-0.txt"; fail "the crowd broke off"; }
+    [[ -z "$like" ]] || kill "$like"
+    python3 - "$many" "$crowd_minutes" "$crowd_machine" "$before" "$crowd_usage" "$work"/m"$many"-*.json <<'PY' | tee "$work/last.txt"
+import json, sys
+many, minutes, machine, before, usage = sys.argv[1:6]
+seen = [json.load(open(one)) for one in sys.argv[6:]]
+pages = sorted(s for one in seen for kind, s in one["pages"] if not kind.startswith("press"))
+at = lambda share: pages[min(len(pages) - 1, int(len(pages) * share))]
+bad = {}
+for one in seen:
+    for k, n in one["summary"]["statuses"].items():
+        if k[0] in "45n" and k not in ("401", "409"):
+            bad[k] = bad.get(k, 0) + n
+work = (int(open(usage).read()) - int(before)) / 1e9 / (float(minutes) * 60)
+print(f"MEASURED {machine} people={many} pages={len(pages)} half={at(.5):.2f} of95={at(.95):.2f} longest={pages[-1]:.2f}"
+      f" orders={sum(one['summary']['orders'] for one in seen)} asked_a_second={sum(one['summary']['requests_a_second'] for one in seen):.0f}"
+      f" processors_used={work:.2f} errors={bad}")
+PY
+    docker stats --no-stream --format '{{.Name}} {{.MemUsage}} {{.CPUPerc}}' | grep "${COMPOSE_PROJECT_NAME:-markx}" || true
+    grep -q "errors={}" "$work/last.txt" || break
+    awk -v most="$crowd_seconds" '{ sub(/.*of95=/, ""); exit !($1 + 0 <= most) }' "$work/last.txt" || break
+    sleep 5
+  done
+  exit 0
+fi
 
 echo "== the crowd: 50 look around and 10 order, for $crowd_minutes minutes"
 if [[ -z "$crowd_like" ]]; then

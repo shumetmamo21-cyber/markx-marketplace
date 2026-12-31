@@ -129,7 +129,15 @@ if [[ "${1:-}" == --crowd ]]; then
   crowd=1
   # While it is built and deployed it may use both processors; the crowd then finds it as the
   # live server is (like_e2_small.py), or with so many for good when MARKX_CROWD_CPUS says so.
+  # D-199: MARKX_CROWD_MACHINE names another one of Google's: then each part has the share that the
+  # launch gives it there (sizes.sh), and these processors.
+  crowd_machine="${MARKX_CROWD_MACHINE:-e2-small}"
+  case "$crowd_machine" in
+    e2-small) crowd_memory=1990 ;; e2-medium) crowd_memory=3920 ;; e2-standard-2) crowd_memory=7950 ;;
+    *) echo "this machine cannot be held here: $crowd_machine" >&2; exit 2 ;;
+  esac
   crowd_like="${MARKX_CROWD_CPUS:+for good}"
+  [[ "$crowd_machine" != e2-standard-2 ]] || crowd_like="for good"
   export MARKX_CROWD_CPUS="${MARKX_CROWD_CPUS:-2}"
   if [[ "$(docker info --format '{{.CgroupDriver}}')" == systemd ]]; then
     export MARKX_CROWD_CGROUP=markxcrowd.slice
@@ -139,6 +147,7 @@ if [[ "${1:-}" == --crowd ]]; then
   else
     export MARKX_CROWD_CGROUP=/markxcrowd
     crowd_group=/sys/fs/cgroup/cpu/markxcrowd
+    crowd_usage=/sys/fs/cgroup/cpuacct/markxcrowd/cpuacct.usage
     mkdir -p /sys/fs/cgroup/cpu/markxcrowd
     echo 100000 > /sys/fs/cgroup/cpu/markxcrowd/cpu.cfs_period_us
     awk "BEGIN{printf \"%d\", $MARKX_CROWD_CPUS * 100000}" > /sys/fs/cgroup/cpu/markxcrowd/cpu.cfs_quota_us
@@ -236,14 +245,17 @@ MARKX_IMAGE_PREFIX=$prefix
 MARKX_TLS_RENEWAL=none
 EOF
 if [[ -n "$crowd" ]]; then
-  # The live server's own limits (launch.sh, P-111-4).
-  grep -oE 'MARKX_(POSTGRES|API|WORKER|WEB|PROXY|BACKUP|MIGRATE)_MEMORY [0-9]+m' "$prod/launch.sh" \
-    | tr ' ' '=' >> "$MARKX_COMPOSE_ENV"
-  # No service may have more than all of them together.
-  for s in POSTGRES API WORKER WEB PROXY BACKUP; do
-    most=1.0; case $s in WORKER | PROXY | BACKUP) most=0.5 ;; esac
-    echo "MARKX_${s}_CPUS=$(awk "BEGIN{print ($most < $MARKX_CROWD_CPUS) ? $most : $MARKX_CROWD_CPUS}")"
-  done >> "$MARKX_COMPOSE_ENV"
+  # What the launch gives each part on that machine (sizes.sh, D-199). No service may have more than
+  # all of them together.
+  sed -i '/^MARKX_API_WORKERS=/d' "$MARKX_COMPOSE_ENV"
+  # shellcheck source=infra/production/sizes.sh
+  source "$prod/sizes.sh"
+  sizes_for "$crowd_memory" 2 \
+    | awk -F= -v all="$MARKX_CROWD_CPUS" '/_CPUS=/ { print $1 "=" ($2 + 0 < all + 0 ? $2 : all); next } { print }' >> "$MARKX_COMPOSE_ENV"
+  # Another way to share it out, for measuring: "KEY=VALUE KEY=VALUE".
+  for s in ${MARKX_CROWD_SIZES:-}; do
+    sed -i "/^${s%%=*}=/d" "$MARKX_COMPOSE_ENV"; echo "$s" >> "$MARKX_COMPOSE_ENV"
+  done
 fi
 cat > "$config/api.env" <<EOF
 MARKX_DATABASE_URL=postgresql+psycopg://markx_app:$app_pw@postgres:5432/markx
