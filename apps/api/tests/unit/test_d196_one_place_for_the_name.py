@@ -246,7 +246,8 @@ def test_a_name_that_is_an_ordinary_word_is_said_so() -> None:
     assert make.renamed(_now(), "Zuq", "ዙቅ", "ZQ", None)["common"] == []
     # One that comes back is what it was; its texts have marks, and nobody asks them again.
     there = make.renamed(_now(), "Gebeya", "ገበያ", "GB", None)
-    assert make.renamed(there, NOW.latin, NOW.amharic, NOW.short, None)["common"] == []
+    back = make.renamed(there, NOW.latin, NOW.amharic, NOW.short, None)
+    assert back["common"] == _now()["common"]
 
 
 @pytest.mark.parametrize(
