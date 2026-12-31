@@ -240,9 +240,7 @@ services:
     build:
       context: ../../apps/web
       args:
-        # Written into the build's security policy (F.6); the same value is
-        # checked at start-up below, so the two cannot differ.
-        MARKX_MEDIA_ORIGIN: ${MARKX_MEDIA_ORIGIN:?set MARKX_MEDIA_ORIGIN to the picture CDN origin}
+        # The same on every server: nothing of this server is in the image (D-194).
         MARKX_API_ORIGIN: http://api:8000
     restart: unless-stopped
     env_file:
@@ -253,7 +251,8 @@ services:
       NODE_ENV: production
       MARKX_API_ORIGIN: http://api:8000
       MARKX_PUBLIC_ORIGIN: ${MARKX_PUBLIC_ORIGIN:?set MARKX_PUBLIC_ORIGIN to https://<the site hostname>}
-      MARKX_MEDIA_ORIGIN: ${MARKX_MEDIA_ORIGIN}
+      # Written into the pages' security policy when the web server starts (F.6, D-194).
+      MARKX_MEDIA_ORIGIN: ${MARKX_MEDIA_ORIGIN:?set MARKX_MEDIA_ORIGIN to the picture CDN origin}
       # D-141: "allow" once MarkX has a domain of its own; anything else asks search
       # engines not to list the site.
       MARKX_SEARCH_ENGINES: ${MARKX_SEARCH_ENGINES:-}

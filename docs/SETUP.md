@@ -179,7 +179,7 @@ no outside service. The real procedure is `docs/runbooks/deploy.md`.
 The web app's production image on its own:
 
 ```bash
-docker build -t markx-web:local --build-arg MARKX_MEDIA_ORIGIN=https://media.example.invalid apps/web
+docker build -t markx-web:local apps/web   # where the pictures lie is said when it starts (D-194)
 docker run --rm -p 127.0.0.1:3000:3000 -e MARKX_ENV=local markx-web:local
 ```
 
@@ -488,7 +488,7 @@ Security settings added by D-084:
 | Variable | Default | Meaning |
 | --- | --- | --- |
 | `MARKX_TRUSTED_PROXIES` (API) | `127.0.0.1,::1` | The reverse proxies whose `X-Forwarded-For` is believed: exact addresses or networks, comma-separated. On a real server, the proxy's address. `*` and catch-all networks are refused |
-| `MARKX_MEDIA_ORIGIN` (web, build time) | none | The picture CDN's origin, allowed in the page's Content Security Policy |
+| `MARKX_MEDIA_ORIGIN` (web, build time; in the production image when it starts, D-194) | none | The picture CDN's origin, allowed in the page's Content Security Policy |
 | `MARKX_HSTS_MAX_AGE` (web, build time) | none | Sends `Strict-Transport-Security` from the web app. Set only once HTTPS works end to end; the API sends it by itself on staging and production |
 
 The container runs uvicorn with `--no-proxy-headers`; run it the same way

@@ -2761,7 +2761,8 @@ old code):
   awkwardly with Cloudflare's origin certificates if the founder chooses
   Cloudflare (M.2); nginx with mounted files works with either. Traefik
   adds a dynamic configuration nobody here needs.
-- **Images built on the server from the commit**, no registry: one server,
+- (**Changed by D-194:** ready-made images from GitHub, when they are proved.)
+  **Images built on the server from the commit**, no registry: one server,
   no paid registry, and the commit is the release name. A registry and
   signed images belong to a second server or CI deployments.
 - **The worker is the scheduler**; no separate cron container (D-035
@@ -18138,3 +18139,84 @@ skip some. When a job that works in pieces began stands in the database now (`sc
 **Where:** `apps/api`: `worker/`, `notifications/lines.py` (new), `search/service.py`, `search/selectors.py`, `exports/service.py`, `billing/payments.py`, `orders/desk.py`, `core/paging.py` (new),
 `play/many.py` and `play/many_times.py` (new). `apps/web`: `s/[slug]/search`, `admin/bills/send`, `components/More.tsx`, `lib/more.ts`, `lib/sitemap.ts` (all new). Pictures:
 `docs/design/screenshots/room-for-many.md`.
+
+## D-194 A new version comes ready-made (the founder's request for the night of 30 December 2026, part 3)
+
+**Asked for by the founder on 30 December 2026,** as part 3 of three and a last check. Branch `claude/busy-turing-qwradv-part3`, from `main` with D-193. **Changes** D-091 and D-103 (where the images
+are built, and what is written into the website's) and D-111 and D-112 (the steps of the launch). **No migration. Nothing deployed; no account, no paid resource, no money.** Two PROVISIONAL values.
+
+### 0. What it costs, looked up on 30 December 2026
+
+- **Keeping the images:** "GitHub Packages usage is free for public packages", and the storage and traffic of the container registry are free ("GitHub Packages billing", docs.github.com).
+- **Signing them:** "Artifact attestations are available in public repositories for all current GitHub plans" (`actions/attest-build-provenance`, and docs.github.com). The machines that build are free for
+  a public repository.
+- **No account is needed** to read either. If the repository were ever made private, both would end, and the server would build its images as before.
+
+### 1. GitHub builds, keeps and signs them
+
+`.github/workflows/images.yml` starts with every push to `main`, and with nothing else. It waits until every check that this push started has passed (`.github/scripts/wait_for_checks.py`); when one did not, no
+images are kept. Then one job builds the API, the website and the backup from exactly that commit, keeps them at `ghcr.io/shumetmamo21-cyber/markx-marketplace`, and has GitHub sign for each: this
+workflow, on `main` of this repository, built this image from this commit. A last job, without any right, takes them as a server does.
+
+**Only that one job may keep images.** Every other workflow has no right to; a test reads them all. Nothing that comes with a pull request runs there. No secret is in it: the token is the run's own, ends with it,
+and is not there while the images are built.
+
+### 2. The server takes them only when that is proved
+
+`infra/production/ready-images.sh`, called by `deploy.sh deploy`, by `deploy.sh images` and by the launch before its first step that needs an image:
+
+- The code on the server must be exactly one commit, the one that is started.
+- **The proof is GitHub's own:** `gh attestation verify`, in one version whose content is looked at each time (P-194-1), asks for this repository, exactly this workflow on `main`, this commit and GitHub's own machines; and the name that was
+  signed must be the image's. First all three are proved, then they are fetched, **by the content that was proved** and not by a name that could lead to something else by then.
+- **When they are missing, closed, not proved or cannot be fetched** within some minutes (P-194-2), the server builds them itself, as before. All three or none.
+- "NOT PROVED" is said only when that program looked at the proof and said no. When nobody could look, the line says so.
+- The disk is looked at before the first image comes. The same version, started once more, keeps the images that it has; an image that lost its name leaves the disk.
+- **One line says which,** and why: `images: READY-MADE: …` or `images: BUILT HERE: …`; the launch says it at its end too, in both languages.
+
+They get the names that the server's own have. So nothing else changes: going back to an earlier version, the three versions that stay on the server, the verified backup before a change, and the way back
+when a start fails.
+
+### 3. Nothing of one server is in an image
+
+The address of the pictures was written into the website when it was built. The build has a mark there now, and the web server puts the server's own address in its place when it starts
+(`apps/web/deploy/media-origin.mjs`), in every answer. **The security rules that a browser gets are the same, letter for letter:** the website built the old way and the new one were asked for fifteen addresses
+(pages, a page that is not there, pictures, scripts), and every header was compared.
+
+### 4. The rehearsal tries each way
+
+With the real Docker and a registry on the same machine: images that are ready, that are missing, that somebody changed after they were signed, and an earlier version, from the machine and ready-made.
+Only GitHub can sign as GitHub does; so the proof itself is tried with an image that GitHub really signed for another project (`rehearsal/signed/`): GitHub's program says yes to it for its commit, and no for
+another commit, workflow, repository or name, and when it was changed.
+
+**How long it takes:** on the live server, on 30 December 2026, building took 12 of the 19 minutes of a launch. Those twelve are gone when the images are ready. On the machine of the rehearsal building from
+nothing took 51 seconds, a whole launch with ready images 59 seconds, and the proof and the fetching of all three one second (from a registry beside it; from GitHub it takes as long as the way to it).
+
+### 5. PROVISIONAL values, two
+
+| Id | Value | Why |
+| --- | --- | --- |
+| P-194-1 | Version 2.89.0 of GitHub's program, by its content | The one that was tried here; a newer one is written in on purpose |
+| P-194-2 | One minute for a question to GitHub, ten for one image | Longer than either takes; whoever waits longer is better off building |
+
+### 6. The existing tests that were changed
+
+| Test | What it follows |
+| --- | --- |
+| `test_launch_script.py` | The launch says one line more at its end, in both languages: which images it runs with |
+| `test_d173_fetching_is_tried_again.py` | One image more is fetched with several tries: the registry of the rehearsal |
+
+Neither checks less. (Two tests of the start of the website were added to; the rehearsal builds the website without the address of the pictures.)
+
+### 7. New tests
+
+`tests/deployment/test_d194_ready_images.py` (every way in which the images are taken or not, who may keep images, what they wait for), the last part of `deploy-env.test.ts`, and section 12 of the rehearsal.
+
+### 8. The independent review
+
+Made by a new helper, which had built nothing of it: with GitHub's real program, a real registry, a Docker of another version, and 333 answers of the website built the old way and the new. **It found no way to
+make a server take an image that GitHub did not build from that commit on `main`,** and every header the same. Repaired is what it found: the images came before anybody looked at the disk; after "BUILT HERE" the
+same launch asked GitHub again, and could run other images than it had said; images that lost their name stayed on the disk; "NOT PROVED" was also said when GitHub was only slow; GitHub's program was not looked
+at again once it lay on the server.
+
+**Where:** `.github/workflows/images.yml` and `.github/scripts/wait_for_checks.py` (new), `infra/production/ready-images.sh` (new), `deploy.sh`, `launch.sh`, `compose.yaml`, `rehearsal/`;
+`apps/web/deploy/media-origin.mjs` (new), `start.mjs`, `next.config.ts`, `Dockerfile`.

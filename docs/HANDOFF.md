@@ -98,6 +98,16 @@ the checks actually printed.
 
 ---
 
+# Part A.00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000 — A new version comes ready-made (30 December 2026, D-194)
+
+Part 3 of the founder's request for the night of 30 December 2026. Branch `claude/busy-turing-qwradv-part3`, from `main` with D-193. **Nothing deployed.** Details: `docs/DECISIONS.md`, D-194.
+
+**For the founder, in plain words:** after a merge wait until "Images" is green on GitHub (about an hour), then start the launch as always. Its closing words say "images READY-MADE" or "BUILT HERE", and why.
+Both are right; the second only takes longer. The three packages may have to be opened to everybody once: `docs/runbooks/deploy.md`, "Ready-made images".
+
+**For the next engineer:** nothing that differs from server to server may go into an image: read it when the program starts. Only the job `keep` of `images.yml` may write packages, and a test holds that. Whoever
+renames that workflow, or the repository, changes `ready-images.sh` with it, or every server builds by itself again.
+
 # Part A.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000 — Room for many shops and many goods (30 December 2026, D-193)
 
 Part 2 of the founder's request for the night of 30 December 2026. Branch `claude/busy-turing-qwradv-part2`, from `main` with D-192. **Nothing deployed.** Details: `docs/DECISIONS.md`, D-193.

@@ -90,7 +90,8 @@ sudo bash -c 'test -d /opt/markx/.git || git clone --quiet --branch main https:/
 ```
 
 `infra/production/launch.sh` then, in about 15 to 30 minutes on the first
-run (building the images on an e2-small is the slow part):
+run when the images are built on the e2-small, and much sooner when they come ready-made from GitHub
+(D-194; about an hour after a change came to `main`):
 
 1. takes the code from `main` into `/opt/markx`, and runs that copy of itself;
 2. checks the server: root, Docker and Compose, the tools, the token file
@@ -102,8 +103,10 @@ run (building the images on an e2-small is the slow part):
    and encryption keys, the Telegram webhook secret, the backup keys) and
    every settings file in `/etc/markx`, never overwriting a value that is
    there; only the bot token follows its file;
-4. installs certbot from Ubuntu when missing, starts with a temporary
-   certificate, deploys (`deploy.sh deploy`: build, check, a verified
+4. takes the three images ready-made from GitHub when it is proved that they were built from this
+   commit on `main`, or builds them here, and says which (`deploy.sh images`, D-194); installs
+   certbot from Ubuntu when missing, starts with a temporary
+   certificate, deploys (`deploy.sh deploy`: check, a verified
    backup, migrate, start), then gets the real certificate from Let's
    Encrypt (`deploy.sh certificate issue`, without an email address,
    `MARKX_ACME_EMAIL=none`) and installs the renewal and watch timers;
@@ -489,7 +492,8 @@ never a value, if a rule below is broken (**Tested**:
 | `MARKX_CONFIG_DIR` | all | default `/etc/markx` | where the secret files are |
 | `MARKX_SITE_HOSTNAME` | proxy | yes | the one hostname the site answers on (**Founder**: no domain yet) |
 | `MARKX_PUBLIC_ORIGIN` | web | yes | `https://<hostname>`; the API has the same value in `api.env` |
-| `MARKX_MEDIA_ORIGIN` | web (build and run) | yes | the picture CDN's own origin (F.6; **Founder**, F-15) |
+| `MARKX_READY_IMAGES` | `deploy.sh` | no | `off`: always build the images here (D-194) |
+| `MARKX_MEDIA_ORIGIN` | web (when it starts, D-194) | yes | the picture CDN's own origin (F.6; **Founder**, F-15) |
 | `MARKX_HSTS_MAX_AGE` | proxy | default 31536000 | HTTPS-only memory in browsers |
 | `MARKX_TLS_DIR` | proxy, worker | default `/etc/markx/tls` | `fullchain.pem` (644), `privkey.pem` (owner 101, 400); the worker reads the certificate's expiry |
 | `MARKX_ACME_DIR` | proxy | default `/var/lib/markx/acme` | certificate challenges |
@@ -550,7 +554,7 @@ The web container refuses to start on staging or production without these
 | `NODE_ENV` | Compose | `production` |
 | `MARKX_API_ORIGIN` | Compose | `http://api:8000` (the internal address) |
 | `MARKX_PUBLIC_ORIGIN` | Compose | `https://` origin |
-| `MARKX_MEDIA_ORIGIN` | Compose, also a build argument | `https://` origin on another host |
+| `MARKX_MEDIA_ORIGIN` | Compose | `https://` origin on another host |
 | `MARKX_TURNSTILE_SITE_KEY` | `web.env` | set, not a Cloudflare test key; not needed while `MARKX_BOT_CHECK_PROVIDER=off` (D-111), when the pages show no widget |
 | `MARKX_BOT_CHECK_PROVIDER` | Compose (from `compose.env`) | `off`: no site key needed, and the web server says at every start that the check is off |
 | `MARKX_SEARCH_ENGINES` | `compose.env` | empty (as now), or `allow`: `allow` lets search engines list the site; anything else asks them on every page not to (D-141, PROVISIONAL P-141-3). Change it when MarkX has a domain of its own |
@@ -642,7 +646,7 @@ certificate; **Real world** with a real certificate):
 
 ## Deploying, and when a deployment fails (D-103)
 
-`deploy.sh deploy RELEASE`: check the server, build, the configuration
+`deploy.sh deploy RELEASE`: check the server, the images (ready-made or built, D-194), the configuration
 check, a fresh verified backup, the one-time migration, the new release's
 preflight, start, verify. A failure **before** the migration changes
 nothing. A failure **after** it never leaves a half-working site: the last
@@ -743,8 +747,6 @@ real order alert has been received on a seller's phone. To activate:
 - Zero-downtime deploys: one copy of each service, so a restart drops
   requests for a few seconds. The web server stops at once on SIGTERM (Next.js
   does not drain), so pages being rendered at that moment fail.
-- A container registry and image signing: images are built on the server
-  from the checked-out commit.
 - A firewall configuration for the server, automatic security updates of
   the host, and the spending alarm (blueprint M.3, M.12): host setup, at
   server creation.

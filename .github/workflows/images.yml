@@ -1,0 +1,140 @@
+# A new version comes ready-made (D-194). When every check of a commit on main has passed, this builds the
+# three images of the production stack (the API, the website, the backup) from exactly that commit, keeps
+# them in GitHub's own registry, and has GitHub sign what it did: "this workflow, on main of this
+# repository, built this image from this commit". The server takes them only when that is proved
+# (infra/production/ready-images.sh), and builds them itself otherwise.
+#
+# Free of charge for a public repository: the runners, the registry (public packages) and the signatures
+# (looked up on 30 December 2026: docs.github.com, "GitHub Packages billing" and "Artifact attestations").
+#
+# Only a push to main starts it, and only its job `keep` may write packages: no other workflow of this
+# repository has that right (a test holds it), and nothing that comes with a pull request runs here. There
+# is no secret in it: the token is the run's own, ends with it, and never enters an image. An image that
+# somebody put there in another way would not be signed for main, and no server would take it.
+name: Images
+
+on:
+  push:
+    branches: [main]
+
+permissions: {}
+
+concurrency:
+  group: images-${{ github.sha }}
+
+env:
+  IMAGES: ghcr.io/shumetmamo21-cyber/markx-marketplace
+
+jobs:
+  wait:
+    name: Every check of this commit has passed
+    if: github.repository == 'shumetmamo21-cyber/markx-marketplace' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 135
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      passed: ${{ steps.wait.outputs.passed }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Wait for them
+        id: wait
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 .github/scripts/wait_for_checks.py "$GITHUB_REPOSITORY" "$GITHUB_SHA" "$GITHUB_RUN_ID" >> "$GITHUB_OUTPUT"
+      - name: No images of a commit whose checks did not pass
+        if: steps.wait.outputs.passed != 'true'
+        run: |
+          echo "::error::A check of this commit did not pass, so no images are kept. A server that starts it builds them itself. When the check passed after all, start this workflow again."
+          exit 1
+
+  keep:
+    name: Build, keep and sign the three images
+    needs: wait
+    if: needs.wait.outputs.passed == 'true' && github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write # the images, and the signatures beside them
+      id-token: write # who signs: this workflow, on main, for this commit
+      attestations: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Built before anything here is signed in anywhere, and exactly as a server builds them.
+      - name: Build
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA" && test -z "$(git status --porcelain)"
+          label=(--label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY"
+                 --label "org.opencontainers.image.revision=$GITHUB_SHA")
+          docker build --provenance=false "${label[@]}" -t "$IMAGES/api:$GITHUB_SHA" apps/api
+          docker build --provenance=false "${label[@]}" -t "$IMAGES/backup:$GITHUB_SHA" --target backup apps/api
+          docker build --provenance=false "${label[@]}" -t "$IMAGES/web:$GITHUB_SHA" --build-arg MARKX_API_ORIGIN=http://api:8000 apps/web
+      - name: Keep them
+        id: kept
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          printf '%s' "$TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          for name in api web backup; do
+            docker push --quiet "$IMAGES/$name:$GITHUB_SHA"
+            content="$(docker image inspect --format '{{index .RepoDigests 0}}' "$IMAGES/$name:$GITHUB_SHA")"
+            echo "$name=${content#*@}" >> "$GITHUB_OUTPUT"
+          done
+      - name: Sign the API's
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ${{ env.IMAGES }}/api
+          subject-digest: ${{ steps.kept.outputs.api }}
+          push-to-registry: true
+          create-storage-record: false
+      - name: Sign the website's
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ${{ env.IMAGES }}/web
+          subject-digest: ${{ steps.kept.outputs.web }}
+          push-to-registry: true
+          create-storage-record: false
+      - name: Sign the backup's
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ${{ env.IMAGES }}/backup
+          subject-digest: ${{ steps.kept.outputs.backup }}
+          push-to-registry: true
+          create-storage-record: false
+      - name: Sign out
+        if: always()
+        run: docker logout ghcr.io
+
+  # On a machine that has no right to anything, by the script that a server uses.
+  take:
+    name: A server that knows nobody takes them, proved
+    needs: keep
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Take them as the server does
+        run: |
+          mkdir -p "$RUNNER_TEMP/etc"
+          printf 'MARKX_ENV=local\nMARKX_CONFIG_DIR=%s\n' "$RUNNER_TEMP/etc" > "$RUNNER_TEMP/etc/compose.env"
+          set -o pipefail
+          if MARKX_DEPLOY_REHEARSAL=1 MARKX_COMPOSE_ENV="$RUNNER_TEMP/etc/compose.env" MARKX_TOOLS_DIR="$RUNNER_TEMP/tools" \
+              infra/production/deploy.sh images "$GITHUB_SHA" --ready-only 2>&1 | tee "$RUNNER_TEMP/said.txt"; then
+            docker image ls 'markx/*'
+          elif grep -q "keeps them closed" "$RUNNER_TEMP/said.txt" \
+              && [[ "$(curl -sS -o /dev/null -w '%{http_code}' "https://ghcr.io/token?scope=repository:${IMAGES#ghcr.io/}/api:pull")" != 200 ]]; then
+            # GitHub keeps new packages closed until the owner opens them once (docs/runbooks/deploy.md).
+            echo "::warning title=The images are still closed::GitHub keeps the images closed until the founder opens them once (docs/runbooks/deploy.md, Ready-made images). Until then a launch builds them on the server, as before."
+          else
+            exit 1
+          fi

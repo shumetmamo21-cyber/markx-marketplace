@@ -78,6 +78,13 @@
 #                  email-test` to a stand-in mail server that takes mail only
 #                  encrypted and signed in, and the launch run once more:
 #                  the four lines are kept and the site offers links by email
+#   ready-made     (D-194) GitHub's own program says yes to an image that GitHub
+#   images         really signed, for its commit, and no to everything else; then,
+#                  with a registry on this machine and a stand-in for the
+#                  signature: a launch whose images are ready builds nothing;
+#                  images that are missing, that somebody changed, or that nobody
+#                  gives out are built here; an earlier version comes back, from
+#                  this machine and ready-made; nothing but the last three stays
 #
 # Everything is local: no account, domain, certificate authority or bucket
 # is contacted. It removes its containers, networks, volumes and files at
@@ -167,7 +174,7 @@ cleanup() {
   export MARKX_RELEASE=rehearsal-1
   compose --profile migrate down -v --remove-orphans >/dev/null 2>&1 || true
   # D-111: the launch's stand-ins, their network and the images it built.
-  docker rm -f markx-rehearsal-google markx-rehearsal-telegram markx-rehearsal-mail >/dev/null 2>&1 || true
+  docker rm -f markx-rehearsal-google markx-rehearsal-telegram markx-rehearsal-mail markx-rehearsal-registry >/dev/null 2>&1 || true
   docker network rm markx-rehearsal-standins >/dev/null 2>&1 || true
   docker image ls --format '{{.Repository}}:{{.Tag}}' "$prefix/*" 2>/dev/null \
     | grep -v ':rehearsal-' | xargs -r docker image rm -f >/dev/null 2>&1 || true
@@ -317,7 +324,9 @@ rm -f "$config/stray-recovery.key"
 
 export MARKX_RELEASE=rehearsal-1
 echo "== build (this takes a few minutes)"
+build_began=$SECONDS
 compose build api web backup
+build_took=$((SECONDS - build_began))
 
 # From somebody else's server: asked again when it does not answer.
 "$repo/.github/scripts/try_again.sh" docker compose "${compose_files[@]}" --env-file "$MARKX_COMPOSE_ENV" \
@@ -1265,6 +1274,26 @@ git -C "$source_repo" init -q -b main
 git -C "$source_repo" add -A
 git -C "$source_repo" -c user.name=rehearsal -c user.email=rehearsal@markx.invalid commit -q -m "the code from main"
 
+# D-194: where ready-made images would be. Nobody answers there yet, so the first launches build here. The
+# stand-in for GitHub's program knows what was signed from a list; section 12 writes it.
+ready_place="localhost:18479/markx"
+signed_list="$launch/signed"; : > "$signed_list"
+cat > "$launch/proves" <<STANDIN
+#!/usr/bin/env bash
+# Asked like \`gh attestation verify oci://NAME:COMMIT ... --source-digest COMMIT ...\`, and answers like it.
+image="\${3#oci://}"; name="\${image%:*}"; tag="\${image##*:}"; said="\$(mktemp)"
+[[ " \$* " == *" --source-ref refs/heads/main "* && " \$* " == *" --source-digest \$tag "* ]] || exit 9
+if ! curl -fsS --noproxy '*' -o "\$said" -H 'Accept: application/vnd.docker.distribution.manifest.v2+json' \\
+    -H 'Accept: application/vnd.oci.image.manifest.v1+json' -H 'Accept: application/vnd.oci.image.index.v1+json' \\
+    "http://\${name%%/*}/v2/\${name#*/}/manifests/\$tag" 2>/dev/null; then
+  echo "Error: failed to fetch remote image" >&2; exit 1
+fi
+content="\$(sha256sum < "\$said" | cut -d' ' -f1)"; rm -f "\$said"
+grep -qxF "\$name \$content \$tag" "$signed_list" || { echo "Error: verifying with issuer" >&2; exit 1; }
+echo "\$name \$content"
+STANDIN
+chmod 755 "$launch/proves"
+
 # The production file and the stand-ins' network only (no MinIO here); the
 # build's certificate authority where the builder needs one.
 launch_overrides="$here/compose.standins.yaml"
@@ -1282,6 +1311,7 @@ launch_env=(
   MARKX_LAUNCH_IMAGE_PREFIX="$prefix" MARKX_LAUNCH_CACERT="$ca/ca.crt"
   MARKX_CERTBOT_COMMAND="$launch/certbot" MARKX_SYSTEMD_DIR="$launch/systemd"
   MARKX_COMPOSE_OVERRIDE="$launch_overrides"
+  MARKX_READY_IMAGES="$ready_place" MARKX_PROVING_PROGRAM="$launch/proves"
   MARKX_DEPENDENCY_SERVICES=postgres MARKX_COMPOSE_ENV= MARKX_RELEASE=
 )
 run_launch() { # output file
@@ -1328,6 +1358,9 @@ grep -q "MarkX launch: DONE" "$work/launch-1.txt" && grep -q "ማርክኤክስ
   && grep -q "^== the code from main  /  ኮዱ ከmain" "$work/launch-1.txt" \
   && pass "it prints a short summary, and every step, in English and Amharic" \
   || fail "summary: $(tail -5 "$work/launch-1.txt")"
+grep -q "images        BUILT HERE: GitHub has no images of this commit, has not signed them, keeps them closed, or did not answer" "$work/launch-1.txt" \
+  && pass "no ready-made images: the server built them itself, and says so and why (D-194)" \
+  || fail "images in the summary: $(grep images "$work/launch-1.txt")"
 check "the first run printed no secret, nor did its log" prints_no_secret "$work/launch-1.txt" "$launch"/log/*.log
 code_is_readable() {
   [[ "$(stat -c %a "$launch/opt-markx/apps/api/markx/main.py")" == 644 ]] \
@@ -1532,6 +1565,104 @@ if grep -qF -e "$mail_pw" -e "$mail_pw_shown" -e "$mail_box" "$work/launch-3.txt
 else
   pass "no log of the launch or of a container holds the app password or the mailbox"
 fi
+
+# -- 12. images that GitHub built (D-194) ------------------------------------------------
+
+echo "== ready-made images: the proof itself, with an image that GitHub really signed"
+if "$here/signed/try.sh" "$launch" > "$work/proof.txt" 2>&1; then
+  pass "GitHub's own program says yes to a signed image for its commit, and no to seven others"
+  sed 's/^/      /' "$work/proof.txt"
+else
+  fail "the proof"; tail -20 "$work/proof.txt"
+fi
+
+echo "== ready-made images: a registry on this machine, and a list for what was signed"
+"$repo/.github/scripts/try_again.sh" docker pull --quiet registry:3.0.0@sha256:6c5666b861f3505b116bb9aa9b25175e71210414bd010d92035ff64018f9457e >/dev/null
+docker run -d --name markx-rehearsal-registry -p 127.0.0.1:18479:5000 \
+  registry:3.0.0@sha256:6c5666b861f3505b116bb9aa9b25175e71210414bd010d92035ff64018f9457e >/dev/null
+for _ in $(seq 60); do curl -fsS --noproxy '*' "http://$(cut -d/ -f1 <<< "$ready_place")/v2/" >/dev/null 2>&1 && break; sleep 0.5; done
+
+new_version() { # what: a new commit "on main", as a merge makes one
+  git -C "$source_repo" -c user.name=rehearsal -c user.email=rehearsal@markx.invalid commit -q --allow-empty -m "$1"
+  version="$(git -C "$source_repo" rev-parse HEAD)"; short="${version:0:12}"
+}
+# What GitHub's job does: builds each image from that commit, keeps it, signs it. The mark tells them from
+# those that are built here.
+github_builds() { # commit, mark, `signed` or `not signed`
+  local name image
+  for name in api web backup; do
+    image="$ready_place/$name:$1"
+    printf 'FROM %s\nLABEL made-by="%s"\n' "$prefix/$name:$first_short" "$2" | docker build -q -t "$image" - >/dev/null
+    docker push --quiet "$image" >/dev/null
+    if [[ "$3" == signed ]]; then
+      echo "${image%:*} $(docker image inspect --format '{{index .RepoDigests 0}}' "$image" | sed 's/.*@sha256://') $1" >> "$signed_list"
+    fi
+    docker image rm -f "$image" "$ready_place/$name" >/dev/null 2>&1 || true
+  done
+}
+made_by() { docker image inspect "$prefix/$1:$2" --format '{{index .Config.Labels "made-by"}}' 2>/dev/null; }
+runs_made_by() { docker inspect "$(launch_compose ps -q "$1" 2>/dev/null)" --format '{{index .Config.Labels "made-by"}}' 2>/dev/null; }
+launch_deploy() { env "${launch_env[@]}" MARKX_COMPOSE_ENV="$launch_etc/compose.env" "$launch/opt-markx/infra/production/deploy.sh" "$@"; }
+code_at() { git -C "$launch/opt-markx" fetch -q "$source_repo" main; git -C "$launch/opt-markx" -c advice.detachedHead=false checkout -q --detach "$1"; }
+first_short="$(git -C "$launch/opt-markx" rev-parse --short=12 HEAD)"
+
+new_version "the second version"; second="$version"; second_short="$short"
+github_builds "$second" github signed
+began=$SECONDS
+if run_launch "$work/launch-ready.txt" && grep -q "images        READY-MADE: built by GitHub from this commit on main, and proved" "$work/launch-ready.txt" \
+  && [[ "$(made_by api "$second_short") $(made_by web "$second_short") $(made_by backup "$second_short")" == "github github github" ]] \
+  && [[ "$(runs_made_by api) $(runs_made_by worker) $(runs_made_by web) $(runs_made_by backup)" == "github github github github" ]]; then
+  pass "ready: the launch takes the images that GitHub built from this commit, proved, and every service runs with them"
+else
+  fail "a launch with ready-made images"; tail -30 "$work/launch-ready.txt"; tail -30 "$(ls -t "$launch"/log/*.log | head -1)"
+fi
+ready_launch_took=$((SECONDS - began))
+last_log="$(ls -t "$launch"/log/*.log | head -1)"
+! grep -qE '^ ?(#[0-9]+|Building|\[\+\] Building)' "$last_log" && pass "... and nothing at all was built on the server" \
+  || fail "something was built: $(grep -E '^ ?(#[0-9]+|Building|\[\+\] Building)' "$last_log" | head -3)"
+[[ -z "$(docker image ls -q "$ready_place/*")" ]] && pass "... and they are here under MarkX's own names alone, so they leave the disk with their release" \
+  || fail "left under another name: $(docker image ls "$ready_place/*")"
+ready_took="$(sed -n 's/^images: READY-MADE.*(\([0-9]*\) s)$/\1/p' "$last_log" | head -1)"
+check "... and the launch printed no secret, nor did its log" prints_no_secret "$work/launch-ready.txt" "$last_log"
+
+# Missing: a commit whose checks have not passed yet.
+new_version "the third version"; third_short="$short"
+code_at "$version"
+launch_deploy images "$third_short" > "$work/images-missing.txt" 2>&1 || true
+grep -q "^images: BUILT HERE: GitHub has no images of this commit" "$work/images-missing.txt" && [[ -z "$(made_by web "$third_short")" ]] \
+  && pass "missing: the server builds them itself" || { fail "missing images"; tail -10 "$work/images-missing.txt"; }
+
+# GitHub is ready a moment after the server built them itself: what the launch said stays true.
+github_builds "$version" github signed
+launch_deploy images "$third_short" > "$work/images-later.txt" 2>&1 || true
+grep -q "^images: BUILT HERE: .*(here already)" "$work/images-later.txt" && [[ -z "$(made_by web "$third_short")" ]] \
+  && pass "... and keeps what it built, and says so, when GitHub is ready later" || { fail "ready later"; tail -10 "$work/images-later.txt"; }
+
+# Changed: GitHub signed them, and somebody then put another one under the same name.
+new_version "the fourth version"; fourth_short="$short"
+github_builds "$version" github signed
+printf 'FROM %s\nLABEL made-by="somebody"\n' "$prefix/web:$first_short" | docker build -q -t "$ready_place/web:$version" - >/dev/null
+docker push --quiet "$ready_place/web:$version" >/dev/null; docker image rm -f "$ready_place/web:$version" >/dev/null 2>&1 || true
+code_at "$version"
+launch_deploy images "$fourth_short" > "$work/images-changed.txt" 2>&1 || true
+grep -q "^images: BUILT HERE: NOT PROVED that GitHub built them from this commit on main (web)" "$work/images-changed.txt" \
+  && [[ -z "$(made_by api "$fourth_short")$(made_by web "$fourth_short")$(made_by backup "$fourth_short")" ]] \
+  && [[ -z "$(docker image ls -q --filter label=made-by=somebody)" ]] \
+  && pass "changed: none of the three is taken, the changed one is not even fetched, and the server builds them itself" \
+  || { fail "changed images"; tail -10 "$work/images-changed.txt"; }
+
+# An earlier version: from this machine, as always; and ready-made, when its images have left the machine.
+launch_deploy rollback "$first_short" > "$work/ready-rollback.txt" 2>&1 && [[ -z "$(runs_made_by web)" ]] \
+  && pass "an earlier version: a rollback starts the images that are still here" \
+  || { fail "a rollback after ready-made images"; tail -20 "$work/ready-rollback.txt"; }
+docker image rm "$prefix/api:$second_short" "$prefix/web:$second_short" "$prefix/backup:$second_short" >/dev/null 2>&1 || true
+code_at "$second"
+launch_deploy deploy "$second_short" > "$work/ready-again.txt" 2>&1 \
+  && grep -q "^images: READY-MADE" "$work/ready-again.txt" && [[ "$(runs_made_by web)" == github ]] \
+  && pass "... and one whose images have left the server comes ready-made again, and is deployed with a verified backup" \
+  || { fail "an earlier version, ready-made"; tail -20 "$work/ready-again.txt"; }
+echo "TIME  building the three images from nothing: ${build_took} s on this machine"
+echo "TIME  taking the ready-made ones, proof and all: ${ready_took:-?} s; a whole launch with them: ${ready_launch_took} s"
 
 echo
 echo "rehearsal: $passed passed, $failed failed"
