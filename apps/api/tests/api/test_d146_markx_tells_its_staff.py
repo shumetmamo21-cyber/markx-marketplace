@@ -887,6 +887,8 @@ def test_each_list_counts_what_waits_there_and_each_role_gets_its_own(
         "category_id, 'proposed', 'pending_review' from products limit 1",
         "update sellers set review_state = 'pending', status = 'applied', "
         "verification_level = 0 where id = :beta",
+        # Its yearly check is due (D-195).
+        "update sellers set recheck_due_on = current_date - 1 where id = :shop",
     ):
         values = {
             "late": late, "product": bazaar.product["id"], "user": admin, "shop": bazaar.a_id,
@@ -901,7 +903,7 @@ def test_each_list_counts_what_waits_there_and_each_role_gets_its_own(
     # C.4 and D-070: each role its own lists, written out here.
     cases = {"problems", "removals", "data_requests", "shops_to_call", "to_call", "asked_for"}
     assert set(waits("operations")) == cases | {
-        "orders", "alerts", "applications", "dispatch", "reports", "reviews",
+        "orders", "alerts", "applications", "dispatch", "reports", "reviews", "yearly_checks",
     }  # fmt: skip
     assert set(waits("support")) == cases | {"orders", "alerts", "reports", "reviews"}
     assert set(waits("catalogue")) == {"asked_for", "proposals", "reports", "reviews"}
@@ -924,7 +926,7 @@ def test_each_list_counts_what_waits_there_and_each_role_gets_its_own(
     assert own(buyer) == {"problems", "dispatch"}
     db.add(SellerMember(seller_id=uuid.UUID(bazaar.a_id), user_id=colleague, role="manager"))
     db.commit()
-    of_the_shop = {"problems", "dispatch", "reviews", "bills", "bill_claims"}
+    of_the_shop = {"problems", "dispatch", "reviews", "bills", "bill_claims", "yearly_checks"}
     assert own(colleague) == of_the_shop
     for kind, thing in (
         ("offer", bazaar.a256["id"]),

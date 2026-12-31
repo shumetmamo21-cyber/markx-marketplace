@@ -82,11 +82,12 @@
   other small things that people would notice (D-192);
   there is room for a thousand shops and a hundred thousand products: the search is written anew at night in pieces, messages to people go first, one
   can search inside one shop, a month's bills go out with one press, and lists and exports have no silent end (D-193);
-  GitHub builds, keeps and signs the images of each version, and the server takes them when that is proved, instead of building for twelve minutes (D-194).
+  GitHub builds, keeps and signs the images of each version, and the server takes them when that is proved, instead of building for twelve minutes (D-194); what a last check of all of it found is
+  repaired: a shop hears what became of a suggestion, the yearly check of a shop waits on "Today", Telegram says what happened (D-195).
 
 **Live:** for testing since 2 December 2026, on one server at a temporary
 address (D-111, D-112), with test data and no real customers. The server runs the
-version the founder last put there; **none of D-126 to D-194 was deployed by the
+version the founder last put there; **none of D-126 to D-195 was deployed by the
 sessions that built them.** Which version runs there now is UNKNOWN from here.
 
 **Not there:** a domain of its own; a payment partner (buyers pay shops directly,

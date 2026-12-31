@@ -11,7 +11,7 @@ import { PageLink } from "@/components/PageLink";
 import { Mark } from "@/components/StatusBadge";
 import { allowed } from "@/lib/api/found";
 import { serverApi } from "@/lib/api/server";
-import { formatDate, formatDateTime, formatPrice } from "@/lib/format";
+import { addisDay, formatDate, formatDateTime, formatPrice } from "@/lib/format";
 import { fill, isLocale, type Messages } from "@/lib/i18n";
 import { BACK } from "@/lib/icons";
 import { closedAs, codeLabel } from "@/lib/labels";
@@ -79,6 +79,7 @@ export default async function SellerReviewPage({ params }: PageProps<"/[lang]/ad
                 <div className="space-y-1">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <h3 className="font-extrabold">{codeLabel(t, "docType", document.doc_type)}</h3>
+                    {document.expires_on && document.expires_on < addisDay() ? <Mark tone="problem">{t.seller.docRunOut}</Mark> : null}
                     <Mark tone={document.review_status === "accepted" ? "good" : document.review_status === "rejected" ? "problem" : "waiting"}>{codeLabel(t, "documentStatus", document.review_status)}</Mark>
                   </div>
                   <p className="text-sm text-slate">{formatDateTime(document.created_at, lang)}{document.expires_on ? ` · ${fill(t.seller.docExpiresOn, { date: formatDate(document.expires_on, lang) })}` : ""}</p>

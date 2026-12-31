@@ -4,14 +4,16 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import Collection
+from datetime import date, datetime
 from typing import Any
 
-from sqlalchemy import ColumnElement, and_, func, select
+from sqlalchemy import ColumnElement, and_, func, or_, select
 from sqlalchemy.orm import Session
 
 from markx.accounts import invitations as account_invitations
 from markx.accounts.models import AccountInvitationKind, User
 from markx.accounts.permissions import seller_capabilities
+from markx.orders.deadlines import ADDIS_ABABA
 from markx.orders.models import SellerOrder
 from markx.sellers.models import (
     ReviewState,
@@ -107,6 +109,31 @@ def waits_for_review() -> ColumnElement[bool]:
     return and_(Seller.status == SellerStatus.APPLIED, Seller.review_state == ReviewState.PENDING)
 
 
+def new_paper_since() -> Any:
+    """Since when a paper waits that a shop sent after it was approved: a renewed licence, say. One
+    with its application is looked at with the application."""
+    return (
+        select(func.min(SellerDocument.created_at))
+        .where(
+            SellerDocument.seller_id == Seller.id,
+            SellerDocument.review_status == "pending",
+            SellerDocument.replaced_at.is_(None),
+            SellerDocument.created_at > Seller.verified_at,
+        )
+        .correlate(Seller)
+        .scalar_subquery()
+    )
+
+
+def check_is_due(today: date) -> ColumnElement[bool]:
+    """A shop that staff look at again (blueprint D.3): its yearly check is due, or it sent a new
+    paper. Not one that is closed."""
+    return and_(
+        or_(Seller.recheck_due_on <= today, new_paper_since().is_not(None)),
+        Seller.status.in_((SellerStatus.ACTIVE, SellerStatus.SUSPENDED)),
+    )
+
+
 # What an application still waits for; both end when its shop is closed.
 _OPEN_REVIEWS = (ReviewState.PENDING, ReviewState.NEEDS_DOCUMENTS)
 
@@ -142,9 +169,7 @@ def staff_seller_list(
         # A draft is the applicant's private work until it is submitted.
         query = query.where(Seller.review_state != ReviewState.DRAFT)
     if recheck_due:
-        query = query.where(
-            Seller.recheck_due_on <= func.current_date(), Seller.status != SellerStatus.CLOSED
-        )
+        query = query.where(check_is_due(datetime.now(ADDIS_ABABA).date()))
     if after is not None:
         query = query.where(Seller.id < after if newest_first else Seller.id > after)
     return [

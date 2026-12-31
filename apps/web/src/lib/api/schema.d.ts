@@ -15659,6 +15659,8 @@ export interface components {
             resolution_note: string | null;
             /** Resolved At */
             resolved_at: string | null;
+            /** Review Status */
+            review_status?: string | null;
             /** Status */
             status: string;
             /** Store Slug */

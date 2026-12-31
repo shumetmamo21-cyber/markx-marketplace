@@ -67,6 +67,15 @@ APPLICATION_TEMPLATES = frozenset(
 )
 
 
+# D-195: where each of these is read or answered, below the shop's own page.
+OF_THE_SHOP = {
+    "seller.suspended": "", "seller.reinstated": "", "seller.verification_level_changed": "",
+    "seller.paper_refused": "/documents", "seller.payout_account_changed": "/payout", "review.received_for_seller": "/reviews",
+    "offer.removed_by_staff": "/offers", "offer.restored_by_staff": "/offers",
+}  # fmt: skip
+IN_THE_MESSAGES = frozenset({"report.resolved", "invitation.not_confirmed"})
+
+
 def _button(key: str, language: str, data: str) -> dict[str, str]:
     assert len(data.encode()) <= MAX_CALLBACK_BYTES
     return {"text": say(key, language), "callback_data": data}
@@ -322,6 +331,14 @@ def for_notification(template: str, params: dict[str, Any], language: str) -> di
     if template in APPLICATION_TEMPLATES and seller_id is not None:
         # The shop's own page, which says what was decided and what to do (D-159).
         return markup([[_link("btn_open", language, f"seller/{seller_id}")]])
+    if template == "seller.product_declined":
+        return markup([[_link("btn_open", language, "account?show=messages")]])
+    slug = str(params.get("product_slug") or "")
+    if template in ("seller.product_added", "seller.product_merged") and _SLUG.fullmatch(slug):
+        # D-195: where the shop says its price for it.
+        return markup(
+            [[_link("btn_open", language, f"seller/{seller_id}/offers/new?product={slug}")]]
+        )
     bill_id = _uuid(params.get("bill_id"))
     if template.startswith("bill.") and seller_id is not None and bill_id is not None:
         # The bill itself: how much, where to pay, and "I have paid" (D-175). It asks to sign in.
@@ -349,4 +366,10 @@ def for_notification(template: str, params: dict[str, Any], language: str) -> di
     if order_id is not None and template.startswith(("order.", "dispute.")):
         # The buyer's order page (C-10); it asks them to sign in.
         return markup([[_link("btn_open", language, f"orders/{order_id}")]])
+    if template in OF_THE_SHOP and seller_id is not None:
+        return markup([[_link("btn_open", language, f"seller/{seller_id}{OF_THE_SHOP[template]}")]])
+    if template in IN_THE_MESSAGES:
+        return markup([[_link("btn_open", language, "account?show=messages")]])
+    if template == "review.seller_replied":
+        return markup([[_link("btn_open", language, "reviews")]])
     return None

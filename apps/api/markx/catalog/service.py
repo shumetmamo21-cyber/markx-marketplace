@@ -19,6 +19,7 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from markx.accounts.permissions import SELLER_PERMISSIONS, SellerCapability
 from markx.amharic import service as amharic
 from markx.audit.service import Actor, record_by
 from markx.catalog import visibility
@@ -41,10 +42,12 @@ from markx.catalog.models import (
 )
 from markx.core.errors import Conflict, NotFound, ValidationFailed
 from markx.core.ethiopic import detect_script, mark_unseen, normalize_text, unseen_pattern
-from markx.core.slugs import FEWEST_LETTERS, made_slug, slugify
+from markx.core.slugs import FEWEST_LETTERS, made_slug, slug_by_sound, slugify
 from markx.images import copies
+from markx.notifications import service as notifications
 from markx.offers.models import Offer
 from markx.search import service as search
+from markx.sellers.models import SellerMember
 from markx.trust import conflict
 
 MAX_CATEGORY_DEPTH = 3
@@ -545,6 +548,51 @@ def _listing_slug(db: Session, name: str) -> str:
     raise Conflict("slug_exhausted", "Choose a different link name.")
 
 
+def _proposed_slug(db: Session, name_am: str, name_en: str) -> str:
+    """The address of a product that a shop suggests: from its English name; when it wrote only Amharic,
+    from the sound of the name, as a shop's own link (D-192), and else a short one that MarkX makes
+    (D-195)."""
+    for name in (slugify(name_en), slug_by_sound(name_en), slug_by_sound(name_am)):
+        if len(re.findall("[a-z]", name)) >= FEWEST_LETTERS:
+            return _unique_product_slug(db, name)
+    return _listing_slug(db, "")
+
+
+def _tell_who_proposed(
+    db: Session,
+    product: Product,
+    template: str,
+    *,
+    slug: str | None = None,
+    note: str | None = None,
+) -> None:
+    """What MarkX decided about a suggestion, to those of the shop who may suggest products (D-195)."""
+    if product.proposed_by_seller_id is None:
+        return
+    params: dict[str, Any] = {"seller_id": str(product.proposed_by_seller_id)}
+    for language, name in db.execute(
+        select(ProductTranslation.language, ProductTranslation.name).where(
+            ProductTranslation.product_id == product.id
+        )
+    ).all():
+        params[f"product_{language}"] = name
+    if slug:
+        params["product_slug"] = slug
+    if note:
+        params["note"] = note
+    roles = [role.value for role in SELLER_PERMISSIONS[SellerCapability.PROPOSE_PRODUCTS]]
+    for user_id in db.scalars(
+        select(SellerMember.user_id)
+        .where(
+            SellerMember.seller_id == product.proposed_by_seller_id,
+            SellerMember.is_active,
+            SellerMember.role.in_(roles),
+        )
+        .order_by(SellerMember.created_at)
+    ):
+        notifications.notify(db, user_id, template, params)
+
+
 def _set_product_text(
     db: Session, product_id: uuid.UUID, language: str, name: str, description: str
 ) -> None:
@@ -667,6 +715,9 @@ def create_product(
     link_name = (
         _listing_slug(db, name_en)
         if owner_seller_id is not None and not slug
+        # Staff name a product in Latin letters, or give it a link; a shop may write Amharic alone (D-195).
+        else _proposed_slug(db, name_am, name_en)
+        if proposed_by_seller_id is not None and not slug
         else _unique_product_slug(db, slug or name_en)
     )
     if status == ProductStatus.APPROVED:
@@ -857,7 +908,11 @@ def approve_product(db: Session, actor: Actor, product_id: uuid.UUID) -> Product
         raise Conflict("product_not_approvable", "Only a draft or a proposal can be approved.")
     if visibility.approvable_photo_count(db, product.id) == 0:
         raise _photo_required()
-    return _change_status(db, actor, product, ProductStatus.APPROVED, "product.approve")
+    proposed = product.status == ProductStatus.PENDING_REVIEW
+    _change_status(db, actor, product, ProductStatus.APPROVED, "product.approve")
+    if proposed:
+        _tell_who_proposed(db, product, "seller.product_added", slug=product.slug)
+    return product
 
 
 def archive_product(
@@ -880,7 +935,11 @@ def archive_product(
         copies.queue_for_listing(db, product.id)
     if product.status == ProductStatus.ARCHIVED and not takes_down:
         return product
-    return _change_status(db, actor, product, ProductStatus.ARCHIVED, "product.archive", note=note)
+    proposed = product.status == ProductStatus.PENDING_REVIEW
+    _change_status(db, actor, product, ProductStatus.ARCHIVED, "product.archive", note=note)
+    if proposed:
+        _tell_who_proposed(db, product, "seller.product_declined", note=(note or "").strip())
+    return product
 
 
 def merge_product(db: Session, actor: Actor, source_id: uuid.UUID, into_id: uuid.UUID) -> Product:
@@ -954,6 +1013,8 @@ def merge_product(db: Session, actor: Actor, source_id: uuid.UUID, into_id: uuid
         db, actor, "product.merge", "product", source.id, before=before,
         after={"status": "merged", "merged_into_id": str(target.id)},
     )  # fmt: skip
+    if before["status"] == ProductStatus.PENDING_REVIEW:
+        _tell_who_proposed(db, source, "seller.product_merged", slug=target.slug)
     return source
 
 

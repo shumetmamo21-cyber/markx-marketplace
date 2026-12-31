@@ -19,8 +19,10 @@ from typing import Any
 
 from sqlalchemy import (
     ColumnElement,
+    DateTime,
     and_,
     case,
+    cast,
     exists,
     false,
     func,
@@ -65,7 +67,7 @@ from markx.questions.models import ProductQuestion
 from markx.search.requests import waits_for_a_call
 from markx.sellers import opening
 from markx.sellers.models import Seller, SellerMember, Store
-from markx.sellers.selectors import waits_for_review
+from markx.sellers.selectors import check_is_due, new_paper_since, waits_for_review
 from markx.teams.service import of_someone_who_can_join
 from markx.trust.models import (
     CaseStage,
@@ -344,6 +346,18 @@ def _proposals(db: Session, _now: datetime, user_id: uuid.UUID) -> Waits:
     )  # fmt: skip
 
 
+def _yearly_checks(db: Session, now: datetime, user_id: uuid.UUID) -> Waits:
+    """Shops whose yearly check is due, and those that sent a new paper, a renewed licence say, which
+    waits for MarkX (blueprint D.3, AD-01; D-195)."""
+    today = now.astimezone(ADDIS_ABABA).date()
+    due = func.timezone("Africa/Addis_Ababa", cast(Seller.recheck_due_on, DateTime))
+    since = func.least(case((Seller.recheck_due_on <= today, due)), new_paper_since())
+    return _waits(
+        db,
+        _simple(since, check_is_due(today), own=_mine(user_id, Seller.id)),
+    )
+
+
 def _asked_for(db: Session, _now: datetime, _user: uuid.UUID) -> Waits:
     return _waits(db, _simple(ProductRequest.created_at, ProductRequest.answer.is_(None)))
 
@@ -384,6 +398,8 @@ LISTS: tuple[StaffList, ...] = (
     StaffList("to_call", "asked-for?status=to_call", (Can.HANDLE_CASES,), _to_call),
     StaffList("bills", "bills?status=draft", (Can.APPROVE_MONEY,), _bills),
     StaffList("new_staff", "staff", (Can.MANAGE_STAFF_AND_SETTINGS,), _new_staff),
+    # PROVISIONAL (P-195-1): after what people wait for, before the suggestions.
+    StaffList("yearly_checks", "sellers?show=check", (Can.REVIEW_SELLERS,), _yearly_checks),
     StaffList("proposals", "catalog", (Can.CURATE_CATALOGUE,), _proposals),
     StaffList("reviews", "reviews", (Can.MODERATE_REVIEWS,), _reviews),
     StaffList("asked_for", "asked-for", (Can.HANDLE_CASES, Can.CURATE_CATALOGUE), _asked_for),

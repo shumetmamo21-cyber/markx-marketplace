@@ -1565,7 +1565,9 @@
     "priceListMoreNoneOne": "1 more product does not fit into one Telegram message, and the list says so at its end. The link at the end leads buyers to your shop's page, where it stands too.",
     "priceListOpens": "In a list from the MarkX bot the name of a product opens its page. When several shops sell it, all of them stand there with their prices.",
     "pickedUp": "The buyer picks it up at your shop.",
-    "noCashByBus": "What went by bus or another transport is not paid in cash. Choose how the buyer paid you: Telebirr, bank transfer or ETHQR."
+    "noCashByBus": "What went by bus or another transport is not paid in cash. Choose how the buyer paid you: Telebirr, bank transfer or ETHQR.",
+    "recheckNow": "MarkX is checking your shop again, as every year. Has a paper of yours run out? Send the new one.",
+    "docRunOut": "Has run out"
   },
   "admin": {
     "title": "MarkX staff",
@@ -1649,7 +1651,7 @@
     "proposedByStaff": "Added by staff",
     "approveProduct": "Approve and publish",
     "archiveProduct": "Turn it down",
-    "archiveNote": "Why (the seller sees this)",
+    "archiveNote": "Why (a shop that suggested it, or whose product it is, reads this)",
     "mergeInto": "It duplicates this approved product",
     "chooseProduct": "Choose a product",
     "mergeProduct": "Merge into it",
@@ -1751,7 +1753,7 @@
     "publish": "Publish",
     "hide": "Hide",
     "moderate": "Record the decision",
-    "moderationReason": "Written reason (kept in the audit log)",
+    "moderationReason": "Written reason (whoever wrote the review reads it too: name nobody)",
     "reportsTitle": "Reports",
     "noReports": "No report here.",
     "anyTarget": "Anything",
@@ -1765,7 +1767,7 @@
     "outcome": "Outcome",
     "actioned": "Acted on it",
     "dismissed": "Dismissed",
-    "resolutionNote": "Note for the record (reporters are told the outcome)",
+    "resolutionNote": "Note for the record (reporters hear only that MarkX has looked at it)",
     "allOnTarget": "Close every open report on the same thing",
     "resolve": "Close the report",
     "resolved": "Closed {time}: {note}",
@@ -2184,7 +2186,7 @@
     "removalPasswordNew": "A new password was chosen after this was asked, with nothing but a sign-in with Telegram. It may be the other person’s: speak with the owner, and make a recovery code for them afterwards.",
     "navRules": "Rules of MarkX",
     "sellersWaiting": "Waiting",
-    "sellersClosed": "Closed shops",
+    "sellersClosed": "Closed",
     "noClosedSellers": "No shop is closed.",
     "closedUndecided": "Closed before MarkX decided",
     "closedPages": {
@@ -2345,7 +2347,11 @@
     "draftsNothing": "Nothing to pay",
     "draftsAll": "Choose all again",
     "draftsLink": "Send the drafts of one month together",
-    "draftsBefore": "Sent before, perhaps by somebody else: {count}."
+    "draftsBefore": "Sent before, perhaps by somebody else: {count}.",
+    "sellersToCheck": "To check",
+    "noSellersToCheck": "No shop needs its yearly check now.",
+    "reviewStands": "Buyers read this review now. Closing the report does not hide it: hide it here first, when it breaks the rules.",
+    "reviewGone": "Buyers do not read this review."
   },
   "labels": {
     "staffRole": {
@@ -2871,7 +2877,11 @@
     "staff_you_switched_off": "Your staff account at MarkX was switched off by {who}. Your own account goes on. If this is a mistake, speak with another super administrator at once.",
     "staff_you_switched_on": "Your staff account at MarkX was switched on again by {who}. Role: {role}.",
     "staff_you_role": "{who} gave you another role among MarkX's staff: {role}. Sign in to the staff area again. If this is a mistake, speak with another super administrator at once.",
-    "staff_fee_rule_no_cap": "{who} made a new rule for MarkX's fee: {rate}, with no maximum, from {day}."
+    "staff_fee_rule_no_cap": "{who} made a new rule for MarkX's fee: {rate}, with no maximum, from {day}.",
+    "seller_product_added": "{product}, which you suggested, is in MarkX's catalogue now. Say your price, and buyers can order it.",
+    "seller_product_merged": "{product}, which you suggested, is in MarkX's catalogue already, under another name. Say your price there.",
+    "seller_product_declined": "MarkX did not take {product}, which you suggested, into its catalogue.{note}",
+    "seller_paper_refused": "MarkX did not accept a paper that your shop sent.{note} Send another one."
   },
   "catalogue": {
     "nameAm": "Name in Amharic",
@@ -3022,7 +3032,7 @@
     "signLead": "Print it, or send it to your customers.",
     "close": "Close this box",
     "delivery": "Say where you send",
-    "deliveryLead": "Until then buyers can only pick things up at your shop."
+    "deliveryLead": "So that buyers know where you bring their goods, and what it costs."
   },
   "banned": {
     "title": "Things never sold on MarkX",
@@ -3642,7 +3652,8 @@
     "list_reviews": "Reviews",
     "list_asked_for": "Asked for",
     "list_orders": "Orders that need somebody",
-    "list_bill_claims": "Shops that say they paid"
+    "list_bill_claims": "Shops that say they paid",
+    "list_yearly_checks": "Shops to check again"
   },
   "staffKeys": {
     "title": "My sign-in",

@@ -16,7 +16,7 @@ export function describeNotification(t: Pick<Messages, "notifications" | "openin
   const words: Record<string, string> = t.notifications;
   const code = typeof n.params.order_code === "string" ? n.params.order_code : "";
   const opens = whenItOpens(n, lang, t) ?? ordersWaited(n, lang);
-  const filled = fill(words[(opens?.template ?? stepOf(n)).replace(/\./g, "_")] ?? t.notifications.unknown, { code, when: opens?.when ?? "", days: answerDays(n.params), count: typeof n.params.count === "number" ? n.params.count : 0, ...priceFigures(n.params, lang), ...askedWords(n.params), ...rulesDay(n.params, lang), ...arrivalDay(n.params, lang), ...restDay(n.params, lang), ...stepWords(t, n, lang) });
+  const filled = fill(words[(opens?.template ?? stepOf(n)).replace(/\./g, "_")] ?? t.notifications.unknown, { code, when: opens?.when ?? "", days: answerDays(n.params), count: typeof n.params.count === "number" ? n.params.count : 0, ...priceFigures(n.params, lang), ...askedWords(n.params), ...rulesDay(n.params, lang), ...arrivalDay(n.params, lang), ...restDay(n.params, lang), ...suggested(n.params, lang), ...stepWords(t, n, lang) });
   // "A member made …", for an account that has neither a name nor a number to call it by (D-190).
   const said = filled.startsWith(t.notifications.somebody) ? filled.charAt(0).toUpperCase() + filled.slice(1) : filled;
   // One part of an order from several shops (D-181): without the shop it would be said of all of it.
@@ -55,6 +55,10 @@ export function describeNotification(t: Pick<Messages, "notifications" | "openin
   // A question to a shop, and what became of it (D-172).
   if (n.template === "question.asked_for_seller" && typeof p.seller_id === "string") return { text, href: `/${lang}/seller/${p.seller_id}/questions` };
   if (n.template.startsWith("question.")) return { text, href: typeof p.product_slug === "string" ? `/${lang}/p/${p.product_slug}#questions` : null };
+  // What MarkX decided about a product that the shop suggested (D-195): where it says its price.
+  if ((n.template === "seller.product_added" || n.template === "seller.product_merged") && typeof p.seller_id === "string" && typeof p.product_slug === "string") return { text, href: `/${lang}/seller/${p.seller_id}/offers/new?product=${p.product_slug}` };
+  if (n.template === "seller.paper_refused" && typeof p.seller_id === "string") return { text, href: `/${lang}/seller/${p.seller_id}/documents` };
+  if (n.template === "seller.product_declined") return { text, href: null };
   if (n.template === "seller.payment_details_changed" && typeof p.seller_id === "string") return { text, href: `/${lang}/seller/${p.seller_id}/buyers-pay` };
   // Prices nobody confirmed (D-139): where one press confirms them.
   if (n.template.startsWith("seller.prices_") && typeof p.seller_id === "string") return { text, href: `/${lang}/seller/${p.seller_id}/offers` };
@@ -134,6 +138,12 @@ export function pricesText(t: Pick<Messages, "notifications" | "opening">, lang:
 /** The person's own words, and the note staff wrote to them (D-140). */
 function askedWords(p: Record<string, unknown>): Record<string, string> {
   return { words: typeof p.words === "string" ? p.words : "", note: typeof p.note === "string" && p.note ? ` ${p.note}` : "" };
+}
+
+/** The product that a shop suggested, by its name in the reader's language (D-195). */
+function suggested(p: Record<string, unknown>, lang: Locale): Record<string, string> {
+  const name = p[`product_${lang}`] ?? p.product_en ?? p.product_am;
+  return typeof name === "string" ? { product: name } : {};
 }
 
 /** The day on which goods from another town should arrive (D-180). */

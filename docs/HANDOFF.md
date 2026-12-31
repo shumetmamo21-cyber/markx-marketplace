@@ -98,6 +98,13 @@ the checks actually printed.
 
 ---
 
+# Part A.000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000 — The last check of the night of 30 December 2026 (D-195)
+
+Branch `claude/busy-turing-qwradv-part4`, from `main` with D-194. **Nothing deployed, no migration.** Details: `docs/DECISIONS.md`, D-195. **Next task:** waiting for the founder's choice.
+
+**For the next engineer:** a new message to a shop or a buyer needs words in four places: `notifications/texts.py` (Telegram; without them it says only "You have a new message"), a button in `telegram_bot/keyboards.py`,
+`messages/*.json`, and `lib/notifications.ts` for the page it leads to. In the bot, use `texts.refusal` for what is about a shop: `error_text` speaks of an order.
+
 # Part A.00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000 — A new version comes ready-made (30 December 2026, D-194)
 
 Part 3 of the founder's request for the night of 30 December 2026. Branch `claude/busy-turing-qwradv-part3`, from `main` with D-193. **Nothing deployed.** Details: `docs/DECISIONS.md`, D-194.

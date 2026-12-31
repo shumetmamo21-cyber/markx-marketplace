@@ -286,6 +286,89 @@ TELEGRAM_TEXTS: dict[str, dict[str, str]] = {
         "en": "MarkX: your shop's application needs something more. Press the button below: the page says what.",
         "am": "ማርክኤክስ፦ ለሱቅዎ ማመልከቻ ተጨማሪ ነገር ያስፈልጋል። ከታች ያለውን ቁልፍ ይጫኑ፦ ገጹ ምን እንደሆነ ይናገራል።",
     },
+    # The words that MarkX itself shows (D-195): before, Telegram said only that there is a message.
+    "auth.telegram_removal_started": {
+        "en": (
+            "MarkX: Your Telegram account is being taken off your MarkX account for good. If "
+            "it was not you, contact MarkX support at once; if we sent you an email about "
+            "it, the link in it keeps everything as it was."
+        ),
+        "am": (
+            "ማርክኤክስ፦ የቴሌግራም መለያዎ ከማርክኤክስ መለያዎ ለዘለቄታው እየተነሳ ነው። እርስዎ ካልሆኑ ወዲያውኑ የማርክኤክስ ድጋፍን "
+            "ያነጋግሩ፤ ስለዚህ ጉዳይ ኢሜይል ልከንልዎ ከሆነ በውስጡ ያለው ሊንክ ሁሉንም እንደነበረ ያደርጋል።"
+        ),
+    },
+    "auth.telegram_removed": {
+        "en": (
+            "MarkX: The Telegram account, and the phone number that came with it, no longer "
+            "belong to your MarkX account. You can connect another one."
+        ),
+        "am": (
+            "ማርክኤክስ፦ የቴሌግራም መለያውና ከእሱ ጋር የመጣው ስልክ ቁጥር ከእንግዲህ ከማርክኤክስ መለያዎ ጋር የተያያዙ አይደሉም። ሌላ "
+            "ማገናኘት ይችላሉ።"
+        ),
+    },
+    "invitation.not_confirmed": {
+        "en": "MarkX: An invitation you accepted has ended. Nothing was added to your account.",
+        "am": "ማርክኤክስ፦ የተቀበሉት ግብዣ አብቅቷል። ወደ መለያዎ ምንም አልተጨመረም።",
+    },
+    "offer.removed_by_staff": {
+        "en": "MarkX took one of your listings down. See your offers.",
+        "am": "ማርክኤክስ ከዕቃዎችዎ አንዱን ከገጹ አስወግዷል። አቅርቦቶችዎን ይመልከቱ።",
+    },
+    "offer.restored_by_staff": {
+        "en": "MarkX lifted the takedown of one of your listings. You can list it again.",
+        "am": "ማርክኤክስ ከዕቃዎችዎ በአንዱ ላይ የነበረውን እገዳ አንስቷል። እንደገና ለሽያጭ ማውጣት ይችላሉ።",
+    },
+    "report.resolved": {
+        "en": "MarkX finished looking at your report. Thank you.",
+        "am": "ማርክኤክስ ሪፖርትዎን ተመልክቶ ጨርሷል። እናመሰግናለን።",
+    },
+    "review.received_for_seller": {
+        "en": "MarkX: A buyer reviewed your shop.",
+        "am": "ማርክኤክስ፦ አንድ ገዢ ሱቅዎን ገምግሟል።",
+    },
+    "review.seller_replied": {
+        "en": "MarkX: The shop replied to your review.",
+        "am": "ማርክኤክስ፦ ሱቁ ለግምገማዎ መልስ ሰጥቷል።",
+    },
+    "seller.payout_account_changed": {
+        "en": ("MarkX: Your shop's payout account was changed. If it was not you, tell MarkX now."),
+        "am": "ማርክኤክስ፦ የሱቅዎ የክፍያ መቀበያ ሂሳብ ተቀይሯል። እርስዎ ካልሆኑ አሁኑኑ ለማርክኤክስ ይንገሩ።",
+    },
+    "seller.reinstated": {
+        "en": "MarkX: Your shop is active again.",
+        "am": "ማርክኤክስ፦ ሱቅዎ እንደገና ንቁ ነው።",
+    },
+    "seller.suspended": {
+        "en": "MarkX: Your shop is suspended. Contact MarkX.",
+        "am": "ማርክኤክስ፦ ሱቅዎ ታግዷል። ማርክኤክስን ያነጋግሩ።",
+    },
+    "seller.verification_level_changed": {
+        "en": "MarkX: Your shop's verification level changed.",
+        "am": "ማርክኤክስ፦ የሱቅዎ የማረጋገጫ ደረጃ ተቀይሯል።",
+    },
+    "seller.paper_refused": {
+        "en": "MarkX did not accept a paper that your shop sent. Press the button below: the page says why, "
+        "and there you send another one.",
+        "am": "ማርክኤክስ ሱቅዎ የላከውን ሰነድ አልተቀበለም። ከታች ያለውን ቁልፍ ይጫኑ፦ ገጹ ለምን እንደሆነ ይናገራል፤ ሌላ ሰነድም እዚያ ይላካሉ።",
+    },
+    # What MarkX decided about a product that a shop suggested (D-195). Its name and why stand in MarkX.
+    "seller.product_added": {
+        "en": "MarkX: a product that you suggested is in the catalogue now. Press the button below, say "
+        "your price, and buyers can order it.",
+        "am": "ማርክኤክስ፦ የጠቆሙት ምርት አሁን በካታሎጉ ውስጥ ነው። ከታች ያለውን ቁልፍ ይጫኑና ዋጋዎን ያስገቡ፤ ከዚያ ገዢዎች ማዘዝ ይችላሉ።",
+    },
+    "seller.product_merged": {
+        "en": "MarkX: a product that you suggested is in the catalogue already, under another name. Press "
+        "the button below, and say your price there.",
+        "am": "ማርክኤክስ፦ የጠቆሙት ምርት ቀድሞውኑ በሌላ ስም በካታሎጉ ውስጥ አለ። ከታች ያለውን ቁልፍ ይጫኑና ዋጋዎን እዚያ ያስገቡ።",
+    },
+    "seller.product_declined": {
+        "en": "MarkX: a product that you suggested was not taken into the catalogue. Press the button "
+        "below to read more.",
+        "am": "ማርክኤክስ፦ የጠቆሙት ምርት በካታሎጉ ውስጥ አልገባም። ተጨማሪ ለማንበብ ከታች ያለውን ቁልፍ ይጫኑ።",
+    },
     # A shop that is away (D-171).
     "seller.away_unanswered": {
         "en": "MarkX: your last {count} orders passed without an answer, so MarkX has your shop as "

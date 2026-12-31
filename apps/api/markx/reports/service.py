@@ -263,7 +263,7 @@ def _labels(db: Session, reports: list[Report]) -> dict[tuple[str, uuid.UUID], d
                 label["excerpt"] = "\n".join(one for one in asked[2:] if one)
         else:
             review_row = db.execute(
-                select(Product.slug, Store.slug, Review.body)
+                select(Product.slug, Store.slug, Review.body, Review.moderation_status)
                 .select_from(Review)
                 .join(Product, Product.id == Review.product_id)
                 .join(Store, Store.seller_id == Review.seller_id)
@@ -271,7 +271,7 @@ def _labels(db: Session, reports: list[Report]) -> dict[tuple[str, uuid.UUID], d
             ).first()
             if review_row is not None:
                 label["product_slug"], label["store_slug"] = review_row[0], review_row[1]
-                label["excerpt"] = review_row[2][:120]
+                label["excerpt"], label["review_status"] = review_row[2], review_row[3]
         labels[key] = label
     return labels
 

@@ -370,6 +370,32 @@ function expect(condition, message) {
   await staff.locator('main li', { hasText: `Too many messages (${run})` }).getByText(/: No messages found from this shop\.$/).waitFor();
   console.log('9 shop reported by the buyer; dismissed by staff with a note; now under "Dismissed"');
 
+  // 9b. Somebody reports that review (D-195): the report says that buyers read it, and staff hide it there.
+  const visitor = await (await browser.newContext()).newPage();
+  await visitor.goto(`${BASE}/en`);
+  const about = await caller(visitor)('POST', '/api/v1/reports', { target_type: 'review', target_id: reviewed.body.id, reason: 'offensive', note: `Rude (${run})` });
+  expect(about.status === 201 || about.status === 200, `report of a review ${about.status} ${JSON.stringify(about.body)}`);
+  await visitor.close();
+  await staff.goto(`${BASE}/en/admin/reports?target_type=review`);
+  const flagged = staff.locator('main li', { hasText: `(${run})` });
+  await flagged.getByText('Buyers read this review now.').waitFor();
+  if (process.env.MARKX_SHOTS_195) {
+    for (const lang of ['am', 'en']) {
+      await staff.goto(`${BASE}/${lang}/admin/reports?target_type=review`, { waitUntil: 'networkidle' });
+      for (const [device, size] of [['desktop', { width: 1280, height: 900 }], ['phone', { width: 360, height: 800 }]]) {
+        await staff.setViewportSize(size);
+        await staff.locator('main li', { hasText: `(${run})` }).evaluate((one) => one.scrollIntoView({ block: 'start' }));
+        await staff.screenshot({ path: `${process.env.MARKX_SHOTS_195}/to-the-end-report-${device}-${lang}.png` });
+      }
+    }
+    await staff.setViewportSize({ width: 1280, height: 900 });
+  }
+  await flagged.locator('input[name=action][value=hide]').check();
+  await flagged.locator('input[name=reason]').first().fill('Rude words about a person.');
+  await flagged.getByRole('button', { name: 'Record the decision', exact: true }).click();
+  await flagged.getByText('Buyers do not read this review.').waitFor();
+  console.log('9b a reported review: buyers read it, says the report; hidden there, and it says so');
+
   // 10. Settings: change a limit, see it marked, find it in the audit trail, put it back.
   const key = 'search.suggestions_per_ip_per_minute';
   const before = (await asStaff('GET', '/api/v1/admin/settings')).body.find((x) => x.key === key);

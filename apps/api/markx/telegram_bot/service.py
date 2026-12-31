@@ -265,7 +265,9 @@ def _message(db: Session, message: dict[str, Any], *, replay: bool) -> dict[str,
     if command == "orders":
         return _inbox(db, press)
     if command == "offers":
-        return _offers(db, press)
+        # "/offers 2": the next ones (D-195).
+        part = int(args) if re.fullmatch(r"[1-9][0-9]?", args) else 1
+        return _offers(db, press, part=part)
     if command == "price":
         return _price(db, press, args, replay=replay)
     if command == "stock":
@@ -578,9 +580,9 @@ def _birr(santim: int) -> str:
 
 
 def _offers(
-    db: Session, press: Press, *, of: uuid.UUID | None = None, page: int = 0
+    db: Session, press: Press, *, of: uuid.UUID | None = None, page: int = 0, part: int = 1
 ) -> dict[str, Any]:
-    """What the shops of this person sell. In more of them than `price_list.SHOPS_NAMED` one is
+    """What the shops of this person sell, `OFFERS_LIMIT` of it at a time. In more of them than `price_list.SHOPS_NAMED` one is
     chosen first (`of`), so that each of them is reached, and its price list (D-192)."""
     assert press.user is not None
     language = press.language
@@ -594,13 +596,19 @@ def _offers(
         return _which_shop(db, press, stores, page)
     stores = chosen
     rows: list[dict[str, Any]] = []
+    count = offer_selectors.how_many_offers(db, [store.id for store in stores])
+    # Beyond the last ones the list begins anew. Of a shop chosen among many the rest stands in MarkX.
+    first = (part - 1) * OFFERS_LIMIT
+    if first >= count:
+        part, first = 1, 0
     for store in stores:
-        left = OFFERS_LIMIT - len(rows)
+        left = first + OFFERS_LIMIT - len(rows)
         if left <= 0:
             break
         rows += offer_selectors.seller_offers(
             db, store.id, language, status=None, after=None, limit=left
         )
+    rows = rows[first:]
     back = [[kb.all_shops_button(language)]] if many else []
     shop = [price_list.name_of(db, stores[0].id)] if many else []
     if not rows:
@@ -628,6 +636,14 @@ def _offers(
                 flag=flag,
             )
         )
+    shown = f"{first + 1}-{first + len(rows)}"
+    if count > first + len(rows):
+        if many:
+            lines.append(say("inbox_more", language, more=count - len(rows)))
+        else:
+            lines.append(say("offers_more", language, shown=shown, count=count, page=part + 1))
+    elif first:
+        lines.append(say("offers_page", language, shown=shown, count=count))
     can_check_in = bool(_stores(db, press.user, SellerCapability.MANAGE_OFFERS))
     buttons = [[kb.checkin_button(language)]] if can_check_in else []
     # Whoever may see the products may make the price list (D-188).
@@ -778,6 +794,9 @@ def _away(db: Session, press: Press) -> dict[str, Any]:
         for store in _stores(db, press.user, SellerCapability.EDIT_STORE)
         if store.status == SellerStatus.ACTIVE
     ]
+    if not stores and _stores(db, press.user, SellerCapability.EDIT_STORE):
+        # Their role is not the reason: the shop is suspended, or not approved yet (D-195).
+        return _reply(press, error_text("seller_not_active", press.language))
     return _reply(press, *away.which_shop(db, stores, press.language, _now()))
 
 
