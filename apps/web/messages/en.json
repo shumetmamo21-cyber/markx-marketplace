@@ -4101,7 +4101,7 @@
     "next_legal": "Ask a lawyer and the offices these questions, and say here what they answered.",
     "next_domain": "Make the visit to Google Cloud with the guide “The day of the domain”: one of its steps buys the name and leads it here.",
     "next_own_email": "Make the step “email” of the visit to Google Cloud: it asks for what your mail service shows you.",
-    "next_genuine": "Enter the missing line where the lines of the domain stand, as it is written here. Should a line that begins with the same word stand there already, put this one in its place.",
+    "next_genuine": "Enter the missing line where the lines of the domain stand, as it is written here, and in place of one that begins with the same word.",
     "next_genuine_unknown": "Look here again in some minutes, and if it stays so, enter how your mail service calls its DKIM lines in the step “email” of the visit to Google Cloud.",
     "next_google_sign_in": "Ask your architect to have the sign-in with Google built.",
     "next_search_engines": "When everything else is ready, say yes to search engines in the visit to Google Cloud, at its step “the domain”.",
