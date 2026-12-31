@@ -186,6 +186,7 @@ jobs:
           # Cloud Shell and the server have Python 3.12.
           uv run mypy --python-version 3.12 ../../infra/production/google_visit.py
           uv run mypy --python-version 3.12 ../../infra/production/google_visit_server.py
+          (cd ../../infra/production && MYPYPATH=. uv run --project ../../apps/api mypy --config-file ../../apps/api/pyproject.toml --python-version 3.12 google_rescue.py)
           uv run mypy ../../brand/make.py
       # D-196: the header, with the name and its sign, stands in the pictures of the guide for shops too.
       - name: Everything that follows from the name is made, the guide's pictures as well
@@ -267,6 +268,11 @@ jobs:
           uv run python -m markx.backup escrow-secrets --from-dir "$settings" --upload | tee "$RUNNER_TEMP/escrow.txt"
           rm -rf "$settings"
           ! grep -q "dev-only" "$RUNNER_TEMP/escrow.txt"
+      # D-198: the last minutes, with a database set up as on the server: orders come in, the machine is
+      # lost, and from the store and the key alone an order comes back that came three minutes before the
+      # loss; and the database as it was at one moment of its own. Its files belong to the database's user.
+      - name: The last minutes, brought back on another database
+        run: sudo -E env "PATH=$PATH" ../../infra/backup/minutes-drill.sh
       # D-096 (BK-2, BK-6): the monthly drill as the runbook has it, on a
       # separate recovery machine: this runner plays it. No backup is taken;
       # the newest set is read with the bucket's READ-ONLY key and restored

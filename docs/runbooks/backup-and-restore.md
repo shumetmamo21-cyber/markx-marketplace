@@ -57,6 +57,8 @@ only.** Three more rules:
 | One example of everything MarkX keeps, every table and every kind of file, brought back and compared with the original byte for byte (`drill --everything`, D-138) | **Tested** in CI on every push. A new table or kind of file without an example fails it |
 | The weekly check of whole sets (D-138, BK-11) | **Tested** against MinIO and a folder. **Real world**: never run on a server |
 | The off-server drill (`drill --from-destination`) on a throwaway recovery machine, with a read-only key (D-096) | **Tested** in CI on every push: a container with no network, MinIO, test keys. **Real world**: never run against a real bucket |
+| The last minutes: every change away from the server within about two minutes, any minute of seven days brought back (D-198) | **Tested** with a real PostgreSQL in CI on every push, and in the rehearsal with Google's stand-in. **Real world**: never run against the real bucket |
+| "The machine is gone", from a phone (`google_rescue.py`, `rescue.sh`, D-198) | **Tested** with stand-ins for Google, and in the rehearsal. **Real world**: never run |
 | Retention away from the server (`prune`, its own key), version- and lock-aware (D-096) | **Tested** against MinIO (versioned and object-locked buckets). **Real world**: never run |
 | Object lock required on staging and production (D-096) | **Tested** against MinIO's S3 Object Lock. **NOT VERIFIED** on Amazon S3 or Cloudflare R2 |
 | Alerts: failed, incomplete or stale backups; failed or overdue drills; an overwritten backup file (the worker's watch) | **Tested** (generated). **Prepared** (delivered): a person hears of them only once the founder's Telegram alert group is configured (F-18); until then they reach the log only |
@@ -511,9 +513,10 @@ always starts on the recovery machine (above).
 9. Drop `markx_damaged_<date>` and the old buckets only after the founder
    agrees in writing. Clean up the recovery machine (above).
 
-**If the whole server is lost:** a new server (`deploy.md`, "Once"), the
-settings from where the founder keeps them, then steps 3 to 8 from the
-backup destination. Nothing from the old server is needed.
+**If the whole server is lost:** [the-machine-is-gone.md](the-machine-is-gone.md): one line in Google Cloud
+Shell brings back the settings, the newest version and the database up to the last minutes (D-198).
+Without the last minutes: a new server (`deploy.md`, "Once"), the settings from the secrets copy, then
+steps 3 to 8. Nothing from the old server is needed.
 
 ## The secrets copy (D-105, BK-5)
 
@@ -577,6 +580,44 @@ delete the folder on the recovery machine (`shred -u`, `rm -rf`). If the
 site's domain or certificate changed, make a new certificate instead of
 using the copied one.
 
+## The last minutes (D-198)
+
+A set holds one moment of a night. **Between two of them every change of the database leaves the server
+within about two minutes**, and any minute of the last seven days can be brought back.
+
+- PostgreSQL closes a piece of its own log when it is full or two minutes old, and `infra/postgres/archive.sh`
+  copies it into `/var/backups/markx/minutes/from-database`. The backup service packs, encrypts (to the same
+  recovery key), signs and sends it, reads it back, and removes the raw one. At the store:
+  `minutes/<database>/wal/<timeline>/<piece>`; nothing there is ever changed or deleted by the server.
+- Every night after the set, and at once when a piece is missing, it takes a **whole copy** of the database as
+  it lies on the disk (`pg_basebackup`, by the role `markx_copier`, which can do nothing else):
+  `minutes/<database>/base/<when>/`. From such a copy and the pieces after it any later moment can be made.
+- **When the store does not answer,** sealed pieces wait in `minutes/waiting`: a quiet day of them needs some
+  megabytes. When the disk of the server gets full (less than a tenth, or 1.5 GB) pieces are given up, because
+  a full disk would stop the site; an alarm says so, and a whole copy follows as soon as there is room.
+- **Alarms:** `backup.minutes_late` (nothing arrived for 15 minutes), `backup.minutes_gap` (a piece is missing;
+  it mends itself with a whole copy, critical after two hours), `backup.minutes_base_old` (no whole copy for
+  three days), `backup.minutes_damaged` (the weekly check misses a piece of the last seven days, or found one
+  changed).
+- **How it stands,** on the server: `docker compose ... exec backup python -m markx.backup minutes`.
+- **Off and on:** `MARKX_MINUTES=off` in `/etc/markx/compose.env`, and the launch.
+
+**To bring a moment back,** on the recovery machine and beside the running site (as "Restoring", with the
+read-only key; the time with its zone, or `last`):
+
+```bash
+uv run python -m markx.backup bring-back --at 2027-01-31T16:57:00+03:00 \
+  --recovery-key ~/markx-recovery/recovery.key --signer ~/markx-recovery/signer-public.key \
+  --data ~/back/data --pieces ~/back/pieces
+sudo chown -R 999:999 ~/back
+docker run -d --name markx-back --network none -v ~/back/data:/var/lib/postgresql/data \
+  -v ~/back/pieces:/pieces:ro postgres:17.12
+```
+
+PostgreSQL plays the pieces and stops at that moment; `docker exec -it markx-back psql -U postgres markx`
+then reads what was there. `infra/backup/minutes-drill.sh` does all of this by itself, on GitHub with every
+pull request: an order that came three minutes before the loss must be there.
+
 ## The weekly check (D-138, BK-11)
 
 Once a week, after the night's backup, the service reads sets completely: the newest
@@ -587,6 +628,8 @@ with the checksum that was written down when it was made. One row of `backup_run
 bucket, takes no lock and reads piece by piece, so it needs no more memory for a
 large set. After six hours it stops and says so (PROVISIONAL P-138-4). What it had found
 by then stands. A check that did not end well is made again the next night.
+
+It also reads every piece of the last seven days' minutes, and says when one is missing (D-198).
 
 **It opens nothing: the recovery key is not on the server.** That a set can be opened
 and brought back is what the rehearsal and the monthly drill prove.

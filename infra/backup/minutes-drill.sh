@@ -24,7 +24,7 @@ cleanup() {
   docker run --rm -v "$work:/work" --entrypoint bash "$image" -c 'rm -rf /work/*' >/dev/null 2>&1 || true
   rm -rf "$work"
 }
-[[ -n "${KEEP:-}" ]] || trap cleanup EXIT
+trap cleanup EXIT
 say() { echo "== $*"; }
 pass() { echo "PASS  $*"; }
 die() { echo "FAIL  $*" >&2; exit 1; }

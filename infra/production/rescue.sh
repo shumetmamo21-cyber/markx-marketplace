@@ -63,13 +63,15 @@ look_that_it_is_empty() {
 # The backup program of this version, against the store, with the key. It is a tool here, and no server:
 # only so does it take the recovery key at all (BK-2).
 backup_program() { # arguments...
-  local extra=()
+  local extra=() data=()
+  # The volume only once it is made for this: a name that Docker does not know yet would make one.
+  [[ "$1" != bring-back ]] || data=(-v "$volume:/data" -v "$work/pieces:/pieces")
   if [[ "$rehearsal" == 1 ]]; then
     extra=(--network markx-rehearsal-standins -e "MARKX_BACKUP_DESTINATION_ENDPOINT_URL=$inside_url" -e "MARKX_GCS_METADATA_URL=$inside_url")
   else extra=(--network host); fi
   docker run --rm -i "${extra[@]}" --user 999:999 -e MARKX_ENV=local -e MARKX_BACKUP_DESTINATION=gcs \
     -e "MARKX_BACKUP_DESTINATION_BUCKET=$bucket" -e "MARKX_BACKUP_DESTINATION_PREFIX=$prefix" -e MARKX_BACKUP_WORK_DIR=/tmp/work \
-    -v "$keys:/keys:ro" -v "$work/out:/out" -v "$volume:/data" -v "$work/pieces:/pieces" \
+    -v "$keys:/keys:ro" -v "$work/out:/out" "${data[@]}" \
     "$image_prefix/backup:$release" python -m markx.backup "$@" 2>> "$log_file"
 }
 with_the_key() { # the parts of the command that name the keys
