@@ -99,6 +99,15 @@ export async function telegramApp(browser, who, { version = '8.0', platform = 'a
     return app.open('/tg', { ...how, start: url.searchParams.get('startapp') });
   };
   app.last = (event) => asked.filter(([name]) => name === event).at(-1)?.[1];
+  /** The last of these calls that is as it should be. A call reaches this journey a moment after the
+   * page made it, so it is waited for; null when it does not come. */
+  app.told = async (event, right = () => true, ms = 5_000) => {
+    for (const end = Date.now() + ms; ; await new Promise((go) => setTimeout(go, 50))) {
+      const one = asked.findLast(([name, data]) => name === event && right(data));
+      if (one) return one[1] || {};
+      if (Date.now() > end) return null;
+    }
+  };
   return app;
 }
 

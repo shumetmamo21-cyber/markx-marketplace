@@ -36,6 +36,9 @@ describe("a link that opens MarkX inside Telegram", () => {
 
   it("goes on to what the link names, else to what a button asked for, else home in the visitor's language", () => {
     expect(goesOnTo({ start: "en_s_bole", to: "/am/orders" })).toBe("/en/s/bole");
+    // Somebody's start-up data goes nowhere with it, neither in a link of the bot nor in one of a button.
+    expect(goesOnTo({ start: null, to: "/en/help#tgWebAppData=query%3D1" })).toBe("/en/help");
+    expect(goesOnTo({ start: `en_x_${Buffer.from("help#tgWebAppData=query%3D1").toString("base64url")}`, to: null })).toBe("/en/help");
     expect(goesOnTo({ start: "nonsense!", to: "/am/orders?a=1#b" })).toBe("/am/orders?a=1#b");
     expect(goesOnTo({ start: null, to: null, chosen: "en" })).toBe("/en");
     expect(goesOnTo({ start: null, to: null, chosen: "fr", language: "en" })).toBe("/en");

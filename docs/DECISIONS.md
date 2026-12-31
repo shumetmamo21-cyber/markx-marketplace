@@ -18793,7 +18793,7 @@ deployed; no account, no paid resource, no money. The bot and Telegram were not 
 - **Whoever connected this Telegram account is in at once.** Whoever took it off is asked before it is connected again. **Whoever is new** looks around; where an account is needed they are asked once, with two buttons: go on with this Telegram account
   (a new account, which has no number and no email address), or sign in with the email address of the one they have (F-35). A phone number never decides (F-36).
 - **The email address signs in and connects nothing.** To connect this Telegram the account page asks for the code that the bot shows in it, as everywhere (D-130). For the start-up data says whose Telegram signed it, not whose phone shows the page.
-- **So the data counts only where Telegram itself opened the page:** not in an ordinary browser, and not when another site or another bot's page led there (the browser says so: `Sec-Fetch-Site`). There it is thrown away unread, and nobody is signed in or out (`lib/foreign.ts`).
+- **So the data counts only where Telegram itself opened the page:** not in an ordinary browser, and not when another site or another bot's page led there (the browser says so: `Sec-Fetch-Site`, and `document.referrer`). There it is thrown away unread, and nobody is signed in or out (`lib/foreign.ts`). No address that a page goes on to can carry it either (`lib/safe-next.ts`).
 - **When the opening fails,** whoever was signed in there before does not stay: the phone may have another Telegram account open now.
 - **The session is a cookie.** D-012 and F.4 wanted a header, because cookies were said to be unreliable there. MarkX's pages are made on the server, and a page that a link opens carries cookies and no header. Telegram's apps show the page by itself, so the cookies are those of the site.
 - **Two Telegram accounts on one phone share the cookies.** So what one signed in to ends when the other one opens MarkX, and its cart is not shown.
@@ -18856,10 +18856,10 @@ None checks less than before. The buttons of the bot are the same as before unti
 
 ### 9. The independent review
 
-Somebody who had built nothing of it read the code, took single rules out to see whether a test noticed, and played it in a browser. It found eight things that had to be repaired. All are, each with a test:
+Somebody who had built nothing of it read the code, took single rules out to see whether a test noticed, and played it in a browser. It found eight things that had to be repaired. All are, each with a test. It then looked at the repairs, and found that such data could still hide inside the address that the first page goes on to; that is closed too:
 
 1. A link that carried somebody else's start-up data could connect their Telegram to the account of whoever signed in with an email address behind it. Now nothing is connected without the bot's code, and such data is not read.
-2. The same link could change who is signed in in an ordinary browser. Now it does nothing there.
+2. The same link could change who is signed in in an ordinary browser. Now it does nothing there, and inside Telegram nothing where another page led to it.
 3. Telegram's Back arrow closed MarkX where only a menu was open, or a tap was taken back.
 4. A digital product that was bought could not be fetched. Now the order's page opens in the browser.
 5. A card could not be sent into the chat ten seconds after it was drawn.

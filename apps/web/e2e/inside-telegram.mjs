@@ -87,9 +87,9 @@ try {
   expect(page.url() === `${BASE}/am/p/${line.slug}?variant=${line.variant}`, `the line led to ${page.url()}`);
   expect(await who(page).then((me) => !me?.id), 'somebody was signed in without a yes');
   await page.waitForFunction(() => window.markxTg);
-  for (const event of ['web_app_ready', 'web_app_expand']) expect(phone.last(event) !== undefined, `Telegram was not told ${event}`);
-  expect(phone.last('web_app_setup_back_button')?.is_visible === true, 'no Back button');
-  expect(phone.last('web_app_setup_swipe_behavior')?.allow_vertical_swipe === false, 'a scroll may close the page');
+  for (const event of ['web_app_ready', 'web_app_expand']) expect(await phone.told(event), `Telegram was not told ${event}`);
+  expect(await phone.told('web_app_setup_back_button', (one) => one.is_visible === true), 'no Back button');
+  expect(await phone.told('web_app_setup_swipe_behavior', (one) => one.allow_vertical_swipe === false), 'a scroll may close the page');
   await looked(page, 'a product inside Telegram (am)');
   await shot(page, 'product', 'am');
   await main(page).locator('form').getByRole('button', { name: am.product.addToCart }).first().tap();
@@ -135,6 +135,7 @@ try {
   await place.tap();
   await page.waitForURL(/\/am\/orders\/[0-9a-f-]{36}/);
   const order = page.url().split('/').at(-1).split('?')[0];
+  await phone.told('web_app_request_write_access');
   expect(phone.asked.filter(([event]) => event === 'web_app_request_write_access').length === 1, 'Telegram did not ask once');
   python('from markx.worker import runner; runner.main(["--once"])');
   const news = sentTo(HANNA.id);
@@ -169,7 +170,7 @@ try {
     window.Telegram.WebView.receiveEvent('back_button_pressed', null);
   });
   await page.waitForTimeout(900);
-  expect(phone.last('web_app_close') !== undefined, 'Back on the first page does nothing');
+  expect(await phone.told('web_app_close'), 'Back on the first page does nothing');
   // A second order asks for nothing any more.
   expect((await caller(page)('GET', '/api/v1/telegram-app')).body.ask_to_write === false, 'they would be asked once more');
   // A phone without a clipboard, a number to call, and the map.
@@ -177,7 +178,8 @@ try {
   await page.waitForFunction(() => window.markxTg);
   await page.evaluate(() => { document.body.insertAdjacentHTML('beforeend', '<a id="t1" href="tel:+251911000903">x</a><a id="t2" href="geo:9.01,38.76?q=9.01,38.76">x</a><a id="t3" href="https://t.me/somebody">x</a><a id="t4" href="https://wa.me/251911">x</a>'); });
   for (const one of ['t2', 't3', 't4']) await page.locator(`#${one}`).dispatchEvent('click');
-  expect(phone.last('web_app_open_tg_link')?.path_full === '/somebody', 'a chat does not open in Telegram');
+  expect(await phone.told('web_app_open_tg_link', (one) => one.path_full === '/somebody'), 'a chat does not open in Telegram');
+  await phone.told('web_app_open_link', ({ url }) => url === 'https://wa.me/251911');
   const outside = phone.asked.filter(([event]) => event === 'web_app_open_link').map(([, { url }]) => url);
   expect(outside.some((url) => url.startsWith('https://www.openstreetmap.org/?mlat=9.01&mlon=38.76')) && outside.includes('https://wa.me/251911'), `outside: ${outside}`);
   await page.evaluate(() => { document.execCommand = (what) => { window.byHand = [what, document.activeElement.value]; return true; }; });
@@ -255,7 +257,7 @@ try {
   await page.waitForFunction(() => window.markxTg);
   await button(page, en.account.telegram.connect).tap();
   await page.locator('a[href^="https://t.me/"]').first().tap();
-  const start = new URLSearchParams(sara.last('web_app_open_tg_link').path_full.split('?')[1]).get('start');
+  const start = new URLSearchParams((await sara.told('web_app_open_tg_link', (one) => one.path_full.includes('?start='))).path_full.split('?')[1]).get('start');
   const told = await telegramSends(SARA, { text: `/start ${start}` });
   await typeCode(page, codeOf(told));
   await main(page).getByText(en.account.telegram.nowConnected).first().waitFor();
@@ -271,7 +273,7 @@ try {
   await shot(page, 'open-again', 'en');
   await button(page, en.telegramApp.again).tap();
   await page.waitForTimeout(700);
-  expect(sara.last('web_app_open_tg_link')?.path_full === `/${BOT}?startapp=en_x_${Buffer.from('orders').toString('base64url')}`, `opened again: ${JSON.stringify(sara.last('web_app_open_tg_link'))}`);
+  expect(await sara.told('web_app_open_tg_link', (one) => one.path_full === `/${BOT}?startapp=en_x_${Buffer.from('orders').toString('base64url')}`), `opened again: ${JSON.stringify(sara.last('web_app_open_tg_link'))}`);
   console.log('5 an account with an email address is connected once, and one press brings its owner back');
 
   // 6. A shop's day.
@@ -343,8 +345,9 @@ def superuser_scope():
   const [qr, card] = sentTo(OWNER.id).filter((one) => one.file);
   expect(qr.to_chat === 'sendDocument' && card.to_chat === 'sendPhoto' && qr.bytes > 1000 && card.bytes > 10_000, `sent: ${JSON.stringify([qr, card])}`);
   expect([qr, card].every(({ caption }) => caption === `https://t.me/${BOT}?startapp=en_s_${SHOP}`), 'the picture has no link that opens inside');
+  shop.asked.length = 0;
   await sheet.getByRole('button', { name: en.telegramApp.fileBrowser }).tap();
-  expect(shop.last('web_app_open_link').url === page.url(), 'the browser opens something else');
+  expect(await shop.told('web_app_open_link', (one) => one.url === page.url()), 'the browser opens something else');
   // Printing, and Telegram's own place of the phone.
   await page.evaluate(() => window.markxTg.print());
   await sheet.getByText(en.telegramApp.printLead, { exact: true }).waitFor();
@@ -352,8 +355,9 @@ def superuser_scope():
   // What was bought and is fetched as a file opens in the browser.
   await page.evaluate(() => window.markxTg.outside());
   await sheet.getByText(en.telegramApp.boughtLead, { exact: true }).waitFor();
+  shop.asked.length = 0;
   await sheet.getByRole('button', { name: en.telegramApp.fileBrowser }).tap();
-  expect(shop.last('web_app_open_link').url === page.url(), 'the browser opens another page than the order');
+  expect(await shop.told('web_app_open_link', (one) => one.url === page.url()), 'the browser opens another page than the order');
   shop.says.place = { latitude: 9.0123456, longitude: 38.7654321, horizontal_accuracy: 12 };
   const found = await page.evaluate(() => new Promise((done, no) => navigator.geolocation.watchPosition(({ coords }) => done([coords.latitude, coords.accuracy]), no)));
   expect(found[0] === 9.0123456 && found[1] === 12, `the place: ${found}`);
@@ -366,7 +370,7 @@ def superuser_scope():
   await looked(page, 'the staff area inside Telegram (en)');
   await shot(page, 'staff', 'en');
   await main(page).getByRole('link', { name: en.telegramApp.frameOpen }).tap();
-  expect(shop.last('web_app_open_link').url === `${BASE}/en/admin/orders?show=all`, `the staff area opens at ${JSON.stringify(shop.last('web_app_open_link'))}`);
+  expect(await shop.told('web_app_open_link', (one) => one.url === `${BASE}/en/admin/orders?show=all`), `the staff area opens at ${JSON.stringify(shop.last('web_app_open_link'))}`);
   console.log('7 the staff area opens in the browser');
 
   // 8. Telegram in a browser.
@@ -428,6 +432,22 @@ def superuser_scope():
   await page.evaluate((address) => { location.href = address; }, theirs());
   await page.waitForURL(/\/en\/account/);
   expect((await who(page)).email === EMAIL, 'the page of another bot signed somebody else in');
+  // The same data inside the address that the entry goes on to; in a link of the bot itself; and in the
+  // one where signing in leads back to.
+  const hidden = () => `/en/help#${new URLSearchParams({ tgWebAppData: startUp(DAWIT) })}`;
+  page = await sara.open(`/en/tg?to=${encodeURIComponent(hidden())}`);
+  await page.waitForURL(`${BASE}/en/help`);
+  await page.waitForTimeout(1_500);
+  expect((await who(page)).email === EMAIL, 'data inside to= signed somebody else in');
+  page = await sara.press(`https://t.me/${BOT}?startapp=en_x_${Buffer.from(hidden().slice(4)).toString('base64url')}`);
+  await page.waitForURL(`${BASE}/en/help`);
+  await page.waitForTimeout(1_500);
+  expect((await who(page)).email === EMAIL, 'data inside a link of the bot signed somebody else in');
+  // Even an address of this site that carries it, whoever wrote it there.
+  await page.evaluate((address) => { location.href = address; }, `${BASE}/en/rules${hidden().slice(8)}`);
+  await page.waitForURL((url) => url.pathname === '/en/rules' && !url.hash);
+  await page.waitForTimeout(1_500);
+  expect((await who(page)).email === EMAIL, 'a page of this site led to somebody else');
   console.log('10 a link that was passed on signs nobody in or out');
 
   await telegramSends(HANNA, { text: '/start' });

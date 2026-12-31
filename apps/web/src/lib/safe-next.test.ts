@@ -54,6 +54,10 @@ describe("safeNext (SEC-1: no redirect off the site after sign-in)", () => {
     expect(safeNext(value, FALLBACK)).toBe(FALLBACK);
   });
 
+  it.each(["#tgWebAppData=x", "#a=1&tgWebAppData=x", "#tg%57ebAppData=x", "#tg%2557ebAppData=x", "#tgWebAppVersion=8.0"])("takes start-up data of Telegram away: %s", (hash) => {
+    expect(safeNext(`/en/tg?to=/en/help${hash}`, FALLBACK)).toBe("/en/tg?to=/en/help");
+  });
+
   it("takes the first of repeated parameters, and falls back when there is none", () => {
     expect(safeNext(["/en/cart", "//evil.example"], FALLBACK)).toBe("/en/cart");
     expect(safeNext(["//evil.example", "/en/cart"], FALLBACK)).toBe(FALLBACK);
