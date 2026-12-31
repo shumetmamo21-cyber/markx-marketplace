@@ -427,6 +427,12 @@ source "$here/domain.sh"
 # D-198: the one folder that the database shares with the backup service. Both run as uid 999.
 make_the_minutes_folder() {
   install -d -o 999 -g 999 -m 700 "$backup_dir/minutes" "$backup_dir/minutes/from-database"
+  # What the database itself reads while it runs, apart from the code (compose.yaml says why).
+  local one to="$config_dir/database"
+  install -d -m 755 "$to"
+  for one in archive.sh alive.sh pg_hba.conf; do
+    install -m 755 "$here/../postgres/$one" "$to/.$one.new"; mv -f "$to/.$one.new" "$to/$one"
+  done
 }
 
 # The role with which the backup service takes a whole copy of the database.
@@ -605,8 +611,8 @@ cmd_deploy() {
   say "== the database"
   # Production's file stores are outside (S3 or R2); the rehearsal adds its
   # MinIO here (MARKX_DEPENDENCY_SERVICES="postgres minio").
-  # shellcheck disable=SC2086
   make_the_minutes_folder
+  # shellcheck disable=SC2086
   compose up -d --wait ${MARKX_DEPENDENCY_SERVICES:-postgres}
   the_role_that_copies
   preflight --allow-pending-migrations --deploying
@@ -803,7 +809,13 @@ cert_install() { # folder holding fullchain.pem and privkey.pem
 
 # What certbot has renewed, in its own place: the site's certificate, or that of the other address
 # (D-197). One that is for neither is left alone: a domain is asked for before the site moves there.
+# Then the copy of the settings is made anew (D-198): it has the certificate in it, and with one that has
+# expired meanwhile a new machine would have to ask for another before it can start.
 cert_install_renewed() { # folder
+  put_the_renewed_one "$1"
+  [[ -z "$(last_release)" ]] || (cmd_escrow_secrets) || say "   the copy of the settings was not made: deploy.sh escrow-secrets"
+}
+put_the_renewed_one() { # folder
   if certificate_is_for "$1/fullchain.pem" "$site_host"; then cert_install "$1"; return; fi
   local other
   for other in $(setting MARKX_OTHER_HOSTNAMES); do

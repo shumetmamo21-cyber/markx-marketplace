@@ -35,6 +35,7 @@ def upgrade() -> None:
         sa.Column("waiting_bytes", sa.BigInteger(), server_default="0", nullable=False),
         sa.Column("sent_bytes", sa.BigInteger(), server_default="0", nullable=False),
         sa.Column("error_code", sa.Text(), nullable=True),
+        sa.Column("base_error_code", sa.Text(), nullable=True),
         sa.Column("noted_at", moment, server_default=sa.text("now()"), nullable=False),
         sa.CheckConstraint("id = 1", name=op.f("ck_backup_minutes_one_row")),
         sa.PrimaryKeyConstraint("id", name=op.f("pk_backup_minutes")),

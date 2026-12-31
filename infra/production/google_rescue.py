@@ -56,19 +56,24 @@ READY = "/api/v1/healthz/ready"
 ON_THE_SERVER = r"""
 set -eu
 umask 077
-given=/run/markx-given.json; said=/var/log/markx/rescue-now.txt; mark=/run/markx-rescue.pid
+memory=/run/markx-key; given=$memory/given.json; said=/var/log/markx/rescue-now.txt; mark=/run/markx-rescue.pid
 install -d -m 700 /var/log/markx
 if ! { [ -f "$mark" ] && kill -0 "$(cat "$mark")" 2>/dev/null; }; then
-  cat > "$given"
   echo "== the programs that it needs, from Ubuntu / የሚያስፈልጉት ፕሮግራሞች ከUbuntu"
   export DEBIAN_FRONTEND=noninteractive
   if ! docker compose version >/dev/null 2>&1; then
-    { apt-get update -q && apt-get install -y -q docker.io docker-compose-v2 docker-buildx git curl openssl certbot; } \
+    { apt-get -o DPkg::Lock::Timeout=300 update -q && apt-get -o DPkg::Lock::Timeout=300 install -y -q docker.io docker-compose-v2 docker-buildx git curl openssl certbot; } \
       < /dev/null > /var/log/markx/programs.txt 2>&1 || { tail -5 /var/log/markx/programs.txt; exit 1; }
     systemctl enable --now docker < /dev/null > /dev/null 2>&1
   fi
   [ -d /opt/markx/.git ] || (umask 022; git clone --quiet --branch main REPOSITORY /opt/markx < /dev/null)
   : > "$said"
+  # Only now is the key taken: into a place in the memory that is never swapped to the disk, and whatever
+  # happens until rescue.sh has it, it is gone.
+  mountpoint -q "$memory" || { install -d -m 700 "$memory"
+    mount -t tmpfs -o noswap,size=1m,mode=700 markx-key "$memory" 2>/dev/null || mount -t tmpfs -o size=1m,mode=700 markx-key "$memory"; }
+  trap 'rm -f "$given"' EXIT
+  cat > "$given"
   setsid nohup bash -c 'bash /opt/markx/infra/production/rescue.sh < "$0"; echo "RESCUE ENDED WITH $?"' "$given" > "$said" 2>&1 < /dev/null &
   echo $! > "$mark"; sleep 2; rm -f "$given"
 fi
@@ -101,6 +106,17 @@ def _ways(machine: dict[str, Any]) -> list[dict[str, Any]]:
     ]  # fmt: skip
 
 
+def _unfinished(machine: dict[str, Any] | None) -> bool:
+    """Whether this is a new server on which not everything is back yet."""
+    return ((machine or {}).get("labels") or {}).get("markx") == "rescue"
+
+
+def _finished(v: Visit) -> None:
+    """From now on it is the server, as any other: when it is lost one day, this helps again."""
+    v.must("say that the new server is finished", "compute", "instances", "remove-labels", SERVER,
+           "--labels=markx", f"--zone={ZONE}")  # fmt: skip
+
+
 def _last(text: object) -> str:
     return str(text or "").rsplit("/", 1)[-1]
 
@@ -118,8 +134,20 @@ def look(v: Visit) -> tuple[dict[str, Any] | None, str]:
     number = str(ways[0]["natIP"]) if ways else NUMBER
     if machine is None:
         v.say(f"{SERVER} የሚባል ሰርቨር የለም።", f"There is no server called {SERVER}.")
-        return None, number
-    if (machine.get("labels") or {}).get("markx") == "rescue":
+        away = _machine(v, LOST)
+        if away is not None:  # this program was closed after it had put the old one away
+            v.say(f"የድሮው ሰርቨር አስቀድሞ ተነስቷል ({LOST})፤ አዲሱን እንደ እርሱ እሠራለሁ።",
+                  f"The old server was put away already ({LOST}); I make the new one like it.")  # fmt: skip
+        return away, _the_number(v)
+    if _unfinished(machine) and machine.get("status") == "RUNNING" and _site(v, number):
+        _finished(v)
+        machine = {**machine, "labels": {}}
+    if _unfinished(machine):
+        if machine.get("status") != "RUNNING":
+            v.say("አዲሱ ሰርቨር ቆሟል፤ አስነሳዋለሁ። ዋጋው ሲሠራ የተነገረው ነው።",
+                  "The new server stands still; I start it. It costs what was said when it was made.")  # fmt: skip
+            v.must("start the new server", "compute", "instances", "start", SERVER, f"--zone={ZONE}", timeout=900)  # fmt: skip
+            number = str(next(iter(_ways(_machine(v, SERVER) or {})), {}).get("natIP") or number)
         v.say(
             "አዲሱ ሰርቨር አስቀድሞ ተሠርቷል፤ ከቆመበት እቀጥላለሁ።",
             "The new server is made already; I go on from there.",
@@ -164,6 +192,13 @@ def look(v: Visit) -> tuple[dict[str, Any] | None, str]:
         v.hint = ("", "")
         v.say("ድረ-ገጹ አሁንም አይመልስም።", "The site still does not answer.")
     return machine, number
+
+
+def _the_number(v: Visit) -> str:
+    """The number that was made ours for good and that nobody has now; else that of the first day."""
+    ours = v.must_json("look for the number", "compute", "addresses", "list", "--filter=status=RESERVED")  # fmt: skip
+    free = [str(one["address"]) for one in ours or [] if str(one.get("name", "")).startswith(visit.ADDRESS_NAME)]  # fmt: skip
+    return NUMBER if NUMBER in free or not free else free[0]
 
 
 # -- the key ---------------------------------------------------------------------------------
@@ -233,8 +268,7 @@ def put_away(v: Visit, machine: dict[str, Any]) -> None:
     # Each looks first how it stands: a call may have been refused, or its answer lost.
     def the_new_one_is_there() -> bool:
         """Then the old one stays away: the number is the new one's."""
-        there = _machine(v, SERVER)
-        if there is None or (there.get("labels") or {}).get("markx") != "rescue":
+        if not _unfinished(_machine(v, SERVER)):
             return False
         v.stays = STAYS
         return True
@@ -419,15 +453,14 @@ def rescue(v: Visit) -> None:
     machine, number = look(v)
     v.step = "key"
     key, signers = the_key(v)
-    if machine is None or (machine.get("labels") or {}).get("markx") != "rescue":
-        if machine is not None:
+    if not _unfinished(machine):
+        if machine is not None and machine.get("name") == SERVER:
             v.step = "away"
             put_away(v, machine)
         v.step = "new"
         number = make_new(v, machine, number)
     v.step = "back"
     bring_back(v, key, signers)
-    v.proven = True
     v.step = "answer"
     for _ in range(20):
         if _site(v, number):
@@ -435,6 +468,8 @@ def rescue(v: Visit) -> None:
         v.wait(15)
     else:
         raise Trouble("the_site_does_not_answer")
+    v.proven = True
+    _finished(v)
     v.say("ድረ-ገጹ እንደገና ይመልሳል። የመጨረሻው ትዕዛዝ የትኛው እንደሆነ ከላይ ተጽፏል፤ ከዚያ በኋላ ያዘዘ ሰው ካለ ደውለው ይጠይቁ።\n"
           f"የድሮው ሰርቨር ካለ {LOST} ይባላል፦ ሁሉም በሳምንት ውስጥ ትክክል ከሆነ በጎግል ገጽ ላይ ሊሰርዙት ይችላሉ።",
           "The site answers again. Which order is the last one that is there stands above; whoever ordered after "

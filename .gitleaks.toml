@@ -49,3 +49,12 @@ commits = ["97b4420684e0ceddbc5c512f01d16c24ba81b67a"]
 paths = ['''^apps/web/src/lib/invited\.test\.ts$''']
 regexTarget = "secret"
 regexes = ['''^0123456789abcdef$''']
+
+[[allowlists]]
+description = "One false alarm in one commit (D-198): a word of a command behind the word password"
+# `"--no-password", "--label=markx-minutes"`: what pg_basebackup is told, and no value. As above.
+condition = "AND"
+commits = ["e55311e7f6c33aa53f27a80f691f8ffcc893dee1"]
+paths = ['''^apps/api/markx/backup/minutes\.py$''']
+regexTarget = "secret"
+regexes = ['''^--label=markx-minutes$''']

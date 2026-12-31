@@ -33,6 +33,7 @@ from markx.accounts.models import (
     UserStatus,
 )
 from markx.audit.models import AuditLog
+from markx.backup.minutes import MENDED
 from markx.backup.models import BackupMinutes, BackupRun
 from markx.billing.models import BillCarried, BillClaim, BillPayment, BillStatus, SellerBill
 from markx.catalog.models import ImageStatus, ProductImage
@@ -1334,13 +1335,17 @@ def backup_weekly_check(db: Session, now: datetime) -> list[Finding]:
         .limit(1)
     )
     if read is not None and read.error_code == "a_piece_of_the_minutes_is_missing":
+        # A newer whole copy was taken behind each hole: only the minutes between them are gone.
+        problems = ((read.details or {}).get("minutes") or {}).get("problems") or [""]
+        mended = all(str(one).endswith(MENDED) for one in problems)
         findings.append(
             Finding(
                 key="backup.minutes_damaged",
-                severity="critical",
+                severity="warning" if mended else "critical",
                 summary="Not every minute of the last week could be brought back: the weekly check "
                 f"misses pieces, or found one changed ({(read.error_summary or '')[:160]}). "
-                "docs/runbooks/backup-and-restore.md, 'The last minutes'.",
+                + ("Everything since the newest whole copy is there. " if mended else "")
+                + "docs/runbooks/backup-and-restore.md, 'The last minutes'.",
                 details={**_run_facts(read), "minutes": (read.details or {}).get("minutes")},
             )
         )
@@ -1437,15 +1442,27 @@ def backup_minutes(db: Session, now: datetime) -> list[Finding]:
                 details={"since": row.gap_since.isoformat(), "error_code": row.error_code},
             )
         )
-    copied = row.base_at or row.began_at if row is not None else None
-    if copied is not None and now - copied > timedelta(days=MINUTES_BASE_DAYS):
+    if row is not None and row.base_at is None and now - row.began_at > MINUTES_GAP_CRITICAL:
+        why = f" The last try: {row.base_error_code}." if row.base_error_code else ""
+        findings.append(
+            Finding(
+                key="backup.minutes_no_base",
+                severity="critical",
+                summary="No whole copy of the database has ever arrived at the backups' store. Without one "
+                f"the last minutes that are sent there are of no use.{why} The backup service tries again "
+                f"every half hour ({guide}).",
+                details={"since": row.began_at.isoformat(), "error_code": row.base_error_code},
+            )
+        )
+    copied = row.base_at if row is not None else None
+    if row is not None and copied is not None and now - copied > timedelta(days=MINUTES_BASE_DAYS):
         findings.append(
             Finding(
                 key="backup.minutes_base_old",
                 severity="warning",
                 summary=f"No whole copy of the database has been taken for {(now - copied).days} "
                 f"days: to bring it back would take longer and longer ({guide}).",
-                details={"last": copied.isoformat()},
+                details={"last": copied.isoformat(), "error_code": row.base_error_code},
             )
         )
     return findings

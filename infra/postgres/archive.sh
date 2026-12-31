@@ -27,6 +27,11 @@ give_up() {
 room="$(df -Pk "$into" | awk 'NR == 2 {print ($4 < 1572864 || $4 * 10 < $2) ? "no" : "yes"}')"
 [ "$room" = yes ] || give_up "the disk is nearly full"
 
+# Nobody collects them: the backup service does not run, or is one from before D-198. 64 are a gigabyte.
+waiting=0
+for one in "$into"/*; do [ -f "$one" ] && waiting=$((waiting + 1)); done
+[ "$waiting" -lt 64 ] || [ -f "$into/$name" ] || give_up "$waiting pieces wait here, and nobody collects them"
+
 # Asked again after an answer that was lost: the same piece is there already.
 if [ -f "$into/$name" ]; then
   cmp -s "$piece" "$into/$name" && exit 0
