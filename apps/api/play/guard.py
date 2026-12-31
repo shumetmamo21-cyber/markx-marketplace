@@ -12,7 +12,7 @@ from collections.abc import Iterable, Iterator
 from typing import Any
 from urllib.parse import unquote
 
-from markx.core.brand import EARLIER
+from markx.core.brand import earlier_words
 
 # As words are written, and as they stand in a link or behind a colon.
 _WORDS = (re.compile(r"[^\s\"'<>(),;]+"), re.compile(r"[^\s\"'<>(),;:/?&=#፦።፣«»“”]+"))
@@ -24,7 +24,7 @@ _PLACES = re.compile(rf"(?:{'|'.join(PLACES)}) \d+")
 _OTHER_NAMES = re.compile(
     "|".join(
         [r"\[\[(?:brand|[aA] brand|brand:am)\]\]",
-         *(re.escape(word) for one in EARLIER for word in (one.latin, one.amharic))]
+         *map(re.escape, earlier_words(common=False))]
     )
 )  # fmt: skip
 

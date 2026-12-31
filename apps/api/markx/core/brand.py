@@ -24,6 +24,8 @@ class Name:
     amharic: str
     short: str  # the first two letters of an order's number
     article: str  # "a" or "an", as one says it before the name
+    # "latin", "amharic": where the name is an ordinary word of the texts too (`brand/make.py`).
+    common: tuple[str, ...] = ()
 
     def in_place_of(self, mark: str) -> str:
         with_article = f"{self.article} {self.latin}"
@@ -40,10 +42,19 @@ _FILE: dict[str, Any] = json.loads(
 )
 _KEYS = ("latin", "amharic", "short", "article")
 
-NOW = Name(*(_FILE[key] for key in _KEYS))
-# Its names before this one, the last first. Their order numbers go on working.
-EARLIER = tuple(Name(*(one[key] for key in _KEYS)) for one in _FILE["earlier"])
+
+def _name(one: dict[str, Any]) -> Name:
+    latin, amharic, short, article = (str(one[key]) for key in _KEYS)
+    return Name(latin, amharic, short, article, tuple(one.get("common", ())))
+
+
+NOW = _name(_FILE)
+# Its names before this one, the last first; also a spelling that was corrected. Their order numbers go
+# on working.
+EARLIER = tuple(_name(one) for one in _FILE["earlier"])
 EVER = (NOW, *EARLIER)
+# The very first one, whatever came after it: what a text is known by.
+FIRST = _name(_FILE["first"])
 
 MARKS = re.compile(r"\[\[(?:brand|[aA] brand|brand:am)\]\]")
 
@@ -86,18 +97,44 @@ def marked(text: str, like: str) -> str:
     return text
 
 
-def renamed(text: str) -> str:
+# What Amharic writes in one word with a name: before it, and behind it.
+JOINED = ("የ", "በ", "ለ", "ከ", "ስለ", "እንደ", "ወደ", "እና"), ("ን", "ም", "ና", "ዎ")
+
+
+def renamed(text: str, written_as: str | None) -> str:
     """What somebody wrote under an earlier name, with today's name in its place: a draft that waits
-    to be published, and nothing that was said to anybody already."""
+    to be published, and nothing that was said to anybody already. `written_as`: the name in Latin
+    letters on the day it was written, None before D-196. What was written since the name is today's
+    stays letter for letter ("Abuvo, formerly MarkX"), and so does an address with the name in it
+    ("@MarkXHelpBot", "help@markx.et")."""
+    if written_as == NOW.latin:
+        return text
+    before, behind = ("|".join(some) for some in JOINED)
     for name in EARLIER:
         for mark in ("[[A brand]]", "[[a brand]]", "[[brand]]", "[[brand:am]]"):
-            # In Amharic small words are joined to it, before it and behind it.
-            begins = "" if mark == "[[brand:am]]" else r"\b"
-            text = re.sub(begins + re.escape(name.in_place_of(mark)), NOW.in_place_of(mark), text)
+            words = re.escape(name.in_place_of(mark))
+            if mark != "[[brand:am]]":
+                words = rf"(?<![\w@./-]){words}(?![\w@/-]|\.\w)"
+            elif "amharic" in name.common:
+                # An ordinary word too: only where it stands alone, with the small words around it.
+                words = rf"(?<!\w)((?:{before}){{0,2}}){words}(?=(?:{behind})*(?!\w))"
+            new = NOW.in_place_of(mark)
+            text = re.sub(words, lambda m, new=new: "".join(m.groups()) + new, text)  # type: ignore[misc]
     return text
+
+
+def earlier_words(*, common: bool = True) -> list[str]:
+    """How it was called before in both kinds of letters, without what is still its name: a correction
+    of one leaves the other. `common`: also what is an ordinary word."""
+    now = {NOW.latin, NOW.amharic}
+    words = [
+        word for one in EARLIER for which, word in (("latin", one.latin), ("amharic", one.amharic))
+        if word not in now and (common or which not in one.common)
+    ]  # fmt: skip
+    return list(dict.fromkeys(words))
 
 
 def as_first_named(text: str) -> str:
     """With the first name that this marketplace ever had. What people did with a text, such as reading
     it, stays with the text when only the name in it changes."""
-    return with_name(text, EVER[-1])
+    return with_name(text, FIRST)

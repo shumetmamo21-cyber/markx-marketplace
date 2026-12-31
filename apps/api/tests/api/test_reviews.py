@@ -19,7 +19,7 @@ from sqlalchemy.orm import Session as DbSession
 from markx.accounts.models import StaffRole, User
 from markx.audit.models import AuditLog
 from markx.core import settings_store
-from markx.core.brand import BRAND
+from markx.core.brand import BRAND, NOW
 from markx.core.errors import Conflict
 from markx.notifications.models import Notification
 from markx.reviews import service as reviews
@@ -427,7 +427,7 @@ def _identifiers(value: Any) -> set[str]:
         try:
             uuid.UUID(value)
         except ValueError:
-            if value.startswith("MX-"):
+            if value.startswith(f"{NOW.short}-"):
                 found.add(value)
         else:
             found.add(value)

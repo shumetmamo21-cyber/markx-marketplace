@@ -15,9 +15,13 @@ import { sizeOf, Wordmark } from "../components/Wordmark";
 import { A_BRAND, A_BRAND_FIRST, BRAND, BRAND_AM, named, SHORTS, SIGN } from "./brand";
 
 const WEB = fileURLToPath(new URL("../..", import.meta.url));
-const place = JSON.parse(readFileSync(join(WEB, "../../brand/name.json"), "utf8")) as { latin: string; amharic: string; earlier: { latin: string; amharic: string }[] };
-const ever = [place, ...place.earlier].flatMap((one) => [`(?<![A-Za-z])${one.latin}(?![a-z])`, one.amharic]);
-const written = new RegExp(ever.join("|"));
+type Called = { latin: string; amharic: string; common: string[] };
+const place = JSON.parse(readFileSync(join(WEB, "../../brand/name.json"), "utf8")) as Called & { earlier: Called[] };
+const ever = [place, ...place.earlier].flatMap((one) => [
+  // A name that is an ordinary word too cannot be told from the word (`common`, brand/make.py).
+  ...(one.common.includes("latin") ? [] : [`(?<![A-Za-z])${one.latin}(?![a-z])`]), ...(one.common.includes("amharic") ? [] : [one.amharic]),
+]);
+const written = new RegExp(ever.length ? ever.join("|") : "(?!)");
 
 const files = readdirSync(join(WEB, "src"), { recursive: true, encoding: "utf8" })
   .filter((file) => /\.tsx?$/.test(file) && !/\.test\.tsx?$/.test(file) && !file.endsWith("schema.d.ts")).map((file) => join(WEB, "src", file));
@@ -53,7 +57,7 @@ describe("the name of the marketplace (D-196)", () => {
 
   it("goes to a visitor's browser without the names before it", () => {
     const own = readFileSync(join(WEB, "src/lib/name.json"), "utf8");
-    for (const one of place.earlier) for (const word of [one.latin, one.amharic]) expect(own).not.toContain(word);
+    for (const one of place.earlier) for (const word of [one.latin, one.amharic].filter((some) => some !== place.latin && some !== place.amharic)) expect(own).not.toContain(word);
     for (const short of SHORTS) expect(short).toMatch(/^[A-Z]{2}$/);
   });
 

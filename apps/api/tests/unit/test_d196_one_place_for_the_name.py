@@ -24,10 +24,17 @@ ROOT = Path(__file__).resolve().parents[4]
 API = ROOT / "apps" / "api"
 MAKE = ROOT / "brand" / "make.py"
 # Today's name and each before it, in both kinds of letters, as words of their own.
+# A name that is an ordinary word too cannot be told from the word (`common`, brand/make.py).
 WRITTEN = re.compile(
     "|".join(
-        rf"(?<![A-Za-z]){re.escape(one.latin)}(?![a-z])|{re.escape(one.amharic)}" for one in EVER
+        [
+            rf"(?<![A-Za-z]){re.escape(one.latin)}(?![a-z])"
+            for one in EVER
+            if "latin" not in one.common
+        ]
+        + [re.escape(one.amharic) for one in EVER if "amharic" not in one.common]
     )
+    or "(?!)"
 )
 # What engineers call the program: a browser's, a server's or a provider's log has it, no page.
 OF_ENGINEERS = re.compile(r"X-MarkX-Client|MarkX-Push/1|MarkX-SMS/1|MarkX API")
@@ -188,7 +195,8 @@ def test_another_name_and_back(
     make = _make()
     first = {
         "latin": "MarkX", "amharic": "ማርክኤክስ", "file": "markx", "short": "MX", "article": "a",
-        "earlier": [],
+        "common": [], "earlier": [],
+        "first": {"latin": "MarkX", "amharic": "ማርክኤክስ", "short": "MX", "article": "a"},
     }  # fmt: skip
     new = make.renamed(first, latin, amharic, short, None)
     assert {key: new[key] for key in ("latin", "amharic", "short", "file", "article")} == {
@@ -204,6 +212,44 @@ def test_another_name_and_back(
     assert of_the_web["shorts"] == [short, "MX"]
 
 
+def _now() -> dict[str, Any]:
+    return dict(json.loads((ROOT / "brand" / "name.json").read_text(encoding="utf-8")))
+
+
+def test_a_corrected_spelling_or_other_letters_keep_what_was_in_use() -> None:
+    """Orders were given the letters, and shops may not take the spelling."""
+    make = _make()
+    first = make.renamed(_now(), "Abuvo Telisk", "አቡቮ ተሊስክ", "AT", None)
+    letters = make.renamed(first, "Abuvo Telisk", "አቡቮ ተሊስክ", "AB", None)
+    assert letters["short"] == "AB"
+    assert "AT" in [one["short"] for one in letters["earlier"]]
+    spelling = make.renamed(letters, "Abuvo Telisk", "አቡቮ ቴሊስክ", "AB", None)
+    assert "አቡቮ ተሊስክ" in [one["amharic"] for one in spelling["earlier"]]
+    made = make.everything(spelling, (ROOT / "brand" / "sign.svg").read_text(encoding="utf-8"))
+    of_the_web = json.loads(made[ROOT / "apps" / "web" / "src" / "lib" / "name.json"])
+    assert of_the_web["shorts"][:2] == ["AB", "AT"]
+    # The same command twice changes nothing more.
+    assert make.renamed(spelling, "Abuvo Telisk", "አቡቮ ቴሊስክ", "AB", None) == spelling
+
+
+def test_back_again_and_every_text_is_known_as_before() -> None:
+    make = _make()
+    there = make.renamed(_now(), "Zuq", "ዙቅ", "ZQ", None)
+    back = make.renamed(there, NOW.latin, NOW.amharic, NOW.short, None)
+    assert _now()["first"] == there["first"] == back["first"]
+
+
+def test_a_name_that_is_an_ordinary_word_is_said_so() -> None:
+    """Then no check can tell the name from the word, and the guards leave it out."""
+    make = _make()
+    assert make.renamed(_now(), "Gebeya", "ገበያ", "GB", None)["common"] == ["amharic"]
+    assert make.renamed(_now(), "Zuq", "ዙቅ", "ZQ", None)["common"] == []
+    # One that comes back is what it was; its texts have marks, and nobody asks them again.
+    there = make.renamed(_now(), "Gebeya", "ገበያ", "GB", None)
+    back = make.renamed(there, NOW.latin, NOW.amharic, NOW.short, None)
+    assert back["common"] == _now()["common"]
+
+
 @pytest.mark.parametrize(
     ("latin", "amharic", "short"),
     [
@@ -213,6 +259,7 @@ def test_another_name_and_back(
         ("Zuq", "Zuq", "ZQ"),
         ("Zuq", "ዙቅ", "Z"),
         ("Zuq", "ዙቅ", "Z1"),
+        ("A Zuq Shop", "ዙቅ", "ZQ"),  # three words
     ],
 )
 def test_what_can_be_no_name(latin: str, amharic: str, short: str) -> None:
@@ -247,7 +294,7 @@ def test_a_correction_finds_its_text_again() -> None:
         marked(with_name("እነዚህ የ[[brand:am]] ሰራተኞች ናቸው", NOW), like)
         == "እነዚህ የ[[brand:am]] ሰራተኞች ናቸው"
     )
-    first = EVER[-1]
+    first = brand.FIRST
     assert as_first_named("[[A brand]] text of [[brand]]") == (
         f"{first.article.capitalize()} {first.latin} text of {first.latin}"
     )
