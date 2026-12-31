@@ -501,7 +501,7 @@ _NOTICE_WORDS["auth.deletion_called_back"] = named(
             subject="Your account stays",
             before=(
                 "Your [[brand]] account will not be deleted. Everything is as it was.",
-                "If it was not you who asked us to delete it: change your password now.",
+                "If it was not you: change your password and contact [[brand]] support at once.",
             ),
             button="Open sign-in and security",
         ),
@@ -509,7 +509,7 @@ _NOTICE_WORDS["auth.deletion_called_back"] = named(
             subject="መለያዎ ይቆያል",
             before=(
                 "የ[[brand:am]] መለያዎ አይሰረዝም። ሁሉም ነገር እንደነበረ ነው።",
-                "እንዲሰረዝ የጠየቁት እርስዎ ካልሆኑ፦ አሁኑኑ የይለፍ ቃልዎን ይቀይሩ።",
+                "እርስዎ ካልሆኑ፦ የይለፍ ቃልዎን ይቀይሩ፣ ወዲያውኑም የ[[brand:am]] ድጋፍን ያነጋግሩ።",
             ),
             button="መግቢያና ደህንነትን ክፈት",
         ),

@@ -108,9 +108,9 @@ export default async function DeleteAccountPage({ params, searchParams }: PagePr
       ) : null}
       {link ? null : (
         <>
-          <List id="goes" title={l.goesTitle} points={l.goes} />
-          <List id="stays" title={l.staysTitle} points={l.stays} />
-          <List id="after" title={l.afterTitle} points={l.after} />
+          <List id="goes" title={l.goesTitle} points={[l.goes1, l.goes2, l.goes3, l.goes4, l.goes5]} />
+          <List id="stays" title={l.staysTitle} points={[l.stays1, l.stays2]} />
+          <List id="after" title={l.afterTitle} points={[l.after1, l.after2, l.after3]} />
           <p className="text-sm text-slate">{l.backups}</p>
         </>
       )}

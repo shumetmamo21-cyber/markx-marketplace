@@ -148,6 +148,8 @@ def test_every_email_notice_names_nobody_and_says_what_to_do() -> None:
         | {"seller.payment_details_changed"}
         # A Telegram account taken off for good (D-135).
         | {"auth.telegram_removal_called_back", "auth.telegram_removed"}
+        # The own account is deleted, or stays (D-204).
+        | {"auth.deletion_asked", "auth.deletion_called_back"}
         # A staff member's own keys (D-151).
         | {"auth.staff_password_changed", "auth.staff_authenticator_changed"}
         | {"auth.staff_authenticator_link"}
@@ -160,7 +162,11 @@ def test_every_email_notice_names_nobody_and_says_what_to_do() -> None:
             )  # fmt: skip
             assert "If it was not you:" in sent.text
             assert "እርስዎ ካልሆኑ፦" in sent.text
-            assert "https://markx.example/am/account?show=security" in sent.text
+            # Where the person can act: of a deletion, the page that keeps the account (D-204).
+            page = (
+                "delete-account" if template == "auth.deletion_asked" else "account?show=security"
+            )
+            assert f"https://markx.example/am/{page}" in sent.text
             assert "support@markx.example" in sent.text
             assert f"{BRAND} never asks for your password by email." in sent.text
             assert "a@example.com" not in sent.text + sent.html + sent.subject

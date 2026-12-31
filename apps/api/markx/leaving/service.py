@@ -270,7 +270,7 @@ def ask(db: DbSession, user: User, session: Session, actor: Actor) -> AccountDel
     db.add(row)
     db.flush()
     record_by(db, actor, "account.deletion_asked", "user", user.id)
-    security.tell(db, user, security.DELETION_ASKED)
+    security.tell(db, user, security.DELETION_ASKED, {"days": WAIT.days})
     return row
 
 

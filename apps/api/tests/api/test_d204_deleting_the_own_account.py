@@ -351,7 +351,9 @@ def test_a_guest_asks_the_same_for_an_order(bazaar: Bazaar, db: DbSession) -> No
     _due(db)
     assert _run() == 1
     number = GUEST_PHONE.lstrip("0")
-    assert _found(db, "Guest Buyer", number, "Bole post office", "Call when you are", but=A_DAY) == []
+    assert (
+        _found(db, "Guest Buyer", number, "Bole post office", "Call when you are", but=A_DAY) == []
+    )
     assert page.get(path, params=params).status_code == 404
     order = _stored(db, placed["order_code"])
     assert (order.guest_phone, order.guest_network_hash, order.guest_browser_hash) == (None,) * 3

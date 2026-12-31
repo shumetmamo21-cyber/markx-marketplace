@@ -2902,7 +2902,7 @@
     "review_hidden": "Your review of {product} is hidden: buyers do not see it. The reason:{note}",
     "seller_product_declined": "[[brand]] did not take {product}, which you suggested, into its catalogue.{note}",
     "seller_paper_refused": "[[brand]] did not accept a paper that your shop sent.{note} Send another one.",
-    "auth_deletion_asked": "Your account will be deleted in 7 days, because somebody who is signed in to it asked for it. Press here to keep it. If it was not you, change your password too.",
+    "auth_deletion_asked": "Your account will be deleted in {days} days, because somebody who is signed in to it asked for it. Press here to keep it. If it was not you, change your password too.",
     "auth_deletion_called_back": "Your account stays. Everything is as it was."
   },
   "catalogue": {
@@ -4852,24 +4852,18 @@
     "title": "Delete your account",
     "lead": "Your account goes for good, with everything about you. For {days} days you can still keep it.",
     "goesTitle": "What goes",
-    "goes": [
-      "Your name, your phone numbers, your email address and your Telegram",
-      "Your addresses, with their places on the map and the photos of your gate",
-      "What you searched for, your messages, and every sign-in",
-      "Your name behind questions and reviews: the words of a review stay",
-      "What you wrote to shops in an order or about a problem, and the photos you added there"
-    ],
+    "goes1": "Your name, your phone numbers, your email address, and the other accounts that you connected",
+    "goes2": "Your addresses, with their places on the map and the photos of your gate",
+    "goes3": "What you searched for, your messages, and every sign-in",
+    "goes4": "Your name behind questions and reviews: the words of a review stay",
+    "goes5": "What you wrote to shops in an order or about a problem, and the photos you added there",
     "staysTitle": "What stays, without your name and number",
-    "stays": [
-      "Your orders, bills and payments, and the record of what was done: shops and [[brand]] must keep their books",
-      "Of a shop that you closed: the name it was opened with, its papers and its bills"
-    ],
+    "stays1": "Your orders, bills and payments, and the record of what was done: shops and [[brand]] must keep their books",
+    "stays2": "Of a shop that you closed: the name it was opened with, its papers and its bills",
     "afterTitle": "Afterwards",
-    "after": [
-      "Nobody can bring the account back, [[brand]] neither.",
-      "Your orders cannot be opened any more: for a guarantee, write down the order number and the shop first.",
-      "Files that you bought cannot be downloaded any more: download them first."
-    ],
+    "after1": "Nobody can bring the account back, [[brand]] neither.",
+    "after2": "Your orders cannot be opened any more: for a guarantee, write down the order number and the shop first.",
+    "after3": "Files that you bought cannot be downloaded any more: download them first.",
     "backups": "[[brand]]'s encrypted backups keep older copies for a while. If one ever has to be used, your account is deleted again.",
     "button": "Delete my account",
     "ask": "Delete your account in {days} days, for good?",
