@@ -283,7 +283,7 @@ export default async function SellerOverview({ params }: PageProps<"/[lang]/sell
 
       {/* The guide for whoever sells online for the first time (D-142). */}
       <PageLink href={`/${lang}/selling`} className={`${CARD} flex min-h-12 items-center justify-between gap-2 p-4 font-semibold hover:underline`}>
-        {t.guide.title}
+        <span className="min-w-0 wrap-anywhere">{t.guide.title}</span>
         <Icon d={NEXT} className="h-4 w-4 text-slate" />
       </PageLink>
 

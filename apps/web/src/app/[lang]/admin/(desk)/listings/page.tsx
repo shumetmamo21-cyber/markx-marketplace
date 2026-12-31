@@ -52,7 +52,7 @@ export default async function ListingsPage({ params, searchParams }: PageProps<"
       <h1 className="text-2xl font-extrabold">{a.listingsTitle}</h1>
       <section className="space-y-3">
         <h2 className={HEADING}>{a.findListingTitle}</h2>
-        <form method="get" className="flex max-w-md items-end gap-2">
+        <form method="get" className="flex max-w-md flex-wrap items-end gap-2">
           <label className="flex-1 space-y-1">
             <span className="block text-sm font-semibold">{a.productSlug}</span>
             <input name="product" defaultValue={slug} required className={FIELD} />
