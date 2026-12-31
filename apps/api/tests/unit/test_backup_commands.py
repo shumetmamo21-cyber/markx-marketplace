@@ -14,7 +14,7 @@ from markx.backup import __main__ as cli
 from markx.backup.config import BackupConfig
 from markx.backup.destination import DestinationError, DestinationUnavailable
 from markx.backup.drill import DrillRefused, refuse_on_a_server
-from markx.backup.runner import BackupOutcome
+from markx.backup.runner import OTHER_BACKUP_WAIT, BackupOutcome, run_when_free
 
 REAL = {
     "MARKX_ENV": "production",
@@ -195,3 +195,20 @@ def test_the_destination_a_real_server_builds_checks_the_lock() -> None:
     destination = make_destination(BackupConfig(**_real_settings()))
     assert isinstance(destination, S3Destination)
     assert destination._lock_min_days == 30
+
+
+def test_a_drill_waits_for_the_backup_that_is_being_made_at_that_moment() -> None:
+    """The nightly set begins at its hour, and a drill may begin in the same second: it takes its own
+    backup afterwards. One that never ends is not waited for for ever."""
+    slept: list[float] = []
+    busy = BackupOutcome("skipped", None, "already_running")
+    answers = [busy, busy, BackupOutcome("succeeded", "20270101T230100Z-0a1b2c3d")]
+    assert run_when_free(lambda: answers.pop(0), sleep=slept.append).status == "succeeded"
+    assert len(slept) == 2
+    slept.clear()
+    assert run_when_free(lambda: busy, sleep=slept.append) is busy
+    assert sum(slept) == OTHER_BACKUP_WAIT.total_seconds()
+    slept.clear()
+    failed = BackupOutcome("failed", None, "database_unreachable")
+    assert run_when_free(lambda: failed, sleep=slept.append) is failed
+    assert slept == []
