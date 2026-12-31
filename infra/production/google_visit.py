@@ -2,7 +2,8 @@
 
 The founder opens Google Cloud Shell on a phone and pastes one line
 (docs/runbooks/one-visit-to-google-cloud.md). It says a word at once and loads the two
-files that the visit needs, this one and `google_visit_server.py`, and nothing else (D-160):
+files that the visit needs, this one, `google_visit_server.py` and the name (D-196), and nothing
+else (D-160):
 
     cd ~ && echo "አንድ አፍታ / one moment" && rm -rf markx-visit \\
       && until curl -fsS --fail-early -m 10 --create-dirs --output-dir markx-visit --remote-name-all \\

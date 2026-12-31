@@ -997,10 +997,10 @@ def test_the_copy_of_the_code_goes_when_the_visit_ends(
 
 
 LINE = (
-    f'cd ~ && echo "{BRAND}፦ አንድ አፍታ / one moment" && rm -rf markx-visit '
+    'cd ~ && echo "አንድ አፍታ / one moment" && rm -rf markx-visit '
     "&& until curl -fsS --fail-early -m 10 --create-dirs --output-dir markx-visit --remote-name-all "
-    "https://raw.githubusercontent.com/shumetmamo21-cyber/markx-marketplace/main/infra/production/"
-    'google_visit{,_server}.py; do echo "አሁንም እየሞከርኩ ነው / still trying"; sleep 2; done '
+    "https://raw.githubusercontent.com/shumetmamo21-cyber/markx-marketplace/main/"
+    '{infra/production/google_visit{,_server}.py,brand/name.json}; do echo "አሁንም እየሞከርኩ ነው / still trying"; sleep 2; done '
     "&& python3 markx-visit/google_visit.py"
 )
 
