@@ -2,9 +2,9 @@
 // The cookie holds a place and no address: a town, or a neighbourhood of Addis Ababa, with its names,
 // so that no page has to ask what it is called. Whoever has not said it is never asked before they
 // have looked around.
+import { cookieLine } from "./cookies";
 import type { Locale } from "./i18n";
 
-export const PLACE_COOKIE = "markx_place";
 const A_YEAR = 365 * 24 * 60 * 60;
 
 /** `zone`: what the API works out the delivery with. `area`: what an address is saved with. `typed`: a
@@ -41,7 +41,7 @@ export function placeName(place: { en: string; am: string }, lang: Locale): stri
 /** The cookie as a header sets it; `null` forgets the place. */
 export function placeCookie(place: MyPlace | null, secure: boolean): string {
   const value = place ? encodeURIComponent(writePlace(place)) : "";
-  return `${PLACE_COOKIE}=${value}; Path=/; Max-Age=${place ? A_YEAR : 0}; SameSite=Lax${secure ? "; Secure" : ""}`;
+  return cookieLine("place", value, place ? A_YEAR : 0, secure);
 }
 
 /** The place of a saved address. */

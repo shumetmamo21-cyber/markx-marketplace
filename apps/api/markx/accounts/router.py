@@ -20,8 +20,6 @@ from markx.accounts import (
 )
 from markx.accounts import telegram_sign_in as web_sign_in
 from markx.accounts.deps import (
-    CSRF_COOKIE,
-    SESSION_COOKIE,
     CurrentPrincipal,
     OptionalPrincipal,
     presented_token,
@@ -77,7 +75,7 @@ from markx.accounts.schemas import (
 )
 from markx.accounts.signed_in import after_sign_in
 from markx.audit.service import Actor
-from markx.core import settings_store
+from markx.core import cookies, settings_store
 from markx.core.config import get_config
 from markx.core.errors import AppError
 from markx.core.http import Db, client_ip
@@ -117,29 +115,19 @@ def _set_session_cookies(response: Response, token: str, kind: SessionKind) -> N
         else config.customer_session_max_minutes
     )
     # Scripts cannot read the session cookie; they can read the CSRF token.
-    for name, value, http_only in (
-        (SESSION_COOKIE, token, True),
-        (CSRF_COOKIE, service.csrf_token_for(token), False),
-    ):
-        response.set_cookie(
-            name,
-            value,
-            max_age=minutes * 60,
-            path="/",
-            secure=config.cookie_secure,
-            httponly=http_only,
-            samesite="lax",
-        )
+    cookies.put(response, "session", token, max_age=minutes * 60)
+    csrf = service.csrf_token_for(token)
+    cookies.put(response, "csrf", csrf, max_age=minutes * 60, for_scripts=True)
 
 
 def _clear_session_cookies(response: Response) -> None:
-    response.delete_cookie(SESSION_COOKIE, path="/")
-    response.delete_cookie(CSRF_COOKIE, path="/")
+    cookies.drop(response, "session")
+    cookies.drop(response, "csrf")
 
 
 def _browser_token(request: Request) -> str | None:
     """This browser's `markx_browser` token, if it has a valid one (D-119)."""
-    return browsers.presented(request.cookies.get(browsers.COOKIE))
+    return browsers.presented(cookies.read(request, "browser"))
 
 
 def _browser_token_or_new(request: Request) -> str:
@@ -148,16 +136,8 @@ def _browser_token_or_new(request: Request) -> str:
 
 def _set_browser_cookie(response: Response, db: Db, token: str) -> None:
     """Set only by an answer that succeeds: a refused try never gets one.
-    HttpOnly, and sent only to the sign-in routes (`browsers`)."""
-    response.set_cookie(
-        browsers.COOKIE,
-        token,
-        max_age=browsers.kept_days(db) * 24 * 3600,
-        path=browsers.COOKIE_PATH,
-        secure=get_config().cookie_secure,
-        httponly=True,
-        samesite="lax",
-    )
+    Only the sign-in routes look at it (`browsers`)."""
+    cookies.put(response, "browser", token, max_age=browsers.kept_days(db) * 24 * 3600)
 
 
 def _me(
@@ -286,8 +266,6 @@ def staff_sign_in(body: StaffSignInIn, request: Request, response: Response, db:
 
 # The browser's private half of a Telegram sign-in (D-101). HttpOnly, and
 # sent only to the Telegram sign-in routes.
-TELEGRAM_SIGN_IN_COOKIE = "markx_tg_sign_in"
-_TELEGRAM_SIGN_IN_PATH = "/api/v1/auth/telegram/sign-in"
 
 
 @router.get("/auth/methods", response_model=SignInMethodsOut, tags=["auth"])
@@ -317,17 +295,10 @@ def start_telegram_sign_in(
         db,
         ip=client_ip(request),
         language=body.language,
-        previous_secret=request.cookies.get(TELEGRAM_SIGN_IN_COOKIE),
+        previous_secret=cookies.read(request, "tg_sign_in"),
     )
-    response.set_cookie(
-        TELEGRAM_SIGN_IN_COOKIE,
-        started.browser_secret,
-        max_age=int((started.expires_at - service._now()).total_seconds()) + 60,
-        path=_TELEGRAM_SIGN_IN_PATH,
-        secure=get_config().cookie_secure,
-        httponly=True,
-        samesite="lax",
-    )
+    lasts = int((started.expires_at - service._now()).total_seconds()) + 60
+    cookies.put(response, "tg_sign_in", started.browser_secret, max_age=lasts)
     return TelegramWebSignInOut(link=started.link, expires_at=started.expires_at)
 
 
@@ -351,7 +322,7 @@ def enter_telegram_sign_in_code(
     D-130). Only a right one leads to an account; this answer then signs the
     browser in, or asks the question of F-35. A wrong one is counted; the
     fifth ends this sign-in."""
-    typed = web_sign_in.enter_code(db, request.cookies.get(TELEGRAM_SIGN_IN_COOKIE), body.code)
+    typed = web_sign_in.enter_code(db, cookies.read(request, "tg_sign_in"), body.code)
     answer = _collect_telegram_sign_in(request, response, db)
     answer.wrong_code = typed is not None and not typed.right
     return answer
@@ -368,7 +339,7 @@ def create_account_from_telegram_sign_in(
     made under the usual rules, checked again now, and this answer signs the
     browser in, as the check does."""
     web_sign_in.create_chosen(
-        db, request.cookies.get(TELEGRAM_SIGN_IN_COOKIE), body.rules_seen if body else None
+        db, cookies.read(request, "tg_sign_in"), body.rules_seen if body else None
     )
     return _collect_telegram_sign_in(request, response, db)
 
@@ -387,7 +358,7 @@ def connect_telegram_sign_in_to_email(
     is the usual one, with every limit (D-119); the Telegram account is then
     connected to that account under the rules of connecting Telegram, or
     refused with a reason. No account is made."""
-    row = web_sign_in.waiting_choice(db, request.cookies.get(TELEGRAM_SIGN_IN_COOKIE))
+    row = web_sign_in.waiting_choice(db, cookies.read(request, "tg_sign_in"))
     browser = _browser_token_or_new(request)
     user, token = passwords.sign_in(
         db,
@@ -400,7 +371,7 @@ def connect_telegram_sign_in_to_email(
         caller_holds_a_row=True,  # `row`, until the answer
     )
     connected = web_sign_in.connect_chosen(db, row, user)
-    response.delete_cookie(TELEGRAM_SIGN_IN_COOKIE, path=_TELEGRAM_SIGN_IN_PATH)
+    cookies.drop(response, "tg_sign_in")
     _set_session_cookies(response, token, SessionKind.CUSTOMER)
     _set_browser_cookie(response, db, browser)
     return TelegramEmailConnectOut(
@@ -440,7 +411,7 @@ def _collect_telegram_sign_in(
 
     checked = web_sign_in.check(
         db,
-        browser_secret=request.cookies.get(TELEGRAM_SIGN_IN_COOKIE),
+        browser_secret=cookies.read(request, "tg_sign_in"),
         start_session=open_session,
     )
     if checked.state != web_sign_in.State.SIGNED_IN:
@@ -453,7 +424,7 @@ def _collect_telegram_sign_in(
         )
     assert checked.user is not None
     assert checked.session_token is not None
-    response.delete_cookie(TELEGRAM_SIGN_IN_COOKIE, path=_TELEGRAM_SIGN_IN_PATH)
+    cookies.drop(response, "tg_sign_in")
     _set_session_cookies(response, checked.session_token, SessionKind.CUSTOMER)
     _set_browser_cookie(response, db, browser)
     return TelegramWebSignInStateOut(

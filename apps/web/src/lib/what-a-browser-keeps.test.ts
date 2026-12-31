@@ -26,13 +26,13 @@ function sources(dir: string, ends: RegExp): string {
 
 /** What is kept, and a piece of the sentence that says so. */
 const SAID: Record<string, string> = {
-  markx_session: "That you are signed in: for 90 days",
-  markx_csrf: "That you are signed in: for 90 days",
-  markx_browser: "That this browser is known to you: one year",
-  markx_cart: "Your cart as a visitor: 30 days",
-  markx_lang: "Your language, and the town or the area",
-  markx_place: "Your language, and the town or the area",
-  markx_tg_sign_in: "the steps of signing in with Telegram",
+  session: "That you are signed in: for 90 days",
+  csrf: "That you are signed in: for 90 days",
+  browser: "That this browser is known to you: one year",
+  cart: "Your cart as a visitor: 30 days",
+  lang: "Your language, and the town or the area",
+  place: "Your language, and the town or the area",
+  tg_sign_in: "the steps of signing in with Telegram",
   markx_step: "what you typed for an important step of your shop while you sign in again",
   markx_asked: "A question that you typed for a shop before you signed in: for half an hour",
   "markx-guest-order": "When you order as a guest: a key",
@@ -45,7 +45,7 @@ const SAID: Record<string, string> = {
   markx_typed: `When somebody applies with a shop: what is typed and not sent, among it the names, the tax number, the licence number, the phone number and the address, for ${KEPT_DAYS} days`,
   markx_draft: "On the page where a shop writes a product: what is not saved yet, for one day",
   markx_rule_draft: "On the page where the super administrator writes these texts",
-  markx_reading: "the link, for at most 60 days",
+  reading: "the link, for at most 60 days",
   markx_reading_unsent: "your answers that did not arrive yet, until they have arrived",
 };
 /** A cookie of long ago, which is only taken away (D-179). */
@@ -57,7 +57,11 @@ it("the draft about privacy names everything that a browser keeps", () => {
   const kept = new Set<string>();
   for (const [, name] of web.matchAll(/(?:KEY|COOKIE)\s*=\s*"(markx[\w.-]*)"/g)) kept.add(name!);
   for (const [, name] of web.matchAll(/:\s*"(markx\.[\w-]+)"/g)) kept.add(name!);
-  for (const [, name] of api.matchAll(/COOKIE\s*=\s*"(markx[\w.-]*)"/g)) kept.add(name!);
+  // The cookies, by the names that they have after `__Host-` or `markx_` (D-197).
+  for (const [line] of web.matchAll(/export type CookieBase = [^;]*;/g)) for (const [, name] of line.matchAll(/"(\w+)"/g)) kept.add(name!);
+  for (const [line] of api.matchAll(/^Base = Literal\[[^\]]*\]/gm)) for (const [, name] of line.matchAll(/"(\w+)"/g)) kept.add(name!);
+  // No cookie is set in another way than through the one place in the API.
+  expect(api.match(/\.set_cookie\(/g)).toHaveLength(1);
   expect([...kept].filter((name) => !GONE.includes(name)).sort()).toEqual(Object.keys(SAID).sort());
   const said = part(draft("en"), "# What your browser keeps");
   for (const [name, sentence] of Object.entries(SAID)) expect(said, name).toContain(sentence);

@@ -449,7 +449,10 @@ def test_the_workflow_may_only_read_the_code_and_write_issues_and_only_on_main()
     )
     assert "permissions" not in job
     checkout, look = job["steps"]
-    assert checkout["with"] == {"persist-credentials": False, "sparse-checkout": ".github/scripts\nbrand\n"}
+    assert checkout["with"] == {
+        "persist-credentials": False,
+        "sparse-checkout": ".github/scripts\nbrand\n",
+    }
     assert look["run"] == "python3 .github/scripts/outside_check.py"
     # GitHub's own token, given for each run; nothing written down.
     assert look["env"] == {"GITHUB_TOKEN": "${{ github.token }}"}

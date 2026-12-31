@@ -293,7 +293,8 @@ def _routes() -> Iterator[tuple[str, str]]:
 def test_a_link_opens_these_pages_and_nothing_else(founder: ApiClient) -> None:
     """Asked of every route there is: with the link as without it, but for `/reading`."""
     reader, nobody = _reader(founder), ApiClient()
-    assert {cookie.path for cookie in reader.http.cookies.jar} == {"/api/v1/reading"}
+    # Bound to this one address, and so for all of it (D-197): what no other route does with it stands below.
+    assert {cookie.path for cookie in reader.http.cookies.jar} == {"/"}
     token = next(iter(reader.http.cookies.jar)).value
     # Even when the cookie is sent where a browser never sends it.
     for name in ("markx_reading", "markx_session"):

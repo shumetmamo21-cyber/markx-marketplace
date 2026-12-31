@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 
-import { DEFAULT_LOCALE, LOCALE_COOKIE, isLocale } from "@/lib/i18n";
+import { cookieName, isSecure } from "@/lib/cookies";
+import { DEFAULT_LOCALE, isLocale } from "@/lib/i18n";
 import { searchEnginesMayList } from "@/lib/link-card";
 import { NOT_FOUND_HEADER, hasPage } from "@/lib/pages";
 import { SHOP_PLACE_HEADER } from "@/lib/shop-next";
@@ -38,7 +39,7 @@ function answer(request: NextRequest): NextResponse {
     headers.set(NOT_FOUND_HEADER, "1");
     return NextResponse.rewrite(request.nextUrl, { status: 404, request: { headers } });
   }
-  const remembered = request.cookies.get(LOCALE_COOKIE)?.value ?? "";
+  const remembered = request.cookies.get(cookieName("lang", isSecure()))?.value ?? "";
   const locale = isLocale(remembered) ? remembered : DEFAULT_LOCALE;
   const url = request.nextUrl.clone();
   url.pathname = `/${locale}${pathname === "/" ? "" : pathname}`;

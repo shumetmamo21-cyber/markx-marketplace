@@ -36,8 +36,6 @@ from markx.core.errors import Conflict, NotAuthenticated, NotFound, ValidationFa
 from markx.core.ids import uuid7
 from markx.core.security import keyed_hash
 
-COOKIE = "markx_reading"
-COOKIE_PATH = "/api/v1/reading"
 PAGE = "reading"
 # PROVISIONAL (P-157-1): how long a reader's link works at most.
 LINK_WORKS = timedelta(days=60)

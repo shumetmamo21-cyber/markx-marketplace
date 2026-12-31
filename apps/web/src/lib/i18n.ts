@@ -5,7 +5,6 @@ import type en from "../../messages/en.json";
 export const LOCALES = ["am", "en"] as const;
 export type Locale = (typeof LOCALES)[number];
 export const DEFAULT_LOCALE: Locale = "am";
-export const LOCALE_COOKIE = "markx_lang";
 
 export type Messages = typeof en;
 

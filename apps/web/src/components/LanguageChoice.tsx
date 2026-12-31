@@ -1,8 +1,9 @@
 "use client";
 
+import { rememberLanguage } from "@/lib/cookies";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
-import { LOCALE_COOKIE, type Locale } from "@/lib/i18n";
+import { type Locale } from "@/lib/i18n";
 import { CHECK } from "@/lib/icons";
 import { inLanguage } from "@/lib/side-menu";
 import { CHOICE } from "@/lib/ui";
@@ -29,7 +30,7 @@ export function LanguageChoice({ lang, names }: { lang: Locale; names: Record<Lo
               aria-current={code === lang ? "true" : undefined}
               className={`${CHOICE} justify-between font-semibold aria-[current=true]:border-highland aria-[current=true]:bg-mint`}
               onClick={(event) => {
-                document.cookie = `${LOCALE_COOKIE}=${code}; path=/; max-age=31536000; samesite=lax`;
+                rememberLanguage(code);
                 if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
                 event.preventDefault();
                 if (code !== lang) router.replace(href);
