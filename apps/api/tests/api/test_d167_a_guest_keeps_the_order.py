@@ -311,7 +311,7 @@ def test_the_link_comes_by_email_and_then_what_becomes_of_the_order(
     assert order.state() | {"telegram_link": "", "phone_key": ""} == {
         "open": True, "telegram_link": "", "in_telegram": False, "email_offered": True,
         "email_to": None, "email_can_change": False, "new_codes": 0, "telegram_by_email": False,
-        "addresses_left": 3, "phone_key": "", "on_a_phone": False,
+        "addresses_left": 3, "phone_key": "", "on_a_phone": False, "on_this_phone": False,
     }  # fmt: skip
     answer = order.by_email()
     assert answer.status_code == 200, answer.text
@@ -717,7 +717,7 @@ def test_without_email_or_a_bot_nothing_of_it_is_offered(db: DbSession) -> None:
     assert order.state() == {
         "open": True, "telegram_link": None, "in_telegram": False, "email_offered": False,
         "email_to": None, "email_can_change": False, "new_codes": 0, "telegram_by_email": False,
-        "addresses_left": 0, "phone_key": None, "on_a_phone": False,
+        "addresses_left": 0, "phone_key": None, "on_a_phone": False, "on_this_phone": False,
     }  # fmt: skip
     assert error_code(order.by_email()) == "email_sending_off"
     assert error_code(_lost(GUEST)) == "email_sending_off"

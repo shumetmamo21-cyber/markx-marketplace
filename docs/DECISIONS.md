@@ -18927,7 +18927,7 @@ A phone says yes to one address. After a move nobody gets the same news from the
 | `link-card.test.ts`, `link-card.mjs` | The icon opens a window of its own (P-141-4) |
 | `network-recovery.mjs` | The page goes on by itself when the network is back, so nobody presses "Try again" there; that one order comes of it is still counted, also when its answer is lost several times. The button itself is still pressed where the server fails |
 | `test_d166_news_reach_whoever_has_no_telegram.py` | A shop's new order goes by email too when Telegram has it, so three tests ask the same of the buyer's news or of the next news of the shop; the answer about how news arrive has one field more |
-| `test_d167_a_guest_keeps_the_order.py` | Where an order is kept has two fields more; "nothing is offered" holds for the phone too |
+| `test_d167_a_guest_keeps_the_order.py` | Where an order is kept has three fields more; "nothing is offered" holds for the phone too |
 | `no-news.test.ts`, `what-a-browser-keeps.test.ts`, `without-telegram.test.ts`, `test_protection.py` | Their lists have the new field, names, words and table |
 
 None checks less than before.
