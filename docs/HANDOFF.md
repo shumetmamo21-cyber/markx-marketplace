@@ -98,6 +98,15 @@ the checks actually printed.
 
 ---
 
+# Part A.000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000 — No order is ever lost (31 December 2026, D-198)
+
+Part 3 of the founder's request of 31 December 2026. Branch `claude/clever-noether-cnv17l-part3`. **Nothing deployed. Migration 0077 adds one small table.** Details: `docs/DECISIONS.md`, D-198.
+
+**For the founder, in plain words:** if the server is ever broken or gone, open `docs/runbooks/the-machine-is-gone.md` on your phone and paste its one line. You need the key that opens the backups.
+
+**For the next engineer:** `markx/backup/minutes.py` sends, `minutes_back.py` brings back, `ops/checks.py` alarms. PostgreSQL's own settings stand in `infra/production/compose.yaml`, and `infra/backup/minutes-drill.sh` reads them from there. A change
+of what the launch writes into the server's settings has to work on a new server too, on which `rescue.sh` has put the old settings.
+
 # Part A.00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000 — The day of the domain (31 December 2026, D-197)
 
 Part 2 of the founder's request of 31 December 2026. Branch `claude/clever-noether-cnv17l-part2`. **Nothing deployed, no migration.** Details: `docs/DECISIONS.md`, D-197.
