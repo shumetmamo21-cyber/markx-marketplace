@@ -45,6 +45,11 @@ describe("ethiopianClockText", () => {
     expect(ethiopianClockText(0, 30)).toBe("በሌሊት 6:30");
     expect(ethiopianClockText(5, 5)).toBe("በሌሊት 11:05");
   });
+  it("is said with its own ending behind ከ and እስከ (D-200)", () => {
+    const range = (from: number, to: number) => `ከ${ethiopianClockText(from, 0, true)} እስከ ${ethiopianClockText(to, 0, true)}`;
+    expect(range(8, 20)).toBe("ከጥዋቱ 2:00 እስከ ምሽቱ 2:00");
+    expect(range(14, 1)).toBe("ከቀኑ 8:00 እስከ ሌሊቱ 7:00");
+  });
   it("names each part of the day with ICU's Amharic words", () => {
     for (let hour = 0; hour < 24; hour += 1) {
       const words = icuDayPart.formatToParts(new Date(Date.UTC(2026, 10, 22, hour, 5))).find((part) => part.type === "dayPeriod")?.value;

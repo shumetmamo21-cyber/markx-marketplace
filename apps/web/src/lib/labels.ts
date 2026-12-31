@@ -1,10 +1,10 @@
 import type { Messages } from "./i18n";
 
 /** A seller order's or order's status in words; unknown ones as they are.
- * `delivery`: how it reaches the buyer. What was collected at the shop was not
- * delivered. */
+ * `delivery`: how it reaches the buyer. What was picked up at the shop was not delivered but
+ * handed over, and so is said where nobody knows which, or where it was both (D-200). */
 export function statusLabel(t: Pick<Messages, "status" | "steps">, status: string, delivery?: string): string {
-  if (status === "delivered" && delivery === "shop_collection") return t.steps.collected;
+  if (status === "delivered" && (!delivery || delivery === "shop_collection")) return t.steps.collected;
   return status in t.status ? t.status[status as keyof Messages["status"]] : status;
 }
 
