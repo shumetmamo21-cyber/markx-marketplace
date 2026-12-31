@@ -18662,7 +18662,7 @@ One helper that had built nothing of it. It found nothing that is different on t
 
 ### 10. New tests
 
-`tests/deployment/test_d199_sizes.py`, `tests/deployment/test_d199_several_processes.py`, `apps/web/src/lib/processes.test.ts`. By hand: `rehearse.sh --crowd` with `MARKX_CROWD_MACHINE`, `MARKX_CROWD_COPY` and `MARKX_CROWD_HOW_MANY` (`crowd.sh`).
+`tests/deployment/test_d199_sizes.py`, `tests/deployment/test_d199_several_processes.py`, `tests/unit/test_d199_one_engine_for_a_process.py`, `tests/unit/test_d199_the_backup_is_asked_lightly.py`, `apps/web/src/lib/processes.test.ts`, and a section of the production rehearsal: up to a machine twice as large, and back. By hand: `rehearse.sh --crowd` with `MARKX_CROWD_MACHINE`, `MARKX_CROWD_COPY` and `MARKX_CROWD_HOW_MANY` (`crowd.sh`).
 
 ## D-200 Small things that the last report left open (the founder's request of 31 December 2026, part 5)
 
