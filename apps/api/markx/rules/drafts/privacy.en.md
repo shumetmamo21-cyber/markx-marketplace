@@ -75,11 +75,12 @@
 
 # What your browser keeps
 
-- That you are signed in: for 90 days, or until you have not used [[brand]] for 30 days.
+- That you are signed in: for 90 days, or until you have not used [[brand]] for 30 days. [[brand]]'s staff: for at most 12 hours.
 - That this browser is known to you: one year.
 - Your cart as a visitor: 30 days.
 - Your language, and the town or the area where your goods should go, once you have said it: one year.
-- For some minutes: the steps of signing in with Telegram, and what you typed for an important step of your shop while you sign in again.
+- For some minutes: the steps of signing in with Telegram.
+- When an important step asks you to sign in again first: what you typed for it, for 15 minutes, in this window alone. For a shop that is for example who joins its team; for [[brand]]'s staff a setting, the fee, or who works here and as what. Never a password.
 - A question that you typed for a shop before you signed in: for half an hour, in this window alone, until it is sent.
 - When you order as a guest: a key with which the page shows you the link to your order again, for 30 minutes, in this window alone.
 - When you open a link that [[brand]] or a shop gave you, for example for a new password, an invitation or one delivery: that link, in this window alone, until it is used or the window is closed.

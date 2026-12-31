@@ -287,12 +287,12 @@ export default async function SellerOverview({ params }: PageProps<"/[lang]/sell
         <Icon d={NEXT} className="h-4 w-4 text-slate" />
       </PageLink>
 
-      <section aria-labelledby="telegram-alerts" className={`${CARD} space-y-1 p-4`}>
+      {/* Where this server has no Telegram there is nothing to set up, and nothing is said of it (D-200). */}
+      {telegram.data?.available === false ? null : <section aria-labelledby="telegram-alerts" className={`${CARD} space-y-1 p-4`}>
         <h2 id="telegram-alerts" className={HEADING}>{s.telegramTitle}</h2>
         {telegram.data ? <p>{fill(s.telegramState, { status: t.account.telegram.status[telegramStatus(telegram.data)] })}</p> : <NotLoaded t={t} />}
-        {/* Where this server has no Telegram there is nothing to set up. */}
-        {telegram.data?.available === false ? null : <PageLink href={`${accountHref(lang, "security")}#telegram`} className={LINK}>{s.telegramManage}</PageLink>}
-      </section>
+        <PageLink href={`${accountHref(lang, "security")}#telegram`} className={LINK}>{s.telegramManage}</PageLink>
+      </section>}
 
       {active || checks.length || shop.recheck_due_on ? (
         <section aria-labelledby="checked" className={`${CARD} space-y-2 p-4`}>

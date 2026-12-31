@@ -22,7 +22,7 @@ import { StatusBadge } from "@/components/StatusBadge";
 import { allowed, found } from "@/lib/api/found";
 import { serverApi } from "@/lib/api/server";
 import { formatDateTime, formatPrice } from "@/lib/format";
-import { fill, isLocale } from "@/lib/i18n";
+import { fill, isLocale, listed } from "@/lib/i18n";
 import { actorWords, statusLabel } from "@/lib/labels";
 import { getMessages } from "@/lib/messages";
 import { orderWay } from "@/lib/order-progress";
@@ -140,7 +140,7 @@ export default async function OrdersDeskPage({ params, searchParams }: PageProps
                 <ByPhone
                   part={{ id: part.id, by_phone: part.by_phone }}
                   who={said("recipient_name")}
-                  where={[said(`area_name_${lang}`), said(`region_name_${lang}`), said("landmark")].filter((one, at, all) => one && all.indexOf(one) === at).join(", ")}
+                  where={listed([...new Set([said(`area_name_${lang}`), said(`region_name_${lang}`), said("landmark")])], lang)}
                   numbers={[said("phone"), said("phone2")].filter(Boolean)}
                   lang={lang}
                   t={{ admin: a, apiErrors: t.apiErrors }}

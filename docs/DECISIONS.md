@@ -18664,3 +18664,80 @@ One helper that had built nothing of it. It found nothing that is different on t
 
 `tests/deployment/test_d199_sizes.py`, `tests/deployment/test_d199_several_processes.py`, `tests/unit/test_d199_one_engine_for_a_process.py`, `tests/unit/test_d199_the_backup_is_asked_lightly.py`, `apps/web/src/lib/processes.test.ts`, and a section of the production rehearsal: up to a machine twice as large, and back. By hand: `rehearse.sh --crowd` with `MARKX_CROWD_MACHINE`, `MARKX_CROWD_COPY` and `MARKX_CROWD_HOW_MANY` (`crowd.sh`).
 
+## D-200 Small things that the last report left open (the founder's request of 31 December 2026, part 5)
+
+**Asked for by the founder on 31 December 2026,** as ten points. Branch `claude/clever-noether-cnv17l-part5`. **Changes** D-187 and D-189 (words), the messages of C-26 (what a buyer is told after a decline), D-145 (the lists of staff) and D-193 (the search at night). **No migration.** Nothing deployed. One PROVISIONAL
+value. **Point 10 waits:** Pillow 13.1.0 was not out on 31 December 2026 (the newest on PyPI was 13.0.0). Its exception ends on 15 January 2027, and from then on the check of the packages fails until it is taken in.
+
+### 1. Amharic as people say it
+
+- **Hours** behind ከ and እስከ have their own ending: ከጥዋቱ 2:00 እስከ ምሽቱ 2:00, ከቀኑ 8:00, ከሌሊቱ 7:00 (`ethiopianClockText`). A time that stands alone stays as it was: ነገ ጥዋት 2:30.
+- **A shop's name stands in « »** wherever something is joined to it: በ«የአልማዝ ልብስ» ውስጥ. On the pages, in the bot, in the messages to staff and in the notice before an order, which has a new version for it.
+- **No Latin comma in an Amharic sentence:** several things in a row are joined by `listed` (`lib/i18n.ts`), with the comma of the language. `amharic-signs.test.ts` holds all three.
+
+### 2. Picked up is "handed over"
+
+In the list of an order's steps, on the staff's dashboard and orders desk, in a shop's figures, in "Before real customers" and in the guide. "Delivered" stands only where it is known that the goods were brought.
+
+### 3. What a browser keeps
+
+The first draft about privacy says what a step that asks for a new sign-in leaves for fifteen minutes, also of MarkX's staff, and that staff stay signed in for at most twelve hours.
+
+### 4. The bot
+
+- After a decline, or when a shop let the time pass, **the buyer gets one message**. When another shop has it, the same message says so, and the order's page shows the offers. The second message, `order.next_best_offer`, is not written any more.
+- **"Decline" on an order that was answered, or whose time is over,** says so before it asks for a reason.
+- **/start** (and /help) shows whoever has no shop where the news of their orders comes, with buttons to their orders, the search and Help. A shop sees its commands.
+- /checkin with nothing on sale says that there is nothing to confirm.
+- **A changed setting is named by its words:** the beginning of its description, without the numbers of decisions (`core/setting_words.py`).
+
+### 5. Staff on a phone
+
+The field that finds a setting is the first thing on its page. The list of suggested products says what each is: category and description. MarkX's payment details are typed with a line for each way to pay, and stand so on every bill and in each email that asks for one.
+
+### 6. The other four
+
+- "Add an offer" does not ask for a version where there is only one, and says which it is.
+- A buyer whose review is hidden is told, with the reason of staff on MarkX, and outside without it.
+- **A search job in which every single entry fails, fails itself,** so it is tried again and staff hear of it after the third time. One bad entry still holds up none of the others: before the job gives up, it tries five others (P-200-1), and undoes that trial.
+- **Where Telegram is switched off nobody is sent there.** The messages have a second wording under the same names (`withoutTelegram` in `messages/*.json`), and `getMessages` takes it while `/auth/methods` says that Telegram is off. "Forgot password?", Help, the guide, the seller centre and the account leave out what
+  is only about Telegram. The emails do not speak of it either. What stays: sharing a page or a price list with one's own Telegram.
+
+### 7. What the review found, and what was repaired
+
+One helper that had built nothing of it. Nothing of sign-in or stock was wrong. Repaired, each with a test:
+
+| Found | Repaired |
+| --- | --- |
+| A shop did not read any more which version it offers where there is only one | It stands there |
+| A buyer whose review is hidden read that nobody else sees it, and its shop does | "Buyers do not see it" |
+| "Another shop has what you ordered" stood there also when it has only a part | "or a part of it" |
+| Seventeen settings were named by words that lean on another setting, or say a value of before | Words of their own (`core/setting_words.py`) |
+| With Telegram off three texts still named it: two of staff, one of guests | A second wording, and the test looks at these too |
+| The notice before a digital order had changed and kept its version | A new version |
+
+### 8. PROVISIONAL value, one
+
+| Id | Value | Why |
+| --- | --- | --- |
+| P-200-1 | Five other entries are tried before the search job is called failed | One that can be written shows that it is not all of them |
+
+### 9. The existing tests that were changed
+
+| Where | What changed |
+| --- | --- |
+| `test_d110_order_notice.py` | A shop's name in « », as above |
+| `test_d167_a_guest_keeps_the_order.py` | /help shows whoever has no shop where the news of their orders comes; the button for the kept order is still the only one about it |
+| `test_next_best_offer.py` | The buyer is told of another shop in the one message about the order; which offer it is, is still checked on the order's page |
+| `guide.test.ts`, `order-address.test.ts`, `buying-words.test.ts`, `account-and-seller-pages.test.ts`, `settling.test.ts` | The hours, the comma and "Handed over" as above; the question whether Telegram is on, which every page asks, is not counted among those about a person |
+| `email-link.test.ts` | "Forgot password?" has no words for a Telegram that is switched off; that the section is then not there is checked instead |
+| `what-a-browser-keeps.test.ts` | The new sentence of the draft |
+| Journeys: `email-account`, `guest-checkout`, `small-things`, `account-and-seller-centre`, `selling-guide`, `email-links`, `telegram-connection` (off) | Where Telegram is switched off they look for the words that stand there now, and that nothing speaks of Telegram. `e2e/name.mjs` reads the messages as the page does |
+| Journey `important-steps` | The message names a setting by its words, not by its key |
+| `scripts/no-old-name.mjs` | Signatures of chance in addresses are not searched for the letters of an old order's number; the name itself still is |
+| `infra/backup/minutes-drill.sh` | It asks once instead of twice whether the first whole copy is there |
+
+### 10. New tests
+
+`test_d200_the_bot_says_it_once.py`, `test_d200_small_things.py`, `amharic-signs.test.ts`, `without-telegram.test.ts`, `add-offer.test.ts`, and more in `ethiopian.test.ts`.
+

@@ -85,7 +85,7 @@ export function ShopProblemCard({ order, sellerId, photos, lang, t }: { order: O
       <div className="space-y-1">
         <p className="font-semibold">{t.problemType[problem.problem_type as keyof typeof t.problemType] ?? problem.problem_type}</p>
         <p className="whitespace-pre-line wrap-anywhere">{problem.description}</p>
-        <ProblemFacts problem={problem} items={items} digital={digital} shop t={t} />
+        <ProblemFacts problem={problem} items={items} digital={digital} shop lang={lang} t={t} />
       </div>
       {now}
       <ProblemTalk problem={problem} photos={photos} lang={lang} t={t} />

@@ -43,7 +43,7 @@ from markx.core import settings_store
 from markx.core.brand import named
 from markx.orders.digital import DOWNLOAD_LINK_SECONDS
 
-VERSION = "c27-draft-2026-12-28"
+VERSION = "c27-draft-2026-12-31"
 PROVISIONAL = True
 
 TEXT: dict[str, dict[str, str]] = named(
@@ -102,7 +102,7 @@ TEXT: dict[str, dict[str, str]] = named(
     }
 )
 
-DIGITAL_VERSION = "d115-draft-2026-12-28"
+DIGITAL_VERSION = "d115-draft-2026-12-31"
 
 DIGITAL_TEXT: dict[str, dict[str, str]] = named(
     {
@@ -161,6 +161,9 @@ _POINTS = ("who_sells", "pay_at_door", "check_goods")
 def _names(language: str, names: list[str]) -> str:
     """The names joined as "A", "A and B" or "A, B and C", in the buyer's language."""
     joiner, last = ("፣ ", " እና ") if language == "am" else (", ", " and ")
+    if language == "am":
+        # Something is joined to the first of them (D-200): ከ«…», so nobody reads it as a part of the name.
+        names = [f"«{name}»" for name in names]
     if len(names) <= 1:
         return "".join(names)
     return joiner.join(names[:-1]) + last + names[-1]

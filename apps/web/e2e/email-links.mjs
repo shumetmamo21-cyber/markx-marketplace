@@ -48,7 +48,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { checkAccessibility } from './a11y.mjs';
-import { BRAND, BRAND_AM } from './name.mjs';
+import { BRAND, BRAND_AM, TELEGRAM_IS_ON } from './name.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const BASE = process.env.MARKX_WEB_ORIGIN || 'http://localhost:3000';
@@ -393,7 +393,7 @@ try {
   await lost.goto(`${BASE}/en/sign-in`);
   await lost.getByRole('link', { name: 'Forgot password?' }).tap();
   await lost.waitForURL(`${BASE}/en/forgot-password`);
-  for (const name of ['1. By email', '2. With Telegram', `3. With ${BRAND} support`]) await lost.getByRole('heading', { name, exact: true }).waitFor();
+  for (const name of TELEGRAM_IS_ON ? ['1. By email', '2. With Telegram', `3. With ${BRAND} support`] : ['1. By email', `2. With ${BRAND} support`]) await lost.getByRole('heading', { name, exact: true }).waitFor();
   // How long a link works is said before anyone asks, from the setting.
   await lost.getByText('The link works once, for 30 minutes.').waitFor();
   await look(lost, 'forgot password, by email first (en)', 'forgot');

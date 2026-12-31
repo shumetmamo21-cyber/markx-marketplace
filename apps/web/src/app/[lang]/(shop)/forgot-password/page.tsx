@@ -50,17 +50,16 @@ export default async function ForgotPasswordPage({ params }: PageProps<"/[lang]/
         </section>
       ) : null}
 
-      <section aria-labelledby="way-telegram" className={`${CARD} space-y-3 p-5`}>
+      {/* Where Telegram is switched off this is no way (D-200). */}
+      {methods.telegram ? <section aria-labelledby="way-telegram" className={`${CARD} space-y-3 p-5`}>
         <h2 id="way-telegram" className={HEADING}>{byEmail ? e.wayTelegramSecond : e.wayTelegramTitle}</h2>
         <p>{byEmail ? e.wayTelegramTextEmail : e.wayTelegramText}</p>
         {me ? (
           <PageLink href={account} className={BUTTON}>{t.account.title}</PageLink>
-        ) : methods.telegram ? (
-          <TelegramSignIn lang={lang} t={{ auth: t.auth, apiErrors: t.apiErrors, telegramCode: t.telegramCode }} next={account} label={e.continueTelegram} quiet {...rules} />
         ) : (
-          <p className="font-semibold text-slate">{byEmail ? e.telegramUnavailableOther : e.telegramUnavailable}</p>
+          <TelegramSignIn lang={lang} t={{ auth: t.auth, apiErrors: t.apiErrors, telegramCode: t.telegramCode }} next={account} label={e.continueTelegram} quiet {...rules} />
         )}
-      </section>
+      </section> : null}
 
       <section aria-labelledby="way-staff" className={`${CARD} space-y-3 p-5`}>
         <h2 id="way-staff" className={HEADING}>{byEmail ? e.wayStaffThird : e.wayStaffTitle}</h2>

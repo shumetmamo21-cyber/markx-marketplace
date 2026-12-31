@@ -279,7 +279,12 @@ def _message(db: Session, message: dict[str, Any], *, replay: bool) -> dict[str,
     # An order without an account that is kept in the same Telegram is one press away; the two
     # stay apart (D-167).
     apart = [[kept.show_button(press.language)]] if keeping.kept_here(db, sender_id) else []
-    return _reply(press, say("help", press.language), kb.markup(apart))
+    # A shop reads its commands, a buyer what a buyer needs (D-200).
+    if _stores(db, user, None):
+        return _reply(press, say("help", press.language), kb.markup(apart))
+    return _reply(
+        press, say("help_buyer", press.language), kb.markup(kb.buyer_rows(press.language) + apart)
+    )
 
 
 def _callback(db: Session, callback: dict[str, Any], *, replay: bool) -> dict[str, Any] | None:
@@ -474,7 +479,8 @@ def _inbox(db: Session, press: Press) -> dict[str, Any]:
     language, now = press.language, _now()
     stores = _stores(db, press.user, SellerCapability.HANDLE_ORDERS)
     if not stores:
-        return _reply(press, say("not_a_seller", language))
+        # A buyer's own orders are one press away (D-200).
+        return _reply(press, say("not_a_seller", language), kb.markup(kb.buyer_rows(language)))
     query = select(SellerOrder).where(
         SellerOrder.seller_id.in_([s.id for s in stores]),
         SellerOrder.status.in_(INBOX_STATUSES),
@@ -530,6 +536,12 @@ def _order_action(
         return _reply(press, error_text(exc.code, language), back)
     code = db.scalar(select(Order.code).where(Order.id == seller_order.order_id)) or ""
     if verb == "d" and not replay:
+        # Answered already, or too late: that is said before a reason is asked for (D-200).
+        late = _now() >= seller_order.response_deadline
+        if seller_order.status != SellerOrderStatus.PLACED or late:
+            gone = seller_order.status != SellerOrderStatus.PLACED
+            why = "order_not_awaiting_response" if gone else "response_window_closed"
+            return _card(db, press, seller_order, error_text(why, language, code))
         return _reply(
             press,
             say("choose_reason", language, code=code),
@@ -588,7 +600,7 @@ def _offers(
     language = press.language
     stores = _stores(db, press.user, None)  # the website lists offers for any member
     if not stores:
-        return _reply(press, say("not_a_seller", language))
+        return _reply(press, say("not_a_seller", language), kb.markup(kb.buyer_rows(language)))
     many = len(stores) > price_list.SHOPS_NAMED
     # Of a shop that this person has left, or that has closed, the choice stands there anew.
     chosen = [store for store in stores if store.id == of] if many else stores
@@ -822,4 +834,6 @@ def _checkin(db: Session, press: Press, *, replay: bool) -> dict[str, Any]:
         except AppError as exc:
             if len(stores) == 1:
                 return _reply(press, error_text(exc.code, language))
+    if not confirmed:
+        return _reply(press, say("nothing_to_confirm", language))
     return _reply(press, say("checked_in", language, count=confirmed))

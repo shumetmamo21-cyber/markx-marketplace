@@ -61,12 +61,14 @@ from markx.notifications.models import (
 )
 from markx.notifications.order_email_texts import (
     ABSENCE,
+    ASKS_FOR_THE_BILL,
     BILLS,
     BY_EMAIL,
     NEW_ORDER,
     QUESTIONS,
     SHOP_DAYS,
     TOPIC,
+    WHERE_TO_PAY,
 )
 from markx.notifications.question_texts import ASKED
 from markx.orders import last_days, received, when_sent, whose_part
@@ -461,6 +463,10 @@ def _message(db: Session, notification: Notification, user: User) -> email.Outgo
     shop = whose_part.shop_of(db, notification.template, params)
     if shop:
         params[texts.PART_PARAM] = shop
+    if notification.template in ASKS_FOR_THE_BILL:
+        where = billing.payment_details(db)
+        if where:
+            params[WHERE_TO_PAY] = where
     about_question = delivery.question_words(db, notification, user)
     if about_question is None:
         raise texts.UnsafeText("the question is gone")
@@ -480,6 +486,7 @@ def _message(db: Session, notification: Notification, user: User) -> email.Outgo
         params=params,
         link=_link(template, params, language),
         connect=reach.of(db, user).can_connect_telegram,
+        telegram=get_config().telegram_linking_enabled,
         contact=settings_store.get_text(db, "support.contact"),
         origin=get_config().public_origin,
     )

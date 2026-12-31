@@ -83,7 +83,7 @@ def _button(key: str, language: str, data: str) -> dict[str, str]:
 
 def _link(key: str, language: str, path: str) -> dict[str, str]:
     origin = get_config().public_origin.rstrip("/")
-    return {"text": say(key, language), "url": f"{origin}/{lang_of(language)}/{path}"}
+    return {"text": say(key, language), "url": f"{origin}/{lang_of(language)}/{path}".rstrip("/")}
 
 
 def _list(language: str, key: str, path: str) -> dict[str, str]:
@@ -95,6 +95,14 @@ def _list(language: str, key: str, path: str) -> dict[str, str]:
 def markup(rows: list[list[dict[str, str]]]) -> dict[str, Any] | None:
     rows = [row for row in rows if row]
     return {"inline_keyboard": rows} if rows else None
+
+
+def buyer_rows(language: str) -> list[list[dict[str, str]]]:
+    """Where a buyer goes from the bot (D-200)."""
+    return [
+        [_link("btn_my_orders", language, "orders")],
+        [_link("btn_search", language, ""), _link("btn_help", language, "help")],
+    ]
 
 
 def inbox_button(language: str) -> dict[str, str]:
@@ -331,6 +339,8 @@ def for_notification(template: str, params: dict[str, Any], language: str) -> di
     if template in APPLICATION_TEMPLATES and seller_id is not None:
         # The shop's own page, which says what was decided and what to do (D-159).
         return markup([[_link("btn_open", language, f"seller/{seller_id}")]])
+    if template == "review.hidden":
+        return markup([[_link("btn_open", language, "reviews")]])
     if template == "seller.product_declined":
         return markup([[_link("btn_open", language, "account?show=messages")]])
     slug = str(params.get("product_slug") or "")

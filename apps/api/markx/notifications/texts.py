@@ -375,6 +375,13 @@ TELEGRAM_TEXTS: dict[str, dict[str, str]] = named(
             "below to read more.",
             "am": "[[brand:am]]፦ የጠቆሙት ምርት በካታሎጉ ውስጥ አልገባም። ተጨማሪ ለማንበብ ከታች ያለውን ቁልፍ ይጫኑ።",
         },
+        # To the buyer whose review staff hid (D-200): the reason stands behind the button.
+        "review.hidden": {
+            # Its shop still reads it, so it is not said that nobody does.
+            "en": "[[brand]]: your review is hidden: buyers do not see it. Press the button below to read "
+            "why.",
+            "am": "[[brand:am]]፦ ግምገማዎ ተደብቋል፤ ገዢዎች አያዩትም። ምክንያቱን ለማንበብ ከታች ያለውን ቁልፍ ይጫኑ።",
+        },
         # A shop that is away (D-171).
         "seller.away_unanswered": {
             "en": "[[brand]]: your last {count} orders passed without an answer, so [[brand]] has your shop as "
@@ -1203,6 +1210,15 @@ def closed_now(params: Mapping[str, Any], lang: str) -> str:
     return words.replace("{when}", moment_in_words(opens, lang))
 
 
+# D-200: an order that came to nothing, while another shop has what was in it (C-26).
+CAME_TO_NOTHING = ("order.seller_declined", "order.seller_did_not_answer")
+ELSEWHERE: dict[str, str] = {
+    # Of an order of several goods it may be only one of them.
+    "en": "Another shop has what you ordered, or a part of it. You see what there is on the page of the order.",
+    "am": "ያዘዙት ዕቃ ወይም ከፊሉ ሌላ ሱቅ ጋር አለ። ያለውን በትዕዛዙ ገጽ ላይ ያያሉ።",
+}
+
+
 # D-180: when goods for another town should arrive.
 ARRIVES: dict[str, str] = {
     "en": "It should arrive on {day}.",
@@ -1390,6 +1406,8 @@ def render_telegram(template: str, params: Mapping[str, Any], language: str) -> 
         words = SHOP_LINE[lang].replace("{shop}", shop) + "\n" + words
     if template == "order.placed" and params.get("opens_at") is not None:
         words += "\n" + closed_now(params, lang)
+    if template in CAME_TO_NOTHING and params.get("elsewhere"):
+        words += "\n" + ELSEWHERE[lang]
     if template in SENT_FAR and params.get("arrives_on") is not None:
         words += "\n" + arrives(params, lang)
     if template in WAITS_FOR_AN_ANSWER and params.get("answer_until") is not None:

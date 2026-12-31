@@ -651,7 +651,7 @@
     "returned": "Returned to the shop",
     "awaiting_seller": "Waiting for shops",
     "in_progress": "In progress",
-    "partly_delivered": "Partly delivered"
+    "partly_delivered": "Partly handed over"
   },
   "problemType": {
     "not_received": "I did not receive it",
@@ -1351,7 +1351,7 @@
     "perfConfirmShare": "Share accepted",
     "perfMedianConfirm": "Typical time to accept",
     "perfMinutes": "{minutes} min",
-    "perfDelivered": "Delivered",
+    "perfDelivered": "Handed over",
     "perfDeliveryFailed": "Delivery failed",
     "perfDeliveryShare": "Delivery success",
     "perfCompleted": "Completed",
@@ -1709,7 +1709,7 @@
     "kMedianConfirm": "Median time to confirm",
     "minutes": "{minutes} min",
     "kAnswered": "Answered by the shop",
-    "kDelivered": "Delivered successfully",
+    "kDelivered": "Handed over to the buyer",
     "kProblemsOpened": "Problems reported",
     "kProblemsOpen": "Problems that wait for a decision",
     "kLiveOffers": "Live offers",
@@ -2080,13 +2080,13 @@
     "askBoth": "Write to the buyer and the shop",
     "askBothNote": "Both are told, read all of it and can answer here. Never ask for a password or a code.",
     "askBothSend": "Send to both",
-    "wasDelivered": "Was it delivered?",
-    "wasDeliveredYes": "Yes, it was delivered: the usual fee is charged, at once or, if the order is still open, when the buyer's time to report a problem is over",
-    "wasDeliveredNo": "No, it was not delivered: nothing changes",
+    "wasDelivered": "Was it handed over?",
+    "wasDeliveredYes": "Yes, it was handed over: the usual fee is charged, at once or, if the order is still open, when the buyer's time to report a problem is over",
+    "wasDeliveredNo": "No, it was not handed over: nothing changes",
     "wasDeliveredReason": "Written reason (the buyer and the shop read it)",
     "navWithoutSale": "Orders without a sale",
     "withoutSaleTitle": "Accepted orders that ended without a sale",
-    "withoutSaleLead": "Orders that a shop accepted in the last {days} days and that were not sold in the end: cancelled, returned, refunded, or never marked. An order that staff decided was delivered counts as a sale. A high number alone proves nothing: ask the shop first.",
+    "withoutSaleLead": "Orders that a shop accepted in the last {days} days and that were not sold in the end: cancelled, returned, refunded, or never marked. An order that staff decided was handed over counts as a sale. A high number alone proves nothing: ask the shop first.",
     "withoutSaleAll": "All shops together",
     "withoutSaleOf": "{count} of {accepted} ended without a sale ({share})",
     "withoutSaleHow": "Returned: {returned} · Never marked: {unmarked}",
@@ -2715,6 +2715,7 @@
     "order_seller_declined": "The shop could not fill order {code}.",
     "order_seller_did_not_answer": "The shop did not answer order {code} in time.",
     "order_expired_unanswered": "Order {code} expired: you did not answer in time.",
+    "elsewhere": "Another shop has what you ordered, or a part of it. You see what there is on the page of the order.",
     "order_next_best_offer": "Another shop has what was in order {code}.",
     "order_cancelled_by_buyer": "The buyer cancelled order {code}.",
     "order_cancelled_not_fulfilled": "Order {code} was cancelled because it was not completed in time. Did you get it all the same? Please say yes or no.",
@@ -2872,8 +2873,8 @@
     "staff_team_put_back": "{who} switched on the staff account of {person} again. Role: {role}.",
     "staff_team_way_back": "{who} made a link with which {person} can come into their staff account.",
     "staff_fee_rule": "{who} made a new rule for [[brand]]'s fee: {rate}, at most {cap} for one order, from {day}.",
-    "staff_setting": "{who} changed the setting {key}. It is now: {value}.",
-    "staff_setting_text": "{who} changed the setting {key}. What it says now stands on the page of the settings.",
+    "staff_setting": "{who} changed the setting “{key}”. It is now: {value}.",
+    "staff_setting_text": "{who} changed the setting “{key}”. What it says now stands on the page of the settings.",
     "on": "on",
     "off": "off",
     "seller_you_taken_off": "{who} took you off the team of the shop {shop}. You do not see its pages any more. If this is a mistake, speak with the shop's owner.",
@@ -2883,6 +2884,7 @@
     "staff_fee_rule_no_cap": "{who} made a new rule for [[brand]]'s fee: {rate}, with no maximum, from {day}.",
     "seller_product_added": "{product}, which you suggested, is in [[brand]]'s catalogue now. Say your price, and buyers can order it.",
     "seller_product_merged": "{product}, which you suggested, is in [[brand]]'s catalogue already, under another name. Say your price there.",
+    "review_hidden": "Your review of {product} is hidden: buyers do not see it. The reason:{note}",
     "seller_product_declined": "[[brand]] did not take {product}, which you suggested, into its catalogue.{note}",
     "seller_paper_refused": "[[brand]] did not accept a paper that your shop sent.{note} Send another one."
   },
@@ -3190,7 +3192,6 @@
     "changed": "Your password is changed. You were signed out on your other devices.",
     "telegramForRecovery": "Connect Telegram below to be able to recover your account yourself if you forget your password.",
     "staffNeedTelegram": "You signed in with email and password. [[brand]] staff sign in with Telegram first, then add their password and code: sign out, then sign in here with Telegram.",
-    "telegramUnavailable": "Signing in with Telegram is not switched on right now. Use the second way below.",
     "backToSignIn": "Back to sign in",
     "staffForRecovery": "If you forget your password, [[brand]] support can help you back in: open “Forgot password?” on the sign-in page.",
     "notConfirmedNoteNoTelegram": "[[brand]] cannot send email yet, so your address stays “not yet confirmed” for now. Keep your password safe: if you forget it, [[brand]] support can help you back in, as “Forgot password?” on the sign-in page explains.",
@@ -3208,7 +3209,6 @@
     "botCheckForgot": "Please complete the check above, then ask for your link.",
     "wayTelegramSecond": "2. With Telegram",
     "wayStaffThird": "3. With [[brand]] support",
-    "telegramUnavailableOther": "Signing in with Telegram is not switched on right now. Use one of the other ways.",
     "resetTitle": "Choose a new password",
     "resetLead": "Once you save it, you are signed in here and signed out on every other phone and computer.",
     "resetNoLink": "This page works when you open it from the link in [[brand]]'s email. If you have no link, or it does not work, ask for a new one.",
@@ -3339,7 +3339,7 @@
     "packed": "Packed",
     "on_the_way": "On the way",
     "ready_to_collect": "Ready to collect",
-    "collected": "Collected",
+    "collected": "Handed over",
     "paid_and_yours": "Paid, and yours",
     "received": "Received",
     "noAddress": "No address",
@@ -3561,7 +3561,7 @@
     "pack4": "An order that you accept and do not send or hand over within {days} days is cancelled by itself. For an item made to order the days count from the day it should be ready.",
     "codeTitle": "The buyer’s code",
     "code1": "Once the order is packed, the buyer sees a code of six digits.",
-    "code2": "Let the buyer look at the goods first. Then ask for the code, type it under “Enter the buyer's code”, and the order is delivered. Your rider can type it too, on the page of the link. When the goods went by bus, the buyer pays you by phone first, and then tells you the code.",
+    "code2": "Let the buyer look at the goods first. Then ask for the code, type it under “Enter the buyer's code”, and the order is handed over. Your rider can type it too, on the page of the link. When the goods went by bus, the buyer pays you by phone first, and then tells you the code.",
     "code3": "After {attempts} wrong codes no more can be typed. Then ask [[brand]] for a new one.",
     "payTitle": "Write down the payment",
     "pay1": "The buyer pays you, not [[brand]]: in cash, by telebirr, by bank transfer or with ETHQR. [[brand]] never holds the money.",
@@ -3639,7 +3639,7 @@
     "goalOf": "{have} of {of}",
     "goal_shops": "active shops",
     "goal_products": "products on sale with a photo",
-    "goal_orders": "orders delivered and paid",
+    "goal_orders": "orders handed over and paid",
     "list_problems": "Problems",
     "list_alerts": "Operations",
     "list_applications": "Seller applications",
@@ -4059,7 +4059,7 @@
     "mark_9": "The open points of the audit are closed",
     "mark_10": "The test shop and the test products are gone",
     "mark_11": "Enough real shops and products",
-    "mark_12": "50 orders were delivered and paid",
+    "mark_12": "50 orders were handed over and paid",
     "fact_domain_yes": "[[brand]] stands at an address of its own.",
     "fact_domain_no": "[[brand]] has no address of its own yet.",
     "fact_own_email_yes": "Its email comes from that address.",
@@ -4089,7 +4089,7 @@
     "fact_audit": "The points that the first audit left open are closed.",
     "fact_shops": "{have} of {of} shops are active.",
     "fact_products": "{have} of {of} products are on sale with a photo.",
-    "fact_orders": "{have} of {of} orders were delivered and paid.",
+    "fact_orders": "{have} of {of} orders were handed over and paid.",
     "say_legal": "My own legal check has answered the questions about the business form, the registration, the consumer rules and the tax.",
     "say_lawyer": "A lawyer has read the four rules.",
     "say_secrets": "Every password and key used for testing is changed.",
@@ -4672,5 +4672,77 @@
     "go": "Go on",
     "forgot": "Forgot it? Sign out and press “Forgot password?”; after that this does not ask for a while.",
     "staffForgot": "Forgot it? Another super administrator makes a link for you on the page “Staff accounts”; if you are the only one, whoever runs [[brand]]'s server does."
+  },
+  "withoutTelegram": {
+    "help": {
+      "guestLink": "Keep the order on the page that follows: by email, or its link. There you see how it stands, and your code. For a digital product you need an account.",
+      "signInText": "Sign in with your email address and password. Forgot your password? Open “Forgot password?” on the sign-in page.",
+      "lostOrderText": "Did you order without an account? [[brand]] finds the order again with the email address with which you kept it.",
+      "telegramTitle": "",
+      "lostTitle": ""
+    },
+    "guide": {
+      "open5visit": "[[brand]] staff check every application and see your shop: on a visit, or in a video call in which you show the shop from outside, your goods and the licence. Buyers see your products only after that. The answer comes to your messages on [[brand]].",
+      "open5": "[[brand]] staff check every application. The answer comes to your messages on [[brand]].",
+      "price3": "Do you also sell in your shop? Then count what is in the shop, for example every evening, and type the number here. Count the packed goods too, and leave out what a rider has, what was handed over, and what came back until you have said so on the page of its order: [[brand]] works out the rest.",
+      "price5": "Do you have a channel of your own? Under “Offers”, “Price list for your channel” makes a list of what buyers can order from you now, to copy or to share.",
+      "answerAway": "“We are away” is one press there: until a day that you choose, at most {days} days ahead. First answer the orders that wait. Your goods stay to be seen with that day, and nobody can order them. You come back by yourself on that day, or before with “We are back”.",
+      "answer5": "",
+      "answer5email": "A new order comes by email too, once you have confirmed your address in your account.",
+      "askWhat": "Buyers can ask you about a product before they order. You hear of it as you hear of an order. You answer on the website under “Questions”."
+    },
+    "guest": {
+      "noTelegram": "No account?",
+      "unavailable": "Ordering as a guest is not available right now. To order, sign in with your email address.",
+      "errors": {
+        "guest_checkout_off": "Ordering as a guest is switched off right now. To order, sign in with your email address.",
+        "guest_network_limit": "Too many guest orders are waiting from your connection right now. Try again later, or sign in with your email address.",
+        "guest_network_cooldown": "Several guest orders from your connection were cancelled recently, so guest orders from it are paused for a while. Try again later, or sign in with your email address."
+      }
+    },
+    "apiErrors": {
+      "kept_email_corrected": "This order has gone to three email addresses already, and it can go to no other one. Keep the link itself.",
+      "sms_sign_in_off": "Signing in with an SMS code is switched off. Sign in with your email address.",
+      "sms_share_spent": "Too many codes were sent from here today. Please try again tomorrow, or sign in with your email address.",
+      "digital_needs_account": "Only its buyer, signed in, can download a digital item. To order it, sign in with your email address.",
+      "password_attempts_paused": "Too many tries from here. Wait a while and try again, or press “Forgot password?”.",
+      "password_sign_in_paused": "Too many wrong tries for this email address. Wait a few minutes and try again, or press “Forgot password?”.",
+      "password_sign_in_slowed": "Many wrong passwords were tried for this email address recently, so sign-ins from here are slowed down. Wait a little and try again, or press “Forgot password?”.",
+      "unconfirmed_network_limit": "Too many orders are waiting from your connection right now. Try again later."
+    },
+    "email": {
+      "lead": "Sign in with your email address and password.",
+      "notConfirmedNote": "[[brand]] cannot send email yet, so your address stays “not yet confirmed” for now. Keep your password safe.",
+      "pausedHelp": "Too many tries. Wait {minutes} minutes and try again, or press “Forgot password?”.",
+      "wayStaffText": "Contact [[brand]] support. They ask about one of your orders: its code, one item in it and the day you placed it. The one-time code they then give you starts working only after a waiting period they tell you about. Enter it below with your email address and a new password.",
+      "forgotLead": "[[brand]] cannot send email yet, so no reset link comes by email. [[brand]] support helps you back into your account.",
+      "forgotLeadEmail": "[[brand]] can email you a link to choose a new password. If that does not work for you, use the other way below.",
+      "wayStaffTitle": "With [[brand]] support",
+      "wayStaffThird": "2. With [[brand]] support",
+      "withTelegramOnly": "Add an email address and a password, so that you can always sign in."
+    },
+    "seller": {
+      "priceListLead": "What buyers can order from you now, at the prices of your page. Put it into your own channel: [[brand]] posts nothing by itself."
+    },
+    "digital": {
+      "how4": "[[brand]] gives the buyer the item at once, on their order page."
+    },
+    "digitalPay": {
+      "told": "We tell you of every change in [[brand]] and by email, in case it was not you."
+    },
+    "account": {
+      "signInAndSecurityNote": "Email, password"
+    },
+    "applying": {
+      "nextTelegram": "[[brand]] tells you in your messages here as soon as it has decided."
+    },
+    "admin": {
+      "toCallLead": "A shop that let several orders in a row pass without an answer stands first: it is away until it says that it is back. After it the shops whose goods are often wrong. Then the shops whose products are off sale because nobody confirmed the price for {days} days, or will be within {soon} days: one press in the Seller centre puts all of them back on sale. Last the shops that let a buyer's question wait for too long. Only the shop can do any of it, never staff. That you opened this list is written down.",
+      "toCallAway": "[[brand]] has this shop as away since {date}, because orders passed without an answer: nobody can order from it. It comes back with one press on “We are back” in the Seller centre. Ask whether they are there.",
+      "askedLead": "A search found nothing, and they asked for it. The same words stand together. Whoever was signed in is told your answer in [[brand]]. Whoever only left a number stays under “To call” until somebody has called."
+    },
+    "staffKeys": {
+      "lead": "Your staff password and your authenticator. After each change every other phone and computer is signed out, and you are told in [[brand]] and, if your email address is confirmed, by email."
+    }
   }
 }

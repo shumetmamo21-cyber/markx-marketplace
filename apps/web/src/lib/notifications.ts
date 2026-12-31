@@ -25,7 +25,9 @@ export function describeNotification(t: Pick<Messages, "notifications" | "openin
   // Or while it takes a break: what it has accepted goes on, so the buyer calls first (D-187).
   const away = typeof n.params.away_back_on !== "string" || isOver(n.params.away_back_on, now) ? shut : `${shut} ${n.params.away_back_on ? fill(t.notifications.shopAway, { day: formatDate(n.params.away_back_on, lang) }) : t.notifications.shopAwayNoDay}`;
   const kept = typeof n.params.last_day === "string" ? `${away} ${fill(t.notifications.keptUntil, { day: formatDate(n.params.last_day, lang) })}` : away;
-  const text = typeof n.params.part_of_shop === "string" ? `${kept} ${fill(t.notifications.partOfShop, { shop: n.params.part_of_shop })}` : kept;
+  const part = typeof n.params.part_of_shop === "string" ? `${kept} ${fill(t.notifications.partOfShop, { shop: n.params.part_of_shop })}` : kept;
+  // It came to nothing, and another shop has it: one message for both (D-200).
+  const text = n.params.elsewhere ? `${part} ${t.notifications.elsewhere}` : part;
   const p = n.params;
   // What came while the shop was closed, and a day of rest for everybody (D-184).
   if (n.template === "seller.orders_waited" && typeof p.seller_id === "string") return { text, href: `/${lang}/seller/${p.seller_id}/orders` };
@@ -59,6 +61,7 @@ export function describeNotification(t: Pick<Messages, "notifications" | "openin
   if ((n.template === "seller.product_added" || n.template === "seller.product_merged") && typeof p.seller_id === "string" && typeof p.product_slug === "string") return { text, href: `/${lang}/seller/${p.seller_id}/offers/new?product=${p.product_slug}` };
   if (n.template === "seller.paper_refused" && typeof p.seller_id === "string") return { text, href: `/${lang}/seller/${p.seller_id}/documents` };
   if (n.template === "seller.product_declined") return { text, href: null };
+  if (n.template === "review.hidden") return { text, href: `/${lang}/reviews` };
   if (n.template === "seller.payment_details_changed" && typeof p.seller_id === "string") return { text, href: `/${lang}/seller/${p.seller_id}/buyers-pay` };
   // Prices nobody confirmed (D-139): where one press confirms them.
   if (n.template.startsWith("seller.prices_") && typeof p.seller_id === "string") return { text, href: `/${lang}/seller/${p.seller_id}/offers` };
@@ -105,7 +108,8 @@ function stepWords(t: Parameters<typeof describeNotification>[0], { template, pa
     person: name(p.person),
     shop: typeof p.shop_name === "string" ? p.shop_name : "",
     role: roles[role] ?? role,
-    key: String(p.key ?? ""),
+    // In its own words (D-200); a message of before has only its name.
+    key: String(p[`words_${lang}`] ?? p.key ?? ""),
     value: typeof p.value === "boolean" ? (p.value ? w.on : w.off) : String(p.value ?? ""),
     ...(typeof p.rate_bps === "number" ? { rate: formatRate(p.rate_bps) } : {}),
     ...(typeof p.cap_santim === "number" ? { cap: formatPrice(p.cap_santim, lang) } : {}),

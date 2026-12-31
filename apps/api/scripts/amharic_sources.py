@@ -44,6 +44,7 @@ ARCHITECT = {
 COMPARED = {
     "markx/rules/service.py", "markx/sellers/names.py", "markx/search/words.py",
     "markx/search/matching.py", "markx/core/public_words.py", "markx/core/brand.py",
+    "markx/core/setting_words.py",
 }  # fmt: skip
 # In the web app: the marks of a gap in a rule (compared), and the forms for one ("1 ቀን"),
 # which follow the texts of the guide and change with them, by hand. And the name alone, which
@@ -100,7 +101,8 @@ _CALENDAR = {
 WEB_WORDS: dict[str, tuple[str, ...]] = {
     "src/lib/ethiopian.ts": (
         *(f"{month} (a month)" for month in _MONTHS),
-        *_PARTS_OF_THE_DAY,
+        # Each as it stands alone, and as it is said behind "from" and "until" (D-200).
+        *(words for part in _PARTS_OF_THE_DAY for words in (part, f"{part}, behind from and until")),
         *(f"{day} (a day of the week)" for day in _WEEKDAYS),
     ),
     "src/lib/format.ts": ("this minute",),

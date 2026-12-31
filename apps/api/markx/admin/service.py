@@ -35,7 +35,7 @@ from markx.audit.models import AuditLog
 from markx.audit.service import Actor, record_by
 from markx.catalog import visibility
 from markx.catalog.models import ProductVariant
-from markx.core import settings_store
+from markx.core import setting_words, settings_store
 from markx.core.brand import BRAND
 from markx.core.errors import Conflict, NotFound, PermissionDenied, ValidationFailed
 from markx.delivery.models import DeliveryMode, DeliveryZone, Shipment, ShipmentStatus
@@ -169,7 +169,8 @@ def change_setting(
               after={"value": after})  # fmt: skip
     if after != before:
         # A text may be long, or say where money goes: then only its name is told.
-        said = {} if isinstance(after, str) else {"value": after}
+        said: dict[str, Any] = {} if isinstance(after, str) else {"value": after}
+        said |= {f"words_{lang}": setting_words.in_words(key, lang) for lang in ("en", "am")}
         steps.tell_super_administrators(db, actor, step_texts.SETTING, key=key, **said)
     (row,) = [r for r in list_settings(db, staff_role) if r["key"] == key]
     return row

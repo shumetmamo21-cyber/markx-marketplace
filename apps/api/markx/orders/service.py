@@ -1234,25 +1234,16 @@ def next_best_offers(db: Session, seller_order: SellerOrder, order: Order) -> li
     return found
 
 
-def _suggest_next_best(db: Session, seller_order: SellerOrder, order: Order) -> None:
-    """The seller declined or stayed silent: point the buyer at the next-best
-    offer for each line (C-26). Identifiers only; the page reads the live
-    price, which may have changed by the time the buyer looks."""
-    if order.buyer_user_id is None:
-        return  # a guest finds the offers on the order's own page (D-108)
-    for found in next_best_offers(db, seller_order, order):
-        notifications.notify(
-            db, order.buyer_user_id, "order.next_best_offer",
-            {
-                "order_id": str(order.id),
-                "seller_order_id": str(seller_order.id),
-                "order_code": order.code,
-                "order_item_id": str(found["order_item_id"]),
-                "variant_id": str(found["offer"]["variant_id"]),
-                "product_slug": found["offer"]["product_slug"],
-                "offer_id": str(found["offer"]["id"]),
-            },
-        )  # fmt: skip
+def _say_that_it_came_to_nothing(
+    db: Session, seller_order: SellerOrder, order: Order, template: str
+) -> None:
+    """The seller declined or stayed silent. One message to the buyer (D-200): when another shop has
+    any of it (C-26) the same message says so, and the order's page shows those offers at the price
+    they have when the buyer looks. A guest finds them there as well (D-108)."""
+    elsewhere = 0 if order.buyer_user_id is None else len(next_best_offers(db, seller_order, order))
+    _notify_buyer(
+        db, seller_order, order, template, **({"elsewhere": elsewhere} if elsewhere else {})
+    )
 
 
 def open_order_count(db: Session, user_id: uuid.UUID, *, now: datetime | None = None) -> int:
@@ -2412,9 +2403,8 @@ def seller_respond(
             actor_user_id=member.user_id,
             now=now,
         )
-        _notify_buyer(db, seller_order, order, "order.seller_declined")
+        _say_that_it_came_to_nothing(db, seller_order, order, "order.seller_declined")
         staff_events.note_order(db, StaffEventKind.ORDER_DECLINED, seller_order)
-        _suggest_next_best(db, seller_order, order)
     return seller_order
 
 
@@ -2580,8 +2570,7 @@ def expire_unanswered_orders(db: Session, *, now: datetime | None = None) -> int
     )
     for seller_order in due:
         order = _parent(db, seller_order)
-        _notify_buyer(db, seller_order, order, "order.seller_did_not_answer")
-        _suggest_next_best(db, seller_order, order)
+        _say_that_it_came_to_nothing(db, seller_order, order, "order.seller_did_not_answer")
         _notify_seller(db, seller_order, order, "order.expired_unanswered")
         staff_events.note_order(db, StaffEventKind.ORDER_EXPIRED, seller_order)
     return len(due)

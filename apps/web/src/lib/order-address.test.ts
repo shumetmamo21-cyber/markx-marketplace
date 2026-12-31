@@ -20,7 +20,7 @@ const order = (over: object = {}) => ({ address: ADDRESS, is_digital: false, sel
 describe("where an order goes", () => {
   it("names who receives it and where, in the page's language", () => {
     expect(goesTo(order(), "en")).toEqual({ who: "Demo Buyer · +251911000950", where: "Bole Medhanialem, Behind the church", notes: "Call first" });
-    expect(goesTo(order(), "am")?.where).toBe("ቦሌ መድኃኔዓለም, Behind the church");
+    expect(goesTo(order(), "am")?.where).toBe("ቦሌ መድኃኔዓለም፣ Behind the church");
     expect(goesTo(order({ address: { ...ADDRESS, phone2: "+251911000951" } }), "en")?.who).toBe("Demo Buyer · +251911000950 · +251911000951");
   });
   it("says nothing when nothing is carried to a door", () => {

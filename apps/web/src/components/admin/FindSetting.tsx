@@ -13,8 +13,9 @@ export type SettingsGroup = { id: string; name: string; settings: SettingInGroup
 
 /** The settings in groups that open, and a field that finds one by its words, in both languages
  * (D-192). A card that does not fit is hidden and not gone: what was typed in it stays. A link to one
- * setting (`#its.name`) opens its group. */
-export function FindSetting({ groups, t }: { groups: SettingsGroup[]; t: { label: string; hint: string; found: string; none: string } }) {
+ * setting (`#its.name`) opens its group. The field is the first thing on the page; what stands
+ * between it and the groups (`children`) makes room while something is looked for (D-200). */
+export function FindSetting({ groups, children, t }: { groups: SettingsGroup[]; children?: ReactNode; t: { label: string; hint: string; found: string; none: string } }) {
   const [typed, setTyped] = useState("");
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
   // While something is looked for every group that has it is open, but for those that were closed since.
@@ -50,6 +51,7 @@ export function FindSetting({ groups, t }: { groups: SettingsGroup[]; t: { label
         <span className="block text-sm text-slate">{t.hint}</span>
       </label>
       <p role="status" className={asked ? "font-semibold" : "sr-only"}>{asked ? (found ? fill(t.found, { count: found }) : t.none) : ""}</p>
+      {children ? <div hidden={asked}>{children}</div> : null}
       {groups.map((group) => {
         const count = group.settings.filter(fits).length;
         return (

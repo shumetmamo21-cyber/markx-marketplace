@@ -19,7 +19,7 @@ import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 
 import { accessible, BASE, caller, expect, inBothLanguages, main, nothingElseWentWrong, PHONE, SHOPS, signIn, watch } from './phone.mjs';
-import { BRAND, BRAND_AM, messages } from './name.mjs';
+import { BRAND, BRAND_AM, messages, TELEGRAM_IS_ON } from './name.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const [asked, only] = process.argv.slice(2);
@@ -207,7 +207,7 @@ os.unlink(sys.argv[1])`);
   }
 
   // 3. Help, and the ways to the guide.
-  const questions = ['order', 'guest', 'delivery', 'pay', 'code', 'no-answer', 'cancel', 'problem', 'received', 'digital', 'sign-in', 'telegram', 'lost-telegram', 'data', 'sell'];
+  const questions = ['order', 'guest', 'delivery', 'pay', 'code', 'no-answer', 'cancel', 'problem', 'received', 'digital', 'sign-in', ...(TELEGRAM_IS_ON ? ['telegram', 'lost-telegram'] : []), 'data', 'sell'];
   for (const lang of LANGS) {
     await guest.goto(`${BASE}/${lang}/help`, { waitUntil: 'networkidle' });
     for (const id of questions) expect(await main(guest).locator(`#help-${id}`).count() === 1, `Help does not answer: ${id} (${lang})`);

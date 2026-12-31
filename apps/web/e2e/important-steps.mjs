@@ -260,6 +260,8 @@ db.execute(update(Session).where(Session.user_id == who).values(created_at=datet
   const boss = await enter('the super administrator', BOSS), other = await enter('the other one', OTHER);
   const asBoss = caller(boss);
   const KEY = 'search.suggestions_per_ip_per_minute';
+  // The message names the setting by what it is, never by its key (D-200).
+  const IN_WORDS = { en: 'Name suggestions one network address may ask for per minute, as a buyer types', am: 'ገዢ ሲጽፍ አንድ የኔትወርክ አድራሻ በደቂቃ ሊጠይቃቸው የሚችላቸው የስም ጥቆማዎች' };
   const was = (await done(asBoss('GET', '/api/v1/admin/settings'), 'the settings')).find((one) => one.key === KEY).value;
   undo.push(() => python('settings_store.set_setting(db, sys.argv[1], int(sys.argv[2]))', KEY, `${was}`));
   for (const [at, lang] of LANGS.entries()) {
@@ -306,12 +308,12 @@ db.execute(update(Session).where(Session.user_id == who).values(created_at=datet
     const n = t.notifications;
     await other.goto(`${BASE}/${lang}/account?show=messages`, { waitUntil: 'networkidle' });
     for (const text of [
-      said(n.staff_setting, { who: 'Abeba Boss (DEMO)', key: KEY, value: `${next}` }),
+      said(n.staff_setting, { who: 'Abeba Boss (DEMO)', key: IN_WORDS[lang], value: `${next}` }),
       said(n.staff_team_role, { who: 'Abeba Boss (DEMO)', person: `Helper ${RUN} (DEMO)`, role: t.labels.staffRole[lang === 'am' ? 'finance' : 'support'] }),
       said(n.staff_team_taken_off, { who: 'Abeba Boss (DEMO)', person: `Helper ${RUN} (DEMO)` }),
     ]) await main(other).getByText(text).first().waitFor();
     await accessible(other, `the other super administrator's messages (${lang})`);
-    await shot(other, main(other).getByText(said(n.staff_setting, { who: 'Abeba Boss (DEMO)', key: KEY, value: `${next}` })), 'others-are-told', lang);
+    await shot(other, main(other).getByText(said(n.staff_setting, { who: 'Abeba Boss (DEMO)', key: IN_WORDS[lang], value: `${next}` })), 'others-are-told', lang);
     await boss.goto(`${BASE}/${lang}/account?show=messages`, { waitUntil: 'networkidle' });
     expect(!(await main(boss).innerText()).includes('Abeba Boss'), 'somebody is told of the own step');
   }

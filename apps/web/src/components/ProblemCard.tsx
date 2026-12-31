@@ -17,9 +17,9 @@ type Photo = components["schemas"]["ProblemPhotoOut"];
 type T = Pick<Messages, "orders" | "decision" | "problemType" | "labels" | "settle" | "apiErrors">;
 
 /** What was reported: the kind, which goods, and what the buyer would like. For every side. */
-export function ProblemFacts({ problem, items, digital, shop = false, t }: { problem: Problem; items: Item[]; digital: boolean; shop?: boolean; t: Pick<Messages, "settle"> }) {
+export function ProblemFacts({ problem, items, digital, shop = false, lang, t }: { problem: Problem; items: Item[]; digital: boolean; shop?: boolean; lang: Locale; t: Pick<Messages, "settle"> }) {
   const s = t.settle;
-  const goods = wrongGoods(problem, items);
+  const goods = wrongGoods(problem, items, lang);
   return (
     <>
       {goods && items.length + (items[0]?.quantity ?? 0) > 2 ? <p className="wrap-anywhere">{fill(s.wrongGoods, { goods })}</p> : null}
@@ -121,7 +121,7 @@ export function ProblemCard({ whose, part, digital, photos, photoPath, lang, t }
       {open && offer?.way !== "another_piece" ? <p className="text-slate">{s.money}</p> : null}
       <div className="space-y-2 border-t border-line pt-3">
         <p className="whitespace-pre-line break-words">{problem.description}</p>
-        <ProblemFacts problem={problem} items={part.items} digital={digital} t={t} />
+        <ProblemFacts problem={problem} items={part.items} digital={digital} lang={lang} t={t} />
         <ProblemTalk problem={problem} photos={photos} lang={lang} t={t} />
       </div>
       {open ? (

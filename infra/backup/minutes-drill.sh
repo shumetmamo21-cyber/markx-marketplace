@@ -87,8 +87,10 @@ state() { "${py[@]}" -c 'import json, sys; print(json.load(open(sys.argv[1])).ge
 
 say "the first whole copy (it waits for the first piece: at most $seconds seconds)"
 order first >/dev/null
-for _ in $(seq $((seconds + 120))); do [[ "$(state base_at)" != None && -n "$(state base_at)" ]] && break; sleep 1; done
-[[ "$(state base_at)" != None && -n "$(state base_at)" ]] || { cat "$work/service.txt"; die "no whole copy"; }
+# Read once each time: between two readings the file may just have been written for the first time.
+a_copy_is_there() { local at; at="$(state base_at)"; [[ -n "$at" && "$at" != None ]]; }
+for _ in $(seq $((seconds + 120))); do a_copy_is_there && break; sleep 1; done
+a_copy_is_there || { cat "$work/service.txt"; die "no whole copy"; }
 pass "the first piece and a whole copy of the database arrived by themselves"
 
 say "the database is started again: a piece leaves as soon as before"
@@ -100,7 +102,8 @@ next_piece() { # waits for it, at most so many seconds
 # The piece in which the newest change stands has arrived; one from before it may come first.
 what_was_written_is_there() { # seconds at most
   local holds_it; holds_it="$(sql "$live" "select pg_walfile_name(pg_current_wal_lsn())")"
-  for _ in $(seq "$1"); do [[ "$(state last_piece)" == None || "$(state last_piece)" < "$holds_it" ]] || return 0; sleep 1; done; return 1
+  local last
+  for _ in $(seq "$1"); do last="$(state last_piece)"; [[ "$last" == None || "$last" < "$holds_it" ]] || return 0; sleep 1; done; return 1
 }
 docker restart -t 60 "$live" >/dev/null
 for _ in $(seq 60); do docker exec "$live" pg_isready -q -h 127.0.0.1 -U postgres && break; sleep 1; done

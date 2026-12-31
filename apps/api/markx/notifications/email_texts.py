@@ -704,11 +704,12 @@ def prices_email(
 
 def order_email(
     *, to: str, language: str, template: str, params: Mapping[str, Any], link: str, connect: bool,
-    contact: str, origin: str,
+    contact: str, origin: str, telegram: bool = True,
 ) -> OutgoingEmail:  # fmt: skip
     """News of an order (D-166), in the language of the person's account alone: it is about
     something of theirs, in the language in which they read MarkX. `connect`: they may connect
-    Telegram, and then hear of it there. Also of MarkX's bill to a shop (D-170)."""
+    Telegram, and then hear of it there. `telegram`: this server has it; where it is switched off
+    the email does not speak of it (D-200). Also of MarkX's bill to a shop (D-170)."""
     words = _Words(
         subject=order_email_texts.subject(template, str(params.get("order_code")), language),
         before=order_email_texts.lines(template, params, language),
@@ -728,7 +729,9 @@ def order_email(
                 [order_email_texts.WHY_BY_EMAIL[language]]
                 + ([order_email_texts.CONNECT[language]] if connect else [])
             ),
-        ),
+        )
+        if telegram
+        else (),
     )
     return _compose(
         to=to, language=language, words={language: words}, links={language: link},

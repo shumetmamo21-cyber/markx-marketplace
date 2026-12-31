@@ -254,10 +254,13 @@ def test_a_markx_account_with_the_same_telegram_stays_apart(bazaar: Bazaar, db: 
     # Once, for the kept order; the account was told nothing.
     assert len([m for m in read_dev_push_outbox() if m["telegram_id"] == TG]) == 1
     assert buyer.get("/me/notifications").json() == []
-    # The seller bot's own answer has one more button, and nothing of the order.
+    # The bot's own answer has one more button behind those of every buyer (D-200), and nothing of the
+    # order.
     helped = _said(_message("/help", TG))
-    assert order.code not in helped["text"]
-    assert list(_buttons(helped).values()) == ["kept"]
+    assert order.code not in str(helped)
+    *ways, last = _buttons(helped).values()
+    assert last == "kept"
+    assert [way.rsplit("/", 1)[-1] for way in ways] == ["orders", "en", "help"]
 
 
 def test_a_token_that_is_wrong_old_or_of_an_account_keeps_nothing(

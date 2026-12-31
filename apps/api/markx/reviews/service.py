@@ -39,6 +39,7 @@ from markx.accounts import telegram_removal
 from markx.accounts.models import KnownBrowser, User
 from markx.accounts.permissions import SELLER_PERMISSIONS, SellerCapability, seller_can
 from markx.audit.service import Actor, record_by
+from markx.catalog.models import ProductTranslation
 from markx.core import settings_store
 from markx.core.brand import BRAND
 from markx.core.errors import Conflict, NotFound, PermissionDenied, RateLimited
@@ -331,7 +332,27 @@ def moderate(
     _queue_recount(db, review)
     if target == ReviewStatus.PUBLISHED and before == ReviewStatus.HELD:
         _notify_seller(db, review)
+    if target == ReviewStatus.HIDDEN:
+        _tell_whose_it_is(db, review)
     return review
+
+
+def _tell_whose_it_is(db: Session, review: Review) -> None:
+    """The buyer reads that the review is hidden, and the reason that staff wrote (D-200). Outside
+    MarkX only that it is so."""
+    names = {
+        f"product_{language}": name
+        for language, name in db.execute(
+            select(ProductTranslation.language, ProductTranslation.name).where(
+                ProductTranslation.product_id == review.product_id
+            )
+        ).all()
+    }
+    note = (review.moderation_reason or "").strip()
+    notifications.notify(
+        db, review.buyer_user_id, "review.hidden",
+        {"review_id": str(review.id), "note": note, **names},
+    )  # fmt: skip
 
 
 # -- rating totals (D.15: "updated in the background") -----------------------------------

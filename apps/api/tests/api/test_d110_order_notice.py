@@ -155,7 +155,8 @@ def test_the_notice_names_every_shop_in_a_two_shop_order(bazaar: Bazaar, db: DbS
     assert alpha != beta
     assert f"You are buying from {alpha} and {beta}." in english["notice"]["points"][0]
     amharic = _signed_in_quote(bazaar, "am", TWO_SHOPS)
-    assert f"{alpha} እና {beta}" in amharic["notice"]["points"][0]
+    # Something is joined to a name there, so each stands in « » (D-200).
+    assert f"ከ«{alpha}» እና «{beta}»" in amharic["notice"]["points"][0]
 
 
 def test_the_notice_follows_the_problem_window_setting(bazaar: Bazaar, db: DbSession) -> None:

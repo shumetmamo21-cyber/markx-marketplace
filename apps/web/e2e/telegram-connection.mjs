@@ -5,9 +5,8 @@
 //   MARKX_TELEGRAM_WEBHOOK_SECRET=... MARKX_TELEGRAM_BOT_USERNAME=... \
 //     node e2e/telegram-connection.mjs on [screenshot-folder]
 //
-// "off": the API as configured by default. The section says connecting is
-// not available yet and offers no button that would do nothing; the API
-// refuses a link.
+// "off": the API as configured by default. The account does not speak of
+// Telegram at all (D-200), and the API refuses a link.
 //
 // "on": the API started with Telegram linking switched on, with TEST-ONLY
 // values (no bot exists). This script plays Telegram: it calls the API's
@@ -115,12 +114,12 @@ try {
   const call = await signInByCode(page, `0915${digits(6)}`);
 
   if (mode === 'off') {
-    for (const [lang, words] of [['en', 'Not available yet'], ['am', 'ገና አልተከፈተም']]) {
-      await page.goto(`${BASE}/${lang}/account`);
-      await statusIs(page, 'unavailable');
-      expect(await section(page).getByText(words, { exact: true }).isVisible(), `${lang}: "${words}" not shown`);
-      expect(await section(page).locator('button, a').count() === 0, `${lang}: a control is offered while connecting is off`);
-      await accessible(page, `off ${lang}`);
+    // Since D-200 whoever has no Telegram connected reads nothing of it while it is switched off.
+    for (const [lang, words] of [['en', /telegram/i], ['am', /ቴሌግራም/]]) {
+      await page.goto(`${BASE}/${lang}/account?show=security`);
+      await page.locator('section[aria-labelledby="security"]').waitFor();
+      expect(await page.locator('section[data-telegram-status]').count() === 0, `${lang}: the part for Telegram is offered while connecting is off`);
+      expect(!words.test(await page.getByRole('main').innerText()), `${lang}: the page speaks of Telegram, which is switched off`);
       await fits(page, `/${lang}/account (off)`);
       await shot(page, `off-${lang}`);
     }

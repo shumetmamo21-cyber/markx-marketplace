@@ -1,6 +1,6 @@
 import type { components } from "./api/schema";
 import { formatDateTime, formatPrice } from "./format";
-import { fill, type Locale, type Messages } from "./i18n";
+import { fill, listed, type Locale, type Messages } from "./i18n";
 
 // How a problem is settled between shop and buyer (D-176), in words. Who has to act, and until when, is
 // the API's own.
@@ -26,9 +26,9 @@ export function offerText(offer: NonNullable<Problem["offer"]>, digital: boolean
 }
 
 /** The goods that are wrong: "2 × Phone, 1 × Case". */
-export function wrongGoods(problem: Problem, items: Item[]): string {
+export function wrongGoods(problem: Problem, items: Item[], lang: Locale): string {
   const names = new Map(items.map((item) => [item.id, `${item.title}${item.variant_label ? ` (${item.variant_label})` : ""}`]));
-  return problem.goods.map((one) => `${one.quantity} × ${names.get(one.order_item_id) ?? ""}`).join(", ");
+  return listed(problem.goods.map((one) => `${one.quantity} × ${names.get(one.order_item_id) ?? ""}`), lang);
 }
 
 export function wishText(wish: Problem["wish"], digital: boolean, t: T): string {

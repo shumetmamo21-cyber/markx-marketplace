@@ -95,14 +95,15 @@ export function weekdayNames(locale: Locale): string[] {
   return ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 }
 
-/** A clock time as the API stores it ("08:30") in words: "8:30", "ጥዋት 2:30"; "24:00" is midnight. */
+/** A clock time as the API stores it ("08:30") in words, to stand behind "from" and "until": "8:30",
+ * "ጥዋቱ 2:30"; "24:00" is midnight. */
 export function formatHour(clock: string, locale: Locale): string {
   const [hour, minute] = clock.split(":").map(Number) as [number, number];
-  return locale === "am" ? ethiopianClockText(hour % 24, minute) : `${hour}:${String(minute).padStart(2, "0")}`;
+  return locale === "am" ? ethiopianClockText(hour % 24, minute, true) : `${hour}:${String(minute).padStart(2, "0")}`;
 }
 
-/** A whole hour of a rule, "8:00" or "20:00"; in Amharic on the Ethiopian clock, without
- * the "at" some parts of the day begin with: it stands after "from" and "until". */
+/** A whole hour of a rule, "8:00" or "20:00"; in Amharic on the Ethiopian clock, as it is said
+ * behind "from" and "until". */
 export function formatClock(hour: number, locale: Locale): string {
-  return locale === "am" ? ethiopianClockText(hour % 24, 0).replace(/^በ/, "") : `${hour}:00`;
+  return locale === "am" ? ethiopianClockText(hour % 24, 0, true) : `${hour}:00`;
 }

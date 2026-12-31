@@ -432,6 +432,44 @@ def _rebuild_some(db: Session, ids: Sequence[uuid.UUID], now: datetime) -> Piece
     return Piece(len(done), failed)
 
 
+class NoEntryCanBeWritten(RuntimeError):
+    """Not one entry of the search can be written: something is wrong with all of them."""
+
+
+# So many others are tried when a whole piece came to nothing.
+_OTHERS = 5
+
+
+def _could_be_written(db: Session, product_id: uuid.UUID) -> bool:
+    """Tried, and undone again: its turn comes as it would have come."""
+    trial = db.begin_nested()
+    try:
+        rebuild_document(db, product_id, new_words=set())
+    except Exception:
+        return False
+    else:
+        return True
+    finally:
+        trial.rollback()
+
+
+def _unless_all_fail(db: Session, piece: Piece, now: datetime) -> Piece:
+    """An entry that fails has had its turn and holds up none of the others. But where a whole piece
+    came to nothing, and the newest entries fail as well, no entry can be written: then the job fails
+    too (D-200), so it is tried again and staff hear of it, as of every job that fails."""
+    if piece.written or not piece.tried:
+        return piece
+    others = db.scalars(
+        select(SearchDocument.product_id)
+        .where(SearchDocument.updated_at < now)  # those of the piece have had their turn
+        .order_by(SearchDocument.updated_at.desc(), SearchDocument.product_id.desc())
+        .limit(_OTHERS)
+    ).all()
+    if any(_could_be_written(db, one) for one in others):
+        return piece
+    raise NoEntryCanBeWritten(f"{piece.tried} search entries tried, and not one could be written")
+
+
 def _oldest(db: Session, before: datetime) -> list[uuid.UUID]:
     return list(
         db.scalars(
@@ -457,14 +495,14 @@ def rebuild_older(db: Session, now: datetime | None = None) -> int:
     )
     # One that cannot be written waits for the next version. It holds up none of the others, and never
     # makes this go on for ever.
-    if ids and (written := _rebuild_some(db, ids, now).written):
+    if ids and (written := _unless_all_fail(db, _rebuild_some(db, ids, now), now).written):
         return written
     # Whether a shop's goods are shown depends on its level: with another one every entry that was
     # written before is written anew. Read here, so that whoever changes it waits for none of them.
     changed = db.scalar(select(Setting.updated_at).where(Setting.key == LEVEL_TO_PUBLISH))
     soon = _LONG_AGO + timedelta(days=1)
     ids = _oldest(db, min(now, max(changed, soon)) if changed else soon)
-    return _rebuild_some(db, ids, now).written if ids else 0
+    return _unless_all_fail(db, _rebuild_some(db, ids, now), now).written if ids else 0
 
 
 def last_night(now: datetime) -> datetime:
@@ -482,7 +520,7 @@ def rebuild_at_night(db: Session, now: datetime) -> int:
     ids = _oldest(db, last_night(now))
     if ids:
         # Also one that failed has had its turn: it comes again tomorrow.
-        return _rebuild_some(db, ids, now).tried
+        return _unless_all_fail(db, _rebuild_some(db, ids, now), now).tried
     has_one = exists().where(SearchDocument.product_id == Product.id)
     ids = list(
         db.scalars(
@@ -492,7 +530,7 @@ def rebuild_at_night(db: Session, now: datetime) -> int:
             .limit(PIECE)
         )
     )
-    return _rebuild_some(db, ids, now).written if ids else 0
+    return _unless_all_fail(db, _rebuild_some(db, ids, now), now).written if ids else 0
 
 
 def read_soon(db: Session, *which: ColumnElement[bool]) -> None:

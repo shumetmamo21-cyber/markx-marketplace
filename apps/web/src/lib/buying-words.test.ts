@@ -70,10 +70,11 @@ describe("the ways to get and to pay for the goods", () => {
     expect(paymentLabels(en, "telebirr", ["seller_rider", "shop_collection"])).toBe(en.checkout.pay_telebirr);
   });
   it("never call delivered what was collected at the shop", () => {
-    expect(statusLabel(en, "delivered", "shop_collection")).toBe("Collected");
+    expect(statusLabel(en, "delivered", "shop_collection")).toBe("Handed over");
     expect(statusLabel(am, "delivered", "shop_collection")).toBe(am.steps.collected);
     expect(statusLabel(en, "delivered", "seller_rider")).toBe(en.status.delivered);
-    expect(statusLabel(en, "delivered")).toBe(en.status.delivered);
+    // Of both kinds together, as on the dashboard (D-200).
+    expect(statusLabel(en, "delivered")).toBe("Handed over");
     expect(statusLabel(en, "ready", "shop_collection")).toBe(en.status.ready);
     expect(statusLabel(en, "something_new")).toBe("something_new");
   });

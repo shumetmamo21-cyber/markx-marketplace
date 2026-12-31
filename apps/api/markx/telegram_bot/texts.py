@@ -42,10 +42,26 @@ TEXTS: dict[str, dict[str, str]] = named(
                 "/help – ይህ ዝርዝር"
             ),
         },
+        # Whoever has no shop (D-200): what a buyer needs, and nothing of a shop's commands.
+        "help_buyer": {
+            "en": "Here [[brand]] tells you the news of your orders: when the shop answers, when your goods "
+            "are on their way, or when you can pick them up.\n"
+            "You search and order on the website. When a shop has accepted, its phone number stands on "
+            "the page of the order.",
+            "am": (
+                "[[brand:am]] የትዕዛዞችዎን ዜና እዚህ ይነግርዎታል፦ ሱቁ መልስ ሲሰጥ፣ ዕቃዎ በመንገድ ላይ ሲሆን፣ ወይም ከሱቁ "
+                "መውሰድ ሲችሉ።\n"
+                "ዕቃ የሚፈልጉትና የሚያዝዙት በድረ-ገጹ ላይ ነው። ሱቅ ትዕዛዝዎን ሲቀበል ስልክ ቁጥሩ በትዕዛዙ ገጽ ላይ ይገኛል።"
+            ),
+        },
+        "btn_my_orders": {"en": "My orders", "am": "ትዕዛዞቼ"},
+        "btn_search": {"en": "Find something", "am": "ዕቃ ፈልግ"},
+        "btn_help": {"en": "Help", "am": "እርዳታ"},
         "not_a_seller": {
-            "en": "Your [[brand]] account does not handle a store's orders or listings, so there is "
-            "nothing for you here yet.",
-            "am": "የ[[brand:am]] መለያዎ የሱቅ ትዕዛዞችን ወይም ዕቃዎችን አያስተዳድርም፤ ስለዚህ እዚህ ለእርስዎ ገና ምንም የለም።",
+            "en": "Your [[brand]] account does not handle a shop's orders, so none stand here. Your own "
+            "orders are behind “My orders”.",
+            "am": "የ[[brand:am]] መለያዎ የሱቅ ትዕዛዞችን አያስተዳድርም፤ ስለዚህ እዚህ የሱቅ ትዕዛዝ የለም። "
+            "የራስዎን ትዕዛዞች «ትዕዛዞቼ» በሚለው ቁልፍ ያገኛሉ።",
         },
         "failed": {
             "en": "[[brand]] could not do that. Open [[brand]] to see why.",
@@ -343,7 +359,7 @@ TEXTS: dict[str, dict[str, str]] = named(
             "own: forward it to your channel as it is. [[brand]] posts nothing by itself. Which one would "
             "you like?",
             "am": (
-                "የ{shop} የዋጋ ዝርዝር። አሁን በውስጡ ያሉ ምርቶች፦ {count}። ዝርዝሩ ለብቻው በአንድ መልዕክት ይመጣል፦ እንዳለ ወደ ቻናልዎ "
+                "የ«{shop}» የዋጋ ዝርዝር። አሁን በውስጡ ያሉ ምርቶች፦ {count}። ዝርዝሩ ለብቻው በአንድ መልዕክት ይመጣል፦ እንዳለ ወደ ቻናልዎ "
                 "ያስተላልፉት። [[brand:am]] በራሱ ምንም አይለጥፍም። የትኛውን ይፈልጋሉ?"
             ),
         },
@@ -497,6 +513,11 @@ TEXTS: dict[str, dict[str, str]] = named(
         "stock_set": {
             "en": "✅ {ref}: {on_hand} in the shop, {kept} of them kept for orders, {available} free to sell.",
             "am": "✅ {ref}፦ በሱቁ {on_hand}፣ ከእነሱ ለትዕዛዝ የተቀመጡ {kept}፣ ሊሸጥ የሚችል {available}።",
+        },
+        # Nobody reads "0 confirmed" (D-200).
+        "nothing_to_confirm": {
+            "en": "Nothing of yours is on sale now, so there is no price to confirm.",
+            "am": "አሁን ለሽያጭ የወጣ ዕቃ ስለሌለዎት የሚረጋገጥ ዋጋ የለም።",
         },
         "checked_in": {
             "en": "✅ Thank you: {count} listing(s) confirmed as still right today.",

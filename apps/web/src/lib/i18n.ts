@@ -23,6 +23,11 @@ export function fill(message: string, values: Record<string, string | number>): 
   );
 }
 
+/** Several things in a row, with the comma of the language: "Bole, Oromia", "ቦሌ፣ ኦሮሚያ" (D-200). */
+export function listed(several: readonly (string | null | undefined)[], lang: Locale): string {
+  return several.filter(Boolean).join(lang === "am" ? "፣ " : ", ");
+}
+
 /** The words before and after one placeholder, so a page can put a link in
  * its place: `around("Sold only by {store}", "store")` is
  * `["Sold only by ", ""]`. Without the placeholder, all of it comes first. */
