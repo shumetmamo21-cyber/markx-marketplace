@@ -92,7 +92,7 @@ def fetch(
     say(
         f"the whole copy of {base.ended_at:%Y-%m-%d %H:%M:%S} UTC ({base.sealed_bytes / 1e6:.1f} MB)"
     )
-    _whole_copy(destination, base, keys, data)
+    _whole_copy(destination, base, keys, data, work=log)
     for name, key in _needed(destination, base, out):
         with destination.reader(key) as stream:
             made_at = _piece(stream, signers, keys, name=name, into=log / name)
@@ -150,10 +150,32 @@ class _Hashing:
         return data
 
 
+class _WithHoles:
+    """A file in which what is empty takes no room: a piece has 16 MB, and on a quiet day nearly all
+    of it is empty. A day has 720 of them."""
+
+    BLOCK = 65_536
+
+    def __init__(self, file: IO[bytes]) -> None:
+        self._file = file
+        self._empty = bytes(self.BLOCK)
+
+    def write(self, data: bytes) -> None:
+        for at in range(0, len(data), self.BLOCK):
+            block = data[at : at + self.BLOCK]
+            if block == self._empty[: len(block)]:
+                self._file.seek(len(block), 1)
+            else:
+                self._file.write(block)
+
+    def finish(self) -> None:
+        self._file.truncate(self._file.tell())
+
+
 class _Unpacking:
     """Writes to `out` what is packed in what is written to it."""
 
-    def __init__(self, out: IO[bytes]) -> None:
+    def __init__(self, out: IO[bytes] | _WithHoles) -> None:
         self._out = out
         self._packed = zlib.decompressobj()
 
@@ -180,11 +202,13 @@ def _piece(
     head = read_head(stream, signers, name=name)
     body = _Hashing(stream)
     part = into.with_name(f".{into.name}.new")
-    with part.open("wb") as out:
+    with part.open("wb") as file:
+        out = _WithHoles(file)
         unpacking = _Unpacking(out)
         for plain in decrypt_stream(cast("IO[bytes]", body), keys):
             unpacking.write(plain)
         unpacking.finish()
+        out.finish()
     if (body.size, body.seen.hexdigest()) != (head["sealed_bytes"], head["sealed_sha256"]):
         part.unlink()
         raise PieceRefused(f"{name}: its bytes were changed")
@@ -196,10 +220,10 @@ def _piece(
 
 
 def _whole_copy(
-    destination: Destination, base: Base, keys: dict[str, RecoveryKey], data: Path
+    destination: Destination, base: Base, keys: dict[str, RecoveryKey], data: Path, *, work: Path
 ) -> None:
     """First all of it is fetched and compared with the signed note, and only then opened."""
-    with tempfile.TemporaryDirectory(prefix=".base-", dir=data.parent) as folder:
+    with tempfile.TemporaryDirectory(prefix=".base-", dir=work) as folder:
         sealed, tar = Path(folder) / "sealed", Path(folder) / "tar"
         seen, size = hashlib.sha256(), 0
         with destination.reader(f"{base.where}/base.mxb2") as stream, sealed.open("wb") as out:

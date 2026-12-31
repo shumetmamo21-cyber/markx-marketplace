@@ -863,12 +863,19 @@ cert_issue() {
   # --keep-until-expiring (D-111): asked again, certbot keeps a certificate that
   # is not yet due instead of ordering a duplicate (Let's Encrypt allows five
   # of the same names a week), so issuing is safe to repeat.
-  local names=(-d "$site_host")
+  local names=(-d "$site_host") base; base="$(base_host)"
   # The domain's certificate is for www. as well, and has the domain's own name (D-197).
   [[ "$site_host" != "$(wanted_domain)" ]] || names=(--cert-name "$site_host" -d "$site_host" -d "www.$site_host")
   "$certbot" certonly --non-interactive --agree-tos "${contact[@]}" --keep-until-expiring \
     --webroot -w "$acme_dir" "${names[@]}" --deploy-hook "$(deploy_hook)" \
     || fail "certbot could not get a certificate for $site_host"
+  # At a domain the address before leads there with a certificate of its own. On a new machine it is asked
+  # for anew too (D-198); a server that has it already is only told that it is not due.
+  if [[ "$site_host" != "$base" ]]; then
+    "$certbot" certonly --non-interactive --agree-tos "${contact[@]}" --keep-until-expiring \
+      --webroot -w "$acme_dir" -d "$base" --deploy-hook "$(deploy_hook)" \
+      || say "   no certificate for $base, the address before: links from there are not led on yet"
+  fi
   cert_check
 }
 

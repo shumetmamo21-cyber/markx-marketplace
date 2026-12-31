@@ -2462,6 +2462,11 @@ def begin(v: Visit) -> None:
     v.at = "look at the two files"
     if not _the_two_files_fit():
         raise Trouble("the_two_files_do_not_fit")
+    look_who_is_here(v)
+
+
+def look_who_is_here(v: Visit) -> None:
+    """The Google account that is open in Cloud Shell, and that it is the one with the site's project."""
     v.say("አሁን ጎግልን እጠይቃለሁ። ጎግል በራሱ መስኮት ፈቃድ ሊጠይቅዎት ይችላል፦ «Authorize» የሚለውን ይጫኑ። "
           "በኋላም እንደገና ከጠየቀ ያንኑ ይጫኑ።",
           "Now I ask Google. Google may ask for your permission in a window of its own: press "
@@ -2537,7 +2542,9 @@ def tidy(v: Visit) -> None:
     v.close()
     shutil.rmtree(v.work, ignore_errors=True)
     fetched, me = (Path.home() / "markx-visit").resolve(), Path(__file__).resolve()
-    ours = {"google_visit.py", "google_visit_server.py", "name.json", "__pycache__"}
+    ours = {
+        "google_visit.py", "google_visit_server.py", "google_rescue.py", "name.json", "__pycache__",
+    }  # fmt: skip
     if (me.parent == fetched and {x.name for x in fetched.iterdir()} <= ours) or (
         fetched in me.parents and (fetched / ".git").is_dir()
     ):

@@ -211,7 +211,10 @@ cmd_domain() {
   esac
   [[ -n "$MARKX_RELEASE" ]] || fail "no release deployed yet; the launch does the rest"
   take_proxy_settings
-  domain_apply
+  local status=0; domain_apply || status=$?
+  # The copy of the settings with which a new machine is set up has the address too (D-198).
+  (( status )) || (cmd_escrow_secrets) || say "   the copy of the settings was not made: deploy.sh escrow-secrets"
+  return "$status"
 }
 
 # One word opens the site for search engines. It holds only at the domain (apps/web/src/lib/link-card.ts asks

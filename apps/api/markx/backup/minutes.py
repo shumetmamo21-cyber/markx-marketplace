@@ -383,6 +383,7 @@ class Minutes:
             self._keep()
             self._tell()
             return False
+        self.state.base_tried_at = None
         if self.state.gap_since == gap:
             self.state.gap_since = None  # what was missing is older than this copy
         self._keep()
