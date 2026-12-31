@@ -18869,6 +18869,10 @@ Somebody who had built nothing of it read the code, took single rules out to see
 
 Of the smaller things it named, these were repaired as well: the number of another account, how long a number is kept, how long an order waits, what "Open it again from Telegram" does while the bot is not prepared, and tests for twelve single rules and for several things at once.
 
+### 10. A recovery drill at the hour of the nightly backup
+
+Found while this part was checked: a drill that begins in the second in which the nightly backup begins gave up, because two backups are never made at once. It now waits for the other one, half an hour at most, and then makes its own (`run_when_free`), as `deploy.sh` did before. Test: `test_backup_commands.py`.
+
 ## D-203 News on every phone, and a page without a network (the founder's request of the evening of 31 December 2026, part 2)
 
 **Asked for by the founder on 31 December 2026,** as part 2 of five and a last check. Branch `claude/sweet-albattani-u4271i-part2`. **Changes** P-141-4 (the icon on a home screen opens a window of its own), D-166 and D-170 (the ways of news), D-167 (a third place for an order without an account),
