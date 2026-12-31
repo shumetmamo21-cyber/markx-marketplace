@@ -18548,7 +18548,7 @@ Docker packages on a new server; a database of many gigabytes.
 
 ## D-199 A bigger machine is really used (the founder's request of 31 December 2026, part 4)
 
-**Asked for by the founder on 31 December 2026.** Branch `claude/clever-noether-cnv17l-part4`. **Changes** D-111 (P-111-4) and D-112 (how much each part gets, and how many processes). **Builds on** D-170, D-190 and D-193. **No migration, nothing deployed, nothing changes on today's machine.**
+**Asked for by the founder on 31 December 2026.** Branch `claude/clever-noether-cnv17l-part4`. **Changes** D-111 (P-111-4) and D-112 (how much each part gets, and how many processes). **Builds on** D-170, D-190 and D-193. **No migration, nothing deployed; on today's machine each part has what it had.**
 One PROVISIONAL rule.
 
 ### 1. What was
@@ -18572,6 +18572,7 @@ The launch wrote the sizes of all parts into the server's settings once, for 2 G
   processors than there are become those that there are, and the launch says so. `MARKX_SIZES_WRITTEN` in `compose.env` says what the launch wrote. A value that is another one was changed by a person: it stays on every machine, and the launch names it. The line is in the copy of the secrets too, which is made anew when a share changes, so a machine that is brought back knows it.
 - **Passwords:** each process of the API works out one at a time (D-190), so their number grows with the processes.
 - **The website has several processes on a bigger machine** (`apps/web/deploy/processes.mjs`): they share one port, one that dies is replaced, and when they cannot start the container ends and the watch sees it.
+- **The question whether the backup service is well** is asked of a small program (`markx/backup/alive.py`, 13 MB). Until now it loaded the whole service a second time, 141 MB each, which was more than the 256 MB of today's machine allow; there the swap took it.
 - **The database takes as many connections as all processes together may want.** Without that, people would have read errors with three processes: a test with three found it.
 
 ### 3. Is MarkX right with several processes?
