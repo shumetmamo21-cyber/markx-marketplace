@@ -21,7 +21,7 @@ TEXTS: dict[str, dict[str, tuple[str, ...]]] = named(
     {
         ASKED: {
             "en": ("A buyer asks {shop} about “{product}”:", "“{words}”"),
-            "am": ("ለ{shop}፦ አንድ ገዢ ስለ «{product}» ይጠይቃሉ።", "«{words}»"),
+            "am": ("ለ«{shop}»፦ አንድ ገዢ ስለ «{product}» ይጠይቃሉ።", "«{words}»"),
         },
         ANSWERED: {
             "en": (

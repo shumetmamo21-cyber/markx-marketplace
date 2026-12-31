@@ -22,10 +22,10 @@ export const ETHIOPIAN_MONTHS = [
 
 /** The four parts of the day; each starts at 12 on the Ethiopian clock. */
 const DAY_PARTS = [
-  { from: 0, words: "በሌሊት" }, // night: 6:00 to 11:59 (midnight to 5:59)
-  { from: 6, words: "ጥዋት" }, // morning: 12:00 to 5:59 (6:00 to 11:59)
-  { from: 12, words: "ከሰዓት" }, // afternoon: 6:00 to 11:59 (noon to 5:59 pm)
-  { from: 18, words: "በምሽት" }, // evening: 12:00 to 5:59 (6:00 pm to 11:59 pm)
+  { from: 0, words: "በሌሊት", joined: "ሌሊቱ" }, // night: 6:00 to 11:59 (midnight to 5:59)
+  { from: 6, words: "ጥዋት", joined: "ጥዋቱ" }, // morning: 12:00 to 5:59 (6:00 to 11:59)
+  { from: 12, words: "ከሰዓት", joined: "ቀኑ" }, // afternoon: 6:00 to 11:59 (noon to 5:59 pm)
+  { from: 18, words: "በምሽት", joined: "ምሽቱ" }, // evening: 12:00 to 5:59 (6:00 pm to 11:59 pm)
 ] as const;
 
 /** The days of the week, Monday first (D-171). */
@@ -73,9 +73,10 @@ export function ethiopianDateText(date: EthiopianDate): string {
   return `${date.day} ${ETHIOPIAN_MONTHS[date.month - 1]} ${date.year}`;
 }
 
-/** The Ethiopian clock: "ጥዋት 3:05" for 9:05 in the morning (blueprint I.7). */
-export function ethiopianClockText(hour: number, minute: number): string {
+/** The Ethiopian clock: "ጥዋት 3:05" for 9:05 in the morning (blueprint I.7). `joined`: as people say
+ * it behind ከ ("from") and እስከ ("until"), "ከጥዋቱ 2:00 እስከ ምሽቱ 2:00" (D-200). */
+export function ethiopianClockText(hour: number, minute: number, joined = false): string {
   const part = [...DAY_PARTS].reverse().find((p) => hour >= p.from) ?? DAY_PARTS[0];
   const onClock = (hour + 6) % 12 || 12;
-  return `${part.words} ${onClock}:${String(minute).padStart(2, "0")}`;
+  return `${joined ? part.joined : part.words} ${onClock}:${String(minute).padStart(2, "0")}`;
 }

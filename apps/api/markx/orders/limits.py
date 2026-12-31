@@ -219,7 +219,7 @@ def too_many(
         return WORDS[key][language].format(**values)
 
     named = [one for one in orders if not who.guest or one.here]
-    codes = ", ".join(one.code for one in named)
+    codes = ("፣ " if language == "am" else ", ").join(one.code for one in named)
     words = []
     if who.guest:
         words += [say("guest"), say("guest_code", codes=codes) if named else say("guest_way")]

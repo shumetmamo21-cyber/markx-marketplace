@@ -47,7 +47,7 @@ describe("how a problem is settled, in words (D-176)", () => {
   });
 
   it("names the goods that are wrong, and sends a shop's forms their own words only", () => {
-    expect(wrongGoods(problem(), [{ id: "a", title: "Phone", variant_label: "Black", quantity: 2 }])).toBe("1 × Phone (Black)");
+    expect(wrongGoods(problem(), [{ id: "a", title: "Phone", variant_label: "Black", quantity: 2 }], "en")).toBe("1 × Phone (Black)");
     for (const [, t] of both) {
       const words = shopProblemWords(t);
       expect(Object.values(words).every((one) => one.trim())).toBe(true);

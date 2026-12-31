@@ -12,7 +12,7 @@ export function StaffProblem({ problem, items, digital, photos, lang, t }: { pro
   const title = !offered ? "" : problem.settled_by ? fill(problem.settled_by === "staff" ? s.decided : t.admin.problemAgreed, { offer: offered }) : fill(s.offerTitle, { offer: offered });
   return (
     <>
-      <ProblemFacts problem={problem} items={items} digital={digital} shop t={t} />
+      <ProblemFacts problem={problem} items={items} digital={digital} shop lang={lang} t={t} />
       <p className="font-semibold">
         {stage === "done" ? endText(problem, digital, lang, t, { ...t.decision, no_action: t.admin.decisionNoAction, seller_refunded: t.admin.decisionRefunded }) : stage === "staff" ? s[`why_${problem.staff_why ?? "kind"}`] : fill(t.admin[`problemStage_${stage}`], { date: until(problem, lang) })}
       </p>

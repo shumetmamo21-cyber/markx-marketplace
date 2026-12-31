@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { CategoryAttributeForm, CategoryForm, CorrectNamesForm, NewAttributeForm, NewBrandForm, NewCategoryForm, NewOptionForm, RemoveTermButton, RestrictedTermForm } from "@/components/admin/StaffActions";
 import { serverApi } from "@/lib/api/server";
 import { flattenCategories } from "@/lib/categories";
-import { isLocale } from "@/lib/i18n";
+import { isLocale, listed } from "@/lib/i18n";
 import { codeLabel } from "@/lib/labels";
 import { getMessages } from "@/lib/messages";
 
@@ -63,7 +63,7 @@ export default async function CatalogueSetupPage({ params }: PageProps<"/[lang]/
             return (
             <li key={attribute.id} className="min-w-0 space-y-2 rounded-card border border-line bg-white p-3">
               <p className="font-semibold wrap-anywhere">{attribute.name} <span className="text-sm font-normal text-slate">({attribute.code} · {codeLabel(t, "attributeType", attribute.data_type)}{attribute.unit ? ` · ${attribute.unit}` : ""})</span></p>
-              {attribute.options.length ? <p className="text-sm wrap-anywhere">{attribute.options.map((o) => o.label).join(", ")}</p> : null}
+              {attribute.options.length ? <p className="text-sm wrap-anywhere">{listed(attribute.options.map((o) => o.label), lang)}</p> : null}
               <details data-names={attribute.code}>
                 <summary className="inline-flex min-h-12 cursor-pointer items-center text-sm font-semibold underline">{a.namesCorrect}</summary>
                 <div className="space-y-3">

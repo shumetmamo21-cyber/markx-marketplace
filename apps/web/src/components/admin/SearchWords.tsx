@@ -5,7 +5,7 @@ import { useState } from "react";
 
 import { browserApi, errorCode } from "@/lib/api/browser";
 import type { components } from "@/lib/api/schema";
-import { apiErrorText, type Messages } from "@/lib/i18n";
+import { apiErrorText, listed, type Messages } from "@/lib/i18n";
 import { FIELD } from "@/lib/ui";
 
 import { ProblemNotice } from "../Resilience";
@@ -42,7 +42,7 @@ export function MeaningForm({ meaning, categories, what, t }: { meaning?: Meanin
       {([["english", a.wordsEnglish, "en"], ["amharic", a.wordsAmharic, "am"], ["latin", a.wordsLatin, undefined]] as const).map(([name, label, language]) => (
         <label key={name} className="block space-y-1">
           <span className="text-sm font-semibold">{label}</span>
-          <textarea name={name} rows={meaning ? 3 : 2} lang={language} defaultValue={meaning?.[name].join(", ")} className={FIELD} />
+          <textarea name={name} rows={meaning ? 3 : 2} lang={language} defaultValue={meaning && listed(meaning[name], language ?? "en")} className={FIELD} />
         </label>
       ))}
       <div className="grid gap-2 sm:grid-cols-2">

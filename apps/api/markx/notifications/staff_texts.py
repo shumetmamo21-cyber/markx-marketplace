@@ -81,7 +81,7 @@ _NEWS: dict[str, dict[str, str]] = named(
     }
 )
 _ORDERS: dict[str, dict[str, str]] = {
-    "order_came": {"en": "A new order: {code}, from {shop}", "am": "አዲስ ትዕዛዝ፦ {code}፣ ከ{shop}"},
+    "order_came": {"en": "A new order: {code}, from {shop}", "am": "አዲስ ትዕዛዝ፦ {code}፣ ከ«{shop}»"},
     "order_unanswered": {
         "en": "{shop} has not answered order {code}. Minutes left: {minutes}",
         "am": "{shop} ለትዕዛዝ {code} ገና መልስ አልሰጠም። የቀሩት ደቂቃዎች፦ {minutes}",
@@ -101,7 +101,7 @@ _ORDERS: dict[str, dict[str, str]] = {
     },
     "order_done": {
         "en": "Order {code} from {shop} was handed over and paid: {number} of {of}",
-        "am": "ከ{shop} የታዘዘውን {code} ገዢው ተረክበዋል፣ ተከፍሏልም፦ ከ{of} {number}ኛው",
+        "am": "ከ«{shop}» የታዘዘውን {code} ገዢው ተረክበዋል፣ ተከፍሏልም፦ ከ{of} {number}ኛው",
     },
 }
 _AND_MORE = {"en": "{names} and {n} more", "am": "{names} እና ሌሎች {n}"}
@@ -188,12 +188,18 @@ def order_line(one: Mapping[str, Any], language: str) -> str:
     names = [_name(name) for name in one.get("names") or []]
     if not names:
         raise Unsafe("a message about an order names its shop")
-    shop = ", ".join(names[:SHOPS_AT_MOST])
+    line = words[lang]
+    # Something is joined to the name: ከ«…» (D-200), and then each of several has its own marks.
+    marked = "«{shop}»" in line
+    line = line.replace("«{shop}»", "{shop}")
+    shop = ("፣ " if lang == "am" else ", ").join(
+        f"«{name}»" if marked else name for name in names[:SHOPS_AT_MOST]
+    )
     if len(names) > SHOPS_AT_MOST:
         shop = (
             _AND_MORE[lang].replace("{n}", str(len(names) - SHOPS_AT_MOST)).replace("{names}", shop)
         )
-    line = words[lang].replace("{code}", _code(one.get("code")))
+    line = line.replace("{code}", _code(one.get("code")))
     for number in ("minutes", "number", "of"):
         if f"{{{number}}}" in line:
             line = line.replace(f"{{{number}}}", _number(one.get(number)))

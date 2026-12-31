@@ -18,7 +18,7 @@ import { serverApi } from "@/lib/api/server";
 import { MOST_OTHERS, moreAsked, one, OTHERS_STEP } from "@/lib/browse";
 import { formatCount, formatDay, formatRating, formatShare } from "@/lib/format";
 import { myPlace } from "@/lib/here";
-import { fill, isLocale, type Messages } from "@/lib/i18n";
+import { fill, isLocale, listed, type Messages } from "@/lib/i18n";
 import { CHECK, PIN, SHARE, SHIELD, SHOP, STAR } from "@/lib/icons";
 import { publicPage } from "@/lib/link-card";
 import { getMessages } from "@/lib/messages";
@@ -76,7 +76,7 @@ export default async function StorePage({ params, searchParams }: PageProps<"/[l
   const facts = [
     // Its own words stand here until it has said its hours itself (D-171).
     [t.store.hours, s.hours_said ? "" : s.working_hours],
-    [t.store.areas, s.areas_served.join(", ")],
+    [t.store.areas, listed(s.areas_served, lang)],
     [t.store.returns, s.return_policy],
   ].filter(([, value]) => value);
   return (

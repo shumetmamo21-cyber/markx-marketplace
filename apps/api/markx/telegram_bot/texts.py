@@ -343,7 +343,7 @@ TEXTS: dict[str, dict[str, str]] = named(
             "own: forward it to your channel as it is. [[brand]] posts nothing by itself. Which one would "
             "you like?",
             "am": (
-                "የ{shop} የዋጋ ዝርዝር። አሁን በውስጡ ያሉ ምርቶች፦ {count}። ዝርዝሩ ለብቻው በአንድ መልዕክት ይመጣል፦ እንዳለ ወደ ቻናልዎ "
+                "የ«{shop}» የዋጋ ዝርዝር። አሁን በውስጡ ያሉ ምርቶች፦ {count}። ዝርዝሩ ለብቻው በአንድ መልዕክት ይመጣል፦ እንዳለ ወደ ቻናልዎ "
                 "ያስተላልፉት። [[brand:am]] በራሱ ምንም አይለጥፍም። የትኛውን ይፈልጋሉ?"
             ),
         },

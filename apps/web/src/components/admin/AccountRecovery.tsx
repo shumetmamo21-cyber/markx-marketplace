@@ -6,7 +6,7 @@ import { ProblemNotice } from "@/components/Resilience";
 import { browserApi, errorCode } from "@/lib/api/browser";
 import type { components } from "@/lib/api/schema";
 import { formatDateTime } from "@/lib/format";
-import { apiErrorText, fill, type Locale, type Messages } from "@/lib/i18n";
+import { apiErrorText, fill, listed, type Locale, type Messages } from "@/lib/i18n";
 
 // Account recovery for staff who handle cases (D-119, with the fixes of the
 // outside review): find an account by its email address, then enter what the
@@ -149,7 +149,7 @@ export function AccountRecovery({ lang, t }: { lang: Locale; t: T }) {
             <dt className="font-semibold">{a.accountsCreated}</dt>
             <dd>{when(found.created_at)}</dd>
             <dt className="font-semibold">{a.accountsShops}</dt>
-            <dd>{found.shops.length ? found.shops.join(", ") : a.accountsNoShops}</dd>
+            <dd>{found.shops.length ? listed(found.shops, lang) : a.accountsNoShops}</dd>
           </dl>
           {found.wrong_checks > 0 ? <p className="font-semibold text-clay">{fill(a.accountsWrongChecks, { count: found.wrong_checks })}</p> : null}
           {request && !code ? (
