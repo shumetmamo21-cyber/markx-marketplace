@@ -439,6 +439,9 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+    # When the processors are busy the people come first (D-199): every other service gets eight times as
+    # much. A copy of a large database in a busy hour made each page wait for it.
+    cpu_shares: 128
     deploy:
       resources:
         limits:

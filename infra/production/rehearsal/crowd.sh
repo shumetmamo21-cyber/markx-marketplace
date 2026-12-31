@@ -31,6 +31,14 @@ if [[ -n "${MARKX_CROWD_COPY:-}" ]]; then
   compose up -d --no-build --wait api web ${MARKX_CROWD_ALSO:-} >/dev/null 2>&1
 fi
 
+minutes_say() { compose exec -T backup python -c "import json; print(json.load(open('/backups/minutes/state.json')).get('$1') or '')" 2>/dev/null || true; }
+if [[ " ${MARKX_CROWD_ALSO:-} " == *" backup "* ]]; then
+  echo "== the crowd: the first set and the first whole copy are taken before anybody comes"
+  began_copy=$SECONDS
+  for _ in $(seq 240); do [[ -n "$(minutes_say base_at)" ]] && compose exec -T backup test -f /backups/status.json && break; sleep 5; done
+  echo "they took $((SECONDS - began_copy)) s; the copy is $(( $(minutes_say base_bytes) / 1000000 )) MB"
+fi
+
 echo "== the crowd: the shelves are filled"
 crowd_inside -m play.crowd.seed > "$work/seed.json" 2> "$work/seed.err" || { tail -5 "$work/seed.err"; fail "the shelves could not be filled"; exit 1; }
 compose exec -T postgres psql -U postgres -d markx -qc 'vacuum analyze' >/dev/null
@@ -66,6 +74,12 @@ if [[ -n "${MARKX_CROWD_HOW_MANY:-}" ]]; then
     like=""
     if [[ -z "$crowd_like" ]]; then
       python3 "$here/like_e2_small.py" "$crowd_group" "$crowd_machine" empty > "$work/processor.txt" & like=$!
+    fi
+    # MARKX_CROWD_COPY_NOW=1: a piece goes missing in this very moment, so a whole copy is taken beside them.
+    if [[ -n "${MARKX_CROWD_COPY_NOW:-}" ]]; then
+      copied="$(minutes_say base_at)"; compose exec -T backup touch /backups/minutes/gap; began_copy=$SECONDS
+      (for _ in $(seq 400); do now_at="$(minutes_say base_at)"; [[ -n "$now_at" && "$now_at" != "$copied" ]] && { echo "    a whole copy beside them took $((SECONDS - began_copy)) s"; break; }; sleep 3; done) &
+      copy_watch=$!
     fi
     before="$(python3 -c "print(open('$crowd_usage').read())")"
     waiting=()
@@ -107,6 +121,7 @@ if said_no:
 for one in [t for one in seen for t in one["summary"]["troubles"]][:3]:
     print("   ", one[:200])
 PY
+    [[ -z "${MARKX_CROWD_COPY_NOW:-}" ]] || wait "$copy_watch"
     docker stats --no-stream --format '{{.Name}} {{.MemUsage}} {{.CPUPerc}}' | grep "${COMPOSE_PROJECT_NAME:-markx}" || true
     grep -q "errors={}" "$work/last.txt" || break
     grep MEASURED "$work/last.txt" | awk -v most="$crowd_seconds" '{ sub(/.*of95=/, ""); exit !($1 + 0 <= most) }' || break

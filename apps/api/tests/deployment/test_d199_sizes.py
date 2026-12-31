@@ -23,11 +23,15 @@ AS_BEFORE = {
 }  # fmt: skip
 
 
+# Whoever runs these tests need not be the machine's administrator, who alone gives files away.
+NO_ADMINISTRATOR = 'chown() { [[ $(/usr/bin/id -u) != 0 ]] || /usr/bin/chown "$@"; }'
+
+
 def run(command: str, folder: Path, machine: tuple[int, int]) -> subprocess.CompletedProcess[str]:
     memory, processors = machine
     (folder / "meminfo").write_text(f"MemTotal:  {memory * 1024} kB\nMemFree: 1 kB\n")
     return subprocess.run(
-        ["bash", "-euc", f"source {shlex.quote(str(LAUNCH))}\nid() {{ echo 0; }}; {command}"],
+        ["bash", "-euc", f"source {shlex.quote(str(LAUNCH))}\nid() {{ echo 0; }}\n{NO_ADMINISTRATOR}\n{command}"],
         env={"PATH": os.environ["PATH"], "MARKX_LAUNCH_REHEARSAL": "1",
              "MARKX_LAUNCH_CONFIG_DIR": str(folder), "MARKX_LAUNCH_MEMINFO": str(folder / "meminfo"),
              "MARKX_LAUNCH_PROCESSORS": str(processors)},
