@@ -30,6 +30,7 @@ from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.x509.oid import NameOID
 from pydantic import ValidationError
 
+from markx.core.brand import BRAND, BRAND_AM
 from markx.core.config import Config
 from markx.notifications import sms
 from markx.notifications.sms import (
@@ -48,7 +49,7 @@ from markx.notifications.sms import (
 
 API_KEY = "test-only-sms-api-key-0123456789"
 OTP = "482913"
-TEXT = f"MarkX code: {OTP}. It expires in 5 minutes. Never share it."
+TEXT = f"{BRAND} code: {OTP}. It expires in 5 minutes. Never share it."
 PHONE = "0911234567"
 E164 = "+251911234567"
 ENDPOINT = "https://sms.provider.example/v1/messages"
@@ -78,7 +79,7 @@ def _sender(transport: Any, **overrides: Any) -> HttpSmsSender:
     settings: dict[str, Any] = {
         "endpoint": ENDPOINT,
         "api_key": API_KEY,
-        "sender_id": "MarkX",
+        "sender_id": f"{BRAND}",
         "timeout_seconds": 8.0,
         "transport": transport,
     }
@@ -155,12 +156,12 @@ def test_a_message_the_provider_accepts() -> None:
     assert timeout == 3.5
     assert headers["Authorization"] == f"Bearer {API_KEY}"
     assert headers["Content-Type"] == "application/json; charset=utf-8"
-    assert json.loads(body) == {"to": E164, "from": "MarkX", "text": TEXT, "reference": "r-1"}
+    assert json.loads(body) == {"to": E164, "from": f"{BRAND}", "text": TEXT, "reference": "r-1"}
 
 
 def test_amharic_is_sent_as_utf8_and_counted_as_unicode() -> None:
     stand_in = StandIn(_ok())
-    text = f"የMarkX ኮድ፦ {OTP}። " * 4  # 76 UCS-2 units
+    text = f"የ{BRAND} ኮድ፦ {OTP}። " * 4  # 76 UCS-2 units
     result = _sender(stand_in).send(PHONE, text, reference="r")
     assert result.segments == 2
     body = stand_in.calls[0][2]
@@ -387,11 +388,11 @@ def _over_https(url: str, context: ssl.SSLContext | None, timeout: float = 3.0) 
 
 def test_over_https_a_message_is_accepted(provider: tuple[str, ssl.SSLContext]) -> None:
     url, context = provider
-    result = _over_https(url, context).send(PHONE, "የMarkX ኮድ፦ 123456", reference="r-7")
+    result = _over_https(url, context).send(PHONE, f"የ{BRAND} ኮድ፦ 123456", reference="r-7")
     assert result.provider_message_id == "srv-1"
     ((headers, body),) = _Provider.behaviour["received"]
     assert headers["Authorization"] == f"Bearer {API_KEY}"
-    assert json.loads(body.decode("utf-8"))["text"] == "የMarkX ኮድ፦ 123456"
+    assert json.loads(body.decode("utf-8"))["text"] == f"የ{BRAND} ኮድ፦ 123456"
 
 
 @pytest.mark.parametrize(
@@ -496,7 +497,7 @@ def _production(**overrides: Any) -> dict[str, Any]:
         "sms_provider": "http",
         "sms_api_url": ENDPOINT,
         "sms_api_key": API_KEY,
-        "sms_sender_id": "MarkX",
+        "sms_sender_id": f"{BRAND}",
         # A real server also keeps its files in real object storage, and its
         # pictures on their own domain (D-090).
         "file_storage_provider": "r2",
@@ -566,12 +567,14 @@ def test_the_endpoint_must_be_a_fixed_https_url(url: str, problem: str) -> None:
         Config(sms_api_url=url)
 
 
-@pytest.mark.parametrize("sender", ["MarkX", "MARKX2026", "8811", "+251911234567"])
+@pytest.mark.parametrize("sender", [f"{BRAND}", "MARKX2026", "8811", "+251911234567"])
 def test_valid_sender_ids(sender: str) -> None:
     assert Config(sms_sender_id=sender).sms_sender_id == sender
 
 
-@pytest.mark.parametrize("sender", ["Mark X", "MarkXMarketplace", "ማርክኤክስ", "1234567890123456"])
+@pytest.mark.parametrize(
+    "sender", ["Mark X", f"{BRAND}Marketplace", f"{BRAND_AM}", "1234567890123456"]
+)
 def test_invalid_sender_ids(sender: str) -> None:
     with pytest.raises(ValidationError, match="MARKX_SMS_SENDER_ID"):
         Config(sms_sender_id=sender)
@@ -585,7 +588,7 @@ def test_the_timeout_is_short_and_positive(timeout: float) -> None:
 
 def test_a_missing_key_error_never_shows_the_other_values() -> None:
     with pytest.raises(ValidationError) as excinfo:
-        Config(sms_provider="http", sms_api_key=API_KEY, sms_sender_id="MarkX")
+        Config(sms_provider="http", sms_api_key=API_KEY, sms_sender_id=f"{BRAND}")
     assert "MARKX_SMS_API_URL must be set" in str(excinfo.value)
     assert API_KEY not in str(excinfo.value)
 
@@ -594,7 +597,7 @@ def test_the_factory_builds_the_https_adapter_from_the_configuration(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     config = Config(sms_provider="http", sms_api_url=ENDPOINT, sms_api_key=API_KEY,
-                    sms_sender_id="MarkX", sms_timeout_seconds=4)  # fmt: skip
+                    sms_sender_id=f"{BRAND}", sms_timeout_seconds=4)  # fmt: skip
     monkeypatch.setattr(sms, "get_config", lambda: config)
     sender = sms.get_sms_sender()
     assert isinstance(sender, HttpSmsSender)

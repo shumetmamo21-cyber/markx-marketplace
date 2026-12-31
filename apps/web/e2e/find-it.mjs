@@ -13,14 +13,14 @@
 //
 // English and Amharic, axe on every page, 320 pixels, letters twice as large.
 import { createRequire } from 'node:module';
-import { readFileSync } from 'node:fs';
 
 import { accessible, BASE, caller, expect, fits, letters, main, nothingElseWentWrong, PHONE, SHOPS, signIn, signInStaff, watch } from './phone.mjs';
+import { messages } from './name.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const shots = process.argv[2];
 const STORE = 'bole-phone-house';
-const words = Object.fromEntries(['en', 'am'].map((lang) => [lang, JSON.parse(readFileSync(new URL(`../messages/${lang}.json`, import.meta.url), 'utf8'))]));
+const words = Object.fromEntries(['en', 'am'].map((lang) => [lang, messages(lang)]));
 
 const browser = await chromium.launch();
 try {

@@ -14,17 +14,17 @@
 // English and Amharic, axe on every new part of a page.
 import { spawnSync } from 'node:child_process';
 import { randomInt } from 'node:crypto';
-import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 
 import { BASE, caller, expect, inBothLanguages, main, nothingElseWentWrong, PHONE, SHOPS, signIn, signInStaff, watch } from './phone.mjs';
+import { BRAND, BRAND_AM, messages } from './name.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const shots = process.argv[2];
 const TOTP = process.env.MARKX_DEMO_TOTP_SECRET;
 expect(TOTP, 'set MARKX_DEMO_TOTP_SECRET to the demo staff secret the seed printed');
 const RUN = `${randomInt(1e5, 1e6)}`;
-const words = Object.fromEntries(['en', 'am'].map((lang) => [lang, JSON.parse(readFileSync(new URL(`../messages/${lang}.json`, import.meta.url), 'utf8'))]));
+const words = Object.fromEntries(['en', 'am'].map((lang) => [lang, messages(lang)]));
 const { admin: a, received: r } = words.en;
 const COVER = 'iVBORw0KGgoAAAANSUhEUgAAAHgAAABaCAIAAAD8YgW4AAAA4UlEQVR4nO3QQRHAIADAMEDIdCIRWVOx8liioNf57DP43rod8BdGR4yOGB0xOmJ0xOiI0RGjI0ZHjI4YHTE6YnTE6IjREaMjRkeMjhgdMTpidMToiNERoyNGR4yOGB0xOmJ0xOiI0RGjI0ZHjI4YHTE6YnTE6IjREaMjRkeMjhgdMTpidMToiNERoyNGR4yOGB0xOmJ0xOiI0RGjI0ZHjI4YHTE6YnTE6IjREaMjRkeMjhgdMTpidMToiNERoyNGR4yOGB0xOmJ0xOiI0RGjI0ZHjI4YHTE6YnTE6IjREaMjRkeMjhgdMTpidMToiNERoyNGR4yOGB0xOmJ0xOiI0RGjI0ZHjI4YHTE6YnTE6IjREaMjL6p6AhINcwbMAAAAAElFTkSuQmCC';
 const button = (part, name) => part.getByRole('button', { name, exact: true });
@@ -91,7 +91,7 @@ try {
   await button(sees(staff), a.reportLook).click();
   await sees(staff).getByText('Looked at on', { exact: false }).waitFor();
   await inBothLanguages(staff, '/admin/problems', (page) => page.locator('li', { hasText: order.code }).getByText(/Looked at on|የታየው/), 'the list, looked at', { shots, name: 'digital-staff-list' });
-  await inBothLanguages(buyer, mine, (page) => main(page).getByText(/MarkX staff looked at it on|የማርክኤክስ ሰራተኞች በ.+ ተመልክተውታል/), 'the buyer reads that it was looked at', { shots, name: 'digital-looked-at' });
+  await inBothLanguages(buyer, mine, (page) => main(page).getByText(new RegExp(String.raw`${BRAND} staff looked at it on|የ${BRAND_AM} ሰራተኞች በ.+ ተመልክተውታል`)), 'the buyer reads that it was looked at', { shots, name: 'digital-looked-at' });
   console.log('1 staff looked at the report, and the buyer reads it');
 
   // 2. Written to both.
@@ -113,7 +113,7 @@ try {
 
   // 3. Ended with a reason.
   await staff.goto(`${BASE}/en${desk}`, { waitUntil: 'networkidle' });
-  await sees(staff).locator('textarea[name=reason]').fill('Demo: no payment can be found, so MarkX ends this order.');
+  await sees(staff).locator('textarea[name=reason]').fill(`Demo: no payment can be found, so ${BRAND} ends this order.`);
   await button(sees(staff), a.reportEnd).click();
   await staff.locator('[data-staff-received] textarea[name=reason]').waitFor({ state: 'detached' });
   for (const [page, path, name, line] of [[buyer, mine, 'digital-ended-buyer', 'staffEndedBuyer'], [shop, theirs, 'digital-ended-shop', 'staffEndedShop']]) {

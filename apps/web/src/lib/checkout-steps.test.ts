@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import am from "../../messages/am.json";
 import en from "../../messages/en.json";
 import { cartChanged, checkoutStage, checkoutSteps, chosenAgain, NOT_SERVED, notLookedFor, totalsSoFar, wayOut } from "./checkout-steps";
+import { BRAND } from "@/lib/brand";
 
 // D-124: checkout's four steps and its running total.
 
@@ -32,7 +33,7 @@ describe("where the delivery and the payment are chosen", () => {
     expect(stage({})).toBe("reading");
     expect(stage({ addressId: "", zone: undefined })).toBe("address");
   });
-  it("never waits for an address in a sub-city that MarkX has switched off", () => {
+  it(`never waits for an address in a sub-city that ${BRAND} has switched off`, () => {
     expect(stage({ zone: undefined })).toBe("closed");
     // Until the cart is there nobody knows whether anything is to be carried.
     expect(stage({ zone: undefined, cartRead: false })).toBe("reading");

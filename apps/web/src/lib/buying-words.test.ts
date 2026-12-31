@@ -5,6 +5,7 @@ import en from "../../messages/en.json";
 import { itemNeeds } from "./cart-words";
 import { refusalWords } from "./checkout-steps";
 import { deliveryLabel, paymentLabel, paymentLabels, statusLabel } from "./labels";
+import { BRAND, BRAND_AM } from "@/lib/brand";
 
 // D-124: what the cart, checkout and an order say, in words that are true for
 // this item, this shop and this way of getting the goods.
@@ -43,11 +44,11 @@ describe("a refused order", () => {
     expect(refusalWords(en, "price_changed", undefined, "OTHER")).toBe(en.checkout.priceChanged);
     expect(refusalWords(en, "address_not_served", undefined, "OTHER")).toBe("OTHER");
   });
-  it("names the neighbourhood, not the shop, where MarkX does not deliver there now", () => {
+  it(`names the neighbourhood, not the shop, where ${BRAND} does not deliver there now`, () => {
     // The API refuses so only where the area or its sub-city is switched off.
     for (const words of [en, am]) {
       expect(words.apiErrors.address_not_served).not.toBe(words.apiErrors.delivery_method_unavailable);
-      expect(words.apiErrors.address_not_served).toMatch(/^(MarkX|ማርክኤክስ) /);
+      expect(words.apiErrors.address_not_served).toMatch(new RegExp(String.raw`^(${BRAND}|${BRAND_AM}) `));
     }
   });
 });

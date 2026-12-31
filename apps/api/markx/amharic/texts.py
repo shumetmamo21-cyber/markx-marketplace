@@ -25,6 +25,7 @@ from markx.catalog.models import (
     Category,
     CategoryTranslation,
 )
+from markx.core.brand import as_first_named, named
 from markx.delivery.models import DeliveryArea, DeliveryZone, Region, Town
 from markx.search.models import SearchWords
 
@@ -72,7 +73,13 @@ def brackets(text: str) -> set[str]:
 @lru_cache(maxsize=1)
 def _of_the_program() -> tuple[AmharicText, ...]:
     entries = json.loads((Path(__file__).parent / "texts.json").read_text(encoding="utf-8"))
-    return tuple(AmharicText(hash=text_hash(one["am"], one["en"]), **one) for one in entries)
+    # A text stays the same text, and stays read, when only the name in it changes (D-196).
+    return tuple(
+        AmharicText(
+            hash=text_hash(as_first_named(one["am"]), as_first_named(one["en"])), **named(one)
+        )
+        for one in entries
+    )
 
 
 def _names_in_the_database(db: Session) -> list[tuple[str, str, str, str]]:

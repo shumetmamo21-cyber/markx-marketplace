@@ -22,6 +22,7 @@ from sqlalchemy.orm import Session as DbSession
 
 from markx.backup.references import file_references
 from markx.catalog.models import ProductImage, ProductRequest
+from markx.core.brand import BRAND
 from markx.core.config import get_config
 from markx.core.storage import StorageUnavailable, get_private_storage, get_public_storage
 from markx.images import copies
@@ -394,7 +395,7 @@ def test_the_price_message_in_telegram_says_which_shop(
     (sent,) = [m for m in read_dev_push_outbox() if m["telegram_id"] == 7146]
     assert sent["params"][texts.SHOP_PARAM] == "Alpha {day} ሱቅ"
     said = texts.render_telegram(sent["template"], sent["params"], "en")
-    assert said.startswith("Shop: Alpha {day} ሱቅ\nMarkX: from 15 Mar 2027 buyers")
+    assert said.startswith(f"Shop: Alpha {{day}} ሱቅ\n{BRAND}: from 15 Mar 2027 buyers")
     assert texts.render_telegram(sent["template"], sent["params"], "am").startswith("ሱቅ፦ Alpha")
     # It is read when the message goes out, and kept with no notification.
     db.rollback()

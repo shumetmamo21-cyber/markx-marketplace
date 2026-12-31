@@ -15,15 +15,15 @@
 // English and Amharic, axe, 320 pixels, letters twice as large. What it changes it puts back at its end.
 import { spawnSync } from 'node:child_process';
 import { randomBytes, randomInt } from 'node:crypto';
-import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 
 import { accessible, BASE, caller, connection, expect, fits, letters, main, nothingElseWentWrong, PHONE, SHOPS, signIn, signInStaff, until, watch } from './phone.mjs';
+import { BRAND, messages } from './name.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const [shots] = process.argv.slice(2);
 const LANGS = ['am', 'en'];
-const words = Object.fromEntries(LANGS.map((lang) => [lang, JSON.parse(readFileSync(new URL(`../messages/${lang}.json`, import.meta.url), 'utf8'))]));
+const words = Object.fromEntries(LANGS.map((lang) => [lang, messages(lang)]));
 const RUN = `${randomInt(1e5, 1e6)}`;
 const COVER = 'iVBORw0KGgoAAAANSUhEUgAAAHgAAABaCAIAAAD8YgW4AAAA4UlEQVR4nO3QQRHAIADAMEDIdCIRWVOx8liioNf57DP43rod8BdGR4yOGB0xOmJ0xOiI0RGjI0ZHjI4YHTE6YnTE6IjREaMjRkeMjhgdMTpidMToiNERoyNGR4yOGB0xOmJ0xOiI0RGjI0ZHjI4YHTE6YnTE6IjREaMjRkeMjhgdMTpidMToiNERoyNGR4yOGB0xOmJ0xOiI0RGjI0ZHjI4YHTE6YnTE6IjREaMjRkeMjhgdMTpidMToiNERoyNGR4yOGB0xOmJ0xOiI0RGjI0ZHjI4YHTE6YnTE6IjREaMjL6p6AhINcwbMAAAAAElFTkSuQmCC';
 const button = (part, name) => part.getByRole('button', { name, exact: true });
@@ -127,7 +127,7 @@ try {
     await until(applicant, (one) => document.querySelector('[data-shop-link]').textContent.endsWith(`/s/${one}`), link, `${what}: the link is not shown after the page came again`);
     expect(await field('store_slug').inputValue() === link, `${what}: the field has another link`);
   };
-  await again(LINK, 'the link that MarkX wrote');
+  await again(LINK, `the link that ${BRAND} wrote`);
   expect(await field('trade_name').inputValue() === NAME, 'the phone kept no name');
   await field('trade_name').fill(`${NAME} ሁለት`);
   await until(applicant, (link) => document.querySelector('[name=store_slug]').value === link, `${LINK}-hulet`, 'the link does not follow after the page came again');

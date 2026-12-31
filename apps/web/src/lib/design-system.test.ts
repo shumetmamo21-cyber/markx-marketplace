@@ -8,6 +8,7 @@ import { CATEGORY_DRAWINGS, categoryDrawing } from "./drawings";
 import * as icons from "./icons";
 import { COLOURS, contrast } from "./theme";
 import * as ui from "./ui";
+import { BRAND } from "@/lib/brand";
 
 // D-123: one set of colours, type sizes, corners, shadows and icons for the
 // whole site (docs/design/DESIGN_SYSTEM.md). Tailwind's own scales are cleared
@@ -135,7 +136,7 @@ describe("one design system for every page (D-123)", () => {
     expect(menu.match(/<Link\b/g)?.length).toBe(menu.match(/<Opening page=/g)?.length);
   });
 
-  it("has a picture of its own for every broad category MarkX starts with", () => {
+  it(`has a picture of its own for every broad category ${BRAND} starts with`, () => {
     // The categories the migrations put in (D-114, D-115). Whatever staff add
     // later shows the present box, as "other" does.
     const migrations = join(SRC, "..", "..", "api", "migrations", "versions");

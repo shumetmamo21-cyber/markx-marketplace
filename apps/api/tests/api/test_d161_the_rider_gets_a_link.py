@@ -19,6 +19,7 @@ from sqlalchemy.orm import Session as DbSession
 
 from markx.accounts.models import StaffRole
 from markx.audit.models import AuditLog
+from markx.core.brand import BRAND, BRAND_AM
 from markx.delivery import rider_links
 from markx.delivery.models import RiderLink, Shipment, TrackingEvent
 from markx.notifications.models import Notification, Outbox
@@ -578,7 +579,7 @@ def test_after_on_its_way_the_bot_sends_what_the_shop_forwards(
     match = LINK.search(sent["text"])
     assert match is not None
     # Both languages, whoever forwards it; the shop and the order; nobody's name.
-    for words in ("Alpha", order["code"], "ማርክኤክስ፦ ከ", "MarkX: a delivery from"):
+    for words in ("Alpha", order["code"], f"{BRAND_AM}፦ ከ", f"{BRAND}: a delivery from"):
         assert words in sent["text"]
     address = _mine(order["buyer"], order["id"])["address"]
     for key in ("recipient_name", "phone", "landmark"):

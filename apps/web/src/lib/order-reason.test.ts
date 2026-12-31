@@ -3,11 +3,12 @@ import { describe, expect, it } from "vitest";
 import am from "../../messages/am.json";
 import en from "../../messages/en.json";
 import { reasonText } from "./order-reason";
+import { BRAND } from "@/lib/brand";
 
 // D-124: no code of MarkX's own stands on an order page.
 
 describe("why an order ended", () => {
-  it("is said in the page's language when MarkX noted it", () => {
+  it(`is said in the page's language when ${BRAND} noted it`, () => {
     expect(reasonText(en, "no_answer_in_time")).toBe("The shop did not answer in time");
     expect(reasonText(am, "no_answer_in_time")).toBe("ሱቁ በጊዜው መልስ አልሰጠም");
     for (const code of ["cancelled_by_buyer", "no_answer_in_time", "fulfilment_hold_expired", "payment_not_received", ...Object.keys(en.problemType), ...Object.keys(en.decision)]) {

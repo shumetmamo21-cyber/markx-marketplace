@@ -15,11 +15,11 @@
 //
 // English and Amharic, axe, 320 pixels, letters twice as large. Names and addresses are made up.
 import { randomBytes, randomInt } from 'node:crypto';
-import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 
 import { playMailServer } from './mail.mjs';
 import { accessible, BASE, caller, expect, findOffers, fits, letters, main, nothingElseWentWrong, PHONE, SHOPS, signIn, watch } from './phone.mjs';
+import { SHORT, messages } from './name.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const API = process.env.MARKX_API_ORIGIN || 'http://127.0.0.1:8000';
@@ -35,7 +35,7 @@ async function starts(telegram, payload, lang) {
   return (await answer.json()).text;
 }
 const LANGS = ['am', 'en'];
-const words = Object.fromEntries(LANGS.map((lang) => [lang, JSON.parse(readFileSync(new URL(`../messages/${lang}.json`, import.meta.url), 'utf8'))]));
+const words = Object.fromEntries(LANGS.map((lang) => [lang, messages(lang)]));
 const button = (part, name) => part.getByRole('button', { name, exact: true });
 const links = (one) => Object.fromEntries([...one.html.matchAll(/<a href="([^"]+)"[^>]*>([^<]*)</g)].map(([, to, label]) => [label, to.replaceAll('&amp;', '&')]));
 
@@ -134,7 +134,7 @@ try {
     // They keep it in a Telegram too, from there. The guest reads of it, and that it would end.
     const toTheBot = async (page) => new URL(await region(page).getByRole('link', { name: k.telegram }).getAttribute('href')).searchParams.get('start');
     const theirs = randomInt(810_000_000, 819_000_000), start = await toTheBot(stranger);
-    expect((await starts(theirs, start, lang)).includes('MX-'), 'the bot does not keep it');
+    expect((await starts(theirs, start, lang)).includes(`${SHORT}-`), 'the bot does not keep it');
 
     // 2. The guest corrects it, on the page that is open. The same address once more changes nothing.
     await guest.goto(own, { waitUntil: 'networkidle' });
@@ -155,7 +155,7 @@ try {
     await region(guest).getByText(k.corrected).waitFor();
     await region(guest).getByText(k.newCode).waitFor();
     expect(await region(guest).getByText(k.telegramByEmail).count() === 0, 'the Telegram from the email did not end');
-    expect(!(await starts(theirs, start, lang)).includes('MX-'), 'the bot keeps it with a link that has ended');
+    expect(!(await starts(theirs, start, lang)).includes(`${SHORT}-`), 'the bot keeps it with a link that has ended');
     await guest.waitForFunction((old) => !document.querySelector('main').innerText.includes(old), seen);
     const now = await codeOn(guest);
     expect(/^\d{6}$/.test(now) && now !== seen, `the page shows the code ${now}`);
@@ -196,9 +196,9 @@ try {
     await another.guest.goto(another.own, { waitUntil: 'networkidle' });
     expect(await codeOn(another.guest) === old, 'the two pages show two codes');
     // This guest keeps it in a Telegram of their own, which nobody takes away from the email's page.
-    expect((await starts(randomInt(820_000_000, 829_000_000), await toTheBot(another.guest), lang)).includes('MX-'), 'the bot does not keep it');
+    expect((await starts(randomInt(820_000_000, 829_000_000), await toTheBot(another.guest), lang)).includes(`${SHORT}-`), 'the bot does not keep it');
     const refused = await starts(theirs, await toTheBot(stranger), lang);
-    expect(!refused.includes('MX-') && refused.includes(lang === 'en' ? 'another Telegram' : 'በሌላ ቴሌግራም'), `the bot: ${refused}`);
+    expect(!refused.includes(`${SHORT}-`) && refused.includes(lang === 'en' ? 'another Telegram' : 'በሌላ ቴሌግራም'), `the bot: ${refused}`);
     await stranger.goto('about:blank');
     await stranger.goto(another.notMine);
     await button(main(stranger), words[lang].orderEmails.notMineButton).tap();

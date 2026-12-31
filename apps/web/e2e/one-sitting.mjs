@@ -23,14 +23,14 @@
 // Each run leaves one new demo shop with three products.
 import { spawnSync } from 'node:child_process';
 import { randomInt } from 'node:crypto';
-import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 
 import { accessible, BASE, caller, expect, fits, main, nothingElseWentWrong, PHONE, same, watch } from './phone.mjs';
+import { messages } from './name.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const [shots] = process.argv.slice(2);
-const words = Object.fromEntries(['am', 'en'].map((lang) => [lang, JSON.parse(readFileSync(new URL(`../messages/${lang}.json`, import.meta.url), 'utf8'))]));
+const words = Object.fromEntries(['am', 'en'].map((lang) => [lang, messages(lang)]));
 const am = words.am;
 const l = am.listings;
 const digits = (count) => Array.from({ length: count }, () => randomInt(10)).join('');

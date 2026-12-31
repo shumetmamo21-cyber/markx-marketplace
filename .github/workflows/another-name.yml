@@ -1,0 +1,238 @@
+# The name of the marketplace stands in one place (D-196; brand/README.md). This builds all of MarkX with
+# made-up names, walks through it as everybody who uses it, and finds the old name nowhere. It is what
+# the day of the new name relies on: docs/runbooks/the-new-name.md. Nothing is deployed or kept.
+name: Another name
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: &paths
+      - "apps/**"
+      - "brand/**"
+      - "infra/**"
+      - ".github/workflows/another-name.yml"
+  push:
+    branches: [main]
+    paths: *paths
+
+permissions:
+  contents: read
+
+concurrency:
+  group: another-name-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || format('run-{0}', github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  # Every message, email, answer of the bot and file: a week of the market is played (D-170), in which
+  # everything that anybody gets is read (`play/guard.py`); and the tests of the texts, which take the
+  # name from its one place.
+  messages:
+    name: Messages, emails, the bot and files (${{ matrix.latin }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix: &names
+        # Made up, and surely nobody's: a short one, one of fourteen letters, one of two words.
+        include:
+          - {latin: Zuq, amharic: ዙቅ, short: ZQ}
+          - {latin: Ovelindasquare, amharic: ኦቨሊንዳስኴር, short: OV}
+          - {latin: Abuvo Telisk, amharic: አቡቮ ተሊስክ, short: AT}
+    env:
+      LATIN: ${{ matrix.latin }}
+      AMHARIC: ${{ matrix.amharic }}
+      SHORT: ${{ matrix.short }}
+      PGHOST: 127.0.0.1
+      PGUSER: postgres
+      PGPASSWORD: postgres_dev_only
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.13"
+          enable-cache: true
+          cache-dependency-glob: apps/api/uv.lock
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+      - name: Give it another name, as on the day itself
+        working-directory: apps/api
+        run: |
+          uv sync --locked
+          uv run python ../../brand/make.py name --latin "$LATIN" --amharic "$AMHARIC" --short "$SHORT"
+          uv run python ../../brand/make.py --check
+          uv run python -m scripts.amharic_texts --check
+          git diff --stat
+      - name: Start PostgreSQL
+        run: |
+          docker run --detach --name name-postgres --network host \
+            --env POSTGRES_PASSWORD=postgres_dev_only \
+            --env POSTGRES_INITDB_ARGS="--locale-provider=builtin --builtin-locale=C.UTF-8 --encoding=UTF8" \
+            postgres:17.12@sha256:b60e90042aa6b8dbecd58e224b3e36114dbf8ad754465264c2476ad58a86e45c \
+            -c listen_addresses=127.0.0.1
+          for _ in $(seq 60); do
+            docker exec name-postgres pg_isready --quiet --host 127.0.0.1 --username postgres && exit 0
+            sleep 1
+          done
+          exit 1
+      - name: The tests of the texts, the emails, the bot, the rules, the launch and shops' names
+        working-directory: apps/api
+        run: |
+          uv run pytest -q -p no:cacheprovider tests/unit tests/deployment/test_launch_script.py \
+            tests/deployment/test_d143_somebody_looks_from_outside.py tests/api/test_telegram_bot.py \
+            tests/api/test_d122_email_sending.py tests/api/test_d133_second_look.py \
+            tests/api/test_d153_the_rules_of_markx.py tests/api/test_d157_somebody_reads_all_the_amharic.py \
+            tests/api/test_d166_news_reach_whoever_has_no_telegram.py tests/api/test_exports.py
+      - name: The tests of the web app
+        working-directory: apps/web
+        run: npm ci --no-audit --no-fund && npm test
+      - name: A week of the market, and everything that anybody reads in it
+        working-directory: apps/api
+        run: uv run python -m play --week
+
+  # Every page of a visitor, a buyer, a guest, a shop, a rider and staff in both languages, with its title,
+  # its icons, the card of its link, printed pages and downloads. In front of each journey stands
+  # `e2e/no-old-name.mjs`, which reads all that comes over the network and all that stands on a page.
+  pages:
+    name: Every page (${{ matrix.latin }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix: *names
+    env:
+      LATIN: ${{ matrix.latin }}
+      AMHARIC: ${{ matrix.amharic }}
+      SHORT: ${{ matrix.short }}
+      # The runner's tools (seed, single worker passes) reach the Compose
+      # database on 127.0.0.1:5432 and the Compose MinIO on 127.0.0.1:9000
+      # with the laptop-only defaults, so the pictures the worker renders go
+      # to the same buckets the API serves them from (D-090), and they share
+      # the development folder with the API container (compose.ci.yaml).
+      MARKX_ENV: local
+      MARKX_FILE_STORAGE_PROVIDER: minio
+      MARKX_STORAGE_ENDPOINT_URL: http://127.0.0.1:9000
+      MARKX_STORAGE_ACCESS_KEY_ID: markx-dev-only
+      MARKX_STORAGE_SECRET_ACCESS_KEY: markx-minio-dev-only-password
+      MARKX_STORAGE_PRIVATE_BUCKET: markx-private
+      MARKX_STORAGE_PUBLIC_BUCKET: markx-public
+      # The site's public address, which the web app needs for share links and
+      # QR codes (S-10, D-107): the same value the Compose API has.
+      MARKX_PUBLIC_ORIGIN: http://localhost:3000
+      COMPOSE: docker compose -f infra/compose/compose.yaml -f infra/compose/compose.ci.yaml
+      # Telegram's settings are TEST-ONLY values: no bot exists, the journey plays
+      # Telegram, and nothing reaches it.
+      MARKX_TELEGRAM_LINKING_ENABLED: "true"
+      MARKX_TELEGRAM_BOT_USERNAME: markx_test_only_bot
+      MARKX_TELEGRAM_WEBHOOK_SECRET: test-only-journey-webhook-secret-0123456789abcdef
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.13"
+          enable-cache: true
+          cache-dependency-glob: apps/api/uv.lock
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+      - name: Give it another name, as on the day itself
+        working-directory: apps/api
+        run: |
+          uv sync --locked
+          uv run python ../../brand/make.py name --latin "$LATIN" --amharic "$AMHARIC" --short "$SHORT"
+          uv run python ../../brand/make.py --check
+          uv run python -m scripts.amharic_texts --check
+          git diff --stat
+      - name: Shared picture folder
+        run: |
+          mkdir -p "$RUNNER_TEMP/storage"
+          {
+            echo "MARKX_HOST_STORAGE=$RUNNER_TEMP/storage"
+            echo "MARKX_STORAGE_DIR=$RUNNER_TEMP/storage"
+            echo "MARKX_UID=$(id -u)"
+            echo "MARKX_GID=$(id -g)"
+          } >> "$GITHUB_ENV"
+
+      - name: Start PostgreSQL, MinIO, the migrations and the API from Compose
+        run: |
+          .github/scripts/try_again.sh $COMPOSE pull --quiet postgres minio
+          $COMPOSE up -d --build --wait api
+
+      - name: The demo data
+        working-directory: apps/api
+        run: |
+          uv sync --locked
+          uv run python -m scripts.seed_demo | tee "$RUNNER_TEMP/seed.log"
+          secret=$(sed -n 's/.*Staff authenticator secret: *\([A-Z2-7=]*\).*/\1/p' "$RUNNER_TEMP/seed.log" | head -1)
+          test -n "$secret"
+          echo "::add-mask::$secret"
+          echo "MARKX_DEMO_TOTP_SECRET=$secret" >> "$GITHUB_ENV"
+
+      # The journeys sign the same demo phones in many times in one hour,
+      # often seconds apart; the API's limits against attackers (five codes a
+      # phone, twenty an address, one code a minute per phone, D-089) are not
+      # what they test, so this throwaway database allows more.
+      - name: Room for every journey's sign-ins
+        working-directory: apps/api
+        run: |
+          uv run python - <<'PY'
+          from markx.core import settings_store
+          from markx.core.db import session_scope
+          with session_scope() as db:
+              settings_store.set_setting(db, "auth.otp_per_phone_per_hour", 30)
+              settings_store.set_setting(db, "auth.otp_per_ip_per_hour", 200)
+              settings_store.set_setting(db, "auth.otp_resend_cooldown_seconds", 0)
+          PY
+          uv run python -m scripts.room_for_staff_sign_ins
+
+      - name: The web app's tools
+        working-directory: apps/web
+        run: npm ci --no-audit --no-fund
+
+      - name: Build and start the web app
+        working-directory: apps/web
+        run: |
+          npm run build
+          nohup npm run start > "$RUNNER_TEMP/web.log" 2>&1 &
+          for i in $(seq 1 60); do curl -sf http://127.0.0.1:3000/en > /dev/null && exit 0; sleep 1; done
+          cat "$RUNNER_TEMP/web.log"; exit 1
+
+      - name: The browser
+        working-directory: apps/web
+        run: ../../.github/scripts/try_again.sh npx playwright install --with-deps chromium
+      - name: Nothing that was built has the old name in it
+        working-directory: apps/web
+        run: |
+          # What goes to a visitor's browser. The name of one header is between programs.
+          ! grep -rnoE '.{0,60}(MarkX|ማርክኤክስ).{0,40}' .next/static public | grep -v 'X-MarkX-Client'
+          curl -fsS http://127.0.0.1:3000/manifest.webmanifest | grep -F "\"$LATIN\""
+          curl -fsS http://127.0.0.1:3000/icon.svg | grep -F "$LATIN"
+      - name: Walk through it, and read everything
+        working-directory: apps/web
+        env:
+          NODE_OPTIONS: --import ${{ github.workspace }}/apps/web/e2e/no-old-name.mjs
+        run: |
+          mkdir -p "$RUNNER_TEMP/shots"
+          for journey in link-card main-journeys guest-checkout rider-link the-door price-list shop-pays-its-bill rules \
+              release1-d107 every-page-a11y the-name; do
+            echo "::group::$journey"
+            node "e2e/$journey.mjs" "$RUNNER_TEMP/shots"
+            echo "::endgroup::"
+          done
+      - name: The pictures, when something failed
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: another-name-${{ matrix.short }}
+          path: ${{ runner.temp }}/shots
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Logs, when something failed
+        if: failure()
+        run: |
+          tail -100 "$RUNNER_TEMP/web.log" || true
+          $COMPOSE logs --tail=100 api || true

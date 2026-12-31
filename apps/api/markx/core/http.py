@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
 
+from markx.core.brand import BRAND
 from markx.core.config import get_config
 from markx.core.db import get_session_factory
 from markx.core.errors import AppError, PermissionDenied, error_body
@@ -165,7 +166,9 @@ def enforce_request_origin(request: Request) -> None:
     if request.url.path in CSRF_EXEMPT_PATHS:
         return
     if not request.headers.get(CLIENT_HEADER):
-        raise PermissionDenied("csrf_header_missing", "This request was not sent by the MarkX app.")
+        raise PermissionDenied(
+            "csrf_header_missing", f"This request was not sent by the {BRAND} app."
+        )
     origin = request.headers.get("origin")
     if origin is not None and origin.rstrip("/") != get_config().public_origin.rstrip("/"):
         raise PermissionDenied("csrf_origin_mismatch", "This request came from another site.")

@@ -30,6 +30,7 @@ from markx.accounts.deps import (
 )
 from markx.accounts.permissions import SellerCapability, StaffCapability, staff_can
 from markx.core import ratelimit, settings_store
+from markx.core.brand import BRAND
 from markx.core.errors import PermissionDenied
 from markx.core.http import Db, client_ip
 from markx.core.paging import more
@@ -303,7 +304,7 @@ def _reads_requests(principal: CurrentPrincipal) -> Principal:
     """Whoever keeps the catalogue or handles cases. Only the latter see how to reach a
     buyer (P-133-5, PROVISIONAL P-140-1)."""
     if not principal.is_staff_session or principal.staff is None:
-        raise PermissionDenied("staff_only", "This area is for MarkX staff.")
+        raise PermissionDenied("staff_only", f"This area is for {BRAND} staff.")
     role = principal.staff.role
     if not (
         staff_can(role, StaffCapability.CURATE_CATALOGUE)

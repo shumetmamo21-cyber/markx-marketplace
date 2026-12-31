@@ -13,6 +13,7 @@ from collections.abc import Mapping
 from datetime import date
 from typing import Any
 
+from markx.core.brand import named
 from markx.core.codes import is_order_code
 from markx.core.ethiopian import date_in_words
 
@@ -51,30 +52,34 @@ LISTS: dict[str, dict[str, str]] = {
     "asked_for": {"en": "Asked for", "am": "የተጠየቁ ምርቶች"},
 }
 
-_HEAD: dict[str, dict[str, str]] = {
-    NEWS: {"en": "MarkX, for the staff:", "am": "ማርክኤክስ፣ ለሰራተኞች፦"},
-    WAITING: {"en": "MarkX: what waits for you", "am": "ማርክኤክስ፦ እርስዎን የሚጠብቁ ሥራዎች"},
-    ORDER: {"en": "MarkX, for the staff:", "am": "ማርክኤክስ፣ ለሰራተኞች፦"},
-    ORDERS_AT_NIGHT: {
-        "en": "MarkX: what happened with orders since the evening",
-        "am": "ማርክኤክስ፦ ከምሽት ጀምሮ በትዕዛዞች ላይ የሆነው",
-    },
-}
-_NEWS: dict[str, dict[str, str]] = {
-    "shop_applied": {"en": "A shop applied: {name}", "am": "ሱቅ አመልክቷል፦ {name}"},
-    "shop_came_back": {
-        "en": "A shop came back with what was missing: {name}",
-        "am": "ሱቅ የጎደለውን አሟልቶ ተመልሷል፦ {name}",
-    },
-    "problem_reported": {
-        "en": "A problem with order {code} needs a decision",
-        "am": "የትዕዛዝ {code} ችግር ውሳኔ ይፈልጋል",
-    },
-    "digital_help": {
-        "en": "The buyer of a digital product asks MarkX for help: order {code}",
-        "am": "የዲጂታል ዕቃ ገዢ የማርክኤክስን እርዳታ ጠይቀዋል፦ ትዕዛዝ {code}",
-    },
-}
+_HEAD: dict[str, dict[str, str]] = named(
+    {
+        NEWS: {"en": "[[brand]], for the staff:", "am": "[[brand:am]]፣ ለሰራተኞች፦"},
+        WAITING: {"en": "[[brand]]: what waits for you", "am": "[[brand:am]]፦ እርስዎን የሚጠብቁ ሥራዎች"},
+        ORDER: {"en": "[[brand]], for the staff:", "am": "[[brand:am]]፣ ለሰራተኞች፦"},
+        ORDERS_AT_NIGHT: {
+            "en": "[[brand]]: what happened with orders since the evening",
+            "am": "[[brand:am]]፦ ከምሽት ጀምሮ በትዕዛዞች ላይ የሆነው",
+        },
+    }
+)
+_NEWS: dict[str, dict[str, str]] = named(
+    {
+        "shop_applied": {"en": "A shop applied: {name}", "am": "ሱቅ አመልክቷል፦ {name}"},
+        "shop_came_back": {
+            "en": "A shop came back with what was missing: {name}",
+            "am": "ሱቅ የጎደለውን አሟልቶ ተመልሷል፦ {name}",
+        },
+        "problem_reported": {
+            "en": "A problem with order {code} needs a decision",
+            "am": "የትዕዛዝ {code} ችግር ውሳኔ ይፈልጋል",
+        },
+        "digital_help": {
+            "en": "The buyer of a digital product asks [[brand]] for help: order {code}",
+            "am": "የዲጂታል ዕቃ ገዢ የ[[brand:am]]ን እርዳታ ጠይቀዋል፦ ትዕዛዝ {code}",
+        },
+    }
+)
 _ORDERS: dict[str, dict[str, str]] = {
     "order_came": {"en": "A new order: {code}, from {shop}", "am": "አዲስ ትዕዛዝ፦ {code}፣ ከ{shop}"},
     "order_unanswered": {

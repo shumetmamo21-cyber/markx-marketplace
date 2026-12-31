@@ -26,6 +26,7 @@ import { createRequire } from 'node:module';
 import { checkAccessibility } from './a11y.mjs';
 import { codeOf, signInBox, typeCode } from './telegram-code.mjs';
 import { choosePlace } from './place.mjs';
+import { BRAND, BRAND_AM } from './name.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const BASE = process.env.MARKX_WEB_ORIGIN || 'http://localhost:3000';
@@ -95,7 +96,7 @@ try {
   await shot(page, 'start-en');
   const register = await context.newPage();
   await register.goto(`${BASE}/en/register`);
-  await register.getByText('Already use MarkX with Telegram? Then you have an account').waitFor();
+  await register.getByText(`Already use ${BRAND} with Telegram? Then you have an account`).waitFor();
   await checkAccessibility(register, 'register, Telegram on (en)');
   await register.close();
   console.log('1 sign-in page: email first, Telegram second with the note for email accounts, no SMS form, 360 px; the registration page tells Telegram users they have an account');
@@ -117,7 +118,7 @@ try {
   // itself, also when the phone threw it away meanwhile.
   const shared = await telegramSends(telegramId, { contact: { phone_number: phone, first_name: 'Journey', user_id: telegramId } });
   const code = codeOf(shared);
-  await signInBox(page).getByText("MarkX's bot shows you a code in Telegram.").first().waitFor({ timeout: 15_000 });
+  await signInBox(page).getByText(`${BRAND}'s bot shows you a code in Telegram.`).first().waitFor({ timeout: 15_000 });
   const status = async () => (await page.request.get(`${BASE}/api/v1/me`)).status();
   expect(await status() === 401, 'signed in without the code');
   const field = signInBox(page).locator('input[name=code]');
@@ -126,7 +127,7 @@ try {
   await fits(page, '/en/sign-in, the code');
   await shot(page, 'code-en');
   await page.goto(`${BASE}/am/sign-in?next=/en/cart`);
-  await signInBox(page).getByText('የማርክኤክስ ቦት በቴሌግራም ኮድ ያሳይዎታል።', { exact: false }).first().waitFor({ timeout: 15_000 });
+  await signInBox(page).getByText(`የ${BRAND_AM} ቦት በቴሌግራም ኮድ ያሳይዎታል።`, { exact: false }).first().waitFor({ timeout: 15_000 });
   await checkAccessibility(page, 'sign-in, the code (am)');
   await fits(page, '/am/sign-in, the code');
   await shot(page, 'code-am');
@@ -177,8 +178,8 @@ try {
 
   // 5. Someone whose Telegram has a foreign number is refused, in words.
   for (const [lang, button, words] of [
-    ['en', 'Continue with Telegram', 'MarkX needs an Ethiopian mobile number'],
-    ['am', 'በቴሌግራም ቀጥል', 'ማርክኤክስ የኢትዮጵያ ሞባይል ቁጥር'],
+    ['en', 'Continue with Telegram', `${BRAND} needs an Ethiopian mobile number`],
+    ['am', 'በቴሌግራም ቀጥል', `${BRAND_AM} የኢትዮጵያ ሞባይል ቁጥር`],
   ]) {
     const other = await (await browser.newContext({ viewport: { width: 360, height: 800 } })).newPage();
     await other.goto(`${BASE}/${lang}/sign-in`);

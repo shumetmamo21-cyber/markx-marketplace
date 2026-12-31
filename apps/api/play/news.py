@@ -126,6 +126,9 @@ class Told:
                 self._wrong(f"a message went to {heard.to}, who is nobody of the play")
                 continue
             self.compare.market.guard.saw(person.name, f"a message: {heard.kind}", heard.text)
+            self.compare.market.guard.reads_the_name(
+                person.name, f"what stands beside {heard.kind}", heard.beside
+            )
             for link in heard.links:
                 self.compare.market.guard.saw(person.name, f"a link in {heard.kind}", link)
             self._language(person, heard)

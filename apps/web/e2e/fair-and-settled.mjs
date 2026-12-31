@@ -16,18 +16,18 @@
 // that ended with a problem.
 import { spawnSync } from 'node:child_process';
 import { randomBytes, randomInt } from 'node:crypto';
-import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 
 import { accessible, BASE, caller, expect, findOffers, fits, main, nothingElseWentWrong, PHONE, SHOPS, signIn, until, watch } from './phone.mjs';
 import { unusedCode } from './staff-code.mjs';
+import { BRAND, messages } from './name.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const shots = process.argv[2];
 const TOTP = process.env.MARKX_DEMO_TOTP_SECRET;
 expect(TOTP, 'set MARKX_DEMO_TOTP_SECRET to the demo staff secret the seed printed');
 const LANGS = ['am', 'en'];
-const WORDS = Object.fromEntries(LANGS.map((lang) => [lang, JSON.parse(readFileSync(new URL(`../messages/${lang}.json`, import.meta.url), 'utf8'))]));
+const WORDS = Object.fromEntries(LANGS.map((lang) => [lang, messages(lang)]));
 const { en } = WORDS;
 const button = (part, name) => part.getByRole('button', { name, exact: true });
 /** The words of a text before the first thing that is filled in, or after the last. */
@@ -126,7 +126,7 @@ try {
 
   const setting = '/api/v1/admin/settings/billing.markx_payment_details';
   const { value: where } = (await done(asStaff('GET', '/api/v1/admin/settings'), 'the settings')).find((one) => one.key === 'billing.markx_payment_details');
-  await done(asStaff('PUT', setting, { value: 'telebirr 0911 000 000, MarkX (DEMO)' }), 'where shops pay');
+  await done(asStaff('PUT', setting, { value: `telebirr 0911 000 000, ${BRAND} (DEMO)` }), 'where shops pay');
 
   // 1. Stopped, and more time.
   const bill = lateBill();

@@ -46,6 +46,7 @@ from markx.billing.models import (
     SellerBill,
 )
 from markx.core import settings_store
+from markx.core.brand import BRAND
 from markx.core.errors import AppError, Conflict, NotFound, ValidationFailed
 from markx.core.ids import uuid7
 from markx.core.money import Money
@@ -174,7 +175,7 @@ def say_paid(
     if stands != service.stands(*service.came_and_said(db, bill)):
         raise Conflict(
             "bill_said_changed",
-            "MarkX has looked, or somebody else of the shop has said something, since this page was "
+            f"{BRAND} has looked, or somebody else of the shop has said something, since this page was "
             "opened. The page shows how it stands now.",
         )
     now = _moment(db, seller, now)
@@ -186,7 +187,7 @@ def say_paid(
     if int(today or 0) >= CLAIMS_PER_BILL_A_DAY:
         raise Conflict(
             "bill_claims_used_up",
-            "This has been said too many times today for one bill. Call MarkX support instead.",
+            f"This has been said too many times today for one bill. Call {BRAND} support instead.",
         )
     if before is not None:
         before.replaced_at = now
@@ -245,7 +246,7 @@ def send_bill(db: Session, actor: Actor, bill_id: uuid.UUID, now: datetime) -> S
     if bill.total_santim > waits and service.payment_details(db) is None:
         raise Conflict(
             "bill_nowhere_to_pay",
-            "Nobody has written where shops pay MarkX yet. Write it in Settings first, then send "
+            f"Nobody has written where shops pay {BRAND} yet. Write it in Settings first, then send "
             "the bill.",
         )
     bill.status = BillStatus.SENT.value

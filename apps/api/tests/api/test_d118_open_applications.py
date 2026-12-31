@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session as DbSession
 from markx.accounts.models import StaffRole
 from markx.audit.models import AuditLog
 from markx.core import settings_store
+from markx.core.brand import BRAND
 from markx.core.settings_am import DESCRIPTIONS_AM
 from tests.conftest import ApiClient, error_code
 from tests.factories import (
@@ -243,7 +244,7 @@ def test_the_help_page_shows_the_support_contact_once_the_founder_fills_it_in(
     assert (first["support_contact"], first["problem_window_hours"]) == ("", 72)
 
     ops = staff_client(db, OPS, StaffRole.OPERATIONS)
-    contact = "Telegram @MarkXSupportExample, 8:00 to 20:00"
+    contact = f"Telegram @{BRAND}SupportExample, 8:00 to 20:00"
     assert ops.put("/admin/settings/support.contact", json={"value": contact}).status_code == 403
     admin = staff_client(db, ADMIN, StaffRole.SUPER_ADMIN)
     too_long = admin.put("/admin/settings/support.contact", json={"value": "x" * 301})

@@ -30,6 +30,7 @@ from markx.accounts.models import Address, Session, StaffRole
 from markx.audit.models import AuditLog
 from markx.catalog.models import Product
 from markx.core import images
+from markx.core.brand import BRAND, BRAND_AM
 from markx.orders.models import SellerOrder
 from markx.sellers.models import BuyerPaymentAccount, Seller, SellerPayoutAccount, Store
 from markx.trust.conflict import REFUSED_ACTION
@@ -358,23 +359,23 @@ def test_a_shop_takes_no_name_that_buyers_would_take_for_somebody_else(
     path = f"/seller/{bazaar.a_id}/store"
     before = bazaar.a.get(path).json()["name"]
     for name, code in (
-        ("MarkX Official", "store_name_ours"),
+        (f"{BRAND} Official", "store_name_ours"),
         ("M a r k - X", "store_name_ours"),
         ("Märkx shop", "store_name_ours"),
-        ("ማርክኤክስ", "store_name_ours"),
+        (f"{BRAND_AM}", "store_name_ours"),
         ("beta", "store_name_taken"),
         ("  BETA. ", "store_name_taken"),
         ("Bet\u200ba", "store_name_invalid"),
         ("B\u0435ta", "store_name_invalid"),  # a Cyrillic letter
         ("...", "store_name_invalid"),
-        ("TheMarkX", "store_name_ours"),
+        (f"The{BRAND}", "store_name_ours"),
         ("THEMARKX", "store_name_ours"),
         ("official_markx", "store_name_ours"),
-        ("24MarkX", "store_name_ours"),
+        (f"24{BRAND}", "store_name_ours"),
         ("24Mark X", "store_name_ours"),
-        ("የማርክኤክስ", "store_name_ours"),
-        ("ከማርክኤክስ ሱቅ", "store_name_ours"),
-        ("MarkXpress", "store_name_ours"),
+        (f"የ{BRAND_AM}", "store_name_ours"),
+        (f"ከ{BRAND_AM} ሱቅ", "store_name_ours"),
+        (f"{BRAND}press", "store_name_ours"),
         ("Mark\u00d7 Shop", "store_name_ours"),  # a multiplication sign
         ("M\u0251rk X", "store_name_invalid"),  # a letter of phonetic writing
     ):
@@ -411,7 +412,7 @@ def test_the_name_of_a_shop_that_does_not_trade_is_free_and_an_application_is_ch
     done = bazaar.a.patch(f"/seller/{bazaar.a_id}/store", json={"name": "Beta"})
     assert (done.status_code, done.json()["name"]) == (200, "Beta")
     invite_seller(bazaar.staff, "0911000305")
-    for name, code in (("MarkX Official", "store_name_ours"), ("...", "store_name_invalid")):
+    for name, code in ((f"{BRAND} Official", "store_name_ours"), ("...", "store_name_invalid")):
         applicant = ApiClient()
         applicant.sign_in("0911000305")
         refused = applicant.post("/seller/applications", json=application_body(trade_name=name))

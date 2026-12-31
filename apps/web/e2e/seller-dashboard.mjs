@@ -26,6 +26,7 @@ import { createRequire } from 'node:module';
 import { nameTheInviter, teamToken } from './phone.mjs';
 import { unusedCode } from './staff-code.mjs';
 import { choosePlace } from './place.mjs';
+import { BRAND } from './name.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const BASE = process.env.MARKX_WEB_ORIGIN || 'http://localhost:3000';
@@ -136,7 +137,7 @@ let browser;
   watch(owner, 'owner');
   const asOwner = await signInByCode(owner, PHONE);
   await owner.goto(`${BASE}/en/seller`);
-  await owner.getByRole('heading', { name: 'Open a shop on MarkX' }).waitFor();
+  await owner.getByRole('heading', { name: `Open a shop on ${BRAND}` }).waitFor();
   await owner.getByLabel('Legal name, as on the licence').fill('Demo Journey Trading PLC');
   await owner.getByLabel('Shop name buyers will see').fill('Demo Journey Phones');
   await owner.getByLabel('Tax number (TIN, 10 digits)').fill(TIN);

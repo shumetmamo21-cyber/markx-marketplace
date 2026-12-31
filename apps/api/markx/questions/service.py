@@ -31,6 +31,7 @@ from markx.catalog.models import Product, ProductTranslation, ProductVariant
 from markx.catalog.selectors import resolve_merged
 from markx.catalog.service import find_restricted_term
 from markx.core import settings_store
+from markx.core.brand import BRAND
 from markx.core.errors import Conflict, NotFound, PermissionDenied, RateLimited, ValidationFailed
 from markx.core.ids import uuid7
 from markx.core.public_words import leads_elsewhere
@@ -152,7 +153,7 @@ def checked(db: Session, words: str) -> str:
     if term is not None:
         raise ValidationFailed(
             "restricted_goods",
-            "This is on the list of things never sold on MarkX.",
+            f"This is on the list of things never sold on {BRAND}.",
             details={"term": term.term},
         )
     return words

@@ -19,18 +19,18 @@
 // 4. Staff correct the name of a detail and of one of its choices, in both languages, on a phone.
 import { spawnSync } from 'node:child_process';
 import { randomInt } from 'node:crypto';
-import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 
 import { accessible, BASE, expect, fits, letters, main, nothingElseWentWrong, PHONE, signInStaff, totp, watch } from './phone.mjs';
 import { codeOf, signInBox, typeCode } from './telegram-code.mjs';
+import { BRAND, messages } from './name.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const API = process.env.MARKX_API_ORIGIN || 'http://127.0.0.1:8000';
 const { MARKX_TELEGRAM_WEBHOOK_SECRET: SECRET, MARKX_TELEGRAM_BOT_USERNAME: BOT } = process.env;
 const [shots] = process.argv.slice(2);
 if (!(SECRET && BOT)) throw new Error("set MARKX_TELEGRAM_WEBHOOK_SECRET and MARKX_TELEGRAM_BOT_USERNAME to the API's test-only values");
-const words = Object.fromEntries(['en', 'am'].map((lang) => [lang, JSON.parse(readFileSync(new URL(`../messages/${lang}.json`, import.meta.url), 'utf8'))]));
+const words = Object.fromEntries(['en', 'am'].map((lang) => [lang, messages(lang)]));
 const digits = (n) => String(randomInt(10 ** n)).padStart(n, '0');
 const said = (text, who) => text.replace('{who}', who);
 const run = digits(6);
@@ -160,11 +160,11 @@ print(secret)`, mine.phone, String(mine.telegram), password, other.phone, String
   await withTelegram(page, 'en', nobody);
   await main(page).getByText(words.en.staffKeys.unknownTelegram).waitFor({ timeout: 15_000 });
   expect(await session(page) === null && await main(page).locator('input').count() === 0, 'an unknown Telegram account is offered something else');
-  await checked(page, 'a Telegram account that MarkX does not know');
+  await checked(page, `a Telegram account that ${BRAND} does not know`);
   await shot(page, 'unknown', 'en');
   await page.goto(`${BASE}/am/admin/sign-in?next=%2Fam%2Fadmin%2Fsetup&way=telegram`, { waitUntil: 'networkidle' });
   await main(page).getByText(words.am.staffKeys.unknownTelegram).waitFor({ timeout: 15_000 });
-  await checked(page, 'a Telegram account that MarkX does not know (am)');
+  await checked(page, `a Telegram account that ${BRAND} does not know (am)`);
   await shot(page, 'unknown', 'am');
   await page.goto(`${BASE}/en/admin/sign-in?next=%2Fen%2Fadmin%2Fsetup&way=telegram`, { waitUntil: 'networkidle' });
   await withTelegram(page, 'en', mine);

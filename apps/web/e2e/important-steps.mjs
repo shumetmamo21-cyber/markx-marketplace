@@ -17,15 +17,15 @@
 // English and Amharic, axe, 320 pixels, letters twice as large. What it changes it puts back at its end.
 import { spawnSync } from 'node:child_process';
 import { randomInt } from 'node:crypto';
-import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 
 import { accessible, BASE, caller, expect, fits, letters, main, nothingElseWentWrong, PHONE, SHOPS, signIn, teamToken, totp, until, watch } from './phone.mjs';
+import { messages } from './name.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const [shots] = process.argv.slice(2);
 const LANGS = ['am', 'en'];
-const words = Object.fromEntries(LANGS.map((lang) => [lang, JSON.parse(readFileSync(new URL(`../messages/${lang}.json`, import.meta.url), 'utf8'))]));
+const words = Object.fromEntries(LANGS.map((lang) => [lang, messages(lang)]));
 const RUN = `${randomInt(1e5, 1e6)}`;
 const OWNER = SHOPS['piassa-electronics'];
 const PASSWORD = `journey important ${RUN}`;

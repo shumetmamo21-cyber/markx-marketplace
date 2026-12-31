@@ -35,6 +35,7 @@ class Heard:
     links: tuple[str, ...]
     buttons: tuple[str, ...]  # what a press sends to the bot
     at: datetime
+    beside: str = ""  # the labels of its buttons; of an email whom it is from, and its page
 
 
 # Which news is being sent. MarkX renders the words and calls out; the name of the news does not
@@ -75,7 +76,7 @@ class Telegram:
                     by="telegram", to=str(chat), kind=kind_now.get(), text=words,
                     links=tuple([b["url"] for b in flat if "url" in b] + LINK.findall(words)),
                     buttons=tuple(b["callback_data"] for b in flat if "callback_data" in b),
-                    at=self._now(),
+                    at=self._now(), beside="\n".join(str(b.get("text")) for b in flat),
                 )
             )  # fmt: skip
             number = len(self.heard)
@@ -121,7 +122,7 @@ class Mail:
                     by="email", to=taken.recipient, kind=known.pop(0) if known else "",
                     text=f"{letter['Subject']}\n{body}",
                     links=tuple(html.unescape(link) for link in LINK.findall(page)),
-                    buttons=(), at=self._now(),
+                    buttons=(), at=self._now(), beside=f"{letter['From']}\n{page}",
                 )
             )  # fmt: skip
         self.heard.extend(out)

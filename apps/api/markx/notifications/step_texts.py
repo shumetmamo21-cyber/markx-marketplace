@@ -20,6 +20,7 @@ from collections.abc import Mapping
 from datetime import datetime
 from typing import Any, Literal
 
+from markx.core.brand import BRAND, BRAND_AM, named
 from markx.core.ethiopian import moment_in_words
 from markx.core.money import Money
 
@@ -37,87 +38,89 @@ INVITED, LINK_ENDED, JOINED = "invited", "link_ended", "joined"
 PUT_BACK, TAKEN_OFF, LEFT = "put_back", "taken_off", "left"
 ROLE, WAY_BACK = "role", "way_back"
 
-_WORDS: dict[str, dict[str, str]] = {
-    SHOP + INVITED: {
-        "en": "Somebody else of your shop made an invitation link to its team.",
-        "am": "ከሱቅዎ ሌላ ሰው ወደ ቡድኑ የሚጋብዝ ሊንክ ሠርቷል።",
-    },
-    SHOP + LINK_ENDED: {
-        "en": "Somebody else of your shop ended an invitation link to its team.",
-        "am": "ከሱቅዎ ሌላ ሰው ወደ ቡድኑ የሚጋብዝ ሊንክ አቋርጧል።",
-    },
-    SHOP + JOINED: {
-        "en": "Somebody else of your shop took a new member into its team.",
-        "am": "ከሱቅዎ ሌላ ሰው አዲስ አባል ወደ ቡድኑ አስገብቷል።",
-    },
-    SHOP + PUT_BACK: {
-        "en": "Somebody else of your shop put a member back into its team.",
-        "am": "ከሱቅዎ ሌላ ሰው አንድን አባል ወደ ቡድኑ መልሷል።",
-    },
-    SHOP + TAKEN_OFF: {
-        "en": "Somebody else of your shop took a member off its team.",
-        "am": "ከሱቅዎ ሌላ ሰው አንድን አባል ከቡድኑ አስወግዷል።",
-    },
-    SHOP + LEFT: {
-        "en": "A member has left the team of your shop.",
-        "am": "አንድ አባል የሱቅዎን ቡድን ትቷል።",
-    },
-    STAFF + INVITED: {
-        "en": "Another super administrator made an invitation link to MarkX's staff. Role: {role}.",
-        "am": "ሌላ ዋና አስተዳዳሪ ወደ ማርክኤክስ ሰራተኞች የሚጋብዝ ሊንክ ሠርቷል። ሚና፦ {role}።",
-    },
-    STAFF + LINK_ENDED: {
-        "en": "Another super administrator ended an invitation link to MarkX's staff.",
-        "am": "ሌላ ዋና አስተዳዳሪ ወደ ማርክኤክስ ሰራተኞች የሚጋብዝ ሊንክ አቋርጧል።",
-    },
-    STAFF + JOINED: {
-        "en": "Another super administrator took somebody into MarkX's staff. Role: {role}.",
-        "am": "ሌላ ዋና አስተዳዳሪ አንድን ሰው ወደ ማርክኤክስ ሰራተኞች አስገብቷል። ሚና፦ {role}።",
-    },
-    STAFF + ROLE: {
-        "en": "Another super administrator gave somebody of MarkX's staff another role: {role}.",
-        "am": "ሌላ ዋና አስተዳዳሪ ለአንድ የማርክኤክስ ሰራተኛ ሌላ ሚና ሰጥቷል፦ {role}።",
-    },
-    STAFF + TAKEN_OFF: {
-        "en": "Another super administrator switched off the account of somebody of MarkX's staff.",
-        "am": "ሌላ ዋና አስተዳዳሪ የአንድን የማርክኤክስ ሰራተኛ መለያ አጥፍቷል።",
-    },
-    STAFF + PUT_BACK: {
-        "en": "Another super administrator switched the account of somebody of MarkX's staff on "
-        "again. Role: {role}.",
-        "am": "ሌላ ዋና አስተዳዳሪ የአንድን የማርክኤክስ ሰራተኛ መለያ እንደገና አብርቷል። ሚና፦ {role}።",
-    },
-    STAFF + WAY_BACK: {
-        "en": "Another super administrator made a link with which somebody of MarkX's staff can "
-        "come into their staff account.",
-        "am": "ሌላ ዋና አስተዳዳሪ አንድ የማርክኤክስ ሰራተኛ ወደ ሰራተኛ መለያው የሚገባበት ሊንክ ሠርቷል።",
-    },
-    FEE_RULE: {
-        "en": "Another member of MarkX's staff made a new rule for MarkX's fee: {rate}, {cap}. It "
-        "holds from {from}.",
-        "am": "ሌላ የማርክኤክስ ሰራተኛ ለማርክኤክስ ክፍያ አዲስ ደንብ አውጥቷል፦ {rate}፣ {cap}። ከ{from} ጀምሮ ይሠራል።",
-    },
-    SETTING: {
-        "en": "Another member of MarkX's staff changed a setting: {key}.",
-        "am": "ሌላ የማርክኤክስ ሰራተኛ አንድ ቅንብር ቀይሯል፦ {key}።",
-    },
-}
+_WORDS: dict[str, dict[str, str]] = named(
+    {
+        SHOP + INVITED: {
+            "en": "Somebody else of your shop made an invitation link to its team.",
+            "am": "ከሱቅዎ ሌላ ሰው ወደ ቡድኑ የሚጋብዝ ሊንክ ሠርቷል።",
+        },
+        SHOP + LINK_ENDED: {
+            "en": "Somebody else of your shop ended an invitation link to its team.",
+            "am": "ከሱቅዎ ሌላ ሰው ወደ ቡድኑ የሚጋብዝ ሊንክ አቋርጧል።",
+        },
+        SHOP + JOINED: {
+            "en": "Somebody else of your shop took a new member into its team.",
+            "am": "ከሱቅዎ ሌላ ሰው አዲስ አባል ወደ ቡድኑ አስገብቷል።",
+        },
+        SHOP + PUT_BACK: {
+            "en": "Somebody else of your shop put a member back into its team.",
+            "am": "ከሱቅዎ ሌላ ሰው አንድን አባል ወደ ቡድኑ መልሷል።",
+        },
+        SHOP + TAKEN_OFF: {
+            "en": "Somebody else of your shop took a member off its team.",
+            "am": "ከሱቅዎ ሌላ ሰው አንድን አባል ከቡድኑ አስወግዷል።",
+        },
+        SHOP + LEFT: {
+            "en": "A member has left the team of your shop.",
+            "am": "አንድ አባል የሱቅዎን ቡድን ትቷል።",
+        },
+        STAFF + INVITED: {
+            "en": "Another super administrator made an invitation link to [[brand]]'s staff. Role: {role}.",
+            "am": "ሌላ ዋና አስተዳዳሪ ወደ [[brand:am]] ሰራተኞች የሚጋብዝ ሊንክ ሠርቷል። ሚና፦ {role}።",
+        },
+        STAFF + LINK_ENDED: {
+            "en": "Another super administrator ended an invitation link to [[brand]]'s staff.",
+            "am": "ሌላ ዋና አስተዳዳሪ ወደ [[brand:am]] ሰራተኞች የሚጋብዝ ሊንክ አቋርጧል።",
+        },
+        STAFF + JOINED: {
+            "en": "Another super administrator took somebody into [[brand]]'s staff. Role: {role}.",
+            "am": "ሌላ ዋና አስተዳዳሪ አንድን ሰው ወደ [[brand:am]] ሰራተኞች አስገብቷል። ሚና፦ {role}።",
+        },
+        STAFF + ROLE: {
+            "en": "Another super administrator gave somebody of [[brand]]'s staff another role: {role}.",
+            "am": "ሌላ ዋና አስተዳዳሪ ለአንድ የ[[brand:am]] ሰራተኛ ሌላ ሚና ሰጥቷል፦ {role}።",
+        },
+        STAFF + TAKEN_OFF: {
+            "en": "Another super administrator switched off the account of somebody of [[brand]]'s staff.",
+            "am": "ሌላ ዋና አስተዳዳሪ የአንድን የ[[brand:am]] ሰራተኛ መለያ አጥፍቷል።",
+        },
+        STAFF + PUT_BACK: {
+            "en": "Another super administrator switched the account of somebody of [[brand]]'s staff on "
+            "again. Role: {role}.",
+            "am": "ሌላ ዋና አስተዳዳሪ የአንድን የ[[brand:am]] ሰራተኛ መለያ እንደገና አብርቷል። ሚና፦ {role}።",
+        },
+        STAFF + WAY_BACK: {
+            "en": "Another super administrator made a link with which somebody of [[brand]]'s staff can "
+            "come into their staff account.",
+            "am": "ሌላ ዋና አስተዳዳሪ አንድ የ[[brand:am]] ሰራተኛ ወደ ሰራተኛ መለያው የሚገባበት ሊንክ ሠርቷል።",
+        },
+        FEE_RULE: {
+            "en": "Another member of [[brand]]'s staff made a new rule for [[brand]]'s fee: {rate}, {cap}. It "
+            "holds from {from}.",
+            "am": "ሌላ የ[[brand:am]] ሰራተኛ ለ[[brand:am]] ክፍያ አዲስ ደንብ አውጥቷል፦ {rate}፣ {cap}። ከ{from} ጀምሮ ይሠራል።",
+        },
+        SETTING: {
+            "en": "Another member of [[brand]]'s staff changed a setting: {key}.",
+            "am": "ሌላ የ[[brand:am]] ሰራተኛ አንድ ቅንብር ቀይሯል፦ {key}።",
+        },
+    }
+)
 _WORDS |= {
     YOU_TAKEN_OFF: {
         "en": "You were taken off the team of this shop. You do not see its pages any more.",
         "am": "ከዚህ ሱቅ ቡድን ተወግደዋል። ከእንግዲህ የሱቁን ገጾች አያዩም።",
     },
     YOU_SWITCHED_OFF: {
-        "en": "Your staff account at MarkX was switched off. Your own account goes on.",
-        "am": "በማርክኤክስ ያለዎት የሰራተኛ መለያ ጠፍቷል። የራስዎ መለያ ይቀጥላል።",
+        "en": f"Your staff account at {BRAND} was switched off. Your own account goes on.",
+        "am": f"በ{BRAND_AM} ያለዎት የሰራተኛ መለያ ጠፍቷል። የራስዎ መለያ ይቀጥላል።",
     },
     YOU_SWITCHED_ON: {
-        "en": "Your staff account at MarkX was switched on again. Role: {role}.",
-        "am": "በማርክኤክስ ያለዎት የሰራተኛ መለያ እንደገና በርቷል። ሚና፦ {role}።",
+        "en": f"Your staff account at {BRAND} was switched on again. Role: {{role}}.",
+        "am": f"በ{BRAND_AM} ያለዎት የሰራተኛ መለያ እንደገና በርቷል። ሚና፦ {{role}}።",
     },
     YOU_ROLE: {
-        "en": "You have another role among MarkX's staff: {role}. Sign in to the staff area again.",
-        "am": "በማርክኤክስ ሰራተኞች ውስጥ ሌላ ሚና አለዎት፦ {role}። ወደ ሰራተኞች ክፍል እንደገና ይግቡ።",
+        "en": f"You have another role among {BRAND}'s staff: {{role}}. Sign in to the staff area again.",
+        "am": f"በ{BRAND_AM} ሰራተኞች ውስጥ ሌላ ሚና አለዎት፦ {{role}}። ወደ ሰራተኞች ክፍል እንደገና ይግቡ።",
     },
 }
 TEMPLATES = frozenset(_WORDS)
@@ -135,10 +138,12 @@ _WRONG = {
         "am": "ይህ ስህተት ከሆነ ወዲያውኑ ሌላ ዋና አስተዳዳሪ ያነጋግሩ።",
     },
 }
-_WHEN = {
-    "en": "When: {when}. Open MarkX to see who it was.",
-    "am": "መቼ፦ {when}። ማን እንደሆነ ለማየት ማርክኤክስን ይክፈቱ።",
-}
+_WHEN = named(
+    {
+        "en": "When: {when}. Open [[brand]] to see who it was.",
+        "am": "መቼ፦ {when}። ማን እንደሆነ ለማየት [[brand:am]]ን ይክፈቱ።",
+    }
+)
 _ACT = {
     SHOP: {
         "en": "If you know nothing of it, take whoever it was off the team at once.",
@@ -214,7 +219,7 @@ def render(template: str, params: Mapping[str, Any], language: str) -> str:
     elif template != SHOP + LEFT:
         when += " " + _ACT[SHOP if a_shop else "staff."][lang]
     lines = [
-        {"en": "MarkX: ", "am": "ማርክኤክስ፦ "}[lang] + words,
+        {"en": f"{BRAND}: ", "am": f"{BRAND_AM}፦ "}[lang] + words,
         when,
     ]
     if a_shop:

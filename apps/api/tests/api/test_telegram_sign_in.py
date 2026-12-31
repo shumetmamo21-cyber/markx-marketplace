@@ -22,6 +22,7 @@ from sqlalchemy.orm import Session
 from markx.accounts import telegram_sign_in
 from markx.accounts.models import TelegramSignIn, User
 from markx.audit.models import AuditLog
+from markx.core.brand import BRAND_AM
 from markx.notifications.models import Notification
 from tests import telegram_play as tg
 from tests.conftest import ApiClient, error_code
@@ -94,7 +95,7 @@ def test_a_new_person_signs_in_with_telegram_and_their_number_is_confirmed(db: S
     assert opened["chat_id"] == TG
     assert _asks_for_phone(opened), "the bot offers Telegram's own share-my-number button"
     assert "only continue if you started signing in" in opened["text"].lower()
-    assert "ማርክኤክስ" in opened["text"], "the bot speaks Amharic too"
+    assert f"{BRAND_AM}" in opened["text"], "the bot speaks Amharic too"
     assert tg.check(browser).json()["state"] == "waiting_for_phone"
 
     shared = tg.share_phone(TG, PHONE)

@@ -36,6 +36,7 @@ from markx.audit.service import Actor, record_by
 from markx.catalog import visibility
 from markx.catalog.models import ProductVariant
 from markx.core import settings_store
+from markx.core.brand import BRAND
 from markx.core.errors import Conflict, NotFound, PermissionDenied
 from markx.delivery.models import DeliveryMode, DeliveryZone, Shipment, ShipmentStatus
 from markx.notifications import service as notifications
@@ -393,7 +394,7 @@ def change_staff_role(
         and staff.is_active
         and _other_active_super_admins(db, staff.id) == 0
     ):
-        raise Conflict("last_super_admin", "MarkX must keep one active super administrator.")
+        raise Conflict("last_super_admin", f"{BRAND} must keep one active super administrator.")
     before = staff.role
     staff.role = role.value
     db.flush()
@@ -424,7 +425,7 @@ def set_staff_active(
         and staff.role == StaffRole.SUPER_ADMIN
         and _other_active_super_admins(db, staff.id) == 0
     ):
-        raise Conflict("last_super_admin", "MarkX must keep one active super administrator.")
+        raise Conflict("last_super_admin", f"{BRAND} must keep one active super administrator.")
     staff.is_active = active
     db.flush()
     if not active:

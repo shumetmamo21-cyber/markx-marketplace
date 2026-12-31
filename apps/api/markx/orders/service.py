@@ -49,6 +49,7 @@ from markx.catalog import visibility
 from markx.catalog.models import Product, ProductVariant
 from markx.core import ratelimit, settings_store
 from markx.core.botcheck import GUEST_CHECKOUT_ACTION, get_bot_check
+from markx.core.brand import BRAND
 from markx.core.codes import new_order_code
 from markx.core.errors import Conflict, NotFound, PermissionDenied, ValidationFailed
 from markx.core.ethiopic import other_language
@@ -880,7 +881,7 @@ def _quote(
         zone = db.get(DeliveryZone, area.zone_id) if area is not None else None
         if area is None or zone is None or not area.is_active or not zone.is_active:
             raise Conflict(
-                "address_not_served", "MarkX does not deliver to that address at the moment."
+                "address_not_served", f"{BRAND} does not deliver to that address at the moment."
             )
         place = Place(zone, db.get_one(Town, zone.town_id))
 
@@ -1425,7 +1426,7 @@ def _refuse_above_unconfirmed_for(
                     raise network("unconfirmed_offer", per_offer)
                 raise Conflict(
                     "unconfirmed_offer_limit",
-                    "You have ordered as many of this item as MarkX allows before the shop "
+                    f"You have ordered as many of this item as {BRAND} allows before the shop "
                     "answers. Wait for the shop to confirm, then order more.",
                     details={"offer_id": str(line.offer.id), "limit": per_offer},
                 )
@@ -1435,7 +1436,7 @@ def _refuse_above_unconfirmed_for(
                 raise network("unconfirmed_store", per_seller)
             raise Conflict(
                 "unconfirmed_store_limit",
-                "You have ordered as many items from this shop as MarkX allows before it "
+                f"You have ordered as many items from this shop as {BRAND} allows before it "
                 "answers. Wait for the shop to confirm, then order more.",
                 details={"store_slug": group.store.slug, "limit": per_seller},
             )
@@ -1795,7 +1796,7 @@ def _refuse_cash_for_transport(quote: Quote, payment_method: str) -> None:
 
 def _refuse_above_order_value(db: Session, quote: Quote) -> None:
     if quote.grand_total.amount > settings_store.get_int(db, "orders.max_order_value_santim"):
-        raise Conflict("order_too_large", "This order is above the largest total MarkX accepts.")
+        raise Conflict("order_too_large", f"This order is above the largest total {BRAND} accepts.")
 
 
 def _refuse_too_many_open_orders(
@@ -2440,8 +2441,8 @@ def _refuse_if_paid(seller_order: SellerOrder, code: str) -> None:
     if seller_order.paid_at is not None:
         raise Conflict(
             code,
-            "A payment is recorded for this order, so MarkX staff must settle the buyer's "
-            "money with the shop first. Please contact MarkX support.",
+            f"A payment is recorded for this order, so {BRAND} staff must settle the buyer's "
+            f"money with the shop first. Please contact {BRAND} support.",
         )
 
 
@@ -2966,7 +2967,7 @@ def confirm_delivery(
     if shipment.handover_attempts >= MAX_HANDOVER_ATTEMPTS:
         raise Conflict(
             "handover_code_locked",
-            "Too many wrong codes. Ask MarkX to issue the buyer a new code.",
+            f"Too many wrong codes. Ask {BRAND} to issue the buyer a new code.",
         )
     if not constant_time_equal(code.strip(), handover_code(shipment)):
         shipment.handover_attempts += 1
@@ -2976,7 +2977,7 @@ def confirm_delivery(
         if attempts_left <= 0:
             raise Conflict(
                 "handover_code_locked",
-                "Too many wrong codes. Ask MarkX to issue the buyer a new code.",
+                f"Too many wrong codes. Ask {BRAND} to issue the buyer a new code.",
                 details={"attempts_left": 0},
             )
         raise Conflict(

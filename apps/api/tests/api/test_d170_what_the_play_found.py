@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session as DbSession
 
 from markx.accounts.models import User
 from markx.billing.models import SellerBill
+from markx.core.brand import BRAND
 from markx.notifications.models import Notification, NotificationDelivery
 from markx.notifications.push import PushErrorCode, PushSendError, PushStatus
 from markx.ops import checks
@@ -313,10 +314,10 @@ def test_a_shop_without_telegram_hears_of_its_bill_by_email(
     seen: list[str] = []
     assert bazaar.staff.post(f"{route}/send").status_code == 200
     seen += (new := letters())
-    assert new == ["MarkX: Your MarkX bill for the month is ready"]
+    assert new == [f"{BRAND}: Your {BRAND} bill for the month is ready"]
     for days, subject in (
-        (14, "MarkX: Your MarkX bill is due today"),
-        (21, "MarkX: Your shop's new orders are paused: a bill is unpaid"),
+        (14, f"{BRAND}: Your {BRAND} bill is due today"),
+        (21, f"{BRAND}: Your shop's new orders are paused: a bill is unpaid"),
     ):
         billing.remind_and_pause(db, now + timedelta(days=days, minutes=5))
         db.commit()
@@ -324,4 +325,4 @@ def test_a_shop_without_telegram_hears_of_its_bill_by_email(
         assert new == [subject]
     assert bazaar.staff.post(f"{route}/paid", json={"method": "telebirr"}).status_code == 200
     # That it is written down, and that the shop sells again (D-175): one letter (D-187).
-    assert letters() == ["MarkX: Your payment is recorded, and your shop takes new orders again"]
+    assert letters() == [f"{BRAND}: Your payment is recorded, and your shop takes new orders again"]

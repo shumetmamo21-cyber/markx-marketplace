@@ -21,6 +21,7 @@ from sqlalchemy.orm import Session
 
 from markx.accounts.models import User
 from markx.core import settings_store
+from markx.core.brand import BRAND
 from markx.core.db import session_scope
 from markx.core.ethiopian import date_in_words
 from markx.notifications import texts as outside_texts
@@ -198,7 +199,7 @@ def test_a_new_order_reaches_the_shop_in_telegram_with_accept_and_decline(
     (alert,) = _pushed(OWNER_TG, "order.placed_for_seller")
     hex_id = seller_order.id.hex
     assert _buttons(alert["reply_markup"])[:3] == [f"a:{hex_id}", f"d:{hex_id}", "inbox"]
-    assert alert["text"].startswith(f"MarkX: new order {order['code']}. Tap Accept or Decline")
+    assert alert["text"].startswith(f"{BRAND}: new order {order['code']}. Tap Accept or Decline")
     # The order code and the product names (F-26): no buyer, price or address.
     assert "Abebe" not in alert["text"]
     assert "birr" not in alert["text"].lower()
@@ -401,7 +402,7 @@ def test_a_collection_order_is_handed_over_on_the_website_only(bazaar: Bazaar, d
     assert "waiting for the buyer to collect" in ready["text"]
     assert f"x:{seller_order.id.hex}" not in _buttons(ready["reply_markup"])
     refused = _press(BETA_TG, f"x:{seller_order.id.hex}")
-    assert "enter their handover code in MarkX" in refused["text"]
+    assert f"enter their handover code in {BRAND}" in refused["text"]
     assert _status(db, seller_order) == "ready"
 
 
@@ -595,7 +596,7 @@ def test_the_weekly_message_reads_as_figures_in_telegram(bazaar: Bazaar, db: Ses
     (alpha,) = _pushed(OWNER_TG, "seller.weekly_report")
     week = date_in_words(performance.last_complete_week(next_week), "en")
     assert alpha["text"].startswith(
-        f"MarkX weekly report, week from {week}: 1 orders received, 1 accepted, 0 completed."
+        f"{BRAND} weekly report, week from {week}: 1 orders received, 1 accepted, 0 completed."
     )
     assert _buttons(alpha["reply_markup"]) == ["checkin"]
     (beta,) = _pushed(BETA_TG, "seller.weekly_report")

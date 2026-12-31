@@ -26,6 +26,7 @@ vi.mock("@/lib/session", () => ({ getSignedIn: async () => null, getMe: async ()
 vi.mock("@/lib/api/server", () => ({ serverApi: async () => ({ GET: async (path: string) => ({ data: answers[path], response: { status: 200 } }) }) }));
 
 import { NoNews } from "./NoNews";
+import { BRAND } from "@/lib/brand";
 
 type News = components["schemas"]["NewsOut"];
 const both = [["en", en], ["am", am]] as unknown as ["en" | "am", Messages][];
@@ -33,7 +34,7 @@ const nobody: News = { by: "none", telegram_refuses: false, only_telegram: false
 const draw = (news: News | undefined, who: "buyer" | "shop", lang: "en" | "am", t: Messages) => renderToStaticMarkup(createElement(NoNews, { news, who, lang, t })).replaceAll("&amp;", "&").replaceAll("&#x27;", "'");
 const buttons = (html: string) => [...html.matchAll(/<a[^>]*href="([^"]+)"[^>]*>([^<]*)</g)].map(([, to, says]) => [to, says]);
 
-describe("MarkX cannot tell you when something happens", () => {
+describe(`${BRAND} cannot tell you when something happens`, () => {
   it.each(both)("is said to a buyer and to a shop, with both ways out of it (%s)", (lang, t) => {
     for (const who of ["buyer", "shop"] as const) {
       const html = draw(nobody, who, lang, t);
@@ -60,7 +61,7 @@ describe("MarkX cannot tell you when something happens", () => {
     expect(buttons(none)).toEqual([]);
   });
 
-  it("is not said to whoever hears of it, or while MarkX does not know", () => {
+  it(`is not said to whoever hears of it, or while ${BRAND} does not know`, () => {
     for (const news of [{ ...nobody, by: "telegram" as const }, { ...nobody, by: "email" as const }, undefined]) expect(draw(news, "buyer", "en", en as unknown as Messages)).toBe("");
   });
 });

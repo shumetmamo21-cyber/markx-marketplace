@@ -33,6 +33,7 @@ from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from markx.audit.service import Actor, record_by
+from markx.core.brand import BRAND
 from markx.core.errors import Conflict, ValidationFailed
 from markx.core.ids import uuid7
 from markx.core.security import decrypt_text, encrypt_text
@@ -105,7 +106,7 @@ def file_type(data: bytes) -> str:
     if content_type not in FILE_EXTENSIONS:
         raise ValidationFailed(
             "digital_file_type",
-            "MarkX keeps photos (JPEG, PNG, WebP), PDF documents, EPUB e-books and MP3 music. "
+            f"{BRAND} keeps photos (JPEG, PNG, WebP), PDF documents, EPUB e-books and MP3 music. "
             "Sell software as a licence key or through your own download link.",
             details={"allowed": sorted(FILE_EXTENSIONS.values())},
         )

@@ -12,6 +12,7 @@ import am from "../../../messages/am.json";
 import en from "../../../messages/en.json";
 import { apiErrorText } from "@/lib/i18n";
 import { lostWords, safeAuthenticatorLink, safeKeyAddress, STAFF_KEY_ERRORS, staffKeyErrors } from "@/lib/staff-key-words";
+import { BRAND } from "@/lib/brand";
 
 vi.mock("server-only", () => ({}));
 vi.mock("next/navigation", async (original) => ({ ...(await original<object>()), useRouter: () => ({}), usePathname: () => "/en/admin/my-sign-in", useSearchParams: () => new URLSearchParams() }));
@@ -68,7 +69,7 @@ describe("staff's own keys", () => {
     for (const other of [link.replace("markx.example", "evil.example"), link.slice(0, -1), link.replace("/admin/new-authenticator", "/invitation"), `javascript:${link}`, null, undefined]) {
       expect(safeAuthenticatorLink(other, "https://markx.example"), String(other)).toBeNull();
     }
-    const key = "otpauth://totp/MarkX:%2B251911000900%202026-12-27?secret=EXAMPLEKEYNOTREALKEY&issuer=MarkX";
+    const key = `otpauth://totp/${BRAND}:%2B251911000900%202026-12-27?secret=EXAMPLEKEYNOTREALKEY&issuer=${BRAND}`;
     expect(safeKeyAddress(key)).toBe(key);
     for (const other of ["https://evil.example/totp/x?y", "javascript:alert(1)", "otpauth://hotp/x?secret=A", "otpauth://totp/x"]) expect(safeKeyAddress(other), other).toBeNull();
   });

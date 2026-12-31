@@ -17,17 +17,17 @@
 // English and Amharic, axe, 320 pixels, letters twice as large. Names and addresses are made up.
 import { spawnSync } from 'node:child_process';
 import { randomInt } from 'node:crypto';
-import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 
 import { playMailServer } from './mail.mjs';
 import { accessible, BASE, caller, expect, findOffers, fits, letters, main, nothingElseWentWrong, PHONE, same, SHOPS, signIn, signInStaff, watch } from './phone.mjs';
+import { BRAND, messages } from './name.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const shots = process.argv[2];
 const RUN = `${randomInt(1e7, 1e8)}`;
 const PASSWORD = 'a made-up journey password';
-const words = Object.fromEntries(['en', 'am'].map((lang) => [lang, JSON.parse(readFileSync(new URL(`../messages/${lang}.json`, import.meta.url), 'utf8'))]));
+const words = Object.fromEntries(['en', 'am'].map((lang) => [lang, messages(lang)]));
 const DESKTOP = { width: 1280, height: 900 };
 const LANDMARK = 'Behind the demo mall, the green gate';
 
@@ -135,7 +135,7 @@ try {
   await done(asShop('PATCH', '/api/v1/me', { language: 'am' }), 'the language');
   const sellerId = (await asShop('GET', '/api/v1/me')).body.sellers.find((one) => one.store_slug === store).seller_id;
   await page(shop, `/seller/${sellerId}`, 'the shop', saysSo(shop, 'shop', 'addEmail'));
-  console.log('1 whoever MarkX cannot tell reads it on the order and in the Seller centre, with two buttons');
+  console.log(`1 whoever ${BRAND} cannot tell reads it on the order and in the Seller centre, with two buttons`);
 
   // 2. Both confirm an address, and hear of the next order by email.
   await confirms(asBuyer, buyersMail);
@@ -152,8 +152,8 @@ try {
   const told = news();
   const toShop = told.filter((one) => one.to === shopsMail), toBuyer = told.filter((one) => one.to === buyersMail);
   expect(toShop.length === 1 && toBuyer.length === 1, `one email each: ${JSON.stringify(told.map((one) => [one.to, one.subject]))}`);
-  expect(toShop[0].subject === `MarkX: አዲስ ትዕዛዝ ${second.code}፦ እባክዎ መልስ ይስጡ`, `to the shop: ${toShop[0].subject}`);
-  expect(toBuyer[0].subject === `MarkX: Your order ${second.code} was sent to the shop`, `to the buyer: ${toBuyer[0].subject}`);
+  expect(toShop[0].subject === `${BRAND}: አዲስ ትዕዛዝ ${second.code}፦ እባክዎ መልስ ይስጡ`, `to the shop: ${toShop[0].subject}`);
+  expect(toBuyer[0].subject === `${BRAND}: Your order ${second.code} was sent to the shop`, `to the buyer: ${toBuyer[0].subject}`);
   const button = (one) => [...one.html.matchAll(/<a href="([^"]+)" style="display:inline-block/g)].map(([, to]) => to);
   expect(same(button(toShop[0]), [`${BASE}/am/seller/${sellerId}/orders/${second.part}`]), `the shop's button: ${button(toShop[0])}`);
   expect(same(button(toBuyer[0]), [`${BASE}/en/orders/${second.id}`]), `the buyer's button: ${button(toBuyer[0])}`);
@@ -182,7 +182,7 @@ try {
   const third = await orders();
   await done(asShop('POST', `/api/v1/seller/${sellerId}/orders/${third.part}/confirm`, {}), 'accepting at once');
   const later = news();
-  expect(same(later.map((one) => [one.to, one.subject]), [second, third].map(({ code }) => [buyersMail, `MarkX: The shop accepted order ${code}`])), `after the answers: ${JSON.stringify(later.map((one) => one.subject))}`);
+  expect(same(later.map((one) => [one.to, one.subject]), [second, third].map(({ code }) => [buyersMail, `${BRAND}: The shop accepted order ${code}`])), `after the answers: ${JSON.stringify(later.map((one) => one.subject))}`);
   console.log('3 the button leads to the order, the buyer hears of the answer, and what was answered is not told any more');
 
   // 4. The part is used up.
@@ -203,7 +203,7 @@ try {
     await part.getByText(a.newsMailNoRoom.replace('{count}', counted.no_room)).waitFor();
     await part.scrollIntoViewIfNeeded();
   });
-  console.log('4 when their part is used up they stand in MarkX, and "Operations" says how many');
+  console.log(`4 when their part is used up they stand in ${BRAND}, and "Operations" says how many`);
 
   // The goods are on sale again, and no order stays open from this connection.
   for (const order of [second, third, fourth]) await cancels(order);

@@ -24,6 +24,7 @@ from sqlalchemy.orm import Session
 from markx.accounts import telegram_link, telegram_sign_in
 from markx.accounts.models import TelegramLinkToken, User
 from markx.audit.models import AuditLog
+from markx.core.brand import BRAND
 from tests import telegram_play as tg
 from tests.conftest import TEST_WEBHOOK_SECRET, ApiClient, error_code
 from tests.factories import (
@@ -141,7 +142,7 @@ def test_a_recycled_number_cannot_take_over_an_account_after_disconnect(db: Sess
 
     # Later the phone company gives A's number to a stranger.
     _stranger_is_refused(db, user.id)
-    assert _user(db).bound_telegram_id == A_TG, "MarkX remembers whose account it is"
+    assert _user(db).bound_telegram_id == A_TG, f"{BRAND} remembers whose account it is"
     # A's address and shop are untouched and A can still sign in.
     again = tg.sign_in(ApiClient(), A_TG, PHONE)
     assert again["me"]["id"] == account_id

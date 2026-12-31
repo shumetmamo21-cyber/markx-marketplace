@@ -120,7 +120,8 @@ from markx.audit.service import Actor
 from markx.core import ratelimit
 from markx.core import settings_store as settings
 from markx.core.botcheck import REGISTER_ACTION, get_bot_check
-from markx.core.codes import new_numeric_code, normalize_order_code
+from markx.core.brand import BRAND
+from markx.core.codes import new_numeric_code, order_codes_meant
 from markx.core.config import get_config
 from markx.core.db import let_go, session_scope
 from markx.core.errors import (
@@ -592,7 +593,7 @@ def _refuse(needed: str) -> None:
         )
     if needed == "password":
         raise ValidationFailed(
-            "account_password_required", "Enter the password of your MarkX account."
+            "account_password_required", f"Enter the password of your {BRAND} account."
         )
 
 
@@ -855,7 +856,7 @@ def add_email(
     if db.scalar(select(User.id).where(User.email == email, User.id != user.id)) is not None:
         raise Conflict(
             "email_in_use",
-            "This email address belongs to another MarkX account. Use another address, or "
+            f"This email address belongs to another {BRAND} account. Use another address, or "
             "sign in to that account with it.",
         )
     now = _now()
@@ -868,7 +869,7 @@ def add_email(
     except IntegrityError:
         db.refresh(user)
         raise Conflict(
-            "email_in_use", "This email address belongs to another MarkX account."
+            "email_in_use", f"This email address belongs to another {BRAND} account."
         ) from None
     audit.record_by(
         db, actor, "account.email_added", "user", user.id, after={"email": mask_email(email)}
@@ -1040,7 +1041,7 @@ def _refusal(db: DbSession, user: User) -> AppError | None:
         # member of staff made (PROVISIONAL P-119-10).
         return PermissionDenied(
             "staff_account_not_recoverable",
-            "This account belongs to a member of MarkX staff. It cannot be recovered with a code.",
+            f"This account belongs to a member of {BRAND} staff. It cannot be recovered with a code.",
         )
     if user.status != UserStatus.ACTIVE:
         return PermissionDenied("account_blocked", "This account cannot sign in.")
@@ -1140,14 +1141,22 @@ def _names_an_item(said: str, names: list[str]) -> bool:
 
 
 def _matching_order(db: DbSession, user_id: uuid.UUID, check: RecoveryCheck) -> Order | None:
-    code = normalize_order_code(check.order_code)
-    if code is None:
-        return None
-    order = db.scalar(select(Order).where(Order.code == code, Order.buyer_user_id == user_id))
+    # Whoever leaves out the first two letters may mean an order from before a change of the name.
+    orders = db.scalars(
+        select(Order).where(
+            Order.code.in_(order_codes_meant(check.order_code)), Order.buyer_user_id == user_id
+        )
+    )
+    order = next(
+        (
+            one
+            for one in orders
+            if abs((one.created_at.astimezone(ADDIS_ABABA).date() - check.ordered_on).days)
+            <= CHECK_DAYS_OFF
+        ),
+        None,
+    )
     if order is None:
-        return None
-    placed = order.created_at.astimezone(ADDIS_ABABA).date()
-    if abs((placed - check.ordered_on).days) > CHECK_DAYS_OFF:
         return None
     rows = db.execute(
         select(
@@ -1404,7 +1413,7 @@ def _recovery_refused() -> AppError:
     return AppError(
         "recovery_code_invalid",
         "That email address and code do not match, the code does not work yet, or it has "
-        "expired. Ask MarkX staff when it works.",
+        f"expired. Ask {BRAND} staff when it works.",
         status_code=400,
     )
 

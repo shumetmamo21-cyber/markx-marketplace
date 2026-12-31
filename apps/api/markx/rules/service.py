@@ -30,6 +30,7 @@ from sqlalchemy.orm import Session
 
 from markx.accounts.models import User
 from markx.audit.service import Actor, record_by
+from markx.core.brand import BRAND, named
 from markx.core.errors import Conflict, NotFound, ValidationFailed
 from markx.core.ethiopic import written_in
 from markx.core.ids import uuid7
@@ -140,7 +141,7 @@ def read(db: Session, kind: str, version: int | None) -> Reading:
         else next((row for row in every if row.version == version), None)
     )
     if chosen is None:
-        raise NotFound("rules_not_found", "MarkX has not published this text.")
+        raise NotFound("rules_not_found", f"{BRAND} has not published this text.")
     return Reading(chosen, every)
 
 
@@ -158,7 +159,7 @@ class Draft:
 
 
 def first_draft(kind: str, language: str) -> str:
-    return (FIRST_DRAFTS / f"{kind}.{language}.md").read_text(encoding="utf-8").strip()
+    return named((FIRST_DRAFTS / f"{kind}.{language}.md").read_text(encoding="utf-8").strip())
 
 
 def draft(db: Session, kind: str) -> Draft:

@@ -26,6 +26,7 @@ from sqlalchemy.orm import Session as DbSession
 from markx.accounts.models import Session, StaffMember, StaffRole, TeamInvitation
 from markx.core import security
 from markx.core import settings_store as settings
+from markx.core.brand import BRAND
 from markx.kept import service as kept
 from markx.notifications import step_texts, texts
 from markx.notifications.models import Notification, NotificationDelivery
@@ -266,7 +267,7 @@ def _staff_steps(db: DbSession, admin: ApiClient) -> dict[str, Step]:
         db.scalars(select(StaffMember.id).order_by(StaffMember.created_at.desc())).first()
     )
     base = f"/admin/staff/{member}"
-    off = {"active": False, "reason": "Left MarkX"}
+    off = {"active": False, "reason": f"Left {BRAND}"}
 
     def back() -> Any:
         assert admin.post(f"{base}/active", json=off).status_code == 200

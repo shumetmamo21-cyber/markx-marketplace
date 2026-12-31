@@ -7,6 +7,7 @@ import json
 from pathlib import Path
 from typing import Any
 
+from markx.core.brand import BRAND
 from scripts.check_openapi_copy import compare, main
 
 API_ROOT = Path(__file__).parent.parent.parent
@@ -17,7 +18,7 @@ BACKEND_COPY = API_ROOT / "openapi.json"
 def _description() -> dict[str, Any]:
     return {
         "openapi": "3.1.0",
-        "info": {"title": "MarkX API", "version": "0.1.0"},
+        "info": {"title": f"{BRAND} API", "version": "0.1.0"},
         "paths": {
             "/api/v1/search": {
                 "get": {"operationId": "search", "responses": {"200": {"description": "OK"}}}

@@ -11,6 +11,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import am from "../../messages/am.json";
 import en from "../../messages/en.json";
 import { firstWords } from "./link-card";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { Wordmark } from "@/components/Wordmark";
+import { BRAND, SIGN } from "@/lib/brand";
 
 vi.mock("server-only", () => ({}));
 let answers: Record<string, unknown> = {};
@@ -84,10 +88,10 @@ describe("the card of a link", () => {
     expect(firstWords(" \n ")).toBeUndefined();
   });
 
-  it("has no photo of a product that is off sale: the page names MarkX's own picture", async () => {
+  it(`has no photo of a product that is off sale: the page names ${BRAND}'s own picture`, async () => {
     const images = answers["/api/v1/catalog/products/{slug}/images"] as object;
     answers["/api/v1/catalog/products/{slug}/images"] = { ...images, on_a_card: false };
-    expect((await head("(shop)/p/[slug]")).openGraph?.images).toEqual([{ url: "/markx-card.png", width: 1200, height: 630 }]);
+    expect((await head("(shop)/p/[slug]")).openGraph?.images).toEqual([{ url: "/card.png", width: 1200, height: 630 }]);
   });
 
   it("does not repeat what somebody looks for", async () => {
@@ -96,10 +100,10 @@ describe("the card of a link", () => {
     expect(JSON.stringify(openGraph)).not.toContain("private");
   });
 
-  it("is MarkX's own picture on every other public page, and where there is no photo", async () => {
+  it(`is ${BRAND}'s own picture on every other public page, and where there is no photo`, async () => {
     answers["/api/v1/catalog/products/{slug}/images"] = { catalogue: [] };
     answers["/api/v1/catalog/stores/{slug}"] = { name: "Hana Phones", slug: "hana-phones", description: "", logo_url: null };
-    const own = [{ url: "/markx-card.png", width: 1200, height: 630 }];
+    const own = [{ url: "/card.png", width: 1200, height: 630 }];
     for (const place of PUBLIC) {
       const { openGraph, alternates } = await head(place);
       expect(openGraph?.images, place).toEqual(own);
@@ -110,15 +114,15 @@ describe("the card of a link", () => {
       expect(home.openGraph).toMatchObject({ title: t.meta.title, images: own, url: `/${lang}` });
       expect(String(home.metadataBase)).toBe("https://markx.example/");
     }
-    expect(existsSync(new URL("../../public/markx-card.png", import.meta.url))).toBe(true);
+    expect(existsSync(new URL("../../public/card.png", import.meta.url))).toBe(true);
   });
 
-  it("says only MarkX for everything about a person, an order, a team or the staff", async () => {
+  it(`says only ${BRAND} for everything about a person, an order, a team or the staff`, async () => {
     const closed = PAGES.filter(([place]) => place !== "(shop)" && !PUBLIC.includes(place));
     expect(closed.length).toBeGreaterThan(60);
     for (const [place] of closed) {
       const { openGraph, twitter, description, alternates } = await head(place);
-      expect(openGraph, place).toEqual({ title: "MarkX", ...(place === "(shop)/track/[id]" ? { images: ["/markx-card.png"] } : {}) });
+      expect(openGraph, place).toEqual({ title: `${BRAND}`, ...(place === "(shop)/track/[id]" ? { images: ["/card.png"] } : {}) });
       expect([description, alternates, twitter], place).toEqual([null, null, null]);
     }
   }, 30_000);
@@ -184,19 +188,20 @@ describe("the list of all public pages, where one file is not enough (D-193)", (
   });
 });
 
-describe("MarkX's icon", () => {
+describe(`${BRAND}'s icon`, () => {
   it("is there in every measure the browser and the home screen ask for, in the site's green", async () => {
     const manifest = (await import("../app/manifest")).default();
-    expect(manifest).toMatchObject({ name: "MarkX", display: "browser", theme_color: "#11694e" });
+    expect(manifest).toMatchObject({ name: `${BRAND}`, display: "browser", theme_color: "#11694e" });
     for (const { src, sizes } of manifest.icons!) {
       const png = readFileSync(new URL(`../../public${src}`, import.meta.url));
       expect(`${png.readUInt32BE(16)}x${png.readUInt32BE(20)}`, src).toBe(sizes);
     }
     const drawn = readFileSync(new URL("../app/icon.svg", import.meta.url), "utf8");
     expect(drawn).toContain("#11694e");
-    // The same strokes as the X of the name.
-    const name = readFileSync(new URL("../components/Wordmark.tsx", import.meta.url), "utf8");
-    for (const stroke of ["M4 13l5 5L20 6", "M6 6l12 12"]) for (const one of [drawn, name]) expect(one).toContain(stroke);
+    // The sign that stands beside the name (D-196): the tick alone, until there is a logo.
+    const name = renderToStaticMarkup(createElement(Wordmark, { label: "" }));
+    expect(SIGN.length).toBeGreaterThan(0);
+    for (const { d } of SIGN) for (const one of [drawn, name]) expect(one).toContain(`d="${d}"`);
     // Browsers and phones ask for these two by themselves; no page names them.
     for (const file of ["favicon.ico", "apple-touch-icon.png"]) expect(existsSync(new URL(`../../public/${file}`, import.meta.url)), file).toBe(true);
   });

@@ -12,6 +12,7 @@ import openapi from "./api/openapi.json";
 import { emailLink, type EmailLinkKind, forgetLink, keepOpened, putAway, type Tab } from "./email-link";
 import { confirmWords, emailProblem, forgotWords, registerWords, resetWords, signInWords } from "./email-sign-in";
 import { fill } from "./i18n";
+import { A_BRAND, BRAND, BRAND_AM } from "@/lib/brand";
 
 const src = fileURLToPath(new URL("..", import.meta.url));
 const read = (...parts: string[]) => readFileSync(join(src, ...parts), "utf8");
@@ -203,15 +204,15 @@ describe("the pages of the two links", () => {
 });
 
 describe("“Forgot password?” with email switched on", () => {
-  it("offers a link by email first, then Telegram, then MarkX support", () => {
+  it(`offers a link by email first, then Telegram, then ${BRAND} support`, () => {
     const forgot = page("forgot-password");
     const email = forgot.indexOf("<ForgotForm");
     expect(email).toBeGreaterThan(-1);
     expect(forgot.indexOf("e.wayTelegramText")).toBeGreaterThan(email);
     expect(forgot.indexOf("e.wayStaffText")).toBeGreaterThan(forgot.indexOf("e.wayTelegramText"));
     for (const [messages, titles] of [
-      [en, ["1. By email", "2. With Telegram", "3. With MarkX support"]],
-      [am, ["1. በኢሜይል", "2. በቴሌግራም", "3. በማርክኤክስ ድጋፍ"]],
+      [en, ["1. By email", "2. With Telegram", `3. With ${BRAND} support`]],
+      [am, ["1. በኢሜይል", "2. በቴሌግራም", `3. በ${BRAND_AM} ድጋፍ`]],
     ] as const) {
       expect([messages.email.wayEmailTitle, messages.email.wayTelegramSecond, messages.email.wayStaffThird]).toEqual(titles);
     }
@@ -234,8 +235,8 @@ describe("“Forgot password?” with email switched on", () => {
   });
 
   it("gives one answer whether or not an account has the address", () => {
-    expect(en.email.linkAsked).toMatch(/^If a MarkX account has this address, and the address is confirmed, /);
-    expect(am.email.linkAsked).toMatch(/^ይህ አድራሻ ያለው የማርክኤክስ መለያ ካለ፣ አድራሻውም ከተረጋገጠ፣ /);
+    expect(en.email.linkAsked).toMatch(new RegExp(String.raw`^If ${A_BRAND} account has this address, and the address is confirmed, `));
+    expect(am.email.linkAsked).toMatch(new RegExp(String.raw`^ይህ አድራሻ ያለው የ${BRAND_AM} መለያ ካለ፣ አድራሻውም ከተረጋገጠ፣ `));
     // The page has no words that would tell the two apart.
     const form = read("components", "EmailLinks.tsx");
     expect(form.slice(form.indexOf("export function ForgotForm"), form.indexOf("function onNewLink"))).not.toMatch(/not_found|no account|unknown/i);
@@ -349,7 +350,7 @@ describe("the words", () => {
   it("no longer name one reason for the wait before Telegram, since a link by email causes it too", () => {
     for (const messages of [en, am]) {
       for (const words of [messages.auth.telegram.refused_recently_recovered, messages.apiErrors.telegram_connect_waiting, messages.account.telegramWaitUntil]) {
-        expect(words).not.toMatch(/code from MarkX support|ድጋፍ ኮድ/);
+        expect(words).not.toMatch(new RegExp(String.raw`code from ${BRAND} support|ድጋፍ ኮድ`));
       }
     }
     expect(en.account.telegramWaitUntil).toContain("{time}");

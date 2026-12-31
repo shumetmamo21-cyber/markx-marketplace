@@ -22,6 +22,7 @@ from typing import Any
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
+from markx.core.brand import BRAND
 from markx.core.errors import Conflict
 from markx.orders import paying, received
 from markx.orders.models import ActorType, OrderMessage, SellerOrder
@@ -79,9 +80,11 @@ def write(
     ):
         return False
     if not waits(db, seller_order, now):
-        raise Conflict("order_talk_closed", "MarkX staff are not looking at this order any more.")
+        raise Conflict(
+            "order_talk_closed", f"{BRAND} staff are not looking at this order any more."
+        )
     if author != ActorType.STAFF and not _begun(db, seller_order.id):
-        raise Conflict("order_talk_not_begun", "MarkX staff have not asked anything yet.")
+        raise Conflict("order_talk_not_begun", f"{BRAND} staff have not asked anything yet.")
     said = db.scalar(
         select(func.count())
         .select_from(OrderMessage)
@@ -92,7 +95,7 @@ def write(
     )
     if counted and int(said or 0) >= MESSAGES_PER_SIDE:
         raise Conflict(
-            "order_talk_full", "Too many messages about one order. Call MarkX support instead."
+            "order_talk_full", f"Too many messages about one order. Call {BRAND} support instead."
         )
     db.add(
         OrderMessage(

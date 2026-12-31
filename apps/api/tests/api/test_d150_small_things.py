@@ -28,6 +28,7 @@ import markx
 from markx.accounts.permissions import StaffRole
 from markx.audit.models import AuditLog
 from markx.catalog.models import Product, ProductRequest
+from markx.core.brand import BRAND
 from markx.core.config import get_config
 from markx.core.ethiopic import other_language
 from markx.ops import notify
@@ -284,6 +285,6 @@ def test_the_amharic_texts_write_the_name_in_one_way() -> None:
         f"{path.name}: {one}"
         for path in Path(markx.__file__).parent.rglob("*.py")
         for one in words.findall(path.read_text(encoding="utf-8"))
-        if "MarkX" in one and re.search("[ሀ-፿]", one)
+        if f"{BRAND}" in one and re.search("[ሀ-፿]", one)
     ]
     assert wrong == []

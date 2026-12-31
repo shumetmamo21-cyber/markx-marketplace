@@ -31,6 +31,7 @@ import { join } from 'node:path';
 import { deflateSync } from 'node:zlib';
 
 import { checkAccessibility } from './a11y.mjs';
+import { A_BRAND, BRAND } from './name.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const BASE = process.env.MARKX_WEB_ORIGIN || 'http://localhost:3000';
@@ -135,7 +136,7 @@ try {
   await shop.goto(`${BASE}/en/seller/${sellerId}/listings/new`);
   await shop.getByRole('heading', { name: 'List an item', level: 1 }).waitFor();
   await shop.getByLabel('A digital item', { exact: true }).check();
-  await shop.getByText('Nothing is carried: the buyer gets it on MarkX once you record their payment.').waitFor();
+  await shop.getByText(`Nothing is carried: the buyer gets it on ${BRAND} once you record their payment.`).waitFor();
   // Nothing of a carried item is asked: no condition, no stock, no delivery.
   for (const field of ['select[name=condition]', 'input[name=quantity]', 'input[name=sold]', 'input[name=rider]', 'input[name=collection]']) {
     expect(await shop.locator(field).count() === 0, `a digital item still asks for ${field}`);
@@ -145,12 +146,12 @@ try {
   await shop.locator('select[name=category_id]').selectOption({ label: '— Photos and art' });
   await shop.getByLabel('Description', { exact: true }).fill('A sunrise over Addis Ababa from Entoto, 640 by 427 pixels, for your wall or your phone.');
   await shop.getByLabel('Price in birr').fill(String(PRICE));
-  await shop.getByLabel('A file MarkX keeps').check();
+  await shop.getByLabel(`A file ${BRAND} keeps`).check();
   await shop.setInputFiles('input[name=digital_file]', { name: 'entoto-sunrise.png', mimeType: 'image/png', buffer: PHOTO });
   const steps = shop.getByRole('region', { name: 'How a digital order works' });
   await steps.getByText('Once the money is in your account, you record the payment on the order.').waitFor();
-  await shop.getByText('MarkX never keeps program files or archives', { exact: false }).first().waitFor();
-  await shop.getByLabel('I have read the list of things never sold on MarkX, and this item is not one of them.').check();
+  await shop.getByText(`${BRAND} never keeps program files or archives`, { exact: false }).first().waitFor();
+  await shop.getByLabel(`I have read the list of things never sold on ${BRAND}, and this item is not one of them.`).check();
   await checkAccessibility(shop, 'a new digital listing, filled in (en)');
   await fits(shop, 'a new digital listing');
   await shop.screenshot({ path: join(SHOTS, 'digital-listing-form-en.png'), fullPage: true });
@@ -184,7 +185,7 @@ try {
   await guest.getByRole('link', { name: TITLE }).first().click();
   await guest.waitForURL(new RegExp(`/en/p/${listing.slug}`));
   await guest.getByRole('heading', { name: TITLE, level: 1 }).waitFor();
-  await guest.getByText('You get it on MarkX: no delivery and no address.').first().waitFor();
+  await guest.getByText(`You get it on ${BRAND}: no delivery and no address.`).first().waitFor();
   await guest.getByRole('region', { name: 'How buying a digital item works' }).waitFor();
   const cover = await guest.locator('main img').first().evaluate((img) => img.complete && img.naturalWidth > 0);
   expect(cover, 'the digital listing\'s page shows no photo');
@@ -194,7 +195,7 @@ try {
   await guest.getByRole('button', { name: 'Add to cart' }).click();
   await guest.getByText('Added to your cart').waitFor();
   await guest.goto(`${BASE}/en/checkout/guest`);
-  await guest.getByRole('heading', { name: 'Digital items need a MarkX account' }).waitFor();
+  await guest.getByRole('heading', { name: `Digital items need ${A_BRAND} account` }).waitFor();
   expect(await guest.locator('input[name=recipient]').count() === 0, 'a guest is asked for details for a digital item');
   await checkAccessibility(guest, 'a guest with a digital item (en)');
   console.log('3 found in search; a guest is told a digital item needs an account');
@@ -219,7 +220,7 @@ try {
   expect(await buyer.getByLabel('telebirr', { exact: true }).isChecked(), 'telebirr is not the first choice');
   await buyer.getByRole('button', { name: 'Review' }).click();
   await buyer.getByText('This is a digital item: nothing is carried to you, so no delivery address is needed.', { exact: false }).waitFor();
-  await buyer.getByText('As soon as the shop records your payment, MarkX gives you the item on your order page', { exact: false }).waitFor();
+  await buyer.getByText(`As soon as the shop records your payment, ${BRAND} gives you the item on your order page`, { exact: false }).waitFor();
   await checkAccessibility(buyer, 'checking out a digital item (en)');
   await fits(buyer, 'checking out a digital item');
   await buyer.screenshot({ path: join(SHOTS, 'digital-checkout-en.png'), fullPage: true });

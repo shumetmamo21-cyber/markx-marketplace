@@ -20,18 +20,18 @@
 // desktop screen.
 import { spawnSync } from 'node:child_process';
 import { randomInt } from 'node:crypto';
-import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 
 import { accessible, BASE, caller, expect, main, nothingElseWentWrong, PHONE, SHOPS, signIn, watch } from './phone.mjs';
 import { unusedCode } from './staff-code.mjs';
+import { BRAND, messages } from './name.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const shots = process.argv[2];
 const TOTP = process.env.MARKX_DEMO_TOTP_SECRET;
 expect(TOTP, 'set MARKX_DEMO_TOTP_SECRET to the demo staff secret the seed printed');
 const RUN = `${randomInt(1e5, 1e6)}`;
-const words = Object.fromEntries(['en', 'am'].map((lang) => [lang, JSON.parse(readFileSync(new URL(`../messages/${lang}.json`, import.meta.url), 'utf8'))]));
+const words = Object.fromEntries(['en', 'am'].map((lang) => [lang, messages(lang)]));
 const w = words.en.received;
 const COVER = 'iVBORw0KGgoAAAANSUhEUgAAAHgAAABaCAIAAAD8YgW4AAAA4UlEQVR4nO3QQRHAIADAMEDIdCIRWVOx8liioNf57DP43rod8BdGR4yOGB0xOmJ0xOiI0RGjI0ZHjI4YHTE6YnTE6IjREaMjRkeMjhgdMTpidMToiNERoyNGR4yOGB0xOmJ0xOiI0RGjI0ZHjI4YHTE6YnTE6IjREaMjRkeMjhgdMTpidMToiNERoyNGR4yOGB0xOmJ0xOiI0RGjI0ZHjI4YHTE6YnTE6IjREaMjRkeMjhgdMTpidMToiNERoyNGR4yOGB0xOmJ0xOiI0RGjI0ZHjI4YHTE6YnTE6IjREaMjRkeMjhgdMTpidMToiNERoyNGR4yOGB0xOmJ0xOiI0RGjI0ZHjI4YHTE6YnTE6IjREaMjL6p6AhINcwbMAAAAAElFTkSuQmCC';
 const button = (part, name) => part.getByRole('button', { name, exact: true });
@@ -157,7 +157,7 @@ try {
   await both(staff, desk, sees, 'an order both sides disagree on', 'received-staff');
   await sees(staff).locator('textarea[name=body]').fill('Demo: when was it brought, and who took it?');
   await button(sees(staff), words.en.admin.askBothSend).click();
-  await sees(staff).getByText('MarkX staff: Demo: when was it brought').or(sees(staff).getByText('Demo: when was it brought, and who took it?')).first().waitFor();
+  await sees(staff).getByText(`${BRAND} staff: Demo: when was it brought`).or(sees(staff).getByText('Demo: when was it brought, and who took it?')).first().waitFor();
   await guest.goto(`${BASE}/en${link}`, { waitUntil: 'networkidle' });
   await asked(guest).getByLabel(w.talkLabel).fill('Demo: on Monday, my brother took it.');
   await button(asked(guest), w.talkSend).tap();

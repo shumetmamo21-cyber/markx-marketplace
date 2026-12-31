@@ -48,6 +48,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { checkAccessibility } from './a11y.mjs';
+import { BRAND, BRAND_AM } from './name.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const BASE = process.env.MARKX_WEB_ORIGIN || 'http://localhost:3000';
@@ -163,11 +164,11 @@ function theEmail(person, lang, subjects) {
   const sent = deliver();
   expect(sent.length === 1, `${sent.length} emails were sent: ${sent.map((m) => `${m.to} ${m.subject}`).join('; ')}`);
   const [mail] = sent;
-  expect(mail.to === person.email && mail.from.includes(`<${MAILBOX.ADDRESS}>`) && mail.from.includes('MarkX'), `from ${mail.from} to ${mail.to}`);
+  expect(mail.to === person.email && mail.from.includes(`<${MAILBOX.ADDRESS}>`) && mail.from.includes(`${BRAND}`), `from ${mail.from} to ${mail.to}`);
   const order = lang === 'am' ? ['am', 'en'] : ['en', 'am'];
-  expect(mail.subject === `MarkX: ${order.map((code) => subjects[code]).join(' / ')}`, `subject: ${mail.subject}`);
+  expect(mail.subject === `${BRAND}: ${order.map((code) => subjects[code]).join(' / ')}`, `subject: ${mail.subject}`);
   expect(!mail.text.includes(person.name) && !mail.html.includes(person.name), 'the email holds the name the person typed');
-  expect(mail.text.includes('MarkX never asks for your password by email.') && mail.text.includes('በኢሜይል ፈጽሞ አይጠይቅም'), 'the email does not say what MarkX never asks for');
+  expect(mail.text.includes(`${BRAND} never asks for your password by email.`) && mail.text.includes('በኢሜይል ፈጽሞ አይጠይቅም'), `the email does not say what ${BRAND} never asks for`);
   const links = mail.text.match(LINK) ?? [];
   expect(links.length === 2 && links.every((link, i) => link.startsWith(`${BASE}/${order[i]}/`)), `links: ${links.length}`);
   expect(new Set(links.map((link) => link.split('#')[1])).size === 1, 'the two languages have different links');
@@ -260,11 +261,11 @@ try {
   expect(deliver().length === 0, 'an email was waiting from before email was switched on');
 
   // 1. A new account; the link comes by itself.
-  await register(page, FIRST, 'en', { note: 'MarkX emails you a link to confirm your address.', create: 'Create account' });
+  await register(page, FIRST, 'en', { note: `${BRAND} emails you a link to confirm your address.`, create: 'Create account' });
   const ways = page.locator('section#sign-in-ways');
   await ways.getByText('Not yet confirmed', { exact: true }).waitFor();
   await ways.getByRole('button', { name: 'Email me the link', exact: true }).waitFor();
-  expect(await page.getByText('MarkX cannot send email yet').count() === 0, 'the account page says that MarkX cannot send email');
+  expect(await page.getByText(`${BRAND} cannot send email yet`).count() === 0, `the account page says that ${BRAND} cannot send email`);
   await look(page, 'account, a link is on its way (en)', 'account');
   const confirm = theEmail(FIRST, 'en', CONFIRM);
   expect(new URL(confirm.link).pathname === '/en/confirm-email', confirm.link.split('#')[0]);
@@ -293,12 +294,12 @@ try {
   await look(page, 'confirm your address, signed in (en)', 'confirm');
   await page.getByRole('button', { name: 'Confirm my address', exact: true }).tap();
   await page.locator('[data-email-confirmed]').getByText('Your email address is confirmed.').waitFor();
-  await page.locator('[data-email-confirmed]').getByText('If you ever forget your password, MarkX can email you a link').waitFor();
+  await page.locator('[data-email-confirmed]').getByText(`If you ever forget your password, ${BRAND} can email you a link`).waitFor();
   await look(page, 'your address is confirmed (en)', 'confirmed');
   await page.getByRole('link', { name: 'Go to your account page' }).tap();
   await page.waitForURL(/\/en\/account/);
   await ways.getByText('Confirmed', { exact: true }).waitFor();
-  await ways.getByText('Forgot it? MarkX can email you a link to choose a new one:').waitFor();
+  await ways.getByText(`Forgot it? ${BRAND} can email you a link to choose a new one:`).waitFor();
   expect(await ways.getByRole('button', { name: 'Email me the link', exact: true }).count() === 0, 'a confirmed address is still offered a link');
   await look(page, 'account, the address confirmed (en)', 'account-confirmed');
   const first = await me(page);
@@ -314,7 +315,7 @@ try {
   const amharic = await otherPhone.newPage();
   watch(amharic, 'the second account');
   await enoughOfThisHour();
-  await register(amharic, SECOND, 'am', { note: 'አድራሻዎን የሚያረጋግጡበትን ሊንክ ማርክኤክስ በኢሜይል ይልክልዎታል።', create: 'መለያ ፍጠር' });
+  await register(amharic, SECOND, 'am', { note: `አድራሻዎን የሚያረጋግጡበትን ሊንክ ${BRAND_AM} በኢሜይል ይልክልዎታል።`, create: 'መለያ ፍጠር' });
   await amharic.locator('section#sign-in-ways').getByText('ገና አልተረጋገጠም', { exact: true }).waitFor();
   await look(amharic, 'account, a link is on its way (am)', 'account-am');
   // The button sends another one: the newest link is the one that works.
@@ -392,7 +393,7 @@ try {
   await lost.goto(`${BASE}/en/sign-in`);
   await lost.getByRole('link', { name: 'Forgot password?' }).tap();
   await lost.waitForURL(`${BASE}/en/forgot-password`);
-  for (const name of ['1. By email', '2. With Telegram', '3. With MarkX support']) await lost.getByRole('heading', { name, exact: true }).waitFor();
+  for (const name of ['1. By email', '2. With Telegram', `3. With ${BRAND} support`]) await lost.getByRole('heading', { name, exact: true }).waitFor();
   // How long a link works is said before anyone asks, from the setting.
   await lost.getByText('The link works once, for 30 minutes.').waitFor();
   await look(lost, 'forgot password, by email first (en)', 'forgot');
@@ -426,7 +427,7 @@ try {
   await lost.locator('input[name=new_password]').waitFor();
   await linkPutAway(lost, reset.link);
   // Whose account it is, before a password is typed; not the whole address.
-  await lost.getByText('This link chooses a new password for the MarkX account with the address l…@example.com.').waitFor();
+  await lost.getByText(`This link chooses a new password for the ${BRAND} account with the address l…@example.com.`).waitFor();
   expect((await me(elsewhere)).id === first.id, 'opening the link signed the other phone out');
   await look(lost, 'choose a new password (en)', 'reset');
   // The same link, open in a second tab as well.
@@ -481,7 +482,7 @@ try {
   expect(await stillOpen.getByText(REFUSED.en).count() === 0, 'the newer link is still called dead');
   await linkPutAway(stillOpen, newer.link);
   await lost.goto(newer.link);
-  await lost.getByText('ይህ ሊንክ አድራሻው l…@example.com ለሆነ የማርክኤክስ መለያ አዲስ የይለፍ ቃል የሚመረጥበት ነው።').waitFor();
+  await lost.getByText(`ይህ ሊንክ አድራሻው l…@example.com ለሆነ የ${BRAND_AM} መለያ አዲስ የይለፍ ቃል የሚመረጥበት ነው።`).waitFor();
   await look(lost, 'choose a new password (am)', 'reset-am');
   for (const [lang, path] of [['en', 'reset-password'], ['am', 'reset-password'], ['en', 'confirm-email'], ['am', 'confirm-email']]) {
     // A new visitor: nothing is kept from the links above.
@@ -509,13 +510,13 @@ try {
     await held;
     await route.continue();
   });
-  await stillOpen.getByText('the MarkX account with the address l…@example.com.').waitFor();
+  await stillOpen.getByText(`the ${BRAND} account with the address l…@example.com.`).waitFor();
   await stillOpen.evaluate((hash) => { window.location.hash = hash; }, new URL(second.link).hash);
   await stillOpen.getByText('One moment…', { exact: true }).waitFor();
   expect(await stillOpen.getByText('l…@example.com').count() === 0, 'the first account\'s address stands there for the second one\'s link');
   expect(await stillOpen.locator('input[name=new_password]').count() === 0, 'a password is asked for before it is known whose it is');
   letGo();
-  await stillOpen.getByText('the MarkX account with the address a…@example.com.').waitFor();
+  await stillOpen.getByText(`the ${BRAND} account with the address a…@example.com.`).waitFor();
   await stillOpen.unroute(check);
   // A password that is too short: said in words, and the link stays good.
   refusalExpected = true;
@@ -532,7 +533,7 @@ try {
   await lost.unroute(check);
   refusalExpected = false;
   await lost.locator('main [data-retry]').tap();
-  await lost.getByText('አድራሻው a…@example.com ለሆነ የማርክኤክስ መለያ').waitFor();
+  await lost.getByText(`አድራሻው a…@example.com ለሆነ የ${BRAND_AM} መለያ`).waitFor();
   await lost.locator('input[name=new_password]').fill(`${SECOND.password} new`);
   await lost.getByRole('button', { name: 'አዲሱን የይለፍ ቃል አስቀምጥ እና ግባ', exact: true }).tap();
   await lost.waitForURL(/\/am\/account/, { timeout: 20_000 });

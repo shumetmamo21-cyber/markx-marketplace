@@ -32,6 +32,7 @@ from markx.core.botcheck import (
     TurnstileBotCheck,
     urllib_transport,
 )
+from markx.core.brand import BRAND
 from markx.core.config import Config, get_config
 from markx.notifications.sms import read_dev_sms_inbox
 from tests.conftest import ApiClient, error_code
@@ -103,7 +104,7 @@ def test_without_an_address_none_is_sent() -> None:
 
 
 def test_the_hostname_is_compared_without_case() -> None:
-    assert _check(Cloudflare(_ok(hostname="MarkX.Example"))).verify(TOKEN, None) is True
+    assert _check(Cloudflare(_ok(hostname=f"{BRAND}.Example"))).verify(TOKEN, None) is True
 
 
 # ------------------------------------------------- tokens that are refused
@@ -244,7 +245,7 @@ def test_turnstile_needs_both_keys() -> None:
 
 
 def test_the_allowed_hostname_defaults_to_the_public_origin() -> None:
-    config = Config(public_origin="https://www.MarkX.example", bot_check_provider="turnstile",
+    config = Config(public_origin=f"https://www.{BRAND}.example", bot_check_provider="turnstile",
                     turnstile_secret_key=SECRET, turnstile_site_key=SITE_KEY)  # fmt: skip
     assert config.turnstile_hostnames == ["www.markx.example"]
     config = Config(turnstile_allowed_hostnames="markx.example, www.markx.example")
@@ -255,7 +256,7 @@ def test_the_allowed_hostname_defaults_to_the_public_origin() -> None:
     ("value", "expected"),
     [
         ("markx.et", "markx.et"),
-        ("MarkX.et, www.markx.et", "markx.et,www.markx.et"),
+        (f"{BRAND}.et, www.markx.et", "markx.et,www.markx.et"),
         (" localhost ", "localhost"),
         ("staging.markx.et,markx.et,www.markx.et", "staging.markx.et,markx.et,www.markx.et"),
         ("xn--mgbh0fb.et", "xn--mgbh0fb.et"),
@@ -359,7 +360,7 @@ def _production(**overrides: Any) -> dict[str, Any]:
         "sms_provider": "http",
         "sms_api_url": "https://sms.provider.example/v1/messages",
         "sms_api_key": "test-only-sms-api-key",
-        "sms_sender_id": "MarkX",
+        "sms_sender_id": f"{BRAND}",
         # A real server also keeps its files in real object storage, and its
         # pictures on their own domain (D-090).
         "file_storage_provider": "r2",

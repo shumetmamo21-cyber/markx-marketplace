@@ -5,6 +5,7 @@ import en from "../../messages/en.json";
 import { apiErrorText } from "./i18n";
 import { safeInvitationLink } from "./invitation-link";
 import { safeTelegramSignInLink } from "./telegram-sign-in";
+import { BRAND, BRAND_AM } from "@/lib/brand";
 
 const TOKEN = "A".repeat(43);
 
@@ -17,7 +18,7 @@ describe("a phone number never connects Telegram to an existing account (F-36, D
     expect(words).toContain("sign in with that email address and password, then connect Telegram on your account page");
     expect(words).not.toContain(en.auth.telegram.choose_email);
     expect(words).toContain("invitation link");
-    expect(words).toContain("contact MarkX support");
+    expect(words).toContain(`contact ${BRAND} support`);
     const amharic = am.auth.telegram.refused_phone_on_other_account;
     expect(amharic).toMatch(/[ሀ-፿]/);
     expect(amharic).toContain("በዚያ ኢሜይል አድራሻና በይለፍ ቃሉ ይግቡ፤ ከዚያ በመለያ ገጽዎ ቴሌግራምን ያገናኙ");
@@ -69,12 +70,12 @@ describe("a phone number never connects Telegram to an existing account (F-36, D
 
   it("tells the shop and the super administrator that a person joins with their own account, never by a number (D-127)", () => {
     for (const lead of [en.invite.shopLead, en.invite.staffLead]) {
-      expect(lead).toContain("accept with their own MarkX account");
+      expect(lead).toContain(`accept with their own ${BRAND} account`);
       expect(lead).toMatch(/you confirm\. Until you confirm, they can see and do nothing\.$/);
       expect(lead).not.toMatch(/number/i);
     }
     for (const lead of [am.invite.shopLead, am.invite.staffLead]) {
-      expect(lead).toContain("በራሱ የማርክኤክስ መለያ ይቀበላል");
+      expect(lead).toContain(`በራሱ የ${BRAND_AM} መለያ ይቀበላል`);
       expect(lead).toContain("እስኪያረጋግጡ ድረስ ምንም ማየትም ሆነ ማድረግ አይችልም");
       expect(lead).not.toContain("ቁጥር");
     }
@@ -95,7 +96,7 @@ describe("a phone number never connects Telegram to an existing account (F-36, D
     expect(am.invitation.hint).toContain("ከዚህ በፊት እዚህ የተፈጠረው ይቋረጣል");
   });
 
-  it("says that a shop adds people once MarkX has approved it, never whether a number uses MarkX", () => {
+  it(`says that a shop adds people once ${BRAND} has approved it, never whether a number uses ${BRAND}`, () => {
     expect(en.apiErrors.member_needs_approved_shop).toContain("once it is approved");
     expect(am.apiErrors.member_needs_approved_shop).toContain("ከጸደቀ በኋላ");
     expect(en.apiErrors.member_needs_approved_shop).not.toMatch(/phone|number|sign/i);

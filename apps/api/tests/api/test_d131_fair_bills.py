@@ -25,6 +25,7 @@ from markx.audit.models import AuditLog
 from markx.billing import service as billing
 from markx.billing.models import SellerBill
 from markx.core import settings_store
+from markx.core.brand import BRAND
 from markx.payments.models import CommissionRule, FeeCharge
 from markx.sellers.models import Seller, SellerMember
 from tests.api.test_d116_fees_and_bills import (
@@ -162,7 +163,9 @@ def test_staff_take_back_no_fee_on_their_own_order(bazaar: Bazaar, db: Session) 
 def test_whoever_owes_a_bill_opens_no_new_shop_until_it_is_paid(db: Session) -> None:
     staff = staff_client(db, "0911000200")
     owner, seller_id = make_seller(staff, OWNER)
-    settings_store.set_setting(db, "billing.markx_payment_details", "telebirr 0911 000 000, MarkX")
+    settings_store.set_setting(
+        db, "billing.markx_payment_details", f"telebirr 0911 000 000, {BRAND}"
+    )
     db.commit()
     assert owner.post(f"/seller/{seller_id}/close").status_code == 200
     bill_id = _sent_bill(db, seller_id)
@@ -173,7 +176,7 @@ def test_whoever_owes_a_bill_opens_no_new_shop_until_it_is_paid(db: Session) -> 
     assert [(b["id"], b["total_santim"], b["month"]) for b in owed["bills"]] == [
         (str(bill_id), 55_500, "2026-10-01")
     ]
-    assert owed["payment_details"] == "telebirr 0911 000 000, MarkX"
+    assert owed["payment_details"] == f"telebirr 0911 000 000, {BRAND}"
     refused = _apply(owner)
     assert (refused.status_code, error_code(refused)) == (409, "earlier_bill_unpaid")
     # Paid: they may apply at once.

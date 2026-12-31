@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session as DbSession
 from markx.accounts.models import StaffRole
 from markx.admin import goals
 from markx.core import settings_store
+from markx.core.brand import BRAND
 from markx.core.db import session_scope
 from markx.notifications import delivery, staff_texts, texts
 from markx.notifications.models import Notification
@@ -562,7 +563,7 @@ def test_what_was_left_out_by_day_does_not_come_back_in_the_morning(
         founder.work()
     db.rollback()
     assert len(founder.read()) == 2, "the second failure once, the first never"
-    assert db.scalar(in_markx) == before, "and nothing inside MarkX that says nothing"
+    assert db.scalar(in_markx) == before, f"and nothing inside {BRAND} that says nothing"
 
 
 def test_it_is_switched_off_and_on_in_settings(

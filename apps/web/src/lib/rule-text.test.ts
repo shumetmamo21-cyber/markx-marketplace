@@ -16,6 +16,7 @@ import { SiteFooter } from "../components/SiteFooter";
 import { blocks, coming, gapsIn, pieces, RULE_KINDS, withSign } from "./rule-text";
 import { apiErrorText } from "./i18n";
 import { acceptErrors, editorWords } from "./rule-words";
+import { BRAND, named } from "@/lib/brand";
 
 vi.mock("server-only", () => ({}));
 let published: { kind: string; version: number; holds_from: string; published_at: string; holds: boolean; state: "holds" | "coming" }[] = [];
@@ -55,7 +56,7 @@ describe("a text written on a phone", () => {
     expect(gapsIn(body)).toBe(3);
     expect(pieces("Yes. [FOR THE LAWYER: which law] And").map((piece) => piece.as)).toEqual([undefined, "gap", undefined]);
     for (const file of readdirSync(join(API, "drafts"))) {
-      const draft = readFileSync(join(API, "drafts", file), "utf8");
+      const draft = named(readFileSync(join(API, "drafts", file), "utf8"));
       const html = renderToStaticMarkup(createElement(RuleText, { body: draft }));
       expect(html.match(/<mark/g)?.length, file).toBe(gapsIn(draft));
       expect(html.match(/<h2/g)?.length, file).toBe(draft.match(/^# /gm)?.length);
@@ -111,11 +112,11 @@ describe("the links", () => {
     published = [one("buyers", 3), one("privacy", 2)];
     const both = await said("en");
     expect(both.rulesSeen).toEqual({ buyers: 3, privacy: 2 });
-    expect(text(both.html)).toBe("By making an account you accept the Terms for buyers; the Privacy notice says which data MarkX keeps.");
+    expect(text(both.html)).toBe(`By making an account you accept the Terms for buyers; the Privacy notice says which data ${BRAND} keeps.`);
     expect(both.html.match(/href="[^"]*"/g)).toEqual(['href="/en/rules/buyers"', 'href="/en/rules/privacy"']);
     expect(text((await said("am")).html)).not.toMatch(/[{}]/);
     published = [one("privacy", 2)];
-    expect(text((await said("en")).html)).toBe("The Privacy notice says which data MarkX keeps about you.");
+    expect(text((await said("en")).html)).toBe(`The Privacy notice says which data ${BRAND} keeps about you.`);
   });
 });
 

@@ -9,7 +9,7 @@ import type { Messages } from "./i18n";
 import { moreWords, shareWords, wayBack, wayToOpen } from "./price-list";
 
 const API = readFileSync(fileURLToPath(new URL("../../../api/markx/telegram_bot/texts.py", import.meta.url)), "utf8");
-const codes = (start: string) => [...API.matchAll(new RegExp(`^    "${start}_(\\w+)": \\{`, "gm"))].map(([, code]) => code!).filter((code) => code !== "out");
+const codes = (start: string) => [...API.matchAll(new RegExp(`^ +"${start}_(\\w+)": \\{`, "gm"))].map(([, code]) => code!).filter((code) => code !== "out");
 const product = (reason: string) => ({ reason, is_own_listing: true, product_id: "p-1", offers_before: "o-2" });
 
 describe("the way to put right what keeps a product out of the price list (D-188)", () => {

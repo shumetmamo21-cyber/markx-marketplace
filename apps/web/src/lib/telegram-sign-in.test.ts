@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import am from "../../messages/am.json";
 import en from "../../messages/en.json";
 import { safeTelegramSignInLink, signInStep } from "./telegram-sign-in";
+import { BRAND } from "@/lib/brand";
 
 const TOKEN = "A".repeat(43);
 
@@ -40,7 +41,7 @@ describe("Telegram sign-in (D-101)", () => {
 
   it("tells someone refused for a number on another Telegram account to contact support (P-101-6, F-24)", () => {
     // A recycled number: the account stays with the Telegram account it had.
-    expect(en.auth.telegram.refused_phone_on_other_telegram).toContain("contact MarkX support");
+    expect(en.auth.telegram.refused_phone_on_other_telegram).toContain(`contact ${BRAND} support`);
     expect(am.auth.telegram.refused_phone_on_other_telegram).toContain("ድጋፍ");
   });
 });

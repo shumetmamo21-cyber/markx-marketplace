@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session as DbSession
 
 from markx.accounts.models import User
 from markx.core import settings_store
+from markx.core.brand import BRAND
 from markx.core.ids import uuid7
 from markx.core.security import keyed_hash
 from markx.notifications import delivery, email, order_email, order_email_texts, reach, texts
@@ -157,8 +158,8 @@ def test_a_buyer_and_a_shop_without_telegram_hear_of_one_order_from_the_beginnin
     order = _with_addresses(db, bazaar)
     code = order["code"]
     _work()
-    assert _mails(email_on, SHOP) == [f"MarkX: New order {code}: please answer"]
-    assert _mails(email_on, BUYER) == [f"MarkX: Your order {code} was sent to the shop"]
+    assert _mails(email_on, SHOP) == [f"{BRAND}: New order {code}: please answer"]
+    assert _mails(email_on, BUYER) == [f"{BRAND}: Your order {code} was sent to the shop"]
     _shop(bazaar, order, "confirm")
     _work()
     _shop(bazaar, order, "ready", "dispatch")
@@ -167,9 +168,9 @@ def test_a_buyer_and_a_shop_without_telegram_hear_of_one_order_from_the_beginnin
     _shop(bazaar, order, "delivery-failed")
     _work()
     assert _mails(email_on, BUYER)[1:] == [
-        f"MarkX: The shop accepted order {code}",
-        f"MarkX: Order {code} is on the way",
-        f"MarkX: The delivery of order {code} did not succeed",
+        f"{BRAND}: The shop accepted order {code}",
+        f"{BRAND}: Order {code} is on the way",
+        f"{BRAND}: The delivery of order {code} did not succeed",
     ]
     assert order["buyer"].post(
         f"/me/orders/{order['id']}/seller-orders/{order['part']}/received", json={"got_it": False}
@@ -203,7 +204,7 @@ def test_a_shop_hears_of_what_the_buyer_and_the_rider_did(
     assert gone.status_code == 200, gone.text
     _work()
     # The new order was cancelled before anybody heard of it: that alone is said.
-    assert _mails(email_on, SHOP) == [f"MarkX: The buyer cancelled order {order['code']}"]
+    assert _mails(email_on, SHOP) == [f"{BRAND}: The buyer cancelled order {order['code']}"]
     assert _by_email(db, "order.placed_for_seller") == [
         ("order.placed_for_seller", "skipped", "no_longer_true")
     ]
@@ -215,13 +216,13 @@ def test_it_comes_in_the_persons_own_language_alone(
     order = _with_addresses(db, bazaar, language="am")
     _work()
     (mail,) = [one for one in email_on.taken if one.recipient == BUYER]
-    assert mail.message["Subject"] == f"MarkX: ትዕዛዝዎ {order['code']} ወደ ሱቁ ተልኳል"
+    assert mail.message["Subject"] == f"{BRAND}: ትዕዛዝዎ {order['code']} ወደ ሱቁ ተልኳል"
     said = mail.part("plain")
     assert "ሱቁ መልስ እንደሰጠ እዚህ ይነገርዎታል።" in said
     assert "/am/orders/" in said
     assert "/en/" not in said
     # But for MarkX's own name, the link and the code there is no Latin word in it.
-    words = re.sub(r"http\S+|MX-\w+|MarkX", "", said)
+    words = re.sub(rf"http\S+|MX-\w+|{BRAND}", "", said)
     assert not re.search("[A-Za-z]{2,}", words), words
 
 
@@ -392,9 +393,9 @@ def test_news_that_is_no_longer_of_use_is_not_sent(
         _shop(bazaar, order, "ready", "dispatch")
     _work()
     assert _mails(email_on, SHOP) == []
-    placed = f"MarkX: Your order {order['code']} was sent to the shop"
-    accepted = f"MarkX: The shop accepted order {order['code']}"
-    on_the_way = f"MarkX: Order {order['code']} is on the way"
+    placed = f"{BRAND}: Your order {order['code']} was sent to the shop"
+    accepted = f"{BRAND}: The shop accepted order {order['code']}"
+    on_the_way = f"{BRAND}: Order {order['code']} is on the way"
     assert (
         _mails(email_on, BUYER)
         == {"over": [placed], "answered": [accepted], "moved_on": [on_the_way]}[why]
@@ -419,7 +420,7 @@ def test_the_shop_is_reminded_while_it_can_still_answer(
     db.commit()
     _work()
     assert _mails(email_on, SHOP)[1:] == [
-        f"MarkX: Order {order['code']} still waits for your answer"
+        f"{BRAND}: Order {order['code']} still waits for your answer"
     ]
     said = email_on.taken[-1].part("plain")
     assert "Tap" not in said  # there is no button under an email

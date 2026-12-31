@@ -38,6 +38,7 @@ import ProductPage from "../app/[lang]/(shop)/p/[slug]/page";
 import ShopPage from "../app/[lang]/(shop)/s/[slug]/page";
 import ShopSearchPage from "../app/[lang]/(shop)/s/[slug]/search/page";
 import SearchPage from "../app/[lang]/(shop)/search/page";
+import { BRAND } from "@/lib/brand";
 
 type Page = (props: never) => Promise<ReactElement>;
 const draw = async (page: unknown, slug = "", query: Record<string, string> = {}) =>
@@ -176,7 +177,7 @@ describe("the ways on", () => {
     expect(plain(await draw(CategoryPage, "phones"))).toContain(`|${en.search.categoryEmpty}|`);
     expect(plain(await draw(CategoryPage, "phones", { condition: "used" }))).toContain(`|${en.search.noneTitle}|`);
   });
-  it("lead round a category or an area that MarkX has no more", async () => {
+  it(`lead round a category or an area that ${BRAND} has no more`, async () => {
     answers["/api/v1/search"] = () => "zone_not_found";
     expect(await sentTo(SearchPage, "", { q: "tecno", zone: "gone", sort: "price" })).toBe("/en/search?q=tecno&sort=price");
     expect(await sentTo(CategoryPage, "phones", { zone: "gone", stock: "1" })).toBe("/en/c/phones?stock=1");

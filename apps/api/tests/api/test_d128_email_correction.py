@@ -25,6 +25,7 @@ from markx.accounts import email_links, passwords
 from markx.accounts.models import EmailLink, StaffRole, User
 from markx.audit.models import AuditLog
 from markx.core import settings_store
+from markx.core.brand import BRAND
 from markx.core.db import get_engine
 from markx.core.models import RateLimitCounter
 from markx.notifications.models import Notification
@@ -298,7 +299,7 @@ def test_the_email_about_a_corrected_address_says_where_to_sign_in(
     """The new address signs nobody in before it is confirmed, so its email
     must not send people to a sign-in that cannot work (found in the review).
     It never names the old one: nobody has shown yet whose inbox this is."""
-    ordinary = "to the MarkX account that has this address; if you are not, MarkX asks you"
+    ordinary = f"to the {BRAND} account that has this address; if you are not, {BRAND} asks you"
     corrected = "sign in with the one you used until now"
     owner = _registered(TYPO)
     _worker()

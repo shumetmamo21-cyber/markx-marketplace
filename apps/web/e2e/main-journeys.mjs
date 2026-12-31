@@ -31,6 +31,7 @@ import { createRequire } from 'node:module';
 import { BASE, caller, expect, fits, main, nothingElseWentWrong, SHOPS, watch } from './phone.mjs';
 import { codeOf, signInBox, typeCode } from './telegram-code.mjs';
 import { choosePlace } from './place.mjs';
+import { SHORT } from './name.mjs';
 
 const engines = createRequire(import.meta.url)('playwright');
 const ENGINE = process.env.MARKX_BROWSER || 'chromium';
@@ -242,10 +243,10 @@ try {
   await press(review);
   await places(buyer).waitFor();
   await handy(buyer, 'checkout-review');
-  const title = main(buyer).getByRole('heading', { level: 1, name: /MX-[A-Z0-9]{6}/ });
+  const title = main(buyer).getByRole('heading', { level: 1, name: new RegExp(String.raw`${SHORT}-[A-Z0-9]{6}`) });
   await follow(buyer, places(buyer), title, 'placing the order');
   await buyer.waitForURL(/\/en\/orders\/[0-9a-f-]{36}$/);
-  const code = (await title.innerText()).match(/MX-[A-Z0-9]{6}/)[0];
+  const code = (await title.innerText()).match(new RegExp(String.raw`${SHORT}-[A-Z0-9]{6}`))[0];
   await handy(buyer, 'order');
   console.log(`2 a phone found by its name, and ordered: ${code}`);
 
@@ -377,9 +378,9 @@ try {
   await handy(person, 'digital-checkout');
   await press(button(main(person), 'Review'));
   await places(person).waitFor();
-  await follow(person, places(person), main(person).getByRole('heading', { level: 1, name: /MX-[A-Z0-9]{6}/ }), 'placing the digital order');
+  await follow(person, places(person), main(person).getByRole('heading', { level: 1, name: new RegExp(String.raw`${SHORT}-[A-Z0-9]{6}`) }), 'placing the digital order');
   await handy(person, 'digital-order');
-  const digital = (await main(person).getByRole('heading', { level: 1 }).innerText()).match(/MX-[A-Z0-9]{6}/)[0];
+  const digital = (await main(person).getByRole('heading', { level: 1 }).innerText()).match(new RegExp(String.raw`${SHORT}-[A-Z0-9]{6}`))[0];
   await go(seller, orders, main(seller).getByRole('link', { name: new RegExp(`^Order ${digital}`) }), 'the shop\'s orders again');
   await follow(seller, main(seller).getByRole('link', { name: new RegExp(`^Order ${digital}`) }), button(main(seller), 'Accept the order'), 'the digital order, for the shop');
   await press(button(main(seller), 'Accept the order'));

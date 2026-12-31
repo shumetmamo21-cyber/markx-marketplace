@@ -4,9 +4,9 @@ The founder opens Google Cloud Shell on a phone and pastes one line
 (docs/runbooks/one-visit-to-google-cloud.md). It says a word at once and loads the two
 files that the visit needs, this one and `google_visit_server.py`, and nothing else (D-160):
 
-    cd ~ && echo "MarkX፦ አንድ አፍታ / one moment" && rm -rf markx-visit \\
+    cd ~ && echo "አንድ አፍታ / one moment" && rm -rf markx-visit \\
       && until curl -fsS --fail-early -m 10 --create-dirs --output-dir markx-visit --remote-name-all \\
-      https://raw.githubusercontent.com/shumetmamo21-cyber/markx-marketplace/main/infra/production/google_visit{,_server}.py; \\
+      https://raw.githubusercontent.com/shumetmamo21-cyber/markx-marketplace/main/{infra/production/google_visit{,_server}.py,brand/name.json}; \\
       do echo "አሁንም እየሞከርኩ ነው / still trying"; sleep 2; done && python3 markx-visit/google_visit.py
 
 It then asks before each of five steps, in Amharic and English:
@@ -70,6 +70,27 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any, Literal
 from urllib.parse import quote, urlsplit
+
+RAW = "https://raw.githubusercontent.com/shumetmamo21-cyber/markx-marketplace/main"
+
+
+def _the_name() -> tuple[str, str]:
+    """What the marketplace is called, in Latin and in Amharic letters (D-196; `brand/name.json`):
+    from beside this file, where the pasted line puts it, from the repository, or from GitHub, for
+    whoever pastes a line from before it. Without any of them the visit goes on without the name."""
+    here = Path(__file__).resolve().parent
+    for place in (here / "name.json", here.parents[1] / "brand" / "name.json"):
+        with contextlib.suppress(OSError, ValueError, KeyError):
+            name = json.loads(place.read_text(encoding="utf-8"))
+            return str(name["latin"]), str(name["amharic"])
+    with contextlib.suppress(OSError, ValueError, KeyError, http.client.HTTPException):
+        with urllib.request.urlopen(f"{RAW}/brand/name.json", timeout=10) as answer:
+            name = json.loads(answer.read(100_000))
+            return str(name["latin"]), str(name["amharic"])
+    return "The site", "ድረ-ገጹ"
+
+
+BRAND, BRAND_AM = _the_name()
 
 PROJECT = "project-4a51597a-225e-4707-8f3"
 PROJECT_NUMBER = "284929371615"
@@ -561,8 +582,8 @@ def _public_words(roles: dict[str, set[str]]) -> str:
 # -- 2. the monitor ---------------------------------------------------------------------------
 
 LOOKS = (
-    ("home", "/", "MarkX: the home page"),
-    ("ready", "/api/v1/healthz/ready", "MarkX: the site is ready"),
+    ("home", "/", f"{BRAND}: the home page"),
+    ("ready", "/api/v1/healthz/ready", f"{BRAND}: the site is ready"),
 )
 
 
@@ -579,13 +600,13 @@ def _policy(
         f' AND metric.label.check_id="{check_id}" AND resource.type="uptime_url"'
     )
     if test:
-        subject = "MarkX TEST / የማርክኤክስ ሙከራ"
+        subject = f"{BRAND} TEST / የ{BRAND_AM} ሙከራ"
         text = (
-            "ይህ ሙከራ ነው፤ ምንም አልተበላሸም። የማርክኤክስ ማንቂያዎች ወደዚህ ኢሜይል ይደርሳሉ።\n\n"
-            "This is a test; nothing is wrong. MarkX's alerts arrive at this address."
+            f"ይህ ሙከራ ነው፤ ምንም አልተበላሸም። የ{BRAND_AM} ማንቂያዎች ወደዚህ ኢሜይል ይደርሳሉ።\n\n"
+            f"This is a test; nothing is wrong. {BRAND}'s alerts arrive at this address."
         )
     else:
-        subject = "MarkX does not answer / ማርክኤክስ አይመልስም"
+        subject = f"{BRAND} does not answer / {BRAND_AM} አይመልስም"
         text = (
             f"ጎግል https://{host}{path} ሁለት ጊዜ በተከታታይ ሲከፍት አልተሳካለትም። ለአርክቴክቱ ይንገሩ።\n\n"
             f"Google could not open https://{host}{path} twice in a row. Tell the architect."
@@ -702,7 +723,7 @@ def step_monitor(v: Visit) -> None:
     )  # fmt: skip
     if not channel:
         channel = _made(v, "add the email address", "beta", "monitoring", "channels", "create",
-                        "--display-name=MarkX alerts", "--type=email",
+                        f"--display-name={BRAND} alerts", "--type=email",
                         f"--channel-labels=email_address={address}",
                         "--user-labels=markx=visit")  # fmt: skip
         v.remember("the email address in Google", lambda: _delete(v, "channel", channel))
@@ -793,13 +814,13 @@ def _same_policy(there: Any, wanted: dict[str, Any]) -> bool:
 def _test_message(v: Visit, check_id: str, channel: str, host: str, address: str) -> None:
     test = _alert_policy(
         v, "send a test message",
-        _policy("MarkX TEST", check_id, test=True, channel=channel, host=host, path="/"),
+        _policy(f"{BRAND} TEST", check_id, test=True, channel=channel, host=host, path="/"),
     )  # fmt: skip
     v.remember("the test alert", lambda: _delete(v, "policy", test))
     v.say(
-        f"ጎግል አሁን የሙከራ ኢሜይል ወደ {address} ይልካል፦ «MarkX TEST»። እስከ 15 ደቂቃ ሊወስድ ይችላል። "
+        f"ጎግል አሁን የሙከራ ኢሜይል ወደ {address} ይልካል፦ «{BRAND} TEST»። እስከ 15 ደቂቃ ሊወስድ ይችላል። "
         "የኢሜይል ሳጥንዎን ይክፈቱ፤ Spam የሚለውንም ይመልከቱ። ላኪው alerting-noreply@google.com ነው።",
-        f'Google now sends a test email to {address}: "MarkX TEST". It may take up to 15 minutes. '
+        f'Google now sends a test email to {address}: "{BRAND} TEST". It may take up to 15 minutes. '
         "Open your mailbox, and look under Spam too. The sender is alerting-noreply@google.com.",
     )
     v.at = "the test message"
@@ -891,7 +912,7 @@ def _show_once(groups: list[str], name: str) -> None:
     while True:
         last = number > len(shown)
         print("\033[2J\033[H", end="")
-        print(f"MarkX  {name}\n")
+        print(f"{BRAND}  {name}\n")
         if last:
             print("ሁሉንም ከወረቀትዎ ጋር ያወዳድሩ፦ / Compare all of them with your paper:\n")
             for i in range(0, len(shown), 2):
@@ -1365,8 +1386,8 @@ def step_drill(v: Visit) -> None:
         raise Trouble("no_docker_here")
     key, signers, where = _the_key_for_the_drill(v)
     key_to_groups(key)
-    v.say(f"ቁልፉን ያገኘሁት፦ {where}። አሁን የማርክኤክስ ኮድና የሙከራ ዳታቤዝ አዘጋጃለሁ።",
-          f"The key comes from: {where}. Now I get MarkX's code and a throwaway database.")  # fmt: skip
+    v.say(f"ቁልፉን ያገኘሁት፦ {where}። አሁን የ{BRAND_AM} ኮድና የሙከራ ዳታቤዝ አዘጋጃለሁ።",
+          f"The key comes from: {where}. Now I get {BRAND}'s code and a throwaway database.")  # fmt: skip
     v.at = "get the code"
     code = _the_code(v, str(found.get("commit") or ""))
     path = f"{_uv(v)}:{os.environ.get('PATH', '')}"
@@ -1528,8 +1549,8 @@ def step_secrets(v: Visit) -> None:
     if password:
         if not mailbox:
             given["mailbox"] = v.ask_address(
-                "ማርክኤክስ ኢሜይል የሚልክበት የጂሜይል አድራሻ የትኛው ነው? (የApp password ባለቤት)",
-                "Which Gmail address does MarkX send from? (the one the app password belongs to)",
+                f"{BRAND_AM} ኢሜይል የሚልክበት የጂሜይል አድራሻ የትኛው ነው? (የApp password ባለቤት)",
+                f"Which Gmail address does {BRAND} send from? (the one the app password belongs to)",
             )
         if not v.address:
             v.address = v.ask_address(
@@ -1715,8 +1736,8 @@ _WHAT_STAYED = {
         "Nothing was changed. What to do stands above.",
     ),
     "code_not_fetched": (
-        "የማርክኤክስን ኮድ ከGitHub ማምጣት አልተቻለም። በምትኬውና በሰርቨሩ ላይ ምንም አልተቀየረም።",
-        "MarkX's code could not be fetched from GitHub. Nothing was changed in the backups or on "
+        f"የ{BRAND_AM}ን ኮድ ከGitHub ማምጣት አልተቻለም። በምትኬውና በሰርቨሩ ላይ ምንም አልተቀየረም።",
+        f"{BRAND}'s code could not be fetched from GitHub. Nothing was changed in the backups or on "
         "the server.",
     ),
     "server_the_site_is_not_running": _NOT_RUNNING,
@@ -1771,8 +1792,8 @@ def _the_two_files_fit() -> bool:
 
 
 def begin(v: Visit) -> None:
-    v.say("ሰላም! ይህ የማርክኤክስ የጎግል ክላውድ ጉብኝት ነው። አምስት እርምጃዎች አሉ፤ ከእያንዳንዱ በፊት እጠይቅዎታለሁ።",
-          "Hello! This is MarkX's visit to Google Cloud. There are five steps, and I ask before "
+    v.say(f"ሰላም! ይህ የ{BRAND_AM} የጎግል ክላውድ ጉብኝት ነው። አምስት እርምጃዎች አሉ፤ ከእያንዳንዱ በፊት እጠይቅዎታለሁ።",
+          f"Hello! This is {BRAND}'s visit to Google Cloud. There are five steps, and I ask before "
           "each one.")  # fmt: skip
     v.at = "look at the two files"
     if not _the_two_files_fit():
@@ -1794,14 +1815,14 @@ def begin(v: Visit) -> None:
     v.at = "open the project"
     project = v.gcloud("projects", "describe", PROJECT, "--format=value(projectNumber)")
     if not project.ok:
-        v.say(f"አሁን የተከፈተው የጎግል መለያ {who} ነው፤ የማርክኤክስን ፕሮጀክት አያሳየኝም።\n"
-              "1. ማርክኤክስ ያለበት መለያ ሌላ ነው? ይህን አድራሻ በዚሁ አሳሽ ይክፈቱ፣ ትክክለኛውን መለያ ይምረጡ፣ "
+        v.say(f"አሁን የተከፈተው የጎግል መለያ {who} ነው፤ የ{BRAND_AM}ን ፕሮጀክት አያሳየኝም።\n"
+              f"1. {BRAND_AM} ያለበት መለያ ሌላ ነው? ይህን አድራሻ በዚሁ አሳሽ ይክፈቱ፣ ትክክለኛውን መለያ ይምረጡ፣ "
               f"እዚያ በሚከፈተው ጥቁር ሰሌዳ ላይ ያንኑ መስመር እንደገና ይለጥፉ፦\n   {CHOOSE_ACCOUNT}\n"
               "2. መለያው ትክክለኛው ነው? እንግዲያው ጎግል ፈቃድዎን አላገኘ ይሆናል፦ ያንኑ መስመር እንደገና ይለጥፉ፣ "
               "ጎግል ሲጠይቅ «Authorize» ይጫኑ።",
-              f"The Google account that is open now is {who}. It does not show me MarkX's "
+              f"The Google account that is open now is {who}. It does not show me {BRAND}'s "
               "project.\n"
-              "1. Is MarkX in another account? Open this address in the same browser, choose the "
+              f"1. Is {BRAND} in another account? Open this address in the same browser, choose the "
               "right account, and paste the same line again on the black board that opens "
               f"there:\n   {CHOOSE_ACCOUNT}\n"
               "2. Is it the right account? Then Google may not have your permission: paste the "
@@ -1847,12 +1868,12 @@ def finish(v: Visit) -> None:
 
 def tidy(v: Visit) -> None:
     """Nothing of the visit stays in Cloud Shell: neither the folder it worked in,
-    nor what the pasted line fetched: the two files, or the copy of the code as the line
+    nor what the pasted line fetched: the two files and the name, or the copy of the code as the line
     before D-160 did it."""
     v.close()
     shutil.rmtree(v.work, ignore_errors=True)
     fetched, me = (Path.home() / "markx-visit").resolve(), Path(__file__).resolve()
-    ours = {"google_visit.py", "google_visit_server.py", "__pycache__"}
+    ours = {"google_visit.py", "google_visit_server.py", "name.json", "__pycache__"}
     if (me.parent == fetched and {x.name for x in fetched.iterdir()} <= ours) or (
         fetched in me.parents and (fetched / ".git").is_dir()
     ):

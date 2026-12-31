@@ -1,5 +1,6 @@
 "use client";
 
+import { FILE } from "@/lib/brand";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
@@ -395,7 +396,7 @@ export function ExportButton({ kind, firstDay, lastDay, t }: { kind: string; fir
     // The whole file is read inside the guarded call, so a connection that
     // drops halfway is reported, not left "downloading" (D-100).
     const got = await getSafely(`/api/v1/admin/exports/${kind}?${query}`, async (response) => ({
-      name: /filename="([^"]+)"/.exec(response.headers.get("content-disposition") ?? "")?.[1] ?? `markx-${kind}.csv`,
+      name: /filename="([^"]+)"/.exec(response.headers.get("content-disposition") ?? "")?.[1] ?? `${FILE}-${kind}.csv`,
       blob: await response.blob(),
     }), WHOLE_YEAR_MS);
     if (!got.ok) {

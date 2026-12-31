@@ -49,6 +49,7 @@ from sqlalchemy.orm import Session
 from markx.accounts import email_links, passwords
 from markx.core import ratelimit
 from markx.core.botcheck import LOST_ORDER_ACTION, get_bot_check
+from markx.core.brand import BRAND
 from markx.core.config import get_config
 from markx.core.errors import AppError, Conflict, NotFound, PermissionDenied, RateLimited
 from markx.core.ids import uuid7
@@ -515,7 +516,9 @@ def email_offered(db: Session) -> bool:
 def _refuse_without_email(db: Session) -> None:
     if not email_offered(db):
         raise AppError(
-            "email_sending_off", "MarkX does not send email yet. Use another way.", status_code=403
+            "email_sending_off",
+            f"{BRAND} does not send email yet. Use another way.",
+            status_code=403,
         )
 
 

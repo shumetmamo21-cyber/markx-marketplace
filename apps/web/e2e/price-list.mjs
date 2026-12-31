@@ -12,15 +12,15 @@
 // 6. "Share your shop" and the shop's public share page lead its own people there, and nobody else.
 //
 // In English and in Amharic, with the accessibility check. At the end the shop is as before.
-import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 
 import { accessible, BASE, birr, caller, expect, fits, letters, main, nothingElseWentWrong, PHONE, same, SHOPS, signIn, watch, weigh, weightOf } from './phone.mjs';
+import { messages } from './name.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const shots = process.argv[2];
 const LANGS = ['am', 'en'];
-const WORDS = Object.fromEntries(LANGS.map((lang) => [lang, JSON.parse(readFileSync(new URL(`../messages/${lang}.json`, import.meta.url), 'utf8'))]));
+const WORDS = Object.fromEntries(LANGS.map((lang) => [lang, messages(lang)]));
 const { en } = WORDS;
 const SHOP = 'piassa-electronics';
 const ALL_DAY = { open: '00:00', close: '24:00' };

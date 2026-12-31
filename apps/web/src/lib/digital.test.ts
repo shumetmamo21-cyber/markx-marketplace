@@ -13,6 +13,7 @@ import {
   looksLikeDownloadLink,
   releaseRequest,
 } from "./digital";
+import { BRAND } from "@/lib/brand";
 
 function form(values: Record<string, string>) {
   return { get: (name: string) => (name in values ? (values[name] ?? null) : null) };
@@ -25,7 +26,7 @@ describe("digital items (D-115)", () => {
     expect(isDigitalKind(null)).toBe(false);
   });
 
-  it("offer only the file types MarkX keeps, never a program or an archive", () => {
+  it(`offer only the file types ${BRAND} keeps, never a program or an archive`, () => {
     for (const kept of ["image/jpeg", "image/png", "image/webp", "application/pdf", "application/epub+zip", "audio/mpeg", ".pdf", ".epub", ".mp3"]) {
       expect(DIGITAL_FILE_ACCEPT.split(",")).toContain(kept);
     }

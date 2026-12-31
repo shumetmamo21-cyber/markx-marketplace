@@ -25,6 +25,7 @@ from markx.accounts.permissions import (
     staff_can,
 )
 from markx.audit.service import Actor
+from markx.core.brand import BRAND
 from markx.core.errors import NotAuthenticated, NotFound, PermissionDenied
 from markx.core.http import CSRF_EXEMPT_PATHS, SAFE_METHODS, Db, client_ip
 from markx.core.security import constant_time_equal
@@ -132,7 +133,7 @@ def require_staff(
 
     def dependency(principal: CurrentPrincipal) -> Principal:
         if not principal.is_staff_session or principal.staff is None:
-            raise PermissionDenied("staff_only", "This area is for MarkX staff.")
+            raise PermissionDenied("staff_only", f"This area is for {BRAND} staff.")
         if not staff_can(principal.staff.role, capability):
             raise PermissionDenied("permission_denied", "Your role does not allow this.")
         if proved:
@@ -145,7 +146,7 @@ def require_staff(
 
 def require_any_staff(principal: CurrentPrincipal) -> Principal:
     if not principal.is_staff_session:
-        raise PermissionDenied("staff_only", "This area is for MarkX staff.")
+        raise PermissionDenied("staff_only", f"This area is for {BRAND} staff.")
     return principal
 
 

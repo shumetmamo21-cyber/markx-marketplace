@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session as DbSession
 
 from markx.accounts.models import Session, StaffRole, User
 from markx.core import settings_store
+from markx.core.brand import BRAND
 from markx.notifications import email, email_texts, security, texts
 from markx.notifications.models import EmailPurpose, EmailRecord, Notification
 from markx.telegram_bot import keyboards
@@ -161,7 +162,7 @@ def test_every_email_notice_names_nobody_and_says_what_to_do() -> None:
             assert "እርስዎ ካልሆኑ፦" in sent.text
             assert "https://markx.example/am/account?show=security" in sent.text
             assert "support@markx.example" in sent.text
-            assert "MarkX never asks for your password by email." in sent.text
+            assert f"{BRAND} never asks for your password by email." in sent.text
             assert "a@example.com" not in sent.text + sent.html + sent.subject
             assert (sent.text.index("If it was not you") < sent.text.index("እርስዎ ካልሆኑ")) == (
                 language == "en"

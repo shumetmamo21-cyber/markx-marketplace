@@ -20,7 +20,7 @@ at the end.
 3. ይህን አንድ መስመር ይቅዱ፣ ይለጥፉ፣ Enter ይጫኑ፦
 
 ```bash
-cd ~ && echo "MarkX፦ አንድ አፍታ / one moment" && rm -rf markx-visit && until curl -fsS --fail-early -m 10 --create-dirs --output-dir markx-visit --remote-name-all https://raw.githubusercontent.com/shumetmamo21-cyber/markx-marketplace/main/infra/production/google_visit{,_server}.py; do echo "አሁንም እየሞከርኩ ነው / still trying"; sleep 2; done && python3 markx-visit/google_visit.py
+cd ~ && echo "አንድ አፍታ / one moment" && rm -rf markx-visit && until curl -fsS --fail-early -m 10 --create-dirs --output-dir markx-visit --remote-name-all https://raw.githubusercontent.com/shumetmamo21-cyber/markx-marketplace/main/{infra/production/google_visit{,_server}.py,brand/name.json}; do echo "አሁንም እየሞከርኩ ነው / still trying"; sleep 2; done && python3 markx-visit/google_visit.py
 ```
 
    ወዲያውኑ «አንድ አፍታ» ይላል፤ በጥቂት ሰከንዶች ውስጥ «ሰላም!» ይላል። ኔትወርኩ ከተቋረጠ «አሁንም እየሞከርኩ ነው»
@@ -82,7 +82,7 @@ command that an older version does not have.
 3. Copy this one line, paste it, and press Enter:
 
 ```bash
-cd ~ && echo "MarkX፦ አንድ አፍታ / one moment" && rm -rf markx-visit && until curl -fsS --fail-early -m 10 --create-dirs --output-dir markx-visit --remote-name-all https://raw.githubusercontent.com/shumetmamo21-cyber/markx-marketplace/main/infra/production/google_visit{,_server}.py; do echo "አሁንም እየሞከርኩ ነው / still trying"; sleep 2; done && python3 markx-visit/google_visit.py
+cd ~ && echo "አንድ አፍታ / one moment" && rm -rf markx-visit && until curl -fsS --fail-early -m 10 --create-dirs --output-dir markx-visit --remote-name-all https://raw.githubusercontent.com/shumetmamo21-cyber/markx-marketplace/main/{infra/production/google_visit{,_server}.py,brand/name.json}; do echo "አሁንም እየሞከርኩ ነው / still trying"; sleep 2; done && python3 markx-visit/google_visit.py
 ```
 
    At once it says "one moment", and within a few seconds "Hello!". When the network

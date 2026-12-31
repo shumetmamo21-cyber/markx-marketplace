@@ -49,6 +49,7 @@ import { join } from 'node:path';
 
 import { accessible, BASE, between, birr, caller, connection, expect, findOffers, fits, inSight, joinTeam, letters, main, menu, nothingElseWentWrong, PHONE, readOut, same, SHOPS, signIn, until, watch } from './phone.mjs';
 import { choosePlace } from './place.mjs';
+import { BRAND, SHORT } from './name.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const shots = process.argv[2];
@@ -121,7 +122,7 @@ try {
   await shop.getByLabel('Made to order', { exact: true }).check();
   await shop.getByLabel('Days you need to make one (1 to 90)').fill('5');
   await shop.getByLabel('Your own rider delivers').check();
-  await shop.getByLabel(/^I have read the list of things never sold on MarkX/).check();
+  await shop.getByLabel(new RegExp(String.raw`^I have read the list of things never sold on ${BRAND}`)).check();
   let sent = 0;
   const listingsBack = await atTheApi(shop, /\/api\/v1\/seller\/[^/]+\/listings\?/, 'POST', (route) => {
     sent += 1;
@@ -161,13 +162,13 @@ try {
     await button(row, name).tap();
     await row.getByRole('status').filter({ hasText: said }).waitFor();
     await waits.waitFor();
-    expect((await saved.count()) === 0 && (await typed.inputValue()) === '900' && (await price()) === 85_000, `after "${name}": the typed price is ${await typed.inputValue()}, MarkX has ${await price()}`);
+    expect((await saved.count()) === 0 && (await typed.inputValue()) === '900' && (await price()) === 85_000, `after "${name}": the typed price is ${await typed.inputValue()}, ${BRAND} has ${await price()}`);
   }
   await accessible(shop, 'an offer with a price that is not saved (en)');
   await shot(shop, 'price-waits');
   await button(row, 'Save').tap();
   await saved.waitFor();
-  expect((await waits.count()) === 0 && (await price()) === 90_000, `after "Save" MarkX has ${await price()}`);
+  expect((await waits.count()) === 0 && (await price()) === 90_000, `after "Save" ${BRAND} has ${await price()}`);
   console.log('2 "Pause" and "Resume" say what they did, and that the typed price waits for "Save"; then it is saved');
 
   // 3. The cart. The shop has enough of the phone for what follows.
@@ -194,7 +195,7 @@ try {
   connection.back();
   await again.tap();
   await until(page, () => document.querySelector('header [data-cart-count]')?.textContent === '3', null, '"Try again" does not send the number that was chosen');
-  expect((await items()).find((item) => item.offer_id === offer.id).quantity === 2, 'MarkX has another number than the one that was chosen');
+  expect((await items()).find((item) => item.offer_id === offer.id).quantity === 2, `${BRAND} has another number than the one that was chosen`);
   await number.selectOption('1');
   await until(page, () => document.querySelector('header [data-cart-count]')?.textContent === '2', null, 'one phone less');
   const note = main(page).getByLabel('Your note to the shop');
@@ -261,7 +262,7 @@ try {
   const switchedOff = (route) => route.continue({ url: route.request().url().replace('zone=piassa', 'zone=switched_off') });
   const areaBack = await atTheApi(page, /\/api\/v1\/cart\?.*zone=piassa/, 'GET', switchedOff);
   await address(SCHOOL).check();
-  await alert(main(page), 'MarkX does not deliver to this address right now. Choose another address or add a new one.').waitFor();
+  await alert(main(page), `${BRAND} does not deliver to this address right now. Choose another address or add a new one.`).waitFor();
   expect(await noAgain(), 'an area that is switched off can be tried again');
   await accessible(page, 'checkout, for an area that is switched off (en)');
   await areaBack();
@@ -396,7 +397,7 @@ try {
   await guest.locator('input[name=landmark]').fill(`${BAKERY}, ${LINK}`);
   const guestAreaBack = await atTheApi(guest, /\/api\/v1\/cart\?.*zone=piassa/, 'GET', switchedOff);
   await choosePlace(guest, areaIn('piassa').name_en);
-  await alert(main(guest), 'MarkX has taken this place off its list. Choose another one.').waitFor();
+  await alert(main(guest), `${BRAND} has taken this place off its list. Choose another one.`).waitFor();
   expect((await button(main(guest), 'Try again').count()) === 0, 'a guest can try an area again that is switched off');
   await guestAreaBack();
   await choosePlace(guest, areaIn('bole').name_en);
@@ -412,14 +413,14 @@ try {
   await guest.locator('input[name=landmark]').fill(SCHOOL);
   await guestReview.waitFor({ state: 'detached' });
   await main(guest).getByRole('button', { name: 'Review' }).tap();
-  const placed = main(guest).getByRole('heading', { name: /^Your order MX-[A-Z0-9]{6} is placed\.$/ });
+  const placed = main(guest).getByRole('heading', { name: new RegExp(String.raw`^Your order ${SHORT}-[A-Z0-9]{6} is placed\.$`) });
   await placed.waitFor();
   const asSent = await words(main(guest).locator('[data-as-first-sent]'));
   expect(asSent.includes('It was placed as you first sent it. What you changed after that is not in it.') && [NAME, GUEST.slice(1), BAKERY, LINK, 'Cash at the door'].every((said) => asSent.includes(said)) && !asSent.includes(SCHOOL), `a guest who changed the address after an answer was lost reads: ${asSent}`);
   await fits(guest, "a guest's order that is placed, at 320 pixels with letters twice as large");
   await accessible(guest, "a guest's order as it was first sent (en)");
   await shot(guest, 'guest-as-sent');
-  const code = (await placed.innerText()).match(/MX-[A-Z0-9]{6}/)[0];
+  const code = (await placed.innerText()).match(new RegExp(String.raw`${SHORT}-[A-Z0-9]{6}`))[0];
   const waiting = (await done(shopCalls('GET', `${own}/orders?status=placed&lang=en`), 'the orders')).filter(({ order_code }) => order_code === code);
   expect(waiting.length === 1, `the shop has the guest's order ${waiting.length} times`);
   await done(shopCalls('POST', `${own}/orders/${waiting[0].id}/decline`, { reason: 'Only a trial (DEMO).' }), 'declining');

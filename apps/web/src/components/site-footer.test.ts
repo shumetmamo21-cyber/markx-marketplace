@@ -14,6 +14,7 @@ import type { PublishedRule } from "@/lib/published-rules";
 vi.mock("next/navigation", () => ({ usePathname: () => "/en/cart", useSearchParams: () => new URLSearchParams("a=1") }));
 
 import { SiteFooter } from "./SiteFooter";
+import { BRAND } from "@/lib/brand";
 
 const texts = { en: en as unknown as Messages, am: am as unknown as Messages };
 const draw = (lang: "en" | "am", rules: { kind: string }[] = []) => renderToStaticMarkup(createElement(SiteFooter, { t: texts[lang], lang, rules: rules as PublishedRule[] }));
@@ -22,7 +23,7 @@ const links = (html: string) => [...html.matchAll(/<a [^>]*href="([^"]+)"[^>]*>(
 describe("the foot of every page", () => {
   it("has the four groups of the founder, each link with its own page", () => {
     const html = draw("en");
-    expect([...html.matchAll(/<h2 [^>]*>([^<]+)/g)].map(([, words]) => words)).toEqual(["Buy", "Your orders", "Sell", "MarkX"]);
+    expect([...html.matchAll(/<h2 [^>]*>([^<]+)/g)].map(([, words]) => words)).toEqual(["Buy", "Your orders", "Sell", `${BRAND}`]);
     expect(links(html)).toEqual([
       ["All products", "/en/search"], ["Categories", "/en/categories"], ["Newly added", "/en/search?sort=newest"], ["Ask for a product", "/en/ask"],
       ["Find my order", "/en/lost-order"], ["Delivery and payment", "/en/help#delivery-and-payment"], ["Returns and problems", "/en/help#returns-and-problems"],
@@ -50,7 +51,7 @@ describe("the foot of every page", () => {
       if (hash) expect(places[page], href).toContain(hash.slice(1));
     }
   });
-  it("speaks of no lite mode, no prices that are compared, and nothing that MarkX does not have", () => {
+  it(`speaks of no lite mode, no prices that are compared, and nothing that ${BRAND} does not have`, () => {
     for (const lang of ["en", "am"] as const) {
       expect(draw(lang)).not.toMatch(/lite|compar|ወዳድ|never sold|app store|google play|facebook|instagram|tiktok|visa/i);
       expect(draw(lang)).toContain(texts[lang].footer.everywhere);
@@ -58,7 +59,7 @@ describe("the foot of every page", () => {
   });
 });
 
-describe("MarkX is a marketplace, not a page that compares prices (D-179)", () => {
+describe(`${BRAND} is a marketplace, not a page that compares prices (D-179)`, () => {
   it("says so nowhere, in either language", () => {
     const all = (value: unknown): string[] => (typeof value === "string" ? [value] : Object.values(value as object).flatMap(all));
     expect(all(en).filter((words) => /compar|price board|lite mode/i.test(words))).toEqual([]);

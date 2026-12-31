@@ -38,6 +38,7 @@ from markx.accounts.models import (
 )
 from markx.audit.models import AuditLog
 from markx.core import botcheck, settings_store
+from markx.core.brand import BRAND
 from markx.core.config import get_config
 from markx.core.db import get_engine
 from markx.core.models import RateLimitCounter
@@ -406,7 +407,7 @@ def test_the_pages_know_for_whom_a_link_by_email_would_work(
     assert says(owner) is False
     _worker()
     first = email_on.taken[-1].part("plain")
-    assert "MarkX can email you a link to choose a new password" in first
+    assert f"{BRAND} can email you a link to choose a new password" in first
     assert _confirm(owner, _token(email_on, "confirm-email")).json()["email_recovery"] is True
     assert says(owner) is True
     _set(db, "email.daily_total", 0)  # switched off by the staff

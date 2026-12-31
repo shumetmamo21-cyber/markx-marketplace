@@ -16,6 +16,7 @@ from datetime import date, datetime, timedelta
 from functools import partial
 from typing import TYPE_CHECKING, Any
 
+from markx.core.brand import BRAND
 from play.book import NEEDS_SOMEBODY_AT_THE_SHOP, OVER, Good, Part, Shop
 from play.clock import ADDIS, at, day_of
 from play.people import Browser, refused
@@ -48,7 +49,7 @@ class Compare:
             keys = [key for key in markx.keys() | book.keys() if markx.get(key) != book.get(key)]
             markx, book = ({key: one.get(key) for key in keys} for one in (markx, book))
         if markx != book:
-            self.differs.append(f"{day_of(self.now)} {what}: MarkX says {markx}, the book {book}")
+            self.differs.append(f"{day_of(self.now)} {what}: {BRAND} says {markx}, the book {book}")
 
     @property
     def now(self) -> datetime:
@@ -749,7 +750,7 @@ class Compare:
         self.checked[what.split(":")[0]] += 1
         theirs, mine = Counter(markx), Counter(book)
         for line in (theirs - mine).elements():
-            self.differs.append(f"{day_of(self.now)} {what}: only MarkX has {line}")
+            self.differs.append(f"{day_of(self.now)} {what}: only {BRAND} has {line}")
         for line in (mine - theirs).elements():
             self.differs.append(f"{day_of(self.now)} {what}: only the book has {line}")
 

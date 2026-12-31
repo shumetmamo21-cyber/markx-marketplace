@@ -15,6 +15,7 @@ from typing import Any, Literal
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from markx.core.brand import named
 from markx.core.errors import NotFound, ValidationFailed
 from markx.core.models import Setting
 from markx.core.settings_am import DESCRIPTIONS_AM
@@ -38,7 +39,7 @@ class SettingSpec:
     maximum: int | None = None
 
 
-_SPECS: tuple[SettingSpec, ...] = (
+_WRITTEN: tuple[SettingSpec, ...] = (
     # Sellers
     # The founder's decision of 9 December 2026 (D-118): anyone signed in may
     # apply to sell, replacing blueprint D.3's "invite-only at launch"; staff
@@ -153,7 +154,7 @@ _SPECS: tuple[SettingSpec, ...] = (
         "questions.asker_kept_days",
         90,
         "int",
-        "PROVISIONAL (P-172-5): how long MarkX knows who asked a question. The words stay.",
+        "PROVISIONAL (P-172-5): how long [[brand]] knows who asked a question. The words stay.",
         7,
         3650,
     ),
@@ -179,7 +180,7 @@ _SPECS: tuple[SettingSpec, ...] = (
         3,
         "int",
         "PROVISIONAL (P-171-4): after so many orders in a row without an answer, due on two "
-        "different days at least (D-184), MarkX says for the shop that it is away, until it comes back "
+        "different days at least (D-184), [[brand]] says for the shop that it is away, until it comes back "
         "with one press. 0 switches this off.",
         0,
         20,
@@ -277,7 +278,7 @@ _SPECS: tuple[SettingSpec, ...] = (
         "int",
         "PROVISIONAL (P-132-2): hours after the buyer of a digital product first said “I have "
         "paid” during which the shop may answer. After them, or at once when the shop says it "
-        "received nothing, the buyer can ask MarkX for help (D-132).",
+        "received nothing, the buyer can ask [[brand]] for help (D-132).",
         1,
         336,
     ),
@@ -592,7 +593,7 @@ _SPECS: tuple[SettingSpec, ...] = (
         "auth.sms_daily_budget",
         500,
         "int",
-        "SMS messages MarkX may send per day; sending stops when spent (blueprint D.2).",
+        "SMS messages [[brand]] may send per day; sending stops when spent (blueprint D.2).",
         0,
         1_000_000,
     ),
@@ -612,8 +613,8 @@ _SPECS: tuple[SettingSpec, ...] = (
         "auth.telegram_ask_before_new_account",
         True,
         "bool",
-        "When someone continues with Telegram and no MarkX account has that Telegram account, "
-        "MarkX first asks: make a new account, or sign in with email and connect Telegram. "
+        "When someone continues with Telegram and no [[brand]] account has that Telegram account, "
+        "[[brand]] first asks: make a new account, or sign in with email and connect Telegram. "
         "Nothing is made until they choose. On: the founder's decision F-35 (D-120). Off makes "
         "the new account at once, as before D-120.",
     ),
@@ -628,7 +629,7 @@ _SPECS: tuple[SettingSpec, ...] = (
         "int",
         "PROVISIONAL (P-121-1, P-127-2), to be confirmed before going live: hours an invitation "
         "link lives. A shop's owner or manager makes one for that shop's team, and a super "
-        "administrator for MarkX's staff; the person accepts it with their own account, and "
+        "administrator for [[brand]]'s staff; the person accepts it with their own account, and "
         "whoever made it confirms, all within these hours (F-37, D-127). The same hours hold for "
         "the older links of accounts made from a phone number before that (F-36, D-121), which "
         "work once, in Telegram, for the Telegram account that has the number.",
@@ -802,7 +803,7 @@ _SPECS: tuple[SettingSpec, ...] = (
         1440,
         "int",
         "PROVISIONAL (P-119-8), to be confirmed before going live: minutes a recovery code "
-        "made by MarkX staff keeps working once its waiting period "
+        "made by [[brand]] staff keeps working once its waiting period "
         "(auth.recovery_wait_hours) has passed.",
         60,
         10080,
@@ -869,7 +870,7 @@ _SPECS: tuple[SettingSpec, ...] = (
         "auth.recovery_wait_hours",
         48,
         "int",
-        "PROVISIONAL (P-119-19), to be confirmed before going live: hours after MarkX staff "
+        "PROVISIONAL (P-119-19), to be confirmed before going live: hours after [[brand]] staff "
         "make a recovery code before it works (the founder chose 48). Meanwhile the account "
         "shows a warning, and the owner signing in cancels the code.",
         24,
@@ -880,7 +881,7 @@ _SPECS: tuple[SettingSpec, ...] = (
         7,
         "int",
         "PROVISIONAL (P-119-20), to be confirmed before going live: days after a recovery "
-        "with a code from MarkX staff during which the account cannot connect a Telegram "
+        "with a code from [[brand]] staff during which the account cannot connect a Telegram "
         "account (the founder chose 7).",
         1,
         90,
@@ -894,7 +895,7 @@ _SPECS: tuple[SettingSpec, ...] = (
         "email.daily_total",
         399,
         "int",
-        "PROVISIONAL (P-122-1), to be confirmed before going live: emails MarkX may send in any "
+        "PROVISIONAL (P-122-1), to be confirmed before going live: emails [[brand]] may send in any "
         "24 hours, all kinds and test emails together. Never 400 or more (the founder's rule; "
         "the mailbox's own limit is higher). 0 stops all email.",
         0,
@@ -981,7 +982,7 @@ _SPECS: tuple[SettingSpec, ...] = (
         "auth.email_per_account_per_day",
         20,
         "int",
-        "PROVISIONAL (P-122-5), to be confirmed before going live: emails MarkX sends one "
+        "PROVISIONAL (P-122-5), to be confirmed before going live: emails [[brand]] sends one "
         "account in any 24 hours, whoever asked for them. A browser that has signed in to the "
         "account before may still get 5 more.",
         1,
@@ -1003,7 +1004,7 @@ _SPECS: tuple[SettingSpec, ...] = (
         "int",
         "PROVISIONAL (P-122-9), to be confirmed before going live: days after a new password "
         "was chosen with a link by email during which the account cannot connect a Telegram "
-        "account, as after a code from MarkX staff (P-119-20). As long, a new password or a "
+        "account, as after a code from [[brand]] staff (P-119-20). As long, a new password or a "
         "new address has to stand before a Telegram account is taken off for good (D-135). "
         "0 switches both waits off.",
         0,
@@ -1064,7 +1065,7 @@ _SPECS: tuple[SettingSpec, ...] = (
         "notifications.sms_daily_budget",
         200,
         "int",
-        "Notification SMS MarkX may send per day, separate from the sign-in codes' budget; "
+        "Notification SMS [[brand]] may send per day, separate from the sign-in codes' budget; "
         "sending stops when spent (D-092).",
         0,
         1_000_000,
@@ -1153,8 +1154,8 @@ _SPECS: tuple[SettingSpec, ...] = (
         "support.contact",
         "",
         "str",
-        "PROVISIONAL (P-118-1), to be confirmed before going live: how people reach MarkX for "
-        "help, shown on the Help page (for example MarkX's Telegram username or phone number). "
+        "PROVISIONAL (P-118-1), to be confirmed before going live: how people reach [[brand]] for "
+        "help, shown on the Help page (for example [[brand]]'s Telegram username or phone number). "
         "Empty until the founder fills it in; the Help page then says it is not published yet.",
         None,
         300,
@@ -1172,7 +1173,7 @@ _SPECS: tuple[SettingSpec, ...] = (
         "billing.markx_payment_details",
         "",
         "str",
-        "Where shops pay MarkX's monthly bill: MarkX's own telebirr number or bank account, "
+        "Where shops pay [[brand]]'s monthly bill: [[brand]]'s own telebirr number or bank account, "
         "shown on every bill. Empty until the founder fills it in.",
         None,
         300,
@@ -1205,21 +1206,23 @@ _SPECS: tuple[SettingSpec, ...] = (
         "billing.founding_period_ends",
         "2027-03-31",
         "date",
-        "The last day of MarkX's founding period, Addis Ababa time: a shop approved on or before "
-        "it is a founding shop and pays no MarkX fee on sales completed in its free months "
+        "The last day of [[brand]]'s founding period, Addis Ababa time: a shop approved on or before "
+        "it is a founding shop and pays no [[brand]] fee on sales completed in its free months "
         "(D-117). A change applies to shops approved afterwards.",
     ),
     SettingSpec(
         "billing.founding_free_months",
         3,
         "int",
-        "Months without MarkX's fee for a founding shop, counted from its approval: sales "
+        "Months without [[brand]]'s fee for a founding shop, counted from its approval: sales "
         "completed in them cost nothing, later ones pay the normal fee (D-117). 0 gives no free "
         "months. A change applies to shops approved afterwards.",
         0,
         12,
     ),
 )
+# The same, with the name of the marketplace in the descriptions (D-196).
+_SPECS = named(_WRITTEN)
 
 SETTINGS: dict[str, SettingSpec] = {spec.key: spec for spec in _SPECS}
 

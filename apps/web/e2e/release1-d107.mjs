@@ -14,6 +14,7 @@ import { createRequire } from 'node:module';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { deflateSync } from 'node:zlib';
+import { SHORT } from './name.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const BASE = process.env.MARKX_WEB_ORIGIN || 'http://localhost:3000';
@@ -154,7 +155,7 @@ function bigPhoto() {
   watch(shop, 'shop');
   await signIn(shop, shopPhone, '/en/seller');
   await shop.waitForURL(/\/en\/seller\/[0-9a-f-]{36}\/orders/);
-  await shop.getByRole('link', { name: /Order MX-/ }).first().click();
+  await shop.getByRole('link', { name: new RegExp(String.raw`Order ${SHORT}-`) }).first().click();
   if (await shop.getByRole('heading', { name: "The buyer's gate" }).count()) throw new Error('the shop saw the gate before accepting');
   await shop.getByRole('button', { name: 'Accept the order' }).click();
   await shop.getByText('Confirmed by the shop').first().waitFor();

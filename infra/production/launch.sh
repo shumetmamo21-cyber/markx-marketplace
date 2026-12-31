@@ -112,6 +112,15 @@ take_the_code() {
   code_readable_by_all
   release="$(git -C "$launch_dir" rev-parse --short=12 HEAD)"
   deploy="$launch_dir/infra/production/deploy.sh"
+  # What the marketplace is called, from the one place in the code (D-196).
+  brand="$(name_from_the_code latin)"
+  brand_am="$(name_from_the_code amharic)"
+}
+
+name_from_the_code() { # latin|amharic -> the name
+  python3 -c 'import json, sys; print(json.load(open(sys.argv[1], encoding="utf-8"))[sys.argv[2]])' \
+    "$launch_dir/brand/name.json" "$1" \
+    || fail "the name could not be read from $launch_dir/brand/name.json" "ስሙ ከ$launch_dir/brand/name.json ሊነበብ አልቻለም።"
 }
 
 # -- 2. this server ---------------------------------------------------------------------------
@@ -202,14 +211,14 @@ check_google() {
     [[ "$status" =~ ^[0-9]{3}$ ]] || status=000
     if [[ "$status" != 200 ]]; then
       if [[ "$bucket" == "$pictures_bucket" ]]; then
-        say "The bucket for pictures, $bucket, does not answer (HTTP $status). MarkX keeps public"
+        say "The bucket for pictures, $bucket, does not answer (HTTP $status). $brand keeps public"
         say "pictures apart from documents (blueprint F.6). Create it once (it costs storage only):"
         say "  gcloud storage buckets create gs://$bucket --location=europe-west3 --uniform-bucket-level-access"
         say "  gcloud storage buckets add-iam-policy-binding gs://$bucket --member=serviceAccount:\$(curl -s -H 'Metadata-Flavor: Google' $metadata_url/computeMetadata/v1/instance/service-accounts/default/email) --role=roles/storage.objectAdmin"
         say "  gcloud storage buckets add-iam-policy-binding gs://$bucket --member=allUsers --role=roles/storage.legacyObjectReader"
         say "The last one lets everybody open a picture by its address, and nobody list the pictures."
         say "(docs/DEPLOYMENT.md, 'Launching on the Google Cloud server'). Then run this again."
-        say "የሥዕሎቹ ባልዲ $bucket መልስ አይሰጥም (HTTP $status)። ማርክኤክስ የወል ሥዕሎችን ከሰነዶች ለይቶ ያስቀምጣል"
+        say "የሥዕሎቹ ባልዲ $bucket መልስ አይሰጥም (HTTP $status)። $brand_am የወል ሥዕሎችን ከሰነዶች ለይቶ ያስቀምጣል"
         say "(blueprint F.6)። ከላይ ባሉት ሦስት ትዕዛዞች አንድ ጊዜ ይፍጠሩት (የማከማቻ ወጪ ብቻ ነው)፤ ከዚያ ይህን እንደገና ያስኪዱት።"
         say "የመጨረሻው ትዕዛዝ ማንም ሰው ሥዕልን በአድራሻው እንዲከፍት ይፈቅዳል፤ የሥዕሎቹን ዝርዝር ግን ማንም ማየት አይችልም።"
       fi
@@ -544,7 +553,7 @@ check_everything() {
 summary() {
   local recovery_keys; recovery_keys="$(compgen -G "$recovery_dir/recovery-*.key" | tr '\n' ' ' || true)"
   say ""
-  say "MarkX launch: DONE   /   ማርክኤክስ ማስጀመሪያ፦ ተጠናቋል"
+  say "$brand launch: DONE   /   $brand_am ማስጀመሪያ፦ ተጠናቋል"
   say "  address       $origin"
   say "  release       $release (from $launch_branch)"
   say "  images        $images_note"

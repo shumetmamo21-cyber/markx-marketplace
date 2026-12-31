@@ -20,11 +20,11 @@
 // English and Amharic, axe, 320 pixels, letters twice as large. Names and addresses are made up.
 import { spawnSync } from 'node:child_process';
 import { randomBytes, randomInt } from 'node:crypto';
-import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 
 import { playMailServer } from './mail.mjs';
 import { accessible, BASE, caller, expect, findOffers, fits, letters, main, nothingElseWentWrong, PHONE, same, SHOPS, signIn, watch } from './phone.mjs';
+import { BRAND, messages } from './name.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const API = process.env.MARKX_API_ORIGIN || 'http://127.0.0.1:8000';
@@ -35,7 +35,7 @@ const RUN = `${randomInt(1e7, 1e8)}`;
 const DESKTOP = { width: 1280, height: 900 };
 const LANGS = ['am', 'en'];
 const LANDMARK = 'Behind the demo mall, the green gate';
-const words = Object.fromEntries(LANGS.map((lang) => [lang, JSON.parse(readFileSync(new URL(`../messages/${lang}.json`, import.meta.url), 'utf8'))]));
+const words = Object.fromEntries(LANGS.map((lang) => [lang, messages(lang)]));
 const button = (part, name) => part.getByRole('button', { name, exact: true });
 
 const TELEGRAM = 810_000_000 + randomInt(1e7);
@@ -179,11 +179,11 @@ try {
   await region(guest).getByText(k.last).waitFor();
   await button(region(guest), k.correct).tap();
   const first = news();
-  expect(same(first.map((one) => [one.to, one.subject]), [[right, `MarkX: Your order ${code}: keep this email`]]), `the first email: ${JSON.stringify(first.map((one) => [one.to, one.subject]))}`);
+  expect(same(first.map((one) => [one.to, one.subject]), [[right, `${BRAND}: Your order ${code}: keep this email`]]), `the first email: ${JSON.stringify(first.map((one) => [one.to, one.subject]))}`);
   await step('ready');
   await step('dispatch');
   const [second] = news();
-  expect(second?.subject === `MarkX: Order ${code} is on the way`, `the news: ${second?.subject}`);
+  expect(second?.subject === `${BRAND}: Order ${code} is on the way`, `the news: ${second?.subject}`);
   const mailbox = await open('the mailbox');
   const links = (one) => Object.fromEntries([...one.html.matchAll(/<a href="([^"]+)"[^>]*>([^<]*)</g)].map(([, to, label]) => [label, to.replaceAll('&amp;', '&')]));
   for (const one of [...first, second]) {
@@ -265,7 +265,7 @@ try {
   }
   expect(answers[0] === answers[1], 'the page says whether there is such an order');
   const again = news();
-  expect(same(again.map((one) => [one.to, one.subject]), [[right, 'MarkX: Your open orders']]), `found again: ${JSON.stringify(again.map((one) => [one.to, one.subject]))}`);
+  expect(same(again.map((one) => [one.to, one.subject]), [[right, `${BRAND}: Your open orders`]]), `found again: ${JSON.stringify(again.map((one) => [one.to, one.subject]))}`);
   await lost.goto(links(again[0])[`Open order ${code}`], { waitUntil: 'networkidle' });
   await main(lost).getByRole('heading', { level: 1, name: new RegExp(code) }).waitFor();
   for (const lang of LANGS) {

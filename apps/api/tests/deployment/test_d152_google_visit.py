@@ -32,6 +32,7 @@ from pathlib import Path
 import pytest
 
 from markx.backup import crypto
+from markx.core.brand import BRAND
 from tests.standins.google_visit import (
     ACCOUNT,
     BACKUPS,
@@ -834,7 +835,7 @@ def test_a_token_telegram_refuses_goes_and_the_good_password_stays(
 
 def test_the_token_of_another_bot_is_refused(world: GoogleAndTheServer, phone: Phone) -> None:
     done = phone.visit("secrets", rules=[("new token", OTHER_BOTS_TOKEN), ("new app password", "")])
-    assert "it is the token of @AnotherBot, not of @MarkXTestBot" in done.lines[0]
+    assert f"it is the token of @AnotherBot, not of @{BRAND}TestBot" in done.lines[0]
     assert world.running == (OLD_TOKEN, OLD_PASSWORD)
     assert OTHER_BOTS_TOKEN not in done.text
 
@@ -996,7 +997,7 @@ def test_the_copy_of_the_code_goes_when_the_visit_ends(
 
 
 LINE = (
-    'cd ~ && echo "MarkX፦ አንድ አፍታ / one moment" && rm -rf markx-visit '
+    f'cd ~ && echo "{BRAND}፦ አንድ አፍታ / one moment" && rm -rf markx-visit '
     "&& until curl -fsS --fail-early -m 10 --create-dirs --output-dir markx-visit --remote-name-all "
     "https://raw.githubusercontent.com/shumetmamo21-cyber/markx-marketplace/main/infra/production/"
     'google_visit{,_server}.py; do echo "አሁንም እየሞከርኩ ነው / still trying"; sleep 2; done '

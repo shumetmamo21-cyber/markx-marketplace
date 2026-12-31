@@ -11,6 +11,7 @@ import type { Messages } from "@/lib/i18n";
 import { birrProblem } from "./BirrField";
 import { MoreTime } from "./BillPaid";
 import { PaymentTerms } from "./BillView";
+import { BRAND } from "@/lib/brand";
 
 vi.mock("server-only", () => ({}));
 vi.mock("next/navigation", async (original) => ({ ...(await original<object>()), useRouter: () => ({}) }));
@@ -42,10 +43,10 @@ beforeEach(() => {
 describe("a bill for which staff gave more time", () => {
   const given = { more_time: [{ until: "2027-05-20", words: "Until your new goods sell.", at: "2027-05-09T09:00:00Z" }, { until: "2027-05-12", words: "Older.", at: "2027-05-01T09:00:00Z" }] };
 
-  it("says until when and what MarkX wrote, the newest alone, and until that day is over", () => {
+  it(`says until when and what ${BRAND} wrote, the newest alone, and until that day is over`, () => {
     const html = read(given);
     expect(html).toContain("You have more time for this bill: until 20 May 2027.");
-    expect(html).toContain("MarkX wrote: Until your new goods sell.");
+    expect(html).toContain(`${BRAND} wrote: Until your new goods sell.`);
     expect(html).toContain(HOLDS);
     expect(html).not.toContain("Older.");
     expect(read(given, true, "am")).toContain("ተጨማሪ ጊዜ አለዎት");

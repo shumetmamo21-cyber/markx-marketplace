@@ -20,6 +20,7 @@ from sqlalchemy.orm import Session as DbSession
 
 from markx.accounts.models import OtpChallenge
 from markx.core import settings_store
+from markx.core.brand import BRAND
 from markx.core.config import Config, get_config
 from markx.notifications import sms
 from markx.notifications.models import SmsMessage
@@ -178,7 +179,7 @@ def test_a_sent_code_leaves_a_record_without_the_text_code_or_number(
     assert record.completed_at >= record.created_at
     assert bytes(record.phone_ref) == sms.phone_reference(E164)
     row_text = db.execute(text("select sms_messages::text from sms_messages")).scalar_one()
-    for secret in (code, E164, "911234567", "MarkX code"):
+    for secret in (code, E164, "911234567", f"{BRAND} code"):
         assert secret not in row_text
     columns = {c["name"] for c in db.execute(text(
         "select column_name as name from information_schema.columns "
@@ -379,7 +380,7 @@ def _use_http_adapter(monkeypatch: pytest.MonkeyPatch, transport: StandIn) -> No
     transport replaced by a stand-in."""
     config = get_config().model_copy(
         update={"sms_provider": "http", "sms_api_url": "https://sms.provider.example/v1",
-                "sms_api_key": Config(sms_api_key=API_KEY).sms_api_key, "sms_sender_id": "MarkX"}
+                "sms_api_key": Config(sms_api_key=API_KEY).sms_api_key, "sms_sender_id": f"{BRAND}"}
     )  # fmt: skip
     monkeypatch.setattr(sms, "get_config", lambda: config)
     monkeypatch.setattr(sms, "UrllibTransport", lambda: transport)

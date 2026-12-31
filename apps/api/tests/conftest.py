@@ -18,6 +18,8 @@ from typing import Any
 
 import pytest
 
+from markx.core.brand import BRAND
+
 # Configuration is read once, at import. Set it before any markx module loads.
 _PG_HOST = os.environ.get("MARKX_TEST_PGHOST", "127.0.0.1")
 _PG_PORT = os.environ.get("MARKX_TEST_PGPORT", "5432")
@@ -142,27 +144,27 @@ def _clean_slate(migrator_engine: Engine) -> None:
 def pytest_configure(config: pytest.Config) -> None:
     config.addinivalue_line(
         "markers",
-        "founders_new_account_days: run with the new-account days MarkX ships with "
+        f"founders_new_account_days: run with the new-account days {BRAND} ships with "
         "(30, the founder's decision F-27; D-109)",
     )
     config.addinivalue_line(
         "markers",
-        "founders_free_months: run with the founding shops' free months MarkX ships with "
+        f"founders_free_months: run with the founding shops' free months {BRAND} ships with "
         "(3, the founder's decision F-34; D-117)",
     )
     config.addinivalue_line(
         "markers",
         "founders_open_applications: run with seller applications open to anyone signed in, "
-        "as MarkX ships (the founder's decision of 9 December 2026; D-118)",
+        f"as {BRAND} ships (the founder's decision of 9 December 2026; D-118)",
     )
     config.addinivalue_line(
         "markers",
-        "founders_telegram_choice: run with MarkX asking before a Telegram sign-in makes a new "
-        "account, as MarkX ships (F-35, the founder's decision of 10 December 2026; D-120)",
+        f"founders_telegram_choice: run with {BRAND} asking before a Telegram sign-in makes a new "
+        f"account, as {BRAND} ships (F-35, the founder's decision of 10 December 2026; D-120)",
     )
     config.addinivalue_line(
         "markers",
-        "new_shops_have_hours: a shop that is approved begins with hours, as MarkX ships (D-171)",
+        f"new_shops_have_hours: a shop that is approved begins with hours, as {BRAND} ships (D-171)",
     )
 
 

@@ -7,6 +7,7 @@ import en from "../../messages/en.json";
 import { apiErrorText, fill } from "./i18n";
 import { listed, safeTeamLink, seenByTheInviter } from "./invited";
 import { STAFF_ROLES } from "./staff-roles";
+import { BRAND } from "@/lib/brand";
 
 const TOKEN = "a1".repeat(32); // 64 of the characters a link has, and nobody's
 const ORIGIN = "https://markx.example";
@@ -80,7 +81,7 @@ describe("an invitation to a team (F-37, D-127)", () => {
     }
   });
 
-  it("offers MarkX's staff every role the API knows, and no other", () => {
+  it(`offers ${BRAND}'s staff every role the API knows, and no other`, () => {
     const model = readFileSync(new URL("../../../api/markx/accounts/models.py", import.meta.url), "utf8");
     // The class's own lines, up to the next class.
     const body = model.slice(model.indexOf("class StaffRole(StrEnum):")).split(/\n(?=class )/)[0] ?? "";

@@ -12,6 +12,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session as DbSession
 
 from markx.accounts.models import StaffRole
+from markx.core.brand import BRAND
 from markx.notifications import texts
 from markx.notifications.models import Notification
 from markx.sellers import service
@@ -37,12 +38,12 @@ def test_what_was_decided_about_an_application_is_told_with_a_button(
         approve_seller(staff, seller_id)
         said = {"en": "your shop is approved", "am": "ጸድቋል"}
     elif decided == "rejected":
-        reason = {"reason": "A reason that stays on MarkX"}
+        reason = {"reason": f"A reason that stays on {BRAND}"}
         done = staff.post(f"/admin/sellers/{seller_id}/reject", json=reason)
         assert done.status_code == 200, done.text
         said = {"en": "was not approved", "am": "አልጸደቀም"}
     else:
-        reason = {"reason": "A reason that stays on MarkX"}
+        reason = {"reason": f"A reason that stays on {BRAND}"}
         done = staff.post(f"/admin/sellers/{seller_id}/request-documents", json=reason)
         assert done.status_code == 200, done.text
         said = {"en": "needs something more", "am": "ተጨማሪ ነገር ያስፈልጋል"}
@@ -57,7 +58,7 @@ def test_what_was_decided_about_an_application_is_told_with_a_button(
         text = texts.render_telegram(message.template, message.params, language)
         assert words in text
         assert text != texts.GENERIC_TEXT[language]
-        assert "stays on MarkX" not in text
+        assert f"stays on {BRAND}" not in text
         markup = keyboards.for_notification(message.template, message.params, language)
         assert markup is not None
         [[press]] = markup["inline_keyboard"]

@@ -16,18 +16,18 @@
 // Everything in English and in Amharic, with the accessibility check.
 import { spawnSync } from 'node:child_process';
 import { randomInt } from 'node:crypto';
-import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 
 import { accessible, BASE, caller, expect, fits, main, nothingElseWentWrong, PHONE, SHOPS, signIn, signInStaff, watch, weigh, weightOf } from './phone.mjs';
 import { choosePlace } from './place.mjs';
+import { messages } from './name.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const shots = process.argv[2];
 const TOTP = process.env.MARKX_DEMO_TOTP_SECRET;
 expect(TOTP, 'set MARKX_DEMO_TOTP_SECRET to the demo staff secret the seed printed');
 const LANGS = ['am', 'en'];
-const WORDS = Object.fromEntries(LANGS.map((lang) => [lang, JSON.parse(readFileSync(new URL(`../messages/${lang}.json`, import.meta.url), 'utf8'))]));
+const WORDS = Object.fromEntries(LANGS.map((lang) => [lang, messages(lang)]));
 const { en } = WORDS;
 const RUN = `${randomInt(1e7, 1e8)}`;
 const CONTACT = 'Telegram @markx_demo_help';

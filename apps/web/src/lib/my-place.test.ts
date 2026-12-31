@@ -7,6 +7,7 @@ import { goesKept, goesOf } from "./goes";
 import { howLong } from "./how-long";
 import { type MyPlace, placeCookie, placeName, readPlace, writePlace } from "./my-place";
 import { asMine, findPlaces, key } from "./places";
+import { BRAND } from "@/lib/brand";
 
 const ID = "0190a000-0000-7000-8000-000000000001";
 const HAWASSA: MyPlace = { zone: "hawassa", area: ID, en: "Hawassa", am: "ሐዋሳ" };
@@ -20,7 +21,7 @@ describe("the place that a browser remembers", () => {
     }
     expect(placeName(HAWASSA, "am")).toBe("ሐዋሳ");
   });
-  it("is nothing when it does not say it as MarkX writes it", () => {
+  it(`is nothing when it does not say it as ${BRAND} writes it`, () => {
     for (const bad of [undefined, "", "hawassa", "Hawassa~x~a~b", `hawassa~${ID}~~`, `ha wassa~${ID}~a~b`, "%E0%A4%A", `hawassa~${ID.replace("0190", "zzzz")}~a~b`]) expect(readPlace(bad), String(bad)).toBeNull();
   });
   it("holds no sign that ends a cookie or a part, whatever somebody typed", () => {
@@ -75,7 +76,7 @@ describe("where one product goes", () => {
     // What goes nowhere can always be picked up: nobody could have it otherwise.
     expect(goesOf(form({ goes: "nowhere" }))).toEqual(goes(false, false, true, false));
   });
-  it("keeps the two ways of old where MarkX's prices hold", () => {
+  it(`keeps the two ways of old where ${BRAND}'s prices hold`, () => {
     expect(goesOf(form({ rider: "on", collection: "on" }))).toEqual(goes(true, false, true, false));
     expect(goesOf(form({ courier: "on", own_town_only: "on" }))).toEqual(goes(false, true, false, true));
   });

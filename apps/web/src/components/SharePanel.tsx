@@ -1,3 +1,4 @@
+import { FILE } from "@/lib/brand";
 import type { Locale, Messages } from "@/lib/i18n";
 import { fill } from "@/lib/i18n";
 import { type ShareKind, shareLinks } from "@/lib/share";
@@ -33,7 +34,7 @@ export function SharePanel({ origin, lang, kind, slug, name, lines, t, heading, 
           </ul>
           <ShareCards
             text={{ brand: t.brand.wordmark, name, lines, scan: fill(s.scan, { brand: t.brand.wordmark }), link: links.page }}
-            fileStem={`markx-${slug}`}
+            fileStem={`${FILE}-${slug}`}
             labels={{ telegram: s.cardTelegram, tiktok: s.cardTiktok, failed: s.cardFailed }}
           />
         </div>

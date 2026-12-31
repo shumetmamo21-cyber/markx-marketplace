@@ -49,6 +49,7 @@ from markx.accounts.models import AccountRecoveryCode, Session, StaffRole, User
 from markx.audit.models import AuditLog
 from markx.audit.service import Actor
 from markx.core import settings_store
+from markx.core.brand import A_BRAND, BRAND, BRAND_AM
 from markx.core.db import get_session_factory
 from markx.core.phone import normalize_phone
 from markx.core.settings_am import DESCRIPTIONS_AM
@@ -1041,7 +1042,7 @@ def test_a_staff_link_stops_with_the_staff_account(db: DbSession) -> None:
     staff_id, _ = _staff_made_by_number(db, admin)
     payload = _make_invitation(admin, f"/admin/staff/{staff_id}/invitation")
     off = admin.post(
-        f"/admin/staff/{staff_id}/active", json={"active": False, "reason": "left MarkX"}
+        f"/admin/staff/{staff_id}/active", json={"active": False, "reason": f"left {BRAND}"}
     )
     assert off.status_code == 200, off.text
     assert _accept(payload, SARA_TG)["text"] == _replies()["refused"]
@@ -1084,13 +1085,13 @@ def test_the_bot_warns_that_an_invitation_opens_a_second_account(db: DbSession) 
     account, and that their Telegram cannot go to their first one afterwards.
     The second half of the test is that this is so."""
     asked = _replies()["share_phone"]
-    assert "It opens a new MarkX account made for that number." in asked
+    assert f"It opens a new {BRAND} account made for that number." in asked
     assert (
-        "If you already have a MarkX account with an email address, this will be a second, "
+        f"If you already have {A_BRAND} account with an email address, this will be a second, "
         "separate one, and this Telegram account cannot be connected to your first account "
         "afterwards."
     ) in asked
-    assert "በኢሜይል አድራሻ የተከፈተ የማርክኤክስ መለያ ካለዎት ይህ ሁለተኛ፣ የተለየ መለያ ይሆናል" in asked
+    assert f"በኢሜይል አድራሻ የተከፈተ የ{BRAND_AM} መለያ ካለዎት ይህ ሁለተኛ፣ የተለየ መለያ ይሆናል" in asked
     assert "ከመጀመሪያው መለያዎ ጋር ሊገናኝ አይችልም" in asked
 
     person = _registered(EMAIL, ip="203.0.113.83")
@@ -1117,10 +1118,10 @@ def test_the_bots_answers_to_an_invitation_are_in_both_languages() -> None:
         assert not re.search(r"[\u1200-\u137F]", english), key
     # Someone who accepted the link and opens it again is told how to sign in.
     assert (
-        "If you have already accepted it, open MarkX and press “Continue with Telegram”."
+        f"If you have already accepted it, open {BRAND} and press “Continue with Telegram”."
         in (replies["invalid"])
     )
-    assert "ግብዣውን አስቀድመው ከተቀበሉ ማርክኤክስን ይክፈቱና «በቴሌግራም ቀጥል»ን ይጫኑ።" in replies["invalid"]
+    assert f"ግብዣውን አስቀድመው ከተቀበሉ {BRAND_AM}ን ይክፈቱና «በቴሌግራም ቀጥል»ን ይጫኑ።" in replies["invalid"]
 
 
 def test_the_audit_log_says_who_tried_a_link_and_never_shows_it(db: DbSession) -> None:

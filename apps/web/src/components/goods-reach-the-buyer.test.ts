@@ -12,6 +12,7 @@ import { PickUpHere } from "./OrderParts";
 import { OfferDelivery } from "./seller/OfferDelivery";
 import { SendThemToo } from "./seller/SendThemToo";
 import { ShopDelivery } from "./ShopDelivery";
+import { BRAND, BRAND_AM } from "@/lib/brand";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: () => {} }) }));
 
@@ -26,10 +27,10 @@ describe("what a shop's page says of its deliveries", () => {
     const [lang, t] = LANGS[at] ?? LANGS[0];
     return words(renderToStaticMarkup(createElement(ShopDelivery, { said: { ...NOTHING, ...over } as unknown as Said, lang, t })));
   };
-  it("promises MarkX's price for every area, for those that have one, or not at all", () => {
-    expect(says({ own_town: "markx", whole_town: true })).toContain("at MarkX’s price for your area");
-    expect(says({ own_town: "markx", whole_town: false })).toContain("at MarkX’s price in the areas that have one. In the others you pick it up at the shop.");
-    for (const at of [0, 1]) expect(says({ own_town: "none", whole_town: true }, at)).not.toMatch(/MarkX|ማርክኤክስ/);
+  it(`promises ${BRAND}'s price for every area, for those that have one, or not at all`, () => {
+    expect(says({ own_town: "markx", whole_town: true })).toContain(`at ${BRAND}’s price for your area`);
+    expect(says({ own_town: "markx", whole_town: false })).toContain(`at ${BRAND}’s price in the areas that have one. In the others you pick it up at the shop.`);
+    for (const at of [0, 1]) expect(says({ own_town: "none", whole_town: true }, at)).not.toMatch(new RegExp(String.raw`${BRAND}|${BRAND_AM}`));
   });
 });
 

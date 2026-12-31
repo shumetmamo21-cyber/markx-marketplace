@@ -36,6 +36,7 @@ from sqlalchemy.orm import Session
 from markx.audit.service import Actor, record_by
 from markx.catalog.models import Product, ProductStatus, ProductVariant
 from markx.core import settings_store
+from markx.core.brand import BRAND
 from markx.core.errors import Conflict, NotFound, PermissionDenied, ValidationFailed
 from markx.core.ids import uuid7
 from markx.images import copies
@@ -414,7 +415,7 @@ def check_digital(data: OfferInput) -> None:
         or (data.offers_shop_collection)
     ):
         raise ValidationFailed(
-            "digital_not_carried", "A digital item is released on MarkX, never delivered."
+            "digital_not_carried", f"A digital item is released on {BRAND}, never delivered."
         )
 
 
@@ -485,7 +486,7 @@ def create_offer(
             # Moderation holds: only staff can let this listing return.
             raise PermissionDenied(
                 "offer_removed_by_staff",
-                "MarkX staff took this listing down. Contact support to list it again.",
+                f"{BRAND} staff took this listing down. Contact support to list it again.",
                 details={"offer_id": str(existing.id)},
             )
         offer, old_price = existing, existing.price_santim
@@ -572,7 +573,7 @@ def update_offer(
         delivers_by_seller_rider or delivers_by_partner_courier or offers_shop_collection
     ):
         raise ValidationFailed(
-            "digital_not_carried", "A digital item is released on MarkX, never delivered."
+            "digital_not_carried", f"A digital item is released on {BRAND}, never delivered."
         )
     before = _offer_snapshot(offer)
     now = _now()

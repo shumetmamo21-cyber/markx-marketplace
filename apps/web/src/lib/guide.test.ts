@@ -9,6 +9,7 @@ import en from "../../messages/en.json";
 import type { components } from "./api/schema";
 import { guideSteps, helpAnswers, helpGroups } from "./guide";
 import type { Messages } from "./i18n";
+import { BRAND } from "@/lib/brand";
 
 type Rules = components["schemas"]["HelpOut"];
 // Numbers that stand nowhere else, so that one taken from another rule is seen.
@@ -45,20 +46,20 @@ describe("the guide for shops", () => {
       "you can add up to 112.",
       "You have 103 minutes to answer. An order that comes while you are closed, or shortly before, you can answer until you have been open for 191 minutes again. A new shop begins with Monday to Saturday from 7:00 to 21:00.",
       "waits for longer than 134 hours", "at most 130 days ahead", "After 131 orders in a row without an answer",
-      "MarkX reminds you once, 102 minutes before the end.",
+      `${BRAND} reminds you once, 102 minutes before the end.`,
       "do not send or hand over within 104 days is cancelled",
       "After 105 wrong codes",
       "or 101 hours after the delivery when no problem was reported",
-      "nobody has confirmed a price for 111 days, MarkX takes the product off sale",
+      `nobody has confirmed a price for 111 days, ${BRAND} takes the product off sale`,
       "After 110 days it already stands lower",
       "You are told 13 days before, and again 12 days before.",
       "Answer within 107 hours.",
-      "MarkX takes 2.5% of the price of the goods, and never more than ETB 115 for one order.",
-      "approves by 31 Mar 2027 pays no MarkX fee on the sales that are completed in its first 118 months",
+      `${BRAND} takes 2.5% of the price of the goods, and never more than ETB 115 for one order.`,
+      `approves by 31 Mar 2027 pays no ${BRAND} fee on the sales that are completed in its first 118 months`,
       "You have 116 days to pay. An unpaid bill stops new orders 117 days after that",
-      "When only a part came, you have at least 139 days for the rest. You get these days once for each bill: a later part gives no new ones. MarkX can give you more time for a bill",
-      "MarkX staff check every application and see your shop: on a visit, or in a video call",
-      "It may cost at most ETB 135, and MarkX takes nothing of it.",
+      `When only a part came, you have at least 139 days for the rest. You get these days once for each bill: a later part gives no new ones. ${BRAND} can give you more time for a bill`,
+      `${BRAND} staff check every application and see your shop: on a visit, or in a video call`,
+      `It may cost at most ETB 135, and ${BRAND} takes nothing of it.`,
       "A business with a licence and a tax number (TIN) can apply.",
     ]) expect(text).toContain(sentence);
     expect(text).not.toContain("single person");
@@ -72,9 +73,9 @@ describe("the guide for shops", () => {
 
   it("leaves out what is not so now", () => {
     expect(guide({ free_months: null, free_months_last_day: null })).not.toContain("pays no fee");
-    expect(guide({ fee_cap_santim: null })).toContain("MarkX takes 2.5% of the price of the goods. It takes");
+    expect(guide({ fee_cap_santim: null })).toContain(`${BRAND} takes 2.5% of the price of the goods. It takes`);
     for (const rate of [0, null]) {
-      expect(guide({ fee_rate_bps: rate })).toContain("MarkX takes no fee now.");
+      expect(guide({ fee_rate_bps: rate })).toContain(`${BRAND} takes no fee now.`);
       expect(guide({ fee_rate_bps: rate })).not.toMatch(/0%|bill/);
     }
     expect(guide({ level_to_be_seen: 1 })).not.toMatch(/visit|video/);
@@ -83,14 +84,14 @@ describe("the guide for shops", () => {
     const both = guide({ individuals_may_sell: true, level_to_be_seen: 1 });
     for (const words of ["or a single person, can apply", "as a single person, the owner’s ID is enough"]) expect(both).toContain(words);
     expect(guide()).not.toContain("invited");
-    expect(guide({ sellers_by_invitation: true })).toContain("For now only a shop that MarkX has invited can apply.");
+    expect(guide({ sellers_by_invitation: true })).toContain(`For now only a shop that ${BRAND} has invited can apply.`);
     for (const [business_open_hour, business_close_hour] of [[20, 8], [8, 8], [0, 24]] as const) {
       expect(guide({ business_open_hour, business_close_hour })).toContain("A new shop begins with day and night from Monday to Saturday.");
     }
     // MarkX's own price in Addis Ababa is promised only where staff have set one (D-182).
     expect(guide()).toContain("nothing of your shop is brought to anybody");
-    expect(guide()).not.toMatch(/MarkX has a price|MarkX’s price/);
-    for (const markx_delivery_prices of ["some", "everywhere"] as const) expect(guide({ markx_delivery_prices })).toContain("the areas for which MarkX has a price");
+    expect(guide()).not.toMatch(new RegExp(String.raw`${BRAND} has a price|${BRAND}’s price`));
+    for (const markx_delivery_prices of ["some", "everywhere"] as const) expect(guide({ markx_delivery_prices })).toContain(`the areas for which ${BRAND} has a price`);
     expect(guide({ away_after_unanswered: 0 })).not.toContain("in a row");
     // Two hours, as MarkX ships it, and one (D-184).
     expect(guide({ after_opening_minutes: 120 })).toContain("until you have been open for 2 hours again");
@@ -113,7 +114,7 @@ describe("Help", () => {
       "The shop sends the order, and you pay when it is there.",
       "At most ETB 113 for one order, and at most 114 orders open at a time.",
       "A shop has 103 minutes to answer. When you order while it is closed, or shortly before it closes, it can answer until it has been open for 191 minutes again.", "No order waits longer than 129 days for a shop to open",
-      "You can ask 132 questions a day. After 133 days MarkX no longer knows who asked.",
+      `You can ask 132 questions a day. After 133 days ${BRAND} no longer knows who asked.`,
       "Whoever cancels 108 orders within 109 hours",
       "within 101 hours of receiving it",
       "on the page of the order, within 106 days.",
@@ -143,13 +144,13 @@ describe("Help", () => {
     expect(help({ guests_may_collect: true })).toContain("You can do that without an account too.");
     expect(help()).not.toContain("without an account too");
     expect(help()).not.toContain("price of its own");
-    expect(help({ markx_delivery_prices: "some" })).toContain("In some areas of Addis Ababa MarkX has a price of its own.");
-    expect(help({ markx_delivery_prices: "everywhere" })).toContain("In Addis Ababa MarkX has a price of its own for each area.");
+    expect(help({ markx_delivery_prices: "some" })).toContain(`In some areas of Addis Ababa ${BRAND} has a price of its own.`);
+    expect(help({ markx_delivery_prices: "everywhere" })).toContain(`In Addis Ababa ${BRAND} has a price of its own for each area.`);
     expect(help()).not.toContain("invited");
-    expect(help({ sellers_by_invitation: true })).toContain("only a shop that MarkX has invited");
+    expect(help({ sellers_by_invitation: true })).toContain(`only a shop that ${BRAND} has invited`);
     const noEmail = help({ emails_are_sent: false });
     expect(noEmail).not.toMatch(/link in an email|confirm the address/);
-    expect(noEmail).toContain("Then contact MarkX support with the code");
+    expect(noEmail).toContain(`Then contact ${BRAND} support with the code`);
     expect(help({ telegram_removal_wait_days: 0 })).not.toContain("have to wait 0");
     // Without the rules nothing with a number is said, and nothing half.
     for (const [lang, t] of LANGS) {

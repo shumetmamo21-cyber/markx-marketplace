@@ -20,6 +20,7 @@ from collections.abc import Mapping
 from datetime import date, datetime
 from typing import Any
 
+from markx.core.brand import named
 from markx.core.ethiopian import day_in_words, moment_in_words
 
 WAITED = "seller.orders_waited"
@@ -31,25 +32,27 @@ GOES_ON = "seller.orders_resumed"
 IN_TELEGRAM = frozenset({WAITED, REST_DAY, STOPPED, GOES_ON})
 TEMPLATES = frozenset({WAITED, REST_DAY, WEEK, STOPPED, GOES_ON})
 
-SUBJECTS: dict[str, dict[str, str]] = {
-    WAITED: {
-        "en": "Orders came while your shop was closed: please answer",
-        "am": "ሱቅዎ ዝግ ሳለ ትዕዛዞች መጥተዋል፦ እባክዎ መልስ ይስጡ",
-    },
-    REST_DAY: {
-        "en": "A day of rest: is your shop open?",
-        "am": "የእረፍት ቀን፦ ሱቅዎ ክፍት ነው?",
-    },
-    WEEK: {"en": "Your shop's week on MarkX", "am": "የሱቅዎ ሳምንት በማርክኤክስ"},
-    STOPPED: {
-        "en": "The shop's new orders are paused: a bill is unpaid",
-        "am": "የሱቁ አዳዲስ ትዕዛዞች ቆመዋል፦ ያልተከፈለ የሂሳብ መጠየቂያ አለ",
-    },
-    GOES_ON: {
-        "en": "The shop takes new orders again",
-        "am": "ሱቁ እንደገና አዳዲስ ትዕዛዞችን ይቀበላል",
-    },
-}
+SUBJECTS: dict[str, dict[str, str]] = named(
+    {
+        WAITED: {
+            "en": "Orders came while your shop was closed: please answer",
+            "am": "ሱቅዎ ዝግ ሳለ ትዕዛዞች መጥተዋል፦ እባክዎ መልስ ይስጡ",
+        },
+        REST_DAY: {
+            "en": "A day of rest: is your shop open?",
+            "am": "የእረፍት ቀን፦ ሱቅዎ ክፍት ነው?",
+        },
+        WEEK: {"en": "Your shop's week on [[brand]]", "am": "የሱቅዎ ሳምንት በ[[brand:am]]"},
+        STOPPED: {
+            "en": "The shop's new orders are paused: a bill is unpaid",
+            "am": "የሱቁ አዳዲስ ትዕዛዞች ቆመዋል፦ ያልተከፈለ የሂሳብ መጠየቂያ አለ",
+        },
+        GOES_ON: {
+            "en": "The shop takes new orders again",
+            "am": "ሱቁ እንደገና አዳዲስ ትዕዛዞችን ይቀበላል",
+        },
+    }
+)
 BUTTON: dict[str, dict[str, str]] = {
     WAITED: {"en": "Open the orders", "am": "ትዕዛዞቹን ክፈት"},
     REST_DAY: {"en": "Open the page of your hours", "am": "የሥራ ሰዓትዎን ገጽ ክፈት"},
@@ -99,18 +102,20 @@ _TO_CHECK = {
     "the first page of your shop confirms them.",
     "am": "{to_confirm} ዋጋዎችዎ መረጋገጥ አለባቸው። ሁሉም አሁንም ትክክል ከሆኑ በሱቅዎ የመጀመሪያ ገጽ ላይ በአንድ መንካት ያረጋግጧቸው።",
 }
-_OF_A_BILL: dict[str, dict[str, str]] = {
-    STOPPED: {
-        "en": "New orders are paused, because a MarkX fee bill of the shop is unpaid. Orders already "
-        "placed continue: please go on with them. The shop's owner has the bill.",
-        "am": "የሱቁ አንድ የማርክኤክስ ክፍያ የሂሳብ መጠየቂያ ስላልተከፈለ አዳዲስ ትዕዛዞች ቆመዋል። ቀድመው የገቡ ትዕዛዞች ይቀጥላሉ፦ እባክዎ "
-        "ሥራቸውን ይቀጥሉ። የሂሳብ መጠየቂያው ያለው የሱቁ ባለቤት ዘንድ ነው።",
-    },
-    GOES_ON: {
-        "en": "The shop takes new orders again.",
-        "am": "ሱቁ እንደገና አዳዲስ ትዕዛዞችን ይቀበላል።",
-    },
-}
+_OF_A_BILL: dict[str, dict[str, str]] = named(
+    {
+        STOPPED: {
+            "en": "New orders are paused, because [[a brand]] fee bill of the shop is unpaid. Orders already "
+            "placed continue: please go on with them. The shop's owner has the bill.",
+            "am": "የሱቁ አንድ የ[[brand:am]] ክፍያ የሂሳብ መጠየቂያ ስላልተከፈለ አዳዲስ ትዕዛዞች ቆመዋል። ቀድመው የገቡ ትዕዛዞች ይቀጥላሉ፦ እባክዎ "
+            "ሥራቸውን ይቀጥሉ። የሂሳብ መጠየቂያው ያለው የሱቁ ባለቤት ዘንድ ነው።",
+        },
+        GOES_ON: {
+            "en": "The shop takes new orders again.",
+            "am": "ሱቁ እንደገና አዳዲስ ትዕዛዞችን ይቀበላል።",
+        },
+    }
+)
 _SHOP = {"en": "Shop: {shop}", "am": "ሱቅ፦ {shop}"}
 _NOT_ONE_PLAIN_LINE = re.compile(r"[\x00-\x1f\x7f-\x9f\u2028\u2029]")
 MOST = 200

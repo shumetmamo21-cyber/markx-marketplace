@@ -19,6 +19,7 @@ import { randomInt } from 'node:crypto';
 import { createRequire } from 'node:module';
 
 import { BASE, caller, expect, inBothLanguages, main, nothingElseWentWrong, PHONE, SHOPS, signIn, signInStaff, watch } from './phone.mjs';
+import { BRAND } from './name.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const shots = process.argv[2];
@@ -91,12 +92,12 @@ try {
   // 4. The answer.
   const slug = (await (await fetch(`${BASE}/api/v1/search?q=a&lang=en`)).json()).results?.[0]?.slug ?? 'xiaomi-redmi-13c';
   await staff.goto(`${BASE}/en/admin/asked-for`);
-  await mine(staff).getByRole('radio', { name: 'MarkX has it now' }).check();
+  await mine(staff).getByRole('radio', { name: `${BRAND} has it now` }).check();
   await mine(staff).getByLabel('Address of the product’s page').fill(`${BASE}/en/p/${slug}`);
   await mine(staff).getByLabel('A short note to them (optional)').fill('Two shops have it (DEMO).');
   await mine(staff).getByRole('button', { name: 'Send this answer' }).click();
   await mine(staff).waitFor({ state: 'detached' });
-  expect(await released(staff).count() === 0, 'shops are still shown what MarkX has');
+  expect(await released(staff).count() === 0, `shops are still shown what ${BRAND} has`);
   await inBothLanguages(staff, '/admin/asked-for?status=to_call', mine, 'who waits for a call', { shots, name: 'asked-to-call' });
   await mine(staff).getByRole('button', { name: 'Open the number' }).click();
   await mine(staff).getByRole('button', { name: 'I called' }).click();
@@ -109,7 +110,7 @@ try {
   await buyer.waitForURL(`${BASE}/en/p/${slug}`);
   await shop.goto(`${BASE}/en/seller/${sellerId}/wishes`);
   await main(shop).getByRole('heading', { level: 1 }).waitFor();
-  expect(await wish(shop).count() === 0, 'shops still read what MarkX has');
+  expect(await wish(shop).count() === 0, `shops still read what ${BRAND} has`);
   console.log('4 the buyer is told, and the message leads to the product');
 
   // 5. Not yet, and then after all.
@@ -132,7 +133,7 @@ try {
   await inBothLanguages(staff, '/admin/asked-for?status=answered', second, 'an answer that may get better', { shots, name: 'asked-later' });
   await staff.goto(`${BASE}/en/admin/asked-for?status=answered`);
   await second(staff).getByLabel('Address of the product’s page').fill(`${BASE}/en/p/${slug}`);
-  await second(staff).getByRole('button', { name: 'MarkX has it now' }).click();
+  await second(staff).getByRole('button', { name: `${BRAND} has it now` }).click();
   await second(staff).getByText('Whoever was signed in and was told').waitFor({ state: 'detached' });
   await second(staff).locator(`a[href="/en/p/${slug}"]`).waitFor();
   await buyer.goto(`${BASE}/en/account?show=messages`);
@@ -144,7 +145,7 @@ try {
   await inBothLanguages(staff, '/admin/asked-for?status=to_call', second, 'who is to be called again', { shots, name: 'asked-again' });
   await staff.goto(`${BASE}/en/admin/asked-for?status=to_call`);
   const again = await second(staff).innerText();
-  expect(again.includes('MarkX has it now') && again.includes('called about “Not yet” on'), again);
+  expect(again.includes(`${BRAND} has it now`) && again.includes('called about “Not yet” on'), again);
   await call();
   console.log('5 after “not yet” the better answer still comes, once; whoever only left a number is called again, once');
 

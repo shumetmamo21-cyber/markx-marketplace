@@ -1,3 +1,4 @@
+import { FILE } from "@/lib/brand";
 import { fill, isLocale } from "@/lib/i18n";
 import { publicOrigin, shareLinks } from "@/lib/share";
 import { qrFile } from "@/lib/qr-file";
@@ -14,5 +15,5 @@ export async function GET(request: Request, { params }: RouteContext<"/[lang]/p/
   if (!product) return new Response(null, { status: 404 });
   const t = messagesFor(lang);
   const link = shareLinks(origin, lang, "product", product.slug, product.name).page;
-  return qrFile(link, fill(t.share.qrAlt, { name: product.name }), `markx-${product.slug}-qr.svg`, new URL(request.url).searchParams.get("download") === "1");
+  return qrFile(link, fill(t.share.qrAlt, { name: product.name }), `${FILE}-${product.slug}-qr.svg`, new URL(request.url).searchParams.get("download") === "1");
 }

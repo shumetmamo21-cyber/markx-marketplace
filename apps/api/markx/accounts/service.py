@@ -50,6 +50,7 @@ from markx.audit.service import Actor
 from markx.core import ratelimit
 from markx.core import settings_store as settings
 from markx.core.botcheck import get_bot_check
+from markx.core.brand import BRAND, BRAND_AM
 from markx.core.codes import new_numeric_code
 from markx.core.config import get_config
 from markx.core.db import get_session_factory
@@ -283,8 +284,8 @@ def _count_otp_failure(
 
 def _otp_text(code: str, language: str) -> str:
     if language == "en":
-        return f"MarkX code: {code}. It expires in 5 minutes. Never share it."
-    return f"የማርክኤክስ ኮድ፦ {code}። በ5 ደቂቃ ውስጥ ያበቃል። ለማንም አያጋሩ።"
+        return f"{BRAND} code: {code}. It expires in 5 minutes. Never share it."
+    return f"የ{BRAND_AM} ኮድ፦ {code}። በ5 ደቂቃ ውስጥ ያበቃል። ለማንም አያጋሩ።"
 
 
 # The statuses after which a number waits out the cooldown: everything except
@@ -1127,7 +1128,7 @@ def _use_init_data_once(db: DbSession, signature: str, purpose: str) -> None:
         side.commit()
     if first is None:
         raise PermissionDenied(
-            "telegram_data_used", "This Telegram sign-in was already used. Open MarkX again."
+            "telegram_data_used", f"This Telegram sign-in was already used. Open {BRAND} again."
         )
 
 
@@ -1144,7 +1145,7 @@ def telegram_sign_in(
         # account (`POST /me/telegram`).
         raise Conflict(
             "telegram_not_linked",
-            "No MarkX account uses this Telegram account yet. Create a new account, or sign "
+            f"No {BRAND} account uses this Telegram account yet. Create a new account, or sign "
             "in with your email address and connect Telegram.",
             details={"choices": ["create_account", "sign_in_with_email"]},
         )
@@ -1158,7 +1159,7 @@ def telegram_sign_in(
     )
     if user is None or user.telegram_id != identity.id:
         raise Conflict(
-            "telegram_not_linked", "No MarkX account uses this Telegram account any more."
+            "telegram_not_linked", f"No {BRAND} account uses this Telegram account any more."
         )
     if user.status != UserStatus.ACTIVE:
         raise PermissionDenied("account_blocked", "This account cannot sign in.")

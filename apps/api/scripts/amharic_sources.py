@@ -219,6 +219,13 @@ def _name_of(node: ast.expr) -> str:
     raise Unclear(f"{ast.unparse(node)} in an f-string: give it a name first")
 
 
+# The name of the marketplace in an f-string, as the mark that stands for it elsewhere (D-196).
+_BRAND_IN_CODE = {
+    "brand": "[[brand]]", "brand_am": "[[brand:am]]",
+    "a_brand": "[[a brand]]", "a_brand_first": "[[A brand]]",
+}  # fmt: skip
+
+
 def _said(node: ast.AST | None) -> tuple[str, tuple[tuple[str, str], ...]] | None:
     """A string as it is read, `{name}` for what is filled in; None for anything else."""
     if isinstance(node, ast.Constant) and isinstance(node.value, str):
@@ -235,6 +242,9 @@ def _said(node: ast.AST | None) -> tuple[str, tuple[tuple[str, str], ...]] | Non
             out += f"({ast.literal_eval(part.value.body) or ast.literal_eval(part.value.orelse)})"
             continue
         name = _name_of(part.value)
+        if name in _BRAND_IN_CODE:
+            out += _BRAND_IN_CODE[name]
+            continue
         names[name] = ast.unparse(part).removeprefix("f").strip("\"'")
         out += f"{{{name}}}"
     return out, tuple(names.items())
@@ -364,7 +374,7 @@ def _descriptions() -> dict[str, str]:
     """The English of `settings_am.py` stands beside each setting."""
     from markx.core import settings_store
 
-    return {spec.key: spec.description for spec in settings_store._SPECS}
+    return {spec.key: spec.description for spec in settings_store._WRITTEN}
 
 
 def _of_module(relative: str) -> list[Found]:
@@ -469,6 +479,8 @@ def texts_of_web_code() -> list[Found]:
             )
         for match, en in zip(found, english, strict=True):
             written = match.group()
+            for name, mark in _BRAND_IN_CODE.items():
+                written = written.replace(f"${{{name.upper()}}}", mark)
             am = re.sub(r"\$\{(\w+)\}", r"{\1}", written[1:-1])
             if "\\" in am:
                 raise Unclear(f"{relative}: {am[:40]} is written with a backslash")
@@ -490,11 +502,13 @@ def texts_of_web_code() -> list[Found]:
 def _other_language(relative: str, code: str, match: re.Match[str]) -> str:
     key = re.search(r"(\w+):\s*$", code[: match.start()])
     other = (
-        re.search(rf'\b{key.group(1)}: "([^"]+)"', code[code.index("  en: {") :]) if key else None
+        re.search(rf"\b{key.group(1)}: [\"`]([^\"`]+)[\"`]", code[code.index("  en: {") :])
+        if key
+        else None
     )
     if other is None:
         raise Unclear(f"{relative}: no English is found for {match.group()[:60]}")
-    return other.group(1)
+    return other.group(1).replace("${BRAND}", "[[brand]]")
 
 
 # -- the words that the search knows ---------------------------------------------------------

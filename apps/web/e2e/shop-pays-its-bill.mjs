@@ -15,21 +15,21 @@
 //
 // Everything in English and in Amharic, with the accessibility check. Each run leaves two paid bills.
 import { spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
 import { randomInt } from 'node:crypto';
 import { createRequire } from 'node:module';
 
 import { accessible, BASE, caller, expect, fits, main, nothingElseWentWrong, PHONE, signIn, watch } from './phone.mjs';
 import { unusedCode } from './staff-code.mjs';
+import { BRAND, messages } from './name.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const shots = process.argv[2];
 const TOTP = process.env.MARKX_DEMO_TOTP_SECRET;
 expect(TOTP, 'set MARKX_DEMO_TOTP_SECRET to the demo staff secret the seed printed');
-const WORDS = Object.fromEntries(['am', 'en'].map((lang) => [lang, JSON.parse(readFileSync(new URL(`../messages/${lang}.json`, import.meta.url), 'utf8'))]));
+const WORDS = Object.fromEntries(['am', 'en'].map((lang) => [lang, messages(lang)]));
 const { en } = WORDS;
 const SHOP = 'merkato-mobile';
-const WHERE = 'telebirr 0911 000 000\nMarkX (DEMO)';
+const WHERE = `telebirr 0911 000 000\n${BRAND} (DEMO)`;
 // Two months of long ago that no other journey bills.
 const YEAR = Number(process.env.MARKX_JOURNEY_YEAR) || 2000 + randomInt(20);
 const MONTHS = [`${YEAR}-10-01`, `${YEAR}-11-01`];
@@ -110,7 +110,7 @@ try {
   await at(staff, 'en', `/admin/bills/${first.id}`);
   await main(staff).getByRole('button', { name: en.admin.billSend }).tap();
   await main(staff).getByText(en.seller.billStage_due).waitFor();
-  console.log('1 a bill that asks for money goes out only once it is written where shops pay MarkX; its page leads there; English and Amharic');
+  console.log(`1 a bill that asks for money goes out only once it is written where shops pay ${BRAND}; its page leads there; English and Amharic`);
 
   // 2. The shop reads it, and says that it has paid.
   const owner = await (await browser.newContext(PHONE)).newPage();
@@ -123,7 +123,7 @@ try {
     const { billPay: p, seller: s } = WORDS[lang];
     await at(owner, lang, bill);
     const words = await main(owner).innerText();
-    for (const part of [p.numberTitle, first.number, 'MarkX (DEMO)', s.howToPayTitle]) expect(words.includes(part), `the bill does not say "${part}" (${lang}): ${words}`);
+    for (const part of [p.numberTitle, first.number, `${BRAND} (DEMO)`, s.howToPayTitle]) expect(words.includes(part), `the bill does not say "${part}" (${lang}): ${words}`);
     await main(owner).getByRole('button', { name: p.havePaid, exact: true }).waitFor();
     await accessible(owner, `a bill to pay (${lang})`);
     await fits(owner, `a bill to pay (${lang})`);
@@ -156,12 +156,12 @@ try {
     const { billPay: q } = WORDS[lang];
     await at(owner, lang, bill);
     const said = await main(owner).locator('[data-bill-said=looking]').innerText();
-    expect(said.includes(q.looking) && said.includes(q.holds) && said.includes('1,200') && said.includes('FT26012ABCD'), `what the bill says while MarkX looks (${lang}): ${said}`);
-    await accessible(owner, `MarkX is looking (${lang})`);
-    await fits(owner, `MarkX is looking (${lang})`);
+    expect(said.includes(q.looking) && said.includes(q.holds) && said.includes('1,200') && said.includes('FT26012ABCD'), `what the bill says while ${BRAND} looks (${lang}): ${said}`);
+    await accessible(owner, `${BRAND} is looking (${lang})`);
+    await fits(owner, `${BRAND} is looking (${lang})`);
     await shot(owner, 'looking', lang);
   }
-  console.log('2 the shop reads how much, until when, where and with which number; "I have paid" is said, checked and corrected; the bill says that MarkX is looking; English and Amharic');
+  console.log(`2 the shop reads how much, until when, where and with which number; "I have paid" is said, checked and corrected; the bill says that ${BRAND} is looking; English and Amharic`);
 
   // 3. Staff look.
   for (const lang of ['am', 'en']) {

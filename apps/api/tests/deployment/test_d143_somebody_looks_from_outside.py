@@ -22,6 +22,7 @@ from typing import Any
 import pytest
 import yaml
 
+from markx.core.brand import BRAND
 from tests.standins.smtp import make_certificate
 
 REPO = Path(__file__).resolve().parents[4]
@@ -201,7 +202,7 @@ def test_a_site_that_answers_is_looked_at_once_and_nothing_is_written(
     ("path", "answer", "why"),
     [
         ("/am", (502, ""), "HTTP 502"),
-        ("/am", (200, "Welcome to nginx!"), "not with MarkX's page"),
+        ("/am", (200, "Welcome to nginx!"), f"not with {BRAND}'s page"),
         ("/api/v1/healthz/ready", (503, "{}"), "HTTP 503"),
         ("/api/v1/healthz/worker", (503, "{}"), "HTTP 503"),
         ("/api/v1/healthz/ready", (0, ""), "RemoteDisconnected"),

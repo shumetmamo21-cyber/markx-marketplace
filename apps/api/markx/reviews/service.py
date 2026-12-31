@@ -40,6 +40,7 @@ from markx.accounts.models import KnownBrowser, User
 from markx.accounts.permissions import SELLER_PERMISSIONS, SellerCapability, seller_can
 from markx.audit.service import Actor, record_by
 from markx.core import settings_store
+from markx.core.brand import BRAND
 from markx.core.errors import Conflict, NotFound, PermissionDenied, RateLimited
 from markx.notifications import service as notifications
 from markx.notifications.models import Outbox
@@ -234,7 +235,7 @@ def edit_review(
     if review is None:
         raise NotFound("review_not_found", "That review was not found.")
     if review.moderation_status == ReviewStatus.HIDDEN:
-        raise Conflict("review_hidden", "This review was hidden by MarkX and cannot be changed.")
+        raise Conflict("review_hidden", f"This review was hidden by {BRAND} and cannot be changed.")
     if review.seller_reply is not None:
         raise Conflict(
             "review_answered", "The seller has replied; the review can no longer change."

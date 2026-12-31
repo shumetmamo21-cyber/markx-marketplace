@@ -12,6 +12,7 @@ import { emailLink, putAway } from "./email-link";
 import { fill } from "./i18n";
 import { reasonText } from "./order-reason";
 import { passOn, payWords, RIDER_ERRORS, RIDER_REASONS, safeRiderLink } from "./rider-words";
+import { BRAND, BRAND_AM } from "@/lib/brand";
 
 vi.mock("server-only", () => ({}));
 vi.mock("next/navigation", async (original) => ({ ...(await original<object>()), useRouter: () => ({}), usePathname: () => "/am/rider", useSearchParams: () => new URLSearchParams() }));
@@ -83,16 +84,16 @@ describe("the rider's page", () => {
 
 describe("passing the link on", () => {
   it("opens the apps themselves, so that the link goes through no website", () => {
-    const ways = passOn("ማርክኤክስ፦ አንድ\nMarkX: one", URL_, "+251911000001");
-    expect(ways.telegram).toBe(`tg://msg_url?url=${encodeURIComponent(URL_)}&text=${encodeURIComponent("ማርክኤክስ፦ አንድ\nMarkX: one")}`);
+    const ways = passOn(`${BRAND_AM}፦ አንድ\n${BRAND}: one`, URL_, "+251911000001");
+    expect(ways.telegram).toBe(`tg://msg_url?url=${encodeURIComponent(URL_)}&text=${encodeURIComponent(`${BRAND_AM}፦ አንድ\n${BRAND}: one`)}`);
     expect(ways.whatsapp.startsWith("whatsapp://send?phone=251911000001&text=")).toBe(true);
-    expect(ways.sms).toBe(`sms:+251911000001?&body=${encodeURIComponent(`ማርክኤክስ፦ አንድ\n${URL_}`)}`);
+    expect(ways.sms).toBe(`sms:+251911000001?&body=${encodeURIComponent(`${BRAND_AM}፦ አንድ\n${URL_}`)}`);
     expect(passOn("a\nb", URL_, null).sms.startsWith("sms:?&body=")).toBe(true);
     expect(passOn("a\nb", URL_, null).whatsapp).not.toContain("phone=");
     for (const way of Object.values(ways)) expect(way).not.toMatch(/^https?:/);
   });
 
-  it("passes on MarkX's own link for a rider and nothing else", () => {
+  it(`passes on ${BRAND}'s own link for a rider and nothing else`, () => {
     expect(safeRiderLink(URL_)).toBe(URL_);
     for (const other of [URL_.slice(0, -1), URL_.replace("/am/rider", "/am/invitation"), `javascript:${URL_}`, `${URL_}&x`, null, undefined]) expect(safeRiderLink(other), String(other)).toBeNull();
   });

@@ -20,6 +20,7 @@ from sqlalchemy.orm import Session
 
 from markx.accounts import service as accounts
 from markx.core import settings_store
+from markx.core.brand import BRAND, BRAND_AM
 from markx.core.config import Config
 from markx.notifications import delivery, push, texts
 from markx.notifications import service as notifications
@@ -347,7 +348,7 @@ def test_no_outside_text_carries_personal_data(template: str, language: str) -> 
         if key != "order_code":
             assert value not in rendered, (template, key)
     assert count_segments(rendered).segments <= texts.MAX_SEGMENTS_PER_TEXT
-    assert rendered.startswith({"en": "MarkX", "am": "ማርክኤክስ"}[language])  # D-150
+    assert rendered.startswith({"en": f"{BRAND}", "am": f"{BRAND_AM}"}[language])  # D-150
 
 
 def test_every_outside_text_exists_in_both_languages() -> None:

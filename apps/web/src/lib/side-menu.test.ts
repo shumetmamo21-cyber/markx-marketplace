@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest";
 import am from "../../messages/am.json";
 import en from "../../messages/en.json";
 import { type CategoryNode, inLanguage, menuCategories, menuItems } from "./side-menu";
+import { BRAND } from "@/lib/brand";
 
 // D-118: the side menu behind the header's three lines.
 
@@ -85,7 +86,7 @@ describe("the side menu's language links", () => {
 describe("the header (D-118)", () => {
   const source = (file: string) => readFileSync(join(fileURLToPath(new URL("../components", import.meta.url)), file), "utf8");
 
-  it("is a dark green bar with the menu button on the left of MarkX's own white mark", () => {
+  it(`is a dark green bar with the menu button on the left of ${BRAND}'s own white mark`, () => {
     const header = source("SiteHeader.tsx");
     expect(header).toMatch(/<header className="[^"]*\bbg-pine\b[^"]*\btext-white\b/);
     expect(header.indexOf("<SideMenu")).toBeGreaterThan(-1);

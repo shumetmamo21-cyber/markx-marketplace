@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 
+from markx.core.brand import named
 from markx.core.codes import is_order_code
 from markx.notifications import email_texts, order_email_texts
 from markx.notifications.email import OutgoingEmail
@@ -55,11 +56,13 @@ _YOURS_ALONE = {
     "en": "Do not pass this email on: whoever has the link can see the order, cancel it, and settle a problem with it in your name.",
     "am": "ይህን ኢሜይል ለማንም አያስተላልፉ፦ ሊንኩ ያለው ሰው ሁሉ ትዕዛዙን ማየት፣ መሰረዝና በእርስዎ ስም ስለ ችግሩ መስማማት ይችላል።",
 }
-_WHY = {
-    "en": "This address was given for an order without an account. MarkX writes here until the "
-    "order has ended.",
-    "am": "ይህ አድራሻ ያለ መለያ ለታዘዘ ትዕዛዝ ተሰጥቷል። ማርክኤክስ ትዕዛዙ እስኪያበቃ ድረስ እዚህ ይጽፋል።",
-}
+_WHY = named(
+    {
+        "en": "This address was given for an order without an account. [[brand]] writes here until the "
+        "order has ended.",
+        "am": "ይህ አድራሻ ያለ መለያ ለታዘዘ ትዕዛዝ ተሰጥቷል። [[brand:am]] ትዕዛዙ እስኪያበቃ ድረስ እዚህ ይጽፋል።",
+    }
+)
 _LOST = {
     "en": (
         "Your open orders",

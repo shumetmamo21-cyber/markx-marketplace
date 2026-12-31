@@ -32,6 +32,7 @@ import argparse
 import sys
 from datetime import UTC, datetime
 
+from markx.core.brand import BRAND
 from markx.core.config import get_config
 from markx.core.db import session_scope
 from markx.ops import service
@@ -120,7 +121,7 @@ def main(argv: list[str] | None = None) -> int:
         env = get_config().env
         stamp = datetime.now(UTC).strftime("%Y-%m-%d %H:%M UTC")
         rc = _deliver(
-            text=f"TEST ALERT from MarkX {env}, {stamp}. If you can read this on your phone, "
+            text=f"TEST ALERT from {BRAND} {env}, {stamp}. If you can read this on your phone, "
             "alerts reach you. Nothing is wrong.",
             severity="warning", state="opened", key="ops.test_alert",
         )  # fmt: skip

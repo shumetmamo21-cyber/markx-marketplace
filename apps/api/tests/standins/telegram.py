@@ -20,6 +20,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
 
+from markx.core.brand import BRAND
+
 
 class TelegramStandIn:
     def __init__(self, token: str, username: str = "markx_test_bot") -> None:
@@ -56,7 +58,7 @@ class TelegramStandIn:
             return 401, {"ok": False, "error_code": 401, "description": "Unauthorized"}
         if method == "getMe":
             return 200, {"ok": True, "result": {"id": 7000000001, "is_bot": True,
-                                                "first_name": "MarkX", "username": self.username}}  # fmt: skip
+                                                "first_name": f"{BRAND}", "username": self.username}}  # fmt: skip
         if method == "setWebhook":
             url = params.get("url", "")
             if not str(url).startswith("https://"):

@@ -7,6 +7,7 @@
 // the API's development SMS inbox, so this works only against MARKX_ENV=local.
 // Each run uses up sign-in codes: the API allows five per phone an hour.
 import { createRequire } from 'node:module';
+import { SHORT } from './name.mjs';
 
 // Resolved like a CommonJS module, so a globally installed Playwright works too.
 const { chromium } = createRequire(import.meta.url)('playwright');
@@ -85,7 +86,7 @@ async function code(page, phone) {
   await shop.getByRole('button', { name: 'Sign in', exact: true }).click();
   await shop.waitForURL(/\/en\/seller\/[0-9a-f-]{36}\/orders/);
   console.log('4 shop dashboard opens on', new URL(shop.url()).pathname.replace(/[0-9a-f-]{36}/, '{seller}'));
-  await shop.getByRole('link', { name: /Order MX-/ }).first().click();
+  await shop.getByRole('link', { name: new RegExp(String.raw`Order ${SHORT}-`) }).first().click();
   await shop.getByRole('button', { name: 'Accept the order' }).click();
   await shop.getByText('Confirmed by the shop').first().waitFor();
   // Accepted: the buyer is on the shop's customer list (S-11, D-106), with

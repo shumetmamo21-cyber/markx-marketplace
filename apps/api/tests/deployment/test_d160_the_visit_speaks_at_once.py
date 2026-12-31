@@ -20,6 +20,7 @@ from pathlib import Path
 
 import pytest
 
+from markx.core.brand import BRAND
 from tests.deployment.test_d152_google_visit import (
     ETHIOPIC,
     LINE,
@@ -282,7 +283,7 @@ def test_the_drill_fetches_only_what_it_needs_and_knows_no_other_copy(
 def test_a_repository_that_does_not_answer_is_said(world: GoogleAndTheServer, phone: Phone) -> None:
     done = phone.visit("drill", environ={"MARKX_VISIT_TEST_REPOSITORY": "/nowhere"})
     assert "code_not_fetched | git fetch: " in done.lines[0]
-    assert "MarkX's code could not be fetched from GitHub" in done.text
+    assert f"{BRAND}'s code could not be fetched from GitHub" in done.text
     assert world.drills == []
     _nothing_left_behind(phone)
 

@@ -4,13 +4,14 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
 import { mayChangeApplication, openShop, whyNot } from "./shops";
+import { BRAND } from "@/lib/brand";
 
 // D-124: which shop a person works in, and which of its screens open.
 
 const shop = (seller_id: string, status: string, ...capabilities: string[]) => ({ seller_id, status, capabilities });
 
 describe("the shop a person works in", () => {
-  it("is the first that is not closed: an application MarkX refused is a closed one", () => {
+  it(`is the first that is not closed: an application ${BRAND} refused is a closed one`, () => {
     const [closed, applied, active] = [shop("a", "closed"), shop("b", "applied"), shop("c", "active")];
     expect(openShop([closed, applied, active])).toBe(applied);
     expect(openShop([active, closed])).toBe(active);
@@ -22,7 +23,7 @@ describe("the shop a person works in", () => {
 });
 
 describe("an application", () => {
-  it("may be changed until it is sent, and again when MarkX asks for documents", () => {
+  it(`may be changed until it is sent, and again when ${BRAND} asks for documents`, () => {
     expect(["draft", "pending", "needs_documents", "approved", "rejected"].filter(mayChangeApplication)).toEqual(["draft", "needs_documents"]);
     // As the API has it.
     const service = readFileSync(fileURLToPath(new URL("../../../api/markx/sellers/service.py", import.meta.url)), "utf8");

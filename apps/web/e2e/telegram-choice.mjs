@@ -26,6 +26,7 @@ import { createRequire } from 'node:module';
 
 import { checkAccessibility } from './a11y.mjs';
 import { codeOf, signInBox, typeCode } from './telegram-code.mjs';
+import { BRAND } from './name.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const BASE = process.env.MARKX_WEB_ORIGIN || 'http://localhost:3000';
@@ -106,7 +107,7 @@ try {
   const phone = `2519${digits(8)}`;
   await page.goto(`${BASE}/en/sign-in?next=/en/cart`);
   const asked = await toTheCode(page, 'Continue with Telegram', telegramId, phone);
-  expect(/No MarkX account uses this Telegram account yet/.test(asked.text), `bot: ${JSON.stringify(asked)}`);
+  expect(new RegExp(String.raw`No ${BRAND} account uses this Telegram account yet`).test(asked.text), `bot: ${JSON.stringify(asked)}`);
   const buttons = (asked.reply_markup?.inline_keyboard || []).slice(1).map((row) => row[0].text);
   expect(buttons.length === 2 && /Create a new account/.test(buttons[0]) && /Sign in with email and connect Telegram/.test(buttons[1]), `bot buttons: ${JSON.stringify(buttons)}`);
   // Pressed in the bot before the code is typed here, a choice makes nothing.
@@ -119,7 +120,7 @@ try {
   // The page opens on what was pressed; the other choice is one tap away.
   await question.locator('input[name=email]').waitFor({ timeout: 15_000 });
   await question.getByRole('button', { name: 'Back to the two choices' }).click();
-  await question.getByText('No MarkX account uses this Telegram account yet').waitFor({ timeout: 15_000 });
+  await question.getByText(`No ${BRAND} account uses this Telegram account yet`).waitFor({ timeout: 15_000 });
   await question.getByText('Nothing is made until you choose.', { exact: false }).waitFor();
   expect((await me(page)).status === 401, 'signed in before choosing');
   await checkAccessibility(page, 'Telegram question (en)');

@@ -37,6 +37,7 @@ import { createRequire } from 'node:module';
 import { accessible, BASE, caller, connection, expect, fits, letters, main, menu, nothingElseWentWrong, PHONE, readOut, same, SHOPS, signIn, until, watch } from './phone.mjs';
 import { unusedCode } from './staff-code.mjs';
 import { choosePlace } from './place.mjs';
+import { BRAND } from './name.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const shots = process.argv[2];
@@ -367,9 +368,9 @@ try {
   await twice(shop, '**/product-proposals', () => form.locator('button[type=submit]:not([data-retry])').tap());
   await until(shop, () => document.querySelector('main input[name=name_en]')?.value === '', null, 'the suggestion that was sent again is still in the form');
   await accessible(shop, 'a product was suggested (en)');
-  const suggested = (await done(asStaff('GET', '/api/v1/admin/catalog/products?status=pending_review&limit=200'), 'what waits for MarkX')).filter((one) => JSON.stringify(one).includes(`Demo phone ${RUN}`));
+  const suggested = (await done(asStaff('GET', '/api/v1/admin/catalog/products?status=pending_review&limit=200'), `what waits for ${BRAND}`)).filter((one) => JSON.stringify(one).includes(`Demo phone ${RUN}`));
   expect(suggested.length === 1, `the suggested product is there ${suggested.length} times`);
-  console.log('5 a suggested product, sent again after a lost connection, waits for MarkX once');
+  console.log(`5 a suggested product, sent again after a lost connection, waits for ${BRAND} once`);
 
   // 6. Suggestions for other words.
   const search = await (await browser.newContext(PHONE)).newPage();

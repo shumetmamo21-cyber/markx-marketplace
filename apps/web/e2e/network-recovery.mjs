@@ -31,6 +31,7 @@ import { execSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 
 import { checkAccessibility } from './a11y.mjs';
+import { BRAND } from './name.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const BASE = process.env.MARKX_WEB_ORIGIN || 'http://localhost:3000';
@@ -116,14 +117,14 @@ async function saysAndIsFree(page, words, button) {
   // 2. Something between the browser and the API answers instead of it.
   await buyer.route('**/api/v1/cart?*', (route) => route.fulfill({ status: 502, contentType: 'text/html', body: '<html><body><h1>502 Bad Gateway</h1>nginx</body></html>' }));
   await buyer.goto(`${BASE}/en/cart`);
-  await saysAndIsFree(buyer, 'MarkX could not answer just now. Please try again in a moment.');
+  await saysAndIsFree(buyer, `${BRAND} could not answer just now. Please try again in a moment.`);
   await checkAccessibility(buyer, 'cart with the server notice');
   expect(!(await buyer.getByText('nginx').count()), 'the proxy page leaks into the page');
   await buyer.unroute('**/api/v1/cart?*');
   await buyer.getByRole('button', { name: 'Try again' }).click();
   await buyer.getByRole('link', { name: 'Continue to checkout' }).waitFor();
   await checkAccessibility(buyer, 'cart');
-  console.log('2 a 502 page on the cart: "MarkX could not answer", try again shows the cart');
+  console.log(`2 a 502 page on the cart: "${BRAND} could not answer", try again shows the cart`);
 
   // 3. Checkout; the network drops just before "Place order".
   const before = (await call('GET', '/api/v1/me/orders')).body.length;

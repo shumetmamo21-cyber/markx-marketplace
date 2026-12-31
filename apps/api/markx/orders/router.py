@@ -41,6 +41,8 @@ from markx.accounts.permissions import (
 )
 from markx.audit.service import record_view
 from markx.core import ratelimit, settings_store
+from markx.core.brand import BRAND
+from markx.core.codes import ORDER_CODE_PATTERN
 from markx.core.config import get_config
 from markx.core.errors import Conflict, NotFound, PermissionDenied, ValidationFailed
 from markx.core.http import Db, client_ip
@@ -120,7 +122,7 @@ def _refuse_staff(principal: Principal | None) -> None:
     # staff member who shops signs in with a phone code, like anyone.
     if principal is not None and principal.session.kind == SessionKind.STAFF:
         raise PermissionDenied(
-            "customer_session_required", "Sign in with your phone code to shop on MarkX."
+            "customer_session_required", f"Sign in with your phone code to shop on {BRAND}."
         )
 
 
@@ -1258,7 +1260,7 @@ def staff_decide_received(
 
 @admin_router.get("/{code}", response_model=OrderOut)
 def staff_read_order(
-    code: Annotated[str, Path(pattern=r"^MX-[34679ACDEFGHJKMNPQRTUVWXY]{6}$")],
+    code: Annotated[str, Path(pattern=ORDER_CODE_PATTERN)],
     staff: OrderFinder,
     request: Request,
     db: Db,

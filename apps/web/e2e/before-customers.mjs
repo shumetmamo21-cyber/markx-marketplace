@@ -14,17 +14,17 @@
 // 6. It fits 320 pixels and letters twice as large, and nobody but the super administrator
 //    sees it. Nothing that was said stays behind.
 import { spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 
 import { accessible, BASE, caller, connection, expect, fits, letters, main, nothingElseWentWrong, PHONE, same, signInStaff, watch } from './phone.mjs';
+import { BRAND, messages } from './name.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const [shots] = process.argv.slice(2);
 const secret = process.env.MARKX_DEMO_TOTP_SECRET;
 expect(secret, 'MARKX_DEMO_TOTP_SECRET is not set (the secret that seed_demo.py prints)');
 const LANGS = ['en', 'am'];
-const words = Object.fromEntries(LANGS.map((lang) => [lang, JSON.parse(readFileSync(new URL(`../messages/${lang}.json`, import.meta.url), 'utf8'))]));
+const words = Object.fromEntries(LANGS.map((lang) => [lang, messages(lang)]));
 const w = words.en.launch;
 const PATH = '/api/v1/admin/before-customers';
 const NOTE = 'EXAMPLE NOTE: a lawyer answered by letter (DEMO).';
@@ -83,7 +83,7 @@ try {
     for (const mark of known.marks) {
       const text = await card(mark.number).innerText();
       expect(text.includes(l[`mark_${mark.number}`]) && text.includes(l[mark.state]), `mark ${mark.number} says "${text}" and is ${mark.state}`);
-      expect(same(await card(mark.number).locator('[data-fact]').evaluateAll((all) => all.map((one) => [one.dataset.fact, one.dataset.yes])), mark.facts.map((fact) => [fact.key, String(fact.yes)])), `what MarkX reads for mark ${mark.number}`);
+      expect(same(await card(mark.number).locator('[data-fact]').evaluateAll((all) => all.map((one) => [one.dataset.fact, one.dataset.yes])), mark.facts.map((fact) => [fact.key, String(fact.yes)])), `what ${BRAND} reads for mark ${mark.number}`);
       expect((await card(mark.number).locator('[data-next]').count()) === (mark.state === 'done' ? 0 : 1), `the next step of mark ${mark.number}`);
       if (mark.next) expect(text.includes(l.next), `mark ${mark.number} does not say what comes next`);
       // What MarkX reads itself has no button: there is one for each thing to say, and no more.
@@ -154,7 +154,7 @@ try {
     await shot('said', lang);
   }
   await call('PUT', `${PATH}/legal`, { note: NOTE });
-  expect((await call('PUT', `${PATH}/rules`, { note: NOTE })).status === 422, 'somebody can tick what MarkX reads itself');
+  expect((await call('PUT', `${PATH}/rules`, { note: NOTE })).status === 422, `somebody can tick what ${BRAND} reads itself`);
   const recorded = async (action) => (await call('GET', `/api/v1/admin/audit-log?action=${action}&limit=50`)).body.filter((entry) => entry.target_id === 'legal' && JSON.stringify(entry).includes(NOTE)).length;
   const before = await recorded('launch.taken_back');
   console.log('2, 3 and 5 said with a short note; a password and a number are refused in words, and nothing typed is lost, also when the connection breaks; the name and the day stay');

@@ -32,6 +32,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from markx.audit.service import Actor, record_by
+from markx.core.brand import BRAND
 from markx.core.errors import Conflict, NotFound, PermissionDenied
 from markx.core.security import constant_time_equal, decrypt_text, sign
 from markx.core.storage import get_private_storage
@@ -211,6 +212,6 @@ def open_download(
         data = get_private_storage().get(asset.storage_key)
     except LookupError as exc:
         raise Conflict(
-            "download_file_missing", "This file cannot be found. Please contact MarkX support."
+            "download_file_missing", f"This file cannot be found. Please contact {BRAND} support."
         ) from exc
     return Download(data, asset.content_type, asset.file_name, None)

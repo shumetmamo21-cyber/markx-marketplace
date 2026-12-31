@@ -197,7 +197,7 @@ def _place_of(found: Found, pages: dict[str, list[str]]) -> tuple[int, int, list
             route in SELLER_CENTRE for route in routes) else STAFF  # fmt: skip
     if part in (MESSAGES, REFUSALS):
         # Before what leaves by Telegram, email and SMS.
-        return part, 0, ["inMarkX" if part == MESSAGES else "refusals"]
+        return part, 0, ["inApp" if part == MESSAGES else "refusals"]
     if group in FRAME:
         return part, 0, ["/*"]
     own = {BUYER: SHOP_FRONT, SHOP: SELLER_CENTRE, STAFF: STAFF_AREA}[part]

@@ -22,6 +22,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Protocol
 
+from markx.core.brand import BRAND
 from markx.core.config import get_config
 
 logger = logging.getLogger("markx.ops.alerts")
@@ -65,7 +66,7 @@ class TelegramAlertSender:
     def send(self, *, text: str, severity: str, state: str, key: str) -> None:
         mark = {"opened": "ALERT", "resolved": "RESOLVED"}.get(state, state.upper())
         body = urllib.parse.urlencode(
-            {"chat_id": self._chat_id, "text": f"[MarkX {mark} · {severity}] {text}",
+            {"chat_id": self._chat_id, "text": f"[{BRAND} {mark} · {severity}] {text}",
              "disable_web_page_preview": "true"}
         ).encode()  # fmt: skip
         request = urllib.request.Request(self._url, data=body, method="POST")  # noqa: S310

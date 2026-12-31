@@ -28,6 +28,7 @@ import { createRequire } from 'node:module';
 
 import { unusedCode } from './staff-code.mjs';
 import { choosePlace } from './place.mjs';
+import { BRAND } from './name.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const BASE = process.env.MARKX_WEB_ORIGIN || 'http://localhost:3000';
@@ -363,8 +364,8 @@ let browser;
   await shop.locator(`select[name=variant_0_${attrCode}]`).selectOption('gloss');
   // D-113: a suggestion needs at least one photo; the form will not send without one.
   await shop.locator('input[name=photos]').setInputFiles({ name: 'suggestion.png', mimeType: 'image/png', buffer: Buffer.from(PNG, 'base64') });
-  await shop.getByRole('button', { name: 'Send to MarkX for review' }).click();
-  expect((await answer(shop)).text.includes('MarkX checks it'), 'the suggestion was not sent');
+  await shop.getByRole('button', { name: `Send to ${BRAND} for review` }).click();
+  expect((await answer(shop)).text.includes(`${BRAND} checks it`), 'the suggestion was not sent');
   const pending = (await asStaff('GET', '/api/v1/admin/catalog/products?status=pending_review&limit=200&lang=en')).body;
   const suggestion = pending.find((p) => p.name === `Shop Suggestion ${RUN}`);
   expect(suggestion && suggestion.proposed_by_seller_id === sellerId, 'staff do not see the suggestion');
@@ -432,7 +433,7 @@ let browser;
   const privacy = buyer.locator('section[aria-labelledby=privacy]');
   await privacy.getByLabel('A copy of my data').check();
   await privacy.getByRole('button', { name: 'Send request' }).click();
-  expect((await answer(privacy)).text.includes('MarkX will answer'), 'the data request was not sent');
+  expect((await answer(privacy)).text.includes(`${BRAND} will answer`), 'the data request was not sent');
   await buyer.reload();
   expect((await buyer.locator('section[aria-labelledby=privacy] li').first().innerText()).includes('A copy of my data'), 'the request is not listed');
   console.log('  messages marked read; a data request sent and listed');

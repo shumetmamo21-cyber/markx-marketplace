@@ -16,6 +16,7 @@ from datetime import date, datetime, timedelta
 from functools import partial
 from typing import TYPE_CHECKING, Any
 
+from markx.core.brand import BRAND
 from play.book import OVER, Part, Shop
 from play.clock import at, day_of
 from play.people import PASSWORD, refused
@@ -28,7 +29,7 @@ DAY = timedelta(days=1)
 # How long after its bill was sent a shop pays, and which one waits until its orders are paused.
 DUE, PAUSED_AFTER = 14 * DAY, 7 * DAY
 REST = 3 * DAY  # for what is left once a part came
-WHERE_TO_PAY = "telebirr 0911 000 100, MarkX"
+WHERE_TO_PAY = f"telebirr 0911 000 100, {BRAND}"
 
 
 @dataclass

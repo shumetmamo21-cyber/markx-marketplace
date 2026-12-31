@@ -11,6 +11,8 @@ from pathlib import Path
 
 import pytest
 
+from markx.core.brand import BRAND_AM
+
 API = Path(__file__).resolve().parents[2]
 SEARCH_WORDS = 6
 
@@ -102,8 +104,8 @@ def test_to_answer_is_not_to_give_back() -> None:
 
 def _fees_without_the_name(am: str) -> int:
     """How often ክፍያ stands without «የማርክኤክስ» right before it. «ማርክኤክስ … ምንም ክፍያ አይወስድም» names it too."""
-    rest = am.replace("የማርክኤክስ ክፍያ", "").replace("የማርክኤክስ የክፍያ", "")
-    rest = re.sub(r"ማርክኤክስ[^።፤፦]*ክፍያ", "", rest)
+    rest = am.replace(f"የ{BRAND_AM} ክፍያ", "").replace(f"የ{BRAND_AM} የክፍያ", "")
+    rest = re.sub(rf"{BRAND_AM}[^።፤፦]*ክፍያ", "", rest)
     return rest.count("ክፍያ")
 
 
@@ -121,7 +123,7 @@ def test_the_fee_of_markx_carries_its_name() -> None:
     assert [
         (am, en)
         for am, en in TEXTS
-        if re.search(r"\bfees?\b", en, re.I) and "ክፍያ" in am and "የማርክኤክስ ክፍያ" not in am
+        if re.search(r"\bfees?\b", en, re.I) and "ክፍያ" in am and f"የ{BRAND_AM} ክፍያ" not in am
         and _fees_without_the_name(am)
     ] == []  # fmt: skip
 
@@ -145,7 +147,7 @@ def test_the_way_to_the_order_is_no_payment() -> None:
         ("b: a shop that takes a break exists", "ሱቁ ለጥቂት ቀናት የለም"),
         ("b: a shop that takes a break exists", "ከዚያ እንደሌሉ ይናገሩ"), ("c: the cart", "ወደ ጋሪ ጨምር"),
         ("d: to give back, for to answer", "ሱቁ ካልመለሰ ይሰረዛል"),
-        ("d: to give back, for to answer", "ማርክኤክስ ይመልስልዎታል"), ("e: a link", "የትዕዛዝዎ አገናኝ"),
+        ("d: to give back, for to answer", f"{BRAND_AM} ይመልስልዎታል"), ("e: a link", "የትዕዛዝዎ አገናኝ"),
         ("e: a link", "አገናኝ ላክ"), ("e: the code at the door", "የርክክብ ኮድዎ"),
     ],
 )  # fmt: skip
@@ -156,6 +158,14 @@ def test_the_test_itself_sees_a_wrong_word(rule: str, wrong: str) -> None:
 def test_the_list_of_the_words_is_where_a_session_looks_for_it() -> None:
     root = API.parent.parent
     words = (root / "docs/AMHARIC_WORDS.md").read_text(encoding="utf-8")
-    for word in ("አቅርቦት", "ለጊዜው ዝግ ነው", "ቅርጫት", "መልስ መስጠት", "ሊንክ", "የማስረከቢያ ኮድ", "የማርክኤክስ ክፍያ"):
+    for word in (
+        "አቅርቦት",
+        "ለጊዜው ዝግ ነው",
+        "ቅርጫት",
+        "መልስ መስጠት",
+        "ሊንክ",
+        "የማስረከቢያ ኮድ",
+        f"የ{BRAND_AM} ክፍያ",
+    ):
         assert word in words
     assert "docs/AMHARIC_WORDS.md" in (root / "AGENTS.md").read_text(encoding="utf-8")

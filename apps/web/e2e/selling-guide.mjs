@@ -14,11 +14,12 @@
 // pay) in a demo shop, and photographs the real pages. Run it when one of them changes.
 import { spawnSync } from 'node:child_process';
 import { randomInt } from 'node:crypto';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 
 import { accessible, BASE, caller, expect, inBothLanguages, main, nothingElseWentWrong, PHONE, SHOPS, signIn, watch } from './phone.mjs';
+import { messages } from './name.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const [asked, only] = process.argv.slice(2);
@@ -26,7 +27,7 @@ const draws = asked === 'draw';
 const shots = draws ? undefined : asked;
 const STEPS = ['open', 'send', 'product', 'price', 'answer', 'questions', 'pack', 'code', 'pay', 'confirm', 'digital', 'fee', 'never'];
 const LANGS = ['en', 'am'];
-const words = Object.fromEntries(LANGS.map((lang) => [lang, JSON.parse(readFileSync(new URL(`../messages/${lang}.json`, import.meta.url), 'utf8'))]));
+const words = Object.fromEntries(LANGS.map((lang) => [lang, messages(lang)]));
 const run = `${randomInt(1e5, 1e6)}`;
 const FOLDER = fileURLToPath(new URL('../public/guide/', import.meta.url));
 

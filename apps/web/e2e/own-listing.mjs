@@ -28,6 +28,7 @@ import { join } from 'node:path';
 
 import { checkAccessibility } from './a11y.mjs';
 import { choosePlace } from './place.mjs';
+import { BRAND, SHORT } from './name.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const BASE = process.env.MARKX_WEB_ORIGIN || 'http://localhost:3000';
@@ -115,9 +116,9 @@ try {
   await shop.getByLabel('Made to order', { exact: true }).check();
   await shop.getByLabel('Days you need to make one (1 to 90)').fill(String(DAYS));
   await shop.getByLabel('Your own rider delivers').check();
-  const banned = shop.getByRole('region', { name: 'Never sold on MarkX' });
+  const banned = shop.getByRole('region', { name: `Never sold on ${BRAND}` });
   for (const thing of ['Weapons', 'Drugs', 'Protected wildlife']) await banned.getByText(thing, { exact: false }).first().waitFor();
-  await shop.getByLabel('I have read the list of things never sold on MarkX, and this item is not one of them.').check();
+  await shop.getByLabel(`I have read the list of things never sold on ${BRAND}, and this item is not one of them.`).check();
   await checkAccessibility(shop, 'a new listing, filled in (en)');
   await shop.screenshot({ path: join(SHOTS, 'listing-form-en.png'), fullPage: true });
   await shop.getByRole('button', { name: 'Publish listing' }).click();
@@ -174,11 +175,11 @@ try {
   await guest.getByRole('button', { name: 'Review' }).click();
   await guest.getByText('Grand total').waitFor();
   await guest.getByRole('button', { name: 'Place order' }).click();
-  const placed = guest.getByRole('heading', { name: /Your order MX-[A-Z0-9]{6} is placed\./ });
+  const placed = guest.getByRole('heading', { name: new RegExp(String.raw`Your order ${SHORT}-[A-Z0-9]{6} is placed\.`) });
   const refusal = guest.locator('main [role=alert]');
   await placed.or(refusal).first().waitFor();
   if (await refusal.count()) throw new Error(`the guest order was refused: ${await refusal.first().innerText()}`);
-  const code = (await placed.innerText()).match(/MX-[A-Z0-9]{6}/)[0];
+  const code = (await placed.innerText()).match(new RegExp(String.raw`${SHORT}-[A-Z0-9]{6}`))[0];
   const link = await guest.locator('[data-guest-link]').innerText();
   console.log(`5 ${code} placed by a guest with the note "${NOTE}"`);
 
