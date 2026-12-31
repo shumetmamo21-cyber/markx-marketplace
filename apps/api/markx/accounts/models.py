@@ -1021,7 +1021,7 @@ class TelegramAppState(Base):
     ready_since: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     looked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     # What the button beside the bot's chat opens, as it was set last; empty: the bot's commands.
-    menu_address: Mapped[str | None] = mapped_column(Text)
+    menu_opens: Mapped[str | None] = mapped_column(Text)
 
 
 # Why a staff recovery code stopped working before it was used (D-119;
