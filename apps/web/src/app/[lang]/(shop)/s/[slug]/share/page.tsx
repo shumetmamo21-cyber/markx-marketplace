@@ -6,7 +6,7 @@ import { serverApi } from "@/lib/api/server";
 import { fill, isLocale } from "@/lib/i18n";
 import { getMessages } from "@/lib/messages";
 import { publicOrigin, storeLines } from "@/lib/share";
-import { getMe, getSignInMethods } from "@/lib/session";
+import { getMe, getInsideTelegram } from "@/lib/session";
 import { titled } from "@/lib/title";
 import { LINK } from "@/lib/ui";
 
@@ -21,7 +21,7 @@ export default async function ShareStorePage({ params }: PageProps<"/[lang]/s/[s
   const { data: store } = await api.GET("/api/v1/catalog/stores/{slug}", { params: { path: { slug } } });
   if (!store || !origin) notFound();
   const t = await getMessages(lang);
-  const bot = (await getSignInMethods()).telegram_app;
+  const bot = (await getInsideTelegram())?.bot;
   // The shop's own people make its price list here too (D-188); nobody else sees that it is there.
   const mine = (await getMe())?.sellers.find((one) => one.store_slug === store.slug && one.status !== "closed");
   return (

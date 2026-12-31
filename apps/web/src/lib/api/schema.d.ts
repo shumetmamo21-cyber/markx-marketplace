@@ -7243,7 +7243,8 @@ export interface paths {
         };
         /**
          * Read Inside Telegram
-         * @description Whether this page is open inside Telegram, and what MarkX knows of that Telegram account.
+         * @description Whether this page is open inside Telegram, what MarkX knows of that Telegram account, and whose
+         *     links open it there.
          */
         get: operations["read_inside_telegram_api_v1_telegram_app_get"];
         put?: never;
@@ -15534,11 +15535,6 @@ export interface components {
              * @description Signing in with Telegram is set up and switched on.
              */
             telegram: boolean;
-            /**
-             * Telegram App
-             * @description The bot whose links (`t.me/<bot>?startapp=`) open this site inside Telegram. Empty until it is prepared for it (D-202).
-             */
-            telegram_app?: string | null;
         };
         /** SpecOut */
         SpecOut: {
@@ -16473,6 +16469,11 @@ export interface components {
              * @default false
              */
             ask_to_write: boolean;
+            /**
+             * Bot
+             * @description The bot whose links (`t.me/<bot>?startapp=`) open this site inside Telegram. Empty until it is prepared for it.
+             */
+            bot?: string | null;
             /**
              * First Name
              * @description As Telegram says it, for the question before an account is made.

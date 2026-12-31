@@ -5,7 +5,7 @@ import { PageLink } from "@/components/PageLink";
 import { rulesShown } from "@/components/RulesSentence";
 import { SignInForm } from "@/components/SignInForm";
 import { SignOutButton } from "@/components/SignOutButton";
-import { SignInInside } from "@/components/telegram/SignInInside";
+import { Late } from "@/components/telegram/Late";
 import { TelegramSignIn } from "@/components/TelegramSignIn";
 import { accountHref } from "@/lib/account-parts";
 import { turnstileSiteKey } from "@/lib/bot-check";
@@ -77,7 +77,7 @@ export default async function SignInPage({ params, searchParams }: PageProps<"/[
         </div>
       ) : inside ? (
         <>
-          <SignInInside lang={lang} t={{ telegramApp: t.telegramApp, telegram: t.auth.telegram, apiErrors: t.apiErrors }} known={inside} next={next} {...rules} />
+          <Late name="SignInInside" props={{ lang, t: { telegramApp: t.telegramApp, telegram: t.auth.telegram, apiErrors: t.apiErrors }, known: inside, next, ...rules }}><p role="status" className="font-semibold">{t.telegramApp.opening}</p></Late>
           {order}
         </>
       ) : (

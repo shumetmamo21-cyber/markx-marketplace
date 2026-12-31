@@ -23,6 +23,11 @@ class TelegramAppOut(ApiModel):
         description="An account that is there can be entered from this page. Otherwise Telegram "
         "has to open the page anew.",
     )
+    bot: str | None = Field(
+        default=None,
+        description="The bot whose links (`t.me/<bot>?startapp=`) open this site inside Telegram. "
+        "Empty until it is prepared for it.",
+    )
     signed_in: bool = Field(default=False, description="Somebody is signed in on this page.")
     ask_to_write: bool = Field(
         default=False,

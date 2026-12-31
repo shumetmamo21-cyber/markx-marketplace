@@ -10,7 +10,7 @@ import { serverApi } from "@/lib/api/server";
 import { isLocale } from "@/lib/i18n";
 import { getMessages } from "@/lib/messages";
 import { SHOP_ERRORS, withErrors } from "@/lib/page-errors";
-import { getMe, getSignInMethods, shopRefuses } from "@/lib/session";
+import { getMe, getInsideTelegram, shopRefuses } from "@/lib/session";
 import { publicOrigin, storeLines } from "@/lib/share";
 import { shopTitled } from "@/lib/title";
 import { CARD } from "@/lib/ui";
@@ -34,7 +34,7 @@ export default async function SellerStorePage({ params }: PageProps<"/[lang]/sel
   // page, so a printed code never leads nowhere.
   const origin = publicOrigin(process.env);
   const shown = origin ? (await api.GET("/api/v1/catalog/stores/{slug}", { params: { path: { slug: data.slug } } })).data : undefined;
-  const bot = (await getSignInMethods()).telegram_app;
+  const bot = (await getInsideTelegram())?.bot;
   return (
     <div className="max-w-2xl space-y-4">
       <h1 className="text-2xl font-extrabold">{t.seller.storeTitle}</h1>

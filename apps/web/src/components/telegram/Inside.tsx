@@ -21,7 +21,8 @@ import { copyHere, picture, theirPlace } from "./ways";
 // its own question whether MarkX may write.
 
 type Words = ErrorTexts & Pick<Messages, "telegramApp">;
-type Sheet = { is: "file"; href: string; name: string; browser: string } | { is: "print" };
+/** `at`: each one that opens is a new one. */
+type Sheet = { at: number } & ({ is: "file"; href: string; name: string; browser: string } | { is: "print" });
 type Said = { text: string; bad?: boolean } | null;
 
 declare global {
@@ -29,7 +30,7 @@ declare global {
     /** What a page may ask for, where it is open inside Telegram. */
     markxTg?: {
       /** Before the first order: Telegram's own question, whether MarkX may write. */
-      beforeOrder: () => Promise<void>;
+      beforeOrder: (busy: (now: boolean) => void) => Promise<void>;
       open: (address: string) => void;
       print: () => void;
       /** Opens this page anew from Telegram, which then says again who somebody is. */
@@ -82,14 +83,15 @@ export function Inside({ lang, t, bot }: { lang: Locale; t: Words; bot: string |
     const undo = [copyHere(), theirPlace()];
     window.markxTg = {
       open: openOutside,
-      print: () => setSheet({ is: "print" }),
+      print: () => setSheet({ at: performance.now(), is: "print" }),
       again: (path) => {
         const link = insidePage(bot, path);
         if (link) openOutside(link);
         setTimeout(() => post("web_app_close"), link ? 400 : 0);
       },
-      beforeOrder: async () => {
+      beforeOrder: async (busy) => {
         if (!knows("6.9")) return;
+        busy(true);
         const { data } = await browserApi.GET("/api/v1/telegram-app", {});
         if (!data?.ask_to_write) return;
         say(a.mayWrite);
@@ -107,7 +109,7 @@ export function Inside({ lang, t, bot }: { lang: Locale; t: Words; bot: string |
         event.preventDefault();
         // A card that the page has drawn is nowhere else: the page that draws it is.
         const drawn = url.protocol === "blob:";
-        return setSheet({ is: "file", href: link.href, name: link.download || (url.pathname.split("/").at(-2) ?? "file"), browser: drawn ? location.href : link.href });
+        return setSheet({ at: performance.now(), is: "file", href: link.href, name: link.download || (url.pathname.split("/").at(-2) ?? "file"), browser: drawn ? location.href : link.href });
       }
       if (url.protocol === "tel:" || url.protocol === "sms:") {
         // Not every one of Telegram's apps calls from a page. The number is copied beside it.
@@ -161,7 +163,7 @@ export function Inside({ lang, t, bot }: { lang: Locale; t: Words; bot: string |
   return (
     <>
       {fields.map(({ input, place }, at) => createPortal(<PhoneFromTelegram input={input} a={a} />, place, String(at)))}
-      {sheet ? <OtherWays sheet={sheet} lang={lang} t={t} close={() => setSheet(null)} /> : null}
+      {sheet ? <OtherWays key={sheet.at} sheet={sheet} lang={lang} t={t} close={() => setSheet((now) => (now === sheet ? null : now))} /> : null}
       <p role="status" aria-live="polite" className={said ? "fixed inset-x-4 bottom-24 z-40 mx-auto max-w-md rounded-card border border-highland bg-white p-3 text-center font-semibold shadow-raised" : "sr-only"} data-telegram-says="">
         {said?.text}
         {said ? <button type="button" onClick={() => setSaid(null)} className="ml-3 min-h-12 min-w-12 underline">{a.close}</button> : null}
@@ -202,7 +204,7 @@ function PhoneFromTelegram({ input, a }: { input: HTMLInputElement; a: Messages[
   const busy = state === "asking" || state === "waiting";
   const words = { "": "", asking: a.phoneAsking, waiting: a.phoneWaiting, here: a.phoneHere, none: a.phoneNone, old: a.phoneOld }[state];
   return (
-    <div className="space-y-1 pt-1">
+    <div className="space-y-1 pt-2">
       <button type="button" disabled={busy} onClick={() => void take()} className={BUTTON_QUIET} data-phone-from-telegram="">{a.phone}</button>
       <p role="status" className="text-sm font-semibold text-highland">{words}</p>
     </div>

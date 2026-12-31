@@ -338,6 +338,8 @@ def superuser_scope():
   const inner = tab.frameLocator('iframe');
   await inner.locator('[data-entry=frame]').waitFor();
   await inner.getByRole('link', { name: en.telegramApp.frameOpen }).click();
+  // What one page says to another arrives a moment later.
+  await tab.waitForFunction(() => window.heard.some((one) => one.includes('web_app_open_link')));
   const heard = await tab.evaluate(() => window.heard.map((one) => JSON.parse(one)));
   expect(heard.some(({ eventType, eventData }) => eventType === 'web_app_open_link' && eventData.url === `${BASE}/en/orders`), `Telegram's site heard ${JSON.stringify(heard)}`);
   if (shots) await tab.screenshot({ path: `${shots}/inside-telegram-frame-desktop-en.png` });

@@ -2,7 +2,7 @@
 
 import { useEffect, useLayoutEffect } from "react";
 
-import { pressEarly, wake } from "@/lib/early-press";
+import { pressEarly, wake } from "@/lib/early-wake";
 
 /** What was typed and pressed before this page could answer is taken in now (D-136). */
 export function EarlyPress() {

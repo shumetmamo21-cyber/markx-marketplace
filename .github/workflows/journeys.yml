@@ -391,6 +391,20 @@ jobs:
           MARKX_TELEGRAM_BOT_USERNAME: markx_test_only_bot
           MARKX_TELEGRAM_WEBHOOK_SECRET: test-only-journey-webhook-secret-0123456789abcdef
         run: cd apps/web && node e2e/two-numbers.mjs "$RUNNER_TEMP/shots"
+      # D-202: MarkX inside Telegram. The journey plays Telegram and its app: it opens pages with start-up
+      # data that it signs with a test-only token, and answers what the page asks Telegram for. From a line
+      # in a channel to the order and its news, an account with an email address, a shop's day, the
+      # staff area that stays out, and the frame of Telegram's own site. It leaves an order.
+      - name: Inside Telegram (Telegram and its app played by the journey)
+        if: matrix.part == 1
+        env:
+          MARKX_TELEGRAM_LINKING_ENABLED: "true"
+          MARKX_TELEGRAM_BOT_USERNAME: markx_test_only_bot
+          MARKX_TELEGRAM_WEBHOOK_SECRET: test-only-journey-webhook-secret-0123456789abcdef
+          MARKX_TELEGRAM_BOT_TOKEN: "7000000001:TEST-ONLY-journey-token-AAbbCCddEEffGG"
+        run: |
+          $COMPOSE up -d --wait api
+          cd apps/web && node e2e/inside-telegram.mjs "$RUNNER_TEMP/shots"
       - name: SMS on and Telegram off again
         if: always() && matrix.part == 1
         run: $COMPOSE up -d --wait api

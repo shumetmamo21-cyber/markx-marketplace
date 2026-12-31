@@ -52,10 +52,14 @@ export const isInside = () => hasCookie("in_tg");
 
 export type InsideTelegram = components["schemas"]["TelegramAppOut"];
 
-/** What MarkX knows of the Telegram in which this page is open. */
-export async function getInsideTelegram(): Promise<InsideTelegram | null> {
-  return (await (await serverApi()).GET("/api/v1/telegram-app", {})).data ?? null;
-}
+/** What MarkX knows of the Telegram in which this page is open, and whose links open it there. */
+export const getInsideTelegram = cache(async (): Promise<InsideTelegram | null> => {
+  try {
+    return (await (await serverApi()).GET("/api/v1/telegram-app", {})).data ?? null;
+  } catch {
+    return null; // the page stands without it
+  }
+});
 
 export type SignInMethods = components["schemas"]["SignInMethodsOut"];
 
@@ -71,7 +75,7 @@ export async function getSignInMethods(): Promise<SignInMethods> {
     // The API is unreachable: the error page and "try again" are for pages
     // that need data; a sign-in page still renders and says so.
   }
-  return { email: false, telegram: false, telegram_app: null, sms: false, staff_phone_password: false, password_min_length: 0 };
+  return { email: false, telegram: false, sms: false, staff_phone_password: false, password_min_length: 0 };
 }
 
 export type EmailOffer = components["schemas"]["EmailOfferOut"];

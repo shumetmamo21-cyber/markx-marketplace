@@ -46,6 +46,7 @@ From this day the site stands at a name of its own, such as `abuvo.com`, instead
 | Links on your own cards, in your Telegram group, on Facebook | You, when you like: the old ones lead to the new address |
 | QR codes that shops have printed | Nobody: they go on working |
 | The bot | Nobody: the server tells Telegram the new address by itself |
+| MarkX inside Telegram | You, when you like: give @BotFather the new address (`inside-telegram.md`, "When the address of the site changes"). Until then the old one leads on |
 
 ## 4. Email from the new address (30 minutes, and some days of waiting)
 

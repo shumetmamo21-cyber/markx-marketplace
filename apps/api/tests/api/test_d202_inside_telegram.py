@@ -122,7 +122,7 @@ def test_whoever_connected_this_telegram_is_in_at_once_and_their_pages_know_them
     phone = ApiClient()
     assert _open(phone, A_TG) == {
         "standing": "connected", "first_name": None, "fresh": True, "signed_in": True,
-        "ask_to_write": False,
+        "ask_to_write": False, "bot": None,
     }  # fmt: skip
     me = phone.get("/me").json()
     assert (me["phone"], me["sign_in_method"]) == (PHONE_E164, "mini_app")
@@ -324,7 +324,7 @@ def test_after_signing_out_one_press_brings_the_owner_back_for_ten_minutes(db: D
     assert phone.post("/auth/sign-out").status_code == 200
     assert _state(phone) == {
         "standing": "connected", "first_name": "Abebe", "fresh": True, "signed_in": False,
-        "ask_to_write": True,
+        "ask_to_write": True, "bot": None,
     }  # fmt: skip
     back = phone.post("/telegram-app/enter")
     assert back.status_code == 200, back.text
@@ -574,16 +574,16 @@ def test_until_the_bot_is_prepared_every_link_is_that_of_the_site() -> None:
     links.forget()
     ((kind, url),) = _urls(keyboards.for_notification("order.confirmed", ORDER, "en"))
     assert (kind, url) == ("browser", f"{ORIGIN}/en/orders/{ORDER['order_id']}")
-    assert ApiClient().get("/auth/methods").json()["telegram_app"] is None
+    assert ApiClient().get("/telegram-app").json()["bot"] is None
 
 
 @pytest.mark.usefixtures("prepared")
 def test_one_setting_leads_everything_back_to_the_site(db: DbSession) -> None:
-    assert ApiClient().get("/auth/methods").json()["telegram_app"] == TEST_BOT_USERNAME
+    assert ApiClient().get("/telegram-app").json()["bot"] == TEST_BOT_USERNAME
     settings_store.set_setting(db, "telegram.open_inside", False)
     db.commit()
     links.forget()
-    assert ApiClient().get("/auth/methods").json()["telegram_app"] is None
+    assert ApiClient().get("/telegram-app").json()["bot"] is None
     ((kind, _),) = _urls(keyboards.for_notification("order.confirmed", ORDER, "en"))
     assert kind == "browser"
     # A link that was given before still opens MarkX there, and signs its owner in.

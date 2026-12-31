@@ -18762,3 +18762,88 @@ One helper that had built nothing of it. Nothing of sign-in or stock was wrong. 
 | `test_turnstile.py`; journeys `admin-queues`, `room-for-many`, `to-the-end`, `side-menu` | They take the name from its one place (7) |
 
 **New tests:** `test_d201_after_an_outage.py`, `the-site-moved.test.ts`, one more in `test_d105_scripts.py`, and in the production rehearsal a shop that changes its logo in the minutes that are lost.
+
+## D-202 MarkX inside Telegram (the founder's request of the evening of 31 December 2026, part 1)
+
+**Asked for by the founder on 31 December 2026,** as part 1 of five and a last check. Branch `claude/sweet-albattani-u4271i-part1`. **Builds** what the blueprint promised for Release 1 (D.1, F.1, F.4). **Changes** D-012 (a page inside
+Telegram has a cookie, no header), D-101 and D-120 (the API's half has its screens now), D-102 and D-188 (where buttons and lists lead), D-153 (the draft about privacy). **Migration 0078 only adds:** two small tables, one column, and one rule that grows wider. Nothing
+deployed; no account, no paid resource, no money. The bot and Telegram were not touched. Four PROVISIONAL values.
+
+### What the founder decided on 31 December 2026
+
+- **MarkX is a real marketplace, complete from end to end.** No shortcut. Exact comes before quick.
+- **The name is still open.** Everything new takes it from its one place (`brand/`).
+- **MarkX inside Telegram is built now, and the app for Google Play is made ready:** first the same site in an app, as the blueprint says (F.15). It goes to Google after the name and the domain.
+- **A person may delete the own account.** This is the one exception to "nothing is deleted", and only on that person's own wish.
+- **A digital order that nobody ever said was paid ends without a question.** When the buyer said "I have paid", the question stays.
+- **Every PROVISIONAL value of D-196 to D-201 is accepted as it is.**
+
+### 1. How it opens
+
+- **A button of the bot** opens the page inside Telegram (`web_app`), and **a link** `t.me/<bot>?startapp=<where>` does so from every chat and channel: in a price list, and where somebody shares a shop or a product with Telegram. `<where>` names a page
+  and holds no key (`inside/links.py`, `lib/inside.ts`). An order without an account is opened by the page's own link, which then stands in no other address.
+- **Whether the bot is prepared Telegram says itself** (`getMe`, `has_main_web_app`). The worker asks every ten minutes, the launch too, and sets the button beside the chat. Until then, and while the setting `telegram.open_inside` is off, every link is that of the site. Links
+  that were given stay good either way.
+- **The founder's taps:** `docs/runbooks/inside-telegram.md`.
+- **Where Telegram runs in a browser** the page would stand in a frame of another site. The entry (`/tg`) is the one page that may, in Telegram's own site alone, and shows one button there: open it in the browser.
+
+### 2. Who somebody is
+
+- Telegram's signed start-up data is good once and for five minutes, as before (D-101). Its use leaves a **visit**: in whose Telegram this page is open, for twelve hours at the most, known by a cookie that no script reads.
+- **Whoever connected this Telegram account is in at once.** Whoever took it off is asked before it is connected again. **Whoever is new** looks around; where an account is needed they are asked once, with two buttons: go on with this Telegram account
+  (a new account, which has no number and no email address), or sign in with the email address and connect it (F-35). A phone number never decides (F-36).
+- **The session is a cookie.** D-012 and F.4 wanted a header, because cookies were said to be unreliable there. MarkX's pages are made on the server, and a page that a link opens carries cookies and no header. Telegram's apps show the page by itself, so the cookies are those of the site.
+- **Two Telegram accounts on one phone share the cookies.** So what one signed in to ends when the other one opens MarkX, and its cart is not shown.
+- After signing out one press brings the owner back while the page is as fresh as a "recent" sign-in must be (ten minutes, D-130); later Telegram has to open it anew. "Sign out on every device" ends the visits too.
+- **It ends like any other sign-in,** and the owner is told of it the first time on a phone (P-130-3). **Nobody becomes staff there:** the API refuses the staff's step, and the staff area shows a button to the browser.
+
+### 3. What only Telegram can
+
+- **The number with one press** goes from Telegram to the bot, never through the page, which could say any. It stands in the field, can be changed, and becomes the account's number if nobody else has it.
+- **Telegram's own question, whether MarkX may write,** comes when the first order is placed. After a yes the news comes into the chat. After a no the order's page says how it can (D-166); nobody is asked with every order.
+
+### 4. What does not work there on every phone, and what stands in its place
+
+| What | In its place |
+| --- | --- |
+| Saving a picture, a QR code, a card | "Send it to me in this chat" (as a picture, or as a file that can be printed), or "Open in my browser" |
+| Printing | "Open in my browser" |
+| Copying | The browser's way, and where it refuses the older one |
+| Sharing | Telegram's own list of chats; the price list comes into the chat from the bot, with a link on every product |
+| The place of the phone | Telegram's own question for it (version 8.0), else the browser's |
+| A number to call | It calls where the app allows it, and the number is copied beside it |
+| A map, WhatsApp, any other site | The browser |
+| A digital product that was bought | Its link opens in the browser |
+
+telebirr has no address that opens it: the number is copied, as before. **No program of Telegram's is loaded or kept:** what MarkX needs of it is one call out and one in (`lib/telegram-bridge.ts`, 4 KB instead of 100). What only Telegram needs is fetched only there; the other pages carry 0.3 KB for it, and
+0.4 KB went elsewhere.
+
+### 5. PROVISIONAL values, four
+
+| Id | Value | Why |
+| --- | --- | --- |
+| P-202-1 | A page may stay open inside Telegram for 12 hours and still be known | A day in a shop. Later one press in Telegram opens it anew |
+| P-202-2 | One person can have 30 files or lists sent into the own chat in an hour | A shop sends its sign, its cards and its lists; more is a mistake |
+| P-202-3 | A new account made there has the first name that stands in Telegram | "Nobody types anything"; it can be changed on the account page |
+| P-202-4 | A card for Telegram keeps the usual link in its QR code; the link that opens inside stands under the picture | A picture is also looked at outside, and by people without Telegram |
+
+### 6. Where the facts about Telegram come from
+
+core.telegram.org could not be opened from here. The names of the events and fields were read in published packages of the npm registry: `@grammyjs/types` 5.2.0 (the texts of the Bot API), a copy of Telegram's own program in `@twa-dev/sdk` 8.0.2, and `@telegram-apps/bridge` 2.11.0. **UNKNOWN, as nothing was tried
+with a real bot or a real phone:** how each of Telegram's apps behaves with a number to call, copying and the place; whether opening MarkX anew from an open page works in each; how long each keeps cookies (MarkX signs in anew each time it is opened, so nothing depends on it).
+
+### 7. Existing tests that were changed
+
+| Where | What changed |
+| --- | --- |
+| `what-a-browser-keeps.test.ts` | Two cookies more, each with its sentence in the draft about privacy |
+| `small-things.test.ts` | Its stand-in for the session knows one more question that the page asks |
+| `test_worker.py` | The list of the worker's jobs has the new one |
+
+None checks less than before. The buttons of the bot are the same as before until the bot is prepared, so no test of them had to change.
+
+### 8. New tests
+
+`tests/api/test_d202_inside_telegram.py` (34), `inside.test.ts`, and the journey `inside-telegram.mjs`, which plays Telegram and its app (`e2e/telegram-app.mjs`). The pages: `docs/design/screenshots/inside-telegram.md`.
+
+@@REVIEW@@

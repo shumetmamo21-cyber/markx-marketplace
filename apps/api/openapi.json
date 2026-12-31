@@ -20610,18 +20610,6 @@
             "description": "Signing in with Telegram is set up and switched on.",
             "title": "Telegram",
             "type": "boolean"
-          },
-          "telegram_app": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The bot whose links (`t.me/<bot>?startapp=`) open this site inside Telegram. Empty until it is prepared for it (D-202).",
-            "title": "Telegram App"
           }
         },
         "required": [
@@ -23166,6 +23154,18 @@
             "description": "This is the person's first order and Telegram does not let the bot write to them yet: the page has Telegram ask them now, not before.",
             "title": "Ask To Write",
             "type": "boolean"
+          },
+          "bot": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The bot whose links (`t.me/<bot>?startapp=`) open this site inside Telegram. Empty until it is prepared for it.",
+            "title": "Bot"
           },
           "first_name": {
             "anyOf": [
@@ -45911,7 +45911,7 @@
     },
     "/api/v1/telegram-app": {
       "get": {
-        "description": "Whether this page is open inside Telegram, and what MarkX knows of that Telegram account.",
+        "description": "Whether this page is open inside Telegram, what MarkX knows of that Telegram account, and whose\nlinks open it there.",
         "operationId": "read_inside_telegram_api_v1_telegram_app_get",
         "responses": {
           "200": {

@@ -79,11 +79,12 @@ def open_inside_telegram(
 
 @router.get("", response_model=TelegramAppOut)
 def read_inside_telegram(request: Request, principal: OptionalPrincipal, db: Db) -> TelegramAppOut:
-    """Whether this page is open inside Telegram, and what MarkX knows of that Telegram account."""
+    """Whether this page is open inside Telegram, what MarkX knows of that Telegram account, and whose
+    links open it there."""
     found = service.known(db, _visit(request), principal.user if principal else None)
     return TelegramAppOut(
         standing=found.standing, first_name=found.first_name, fresh=found.fresh,
-        signed_in=principal is not None, ask_to_write=found.ask_to_write,
+        signed_in=principal is not None, ask_to_write=found.ask_to_write, bot=links.bot_of(db),
     )  # fmt: skip
 
 

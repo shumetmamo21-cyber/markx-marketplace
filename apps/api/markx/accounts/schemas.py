@@ -85,11 +85,6 @@ class SignInMethodsOut(ApiModel):
         "(D-119). On every server.",
     )
     telegram: bool = Field(description="Signing in with Telegram is set up and switched on.")
-    telegram_app: str | None = Field(
-        default=None,
-        description="The bot whose links (`t.me/<bot>?startapp=`) open this site inside Telegram. "
-        "Empty until it is prepared for it (D-202).",
-    )
     sms: bool = Field(description="Signing in with an SMS code is switched on (a backup).")
     staff_phone_password: bool = Field(
         description="Staff may sign in with phone, password and code without Telegram. "

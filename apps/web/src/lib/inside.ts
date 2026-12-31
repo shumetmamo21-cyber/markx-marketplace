@@ -54,7 +54,7 @@ export function whereItLeads(start: string | null | undefined): string | null {
 /** A page of this site below a language, never the entry itself. */
 function onlyHere(path: string): string | null {
   const safe = safeNext(path, "");
-  return /^\/(am|en)(?:[/?#]|$)/.test(safe) && !/^\/(am|en)\/tg(?:[/?#]|$)/.test(safe) ? safe : null;
+  return /^\/(am|en)(?:[/?#]|$)/.test(safe) && !/^\/(am|en)\/tg(?:[/?#]|$)/.test(safe) && !/^[^?#]*\/\//.test(safe) ? safe : null;
 }
 
 /** What Telegram puts behind the # of the page that it opens. */

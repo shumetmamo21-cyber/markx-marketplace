@@ -21,6 +21,7 @@ rehearsal is possible, and says so.
 | [the-machine-is-gone.md](the-machine-is-gone.md) | The server is broken, deleted or does not start: the founder brings everything back from a phone (D-198) |
 | [a-bigger-machine.md](a-bigger-machine.md) | The site gets a bigger machine, or a smaller one again: the founder, on a phone (D-199) |
 | [amharic-corrections.md](amharic-corrections.md) | The founder took corrections of the Amharic, and they are to come into the next version (D-157) |
+| [inside-telegram.md](inside-telegram.md) | MarkX opens inside Telegram: the founder's taps at @BotFather, and how to see that it works (D-202) |
 | [telegram-linking.md](telegram-linking.md) | Connecting people's Telegram accounts: the protocol, and switching it on once the founder authorises the bot (D-093) |
 
 Rules that hold in every runbook (AGENTS.md):
