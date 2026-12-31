@@ -250,45 +250,49 @@ def test_two_api_processes_survive_a_start_longer_than_uvicorns_health_check(
     assert text.count("Started server process") == 2, text
 
 
-def _api_workers(meminfo: str, tmp_path: Path) -> subprocess.CompletedProcess[str]:
+def _sizes(mem_total_kb: str, processors: str, tmp_path: Path) -> subprocess.CompletedProcess[str]:
     path = tmp_path / "meminfo"
-    path.write_text(meminfo)
+    path.write_text(mem_total_kb)
     return subprocess.run(
-        ["bash", "-c", f"source {shlex.quote(str(LAUNCH))}\napi_workers"],
+        ["bash", "-euc", f"source {shlex.quote(str(LAUNCH))}\n"
+         'mem="$(machine_memory)"; sizes_for "$mem" "$(machine_processors)"'],
         env={"PATH": os.environ["PATH"], "MARKX_LAUNCH_REHEARSAL": "1",
-             "MARKX_LAUNCH_MEMINFO": str(path)},
+             "MARKX_LAUNCH_MEMINFO": str(path), "MARKX_LAUNCH_PROCESSORS": processors},
         capture_output=True, text=True, timeout=30, check=False,
     )  # fmt: skip
 
 
 @pytest.mark.parametrize(
-    ("mem_total_kb", "workers"),
+    ("mem_total_kb", "processors", "workers"),
     [
-        (2_010_000, "1"),  # an e2-small, as markx-server (2 GB)
-        (3_900_000, "1"),  # a machine sold as 4 GB reports a little less
-        (4 * 1024 * 1024 - 1, "1"),
-        (4 * 1024 * 1024, "2"),
-        (16_400_000, "2"),
+        (2_010_000, "2", "1"),  # an e2-small, as markx-server (2 GB)
+        (3 * 1024 * 1024 - 1, "2", "1"),
+        # D-199: from 4 GB on as many as there are processors, where each has its memory. (A machine sold
+        # as 4 GB reports a little less, and had one before.)
+        (3_900_000, "2", "2"),
+        (3_900_000, "1", "1"),
+        (8_140_000, "2", "2"),
+        (16_400_000, "4", "4"),
     ],
 )
-def test_the_launch_writes_one_api_process_below_4_gb_of_memory(
-    tmp_path: Path, mem_total_kb: int, workers: str
+def test_the_launch_writes_one_api_process_on_a_small_server(
+    tmp_path: Path, mem_total_kb: int, processors: str, workers: str
 ) -> None:
-    done = _api_workers(f"MemTotal:       {mem_total_kb} kB\nMemFree: 1 kB\n", tmp_path)
+    done = _sizes(f"MemTotal:       {mem_total_kb} kB\nMemFree: 1 kB\n", processors, tmp_path)
     assert done.returncode == 0, done.stderr
-    assert done.stdout.strip() == workers
+    assert f"MARKX_API_WORKERS={workers}" in done.stdout.splitlines()
 
 
 def test_the_launch_stops_when_the_memory_cannot_be_read(tmp_path: Path) -> None:
-    done = _api_workers("nothing here\n", tmp_path)
+    done = _sizes("nothing here\n", "2", tmp_path)
     assert done.returncode == 1
     assert "the server's memory could not be read" in done.stderr
     assert "ማህደረ ትውስታ" in done.stderr
 
 
 def test_the_launch_uses_the_memory_rule_for_the_setting() -> None:
-    assert re.search(r'ensure_line "\$compose_env" MARKX_API_WORKERS "\$\(api_workers\)" 644',
-                     LAUNCH.read_text())  # fmt: skip
+    made = LAUNCH.read_text().split("make_the_settings() {")[1].split("\n}\n")[0]
+    assert re.search(r"^  give_each_its_share$", made, re.M)
 
 
 # -- 3. file permissions -----------------------------------------------------------------------
