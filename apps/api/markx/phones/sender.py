@@ -185,7 +185,7 @@ class WebPushSender:
             "Content-Type": "application/octet-stream",
             "TTL": str(max(int(message.lives.total_seconds()), 0)),
             "Urgency": "high" if message.urgent else "normal",
-            "User-Agent": "MarkX-Phones/1",
+            "User-Agent": "Web-Push/1",
         }  # fmt: skip
         try:
             status, _ = self._transport(to.endpoint, headers, body, self._timeout)

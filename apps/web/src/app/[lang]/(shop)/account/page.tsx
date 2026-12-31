@@ -12,6 +12,7 @@ import { Note } from "@/components/Note";
 import { Notices } from "@/components/Notices";
 import { NotLoaded } from "@/components/NotLoaded";
 import { PhoneLate } from "@/components/phone/PhoneLate";
+import { PhoneAsk } from "@/components/phone/PhoneAsk";
 import { PageLink } from "@/components/PageLink";
 import { type Place, Rows } from "@/components/Rows";
 import { SignOutButton } from "@/components/SignOutButton";
@@ -19,6 +20,7 @@ import { TelegramConnection } from "@/components/TelegramConnection";
 import { TelegramOff } from "@/components/TelegramOff";
 import { accountHref, accountSignIn, accountView, initialOf, showsMenu, showsPart } from "@/lib/account-parts";
 import { accountErrors, accountWords, addressWords } from "@/lib/account-words";
+import { tried } from "@/lib/api/found";
 import { serverApi } from "@/lib/api/server";
 import { settingsWords, shownAs } from "@/lib/email-sign-in";
 import { formatDateTime } from "@/lib/format";
@@ -90,7 +92,7 @@ export default async function AccountPage({ params, searchParams }: PageProps<"/
   const menu = showsMenu(view);
   const security = showsPart(view, "security");
   // Only what this view shows is asked for.
-  const [addresses, mine, notifications, requests, telegram, removal, methods, offer, waiting, toReview] = await Promise.all([
+  const [addresses, mine, notifications, requests, telegram, removal, methods, offer, waiting, toReview, news] = await Promise.all([
     menu || showsPart(view, "addresses") ? api.GET("/api/v1/me/addresses", {}) : nothing,
     myPlace(),
     showsPart(view, "messages") ? api.GET("/api/v1/me/notifications", { params: { query: { limit: many + 1 } } }) : nothing,
@@ -101,6 +103,8 @@ export default async function AccountPage({ params, searchParams }: PageProps<"/
     security ? getEmailOffer() : null,
     menu ? api.GET("/api/v1/me/orders/count", {}) : nothing,
     menu ? api.GET("/api/v1/me/reviews/pending", { params: { query: { lang } } }) : nothing,
+    // Whether a phone can say yes to news, and how they come now (D-203).
+    showsPart(view, "messages") ? tried(api.GET("/api/v1/me/news", {})) : null,
   ]);
   const a = t.account;
   const e = t.email;
@@ -321,7 +325,8 @@ export default async function AccountPage({ params, searchParams }: PageProps<"/
               </div>
             }
           />
-          <PhoneLate who="buyer" lang={lang} />
+          {/* Asked in the part itself. The page with everything has no room for it, and leads there. */}
+          {!news?.data?.phone_offered ? null : view === "all" ? <PageLink href={accountHref(lang, "messages")} className={LINK}>{t.phone.title}</PageLink> : <PhoneLate who="buyer" lang={lang}><PhoneAsk who="buyer" by={news.data.by} t={t} /></PhoneLate>}
           {!messages ? <NotLoaded t={t} /> : messages.length === 0 ? <p className="text-slate">{a.notificationsNone}</p> : null}
           <ul className="space-y-2">
             {(messages ?? []).slice(0, NEWEST).map((n) => <Message key={n.id} n={n} />)}

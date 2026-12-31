@@ -18897,7 +18897,7 @@ MarkX can stand there with its icon, in a window of its own. It is offered once 
 - **The code for the door** of an order that was opened before is there without a network, with the shop and how the order stood. Nothing else is kept: no name, no number, no place. It goes when somebody signs out or in there, and with the next page that is opened after a sign-in ended elsewhere. Of an order without an account it stays for 60 days at the most.
 - **No phone stays on an old version:** as long as there is a network every page comes from the server. The phone's own program is asked for with every page and is never kept on the way. A page that was left open is read anew when somebody comes back to it, unless something stands in one of its fields.
 - **One setting, `phone.enabled`,** switches all of it off: no news go out, nothing is offered, and every phone takes away what it kept, and the program itself, the next time it opens MarkX.
-- No page carries more than 0.6 KB for it: everything else comes when it is needed (`/gone.js` from the phone itself, `/phone-words/…` with the offer).
+- No page carries more than 0.6 KB for it, and where the question stands 1 KB: everything else comes when it is needed (`/gone.js` from the phone itself; what follows a yes, with its words, after the press).
 
 ### 4. PROVISIONAL values, six
 
@@ -18919,6 +18919,7 @@ A phone says yes to one address. After a move nobody gets the same news from the
 | Where | What changed, and why |
 | --- | --- |
 | `link-card.test.ts`, `link-card.mjs` | The icon opens a window of its own (P-141-4) |
+| `network-recovery.mjs` | The page goes on by itself when the network is back, so nobody presses "Try again" there; that one order comes of it is still counted, also when its answer is lost several times. The button itself is still pressed where the server fails |
 | `test_d166_news_reach_whoever_has_no_telegram.py` | A shop's new order goes by email too when Telegram has it, so three tests ask the same of the buyer's news or of the next news of the shop; the answer about how news arrive has one field more |
 | `test_d167_a_guest_keeps_the_order.py` | Where an order is kept has two fields more; "nothing is offered" holds for the phone too |
 | `no-news.test.ts`, `what-a-browser-keeps.test.ts`, `without-telegram.test.ts`, `test_protection.py` | Their lists have the new field, names, words and table |
