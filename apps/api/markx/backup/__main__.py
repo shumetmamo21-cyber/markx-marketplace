@@ -289,7 +289,9 @@ def cmd_serve(args: argparse.Namespace) -> int:
         )  # fmt: skip
         _report_outcome(attempts.outcomes[-1])
         if minutes is not None and at_night and not _stop:
-            say(f"whole copy of the database: {'arrived' if minutes.take_base() else 'FAILED'}")
+            say(
+                f"whole copy of the database: {'arrived' if minutes.take_base(by_night=True) else 'FAILED'}"
+            )
         # The weekly check of the sets themselves (BK-11): at night, so not after the
         # first set, which is made whenever the service starts.
         if at_night and not _stop and due(ctx, datetime.now(UTC)):
@@ -334,7 +336,7 @@ def cmd_minutes(args: argparse.Namespace) -> int:
     if args.send:
         minutes.turn()
     if args.base:
-        if not minutes.take_base():
+        if not minutes.take_base(by_night=True):
             say(f"no whole copy: {minutes.state.base_error}", file=sys.stderr)
             return EXIT_FAILED
         say(f"a whole copy arrived: {minutes.state.base_bytes / 1e6:.1f} MB")

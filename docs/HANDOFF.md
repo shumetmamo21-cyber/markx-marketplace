@@ -98,6 +98,14 @@ the checks actually printed.
 
 ---
 
+# Part A.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000 — A bigger machine is really used (31 December 2026, D-199)
+
+Part 4 of the founder's request of 31 December 2026. Branch `claude/clever-noether-cnv17l-part4`. **Nothing deployed, no migration, nothing changes on today's machine.** Details: `docs/DECISIONS.md`, D-199.
+
+**For the founder, in plain words:** when pages become slow, you can take a bigger machine, on your phone, in ten minutes: `docs/runbooks/a-bigger-machine.md`. The table in D-199 says what each carries and costs.
+
+**For the next engineer:** a new size belongs into `sizes_for` in `infra/production/sizes.sh`, and into the Compose file with today's value as its default. What one process keeps for itself must be allowed to differ from what the next one has.
+
 # Part A.000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000 — No order is ever lost (31 December 2026, D-198)
 
 Part 3 of the founder's request of 31 December 2026. Branch `claude/clever-noether-cnv17l-part3`. **Nothing deployed. Migration 0077 adds one small table.** Details: `docs/DECISIONS.md`, D-198.

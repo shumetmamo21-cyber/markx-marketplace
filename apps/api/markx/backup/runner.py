@@ -67,7 +67,7 @@ from typing import Any
 from psycopg import Connection
 from psycopg.errors import LockNotAvailable
 
-from markx.backup import heartbeat
+from markx.backup import alive, heartbeat
 from markx.backup import manifest as manifest_mod
 from markx.backup.config import BackupConfig
 from markx.backup.copies import Copies
@@ -939,17 +939,7 @@ def write_status(work: Path, backup_id: str, at: datetime, offsite: bool) -> Non
 
 def health(config: BackupConfig, now: datetime) -> tuple[bool, str]:
     """Healthy: a verified set newer than `max_age_hours`, and off-server on a real server."""
-    try:
-        status = json.loads((config.work_dir / "status.json").read_text(encoding="utf-8"))
-        at = datetime.fromisoformat(status["last_verified_at"])
-    except (FileNotFoundError, ValueError, KeyError):
-        return False, "no verified backup yet"
-    if config.is_real_environment and not status.get("offsite"):
-        return False, "the last verified backup is not off-server"
-    age = now - at
-    if age > timedelta(hours=config.max_age_hours):
-        return False, f"the last verified backup is {age.total_seconds() / 3600:.1f} hours old"
-    return True, f"last verified backup {status['last_verified_backup_id']}"
+    return alive.health(config.work_dir, config.max_age_hours, real=config.is_real_environment, now=now)  # fmt: skip
 
 
 # -- the scheduled service ---------------------------------------------------------------

@@ -53,6 +53,7 @@ class Database:
     def __init__(self) -> None:
         self.told: list[dict[str, Any]] = []
         self.piece = FIRST
+        self.size = 3_000_000
 
     def connect(self, *_: Any, **__: Any) -> Database:
         return self
@@ -67,7 +68,7 @@ class Database:
         if params is not None:
             self.told.append(params)
         size = "pg_database_size" in query
-        return SimpleNamespace(fetchone=lambda: (3_000_000 if size else self.piece,))
+        return SimpleNamespace(fetchone=lambda: (self.size if size else self.piece,))
 
     def child_environment(self) -> dict[str, str]:
         return {"PATH": os.environ["PATH"]}
@@ -118,6 +119,12 @@ class World:
 @pytest.fixture
 def world(tmp_path: Path) -> World:
     return World(tmp_path)
+
+
+def _change(file: Path) -> None:
+    """One bit of it. (A byte that is written over may have been that byte before.)"""
+    kept = file.read_bytes()
+    file.write_bytes(kept[:-1] + bytes([kept[-1] ^ 1]))
 
 
 def _names(count: int, first: str = FIRST) -> list[str]:
@@ -260,8 +267,8 @@ def test_a_piece_that_goes_missing_while_the_copy_is_taken_needs_another_copy(
     world.minutes.turn()
     really = Minutes._copy_and_send
 
-    def meanwhile(self: Minutes, path: Path) -> None:
-        really(self, path)
+    def meanwhile(self: Minutes, path: Path, by_night: bool) -> None:
+        really(self, path, by_night)
         world.piece(names[5])
         world.minutes.turn()
 
@@ -273,6 +280,32 @@ def test_a_piece_that_goes_missing_while_the_copy_is_taken_needs_another_copy(
     world.now += timedelta(minutes=1)
     assert world.minutes.take_base()
     assert world.minutes.state.gap_since is None
+
+
+def test_a_copy_by_day_is_a_gentle_one(world: World) -> None:
+    """D-199: beside people who are buying a large database is read slowly; at night it goes quickly.
+    A very large one is still there within about half an hour."""
+    asked = world.folder / "asked"
+    program = world.folder / "pg_basebackup"
+    program.write_text(
+        program.read_text().replace("#!/bin/sh\n", f'#!/bin/sh\necho "$@" >> {asked}\n')
+    )
+    world.piece(FIRST)
+    world.minutes.turn()
+
+    def rate(*, by_night: bool, gigabytes: float) -> str:
+        world.now += timedelta(minutes=1)
+        world.database.size = int(gigabytes * 1e9)
+        assert world.minutes.take_base(by_night=by_night)
+        line = asked.read_text().splitlines()[-1]
+        assert "--checkpoint=" in line
+        return next(word for word in line.split() if word.startswith("--max-rate="))
+
+    assert rate(by_night=False, gigabytes=1.5) == "--max-rate=2M"
+    assert "--checkpoint=fast" in asked.read_text().splitlines()[0]  # only the very first
+    assert rate(by_night=True, gigabytes=1.5) == "--max-rate=16M"
+    assert rate(by_night=False, gigabytes=54) == "--max-rate=30M"
+    assert "--checkpoint=fast" not in "".join(asked.read_text().splitlines()[1:])
 
 
 def test_a_full_disk_is_not_made_worse_and_the_sending_goes_on(
@@ -414,7 +447,7 @@ def test_the_weekly_look_sees_that_nothing_is_missing_and_what_is(world: World) 
     (folder / piece_key(str(SYSTEM), names[45])).unlink()
     (folder / piece_key(str(SYSTEM), names[55])).unlink()
     changed = folder / piece_key(str(SYSTEM), names[57])
-    changed.write_bytes(changed.read_bytes()[:-1] + b"?")
+    _change(changed)
     assert sorted(world.look().problems) == [
         f"piece {names[45]}: missing, before a newer whole copy",
         f"piece {names[55]}: missing",
@@ -516,11 +549,11 @@ def test_a_copy_that_somebody_changed_is_never_opened(
 ) -> None:
     names = _eight_days(world)
     copies = sorted((world.folder / "store/markx/production").rglob("base.mxb2"))
-    copies[-1].write_bytes(copies[-1].read_bytes()[:-1] + b"?")
+    _change(copies[-1])
     # The one before it is good, and every piece since is there.
     assert _back(world, None).base.first_piece == names[41]
     for copy in copies[:-1]:
-        copy.write_bytes(copy.read_bytes()[:-1] + b"?")
+        _change(copy)
     opened: list[str] = []
     monkeypatch.setattr(tarfile, "open", lambda *_: opened.append("opened"))
     with pytest.raises(minutes_back.CannotBringBack, match="no whole copy that is there"):
@@ -537,7 +570,7 @@ def test_a_copy_whose_last_piece_is_not_there_gives_way_to_the_one_before(
     names = _eight_days(world)
     piece = world.folder / "store/markx/production" / piece_key(str(SYSTEM), names[51])
     if what == "changed":
-        piece.write_bytes(piece.read_bytes()[:-1] + b"?")
+        _change(piece)
     else:
         for name in names[51:]:
             (piece.parent / name).unlink()

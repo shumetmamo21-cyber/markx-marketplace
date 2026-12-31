@@ -507,10 +507,10 @@ never a value, if a rule below is broken (**Tested**:
 | `MARKX_IMAGE_PREFIX` | all, deploy.sh | default `markx` | the images' name prefix (D-103) |
 | `MARKX_BACKUP_HOST_DIR` | backup | default `/var/backups/markx` | where dumps are written (owner 999) |
 | `MARKX_FRONTEND_SUBNET` | api, networks | default `172.30.10.0/24` | the proxy network; becomes `MARKX_TRUSTED_PROXIES` |
-| `MARKX_API_WORKERS` | api | default 1 | uvicorn processes (D-112). The launch script writes 1 on a server with less than 4 GB of memory (MemTotal below 4 GiB) and 2 from 4 GB; a value already in `compose.env` is kept |
+| `MARKX_API_WORKERS`, `MARKX_WEB_PROCESSES` | api, web | 1 | how many processes share the work (D-112, D-199). Each launch writes as many as the machine carries (`infra/production/sizes.sh`) |
 | `MARKX_API_WORKER_HEALTHCHECK_SECONDS` | api | default 60 | with more than one process, how long each has to answer uvicorn's health check before it is killed and replaced (D-112, PROVISIONAL P-112-1; uvicorn's own default, 5, killed every process on markx-server while the app was still loading) |
 | `MARKX_PUBLIC_BIND`, `MARKX_HTTP_PORT`, `MARKX_HTTPS_PORT` | proxy | defaults `0.0.0.0`, 80, 443 | where the proxy listens |
-| `MARKX_*_MEMORY`, `MARKX_*_CPUS`, `MARKX_*_PIDS` | each service | defaults in the file | memory, CPU and process limits (D-103; PROVISIONAL, P-103-2: set them with the server's real size; a CPU limit above the server's CPU count stops that service from starting) |
+| `MARKX_*_MEMORY`, `MARKX_*_CPUS`, `MARKX_*_PIDS`, `MARKX_DB_*` | each service, the database | defaults in the file | each part's share of the machine (D-103, D-199): each launch writes it anew from what the machine has; a value chosen by hand stays (`docs/runbooks/a-bigger-machine.md`). A CPU limit above the machine's processors stops a container from starting; the launch says so |
 | `MARKX_RELEASE` | all | set by `deploy.sh` | the image tag (the Git commit) |
 
 ### API, worker and migration step (`api.env`, `migrate.env`)

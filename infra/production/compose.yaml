@@ -89,6 +89,18 @@ services:
       - archive_command=/markx-database/archive.sh "%p" "%f"
       - -c
       - archive_timeout=${MARKX_MINUTES_SECONDS:-120}
+      # D-199: its share of the machine, written by each launch (sizes.sh). What stands here is what
+      # PostgreSQL takes by itself.
+      - -c
+      - shared_buffers=${MARKX_DB_SHARED_BUFFERS:-128MB}
+      - -c
+      - effective_cache_size=${MARKX_DB_CACHE:-4GB}
+      - -c
+      - work_mem=${MARKX_DB_WORK_MEM:-4MB}
+      - -c
+      - maintenance_work_mem=${MARKX_DB_MAINTENANCE_MEM:-64MB}
+      - -c
+      - max_connections=${MARKX_DB_CONNECTIONS:-100}
       # Nobody here needs one, and one that is forgotten would keep the log until the disk is full.
       - -c
       - max_replication_slots=0
@@ -106,7 +118,7 @@ services:
       - ${MARKX_BACKUP_HOST_DIR:-/var/backups/markx}/minutes:/minutes
     networks:
       - backend
-    shm_size: 256m
+    shm_size: ${MARKX_DB_SHM:-256m}
     # A clean shutdown writes a checkpoint; give it time.
     stop_grace_period: 60s
     healthcheck:
@@ -168,8 +180,8 @@ services:
       - markx.main:app
       - --host=0.0.0.0
       - --port=8000
-      # D-112: one process unless compose.env says more (launch.sh writes 1
-      # below 4 GB of memory, 2 above). With more than one, uvicorn's parent
+      # D-112: one process unless compose.env says more (each launch writes as
+      # many as the machine carries: sizes.sh, D-199). With more than one, uvicorn's parent
       # pings each process and kills one that does not answer in time; its
       # default, 5 seconds, is shorter than importing the app on one
       # processor (about 7 seconds on markx-server), so every process was
@@ -281,6 +293,8 @@ services:
       # D-141: "allow" once MarkX has a domain of its own; anything else asks search
       # engines not to list the site.
       MARKX_SEARCH_ENGINES: ${MARKX_SEARCH_ENGINES:-}
+      # D-199: how many processes share the pages (deploy/start.mjs). Each launch writes it.
+      MARKX_WEB_PROCESSES: ${MARKX_WEB_PROCESSES:-1}
       # D-111: the same bot check setting as the API's (see x-api-environment):
       # "off" shows no Turnstile widget and needs no site key.
       MARKX_BOT_CHECK_PROVIDER:
@@ -405,7 +419,15 @@ services:
     healthcheck:
       # A verified set newer than MARKX_BACKUP_MAX_AGE_HOURS (default 26),
       # and off-server on staging and production.
-      test: ["CMD", "python", "-m", "markx.backup", "check"]
+      # Asked of a small program of its own (D-199); an older release, after a rollback, has only the large one.
+      test:
+        - CMD
+        - python
+        - -c
+        - >-
+          import importlib.util, runpy, sys;
+          name = "markx.backup.alive" if importlib.util.find_spec("markx.backup.alive") else "markx.backup";
+          sys.argv = [name, "check"]; runpy.run_module(name, run_name="__main__")
       interval: 5m
       timeout: 30s
       retries: 2
@@ -417,6 +439,9 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+    # When the processors are busy the people come first (D-199): every other service gets eight times as
+    # much. A copy of a large database in a busy hour made each page wait for it.
+    cpu_shares: 128
     deploy:
       resources:
         limits:

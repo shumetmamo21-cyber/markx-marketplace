@@ -83,6 +83,8 @@
 #                  each link of before leads to the same page, Telegram's
 #                  messages arrive at both addresses, the launch keeps it
 #                  there, and one word leads back
+#   a bigger       (D-199) the launch on a machine twice as large gives each
+#   machine        part more, and back on the small one as much as before
 #   the machine    (D-198) somebody opens an account, three minutes later the
 #   is gone        machine is gone with its disk and settings; from the backups'
 #                  store and the founder's key alone everything comes back
@@ -129,7 +131,15 @@ if [[ "${1:-}" == --crowd ]]; then
   crowd=1
   # While it is built and deployed it may use both processors; the crowd then finds it as the
   # live server is (like_e2_small.py), or with so many for good when MARKX_CROWD_CPUS says so.
+  # D-199: MARKX_CROWD_MACHINE names another one of Google's: then each part has the share that the
+  # launch gives it there (sizes.sh), and these processors.
+  crowd_machine="${MARKX_CROWD_MACHINE:-e2-small}"
+  case "$crowd_machine" in
+    e2-small) crowd_memory=1990 ;; e2-medium) crowd_memory=3920 ;; e2-standard-2) crowd_memory=7950 ;;
+    *) echo "this machine cannot be held here: $crowd_machine" >&2; exit 2 ;;
+  esac
   crowd_like="${MARKX_CROWD_CPUS:+for good}"
+  [[ "$crowd_machine" != e2-standard-2 ]] || crowd_like="for good"
   export MARKX_CROWD_CPUS="${MARKX_CROWD_CPUS:-2}"
   if [[ "$(docker info --format '{{.CgroupDriver}}')" == systemd ]]; then
     export MARKX_CROWD_CGROUP=markxcrowd.slice
@@ -139,6 +149,7 @@ if [[ "${1:-}" == --crowd ]]; then
   else
     export MARKX_CROWD_CGROUP=/markxcrowd
     crowd_group=/sys/fs/cgroup/cpu/markxcrowd
+    crowd_usage=/sys/fs/cgroup/cpuacct/markxcrowd/cpuacct.usage
     mkdir -p /sys/fs/cgroup/cpu/markxcrowd
     echo 100000 > /sys/fs/cgroup/cpu/markxcrowd/cpu.cfs_period_us
     awk "BEGIN{printf \"%d\", $MARKX_CROWD_CPUS * 100000}" > /sys/fs/cgroup/cpu/markxcrowd/cpu.cfs_quota_us
@@ -236,14 +247,17 @@ MARKX_IMAGE_PREFIX=$prefix
 MARKX_TLS_RENEWAL=none
 EOF
 if [[ -n "$crowd" ]]; then
-  # The live server's own limits (launch.sh, P-111-4).
-  grep -oE 'MARKX_(POSTGRES|API|WORKER|WEB|PROXY|BACKUP|MIGRATE)_MEMORY [0-9]+m' "$prod/launch.sh" \
-    | tr ' ' '=' >> "$MARKX_COMPOSE_ENV"
-  # No service may have more than all of them together.
-  for s in POSTGRES API WORKER WEB PROXY BACKUP; do
-    most=1.0; case $s in WORKER | PROXY | BACKUP) most=0.5 ;; esac
-    echo "MARKX_${s}_CPUS=$(awk "BEGIN{print ($most < $MARKX_CROWD_CPUS) ? $most : $MARKX_CROWD_CPUS}")"
-  done >> "$MARKX_COMPOSE_ENV"
+  # What the launch gives each part on that machine (sizes.sh, D-199). No service may have more than
+  # all of them together.
+  sed -i '/^MARKX_API_WORKERS=/d' "$MARKX_COMPOSE_ENV"
+  # shellcheck source=infra/production/sizes.sh
+  source "$prod/sizes.sh"
+  sizes_for "$crowd_memory" 2 \
+    | awk -F= -v all="$MARKX_CROWD_CPUS" '/_CPUS=/ { print $1 "=" ($2 + 0 < all + 0 ? $2 : all); next } { print }' >> "$MARKX_COMPOSE_ENV"
+  # Another way to share it out, for measuring: "KEY=VALUE KEY=VALUE".
+  for s in ${MARKX_CROWD_SIZES:-}; do
+    sed -i "/^${s%%=*}=/d" "$MARKX_COMPOSE_ENV"; echo "$s" >> "$MARKX_COMPOSE_ENV"
+  done
 fi
 cat > "$config/api.env" <<EOF
 MARKX_DATABASE_URL=postgresql+psycopg://markx_app:$app_pw@postgres:5432/markx
@@ -266,6 +280,7 @@ POSTGRES_PASSWORD=$superuser_pw
 MARKX_DB_MIGRATOR_PASSWORD=$migrator_pw
 MARKX_DB_APP_PASSWORD=$app_pw
 MARKX_DB_READONLY_PASSWORD=$readonly_pw
+MARKX_DB_COPIER_PASSWORD=$readonly_pw-copier
 EOF
 # No site key: the production start-up check below must name it.
 echo "MARKX_TURNSTILE_SITE_KEY=" > "$config/web.env"
@@ -273,6 +288,7 @@ echo "MARKX_TURNSTILE_SITE_KEY=" > "$config/web.env"
 # real server refuses MinIO (checked below) and needs s3 or r2.
 cat > "$config/backup.env" <<EOF
 PGPASSWORD=$migrator_pw
+MARKX_BACKUP_COPIER_PASSWORD=$readonly_pw-copier
 MARKX_BACKUP_DESTINATION=minio
 MARKX_BACKUP_DESTINATION_ENDPOINT_URL=http://minio:9000
 MARKX_BACKUP_DESTINATION_BUCKET=markx-backups
@@ -1327,7 +1343,11 @@ chmod 755 "$launch/proves"
 # build's certificate authority where the builder needs one.
 launch_overrides="$here/compose.standins.yaml"
 [[ -n "${MARKX_BUILD_CA:-}" ]] && launch_overrides+=":$here/compose.build-ca.yaml"
+# D-199: the launch gives each part its share of the machine. Whatever this one has, it plays an e2-small.
+a_machine_with() { printf 'MemTotal:  %s kB\nMemFree: 1 kB\n' "$(( $1 * 1024 ))" > "$launch/meminfo"; }
+a_machine_with 1990
 launch_env=(
+  MARKX_LAUNCH_MEMINFO="$launch/meminfo" MARKX_LAUNCH_PROCESSORS=2
   MARKX_LAUNCH_REHEARSAL=1 MARKX_LAUNCH_ENV=local MARKX_DEPLOY_REHEARSAL=1
   MARKX_LAUNCH_REPOSITORY="$source_repo" MARKX_LAUNCH_BRANCH=main MARKX_LAUNCH_DIR="$launch/opt-markx"
   MARKX_LAUNCH_CONFIG_DIR="$launch_etc" MARKX_LAUNCH_RECOVERY_DIR="$launch_recovery"
@@ -1447,6 +1467,7 @@ grep -q "alerts        OFF: only to the log until a Telegram chat is set" "$work
   && grep -q "ማንቂያዎች         ጠፍተዋል" "$work/launch-1.txt" \
   && pass "without a chat the closing words say that the alarms are off, in English and Amharic" \
   || fail "alerts, off: $(grep alerts "$work/launch-1.txt")"
+all_limits() { # -> total and counted
 total=0; counted=0
 for s in postgres api worker web proxy backup; do
   id="$(launch_compose ps -q "$s" 2>/dev/null)"
@@ -1456,6 +1477,8 @@ for s in postgres api worker web proxy backup; do
   echo "      memory  $s: limit $((limit / 1048576)) MiB, using ${used:-?}"
   total=$(( total + limit )); counted=$(( counted + 1 ))
 done
+}
+all_limits
 (( counted == 6 && total > 0 && total <= 2000 * 1048576 )) \
   && pass "the long-running services' memory limits add up to $((total / 1048576)) MiB (an e2-small has 2 GB and 4 GB of swap)" \
   || fail "memory limits: $counted of 6 services running, $((total / 1048576)) MiB in all"
@@ -1690,6 +1713,27 @@ if launch_deploy domain none > "$work/domain-3.txt" 2>&1 && grep -q "^domain: no
   pass "one word leads back: the site is where it was, the domain leads there, and search engines are asked to stay away"
 else
   fail "the way back"; cat "$work/domain-3.txt"
+fi
+
+# -- 11b2. a bigger machine, and back (D-199) -------------------------------------------------
+
+echo "== a bigger machine (D-199): the launch gives each part more, and on the small one as much as before"
+as_it_was="$(grep -E '^MARKX_.*(MEMORY|CPUS|PIDS|WORKERS|PROCESSES|_DB_.*)=' "$launch_etc/compose.env" | sort)"
+a_machine_with 3920
+if run_launch "$work/launch-bigger.txt" && all_limits && (( counted == 6 && total > 3200 * 1048576 && total < 3700 * 1048576 )) \
+  && [[ "$(launch_compose exec -T postgres psql -U postgres -qAtc 'show max_connections')" == 130 ]] \
+  && [[ "$(launch_compose logs api 2>&1 | grep -c 'Started server process')" -ge 2 ]] \
+  && [[ "$(launch_compose exec -T web printenv MARKX_WEB_PROCESSES)" == 2 ]] && site_is_at "$launch_host"; then
+  pass "on a machine twice as large each part has more: $((total / 1048576)) MiB in all, two processes of the API and of the website, and the site is ready"
+else
+  fail "a bigger machine: $((total / 1048576)) MiB"; tail -30 "$work/launch-bigger.txt"; launch_compose logs --tail 20 api web postgres
+fi
+a_machine_with 1990
+if run_launch "$work/launch-smaller.txt" && all_limits && (( total <= 2000 * 1048576 )) && site_is_at "$launch_host" \
+  && [[ "$(grep -E '^MARKX_.*(MEMORY|CPUS|PIDS|WORKERS|PROCESSES|_DB_.*)=' "$launch_etc/compose.env" | sort)" == "$as_it_was" ]]; then
+  pass "and back on the small one everything is as it was"
+else
+  fail "back on the small machine: $((total / 1048576)) MiB"; tail -30 "$work/launch-smaller.txt"
 fi
 
 # -- 11c. the last minutes, and the machine is gone (D-198) ------------------------------------

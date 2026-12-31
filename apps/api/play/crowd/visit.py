@@ -170,7 +170,7 @@ class Person:
             self.page("home", f"/{lang}")
             if not self.reads(*self.crowd.pause):
                 return
-            good = self.chance.choice(seed["products"])
+            good = self.chance.choice(seed["look"])
             self.page("category", f"/{lang}/c/{good['category']}")
             if not self.reads(*self.crowd.pause):
                 return
@@ -180,7 +180,7 @@ class Person:
             for _ in range(self.chance.randint(1, 3)):
                 if not self.reads(*self.crowd.pause):
                     return
-                good = self.chance.choice(seed["products"])
+                good = self.chance.choice(seed["look"])
                 self.page("product", f"/{lang}/p/{good['slug']}")
             if not self.reads(*self.crowd.pause):
                 return
@@ -230,6 +230,10 @@ class Person:
         self.page("product", f"/{lang}/p/{good['slug']}")
         if not self.reads(3, 8):
             return
+        # Whoever ordered in the crowd before may have been stopped with goods of another shop in the cart.
+        emptied, _ = self.ask("DELETE", "/api/v1/cart", {}, **JSON)
+        if emptied >= 400:
+            self.crowd.seen.troubles.append(f"the cart could not be emptied: {emptied}")
         pieces = 1 if scarce else self.chance.randint(1, 2)
         if not self._says_yes("cart", "PUT", f"/api/v1/cart/items/{good['offer']}", {"quantity": pieces}):  # fmt: skip
             return
@@ -243,7 +247,7 @@ class Person:
         }
         quoted = self._says_yes("quote", "POST", "/api/v1/checkout/quote", choices)
         if quoted is None or not self.reads(2, 6):
-            self.ask("DELETE", "/api/v1/cart", {})
+            self.ask("DELETE", "/api/v1/cart", {}, **JSON)
             return
         body = {
             **choices, "payment_method": "cash", "idempotency_key": secrets.token_urlsafe(18),
@@ -264,7 +268,7 @@ class Person:
             ]  # fmt: skip
         placed = next((one for one in made if one is not None), None)
         if placed is None:
-            self.ask("DELETE", "/api/v1/cart", {})
+            self.ask("DELETE", "/api/v1/cart", {}, **JSON)
         else:
             self.page("order", f"/{lang}/orders/{placed['id']}")
 
@@ -285,12 +289,14 @@ class Person:
                     began - self.crowd.began,
                     time.monotonic() - began,
                     1,
-                    {str(status): 1},
+                    # A "no" in words is an answer as good as a yes; too much at once is none.
+                    {str(status) if status < 400 or status in (401, 409, 429) or status >= 500 else "said no": 1},
                 )
-            )
+            )  # fmt: skip
             if status >= 400:
                 try:
-                    code = json.loads(data)["error"]["code"]
+                    said = json.loads(data)["error"]
+                    code = f"{said['code']} {said.get('details') or ''}".strip()
                 except (ValueError, KeyError, TypeError):
                     code = data[:80].decode("utf-8", "replace")
                 self.crowd.seen.refused.append(f"{kind}: {status} {code}")
@@ -300,15 +306,15 @@ class Person:
 class Crowd:
     def __init__(
         self, seed: dict[str, Any], connect: tuple[str, int], host: str, ca: str,
-        pause: tuple[float, float],
+        pause: tuple[float, float], part: tuple[int, int] = (0, 1),
     ) -> None:  # fmt: skip
-        self.pause = pause
+        self.pause, self.part = pause, part
         self.seed, self.connect, self.host = seed, connect, host
         self.tls = ssl.create_default_context(cafile=ca)
         self.seen = Seen()
         self.over = threading.Event()
         self.began = time.monotonic()
-        self._accounts = list(seed["people"])
+        self._accounts = list(seed["people"])[part[0] :: part[1]]
         self._lock = threading.Lock()
 
     def next_account(self) -> dict[str, str] | None:
@@ -319,7 +325,7 @@ class Crowd:
         self.began = time.monotonic()
         people = [
             Person(self, n, sources[n % len(sources)] if sources else None)
-            for n in range(look + order)
+            for n in range(self.part[0], (look + order) * self.part[1], self.part[1])
         ]
         habits: list[Callable[[], None]] = [p.looks_around for p in people[:look]]
         habits += [p.orders_again_and_again for p in people[look:]]
@@ -380,12 +386,19 @@ def main() -> None:
     parser.add_argument("--from-addresses")
     # How long somebody who looks around stays on a page: between so many seconds and so many.
     parser.add_argument("--pause", type=float, nargs=2, default=(5, 15))
+    # One of so many crowds that come at the same moment: a process of Python fills one processor.
+    parser.add_argument("--part", type=int, nargs=2, default=(0, 1))
     chosen = parser.parse_args()
     host, port = chosen.connect.rsplit(":", 1)
     seed = json.loads(Path(chosen.seed).read_text(encoding="utf-8"))
-    crowd = Crowd(seed, (host, int(port)), chosen.host, chosen.ca, tuple(chosen.pause))
+    crowd = Crowd(
+        seed, (host, int(port)), chosen.host, chosen.ca, tuple(chosen.pause), tuple(chosen.part)
+    )
     crowd.comes(chosen.look, chosen.order, chosen.minutes, addresses(chosen.from_addresses))
-    out = {"summary": summary(crowd.seen, chosen.minutes), "orders": crowd.seen.orders}
+    out = {
+        "summary": summary(crowd.seen, chosen.minutes), "orders": crowd.seen.orders,
+        "pages": [[one.kind, round(one.seconds, 3)] for one in crowd.seen.pages],
+    }  # fmt: skip
     Path(chosen.out).write_text(json.dumps(out, ensure_ascii=False), encoding="utf-8")
     print(json.dumps(out["summary"], ensure_ascii=False, indent=1))  # noqa: T201
 
