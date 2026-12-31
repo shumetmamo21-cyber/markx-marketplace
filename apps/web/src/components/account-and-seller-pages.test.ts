@@ -40,7 +40,8 @@ let asked: string[] = [];
 vi.mock("@/lib/api/server", () => ({
   serverApi: async () => ({
     GET: async (path: string, options?: { params?: { query?: object } }) => {
-      asked.push(path);
+      // Every page asks this for its own words (D-200), and nothing of anybody is in it.
+      if (path !== "/api/v1/auth/methods") asked.push(path);
       const known = answers[path];
       const answer = typeof known === "function" ? (known as (query: object) => unknown)(options?.params?.query ?? {}) : known;
       if (answer === undefined || typeof answer === "number") return { error: { error: { code: answer === 403 ? "permission_denied" : "unknown" } }, response: { status: answer ?? 500 } };

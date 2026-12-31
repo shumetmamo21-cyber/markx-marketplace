@@ -33,7 +33,7 @@ const SAID: Record<string, string> = {
   lang: "Your language, and the town or the area",
   place: "Your language, and the town or the area",
   tg_sign_in: "the steps of signing in with Telegram",
-  markx_step: "what you typed for an important step of your shop while you sign in again",
+  markx_step: "what you typed for it, for 15 minutes, in this window alone",
   markx_asked: "A question that you typed for a shop before you signed in: for half an hour",
   "markx-guest-order": "When you order as a guest: a key",
   "markx.confirm-email": `When you open a link that ${BRAND} or a shop gave you`,

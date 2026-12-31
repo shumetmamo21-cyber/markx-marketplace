@@ -105,6 +105,7 @@ export default async function AccountPage({ params, searchParams }: PageProps<"/
   const e = t.email;
   const apiErrors = accountErrors(t);
   const text = { account: accountWords(t.account), apiErrors };
+  const noTelegram = telegram.data?.available === false && telegram.data.state !== "connected";
   // What connecting Telegram, or adding an email address, needs now (D-130).
   const proof = me.proof_needed ?? "none";
   const signInAgain = accountSignIn(lang, view);
@@ -287,18 +288,19 @@ export default async function AccountPage({ params, searchParams }: PageProps<"/
             ) : null}
           </section>
 
-          {/* After a recovery with a staff code (P-119-20) or a link by email (P-122-9), no Telegram account is connected for a while. */}
-          {me.telegram_connect_blocked_until ? (
+          {/* Where Telegram is switched off, whoever has none connected reads nothing of it (D-200).
+              After a recovery with a staff code (P-119-20) or a link by email (P-122-9), no Telegram account is connected for a while. */}
+          {me.telegram_connect_blocked_until && !noTelegram ? (
             <Note className="text-sm" data-telegram-wait="">{fill(a.telegramWaitUntil, { time: formatDateTime(me.telegram_connect_blocked_until, lang) })}</Note>
           ) : null}
           {/* While one is being taken off for good, no other is connected (D-135). */}
-          {removal.data?.open?.status === "waiting" ? null : telegram.data ? <TelegramConnection initial={telegram.data} lang={lang} t={{ ...text, telegramCode: t.telegramCode }} proof={proof} signIn={signInAgain} /> : (
+          {removal.data?.open?.status === "waiting" || noTelegram ? null : telegram.data ? <TelegramConnection initial={telegram.data} lang={lang} t={{ ...text, telegramCode: t.telegramCode }} proof={proof} signIn={signInAgain} /> : (
             <section aria-labelledby="telegram" className={box}>
               <h2 id="telegram" className={HEADING}>{a.telegram.title}</h2>
               <NotLoaded t={t} />
             </section>
           )}
-          {removal.data ? <TelegramOff key={removal.data.open?.status ?? "none"} initial={removal.data} lang={lang} t={{ telegramOff: telegramOffWords(t.telegramOff), apiErrors: text.apiErrors }} /> : null}
+          {removal.data && (!noTelegram || removal.data.open) ? <TelegramOff key={removal.data.open?.status ?? "none"} initial={removal.data} lang={lang} t={{ telegramOff: telegramOffWords(t.telegramOff), apiErrors: text.apiErrors }} /> : null}
 
           <section aria-labelledby="security" className={box}>
             <h2 id="security" className={HEADING}>{a.securityTitle}</h2>

@@ -3192,7 +3192,6 @@
     "changed": "Your password is changed. You were signed out on your other devices.",
     "telegramForRecovery": "Connect Telegram below to be able to recover your account yourself if you forget your password.",
     "staffNeedTelegram": "You signed in with email and password. [[brand]] staff sign in with Telegram first, then add their password and code: sign out, then sign in here with Telegram.",
-    "telegramUnavailable": "Signing in with Telegram is not switched on right now. Use the second way below.",
     "backToSignIn": "Back to sign in",
     "staffForRecovery": "If you forget your password, [[brand]] support can help you back in: open “Forgot password?” on the sign-in page.",
     "notConfirmedNoteNoTelegram": "[[brand]] cannot send email yet, so your address stays “not yet confirmed” for now. Keep your password safe: if you forget it, [[brand]] support can help you back in, as “Forgot password?” on the sign-in page explains.",
@@ -3210,7 +3209,6 @@
     "botCheckForgot": "Please complete the check above, then ask for your link.",
     "wayTelegramSecond": "2. With Telegram",
     "wayStaffThird": "3. With [[brand]] support",
-    "telegramUnavailableOther": "Signing in with Telegram is not switched on right now. Use one of the other ways.",
     "resetTitle": "Choose a new password",
     "resetLead": "Once you save it, you are signed in here and signed out on every other phone and computer.",
     "resetNoLink": "This page works when you open it from the link in [[brand]]'s email. If you have no link, or it does not work, ask for a new one.",
@@ -4674,5 +4672,74 @@
     "go": "Go on",
     "forgot": "Forgot it? Sign out and press “Forgot password?”; after that this does not ask for a while.",
     "staffForgot": "Forgot it? Another super administrator makes a link for you on the page “Staff accounts”; if you are the only one, whoever runs [[brand]]'s server does."
+  },
+  "withoutTelegram": {
+    "help": {
+      "guestLink": "Keep the order on the page that follows: by email, or its link. There you see how it stands, and your code. For a digital product you need an account.",
+      "signInText": "Sign in with your email address and password. Forgot your password? Open “Forgot password?” on the sign-in page.",
+      "lostOrderText": "Did you order without an account? [[brand]] finds the order again with the email address with which you kept it.",
+      "telegramTitle": "",
+      "lostTitle": ""
+    },
+    "guide": {
+      "open5visit": "[[brand]] staff check every application and see your shop: on a visit, or in a video call in which you show the shop from outside, your goods and the licence. Buyers see your products only after that. The answer comes to your messages on [[brand]].",
+      "open5": "[[brand]] staff check every application. The answer comes to your messages on [[brand]].",
+      "price3": "Do you also sell in your shop? Then count what is in the shop, for example every evening, and type the number here. Count the packed goods too, and leave out what a rider has, what was handed over, and what came back until you have said so on the page of its order: [[brand]] works out the rest.",
+      "price5": "Do you have a channel of your own? Under “Offers”, “Price list for your channel” makes a list of what buyers can order from you now, to copy or to share.",
+      "answerAway": "“We are away” is one press there: until a day that you choose, at most {days} days ahead. First answer the orders that wait. Your goods stay to be seen with that day, and nobody can order them. You come back by yourself on that day, or before with “We are back”.",
+      "answer5": "",
+      "answer5email": "A new order comes by email too, once you have confirmed your address in your account.",
+      "askWhat": "Buyers can ask you about a product before they order. You hear of it as you hear of an order. You answer on the website under “Questions”."
+    },
+    "guest": {
+      "noTelegram": "No account?",
+      "unavailable": "Ordering as a guest is not available right now. To order, sign in with your email address.",
+      "errors": {
+        "guest_checkout_off": "Ordering as a guest is switched off right now. To order, sign in with your email address.",
+        "guest_network_limit": "Too many guest orders are waiting from your connection right now. Try again later, or sign in with your email address.",
+        "guest_network_cooldown": "Several guest orders from your connection were cancelled recently, so guest orders from it are paused for a while. Try again later, or sign in with your email address."
+      }
+    },
+    "apiErrors": {
+      "sms_sign_in_off": "Signing in with an SMS code is switched off. Sign in with your email address.",
+      "sms_share_spent": "Too many codes were sent from here today. Please try again tomorrow, or sign in with your email address.",
+      "digital_needs_account": "Only its buyer, signed in, can download a digital item. To order it, sign in with your email address.",
+      "password_attempts_paused": "Too many tries from here. Wait a while and try again, or press “Forgot password?”.",
+      "password_sign_in_paused": "Too many wrong tries for this email address. Wait a few minutes and try again, or press “Forgot password?”.",
+      "password_sign_in_slowed": "Many wrong passwords were tried for this email address recently, so sign-ins from here are slowed down. Wait a little and try again, or press “Forgot password?”.",
+      "unconfirmed_network_limit": "Too many orders are waiting from your connection right now. Try again later."
+    },
+    "email": {
+      "lead": "Sign in with your email address and password.",
+      "notConfirmedNote": "[[brand]] cannot send email yet, so your address stays “not yet confirmed” for now. Keep your password safe.",
+      "pausedHelp": "Too many tries. Wait {minutes} minutes and try again, or press “Forgot password?”.",
+      "wayStaffText": "Contact [[brand]] support. They ask about one of your orders: its code, one item in it and the day you placed it. The one-time code they then give you starts working only after a waiting period they tell you about. Enter it below with your email address and a new password.",
+      "forgotLead": "[[brand]] cannot send email yet, so no reset link comes by email. [[brand]] support helps you back into your account.",
+      "forgotLeadEmail": "[[brand]] can email you a link to choose a new password. If that does not work for you, use the other way below.",
+      "wayStaffTitle": "With [[brand]] support",
+      "wayStaffThird": "2. With [[brand]] support",
+      "withTelegramOnly": "Add an email address and a password, so that you can always sign in."
+    },
+    "seller": {
+      "priceListLead": "What buyers can order from you now, at the prices of your page. Put it into your own channel: [[brand]] posts nothing by itself."
+    },
+    "digital": {
+      "how4": "[[brand]] gives the buyer the item at once, on their order page."
+    },
+    "digitalPay": {
+      "told": "We tell you of every change in [[brand]] and by email, in case it was not you."
+    },
+    "account": {
+      "signInAndSecurityNote": "Email, password"
+    },
+    "applying": {
+      "nextTelegram": "[[brand]] tells you in your messages here as soon as it has decided."
+    },
+    "admin": {
+      "askedLead": "A search found nothing, and they asked for it. The same words stand together. Whoever was signed in is told your answer in [[brand]]. Whoever only left a number stays under “To call” until somebody has called."
+    },
+    "staffKeys": {
+      "lead": "Your staff password and your authenticator. After each change every other phone and computer is signed out, and you are told in [[brand]] and, if your email address is confirmed, by email."
+    }
   }
 }

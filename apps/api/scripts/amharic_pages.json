@@ -1930,8 +1930,6 @@
   "email.staffNeedTelegram": ["/admin/new-authenticator","/admin/sign-in"],
   "email.telegramEmailNote": ["/sign-in"],
   "email.telegramForRecovery": ["/account"],
-  "email.telegramUnavailable": ["/forgot-password"],
-  "email.telegramUnavailableOther": ["/forgot-password"],
   "email.toAccount": ["/admin/new-authenticator","/confirm-email","/forgot-password","/invitation","/keep-telegram","/reset-password","/rider"],
   "email.tooShort": ["/*","/account","/admin/new-authenticator","/admin/sign-in","/confirm-email","/forgot-password","/invitation","/keep-telegram","/register","/reset-password","/rider","/sign-in"],
   "email.waitingFor": ["/account"],
@@ -2569,6 +2567,7 @@
   "nav.you": ["/*"],
   "notifications.*": ["/account","/seller/[sellerId]","/seller/[sellerId]/*"],
   "notifications.closedUntil": ["/account","/seller/[sellerId]"],
+  "notifications.elsewhere": ["/account","/seller/[sellerId]"],
   "notifications.keptUntil": ["/account","/seller/[sellerId]"],
   "notifications.off": ["/account","/seller/[sellerId]"],
   "notifications.on": ["/account","/seller/[sellerId]"],
@@ -4095,5 +4094,6 @@
   "town.search": ["/account","/admin/sellers/[id]","/checkout","/checkout/guest","/deliver-to","/seller","/seller/[sellerId]/delivery","/seller/[sellerId]/legal","/seller/[sellerId]/listings/new","/seller/[sellerId]/offers","/seller/[sellerId]/offers/new"],
   "town.sources": ["/deliver-to"],
   "town.townField": ["/account","/admin/places","/admin/sellers/[id]","/checkout","/checkout/guest","/deliver-to","/seller","/seller/[sellerId]/delivery","/seller/[sellerId]/legal","/seller/[sellerId]/listings/new","/seller/[sellerId]/offers","/seller/[sellerId]/offers/new"],
-  "town.use": ["/account","/admin/sellers/[id]","/checkout","/checkout/guest","/deliver-to","/seller","/seller/[sellerId]/delivery","/seller/[sellerId]/legal","/seller/[sellerId]/listings/new","/seller/[sellerId]/offers","/seller/[sellerId]/offers/new"]
+  "town.use": ["/account","/admin/sellers/[id]","/checkout","/checkout/guest","/deliver-to","/seller","/seller/[sellerId]/delivery","/seller/[sellerId]/legal","/seller/[sellerId]/listings/new","/seller/[sellerId]/offers","/seller/[sellerId]/offers/new"],
+  "withoutTelegram.*": ["/","/*","/[...missing]","/account","/admin","/admin/*","/admin/accounts","/admin/amharic","/admin/amharic/corrections","/admin/asked-for","/admin/audit","/admin/before-customers","/admin/bills","/admin/bills/[id]","/admin/bills/send","/admin/catalog","/admin/dashboard","/admin/data-requests","/admin/delivery","/admin/dispatch","/admin/exports","/admin/fees","/admin/invitations","/admin/listings","/admin/more","/admin/my-sign-in","/admin/new-authenticator","/admin/ops","/admin/orders","/admin/pictures","/admin/places","/admin/problems","/admin/products","/admin/products/[id]","/admin/products/new","/admin/questions","/admin/reports","/admin/reviews","/admin/rules","/admin/rules/[kind]","/admin/rules/[kind]/print","/admin/search","/admin/sellers","/admin/sellers/[id]","/admin/settings","/admin/setup","/admin/shops-to-call","/admin/sign-in","/admin/staff","/admin/without-sale","/ask","/banned-items","/c/[slug]","/cart","/categories","/checkout","/checkout/guest","/confirm-email","/deliver-to","/forgot-password","/help","/invitation","/keep-telegram","/lost-order","/order-emails","/orders","/orders/[id]","/p/[slug]","/p/[slug]/share","/reading","/register","/reset-password","/reviews","/rider","/rules/[kind]","/s/[slug]","/s/[slug]/search","/s/[slug]/share","/search","/seller","/seller/[sellerId]","/seller/[sellerId]/*","/seller/[sellerId]/bills","/seller/[sellerId]/bills/[billId]","/seller/[sellerId]/buyers-pay","/seller/[sellerId]/customers","/seller/[sellerId]/delivery","/seller/[sellerId]/documents","/seller/[sellerId]/hours","/seller/[sellerId]/legal","/seller/[sellerId]/listings","/seller/[sellerId]/listings/[productId]","/seller/[sellerId]/listings/new","/seller/[sellerId]/offers","/seller/[sellerId]/offers/new","/seller/[sellerId]/offers/propose","/seller/[sellerId]/orders","/seller/[sellerId]/orders/[orderId]","/seller/[sellerId]/payout","/seller/[sellerId]/performance","/seller/[sellerId]/photos/[productId]","/seller/[sellerId]/price-list","/seller/[sellerId]/questions","/seller/[sellerId]/reviews","/seller/[sellerId]/store","/seller/[sellerId]/team","/seller/[sellerId]/wishes","/seller/owed","/selling","/sign-in","/track/[id]"]
 }

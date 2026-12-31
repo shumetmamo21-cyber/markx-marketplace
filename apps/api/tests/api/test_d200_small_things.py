@@ -11,7 +11,8 @@ from sqlalchemy.orm import Session
 
 from markx.billing import service as billing
 from markx.core import settings_store
-from markx.notifications import order_email_texts, texts
+from markx.core.brand import NOW
+from markx.notifications import email_texts, order_email_texts, texts
 from markx.notifications.models import Notification
 from markx.ops import checks
 from markx.search import service as search
@@ -61,9 +62,8 @@ def test_whose_review_is_hidden_reads_that_and_why(bazaar: Bazaar, db: Session) 
 
 def test_the_list_of_suggestions_says_what_each_is(bazaar: Bazaar) -> None:
     body = {
-        "category_id": bazaar.catalog["phones"], "name_en": "Harar basket", "name_am": "የሐረር ቅርጫት",
+        "category_id": str(bazaar.catalog["electronics"]), "name_en": "Harar basket", "name_am": "የሐረር ቅርጫት",
         "description_en": "Woven   by hand\nin Harar",
-        "variants": [{"attribute_values": {"storage": "128gb", "colour": "black"}}],
     }  # fmt: skip
     made = propose_product(bazaar.a, bazaar.a_id, body)
     assert made.status_code == 201, made.text
@@ -124,3 +124,19 @@ def test_a_search_that_can_write_no_entry_at_all_alarms(
     assert {
         one.name: one.result for one in run_once(now + timedelta(hours=9), jobs=SEARCH_JOBS).jobs
     }["search.rebuild_all"] == many
+
+
+@pytest.mark.parametrize("language", ["en", "am"])
+def test_an_email_does_not_speak_of_telegram_where_it_is_switched_off(language: str) -> None:
+    def said(telegram: bool) -> str:
+        made = email_texts.order_email(
+            to="somebody@example.com", language=language, template="order.seller_confirmed",
+            params={"order_code": f"{NOW.short}-ACD347"}, link="https://example.com/en/orders", connect=False,
+            contact="", origin="https://example.com", telegram=telegram,
+        )  # fmt: skip
+        return made.text + made.html
+
+    word = {"en": "Telegram", "am": "ቴሌግራም"}[language]
+    assert word in said(True)
+    assert word not in said(False)
+    assert f"{NOW.short}-ACD347" in said(False)

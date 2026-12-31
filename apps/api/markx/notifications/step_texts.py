@@ -20,7 +20,7 @@ from collections.abc import Mapping
 from datetime import datetime
 from typing import Any, Literal
 
-from markx.core import settings_store
+from markx.core import setting_words, settings_store
 from markx.core.brand import BRAND, BRAND_AM, named
 from markx.core.ethiopian import moment_in_words
 from markx.core.money import Money
@@ -214,7 +214,7 @@ def render(template: str, params: Mapping[str, Any], language: str) -> str:
             raise Missing("key")
         # In its own words (D-200); a setting that is gone by now has only its name.
         there = key in settings_store.SETTINGS
-        words = words.replace("{key}", settings_store.in_words(key, lang) if there else key)
+        words = words.replace("{key}", setting_words.in_words(key, lang) if there else key)
     a_shop = template.startswith("seller.")
     when = _WHEN[lang].replace("{when}", _moment(params, "at", lang))
     if template in YOU:

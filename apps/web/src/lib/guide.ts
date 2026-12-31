@@ -73,7 +73,7 @@ export function guideSteps(t: Texts, lang: Locale, rules: Rules): GuideStep[] {
     ]],
     ["never", g.neverTitle, [g.never1, g.never2]],
   ];
-  return steps.map(([id, title, lines]) => ({ id, title, lines: lines.filter((line) => line !== null) }));
+  return steps.map(([id, title, lines]) => ({ id, title, lines: lines.filter((line) => line) as string[] }));
 }
 
 /** What buyers ask (D-118, D-142). Without the rules only what needs no number. */
@@ -105,6 +105,7 @@ export function helpAnswers(t: Texts, lang: Locale, rules: Rules | undefined): G
   answers.push(["sign-in", h.signInTitle, [h.signInText]]);
   if (rules) {
     answers.push(
+      // Neither stands there where Telegram is switched off: then they have no title (D-200).
       ["telegram", h.telegramTitle, [say(lang, h.telegramText, { minutes: rules.telegram_sign_in_minutes })]],
       // A link by email can bring it back only where MarkX sends emails.
       ["lost-telegram", h.lostTitle, rules.emails_are_sent
@@ -113,7 +114,7 @@ export function helpAnswers(t: Texts, lang: Locale, rules: Rules | undefined): G
     );
   }
   answers.push(["data", h.dataTitle, [h.dataText]], ["sell", h.sellTitle, [rules?.sellers_by_invitation ? t.guide.openInvite : null, h.sellText]]);
-  return answers.map(([id, title, lines]) => ({ id, title, lines: lines.filter((line) => line !== null) }));
+  return answers.filter(([, title]) => title).map(([id, title, lines]) => ({ id, title, lines: lines.filter((line) => line) as string[] }));
 }
 
 /** The answers under what people look for at the foot of a page (D-179): the name of each group

@@ -47,29 +47,6 @@ MOST_A_DAY = 100_000
 _ONE_ADDRESS = re.compile(r"[A-Za-z0-9._%+-]{1,64}@([A-Za-z0-9-]{1,63}\.)+[A-Za-z]{2,24}")
 
 
-# Before what a setting is, its description may say that the founder has not confirmed it yet, and which
-# decision it comes from. Neither belongs into a message.
-_BEFORE_THE_WORDS = re.compile(
-    r"^(?:PROVISIONAL|ጊዜያዊ)[^:፦]*(?:: |፦ )|^(?:The founder's|የመሥራቹ) [^:፦]{0,80}(?:: |፦ )"
-)
-_LONGEST_WORDS = 140
-
-
-def in_words(key: str, language: str) -> str:
-    """What a setting is, in a few words for a message (D-200): the beginning of its description,
-    up to its first full stop, and never more than fits into one line or two."""
-    said = DESCRIPTIONS_AM[key] if language == "am" else SETTINGS[key].description
-    said = _BEFORE_THE_WORDS.sub("", said)
-    first = re.split(r"(?<=[^\d.])(?:\. |[;።፤] ?)|\.$|።$", said, maxsplit=1)[0]
-    # What stands in brackets are the numbers of decisions.
-    first = re.sub(
-        r" ?\([^()]*(?:[A-Z]-?\d|[Bb]lueprint|ብሉፕሪንት|section|ክፍል)[^()]*\)", "", first
-    ).strip()
-    if len(first) > _LONGEST_WORDS:
-        first = first[:_LONGEST_WORDS].rsplit(" ", 1)[0].rstrip(",፣:፦ ") + "…"
-    return first
-
-
 def most_emails_a_day() -> int:
     """399 with Gmail, and as long as no mail server is set."""
     server = get_config().email_smtp_server or "smtp.gmail.com"

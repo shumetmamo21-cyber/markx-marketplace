@@ -10,7 +10,7 @@ from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from markx.accounts.models import StaffRole, User
-from markx.core import settings_store
+from markx.core import setting_words, settings_store
 from markx.notifications import step_texts, texts
 from markx.notifications.models import Notification
 from markx.orders.models import SellerOrder
@@ -154,7 +154,7 @@ def test_a_changed_setting_is_named_by_its_words(db: Session) -> None:
 @pytest.mark.parametrize("language", ["en", "am"])
 def test_every_setting_has_words_that_fit_into_a_message(language: str) -> None:
     for key in settings_store.SETTINGS:
-        words = settings_store.in_words(key, language)
+        words = setting_words.in_words(key, language)
         assert 10 < len(words) <= 142, key
         assert not [w for w in ("PROVISIONAL", "ጊዜያዊ (", "\n") if w in words], key
         assert key not in words

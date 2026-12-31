@@ -486,6 +486,7 @@ def _message(db: Session, notification: Notification, user: User) -> email.Outgo
         params=params,
         link=_link(template, params, language),
         connect=reach.of(db, user).can_connect_telegram,
+        telegram=get_config().telegram_linking_enabled,
         contact=settings_store.get_text(db, "support.contact"),
         origin=get_config().public_origin,
     )

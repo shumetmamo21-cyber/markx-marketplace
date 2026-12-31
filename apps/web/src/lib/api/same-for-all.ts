@@ -12,6 +12,8 @@ const SAME_FOR_ALL = new Set([
   "/api/v1/rules",
   "/api/v1/delivery/zones",
   "/api/v1/search/home",
+  // Whether Telegram is switched on, which every page asks for its words (D-200).
+  "/api/v1/auth/methods",
 ]);
 const AT_MOST = 100; // so many different questions, in the two languages, are kept
 

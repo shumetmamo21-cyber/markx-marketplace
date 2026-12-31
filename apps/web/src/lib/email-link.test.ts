@@ -225,11 +225,12 @@ describe("“Forgot password?” with email switched on", () => {
     for (const [on, off] of [
       ["forgotLeadEmail", "forgotLead"],
       ["wayTelegramSecond", "wayTelegramTitle"],
-      ["telegramUnavailableOther", "telegramUnavailable"],
       ["wayStaffThird", "wayStaffTitle"],
     ]) {
       expect(forgot, off).toContain(`{byEmail ? e.${on} : e.${off}}`);
     }
+    // Where Telegram is switched off it is no way, and nothing is said of it (D-200).
+    expect(forgot).toMatch(/\{methods\.telegram \? <section aria-labelledby="way-telegram"/);
     // When the API cannot be asked, email counts as off.
     expect(read("lib", "session.ts")).toContain("return { on: false, reset_minutes: 0, confirm_hours: 0 };");
   });
@@ -298,7 +299,7 @@ describe("registering and the account page", () => {
 describe("the words", () => {
   const NEW = [...new Set([forgotWords, resetWords, confirmWords].flatMap((pick) => Object.keys(pick(en.email))))] as (keyof typeof en.email)[];
   const ALSO = [
-    "forgotLeadEmail", "wayEmailTitle", "wayEmailText", "wayTelegramSecond", "wayStaffThird", "telegramUnavailableOther", "resetTitle", "confirmTitle",
+    "forgotLeadEmail", "wayEmailTitle", "wayEmailText", "wayTelegramSecond", "wayStaffThird", "resetTitle", "confirmTitle",
     "confirmed", "confirmWhy", "sendConfirm", "confirmSent", "confirmNote", "changeForgotEmail",
   ] as const;
 
