@@ -115,9 +115,10 @@ def _set_session_cookies(response: Response, token: str, kind: SessionKind) -> N
         else config.customer_session_max_minutes
     )
     # Scripts cannot read the session cookie; they can read the CSRF token.
-    cookies.put(response, "session", token, max_age=minutes * 60)
+    lasts = minutes * 60
+    cookies.put(response, "session", token, max_age=lasts)
     csrf = service.csrf_token_for(token)
-    cookies.put(response, "csrf", csrf, max_age=minutes * 60, for_scripts=True)
+    cookies.put(response, "csrf", csrf, max_age=lasts, for_scripts=True)
 
 
 def _clear_session_cookies(response: Response) -> None:
