@@ -9,6 +9,7 @@ The front door's own rules are tried with the real nginx in the rehearsal.
 
 from __future__ import annotations
 
+import fcntl
 import re
 import subprocess
 from pathlib import Path
@@ -310,11 +311,13 @@ def test_a_move_that_was_broken_off_is_never_said_to_be_done(
     again = live.deploy_sh(*next_command)
     assert "a move of the site was broken off before" in again.stdout, again.stdout + again.stderr
     assert _settings(live)["MARKX_DOMAIN"] == NAME, "what the founder asked for stays asked for"
-    assert not (live.config / ".move-under-way").exists()
     assert list(live.config.glob(".before-the-move*")) == []
     if next_command[0] == "deploy":  # with the settings of before; the launch then moves the site
+        # It did not come to its start here: until then the move is not settled.
+        assert (live.config / ".move-under-way").read_text() == "start again\n"
         _is_as_before(live)
         return
+    assert not (live.config / ".move-under-way").exists()
     assert again.returncode == 0, again.stdout + again.stderr
     assert _said(again).startswith(f"domain: https://{NAME} since now")
     assert any(" up -d --wait api worker web" in line for line in live.log[before:])
@@ -331,6 +334,57 @@ def test_a_way_back_that_was_broken_off_is_done_the_next_time(live: Server) -> N
     assert live.deploy_sh("domain", "none").returncode == 0
     _is_as_before(live)
     assert any(" up -d --wait api worker web" in line for line in live.log[before:])
+
+
+def test_what_was_written_since_a_cut_stays(live: Server) -> None:
+    """The launch writes its settings before it deploys, and the visit a new token or password."""
+    _leads(live, NUMBER)
+    _certificate(live.root / "given", NAME, f"www.{NAME}")
+    _stop_at(live, "kill -9 $PPID")
+    assert live.deploy_sh("domain", NAME).returncode == -9
+    api, compose = live.config / "api.env", live.config / "compose.env"
+    api.write_text(api.read_text().replace("not-a-secret", "a-new-one") + "MARKX_NEW=1\n")
+    compose.write_text(compose.read_text() + "MARKX_ALSO_NEW=2\n")
+    assert live.deploy_sh("domain", "apply").returncode == 0
+    assert api.read_text() == (
+        f"MARKX_SECRET_KEY=a-new-one\nMARKX_PUBLIC_ORIGIN=https://{NAME}\nMARKX_NEW=1\n"
+    )
+    assert _settings(live)["MARKX_ALSO_NEW"] == "2"
+
+
+@pytest.mark.parametrize("what", ["a deployment that stopped", "a second cut"])
+def test_after_a_cut_the_containers_are_started_again_before_anything_is_said(
+    live: Server, what: str
+) -> None:
+    """The settings are back, and the containers are still those of the other address. The front door
+    answers for its health at both, so only a start that succeeded settles it."""
+    _leads(live, NUMBER)
+    _certificate(live.root / "given", NAME, f"www.{NAME}")
+    _stop_at(live, "kill -9 $PPID")
+    assert live.deploy_sh("domain", NAME).returncode == -9
+    if what == "a second cut":
+        (live.root / "cut").touch()
+        assert live.deploy_sh("domain", "none").returncode == -9
+    else:
+        (live.tls / "privkey.pem").chmod(0o644)  # the check before a deployment refuses that
+        assert live.deploy_sh("deploy", "rel2").returncode == 1
+    _program(live.root / "bin" / "curl", 'echo \'{"status":"ready"}\'\n')  # at both addresses
+    before = len(live.log)
+    done = live.deploy_sh("domain", "none")
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert any(" up -d --wait api worker web" in line for line in live.log[before:])
+    assert not (live.config / ".move-under-way").exists()
+    _is_as_before(live)
+
+
+def test_one_command_at_a_time(live: Server) -> None:
+    with (live.config / ".one-at-a-time").open("w") as turn:
+        fcntl.flock(turn, fcntl.LOCK_EX)
+        for words in (("domain", NAME), ("deploy", "rel2"), ("search-engines", "closed")):
+            done = live.deploy_sh(*words)
+            assert done.returncode == 1
+            assert "by another command" in done.stderr
+    _is_as_before(live)
 
 
 def test_a_connection_that_is_lost_does_not_end_a_move_in_the_middle(live: Server) -> None:
