@@ -326,6 +326,10 @@ class KeepOut(ApiModel):
     on_a_phone: bool = Field(
         default=False, description="A phone said yes to news of the order, and still takes them."
     )
+    on_this_phone: bool = Field(
+        default=False,
+        description="That phone is the one that asks. Said only where it gave its own address.",
+    )
 
 
 class KeepByEmailIn(ApiModel):

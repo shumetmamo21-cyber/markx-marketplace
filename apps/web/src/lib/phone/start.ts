@@ -11,9 +11,10 @@ declare global {
   }
 }
 
-function start(w: Window, d: Document, mine: string) {
-  // Nobody is signed in here, or not any more: no code of an account stays.
-  if (w.caches && d.cookie.indexOf("csrf=") < 0) void w.caches.delete(mine);
+function start(w: Window, d: Document, mine: string, ended: boolean) {
+  // Nobody is signed in here, or not any more: no code of an account stays. The server says so too:
+  // a sign-in that was ended on another phone leaves its cookie here.
+  if (w.caches && (ended || d.cookie.indexOf("csrf=") < 0)) void w.caches.delete(mine);
   const has = w.navigator.serviceWorker;
   if (!has) return;
   const fetchIt = (why: string) => {
@@ -36,4 +37,4 @@ function start(w: Window, d: Document, mine: string) {
   });
 }
 
-export const startPhone = (mine: string) => `(${start.toString()})(window,document,${JSON.stringify(mine)})`;
+export const startPhone = (mine: string, ended: boolean) => `(${start.toString()})(window,document,${JSON.stringify(mine)},${ended})`;

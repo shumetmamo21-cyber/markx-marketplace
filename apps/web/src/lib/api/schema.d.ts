@@ -7627,8 +7627,44 @@ export interface paths {
          *     (D-203).
          */
         post: operations["guest_keeps_the_order_on_this_phone_api_v1_track__order_id__keep_phone_post"];
-        /** Guest Ends The News On The Phone */
-        delete: operations["guest_ends_the_news_on_the_phone_api_v1_track__order_id__keep_phone_delete"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/track/{order_id}/keep/phone/here": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Is The Order Kept On This Phone
+         * @description Whether its news come to the browser that asks: its own address is not written into a link.
+         */
+        post: operations["is_the_order_kept_on_this_phone_api_v1_track__order_id__keep_phone_here_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/track/{order_id}/keep/phone/no": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Guest Ends The News On This Phone */
+        post: operations["guest_ends_the_news_on_this_phone_api_v1_track__order_id__keep_phone_no_post"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -11196,6 +11232,12 @@ export interface components {
              * @default false
              */
             on_a_phone: boolean;
+            /**
+             * On This Phone
+             * @description That phone is the one that asks. Said only where it gave its own address.
+             * @default false
+             */
+            on_this_phone: boolean;
             /**
              * Open
              * @description Something can still happen with the order: it can be kept.
@@ -30759,7 +30801,7 @@ export interface operations {
             };
         };
     };
-    guest_ends_the_news_on_the_phone_api_v1_track__order_id__keep_phone_delete: {
+    is_the_order_kept_on_this_phone_api_v1_track__order_id__keep_phone_here_post: {
         parameters: {
             query: {
                 expires: number;
@@ -30771,7 +30813,49 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PhoneHereIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KeepOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    guest_ends_the_news_on_this_phone_api_v1_track__order_id__keep_phone_no_post: {
+        parameters: {
+            query: {
+                expires: number;
+                signature: string;
+            };
+            header?: never;
+            path: {
+                order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PhoneHereIn"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {

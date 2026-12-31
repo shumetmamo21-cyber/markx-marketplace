@@ -67,7 +67,7 @@ export function AddToCart({ offerId, cartHref, labels, quantity = 1, note, price
           place of the price, so that the bar stays low. */}
       <div className={`flex flex-wrap items-center gap-x-4 gap-y-2 ${bar}`}>
         {state === "failed" ? (
-          <ProblemNotice code={code} text={labels.refused[code] ?? labels.failed} retry={add} className="basis-full text-sm font-semibold text-clay" />
+          <ProblemNotice code={code} text={labels.refused[code] ?? labels.failed} retry={add} itself className="basis-full text-sm font-semibold text-clay" />
         ) : price === undefined ? null : (
           <span aria-hidden="true" className="price text-lg lg:hidden">{price}</span>
         )}

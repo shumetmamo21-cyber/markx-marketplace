@@ -560,12 +560,21 @@ def keep_on_phone(
     _keep(db, order, KeptChannel.PHONE, language, now, phone_id=phone.id, by_mail_version=by_mail)
 
 
-def not_on_phone(db: Session, order: Order, *, by_mail: int | None) -> None:
-    """No more news of this order on the phone. Whoever came with the link in an email ends only
-    what came from there."""
+def on_this_phone(db: Session, order: Order, endpoint: str) -> bool:
+    """Whether the news of this order come to the browser that asks. It alone knows its address."""
+    here = of(db, order, KeptChannel.PHONE)
+    if here is None or not hears(db, here):
+        return False
+    phone = phones.of_order(db, here)
+    return phone is not None and phone.endpoint == endpoint
+
+
+def not_on_phone(db: Session, order: Order, *, endpoint: str) -> None:
+    """No more news of this order on this very phone. Another one keeps them, whatever link the
+    page was opened with."""
     _, rows = _hold(db, order.id)
     here = rows.get(KeptChannel.PHONE)
-    if here is not None and not _is_the_guests_own(here, by_mail):
+    if here is not None and on_this_phone(db, order, endpoint):
         hear(db, here, on=False)
 
 

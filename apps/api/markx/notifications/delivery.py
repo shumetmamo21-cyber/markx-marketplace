@@ -440,6 +440,43 @@ def by_email(side: Session, notification: Notification, user: User) -> None:
         )  # fmt: skip
 
 
+def no_phone_took_it(side: Session, notification: Notification, user: User) -> None:
+    """Certainly no phone has it (D-203): by email, or, for whoever has no email address, in
+    Telegram once more, which is tried on for the day that it is tried on for everybody whom nothing
+    else reaches (D-170). A shop's new order goes every way by itself."""
+    if notification.template in EVERY_WAY:
+        return
+    if goes_by_email(notification, user):
+        by_email(side, notification, user)
+        return
+    there = side.scalar(
+        select(NotificationDelivery)
+        .where(
+            NotificationDelivery.notification_id == notification.id,
+            NotificationDelivery.channel == DeliveryChannel.TELEGRAM.value,
+        )
+        .with_for_update()
+    )
+    if (
+        there is None
+        or user.telegram_id is None
+        or there.status != DeliveryStatus.FAILED
+        or there.reason not in {code.value for code in RETRYABLE_PUSH_ERRORS} - _PERHAPS
+        or _a_day_old(notification)
+    ):
+        return
+    _write(
+        side, notification, DeliveryChannel.TELEGRAM, status=DeliveryStatus.RETRYING,
+        reason=there.reason,
+    )  # fmt: skip
+    notifications.enqueue(
+        side, notifications.TOPIC_PUSH,
+        {"notification_id": str(notification.id), "only_telegram": True},
+        run_after=_now() + staff_news.TRY_AGAIN_EVERY,
+        line=lines.of_template(notification.template),
+    )  # fmt: skip
+
+
 def goes_by_email(notification: Notification, user: User) -> bool:
     return (
         notification.template in order_email_texts.BY_EMAIL
@@ -448,15 +485,24 @@ def goes_by_email(notification: Notification, user: User) -> bool:
     )
 
 
-def _only_telegram(db: Session, notification: Notification, user: User, perhaps_sent: bool) -> bool:
+def _only_telegram(
+    db: Session, notification: Notification, user: User, perhaps_sent: bool, *, alone: bool
+) -> bool:
     """Whether to go on trying although the first tries are used up: this news reaches the person
-    in no other way, it certainly has not gone out at any of them, and it is less than a day old."""
+    in no other way, it certainly has not gone out at any of them, and it is less than a day old.
+    `alone`: the phones were tried, and none took it. A shop's new order was sent to them at once:
+    whether one has it counts, not whether there is one (D-203)."""
     from markx.phones import news
 
+    on_a_phone = (
+        news.arrived(notification)
+        if notification.template in EVERY_WAY
+        else not alone and news.takes(db, notification, user)
+    )
     return (
         not perhaps_sent
         and not goes_by_email(notification, user)
-        and not news.takes(db, notification, user)
+        and not on_a_phone
         and not _a_day_old(notification)
     )
 
@@ -752,7 +798,13 @@ def _telegram(
             raise DeliveryRetry(f"telegram:{exc.code.value}") from exc
         if again and (
             about is staff_news
-            or _only_telegram(db, notification, user, ambiguous or perhaps is not None)
+            or _only_telegram(
+                db,
+                notification,
+                user,
+                ambiguous or perhaps is not None,
+                alone=bool(row.payload.get("only_telegram")),
+            )
         ):
             # An outage of a few minutes must not cost MarkX's staff their one message of
             # the day (D-146), nor one of half a day somebody who has nothing but Telegram

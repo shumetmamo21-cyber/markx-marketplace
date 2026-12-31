@@ -9,8 +9,10 @@ order's code, and for a shop its own products (F-26); never a buyer's name, numb
 code for the door, and never the key of a digital product.
 
 **Never twice on one phone.** The delivery is written down as `sending` before anybody outside hears
-of it. A message that may have been taken goes out again all the same: each has a tag, and a phone
-shows what has the same tag once. By email it goes only where certainly no phone took it.
+of it. A phone that may have it, because the answer was lost or the worker was stopped, gets it no
+second time, and nor does any other way (PROVISIONAL P-203-7: rather once too few than twice). Where
+certainly no phone took it, it goes by email; and where there is none, Telegram is tried on for its
+day (D-170; `delivery.no_phone_took_it`).
 """
 
 from __future__ import annotations
@@ -71,14 +73,16 @@ TRIES = 6
 WAITS = tuple(timedelta(seconds=30 * 2**n) for n in range(TRIES))
 # As in Telegram (D-170): whom nothing else reaches is tried on for a day.
 TRY_ON_EVERY = timedelta(minutes=10)
-TRY_ON_FOR = delivery.TRY_ON_FOR
 # The most of the words that go to a phone, in characters; it shows fewer.
 MOST = 480
 
 
 class Reason:
     NO_PHONE = "no_phone_says_yes"
-    OFF = "phones_off"
+
+
+# With these certainly nobody has it, and nothing speaks against another way.
+_NOBODY_HAS = frozenset({Reason.NO_PHONE, *(code.value for code in sender.PhoneErrorCode)})
 
 
 def title(template: str, code: str, language: str) -> str:
@@ -133,24 +137,34 @@ def handle(db: Session, row: Outbox) -> None:
     user = db.get(User, notification.user_id) if notification is not None else None
     if notification is None or user is None:
         return  # the account and its messages were deleted
-    # Phones that have it already: only the others are still tried.
-    done: set[str] = set(payload.get("done", []))
     before = delivery._current(notification.id, CHANNEL)
-    if before is not None and before.status in FINAL_DELIVERY_STATUSES and not done:
+    if before is not None and before.status in FINAL_DELIVERY_STATUSES:
+        return
+    # Phones that have it, or may have it: only the others are still tried.
+    done: set[str] = set(payload.get("done", []))
+    took, perhaps = bool(payload.get("took")), bool(payload.get("perhaps"))
+
+    def end(status: DeliveryStatus, reason: str | None) -> None:
+        """How it ends. A phone that has it, or may have it, counts before everything else."""
+        if took:
+            status, reason = DeliveryStatus.ACCEPTED, None
+        elif perhaps:
+            status = DeliveryStatus.UNKNOWN
+        with session_scope() as side:
+            delivery._write(side, notification, CHANNEL, status=status, reason=reason)
+            if status in (DeliveryStatus.FAILED, DeliveryStatus.SKIPPED) and reason in _NOBODY_HAS:
+                delivery.no_phone_took_it(side, notification, user)
+        delivery._log(notification, CHANNEL, status.value, reason)
+
+    if before is not None and before.status == DeliveryStatus.SENDING:
+        perhaps = True  # the worker was stopped in the middle of it
+        end(DeliveryStatus.UNKNOWN, delivery.Reason.INTERRUPTED)
         return
     now = datetime.now(UTC)
     phones = [one for one in service.of_account(db, user.id, now) if str(one.id) not in done]
     if not phones:
-        if not done:
-            _none(notification, user, write=before is not None)
+        end(DeliveryStatus.SKIPPED, Reason.NO_PHONE)
         return
-
-    def end(status: DeliveryStatus, reason: str | None) -> None:
-        if done:
-            return  # it stands as accepted, by the phone that has it
-        delivery._record(notification, CHANNEL, status=status, reason=reason)
-        delivery._log(notification, CHANNEL, status.value, reason)
-
     refused = delivery.recipient_may_receive(db, notification, user)
     if refused is not None:
         end(DeliveryStatus.SKIPPED, refused)
@@ -171,62 +185,46 @@ def handle(db: Session, row: Outbox) -> None:
         return
     assert carrier is not None  # `of_account` found some, so there is a key
     tries = int(payload.get("tries", 0)) + 1
-    if not done:
-        delivery._record(
-            notification, CHANNEL, status=DeliveryStatus.SENDING, new_attempt=True,
-            provider=str(getattr(carrier, "provider", "unknown")),
-        )  # fmt: skip
+    delivery._record(
+        notification, CHANNEL, status=DeliveryStatus.SENDING, new_attempt=True,
+        provider=str(getattr(carrier, "provider", "unknown")),
+    )  # fmt: skip
     outcome = to_each(carrier, phones, message)
     with session_scope() as side:
         service.forget(side, outcome.gone)
-    perhaps = bool(payload.get("perhaps")) or outcome.perhaps
-    if outcome.took and not done:
-        end(DeliveryStatus.ACCEPTED, None)
-    done |= {str(one) for one in outcome.took}
-    if outcome.again:
-        wait = _next_try(notification, user, tries, now, others=bool(done), perhaps=perhaps)
-        if wait is not None:
-            end(DeliveryStatus.RETRYING, outcome.reason)
-            notifications.enqueue(
-                db, TOPIC,
-                {"notification_id": str(notification.id), "tries": tries, "perhaps": perhaps,
-                 "done": sorted(done)},
-                run_after=now + wait, line=row.line,
-            )  # fmt: skip
-            return
-    if done:
-        return
-    if perhaps:
-        end(DeliveryStatus.UNKNOWN, outcome.reason)
-        return
-    with session_scope() as side:
+    took, perhaps = took or bool(outcome.took), perhaps or bool(outcome.perhaps)
+    done |= {str(one) for one in (*outcome.took, *outcome.perhaps)}
+    wait = _next_try(notification, user, tries, now, others=took or perhaps)
+    if outcome.again and wait is not None:
+        # In the transaction of the next try: never one without the other.
         delivery._write(
-            side, notification, CHANNEL, status=DeliveryStatus.FAILED, reason=outcome.reason
+            db, notification, CHANNEL, status=DeliveryStatus.RETRYING, reason=outcome.reason
         )
-        delivery.by_email(side, notification, user)
-    delivery._log(notification, CHANNEL, DeliveryStatus.FAILED.value, outcome.reason)
-
-
-def _none(notification: Notification, user: User, *, write: bool) -> None:
-    """No phone says yes any more, since Telegram did not take it: by email."""
-    with session_scope() as side:
-        if write:
-            delivery._write(
-                side, notification, CHANNEL, status=DeliveryStatus.SKIPPED, reason=Reason.NO_PHONE
-            )
-        delivery.by_email(side, notification, user)
+        notifications.enqueue(
+            db, TOPIC,
+            {"notification_id": str(notification.id), "tries": tries, "took": took,
+             "perhaps": perhaps, "done": sorted(done)},
+            run_after=now + wait, line=row.line,
+        )  # fmt: skip
+        return
+    end(DeliveryStatus.FAILED, outcome.reason)
 
 
 def _next_try(
-    notification: Notification, user: User, tries: int, now: datetime, *, others: bool,
-    perhaps: bool,
-) -> timedelta | None:  # fmt: skip
+    notification: Notification, user: User, tries: int, now: datetime, *, others: bool
+) -> timedelta | None:
     if tries < TRIES:
         return WAITS[tries - 1]
-    nothing_else = not (others or perhaps or delivery.goes_by_email(notification, user))
-    if nothing_else and now - notification.created_at < TRY_ON_FOR:
+    elsewhere = others or delivery.goes_by_email(notification, user) or user.telegram_id is not None
+    if not elsewhere and now - notification.created_at < delivery.TRY_ON_FOR:
         return TRY_ON_EVERY
     return None
+
+
+def arrived(notification: Notification) -> bool:
+    """A phone of its reader has it."""
+    there = delivery._current(notification.id, CHANNEL)
+    return there is not None and there.status == DeliveryStatus.ACCEPTED
 
 
 class _Outcome:
@@ -234,7 +232,7 @@ class _Outcome:
         self.took: list[uuid.UUID] = []
         self.gone: list[uuid.UUID] = []
         self.again: list[uuid.UUID] = []
-        self.perhaps = False
+        self.perhaps: list[uuid.UUID] = []
         self.reason: str | None = None
 
 
@@ -246,14 +244,16 @@ def to_each(carrier: sender.PhoneSender, phones: list[Any], message: sender.Mess
             carrier.send(to, message)
         except sender.PhoneSendError as exc:
             out.reason = exc.code.value
-            out.perhaps |= exc.code in sender.PERHAPS
-            if exc.code in sender.FORGET:
+            if exc.code in sender.PERHAPS:
+                out.perhaps.append(phone.id)
+            elif exc.code in sender.FORGET:
                 out.gone.append(phone.id)
             elif exc.code in sender.AGAIN:
                 out.again.append(phone.id)
         except Exception as exc:
             logger.warning("the sender for phones raised", extra={"error": type(exc).__name__})
-            out.reason, out.perhaps = delivery.Reason.SEND_ERROR, True
+            out.reason = delivery.Reason.SEND_ERROR
+            out.perhaps.append(phone.id)
         else:
             out.took.append(phone.id)
     return out

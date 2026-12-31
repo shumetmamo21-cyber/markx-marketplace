@@ -24,7 +24,7 @@ depends_on: str | Sequence[str] | None = None
 
 
 def _wider(table: str, name: str, rule: str) -> None:
-    """The same rule, with one more thing allowed: checked without keeping anybody waiting."""
+    """The same rule, with one more thing allowed."""
     op.execute(f"alter table {table} drop constraint {name}")
     op.execute(f"alter table {table} add constraint {name} check ({rule}) not valid")
     op.execute(f"alter table {table} validate constraint {name}")

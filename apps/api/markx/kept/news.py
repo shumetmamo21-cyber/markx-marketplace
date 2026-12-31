@@ -161,8 +161,41 @@ def _the_next_way(
     code is a new one (D-174) no email says: it stands on the page of the order."""
     there = _next_place(db, order, channel)
     if there is None or (news.template == keeping.NEW_CODE and there.channel == KeptChannel.EMAIL):
+        if channel is KeptChannel.PHONE:
+            _on_with_telegram(db, news, order)
         return
     keeping.tell(db, there, news.template, news.seller_order_id, datetime.now(UTC))
+
+
+def _on_with_telegram(db: Session, news: KeptOrderNews, order: Order) -> None:
+    """No phone took it, and no email says it. Where Telegram was only away, it is tried on there for
+    a day, as for everybody whom nothing else reaches (D-170)."""
+    there = keeping.of(db, order, KeptChannel.TELEGRAM)
+    if there is None or not keeping.hears(db, there):
+        return
+    before = db.scalar(
+        select(KeptOrderNews)
+        .where(
+            KeptOrderNews.kept_order_id == there.id,
+            KeptOrderNews.template == news.template,
+            KeptOrderNews.seller_order_id.is_not_distinct_from(news.seller_order_id),
+            KeptOrderNews.status == KeptNewsStatus.FAILED.value,
+            KeptOrderNews.reason.in_([code.value for code in RETRYABLE_PUSH_ERRORS]),
+            KeptOrderNews.created_at > datetime.now(UTC) - order_email.GIVE_UP,
+        )
+        .order_by(KeptOrderNews.created_at.desc())
+        .limit(1)
+        .with_for_update()
+    )
+    if before is None:
+        return
+    before.status, before.updated_at = KeptNewsStatus.PENDING.value, datetime.now(UTC)
+    db.flush()
+    notifications.enqueue(
+        db, keeping.TOPICS[KeptChannel.TELEGRAM],
+        {"news_id": str(before.id), "deferred": 0, "only_telegram": True},
+        run_after=datetime.now(UTC) + TRY_ON_EVERY,
+    )  # fmt: skip
 
 
 def handle_telegram(db: Session, row: Outbox) -> None:
@@ -176,9 +209,11 @@ def handle_telegram(db: Session, row: Outbox) -> None:
         _the_next_way(db, news, order)
         return
     assert kept.telegram_id is not None
+    # The phone was tried already, and did not take it (`_on_with_telegram`).
+    another = not row.payload.get("only_telegram") and _next_place(db, order, KeptChannel.TELEGRAM)
     if (
         news.attempts >= TELEGRAM_TRIES
-        and not _next_place(db, order, KeptChannel.TELEGRAM)
+        and not another
         and telegram_is_away(db)
         and _again(db, row, news, datetime.now(UTC) + TRY_ON_EVERY)
     ):
@@ -200,13 +235,14 @@ def handle_telegram(db: Session, row: Outbox) -> None:
         wait = WAITS[tries - 1] if tries < TELEGRAM_TRIES else TRY_ON_EVERY
         if (
             exc.code in RETRYABLE_PUSH_ERRORS
-            and (tries < TELEGRAM_TRIES or not _next_place(db, order, KeptChannel.TELEGRAM))
+            and (tries < TELEGRAM_TRIES or not another)
             and _again(db, row, news, datetime.now(UTC) + wait)
         ):
             _note(news.id, KeptNewsStatus.PENDING, exc.code.value)
             return
         _note(news.id, KeptNewsStatus.FAILED, exc.code.value)
-        _the_next_way(db, news, order)
+        if another:
+            _the_next_way(db, news, order)
         return
     except Exception as exc:
         logger.warning("the push adapter raised", extra={"error": type(exc).__name__})
@@ -245,17 +281,22 @@ def handle_phone(db: Session, row: Outbox) -> None:
     if outcome.took:
         _note(news.id, KeptNewsStatus.ACCEPTED)
         return
-    perhaps = bool(row.payload.get("perhaps")) or outcome.perhaps
-    another = _next_place(db, order, KeptChannel.PHONE)
-    if outcome.again and (tries < phone_news.TRIES or not (another or perhaps)):
-        wait = phone_news.WAITS[tries - 1] if tries < phone_news.TRIES else TRY_ON_EVERY
-        if _again(db, row, news, datetime.now(UTC) + wait, perhaps=perhaps):
-            _note(news.id, KeptNewsStatus.PENDING, outcome.reason)
-            return
+    # Whom nothing else reaches is tried on for a day (D-170).
+    alone = not _next_place(db, order, KeptChannel.PHONE) and not keeping.hears(
+        db, keeping.of(db, order, KeptChannel.TELEGRAM)
+    )
+    wait = phone_news.WAITS[tries - 1] if tries < phone_news.TRIES else TRY_ON_EVERY
+    if (
+        outcome.again
+        and (tries < phone_news.TRIES or alone)
+        and _again(db, row, news, datetime.now(UTC) + wait)
+    ):
+        _note(news.id, KeptNewsStatus.PENDING, outcome.reason)
+        return
     if outcome.gone:
         with session_scope() as side:
             phones.forget(side, outcome.gone)
-    if perhaps:
+    if outcome.perhaps:  # never a second one
         _note(news.id, KeptNewsStatus.UNKNOWN, outcome.reason)
         return
     _note(news.id, KeptNewsStatus.FAILED, outcome.reason)

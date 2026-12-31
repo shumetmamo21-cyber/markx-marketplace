@@ -113,6 +113,8 @@ export function worker(w: Scope, given: Given): void {
     if (request.method === "POST") {
       // Somebody signs in or out here: the codes of whoever was signed in go.
       if (/^\/api\/v1\/(auth|telegram-app)\//.test(url.pathname)) event.waitUntil(w.caches.delete(given.mine));
+      // And with whoever signs out the news that still stand on the screen.
+      if (/^\/api\/v1\/auth\/sign-out/.test(url.pathname)) event.waitUntil(w.registration.getNotifications().then((all) => all.forEach((one) => one.close()), () => undefined));
       return;
     }
     if (request.method !== "GET") return;
@@ -141,7 +143,7 @@ export function worker(w: Scope, given: Given): void {
       w.registration.showNotification(said.title || given.brand, {
         body: said.body ?? "",
         lang: said.lang,
-        // The same news twice is shown once.
+        // What has the same tag takes the place of what still stands there.
         tag: said.tag,
         icon: "/icon-192.png",
         badge: "/icon-badge.png",

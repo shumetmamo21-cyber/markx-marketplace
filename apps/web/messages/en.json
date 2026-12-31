@@ -4820,7 +4820,7 @@
     "shop": "[[brand]] can tell you here of every new order, also when this page is closed. It costs nothing.",
     "guest": "[[brand]] can tell you here what happens with this order, also when this page is closed. It costs nothing.",
     "telegramFirst": "Your news come in Telegram. This phone shows them only when Telegram does not take them.",
-    "telegramShop": "A new order comes in Telegram and on this phone. All other news come in Telegram alone.",
+    "telegramShop": "A new order comes in Telegram and on this phone. This phone shows all other news only when Telegram does not take them.",
     "yes": "Yes, tell me here",
     "asking": "Your browser is asking you…",
     "on": "News come to this phone.",

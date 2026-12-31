@@ -25,18 +25,22 @@ from markx.core import settings_store
 from markx.core.brand import BRAND
 from markx.core.config import Config, get_config
 from markx.notifications import delivery, order_email_texts, service, texts
-from markx.notifications.models import NotificationDelivery, Phone
+from markx.notifications.models import NotificationDelivery, Outbox, Phone
 from markx.notifications.push import PushErrorCode, PushStatus, read_dev_push_outbox
 from markx.orders.models import KeptOrder, KeptOrderNews, Order
 from markx.orders.service import issue_tracking_link
 from markx.phones import crypto, news, sender
 from markx.phones import service as phones
 from markx.phones.sender import PhoneErrorCode, PhoneSendError, read_dev_phone_outbox
+from markx.sellers.models import SellerMember
+from markx.worker import outbox as push_sender
+from markx.worker.outbox import drain
 from tests.api.test_d165_i_see_every_order import _order, _shop
 from tests.api.test_d166_news_reach_whoever_has_no_telegram import (
     BUYER,
     PRIVATE,
     SHOP,
+    _buyers_phone,
     _mails,
     _set,
     _telegram_says,
@@ -47,6 +51,7 @@ from tests.api.test_d166_news_reach_whoever_has_no_telegram import (
 from tests.api.test_d167_a_guest_keeps_the_order import Kept
 from tests.bazaar import A_PHONE, Bazaar
 from tests.conftest import ApiClient, error_code
+from tests.factories import join_team
 from tests.standins.smtp import SmtpStandIn
 
 NO, PERHAPS = PushStatus.FAILED, PushStatus.UNKNOWN
@@ -224,7 +229,7 @@ def test_only_this_phone_reads_it_and_its_service_knows_who_sends() -> None:
 
 @pytest.mark.parametrize(
     ("status", "code"),
-    [(404, "phone_gone"), (410, "phone_gone"), (403, "phone_other_key"), (413, "phone_refused"),
+    [(404, "phone_gone"), (410, "phone_gone"), (403, "phone_signature_refused"), (413, "phone_refused"),
      (429, "rate_limited"), (503, "provider_unavailable")],
 )  # fmt: skip
 def test_what_a_service_answers_is_understood(status: int, code: str) -> None:
@@ -361,9 +366,10 @@ def test_what_a_phone_may_have_taken_never_comes_by_email_too(
     now = datetime.now(UTC)
     for later in range(12):
         _work(now + timedelta(minutes=20 * later))
-    # Tried again with the same tag, so that a phone that had it shows it once.
-    assert len(asked) == news.TRIES
-    assert len(set(asked)) == 1
+        if later == 0:  # whoever had it signs out: that makes no "certainly not" of it
+            order["buyer"].post("/auth/sign-out")
+    # Never a second time: a phone whose owner has put the first one away would show it again.
+    assert len(asked) == 1
     assert len(_mails(email_on, BUYER)) == before
     assert _ways(db, "order.seller_confirmed")["phone"] == ("unknown", "timeout")
 
@@ -445,7 +451,7 @@ def test_a_phone_that_failed_gets_it_later_and_the_other_one_not_again(
     asked = _phones_say(monkeypatch, None, PhoneErrorCode.RATE_LIMITED, None)
     _order(bazaar)
     _work()
-    assert _ways(db, "order.placed_for_seller")["phone"] == ("accepted", None)
+    assert _ways(db, "order.placed_for_seller")["phone"] == ("retrying", "rate_limited")
     for later in range(3):
         _work(datetime.now(UTC) + timedelta(minutes=2 * later))
     assert len(asked) == 3
@@ -581,7 +587,14 @@ def test_a_guest_hears_of_the_order_on_the_phone(bazaar: Bazaar, db: DbSession) 
     assert code
     assert code not in json.dumps(_shown(browser))
     # One press on the page ends it.
-    ended = ApiClient().delete(f"{order.route}/keep/phone", params=order.link)
+    assert answer.json()["on_this_phone"] is True
+    here, no = f"{order.route}/keep/phone/here", f"{order.route}/keep/phone/no"
+    another = {"endpoint": Browser(2).endpoint}
+    seen = ApiClient().post(here, params=order.link, json=another).json()
+    assert (seen["on_a_phone"], seen["on_this_phone"]) == (True, False)
+    # Another phone ends nothing of this one.
+    assert ApiClient().post(no, params=order.link, json=another).json()["on_a_phone"] is True
+    ended = ApiClient().post(no, params=order.link, json={"endpoint": browser.endpoint})
     assert ended.json()["on_a_phone"] is False
 
 
@@ -634,12 +647,23 @@ def test_whoever_got_the_link_by_mistake_takes_no_phone_away_and_loses_the_own(
     assert order.by_email("right@example.com").status_code == 200
     assert _keep(order, stranger, link).status_code == 404
     assert order.state()["on_a_phone"] is False
+    confirmed = bazaar.a.post(f"/seller/{bazaar.a_id}/orders/{order.part}/confirm", json={})
+    assert confirmed.status_code == 200
+    _work()
+    assert _titles(stranger) == []
     assert _keep(order, guest).status_code == 200
     _work()
     html = email_on.taken[-1].part("html")
     query = html.split(f"/track/{order.order.id}?")[1].split('"')[0].replace("&amp;", "&")
     refused = _keep(order, stranger, dict(p.split("=") for p in query.split("&")))
     assert (refused.status_code, error_code(refused)) == (409, "order_on_another_phone")
+    # Nor does it end the news on the guest's own phone.
+    link = dict(p.split("=") for p in query.split("&"))
+    no = ApiClient().post(
+        f"{order.route}/keep/phone/no", params=link, json={"endpoint": stranger.endpoint}
+    )
+    assert no.status_code == 200
+    assert order.state()["on_a_phone"] is True
 
 
 def test_a_buyers_link_that_was_passed_on_keeps_nothing(bazaar: Bazaar, db: DbSession) -> None:
@@ -654,6 +678,209 @@ def test_a_buyers_link_that_was_passed_on_keeps_nothing(bazaar: Bazaar, db: DbSe
     )  # fmt: skip
     assert answer.status_code == 404
     assert db.scalar(select(func.count()).select_from(Phone)) == 0
+
+
+# -- what the independent review found ---------------------------------------------------------------
+
+
+def _passes(db: DbSession, times: int) -> None:
+    """The worker comes by again and again, each time when whatever waits is due."""
+    for _ in range(times):
+        db.execute(update(Outbox).where(Outbox.status == "pending").values(run_after=func.now()))
+        # Whether Telegram is away is looked at every few minutes.
+        for one in (NotificationDelivery, KeptOrderNews):
+            db.execute(update(one).values(updated_at=one.updated_at - timedelta(minutes=11)))
+        db.commit()
+        drain(limit=None)
+
+
+def test_a_worker_that_was_stopped_in_the_middle_sends_nothing_twice(
+    bazaar: Bazaar, db: DbSession, email_on: SmtpStandIn, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    order = _with_addresses(db, bazaar)
+    _yes(order["buyer"], Browser(1))
+    _work()
+    mails = len(_mails(email_on, BUYER))
+    _shop(bazaar, order, "confirm")
+    send = news.to_each
+
+    def killed(*every: Any) -> Any:
+        send(*every)
+        raise RuntimeError("stopped before it was written down")
+
+    monkeypatch.setattr(news, "to_each", killed)
+    _passes(db, 2)
+    monkeypatch.setattr(news, "to_each", send)
+    order["buyer"].post("/auth/sign-out")
+    _passes(db, 4)
+    assert _titles().count(f"The shop accepted order {order['code']}") == 1
+    assert len(_mails(email_on, BUYER)) == mails
+    assert _ways(db, "order.seller_confirmed")["phone"] == ("unknown", "interrupted")
+
+
+@pytest.mark.parametrize("answer", [PhoneErrorCode.GONE, PhoneErrorCode.REFUSED])
+def test_when_telegram_was_only_away_and_no_phone_took_it_telegram_is_tried_on(
+    bazaar: Bazaar, db: DbSession, monkeypatch: pytest.MonkeyPatch, answer: PhoneErrorCode
+) -> None:
+    order = _order(bazaar)
+    _set(db, _buyers_phone(order), telegram_id=700_203_005)
+    _yes(order["buyer"], Browser(1))
+    _work()
+    with monkeypatch.context() as away:
+        _telegram_says(away, (PushErrorCode.PROVIDER_UNAVAILABLE, NO))
+        asked = _phones_say(away, answer)
+        _shop(bazaar, order, "confirm")
+        _passes(db, 14)
+        assert len(asked) == 1
+    _passes(db, 2)
+    assert _in_telegram(700_203_005).count("order.seller_confirmed") == 1
+    assert _titles() == []
+
+
+@pytest.mark.parametrize("answer", [PhoneErrorCode.GONE, PhoneErrorCode.REFUSED])
+def test_a_guest_is_tried_on_in_telegram_too(
+    bazaar: Bazaar, db: DbSession, monkeypatch: pytest.MonkeyPatch, answer: PhoneErrorCode
+) -> None:
+    order = Kept(bazaar, db)
+    order.start(700_203_009)
+    assert _keep(order, Browser(1)).status_code == 200
+    _passes(db, 1)
+    with monkeypatch.context() as away:
+        _telegram_says(away, (PushErrorCode.PROVIDER_UNAVAILABLE, NO))
+        away.setattr("markx.kept.news.get_push_sender", push_sender.get_push_sender)
+        asked = _phones_say(away, answer)
+        order.shop("confirm")
+        _passes(db, 14)
+        assert len(asked) == 1
+    _passes(db, 2)
+    assert _in_telegram(700_203_009).count("order.seller_confirmed") == 1
+    assert _titles() == []
+
+
+def test_a_new_order_is_tried_on_in_telegram_when_the_phone_did_not_take_it(
+    bazaar: Bazaar, db: DbSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _set(db, A_PHONE, telegram_id=700_203_006)
+    _yes(bazaar.a, Browser(1))
+    with monkeypatch.context() as away:
+        _telegram_says(away, (PushErrorCode.PROVIDER_UNAVAILABLE, NO))
+        _phones_say(away, PhoneErrorCode.REFUSED)
+        _order(bazaar)
+        _passes(db, 12)
+    _passes(db, 2)
+    assert _in_telegram(700_203_006) == ["order.placed_for_seller"]
+
+
+def test_a_signature_that_is_refused_forgets_no_phone(
+    bazaar: Bazaar, db: DbSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A clock of the server that is wrong would otherwise take the news from everybody."""
+    order = _order(bazaar)
+    for n in (1, 2, 3):
+        _yes(order["buyer"], Browser(n))
+    _work()
+    asked = _phones_say(monkeypatch, *[PhoneErrorCode.NOT_SIGNED] * 3, None)
+    _shop(bazaar, order, "confirm")
+    for later in range(3):
+        _work(datetime.now(UTC) + timedelta(minutes=5 * later))
+    assert len(asked) == 6  # and once the clock is right, each has it
+    assert db.scalar(select(func.count()).select_from(Phone)) == 3
+
+
+def test_whoever_was_taken_out_of_a_shop_hears_nothing_of_its_orders(
+    bazaar: Bazaar, db: DbSession
+) -> None:
+    member = ApiClient(ip="203.0.113.78")
+    member.sign_in("0911777088")
+    join_team(bazaar.a, bazaar.a_id, member)
+    phone = Browser(4)
+    _yes(member, phone)
+    _order(bazaar)
+    db.execute(
+        update(SellerMember)
+        .where(SellerMember.user_id == uuid.UUID(member.get("/me").json()["id"]))
+        .values(is_active=False)
+    )
+    db.commit()
+    _work()
+    assert _titles(phone) == []
+
+
+def test_news_that_are_no_longer_true_wake_nobody(bazaar: Bazaar, db: DbSession) -> None:
+    order = _order(bazaar)
+    _yes(bazaar.a, Browser(1))
+    second = _order(bazaar)
+    for one in (order, second):
+        _shop(bazaar, one, "confirm")  # answered before the worker came by
+    _work()
+    assert [title for title in _titles(Browser(1)) if title.startswith("New order")] == []
+
+
+def test_the_page_of_the_staff_says_no_yes_for_an_account(bazaar: Bazaar) -> None:
+    answer = bazaar.staff.post("/phone/yes", json=Browser(1).yes())
+    assert (answer.status_code, error_code(answer)) in {(409, "phone_cannot"), (403, "forbidden")}
+
+
+def test_no_ends_only_the_own_phone_and_no_address_is_taken_from_another(
+    bazaar: Bazaar, db: DbSession
+) -> None:
+    mine, theirs = Browser(1), Browser(2)
+    _yes(bazaar.a, mine)
+    _yes(bazaar.b, theirs)
+    assert bazaar.b.post("/phone/no", json={"endpoint": mine.endpoint}).status_code == 200
+    # An address that another phone has already is not moved onto.
+    ApiClient().post("/phone/moved", json={"before": theirs.endpoint, **mine.given})
+    db.rollback()
+    assert {one.endpoint: one.user_id for one in db.scalars(select(Phone))} == {
+        mine.endpoint: _user(db, A_PHONE).id,
+        theirs.endpoint: uuid.UUID(bazaar.b.get("/me").json()["id"]),
+    }
+
+
+def test_what_a_guests_phone_may_have_goes_no_other_way(
+    bazaar: Bazaar, db: DbSession, email_on: SmtpStandIn, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    order = Kept(bazaar, db)
+    assert order.by_email().status_code == 200
+    assert _keep(order, Browser(1)).status_code == 200
+    _work()
+    mails = len(email_on.taken)
+    asked = _phones_say(monkeypatch, PhoneErrorCode.TIMEOUT)
+    confirmed = bazaar.a.post(f"/seller/{bazaar.a_id}/orders/{order.part}/confirm", json={})
+    assert confirmed.status_code == 200
+    _work()
+    settings_store.set_setting(db, "phone.enabled", False)
+    db.commit()
+    for later in range(6):
+        _work(datetime.now(UTC) + timedelta(minutes=20 * later))
+    assert len(asked) == 1
+    assert len(email_on.taken) == mails
+
+
+def test_a_guests_phone_that_changed_while_it_was_sent_gets_nothing(
+    bazaar: Bazaar, db: DbSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    order, first, second = Kept(bazaar, db), Browser(1), Browser(2)
+    assert _keep(order, first).status_code == 200
+    confirmed = bazaar.a.post(f"/seller/{bazaar.a_id}/orders/{order.part}/confirm", json={})
+    assert confirmed.status_code == 200
+    of_order = phones.of_order
+
+    def meanwhile(session: DbSession, kept: KeptOrder) -> Any:
+        found = of_order(session, kept)
+        monkeypatch.setattr(phones, "of_order", of_order)
+        assert _keep(order, second).status_code == 200
+        return found
+
+    monkeypatch.setattr(phones, "of_order", meanwhile)
+    _work()
+    assert _titles(first) == []
+
+
+def test_the_daily_clean_up_keeps_the_phone_of_a_guest(bazaar: Bazaar, db: DbSession) -> None:
+    order = Kept(bazaar, db)
+    assert _keep(order, Browser(1)).status_code == 200
+    assert phones.clean_up(db, datetime.now(UTC) + timedelta(days=9)) == 0
 
 
 # -- the words, the key ------------------------------------------------------------------------------

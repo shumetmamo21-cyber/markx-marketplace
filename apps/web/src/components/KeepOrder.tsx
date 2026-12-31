@@ -123,7 +123,7 @@ export function KeepOrder({ link, copy = false, lang, t }: { link: OrderLink; co
         </form>
       ) : null}
       {said ? <p role="status" className="text-sm font-semibold text-highland">{said}</p> : null}
-      {keep.phone_key ? <PhoneLate who="guest" guest={{ id, expires, signature, key: keep.phone_key, on: keep.on_a_phone, now: shows }} home lang={lang} /> : null}
+      {keep.phone_key ? <PhoneLate who="guest" guest={{ id, expires, signature, key: keep.phone_key, now: shows }} home lang={lang} /> : null}
       <p className="text-sm text-slate">{k.yours}</p>
     </div>
   );
