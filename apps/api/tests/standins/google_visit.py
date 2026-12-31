@@ -36,6 +36,9 @@ from urllib.parse import unquote, urlsplit
 
 from markx.core.brand import BRAND
 
+# As Telegram has it: one word, also where the name of the marketplace is two.
+TEST_BOT = f"{BRAND.replace(' ', '')}TestBot"
+
 PROJECT = "project-4a51597a-225e-4707-8f3"
 NUMBER = "284929371615"
 PICTURES, BACKUPS = f"markx-pictures-{NUMBER}", f"markx-backups-{NUMBER}"
@@ -166,7 +169,7 @@ class GoogleAndTheServer:
     server_reads: str = "IAM_PERMISSION_DENIED"  # or a scope reason, or "" (it can)
     os_login: bool = False
     bots: dict[str, str] = field(default_factory=lambda: {
-        NEW_TOKEN: f"{BRAND}TestBot", OLD_TOKEN: f"{BRAND}TestBot", OTHER_BOTS_TOKEN: "AnotherBot"})  # fmt: skip
+        NEW_TOKEN: TEST_BOT, OLD_TOKEN: TEST_BOT, OTHER_BOTS_TOKEN: "AnotherBot"})  # fmt: skip
     app_passwords: set[str] = field(default_factory=lambda: {OLD_PASSWORD, NEW_PASSWORD})
     running: tuple[str, str] = (OLD_TOKEN, OLD_PASSWORD)
     api_starts: bool = True
@@ -241,7 +244,7 @@ class GoogleAndTheServer:
         (config / "api.env").write_text(
             "MARKX_SECRET_KEY=not-a-real-one\n"
             f"MARKX_TELEGRAM_BOT_TOKEN={OLD_TOKEN}\n"
-            f"MARKX_TELEGRAM_BOT_USERNAME={BRAND}TestBot\n"
+            f"MARKX_TELEGRAM_BOT_USERNAME={TEST_BOT}\n"
             "MARKX_EMAIL_ADDRESS='shop.sender@example.com'\n"
             "MARKX_EMAIL_SMTP_SERVER='smtp.gmail.com'\nMARKX_EMAIL_SMTP_PORT='587'\n"
             f"MARKX_EMAIL_SMTP_PASSWORD='{OLD_PASSWORD}'\nMARKX_LOG_LEVEL=INFO\n"

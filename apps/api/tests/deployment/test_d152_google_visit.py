@@ -32,7 +32,6 @@ from pathlib import Path
 import pytest
 
 from markx.backup import crypto
-from markx.core.brand import BRAND
 from tests.standins.google_visit import (
     ACCOUNT,
     BACKUPS,
@@ -42,6 +41,7 @@ from tests.standins.google_visit import (
     OLD_TOKEN,
     OTHER_BOTS_TOKEN,
     PICTURES,
+    TEST_BOT,
     GoogleAndTheServer,
 )
 
@@ -837,7 +837,7 @@ def test_a_token_telegram_refuses_goes_and_the_good_password_stays(
 
 def test_the_token_of_another_bot_is_refused(world: GoogleAndTheServer, phone: Phone) -> None:
     done = phone.visit("secrets", rules=[("new token", OTHER_BOTS_TOKEN), ("new app password", "")])
-    assert f"it is the token of @AnotherBot, not of @{BRAND}TestBot" in done.lines[0]
+    assert f"it is the token of @AnotherBot, not of @{TEST_BOT}" in done.lines[0]
     assert world.running == (OLD_TOKEN, OLD_PASSWORD)
     assert OTHER_BOTS_TOKEN not in done.text
 
