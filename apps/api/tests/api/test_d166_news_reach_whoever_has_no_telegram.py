@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session as DbSession
 
 from markx.accounts.models import User
 from markx.core import settings_store
-from markx.core.brand import BRAND
+from markx.core.brand import BRAND, NOW
 from markx.core.ids import uuid7
 from markx.core.security import keyed_hash
 from markx.notifications import delivery, email, order_email, order_email_texts, reach, texts
@@ -222,7 +222,7 @@ def test_it_comes_in_the_persons_own_language_alone(
     assert "/am/orders/" in said
     assert "/en/" not in said
     # But for MarkX's own name, the link and the code there is no Latin word in it.
-    words = re.sub(rf"http\S+|MX-\w+|{BRAND}", "", said)
+    words = re.sub(rf"http\S+|{NOW.short}-\w+|{BRAND}", "", said)
     assert not re.search("[A-Za-z]{2,}", words), words
 
 
