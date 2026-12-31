@@ -115,6 +115,9 @@ jobs:
       # to the same buckets the API serves them from (D-090), and they share
       # the development folder with the API container (compose.ci.yaml).
       MARKX_ENV: local
+      # As in journeys.yml: a journey looks right after a change; people get what is the same for
+      # everybody from the last five seconds (D-170).
+      MARKX_SAME_FOR_ALL_SECONDS: "0"
       MARKX_FILE_STORAGE_PROVIDER: minio
       MARKX_STORAGE_ENDPOINT_URL: http://127.0.0.1:9000
       MARKX_STORAGE_ACCESS_KEY_ID: markx-dev-only
@@ -189,6 +192,8 @@ jobs:
               settings_store.set_setting(db, "auth.otp_per_phone_per_hour", 30)
               settings_store.set_setting(db, "auth.otp_per_ip_per_hour", 200)
               settings_store.set_setting(db, "auth.otp_resend_cooldown_seconds", 0)
+              # More guests at one address than there are in a real day (journeys.yml).
+              settings_store.set_setting(db, "guest_checkout.max_open_orders_per_ip", 10)
           PY
           uv run python -m scripts.room_for_staff_sign_ins
 
