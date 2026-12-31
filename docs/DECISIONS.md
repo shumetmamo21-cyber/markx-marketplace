@@ -18451,12 +18451,14 @@ service), D-141 (P-141-3), D-152 (two steps more) and D-162 (mark 2). F-15 stays
 | `test_d122_email_sending.py` | At most 399 emails a day with Gmail, and as long as no mail server is set; the largest number that can be entered is another one now |
 | `test_d157_…`, `conftest.py`, `my-place.test.ts`, `what-a-browser-keeps.test.ts` | The names of the cookies, and that each is for the whole address |
 | `test_d162_before_real_customers.py`, `launch.test.ts` | Two facts more |
-| `test_d152_google_visit.py` | Seven steps instead of five |
+| `test_d152_google_visit.py`, `test_d160_…` | Seven steps instead of five |
+| `test_d119_email_sign_in.py`, `test_d119_review_fixes.py`, `test_telegram_sign_in.py` | The cookies are bound to this address, and each is for the whole of it |
+| `test_d122_email_on_the_server.py` | A sign-in name of its own can stand beside the address |
 
 None checks less than before.
 
 ### 7. New tests, and what they do not prove
 
 `test_d197_cookies.py`, `test_d197_the_sites_own_email.py`, `tests/deployment/test_d197_the_domain.py`, `tests/deployment/test_d197_the_visit.py`, `cookies.test.ts`, and the section "the domain" of the rehearsal: with the real front door, database
-and programs a name that leads nowhere, a certificate that does not come, the move, yesterday's links, the launch once more, both certificates renewed, and the way back. **Never tried:** the real Google, Let's Encrypt for a
+and programs a name that leads nowhere, a certificate that does not come, the move, yesterday's links, the launch once more, both certificates renewed, a move that is cut in the middle, and the way back. **Never tried:** the real Google, Let's Encrypt for a
 domain, or a real mail service.
