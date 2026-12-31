@@ -10,7 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import am from "../../messages/am.json";
 import en from "../../messages/en.json";
-import { firstWords } from "./link-card";
+import { firstWords, searchEnginesMayList } from "./link-card";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { Wordmark } from "@/components/Wordmark";
@@ -141,6 +141,15 @@ describe("search engines", () => {
     }
   });
 
+  it("and only at a domain of its own, never at the address made of the server's number (D-197)", () => {
+    const may = (origin: string) => searchEnginesMayList({ MARKX_SEARCH_ENGINES: "allow", MARKX_PUBLIC_ORIGIN: origin, NODE_ENV: "production" });
+    for (const origin of ["https://abuvo.com", "https://abuvo.shop", "https://abuvo-telisk.com.et"]) expect(may(origin), origin).toBe(true);
+    for (const origin of ["https://35-234-81-91.sslip.io", "https://35-234-81-91.nip.io", "https://35.234.81.91", "https://rehearsal.invalid", "https://host.test", "https://server", "", "nonsense"]) expect(may(origin), origin).toBe(false);
+    // The API has the same list (`markx/core/addresses.py`), and so has the script that moves the site.
+    const numbered = [...readFileSync(new URL("../../../api/markx/core/addresses.py", import.meta.url), "utf8").match(/NUMBERED = \((.*)\)/)![1]!.matchAll(/"([^"]+)"/g)].map((found) => found[1]!);
+    expect(numbered.length).toBeGreaterThan(4);
+    for (const end of numbered) expect(may(`https://abuvo${end}`), end).toBe(false);
+  });
   it("and chats are kept out of nothing by robots.txt; the list of pages is named once they may be listed", async () => {
     const robots = (await import("../app/robots")).default;
     expect(robots()).toEqual({ rules: { userAgent: "*", allow: "/" } });

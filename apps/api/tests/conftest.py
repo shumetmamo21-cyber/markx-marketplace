@@ -456,7 +456,9 @@ class ApiClient:
         headers = dict(kwargs.pop("headers", None) or {})
         if self.send_client_header:
             headers.setdefault("X-MarkX-Client", "web")
-        csrf = self.http.cookies.get("markx_csrf")
+        # As a page reads it: over HTTPS by its bound name, and by no other (D-197).
+        secure = str(self.http.base_url).startswith("https:")
+        csrf = self.http.cookies.get("__Host-csrf" if secure else "markx_csrf")
         if self.send_csrf and csrf and method.upper() not in {"GET", "HEAD", "OPTIONS"}:
             headers.setdefault("X-CSRF-Token", csrf)
         if not path.startswith("/"):

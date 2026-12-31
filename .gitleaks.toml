@@ -6,8 +6,8 @@
 # ITSELF (D-097, W-1): a label elsewhere on the line, such as a comment that
 # says "dev-only", no longer hides anything on that line. The laptop-only
 # defaults, which the API refuses to start with on staging or production
-# (markx/core/config.py), and test fixtures. Besides those, one line of one
-# old commit (D-127, the last entry). Never add a real value here;
+# (markx/core/config.py), and test fixtures. Besides those, one line in each
+# of two old commits (D-127 and D-197, the last entries). Never add a real value here;
 # if Gitleaks finds a real secret, revoke it first, then remove it.
 title = "MarkX"
 
@@ -49,3 +49,13 @@ commits = ["97b4420684e0ceddbc5c512f01d16c24ba81b67a"]
 paths = ['''^apps/web/src/lib/invited\.test\.ts$''']
 regexTarget = "secret"
 regexes = ['''^0123456789abcdef$''']
+
+[[allowlists]]
+description = "One false alarm in one commit (D-197): the name of a setting behind the word token"
+# `cookies.put(response, "session", token, max_age=minutes * 60)`: no value at all. The line was written
+# otherwise in the next commit; this one was on GitHub by then. As above: this commit, file and word only.
+condition = "AND"
+commits = ["af8086b9e5d83a654d08ffaf54d7de5066f38cfb"]
+paths = ['''^apps/api/markx/accounts/router\.py$''']
+regexTarget = "secret"
+regexes = ['''^max_age=minutes$''']

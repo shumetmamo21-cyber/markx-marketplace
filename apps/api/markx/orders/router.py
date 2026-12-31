@@ -40,10 +40,9 @@ from markx.accounts.permissions import (
     staff_can,
 )
 from markx.audit.service import record_view
-from markx.core import ratelimit, settings_store
+from markx.core import cookies, ratelimit, settings_store
 from markx.core.brand import BRAND
 from markx.core.codes import ORDER_CODE_PATTERN
-from markx.core.config import get_config
 from markx.core.errors import Conflict, NotFound, PermissionDenied, ValidationFailed
 from markx.core.http import Db, client_ip
 from markx.core.paging import more
@@ -106,7 +105,6 @@ OrderFinder = Annotated[Principal, Depends(require_staff(StaffCapability.FIND_OR
 CaseHandler = Annotated[Principal, Depends(require_staff(StaffCapability.HANDLE_CASES))]
 OrderIntervener = Annotated[Principal, Depends(require_staff(StaffCapability.INTERVENE_IN_ORDERS))]
 
-CART_COOKIE = "markx_cart"
 CART_COOKIE_DAYS = 30
 LangQuery = Annotated[str, Query(pattern="^(am|en)$")]
 ZoneQuery = Annotated[str | None, Query(pattern=r"^[a-z][a-z0-9_]{1,59}$")]
@@ -141,24 +139,16 @@ def _cart(
     names. A visitor's cart moves into their own the first time they arrive
     signed in."""
     _refuse_staff(principal)
-    token = request.cookies.get(CART_COOKIE)
+    token = cookies.read(request, "cart")
     if principal is not None:
         if token:
             service.merge_anonymous_cart(db, principal.user.id, token)
-            response.delete_cookie(CART_COOKIE, path="/")
+            cookies.drop(response, "cart")
         return service.user_cart(db, principal.user.id, create=create)
     cart = service.cart_for_token(db, token) if token else None
     if cart is None and create:
         cart, token = service.create_anonymous_cart(db)
-        response.set_cookie(
-            CART_COOKIE,
-            token,
-            max_age=CART_COOKIE_DAYS * 24 * 3600,
-            path="/",
-            secure=get_config().cookie_secure,
-            httponly=True,
-            samesite="lax",
-        )
+        cookies.put(response, "cart", token, max_age=CART_COOKIE_DAYS * 24 * 3600)
     return cart
 
 
@@ -188,7 +178,7 @@ def count_cart_items(request: Request, principal: OptionalPrincipal, db: Db) -> 
         return CartCountOut(items=0)  # staff do not shop in a staff session
     return CartCountOut(
         items=service.cart_item_count(
-            db, principal.user.id if principal else None, request.cookies.get(CART_COOKIE)
+            db, principal.user.id if principal else None, cookies.read(request, "cart")
         )
     )
 
@@ -400,7 +390,7 @@ def quote_guest_checkout(
     server, for the delivery address the guest typed, and the notice the
     guest reads before placing the order (C-27), in `lang`."""
     _refuse_signed_in(principal)
-    token = request.cookies.get(CART_COOKIE)
+    token = cookies.read(request, "cart")
     cart = service.cart_for_token(db, token) if token else None
     if cart is None:
         raise ValidationFailed("cart_empty", "Your cart is empty.")
@@ -425,7 +415,7 @@ def place_guest_order(
     is the order's code and its secure tracking link: no
     account is made, found or signed in, whatever the phone number."""
     _refuse_signed_in(principal)
-    token = request.cookies.get(CART_COOKIE)
+    token = cookies.read(request, "cart")
     if not token:
         raise ValidationFailed("cart_empty", "Your cart is empty.")
     order, replayed = service.place_guest_order(
@@ -463,7 +453,7 @@ def guest_order_again(
     else. A POST, so that the key stands in no address and no log."""
     _refuse_signed_in(principal)
     order = service.guest_order_again(
-        db, cart_token=request.cookies.get(CART_COOKIE) or "",
+        db, cart_token=cookies.read(request, "cart") or "",
         idempotency_key=body.idempotency_key,
     )  # fmt: skip
     response.headers["Cache-Control"] = "no-store"

@@ -215,7 +215,8 @@ class Person:
             account = self.crowd.next_account()
             if account is None:
                 return
-            self.cookies = {"markx_session": account["session"], "markx_csrf": account["csrf"]}
+            # By the names that a browser gets over HTTPS (D-197).
+            self.cookies = {"__Host-session": account["session"], "__Host-csrf": account["csrf"]}
             self.csrf, self.language = account["csrf"], account["language"]
             self._orders_once(account["address"])
             if not self.reads(4, 12):

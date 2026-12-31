@@ -1,8 +1,9 @@
 "use client";
 
+import { rememberLanguage } from "@/lib/cookies";
 import { usePathname, useSearchParams } from "next/navigation";
 
-import { LOCALE_COOKIE, type Locale, otherLocale } from "@/lib/i18n";
+import { type Locale, otherLocale } from "@/lib/i18n";
 
 import { PageLink } from "./PageLink";
 
@@ -22,7 +23,7 @@ export function LanguageSwitch({ lang, label, title, onDark = false, className }
       lang={target}
       title={title}
       onClick={() => {
-        document.cookie = `${LOCALE_COOKIE}=${target}; path=/; max-age=31536000; samesite=lax`;
+        rememberLanguage(target);
       }}
       // 48 px to tap; what is drawn is a small pill inside it.
       className={className ?? "group inline-flex min-h-12 items-center px-1"}

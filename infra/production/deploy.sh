@@ -44,6 +44,13 @@
 #                                                 the corrections of the Amharic that the founder
 #                                                 took, as JSON on the output (D-157;
 #                                                 docs/runbooks/amharic-corrections.md)
+#   infra/production/deploy.sh domain [NAME|none|apply]
+#                                                 the site's own domain: move there, back, or say
+#                                                 where it is and why (D-197; domain.sh;
+#                                                 docs/runbooks/the-domain.md)
+#   infra/production/deploy.sh search-engines [open|closed]
+#                                                 whether search engines may list the site, only at
+#                                                 its domain (D-197)
 #   infra/production/deploy.sh old-name           where an earlier name of the marketplace still stands
 #                                                 in what people typed into it, and which shop has the
 #                                                 new one (D-196; docs/runbooks/the-new-name.md)
@@ -361,6 +368,7 @@ take_proxy_settings() {
     rm -rf "$new"; fail "the front door's settings could not be copied to $proxy_store; nothing was changed"
   fi
   word="$(settings_word "$new")"
+  other_certificate_is_there  # the second one that these settings read (D-197)
   # Started as the front door is, with its certificate and hostname, but with no
   # port and beside the one that runs. It ends once nginx has read everything.
   if ! MARKX_PROXY_SETTINGS_DIR="$new" compose run --rm --no-deps -T proxy nginx -t \
@@ -408,6 +416,11 @@ proxy_settings_state() {
 
 # shellcheck source=infra/production/ready-images.sh
 source "$here/ready-images.sh"
+
+# -- the site's own domain (D-197) ---------------------------------------------------------------
+
+# shellcheck source=infra/production/domain.sh
+source "$here/domain.sh"
 
 # -- deploy -----------------------------------------------------------------------------
 
@@ -557,6 +570,7 @@ there_is_room() {
 
 cmd_deploy() {
   require_release "${1:-}"
+  after_a_broken_move  # D-197: never with the settings of half a move
   local release="$MARKX_RELEASE" previous
   # D-103: never deploy with the setting on. If this deployment failed after
   # its migration, the setting would make an older release say yes to a
@@ -603,6 +617,7 @@ cmd_deploy() {
   fi
   say "== after the start: readiness and the worker"
   running_ok || recover "$release" "$previous"
+  the_move_is_settled
   record deploy "$release"
   rm -f "$halt_file"
   verified
@@ -669,6 +684,7 @@ cmd_rollback() {
     esac
   done
   require_release "$release"
+  after_a_broken_move
   local images; mapfile -t images < <(release_images "$MARKX_RELEASE")
   images_present "$MARKX_RELEASE" \
     || fail "the images of $MARKX_RELEASE (${images[*]}) are not all on this server; rebuild it with deploy (it never migrates down)"
@@ -694,6 +710,7 @@ cmd_rollback() {
   fi
   take_proxy_settings
   start_built_release || fail "the rollback to $MARKX_RELEASE did not start cleanly; see docs/runbooks/rollback.md"
+  the_move_is_settled
   record rollback "$MARKX_RELEASE"
   rm -f "$halt_file"
   verified
@@ -770,6 +787,21 @@ cert_install() { # folder holding fullchain.pem and privkey.pem
   say "installed: $(openssl x509 -in "$cert" -noout -subject -enddate | tr '\n' ' ')"
 }
 
+# What certbot has renewed, in its own place: the site's certificate, or that of the other address
+# (D-197). One that is for neither is left alone: a domain is asked for before the site moves there.
+cert_install_renewed() { # folder
+  if certificate_is_for "$1/fullchain.pem" "$site_host"; then cert_install "$1"; return; fi
+  local other
+  for other in $(setting MARKX_OTHER_HOSTNAMES); do
+    certificate_is_for "$1/fullchain.pem" "$other" || continue
+    put_certificate "$1" "$tls_dir/other"
+    ! proxy_running || compose exec -T proxy nginx -s reload >/dev/null 2>&1 || fail "the proxy did not reload"
+    say "installed for $other, which leads to $site_host"
+    return
+  done
+  say "$1 is for no address that the front door has now; it is kept there"
+}
+
 cert_check() {
   local cert="$tls_dir/fullchain.pem"
   [[ -f "$cert" ]] || fail "no certificate at $cert"
@@ -782,6 +814,14 @@ cert_check() {
     fail "the certificate expires in $days day(s) ($end) and was not renewed (renewal: $tls_renewal)"
   fi
   say "certificate: $days day(s) left, until $end (renewal: $tls_renewal)"
+  # D-197: at a domain, that of the address before as well: every old link leads over it, and the way back.
+  cert="$tls_dir/other/fullchain.pem"
+  if [[ "$site_host" != "$(base_host)" && -f "$cert" ]]; then
+    certificate_is_for "$cert" "$(base_host)" || fail "the address before, $(base_host), has no certificate that holds: old links show a warning. Run the launch again"
+    days="$(certificate_days_left "$cert")"
+    (( days >= tls_warn_days )) || fail "the certificate of the address before, $(base_host), expires in $days day(s) and was not renewed (renewal: $tls_renewal)"
+    say "certificate of $(base_host), which leads here: $days day(s) left"
+  fi
 }
 
 # The deploy hook certbot runs for each renewed certificate. It starts with
@@ -821,8 +861,11 @@ cert_issue() {
   # --keep-until-expiring (D-111): asked again, certbot keeps a certificate that
   # is not yet due instead of ordering a duplicate (Let's Encrypt allows five
   # of the same names a week), so issuing is safe to repeat.
+  local names=(-d "$site_host")
+  # The domain's certificate is for www. as well, and has the domain's own name (D-197).
+  [[ "$site_host" != "$(wanted_domain)" ]] || names=(--cert-name "$site_host" -d "$site_host" -d "www.$site_host")
   "$certbot" certonly --non-interactive --agree-tos "${contact[@]}" --keep-until-expiring \
-    --webroot -w "$acme_dir" -d "$site_host" --deploy-hook "$(deploy_hook)" \
+    --webroot -w "$acme_dir" "${names[@]}" --deploy-hook "$(deploy_hook)" \
     || fail "certbot could not get a certificate for $site_host"
   cert_check
 }
@@ -865,7 +908,7 @@ cmd_certificate() {
   case "$what" in
     install) cert_install "$@" ;;
     install-renewed) [[ -n "${RENEWED_LINEAGE:-}" ]] || fail "RENEWED_LINEAGE is not set (certbot sets it)"
-                     cert_install "$RENEWED_LINEAGE" ;;
+                     cert_install_renewed "$RENEWED_LINEAGE" ;;
     renew) cert_renew ;;
     check) cert_check ;;
     issue) cert_issue ;;
@@ -1123,6 +1166,8 @@ case "$command" in
   staff-authenticator) cmd_staff_authenticator "$@" ;;
   amharic-corrections) cmd_amharic_corrections "$@" ;;
   old-name) cmd_old_name "$@" ;;
+  domain) cmd_domain "$@" ;;
+  search-engines) cmd_search_engines "$@" ;;
   watch) case "${1:-}" in
            "") cmd_watch ;;
            install-timer) install_timer markx-watch ;;

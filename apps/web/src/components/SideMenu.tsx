@@ -1,5 +1,6 @@
 "use client";
 
+import { rememberLanguage } from "@/lib/cookies";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { type MouseEvent, useCallback, useEffect, useRef, useState, useTransition } from "react";
@@ -7,7 +8,7 @@ import { type MouseEvent, useCallback, useEffect, useRef, useState, useTransitio
 import { accountHref } from "@/lib/account-parts";
 import { browserApi, errorCode, forgetDrafts, hasSignedOut } from "@/lib/api/browser";
 import { forgetKey } from "@/lib/guest-order";
-import { LOCALE_COOKIE, type Locale, type Messages } from "@/lib/i18n";
+import { type Locale, type Messages } from "@/lib/i18n";
 import { CART, CHECK, CLOSE, HELP, LEAVE, NEXT, PERSON, RECEIPT, SHOP } from "@/lib/icons";
 import { shapeOf } from "@/lib/opening";
 import { inLanguage, type MenuCategory, type MenuItemId, type MenuPerson, menuItems } from "@/lib/side-menu";
@@ -26,11 +27,6 @@ const MENU_ID = "side-menu";
 function menuEntryIsCurrent(): boolean {
   const state: unknown = window.history.state;
   return typeof state === "object" && state !== null && (state as Record<string, unknown>)[OPEN_ENTRY] === true;
-}
-
-// Remembered for the next visit, as the language switch does (blueprint I.7).
-function rememberLanguage(target: Locale) {
-  document.cookie = `${LOCALE_COOKIE}=${target}; path=/; max-age=31536000; samesite=lax`;
 }
 
 function plainClick(event: MouseEvent<HTMLAnchorElement>): boolean {

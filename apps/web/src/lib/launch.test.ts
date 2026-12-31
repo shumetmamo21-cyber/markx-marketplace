@@ -18,14 +18,14 @@ const fact = (key: string, yes: boolean | null, more: object = {}) => ({ key, ye
 describe("before real customers", () => {
   it("knows what the API can say", () => {
     expect(said.map((one) => one.key)).toEqual(["legal", "lawyer", "secrets", "key", "monitor", "devices", "test_data", "wanted"]);
-    expect(facts.sort()).toEqual(["alarms", "audit", "corrections", "corrections_in", "domain", "google_sign_in", "orders", "own_email", "person_check", "products", "read", "restore", "rules", "second_admin", "shops"]);
+    expect(facts.sort()).toEqual(["alarms", "audit", "corrections", "corrections_in", "domain", "genuine", "google_sign_in", "orders", "own_email", "person_check", "products", "read", "restore", "rules", "search_engines", "second_admin", "shops"]);
   });
   for (const [lang, t] of Object.entries(languages) as ["en" | "am", Messages][]) {
     it(`has a title for each mark, and words for each fact and each next step (${lang})`, () => {
       const words = t.launch as Record<string, string>;
       for (let number = 1; number <= 12; number += 1) expect(words[`mark_${number}`]).toBeTruthy();
       for (const key of facts) {
-        for (const yes of [true, false, ...(key === "alarms" ? [null] : [])]) {
+        for (const yes of [true, false, ...(key === "alarms" || key === "genuine" ? [null] : [])]) {
           const text = factWords(t, lang, fact(key, yes));
           expect(text, key).not.toBe(key);
           expect(text, key).not.toMatch(/[{}]/);
@@ -42,7 +42,7 @@ describe("before real customers", () => {
   }
   it("says yes and no with different words, and numbers and days as they are", () => {
     const t = languages.en;
-    for (const key of ["domain", "own_email", "google_sign_in", "restore", "alarms", "person_check", "second_admin", "corrections", "corrections_in"]) {
+    for (const key of ["domain", "own_email", "genuine", "search_engines", "google_sign_in", "restore", "alarms", "person_check", "second_admin", "corrections", "corrections_in"]) {
       expect(factWords(t, "en", fact(key, true))).not.toBe(factWords(t, "en", fact(key, false)));
     }
     expect(factWords(t, "en", fact("restore", true))).toContain("25 Dec 2026");
@@ -52,6 +52,14 @@ describe("before real customers", () => {
   it("tells an alarm that was never tried from one that did not arrive", () => {
     const step = (yes: boolean | null) => nextStep(languages.en, "en", { number: 6, state: "not_known", next: "alarms", facts: [fact("alarms", yes)], said: [] }).words;
     expect(step(null)).not.toBe(step(false));
+  });
+  it("names the line that is missing at the domain, as it has to be written there (D-197)", () => {
+    const line = "DMARC: _dmarc.abuvo.com TXT v=DMARC1; p=none";
+    for (const [lang, t] of Object.entries(languages) as ["en" | "am", Messages][]) {
+      expect(factWords(t, lang, fact("genuine", false, { missing: [line, "SPF: abuvo.com"] }))).toContain(lang === "am" ? `${line}፣ SPF` : `${line}, SPF`);
+      const step = (yes: boolean | null) => nextStep(t, lang, { number: 2, state: "not_done", next: "genuine", facts: [fact("genuine", yes)], said: [] }).words;
+      expect(step(null)).not.toBe(step(false));
+    }
   });
   it("leads only to pages of the staff area, in the reader's language", () => {
     for (const [key, [path, label]] of Object.entries(PAGE_OF)) {

@@ -25,14 +25,13 @@ from markx.accounts.permissions import (
     staff_can,
 )
 from markx.audit.service import Actor
+from markx.core import cookies
 from markx.core.brand import BRAND
 from markx.core.errors import NotAuthenticated, NotFound, PermissionDenied
 from markx.core.http import CSRF_EXEMPT_PATHS, SAFE_METHODS, Db, client_ip
 from markx.core.security import constant_time_equal
 from markx.sellers.models import Seller, SellerMember, SellerStatus
 
-SESSION_COOKIE = "markx_session"
-CSRF_COOKIE = "markx_csrf"
 CSRF_HEADER = "x-csrf-token"
 
 
@@ -69,7 +68,7 @@ def presented_token(request: Request) -> tuple[str, str] | None:
     if authorization[:7].lower() == "bearer ":
         token = authorization[7:].strip()
         return (token, "header") if token else None
-    cookie = request.cookies.get(SESSION_COOKIE)
+    cookie = cookies.read(request, "session")
     return (cookie, "cookie") if cookie else None
 
 

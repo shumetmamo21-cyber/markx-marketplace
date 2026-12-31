@@ -15,7 +15,6 @@ address or a name of anybody but whoever said something here.
 
 from __future__ import annotations
 
-import ipaddress
 import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -32,9 +31,11 @@ from markx.admin.models import LaunchWord
 from markx.amharic import service as amharic
 from markx.audit.service import Actor, record_by
 from markx.backup.models import BackupRun
+from markx.core.addresses import own_name
 from markx.core.config import get_config
 from markx.core.errors import Conflict, ValidationFailed
 from markx.core.ids import uuid7
+from markx.notifications import genuine
 from markx.notifications.models import Outbox
 from markx.ops import service as ops
 from markx.ops.models import OpsAlert
@@ -70,8 +71,6 @@ _LOOKS_SECRET = re.compile(
 _DAY = re.compile(r"(?<![0-9])[0-9]{1,2}[./-][0-9]{1,2}[./-][0-9]{4}(?![0-9])")
 # What a person does not see: control characters, the ends of lines, letters without a width.
 _UNSEEN = re.compile(r"[\x00-\x1f\x7f-\x9f\u200b-\u200f\u2028\u2029\u2060\ufeff]")
-# Names that only stand for a number: the site has no name of its own there.
-_NUMBERED = (".sslip.io", ".nip.io", ".xip.io", ".localhost", ".local", ".invalid", ".test")
 
 
 @dataclass(frozen=True, slots=True)
@@ -83,7 +82,8 @@ class Fact:
     have: int | None = None
     of: int | None = None
     day: date | None = None
-    # Which of several are missing, by their keys (the kinds of the rules).
+    # Which of several are missing: the kinds of the rules by their keys, lines at the domain as
+    # they have to be written there.
     missing: tuple[str, ...] = ()
 
 
@@ -108,32 +108,19 @@ class Mark:
 # -- what MarkX knows --------------------------------------------------------------------------
 
 
-def _own_name(host: str | None) -> bool:
-    """Whether the site stands at a name of its own, and not at a number."""
-    if not host or "." not in host or host.endswith(_NUMBERED):
-        return False
-    try:
-        ipaddress.ip_address(host)
-    except ValueError:
-        return True
-    return False
-
-
 def _domain(_: Session) -> list[Fact]:
     config = get_config()
     host = urlsplit(config.public_origin).hostname
-    own = _own_name(host)
-    sender = (config.email_address or "").rpartition("@")[2].lower()
-    name = (host or "").removeprefix("www.")
-    return [
-        Fact("domain", own),
-        # MarkX sends, and from its own name, not from a mailbox somewhere else.
-        Fact(
-            "own_email",
-            own and config.email_on and (sender == name or name.endswith(f".{sender}")),
-        ),
-        Fact("google_sign_in", "google" in {str(way) for way in SignInMethod}),
-    ]
+    # MarkX sends, and from its own name, not from a mailbox somewhere else.
+    facts = [Fact("domain", own_name(host)), Fact("own_email", bool(genuine.sender_domain(config)))]
+    # D-197: whether everybody can see that these emails are genuine, and which line is missing.
+    seen = genuine.now()
+    if seen is not None:
+        facts.append(Fact("genuine", seen.yes, missing=seen.missing))
+    facts.append(Fact("google_sign_in", "google" in {str(way) for way in SignInMethod}))
+    # The last one: the word is said when everything else is ready.
+    facts.append(Fact("search_engines", own_name(host) and config.search_engines == "allow"))
+    return facts
 
 
 def _rules(db: Session) -> list[Fact]:

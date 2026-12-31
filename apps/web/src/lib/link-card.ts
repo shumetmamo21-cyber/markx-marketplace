@@ -13,12 +13,18 @@ import { publicOrigin } from "./share";
 const OWN_CARD = "/card.png";
 export const CARD = { width: 1200, height: 630 } as const;
 
-/** Whether search engines may list this site. One setting of the server
- * (`MARKX_SEARCH_ENGINES=allow`); without it they are asked not to, on every page
- * (`proxy.ts`), until MarkX has a domain of its own (PROVISIONAL P-141-3). A chat may
- * read the pages all the same: `robots.txt` closes nothing. */
-export function searchEnginesMayList(env: Record<string, string | undefined>): boolean {
-  return (env.MARKX_SEARCH_ENGINES ?? "").trim() === "allow";
+/** Names that only stand for the server's number, or for no real site: the same list as in
+ * `apps/api/markx/core/addresses.py`. */
+const NUMBERED = /(?:\.(?:sslip\.io|nip\.io|xip\.io|localhost|local|invalid|test)|^[^.]*|^[\d.]+|^\[.*\])$/;
+
+/** Whether search engines may list this site. One word of the server
+ * (`MARKX_SEARCH_ENGINES=allow`, `deploy.sh search-engines open`), and only at a domain of its own
+ * (D-197): at the address made of the server's number they are asked not to, on every page
+ * (`proxy.ts`), whatever the setting says. A chat may read the pages all the same: `robots.txt`
+ * closes nothing. */
+export function searchEnginesMayList(env: { MARKX_SEARCH_ENGINES?: string; MARKX_PUBLIC_ORIGIN?: string; NODE_ENV?: string }): boolean {
+  const origin = publicOrigin(env);
+  return (env.MARKX_SEARCH_ENGINES ?? "").trim() === "allow" && origin !== null && !NUMBERED.test(new URL(origin).hostname);
 }
 
 /** The address every relative one in the head stands on. */

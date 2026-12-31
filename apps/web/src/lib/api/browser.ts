@@ -2,29 +2,21 @@
 
 import type { Client } from "openapi-fetch";
 
+import { readCookie } from "../cookies";
 import { errorCode } from "./code";
 import type { paths } from "./schema";
 
 export { errorCode };
 
-const CSRF_COOKIE = "markx_csrf";
-
-function readCookie(name: string): string | undefined {
-  return document.cookie
-    .split("; ")
-    .find((part) => part.startsWith(`${name}=`))
-    ?.slice(name.length + 1);
-}
-
 /** Something that is the same as long as the same person is signed in here, in every tab;
  * undefined while nobody is. */
-export const sessionMark = (): string | undefined => readCookie(CSRF_COOKIE);
+export const sessionMark = (): string | undefined => readCookie("csrf");
 
 /** The API refuses a change without the app's header, and a signed-in change
  * without the session's CSRF token (docs/ARCHITECTURE.md). Both go on every
  * request that changes something. */
 function changing(): Record<string, string> {
-  const csrf = readCookie(CSRF_COOKIE);
+  const csrf = readCookie("csrf");
   return { "X-MarkX-Client": "web", ...(csrf ? { "X-CSRF-Token": decodeURIComponent(csrf) } : {}) };
 }
 

@@ -146,7 +146,9 @@ def test_the_browser_secret_is_http_only_and_nothing_is_stored_in_plain(db: Sess
     cookie = response.headers["set-cookie"]
     assert "markx_tg_sign_in=" in cookie
     assert "HttpOnly" in cookie
-    assert "Path=/api/v1/auth/telegram/sign-in" in cookie
+    # Bound to exactly this address (D-197): a browser takes such a cookie for all of it, or not at all.
+    assert "Path=/;" in cookie
+    assert "Domain" not in cookie
     secret = browser.http.cookies.get("markx_tg_sign_in")
     token = response.json()["link"].split("start=si-")[1]
     assert secret not in response.text, "the browser's secret is never in the body"

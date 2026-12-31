@@ -36,9 +36,6 @@ from markx.accounts.models import KnownBrowser
 from markx.core import settings_store
 from markx.core.security import keyed_hash
 
-COOKIE = "markx_browser"
-# Sent only to the sign-in routes: no other request needs it.
-COOKIE_PATH = "/api/v1/auth"
 # `secrets.token_urlsafe(32)`: 43 characters of the URL-safe alphabet.
 _TOKEN = re.compile(r"[A-Za-z0-9_-]{43}")
 # A user id that no account has, so an unknown address does the same work.

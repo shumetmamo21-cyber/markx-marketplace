@@ -149,6 +149,15 @@ class Config(BaseSettings):
     email_smtp_server: str | None = None
     email_smtp_port: int | None = None
     email_smtp_password: SecretStr | None = None
+    # A mail service whose sign-in name is not the address it sends from (D-197); empty: the address.
+    email_smtp_user: str | None = None
+    # How that service's lines at the domain are called, for MarkX's own look whether its emails can be
+    # seen to be genuine (markx/notifications/genuine.py): only for a service that is not known there.
+    email_dkim: str = ""
+    email_spf_include: str | None = None
+    email_spf_at: str | None = None
+    # One word opens the site to search engines, and only at its own domain (D-197): "allow".
+    search_engines: str = ""
     # The longest one email may keep the worker waiting, from the first
     # connection to the mail server's last word about it; the goodbye may
     # take two seconds more.
@@ -420,6 +429,38 @@ class Config(BaseSettings):
             raise ValueError("MARKX_EMAIL_SMTP_PASSWORD holds a character no mail password has")
         return SecretStr(password)
 
+    @field_validator("email_smtp_user")
+    @classmethod
+    def _email_user_as_it_is_used(cls, value: str | None) -> str | None:
+        if value is None or not value.strip():
+            return None
+        value = value.strip()
+        if not value.isascii() or not value.isprintable() or len(value) > 254:
+            raise ValueError("MARKX_EMAIL_SMTP_USER holds a character no sign-in name has")
+        return value
+
+    @field_validator("email_dkim")
+    @classmethod
+    def _dkim_names(cls, value: str) -> str:
+        names = _dns_names(value)
+        if any(not _DNS_NAME.fullmatch(name) for name in names) or len(names) > 6:
+            raise ValueError(
+                "MARKX_EMAIL_DKIM must be the names that stand before ._domainkey, with commas between"
+            )
+        return ",".join(names)
+
+    @field_validator("email_spf_include", "email_spf_at")
+    @classmethod
+    def _spf_names(cls, value: str | None) -> str | None:
+        if value is None or not value.strip():
+            return None
+        value = value.strip().strip(".").lower()
+        if not _DNS_NAME.fullmatch(value):
+            raise ValueError(
+                "MARKX_EMAIL_SPF_INCLUDE and MARKX_EMAIL_SPF_AT must be names of a domain"
+            )
+        return value
+
     @model_validator(mode="after")
     def _email_on_a_real_server(self) -> Config:
         """On a real server mail goes in at a real mail server's submission
@@ -644,6 +685,10 @@ class Config(BaseSettings):
         return not self.email_settings_missing
 
     @property
+    def email_dkim_names(self) -> tuple[str, ...]:
+        return tuple(name for name in self.email_dkim.split(",") if name)
+
+    @property
     def bot_check_off(self) -> bool:
         """The "are you a person" check is switched off on purpose (D-111,
         PROVISIONAL P-111-1): said at start-up and on the status screen."""
@@ -825,6 +870,19 @@ EMAIL_SUBMISSION_PORTS = (465, 587)
 _PORT = re.compile(r"[0-9]{1,5}")
 # One plain address: no name, no brackets, nothing that could start a second
 # header. Closer checks of people's own addresses are `accounts.passwords`'.
+# One name, or several with dots between, as they stand before a domain.
+_DNS_NAME = re.compile(r"(?=.{1,190}$)[a-z0-9_]([a-z0-9_-]{0,62})(\.[a-z0-9_]([a-z0-9_-]{0,62}))*")
+
+
+def _dns_names(value: str) -> list[str]:
+    """Names as people paste them: with commas or spaces between, and with the rest of the line."""
+    return [
+        name.strip(".").lower().partition("._domainkey")[0]
+        for name in re.split(r"[\s,;]+", value)
+        if name.strip(".")
+    ]
+
+
 _EMAIL_ADDRESS = re.compile(
     r"[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+(?:\.[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+)*"
     r"@(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z][A-Za-z0-9-]{0,61}[A-Za-z0-9]"

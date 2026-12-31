@@ -30,7 +30,7 @@ from sqlalchemy.orm import Session as DbSession
 from markx.accounts import router as accounts_router
 from markx.accounts.models import AccountRecoveryCode, Session, StaffRole, User
 from markx.audit.models import AuditLog
-from markx.core import botcheck, ratelimit, settings_store
+from markx.core import botcheck, cookies, ratelimit, settings_store
 from markx.core.config import Config
 from markx.core.settings_am import DESCRIPTIONS_AM
 from markx.notifications.models import Notification
@@ -970,12 +970,14 @@ def test_a_real_server_allows_email_sign_in_while_every_other_check_stays(
             Config(**production(**unsafe))
     monkeypatch.setattr(accounts_router, "get_config", lambda: real)
     monkeypatch.setattr(botcheck, "get_config", lambda: real)
+    monkeypatch.setattr(cookies, "get_config", lambda: real)
     client = ApiClient()
     assert client.get("/auth/methods").json()["email"] is True
     response = _register(client)
     assert response.status_code == 201, response.text
     cookie = response.headers["set-cookie"]
-    assert "markx_session=" in cookie
+    assert "__Host-session=" in cookie  # bound to exactly this address (D-197)
+    assert "markx_session=" not in cookie
     assert "HttpOnly" in cookie
     assert "Secure" in cookie  # a real server's cookies
 

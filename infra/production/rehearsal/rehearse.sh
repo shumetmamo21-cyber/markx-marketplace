@@ -78,6 +78,11 @@
 #                  email-test` to a stand-in mail server that takes mail only
 #                  encrypted and signed in, and the launch run once more:
 #                  the four lines are kept and the site offers links by email
+#   the domain     (D-197) a name that leads nowhere yet and a certificate that
+#                  does not come leave the site where it is; then it moves,
+#                  each link of before leads to the same page, Telegram's
+#                  messages arrive at both addresses, the launch keeps it
+#                  there, and one word leads back
 #   ready-made     (D-194) GitHub's own program says yes to an image that GitHub
 #   images         really signed, for its commit, and no to everything else; then,
 #                  with a registry on this machine and a stand-in for the
@@ -469,7 +474,7 @@ code() { https -o /dev/null -w '%{http_code}' "$@"; }
 https() { curl -sS --noproxy '*' --resolve "$host:$https_port:127.0.0.1" --cacert "$cacert" "$@"; }
 
 redirect="$(curl -sS --noproxy '*' -o /dev/null -w '%{http_code} %{redirect_url}' "http://127.0.0.1:$http_port/am/search?q=x")"
-[[ "$redirect" == "301 https://$host/am/search?q=x" ]] && pass "HTTP is redirected to HTTPS on the site's hostname" || fail "HTTP redirect: $redirect"
+[[ "$redirect" == "302 https://$host/am/search?q=x" ]] && pass "HTTP is redirected to HTTPS on the site's hostname" || fail "HTTP redirect: $redirect"
 redirect="$(curl -sS --noproxy '*' -o /dev/null -w '%{redirect_url}' -H 'Host: evil.example' "http://127.0.0.1:$http_port/")"
 [[ "$redirect" == "https://$host/" ]] && pass "the redirect never uses the visitor's Host header" || fail "redirect with a forged Host: $redirect"
 [[ "$(curl -sS --noproxy '*' "http://127.0.0.1:$http_port/.well-known/acme-challenge/rehearsal-token")" == "rehearsal-token-content" ]] \
@@ -1240,14 +1245,27 @@ cat > "$launch/certbot" <<STANDIN
 #!/usr/bin/env bash
 set -euo pipefail
 echo "\$*" >> "$launch/certbot.calls"
-hook=""; webroot=""; domain=""; keep=0
+hook=""; webroot=""; domain=""; names=(); keep=0
 while (( \$# )); do
   case "\$1" in
-    --deploy-hook) hook="\$2"; shift 2 ;; -w) webroot="\$2"; shift 2 ;; -d) domain="\$2"; shift 2 ;;
+    --deploy-hook) hook="\$2"; shift 2 ;; -w) webroot="\$2"; shift 2 ;; -d) names+=("\$2"); shift 2 ;;
+    --cert-name) domain="\$2"; shift 2 ;;
     --keep-until-expiring) keep=1; shift ;; *) shift ;;
   esac
 done
+sign() { # lineage: a certificate for the names that its request was made with
+  openssl x509 -req -in "\$1/req.csr" -CA "$ca/ca.crt" -CAkey "$ca/ca.key" -CAcreateserial \
+    -days 90 -extfile "\$1/ext" -out "\$1/fullchain.pem" 2>/dev/null
+}
+# Asked to renew, it renews every certificate that it has, and runs the hook once for each.
+if (( ! \${#names[@]} )); then
+  for lineage in "$launch"/letsencrypt/live/*; do sign "\$lineage"; RENEWED_LINEAGE="\$lineage" sh -c "\$hook"; done
+  exit 0
+fi
+domain="\${domain:-\${names[0]}}"
 lineage="$launch/letsencrypt/live/\$domain"
+# Let's Encrypt gives none today, for a domain (D-197).
+if [[ -f "$launch/no-certificate" && "\${#names[@]}" == 2 ]]; then echo "certbot stand-in: too many certificates" >&2; exit 1; fi
 if (( keep )) && [[ -f "\$lineage/fullchain.pem" ]] && openssl x509 -in "\$lineage/fullchain.pem" -noout -checkend \$((30 * 86400)) >/dev/null; then
   echo "certbot stand-in: not yet due"; exit 0
 fi
@@ -1255,14 +1273,16 @@ challenge="rehearsal-\$(head -c 8 /dev/urandom | od -An -tx1 | tr -d ' \n')"
 mkdir -p "\$webroot/.well-known/acme-challenge"
 echo "\$challenge" > "\$webroot/.well-known/acme-challenge/\$challenge"
 chmod -R a+rX "\$webroot"
-got="\$(curl -fsS --noproxy '*' -H "Host: \$domain" "http://127.0.0.1:$http_port/.well-known/acme-challenge/\$challenge")"
+for name in "\${names[@]}"; do
+  got="\$(curl -fsS --noproxy '*' -H "Host: \$name" "http://127.0.0.1:$http_port/.well-known/acme-challenge/\$challenge")"
+  [[ "\$got" == "\$challenge" ]] || break
+done
 rm -f "\$webroot/.well-known/acme-challenge/\$challenge"
 [[ "\$got" == "\$challenge" ]] || { echo "certbot stand-in: the challenge was not served" >&2; exit 1; }
 mkdir -p "\$lineage"
 openssl req -newkey rsa:2048 -nodes -subj "/CN=\$domain" -keyout "\$lineage/privkey.pem" -out "\$lineage/req.csr" 2>/dev/null
-printf 'subjectAltName=DNS:%s\nbasicConstraints=CA:FALSE\nextendedKeyUsage=serverAuth\n' "\$domain" > "\$lineage/ext"
-openssl x509 -req -in "\$lineage/req.csr" -CA "$ca/ca.crt" -CAkey "$ca/ca.key" -CAcreateserial \
-  -days 90 -extfile "\$lineage/ext" -out "\$lineage/fullchain.pem" 2>/dev/null
+printf 'subjectAltName=%s\nbasicConstraints=CA:FALSE\nextendedKeyUsage=serverAuth\n' "\$(printf 'DNS:%s,' "\${names[@]}" | sed 's/,\$//')" > "\$lineage/ext"
+sign "\$lineage"
 RENEWED_LINEAGE="\$lineage" sh -c "\$hook"
 STANDIN
 chmod 700 "$launch/certbot"
@@ -1313,6 +1333,7 @@ launch_env=(
   MARKX_LAUNCH_HTTP_PORT="$http_port" MARKX_LAUNCH_HTTPS_PORT="$https_port" MARKX_LAUNCH_BIND=127.0.0.1
   MARKX_LAUNCH_IMAGE_PREFIX="$prefix" MARKX_LAUNCH_CACERT="$ca/ca.crt"
   MARKX_CERTBOT_COMMAND="$launch/certbot" MARKX_SYSTEMD_DIR="$launch/systemd"
+  MARKX_LETSENCRYPT_DIR="$launch/letsencrypt" MARKX_RESOLVE_COMMAND="$launch/leads-to"
   MARKX_COMPOSE_OVERRIDE="$launch_overrides"
   MARKX_READY_IMAGES="$ready_place" MARKX_PROVING_PROGRAM="$launch/proves"
   MARKX_DEPENDENCY_SERVICES=postgres MARKX_COMPOSE_ENV= MARKX_RELEASE=
@@ -1567,6 +1588,102 @@ if grep -qF -e "$mail_pw" -e "$mail_pw_shown" -e "$mail_box" "$work/launch-3.txt
   fail "a log holds the app password or the mailbox"
 else
   pass "no log of the launch or of a container holds the app password or the mailbox"
+fi
+
+# -- 11b. the site's own domain (D-197), as docs/runbooks/the-domain.md says -----------------
+
+echo "== the domain (D-197): a name that leads nowhere yet, a certificate that does not come, the move, and back"
+own=abuvo-rehearsal.test
+: > "$launch/names"
+cat > "$launch/leads-to" <<STANDIN
+#!/usr/bin/env bash
+# Where a name leads, from a list that the rehearsal writes: the world's name servers know no such name.
+sed -n "s/^\$1 //p" "$launch/names"
+STANDIN
+chmod 755 "$launch/leads-to"
+launch_deploy() { env "${launch_env[@]}" MARKX_COMPOSE_ENV="$launch_etc/compose.env" MARKX_LAUNCH_CACERT="$ca/ca.crt" \
+  "$launch/opt-markx/infra/production/deploy.sh" "$@"; }
+at() { # address, path, curl's options...
+  local name="$1" path="$2"; shift 2
+  curl -sS --noproxy '*' --cacert "$ca/ca.crt" --resolve "$name:$https_port:127.0.0.1" "$@" "https://$name:$https_port$path"
+}
+site_is_at() { [[ "$(sed -n 's/^MARKX_SITE_HOSTNAME=//p' "$launch_etc/compose.env")" == "$1" ]] \
+  && [[ "$(at "$1" /api/v1/healthz/ready)" == *'"status":"ready"'* ]]; }
+settings_before="$(sha256sum "$launch_etc/api.env" "$launch_etc/tls/fullchain.pem")"
+status=0; launch_deploy domain "https://www.$own/" > "$work/domain-1.txt" 2>&1 || status=$?
+[[ "$status" == 3 ]] && grep -q "^domain: NOT YET: $own leads nowhere yet.* must say 127.0.0.1.*The site stays at https://$launch_host" "$work/domain-1.txt" \
+  && site_is_at "$launch_host" && [[ "$(sha256sum "$launch_etc/api.env" "$launch_etc/tls/fullchain.pem")" == "$settings_before" ]] \
+  && pass "a name that leads nowhere yet: one line says why, and the site stays where it is, as it is" \
+  || { fail "the domain that leads nowhere"; cat "$work/domain-1.txt"; }
+printf '%s 127.0.0.1\n' "$own" "www.$own" > "$launch/names"
+: > "$launch/no-certificate"
+if run_launch "$work/launch-domain.txt" && grep -q "domain        NOT YET: Let's Encrypt gave no certificate for $own" "$work/launch-domain.txt" \
+   && grep -q "address       https://$launch_host" "$work/launch-domain.txt" && site_is_at "$launch_host"; then
+  pass "a certificate that does not come: the launch goes on, says why, and the site stays at the address before"
+else
+  fail "the launch without the domain's certificate"; tail -40 "$work/launch-domain.txt"
+fi
+rm -f "$launch/no-certificate"
+if launch_deploy domain apply > "$work/domain-2.txt" 2>&1 && grep -q "^domain: https://$own since now" "$work/domain-2.txt" && site_is_at "$own"; then
+  pass "when both are there the site moves: it is ready at its domain, with a certificate for it"
+else
+  fail "the move to the domain"; cat "$work/domain-2.txt"; launch_compose logs --tail 30 proxy
+fi
+leads_to() { # from, path, wanted
+  local got; got="$(at "$1" "$2" -o /dev/null -w '%{http_code} %{redirect_url}')"
+  [[ "$got" == "302 https://$own$3" ]] || { echo "      $1$2 -> $got"; return 1; }
+  # A browser that kept it would go round in a circle after a way back.
+  at "$1" "$2" -D - -o /dev/null | grep -qi '^cache-control: no-store' || { echo "      $1$2 may be kept"; return 1; }
+}
+leads_to "$launch_host" "/am/track/01a2?expires=1&signature=a%2Bb" "/am/track/01a2?expires=1&signature=a%2Bb" \
+  && leads_to "$launch_host" "/en/confirm-email?token=x" "/en/confirm-email?token=x" \
+  && leads_to "www.$own" "/am/p/x" "/am/p/x" \
+  && pass "each link of before leads to the same page at the domain, letter for letter, and so does www." || fail "the links of before"
+said="$(at "$launch_host" /api/v1/auth/email -X POST -d '{}' -w ' %{http_code}')"
+[[ "$said" == *site_moved*" 409" ]] && pass "a page that was open while the site moved is told to load again" || fail "the open page: $said"
+said="$(at "$launch_host" /api/v1/telegram/webhook -X POST -H 'Content-Type: application/json' \
+  -H "X-Telegram-Bot-Api-Secret-Token: $secret_now" -d '{"update_id": 1}' -o /dev/null -w '%{http_code}')"
+[[ "$said" == 200 ]] && [[ "$(at "$launch_host" /api/v1/healthz/ready)" == *ready* ]] \
+  && pass "what Telegram still sends to the address before arrives, and whoever looks there from outside is answered" \
+  || fail "the webhook at the address before: $said"
+grep -q "webhook set for @markx_rehearsal_bot at https://$own/api/v1/telegram/webhook" "$work/domain-2.txt" \
+  && pass "Telegram was told the new address" || fail "Telegram's address: $(grep -i telegram "$work/domain-2.txt")"
+[[ "$(at "$own" /en -D - -o /dev/null | grep -i '^set-cookie')" != *"Domain="* ]] \
+  && [[ "$(at "$own" /robots.txt)" != *Disallow:\ /* ]] && at "$own" /en | grep -q "https://$own" \
+  && pass "links on the pages say the domain, and no cookie is for more than this one address" || fail "the pages at the domain"
+certificates="$(grep -c . "$launch/certbot.calls")"
+before="$(sha256sum "$launch_etc"/*.env)"
+if run_launch "$work/launch-at-home.txt" && [[ "$(sha256sum "$launch_etc"/*.env)" == "$before" ]] && site_is_at "$own" \
+   && grep -q "address       https://$own" "$work/launch-at-home.txt" && grep -q "domain        https://$own; https://www.$own and https://$launch_host lead there" "$work/launch-at-home.txt" \
+   && grep -q "site          ready over HTTPS" "$work/launch-at-home.txt" && grep -q "certificate   kept (not yet due)" "$work/launch-at-home.txt"; then
+  pass "the launch, run once more, keeps the site at its domain and changes no setting (certbot was asked $(( $(grep -c . "$launch/certbot.calls") - certificates )) times)"
+else
+  fail "the launch at the domain"; tail -50 "$work/launch-at-home.txt"; diff <(echo "$before") <(sha256sum "$launch_etc"/*.env) || true
+fi
+launch_deploy search-engines open > "$work/search-1.txt" 2>&1 && [[ "$(launch_compose exec -T web printenv MARKX_SEARCH_ENGINES)" == allow ]] \
+  && [[ "$(launch_compose exec -T api printenv MARKX_SEARCH_ENGINES)" == allow ]] \
+  && pass "one word opens the site for search engines, at the domain" || { fail "search-engines open"; cat "$work/search-1.txt"; }
+if launch_deploy certificate renew > "$work/domain-renew.txt" 2>&1 && site_is_at "$own" && leads_to "$launch_host" /en /en; then
+  pass "both certificates are renewed as before"
+else fail "renewal with two certificates"; tail -20 "$work/domain-renew.txt"; fi
+# The machine goes off in the middle of the way back: the settings name one address, the containers the other.
+launch_deploy domain none > "$work/domain-cut.txt" 2>&1 &
+for _ in $(seq 300); do [[ "$(sed -n 's/^MARKX_SITE_HOSTNAME=//p' "$launch_etc/compose.env")" == "$launch_host" ]] && break; sleep 0.1; done
+pkill -9 -f "infra/production/deploy.sh domain none" || true
+wait $! 2>/dev/null || true
+while pgrep -f "docker[ -]compose .* up -d --wait" >/dev/null; do sleep 0.5; done
+[[ -f "$launch_etc/.move-under-way" ]] && launch_deploy domain apply > "$work/domain-mended.txt" 2>&1; status=$?
+[[ "$status" == 3 || "$status" == 0 ]] && grep -q "a move of the site was broken off before: first everything is as it was at https://$own" "$work/domain-mended.txt" \
+  && [[ ! -f "$launch_etc/.move-under-way" ]] && grep -q "^domain: none; the site is back at https://$launch_host" "$work/domain-mended.txt" && site_is_at "$launch_host" \
+  && launch_deploy domain "$own" > "$work/domain-there.txt" 2>&1 && site_is_at "$own" \
+  && pass "a move that was cut in the middle is first put back and then done, and never said to be done before" \
+  || { fail "the move that was cut"; tail -20 "$work/domain-cut.txt" "$work/domain-mended.txt"; }
+if launch_deploy domain none > "$work/domain-3.txt" 2>&1 && grep -q "^domain: none; the site is back at https://$launch_host" "$work/domain-3.txt" \
+   && site_is_at "$launch_host" && [[ "$(at "$own" "/am/orders?x=1" -o /dev/null -w '%{redirect_url}')" == "https://$launch_host/am/orders?x=1" ]] \
+   && at "$launch_host" /en -D - -o /dev/null | grep -qi '^x-robots-tag: noindex'; then
+  pass "one word leads back: the site is where it was, the domain leads there, and search engines are asked to stay away"
+else
+  fail "the way back"; cat "$work/domain-3.txt"
 fi
 
 # -- 12. images that GitHub built (D-194) ------------------------------------------------

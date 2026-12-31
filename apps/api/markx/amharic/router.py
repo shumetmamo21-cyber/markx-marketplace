@@ -36,7 +36,7 @@ from markx.amharic.schemas import (
 )
 from markx.amharic.service import Progress, Reader
 from markx.amharic.texts import AmharicText, Chapter
-from markx.core.config import get_config
+from markx.core import cookies
 from markx.core.errors import NotFound
 from markx.core.http import Db, client_ip
 from markx.core.schemas import Ok
@@ -49,7 +49,7 @@ TextHash = Annotated[str, Path(pattern=r"^[0-9a-f]{32}$")]
 
 
 def _by_link(request: Request, db: Db) -> AmharicReaderLink:
-    return service.by_token(db, request.cookies.get(service.COOKIE))
+    return service.by_token(db, cookies.read(request, "reading"))
 
 
 ByLink = Annotated[AmharicReaderLink, Depends(_by_link)]
@@ -98,12 +98,8 @@ def _texts(db: Db, number: int) -> ReadingChapterTextsOut:
 def open_link(body: ReadingOpenIn, request: Request, response: Response, db: Db) -> Ok:
     """From here on this browser reads with the link; nothing else of MarkX opens with it."""
     link = service.open_link(db, body.token, client_ip(request))
-    response.set_cookie(
-        service.COOKIE, body.token,
-        max_age=max(1, int((link.expires_at - datetime.now(UTC)).total_seconds())),
-        path=service.COOKIE_PATH, secure=get_config().cookie_secure, httponly=True,
-        samesite="strict",
-    )  # fmt: skip
+    lasts = max(1, int((link.expires_at - datetime.now(UTC)).total_seconds()))
+    cookies.put(response, "reading", body.token, max_age=lasts, samesite="strict")
     return Ok()
 
 

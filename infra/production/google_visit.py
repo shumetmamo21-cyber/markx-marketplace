@@ -10,7 +10,7 @@ else (D-160):
       https://raw.githubusercontent.com/shumetmamo21-cyber/markx-marketplace/main/{infra/production/google_visit{,_server}.py,brand/name.json}; \\
       do echo "አሁንም እየሞከርኩ ነው / still trying"; sleep 2; done && python3 markx-visit/google_visit.py
 
-It then asks before each of five steps, in Amharic and English:
+It then asks before each of seven steps, in Amharic and English:
 
     1. pictures   everybody may open a picture by its address, nobody may list them
     2. monitor    Google looks at the site every five minutes and sends an email
@@ -18,6 +18,9 @@ It then asks before each of five steps, in Amharic and English:
                   and only then away from the server
     4. drill      the newest backup is opened and restored here, as a test
     5. secrets    a new Telegram bot token, a new Gmail app password
+    6. domain     the site's own name: bought only after a yes, led to the server, and the
+                  site moved there (D-197; docs/runbooks/the-domain.md)
+    7. email      emails from that name, with any mail service
 
 What holds for all of it:
 
@@ -125,7 +128,7 @@ ANSWER = "MARKX-ANSWER:"
 # The other file of the visit, as it was when this one was written. They are loaded one after
 # the other: when a new version came in between, the visit does not begin. (A file that breaks
 # off on the way is loaded again by the line itself.) A test holds the two together.
-SERVER_FILE = "8c3091b3938356b5e9cd7983372cb8a0e350b0e3aad068f19b9246d5faaa3c20"
+SERVER_FILE = "4b8e6d2be8ca3f813227a38f4b0227a6260f41885365a3a0f5c0ef860b8237b6"
 # Google's own page for choosing an account, which leads back to Cloud Shell.
 CHOOSE_ACCOUNT = (
     "https://accounts.google.com/AccountChooser?continue=https://shell.cloud.google.com"
@@ -205,6 +208,8 @@ class Visit:
         ]  # fmt: skip
         self._way: list[str] | None = None
         self.proven = False
+        # What of this step stays, whatever comes after it, in words: a name that is paid for.
+        self.stays: tuple[str, str] | None = None
         # Since when nothing was said, and after how many seconds the next sign of life is due.
         self._voice = threading.RLock()
         self._since, self._due, self._asking = time.monotonic(), PATIENCE, False
@@ -696,7 +701,8 @@ def _looks_at(check: dict[str, Any], host: str, path: str) -> bool:
 
 
 def step_monitor(v: Visit) -> None:
-    host = str(v.facts().get("host") or "")
+    # Asked anew: the site may have moved to its domain in this very visit (D-197).
+    host = str(v.facts(again=True).get("host") or "")
     if not re.fullmatch(r"[a-z0-9.-]{4,190}", host):
         raise Trouble("no_address_of_the_site")
     site = _setting("SITE", f"https://{host}")
@@ -1609,6 +1615,682 @@ def step_secrets(v: Visit) -> None:
               else "The old token is no longer needed.")  # fmt: skip
 
 
+# -- 6. the domain (D-197) --------------------------------------------------------------------
+
+REGION = ZONE.rsplit("-", 1)[0]
+ADDRESS_NAME = "markx-server-address"
+DOMAINS_PAGE = (
+    f"https://console.cloud.google.com/net-services/domains/registrations/list?project={PROJECT}"
+)
+DOMAIN_PRICES = "https://cloud.google.com/domains/pricing"
+DNS_PRICES = "https://cloud.google.com/dns/pricing"
+IP_PRICES = "https://cloud.google.com/vpc/network-pricing"
+DOMAIN_PRICES_READ = "2026-12-31"
+# A name as in "abuvo.com": the same rule as on the server (`domain.sh`).
+DOMAIN = re.compile(r"(?=.{4,190}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}")
+_NUMBER = re.compile(r"(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})")
+
+
+def _ask(v: Visit, am: str, en: str, shape: str = ".+", *, empty: bool = False) -> str:
+    """One answer in one line; x closes the visit."""
+    while True:
+        v.say(am, en)
+        typed = " ".join(v.read().split())
+        if typed.lower() == "x":
+            raise Leave
+        if (empty and not typed) or (typed and re.fullmatch(shape, typed)):
+            return typed
+        v.say("ይህ እንዲህ ሊሆን አይችልም፤ እንደገና ይጻፉ።", "It cannot be written like that; once more.")
+
+
+def _the_number_stays(v: Visit, number: str) -> None:
+    """The server's number becomes this project's own: else Google gives it to somebody else as soon as
+    the machine is stopped, and the name leads nowhere."""
+    v.at = "look at the server's number"
+    machine = v.must_json(
+        "look at the server", "compute", "instances", "describe", SERVER, f"--zone={ZONE}"
+    )
+    ways = [
+        w
+        for card in machine.get("networkInterfaces") or []
+        for w in card.get("accessConfigs") or []
+    ]
+    if number not in [w.get("natIP") for w in ways]:
+        raise Trouble("the_server_has_another_number", f"{number} is not one of its own")
+    tier = next(
+        (str(w.get("networkTier") or "PREMIUM") for w in ways if w.get("natIP") == number),
+        "PREMIUM",
+    )
+
+    def ours() -> bool:
+        there = v.must_json(
+            "look at the numbers", "compute", "addresses", "list", f"--filter=address={number}"
+        )
+        return any(a.get("address") == number for a in there or [])
+
+    if ours():
+        v.say(
+            f"የሰርቨሩ ቁጥር {number} አስቀድሞ ለዘለቄታው የእርስዎ ነው።",
+            f"The server's number {number} is yours for good already.",
+        )
+        return
+    if not v.yes(
+        f"የሰርቨሩ ቁጥር {number} አሁን ጊዜያዊ ሊሆን ይችላል፦ ሰርቨሩ ከቆመ ጎግል ለሌላ ሰው ይሰጠዋል። ለዘለቄታው የእርስዎ ላድርገው?\n"
+        "ዋጋ፦ ሰርቨሩ እስካለ ድረስ በሰዓት 0.005 ዶላር (በወር ወደ 3.65)፣ ለጊዜያዊ ቁጥር ዛሬ እንደሚከፈለው ሁሉ። ሰርቨሩ አንድ ቀን ከተሰረዘና "
+        "ቁጥሩ ከቀረ፦ በወር ወደ 8.76 ዶላር።",
+        f"The server's number {number} may only be lent today: when the server is stopped, Google gives "
+        "it to somebody else. Shall I make it yours for good?\n"
+        "Price: as long as the server is there 0.005 US dollars an hour (about 3.65 a month), the same as "
+        "for a lent number today. Should the server be deleted one day and the number be kept: about "
+        f"8.76 a month.\n({IP_PRICES}, read on {DOMAIN_PRICES_READ})",
+    ):
+        raise Trouble("the_number_is_not_ours")
+    # An earlier server's number may still be kept under the usual name.
+    kept = v.must_json(
+        "look at the numbers", "compute", "addresses", "list", f"--filter=name={ADDRESS_NAME}"
+    )
+    called = f"{ADDRESS_NAME}-{number.replace('.', '-')}" if kept else ADDRESS_NAME
+    v.at = "make the number ours"
+    made = v.gcloud("compute", "addresses", "create", called, f"--addresses={number}",
+                    f"--region={REGION}", f"--network-tier={tier}")  # fmt: skip
+    if not ours():  # the answer may have been lost: Google's own list says it
+        v.at = "make the number ours"
+        raise Trouble("google_refused", made.why())
+    v.say(f"ቁጥሩ {number} አሁን ለዘለቄታው የእርስዎ ነው።", f"The number {number} is yours for good now.")
+
+
+def _which_name(v: Visit, now: str) -> str:
+    while True:
+        typed = _ask(
+            v,
+            "የድረ-ገጹ አድራሻ ምን ይሁን? ለምሳሌ፦ abuvo.com" + (f"። አሁን የተዘጋጀው {now} ነው።" if now else ""),
+            "Which name shall the site have? As in: abuvo.com" + (f". Set now: {now}." if now else ""),
+        ).lower()  # fmt: skip
+        name = re.sub(r"^https?://", "", typed).strip("/").removeprefix("www.")
+        if not DOMAIN.fullmatch(name) or name.endswith((".sslip.io", ".nip.io")):
+            v.say("ይህ የድረ-ገጽ ስም አይደለም፦ በላቲን ፊደላት፣ ያለ ክፍተት፣ ከመጨረሻው .com ወይም ሌላ።",
+                  "That is not a name for a site: Latin letters, no space, and .com or another ending.")  # fmt: skip
+        elif v.yes(f"«{name}»፦ ትክክል ነው?", f'"{name}": is this right?'):
+            return name
+
+
+def _bought_or_on_its_way(there: dict[str, Any] | None) -> bool:
+    """Whether Google's entry says that the name is the founder's. One whose order failed stands in the
+    list as well (docs.cloud.google.com/domains/docs/troubleshooting, read on 31 December 2026)."""
+    return there is not None and str(there.get("state") or "ACTIVE") in (
+        "ACTIVE",
+        "REGISTRATION_PENDING",
+    )
+
+
+def _registered(v: Visit, name: str) -> dict[str, Any] | None:
+    there = v.patient("look at your names", "domains", "registrations", "list", "--format=json")
+    try:
+        every = json.loads(there or "[]")
+    except ValueError:
+        raise Trouble("google_answer_unreadable") from None
+    return next((r for r in every if str(r.get("domainName", "")).lower() == name), None)
+
+
+def _the_owner(v: Visit) -> dict[str, Any]:
+    """What Google asks of whoever buys a name. It goes to Google alone: not on the screen again, not
+    to the server, not into the line for the architect."""
+    v.say("ጎግል ስሙን የሚገዛው ማን እንደሆነ ይጠይቃል። የሚጽፉት ወደ ጎግል ብቻ ይሄዳል። በላቲን ፊደላት ይጻፉ።",
+          "Google asks who buys the name. What you type goes only to Google. Use Latin letters.")  # fmt: skip
+    latin = r"[ -~]{2,60}"
+    who = _ask(v, "ሙሉ ስምዎ (ወይም የድርጅቱ ስም)", "Your full name (or the company's)", latin)
+    email = v.ask_address("የእርስዎ የኢሜይል አድራሻ። ጎግል በ15 ቀናት ውስጥ እዚያ እንዲያረጋግጡ ይጠይቃል።",
+                          "Your email address. Google asks you there to confirm it, within 15 days.")  # fmt: skip
+    phone = _ask(v, "ስልክ ቁጥርዎ ከአገር ኮዱ ጋር፣ ለምሳሌ +251 911223344", "Your phone number with its country, as in +251 911223344",
+                 r"\+251 ?[1-9][0-9 ]{7,11}|\+[1-9][0-9]{0,2} [0-9 ]{5,14}")  # fmt: skip
+    code, rest = ("+251", phone[4:]) if phone.startswith("+251") else tuple(phone.split(" ", 1))
+    street = _ask(v, "መንገድ፣ ወረዳና የቤት ቁጥር", "Street, woreda and house number", latin)
+    city = _ask(v, "ከተማ፣ ለምሳሌ Addis Ababa", "City, as in Addis Ababa", latin)
+    region = _ask(v, "ክልል፣ ለምሳሌ Addis Ababa", "Region, as in Addis Ababa", latin)
+    postal = _ask(
+        v,
+        "የፖስታ ኮድ፣ ለምሳሌ 1000። ከሌለዎት Enter ብቻ።",
+        "Postal code, as in 1000. None: only Enter.",
+        r"[A-Za-z0-9 -]{2,12}",
+        empty=True,
+    )
+    country = _ask(
+        v, "የአገር ኮድ በሁለት ፊደላት፣ ለኢትዮጵያ ET", "Country in two letters, ET for Ethiopia", r"[A-Za-z]{2}"
+    ).upper()
+    v.keep_secret(
+        who, email, phone, rest, rest.replace(" ", ""), street, *([postal] if postal else [])
+    )
+    address = {
+        "regionCode": country,
+        "administrativeArea": region,
+        "locality": city,
+        "addressLines": [street],
+        "recipients": [who],
+    }
+    if postal:
+        address["postalCode"] = postal
+    return {
+        "allContacts": {
+            "email": email,
+            "phoneNumber": f"{code}.{rest.replace(' ', '')}",
+            "postalAddress": address,
+        }
+    }
+
+
+def _buy(v: Visit, name: str, zone: str) -> str:
+    """Asks Google for the name and its price, and buys it only after a yes of its own. "taken": the
+    founder wants another one; "bought"."""
+    out = v.patient(
+        "ask whether the name is free",
+        "domains",
+        "registrations",
+        "get-register-parameters",
+        name,
+        "--format=json",
+    )
+    try:
+        offer = json.loads(out or "{}")
+        free = str(offer.get("availability") or "UNKNOWN")
+        price = offer.get("yearlyPrice") or {}
+        cost = f"{int(price.get('units') or 0)}.{int(price.get('nanos') or 0) // 10_000_000:02d} {price.get('currencyCode') or ''}".strip()
+    except (ValueError, AttributeError, TypeError):
+        raise Trouble("google_answer_unreadable") from None
+    if free != "AVAILABLE":
+        words = {
+            "UNAVAILABLE": (
+                "ሌላ ሰው አስቀድሞ ይዞታል፤ ወይም የራስዎ ትዕዛዝ ገና እየተፈጸመ ነው",
+                "somebody else has it already, or an order of your own is still on its way",
+            ),
+            "UNSUPPORTED": (
+                "ጎግል እንደዚህ የሚያልቁ ስሞችን አይሸጥም፤ ሌላ ቦታ መግዛት ይቻላል",
+                "Google sells no names with this ending; it may be sold elsewhere",
+            ),
+        }.get(free, ("ጎግል ነጻ መሆኑን አሁን መናገር አልቻለም", "Google cannot say now whether it is free"))
+        v.say(f"{name}፦ {words[0]}።", f"{name}: {words[1]}.")
+        return "taken"
+    if not price.get("currencyCode") or cost.startswith("0.00"):
+        raise Trouble("google_named_no_price", name)
+    v.say(f"{name} ነጻ ነው። ዋጋው በየዓመቱ {cost} ነው። በየዓመቱ በራሱ ይታደሳል፤ እስኪያቆሙት ድረስ ይከፈላል። የመጀመሪያው ዓመት ወዲያውኑ ይከፈላል።",
+          f"{name} is free. It costs {cost} each year. It is renewed by itself each year, and paid for until you "
+          "stop it. The first year is paid now.")  # fmt: skip
+    if not v.yes("በዚህ ዋጋ መግዛት ይፈልጋሉ? (ከመግዛቴ በፊት አንድ ጊዜ እንደገና እጠይቃለሁ)",
+                 "Do you want to buy it at this price? (I ask once more before I buy)"):  # fmt: skip
+        return "taken"
+    given = _the_owner(v)
+    notices = []
+    if "HSTS_PRELOADED" in (offer.get("domainNotices") or []):
+        notices.append("hsts-preloaded")  # it always opens encrypted; so does the site
+    ways = [str(x) for x in offer.get("supportedPrivacy") or []]
+    if "REDACTED_CONTACT_DATA" in ways:
+        privacy = "redacted-contact-data"
+    else:
+        if not v.yes("ለዚህ ስም ጎግል አድራሻዎን መደበቅ አይችልም፦ ስምዎን፣ ስልክዎንና አድራሻዎን ማንም ማየት ይችላል። ይቀጥል?",
+                     "For this name Google cannot hide who you are: everybody can read your name, phone and "
+                     "address. Go on?"):  # fmt: skip
+            return "taken"
+        privacy = "public-contact-data"
+        notices.append("public-contact-data-acknowledgement")
+    path = v.work / "owner.json"  # JSON is YAML too, which gcloud asks for
+    path.write_text(json.dumps(given), encoding="utf-8")
+    path.chmod(0o600)
+    words_ = ["domains", "registrations", "register", name, f"--contact-data-from-file={path}",
+              f"--contact-privacy={privacy}", f"--yearly-price={cost}", f"--cloud-dns-zone={zone}"]  # fmt: skip
+    if notices:
+        words_.append(f"--notices={','.join(notices)}")
+    try:
+        # Everything is looked at by Google first, and nothing is bought by that.
+        v.must(
+            "let Google look at the order, without buying", *words_, "--validate-only", "--quiet"
+        )
+        if not v.yes(f"አሁን {name} ልግዛ? {cost}፣ በየዓመቱ። ከዚህ በኋላ ገንዘቡ አይመለስም።",
+                     f"Shall I buy {name} now? {cost}, each year. After this the money does not come back."):  # fmt: skip
+            return "taken"
+        v.at = "buy the name"
+        # From here on it may be paid for, whatever is heard of it: when the phone is gone, or the answer.
+        # The place for its lines was named in the order, so it is never taken away again.
+        v.undo.clear()
+        v.stays = _MAY_BE_BOUGHT
+        # Asked for once and never by itself a second time.
+        done = v.gcloud(*words_, "--quiet", timeout=900)
+    finally:
+        path.unlink(missing_ok=True)
+    if not done.ok:
+        # The answer may have been lost behind the purchase: only Google's own list says it.
+        for _ in range(4):
+            try:
+                if _bought_or_on_its_way(_registered(v, name)):
+                    break
+            except Trouble:
+                pass
+            v.wait(15)
+        else:
+            v.at = "buy the name"
+            v.say(f"ስሙ መገዛቱን ማረጋገጥ አልቻልኩም። እንደገና ከመግዛትዎ በፊት እዚህ ይመልከቱ፦ {DOMAINS_PAGE}\n"
+                  "ገጹ ስምምነቶችን እንዲቀበሉ ከጠየቀ እዚያው ይቀበሉና ይህን እርምጃ እንደገና ያድርጉ።",
+                  f"I could not see that the name was bought. Look here before you buy it again: {DOMAINS_PAGE}\n"
+                  "Should that page ask you to accept terms, accept them there and do this step again.")  # fmt: skip
+            raise Trouble("not_known_to_be_bought", done.why())
+    v.say(f"{name} ተገዝቷል። ጎግል ለእርስዎ ኢሜይል ይልካል፦ በ15 ቀናት ውስጥ በውስጡ ያለውን ሊንክ ይጫኑ፤ አለበለዚያ ስሙ ይቆማል።",
+          f"{name} is bought. Google sends you an email: press the link in it within 15 days, or the name is "
+          "switched off.")  # fmt: skip
+    return "bought"
+
+
+def _zone_of(v: Visit, name: str) -> str:
+    """The place at Google where the lines of the name stand; "" when there is none."""
+    out = v.patient(
+        "look for the lines of the name", "dns", "managed-zones", "list", "--format=json"
+    )
+    try:
+        there = json.loads(out or "[]")
+    except ValueError:
+        raise Trouble("google_answer_unreadable") from None
+    return next((str(z["name"]) for z in there
+                 if z.get("dnsName") == f"{name}." and z.get("visibility", "public") == "public"), "")  # fmt: skip
+
+
+def _line_there(v: Visit, zone: str, name: str, kind: str) -> dict[str, Any] | None:
+    there = v.must_json(f"look at {kind} of {name}", "dns", "record-sets", "list", f"--zone={zone}",
+                        f"--name={name}.", f"--type={kind}")  # fmt: skip
+    return next((x for x in there or [] if x.get("type") == kind), None)
+
+
+def _gone(v: Visit, *words: str) -> None:
+    v.must("take back what was made", *words)
+
+
+def _place_away(v: Visit, zone: str) -> Callable[[], None]:
+    return lambda: _gone(v, "dns", "managed-zones", "delete", zone)
+
+
+def _write_line(v: Visit, zone: str, name: str, kind: str, values: list[str]) -> bool:
+    """One line of the name, as it must be; what stood there before comes back when the step fails."""
+    before = _line_there(v, zone, name, kind)
+    if before is not None and sorted(before.get("rrdatas") or []) == sorted(values):
+        return False
+    where = [f"--zone={zone}", f"--type={kind}"]
+
+    def put(what: str, data: list[str], ttl: int) -> None:
+        # Another sign than the comma between them: a line may hold one (gcloud topic escaping).
+        text = data[0] if len(data) == 1 and "," not in data[0] else "^|^" + "|".join(data)
+        v.must(
+            f"write {kind} of {name}",
+            "dns",
+            "record-sets",
+            what,
+            f"{name}.",
+            *where,
+            f"--ttl={ttl}",
+            f"--rrdatas={text}",
+        )
+
+    if before is None:
+        v.remember(
+            f"the line {kind} of {name}",
+            lambda: _gone(v, "dns", "record-sets", "delete", f"{name}.", *where),
+        )
+        put("create", values, 300)
+    else:
+        old = [str(x) for x in before["rrdatas"]]
+        v.remember(
+            f"the line {kind} of {name}", lambda: put("update", old, int(before.get("ttl") or 300))
+        )
+        put("update", values, 300)
+    after = _line_there(v, zone, name, kind)
+    if after is None or sorted(after.get("rrdatas") or []) != sorted(values):
+        raise Trouble("google_keeps_something_else", f"{kind} of {name}")
+    return True
+
+
+def _not_in_use(v: Visit, name: str, state: str) -> None:
+    """Google has an entry for the name, and the name is not the founder's to use. An order that failed was
+    not paid for, and its entry has to go before the name can be ordered again."""
+    if state != "REGISTRATION_FAILED":
+        v.say(f"{name} በጎግል መለያዎ ውስጥ አለ፤ አሁን ግን አይሠራም ({state})። ጎግል የላከልዎትን ኢሜይልና ይህን ገጽ ይመልከቱ፦ {DOMAINS_PAGE}",
+              f"{name} stands in your Google account and does not work now ({state}). Look at the email that Google "
+              f"sent you, and at this page: {DOMAINS_PAGE}")  # fmt: skip
+        raise Trouble("the_name_does_not_work", state)
+    v.say(f"{name}ን ለመግዛት የተደረገው ያለፈው ሙከራ አልተሳካም፤ አልተከፈለበትም። መዝገቡን አንስቼ እንደገና እጠይቃለሁ።",
+          f"An earlier order of {name} failed, and was not paid for. I take its entry away and ask anew.")  # fmt: skip
+    v.must("take the failed order away", "domains", "registrations", "delete", name, "--quiet")
+
+
+def _name_servers(of: Any) -> list[str]:
+    return sorted(str(x).lower().rstrip(".") for x in of or [])
+
+
+def _it_asks_here(v: Visit, name: str, zone: str) -> None:
+    """The lines of a name count only at the name servers that its registration names. A zone that was made
+    anew, or a name that was led from somewhere else, may have others: then nobody reads what is written.
+    Asked last, when the lines stand: a name that is led to an empty place leads nowhere."""
+    entry = v.must_json("look at your name", "domains", "registrations", "describe", name)
+    asks = _name_servers(
+        ((entry.get("dnsSettings") or {}).get("customDns") or {}).get("nameServers")
+    )
+    place = v.must_json("look at the place for its lines", "dns", "managed-zones", "describe", zone)
+    here = _name_servers(place.get("nameServers"))
+    if not here:
+        raise Trouble("google_answer_unreadable", "nameServers")
+    if asks == here:
+        return
+    if not v.yes(
+        f"የ{name} መስመሮች አሁን የሚነበቡት ሌላ ቦታ ነው ({', '.join(asks) or '?'})። እዚህ እንዲነበቡ ላድርግ? በዚያ ያሉ ሌሎች መስመሮች፣ ለምሳሌ ለኢሜይል፣ ከዚያ በኋላ አይሠሩም። ነጻ ነው።",
+        f"The lines of {name} are read at another place now ({', '.join(asks) or '?'}). Shall I lead it here? "
+        "Other lines that stand there, for email perhaps, count no more afterwards. It costs nothing.",
+    ):  # fmt: skip
+        raise Trouble("the_name_is_led_from_elsewhere", ", ".join(asks))
+    v.undo.clear()
+    v.stays = _NAME_STAYS
+    v.must("lead the name here", "domains", "registrations", "configure", "dns", name,
+           f"--cloud-dns-zone={zone}", "--disable-dnssec", "--quiet", timeout=900)  # fmt: skip
+
+
+def step_domain(v: Visit) -> None:
+    found = v.facts(again=True)
+    if not found.get("can_move"):
+        raise Trouble("the_server_has_an_older_version")
+    dashed = re.fullmatch(
+        r"(\d{1,3}-\d{1,3}-\d{1,3}-\d{1,3})\.sslip\.io", str(found.get("base") or "")
+    )
+    if not dashed:
+        raise Trouble("no_address_of_the_site")
+    number = dashed.group(1).replace("-", ".")
+    v.switch_on("compute.googleapis.com")
+    _the_number_stays(v, number)
+    while True:
+        name = _which_name(v, str(found.get("domain") or ""))
+        at_google = v.yes(
+            "ስሙ በዚህ የጎግል መለያ ውስጥ ይሁን? y፦ እዚህ እገዛዋለሁ ወይም እዚህ አስቀድሞ አለ። n፦ ሌላ ቦታ ገዝቼዋለሁ ወይም እገዛዋለሁ።",
+            "Shall the name be in this Google account? y: I buy it here, or it is here already. "
+            "n: I bought it, or shall buy it, somewhere else.",
+        )
+        if not at_google:
+            break
+        v.switch_on("domains.googleapis.com")
+        v.switch_on("dns.googleapis.com")
+        there = _registered(v, name)
+        if there is not None and not _bought_or_on_its_way(there):
+            _not_in_use(v, name, str(there.get("state")))
+            there = None
+        zone = _zone_of(v, name)
+        if not zone:
+            zone = "markx-" + name.replace(".", "-")[:56].strip("-")
+            v.remember("the place for the lines of the name", _place_away(v, zone))
+            v.must("make the place for its lines", "dns", "managed-zones", "create", zone,
+                   f"--dns-name={name}.", f"--description={BRAND}")  # fmt: skip
+        if there is None:
+            if _buy(v, name, zone) == "taken":
+                left = v.put_back()
+                if left:
+                    raise Trouble("google_refused", ", ".join(left))
+                if not v.yes("ሌላ ስም ልሞክር?", "Shall I try another name?"):
+                    v.say(
+                        "ምንም አልተገዛም፤ ድረ-ገጹ በነበረበት አድራሻ አለ።",
+                        "Nothing was bought; the site stays where it is.",
+                    )
+                    return
+                continue
+            # It is paid for: the place for its lines stays, whatever comes next.
+            v.undo.clear()
+            v.stays = _NAME_STAYS
+        else:
+            v.say(f"{name} አስቀድሞ የእርስዎ ነው።", f"{name} is yours already.")
+        for one in (name, f"www.{name}"):
+            _write_line(v, zone, one, "A", [number])
+            if _line_there(v, zone, one, "AAAA") is not None:
+                raise Trouble("another_line_leads_elsewhere", f"AAAA of {one}")
+        if there is not None:
+            _it_asks_here(v, name, zone)
+        v.undo.clear()
+        v.say(
+            f"{name} እና www.{name} ወደ ሰርቨሩ {number} ይመራሉ።",
+            f"{name} and www.{name} lead to the server, {number}.",
+        )
+        break
+    if not at_google:
+        v.say("ስሙን በገዙበት ድረ-ገጽ ላይ «DNS» የሚለውን ይክፈቱና እነዚህን ሁለት መስመሮች ይጻፉ። ሌሎች A ወይም AAAA መስመሮች ለእነዚሁ ስሞች ካሉ ይሰርዟቸው።",
+              "Open \"DNS\" on the page of whoever sold you the name, and write these two lines. Remove any other "
+              "line of kind A or AAAA for the same two names.")  # fmt: skip
+        v.line(f"   {name}        A    {number}      (Name / Host: @)")
+        v.line(f"   www.{name}    A    {number}      (Name / Host: www)\n")
+        v.say("ከጻፉ በኋላ Enter ይጫኑ።", "When they are written, press Enter.")
+        if v.read().lower() == "x":
+            raise Leave
+    v.stays = _NAME_STAYS
+    _move(v, name, found)
+
+
+def _move(v: Visit, name: str, found: dict[str, Any]) -> None:
+    v.say(f"አሁን ሰርቨሩ ድረ-ገጹን ወደ {name} ያዛውራል፦ ሰርተፊኬት ይጠይቃል፣ ሁሉንም ሊንኮች ይቀይራል፣ ከዚያ ራሱን ይፈትሻል። እስከ 10 ደቂቃ ሊወስድ ይችላል። "
+          "እስኪረጋገጥ ድረስ ድረ-ገጹ በነበረበት ይቆያል።",
+          f"Now the server moves the site to {name}: it asks for the certificate, changes every link, and looks at "
+          "itself. It may take up to 10 minutes. The site stays where it is until that is proven.")  # fmt: skip
+    # A new name may need some minutes until everybody knows it.
+    said: dict[str, Any] = {}
+    for attempt in range(6):
+        said = v.server("move", {"domain": name}, timeout=1800)
+        if said.get("moved") or "leads nowhere yet" not in str(said.get("why")) or attempt == 5:
+            break
+        v.say(
+            "ስሙ ገና አይታወቅም፤ ከአንድ ደቂቃ በኋላ እንደገና እሞክራለሁ።",
+            "The name is not known yet; I try again in a minute.",
+        )
+        v.wait(60)
+    v.at = "server move"
+    if not said.get("moved"):
+        v.say("ድረ-ገጹ ገና አልተዛወረም፤ በነበረበት አድራሻ እንዳለ ይሠራል። ምክንያቱ ከታች ነው። ከአንድ ሰዓት በኋላ ይህን እርምጃ እንደገና ያድርጉ፤ እንደገና ምንም አይገዛም።",
+              "The site has not moved yet; it works where it was. The reason stands below. Do this step again in "
+              "an hour; nothing is bought again.")  # fmt: skip
+        v.line(f"   {said.get('why')}\n")
+        raise Trouble("the_site_has_not_moved_yet", str(said.get("why")))
+    v.stays = _SITE_HAS_MOVED
+    v.say(f"ድረ-ገጹ አሁን https://{name} ላይ ነው። የቀድሞው አድራሻ ወደዚያ ይመራል።",
+          f"The site is at https://{name} now. The address before leads there.")  # fmt: skip
+    v.say("ጠባቂው አሁንም የድሮውን አድራሻ ያያል፦ በመጨረሻ ላይ 2 ይጻፉና ያንን እርምጃ እንደገና ያድርጉ።",
+          "The monitor still looks at the address before: at the end type 2 and do that step once more.")  # fmt: skip
+    opened = found.get("search_engines") == "allow"
+    if opened or not v.yes(
+        "ድረ-ገጹን እንደ Google ላሉ የፍለጋ ድረ-ገጾች አሁን ልክፈተው? እውነተኛ ሱቆችና ምርቶች ሲኖሩ y ይበሉ። በኋላም ይቻላል።",
+        "Shall I open the site for search engines such as Google now? Say y once there are real shops and "
+        "products. It can be done later too.",
+    ):
+        return
+    v.server("search-engines", {"open": True}, timeout=900)
+    v.say("ክፍት ነው፤ የፍለጋ ድረ-ገጾች በጥቂት ቀናት ወይም ሳምንታት ውስጥ ያሳዩታል።",
+          "It is open; search engines show it within some days or weeks.")  # fmt: skip
+
+
+# -- 7. the site's own email (D-197) ----------------------------------------------------------
+
+SERVICES = {
+    "1": (
+        "Amazon SES",
+        "email-smtp.eu-central-1.amazonaws.com",
+        "v=spf1 include:amazonses.com ~all",
+    ),
+    "2": ("Resend", "smtp.resend.com", ""),
+    "3": ("SMTP2GO", "mail.smtp2go.com", ""),
+    "4": ("", "", ""),
+}
+SERVER_NAME = r"(?=.{4,190}$)([a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\.)+[a-zA-Z]{2,24}"
+# NAME KIND VALUE, as every mail service shows its lines.
+_A_LINE = re.compile(r"(\S{1,190})\s+(TXT|CNAME|MX)\s+(\S.{0,1500})", re.IGNORECASE)
+
+
+def _as_google_keeps_it(kind: str, value: str) -> str:
+    value = value.strip()
+    if kind == "TXT":
+        text = value.strip('"').replace('" "', "")
+        # Pieces of 255 letters at most, each in quotes (RFC 1035).
+        return " ".join(
+            '"' + text[i : i + 255].replace('"', '\\"') + '"' for i in range(0, len(text), 255)
+        )
+    if kind == "MX":
+        number, _, host = value.partition(" ")
+        if not number.isdigit() or not host.strip():
+            raise ValueError(value)
+        return f"{number} {host.strip().rstrip('.')}."
+    return value.rstrip(".") + "."
+
+
+def _lines_for_email(v: Visit, name: str, spf: str) -> list[str]:
+    """The lines that show an email to be genuine: at Google they are written here; elsewhere the
+    founder writes them. Gives the names of the DKIM lines that were pasted."""
+    v.switch_on("dns.googleapis.com")
+    zone = _zone_of(v, name)
+    policy = "v=DMARC1; p=none"
+    if not zone:
+        v.say("የስሙ መስመሮች በጎግል አይደሉም። ስሙን በገዙበት ድረ-ገጽ «DNS» ላይ የኢሜይል አገልግሎትዎ የሚያሳይዎትን መስመሮች ሁሉ፣ እነዚህንም ይጻፉ፦",
+              "The lines of the name do not stand at Google. On the page of whoever sold you the name, under "
+              '"DNS", write every line that your mail service shows you, and these:')  # fmt: skip
+        if spf:
+            v.line(f"   {name}           TXT    {spf}")
+        v.line(f"   _dmarc.{name}    TXT    {policy}\n")
+        return []
+    v.say("የኢሜይል አገልግሎትዎ የሚያሳያቸውን መስመሮች አንድ በአንድ ይለጥፉ፦ ስም፣ ዓይነት፣ ይዘት። ለምሳሌ፦\n"
+          f"   abc._domainkey.{name} CNAME abc.dkim.amazonses.com\nሁሉንም ሲጨርሱ Enter ብቻ ይጫኑ።",
+          "Paste the lines that your mail service shows you, one after the other: name, kind, value. As in the "
+          "line above. When all are there, press only Enter.")  # fmt: skip
+    dkim, written = [], 0
+    while True:
+        typed = v.read()
+        if typed.lower() == "x":
+            raise Leave
+        if not typed:
+            break
+        found = _A_LINE.fullmatch(typed.replace("\t", " ").strip())
+        try:
+            if found is None:
+                raise ValueError(typed)
+            at, kind = found.group(1).strip(".").lower(), found.group(2).upper()
+            value = _as_google_keeps_it(kind, found.group(3))
+        except ValueError:
+            v.say("ይህን መስመር አልገባኝም፦ ስም፣ ከዚያ TXT፣ CNAME ወይም MX፣ ከዚያ ይዘት።",
+                  "I do not understand this line: a name, then TXT, CNAME or MX, then the value.")  # fmt: skip
+            continue
+        # A service shows a name with the domain or without it.
+        at = name if at == "@" else at if at == name or at.endswith(f".{name}") else f"{at}.{name}"
+        values = [value]
+        if kind == "TXT":
+            values = _beside(v, zone, at, value)
+        _write_line(v, zone, at, kind, values)
+        written += 1
+        if "._domainkey" in at:
+            dkim.append(at.partition("._domainkey")[0])
+        v.say(f"ተጽፏል፦ {at} {kind}", f"Written: {at} {kind}. The next one, or only Enter.")
+    if spf and not any(
+        "v=spf1" in x for x in (_line_there(v, zone, name, "TXT") or {}).get("rrdatas") or []
+    ):
+        _write_line(v, zone, name, "TXT", _beside(v, zone, name, _as_google_keeps_it("TXT", spf)))
+    if _line_there(v, zone, f"_dmarc.{name}", "TXT") is None:
+        _write_line(v, zone, f"_dmarc.{name}", "TXT", [_as_google_keeps_it("TXT", policy)])
+    v.undo.clear()  # they are right, whatever the mail server says
+    v.stays = _WHAT_STAYED["the_mail_service_refused"]
+    v.say(
+        f"የኢሜይል መስመሮቹ ተጽፈዋል ({written} እና DMARC)።",
+        f"The lines for email are written ({written}, and DMARC).",
+    )
+    return list(dict.fromkeys(dkim))
+
+
+def _beside(v: Visit, zone: str, at: str, value: str) -> list[str]:
+    """The other TXT lines of the name stay; an SPF line takes the place of the one before, for two
+    count as none."""
+    there = [str(x) for x in (_line_there(v, zone, at, "TXT") or {}).get("rrdatas") or []]
+    if value.lower().startswith('"v=spf1'):
+        there = [x for x in there if not x.lower().startswith('"v=spf1')]
+    if value.lower().startswith('"v=dmarc1'):
+        there = []
+    return [*(x for x in there if x != value), value]
+
+
+def step_email(v: Visit) -> None:
+    found = v.facts(again=True)
+    name = str(found.get("domain") or "")
+    if not name or found.get("host") != name:
+        raise Trouble("the_site_has_no_domain_yet")
+    which = _ask(v, "የትኛው የኢሜይል አገልግሎት ነው?\n1. Amazon SES\n2. Resend\n3. SMTP2GO\n4. ሌላ",
+                 "Which mail service is it? (4: another one)", r"[1-4]")  # fmt: skip
+    title, server, spf = SERVICES[which]
+    shown = _ask(
+        v,
+        "የመልዕክት ሰርቨሩ ስም (SMTP server / endpoint)" + (f"። {server} ከሆነ Enter ብቻ።" if server else ""),
+        "The name of its mail server (SMTP server / endpoint)" + (f". If it is {server}: only Enter." if server else ""),
+        SERVER_NAME, empty=bool(server),
+    )  # fmt: skip
+    server = (shown or server).lower()
+    dkim = _lines_for_email(v, name, spf)
+    if not dkim and which != "2":
+        typed = _ask(
+            v, "የDKIM መስመሮቹ ስሞች፣ ከ._domainkey በፊት ያለው፣ በነጠላ ሰረዝ ተለያይተው። ካላወቁ Enter ብቻ።",
+            "The names of the DKIM lines, what stands before ._domainkey, with commas between. Not known: only Enter.",
+            r"[A-Za-z0-9_., -]{1,300}", empty=True,
+        )  # fmt: skip
+        dkim = [
+            x.partition("._domainkey")[0].strip(".")
+            for x in re.split(r"[\s,]+", typed)
+            if x.strip(".")
+        ]
+    while True:
+        sender = v.ask_address(f"ኢሜይሎቹ ከየትኛው አድራሻ ይላኩ? ለምሳሌ፦ hello@{name}",
+                               f"From which address shall the emails come? As in: hello@{name}")  # fmt: skip
+        if sender.lower().endswith(f"@{name}"):
+            break
+        v.say(f"አድራሻው በ@{name} ማለቅ አለበት።", f"The address must end with @{name}.")
+    user = re.sub(
+        r"\s",
+        "",
+        _ask(v, "የመግቢያ ስሙ (SMTP user name)", "Its sign-in name (SMTP user name)", r"[!-~]{2,254}"),
+    )
+    v.keep_secret(user)
+    password = ""
+    while not password:
+        v.say(
+            "የይለፍ ቃሉን (SMTP password / API key) ይለጥፉ። አይታይም።",
+            "Paste its password (SMTP password / API key). It is not shown.",
+        )
+        password = v.read(hidden=True).strip()
+        if password.lower() == "x":
+            raise Leave
+        v.keep_secret(password)
+        if not re.fullmatch(r"[!-&(-\[\]-~]{8,250}", password):
+            v.say("ይህ እንዲህ ሊሆን አይችልም፤ እንደገና ይለጥፉ።", "It cannot be like that; paste it once more.")
+            password = ""
+    if not v.address:
+        v.address = v.ask_address(
+            "የሙከራ ኢሜይል ወደ የትኛው አድራሻ ልላክ?", "To which address shall I send a test email?"
+        )
+    v.say(
+        "ሰርቨሩ ላይ እየሞከርኩ ነው። እስከ 10 ደቂቃ ሊወስድ ይችላል።",
+        "I am trying it on the server. It may take up to 10 minutes.",
+    )
+    answer = v.server("new-email", {
+        "address": sender, "server": server, "user": user, "password": password, "dkim": ",".join(dkim),
+        "send_to": v.address,
+    }, timeout=2400)  # fmt: skip
+    v.at = "server new-email"
+    if answer.get("email") != "new":
+        v.say("የመልዕክት ሰርቨሩ አልተቀበለውም፤ የድሮው ተመልሷል። ብዙ አገልግሎቶች መጀመሪያ መለያዎን ያጸድቃሉ።",
+              "The mail server did not take it; the old one is back. Many services first have to approve your account.")  # fmt: skip
+        raise Trouble("the_mail_service_refused", str(answer.get("why")))
+    v.proven = True
+    v.say(f"ኢሜይሎቹ አሁን ከ{sender} ይላካሉ{f' ({title})' if title else ''}። የሙከራ ኢሜይል ወደ {v.address} ተልኳል፤ ሳጥንዎን ይመልከቱ።",
+          f"Emails come from {sender} now{f' ({title})' if title else ''}. A test email is on its way to {v.address}; look in "
+          "that mailbox.")  # fmt: skip
+    if answer.get("genuine"):
+        v.line(f"   {answer['genuine']}\n")
+    v.say("በድረ-ገጹ ላይ፣ በሰራተኞች ክፍል «ቅንብሮች» ውስጥ ሁለት ነገሮች ያስገቡ፦ ሰዎች ሲመልሱ የሚደርስበትን አድራሻ (email.reply_to) እና አገልግሎቱ "
+          "በቀን የሚፈቅድልዎን ብዛት (email.daily_total)።",
+          'On the site, in the staff area under "Settings", enter two things: the address where people\'s answers go '
+          "(email.reply_to), and how many emails a day your service allows you (email.daily_total).")  # fmt: skip
+    if answer.get("secrets_copy") == "failed":
+        raise Trouble(
+            "new_secrets_not_all_taken",
+            "the new secrets work; deploy.sh escrow-secrets failed: run it again",
+        )
+
+
 # -- the whole visit --------------------------------------------------------------------------
 
 STEPS = [
@@ -1648,12 +2330,27 @@ STEPS = [
          "Price: nothing.",
          "አዲስ ሚስጥሮች፦ የቴሌግራም ቦቱ አዲስ ቶከን እና የጂሜይሉ አዲስ App password።\n"
          "ዋጋ፦ ምንም።", step_secrets),
+    Step("domain",
+         "The domain: a name of its own for the site, instead of the server's number.\n"
+         "Price: the name costs once a year what Google shows before you say yes (.com, .net and .org: 12 US "
+         "dollars). Its lines at Google: 0.20 US dollars a month, and 0.40 for each million questions. The "
+         "server's number: as much as today, about 3.65 a month.\n"
+         f"({DOMAIN_PRICES}, {DNS_PRICES}, {IP_PRICES}, read on {DOMAIN_PRICES_READ})",
+         "አድራሻው፦ በሰርቨሩ ቁጥር ፈንታ ለድረ-ገጹ የራሱ ስም።\n"
+         "ዋጋ፦ ስሙ በዓመት አንድ ጊዜ፣ እሺ ከማለትዎ በፊት ጎግል የሚያሳየውን ያህል (.com፣ .net እና .org፦ 12 ዶላር)። መስመሮቹ በጎግል፦ በወር 0.20 "
+         "ዶላር፣ ለእያንዳንዱ ሚሊዮን ጥያቄም 0.40። የሰርቨሩ ቁጥር፦ እንደ ዛሬው፣ በወር ወደ 3.65 ዶላር።", step_domain),
+    Step("email",
+         "Email from the site's own domain, with any mail service. First do the step before this one, and open an "
+         "account at the mail service.\n"
+         "Price: nothing at Google; the mail service has its own.",
+         "ኢሜይል ከድረ-ገጹ ከራሱ አድራሻ፣ በማንኛውም የኢሜይል አገልግሎት። መጀመሪያ ከዚህ በፊት ያለውን እርምጃ ያድርጉ፣ በኢሜይል አገልግሎቱም መለያ ይክፈቱ።\n"
+         "ዋጋ፦ በጎግል ምንም፤ የኢሜይል አገልግሎቱ የራሱ ዋጋ አለው።", step_email),
 ]  # fmt: skip
 
 
 def do_step(v: Visit, number: int) -> None:
     step = STEPS[number - 1]
-    v.step, v.at, v.proven = step.key, "begin", False
+    v.step, v.at, v.proven, v.stays = step.key, "begin", False, None
     v.undo.clear()
     v.line(f"\n========== {number} / {len(STEPS)} ==========")
     v.say(step.am, step.en)
@@ -1705,7 +2402,7 @@ def _failed(v: Visit, trouble: Trouble, number: int) -> None:
               "This step did not succeed, and not everything could be put back. Call your "
               "architect now.")  # fmt: skip
     else:
-        am, en = _TIDYING if v.proven else _WHAT_STAYED.get(code, _PUT_BACK)
+        am, en = _TIDYING if v.proven else _WHAT_STAYED.get(code, v.stays or _PUT_BACK)
         v.say(f"ይህ እርምጃ አልተሳካም። {am}", f"This step did not succeed. {en}")
     v.say("ይህን አንድ መስመር ቀድተው ለአርክቴክትዎ ይላኩ፦", "Copy this one line to your architect:")
     v.line(line)
@@ -1716,8 +2413,25 @@ def _failed(v: Visit, trouble: Trouble, number: int) -> None:
 
 
 _CLOSED = "closed_by_the_founder"
-_GOES_ON = ("server new-secrets", "server take-key-away", "server record-drill")
+_GOES_ON = (
+    "server new-secrets", "server take-key-away", "server record-drill", "server move",
+    "server search-engines", "server new-email",
+)  # fmt: skip
 _PUT_BACK = ("የቀየርኩት ሁሉ ወደነበረበት ተመልሷል።", "Whatever I had changed is put back.")
+_NAME_STAYS = (
+    "ስሙና መስመሮቹ እንዳሉ ናቸው፤ ሁለተኛ ጊዜ አይከፈልም። ድረ-ገጹ በነበረበት አድራሻ ይሠራል። ይህን እርምጃ እንደገና ያድርጉ።",
+    "The name and its lines stay, and nothing is paid twice. The site works at the address where it was. "
+    "Do this step again.",
+)
+_MAY_BE_BOUGHT = (
+    "ጎግል ስሙን እየገዛ ሊሆን ይችላል። ከጥቂት ደቂቃዎች በኋላ ይህን እርምጃ እንደገና ያድርጉ፦ ስሙ ተገዝቶ ከሆነ ያየዋል፤ ሁለተኛ ጊዜ አይገዛውም። ድረ-ገጹ በነበረበት አድራሻ ይሠራል።",
+    "Google may be buying the name at this moment. Do this step again in some minutes: if it is bought it sees "
+    "that, and never buys it twice. The site works at the address where it was.",
+)
+_SITE_HAS_MOVED = (
+    "ድረ-ገጹ ግን በአዲሱ አድራሻ ነው፤ ስሙም እንዳለ ይቆያል።",
+    "But the site is at its new address, and the name stays.",
+)
 _TIDYING = (
     "ዋናው ሥራ ግን ተረጋግጧል፤ ያልተሳካው የመጨረሻው ማጽዳት ብቻ ነው። እርምጃውን እንደገና ማድረግ ይችላሉ።",
     "Its main work is done and proven; only the tidying at the end failed. You can do it again.",
@@ -1783,6 +2497,34 @@ _WHAT_STAYED = {
         "ከሰርቨሩ ምንም መልስ አልመጣም፤ እንዴት እንደቆመ ለማየት ይህን እርምጃ እንደገና ያድርጉ።",
         "No answer came from the server; do this step again to see how it stands.",
     ),
+    "the_server_has_an_older_version": (
+        "ምንም አልተቀየረም። ሰርቨሩ ገና የቆየ ስሪት አለው፦ መጀመሪያ አዲሱን ስሪት ያስነሱ (መመሪያው «የአድራሻው ቀን»፣ ደረጃ 1)።",
+        "Nothing was changed. The server still has an older version: start the newest one first (the runbook "
+        '"The day of the domain", step 1).',
+    ),
+    "the_number_is_not_ours": (
+        "ምንም አልተቀየረም። ቁጥሩ ለዘለቄታው የእርስዎ ካልሆነ ስም ወደ እሱ መምራት አይበጅም።",
+        "Nothing was changed. As long as the number is only lent, no name should lead to it.",
+    ),
+    "the_site_has_not_moved_yet": _NAME_STAYS,
+    "the_name_does_not_work": _NAME_STAYS,
+    "the_name_is_led_from_elsewhere": (
+        "ምንም አልተቀየረም። ስሙ አሁን በሚነበብበት ቦታ ሊተውት ከፈለጉ ይህን እርምጃ እንደገና ያድርጉና «በዚህ የጎግል መለያ ውስጥ ይሁን?» ሲባሉ n ይበሉ፦ እዚያ የሚጻፉትን ሁለት መስመሮች ያሳይዎታል።",
+        'Nothing was changed. To leave the name where it is read now, do this step again and say n at "in this '
+        'Google account": it shows you the two lines to write there.',
+    ),
+    "not_known_to_be_bought": (
+        "ከመቀጠልዎ በፊት ከላይ ያለውን ገጽ ይመልከቱ። ስሙ እዚያ ካለ ይህን እርምጃ እንደገና ያድርጉ፤ ሁለተኛ ጊዜ አይገዛም።",
+        "Look at the page above before you go on. If the name stands there, do this step again; it is not bought twice.",
+    ),
+    "the_site_has_no_domain_yet": (
+        "ምንም አልተቀየረም። መጀመሪያ እርምጃ 6ን ይጨርሱ።",
+        "Nothing was changed. Finish step 6 first.",
+    ),
+    "the_mail_service_refused": (
+        "ኢሜይል እንደበፊቱ ይላካል። የተጻፉት መስመሮች እንዳሉ ይቆያሉ።",
+        "Emails go out as before. The lines that were written stay.",
+    ),
     "the_drill_failed": (
         "ውጤቱ በሰርቨሩ ተመዝግቧል። በምትኬው ላይ ምንም አልተቀየረም።",
         "The result is entered on the server. Nothing was changed in the backups.",
@@ -1799,8 +2541,8 @@ def _the_two_files_fit() -> bool:
 
 
 def begin(v: Visit) -> None:
-    v.say(f"ሰላም! ይህ የ{BRAND_AM} የጎግል ክላውድ ጉብኝት ነው። አምስት እርምጃዎች አሉ፤ ከእያንዳንዱ በፊት እጠይቅዎታለሁ።",
-          f"Hello! This is {BRAND}'s visit to Google Cloud. There are five steps, and I ask before "
+    v.say(f"ሰላም! ይህ የ{BRAND_AM} የጎግል ክላውድ ጉብኝት ነው። ሰባት እርምጃዎች አሉ፤ ከእያንዳንዱ በፊት እጠይቅዎታለሁ።",
+          f"Hello! This is {BRAND}'s visit to Google Cloud. There are seven steps, and I ask before "
           "each one.")  # fmt: skip
     v.at = "look at the two files"
     if not _the_two_files_fit():
@@ -1846,12 +2588,12 @@ def visit(v: Visit) -> None:
     for number in range(1, len(STEPS) + 1):
         do_step(v, number)
     while True:
-        v.say("አንድ እርምጃ እንደገና ለማድረግ ቁጥሩን (1-5) ይጻፉ። ለመጨረስ Enter ብቻ ይጫኑ።",
-              "To do a step again, type its number (1-5). To finish, press only Enter.")  # fmt: skip
+        v.say("አንድ እርምጃ እንደገና ለማድረግ ቁጥሩን (1-7) ይጻፉ። ለመጨረስ Enter ብቻ ይጫኑ።",
+              "To do a step again, type its number (1-7). To finish, press only Enter.")  # fmt: skip
         chosen = v.read()
         if chosen in ("", "x"):
             return
-        if chosen in "12345" and len(chosen) == 1:
+        if chosen in "1234567" and len(chosen) == 1:
             do_step(v, int(chosen))
 
 

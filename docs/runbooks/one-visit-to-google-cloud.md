@@ -46,6 +46,8 @@ cd ~ && echo "አንድ አፍታ / one moment" && rm -rf markx-visit && until c
 | 3. ቁልፍ | የምትኬዎቹ መክፈቻ ቁልፍ ወደ ጎግል Secret Manager ይገባል፤ በወረቀት ይጽፉታል፤ ከዚያ ከሰርቨሩ ላይ ይነሳል | ቁልፉ ይታይ እንደሆነ፤ ከወረቀቱ 8 ቡድኖች፤ ከሰርቨሩ ይጥፋ እንደሆነ | እስከ 6 ሚስጥሮች ነጻ፤ ከዚያ በወር 0.06 ዶላር |
 | 4. ሙከራ | የቅርቡ ምትኬ እዚህ ተከፍቶ ይመለሳል፤ ከዚያ ይጠፋል | `y` ብቻ | ለእያንዳንዱ GB እስከ 0.12 ዶላር ሊሆን ይችላል |
 | 5. ሚስጥሮች | አዲስ የቦት ቶከንና አዲስ App password | ሁለቱን ይለጥፉ (አይታዩም)፤ Enter ብቻ = የድሮው ይቆያል | ምንም |
+| 6. አድራሻው | ለድረ-ገጹ የራሱ ስም፦ ከጠየቀዎት በኋላ ብቻ ይገዛል፣ ወደ ሰርቨሩ ይመራል፣ ድረ-ገጹም ወደዚያ ይዛወራል ([የአድራሻው ቀን](the-domain.md)) | ስሙ፤ ይገዛ እንደሆነ ሁለት ጊዜ፤ ጎግል ስለ ባለቤቱ የሚጠይቀው | ስሙ በዓመት፣ ጎግል የሚያሳየውን ያህል (.com 12 ዶላር)፤ በወር 0.20 ዶላር |
+| 7. ኢሜይል | ኢሜይሎች ከራሱ አድራሻ፣ በማንኛውም የኢሜይል አገልግሎት | አገልግሎቱ የሚያሳያቸው መስመሮች፣ የመግቢያ ስምና የይለፍ ቃል | በጎግል ምንም |
 
 **እርምጃ 3፦** ቁልፉ አንድ ጊዜ ብቻ ይታያል፦ 17 ቡድኖች፣ እያንዳንዳቸው 4 ምልክቶች (0-9 እና A-F)። ብቻዎን ይሁኑ።
 ወደ ኋላ ለመመለስ `b` ይጻፉ። `MARKX-BACKUP-SIGNER-1` ብሎ የሚጀምረው መስመር ሚስጥር አይደለም፤ ለአርክቴክትዎ ይላኩት።
@@ -111,6 +113,8 @@ there: **https://accounts.google.com/AccountChooser?continue=https://shell.cloud
 | 3. Key | The key that opens the backups goes into Google's Secret Manager, onto your paper, and then off the server | whether to show it; 8 groups from your paper; whether to take it off the server | free up to 6 secrets, then 0.06 US dollars a month |
 | 4. Test | The newest backup is opened and restored here, and then removed | only `y` | may be up to 0.12 US dollars for each GB |
 | 5. Secrets | A new bot token and a new app password | paste both (they are not shown); only Enter = keep the old one | nothing |
+| 6. The domain | A name of the site's own: bought only after you say so, led to the server, and the site moves there ([the day of the domain](the-domain.md)) | the name; twice whether to buy it; what Google asks of an owner | the name each year what Google shows (.com 12 US dollars); 0.20 a month |
+| 7. Email | Emails from that name, with any mail service | the lines that the service shows, its user name and password | nothing at Google |
 
 **Step 3:** the key is shown once only: 17 groups of 4 signs (0-9 and A-F). To go back one group,
 type `b`. The line that begins with `MARKX-BACKUP-SIGNER-1` is not secret: send it to your
@@ -148,6 +152,8 @@ the real drill and the real `record-drill` (`apps/api/tests/standins/a_real_dril
 | 3 | Two secrets in `europe-west3`: `markx-recovery-<time>`, the key file's one line, and `markx-signer-public-<time>`, the signer's public key, without which no restore begins (not secret; keep the line the founder sends you, too) |
 | 4 | Nothing. The result is in MarkX's own `backup_runs` |
 | 5 | New lines in `/etc/markx/api.env`, the token's file, and a new secrets copy |
+| 6 | The address `markx-server-address` (the server's number, reserved), a Cloud DNS zone `markx-<name>` with two lines of kind A, the registration in Cloud Domains; on the server `MARKX_DOMAIN` and what `domain.sh` writes. Read in the reference of `gcloud` 594 on 31 December 2026 and tried with stand-ins only (`tests/deployment/test_d197_the_visit.py`) |
+| 7 | The lines of the mail service in the same zone; the `MARKX_EMAIL_…` lines in `/etc/markx/api.env` |
 
 - **What the line loads (D-160):** `google_visit.py` and `google_visit_server.py`, about 110 KB,
   from `main` on GitHub. The first one knows the other by its SHA-256 and does not begin when they

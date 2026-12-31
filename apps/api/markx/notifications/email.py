@@ -46,6 +46,7 @@ import time
 import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from email.errors import HeaderParseError
 from email.headerregistry import Address
 from email.message import EmailMessage
 from email.policy import SMTP as SMTP_POLICY
@@ -154,13 +155,22 @@ class EmailSender(Protocol):
 # ------------------------------------------------------------------ the message
 
 
-def build_message(email: OutgoingEmail, *, sender: str, now: datetime) -> bytes:
+def build_message(
+    email: OutgoingEmail, *, sender: str, now: datetime, reply_to: str | None = None
+) -> bytes:
     """The email as it goes to the mail server. Text and HTML are UTF-8 in
     base64, so no Amharic letter depends on what a server on the way can
-    carry. `Auto-Submitted` tells other programs not to answer it."""
+    carry. `Auto-Submitted` tells other programs not to answer it; `reply_to` is where a person's
+    answer goes, when that is not the address it came from (D-197)."""
     message = EmailMessage(policy=SMTP_POLICY)
     message["From"] = Address(display_name=SENDER_NAME, addr_spec=sender)
     message["To"] = Address(addr_spec=email.to)
+    if reply_to:
+        try:
+            message["Reply-To"] = Address(addr_spec=reply_to)
+        except (ValueError, HeaderParseError):
+            # An address that nobody can write to never stops an email: it goes out without it.
+            logger.warning("email.reply_to is not an address; the email goes out without it")
     message["Subject"] = email.subject
     message["Date"] = format_datetime(now)
     message["Message-ID"] = make_msgid(domain=sender.rpartition("@")[2])
@@ -300,8 +310,13 @@ class SmtpEmailSender:
         timeout_seconds: float,
         our_name: str | None = None,
         tls: ssl.SSLContext | None = None,
+        user: str | None = None,
+        reply_to: str | None = None,
     ) -> None:
         self._address = address
+        # A mail service has a sign-in name of its own (D-197); a mailbox signs in with its address.
+        self._user = user or address
+        self._reply_to = reply_to
         self._server = server
         self._port = port
         self._password = password
@@ -317,7 +332,9 @@ class SmtpEmailSender:
         smtp: _TimedSmtp | None = None
         stage = _Stage.WRITING
         try:
-            content = build_message(email, sender=self._address, now=datetime.now(UTC))
+            content = build_message(
+                email, sender=self._address, now=datetime.now(UTC), reply_to=self._reply_to
+            )
             stage = _Stage.SERVER
             smtp = self._connect(_Deadline(self._timeout))
             self._sign_in(smtp)
@@ -356,7 +373,7 @@ class SmtpEmailSender:
         seen: "too many attempts" would then hide "a wrong password"."""
         smtp.ehlo_or_helo_if_needed()
         listed = smtp.esmtp_features.get("auth", "").upper().split()
-        smtp.user, smtp.password = self._address, self._password
+        smtp.user, smtp.password = self._user, self._password
         if "PLAIN" in listed:
             smtp.auth("PLAIN", smtp.auth_plain)
         elif "LOGIN" in listed:
@@ -542,7 +559,15 @@ def get_email_sender() -> EmailSender:
         password=config.email_smtp_password.get_secret_value(),
         timeout_seconds=config.email_timeout_seconds,
         our_name=_our_name(config.public_origin),
+        user=config.email_smtp_user,
+        reply_to=_reply_to(),
     )
+
+
+def _reply_to() -> str | None:
+    """Where people's answers go (`email.reply_to`, D-197); empty: to the address that sent."""
+    with session_scope() as db:
+        return settings_store.get_text(db, "email.reply_to") or None
 
 
 # ------------------------------------------------------------ delivery records
@@ -607,17 +632,26 @@ class Parts:
 
 
 def parts(db: DbSession) -> Parts:
-    """`email.daily_total` is always under 400 (P-122-1). Confirmations stop earlier
+    """`email.daily_total` is under 400 with Gmail (P-122-1, `most_a_day`). Confirmations stop earlier
     (`email.daily_confirmations`, P-122-2), so that someone who forgot their password is not
     kept waiting by new accounts, and so do the notices of what changed on an account
     (`email.daily_notices`, P-130-4). News of orders have a part of their own
-    (`email.daily_order_news`, P-166-1): at most a third, and confirmations leave it free."""
-    total = settings_store.get_int(db, "email.daily_total")
-    notices = settings_store.get_int(db, "email.daily_notices")
-    orders = min(settings_store.get_int(db, "email.daily_order_news"), total // 3)
+    (`email.daily_order_news`, P-166-1): at most a third, and confirmations leave it free.
+
+    The three numbers are parts of 399. With a mail service that takes more, they grow in the same
+    measure as the total (D-197)."""
+    total = min(settings_store.get_int(db, "email.daily_total"), settings_store.most_emails_a_day())
+
+    def part(key: str) -> int:
+        written = settings_store.get_int(db, key)
+        most = settings_store.GMAIL_A_DAY
+        return written if total <= most else math.ceil(written * total / most)
+
+    notices = part("email.daily_notices")
+    orders = min(part("email.daily_order_news"), total // 3)
     kept = total // 8
     confirmations = min(
-        settings_store.get_int(db, "email.daily_confirmations"),
+        part("email.daily_confirmations"),
         max(total - orders - min(notices, (total + 1) // 8) - kept, 0),
     )
     return Parts(

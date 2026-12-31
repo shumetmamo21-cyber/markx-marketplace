@@ -53,6 +53,8 @@ x-api-environment: &api-environment
   # and a value in api.env is NOT used: the API then falls back to the fake,
   # which staging and production refuse to start with, naming the setting.
   MARKX_BOT_CHECK_PROVIDER:
+  # D-197: the same word as the web server has it, for the page "Before real customers".
+  MARKX_SEARCH_ENGINES: ${MARKX_SEARCH_ENGINES:-}
 
 x-hardening: &hardening
   init: true
@@ -285,7 +287,11 @@ services:
     environment:
       MARKX_SITE_HOSTNAME: ${MARKX_SITE_HOSTNAME:?set MARKX_SITE_HOSTNAME to the site's hostname}
       MARKX_HSTS_MAX_AGE: ${MARKX_HSTS_MAX_AGE:-31536000}
-      # Fill in only these two; leave nginx's own $variables alone.
+      # D-197: with a domain its www. name, and the address before it. deploy.sh writes both
+      # (domain.sh); without them these are names that nobody can ask for.
+      MARKX_WWW_HOSTNAME: ${MARKX_WWW_HOSTNAME:-www.unused.invalid}
+      MARKX_OTHER_HOSTNAMES: ${MARKX_OTHER_HOSTNAMES:-unused.invalid}
+      # Fill in only these four; leave nginx's own $variables alone.
       NGINX_ENVSUBST_FILTER: "^MARKX_"
     volumes:
       # D-145: deploy.sh names the copy of ./nginx that nginx has tried, under a

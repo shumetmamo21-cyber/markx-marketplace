@@ -16,7 +16,9 @@ import logging
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
+from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 from cryptography import x509
 from sqlalchemy import and_, distinct, func, or_, select
@@ -35,6 +37,7 @@ from markx.backup.models import BackupRun
 from markx.billing.models import BillCarried, BillClaim, BillPayment, BillStatus, SellerBill
 from markx.catalog.models import ImageStatus, ProductImage
 from markx.core import ratelimit, settings_store
+from markx.core.addresses import own_name
 from markx.core.brand import BRAND, named
 from markx.core.config import get_config
 from markx.core.storage import (
@@ -44,7 +47,7 @@ from markx.core.storage import (
     get_private_storage,
     get_public_storage,
 )
-from markx.notifications import delivery, email
+from markx.notifications import delivery, email, genuine
 from markx.notifications.models import (
     DeliveryChannel,
     DeliveryStatus,
@@ -778,6 +781,25 @@ def _order_news(sent: int, part: email.Parts) -> list[Finding]:
     ]
 
 
+def email_genuine(db: Session, now: datetime) -> list[Finding]:
+    """MarkX sends from its own domain, and a line that shows the email to be genuine is missing
+    there (D-197): inboxes take such emails for spam or refuse them."""
+    seen = genuine.now()
+    if seen is None or not seen.missing:
+        return []
+    return [
+        Finding(
+            key="email.not_genuine",
+            severity="warning",
+            summary=f"The domain does not show yet that {BRAND}'s emails are genuine, and many inboxes "
+            "take them for spam. Missing at the domain: "
+            + "; ".join(seen.missing)
+            + " (docs/runbooks/the-domain.md).",
+            details={"missing": list(seen.missing)},
+        )
+    ]
+
+
 def email_failures(db: Session, now: datetime) -> list[Finding]:
     """Emails do not go out (D-122). Decided by everything since the last one
     that did, however long ago: it closes with the next email that goes out
@@ -1103,15 +1125,28 @@ def tls_certificate(db: Session, now: datetime) -> list[Finding]:
     path = config.tls_certificate_file
     if path is None:
         return []
+    found = _one_certificate(path, "tls.certificate", "The site's certificate", now)
+    # D-197: at its own domain the site has a second one, for the address before: every old link
+    # leads over it, and so does the way back.
+    second = path.parent / "other" / path.name
+    if own_name(urlsplit(config.public_origin).hostname) and second.exists():
+        found += _one_certificate(
+            second, "tls.other_certificate", "The certificate of the address before", now
+        )
+    return found
+
+
+def _one_certificate(path: Path, key: str, which: str, now: datetime) -> list[Finding]:
+    config = get_config()
     try:
         # The first certificate of fullchain.pem is the site's own.
         certificate = x509.load_pem_x509_certificate(path.read_bytes())
     except (OSError, ValueError) as exc:
         return [
             Finding(
-                key="tls.certificate_unreadable",
+                key=f"{key}_unreadable",
                 severity="critical",
-                summary="The site's certificate cannot be read, so its expiry cannot be "
+                summary=f"{which} cannot be read, so its expiry cannot be "
                 "watched. Check MARKX_TLS_DIR (docs/runbooks/tls-certificates.md).",
                 details={"reason": type(exc).__name__},
             )
@@ -1122,9 +1157,9 @@ def tls_certificate(db: Session, now: datetime) -> list[Finding]:
     if left <= timedelta(0):
         return [
             Finding(
-                key="tls.certificate_expiring",
+                key=f"{key}_expiring",
                 severity="critical",
-                summary=f"The site's certificate EXPIRED on {expires:%Y-%m-%d %H:%M} UTC: "
+                summary=f"{which} EXPIRED on {expires:%Y-%m-%d %H:%M} UTC: "
                 "browsers refuse the site. Renew it now (docs/runbooks/tls-certificates.md).",
                 details=facts,
             )
@@ -1134,9 +1169,9 @@ def tls_certificate(db: Session, now: datetime) -> list[Finding]:
     critical = left <= timedelta(days=TLS_CRITICAL_DAYS)
     return [
         Finding(
-            key="tls.certificate_expiring",
+            key=f"{key}_expiring",
             severity="critical" if critical else "warning",
-            summary=f"The site's certificate expires on {expires:%Y-%m-%d} "
+            summary=f"{which} expires on {expires:%Y-%m-%d} "
             f"({facts['days_left']} day(s) left) and has not been renewed. Renew it "
             "(docs/runbooks/tls-certificates.md).",
             details=facts,
@@ -1480,6 +1515,7 @@ WATCH: tuple[Check, ...] = (
     sms_failures,
     sms_unfinished,
     email_budget,
+    email_genuine,
     email_failures,
     staff_sign_in_failures,
     notification_sms_budget,

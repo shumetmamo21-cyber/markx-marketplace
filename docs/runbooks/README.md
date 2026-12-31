@@ -17,6 +17,7 @@ rehearsal is possible, and says so.
 | [one-visit-to-google-cloud.md](one-visit-to-google-cloud.md) | For the founder, on a phone: the pictures store, a monitor, the backup key, a test restore and new secrets, in one visit (D-152) |
 | [staff-authenticator.md](staff-authenticator.md) | Somebody of the staff forgot the password or lost the authenticator, or one of them is to be changed (D-151, D-158) |
 | [the-new-name.md](the-new-name.md) | The marketplace gets another name: what the founder gives, what a session changes, what the founder does on the phone (D-196) |
+| [the-domain.md](the-domain.md) | The site gets a name of its own, and sends its email from there: from buying the name to the first email, on a phone (D-197) |
 | [amharic-corrections.md](amharic-corrections.md) | The founder took corrections of the Amharic, and they are to come into the next version (D-157) |
 | [telegram-linking.md](telegram-linking.md) | Connecting people's Telegram accounts: the protocol, and switching it on once the founder authorises the bot (D-093) |
 

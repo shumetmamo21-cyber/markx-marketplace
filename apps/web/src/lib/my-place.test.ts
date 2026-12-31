@@ -17,7 +17,7 @@ describe("the place that a browser remembers", () => {
     for (const place of [HAWASSA, { ...HAWASSA, zone: "other_oromia", en: "Shaki so", am: "Shaki so", typed: true }]) {
       expect(readPlace(writePlace(place))).toEqual(place);
       expect(readPlace(encodeURIComponent(writePlace(place)))).toEqual(place);
-      expect(readPlace(/^markx_place=([^;]*);/.exec(placeCookie(place, true))?.[1])).toEqual(place);
+      expect(readPlace(/^__Host-place=([^;]*);/.exec(placeCookie(place, true))?.[1])).toEqual(place);
     }
     expect(placeName(HAWASSA, "am")).toBe("ሐዋሳ");
   });
@@ -29,7 +29,7 @@ describe("the place that a browser remembers", () => {
     expect(written.split("; ").slice(1)).toEqual(["Path=/", `Max-Age=${365 * 86_400}`, "SameSite=Lax"]);
     expect(written).not.toMatch(/[\r\n]/);
     expect(readPlace(/=([^;]*);/.exec(written)?.[1])).toMatchObject({ zone: "hawassa", en: "a b; Path=/x Set-Cookie: y" });
-    expect(placeCookie(null, true)).toBe("markx_place=; Path=/; Max-Age=0; SameSite=Lax; Secure");
+    expect(placeCookie(null, true)).toBe("__Host-place=; Path=/; Max-Age=0; SameSite=Lax; Secure");
   });
 });
 
