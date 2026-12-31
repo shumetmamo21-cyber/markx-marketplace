@@ -105,6 +105,7 @@ KNOWN: dict[str, tuple[int, set[str]]] = {
     "compute instances stop": (1, {"zone"}),
     "compute instances reset": (1, {"zone"}),
     "compute instances set-name": (1, {"new-name", "zone"}),
+    "compute instances remove-labels": (1, {"labels", "zone"}),
     "compute instances add-access-config": (1, {"access-config-name", "address", "zone"}),
     "compute instances delete-access-config": (1, {"access-config-name", "zone"}),
     "compute instances create": (1, {
@@ -583,6 +584,9 @@ class GoogleAndTheServer:
                 self.site_status = 200
         elif what == "stop":
             machine["status"] = "TERMINATED"
+        elif what == "remove-labels":
+            for label in flags["labels"].split(","):
+                machine["labels"].pop(label, None)
         elif what == "set-name":
             if machine["status"] != "TERMINATED":
                 raise Refusal("the machine must be stopped to get another name")
@@ -625,10 +629,14 @@ class GoogleAndTheServer:
             return json.dumps({"name": words[0], "networkInterfaces": [card]})
         if name.endswith("list"):
             what, _, wanted = flags["filter"].partition("=")
-            assert what in ("address", "name")
-            return json.dumps([{"name": n, "address": a, "status": "IN_USE"}
-                               for n, a in self.numbers.items()
-                               if wanted == (a if what == "address" else n)])  # fmt: skip
+            assert what in ("address", "name", "status")
+            used = {way["natIP"] for machine in self.machines.values()
+                    for way in machine["networkInterfaces"][0]["accessConfigs"]}  # fmt: skip
+            every = [
+                {"name": n, "address": a, "status": "IN_USE" if a in used else "RESERVED"}
+                for n, a in self.numbers.items()
+            ]
+            return json.dumps([one for one in every if one[what] == wanted])
         assert (flags["region"], flags["network-tier"]) == ("europe-west3", "PREMIUM")
         if words[0] in self.numbers or flags["addresses"] != self.number:
             raise Refusal("the number cannot be kept")

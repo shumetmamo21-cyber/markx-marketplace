@@ -9,6 +9,11 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from markx.core.db import Base, UUIDPrimaryKey, in_check
 
+# How the weekly check calls a hole that a newer whole copy has mended: only the minutes before that
+# copy are gone. It stands here because the worker's watch reads it, and needs nothing else of
+# `minutes.py`.
+MENDED = "before a newer whole copy"
+
 
 class BackupMinutes(Base):
     """How the last minutes are kept away from this server (D-198): one row, written by the
@@ -32,6 +37,8 @@ class BackupMinutes(Base):
     waiting_bytes: Mapped[int] = mapped_column(BigInteger, nullable=False, server_default="0")
     sent_bytes: Mapped[int] = mapped_column(BigInteger, nullable=False, server_default="0")
     error_code: Mapped[str | None] = mapped_column(Text)
+    # Why the last whole copy could not be taken; None: it was.
+    base_error_code: Mapped[str | None] = mapped_column(Text)
     noted_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )

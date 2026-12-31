@@ -72,6 +72,7 @@ from markx.backup.weekly import due, run_weekly_check
 
 logger = logging.getLogger("markx.backup")
 EXIT_FAILED, EXIT_USAGE, EXIT_SKIPPED = 1, 2, 3
+EXIT_EARLIER = 4  # brought back, and earlier than the moment asked for (D-198)
 
 
 def say(text: str, *, file: Any = None, flush: bool = True) -> None:
@@ -311,9 +312,14 @@ def _start_the_minutes(ctx: BackupContext) -> Minutes:
 
     def send() -> None:
         while not _stop:
-            minutes.turn()
-            if minutes.base_is_needed() and not minutes.copying.locked():
-                threading.Thread(target=minutes.take_base, name="whole-copy", daemon=True).start()
+            try:
+                minutes.turn()
+                if minutes.base_is_needed() and not minutes.copying.locked():
+                    threading.Thread(
+                        target=minutes.take_base, name="whole-copy", daemon=True
+                    ).start()
+            except Exception:  # this thread must outlive whatever happens to the machine
+                logging.getLogger("markx.backup.minutes").exception("the last minutes: next turn")
             _sleep(MINUTES_LOOK_SECONDS)
 
     threading.Thread(target=send, name="minutes", daemon=True).start()
@@ -329,14 +335,14 @@ def cmd_minutes(args: argparse.Namespace) -> int:
         minutes.turn()
     if args.base:
         if not minutes.take_base():
-            say(f"no whole copy: {minutes.state.error}", file=sys.stderr)
+            say(f"no whole copy: {minutes.state.base_error}", file=sys.stderr)
             return EXIT_FAILED
         say(f"a whole copy arrived: {minutes.state.base_bytes / 1e6:.1f} MB")
     state = minutes.state
     say(f"last arrived: {state.last_arrived_at or 'never'} ({state.last_piece or '-'}); waiting here: "
         f"{state.waiting}; missing since: {state.gap_since or 'nothing is missing'}; newest whole copy: "
-        f"{state.base_at or 'none'}" + (f"; the last error: {state.error}" if state.error else ""))  # fmt: skip
-    return EXIT_FAILED if state.error or state.gap_since else 0
+        f"{state.base_at or 'none'}" + (f"; the last error: {state.error or state.base_error}" if state.error or state.base_error else ""))  # fmt: skip
+    return EXIT_FAILED if state.error or state.base_error or state.gap_since else 0
 
 
 def cmd_bring_back(args: argparse.Namespace) -> int:
@@ -361,10 +367,23 @@ def cmd_bring_back(args: argparse.Namespace) -> int:
         say(f"NOT BROUGHT BACK: {exc}", file=sys.stderr)
         return EXIT_FAILED
     minutes_back.make_ready(Path(args.data), brought, pieces_there=args.pieces_there)
-    for name in brought.missing[:5]:
-        say(f"piece {name} is missing: nothing after it can be brought back from this copy")
     say(f"fetched in {time.monotonic() - begun:.0f} s. Start PostgreSQL on {args.data} now: it plays the "
         "pieces by itself.")  # fmt: skip
+    if brought.short is not None:
+        # What is there is ready all the same; whoever asked for a moment must know that it is not that one.
+        say(f"AN EARLIER STATE THAN ASKED FOR: {brought.short}")
+        return EXIT_EARLIER if at is not None else 0
+    return 0
+
+
+def cmd_play_all(args: argparse.Namespace) -> int:
+    """PostgreSQL found nothing after the moment asked for: then the end is that moment."""
+    try:
+        minutes_back.play_all(Path(args.data))
+    except (minutes_back.CannotBringBack, OSError) as exc:
+        say(f"NOT CHANGED: {exc}", file=sys.stderr)
+        return EXIT_FAILED
+    say("It plays all that is there now. Start PostgreSQL again.")
     return 0
 
 
@@ -898,6 +917,10 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--pieces-there", default=minutes_back.PIECES_THERE,
                    help="where PostgreSQL will see that folder")  # fmt: skip
     p.set_defaults(func=cmd_bring_back)
+    p = sub.add_parser("play-all", help="after bring-back, when PostgreSQL says that the recovery "
+                       "ended before its target was reached: nothing was written after that moment")  # fmt: skip
+    p.add_argument("--data", required=True, help="the database's folder")
+    p.set_defaults(func=cmd_play_all)
     p = sub.add_parser("drill", help="the recovery drill")
     p.add_argument("--recovery-key", action="append", required=True)
     p.add_argument("--signer", action="append", default=[])

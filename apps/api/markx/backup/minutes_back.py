@@ -3,6 +3,9 @@
     fetch      from the backups' store into a folder: the newest whole copy before that moment, and
                every piece of the log after it, each opened with the recovery key and checked
     make_ready says to PostgreSQL what it finds there and at which moment to stop
+    play_all   when PostgreSQL ends with "recovery ended before configured recovery target was reached":
+               nothing was written between that moment and the end of the last piece that was fetched.
+               Then all of it is exactly what was there at that moment, and it plays it to the end
 
 PostgreSQL then does the rest by itself when it starts on that folder: it plays the pieces, stops at the
 moment, and is an ordinary database from there on. Which PostgreSQL that is, is the caller's: a
@@ -23,14 +26,15 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import IO, cast
 
-from markx.backup.crypto import RecoveryKey, SignerKey, decrypt_stream
-from markx.backup.destination import Destination
+from markx.backup.crypto import DecryptionError, RecoveryKey, SignerKey, decrypt_stream
+from markx.backup.destination import Destination, ObjectMissing
 from markx.backup.minutes import (
     PIECE,
     Base,
     PieceRefused,
     bases,
     following,
+    missing_between,
     pieces,
     read_head,
 )
@@ -44,6 +48,10 @@ class CannotBringBack(Exception):
     """The reason, in words for whoever restores."""
 
 
+class _Unusable(Exception):
+    """This whole copy cannot be used; an older one may."""
+
+
 @dataclass(slots=True)
 class BroughtBack:
     base: Base
@@ -53,21 +61,33 @@ class BroughtBack:
     until: datetime | None = None
     missing: list[str] = field(default_factory=list)
 
+    @property
+    def short(self) -> str | None:
+        """Why this is an earlier state than what was asked for; None: it is that."""
+        end = f"{self.until:%Y-%m-%d %H:%M:%S} UTC" if self.until else "the whole copy"
+        if self.at is not None and (self.until is None or self.at > self.until):
+            return f"the pieces that are there end at {end}: nothing later can be brought back"
+        # A hole behind the moment never comes here: the fetching ends before it.
+        if self.missing:
+            return f"piece {self.missing[0]} is missing or changed: nothing after {end} can be brought back"  # fmt: skip
+        return None
 
-def choose(every: list[Base], at: datetime | None) -> Base:
+
+def choose(every: list[Base], at: datetime | None) -> list[Base]:
+    """The copies from which that moment can be reached, the best one first."""
     if not every:
         raise CannotBringBack(
             "there is no whole copy of the database: only the nightly sets are there"
         )
     if at is None:
-        return every[-1]
+        return every[::-1]
     before = [base for base in every if base.ended_at <= at]
     if not before:
         first = every[0].ended_at
         raise CannotBringBack(
             f"the oldest whole copy is of {first:%Y-%m-%d %H:%M:%S} UTC: no moment before it can be brought back"
         )
-    return before[-1]
+    return before[::-1]
 
 
 def fetch(
@@ -84,18 +104,57 @@ def fetch(
     for folder in (data, log):
         if folder.exists() and any(folder.iterdir()):
             raise CannotBringBack(f"{folder} is not empty: nothing is ever put over something else")
-    base = choose(bases(destination, signers), at)
-    out = BroughtBack(base, at)
     data.mkdir(parents=True, exist_ok=True)
     data.chmod(0o700)
     log.mkdir(parents=True, exist_ok=True)
+    # The newest one may not be whole yet: its note goes up a little before the last piece that it needs.
+    for base in choose(bases(destination, signers), at):
+        try:
+            return _from(base, destination, keys, signers, data, log, at, say)
+        except _Unusable as why:
+            say(f"the whole copy of {base.ended_at:%Y-%m-%d %H:%M:%S} UTC cannot be used ({why}): I take the one before it")  # fmt: skip
+            for folder in (data, log):
+                _empty(folder)
+    raise CannotBringBack("no whole copy that is there can be used")
+
+
+def _empty(folder: Path) -> None:
+    for one in folder.iterdir():
+        if one.is_dir() and not one.is_symlink():
+            shutil.rmtree(one)
+        else:
+            one.unlink()
+
+
+def _from(
+    base: Base,
+    destination: Destination,
+    keys: dict[str, RecoveryKey],
+    signers: list[SignerKey],
+    data: Path,
+    log: Path,
+    at: datetime | None,
+    say: Callable[[str], None],
+) -> BroughtBack:
+    out = BroughtBack(base, at)
+    there = list(pieces(destination, base.system))
+    lost = missing_between(base.first_piece, base.last_piece, {name for name, _ in there})
+    if lost:
+        raise _Unusable(f"piece {lost[0]} is missing")
     say(
         f"the whole copy of {base.ended_at:%Y-%m-%d %H:%M:%S} UTC ({base.sealed_bytes / 1e6:.1f} MB)"
     )
     _whole_copy(destination, base, keys, data, work=log)
-    for name, key in _needed(destination, base, out):
-        with destination.reader(key) as stream:
-            made_at = _piece(stream, signers, keys, name=name, into=log / name)
+    for name, key in _needed(there, base, out):
+        try:
+            with destination.reader(key) as stream:
+                made_at = _piece(stream, signers, keys, name=name, into=log / name)
+        except (PieceRefused, DecryptionError, ObjectMissing) as why:
+            if base.first_piece <= name <= base.last_piece:
+                raise _Unusable(f"piece {name}: {why}") from None
+            say(f"piece {name} cannot be used ({why}): what comes after it cannot be played")
+            out.missing.append(name)
+            break
         out.pieces += 1
         out.until = max(out.until or made_at, made_at)
         if out.pieces % 200 == 0:
@@ -108,18 +167,16 @@ def fetch(
         if out.until
         else "no piece"
     )
-    if not (log / base.last_piece).exists():
-        raise CannotBringBack(
-            f"piece {base.last_piece} is missing: this whole copy cannot be used without it"
-        )
     return out
 
 
-def _needed(destination: Destination, base: Base, out: BroughtBack) -> Iterator[tuple[str, str]]:
+def _needed(
+    there: list[tuple[str, str]], base: Base, out: BroughtBack
+) -> Iterator[tuple[str, str]]:
     """From the copy's first piece on, as far as they follow each other. A database that was brought
     back once goes on under a new timeline: its pieces, and the notes that say so, are needed too."""
     expected: dict[str, str] = {}
-    for name, key in pieces(destination, base.system):
+    for name, key in there:
         if not PIECE.fullmatch(name):
             if name.endswith(".history"):
                 yield name, key
@@ -226,13 +283,16 @@ def _whole_copy(
     with tempfile.TemporaryDirectory(prefix=".base-", dir=work) as folder:
         sealed, tar = Path(folder) / "sealed", Path(folder) / "tar"
         seen, size = hashlib.sha256(), 0
-        with destination.reader(f"{base.where}/base.mxb2") as stream, sealed.open("wb") as out:
-            while piece := stream.read(_READ):
-                seen.update(piece)
-                size += len(piece)
-                out.write(piece)
+        try:
+            with destination.reader(f"{base.where}/base.mxb2") as stream, sealed.open("wb") as out:
+                while piece := stream.read(_READ):
+                    seen.update(piece)
+                    size += len(piece)
+                    out.write(piece)
+        except ObjectMissing:
+            raise _Unusable("it is not there") from None
         if (size, seen.hexdigest()) != (base.sealed_bytes, base.sealed_sha256):
-            raise CannotBringBack("the whole copy is not what this server's note says of it")
+            raise _Unusable("it is not what this server's note says of it")
         with sealed.open("rb") as source, tar.open("wb") as out:
             unpacking = _Unpacking(out)
             for plain in decrypt_stream(source, keys):
@@ -270,15 +330,25 @@ def make_ready(data: Path, brought: BroughtBack, *, pieces_there: str = PIECES_T
         (data / leftover).unlink(missing_ok=True)
 
 
+def play_all(data: Path) -> None:
+    """After PostgreSQL has ended because nothing was written after the moment (see above)."""
+    path = data / "postgresql.auto.conf"
+    if not (data / "recovery.signal").exists():
+        raise CannotBringBack(f"{data} is no database that is being brought back")
+    _without(path, ("recovery_target_time =",))
+
+
 def forget_how_it_was_brought_back(data: Path) -> None:
     """After it has started once: the settings above are no part of the database."""
-    path = data / "postgresql.auto.conf"
-    kept = [
-        line for line in path.read_text(encoding="ascii").splitlines()
-        if not line.startswith(
-            ("restore_command", "recovery_target", "hot_standby", "# Bringing the database back")
-        )
-    ]  # fmt: skip
+    _without(
+        data / "postgresql.auto.conf",
+        ("restore_command", "recovery_target", "hot_standby", "# Bringing the database back"),
+    )
+
+
+def _without(path: Path, starts: tuple[str, ...]) -> None:
+    lines = path.read_text(encoding="ascii").splitlines()
+    kept = [line for line in lines if not line.startswith(starts)]
     new = path.with_suffix(".new")
     new.write_text("\n".join(kept) + "\n", encoding="ascii")
     shutil.copymode(path, new)

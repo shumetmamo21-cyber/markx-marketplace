@@ -275,8 +275,13 @@ class NameServer:
         self.port = self.udp.getsockname()[1]
         self.tcp = socket.create_server(("127.0.0.1", self.port))
         self.over_tcp = 0
-        for serve in (self._serve_udp, self._serve_tcp):
-            threading.Thread(target=serve, daemon=True).start()
+        self._over = threading.Event()
+        for listens in (self.udp, self.tcp):
+            listens.settimeout(0.05)
+        self._serving = [threading.Thread(target=serve, daemon=True)
+                         for serve in (self._serve_udp, self._serve_tcp)]  # fmt: skip
+        for one in self._serving:
+            one.start()
 
     def _answer(self, question: bytes, *, short: bool) -> bytes:
         name, at = [], 12
@@ -302,21 +307,22 @@ class NameServer:
         return question[:2] + struct.pack(">HHHHH", flags, 1, count, 0, 0) + asked + body
 
     def _serve_udp(self) -> None:
-        while True:
+        while not self._over.is_set():
             try:
                 question, who = self.udp.recvfrom(2048)
-            except OSError:
-                return
+            except TimeoutError:
+                continue
             if not self.silent:
                 self.udp.sendto(self._answer(question, short=self.cut_short), who)
 
     def _serve_tcp(self) -> None:
-        while True:
+        while not self._over.is_set():
             try:
                 line, _ = self.tcp.accept()
-            except OSError:
-                return
+            except TimeoutError:
+                continue
             with line:
+                line.settimeout(5)
                 self.over_tcp += 1
                 size = struct.unpack(">H", line.recv(2))[0]
                 answer = self._answer(line.recv(size), short=False)
@@ -324,6 +330,11 @@ class NameServer:
                 line.sendall(answer)
 
     def close(self) -> None:
+        # First both have ended. Else one goes on waiting at a number that the system gives to the next
+        # socket of this process, and takes what was meant for another test's stand-in.
+        self._over.set()
+        for one in self._serving:
+            one.join()
         self.udp.close()
         self.tcp.close()
 

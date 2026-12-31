@@ -590,15 +590,19 @@ within about two minutes**, and any minute of the last seven days can be brought
   recovery key), signs and sends it, reads it back, and removes the raw one. At the store:
   `minutes/<database>/wal/<timeline>/<piece>`; nothing there is ever changed or deleted by the server.
 - Every night after the set, and at once when a piece is missing, it takes a **whole copy** of the database as
-  it lies on the disk (`pg_basebackup`, by the role `markx_copier`, which can do nothing else):
+  it lies on the disk (`pg_basebackup`, by the role `markx_copier`, which may enter no single database):
   `minutes/<database>/base/<when>/`. From such a copy and the pieces after it any later moment can be made.
 - **When the store does not answer,** sealed pieces wait in `minutes/waiting`: a quiet day of them needs some
   megabytes. When the disk of the server gets full (less than a tenth, or 1.5 GB) pieces are given up, because
   a full disk would stop the site; an alarm says so, and a whole copy follows as soon as there is room.
+- **When nobody collects the pieces** (the backup service is off, or an older version of MarkX runs after a
+  rollback) at most 64 of them, a gigabyte, wait in `minutes/from-database`; then they are given up too. The
+  service mends it by itself with a whole copy when it is back.
 - **Alarms:** `backup.minutes_late` (nothing arrived for 15 minutes), `backup.minutes_gap` (a piece is missing;
-  it mends itself with a whole copy, critical after two hours), `backup.minutes_base_old` (no whole copy for
-  three days), `backup.minutes_damaged` (the weekly check misses a piece of the last seven days, or found one
-  changed).
+  it mends itself with a whole copy, critical after two hours), `backup.minutes_no_base` (no whole copy has ever
+  arrived: without one the pieces are of no use), `backup.minutes_base_old` (no whole copy for three days),
+  `backup.minutes_damaged` (the weekly check misses a piece of the last seven days, or found one changed; a
+  warning when a newer whole copy is behind each hole, for then only the minutes between them are gone).
 - **How it stands,** on the server: `docker compose ... exec backup python -m markx.backup minutes`.
 - **Off and on:** `MARKX_MINUTES=off` in `/etc/markx/compose.env`, and the launch.
 
@@ -615,7 +619,16 @@ docker run -d --name markx-back --network none -v ~/back/data:/var/lib/postgresq
 ```
 
 PostgreSQL plays the pieces and stops at that moment; `docker exec -it markx-back psql -U postgres markx`
-then reads what was there. `infra/backup/minutes-drill.sh` does all of this by itself, on GitHub with every
+then reads what was there.
+
+- **It ends with "recovery ended before configured recovery target was reached":** nothing was written between
+  that moment and the end of its piece, so PostgreSQL found no end. What is there is exactly that moment: run
+  `uv run python -m markx.backup play-all --data ~/back/data`, and `docker start markx-back`.
+- **`AN EARLIER STATE THAN ASKED FOR`** (exit code 4): the pieces end before that moment, or one is missing. What
+  it says is what can be brought back.
+- A whole copy that is not complete in the store is left out by itself, and the one before it is used.
+
+`infra/backup/minutes-drill.sh` does all of this by itself, on GitHub with every
 pull request: an order that came three minutes before the loss must be there.
 
 ## The weekly check (D-138, BK-11)

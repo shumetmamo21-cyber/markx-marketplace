@@ -18478,24 +18478,28 @@ encrypted to the same recovery key and signed like the sets, and **any minute of
 - PostgreSQL writes every change into its own log. It closes a piece of it when it is full, or after 120 seconds, and `infra/postgres/archive.sh` copies the piece into a folder of the server. It never waits for the network.
 - The backup service (`markx/backup/minutes.py`) looks there every ten seconds: it packs, encrypts, signs and sends the piece, reads it back, and removes the raw one. At the store it only adds, as with the sets. A piece says in its signed
   head which one it is, so none can take another's place.
-- Every night after the set it takes a whole copy of the database as it lies on the disk (`pg_basebackup`), with a role that can do nothing else. A moment is brought back from the newest copy before it and the pieces after it.
+- After a start PostgreSQL would sleep for five minutes before it looks for the first time whether a piece is old enough. The question whether the database is well (`infra/postgres/alive.sh`) wakes it, so the promise holds after a restart too.
+- Every night after the set it takes a whole copy of the database as it lies on the disk (`pg_basebackup`), with a role that may enter no single database. A moment is brought back from the newest copy before it and the pieces after it.
 - **120 seconds, and not five minutes:** the founder asked for an order back that came three minutes before the loss, and at most five minutes may be missing.
 - **The store does not answer:** sealed pieces wait on the server. A made-up day of 720 pieces took 1.8 MB beyond what was in them. The raw pieces, 16 MB each, would have been 11 GB.
+- **Nobody collects the pieces** (the backup service is off, or an older version runs): at most a gigabyte of them waits.
 - **The disk gets full:** then pieces are given up and an alarm comes. PostgreSQL would keep what it cannot hand over until the disk is full, and the whole site would stand still: that would be worse than some minutes.
-- **A piece is missing,** whatever the reason: it is noticed at once, a whole copy follows, and everything after it can be brought back again.
+- **A piece is missing,** whatever the reason: it is noticed at once, a whole copy follows, and everything after it can be brought back again. A second one that goes missing while that copy is taken needs another copy.
+- **After a bringing-back** the new database hands over from its first moment on where it goes on from. So a second loss, before its first whole copy, loses nothing more than the first.
 
 ### 3. Seen and proven
 
-- An alarm comes when nothing has arrived for 15 minutes, when a piece is missing, and when no whole copy has been taken for three days.
-- The weekly check reads every piece of the last seven days and says which is missing or changed.
-- `infra/backup/minutes-drill.sh`, on GitHub with every pull request, with the database's settings read from the production file itself: an order that came three minutes before the loss is there; no order is there by half; the database can
-  be brought back as it was at one moment; another key opens nothing.
+- An alarm comes when nothing has arrived for 15 minutes, when a piece is missing, when no whole copy has ever arrived within two hours, and when none has been taken for three days.
+- The weekly check reads every piece of the last seven days, looks for each by its name, and says which is missing or changed. A hole is said also when a newer whole copy was taken behind it: the minutes between the two are gone, and the
+  founder asked for any minute. Then it is a warning, and not critical.
+- `infra/backup/minutes-drill.sh`, on GitHub with every pull request, with the database's settings read from the production file itself: an order that came three minutes before the loss is there; no order is there by half; after a restart an
+  order leaves as soon as before; the database can be brought back as it was at one moment, busy or quiet; the machine on which it was brought back is lost too, and the third has the orders of both; another key opens nothing.
 
 ### 4. "The machine is gone"
 
 One line in Google Cloud Shell (`google_rescue.py`; `docs/runbooks/the-machine-is-gone.md`). It first looks whether starting the server again is enough. If not, it puts the old server away without deleting it, makes a new one at the same
 number, and there `rescue.sh` brings back the settings from their encrypted copy, the database up to the last minutes and the newest version, and runs the launch as always. Each step says its price and asks. The key comes from Secret Manager or
-from the founder's paper. The copy of the settings is made again after the site has moved to a domain or back, because it has the address in it.
+from the founder's paper. The copy of the settings is made again after the site has moved to a domain or back, because it has the address in it, and after each renewal of the certificate. With one that has expired all the same, the launch makes a temporary one first. When all is back the new server is one as any other, and this way helps again.
 
 Every call to Google was made to fail once, refused and with its answer lost: at every moment exactly one server has the number, and the line pasted again finishes the work. `rescue.sh` runs in the production rehearsal with the real database,
 images and front door: somebody opens an account, three minutes later the machine is gone with its disk and its settings, and from the store and the key alone the site comes back with that account.
@@ -18514,11 +18518,30 @@ MEASURED_COSTS
 | P-198-4 | A missing piece is a warning, and critical after two hours | It usually mends itself within minutes |
 | P-198-5 | For "the machine is gone" the recovery key goes to the new server, into its memory, until the database is back | The server gets all the data in the same minute anyway; to bring it back elsewhere and carry it over would need a second machine and much longer. Whoever wants that has `bring-back` |
 
-### 7. Existing tests that were changed
+### 7. What the review found, and what was repaired
+
+One helper that had built nothing of it. The way in was right on a normal day; the way back and some alarms had holes. All are repaired, each with a test that fails without the repair:
+
+| Found | Repaired |
+| --- | --- |
+| A whole copy whose last piece had not arrived yet blocked the whole way back | The one before it is taken, and it is said |
+| A quiet moment could not be brought back: PostgreSQL found no end | All of its piece is exactly that moment (`play-all`) |
+| The weekly check passed over holes that a newer copy had mended, over a copy without its own pieces, and over pieces without any copy | Section 3 |
+| A copy that failed every time was forgotten after ten seconds | It has a place of its own, and an alarm |
+| A new machine stopped at a certificate that had expired in the copy of the settings | Section 4 |
+| On a full disk half a copy stayed, and the sending could end for good | It looks for room first, always tidies up, and nothing ends the thread that sends |
+| Pieces that nobody collected could fill the disk in a day | A gigabyte at most |
+| After a bringing-back a second loss could lose more; another piece under the same name was taken for ours | Section 2; the signed head has the sum of what is in the piece |
+| For five minutes after each start nothing left | `alive.sh` |
+| The way from the phone helped once only, could forget how large the old server was, and stood still when it had been closed between two steps or the new server let nobody in | Section 4; each server that is put away has a name of its own, and another new one can be made |
+| The database could not start where the folder that it reads was not there yet | It is made before every start |
+| The key could stay on a new server when Ubuntu's programs did not come | It is taken only after them, into memory that is never swapped, and is gone whatever happens |
+
+### 8. Existing tests that were changed
 
 None but the number of lines that the launch's own test counts.
 
-### 8. New tests, and what they do not prove
+### 9. New tests, and what they do not prove
 
 `tests/unit/test_d198_the_last_minutes.py`, `tests/api/test_d198_the_alarm.py`, `tests/deployment/test_d198_the_machine_is_gone.py`, the drill, and the section "the machine is gone" of the rehearsal. **Never tried:** the real Google; Ubuntu's own
 Docker packages on a new server; a database of many gigabytes.
@@ -18545,7 +18568,8 @@ The launch wrote the sizes of all parts into the server's settings once, for 2 G
 | `shared_buffers` / connections | 128MB / 100 | 282MB / 130 | 924MB / 130 | 2189MB / 190 |
 
 - **Today's machine gets exactly what it had.** A test lays each value beside the one of before, and beside what the Compose file and PostgreSQL take by themselves.
-- **What somebody chose by hand stays.** `MARKX_SIZES_WRITTEN` in `compose.env` says what the launch wrote. A value that is another one was changed by a person: it stays on every machine, and the launch names it. The line is in the copy of the secrets too, so a machine that is brought back knows it.
+- **What somebody chose by hand stays,** and what depends on it is reckoned from it: the buffers of a database that is kept small, the number of processes that a kept memory can carry, the connections that a kept number of processes wants. More
+  processors than there are become those that there are, and the launch says so. `MARKX_SIZES_WRITTEN` in `compose.env` says what the launch wrote. A value that is another one was changed by a person: it stays on every machine, and the launch names it. The line is in the copy of the secrets too, which is made anew when a share changes, so a machine that is brought back knows it.
 - **Passwords:** each process of the API works out one at a time (D-190), so their number grows with the processes.
 - **The website has several processes on a bigger machine** (`apps/web/deploy/processes.mjs`): they share one port, one that dies is replaced, and when they cannot start the container ends and the watch sees it.
 - **The database takes as many connections as all processes together may want.** Without that, people would have read errors with three processes: a test with three found it.
@@ -18560,7 +18584,7 @@ Everything that a process keeps for itself was looked for:
 | Sessions, carts, settings, stock, the key of an order | the database | One for all |
 | Turns for passwords, large papers and photos | each process | Meant so: they protect the memory and the processor of that process. A crowd has as many lines as there are processes, each fair in itself |
 | What is the same for everybody, five seconds (D-170) | each process of the website | Asked for a little more often |
-| Google's token, whether the stores answer, whether emails are genuine | each process | The same answer, asked for once in each |
+| Google's token, whether the stores answer, whether emails are genuine | each process | The same answer, asked for once in each; after a line of the domain is put right the staff's page may say the old one for ten minutes |
 | The jobs | rows in the database that are locked (D-035) | One worker, as before; two would be right too |
 
 `tests/deployment/test_d199_several_processes.py` starts the API as on a bigger machine, with three processes. Eight buyers press three times each for the last three pieces: three orders, no more. Twenty-four wrong passwords at once: five are looked at, as the setting says. Who signs out is signed out in all. Thirty people sign in at
@@ -18583,17 +18607,29 @@ Nothing of this is built.
   processes on something has to stand between that shares the connections.
 - **Several web servers** come after that. Missing: something in front that shares the visitors, and holds the certificate (today nginx and certbot on the one server); the limits for one address in nginx, which count on each server alone; a launch that brings a new version to all of them, one after the other.
 
-### 7. PROVISIONAL rule, one
+### 7. What the review found, and what was repaired
+
+One helper that had built nothing of it. It found nothing that is different on today's machine, and nothing wrong for money, stock, orders, sign-in, limits or privacy with several processes. For a bigger machine it found five things, all repaired, each with a test:
+
+| Found | Repaired |
+| --- | --- |
+| A database whose memory was kept by hand got the buffers of the whole machine, and would have been stopped again and again | Section 2 |
+| Large queries at the same moment had too little shared memory | It grows with what each may take (`MARKX_DB_SHM`) |
+| The runbook's lines said READY although the machine was the old one, and took any machine | Only the four of the table, and READY only when Google says so |
+| A line that somebody added at the end was not seen | The last line of a key counts, as for Docker Compose |
+| A new version of `sizes.sh` alone was used one launch late | The launch starts itself again for it too |
+
+### 8. PROVISIONAL rule, one
 
 | Id | Rule | Why |
 | --- | --- | --- |
 | P-199-1 | As many processes as there are processors, and at most one for each 1.7 GB; a tenth of the memory stays free; the database gets what is left, a quarter of it as `shared_buffers` | Measured (section 4), and what PostgreSQL's own documentation advises for a machine of its own |
 
-### 8. The existing tests that were changed
+### 9. The existing tests that were changed
 
 `test_d112_launch_fixes.py`: how many processes the launch writes is asked of the new rule: one on 2 GB as before; from 4 GB as many as there are processors, where it was one below 4 GB and two above.
 
-### 9. New tests
+### 10. New tests
 
 `tests/deployment/test_d199_sizes.py`, `tests/deployment/test_d199_several_processes.py`, `apps/web/src/lib/processes.test.ts`. By hand: `rehearse.sh --crowd` with `MARKX_CROWD_MACHINE`, `MARKX_CROWD_COPY` and `MARKX_CROWD_HOW_MANY` (`crowd.sh`).
 

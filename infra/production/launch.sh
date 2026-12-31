@@ -472,7 +472,9 @@ deploy_and_certify() {
   fi
   # D-197: also when the server's number has changed, and with it the address: the certificate that is there
   # is for the one before, and nothing starts with it. A broken move is settled by deploy.sh itself.
+  # D-198: nor with one that has expired, as the copy of the settings may have it for a new machine.
   if [[ ! -f "$tls_dir/fullchain.pem" || ! -f "$tls_dir/privkey.pem" ]] \
+     || ! openssl x509 -in "$tls_dir/fullchain.pem" -noout -checkend 0 >/dev/null 2>&1 \
      || { [[ "$host" == "$base_host" && ! -f "$config_dir/.move-under-way" ]] \
           && ! openssl x509 -in "$tls_dir/fullchain.pem" -noout -checkhost "$host" 2>/dev/null | grep -q "does match"; }; then
     step "a temporary certificate, so the web server can start" "ጊዜያዊ ሰርተፊኬት፣ የድር ሰርቨሩ እንዲጀምር"
@@ -579,7 +581,7 @@ check_everything() {
     backup_am="የተረጋገጠ ምትኬ በgs://$backups_bucket ውስጥ አለ"
   fi
   # BK-5: an encrypted copy of this server's secrets, after any was made.
-  if (( ${#created[@]} > 0 )) || ! compgen -G "$backup_dir/escrow/markx-secrets-*.json" >/dev/null; then
+  if (( ${#created[@]} > 0 )) || [[ -n "$new_shares" ]] || ! compgen -G "$backup_dir/escrow/markx-secrets-*.json" >/dev/null; then
     run_deploy_sh escrow-secrets || {
       backup_note+="; the secrets copy FAILED (see the log)"
       backup_am+="፤ የሚስጥሮቹ ቅጂ አልተሳካም (መዝገቡን ይመልከቱ)"
@@ -665,7 +667,7 @@ summary() {
 
 main() {
   # This copy's own content, to run the newer one if main brings a change.
-  local own; own="$(sha256sum < "${BASH_SOURCE[0]}")"
+  local own; own="$(cat "${BASH_SOURCE[0]}" "$(dirname "${BASH_SOURCE[0]}")/sizes.sh" | sha256sum)"
   check_the_server
   install -d -o 0 -g 0 -m 700 "$log_dir"
   log_file="$log_dir/launch-$(date -u +%Y%m%dT%H%M%SZ).log"
@@ -673,7 +675,7 @@ main() {
   step "the code from $launch_branch" "ኮዱ ከ$launch_branch"
   take_the_code
   # Run the newest copy of this script: the one just taken from main.
-  if [[ -z "${MARKX_LAUNCH_FRESH:-}" && "$own" != "$(sha256sum < "$launch_dir/infra/production/launch.sh")" ]]; then
+  if [[ -z "${MARKX_LAUNCH_FRESH:-}" && "$own" != "$(cat "$launch_dir/infra/production/"{launch,sizes}.sh | sha256sum)" ]]; then
     step "main has a newer copy of this script: running it" "main የዚህ ስክሪፕት አዲስ ቅጂ አለው፦ እሱ ይሠራል"
     export MARKX_LAUNCH_FRESH=1
     exec bash "$launch_dir/infra/production/launch.sh" "$@"

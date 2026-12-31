@@ -3,6 +3,7 @@ minutes, or when a piece is missing. Every test fails on the code before D-198."
 
 from __future__ import annotations
 
+import json
 from datetime import datetime, timedelta
 from typing import Any
 
@@ -101,6 +102,34 @@ def test_the_weekly_look_says_when_a_minute_could_not_be_brought_back(
     assert "backup.minutes_damaged" in found
     assert "backup.set_damaged" not in found
     assert "0000000100000000000000FE" in found["backup.minutes_damaged"].summary
+
+
+@pytest.mark.usefixtures("watched")
+def test_a_hole_behind_which_a_newer_copy_was_taken_is_said_more_mildly(
+    db: DbSession, migrator_engine: Engine
+) -> None:
+    _stands(migrator_engine)
+    problem = "piece 0000000100000000000000FE: missing, before a newer whole copy"
+    _run(
+        migrator_engine, kind="verify", status="failed", verified=False, error_summary=problem,
+        error_code="a_piece_of_the_minutes_is_missing", details=json.dumps({"minutes": {"problems": [problem]}}),
+    )  # fmt: skip
+    found = _watch(db)["backup.minutes_damaged"]
+    assert found.severity == "warning"
+    assert "Everything since the newest whole copy is there" in found.summary
+
+
+@pytest.mark.usefixtures("watched")
+def test_a_first_whole_copy_that_never_comes_is_an_alarm(
+    db: DbSession, migrator_engine: Engine
+) -> None:
+    """Pieces arrive every two minutes, and not one of them could be used."""
+    fresh = {"base_at": None, "base_error_code": "base:RuntimeError"}
+    _stands(migrator_engine, began_at=NOW - timedelta(hours=1), **fresh)
+    assert _minutes(db) == {}
+    _stands(migrator_engine, began_at=NOW - timedelta(hours=3), **fresh)
+    assert _minutes(db) == {"backup.minutes_no_base": "critical"}
+    assert "base:RuntimeError" in _watch(db)["backup.minutes_no_base"].summary
 
 
 def test_where_it_is_switched_off_nobody_is_woken(

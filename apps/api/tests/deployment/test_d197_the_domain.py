@@ -529,3 +529,18 @@ def test_a_server_whose_number_has_changed_starts_with_a_certificate_for_its_new
         "asked: certificate temporary", "asked: deploy rel2", "asked: certificate issue",
     ]  # fmt: skip
     assert asked(BASE)[0] == "asked: deploy rel2"
+
+
+@pytest.mark.parametrize("words", [("domain", NAME), ("search-engines", "closed")])
+def test_what_the_database_reads_is_there_before_it_may_be_started(
+    live: Server, words: tuple[str, str]
+) -> None:
+    """D-198: a launch may have stopped before it came so far, and the next start takes the database
+    along with the new settings."""
+    _leads(live, NUMBER)
+    _certificate(live.root / "given", NAME, f"www.{NAME}")
+    assert not (live.config / "database").exists()
+    assert live.deploy_sh(*words).returncode == 0
+    assert {one.name for one in (live.config / "database").iterdir()} == {
+        "archive.sh", "alive.sh", "pg_hba.conf",
+    }  # fmt: skip

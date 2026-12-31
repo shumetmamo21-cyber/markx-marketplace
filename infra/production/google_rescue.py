@@ -56,19 +56,24 @@ READY = "/api/v1/healthz/ready"
 ON_THE_SERVER = r"""
 set -eu
 umask 077
-given=/run/markx-given.json; said=/var/log/markx/rescue-now.txt; mark=/run/markx-rescue.pid
+memory=/run/markx-key; given=$memory/given.json; said=/var/log/markx/rescue-now.txt; mark=/run/markx-rescue.pid
 install -d -m 700 /var/log/markx
 if ! { [ -f "$mark" ] && kill -0 "$(cat "$mark")" 2>/dev/null; }; then
-  cat > "$given"
   echo "== the programs that it needs, from Ubuntu / የሚያስፈልጉት ፕሮግራሞች ከUbuntu"
   export DEBIAN_FRONTEND=noninteractive
   if ! docker compose version >/dev/null 2>&1; then
-    { apt-get update -q && apt-get install -y -q docker.io docker-compose-v2 docker-buildx git curl openssl certbot; } \
+    { apt-get -o DPkg::Lock::Timeout=300 update -q && apt-get -o DPkg::Lock::Timeout=300 install -y -q docker.io docker-compose-v2 docker-buildx git curl openssl certbot; } \
       < /dev/null > /var/log/markx/programs.txt 2>&1 || { tail -5 /var/log/markx/programs.txt; exit 1; }
     systemctl enable --now docker < /dev/null > /dev/null 2>&1
   fi
   [ -d /opt/markx/.git ] || (umask 022; git clone --quiet --branch main REPOSITORY /opt/markx < /dev/null)
   : > "$said"
+  # Only now is the key taken: into a place in the memory that is never swapped to the disk, and whatever
+  # happens until rescue.sh has it, it is gone.
+  mountpoint -q "$memory" || { install -d -m 700 "$memory"
+    mount -t tmpfs -o noswap,size=1m,mode=700 markx-key "$memory" 2>/dev/null || mount -t tmpfs -o size=1m,mode=700 markx-key "$memory"; }
+  trap 'rm -f "$given"' EXIT
+  cat > "$given"
   setsid nohup bash -c 'bash /opt/markx/infra/production/rescue.sh < "$0"; echo "RESCUE ENDED WITH $?"' "$given" > "$said" 2>&1 < /dev/null &
   echo $! > "$mark"; sleep 2; rm -f "$given"
 fi
@@ -101,6 +106,35 @@ def _ways(machine: dict[str, Any]) -> list[dict[str, Any]]:
     ]  # fmt: skip
 
 
+def _unfinished(machine: dict[str, Any] | None) -> bool:
+    """Whether this is a new server on which not everything is back yet."""
+    return ((machine or {}).get("labels") or {}).get("markx") == "rescue"
+
+
+def _finished(v: Visit) -> None:
+    """From now on it is the server, as any other: when it is lost one day, this helps again."""
+    v.must("say that the new server is finished", "compute", "instances", "remove-labels", SERVER,
+           "--labels=markx", f"--zone={ZONE}")  # fmt: skip
+
+
+def _lost_ones(v: Visit) -> list[dict[str, Any]]:
+    """The servers that were put away, the newest last: nothing is ever deleted here, so there may be
+    more than one."""
+    there: list[dict[str, Any]] = []
+    while (one := _machine(v, _lost_name(len(there)))) is not None:
+        there.append(one)
+    return there
+
+
+def _lost_name(before: int) -> str:
+    return LOST if before == 0 else f"{LOST}-{before + 1}"
+
+
+def _take_its_number(v: Visit, name: str, way: dict[str, Any]) -> None:
+    v.must("take its number", "compute", "instances", "delete-access-config", name,
+           f"--access-config-name={way.get('name') or 'external-nat'}", f"--zone={ZONE}", timeout=900)  # fmt: skip
+
+
 def _last(text: object) -> str:
     return str(text or "").rsplit("/", 1)[-1]
 
@@ -118,8 +152,25 @@ def look(v: Visit) -> tuple[dict[str, Any] | None, str]:
     number = str(ways[0]["natIP"]) if ways else NUMBER
     if machine is None:
         v.say(f"{SERVER} የሚባል ሰርቨር የለም።", f"There is no server called {SERVER}.")
-        return None, number
-    if (machine.get("labels") or {}).get("markx") == "rescue":
+        away = _lost_ones(v)[-1:]
+        if not away:
+            return None, _the_number(v)
+        # This program was closed after it had put the old one away, or in the middle of that.
+        v.say(f"የድሮው ሰርቨር አስቀድሞ ተነስቷል ({away[0]['name']})፤ አዲሱን እንደ እርሱ እሠራለሁ።",
+              f"The old server was put away already ({away[0]['name']}); I make the new one like it.")  # fmt: skip
+        ways = _ways(away[0])
+        return away[0], str(ways[0]["natIP"]) if ways else _the_number(v)
+    if _unfinished(machine) and machine.get("status") == "RUNNING" and _site(v, number):
+        _finished(v)
+        machine = {**machine, "labels": {}}
+    if _unfinished(machine):
+        if machine.get("status") != "RUNNING":
+            v.say("አዲሱ ሰርቨር ቆሟል። ዋጋው ሲሠራ የተነገረው ነው።",
+                  "The new server stands still. It costs what was said when it was made.")  # fmt: skip
+            if not v.yes("አዲሱን ሰርቨር ላስነሳው?", "Shall I start the new server?"):
+                raise Leave
+            v.must("start the new server", "compute", "instances", "start", SERVER, f"--zone={ZONE}", timeout=900)  # fmt: skip
+            number = str(next(iter(_ways(_machine(v, SERVER) or {})), {}).get("natIP") or number)
         v.say(
             "አዲሱ ሰርቨር አስቀድሞ ተሠርቷል፤ ከቆመበት እቀጥላለሁ።",
             "The new server is made already; I go on from there.",
@@ -164,6 +215,13 @@ def look(v: Visit) -> tuple[dict[str, Any] | None, str]:
         v.hint = ("", "")
         v.say("ድረ-ገጹ አሁንም አይመልስም።", "The site still does not answer.")
     return machine, number
+
+
+def _the_number(v: Visit) -> str:
+    """The number that was made ours for good and that nobody has now; else that of the first day."""
+    ours = v.must_json("look for the number", "compute", "addresses", "list", "--filter=status=RESERVED")  # fmt: skip
+    free = [str(one["address"]) for one in ours or [] if str(one.get("name", "")).startswith(visit.ADDRESS_NAME)]  # fmt: skip
+    return NUMBER if NUMBER in free or not free else free[0]
 
 
 # -- the key ---------------------------------------------------------------------------------
@@ -219,22 +277,20 @@ def the_key(v: Visit) -> tuple[str, list[str]]:
 
 def put_away(v: Visit, machine: dict[str, Any]) -> None:
     ways = _ways(machine)
-    v.say(f"የድሮው ሰርቨር ይቆማል፣ {LOST} ይባላል፣ ቁጥሩንም ለአዲሱ ይለቃል። አይሰረዝም።\n"
+    lost = _lost_name(len(_lost_ones(v)))
+    v.say(f"የድሮው ሰርቨር ይቆማል፣ {lost} ይባላል፣ ቁጥሩንም ለአዲሱ ይለቃል። አይሰረዝም።\n"
           "ዋጋ፦ የቆመ ሰርቨር ራሱ አያስከፍልም፤ ዲስኩ ግን እንደ ዛሬው ይከፈልበታል፣ በኋላ እስኪሰርዙት ድረስ።",
-          f"The old server is stopped, is called {LOST}, and gives its number to the new one. It is not deleted.\n"
+          f"The old server is stopped, is called {lost}, and gives its number to the new one. It is not deleted.\n"
           "Price: a stopped server costs nothing by itself; its disk goes on costing what it costs today, until you "
           "delete it later.")  # fmt: skip
     if not v.yes("ይህን ላድርገው?", "Shall I do this?"):
         raise Leave
-    if _machine(v, LOST) is not None:
-        raise Trouble("a_lost_server_is_there_already")
     zone = f"--zone={ZONE}"
 
     # Each looks first how it stands: a call may have been refused, or its answer lost.
     def the_new_one_is_there() -> bool:
         """Then the old one stays away: the number is the new one's."""
-        there = _machine(v, SERVER)
-        if there is None or (there.get("labels") or {}).get("markx") != "rescue":
+        if not _unfinished(_machine(v, SERVER)):
             return False
         v.stays = STAYS
         return True
@@ -259,16 +315,16 @@ def put_away(v: Visit, machine: dict[str, Any]) -> None:
                 "compute",
                 "instances",
                 "set-name",
-                LOST,
+                lost,
                 f"--new-name={SERVER}",
                 zone,
                 timeout=900,
             )
 
     def numbered_again(name: str, number: str) -> None:
-        there = None if the_new_one_is_there() else _machine(v, LOST)
+        there = None if the_new_one_is_there() else _machine(v, lost)
         if there is not None and number not in [way.get("natIP") for way in _ways(there)]:
-            v.must("give it its number again", "compute", "instances", "add-access-config", LOST,
+            v.must("give it its number again", "compute", "instances", "add-access-config", lost,
                    f"--access-config-name={name}", f"--address={number}", zone, timeout=900)  # fmt: skip
 
     if machine.get("status") != "TERMINATED":
@@ -281,23 +337,14 @@ def put_away(v: Visit, machine: dict[str, Any]) -> None:
         "instances",
         "set-name",
         SERVER,
-        f"--new-name={LOST}",
+        f"--new-name={lost}",
         zone,
         timeout=900,
     )
     for way in ways:
         name, number = str(way.get("name") or "external-nat"), str(way["natIP"])
         v.remember("its number", lambda name=name, number=number: numbered_again(name, number))  # type: ignore[misc]
-        v.must(
-            "take its number",
-            "compute",
-            "instances",
-            "delete-access-config",
-            LOST,
-            f"--access-config-name={name}",
-            zone,
-            timeout=900,
-        )
+        _take_its_number(v, lost, way)
 
 
 # -- 3. the new one -------------------------------------------------------------------------------
@@ -419,15 +466,33 @@ def rescue(v: Visit) -> None:
     machine, number = look(v)
     v.step = "key"
     key, signers = the_key(v)
-    if machine is None or (machine.get("labels") or {}).get("markx") != "rescue":
-        if machine is not None:
-            v.step = "away"
-            put_away(v, machine)
-        v.step = "new"
-        number = make_new(v, machine, number)
-    v.step = "back"
-    bring_back(v, key, signers)
-    v.proven = True
+    while True:
+        if not _unfinished(machine):
+            if machine is not None and machine.get("name") == SERVER:
+                v.step = "away"
+                # As it stands now: it may have been started since it was looked at.
+                machine = _machine(v, SERVER) or machine
+                put_away(v, machine)
+            elif machine is not None:
+                for way in _ways(machine):  # closed before its number was taken
+                    _take_its_number(v, str(machine["name"]), way)
+            v.step = "new"
+            number = make_new(v, machine, number)
+        v.step = "back"
+        try:
+            bring_back(v, key, signers)
+            break
+        except Trouble as trouble:
+            if trouble.code != "server_not_reached":
+                raise
+            v.say("አዲሱ ሰርቨር ማንንም አያስገባም። ይህንንም አንስቼ ሌላ መሥራት እችላለሁ፤ ከመሥራቴ በፊት ዋጋውን እንደገና እናገራለሁ።",
+                  "The new server lets nobody in. I can put it away as well and make another one; before that I say "
+                  "the price again.")  # fmt: skip
+            if not v.yes("ሌላ አዲስ ሰርቨር ልሥራ?", "Shall I make another new server?"):
+                raise
+            _finished(v)
+            v.stays = None
+            machine = _machine(v, SERVER)
     v.step = "answer"
     for _ in range(20):
         if _site(v, number):
@@ -435,6 +500,8 @@ def rescue(v: Visit) -> None:
         v.wait(15)
     else:
         raise Trouble("the_site_does_not_answer")
+    v.proven = True
+    _finished(v)
     v.say("ድረ-ገጹ እንደገና ይመልሳል። የመጨረሻው ትዕዛዝ የትኛው እንደሆነ ከላይ ተጽፏል፤ ከዚያ በኋላ ያዘዘ ሰው ካለ ደውለው ይጠይቁ።\n"
           f"የድሮው ሰርቨር ካለ {LOST} ይባላል፦ ሁሉም በሳምንት ውስጥ ትክክል ከሆነ በጎግል ገጽ ላይ ሊሰርዙት ይችላሉ።",
           "The site answers again. Which order is the last one that is there stands above; whoever ordered after "
