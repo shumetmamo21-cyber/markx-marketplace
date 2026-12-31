@@ -160,6 +160,10 @@ bring_the_database_back() {
   mapfile -t words < <(with_the_key)
   backup_program bring-back --at "$at" "${words[@]}" --data /data --pieces /pieces | tee -a "$log_file" | sed 's/^/   /' \
     || fail "the database could not be brought back (see the log)" "የውሂብ ጎታው ሊመለስ አልቻለም።"
+  # Whoever was deleted since then is deleted again, before the site opens (D-204; deploy.sh does it).
+  backup_program gone "${words[@]}" --out /out/deleted.jsonl | tee -a "$log_file" | sed 's/^/   /' \
+    || fail "the list of who was deleted could not be fetched (see the log)" "የተሰረዙ መለያዎች ዝርዝር ሊመጣ አልቻለም።"
+  install -o 0 -g 0 -m 600 "$work/out/deleted.jsonl" "$config_dir/deleted.jsonl"
   forget_the_key
   # As on the server it hands its log over: the new database begins with a small piece that says from where
   # it goes on, and only now is that written. Without it in the store a second loss could not be mended.

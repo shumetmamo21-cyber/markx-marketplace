@@ -43,7 +43,7 @@ from typing import Any
 
 from pydantic import ValidationError
 
-from markx.backup import crypto, escrow, heartbeat, minutes_back
+from markx.backup import crypto, escrow, gone, heartbeat, minutes_back
 from markx.backup.config import BackupConfig
 from markx.backup.database import PgServer
 from markx.backup.destination import DestinationError, make_destination
@@ -281,6 +281,7 @@ def cmd_serve(args: argparse.Namespace) -> int:
     minutes = _start_the_minutes(ctx) if config.minutes == "on" else None
     say("the last minutes: " + ("ON: every change is sent away within minutes (D-198)" if minutes
         else "OFF (MARKX_MINUTES): a loss of this server loses everything since the last set"), flush=True)  # fmt: skip
+    _tell_who_is_gone(ctx)
     at_night = False
     while not _stop:
         attempts = run_with_retries(
@@ -301,6 +302,26 @@ def cmd_serve(args: argparse.Namespace) -> int:
         _sleep(seconds_until(config.hour_utc, datetime.now(UTC)))
         at_night = True
     return 0
+
+
+# How often the service looks whether somebody was deleted (D-204).
+GONE_LOOK_SECONDS = 60
+
+
+def _tell_who_is_gone(ctx: BackupContext) -> None:
+    """A thread of its own: neither the sets nor the last minutes wait for it."""
+    lists = gone.Gone(ctx)
+
+    def send() -> None:
+        while not _stop:
+            try:
+                if lists.turn():
+                    say("the list of who was deleted: arrived", flush=True)
+            except Exception:  # this thread must outlive whatever happens to the machine
+                logging.getLogger("markx.backup.gone").exception("who was deleted: next turn")
+            _sleep(GONE_LOOK_SECONDS)
+
+    threading.Thread(target=send, name="gone", daemon=True).start()
 
 
 # How often the service looks whether the database has put a piece of its log there.
@@ -375,6 +396,22 @@ def cmd_bring_back(args: argparse.Namespace) -> int:
         # What is there is ready all the same; whoever asked for a moment must know that it is not that one.
         say(f"AN EARLIER STATE THAN ASKED FOR: {brought.short}")
         return EXIT_EARLIER if at is not None else 0
+    return 0
+
+
+def cmd_gone(args: argparse.Namespace) -> int:
+    """Whom MarkX deleted, from the store, for a backup that was brought back (D-204)."""
+    config = _config(service=False)
+    _not_on_a_server(config, "opening the list of who was deleted", _RECOVERY_KEY_STAYS_OFF)
+    found = gone.everyone(
+        make_destination(config), keys=_keys(args.recovery_key), signers=_signers(args.signer)
+    )
+    Path(args.out).write_text(
+        "".join(json.dumps(line, sort_keys=True) + "\n" for line in found.lines), encoding="ascii"
+    )
+    say(f"{len(found.lines)} accounts and orders were deleted, by {found.lists} lists")
+    for key in found.unreadable:
+        say(f"  NOT READ, not ours or damaged: {key}", file=sys.stderr)
     return 0
 
 
@@ -919,6 +956,11 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--pieces-there", default=minutes_back.PIECES_THERE,
                    help="where PostgreSQL will see that folder")  # fmt: skip
     p.set_defaults(func=cmd_bring_back)
+    p = sub.add_parser("gone", help="whom MarkX deleted since a backup was made (D-204)")
+    p.add_argument("--recovery-key", action="append", required=True)
+    p.add_argument("--signer", action="append", required=True)
+    p.add_argument("--out", required=True, help="for: python -m markx.leaving again")
+    p.set_defaults(func=cmd_gone)
     p = sub.add_parser("play-all", help="after bring-back, when PostgreSQL says that the recovery "
                        "ended before its target was reached: nothing was written after that moment")  # fmt: skip
     p.add_argument("--data", required=True, help="the database's folder")

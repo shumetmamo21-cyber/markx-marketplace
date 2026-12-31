@@ -1761,6 +1761,25 @@ signs_in() { at "$launch_host" /api/v1/auth/email/sign-in -X POST -H 'Content-Ty
   -d "{\"email\": \"$1@example.com\", \"password\": \"a long password of $1\"}" -o /dev/null -w '%{http_code}'; }
 made="$(new_account almaz)"
 [[ "$made" == 2* && "$(signs_in almaz)" == 2* ]] && pass "an account is made, three minutes before the machine is lost" || fail "a new account: $made"
+# D-204: somebody had the own account deleted. The backup service writes that down beside the backups.
+new_account chaltu >/dev/null
+launch_compose exec -T api python - <<'DELETED' > "$work/deleted.txt" 2>&1 || true
+from datetime import UTC, datetime, timedelta
+from sqlalchemy import select
+from markx.accounts.models import AccountDeletion, User
+from markx.core.db import session_scope
+from markx.leaving import service
+now = datetime.now(UTC)
+with session_scope() as db:
+    who = db.scalar(select(User.id).where(User.email == "chaltu@example.com"))
+    db.add(AccountDeletion(user_id=who, asked_at=now - timedelta(days=8), goes_at=now - timedelta(days=1)))
+with session_scope() as db:
+    print("deleted", service.do_due(db, now))
+DELETED
+grep -qx "deleted 1" "$work/deleted.txt" && [[ "$(signs_in chaltu)" == 401 ]] || { fail "an account is deleted"; cat "$work/deleted.txt"; }
+for _ in $(seq 24); do launch_compose logs backup 2>/dev/null | grep -q "the list of who was deleted: arrived" && break; sleep 5; done
+launch_compose logs backup 2>/dev/null | grep -q "the list of who was deleted: arrived" \
+  && pass "who was deleted is written down beside the backups" || { fail "the list of who was deleted"; launch_compose logs --tail 30 backup; }
 # D-201: a shop has a logo, and changes it in the very minutes that are lost. Its public file is then with the
 # private ones already, and the database that comes back still counts on it.
 a_logo() { launch_compose exec -T api python - "$1" <<'LOGO'
@@ -1808,6 +1827,10 @@ if rescue "$work/rescue.txt" && grep -q "^RESCUE DONE after" "$work/rescue.txt";
 else
   fail "the rescue"; tail -40 "$work/rescue.txt"; tail -40 "$launch"/log/rescue-*.log 2>/dev/null
 fi
+grep -q "1 accounts and orders were deleted, by" "$work/rescue.txt" && grep -rq "deleted again: [01] of 1 that" "$work/rescue.txt" "$launch/log" \
+  && [[ "$(signs_in chaltu)" == 401 && ! -e "$launch_etc/deleted.jsonl" ]] \
+  && pass "whoever was deleted before the machine was lost stays deleted" \
+  || { fail "deleted again after the rescue: $(signs_in chaltu)"; grep -rh "deleted" "$work/rescue.txt" "$launch/log" | tail -5; }
 echo "TIME  from the loss to the site that answers again: $((SECONDS - lost_at)) s on this machine (its images were there already)"
 [[ "$(at "$launch_host" /api/v1/healthz/ready)" == *'"status":"ready"'* && "$(signs_in almaz)" == 2* ]] \
   && pass "the site answers at the same address, and whoever came three minutes before the loss signs in" \
