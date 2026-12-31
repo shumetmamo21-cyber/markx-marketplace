@@ -81,7 +81,7 @@ def upgrade() -> None:
         sa.Column("username", sa.Text(), nullable=False),
         sa.Column("ready_since", moment),
         sa.Column("looked_at", moment, nullable=False),
-        sa.Column("menu_url", sa.Text()),
+        sa.Column("menu_opens", sa.Text()),
         sa.CheckConstraint("id = 1", name=op.f("ck_telegram_app_state_one_row")),
         sa.CheckConstraint(
             "ready = (ready_since is not null)", name=op.f("ck_telegram_app_state_since_when")

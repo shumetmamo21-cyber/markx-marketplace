@@ -150,7 +150,7 @@ def look(db: Session, now: datetime | None = None) -> int:
     state = db.get(TelegramAppState, 1, with_for_update=True)
     before = state is not None and state.ready and state.username == config.telegram_bot_username
     if state is None:
-        state = TelegramAppState(id=1, menu_url=None)
+        state = TelegramAppState(id=1, menu_opens=None)
         db.add(state)
     state.ready_since = (state.ready_since if before else now) if ready else None
     state.ready = ready
@@ -164,13 +164,13 @@ def look(db: Session, now: datetime | None = None) -> int:
     db.flush()
     changed = before != ready
     wanted = f"{config.public_origin.rstrip('/')}/tg" if bot_of(db) else None
-    if wanted != state.menu_url and (wanted is None or wanted.startswith("https://")):
+    if wanted != state.menu_opens and (wanted is None or wanted.startswith("https://")):
         try:
             api.call("setChatMenuButton", _button(wanted))
         except SetupFailed as failed:
             logger.info("telegram menu button not set", extra={"outcome": failed.reason[:60]})
         else:
-            state.menu_url = wanted
+            state.menu_opens = wanted
             db.flush()
             changed = True
     forget()
