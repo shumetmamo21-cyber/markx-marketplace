@@ -24,7 +24,8 @@ const ever = [place, ...place.earlier].flatMap((one) => [
 const written = new RegExp(ever.length ? ever.join("|") : "(?!)");
 
 const files = readdirSync(join(WEB, "src"), { recursive: true, encoding: "utf8" })
-  .filter((file) => /\.tsx?$/.test(file) && !/\.test\.tsx?$/.test(file) && !file.endsWith("schema.d.ts")).map((file) => join(WEB, "src", file));
+  .filter((file) => /\.tsx?$/.test(file) && !/\.test\.tsx?$/.test(file) && !file.endsWith("schema.d.ts") && !file.endsWith("called.ts")) // made by brand/make.py, which a check holds
+  .map((file) => join(WEB, "src", file));
 
 /** Every string and every word on a page in the code; comments are not among them. */
 function texts(file: string): string[] {

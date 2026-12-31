@@ -8,7 +8,7 @@
 // fallback-text.test.ts fails if the two ever differ. Change the message
 // files, then this file.
 
-import { BRAND, BRAND_AM } from "./brand";
+import { BRAND, BRAND_AM } from "./called";
 import type { Locale, Messages } from "./i18n";
 
 export type ResilienceText = {
