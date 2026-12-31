@@ -18363,6 +18363,7 @@ website's unit tests read the messages with the name in them (`vitest.config.ts`
 | `test_d143_somebody_looks_from_outside.py` | The look from outside takes the folder with the name along |
 | `test_sms_adapter.py`, `test_production_config.py` | The made-up sender of an SMS is `TestShop`, not the marketplace's name |
 | `test_d178_journeys_in_parts.py` (through `journey_parts.py`) | One file more that the journeys share |
+| `test_d173_fetching_is_tried_again.py`, `test_d152_google_visit.py` | One place more that fetches images with several tries; the line for Cloud Shell fetches the name too and says none itself |
 | Twelve journeys | "Sign in" is the button of exactly that name: with Telegram on there is a second one |
 
 None checks less than before.

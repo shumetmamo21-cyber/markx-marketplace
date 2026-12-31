@@ -54,9 +54,8 @@ Before you give it, look on your phone whether somebody has it already: in Teleg
 
 ## 4. The bot's address (@…)
 
-What `/setname` changes is the name people see. The address of the bot, the one with **@** that ends in `bot`, is something else. **Telegram's own pages do not say that it can be changed; other pages contradict each other
-(looked up on 31 December 2026). UNKNOWN.** Look in @BotFather: `/mybots`, your bot, **Edit Bot**. If "Edit Username" stands there, you can change it there; then tell the session, because the server has to know the new
-address (`the launch` asks Telegram for it by itself). If it does not stand there, you may write to **@BotSupport**.
+What `/setname` changes is the name people see. The address of the bot, the one with **@** that ends in `bot`, is something else: **Telegram says that it cannot be changed after the bot was made** (its page
+"Telegram Bot Features", read through a search on 31 December 2026; the page itself could not be opened here). Look at the address of your bot: if the old name stands in it, you either leave it so, or you make a new bot.
 
 **Is a new bot worth it?** Only if the old address must go. A new bot starts without anybody:
 

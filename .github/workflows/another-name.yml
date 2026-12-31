@@ -203,7 +203,7 @@ jobs:
 
       - name: The browser
         working-directory: apps/web
-        run: ../../.github/scripts/try_again.sh npx playwright install --with-deps chromium
+        run: npx playwright install --with-deps chromium
       - name: Nothing that was built has the old name in it
         working-directory: apps/web
         run: |

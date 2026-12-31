@@ -28,7 +28,7 @@ if TYPE_CHECKING:
 
 HOUR, DAY = timedelta(hours=1), timedelta(days=1)
 LINK_LASTS = 60 * DAY  # a guest's
-ORDER_CODE = re.compile(r"MX-[0-9A-Z]{6}")
+ORDER_CODE = re.compile(r"[A-Z]{2}-[0-9A-Z]{6}")
 SINKS_AFTER = 3 * DAY  # a price that nobody confirmed for longer is not fresh
 GOAL = {"shops": 30, "products": 500, "orders": 50}
 

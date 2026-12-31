@@ -20,7 +20,7 @@ from play.hours import closed_when_ordered
 from play.outside import Heard
 from play.people import Person
 
-CODE = re.compile(r"MX-[0-9A-Z]{6}")
+CODE = re.compile(r"[A-Z]{2}-[0-9A-Z]{6}")
 AMHARIC = re.compile(r"[\u1200-\u137f]")
 # After an outage MarkX tries again at growing distances, at most an hour apart.
 PATIENCE = timedelta(minutes=75)

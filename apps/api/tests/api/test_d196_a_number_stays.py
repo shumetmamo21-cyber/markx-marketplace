@@ -108,6 +108,7 @@ NAMES = (Name("Zuq", "ዙቅ", "ZQ", "a"), Name("Abuvo Telisk", "አቡቮ ተ�
         ("Zuq", True), ("The Zuq Shop", True), ("ZuqShop", True), ("z u q", True), ("የዙቅ ሱቅ", True),
         ("ዙቅን", True), ("Mezzuqi Coffee", False), ("Zuqama", False), ("መዙቅ", False),
         ("Abuvo Telisk Official", True), ("abuvotelisk", True), ("የአቡቮ ተሊስክ ሱቅ", True),
+        ("Abuvo Teliskpress", True), ("24Abuvo Telisk", True), ("A b u v o Telisk", True),
         ("Abuvo Trading", False), ("ተሊስክ ሱቅ", False), ("MarkX", True), ("LandmarkX", False),
         ("Selam Mobile", False),
     ],

@@ -52,7 +52,7 @@ def says_ours(name: str, ever: Sequence[Name] = EVER) -> bool:
     "markxpress"), or spread over several from the beginning of a word to the end
     of one ("M a r k - X"). "Benchmark Xpress", "Mark Xavier" and "LandmarkX" are
     names of their own. Of a very short name only a whole word counts ("The Zut Shop", not "Mezzut")."""
-    return any(_in_amharic(one.amharic, name) or _in_latin(_fold(one.latin), name) for one in ever)
+    return any(_in_amharic(one.amharic, name) or _in_latin(one.latin, name) for one in ever)
 
 
 def _in_amharic(ours: str, name: str) -> bool:
@@ -66,7 +66,10 @@ def _in_amharic(ours: str, name: str) -> bool:
     )
 
 
-def _in_latin(ours: str, name: str) -> bool:
+def _in_latin(latin: str, name: str) -> bool:
+    ours = _fold(latin)
+    # Where a name of two words has its own space: written so, or in one, it is the same name.
+    own = {len(_fold(latin[:at])) for at, letter in enumerate(latin) if letter == " "}
     folded, begins, ends, breaks = "", set[int](), set[int](), set[int]()
     for word in re.split(r"[\W_]+", name.translate(_READ_AS)):
         breaks.add(len(folded))
@@ -83,7 +86,9 @@ def _in_latin(ours: str, name: str) -> bool:
     begins |= breaks
     for found in re.finditer(f"(?={re.escape(ours)})", folded):
         at, end = found.start(), found.start() + len(ours)
-        if len(ours) <= SHORT_LATIN or any(at < one < end for one in breaks):
+        if len(ours) <= SHORT_LATIN or any(
+            at < one < end and one - at not in own for one in breaks
+        ):
             if at in begins and end in ends:
                 return True
         elif not (ours.startswith("mark") and re.search(HONEST_BEFORE_MARK + "$", folded[:at])):
