@@ -103,7 +103,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     services: &api-services
-      postgres: &play-postgres
+      postgres:
         # BK-17: a pinned PostgreSQL 17 release, the production image's own.
         image: postgres:17.12@sha256:b60e90042aa6b8dbecd58e224b3e36114dbf8ad754465264c2476ad58a86e45c
         env:
@@ -353,7 +353,7 @@ jobs:
       # A part that fails never stops the others: every test still runs.
       fail-fast: false
       matrix:
-        part: [1, 2, 3, 4, 5, 6, 7]
+        part: [1, 2, 3, 4, 5, 6, 7, 8]
     services: *api-services
     env: *api-settings
     defaults:
@@ -604,16 +604,21 @@ jobs:
   # D-170: shops, buyers, riders and staff use MarkX over its own calls, by a clock that is moved,
   # and a book of the play's own is laid beside MarkX at the end of each day. One week with every
   # change of the code; the whole month whenever main changes, and by hand.
+  #
+  # D-196: the month in two pieces at the same time. As one it had grown to 37 of the 40 minutes that
+  # it may take. Each piece is a whole market for the whole month and has half of the orders
+  # (`play/calendar.py`), so what is laid beside each other is more than before, not less.
   play:
-    name: A market, played (${{ github.event_name == 'pull_request' && 'one week' || 'the whole month' }})
+    name: A market, played (${{ matrix.piece == 'week' && 'one week' || format('the whole month, piece {0}', matrix.piece) }})
     needs: changes
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-24.04
-    # The same month takes 15 to 25 minutes, by the machine that GitHub gives. With 25 allowed it was
-    # stopped twice when it had played everything (D-179).
     timeout-minutes: 40
-    services:
-      postgres: *play-postgres
+    strategy:
+      # A piece that fails never stops the other: both say what they found.
+      fail-fast: false
+      matrix:
+        piece: ${{ fromJSON(github.event_name == 'pull_request' && '["week"]' || '["1/2", "2/2"]') }}
     defaults:
       run:
         working-directory: apps/api
@@ -626,8 +631,23 @@ jobs:
           cache-dependency-glob: apps/api/uv.lock
       - name: Install the locked dependencies
         run: uv sync --locked
+      # The same PostgreSQL as the other jobs', on the machine's own network: the play asks it some
+      # hundred questions for each minute that goes by in it, and each is answered in half the time.
+      - name: Start PostgreSQL
+        run: |
+          docker run --detach --name play-postgres --network host \
+            --env POSTGRES_PASSWORD=postgres_dev_only \
+            --env POSTGRES_INITDB_ARGS="--locale-provider=builtin --builtin-locale=C.UTF-8 --encoding=UTF8" \
+            postgres:17.12@sha256:b60e90042aa6b8dbecd58e224b3e36114dbf8ad754465264c2476ad58a86e45c \
+            -c listen_addresses=127.0.0.1
+          for _ in $(seq 60); do
+            docker exec play-postgres pg_isready --quiet --host 127.0.0.1 --username postgres && exit 0
+            sleep 1
+          done
+          docker logs play-postgres
+          exit 1
       - name: The play, and its book
-        run: uv run python -m play --${{ github.event_name == 'pull_request' && 'week' || 'month' }}
+        run: uv run python -m play --${{ matrix.piece == 'week' && 'week' || format('month {0}', matrix.piece) }}
 
   # D-097: one result for the whole run. It passes when every job that had
   # to run passed: all of them for a code change; "What changed" and the

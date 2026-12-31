@@ -60,7 +60,7 @@ class Stage:
     def _next_pass(self) -> datetime:
         local = self._last_pass.astimezone(ADDIS)
         by_day = 7 <= local.hour < 22
-        step = (30 if by_day else 60) if self.calm else 10 if by_day else 30
+        step = 60 if self.calm else 10 if by_day else 30
         whole = local.replace(second=0, microsecond=0)
         return whole + timedelta(minutes=step - whole.minute % step)
 

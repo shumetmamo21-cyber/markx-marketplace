@@ -537,17 +537,17 @@ def test_the_parts_are_numbered_from_one_and_a_failed_part_stops_no_other() -> N
     assert set(strategy["matrix"]) == {"part"}
 
 
-def test_there_are_seven_parts_and_the_guard_misses_each_of_them() -> None:
-    """D-185: one of six had come to more than 15 minutes, half of the limit, as five had with D-177
-    and four with D-155."""
-    assert _jobs()["api-tests"]["strategy"]["matrix"]["part"] == [1, 2, 3, 4, 5, 6, 7]
-    tests, records = _a_good_run(7)
+def test_there_are_eight_parts_and_the_guard_misses_each_of_them() -> None:
+    """D-196: one of seven had come to more than 15 minutes, half of the limit, as six had with
+    D-185, five with D-177 and four with D-155."""
+    assert _jobs()["api-tests"]["strategy"]["matrix"]["part"] == [1, 2, 3, 4, 5, 6, 7, 8]
+    tests, records = _a_good_run(8)
     failures, report, _ = parts.check(tests, records)
     assert failures == []
-    assert report[-1].startswith("all 7 parts together: ")
-    for part in range(1, 8):
+    assert report[-1].startswith("all 8 parts together: ")
+    for part in range(1, 9):
         failures, _, _ = parts.check(tests, [one for one in records if one["part"] != part])
-        assert f"part {part} of 7 did not run to its end: it left no record" in failures
+        assert f"part {part} of 8 did not run to its end: it left no record" in failures
 
 
 def test_each_part_runs_the_command_the_one_job_ran_and_leaves_nothing_out() -> None:
