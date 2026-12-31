@@ -30,7 +30,8 @@ means the word or the name. The session's first command says so when it is one. 
 2. For another sign: copy the chosen file over `brand/sign.svg`, and run `make.py` once more.
 3. Take the pictures of the guide for shops again, because the header stands in them: start the site on the session's machine as `.github/workflows/journeys.yml` does, then
    `node e2e/selling-guide.mjs draw` in `apps/web`, on a fresh demo database. `brand/guide-pictures.json` says for which name they were taken, and a check fails until they fit.
-4. Run the tests, open the pull request, and merge it when everything has passed. The check "Another name" walks through every page and message and finds the old name nowhere.
+   When the name, or a part of it, is that of a shop in the demo data (Merkato, Selam), the demo cannot be made, because no shop may have our name: give that shop another name in `apps/api/scripts/seed_demo.py` first.
+4. Remove `apps/web/node_modules/.vitest-cache` if it is there: it keeps the messages with the name of before. Run the tests, open the pull request, and merge it when everything has passed. The check "Another name" walks through every page and message and finds the old name nowhere.
 
 ## 3. What you do by hand
 
