@@ -84,12 +84,12 @@ def test_the_database_takes_any_two_letters_and_nothing_else(db: Session) -> Non
 
 
 def test_whoever_types_a_number_is_understood(monkeypatch: pytest.MonkeyPatch) -> None:
-    before = Name("Zuq", "ዙቅ", "ZQ", "a")
+    before = Name("Jorv", "ጆቭ", "JV", "a")
     monkeypatch.setattr(codes, "EVER", (NOW, before))
-    assert codes.order_codes_meant("zq 7k3f9q") == ["ZQ-7K3F9Q"]
+    assert codes.order_codes_meant("jv 7k3f9q") == ["JV-7K3F9Q"]
     assert codes.order_codes_meant(f"{NOW.short}7K3F9Q") == [HERE]
     # Without its first letters it may be of either time, today's first.
-    assert codes.order_codes_meant("7k3f9q") == [HERE, "ZQ-7K3F9Q"]
+    assert codes.order_codes_meant("7k3f9q") == [HERE, "JV-7K3F9Q"]
     # Six signs that begin like a short form are the number itself (they were refused before).
     begins = (
         f"{NOW.short}7K3F" if all(c in codes.ORDER_CODE_ALPHABET for c in NOW.short) else "ACDEFG"
@@ -99,15 +99,15 @@ def test_whoever_types_a_number_is_understood(monkeypatch: pytest.MonkeyPatch) -
     assert codes.normalize_order_code("7k3f9q") == HERE
 
 
-NAMES = (Name("Zuq", "ዙቅ", "ZQ", "a"), Name("Abuvo Telisk", "አቡቮ ተሊስክ", "AT", "an"),
+NAMES = (Name("Jorv", "ጆቭ", "JV", "a"), Name("Abuvo Telisk", "አቡቮ ተሊስክ", "AT", "an"),
          Name("Selamta", "ሰላምታ", "SL", "a"), Name("Ader Gebeya", "አደር ገበያ", "AG", "an"), *EVER)  # fmt: skip
 
 
 @pytest.mark.parametrize(
     ("name", "ours"),
     [
-        ("Zuq", True), ("The Zuq Shop", True), ("ZuqShop", True), ("z u q", True), ("የዙቅ ሱቅ", True),
-        ("ዙቅን", True), ("Mezzuqi Coffee", False), ("Zuqama", False), ("መዙቅ", False),
+        ("Jorv", True), ("The Jorv Shop", True), ("JorvShop", True), ("j o r v", True), ("የጆቭ ሱቅ", True),
+        ("ጆቭን", True), ("Mejorvi Coffee", False), ("Jorvama", False), ("መጆቭ", False),
         ("Abuvo Telisk Official", True), ("abuvotelisk", True), ("የአቡቮ ተሊስክ ሱቅ", True),
         ("Abuvo Teliskpress", True), ("24Abuvo Telisk", True), ("A b u v o Telisk", True),
         ("Abuvo Trading", False), ("ተሊስክ ሱቅ", False), ("MarkX", True), ("LandmarkX", False),
@@ -142,24 +142,24 @@ def test_nor_a_link_that_says_it(db: Session, bazaar: Bazaar, ours: str) -> None
 
 
 @pytest.fixture
-def renamed_from_zuq(monkeypatch: pytest.MonkeyPatch) -> None:
-    before = Name("Zuq", "ዙቅ", "ZQ", "a")
+def renamed_from_another(monkeypatch: pytest.MonkeyPatch) -> None:
+    before = Name("Jorv", "ጆቭ", "JV", "a")
     monkeypatch.setattr(brand, "EARLIER", (before,))
     for module in (old_name, rules):
         monkeypatch.setattr(module, "EARLIER", (before,))
 
 
-@pytest.mark.usefixtures("renamed_from_zuq")
-@pytest.mark.parametrize("written_as", ["Zuq", None])  # None: before anybody noted it
+@pytest.mark.usefixtures("renamed_from_another")
+@pytest.mark.parametrize("written_as", ["Jorv", None])  # None: before anybody noted it
 def test_a_draft_of_a_rule_goes_out_with_todays_name(
     bazaar: Bazaar, db: Session, monkeypatch: pytest.MonkeyPatch, written_as: str | None
 ) -> None:
     page = "/admin/rules/returns"
     first = bazaar.staff.get(page).json()
     body = {
-        "body_en": "# Returns\n\nA Zuq shop takes it back. Zuq's staff help. Write to @ZuqHelpBot, "
-        "help@Zuq.et or https://t.me/Zuq. Not ZuqPress. By Zuq.",
-        "body_am": "# መመለስ\n\nየዙቅ ሱቅ ይቀበላል። ዙቅን ይጠይቁ።",
+        "body_en": "# Returns\n\nA Jorv shop takes it back. Jorv's staff help. Write to @JorvHelpBot, "
+        "help@Jorv.et or https://t.me/Jorv. Not JorvPress. By Jorv.",
+        "body_am": "# መመለስ\n\nየጆቭ ሱቅ ይቀበላል። ጆቭን ይጠይቁ።",
         "revision": first["revision"],
     }
     monkeypatch.setattr(rules, "BRAND", written_as)
@@ -171,7 +171,7 @@ def test_a_draft_of_a_rule_goes_out_with_todays_name(
         now["body_en"]
         # An address with the name in it stays: it would lead nowhere.
         == f"# Returns\n\n{A_BRAND_FIRST} shop takes it back. {NOW.latin}'s staff help. Write to "
-        f"@ZuqHelpBot, help@Zuq.et or https://t.me/Zuq. Not ZuqPress. By {NOW.latin}."
+        f"@JorvHelpBot, help@Jorv.et or https://t.me/Jorv. Not JorvPress. By {NOW.latin}."
     )
     done = bazaar.staff.post(
         f"{page}/publish",
@@ -183,14 +183,14 @@ def test_a_draft_of_a_rule_goes_out_with_todays_name(
     assert now["body_am"] == f"# መመለስ\n\nየ{NOW.amharic} ሱቅ ይቀበላል። {NOW.amharic}ን ይጠይቁ።"
 
 
-@pytest.mark.usefixtures("renamed_from_zuq")
+@pytest.mark.usefixtures("renamed_from_another")
 def test_what_staff_write_since_the_new_name_stays_letter_for_letter(
     bazaar: Bazaar, db: Session
 ) -> None:
     page = "/admin/rules/privacy"
     body = {
-        "body_en": f"# Privacy\n\n{NOW.latin} (formerly Zuq) keeps little.",
-        "body_am": f"# ምስጢር\n\n{NOW.amharic} (የቀድሞው ዙቅ) ጥቂት ብቻ ይይዛል።",
+        "body_en": f"# Privacy\n\n{NOW.latin} (formerly Jorv) keeps little.",
+        "body_am": f"# ምስጢር\n\n{NOW.amharic} (የቀድሞው ጆቭ) ጥቂት ብቻ ይይዛል።",
         "revision": bazaar.staff.get(page).json()["revision"],
     }
     assert bazaar.staff.put(page, json=body).status_code == 200
@@ -198,17 +198,17 @@ def test_what_staff_write_since_the_new_name_stays_letter_for_letter(
     assert (now["body_en"], now["body_am"]) == (body["body_en"], body["body_am"])
     asked = {"revision": now["revision"], "holds_from": rules.today().isoformat()}
     assert bazaar.staff.post(f"{page}/publish", json=asked).status_code == 200
-    assert "formerly Zuq" in str(ApiClient().get("/rules/privacy?lang=en").json())
+    assert "formerly Jorv" in str(ApiClient().get("/rules/privacy?lang=en").json())
 
 
 def test_each_name_is_replaced_once_and_only_the_one_it_was_written_under(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    begins_like_ours = Name(NOW.latin[:4], NOW.amharic[:2], "ZQ", "a")
-    first = Name("Zuq", "ዙቅ", "ZU", "a")
+    begins_like_ours = Name(NOW.latin[:4], NOW.amharic[:2], "JV", "a")
+    first = Name("Jorv", "ጆቭ", "JW", "a")
     monkeypatch.setattr(brand, "EARLIER", (begins_like_ours, first))
-    said = f"A {NOW.latin[:4]} shop (formerly Zuq). የ{NOW.amharic[:2]} ሱቅ"
-    now = f"{A_BRAND_FIRST} shop (formerly Zuq). የ{NOW.amharic} ሱቅ"
+    said = f"A {NOW.latin[:4]} shop (formerly Jorv). የ{NOW.amharic[:2]} ሱቅ"
+    now = f"{A_BRAND_FIRST} shop (formerly Jorv). የ{NOW.amharic} ሱቅ"
     assert brand.renamed(said, NOW.latin[:4]) == now
 
 
@@ -222,14 +222,14 @@ def test_an_earlier_name_that_is_a_word_too_is_only_changed_where_it_stands_alon
     assert said == f"የ{ours} ሱቅ፣ በየገበያውና ገበያችን። {ours}ን፣ ለ{ours}ም"
 
 
-@pytest.mark.usefixtures("renamed_from_zuq")
+@pytest.mark.usefixtures("renamed_from_another")
 def test_whoever_runs_the_server_reads_where_the_old_name_still_stands(
     bazaar: Bazaar, db: Session, capsys: pytest.CaptureFixture[str]
 ) -> None:
     assert list(old_name.places(db)) == []
     assert old_name.main() == 0
     assert "No earlier name" in capsys.readouterr().out  # and the launch says nothing of it
-    settings_store.set_setting(db, "support.contact", "Telegram: @zuq_help")
+    settings_store.set_setting(db, "support.contact", "Telegram: @jorv_help")
     db.execute(
         text("update stores set name = :name where seller_id = :id"),
         {"name": f"{NOW.latin} Phones", "id": bazaar.a_id},
