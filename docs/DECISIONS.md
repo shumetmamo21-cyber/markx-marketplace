@@ -18646,6 +18646,8 @@ The field that finds a setting is the first thing on its page. The list of sugge
 
 | Where | What changed |
 | --- | --- |
+| `test_d110_order_notice.py` | A shop's name in « », as above |
+| `test_d167_a_guest_keeps_the_order.py` | /help shows whoever has no shop where the news of their orders comes; the button for the kept order is still the only one about it |
 | `test_next_best_offer.py` | The buyer is told of another shop in the one message about the order; which offer it is, is still checked on the order's page |
 | `guide.test.ts`, `order-address.test.ts`, `buying-words.test.ts`, `account-and-seller-pages.test.ts`, `settling.test.ts` | The hours, the comma and "Handed over" as above; the question whether Telegram is on, which every page asks, is not counted among those about a person |
 | `email-link.test.ts` | "Forgot password?" has no words for a Telegram that is switched off; that the section is then not there is checked instead |
