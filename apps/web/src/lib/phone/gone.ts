@@ -1,0 +1,101 @@
+// What a page runs when its network goes (D-203), and when MarkX has a new version. It is fetched from
+// the phone's own worker (`/gone.js`) in that moment, so no page carries it. Sent as text: nothing from
+// outside the function may be used.
+
+export type GoneWords = { am: { gone: string; back: string }; en: { gone: string; back: string } };
+
+export function gone(w: Window & { markxGone?: { why: string; again?: (why: string) => void } }, d: Document, words: GoneWords, colours: { ink: string; mint: string; line: string }): void {
+  let away = false;
+  let bar: HTMLElement | null = null;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const first = d.documentElement.lang === "en" ? (["en", "am"] as const) : (["am", "en"] as const);
+
+  function say(what: "gone" | "back") {
+    if (!bar) {
+      bar = d.createElement("div");
+      bar.setAttribute("role", "status");
+      bar.setAttribute("data-no-network", "");
+      bar.style.cssText = `position:fixed;left:0;right:0;top:0;z-index:60;padding:12px 16px;background:${colours.mint};color:${colours.ink};border-bottom:1px solid ${colours.line};font-weight:600;text-align:center`;
+      d.body.append(bar);
+    }
+    bar.replaceChildren(
+      ...first.map((lang) => {
+        const line = d.createElement("p");
+        line.lang = lang;
+        line.style.margin = "0";
+        line.textContent = words[lang][what];
+        return line;
+      }),
+    );
+  }
+
+  async function look() {
+    clearTimeout(timer);
+    try {
+      const answer = await fetch("/healthz", { cache: "no-store" });
+      if (!answer.ok) throw new Error();
+    } catch {
+      timer = setTimeout(look, 4_000);
+      return;
+    }
+    away = false;
+    say("back");
+    setTimeout(() => {
+      if (away) return;
+      bar?.remove();
+      bar = null;
+    }, 4_000);
+    // What did not arrive is sent once more, by the page's own button for it. An order, a message or a
+    // photo has a key of its own, so that it arrives once (D-100, D-128).
+    for (const again of d.querySelectorAll<HTMLButtonElement>("button[data-retry]:not(:disabled)")) if (again.offsetParent) again.click();
+  }
+
+  function lost() {
+    away = true;
+    say("gone");
+    clearTimeout(timer);
+    timer = setTimeout(look, 4_000);
+  }
+
+  // Another page cannot come now, and what is typed on this one would be lost: it stays. An order whose
+  // code is kept here opens all the same.
+  function pressed(event: Event) {
+    if (!away) return;
+    const link = (event.target as Element | null)?.closest?.("a[href]") as HTMLAnchorElement | null;
+    if (!link || link.origin !== location.origin || link.hasAttribute("download")) return;
+    if (link.pathname + link.search === location.pathname + location.search) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    say("gone");
+    void w.caches?.match(link.pathname + link.search).then((kept) => (kept ? location.assign(link.href) : null));
+  }
+  function sent(event: Event) {
+    if (!away || !(event.target as HTMLFormElement).hasAttribute("action")) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    say("gone");
+  }
+
+  // A new version is there. The page is read anew the next time somebody comes back to it, unless they
+  // have typed something or a panel is open. A page that is asked for comes from the new one anyway.
+  function anew() {
+    if (d.visibilityState !== "visible" || away) return;
+    const typed = [...d.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>("input:not([type=hidden]),textarea")].some((field) => (field.type === "checkbox" || field.type === "radio" ? (field as HTMLInputElement).checked !== (field as HTMLInputElement).defaultChecked : field.value !== field.defaultValue));
+    if (!typed && !d.querySelector("dialog[open]")) location.reload();
+  }
+
+  function why(what: string) {
+    if (what === "new") d.addEventListener("visibilitychange", anew);
+    else lost();
+  }
+  d.addEventListener("click", pressed, true);
+  d.addEventListener("submit", sent, true);
+  w.addEventListener("offline", lost);
+  w.addEventListener("markx-lost", lost);
+  w.addEventListener("online", () => away && void look());
+  const asked = w.markxGone;
+  if (asked) {
+    asked.again = why;
+    why(asked.why);
+  }
+}
