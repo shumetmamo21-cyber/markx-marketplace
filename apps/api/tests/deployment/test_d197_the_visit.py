@@ -315,6 +315,31 @@ def test_a_name_whose_lines_are_read_elsewhere_is_led_here_after_a_yes(
         assert f"MARKX_SITE_HOSTNAME={HOST}\n" in world.compose_file()
 
 
+def test_a_name_is_led_here_only_when_its_lines_stand(
+    world: GoogleAndTheServer, phone: Phone
+) -> None:
+    """A name that is led to an empty place leads nowhere, and that is not put back."""
+    elsewhere = ["ns1.example.net", "ns2.example.net"]
+    world.bought[NAME] = {
+        "domainName": NAME, "state": "ACTIVE", "dnsSettings": {"customDns": {"nameServers": elsewhere}},
+    }  # fmt: skip
+    really = world._lines
+
+    def lines(name: str, words: list[str], flags: dict[str, str]) -> str:
+        if name.endswith("record-sets create"):
+            raise Refusal("quota")
+        return really(name, words, flags)
+
+    world._lines = lines  # type: ignore[method-assign]
+    done = _go(phone, "domain", first=(("Shall I lead it here", "y"),))
+    assert done.code == 1
+    assert world.bought[NAME]["dnsSettings"]["customDns"]["nameServers"] == elsewhere
+    world._lines = really  # type: ignore[method-assign]
+    assert _go(phone, "domain", first=(("Shall I lead it here", "y"),)).code == 0
+    led = next(i for i, call in enumerate(world.calls) if "configure dns" in call)
+    assert sum("record-sets create" in call for call in world.calls[:led]) >= 2
+
+
 def test_a_name_that_google_has_switched_off_is_said(
     world: GoogleAndTheServer, phone: Phone
 ) -> None:

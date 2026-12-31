@@ -617,6 +617,7 @@ cmd_deploy() {
   fi
   say "== after the start: readiness and the worker"
   running_ok || recover "$release" "$previous"
+  the_move_is_settled
   record deploy "$release"
   rm -f "$halt_file"
   verified
@@ -683,6 +684,7 @@ cmd_rollback() {
     esac
   done
   require_release "$release"
+  after_a_broken_move
   local images; mapfile -t images < <(release_images "$MARKX_RELEASE")
   images_present "$MARKX_RELEASE" \
     || fail "the images of $MARKX_RELEASE (${images[*]}) are not all on this server; rebuild it with deploy (it never migrates down)"
@@ -708,6 +710,7 @@ cmd_rollback() {
   fi
   take_proxy_settings
   start_built_release || fail "the rollback to $MARKX_RELEASE did not start cleanly; see docs/runbooks/rollback.md"
+  the_move_is_settled
   record rollback "$MARKX_RELEASE"
   rm -f "$halt_file"
   verified

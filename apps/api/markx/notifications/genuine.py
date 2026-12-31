@@ -16,6 +16,7 @@ other service is told anything.
 
 from __future__ import annotations
 
+import re
 import secrets
 import socket
 import struct
@@ -217,6 +218,8 @@ def _one_spf_line(there: list[str], include: str | None) -> str:
     end = "~all"
     for line in there:
         for word in line.split()[1:]:
+            # "redirect" counts only where no "all" stands (6.1): as "include" it says the same.
+            word = re.sub(r"(?i)^redirect=", "include:", word)
             if word.lower().lstrip("+-~?") == "all":
                 end = word
             elif word.lower() not in [w.lower() for w in words]:

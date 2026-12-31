@@ -1798,7 +1798,10 @@ def _buy(v: Visit, name: str, zone: str) -> str:
         raise Trouble("google_answer_unreadable") from None
     if free != "AVAILABLE":
         words = {
-            "UNAVAILABLE": ("ሌላ ሰው አስቀድሞ ይዞታል", "somebody else has it already"),
+            "UNAVAILABLE": (
+                "ሌላ ሰው አስቀድሞ ይዞታል፤ ወይም የራስዎ ትዕዛዝ ገና እየተፈጸመ ነው",
+                "somebody else has it already, or an order of your own is still on its way",
+            ),
             "UNSUPPORTED": (
                 "ጎግል እንደዚህ የሚያልቁ ስሞችን አይሸጥም፤ ሌላ ቦታ መግዛት ይቻላል",
                 "Google sells no names with this ending; it may be sold elsewhere",
@@ -1959,7 +1962,8 @@ def _name_servers(of: Any) -> list[str]:
 
 def _it_asks_here(v: Visit, name: str, zone: str) -> None:
     """The lines of a name count only at the name servers that its registration names. A zone that was made
-    anew, or a name that was led from somewhere else, may have others: then nobody reads what is written."""
+    anew, or a name that was led from somewhere else, may have others: then nobody reads what is written.
+    Asked last, when the lines stand: a name that is led to an empty place leads nowhere."""
     entry = v.must_json("look at your name", "domains", "registrations", "describe", name)
     asks = _name_servers(
         ((entry.get("dnsSettings") or {}).get("customDns") or {}).get("nameServers")
@@ -1976,6 +1980,8 @@ def _it_asks_here(v: Visit, name: str, zone: str) -> None:
         "Other lines that stand there, for email perhaps, count no more afterwards. It costs nothing.",
     ):  # fmt: skip
         raise Trouble("the_name_is_led_from_elsewhere", ", ".join(asks))
+    v.undo.clear()
+    v.stays = _NAME_STAYS
     v.must("lead the name here", "domains", "registrations", "configure", "dns", name,
            f"--cloud-dns-zone={zone}", "--disable-dnssec", "--quiet", timeout=900)  # fmt: skip
 
@@ -2005,7 +2011,8 @@ def step_domain(v: Visit) -> None:
         v.switch_on("dns.googleapis.com")
         there = _registered(v, name)
         if there is not None and not _bought_or_on_its_way(there):
-            there = _not_in_use(v, name, str(there.get("state")))
+            _not_in_use(v, name, str(there.get("state")))
+            there = None
         zone = _zone_of(v, name)
         if not zone:
             zone = "markx-" + name.replace(".", "-")[:56].strip("-")
@@ -2029,12 +2036,12 @@ def step_domain(v: Visit) -> None:
             v.stays = _NAME_STAYS
         else:
             v.say(f"{name} አስቀድሞ የእርስዎ ነው።", f"{name} is yours already.")
-            v.undo.clear()
-            _it_asks_here(v, name, zone)
         for one in (name, f"www.{name}"):
             _write_line(v, zone, one, "A", [number])
             if _line_there(v, zone, one, "AAAA") is not None:
                 raise Trouble("another_line_leads_elsewhere", f"AAAA of {one}")
+        if there is not None:
+            _it_asks_here(v, name, zone)
         v.undo.clear()
         v.say(
             f"{name} እና www.{name} ወደ ሰርቨሩ {number} ይመራሉ።",
@@ -2501,7 +2508,11 @@ _WHAT_STAYED = {
     ),
     "the_site_has_not_moved_yet": _NAME_STAYS,
     "the_name_does_not_work": _NAME_STAYS,
-    "the_name_is_led_from_elsewhere": _NAME_STAYS,
+    "the_name_is_led_from_elsewhere": (
+        "ምንም አልተቀየረም። ስሙ አሁን በሚነበብበት ቦታ ሊተውት ከፈለጉ ይህን እርምጃ እንደገና ያድርጉና «በዚህ የጎግል መለያ ውስጥ ይሁን?» ሲባሉ n ይበሉ፦ እዚያ የሚጻፉትን ሁለት መስመሮች ያሳይዎታል።",
+        'Nothing was changed. To leave the name where it is read now, do this step again and say n at "in this '
+        'Google account": it shows you the two lines to write there.',
+    ),
     "not_known_to_be_bought": (
         "ከመቀጠልዎ በፊት ከላይ ያለውን ገጽ ይመልከቱ። ስሙ እዚያ ካለ ይህን እርምጃ እንደገና ያድርጉ፤ ሁለተኛ ጊዜ አይገዛም።",
         "Look at the page above before you go on. If the name stands there, do this step again; it is not bought twice.",

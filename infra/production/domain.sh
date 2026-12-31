@@ -146,36 +146,50 @@ go_on_without_a_listener() {
   say() { printf '%s\n' "$*" 2>/dev/null || true; }
 }
 
-# While a move is under way this file names the folder with what was there before. It is locked for as long
-# as somebody is at work on it.
+# While a move is under way this file names the folder with what was there before. Once the settings are back
+# it says "start again", until the containers run with them: only then is a broken move settled.
 move_mark="$config_dir/.move-under-way"
+broken_move=0
 
-put_back_what_was_there() { # folder
+# One at a time: a move, a deployment, a way back. Held until this command ends.
+take_the_turn() {
+  [[ -n "${the_turn:-}" ]] && return 0
+  exec {the_turn}<>"$config_dir/.one-at-a-time"
+  flock -n "$the_turn" || fail "the site is being moved or started at this moment by another command; wait until that has ended"
+}
+
+put_back_what_was_there() { # folder: the certificates, and the five lines that a move writes, and no other
   put_certificate "$1/tls" "$tls_dir"; put_certificate "$1/tls/other" "$tls_dir/other"
-  cp -p "$1/compose.env" "$compose_env.back"; mv -f "$compose_env.back" "$compose_env"
-  cp -p "$1/api.env" "$config_dir/api.env.back"; mv -f "$config_dir/api.env.back" "$config_dir/api.env"
+  was() { sed -n "s/^$2=//p" "$1" | tail -1; }
+  local key api="$config_dir/api.env"
+  for key in MARKX_SITE_HOSTNAME MARKX_PUBLIC_ORIGIN MARKX_OTHER_HOSTNAMES MARKX_WWW_HOSTNAME; do
+    set_setting "$compose_env" "$key" "$(was "$1/compose.env" "$key")"
+  done
+  set_setting "$api" MARKX_PUBLIC_ORIGIN "$(was "$1/api.env" MARKX_PUBLIC_ORIGIN)"
   site_host="$(setting MARKX_SITE_HOSTNAME)"
 }
 
-# Settings that name one address while the site runs at another would look like a move that is done. So
-# whoever deploys or moves next begins with what was there before; what is wanted (MARKX_DOMAIN) stays.
-after_a_broken_move() {
-  [[ -f "$move_mark" ]] || return 0
-  local folder wanted lock
-  exec {lock}<>"$move_mark"
-  flock -n "$lock" || fail "the site is being moved to another address at this moment; wait until that has ended"
-  folder="$(head -1 "$move_mark")"
-  if [[ -n "$folder" && -f "$folder/compose.env" && -f "$folder/api.env" && -f "$folder/tls/fullchain.pem" ]]; then
-    wanted="$(wanted_domain)"
-    put_back_what_was_there "$folder"
-    set_setting "$compose_env" MARKX_DOMAIN "$wanted"
-    say "   a move of the site was broken off before: first everything is as it was at https://$site_host"
-    broken_move=1
-    rm -rf "$folder"
-  fi
-  rm -f "$move_mark"; exec {lock}>&-
+mark_the_move() { # what the file says from now on, whole
+  printf '%s\n' "$1" > "$move_mark.new"; sync "$move_mark.new"; mv -f "$move_mark.new" "$move_mark"
 }
-broken_move=0
+
+# Settings that name one address while the site runs at another would look like a move that is done. So
+# whoever deploys or moves next begins with what was there before. What else was written since stays: a new
+# version's settings, a new token, and what is wanted (MARKX_DOMAIN).
+after_a_broken_move() {
+  take_the_turn
+  # A move that was cut before it had begun leaves only its copies.
+  [[ -f "$move_mark" ]] || { rm -rf "$config_dir"/.before-the-move.??????; return 0; }
+  local folder; folder="$(head -1 "$move_mark")"
+  if [[ -n "$folder" && -f "$folder/compose.env" && -f "$folder/api.env" && -f "$folder/tls/fullchain.pem" ]]; then
+    put_back_what_was_there "$folder"
+    mark_the_move "start again"
+    rm -rf "$folder"
+    say "   a move of the site was broken off before: first everything is as it was at https://$site_host"
+  fi
+  broken_move=1
+}
+the_move_is_settled() { rm -f "$move_mark"; broken_move=0; }
 
 # The move itself, there or back. What was there is kept beside it until the site has answered.
 move_to() { # site, others, www, folder with the site's certificate, folder with the other's (or nothing)
@@ -186,12 +200,12 @@ move_to() { # site, others, www, folder with the site's certificate, folder with
   mkdir "$kept/site" "$kept/other"
   cp -L "$4/fullchain.pem" "$4/privkey.pem" "$kept/site/"
   cp -L "${5:-$tls_dir}/fullchain.pem" "${5:-$tls_dir}/privkey.pem" "$kept/other/"
-  local before="$site_host" lock
-  printf '%s\n' "$kept" > "$move_mark.new"; sync "$move_mark.new" "$kept"/*.env; mv -f "$move_mark.new" "$move_mark"
-  exec {lock}<>"$move_mark"; flock -n "$lock" || true
+  local before="$site_host"
+  sync "$kept"/*.env "$kept"/tls/*.pem
+  mark_the_move "$kept"
   if put_certificate "$kept/site" "$tls_dir" && put_certificate "$kept/other" "$tls_dir/other" \
      && write_addresses "$1" "$2" "$3" && restart_with_the_addresses > "$kept/docker.txt" 2>&1 && answers_at "$1"; then
-    site_host="$1"; rm -f "$move_mark"; exec {lock}>&-; rm -rf "$kept"
+    site_host="$1"; the_move_is_settled; rm -rf "$kept"
     compose exec -T api python -m markx.ops.telegram_setup webhook \
       || say "   Telegram was not told the new address: run the launch again; until then the old one passes its messages on"
     return 0
@@ -199,9 +213,10 @@ move_to() { # site, others, www, folder with the site's certificate, folder with
   say "   the site did not answer at https://$1: everything is put back"
   [[ ! -s "$kept/docker.txt" ]] || tail -15 "$kept/docker.txt" >&2 || true
   put_back_what_was_there "$kept"
-  restart_with_the_addresses >> "$kept/docker.txt" 2>&1 || true
-  rm -f "$move_mark"; exec {lock}>&-
-  if answers_at "$before"; then rm -rf "$kept"; return 1; fi
+  mark_the_move "start again"
+  if restart_with_the_addresses >> "$kept/docker.txt" 2>&1 && answers_at "$before"; then
+    the_move_is_settled; rm -rf "$kept"; return 1
+  fi
   fail "THE SITE DOES NOT ANSWER at https://$before either. What was there lies in $kept; run the launch again, and tell the architect"
 }
 
@@ -272,19 +287,25 @@ domain_apply() {
   domain_line "NOT YET: the site did not answer at https://$wanted. It stays at https://$site_host"; return 3
 }
 
-# Said to be there only when it answers there. After a move that was broken off the settings are right again,
-# and the containers may still be those of the other address.
+# Said to be there only when it answers there.
 at_home() { # address
-  if (( broken_move )) || ! answers_at "$1"; then
-    restart_with_the_addresses >/dev/null 2>&1 || true
-    answers_at "$1" || { domain_line "NOT RIGHT: the site does not answer at https://$1. Run the launch again"; return 1; }
+  answers_at "$1" || starts_again_at "$1"
+}
+
+starts_again_at() { # address
+  if restart_with_the_addresses >/dev/null 2>&1 && answers_at "$1"; then
+    the_move_is_settled
     compose exec -T api python -m markx.ops.telegram_setup webhook || true
+    return 0
   fi
+  domain_line "NOT RIGHT: the site does not answer at https://$1. Run the launch again"; return 1
 }
 
 cmd_domain() {
   local what="${1:-}"
   [[ -z "$what" ]] || { go_on_without_a_listener; after_a_broken_move; }
+  [[ ! -f "$move_mark" || -n "$what" ]] \
+    || { domain_line "a move of the site is under way, or was broken off. If nobody is at it: deploy.sh domain apply"; return 0; }
   export MARKX_RELEASE="${MARKX_RELEASE:-$(last_release)}"
   case "$what" in
     "")
@@ -304,6 +325,9 @@ cmd_domain() {
   # What was stopped on purpose is not started by a move.
   [[ ! -f "$halt_file" ]] || { domain_line "NOT YET: the last deployment halted, and nothing is started before that is settled (deploy.sh status). The site stays at https://$site_host"; return 3; }
   take_proxy_settings
+  # The settings are as before the move that was broken off; the containers may still be those of the other
+  # address, and both answer whoever asks after their health.
+  if (( broken_move )); then starts_again_at "$site_host" || return 3; fi
   domain_apply
 }
 
@@ -311,6 +335,7 @@ cmd_domain() {
 # too), so nobody finds the address of the server's number there, also after a way back.
 cmd_search_engines() {
   local what="${1:-}" now; now="$(setting MARKX_SEARCH_ENGINES)"
+  [[ -z "$what" ]] || after_a_broken_move
   case "$what" in
     "") if [[ "$now" == allow && "$site_host" != "$(base_host)" ]]; then say "search engines: OPEN: they may list https://$site_host"
         elif [[ "$now" == allow ]]; then say "search engines: CLOSED until the site is at its domain; then they may list it"
@@ -326,6 +351,6 @@ cmd_search_engines() {
   export MARKX_RELEASE="${MARKX_RELEASE:-$(last_release)}"
   [[ -n "$MARKX_RELEASE" && ! -f "$halt_file" ]] || { say "search engines: ${what^^}, from the next launch on"; return 0; }
   take_proxy_settings
-  restart_with_the_addresses || fail "search engines: the word is written, but the site did not start again with it: run the launch"
+  restart_with_the_addresses && the_move_is_settled || fail "search engines: the word is written, but the site did not start again with it: run the launch"
   say "search engines: ${what^^}"
 }
