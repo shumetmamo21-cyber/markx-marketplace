@@ -1686,7 +1686,9 @@ def _the_number_stays(v: Visit, number: str) -> None:
     ):
         raise Trouble("the_number_is_not_ours")
     # An earlier server's number may still be kept under the usual name.
-    kept = v.must_json("look at the numbers", "compute", "addresses", "list", f"--filter=name={ADDRESS_NAME}")
+    kept = v.must_json(
+        "look at the numbers", "compute", "addresses", "list", f"--filter=name={ADDRESS_NAME}"
+    )
     called = f"{ADDRESS_NAME}-{number.replace('.', '-')}" if kept else ADDRESS_NAME
     v.at = "make the number ours"
     made = v.gcloud("compute", "addresses", "create", called, f"--addresses={number}",
@@ -1715,7 +1717,10 @@ def _which_name(v: Visit, now: str) -> str:
 def _bought_or_on_its_way(there: dict[str, Any] | None) -> bool:
     """Whether Google's entry says that the name is the founder's. One whose order failed stands in the
     list as well (docs.cloud.google.com/domains/docs/troubleshooting, read on 31 December 2026)."""
-    return there is not None and str(there.get("state") or "ACTIVE") in ("ACTIVE", "REGISTRATION_PENDING")
+    return there is not None and str(there.get("state") or "ACTIVE") in (
+        "ACTIVE",
+        "REGISTRATION_PENDING",
+    )
 
 
 def _registered(v: Visit, name: str) -> dict[str, Any] | None:
@@ -1956,7 +1961,9 @@ def _it_asks_here(v: Visit, name: str, zone: str) -> None:
     """The lines of a name count only at the name servers that its registration names. A zone that was made
     anew, or a name that was led from somewhere else, may have others: then nobody reads what is written."""
     entry = v.must_json("look at your name", "domains", "registrations", "describe", name)
-    asks = _name_servers(((entry.get("dnsSettings") or {}).get("customDns") or {}).get("nameServers"))
+    asks = _name_servers(
+        ((entry.get("dnsSettings") or {}).get("customDns") or {}).get("nameServers")
+    )
     place = v.must_json("look at the place for its lines", "dns", "managed-zones", "describe", zone)
     here = _name_servers(place.get("nameServers"))
     if not here:
