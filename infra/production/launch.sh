@@ -486,7 +486,11 @@ deploy_and_certify() {
     DEBIAN_FRONTEND=noninteractive apt-get install -y -q certbot >> "$log_file" 2>&1 \
       || fail "certbot could not be installed" "certbot ሊጫን አልቻለም።"
   fi
-  if [[ ! -f "$tls_dir/fullchain.pem" || ! -f "$tls_dir/privkey.pem" ]]; then
+  # D-197: also when the server's number has changed, and with it the address: the certificate that is there
+  # is for the one before, and nothing starts with it. A broken move is settled by deploy.sh itself.
+  if [[ ! -f "$tls_dir/fullchain.pem" || ! -f "$tls_dir/privkey.pem" ]] \
+     || { [[ "$host" == "$base_host" && ! -f "$config_dir/.move-under-way" ]] \
+          && ! openssl x509 -in "$tls_dir/fullchain.pem" -noout -checkhost "$host" 2>/dev/null | grep -q "does match"; }; then
     step "a temporary certificate, so the web server can start" "ጊዜያዊ ሰርተፊኬት፣ የድር ሰርቨሩ እንዲጀምር"
     run_deploy_sh certificate temporary || fail "the temporary certificate failed (see the log)" \
       "ጊዜያዊ ሰርተፊኬቱ አልተሳካም።"
@@ -495,6 +499,8 @@ deploy_and_certify() {
        "ስሪት $release ማሰማራት (መፈተሽ፣ የተረጋገጠ ምትኬ፣ ማዛወር፣ ማስጀመር፤ ጥቂት ደቂቃዎች)"
   run_deploy_sh deploy "$release" || fail "the deployment failed: $(grep -E 'deploy\.sh:|FAILED|UNSAFE|MISSING' "$log_file" | tail -3 | tr '\n' ' ')" \
     "ማሰማራቱ አልተሳካም።"
+  # As it is now: a move that was broken off has just been put back.
+  host="$(get_line "$compose_env" MARKX_SITE_HOSTNAME)"; origin="https://$host"
   if certificate_is_real; then
     certificate_note="kept (not yet due)"
     certificate_am="ተይዟል (የሚታደስበት ጊዜ ገና አልደረሰም)"

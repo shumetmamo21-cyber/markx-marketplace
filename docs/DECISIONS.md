@@ -18406,13 +18406,17 @@ service), D-141 (P-141-3), D-152 (two steps more) and D-162 (mark 2). F-15 stays
   everything is put back and asked again.
 - **The old address goes on for ever** with a certificate of its own, renewed as before. It leads each link to the same page, letter for letter. What Telegram sends in the moment of the move arrives there too; whoever looks at the site from
   outside is answered; and a page that was open says in its own words that it has to be opened again (`site_moved`), instead of failing.
-- **`deploy.sh domain none` goes back.** Then the domain leads to the old address.
-- When the server has another number, the launch writes the new one; the domain only needs its line changed.
+- **No browser keeps the way from one address to the other.** The redirects are temporary ones (302, 307) and may not be stored: a permanent one would send people round in a circle after a way back.
+- **`deploy.sh domain none` goes back.** Then the domain leads to the old address. It is begun only when the certificate of that address is good; a missing one is asked for first.
+- **A move is whole or not at all.** While it is under way a mark says so. When the machine goes off in the middle, the next command first puts back what was there; a phone that loses its connection changes nothing. "The site is there" is
+  said only after it has answered there.
+- When the server has another number, the launch writes the new one and asks for its certificate; the domain only needs its line changed, and until then one line says that nobody reaches it. The second certificate is watched like the first.
 
 ### 2. The visit to Google Cloud: "the domain" and "email"
 
 - **The domain** makes the server's number the project's own, asks for the name, shows whether it is free and what it costs each year, and buys it only after two yes, the second with the price in it. The order is first looked at by Google without
-  buying. It is sent once and never by itself a second time; when the answer is lost, only Google's own list says whether it was bought. What Google asks about the owner goes to Google alone: not to the server, not on the screen again, not into
+  buying. It is sent once and never by itself a second time; when the answer is lost, only Google's own list says whether it was bought. From the order on, the place for the lines of the name stays; an order that Google says has failed can be done
+  again; and a name whose lines are read elsewhere is led here only after a yes. What Google asks about the owner goes to Google alone: not to the server, not on the screen again, not into
   a line for the architect, and the file with it is gone at once. Then it writes the two lines and moves the site. For a name bought elsewhere it shows the lines to type there.
 - **Email** takes the lines that a mail service shows and writes them (an SPF line takes the place of the one before, for two count as none), adds DMARC, and sets up the service on the server: a test email decides whether it stays.
 - Every call of both steps was made to fail once, refused and with its answer lost: nothing is paid twice, and the step succeeds when it is done again.
@@ -18421,7 +18425,7 @@ service), D-141 (P-141-3), D-152 (two steps more) and D-162 (mark 2). F-15 stays
 
 - **A sign-in name of its own** (`MARKX_EMAIL_SMTP_USER`), and an address for people's answers (`email.reply_to`, in the staff's settings).
 - **The limit is what the founder enters** (`email.daily_total`). With Gmail 399 stays the most, whatever stands there. The parts for confirmations, notices and news of orders are parts of 399 and grow in the same measure.
-- **MarkX looks itself whether its emails can be seen to be genuine** (`markx/notifications/genuine.py`): SPF, DKIM and DMARC, with the server's own name server, and names the missing line as it has to be written: on "Before real
+- **MarkX looks itself whether its emails can be seen to be genuine** (`markx/notifications/genuine.py`): SPF, DKIM and DMARC, with the server's own name server, and names the missing line as it has to be written (whoever sends for the name today stays in it): on "Before real
   customers", in an alarm, and behind the test email.
 
 ### 4. Cookies and search engines

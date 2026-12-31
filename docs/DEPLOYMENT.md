@@ -615,7 +615,7 @@ staging and production), `MARKX_BACKUP_MAX_AGE_HOURS` (26) and
 certificate; **Real world** with a real certificate):
 
 - Port 80: certificate challenges from `MARKX_ACME_DIR`, everything else a
-  301 to `https://MARKX_SITE_HOSTNAME`, whatever Host the visitor sent.
+  302 to `https://MARKX_SITE_HOSTNAME`, whatever Host the visitor sent.
 - Port 443: TLS 1.2 and 1.3 only, forward-secret ciphers, no session
   tickets, HTTP/2; a request for any other name gets no certificate.
 - HSTS once per answer (the API's and web app's own copies are replaced);

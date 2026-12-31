@@ -29,11 +29,11 @@ def _program(path: Path, body: str) -> None:
     path.chmod(0o755)
 
 
-def _certificate(folder: Path, *names: str) -> None:
+def _certificate(folder: Path, *names: str, days: int = 90) -> None:
     folder.mkdir(parents=True, exist_ok=True)
     alt = ",".join(f"DNS:{name}" for name in names)
     subprocess.run(
-        ["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "90", "-subj",
+        ["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", str(days), "-subj",
          f"/CN={names[0]}", "-addext", f"subjectAltName={alt}", "-keyout",
          str(folder / "privkey.pem"), "-out", str(folder / "fullchain.pem")],
         check=True, capture_output=True,
@@ -71,8 +71,11 @@ def live(server: Server) -> Server:
     _program(bin_dir / "sleep", "exit 0\n")
     _program(
         bin_dir / "certbot",
-        'echo "$*" >> "$FAKE_ROOT/certbot.calls"\n[[ -d "$FAKE_ROOT/given" ]] || { echo "too many" >&2; exit 1; }\n'
-        'mkdir -p "$FAKE_ROOT/letsencrypt/live"; cp -R "$FAKE_ROOT/given" "$FAKE_ROOT/letsencrypt/live/$FAKE_NAME"\n'
+        'echo "$*" >> "$FAKE_ROOT/certbot.calls"\nname="$(sed "s/.*--cert-name //; s/ .*//" <<< "$*")"\n'
+        'given="$FAKE_ROOT/given"; [[ "$name" == "$FAKE_NAME" ]] || given="$FAKE_ROOT/given-$name"\n'
+        '[[ -d "$given" ]] || { echo "too many" >&2; exit 1; }\n'
+        'mkdir -p "$FAKE_ROOT/letsencrypt/live"; rm -rf "$FAKE_ROOT/letsencrypt/live/$name"\n'
+        'cp -R "$given" "$FAKE_ROOT/letsencrypt/live/$name"\n'
         "exit 0\n",
     )
     compose_env = server.config / "compose.env"
@@ -263,6 +266,160 @@ def test_a_renewed_certificate_goes_where_its_address_is(live: Server) -> None:
     )
     assert done.returncode == 0
     assert "for no address that the front door has now" in done.stdout
+
+
+# -- a move that is broken off, and what changes around the site (the review) ---------------------
+
+OTHER_NUMBER = "34-1-2-3.sslip.io"
+
+
+def _stop_at(live: Server, what: str) -> None:
+    """The next start of the containers is cut: the machine goes off, or the reader goes away."""
+    docker = live.root / "bin" / "docker"
+    docker.write_text(
+        docker.read_text().replace(
+            '*" up -d --wait "*)',
+            f'*" up -d --wait "*) if [[ -f "$FAKE_ROOT/cut" ]]; then rm "$FAKE_ROOT/cut"; {what}; fi;',
+            1,
+        )
+    )
+    (live.root / "cut").touch()
+
+
+def _looks_at_the_certificate(live: Server) -> None:
+    """The site answers as to a browser: only with a certificate that is good for the name."""
+    _program(
+        live.root / "bin" / "curl",
+        'host="$(printf "%s\\n" "$@" | sed -n "s#^https://\\([^:/]*\\).*#\\1#p" | tail -1)"\n'
+        'grep -qx "MARKX_SITE_HOSTNAME=$host" "$MARKX_COMPOSE_ENV" || exit 60\n'
+        f'openssl x509 -in {live.tls}/fullchain.pem -noout -checkhost "$host" | grep -q "does match" || exit 60\n'
+        f"openssl x509 -in {live.tls}/fullchain.pem -noout -checkend 0 >/dev/null || exit 60\n"
+        'echo \'{"status":"ready"}\'\n',
+    )
+
+
+@pytest.mark.parametrize("next_command", [("domain", "apply"), ("deploy", "rel2")])
+def test_a_move_that_was_broken_off_is_never_said_to_be_done(
+    live: Server, next_command: tuple[str, str]
+) -> None:
+    _leads(live, NUMBER)
+    _certificate(live.root / "given", NAME, f"www.{NAME}")
+    _stop_at(live, "kill -9 $PPID")
+    assert live.deploy_sh("domain", NAME).returncode == -9
+    before = len(live.log)
+    again = live.deploy_sh(*next_command)
+    assert "a move of the site was broken off before" in again.stdout, again.stdout + again.stderr
+    assert _settings(live)["MARKX_DOMAIN"] == NAME, "what the founder asked for stays asked for"
+    assert not (live.config / ".move-under-way").exists()
+    assert list(live.config.glob(".before-the-move*")) == []
+    if next_command[0] == "deploy":  # with the settings of before; the launch then moves the site
+        _is_as_before(live)
+        return
+    assert again.returncode == 0, again.stdout + again.stderr
+    assert _said(again).startswith(f"domain: https://{NAME} since now")
+    assert any(" up -d --wait api worker web" in line for line in live.log[before:])
+    assert any("telegram_setup webhook" in line for line in live.log[before:])
+
+
+def test_a_way_back_that_was_broken_off_is_done_the_next_time(live: Server) -> None:
+    _leads(live, NUMBER)
+    _certificate(live.root / "given", NAME, f"www.{NAME}")
+    assert live.deploy_sh("domain", NAME).returncode == 0
+    _stop_at(live, "kill -9 $PPID")
+    assert live.deploy_sh("domain", "none").returncode == -9
+    before = len(live.log)
+    assert live.deploy_sh("domain", "none").returncode == 0
+    _is_as_before(live)
+    assert any(" up -d --wait api worker web" in line for line in live.log[before:])
+
+
+def test_a_connection_that_is_lost_does_not_end_a_move_in_the_middle(live: Server) -> None:
+    _leads(live, NUMBER)
+    _certificate(live.root / "given", NAME, f"www.{NAME}")
+    (live.root / "answers" / NAME).unlink()  # so everything has to be put back, unheard
+    _stop_at(live, "kill -HUP $PPID; echo starting >&2")
+    moving = subprocess.Popen(
+        ["bash", str(DEPLOY), "domain", NAME], env=live.env,
+        stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+    )  # fmt: skip
+    assert moving.stdout is not None
+    moving.stdout.readline()
+    moving.stdout.close()
+    assert moving.wait(60) == 3
+    _is_as_before(live)
+    assert list(live.config.glob(".before-the-move*")) == []
+    assert len([x for x in live.log if " up -d --wait api worker web" in x]) == 2
+
+
+def test_it_is_not_said_to_be_there_when_it_does_not_answer_there(live: Server) -> None:
+    _leads(live, NUMBER)
+    _certificate(live.root / "given", NAME, f"www.{NAME}")
+    assert live.deploy_sh("domain", NAME).returncode == 0
+    (live.root / "answers" / NAME).unlink()
+    done = live.deploy_sh("domain", "apply")
+    assert done.returncode == 3
+    assert "NOT RIGHT: the site does not answer" in _said(done)
+
+
+def test_a_server_with_another_number_gets_the_certificate_of_its_new_address(live: Server) -> None:
+    _leads(live, NUMBER)
+    _certificate(live.root / "given", NAME, f"www.{NAME}")
+    assert live.deploy_sh("domain", NAME).returncode == 0
+    # What the launch writes when the server's number is another one.
+    settings = live.config / "compose.env"
+    settings.write_text(settings.read_text().replace(BASE, OTHER_NUMBER))
+    _looks_at_the_certificate(live)
+    # Nobody gives one: the way back is not begun, and the site stays reachable.
+    done = live.deploy_sh("domain", "none")
+    assert done.returncode == 3
+    assert f"NOT CHANGED: there is no certificate for https://{OTHER_NUMBER}" in _said(done)
+    assert _settings(live)["MARKX_SITE_HOSTNAME"] == NAME
+    # The name still leads to the number before: nobody reaches the site, and one line says so.
+    assert live.deploy_sh("domain", "").returncode == 0
+    (live.config / "compose.env").write_text(
+        re.sub(r"MARKX_DOMAIN=.*", f"MARKX_DOMAIN={NAME}", settings.read_text())
+    )
+    _certificate(live.root / f"given-{OTHER_NUMBER}", OTHER_NUMBER)
+    done = live.deploy_sh("domain", "apply")
+    assert done.returncode == 3
+    assert f"NOT REACHED: {NAME} leads to {NUMBER}, and this server is 34.1.2.3" in _said(done)
+    assert _names_in(live.tls / "other" / "fullchain.pem") == {OTHER_NUMBER}
+    assert live.deploy_sh("domain", "none").returncode == 0
+    assert _settings(live)["MARKX_SITE_HOSTNAME"] == OTHER_NUMBER
+
+
+def test_the_certificate_of_the_address_before_is_watched_and_asked_for_again(live: Server) -> None:
+    _leads(live, NUMBER)
+    _certificate(live.root / "given", NAME, f"www.{NAME}")
+    assert live.deploy_sh("domain", NAME).returncode == 0
+    (live.tls / "other" / "privkey.pem").chmod(0o600)
+    _certificate(live.tls / "other", BASE, days=5)
+    done = live.deploy_sh("certificate", "check")
+    assert done.returncode != 0
+    assert f"the certificate of the address before, {BASE}, expires in" in done.stderr
+    _certificate(live.root / f"given-{BASE}", BASE)
+    assert live.deploy_sh("domain", "apply").returncode == 0
+    assert live.deploy_sh("certificate", "check").returncode == 0
+
+
+def test_what_was_stopped_on_purpose_is_not_started_by_a_move(live: Server) -> None:
+    _leads(live, NUMBER)
+    _certificate(live.root / "given", NAME, f"www.{NAME}")
+    (live.config / "deploy-halted").write_text("failed_release=rel1\n")
+    done = live.deploy_sh("domain", NAME)
+    assert done.returncode == 3
+    assert "the last deployment halted" in _said(done)
+    _is_as_before(live)
+    assert not any(" up -d" in line for line in live.log)
+
+
+def test_no_browser_keeps_the_way_from_one_address_to_the_other() -> None:
+    """A redirect that is kept for good would send people round in a circle after a way back."""
+    text = TEMPLATE.read_text(encoding="utf-8")
+    assert not re.search(r"return 30[18]\b", text)
+    for block in text.split("\nserver {")[1:]:
+        if re.search(r"return 30[27] https://", block):
+            assert 'add_header Cache-Control "no-store" always;' in block
 
 
 def test_the_front_door_keeps_every_link_of_the_old_address() -> None:

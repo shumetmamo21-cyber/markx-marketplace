@@ -4,8 +4,11 @@ Google was never asked and nothing was ever bought. Every test here fails on the
 from __future__ import annotations
 
 import json
+import os
 import re
-from collections.abc import Iterator
+import signal
+import time
+from collections.abc import Callable, Iterator
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -31,6 +34,7 @@ from tests.standins.google_visit import (
     MAIL_USER,
     OLD_PASSWORD,
     GoogleAndTheServer,
+    Refusal,
 )
 
 NAME = "abuvo.com"
@@ -228,6 +232,128 @@ def test_a_name_bought_somewhere_else_shows_the_lines_to_type_there(
     assert f"MARKX_SITE_HOSTNAME={NAME}\n" in world.compose_file()
 
 
+def _order(world: GoogleAndTheServer, then: Callable[[str], None]) -> None:
+    """`then` happens while Google carries out the order itself."""
+    really = world._names
+
+    def names(name: str, words: list[str], flags: dict[str, str]) -> str:
+        out = really(name, words, flags)
+        if name.endswith("register") and "validate-only" not in flags:
+            then(words[0])
+        return out
+
+    world._names = names  # type: ignore[method-assign]
+
+
+def test_an_order_that_failed_is_not_said_to_be_bought_and_can_be_done_again(
+    world: GoogleAndTheServer, phone: Phone
+) -> None:
+    def fails(name: str) -> None:
+        if len(world.paid) > 1:
+            return
+        world.bought[name]["state"] = "REGISTRATION_FAILED"
+        raise Refusal("the card was declined")
+
+    _order(world, fails)
+    done = _go(phone, "domain")
+    assert done.code == 1
+    assert f"{NAME} is bought" not in done.text
+    assert "I could not see that the name was bought" in done.text
+    assert f"MARKX_SITE_HOSTNAME={HOST}\n" in world.compose_file()
+    again = _go(phone, "domain")
+    assert again.code == 0, again.text
+    assert f"An earlier order of {NAME} failed, and was not paid for" in again.text
+    assert world.bought[NAME]["state"] == "ACTIVE"
+    assert f"MARKX_SITE_HOSTNAME={NAME}\n" in world.compose_file()
+
+
+@pytest.mark.parametrize("what", ["the phone is gone", "the list is late"])
+def test_once_ordered_the_place_for_its_lines_stays(
+    world: GoogleAndTheServer, phone: Phone, what: str
+) -> None:
+    """The order names the place. Taken away, the name would lead nowhere for good."""
+
+    def happens(_: str) -> None:
+        if what == "the phone is gone":
+            os.kill(phone.pid, signal.SIGHUP)
+            time.sleep(1)
+        else:
+            world.list_is_late = 4
+            raise Refusal("deadline exceeded")
+
+    _order(world, happens)
+    done = _go(phone, "domain")
+    assert done.code != 0
+    assert world.paid == [f"{NAME} 12.00 USD"]
+    assert [z["dnsName"] for z in world.zones.values()] == [f"{NAME}."]
+    assert "Whatever I had changed is put back" not in done.text
+    again = _go(phone, "domain")
+    assert again.code == 0, again.text
+    assert world.paid == [f"{NAME} 12.00 USD"]
+    assert "read at another place" not in again.text
+    assert f"MARKX_SITE_HOSTNAME={NAME}\n" in world.compose_file()
+
+
+@pytest.mark.parametrize("yes", ["y", "n"])
+def test_a_name_whose_lines_are_read_elsewhere_is_led_here_after_a_yes(
+    world: GoogleAndTheServer, phone: Phone, yes: str
+) -> None:
+    elsewhere = ["ns1.example.net", "ns2.example.net"]
+    world.bought[NAME] = {
+        "domainName": NAME, "state": "ACTIVE", "dnsSettings": {"customDns": {"nameServers": elsewhere}},
+    }  # fmt: skip
+    done = _go(phone, "domain", first=(("Shall I lead it here", yes),))
+    assert "ns1.example.net, ns2.example.net" in done.text
+    now = world.bought[NAME]["dnsSettings"]["customDns"]["nameServers"]
+    if yes == "y":
+        assert done.code == 0, done.text
+        (zone,) = world.zones.values()
+        assert now == zone["nameServers"]
+    else:
+        assert done.code == 1
+        assert now == elsewhere
+        assert f"MARKX_SITE_HOSTNAME={HOST}\n" in world.compose_file()
+
+
+def test_a_name_that_google_has_switched_off_is_said(
+    world: GoogleAndTheServer, phone: Phone
+) -> None:
+    world.bought[NAME] = {"domainName": NAME, "state": "SUSPENDED"}
+    done = _go(phone, "domain")
+    assert done.code == 1
+    assert "does not work now (SUSPENDED)" in done.text
+    assert world.paid == []
+
+
+def test_an_earlier_servers_number_does_not_stand_in_the_way(
+    world: GoogleAndTheServer, phone: Phone
+) -> None:
+    world.numbers["markx-server-address"] = "34.1.2.3"
+    done = _go(phone, "domain")
+    assert done.code == 0, done.text
+    assert world.numbers["markx-server-address-35-234-81-91"] == "35.234.81.91"
+
+
+def test_the_monitor_looks_at_the_domain_in_the_same_visit(
+    world: GoogleAndTheServer, phone: Phone
+) -> None:
+    begun: list[int] = []
+
+    def begin(_: str) -> str:
+        number = int(re.findall(r"=+ (\d) / 7 =+", phone.seen)[-1])
+        begun.append(number)
+        return "y" if number == 6 or (number == 2 and begun.count(2) == 2) else "n"
+
+    chosen = iter(["2", ""])
+    done = _go(
+        phone,
+        first=(("Shall I do this now", begin), ("type its number", lambda _: next(chosen)),
+               ("To which email address shall the alert", OWN)),
+    )  # fmt: skip
+    looks = {c["monitoredResource"]["labels"]["host"] for c in world.checks.values()}
+    assert looks == {NAME}, done.text[-1500:]
+
+
 @pytest.mark.parametrize("what", ["the name", "the certificate"])
 def test_what_does_not_come_yet_leaves_the_site_where_it_is_and_says_why(
     world: GoogleAndTheServer, phone: Phone, what: str
@@ -400,8 +526,11 @@ def test_every_call_fails_once(tmp_path: Path, step: str, how: str) -> None:
                 assert "unexpected" not in done.lines[0], where
                 if step == "email" and "server new-email" not in where:
                     assert world.env_file() == before, where
-                # The place for the lines goes when nothing was bought.
-                if step == "domain" and not world.paid and "NOT PUT BACK" not in done.lines[0]:
+                # The place for the lines goes when nothing was ordered. Once ordered it stays: the
+                # order names it, and only Google knows whether it was carried out.
+                call = world.calls[index]
+                ordered = "registrations register" in call and "--validate-only" not in call
+                if step == "domain" and not ordered and not world.paid and "NOT PUT BACK" not in done.lines[0]:  # fmt: skip
                     assert world.zones == {}, where
             world.fail_at = None
             again = _go(phone, step)

@@ -95,6 +95,9 @@ def test_the_address_for_answers_is_the_one_that_the_founder_entered(
     path = "/admin/settings/email.reply_to"
     wrong = founder.put(path, json={"value": "not an address"})
     assert (wrong.status_code, wrong.json()["error"]["code"]) == (422, "setting_not_an_address")
+    # What no email can carry in its head: each of these would have stopped every email.
+    for broken in ("info.@abuvo.com", ".info@abuvo.com", "a..b@abuvo.com"):
+        assert founder.put(path, json={"value": broken}).status_code == 422, broken
     for several in ("a@abuvo.com, b@abuvo.com", "a@abuvo.com\nBcc: b@abuvo.com", "<a@abuvo.com>"):
         assert founder.put(path, json={"value": several}).status_code == 422, several
     email.get_email_sender().send(EMAIL, reference="r")
@@ -103,6 +106,18 @@ def test_the_address_for_answers_is_the_one_that_the_founder_entered(
     before, after = mail_server.taken
     assert before.message["Reply-To"] is None
     assert str(after.message["Reply-To"]) == "people@abuvo.com"
+
+
+def test_an_address_that_nobody_can_write_to_stops_no_email(
+    mail_server: SmtpStandIn, trusting: ssl.SSLContext
+) -> None:
+    mail_server.address = FROM
+    SmtpEmailSender(
+        address=FROM, server="localhost", port=mail_server.port, password=TEST_MAILBOX_PASSWORD,
+        timeout_seconds=5, tls=trusting, reply_to="info.@abuvo.com",
+    ).send(EMAIL, reference="r")  # fmt: skip
+    (taken,) = mail_server.taken
+    assert taken.message["Reply-To"] is None
 
 
 def test_the_new_settings_are_looked_at_when_the_server_starts() -> None:
@@ -172,9 +187,9 @@ def test_everything_stands_at_the_domain() -> None:
     ("name", "instead", "missing"),
     [
         ("abuvo.com", [], 'SPF: abuvo.com TXT "v=spf1 include:amazonses.com ~all"'),
-        ("abuvo.com", ["v=spf1 include:_spf.google.com ~all"], 'SPF: abuvo.com TXT "v=spf1 include:amazonses.com ~all"'),
+        ("abuvo.com", ["v=spf1 include:_spf.google.com ~all"], 'SPF: abuvo.com TXT "v=spf1 include:_spf.google.com include:amazonses.com ~all"'),
         # Two of them count as none.
-        ("abuvo.com", ["v=spf1 include:amazonses.com ~all", "v=spf1 -all"], 'SPF: abuvo.com TXT "v=spf1 include:amazonses.com ~all"'),
+        ("abuvo.com", ["v=spf1 include:amazonses.com ~all", "v=spf1 -all"], 'SPF: abuvo.com TXT "v=spf1 include:amazonses.com -all"'),
         ("def._domainkey.abuvo.com", [], "DKIM: def._domainkey.abuvo.com"),
         ("def._domainkey.abuvo.com", ["k=rsa; p="], "DKIM: def._domainkey.abuvo.com"),
         ("_dmarc.abuvo.com", [], 'DMARC: _dmarc.abuvo.com TXT "v=DMARC1; p=none"'),
@@ -187,6 +202,17 @@ def test_the_line_that_is_missing_is_named_as_it_has_to_be_written(
     seen = _seen(GOOD | {name: instead})
     assert seen.missing == (missing,)
     assert seen.yes is False
+
+
+def test_a_plus_before_the_word_is_the_same_word() -> None:
+    assert _seen(GOOD | {"abuvo.com": ["v=spf1 +include:amazonses.com ~all"]}).yes is True
+
+
+def test_who_sends_for_the_name_today_stays_in_the_line() -> None:
+    seen = _seen(GOOD | {"abuvo.com": ["v=spf1 mx include:_spf.google.com -all"]})
+    assert seen.missing == (
+        'SPF: abuvo.com TXT "v=spf1 mx include:_spf.google.com include:amazonses.com -all"',
+    )
 
 
 def test_a_service_that_is_not_known_is_told_in_the_settings() -> None:

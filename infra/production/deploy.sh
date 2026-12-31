@@ -570,6 +570,7 @@ there_is_room() {
 
 cmd_deploy() {
   require_release "${1:-}"
+  after_a_broken_move  # D-197: never with the settings of half a move
   local release="$MARKX_RELEASE" previous
   # D-103: never deploy with the setting on. If this deployment failed after
   # its migration, the setting would make an older release say yes to a
@@ -810,6 +811,14 @@ cert_check() {
     fail "the certificate expires in $days day(s) ($end) and was not renewed (renewal: $tls_renewal)"
   fi
   say "certificate: $days day(s) left, until $end (renewal: $tls_renewal)"
+  # D-197: at a domain, that of the address before as well: every old link leads over it, and the way back.
+  cert="$tls_dir/other/fullchain.pem"
+  if [[ "$site_host" != "$(base_host)" && -f "$cert" ]]; then
+    certificate_is_for "$cert" "$(base_host)" || fail "the address before, $(base_host), has no certificate that holds: old links show a warning. Run the launch again"
+    days="$(certificate_days_left "$cert")"
+    (( days >= tls_warn_days )) || fail "the certificate of the address before, $(base_host), expires in $days day(s) and was not renewed (renewal: $tls_renewal)"
+    say "certificate of $(base_host), which leads here: $days day(s) left"
+  fi
 }
 
 # The deploy hook certbot runs for each renewed certificate. It starts with
