@@ -37,7 +37,7 @@ HOW = (
 # What several journeys share, and nobody runs by itself.
 TOOLS = frozenset(
     {"a11y.mjs", "mail.mjs", "name.mjs", "phone.mjs", "place.mjs",
-     "staff-code.mjs", "telegram-code.mjs"}
+     "staff-code.mjs", "telegram-app.mjs", "telegram-code.mjs"}
 )
 # What `node` runs. Anything else in the folder is no script.
 SCRIPTS = frozenset({".mjs", ".js", ".cjs", ".ts", ".mts", ".cts"})

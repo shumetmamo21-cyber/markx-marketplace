@@ -88,6 +88,8 @@ def upgrade() -> None:
         ),
         sa.PrimaryKeyConstraint("id", name=op.f("pk_telegram_app_state")),
     )
+    # Whose Telegram it is, the first name and the number: nothing for whoever only reads figures.
+    op.execute("revoke all on telegram_app_visits from markx_readonly")
 
 
 def downgrade() -> None:

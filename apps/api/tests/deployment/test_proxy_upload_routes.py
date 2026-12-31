@@ -64,12 +64,14 @@ def _upload_paths() -> list[str]:
 def test_every_upload_route_of_the_api_passes_the_proxys_upload_location() -> None:
     patterns = [pattern for pattern, _ in _upload_locations()]
     paths = _upload_paths()
-    # The twelve routes that take a file today: the two R17-1 found among
+    # The thirteen routes that take a file today: the two R17-1 found among
     # them, a shop's product suggestion, which carries its photos since
     # D-113 (a product is shown only with a photo), a shop's own listing
     # with its photos and another photo of it, since D-114, and the file a
-    # digital listing sells, since D-115; and a guest's photo of a problem, since D-176.
-    assert len(paths) == 12, paths
+    # digital listing sells, since D-115; and a guest's photo of a problem, since D-176,
+    # and what a page inside Telegram sends to its reader's own chat, since D-202.
+    assert len(paths) == 13, paths
+    assert "/api/v1/telegram-app/send-file" in paths
     assert GUESTS_PHOTO in paths
     assert f"/api/v1/seller/{SAMPLE_ID}/store/logo" in paths
     assert f"/api/v1/me/addresses/{SAMPLE_ID}/gate-photo" in paths

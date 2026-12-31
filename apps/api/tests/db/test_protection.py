@@ -387,6 +387,7 @@ READ_FOR_FIGURES = frozenset(
         "staff_notice_events",
         "staff_notices",
         "stores",
+        "telegram_app_state",  # whether the bot is prepared: nothing about a person (D-202)
         "telegram_updates",
         "towns",
         "tracking_events",
@@ -426,6 +427,7 @@ HIDDEN_FROM_ANALYSIS = frozenset(
         "staff_key_setups",
         "staff_members",
         "team_invitations",
+        "telegram_app_visits",  # whose Telegram a page is open in, and the number (D-202)
         "telegram_init_data_uses",
         "telegram_link_tokens",
         "telegram_removals",

@@ -79,6 +79,8 @@ ROWS: dict[str, dict[str, Any]] = {
         "channel": "email", "email": "example@example.com", "email_ref": HASH, "language": "am",
         "corrected_at": LATER, "stopped_at": LATER, "stop_reason": "stopped",
     },
+    # Telegram said that the bot is prepared (D-202).
+    "telegram_app_state": {"ready": True, "ready_since": WHEN},
     "orders": {
         "code": "MX-34679A", "buyer_user_id": A_PARENT, "delivery_zone_id": A_PARENT,
         "currency": "ETB", "items_total_santim": 100, "delivery_total_santim": 25,
