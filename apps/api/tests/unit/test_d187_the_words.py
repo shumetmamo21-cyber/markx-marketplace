@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from markx.core.brand import BRAND_AM
+from markx.core.brand import BRAND_AM, named
 
 API = Path(__file__).resolve().parents[2]
 SEARCH_WORDS = 6
@@ -27,7 +27,7 @@ def _texts() -> list[tuple[str, str]]:
     return found
 
 
-TEXTS = _texts()
+TEXTS = named(_texts())
 # What must not stand anywhere, by the letter of the rule, also in a draft.
 NEVER = {
     "a: a lower price": r"(?<!የዋጋ )ቅና[ሽሾሹሻሺሼ]",
@@ -165,7 +165,7 @@ def test_the_list_of_the_words_is_where_a_session_looks_for_it() -> None:
         "መልስ መስጠት",
         "ሊንክ",
         "የማስረከቢያ ኮድ",
-        f"የ{BRAND_AM} ክፍያ",
+        "የ[[brand:am]] ክፍያ",
     ):
         assert word in words
     assert "docs/AMHARIC_WORDS.md" in (root / "AGENTS.md").read_text(encoding="utf-8")

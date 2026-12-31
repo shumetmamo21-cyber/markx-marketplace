@@ -67,7 +67,7 @@ async function staffSignIn(page) {
   signingIn = true;
   for (let attempt = 1; ; attempt++) {
     await page.fill('input[name=totp]', await unusedCode(SECRET));
-    await page.getByRole('button', { name: 'Sign in' }).click();
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
     // A code already used in this 30-second step (by an earlier journey) is
     // refused once as a replay; the next one is then tried.
     const refusal = page.locator('form [role=alert]');

@@ -79,7 +79,7 @@ def _sender(transport: Any, **overrides: Any) -> HttpSmsSender:
     settings: dict[str, Any] = {
         "endpoint": ENDPOINT,
         "api_key": API_KEY,
-        "sender_id": f"{BRAND}",
+        "sender_id": "TestShop",
         "timeout_seconds": 8.0,
         "transport": transport,
     }
@@ -156,7 +156,7 @@ def test_a_message_the_provider_accepts() -> None:
     assert timeout == 3.5
     assert headers["Authorization"] == f"Bearer {API_KEY}"
     assert headers["Content-Type"] == "application/json; charset=utf-8"
-    assert json.loads(body) == {"to": E164, "from": f"{BRAND}", "text": TEXT, "reference": "r-1"}
+    assert json.loads(body) == {"to": E164, "from": "TestShop", "text": TEXT, "reference": "r-1"}
 
 
 def test_amharic_is_sent_as_utf8_and_counted_as_unicode() -> None:
@@ -497,7 +497,7 @@ def _production(**overrides: Any) -> dict[str, Any]:
         "sms_provider": "http",
         "sms_api_url": ENDPOINT,
         "sms_api_key": API_KEY,
-        "sms_sender_id": f"{BRAND}",
+        "sms_sender_id": "TestShop",
         # A real server also keeps its files in real object storage, and its
         # pictures on their own domain (D-090).
         "file_storage_provider": "r2",
@@ -567,14 +567,12 @@ def test_the_endpoint_must_be_a_fixed_https_url(url: str, problem: str) -> None:
         Config(sms_api_url=url)
 
 
-@pytest.mark.parametrize("sender", [f"{BRAND}", "MARKX2026", "8811", "+251911234567"])
+@pytest.mark.parametrize("sender", ["TestShop", "MARKX2026", "8811", "+251911234567"])
 def test_valid_sender_ids(sender: str) -> None:
     assert Config(sms_sender_id=sender).sms_sender_id == sender
 
 
-@pytest.mark.parametrize(
-    "sender", ["Mark X", f"{BRAND}Marketplace", f"{BRAND_AM}", "1234567890123456"]
-)
+@pytest.mark.parametrize("sender", ["Mark X", "TestMarketplace", f"{BRAND_AM}", "1234567890123456"])
 def test_invalid_sender_ids(sender: str) -> None:
     with pytest.raises(ValidationError, match="MARKX_SMS_SENDER_ID"):
         Config(sms_sender_id=sender)
@@ -588,7 +586,7 @@ def test_the_timeout_is_short_and_positive(timeout: float) -> None:
 
 def test_a_missing_key_error_never_shows_the_other_values() -> None:
     with pytest.raises(ValidationError) as excinfo:
-        Config(sms_provider="http", sms_api_key=API_KEY, sms_sender_id=f"{BRAND}")
+        Config(sms_provider="http", sms_api_key=API_KEY, sms_sender_id="TestShop")
     assert "MARKX_SMS_API_URL must be set" in str(excinfo.value)
     assert API_KEY not in str(excinfo.value)
 
@@ -597,7 +595,7 @@ def test_the_factory_builds_the_https_adapter_from_the_configuration(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     config = Config(sms_provider="http", sms_api_url=ENDPOINT, sms_api_key=API_KEY,
-                    sms_sender_id=f"{BRAND}", sms_timeout_seconds=4)  # fmt: skip
+                    sms_sender_id="TestShop", sms_timeout_seconds=4)  # fmt: skip
     monkeypatch.setattr(sms, "get_config", lambda: config)
     sender = sms.get_sms_sender()
     assert isinstance(sender, HttpSmsSender)

@@ -82,6 +82,19 @@ https_port="${MARKX_LAUNCH_HTTPS_PORT:-443}"
 compose_env="$config_dir/compose.env"
 created=()   # what this run made, for the summary (names only)
 
+# What the marketplace is called, from its one place in the code (D-196): this copy's until the
+# newest code is there.
+name_from_the_code() { # latin|amharic [file] -> the name
+  python3 -c 'import json, sys; print(json.load(open(sys.argv[1], encoding="utf-8"))[sys.argv[2]])' \
+    "${2:-$launch_dir/brand/name.json}" "$1" \
+    || fail "the name could not be read from $launch_dir/brand/name.json" "ስሙ ከ$launch_dir/brand/name.json ሊነበብ አልቻለም።"
+}
+own_name="$(dirname "${BASH_SOURCE[0]}")/../../brand/name.json"
+brand="The site"; brand_am="ድረ-ገጹ"
+if [[ -f "$own_name" ]]; then
+  brand="$(name_from_the_code latin "$own_name")"; brand_am="$(name_from_the_code amharic "$own_name")"
+fi
+
 # -- 1. the code from main ------------------------------------------------------------------
 
 # The code is public and goes into images whose programs run as other
@@ -112,15 +125,8 @@ take_the_code() {
   code_readable_by_all
   release="$(git -C "$launch_dir" rev-parse --short=12 HEAD)"
   deploy="$launch_dir/infra/production/deploy.sh"
-  # What the marketplace is called, from the one place in the code (D-196).
   brand="$(name_from_the_code latin)"
   brand_am="$(name_from_the_code amharic)"
-}
-
-name_from_the_code() { # latin|amharic -> the name
-  python3 -c 'import json, sys; print(json.load(open(sys.argv[1], encoding="utf-8"))[sys.argv[2]])' \
-    "$launch_dir/brand/name.json" "$1" \
-    || fail "the name could not be read from $launch_dir/brand/name.json" "ስሙ ከ$launch_dir/brand/name.json ሊነበብ አልቻለም።"
 }
 
 # -- 2. this server ---------------------------------------------------------------------------

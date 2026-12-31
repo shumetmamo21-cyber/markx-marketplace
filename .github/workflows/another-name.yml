@@ -94,7 +94,7 @@ jobs:
 
   # Every page of a visitor, a buyer, a guest, a shop, a rider and staff in both languages, with its title,
   # its icons, the card of its link, printed pages and downloads. In front of each journey stands
-  # `e2e/no-old-name.mjs`, which reads all that comes over the network and all that stands on a page.
+  # `scripts/no-old-name.mjs`, which reads all that comes over the network and all that stands on a page.
   pages:
     name: Every page (${{ matrix.latin }})
     runs-on: ubuntu-24.04
@@ -214,7 +214,7 @@ jobs:
       - name: Walk through it, and read everything
         working-directory: apps/web
         env:
-          NODE_OPTIONS: --import ${{ github.workspace }}/apps/web/e2e/no-old-name.mjs
+          NODE_OPTIONS: --import ${{ github.workspace }}/apps/web/scripts/no-old-name.mjs
         run: |
           mkdir -p "$RUNNER_TEMP/shots"
           # As on the day itself: the pictures of the guide for shops are taken again.

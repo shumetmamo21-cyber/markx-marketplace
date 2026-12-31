@@ -22,7 +22,7 @@ from typing import Any
 import pytest
 import yaml
 
-from markx.core.brand import BRAND
+from markx.core.brand import BRAND, named
 from tests.standins.smtp import make_certificate
 
 REPO = Path(__file__).resolve().parents[4]
@@ -30,7 +30,9 @@ SCRIPT = REPO / ".github" / "scripts" / "outside_check.py"
 WORKFLOW = (REPO / ".github" / "workflows" / "outside-check.yml").read_text()
 ROBOT = "github-actions[bot]"
 # The home page as people get it: its title, in Amharic, from the site's own words.
-TITLE = json.loads((REPO / "apps" / "web" / "messages" / "am.json").read_text())["meta"]["title"]
+TITLE = named(
+    json.loads((REPO / "apps" / "web" / "messages" / "am.json").read_text())["meta"]["title"]
+)
 HOME = f"<title>{TITLE}</title>"
 
 spec = importlib.util.spec_from_file_location("outside_check", SCRIPT)
@@ -447,7 +449,7 @@ def test_the_workflow_may_only_read_the_code_and_write_issues_and_only_on_main()
     )
     assert "permissions" not in job
     checkout, look = job["steps"]
-    assert checkout["with"] == {"persist-credentials": False, "sparse-checkout": ".github/scripts"}
+    assert checkout["with"] == {"persist-credentials": False, "sparse-checkout": ".github/scripts\nbrand\n"}
     assert look["run"] == "python3 .github/scripts/outside_check.py"
     # GitHub's own token, given for each run; nothing written down.
     assert look["env"] == {"GITHUB_TOKEN": "${{ github.token }}"}

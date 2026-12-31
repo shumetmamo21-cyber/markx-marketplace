@@ -18334,7 +18334,7 @@ categories, the bot's and the mailbox's address) and which shop has the new one 
 
 The workflow **"Another name"** gives MarkX three made-up names, one after the other, as on the day itself: a short one, one of fourteen letters and one of two words. Then a week of the market is played, in which everything that anybody
 gets is read (every message, email, answer of the bot, page and file, `play/guard.py`), and a browser walks through the pages of a visitor, a buyer, a guest, a shop, a rider and staff in both languages, with
-`e2e/no-old-name.mjs` in front, which reads all that comes over the network and all that stands on a page. The old name is found nowhere.
+`scripts/no-old-name.mjs` in front, which reads all that comes over the network and all that stands on a page. The old name is found nowhere.
 
 **What keeps the first name:** what only engineers see (the packages, the settings `MARKX_…`, the containers, the stores, this repository, the names of the cookies and of what a page keeps in a browser, one header between
 the website and the API).

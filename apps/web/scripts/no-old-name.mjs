@@ -1,7 +1,7 @@
 // Reads everything that the journeys' browsers get, and finds no earlier name of the
 // marketplace in it (D-196). It stands in front of any journey, which knows nothing of it:
 //
-//   NODE_OPTIONS="--import $PWD/e2e/no-old-name.mjs" node e2e/main-journeys.mjs
+//   NODE_OPTIONS="--import $PWD/scripts/no-old-name.mjs" node e2e/main-journeys.mjs
 //
 // Every page, script, picture with words, list and file that comes over the network is read, in
 // every window of every person of the journey; and each page as it stands, with its title and what a
@@ -63,6 +63,15 @@ for (const engine of [playwright.chromium, playwright.firefox, playwright.webkit
   };
 }
 
+// What a journey asks for itself, as a chat or a search engine does.
+const plainFetch = globalThis.fetch;
+globalThis.fetch = async (...asked) => {
+  const answer = await plainFetch(...asked);
+  if (/^text\/|json|javascript|xml/.test(answer.headers.get('content-type') ?? '')) later(answer.clone().text().then((body) => look(`${answer.url} (what came)`, body, !/\/lost-order/.test(answer.url))));
+  return answer;
+};
+
+process.on('beforeExit', () => Promise.all(busy));
 process.on('exit', (code) => {
   console.log(`the name: ${read} texts were read, an earlier name stands in ${found.size}`);
   for (const [where, words] of found) console.log(`  ${where}: …${words}…`);

@@ -349,7 +349,7 @@ class Config(BaseSettings):
         # characters, or a number of at most 15 digits.
         if not (_SENDER_NAME.fullmatch(value) or _SENDER_NUMBER.fullmatch(value)):
             raise ValueError(
-                "MARKX_SMS_SENDER_ID must be at most 11 letters and digits (such as MarkX) "
+                "MARKX_SMS_SENDER_ID must be at most 11 letters and digits (such as a name) "
                 "or a number of at most 15 digits"
             )
         return value

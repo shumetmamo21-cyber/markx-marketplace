@@ -1,6 +1,7 @@
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";
 
+// @ts-expect-error: plain JavaScript, which the journeys run as it is
 import { named } from "./e2e/name.mjs";
 
 // The tests read the messages as a page does: with the name of the marketplace in them (D-196).
