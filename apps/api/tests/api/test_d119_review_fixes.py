@@ -414,7 +414,9 @@ def test_the_browser_cookie_is_private_proves_nothing_and_is_forgotten_after_a_y
         c for c in response.headers.get_list("set-cookie") if c.startswith("markx_browser=")
     )
     assert "HttpOnly" in cookie
-    assert "Path=/api/v1/auth" in cookie
+    # Bound to exactly this address (D-197): a browser takes such a cookie for all of it, or not at all.
+    assert "Path=/;" in cookie
+    assert "Domain" not in cookie
     assert "SameSite=lax" in cookie
     token = client.http.cookies.get("markx_browser")
     assert token

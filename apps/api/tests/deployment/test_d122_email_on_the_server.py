@@ -146,11 +146,13 @@ def test_the_example_names_the_four_settings_and_gives_none_of_their_values() ->
     """The mailbox, its server, its port and its password are the server's own
     (the founder's rule): the example shows the names, and no value."""
     lines = (PRODUCTION / "env" / "api.env.example").read_text().splitlines()
-    for name in SETTINGS:
+    # D-197: a service that sends for a domain may have a name of its own to sign in with.
+    every = {*SETTINGS, "MARKX_EMAIL_SMTP_USER"}
+    for name in every:
         assert [line for line in lines if name in line and "=" in line] == [f"# {name}="]
     # They are exactly the settings the application reads.
     fields = {f"MARKX_{field.upper()}" for field in Config.model_fields}
-    assert set(SETTINGS) == {
+    assert every == {
         name for name in fields if re.match(r"MARKX_EMAIL_(ADDRESS|SMTP_)", name)
     }
     # And nothing else of what is deployed or built holds one of them.

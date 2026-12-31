@@ -136,7 +136,7 @@ def test_399_a_day_with_gmail_and_what_the_founder_enters_with_another_service(
         _with(monkeypatch, gmail)
         with pytest.raises(ValidationFailed) as refused:
             settings_store.set_setting(db, "email.daily_total", 400)
-        assert refused.value.code == "setting_gmail_limit"
+        assert refused.value.code == "setting_invalid"
         settings_store.set_setting(db, "email.daily_total", 399)
     _with(monkeypatch, SES)
     settings_store.set_setting(db, "email.daily_total", 10_000)
@@ -171,14 +171,14 @@ def test_everything_stands_at_the_domain() -> None:
 @pytest.mark.parametrize(
     ("name", "instead", "missing"),
     [
-        ("abuvo.com", [], "SPF: abuvo.com TXT v=spf1 include:amazonses.com ~all"),
-        ("abuvo.com", ["v=spf1 include:_spf.google.com ~all"], "SPF: abuvo.com TXT v=spf1 include:amazonses.com ~all"),
+        ("abuvo.com", [], 'SPF: abuvo.com TXT "v=spf1 include:amazonses.com ~all"'),
+        ("abuvo.com", ["v=spf1 include:_spf.google.com ~all"], 'SPF: abuvo.com TXT "v=spf1 include:amazonses.com ~all"'),
         # Two of them count as none.
-        ("abuvo.com", ["v=spf1 include:amazonses.com ~all", "v=spf1 -all"], "SPF: abuvo.com TXT v=spf1 include:amazonses.com ~all"),
+        ("abuvo.com", ["v=spf1 include:amazonses.com ~all", "v=spf1 -all"], 'SPF: abuvo.com TXT "v=spf1 include:amazonses.com ~all"'),
         ("def._domainkey.abuvo.com", [], "DKIM: def._domainkey.abuvo.com"),
         ("def._domainkey.abuvo.com", ["k=rsa; p="], "DKIM: def._domainkey.abuvo.com"),
-        ("_dmarc.abuvo.com", [], "DMARC: _dmarc.abuvo.com TXT v=DMARC1; p=none"),
-        ("_dmarc.abuvo.com", ["v=DMARC1"], "DMARC: _dmarc.abuvo.com TXT v=DMARC1; p=none"),
+        ("_dmarc.abuvo.com", [], 'DMARC: _dmarc.abuvo.com TXT "v=DMARC1; p=none"'),
+        ("_dmarc.abuvo.com", ["v=DMARC1"], 'DMARC: _dmarc.abuvo.com TXT "v=DMARC1; p=none"'),
     ],
 )  # fmt: skip
 def test_the_line_that_is_missing_is_named_as_it_has_to_be_written(
@@ -201,7 +201,7 @@ def test_a_service_that_is_not_known_is_told_in_the_settings() -> None:
         email_smtp_server="mail.service.example", email_dkim="s1", email_spf_at="em1", email_spf_include="x.example",
     )  # fmt: skip
     assert _seen(there, told).missing == (
-        "SPF: em1.abuvo.com TXT v=spf1 include:x.example ~all", "DKIM: s1._domainkey.abuvo.com",
+        'SPF: em1.abuvo.com TXT "v=spf1 include:x.example ~all"', "DKIM: s1._domainkey.abuvo.com",
     )  # fmt: skip
 
 
@@ -363,7 +363,7 @@ def test_the_page_before_real_customers_shows_the_domain_the_email_and_search_en
     genuine._kept.clear()
     seen = facts()
     assert seen["genuine"]["yes"] is False
-    assert seen["genuine"]["missing"] == ["DMARC: _dmarc.abuvo.com TXT v=DMARC1; p=none"]
+    assert seen["genuine"]["missing"] == ['DMARC: _dmarc.abuvo.com TXT "v=DMARC1; p=none"']
     config = _config(search_engines="allow")
     monkeypatch.setattr(launch, "get_config", lambda: config)
     assert facts()["search_engines"]["yes"] is True
@@ -391,7 +391,7 @@ def test_an_alarm_names_the_missing_line(
 def test_the_test_email_says_whether_it_is_genuine(at_the_domain: dict[str, list[str]]) -> None:
     assert email_test._genuine().startswith("GENUINE: yes")
     at_the_domain["abuvo.com"] = []
-    assert "SPF: abuvo.com TXT v=spf1 include:amazonses.com ~all" in email_test._genuine()
+    assert 'SPF: abuvo.com TXT "v=spf1 include:amazonses.com ~all"' in email_test._genuine()
 
 
 def test_without_an_own_domain_nobody_is_asked(monkeypatch: pytest.MonkeyPatch) -> None:
