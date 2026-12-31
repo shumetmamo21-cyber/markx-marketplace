@@ -72,7 +72,7 @@ describe("the processes of the website", () => {
     await until(async () => (await site.who(9)).size === 3);
     const before = await site.who(9);
     expect(before.has(site.child.pid ?? 0)).toBe(false);
-    const [gone] = before;
+    const gone = [...before][0]!;
     process.kill(gone, "SIGKILL");
     await until(async () => {
       const now = await site.who(9);
