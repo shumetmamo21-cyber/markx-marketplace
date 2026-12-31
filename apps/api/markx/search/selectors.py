@@ -25,6 +25,7 @@ from sqlalchemy import (
     Text,
     and_,
     case,
+    exists,
     false,
     func,
     literal,
@@ -42,7 +43,7 @@ from markx.catalog.models import (
     ProductTranslation,
     ProductVariant,
 )
-from markx.core import settings_store
+from markx.core import settings_store, shell
 from markx.core.errors import NotFound, ValidationFailed
 from markx.core.ethiopic import detect_script, normalize_text, other_language
 from markx.delivery import ways
@@ -145,6 +146,7 @@ def _offered(db: Session, *columns: Any) -> Select[Any]:
             Seller.bill_paused_at.is_(None),
             Seller.verification_level >= settings_store.get_int(db, "sellers.min_level_to_publish"),
             ProductVariant.is_active,
+            shell.only_sold_here(Offer.digital_delivery.is_not(None)),
         )
     )
 
@@ -312,7 +314,16 @@ def _public_documents() -> Select[Any]:
     return (
         select(SearchDocument)
         .join(Product, Product.id == SearchDocument.product_id)
-        .where(visibility.shown_to_buyers())
+        .where(
+            visibility.shown_to_buyers(),
+            shell.only_sold_here(
+                exists().where(
+                    ProductVariant.product_id == Product.id,
+                    Offer.variant_id == ProductVariant.id,
+                    Offer.digital_delivery.is_not(None),
+                )
+            ),
+        )
     )
 
 

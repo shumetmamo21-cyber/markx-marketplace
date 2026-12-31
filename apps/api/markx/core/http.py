@@ -23,6 +23,7 @@ from markx.core.config import get_config
 from markx.core.db import get_session_factory
 from markx.core.errors import AppError, PermissionDenied, error_body
 from markx.core.logging import request_id_var
+from markx.core.shell import WhereItIsOpen
 from markx.core.uploads import LargeUploadsInTurn
 
 logger = logging.getLogger("markx.http")
@@ -223,6 +224,7 @@ def install_error_handlers(app: FastAPI) -> None:
 def install_middleware(app: FastAPI) -> None:
     app.add_middleware(LargeUploadsInTurn)
     app.middleware("http")(_request_context_middleware)
+    app.add_middleware(WhereItIsOpen)
     # Added last, so it runs first: every later layer sees the real caller.
     # Only the configured proxies are believed, the nearest untrusted address
     # in the X-Forwarded-For chain wins, and "*" is refused by the config.

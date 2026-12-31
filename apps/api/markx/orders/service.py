@@ -47,7 +47,7 @@ from markx.billing import founding
 from markx.catalog import selectors as catalog_selectors
 from markx.catalog import visibility
 from markx.catalog.models import Product, ProductVariant
-from markx.core import ratelimit, settings_store
+from markx.core import ratelimit, settings_store, shell
 from markx.core.botcheck import GUEST_CHECKOUT_ACTION, get_bot_check
 from markx.core.brand import BRAND
 from markx.core.codes import new_order_code
@@ -318,6 +318,8 @@ def set_cart_item(
         # An offer buyers cannot see looks exactly like one that does not exist.
         raise NotFound("offer_not_found", "That offer was not found.")
     price, made_to_order_days, digital_delivery = row
+    if digital_delivery is not None:
+        shell.refuse_digital()
     if cleaned is not None and made_to_order_days is None:
         raise ValidationFailed(
             "buyer_note_not_accepted", "A note can be added only to an item made to order."
@@ -866,6 +868,8 @@ def _quote(
 ) -> Quote:
     # A digital order (D-115) goes to no address: none is needed or used.
     is_digital = cart_is_digital(db, cart.id)
+    if is_digital:
+        shell.refuse_digital()
     area: DeliveryArea | None = None
     place: Place | None = None
     if is_digital:

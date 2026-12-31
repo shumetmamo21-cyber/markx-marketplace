@@ -27,7 +27,7 @@ from markx.catalog.models import (
     ProductVariant,
 )
 from markx.catalog.selectors import resolve_merged, variant_labels
-from markx.core import settings_store
+from markx.core import settings_store, shell
 from markx.core.errors import NotFound
 from markx.delivery import places, ways
 from markx.delivery.ways import Place, Sends, Way
@@ -301,6 +301,7 @@ def _live_offers() -> Any:
             Offer.status == OfferStatus.ACTIVE,
             Seller.status == SellerStatus.ACTIVE,
             Seller.bill_paused_at.is_(None),
+            shell.only_sold_here(Offer.digital_delivery.is_not(None)),
         )
     )
 
