@@ -419,7 +419,15 @@ services:
     healthcheck:
       # A verified set newer than MARKX_BACKUP_MAX_AGE_HOURS (default 26),
       # and off-server on staging and production.
-      test: ["CMD", "python", "-m", "markx.backup", "check"]
+      # Asked of a small program of its own (D-199); an older release, after a rollback, has only the large one.
+      test:
+        - CMD
+        - python
+        - -c
+        - >-
+          import importlib.util, runpy, sys;
+          name = "markx.backup.alive" if importlib.util.find_spec("markx.backup.alive") else "markx.backup";
+          sys.argv = [name, "check"]; runpy.run_module(name, run_name="__main__")
       interval: 5m
       timeout: 30s
       retries: 2
