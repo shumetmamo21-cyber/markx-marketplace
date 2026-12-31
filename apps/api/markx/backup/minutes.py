@@ -28,6 +28,7 @@ import json
 import logging
 import os
 import re
+import shutil
 import subprocess
 import threading
 import time
@@ -60,12 +61,28 @@ _HEAD_LIMIT = 8192
 MENDED = "before a newer whole copy"
 # A whole copy that failed is tried again after this long, and not at every turn.
 BASE_AGAIN = timedelta(minutes=30)
+# A copy that takes longer hangs: it is ended, and tried again like one that failed.
+BASE_AT_MOST = timedelta(hours=3)
+# Below this the site needs the disk itself (the same two numbers stand in infra/postgres/archive.sh).
+ROOM_FOR_THE_SITE = 1536 * 1024 * 1024
+# The newest copy's own last piece may still be on its way there for so long.
+ON_ITS_WAY = timedelta(minutes=15)
 # Where a piece of PostgreSQL's log says which database it is of (XLogLongPageHeaderData).
 _SYSTEM_AT = slice(24, 32)
 
 
 class PieceRefused(Exception):
     """What was read is not a piece that this server sealed."""
+
+
+class NoRoom(Exception):
+    """The disk belongs to the site first."""
+
+
+def room_left(folder: Path) -> int:
+    """How many bytes may still be written before the site needs them."""
+    disk = shutil.disk_usage(folder)
+    return disk.free - max(disk.total // 10, ROOM_FOR_THE_SITE)
 
 
 # -- the names of pieces ------------------------------------------------------------------
@@ -103,11 +120,12 @@ def seal(raw: Path, sealed: Path, *, system: str, ctx: BackupContext, made_at: d
     contents is of the encrypted bytes, so anybody with the signer's public key can check it."""
     body = sealed.with_suffix(".body")
     packer = zlib.compressobj(6)
-    size = 0
+    size, contents = 0, hashlib.sha256()
     with raw.open("rb") as source, body.open("wb") as out:
         encryptor = Encryptor(ctx.recipient, out)
         while data := source.read(_READ):
             size += len(data)
+            contents.update(data)
             encryptor.write(packer.compress(data))
         encryptor.write(packer.flush())
         digest = encryptor.finish()
@@ -115,6 +133,8 @@ def seal(raw: Path, sealed: Path, *, system: str, ctx: BackupContext, made_at: d
         {
             "kind": KIND_PIECE, "system": system, "name": raw.name, "bytes": size,
             "made_at": made_at.isoformat(timespec="seconds"),
+            # So that this server knows later whether what lies there is the same piece.
+            "contents_sha256": contents.hexdigest(),
             "sealed_bytes": digest.ciphertext_bytes, "sealed_sha256": digest.ciphertext_sha256,
         },
         ctx.signing,
@@ -174,7 +194,10 @@ class State:
     last_arrived_at: str | None = None
     # Since when a piece is missing, so that a whole copy is needed; None: nothing is.
     gap_since: str | None = None
+    # How often a piece went missing: one that does so while a whole copy is taken needs another copy.
+    gaps: int = 0
     base_at: str | None = None
+    base_error: str | None = None
     base_tried_at: str | None = None
     base_bytes: int = 0
     waiting: int = 0
@@ -232,6 +255,7 @@ class Minutes:
         return self.ctx.clock().isoformat(timespec="seconds")
 
     def _missed(self, why: str) -> None:
+        self.state.gaps += 1
         if self.state.gap_since is None:
             self.state.gap_since = self._now()
             logger.error("a piece of the last minutes is missing", extra={"why": why})
@@ -239,26 +263,37 @@ class Minutes:
     # -- one turn
 
     def turn(self) -> None:
-        """Seal what the database put there, and send what waits. Never raises: what went wrong is
-        in the state, and the next turn tries again."""
+        """Seal what the database put there, and send what waits. Never raises, whatever happens to
+        the disk: what went wrong is in the state, and the next turn tries again."""
         self.state.began_at = self.state.began_at or self._now()
+        wrong: str | None = None
+        # What is sealed already goes, also when the next piece cannot be sealed: sending makes room.
+        for work in (self._take_the_mark, self._seal_all, self._send_all, self._keep_count):
+            try:
+                work()
+            except DestinationError as exc:
+                wrong = wrong or f"destination:{exc.reason}"[:200]
+                logger.warning("the last minutes wait here", extra={"error_code": wrong})
+            except Exception as exc:
+                wrong = wrong or f"unexpected:{type(exc).__name__}"
+                logger.exception("the last minutes could not be sent")
+        self.state.error = wrong
         try:
-            if (self.folder / "gap").exists():
-                self._missed("there was no room for it on this server")
-                (self.folder / "gap").unlink()
-            self._seal_all()
-            self._send_all()
-            self.state.error = None
-        except DestinationError as exc:
-            self.state.error = f"destination:{exc.reason}"[:200]
-            logger.warning("the last minutes wait here", extra={"error_code": self.state.error})
-        except Exception as exc:
-            self.state.error = f"unexpected:{type(exc).__name__}"
-            logger.exception("the last minutes could not be sent")
+            self._keep()
+        except OSError as exc:
+            self.state.error = wrong or f"unexpected:{type(exc).__name__}"
+            logger.exception("how the last minutes stand could not be written down")
+        self._tell()
+
+    def _take_the_mark(self) -> None:
+        mark = self.folder / "gap"
+        if mark.exists():
+            mark.unlink()
+            self._missed("it was given up on this server (infra/postgres/archive.sh)")
+
+    def _keep_count(self) -> None:
         left = [one.stat().st_size for one in self.waiting.iterdir()]
         self.state.waiting, self.state.waiting_bytes = len(left), sum(left)
-        self._keep()
-        self._tell()
 
     def _seal_all(self) -> None:
         for raw in sorted(self.raw.iterdir()):
@@ -312,12 +347,18 @@ class Minutes:
                 if exc.reason != "object_exists":
                     raise
         # It was sent before, and this service stopped before it could note it: nothing is ever
-        # written over. It must be this server's own, whole.
+        # written over. It must be this server's own, whole, and the same piece: after a second
+        # bringing-back another database can come to the same name.
+        with sealed.open("rb") as source:
+            ours = read_head(source, [self.ctx.signing.signer], name=name)
         with destination.reader(key) as stream:
             try:
-                check_sealed(stream, [self.ctx.signing.signer], name=name)
+                there_already = check_sealed(stream, [self.ctx.signing.signer], name=name)
             except PieceRefused as why:
                 self._missed(f"{name} is there already, and is not ours: {why}")
+                return
+        if there_already.get("contents_sha256") != ours["contents_sha256"]:
+            self._missed(f"{name} is there already, with other contents")
 
     # -- for the watch
 
@@ -329,6 +370,7 @@ class Minutes:
             state.last_arrived_at,
             state.gap_since,
             state.base_at,
+            state.base_error,
             state.error,
             state.waiting > 5,
         )
@@ -340,15 +382,17 @@ class Minutes:
             ) as conn:
                 conn.execute(
                     "insert into backup_minutes (id, began_at, last_arrived_at, last_piece, gap_since,"
-                    " base_at, base_bytes, waiting, waiting_bytes, sent_bytes, error_code, noted_at)"
+                    " base_at, base_bytes, waiting, waiting_bytes, sent_bytes, error_code,"
+                    " base_error_code, noted_at)"
                     " values (1, %(began_at)s, %(last_arrived_at)s, %(last_piece)s, %(gap_since)s,"
                     " %(base_at)s, %(base_bytes)s, %(waiting)s, %(waiting_bytes)s, %(sent_bytes)s,"
-                    " %(error)s, now()) on conflict (id) do update set began_at = excluded.began_at,"
+                    " %(error)s, %(base_error)s, now()) on conflict (id) do update set began_at = excluded.began_at,"
                     " last_arrived_at = excluded.last_arrived_at, last_piece = excluded.last_piece,"
                     " gap_since = excluded.gap_since, base_at = excluded.base_at,"
                     " base_bytes = excluded.base_bytes, waiting = excluded.waiting,"
                     " waiting_bytes = excluded.waiting_bytes, sent_bytes = excluded.sent_bytes,"
-                    " error_code = excluded.error_code, noted_at = now()",
+                    " error_code = excluded.error_code,"
+                    " base_error_code = excluded.base_error_code, noted_at = now()",
                     asdict(state),
                 )
             self._told, self._told_at = now, time.monotonic()
@@ -373,54 +417,73 @@ class Minutes:
 
     def _try_a_base(self) -> bool:
         self.state.base_tried_at = self._now()
-        gap = self.state.gap_since
+        gaps = self.state.gaps
         try:
             self._take_base()
         except Exception as exc:
             code = exc.reason if isinstance(exc, DestinationError) else type(exc).__name__
-            self.state.error = f"base:{code}"[:200]
+            self.state.base_error = f"base:{code}"[:200]
             logger.exception("no whole copy of the database could be taken")
+        else:
+            self.state.base_tried_at = self.state.base_error = None
+            if self.state.gaps == gaps:
+                self.state.gap_since = None  # what was missing is older than this copy
+        try:
             self._keep()
-            self._tell()
-            return False
-        self.state.base_tried_at = None
-        if self.state.gap_since == gap:
-            self.state.gap_since = None  # what was missing is older than this copy
-        self._keep()
+        except OSError:
+            logger.exception("how the last minutes stand could not be written down")
         self._tell()
-        return True
+        return self.state.base_error is None
 
     def _take_base(self) -> None:
+        path = self.folder / "base.mxb2"
+        try:
+            self._copy_and_send(path)
+        finally:  # whatever happened: it is large, and of no use here
+            path.unlink(missing_ok=True)
+
+    def _copy_and_send(self, path: Path) -> None:
         ctx, config = self.ctx, self.ctx.config
         assert self.state.system is not None
+        if room_left(self.folder) < min(self._size_now(), 2 * self.state.base_bytes or 2**62):
+            raise NoRoom
         # Before it begins the database writes down what it has in its memory: at night over some
         # minutes, so that nobody notices; when a copy is missing, at once.
         pace = "fast" if self.state.base_at is None or self.state.gap_since else "spread"
         began = ctx.clock()
         first = self._log_now()
-        path = self.folder / "base.mxb2"
         packer = zlib.compressobj(6)
-        size = 0
+        size = looked_at = 0
         copier = ctx.server.child_environment() | {
             "PGUSER": "markx_copier", "PGPASSWORD": config.copier, "LC_ALL": "C",
         }  # fmt: skip
         words = [*config.pg_basebackup_command.split(), "--pgdata=-", "--format=tar", "--wal-method=none",
-                 f"--checkpoint={pace}", "--no-password", "--label=markx-minutes"]  # fmt: skip
+                 f"--checkpoint={pace}", "--label=markx-minutes", "--no-password"]  # fmt: skip
         with path.open("wb") as out, (self.folder / "base.stderr").open("wb") as said:
             encryptor = Encryptor(ctx.recipient, out)
             process = subprocess.Popen(words, stdout=subprocess.PIPE, stderr=said, env=copier)  # noqa: S603
             assert process.stdout is not None
+            hangs = threading.Timer(BASE_AT_MOST.total_seconds(), process.kill)
+            hangs.daemon = True
+            hangs.start()
             try:
                 while data := process.stdout.read(_READ):
                     size += len(data)
                     encryptor.write(packer.compress(data))
+                    if size - looked_at > 64 * _READ:
+                        looked_at = size
+                        if room_left(self.folder) < 0:
+                            raise NoRoom
+            except BaseException:
+                process.kill()
+                raise
             finally:
+                hangs.cancel()
                 process.stdout.close()
                 code = process.wait()
             encryptor.write(packer.flush())
             digest = encryptor.finish()
         if code != 0 or size == 0:
-            path.unlink()
             raise RuntimeError(f"pg_basebackup ended with {code}")
         last = self._log_now()
         ended = ctx.clock()
@@ -442,9 +505,13 @@ class Minutes:
         text = json.dumps(note, sort_keys=True).encode("ascii")
         beside.write_bytes(text)
         ctx.destination.put_file(f"{where}/base.json", beside, hashlib.sha256(text).hexdigest())
-        path.unlink()
         self.state.base_at = ended.isoformat(timespec="seconds")
         self.state.base_bytes = digest.ciphertext_bytes
+
+    def _size_now(self) -> int:
+        with self.ctx.server.connect(self.ctx.config.database, connect_timeout=15) as conn:
+            row = conn.execute("select sum(pg_database_size(oid))::bigint from pg_database where datallowconn").fetchone()  # fmt: skip
+        return int(row[0]) if row is not None and row[0] else 0
 
     def _log_now(self) -> str:
         """The piece of the log that is being written this moment."""
@@ -513,21 +580,28 @@ class Look:
 
 
 def look_through(
-    destination: Destination, signing: SigningKey, *, since: datetime, stop: Any = lambda: False
-) -> Look | None:
+    destination: Destination,
+    signing: SigningKey,
+    *,
+    since: datetime,
+    now: datetime,
+    stop: Any = lambda: False,
+) -> Look:
     """Reads everything that is needed to bring back any moment since `since`: from the newest
     copy before it on, no piece is missing, each is this server's own, and not a byte was changed.
-    None: nothing was ever sent."""
+    A hole behind which a newer whole copy was taken is one all the same: the minutes from it to
+    that copy are gone, and only what comes after is there (`MENDED`)."""
     signers = [signing.signer]
     every = bases(destination, signers)
     if not every:
-        return None
+        return Look(problems=["no whole copy of the database is there: no piece can be used"])
     newest = every[-1]
     ours = [base for base in every if base.system == newest.system]
     before = [base for base in ours if base.ended_at <= since]
     begin = before[-1] if before else ours[0]
+    used = [base for base in ours if base.ended_at >= begin.ended_at]
     out = Look(since=begin.ended_at.isoformat(timespec="seconds"))
-    for base in [base for base in ours if base.ended_at >= begin.ended_at]:
+    for base in used:
         if stop():
             return out
         seen, size = hashlib.sha256(), 0
@@ -542,28 +616,33 @@ def look_through(
         out.bytes += size
         if seen.hexdigest() != base.sealed_sha256:
             out.problems.append(f"copy of {base.ended_at:%Y-%m-%d %H:%M}: changed")
-    by_timeline: dict[str, list[str]] = {}
+    by_timeline: dict[str, set[str]] = {}
     for name, key in pieces(destination, newest.system):
         if not PIECE.fullmatch(name) or name[8:] < begin.first_piece[8:]:
             continue
         if stop():
             return out
-        by_timeline.setdefault(name[:8], []).append(name)
+        by_timeline.setdefault(name[:8], set()).add(name)
         try:
             with destination.reader(key) as stream:
                 out.bytes += int(check_sealed(stream, signers, name=name)["sealed_bytes"])
         except (PieceRefused, ObjectMissing) as why:
             out.problems.append(f"piece {name}: {why}")
         out.pieces += 1
-    # Each whole copy begins anew: a hole before it is no hole for what comes after it.
-    for timeline, names in by_timeline.items():
-        starts = [
-            b.first_piece
-            for b in ours
-            if b.first_piece[:8] == timeline and b.ended_at >= begin.ended_at
-        ]
-        for lost in missing_between(names[0], names[-1], set(names)):
-            covered = any(lost < start for start in starts) and lost < max(starts)
-            word = f"missing, {MENDED}" if covered else "missing"
+    # A copy needs every piece from its first to its last; those of the newest may be on their way.
+    arrived = [base for base in used if now - base.ended_at > ON_ITS_WAY]
+    for base in arrived:
+        by_timeline.setdefault(base.first_piece[:8], set())
+    for timeline, names in sorted(by_timeline.items()):
+        needed = names | {
+            piece
+            for base in arrived
+            for piece in (base.first_piece, base.last_piece)
+            if piece[:8] == timeline
+        }
+        of_it = [base for base in used if base.first_piece[:8] == timeline]
+        newer = max((base.first_piece for base in of_it), default="")
+        for lost in missing_between(min(needed), max(needed), names):
+            word = f"missing, {MENDED}" if lost < newer else "missing"
             out.problems.append(f"piece {lost}: {word}")
     return out

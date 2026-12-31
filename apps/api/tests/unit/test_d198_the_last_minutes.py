@@ -66,7 +66,8 @@ class Database:
     def execute(self, query: str, params: dict[str, Any] | None = None) -> Any:
         if params is not None:
             self.told.append(params)
-        return SimpleNamespace(fetchone=lambda: (self.piece,))
+        size = "pg_database_size" in query
+        return SimpleNamespace(fetchone=lambda: (3_000_000 if size else self.piece,))
 
     def child_environment(self) -> dict[str, str]:
         return {"PATH": os.environ["PATH"]}
@@ -109,9 +110,9 @@ class World:
         return sorted(p.name for p in folder.rglob("*") if p.is_file()) if folder.exists() else []
 
     def look(self, days: float = 7) -> minutes.Look:
-        found = look_through(self.store, KEYS.signing, since=self.now - timedelta(days=days))
-        assert found is not None
-        return found
+        return look_through(
+            self.store, KEYS.signing, since=self.now - timedelta(days=days), now=self.now
+        )
 
 
 @pytest.fixture
@@ -234,11 +235,104 @@ def test_a_whole_copy_that_fails_is_tried_again_after_a_while(world: World) -> N
     world.minutes.turn()
     (world.folder / "pg_basebackup").write_text("#!/bin/sh\necho half; exit 1\n")
     assert not world.minutes.take_base()
-    assert (world.minutes.state.error or "").startswith("base:")
+    # What went wrong stays said, also after the next piece has arrived well.
+    world.piece(following(FIRST))
+    world.minutes.turn()
+    assert (world.minutes.state.error, world.minutes.state.base_error) == (
+        None,
+        "base:RuntimeError",
+    )
+    assert world.database.told[-1]["base_error"] == "base:RuntimeError"
+    assert not (world.minutes.folder / "base.mxb2").exists()
     assert not world.minutes.base_is_needed()
     world.now += minutes.BASE_AGAIN
     assert world.minutes.base_is_needed()
     assert minutes.bases(world.store, [KEYS.signing.signer]) == []  # half a copy is none
+
+
+def test_a_piece_that_goes_missing_while_the_copy_is_taken_needs_another_copy(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The one that is being taken may need that very piece."""
+    names = _names(9)
+    world.piece(names[0])
+    world.piece(names[2])
+    world.minutes.turn()
+    really = Minutes._copy_and_send
+
+    def meanwhile(self: Minutes, path: Path) -> None:
+        really(self, path)
+        world.piece(names[5])
+        world.minutes.turn()
+
+    monkeypatch.setattr(Minutes, "_copy_and_send", meanwhile)
+    assert world.minutes.take_base()
+    assert world.minutes.state.gap_since is not None
+    assert world.minutes.base_is_needed()
+    monkeypatch.setattr(Minutes, "_copy_and_send", really)
+    world.now += timedelta(minutes=1)
+    assert world.minutes.take_base()
+    assert world.minutes.state.gap_since is None
+
+
+def test_a_full_disk_is_not_made_worse_and_the_sending_goes_on(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    world.piece(FIRST)
+    world.minutes.turn()
+    monkeypatch.setattr(minutes, "room_left", lambda _: 1000)
+    assert not world.minutes.take_base()
+    assert world.minutes.state.base_error == "base:NoRoom"
+    # It gets full while the copy is taken: that ends, and what it had written is gone.
+    room = iter([10**10, -1])
+    monkeypatch.setattr(minutes, "room_left", lambda _: next(room))
+    monkeypatch.setattr(minutes, "_READ", 1000)
+    assert not world.minutes.take_base()
+    assert world.minutes.state.base_error == "base:NoRoom"
+    assert not (world.minutes.folder / "base.mxb2").exists()
+    # Nothing at all can be written: the thread that sends must not end with it.
+    really = Path.write_text
+
+    def full(self: Path, *words: Any, **more: Any) -> int:
+        if self.name == "state.new":
+            raise OSError(28, "No space left on device")
+        return really(self, *words, **more)
+
+    monkeypatch.setattr(Path, "write_text", full)
+    world.minutes.turn()
+    assert world.minutes.state.error == "unexpected:OSError"
+    monkeypatch.setattr(Path, "write_text", really)
+    world.minutes.turn()
+    assert world.minutes.state.error is None
+
+
+def test_a_piece_that_cannot_be_sealed_keeps_no_other_one_back(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    world.store.away = True
+    world.piece(FIRST)
+    world.minutes.turn()
+    world.store.away = False
+    world.piece(following(FIRST))
+
+    def fails(*_: Any, **__: Any) -> None:
+        raise OSError(28, "No space left on device")
+
+    monkeypatch.setattr(minutes, "seal", fails)
+    world.minutes.turn()
+    assert world.there() == [FIRST]
+    assert world.minutes.state.error == "unexpected:OSError"
+    assert world.minutes.state.gap_since is None
+
+
+def test_another_piece_under_the_same_name_is_not_taken_for_ours(world: World) -> None:
+    """After a second bringing-back another database can come to a name that is there already."""
+    world.piece(FIRST, b"the first")
+    world.minutes.turn()
+    assert world.minutes.state.gap_since is None
+    world.piece(FIRST, b"another")
+    world.minutes.turn()
+    assert world.minutes.state.gap_since is not None
 
 
 # -- what the database calls -------------------------------------------------------------------
@@ -261,6 +355,18 @@ def test_the_database_hands_a_piece_over_and_never_waits_for_it(tmp_path: Path) 
     assert _archive(spool, piece).returncode == 0  # asked again: the same piece is there
     piece.write_bytes(b"2" * 1000)
     assert _archive(spool, piece).returncode == 1  # another one is never written over it
+
+
+def test_pieces_that_nobody_collects_do_not_fill_the_disk(tmp_path: Path) -> None:
+    """The backup service does not run, or is one from before D-198: 64 of them are a gigabyte."""
+    spool = tmp_path / "minutes"
+    (spool / "from-database").mkdir(parents=True)
+    for name in _names(70):
+        piece = tmp_path / name
+        piece.write_bytes(b"1")
+        assert _archive(spool, piece).returncode == 0
+    assert len(list((spool / "from-database").iterdir())) == 64
+    assert (spool / "gap").exists()
 
 
 def test_a_full_disk_stops_the_pieces_and_not_the_site(tmp_path: Path) -> None:
@@ -304,7 +410,7 @@ def test_the_weekly_look_sees_that_nothing_is_missing_and_what_is(world: World) 
     assert found.pieces > 40
     assert datetime.fromisoformat(found.since or "") <= world.now - timedelta(days=7)
     folder = world.folder / "store/markx/production"
-    # The last whole copy began at names[51]: before it a hole is only some minutes that are gone.
+    # The last whole copy began at names[51]: a hole before it is one all the same, and mended.
     (folder / piece_key(str(SYSTEM), names[45])).unlink()
     (folder / piece_key(str(SYSTEM), names[55])).unlink()
     changed = folder / piece_key(str(SYSTEM), names[57])
@@ -319,8 +425,29 @@ def test_the_weekly_look_sees_that_nothing_is_missing_and_what_is(world: World) 
     assert any(problem.endswith(": changed") for problem in world.look().problems)
 
 
-def test_without_anything_there_is_nothing_to_look_through(world: World) -> None:
-    assert look_through(world.store, KEYS.signing, since=BEGAN) is None
+def test_a_copy_without_its_own_pieces_is_seen(world: World) -> None:
+    """The first piece that a copy needs, and the last one, are looked for by their names: nothing
+    that is there says that they are missing."""
+    names = _names(4)
+    for name in names[:3]:
+        world.piece(name)
+        world.minutes.turn()
+    world.database.piece = names[1]
+    assert world.minutes.take_base()
+    folder = world.folder / "store/markx/production"
+    world.now += timedelta(minutes=5)
+    assert world.look().problems == []
+    (folder / piece_key(str(SYSTEM), names[1])).unlink()
+    assert world.look().problems == []  # so soon after the copy it may be on its way
+    world.now += timedelta(minutes=30)
+    assert world.look().problems == [f"piece {names[1]}: missing"]
+
+
+def test_pieces_without_a_whole_copy_are_of_no_use_and_the_look_says_so(world: World) -> None:
+    for name in _names(5):
+        world.piece(name)
+        world.minutes.turn()
+    assert world.look().problems == ["no whole copy of the database is there: no piece can be used"]
 
 
 # -- bringing it back ------------------------------------------------------------------------------
@@ -387,14 +514,68 @@ def test_what_cannot_be_brought_back_is_said_and_nothing_is_put_over_anything(wo
 def test_a_copy_that_somebody_changed_is_never_opened(
     world: World, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    _eight_days(world)
-    copy = sorted((world.folder / "store/markx/production").rglob("base.mxb2"))[-1]
-    copy.write_bytes(copy.read_bytes()[:-1] + b"?")
+    names = _eight_days(world)
+    copies = sorted((world.folder / "store/markx/production").rglob("base.mxb2"))
+    copies[-1].write_bytes(copies[-1].read_bytes()[:-1] + b"?")
+    # The one before it is good, and every piece since is there.
+    assert _back(world, None).base.first_piece == names[41]
+    for copy in copies[:-1]:
+        copy.write_bytes(copy.read_bytes()[:-1] + b"?")
     opened: list[str] = []
     monkeypatch.setattr(tarfile, "open", lambda *_: opened.append("opened"))
-    with pytest.raises(minutes_back.CannotBringBack, match="note"):
-        _back(world, None)
+    with pytest.raises(minutes_back.CannotBringBack, match="no whole copy that is there"):
+        _back(world, None, "none")
     assert opened == []
+
+
+@pytest.mark.parametrize("what", ["on its way", "changed"])
+def test_a_copy_whose_last_piece_is_not_there_gives_way_to_the_one_before(
+    world: World, what: str
+) -> None:
+    """The note of a copy goes up some minutes before the last piece that it needs. A machine that is
+    lost just then must not block the whole way back."""
+    names = _eight_days(world)
+    piece = world.folder / "store/markx/production" / piece_key(str(SYSTEM), names[51])
+    if what == "changed":
+        piece.write_bytes(piece.read_bytes()[:-1] + b"?")
+    else:
+        for name in names[51:]:
+            (piece.parent / name).unlink()
+    said: list[str] = []
+    folder = world.folder / "back"
+    brought = minutes_back.fetch(
+        world.store, keys={KEYS.recovery.key_id: KEYS.recovery}, signers=[KEYS.signing.signer],
+        data=folder / "data", log=folder / "pieces", say=said.append,
+    )  # fmt: skip
+    assert brought.base.first_piece == names[41]
+    assert (folder / "pieces" / names[50]).exists()
+    assert not (folder / "pieces" / names[51]).exists()
+    assert any("I take the one before it" in line for line in said)
+
+
+def test_an_earlier_state_than_asked_for_is_said(world: World) -> None:
+    names = _eight_days(world)
+    assert _back(world, None).short is None
+    later = _back(world, world.now + timedelta(days=1), "later")
+    assert "nothing later can be brought back" in (later.short or "")
+    (world.folder / "store/markx/production" / piece_key(str(SYSTEM), names[54])).unlink()
+    assert names[54] in (_back(world, None, "hole").short or "")
+
+
+def test_when_nothing_was_written_after_the_moment_all_of_it_is_played(world: World) -> None:
+    """PostgreSQL ends then, because it finds no end; what is there is exactly that moment."""
+    _eight_days(world)
+    _back(world, BEGAN + timedelta(days=3))
+    data = world.folder / "back/data"
+    assert "recovery_target_time =" in (data / "postgresql.auto.conf").read_text()
+    minutes_back.play_all(data)
+    left = (data / "postgresql.auto.conf").read_text()
+    assert "recovery_target_time =" not in left
+    assert "restore_command" in left
+    assert "recovery_target_timeline" in left
+    (data / "recovery.signal").unlink()
+    with pytest.raises(minutes_back.CannotBringBack):
+        minutes_back.play_all(data)
 
 
 def test_nothing_of_it_can_be_opened_without_the_key(world: World) -> None:

@@ -32,6 +32,8 @@ class BackupMinutes(Base):
     waiting_bytes: Mapped[int] = mapped_column(BigInteger, nullable=False, server_default="0")
     sent_bytes: Mapped[int] = mapped_column(BigInteger, nullable=False, server_default="0")
     error_code: Mapped[str | None] = mapped_column(Text)
+    # Why the last whole copy could not be taken; None: it was.
+    base_error_code: Mapped[str | None] = mapped_column(Text)
     noted_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )

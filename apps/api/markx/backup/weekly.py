@@ -46,7 +46,7 @@ from typing import Any
 
 from markx.backup import manifest as manifest_mod
 from markx.backup.destination import Destination, DestinationError, ObjectMissing
-from markx.backup.minutes import MENDED, Look, look_through
+from markx.backup.minutes import Look, look_through
 from markx.backup.records import RunRecord
 from markx.backup.restore import SetRefused, list_sets, read_manifest
 from markx.backup.runner import (
@@ -288,7 +288,7 @@ def run_weekly_check(ctx: BackupContext, *, stop: Callable[[], bool] = lambda: F
                 notes.read[backup_id] = started.isoformat()
         if broke_off is None and ctx.config.minutes == "on":
             minutes = look_through(ctx.destination, ctx.signing, stop=enough,
-                                   since=started - timedelta(days=MINUTES_DAYS))  # fmt: skip
+                                   since=started - timedelta(days=MINUTES_DAYS), now=ctx.clock())  # fmt: skip
         damaged = [one.backup_id for one in results if one.problems and one.backup_id in there]
         well = {one.backup_id for one in results if not one.problems and one.broke_off is None}
         notes.damaged = sorted({*damaged, *(set(notes.damaged) & set(there)) - well})
@@ -304,7 +304,7 @@ def run_weekly_check(ctx: BackupContext, *, stop: Callable[[], bool] = lambda: F
         broke_off = f"unexpected:{type(exc).__name__}"
 
     # What was found stands, whatever happened afterwards.
-    lost = [one for one in (minutes.problems if minutes else []) if not one.endswith(MENDED)]
+    lost = minutes.problems if minutes else []
     if any(one.problems for one in results):
         record.status, record.error_code = "failed", "a_set_is_damaged"
     elif lost:

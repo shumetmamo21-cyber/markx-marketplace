@@ -472,7 +472,9 @@ deploy_and_certify() {
   fi
   # D-197: also when the server's number has changed, and with it the address: the certificate that is there
   # is for the one before, and nothing starts with it. A broken move is settled by deploy.sh itself.
+  # D-198: nor with one that has expired, as the copy of the settings may have it for a new machine.
   if [[ ! -f "$tls_dir/fullchain.pem" || ! -f "$tls_dir/privkey.pem" ]] \
+     || ! openssl x509 -in "$tls_dir/fullchain.pem" -noout -checkend 0 >/dev/null 2>&1 \
      || { [[ "$host" == "$base_host" && ! -f "$config_dir/.move-under-way" ]] \
           && ! openssl x509 -in "$tls_dir/fullchain.pem" -noout -checkhost "$host" 2>/dev/null | grep -q "does match"; }; then
     step "a temporary certificate, so the web server can start" "ጊዜያዊ ሰርተፊኬት፣ የድር ሰርቨሩ እንዲጀምር"

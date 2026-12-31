@@ -12,8 +12,8 @@
 #   5. the launch, as always: it finds everything there and starts the site
 #   6. new certificates, and a new copy of the settings
 #
-# The recovery key comes through the standard input, lies in the memory of this machine alone (/run) while it
-# is needed, and is gone before the site starts. Nothing secret is printed. A step that was finished is not
+# The recovery key comes through the standard input, lies in the memory of this machine alone (a place of its
+# own that is never swapped to the disk) while it is needed, and is gone before the site starts. Nothing secret is printed. A step that was finished is not
 # done again when this runs once more. The pictures and papers are in Google's stores and were never gone.
 set -euo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -22,7 +22,8 @@ here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$here/launch.sh"
 
 work="${MARKX_RESCUE_DIR:-/var/lib/markx/rescue}"
-keys="${MARKX_RESCUE_KEYS:-/run/markx-rescue}"   # memory, not the disk
+in_memory=/run/markx-key
+keys="${MARKX_RESCUE_KEYS:-$in_memory/rescue}"
 began=$SECONDS
 done_before() { [[ -f "$work/$1" ]]; }
 note_done() { date -u +%Y-%m-%dT%H:%M:%SZ > "$work/$1"; }
@@ -31,10 +32,23 @@ trap forget_the_key EXIT
 # The phone may lose the connection: what was begun goes on.
 trap '' HUP PIPE
 
+# One at a time: a line that is pasted twice looks on, and does not begin a second one.
+one_at_a_time() {
+  exec {turn}<>"$work/turn"
+  flock -n "$turn" || fail "it is being brought back at this moment already" "አሁን በመመለስ ላይ ነው።"
+}
+# As google_rescue.py made it for the key; made here too when somebody else calls this.
+a_place_in_memory() {
+  [[ -z "${MARKX_RESCUE_KEYS:-}" ]] || return 0
+  mountpoint -q "$in_memory" && return 0
+  install -d -m 700 "$in_memory"
+  mount -t tmpfs -o noswap,size=1m,mode=700 markx-key "$in_memory" 2>/dev/null || mount -t tmpfs -o size=1m,mode=700 markx-key "$in_memory"
+}
+
 given() { python3 -c 'import json, sys; v = json.load(open(sys.argv[1]))[sys.argv[2]]; print("\n".join(v) if isinstance(v, list) else v)' "$keys/given.json" "$1"; }
 
 take_what_is_given() {
-  forget_the_key; install -d -o 999 -g 999 -m 700 "$keys"
+  a_place_in_memory; forget_the_key; install -d -o 999 -g 999 -m 700 "$keys"
   (umask 077; cat > "$keys/given.json")
   given key > "$keys/recovery.key"
   [[ "$(head -c 28 "$keys/recovery.key")" == MARKX-BACKUP-RECOVERY-KEY-1: ]] || fail "no recovery key was given" "የመክፈቻ ቁልፉ አልተሰጠም።"
@@ -147,8 +161,13 @@ bring_the_database_back() {
   backup_program bring-back --at "$at" "${words[@]}" --data /data --pieces /pieces | tee -a "$log_file" | sed 's/^/   /' \
     || fail "the database could not be brought back (see the log)" "የውሂብ ጎታው ሊመለስ አልቻለም።"
   forget_the_key
+  # As on the server it hands its log over: the new database begins with a small piece that says from where
+  # it goes on, and only now is that written. Without it in the store a second loss could not be mended.
+  install -d -o 0 -g 0 -m 755 "$backup_dir"
+  install -d -o 999 -g 999 -m 700 "$backup_dir/minutes" "$backup_dir/minutes/from-database"
   docker run -d --name "$database" --network none -v "$volume:/var/lib/postgresql/data" -v "$work/pieces:/pieces:ro" \
-    "$image" postgres -c timezone=UTC >/dev/null
+    -v "$backup_dir/minutes:/minutes" -v "$launch_dir/infra/postgres:/markx-database:ro" \
+    "$image" postgres -c timezone=UTC -c archive_mode=on -c 'archive_command=sh /markx-database/archive.sh "%p" "%f"' >/dev/null
   local try
   for (( try = 0; try < 3600; try++ )); do
     [[ "$(docker exec "$database" psql -U postgres -d markx -qAt -c 'select pg_is_in_recovery()' 2>/dev/null)" == f ]] && break
@@ -171,6 +190,7 @@ main_of_the_rescue() {
   image_prefix="${MARKX_LAUNCH_IMAGE_PREFIX:-markx}"
   check_the_server
   look_that_it_is_empty
+  one_at_a_time
   log_file="$log_dir/rescue-$(date -u +%Y%m%dT%H%M%SZ).log"; : > "$log_file"; chmod 600 "$log_file"
   take_what_is_given
   step "the newest version of $launch_branch and its images (some minutes)" "አዲሱ ስሪትና ምስሎቹ (ጥቂት ደቂቃዎች)"

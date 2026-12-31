@@ -205,7 +205,9 @@ to begin. A full disk stops the database, and the shop with it.
    `docker builder prune`.
 3. **Never** `docker volume rm`, `docker volume prune`, `docker system prune
    --volumes` or `docker compose down -v`: the database is a volume.
-4. If that is not enough, the disk is too small. Making it larger costs money:
+4. `/var/backups/markx/minutes` holds what waits for the backups' store (D-198). It empties itself when Google
+   answers and the backup service runs: look at that first. Remove nothing there by hand.
+5. If that is not enough, the disk is too small. Making it larger costs money:
    the founder decides.
 
 ## The first deploy

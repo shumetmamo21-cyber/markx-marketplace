@@ -3,7 +3,7 @@
 The site does not answer, and the server at Google is broken, deleted or does not start (D-198). You bring it back with your phone. Everything comes from Google's own stores: the settings, the newest version, and the
 database up to the last minutes. The pictures and papers lie in those stores anyway and are never gone.
 
-**How much is lost:** at most the last two and a half minutes before the loss (every change leaves the server within two minutes, and a few seconds for the way). **How long it takes:** about 15 minutes on the new server, most of it the start of the newest version, and about 10 minutes of taps and waiting before it.
+**How much is lost:** as a rule at most the last two and a half minutes before the loss (every change leaves the server within two minutes, and a few seconds for the way); when the store did not answer just before the loss, as much more as that lasted, and an alarm said so after 15 minutes. **How long it takes:** about 15 minutes on the new server, most of it the start of the newest version, and about 10 minutes of taps and waiting before it.
 
 **What you need:** your phone; your Google account; the key that opens the backups. It is in Google's Secret Manager when you made step 3 of the visit to Google Cloud; else take your paper with the 17 groups.
 
@@ -48,6 +48,7 @@ Whatever it had changed is put back, or it says what stays; one line begins with
 ## For the architect
 
 - `infra/production/google_rescue.py` runs in Cloud Shell, `infra/production/rescue.sh` as root on the new server. Its log: `/var/log/markx/rescue-….log`; what the founder saw: `/var/log/markx/rescue-now.txt`. Steps that are done are noted in `/var/lib/markx/rescue`.
-- The recovery key goes to the new server for some minutes, through `ssh`, and lies in `/run` (memory) until the database is back. That is the one time a server of ours has it. Whoever does not want that brings the database back on another machine: `python -m markx.backup bring-back` (`backup-and-restore.md`, "The last minutes").
+- The recovery key goes to the new server for some minutes, through `ssh`, and lies in a place in its memory that is never swapped to the disk, until the database is back. That is the one time a server of ours has it. Whoever does not want that brings the database back on another machine: `python -m markx.backup bring-back` (`backup-and-restore.md`, "The last minutes").
+- The new server has the label `markx=rescue` until everything is back. Then it is taken away, and the server is one as any other: this way helps a second time too.
 - The new server is Ubuntu 24.04 with Docker from Ubuntu's own packages (`docker.io`, `docker-compose-v2`); the first one had Docker's own version 29.
 - **Tried:** the whole way with a stand-in for Google, each of its calls failing once; and `rescue.sh` in the production rehearsal, with the real database, images and front door. **Never tried with the real Google.**
