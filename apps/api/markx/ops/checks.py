@@ -33,8 +33,7 @@ from markx.accounts.models import (
     UserStatus,
 )
 from markx.audit.models import AuditLog
-from markx.backup.minutes import MENDED
-from markx.backup.models import BackupMinutes, BackupRun
+from markx.backup.models import MENDED, BackupMinutes, BackupRun
 from markx.billing.models import BillCarried, BillClaim, BillPayment, BillStatus, SellerBill
 from markx.catalog.models import ImageStatus, ProductImage
 from markx.core import ratelimit, settings_store

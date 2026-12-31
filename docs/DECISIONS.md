@@ -18533,7 +18533,8 @@ One helper that had built nothing of it. The way in was right on a normal day; t
 | Pieces that nobody collected could fill the disk in a day | A gigabyte at most |
 | After a bringing-back a second loss could lose more; another piece under the same name was taken for ours | Section 2; the signed head has the sum of what is in the piece |
 | For five minutes after each start nothing left | `alive.sh` |
-| The way from the phone helped once only, and could forget how large the old server was | Section 4 |
+| The way from the phone helped once only, could forget how large the old server was, and stood still when it had been closed between two steps or the new server let nobody in | Section 4; each server that is put away has a name of its own, and another new one can be made |
+| The database could not start where the folder that it reads was not there yet | It is made before every start |
 | The key could stay on a new server when Ubuntu's programs did not come | It is taken only after them, into memory that is never swapped, and is gone whatever happens |
 
 ### 8. Existing tests that were changed

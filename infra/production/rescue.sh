@@ -28,7 +28,6 @@ began=$SECONDS
 done_before() { [[ -f "$work/$1" ]]; }
 note_done() { date -u +%Y-%m-%dT%H:%M:%SZ > "$work/$1"; }
 forget_the_key() { rm -rf "$keys"; }
-trap forget_the_key EXIT
 # The phone may lose the connection: what was begun goes on.
 trap '' HUP PIPE
 
@@ -36,6 +35,7 @@ trap '' HUP PIPE
 one_at_a_time() {
   exec {turn}<>"$work/turn"
   flock -n "$turn" || fail "it is being brought back at this moment already" "አሁን በመመለስ ላይ ነው።"
+  trap forget_the_key EXIT  # only from here on it is this one's key
 }
 # As google_rescue.py made it for the key; made here too when somebody else calls this.
 a_place_in_memory() {
@@ -164,6 +164,7 @@ bring_the_database_back() {
   # As on the server it hands its log over: the new database begins with a small piece that says from where
   # it goes on, and only now is that written. Without it in the store a second loss could not be mended.
   install -d -o 0 -g 0 -m 755 "$backup_dir"
+  rm -rf "$backup_dir/minutes/from-database"  # of an earlier try of this step
   install -d -o 999 -g 999 -m 700 "$backup_dir/minutes" "$backup_dir/minutes/from-database"
   docker run -d --name "$database" --network none -v "$volume:/var/lib/postgresql/data" -v "$work/pieces:/pieces:ro" \
     -v "$backup_dir/minutes:/minutes" -v "$launch_dir/infra/postgres:/markx-database:ro" \
