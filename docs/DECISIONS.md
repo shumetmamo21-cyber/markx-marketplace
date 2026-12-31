@@ -18732,6 +18732,10 @@ One helper that had built nothing of it. Nothing of sign-in or stock was wrong. 
 | `guide.test.ts`, `order-address.test.ts`, `buying-words.test.ts`, `account-and-seller-pages.test.ts`, `settling.test.ts` | The hours, the comma and "Handed over" as above; the question whether Telegram is on, which every page asks, is not counted among those about a person |
 | `email-link.test.ts` | "Forgot password?" has no words for a Telegram that is switched off; that the section is then not there is checked instead |
 | `what-a-browser-keeps.test.ts` | The new sentence of the draft |
+| Journeys: `email-account`, `guest-checkout`, `small-things`, `account-and-seller-centre`, `selling-guide`, `email-links`, `telegram-connection` (off) | Where Telegram is switched off they look for the words that stand there now, and that nothing speaks of Telegram. `e2e/name.mjs` reads the messages as the page does |
+| Journey `important-steps` | The message names a setting by its words, not by its key |
+| `scripts/no-old-name.mjs` | Signatures of chance in addresses are not searched for the letters of an old order's number; the name itself still is |
+| `infra/backup/minutes-drill.sh` | It asks once instead of twice whether the first whole copy is there |
 
 ### 10. New tests
 

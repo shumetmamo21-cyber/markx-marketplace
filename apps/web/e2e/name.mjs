@@ -18,5 +18,16 @@ export const named = (texts) =>
   typeof texts === 'string' ? texts.replace(/\[\[(?:brand|[aA] brand|brand:am)\]\]/g, (mark) => FILLED[mark])
     : texts && typeof texts === 'object' ? Object.fromEntries(Object.entries(texts).map(([key, value]) => [key, named(value)]))
       : texts;
-/** `messages/en.json` or `am.json`, as a page reads them. */
-export const messages = (lang) => named(at(`../messages/${lang}.json`));
+
+/** Whether this server has Telegram switched on. Where it is off, the pages have other words (D-200,
+ * src/lib/without-telegram.ts), and a journey looks for those. */
+const methods = await fetch(`${process.env.MARKX_WEB_ORIGIN ?? 'http://localhost:3000'}/api/v1/auth/methods`).then((r) => r.json()).catch(() => ({}));
+export const TELEGRAM_IS_ON = methods.telegram !== false;
+const over = (texts, other) =>
+  Object.fromEntries(Object.entries(texts).map(([key, text]) =>
+    [key, other[key] === undefined ? text : typeof text === 'object' && typeof other[key] === 'object' ? over(text, other[key]) : other[key]]));
+/** `messages/en.json` or `am.json`, as a page of this server reads them. */
+export const messages = (lang) => {
+  const all = named(at(`../messages/${lang}.json`));
+  return TELEGRAM_IS_ON ? all : over(all, all.withoutTelegram);
+};

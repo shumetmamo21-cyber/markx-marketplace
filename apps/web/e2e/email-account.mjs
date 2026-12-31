@@ -240,7 +240,10 @@ try {
   // "Forgot password?" says how to recover.
   await page.getByRole('link', { name: 'Forgot password?' }).tap();
   await page.waitForURL(`${BASE}/en/forgot-password`);
-  for (const name of ['1. With Telegram', `2. With ${BRAND} support`]) await page.getByRole('heading', { name }).waitFor();
+  // Where Telegram is switched off it is no way back (D-200).
+  const waysBack = methods.telegram ? ['1. With Telegram', `2. With ${BRAND} support`] : [`With ${BRAND} support`];
+  for (const name of waysBack) await page.getByRole('heading', { name, exact: true }).waitFor();
+  if (!methods.telegram) expect(await page.getByRole('main').getByText('Telegram').count() === 0, 'the page sends people to Telegram, which is switched off');
   await checkAccessibility(page, 'forgot password (en)');
   await fits(page, '/en/forgot-password');
   await shot(page, 'forgot-password');
@@ -253,7 +256,7 @@ try {
   await page.waitForURL(`${BASE}/en/orders`, { timeout: 20_000 });
   const again = (await call('GET', '/api/v1/me')).body;
   expect(again.id === me.id && again.sign_in_method === 'password', 'signing in again did not open the same account');
-  console.log(`3 signed out; a wrong password and an unknown address got the same words; "Forgot password?" names Telegram and ${BRAND} staff; signed in again (address in capitals), the same account`);
+  console.log(`3 signed out; a wrong password and an unknown address got the same words; "Forgot password?" names ${methods.telegram ? 'Telegram and ' : ''}${BRAND} staff; signed in again (address in capitals), the same account`);
 
   // 4. Order the Tecno.
   await page.goto(`${BASE}/en/p/tecno-spark-20?zone=bole`);

@@ -75,7 +75,7 @@ import { join } from 'node:path';
 
 import { accessible, BASE, between, birr, caller, connection, expect, findOffers, fits, inSight, letters, main, menu, nameTheInviter, nothingElseWentWrong, PHONE, readOut, same, SHOPS, signIn, tapTwice, teamToken, until, watch, weigh, weightOf as kb } from './phone.mjs';
 import { choosePlace } from './place.mjs';
-import { BRAND } from './name.mjs';
+import { BRAND, messages } from './name.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const shots = process.argv[2];
@@ -146,7 +146,7 @@ try {
   expect((await main(page).locator('form, input, select, textarea').count()) === 0, 'the menu of the account holds a form');
   for (const words of ['To receive', 'To review', 'All orders']) expect((await tile(page, words)) === null, `${words} has a number for somebody new`);
   const rows = await main(page).getByRole('navigation', { name: 'The parts of your account' }).getByRole('link').evaluateAll((links) => links.map((link) => ({ words: link.innerText.replace(/\s+/g, ' ').trim(), height: link.getBoundingClientRect().height })));
-  const wanted = ['Addresses None saved yet', 'Sign-in and security Email, password, Telegram', 'Notifications Nothing new', 'Language English', `Become a seller Open your own shop on ${BRAND}`, 'Help and support Answers, contact, your data'];
+  const wanted = ['Addresses None saved yet', `Sign-in and security ${messages('en').account.signInAndSecurityNote}`, 'Notifications Nothing new', 'Language English', `Become a seller Open your own shop on ${BRAND}`, 'Help and support Answers, contact, your data'];
   expect(same(rows.map((row) => row.words), wanted), `the places of the account: ${JSON.stringify(rows.map((row) => row.words))}`);
   expect(rows.every((row) => row.height >= 48), `a place is lower than 48 px: ${rows.map((row) => row.height)}`);
   await main(page).getByRole('button', { name: 'Sign out', exact: true }).waitFor();

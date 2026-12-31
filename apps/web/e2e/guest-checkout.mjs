@@ -29,7 +29,7 @@ import { join } from 'node:path';
 
 import { checkAccessibility } from './a11y.mjs';
 import { choosePlace } from './place.mjs';
-import { SHORT } from './name.mjs';
+import { messages, SHORT } from './name.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const BASE = process.env.MARKX_WEB_ORIGIN || 'http://localhost:3000';
@@ -85,7 +85,7 @@ try {
   await guest.goto(`${BASE}/en/cart`);
   await guest.getByRole('link', { name: 'Continue to checkout' }).click();
   await guest.waitForURL(/\/en\/sign-in/);
-  await guest.getByRole('heading', { name: 'No Telegram, or Telegram not working?' }).waitFor();
+  await guest.getByRole('heading', { name: messages('en').guest.noTelegram }).waitFor();
   await checkAccessibility(guest, 'sign-in with the guest option (en)');
   await fits(guest, '/en/sign-in with the guest option');
   await guest.getByRole('link', { name: 'Order as a guest' }).click();
