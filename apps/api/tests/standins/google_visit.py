@@ -117,7 +117,11 @@ KNOWN: dict[str, tuple[int, set[str]]] = {
     "domains registrations register": (1, {
         "contact-data-from-file", "contact-privacy", "yearly-price", "cloud-dns-zone", "notices",
         "validate-only", "quiet"}),
+    "domains registrations describe": (1, {"format"}),
+    "domains registrations delete": (1, {"quiet"}),
+    "domains registrations configure dns": (1, {"cloud-dns-zone", "disable-dnssec", "quiet"}),
     "dns managed-zones list": (0, {"format"}),
+    "dns managed-zones describe": (1, {"format"}),
     "dns managed-zones create": (1, {"dns-name", "description"}),
     "dns managed-zones delete": (1, set()),
     "dns record-sets list": (0, {"zone", "name", "type", "format"}),
@@ -200,6 +204,8 @@ class GoogleAndTheServer:
     bought: dict[str, dict[str, Any]] = field(default_factory=dict)
     paid: list[str] = field(default_factory=list)
     zones: dict[str, dict[str, Any]] = field(default_factory=dict)
+    places_made: int = 0
+    list_is_late: int = 0  # so many times Google's list does not yet show what was bought
     # Lines that stand at whoever else sold the name.
     elsewhere: dict[tuple[str, str], list[str]] = field(default_factory=dict)
     certificate_comes: bool = True
@@ -618,9 +624,11 @@ class GoogleAndTheServer:
             card = {"accessConfigs": [{"natIP": self.number, "networkTier": "PREMIUM"}]}
             return json.dumps({"name": words[0], "networkInterfaces": [card]})
         if name.endswith("list"):
-            wanted = flags["filter"].removeprefix("address=")
+            what, _, wanted = flags["filter"].partition("=")
+            assert what in ("address", "name")
             return json.dumps([{"name": n, "address": a, "status": "IN_USE"}
-                               for n, a in self.numbers.items() if a == wanted])  # fmt: skip
+                               for n, a in self.numbers.items()
+                               if wanted == (a if what == "address" else n)])  # fmt: skip
         assert (flags["region"], flags["network-tier"]) == ("europe-west3", "PREMIUM")
         if words[0] in self.numbers or flags["addresses"] != self.number:
             raise Refusal("the number cannot be kept")
@@ -629,7 +637,23 @@ class GoogleAndTheServer:
 
     def _names(self, name: str, words: list[str], flags: dict[str, str]) -> str:
         if name.endswith("list"):
-            return json.dumps(list(self.bought.values()))
+            shown = [] if self.list_is_late else list(self.bought.values())
+            self.list_is_late = max(0, self.list_is_late - 1)
+            return json.dumps(shown)
+        if name.endswith(("describe", "delete", "configure dns")):
+            if words[0] not in self.bought:
+                raise Refusal("NOT_FOUND")
+            mine = self.bought[words[0]]
+            if name.endswith("describe"):
+                return json.dumps(mine)
+            if name.endswith("delete"):
+                if mine["state"] != "REGISTRATION_FAILED":
+                    raise Refusal("FAILED_PRECONDITION")
+                del self.bought[words[0]]
+                return ""
+            servers = self.zones[flags["cloud-dns-zone"]]["nameServers"]
+            mine["dnsSettings"] = {"customDns": {"nameServers": servers}}
+            return ""
         offer = {
             "domainName": words[0], "availability": "AVAILABLE", "domainNotices": [],
             "supportedPrivacy": ["PUBLIC_CONTACT_DATA", "REDACTED_CONTACT_DATA"],
@@ -666,6 +690,8 @@ class GoogleAndTheServer:
             self.paid.append(f"{words[0]} {cost}")
             self.bought[words[0]] = {
                 "domainName": words[0], "state": "ACTIVE", "contactSettings": owner,
+                "dnsSettings": {"customDns": {
+                    "nameServers": self.zones[flags["cloud-dns-zone"]]["nameServers"]}},
             }  # fmt: skip
         return ""
 
@@ -677,8 +703,18 @@ class GoogleAndTheServer:
             if words[0] in self.zones:
                 raise Refusal("ALREADY_EXISTS")
             assert re.fullmatch(r"[a-z][a-z0-9-]{0,61}[a-z0-9]", words[0])
-            self.zones[words[0]] = {"dnsName": flags["dns-name"], "lines": {}}
+            # Each place gets name servers of its own, also one that is made a second time.
+            self.places_made += 1
+            letter = "abcdefgh"[self.places_made % 8]
+            self.zones[words[0]] = {
+                "dnsName": flags["dns-name"], "lines": {},
+                "nameServers": [f"ns-cloud-{letter}{n}.googledomains.com." for n in range(1, 5)],
+            }  # fmt: skip
             return ""
+        if name == "dns managed-zones describe":
+            if words[0] not in self.zones:
+                raise Refusal("NOT_FOUND")
+            return json.dumps({"name": words[0], "nameServers": self.zones[words[0]]["nameServers"]})
         if name == "dns managed-zones delete":
             if words[0] not in self.zones:
                 raise Refusal("NOT_FOUND")

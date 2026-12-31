@@ -478,7 +478,7 @@ code() { https -o /dev/null -w '%{http_code}' "$@"; }
 https() { curl -sS --noproxy '*' --resolve "$host:$https_port:127.0.0.1" --cacert "$cacert" "$@"; }
 
 redirect="$(curl -sS --noproxy '*' -o /dev/null -w '%{http_code} %{redirect_url}' "http://127.0.0.1:$http_port/am/search?q=x")"
-[[ "$redirect" == "301 https://$host/am/search?q=x" ]] && pass "HTTP is redirected to HTTPS on the site's hostname" || fail "HTTP redirect: $redirect"
+[[ "$redirect" == "302 https://$host/am/search?q=x" ]] && pass "HTTP is redirected to HTTPS on the site's hostname" || fail "HTTP redirect: $redirect"
 redirect="$(curl -sS --noproxy '*' -o /dev/null -w '%{redirect_url}' -H 'Host: evil.example' "http://127.0.0.1:$http_port/")"
 [[ "$redirect" == "https://$host/" ]] && pass "the redirect never uses the visitor's Host header" || fail "redirect with a forged Host: $redirect"
 [[ "$(curl -sS --noproxy '*' "http://127.0.0.1:$http_port/.well-known/acme-challenge/rehearsal-token")" == "rehearsal-token-content" ]] \
@@ -1635,7 +1635,9 @@ else
 fi
 leads_to() { # from, path, wanted
   local got; got="$(at "$1" "$2" -o /dev/null -w '%{http_code} %{redirect_url}')"
-  [[ "$got" == "301 https://$own$3" ]] || { echo "      $1$2 -> $got"; return 1; }
+  [[ "$got" == "302 https://$own$3" ]] || { echo "      $1$2 -> $got"; return 1; }
+  # A browser that kept it would go round in a circle after a way back.
+  at "$1" "$2" -D - -o /dev/null | grep -qi '^cache-control: no-store' || { echo "      $1$2 may be kept"; return 1; }
 }
 leads_to "$launch_host" "/am/track/01a2?expires=1&signature=a%2Bb" "/am/track/01a2?expires=1&signature=a%2Bb" \
   && leads_to "$launch_host" "/en/confirm-email?token=x" "/en/confirm-email?token=x" \
@@ -1668,6 +1670,18 @@ launch_deploy search-engines open > "$work/search-1.txt" 2>&1 && [[ "$(launch_co
 if launch_deploy certificate renew > "$work/domain-renew.txt" 2>&1 && site_is_at "$own" && leads_to "$launch_host" /en /en; then
   pass "both certificates are renewed as before"
 else fail "renewal with two certificates"; tail -20 "$work/domain-renew.txt"; fi
+# The machine goes off in the middle of the way back: the settings name one address, the containers the other.
+launch_deploy domain none > "$work/domain-cut.txt" 2>&1 &
+for _ in $(seq 300); do [[ "$(sed -n 's/^MARKX_SITE_HOSTNAME=//p' "$launch_etc/compose.env")" == "$launch_host" ]] && break; sleep 0.1; done
+pkill -9 -f "infra/production/deploy.sh domain none" || true
+wait $! 2>/dev/null || true
+while pgrep -f "docker[ -]compose .* up -d --wait" >/dev/null; do sleep 0.5; done
+[[ -f "$launch_etc/.move-under-way" ]] && launch_deploy domain apply > "$work/domain-mended.txt" 2>&1; status=$?
+[[ "$status" == 3 || "$status" == 0 ]] && grep -q "a move of the site was broken off before: first everything is as it was at https://$own" "$work/domain-mended.txt" \
+  && [[ ! -f "$launch_etc/.move-under-way" ]] && grep -q "^domain: none; the site is back at https://$launch_host" "$work/domain-mended.txt" && site_is_at "$launch_host" \
+  && launch_deploy domain "$own" > "$work/domain-there.txt" 2>&1 && site_is_at "$own" \
+  && pass "a move that was cut in the middle is first put back and then done, and never said to be done before" \
+  || { fail "the move that was cut"; tail -20 "$work/domain-cut.txt" "$work/domain-mended.txt"; }
 if launch_deploy domain none > "$work/domain-3.txt" 2>&1 && grep -q "^domain: none; the site is back at https://$launch_host" "$work/domain-3.txt" \
    && site_is_at "$launch_host" && [[ "$(at "$own" "/am/orders?x=1" -o /dev/null -w '%{redirect_url}')" == "https://$launch_host/am/orders?x=1" ]] \
    && at "$launch_host" /en -D - -o /dev/null | grep -qi '^x-robots-tag: noindex'; then
