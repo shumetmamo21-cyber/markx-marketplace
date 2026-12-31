@@ -792,6 +792,7 @@
     "tin_invalid": "A TIN has ten digits.",
     "tin_required": "A business needs its TIN.",
     "tin_taken": "A shop with that TIN is already registered.",
+    "site_moved": "[[brand]] has a new address now. Open this page again: it leads you there.",
     "store_slug_invalid": "Use 3 to 60 small letters, numbers and dashes.",
     "store_slug_taken": "That web address is taken.",
     "store_name_invalid": "Write the shop’s name with Latin or Ethiopic letters and digits. No hidden signs, and no letters of another script.",

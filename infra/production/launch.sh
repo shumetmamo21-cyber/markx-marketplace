@@ -168,9 +168,12 @@ find_the_address() {
             "የሰርቨሩ የወል አድራሻ አልተገኘም፤ MARKX_LAUNCH_IP=a.b.c.d ብለው ይስጡ።"
   # D-111: the founder's launch without a domain: an sslip.io name, which
   # sslip.io's own name servers answer with the address in the name.
-  host="${ip//./-}.sslip.io"
+  base_host="${ip//./-}.sslip.io"
+  # D-197: once the site has moved to its own domain, it is there that everything below looks.
+  local site; site="$(get_line "$compose_env" MARKX_SITE_HOSTNAME)"
+  if [[ -n "$site" && "$site" != *.sslip.io ]]; then host="$site"; else host="$base_host"; fi
   origin="https://$host"
-  if [[ -z "${MARKX_LAUNCH_SKIP_DNS_CHECK:-}" ]]; then
+  if [[ -z "${MARKX_LAUNCH_SKIP_DNS_CHECK:-}" && "$host" == "$base_host" ]]; then
     getent ahostsv4 "$host" 2>/dev/null | awk '{print $1}' | grep -qxF "$ip" \
       || fail "$host does not resolve to $ip (sslip.io unreachable?); Let's Encrypt would refuse it too" \
               "$host ወደ $ip አይመራም።"
@@ -365,6 +368,24 @@ make_the_settings() {
 
   ensure_line "$compose_env" MARKX_ENV "$stage" 644
   ensure_line "$compose_env" MARKX_CONFIG_DIR "$config_dir" 644
+  # The address of the server's number: of this server, also when its settings came from another one or
+  # its number has changed. The site is there until it has a domain (D-197).
+  local base_before; base_before="$(get_line "$compose_env" MARKX_BASE_HOSTNAME)"
+  [[ -n "$base_before" ]] || base_before="$(get_line "$compose_env" MARKX_SITE_HOSTNAME)"
+  if [[ "$base_before" != "$base_host" ]]; then
+    set_line "$compose_env" MARKX_BASE_HOSTNAME "$base_host" 644
+    if [[ -n "$base_before" ]]; then
+      if [[ "$host" == "$base_host" ]]; then
+        set_line "$compose_env" MARKX_SITE_HOSTNAME "$host" 644
+        set_line "$compose_env" MARKX_PUBLIC_ORIGIN "$origin" 644
+        set_line "$api" MARKX_PUBLIC_ORIGIN "$origin"
+      else
+        set_line "$compose_env" MARKX_OTHER_HOSTNAMES "$base_host" 644
+      fi
+    fi
+  elif [[ -z "$(get_line "$compose_env" MARKX_BASE_HOSTNAME)" ]]; then
+    set_line "$compose_env" MARKX_BASE_HOSTNAME "$base_host" 644
+  fi
   ensure_line "$compose_env" MARKX_SITE_HOSTNAME "$host" 644
   ensure_line "$compose_env" MARKX_PUBLIC_ORIGIN "$origin" 644
   ensure_line "$compose_env" MARKX_MEDIA_ORIGIN "$media_origin" 644
@@ -489,6 +510,21 @@ deploy_and_certify() {
       certificate_am="አልተገኘም፦ እስኪገኝ ድረስ አሳሾች ያስጠነቅቃሉ (መዝገቡን ይመልከቱ፤ Let's Encrypt የsslip.io ስሞችን ሊገድብ ይችላል፤ ቆይተው እንደገና ያስኪዱት)"
     fi
   fi
+  # D-197: the site's own domain, when one is asked for: only when its name leads here and its certificate
+  # is there; else the site stays at the address that it has, and the line says why.
+  local wanted; wanted="$(get_line "$compose_env" MARKX_DOMAIN)"
+  domain_note=""; domain_am=""
+  if [[ -n "$wanted" && "$wanted" != none ]] || [[ "$host" != "$base_host" ]]; then
+    step "the domain ${wanted:-none}" "ድረ-ገጹ የራሱ አድራሻ፦ ${wanted:-የለም}"
+    run_deploy_sh domain apply || true
+    domain_note="$(sed -n 's/^domain: //p' "$log_file" | tail -1)"
+    host="$(get_line "$compose_env" MARKX_SITE_HOSTNAME)"; origin="https://$host"
+    if [[ "$domain_note" == "NOT "* || -z "$domain_note" ]]; then
+      domain_am="እስካሁን አልተቻለም (ምክንያቱ ከላይ በእንግሊዝኛ)። ድረ-ገጹ በ$origin እንዳለ ነው"
+      domain_note="${domain_note:-NOT YET: see the log}"
+    else domain_am="ድረ-ገጹ አሁን በ$origin ነው፤ የቀድሞው አድራሻም ወደዚያ ይመራል"; fi
+    say "   $domain_note"
+  fi
   step "the renewal and container-watch timers" "የእድሳትና የኮንቴይነር ክትትል ጊዜ ቆጣሪዎች"
   run_deploy_sh certificate install-timer || fail "the renewal timer could not be installed" "የእድሳት ጊዜ ቆጣሪው አልተጫነም።"
   run_deploy_sh watch install-timer || fail "the watch timer could not be installed" "የክትትል ጊዜ ቆጣሪው አልተጫነም።"
@@ -563,6 +599,7 @@ summary() {
   say ""
   say "$brand launch: DONE   /   $brand_am ማስጀመሪያ፦ ተጠናቋል"
   say "  address       $origin"
+  [[ -z "${domain_note:-}" ]] || say "  domain        $domain_note"
   say "  release       $release (from $launch_branch)"
   say "  images        $images_note"
   say "  site          $site_note"
@@ -598,6 +635,7 @@ summary() {
   say ""
   # The same, in Amharic.
   say "  አድራሻ          $origin"
+  [[ -z "${domain_am:-}" ]] || say "  የራሱ አድራሻ      $domain_am"
   say "  ስሪት            $release (ከ$launch_branch)"
   say "  ምስሎች           $images_am"
   say "  ጣቢያው           $site_am"

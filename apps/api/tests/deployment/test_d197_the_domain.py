@@ -1,0 +1,277 @@
+"""The site moves to its own domain and back, by one setting (D-197; infra/production/domain.sh).
+
+deploy.sh itself runs, with stand-ins for Docker, certbot, the names' lookup and what the site answers.
+The front door's own rules are tried with the real nginx in the rehearsal.
+"""
+
+# The deploy.sh fixture is imported; a test naming it as a parameter is not a redefinition.
+# ruff: noqa: F811
+
+from __future__ import annotations
+
+import re
+import subprocess
+from pathlib import Path
+
+import pytest
+
+from tests.deployment.test_d105_scripts import DEPLOY, ROOT, Server, server  # noqa: F401  (fixture)
+
+BASE = "35-234-81-91.sslip.io"
+NUMBER = "35.234.81.91"
+NAME = "abuvo.test"
+TEMPLATE = ROOT / "infra" / "production" / "nginx" / "templates" / "markx.conf.template"
+
+
+def _program(path: Path, body: str) -> None:
+    path.write_text("#!/usr/bin/env bash\n" + body)
+    path.chmod(0o755)
+
+
+def _certificate(folder: Path, *names: str) -> None:
+    folder.mkdir(parents=True, exist_ok=True)
+    alt = ",".join(f"DNS:{name}" for name in names)
+    subprocess.run(
+        ["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "90", "-subj",
+         f"/CN={names[0]}", "-addext", f"subjectAltName={alt}", "-keyout",
+         str(folder / "privkey.pem"), "-out", str(folder / "fullchain.pem")],
+        check=True, capture_output=True,
+    )  # fmt: skip
+
+
+@pytest.fixture
+def live(server: Server) -> Server:
+    """The live server as it is: at the address of its number, with a certificate for it."""
+    bin_dir, root = server.root / "bin", server.root
+    # Whoever runs these tests need not be the machine's administrator.
+    _program(
+        bin_dir / "install",
+        'words=(); while (( $# )); do case "$1" in -o|-g) shift 2 ;; *) words+=("$1"); shift ;; esac; done\n'
+        'exec /usr/bin/install "${words[@]}"\n',
+    )
+    docker = bin_dir / "docker"
+    docker.write_text(
+        docker.read_text().replace(
+            'case "$args" in',
+            'case "$args" in\n  *" ps --status running -q proxy"*) echo proxy-id; exit 0 ;;\n'
+            '  *" up -d --wait "*) [[ -z "${FAKE_UP_FAILS:-}" ]] || { rm -f "$FAKE_ROOT/up"; exit 1; } ;;',
+        )
+    )
+    # What each name leads to, and what the site answers at each: files that a test writes.
+    _program(bin_dir / "resolves", 'cat "$FAKE_ROOT/names/$1" 2>/dev/null\n')
+    _program(
+        bin_dir / "curl",
+        'host="$(printf "%s\\n" "$@" | sed -n "s#^https://\\([^:/]*\\).*#\\1#p" | tail -1)"\n'
+        '[[ -f "$FAKE_ROOT/answers/$host" ]] || exit 7\n'
+        # The site answers only where its settings say that it is.
+        'grep -qx "MARKX_SITE_HOSTNAME=$host" "$MARKX_COMPOSE_ENV" || exit 60\n'
+        'echo \'{"status":"ready"}\'\n',
+    )
+    _program(bin_dir / "sleep", "exit 0\n")
+    _program(
+        bin_dir / "certbot",
+        'echo "$*" >> "$FAKE_ROOT/certbot.calls"\n[[ -d "$FAKE_ROOT/given" ]] || { echo "too many" >&2; exit 1; }\n'
+        'mkdir -p "$FAKE_ROOT/letsencrypt/live"; cp -R "$FAKE_ROOT/given" "$FAKE_ROOT/letsencrypt/live/$FAKE_NAME"\n'
+        "exit 0\n",
+    )
+    compose_env = server.config / "compose.env"
+    compose_env.write_text(
+        compose_env.read_text()
+        + f"MARKX_SITE_HOSTNAME={BASE}\nMARKX_PUBLIC_ORIGIN=https://{BASE}\n"
+        "MARKX_TLS_RENEWAL=certbot\nMARKX_ACME_EMAIL=none\n"
+    )
+    (server.config / "api.env").write_text(
+        f"MARKX_SECRET_KEY=not-a-secret\nMARKX_PUBLIC_ORIGIN=https://{BASE}\n"
+    )
+    _certificate(server.tls, BASE)
+    (root / "names").mkdir()
+    (root / "answers").mkdir()
+    for host in (BASE, NAME):
+        (root / "answers" / host).touch()
+    server.env |= {
+        "FAKE_ROOT": str(root), "FAKE_NAME": NAME, "MARKX_CERTBOT_COMMAND": "certbot",
+        "MARKX_RESOLVE_COMMAND": "resolves", "MARKX_LETSENCRYPT_DIR": str(root / "letsencrypt"),
+    }  # fmt: skip
+    return server
+
+
+def _leads(live: Server, *numbers: str, www: tuple[str, ...] | None = None) -> None:
+    (live.root / "names" / NAME).write_text("".join(f"{one}  STREAM\n" for one in numbers))
+    (live.root / "names" / f"www.{NAME}").write_text(
+        "".join(f"{one}  STREAM\n" for one in (numbers if www is None else www))
+    )
+
+
+def _settings(live: Server) -> dict[str, str]:
+    lines = (live.config / "compose.env").read_text().splitlines()
+    return dict(line.split("=", 1) for line in lines if "=" in line)
+
+
+def _names_in(certificate: Path) -> set[str]:
+    text = subprocess.run(
+        ["openssl", "x509", "-in", str(certificate), "-noout", "-ext", "subjectAltName"],
+        check=True, capture_output=True, text=True,
+    ).stdout  # fmt: skip
+    return set(re.findall(r"DNS:([^,\s]+)", text))
+
+
+def _said(done: subprocess.CompletedProcess[str]) -> str:
+    (line,) = [one for one in done.stdout.splitlines() if one.startswith("domain: ")]
+    return line
+
+
+def _is_as_before(live: Server) -> None:
+    now = _settings(live)
+    assert now["MARKX_SITE_HOSTNAME"] == BASE
+    assert now["MARKX_PUBLIC_ORIGIN"] == f"https://{BASE}"
+    assert f"MARKX_PUBLIC_ORIGIN=https://{BASE}\n" in (live.config / "api.env").read_text()
+    assert _names_in(live.tls / "fullchain.pem") == {BASE}
+
+
+def test_one_setting_moves_everything_and_the_old_address_leads_on(live: Server) -> None:
+    _leads(live, NUMBER)
+    _certificate(live.root / "given", NAME, f"www.{NAME}")
+    done = live.deploy_sh("domain", f"https://WWW.{NAME.capitalize()}/")  # as somebody may type it
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert (
+        _said(done)
+        == f"domain: https://{NAME} since now; https://www.{NAME} and https://{BASE} lead there"
+    )
+    now = _settings(live)
+    assert now["MARKX_DOMAIN"] == NAME
+    assert now["MARKX_SITE_HOSTNAME"] == NAME
+    assert now["MARKX_PUBLIC_ORIGIN"] == f"https://{NAME}"
+    assert now["MARKX_BASE_HOSTNAME"] == now["MARKX_OTHER_HOSTNAMES"] == BASE
+    assert now["MARKX_WWW_HOSTNAME"] == f"www.{NAME}"
+    # What the links in messages, emails and the bot begin with.
+    api = (live.config / "api.env").read_text()
+    assert api == f"MARKX_SECRET_KEY=not-a-secret\nMARKX_PUBLIC_ORIGIN=https://{NAME}\n"
+    assert _names_in(live.tls / "fullchain.pem") == {NAME, f"www.{NAME}"}
+    assert _names_in(live.tls / "other" / "fullchain.pem") == {BASE}
+    assert any("telegram_setup webhook" in line for line in live.log), "Telegram has to know it"
+    asked = (live.root / "certbot.calls").read_text()
+    assert f"--cert-name {NAME} " in asked
+    assert f"-d {NAME} -d www.{NAME} " in asked
+    # Once more changes nothing and asks nobody for anything.
+    before = len(live.log)
+    again = live.deploy_sh("domain", "apply")
+    assert (
+        _said(again) == f"domain: https://{NAME}; https://www.{NAME} and https://{BASE} lead there"
+    )
+    assert not any(" up -d" in line for line in live.log[before:])
+    assert (live.root / "certbot.calls").read_text() == asked
+    assert list(live.config.glob(".before-the-move*")) == []
+
+
+@pytest.mark.parametrize(
+    ("numbers", "www", "why"),
+    [
+        ((), (), f"{NAME} leads nowhere yet. A line of kind A for it must say {NUMBER}"),
+        ((NUMBER,), (), f"www.{NAME} leads nowhere yet"),
+        (("203.0.113.7",), None, f"{NAME} leads to 203.0.113.7, not only to this server ({NUMBER})"),
+        ((NUMBER, "2001:db8::1"), None, f"{NAME} leads to 2001:db8::1 {NUMBER}, not only to this server"),
+        ((NUMBER,), None, f"Let's Encrypt gave no certificate for {NAME} and www.{NAME}"),
+    ],
+)  # fmt: skip
+def test_when_the_name_or_its_certificate_is_missing_the_site_stays_and_one_line_says_why(
+    live: Server, numbers: tuple[str, ...], www: tuple[str, ...] | None, why: str
+) -> None:
+    _leads(live, *numbers, www=www)
+    done = live.deploy_sh("domain", NAME)
+    assert done.returncode == 3
+    assert _said(done).startswith("domain: NOT YET: ")
+    assert why in _said(done).replace(f"{NUMBER} 2001:db8::1", f"2001:db8::1 {NUMBER}")
+    assert _said(done).endswith(f"The site stays at https://{BASE}")
+    _is_as_before(live)
+    # It was asked for: the next launch, or this line again, does it as soon as it is possible.
+    assert _settings(live)["MARKX_DOMAIN"] == NAME
+    assert not any(" up -d" in line for line in live.log), "nothing was started again"
+    _leads(live, NUMBER)
+    _certificate(live.root / "given", NAME, f"www.{NAME}")
+    assert live.deploy_sh("domain", "apply").returncode == 0
+    assert _settings(live)["MARKX_SITE_HOSTNAME"] == NAME
+
+
+def test_a_site_that_does_not_answer_there_is_put_back(live: Server) -> None:
+    _leads(live, NUMBER)
+    _certificate(live.root / "given", NAME, f"www.{NAME}")
+    (live.root / "answers" / NAME).unlink()
+    done = live.deploy_sh("domain", NAME)
+    assert done.returncode == 3
+    assert (
+        _said(done)
+        == f"domain: NOT YET: the site did not answer at https://{NAME}. It stays at https://{BASE}"
+    )
+    _is_as_before(live)
+    assert (
+        len([line for line in live.log if " up -d --wait api worker web" in line]) == 2
+    )  # there, and back
+
+
+def test_going_back_is_one_setting_too(live: Server) -> None:
+    _leads(live, NUMBER)
+    _certificate(live.root / "given", NAME, f"www.{NAME}")
+    assert live.deploy_sh("domain", NAME).returncode == 0
+    done = live.deploy_sh("domain", "none")
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert (
+        _said(done)
+        == f"domain: none; the site is back at https://{BASE}, and https://{NAME} leads there"
+    )
+    _is_as_before(live)
+    now = _settings(live)
+    assert now["MARKX_DOMAIN"] == ""
+    assert now["MARKX_OTHER_HOSTNAMES"] == f"{NAME} www.{NAME}"
+    assert _names_in(live.tls / "other" / "fullchain.pem") == {NAME, f"www.{NAME}"}
+    # And there once more, with the certificate that is still good.
+    assert live.deploy_sh("domain", NAME).returncode == 0
+    assert _names_in(live.tls / "fullchain.pem") == {NAME, f"www.{NAME}"}
+    assert _names_in(live.tls / "other" / "fullchain.pem") == {BASE}
+    assert len((live.root / "certbot.calls").read_text().splitlines()) == 1
+
+
+@pytest.mark.parametrize(
+    "wrong",
+    ["abuvo", "abuvo..com", "-a.com", "a b.com", "35-1-1-1.sslip.io", "$(id).com", "1.2.3.4"],
+)
+def test_what_is_no_domain_is_refused_and_written_nowhere(live: Server, wrong: str) -> None:
+    before = (live.config / "compose.env").read_text()
+    done = live.deploy_sh("domain", wrong)
+    assert done.returncode == 1
+    assert "is no name of a site" in done.stderr
+    assert (live.config / "compose.env").read_text() == before
+
+
+def test_a_renewed_certificate_goes_where_its_address_is(live: Server) -> None:
+    _leads(live, NUMBER)
+    _certificate(live.root / "given", NAME, f"www.{NAME}")
+    assert live.deploy_sh("domain", NAME).returncode == 0
+    for folder, names, place in (
+        ("one", (NAME, f"www.{NAME}"), live.tls), ("two", (BASE,), live.tls / "other"),
+    ):  # fmt: skip
+        _certificate(live.root / folder, *names)
+        done = live.deploy_sh(
+            "certificate", "install-renewed", RENEWED_LINEAGE=str(live.root / folder)
+        )
+        assert done.returncode == 0, done.stdout + done.stderr
+        new = (live.root / folder / "fullchain.pem").read_bytes()
+        assert (place / "fullchain.pem").read_bytes() == new
+    _certificate(live.root / "three", "elsewhere.test")
+    done = live.deploy_sh(
+        "certificate", "install-renewed", RENEWED_LINEAGE=str(live.root / "three")
+    )
+    assert done.returncode == 0
+    assert "for no address that the front door has now" in done.stdout
+
+
+def test_the_front_door_keeps_every_link_of_the_old_address() -> None:
+    """The rules themselves; the rehearsal asks the real nginx."""
+    text = TEMPLATE.read_text(encoding="utf-8")
+    old = text.split("server_name ${MARKX_OTHER_HOSTNAMES};")[1].split("\nserver {")[0]
+    assert old.count("https://${MARKX_SITE_HOSTNAME}$request_uri") == 3  # path and query, whole
+    assert "location = /api/v1/telegram/webhook" in old
+    assert "site_moved" in old
+    for language in ("en", "am"):
+        messages = (ROOT / "apps" / "web" / "messages" / f"{language}.json").read_text()
+        assert '"site_moved"' in messages
+    assert DEPLOY.read_text().count('source "$here/domain.sh"') == 1

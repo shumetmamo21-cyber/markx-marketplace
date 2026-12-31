@@ -1,6 +1,7 @@
 # Rendered at start-up by the image's envsubst step into /etc/nginx/conf.d
-# (D-091). Only ${MARKX_SITE_HOSTNAME} and ${MARKX_HSTS_MAX_AGE} are filled
-# in; every other $name is nginx's own variable.
+# (D-091). Only the four ${MARKX_...} are filled in: the site's one hostname, its
+# www. name, the address or addresses before (D-197), and for how long HTTPS is
+# remembered. Every other $name is nginx's own variable.
 
 # The container's own health check (not published).
 server {
@@ -36,12 +37,70 @@ server {
     ssl_reject_handshake on;
 }
 
+# With a domain, www. leads to the name without it (D-197). It is in the same
+# certificate. Without a domain this name is one that nobody can ask for.
+server {
+    listen 8443 ssl;
+    http2 on;
+    server_name ${MARKX_WWW_HOSTNAME};
+    ssl_certificate /etc/nginx/tls/fullchain.pem;
+    ssl_certificate_key /etc/nginx/tls/privkey.pem;
+    include /etc/nginx/snippets/tls.conf;
+    add_header Strict-Transport-Security "max-age=${MARKX_HSTS_MAX_AGE}" always;
+    location / {
+        if ($request_method !~ ^(GET|HEAD)$) { return 308 https://${MARKX_SITE_HOSTNAME}$request_uri; }
+        return 301 https://${MARKX_SITE_HOSTNAME}$request_uri;
+    }
+}
+
+# The address before the domain, with a certificate of its own (D-197). It goes on
+# for ever and leads each link to the same page at the new address: a guest's order,
+# a rider's link (what stands behind its # is never sent, and a browser takes it
+# along), an email of last week, a picture that a chat asks for.
+server {
+    listen 8443 ssl;
+    http2 on;
+    server_name ${MARKX_OTHER_HOSTNAMES};
+    ssl_certificate /etc/nginx/tls/other/fullchain.pem;
+    ssl_certificate_key /etc/nginx/tls/other/privkey.pem;
+    include /etc/nginx/snippets/tls.conf;
+    add_header Strict-Transport-Security "max-age=${MARKX_HSTS_MAX_AGE}" always;
+
+    # Telegram follows no redirect: what it sends in the moment of the move still arrives. The
+    # secret in the call decides, as at the new address.
+    location = /api/v1/telegram/webhook {
+        limit_req zone=markx_requests burst=160 nodelay;
+        include /etc/nginx/snippets/proxy-api.conf;
+    }
+    # Whoever looks at the site from outside is answered here too, until it is told the new address.
+    location ^~ /api/v1/healthz/ {
+        limit_req zone=markx_requests burst=160 nodelay;
+        include /etc/nginx/snippets/proxy-api.conf;
+    }
+    # The cards of links, which chats ask for.
+    location ^~ /api/v1/cards/ {
+        return 301 https://${MARKX_SITE_HOSTNAME}$request_uri;
+    }
+    # A page that was open while the site moved: a browser does not let it call another address. It
+    # says in its own words that it has to be opened again (`apiErrors.site_moved`).
+    location /api/ {
+        default_type application/json;
+        return 409 '{"error":{"code":"site_moved","message_key":"errors.site_moved","message":"The site has a new address. Open the page again.","details":{}}}';
+    }
+    location / {
+        if ($request_method !~ ^(GET|HEAD)$) { return 308 https://${MARKX_SITE_HOSTNAME}$request_uri; }
+        return 301 https://${MARKX_SITE_HOSTNAME}$request_uri;
+    }
+}
+
 # The site.
 server {
     listen 8443 ssl;
     http2 on;
     server_name ${MARKX_SITE_HOSTNAME};
 
+    ssl_certificate /etc/nginx/tls/fullchain.pem;
+    ssl_certificate_key /etc/nginx/tls/privkey.pem;
     include /etc/nginx/snippets/tls.conf;
     # include /etc/nginx/snippets/cloudflare-real-ip.conf;   # see its .example
 
