@@ -201,6 +201,10 @@ and phone digits session (D-098, pull request #6) as `c70b338`; the checks
 and secret-scan session (D-097, pull request #5) as `d01fef7`, and the
 backup trust hardening session (D-096, pull request #4) as `773bbb6`.
 
+## A bigger machine is really used (31 December 2026, D-199)
+
+Built and tested on `claude/clever-noether-cnv17l-part4`. At each launch every part gets its share of what the machine has; on today's machine nothing changes. Which machine carries how many people: D-199, section 4. Changing it: `docs/runbooks/a-bigger-machine.md`.
+
 ## No order is ever lost (31 December 2026, D-198)
 
 Built and tested on `claude/clever-noether-cnv17l-part3`. Every change of the database leaves the server within about two minutes, encrypted, and any minute of the last seven days can be brought back. "The machine is gone" is one line in Google
