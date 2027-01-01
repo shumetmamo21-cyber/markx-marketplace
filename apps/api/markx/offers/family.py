@@ -134,6 +134,19 @@ def locked(db: Session, offer_id: uuid.UUID, *, seller_id: uuid.UUID | None = No
             return [offers.pop(offer_id), *offers.values()]
 
 
+def hold_all(db: Session, product_id: uuid.UUID, seller_id: uuid.UUID) -> None:
+    """Every offer that this shop ever had of its product, locked in the order in which everybody locks
+    offers."""
+    db.scalars(
+        select(Offer)
+        .join(ProductVariant, ProductVariant.id == Offer.variant_id)
+        .where(ProductVariant.product_id == product_id, Offer.seller_id == seller_id)
+        .order_by(Offer.id)
+        .with_for_update(key_share=True, of=Offer)
+        .execution_options(populate_existing=True)
+    ).all()
+
+
 def on_sale(db: Session, product_ids: Sequence[uuid.UUID]) -> set[uuid.UUID]:
     """Those of these products of which some size or colour is on sale, there or not at this moment."""
     if not product_ids:
@@ -167,19 +180,3 @@ def choices_of(db: Session, offer_ids: Iterable[uuid.UUID]) -> dict[uuid.UUID, d
 
 def called(kept: dict[str, Any] | None, language: str) -> str:
     return choices.label(kept["ways"], kept["words"], language) if kept else ""
-
-
-def labels(db: Session, offer_ids: Iterable[uuid.UUID], language: str) -> dict[uuid.UUID, str]:
-    """What the size or colour of each of these offers is called (D-209)."""
-    found = list(offer_ids)
-    if not found:
-        return {}
-    return {
-        offer_id: choices.label(differs, choice or [], language)
-        for offer_id, differs, choice in db.execute(
-            select(Offer.id, Product.choices, ProductVariant.choice)
-            .join(ProductVariant, ProductVariant.id == Offer.variant_id)
-            .join(Product, Product.id == ProductVariant.product_id)
-            .where(Offer.id.in_(found))
-        )
-    }

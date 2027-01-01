@@ -380,7 +380,7 @@ class DisputeItem(Base):
         UUID(as_uuid=True), ForeignKey("offers.id", ondelete="RESTRICT")
     )
     # What that size was called when they settled on it: {"ways": [...], "words": [...]}.
-    other_choice: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    other_choice: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
 
 
 class DisputeReplacedItem(UUIDPrimaryKey, CreatedAt, Base):

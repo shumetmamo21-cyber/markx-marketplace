@@ -371,6 +371,7 @@ def shop_answers(
             "problem_answers_used",
             "You have changed your answer often enough. The buyer answers the one that stands.",
         )
+    _hold_counts(db, part, sizes)
     if way != Way.ANOTHER_PIECE:
         _free_replacement(db, part, member.user_id, now)
     elif _say_which(db, part, case, sizes) or case.way != Way.ANOTHER_PIECE:
@@ -568,6 +569,7 @@ def _end(
     """What was settled has happened: the part ends as it was settled, and so does the case."""
     way = Way(case.way or Way.NONE)
     decision = DECISION_OF[way]
+    _hold_counts(db, part)
     if way == Way.ALL_BACK:
         _refund(db, part, actor_type=actor_type, user_id=user_id, now=now)
     else:
@@ -636,6 +638,39 @@ def _another_size(
         one.other_offer_id != _in_its_place(bought[item_id], sizes.get(item_id))
         for item_id, one in wrong.items()
     )
+
+
+def _hold_counts(
+    db: Session, part: SellerOrder, sizes: Mapping[uuid.UUID, uuid.UUID] | None = None
+) -> None:
+    """Every count that settling this order can touch, before the first of them changes and in the
+    order in which everybody locks them: of what was bought, of what is held in its place, and of what
+    takes its place now. One size may be given back after another one was held (D-209)."""
+    touched = {
+        *db.scalars(select(OrderItem.offer_id).where(OrderItem.seller_order_id == part.id)),
+        *db.scalars(
+            select(InventoryReservation.offer_id)
+            .join(OrderItem, OrderItem.id == InventoryReservation.order_item_id)
+            .where(
+                OrderItem.seller_order_id == part.id,
+                InventoryReservation.status == ReservationStatus.HELD,
+            )
+        ),
+        *db.scalars(
+            select(DisputeItem.other_offer_id)
+            .join(OrderItem, OrderItem.id == DisputeItem.order_item_id)
+            .where(OrderItem.seller_order_id == part.id, DisputeItem.other_offer_id.is_not(None))
+        ),
+        *(sizes or {}).values(),
+    }
+    db.scalars(
+        select(Inventory)
+        .join(Offer, Offer.id == Inventory.offer_id)
+        .where(Inventory.offer_id.in_(touched), Offer.seller_id == part.seller_id)
+        .order_by(Inventory.offer_id)
+        .with_for_update(of=Inventory)
+        .execution_options(populate_existing=True)
+    ).all()
 
 
 def _hold_replacement(
@@ -860,6 +895,7 @@ def decide(
         # What the shop had answered stays there to read.
         case.shop_way, case.shop_amount_santim = case.way, case.amount_santim
         case.shop_goods_back, case.shop_reason = case.goods_back, case.way_reason
+    _hold_counts(db, part, sizes)
     if decision == CaseDecision.NO_ACTION:
         _free_replacement(db, part, actor.user_id, now)
         service.complete_seller_order(
