@@ -1771,7 +1771,7 @@
   "digital.onlyHere": ["/p/[slug]"],
   "digital.openLink": ["/orders/[id]"],
   "digital.payLead": ["/admin/orders","/orders/[id]"],
-  "digital.payNotHere": ["/orders/[id]"],
+  "digital.payNotHere": ["/admin/orders","/orders/[id]"],
   "digital.payNote": ["/checkout","/checkout/guest"],
   "digital.payTitle": ["/admin/orders","/orders/[id]"],
   "digital.preparing": ["/orders/[id]"],

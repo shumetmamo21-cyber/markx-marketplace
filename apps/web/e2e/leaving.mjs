@@ -255,6 +255,8 @@ with session_scope() as db:
   watch(app, 'app');
   const title = `Course code ${RUN} (DEMO)`;
   const search = `/en/search?q=Course+code+${RUN}`;
+  // The app asked for a page that never came, as on a poor network: the browser does not take its place.
+  await context.request.get(`${BASE}/en?app=1`);
   await site.goto(`${BASE}${search}`);
   const there = (tab) => main(tab).getByText(title).count();
   expect(await there(site), 'the browser does not find the key');

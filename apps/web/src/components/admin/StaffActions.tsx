@@ -369,9 +369,10 @@ export function SettingForm({ settingKey, kind, value, asks, t }: { settingKey: 
           <option value="true">{a.on}</option>
           <option value="false">{a.off}</option>
         </select>
-      ) : settingKey === "billing.markx_payment_details" ? (
-        // A line for each way to pay (D-200), as it then stands on a bill and in its email.
-        <textarea name="value" aria-label={settingKey} rows={4} maxLength={300} defaultValue={String(value)} className={field} />
+      ) : settingKey === "billing.markx_payment_details" || settingKey === "app.trusted" ? (
+        // A line for each way to pay (D-200), as it then stands on a bill and in its email; and a line for
+        // each app of MarkX's own (D-204).
+        <textarea name="value" aria-label={settingKey} rows={4} maxLength={settingKey === "app.trusted" ? 1000 : 300} defaultValue={String(value)} className={field} />
       ) : (
         // A day setting (D-117) is picked as a day; the API checks it again. A text may be emptied.
         <input name="value" aria-label={settingKey} type={kind === "int" ? "number" : kind === "date" ? "date" : "text"} step={kind === "int" ? 1 : undefined} required={kind === "int" || kind === "date"} defaultValue={String(value)} className={field} />
