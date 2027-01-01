@@ -137,7 +137,9 @@ def test_the_page_before_real_customers_goes_through_all_offers_once(
     marks = {mark.number: mark for mark in launch.marks(db)}
     assert len(counted) == 1
     # Both shops trade, and one product stands in both.
-    assert [(fact.key, fact.have) for fact in marks[11].facts] == [("shops", 2), ("products", 2)]
+    assert [(fact.key, fact.have) for fact in marks[11].facts] == [
+        ("shops", 2), ("products", 2), ("neighbourhoods", 1),
+    ]  # fmt: skip
     assert [(fact.key, fact.have) for fact in marks[12].facts] == [("orders", 0)]
 
 

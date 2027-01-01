@@ -124,7 +124,7 @@ export default async function StorePage({ params, searchParams }: PageProps<"/[l
 
       <section aria-labelledby="offers" className="space-y-3">
         <h2 id="offers" className={HEADING}>{t.store.offers}</h2>
-        {offers.length === 0 ? <EmptyState title={t.store.noOffers} /> : null}
+        {offers.length === 0 ? <EmptyState title={s.only_digital ? t.digital.shopNotHere : t.store.noOffers} /> : null}
         {priced.length > OTHERS_STEP ? <ShopSearch slug={s.slug} name={s.name} lang={lang} t={t} /> : null}
         <ul id="shop-offers" className={PRODUCT_GRID}>
           {offers.map((offer, index) => (

@@ -3174,6 +3174,7 @@
     "how0": "First, once: the shop’s owner writes where buyers pay, in the Seller centre.",
     "onlyHere": "Files, keys and links are sold here on the site alone, not in the app and not inside Telegram.",
     "notHere": "This product cannot be bought here.",
+    "shopNotHere": "What this shop sells cannot be bought here.",
     "payNotHere": "This order cannot be paid for here. It stays as it is."
   },
   "email": {

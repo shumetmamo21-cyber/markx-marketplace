@@ -14919,6 +14919,11 @@
             "title": "Name",
             "type": "string"
           },
+          "only_digital": {
+            "default": false,
+            "title": "Only Digital",
+            "type": "boolean"
+          },
           "opening": {
             "anyOf": [
               {

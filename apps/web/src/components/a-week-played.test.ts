@@ -15,12 +15,16 @@ import { PassOnList } from "./seller/PassOnList";
 const ID = "0193a7c2-0000-7000-8000-000000000001";
 const LANGS = [["en", en], ["am", am]] as unknown as ["en" | "am", Messages][];
 let order: object = {};
+let answers: Record<string, unknown> = {};
 vi.mock("server-only", () => ({}));
 vi.mock("next/navigation", async (original) => ({ ...(await original<object>()), useRouter: () => ({}) }));
-vi.mock("@/lib/session", () => ({ getMe: async () => ({ id: ID, sellers: [{ seller_id: ID, status: "active", capabilities: ["handle_orders"] }] }), shopRefuses: () => false }));
+vi.mock("@/lib/session", () => ({ getMe: async () => ({ id: ID, sellers: [{ seller_id: ID, status: "active", capabilities: ["handle_orders"] }] }), shopRefuses: () => false, getInsideTelegram: async () => ({ bot: "a_bot" }) }));
 vi.mock("@/lib/messages", () => ({ getMessages: async (lang: string) => (lang === "am" ? am : en) }));
 vi.mock("@/lib/api/server", () => ({
-  serverApi: async () => ({ GET: async (path: string) => (path.endsWith("/orders/{order_id}") || path.endsWith("/orders/{seller_order_id}") ? { data: order, response: { status: 200 } } : { data: undefined, response: { status: 404 } }) }),
+  serverApi: async () => ({ GET: async (path: string) => {
+    const data = /\/orders\/\{(order_id|seller_order_id)\}$/.test(path) ? order : answers[path];
+    return { data, response: { status: data === undefined ? 404 : 200 } };
+  } }),
 }));
 
 describe("where a buyer in Addis Ababa says the own place", () => {
@@ -74,6 +78,28 @@ describe("the fee that a shop reads before it accepts an order", () => {
       // Below it, it is one, and says so.
       order = placed(100_000, { estimated_fee_santim: 3_000 });
       expect(await page(lang)).toContain("3%");
+    }
+  });
+});
+
+describe("a link that is shared in Telegram", () => {
+  const STORE = { slug: "a-shop", name: "A shop", verification_level: 2 };
+  const shared = async (file: "s" | "p") => {
+    const Page = ((await import(/* @vite-ignore */ `../app/[lang]/(shop)/${file}/[slug]/share/page.tsx`)) as { default: (props: object) => Promise<ReactElement> }).default;
+    const html = renderToStaticMarkup(await Page({ params: Promise.resolve({ lang: "en", slug: "a-shop" }), searchParams: Promise.resolve({}) }));
+    return decodeURIComponent(/https:\/\/t\.me\/share\/url\?url=([^&"]+)/.exec(html)![1]!);
+  };
+  it("leads to the site where everything is digital, which nobody can buy inside Telegram", async () => {
+    answers = { "/api/v1/catalog/stores/{slug}": { ...STORE, only_digital: false } };
+    expect(await shared("s")).toBe("https://t.me/a_bot?startapp=en_s_a-shop");
+    answers = { "/api/v1/catalog/stores/{slug}": { ...STORE, only_digital: true } };
+    expect(await shared("s")).toBe("http://localhost:3000/en/s/a-shop");
+    const product = (digital_delivery: string | null, only_on_the_site = false) => ({ "/api/v1/catalog/products/{slug}": { slug: "a-shop", name: "A thing" }, "/api/v1/catalog/products/{slug}/offers": { offers: only_on_the_site ? [] : [{ store_slug: "a", digital_delivery }], only_on_the_site, lowest_price_santim: 100 } });
+    answers = product(null);
+    expect(await shared("p")).toBe("https://t.me/a_bot?startapp=en_p_a-shop");
+    for (const digital of [product("key"), product(null, true)]) {
+      answers = digital;
+      expect(await shared("p")).toBe("http://localhost:3000/en/p/a-shop");
     }
   });
 });

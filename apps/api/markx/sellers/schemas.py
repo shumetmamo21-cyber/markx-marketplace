@@ -316,6 +316,8 @@ class PublicStoreOut(ApiModel):
     confirmation_share: float | None
     median_minutes_to_confirm: float | None
     delivery_success_share: float | None
+    # Nothing but digital goods: its links lead to the site, never into Telegram (D-207).
+    only_digital: bool = False
 
 
 # -- staff -----------------------------------------------------------------------

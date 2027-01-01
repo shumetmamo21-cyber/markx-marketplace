@@ -13753,6 +13753,11 @@ export interface components {
             member_since: string;
             /** Name */
             name: string;
+            /**
+             * Only Digital
+             * @default false
+             */
+            only_digital: boolean;
             opening?: components["schemas"]["OpeningOut"] | null;
             /** Return Policy */
             return_policy: string;

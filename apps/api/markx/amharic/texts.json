@@ -506,6 +506,7 @@
 {"part": 1, "am": "ይህ ሱቅ ተጨማሪ ምርቶች አሉት። በቃል ወይም በማጣሪያ ያግኟቸው።", "en": "This shop has more products. Find them with a word or a filter.", "where_am": "የሱቅ ገጽ", "where_en": "the page of a shop"},
 {"part": 1, "am": "በዚህ ሱቅ ምርቶች ሁሉ ውስጥ ይፈልጉ", "en": "Search all products of this shop", "where_am": "የሱቅ ገጽ", "where_en": "the page of a shop"},
 {"part": 1, "am": "ገዢዎች ስለዚህ ሱቅ የሚሉት", "en": "What buyers say about this shop", "where_am": "የሱቅ ገጽ", "where_en": "the page of a shop"},
+{"part": 1, "am": "ይህ ሱቅ የሚሸጠውን እዚህ መግዛት አይቻልም።", "en": "What this shop sells cannot be bought here.", "where_am": "የሱቅ ገጽ", "where_en": "the page of a shop"},
 {"part": 1, "am": "ዝግ", "en": "Closed", "where_am": "የሱቅ ገጽ፣ የእንግዳ ትዕዛዝ ገጽ፣ እና ሌሎች ገጾች", "where_en": "the page of a shop, the page of a guest's order, and other pages"},
 {"part": 1, "am": "ከ{from} እስከ {to}", "en": "{from} to {to}", "where_am": "የ[[brand:am]] ሰራተኞች › ዳሽቦርድ፤ የሱቅ ገጽ፣ የእንግዳ ትዕዛዝ ገጽ፣ እና ሌሎች ገጾች", "where_en": "[[brand]] staff › Dashboard; the page of a shop, the page of a guest's order, and other pages"},
 {"part": 1, "am": "ከ{from} እስከ {breakFrom}፣ ከ{breakTo} እስከ {to}", "en": "{from} to {breakFrom}, {breakTo} to {to}", "where_am": "የሱቅ ገጽ፣ የእንግዳ ትዕዛዝ ገጽ፣ እና ሌሎች ገጾች", "where_en": "the page of a shop, the page of a guest's order, and other pages"},

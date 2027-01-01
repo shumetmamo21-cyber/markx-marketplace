@@ -1792,6 +1792,7 @@
   "digital.sellerArea": ["/seller/[sellerId]/orders/[orderId]"],
   "digital.sellerReleased": ["/seller/[sellerId]/orders/[orderId]"],
   "digital.sellerWaiting": ["/admin/orders","/orders/[id]","/seller/[sellerId]/orders/[orderId]"],
+  "digital.shopNotHere": ["/s/[slug]"],
   "digital.signIn": ["/checkout","/checkout/guest"],
   "digital.software": ["/seller/[sellerId]/listings/[productId]","/seller/[sellerId]/listings/new"],
   "digital.stepGets": ["/seller/[sellerId]/listings/new"],

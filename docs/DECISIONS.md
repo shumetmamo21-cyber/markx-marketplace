@@ -19185,12 +19185,13 @@ A new helper that had built and reviewed nothing of D-202 to D-206 played one ma
 | `guide.test.ts` (one line) | The answer in Help names one button more |
 | `launch.test.ts`, `price-list.test.ts` (one line each) | One fact, and one reason, more |
 | `test_d188_a_price_list.py` (two tests) | The list in the bot is laid beside the one on the site line by line, without what is digital; where nothing is, it is the same to the letter, as before |
+| `test_d193_room_for_many.py` (one line) | "Before real customers" reads the neighbourhoods as well |
 | `product-results.test.ts` (one test) | The card says "Pick up at the shop", where it named the buyer's own place |
 | `test_d202_inside_telegram.py` (two lines) | The page inside Telegram reads one thing more |
 
 ### 5. New tests
 
-`test_d207_a_week_played.py` (14), `a-week-played.test.ts` (3), the journey `a-week-played.mjs`, and the owner who has only Telegram in `inside-telegram.mjs`. The pages: `docs/design/screenshots/a-week-played.md`.
+`test_d207_a_week_played.py` (14), `a-week-played.test.ts` (4), the journey `a-week-played.mjs`, and the owner who has only Telegram in `inside-telegram.mjs`. The pages: `docs/design/screenshots/a-week-played.md`.
 
 ### 6. The look at the repairs
 
@@ -19199,6 +19200,8 @@ The same helper then looked at the repairs alone. Repaired, each with a test:
 1. "Not approved" went neither by email nor to a phone: saying no closes the shop too, and news of a closed shop was dropped.
 2. A shop with digital goods alone was told that buyers can order nothing from it. It reads now that these are sold on the site alone. As long as the bot is not prepared for pages inside Telegram, every link leads to the site, and its list has everything.
 3. Smaller: a product's card names the shop, and not the buyer's place, where something is picked up; "MarkX cannot tell you" is not said before an application is sent for the first time; the page inside Telegram goes on after a yes only when MarkX has noted it; staff read "nothing checked yet" at level 0.
+
+4. A link to digital goods, shared in Telegram, leads to the site: for such a product, and for a shop that sells nothing else. It had opened a page inside Telegram that said "This shop has no offers right now"; that page says now that they cannot be bought there.
 
 ### 7. Not verified
 

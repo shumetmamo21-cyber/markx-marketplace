@@ -12,7 +12,7 @@ from sqlalchemy import text, update
 from sqlalchemy.orm import Session as DbSession
 
 from markx.accounts.models import User
-from markx.notifications import application_texts, order_email
+from markx.notifications import application_texts, order_email, push
 from markx.phones import news as phone_news
 from markx.search import service as search
 from markx.sellers.models import ReviewState, Seller
@@ -39,6 +39,7 @@ from tests.factories import (
     address_body,
     application_body,
     approve_seller,
+    image_bytes,
     make_listing,
     say_deliveries,
     say_where_buyers_pay,
@@ -241,6 +242,26 @@ def test_a_shop_with_digital_goods_alone_reads_what_is_true(
     if not ready:
         # Every link leads to the site then, which sells it.
         assert "Sunrise over Entoto" in answers[0]
+    # Its links lead to the site everywhere, and so do those of the product; a shop with more keeps its own.
+    stores = {
+        slug: ApiClient().get(f"/catalog/stores/{slug}").json()["only_digital"]
+        for slug in ("alpha", "beta")
+    }
+    assert stores == {"alpha": True, "beta": False}
+    if ready:
+        product = next(iter(ApiClient().get("/catalog/stores/alpha/offers").json()))["product_slug"]
+        for kind, slug, on_the_site in (
+            ("store", "alpha", True), ("product", product, True), ("store", "beta", False),
+            ("product", bazaar.product["slug"], False),
+        ):  # fmt: skip
+            sent = bazaar.a.post(
+                "/telegram-app/send-file",
+                data={"kind": kind, "slug": slug, "lang": "en", "as_photo": "true"},
+                files={"file": ("sign.png", image_bytes(), "image/png")},
+            )
+            assert sent.status_code == 200, sent.text
+            last = [one for one in push.read_dev_push_outbox() if one.get("to_chat")][-1]
+            assert last["caption"].startswith("https://t.me/") is not on_the_site, (kind, slug)
     # Inside Telegram the page says the same, and on the site the list is there.
     assert "Sunrise over Entoto" in _asked(bazaar.a, bazaar.a_id)["text"]
     bazaar.a.http.cookies.set("markx_in_tg", "1")
