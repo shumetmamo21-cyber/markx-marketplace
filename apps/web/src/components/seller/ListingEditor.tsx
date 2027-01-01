@@ -7,6 +7,7 @@ import { browserApi, errorCode, sendForm } from "@/lib/api/browser";
 import type { components } from "@/lib/api/schema";
 import { DIGITAL_FILE_ACCEPT, digitalFileProblem, fileSize } from "@/lib/digital";
 import { apiErrorText, fill, type Messages } from "@/lib/i18n";
+import type { ListingErrors } from "@/lib/listing-errors";
 import { MADE_TO_ORDER_MAX_DAYS } from "@/lib/listing";
 import { withShrunkPhoto } from "@/lib/shrink-photo";
 import { corrected, given } from "@/lib/words-lang";
@@ -21,7 +22,7 @@ import { ListingWords } from "./ListingWords";
 import { SizesEditor } from "./SizesEditor";
 
 type Listing = components["schemas"]["SellerListingDetailOut"];
-type T = Pick<Messages, "listings" | "apiErrors" | "digital" | "sizes">;
+type T = Pick<Messages, "listings" | "digital" | "sizes"> & { apiErrors: ListingErrors };
 type Result = { ok: boolean; body?: unknown };
 
 // Green for every positive step, red only for what takes something away (D-113).

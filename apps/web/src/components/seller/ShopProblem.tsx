@@ -9,9 +9,10 @@ import { amountToSantim, santimAsTyped } from "@/lib/amounts";
 import { apiErrorText, type ErrorTexts, fill } from "@/lib/i18n";
 import type { Item, ShopProblemWords } from "@/lib/settling";
 import { AREA, BUTTON, BUTTON_QUIET, FIELD } from "@/lib/ui";
+import { type SizedGoods, sizesChosen } from "@/lib/which-size";
 
 import { useSay } from "../Notices";
-import { type SizedGoods, sizesChosen, WhichSize } from "../WhichSize";
+import { WhichSize } from "../WhichSize";
 import { ProblemNotice } from "../Resilience";
 
 type Answer = components["schemas"]["ShopAnswerIn"];

@@ -1,7 +1,7 @@
 import { SHORTS } from "@/lib/brand";
 import { notFound } from "next/navigation";
 
-import { sizedGoods } from "@/components/WhichSize";
+import { sizedGoods } from "@/lib/which-size";
 import { DispatchForm, FeeReversalForm, ReissueCodeForm, ResolveProblemForm } from "@/components/admin/StaffActions";
 import { WithAmount } from "@/components/AmountLine";
 import { StaffPaid } from "@/components/DigitalPayPart";

@@ -12,12 +12,13 @@ import { apiErrorText, fill, type Locale, type Messages } from "@/lib/i18n";
 import { arrivalBounds } from "@/lib/listing";
 import { withShrunkPhoto } from "@/lib/shrink-photo";
 import { langOf } from "@/lib/words-lang";
+import { type SizedGoods, sizesChosen } from "@/lib/which-size";
 
 import { BirrField } from "../BirrField";
 import { ProblemNotice } from "../Resilience";
 import { SameRider } from "../SameRider";
 import { button, field, StaffForm } from "./StaffForm";
-import { type SizedGoods, sizesChosen, WhichSize } from "../WhichSize";
+import { WhichSize } from "../WhichSize";
 
 type T = Pick<Messages, "admin" | "apiErrors">;
 type Result = { error?: unknown };

@@ -747,6 +747,10 @@ EVERYDAY = {
     "PATCH /seller/{seller_id}/listings/{product_id}",
     "POST /seller/{seller_id}/listings/{product_id}/digital-file",
     "PUT /seller/{seller_id}/listings/{product_id}/digital-link",
+    # Its sizes and colours, and how many there are of each (D-209): as a price and a count are.
+    "PUT /seller/{seller_id}/listings/{product_id}/choices",
+    "PUT /seller/{seller_id}/listings/{product_id}/counts",
+    "PUT /seller/{seller_id}/listings/{product_id}/photos/{image_id}/colour",
     "POST /seller/{seller_id}/listings/{product_id}/end",
     "POST /seller/{seller_id}/listings/{product_id}/photos",
     "POST /seller/{seller_id}/listings/{product_id}/photos/{image_id}/remove",
@@ -771,6 +775,16 @@ EVERYDAY = {
     # Its own prices, to its own chat (D-202).
     "POST /seller/{seller_id}/price-list/send",
     "POST /seller/{seller_id}/orders/{seller_order_id}/problem/done",
+    # The drafts that its own posts became (D-210): what goes up is a product as from the form.
+    "PUT /seller/{seller_id}/posts/for-all",
+    "POST /seller/{seller_id}/posts/put-up",
+    "POST /seller/{seller_id}/posts/read",
+    "POST /seller/{seller_id}/posts/throw-away",
+    "PATCH /seller/{seller_id}/posts/{post_id}",
+    "POST /seller/{seller_id}/posts/{post_id}/photos/{photo_id}/again",
+    "DELETE /seller/{seller_id}/posts/{post_id}/photos/{photo_id}",
+    # Whose posts they are: staff who look at listings (D-210).
+    "POST /admin/brought-channels/{channel_id}/{seller_id}",
     "POST /seller/{seller_id}/orders/{seller_order_id}/problem/goods-good",
     "POST /seller/{seller_id}/orders/{seller_order_id}/problem/photos",
     "POST /seller/{seller_id}/orders/{seller_order_id}/problem/reply",
