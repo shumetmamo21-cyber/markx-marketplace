@@ -186,7 +186,7 @@
     "noShop": "አሁን ሱቅ የለም",
     "delivery": "ማድረሻ {price} · {time}",
     "deliveryFree": "ማድረሻ በነፃ · {time}",
-    "fetch": "{place} ውስጥ ከሱቁ ይወሰዳል"
+    "fetch": "ከሱቁ ይወሰዳል"
   },
   "condition": {
     "new": "አዲስ",
@@ -1587,7 +1587,7 @@
     "priceListOpenBot": "የ[[brand:am]] ቦትን ክፈት",
     "priceListNoScript": "ቁልፎቹ ጃቫስክሪፕት ያስፈልጋቸዋል። ዝርዝሩን መርጠው ራስዎ መቅዳት ይችላሉ።",
     "priceListLeft": "ያልተካተቱ ({count})",
-    "priceListLeftLead": "ገዢዎች እነዚህን አሁን ማዘዝ ስለማይችሉ በዝርዝሩ ውስጥ የሉም።",
+    "priceListLeftLead": "እነዚህ በዝርዝሩ ውስጥ የሉም። እያንዳንዱ ምክንያቱን ይናገራል።",
     "priceListOpenOffer": "በአቅርቦቶችዎ ውስጥ ክፈት",
     "priceListOpenOwn": "ይህን ዕቃ ክፈት",
     "priceListSellOwn": "እንደ ራስዎ ዕቃ ይሽጡት",
@@ -1879,7 +1879,7 @@
     "checkNotDone": "አልተደረገም",
     "setLevelTitle": "የማረጋገጫ ደረጃውን ቀይር",
     "newLevel": "አዲስ ደረጃ",
-    "level0": "ደረጃ 0፦ ስልክ ብቻ የተረጋገጠ",
+    "level0": "ደረጃ 0፦ [[brand:am]] ገና ምንም አላረጋገጠም",
     "level3": "ደረጃ 3፦ በደረጃ 2 ጥሩ የሥራ ታሪክ",
     "setLevel": "ደረጃውን አስቀምጥ",
     "recheckTitle": "የወቅታዊ ድጋሚ ማረጋገጫውን መዝግብ",

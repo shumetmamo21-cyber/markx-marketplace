@@ -126,7 +126,8 @@ export default async function SellerOverview({ params }: PageProps<"/[lang]/sell
         </Note>
       ) : null}
 
-      <NoNews news={news?.data} who={applying ? "applicant" : "shop"} lang={lang} t={t} />
+      {/* Before the application is sent nobody waits for an answer, and Telegram is asked when it is. */}
+      <NoNews news={applying && shop.review_state === "draft" ? undefined : news?.data} who={applying ? "applicant" : "shop"} lang={lang} t={t} />
 
       {shop.review_note ? <Note tone="problem">{fill(s.reviewNote, { note: shop.review_note })}</Note> : null}
 

@@ -99,7 +99,11 @@ describe("the page of an application", () => {
 
   it("sends from the same page as soon as nothing is missing, and says afterwards what happens next", async () => {
     applying({}, PAPERS.business.map((type) => paper(type)), [ACCOUNT]);
-    expect(await page("seller/[sellerId]")).toMatch(new RegExp(`<button type="submit"[^>]*>${en.seller.submit}</button>`));
+    answers["/api/v1/me/news"] = { by: "none", telegram_refuses: false, can_connect_telegram: false, email_to_do: null, bot_link: null, phone_offered: false };
+    const before = await page("seller/[sellerId]");
+    expect(before).toMatch(new RegExp(`<button type="submit"[^>]*>${en.seller.submit}</button>`));
+    // Nobody waits for an answer yet.
+    expect(before).not.toContain(en.reach.applicant);
     // How the answer really comes (D-207), and with it every way that is still to be had.
     const news = (by: string, more = {}) => ({ by, telegram_refuses: false, can_connect_telegram: false, email_to_do: null, bot_link: null, phone_offered: false, ...more });
     const [connected, none, off] = [{ available: true, state: "connected" }, { available: true, state: "none" }, { available: false, state: "none" }];

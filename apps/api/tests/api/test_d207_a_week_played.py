@@ -19,7 +19,7 @@ from markx.sellers.models import ReviewState, Seller
 from tests import telegram_play as tg
 from tests.api.test_d115_digital import _digital
 from tests.api.test_d162_before_real_customers import _fact, _marks
-from tests.api.test_d166_news_reach_whoever_has_no_telegram import _set, _work
+from tests.api.test_d166_news_reach_whoever_has_no_telegram import _mails, _set, _work
 from tests.api.test_d180_all_of_ethiopia import place_it, quote
 from tests.api.test_d188_a_price_list import _asked, _connect
 from tests.api.test_d202_inside_telegram import (
@@ -121,6 +121,19 @@ def test_an_owner_without_telegram_hears_it_by_email_once(
         assert "licence cannot be read" not in words
 
 
+def test_a_no_reaches_the_owner_too(bazaar: Bazaar, db: DbSession, email_on: SmtpStandIn) -> None:
+    """Saying no closes the shop as well, and that took the news of it away."""
+    owner, shop = start_application(bazaar.staff, "0911000079", tin="0000000079")
+    _set(db, "0911000079", "owner@example.com")
+    submit_application(owner, shop)
+    no = bazaar.staff.post(f"/admin/sellers/{shop}/reject", json={"reason": "No such address."})
+    assert no.status_code == 200, no.text
+    _work()
+    assert [one.split(": ", 1)[-1] for one in _mails(email_on, "owner@example.com")] == [
+        application_texts.SUBJECTS[application_texts.REJECTED]["en"]
+    ]
+
+
 def test_what_was_decided_is_said_only_while_it_is_so(bazaar: Bazaar, db: DbSession) -> None:
     about = {"seller_id": str(bazaar.a_id)}
     for state, true in (
@@ -135,6 +148,12 @@ def test_what_was_decided_is_said_only_while_it_is_so(bazaar: Bazaar, db: DbSess
         for at, template in enumerate(APPLICATION):
             still = order_email.still_true(db, template, about, datetime.now(UTC))
             assert still is (at == true), (state, template)
+    db.rollback()
+    # A shop that was closed afterwards hears no more that it is approved.
+    db.execute(
+        update(Seller).where(Seller.id == uuid.UUID(str(bazaar.a_id))).values(status="closed")
+    )
+    assert not order_email.still_true(db, APPLICATION[0], about, datetime.now(UTC))
     db.rollback()
     assert not order_email.still_true(db, APPLICATION[0], {"seller_id": str(uuid.uuid4())}, datetime.now(UTC))  # fmt: skip
     # A phone that says yes to news is told too.
@@ -196,6 +215,38 @@ def test_the_price_list_for_telegram_names_nothing_digital(bazaar: Bazaar, db: D
     asked = tg.press(SHOP_TG, f"m:{uuid.UUID(str(bazaar.a_id)).hex}")
     assert name in asked["text"]
     assert "sold on the site alone" in asked["text"]
+
+
+@inside_telegram
+@pytest.mark.parametrize("ready", [True, False])
+def test_a_shop_with_digital_goods_alone_reads_what_is_true(
+    bazaar: Bazaar, db: DbSession, request: pytest.FixtureRequest, ready: bool
+) -> None:
+    if ready:
+        request.getfixturevalue("prepared")
+    say_where_buyers_pay(bazaar.a, bazaar.a_id)
+    _for_sale(bazaar, db)
+    for offer in bazaar.a.get(f"/seller/{bazaar.a_id}/offers").json():
+        if offer["digital_delivery"] is None:
+            path = f"/seller/{bazaar.a_id}/offers/{offer['id']}/pause"
+            assert bazaar.a.post(path).status_code == 200
+    _connect(db, A_PHONE, SHOP_TG)
+    shop = uuid.UUID(str(bazaar.a_id)).hex
+    answers = [tg.press(SHOP_TG, f"{verb}:{shop}{more}")["text"] for verb, more in (("l", ":en"), ("m", ""))]  # fmt: skip
+    for said in answers:
+        assert "buyers can order none" not in said
+        assert "buyers cannot order it now" not in said
+        if ready:
+            assert "sold on the site alone" in said
+    if not ready:
+        # Every link leads to the site then, which sells it.
+        assert "Sunrise over Entoto" in answers[0]
+    # Inside Telegram the page says the same, and on the site the list is there.
+    assert "Sunrise over Entoto" in _asked(bazaar.a, bazaar.a_id)["text"]
+    bazaar.a.http.cookies.set("markx_in_tg", "1")
+    there = _asked(bazaar.a, bazaar.a_id)
+    assert (there["text"], there["reason"]) == (None, "digital")
+    assert "sold on the site alone" in there["words"]
 
 
 # -- 4. a buyer in Addis Ababa before staff have entered a neighbourhood ------------------------------

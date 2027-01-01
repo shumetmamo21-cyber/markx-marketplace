@@ -252,8 +252,11 @@ def for_telegram(
     db: Session, seller: Seller, language: str, *, category: str | None = None,
     reader: str | None = None, bot: str | None = None,
 ) -> PriceList:  # fmt: skip
-    """The list as it goes to Telegram: nothing digital stands in it, for nobody can buy it there
-    (D-204, D-207). `bot`: its links open MarkX inside Telegram."""
+    """The list as it goes to Telegram. `bot`: its links open MarkX inside Telegram, and nothing digital
+    stands in it, for nobody can buy it there (D-204, D-207). Without it they lead to the site, which
+    sells everything."""
+    if bot is None:
+        return make(db, seller, language, category=category, reader=reader)
     with shell.as_in_telegram():
         return make(db, seller, language, category=category, reader=reader, bot=bot)
 
@@ -324,6 +327,8 @@ def make(
     )
     if not groups:
         code = "nothing" if left else "empty"
+        if any(one.code == "only_on_the_site" for one in left):
+            code = "digital"  # on the site they can be ordered
         return none((code, say(f"no_list_{code}", reader)), (), left)
     headings = _categories(db, language)
     in_order = sorted(

@@ -337,15 +337,14 @@ def _bill_still(db: Session, template: str, params: dict[str, Any], now: datetim
 def _still_decided(db: Session, template: str, params: dict[str, Any]) -> bool:
     """D-207: how it stands with an application now: it may have been sent once more."""
     shop = db.get(Seller, _uuid(params.get("seller_id")), populate_existing=True)
-    if shop is None or shop.status == SellerStatus.CLOSED:
+    if shop is None:
         return False
-    return (
-        shop.review_state
-        == {
-            application_texts.APPROVED: ReviewState.APPROVED,
-            application_texts.REJECTED: ReviewState.REJECTED,
-            application_texts.NEEDS_MORE: ReviewState.NEEDS_DOCUMENTS,
-        }[template]
+    if template == application_texts.REJECTED:  # saying no closes the shop too
+        return shop.review_state == ReviewState.REJECTED
+    return shop.status != SellerStatus.CLOSED and shop.review_state == (
+        ReviewState.APPROVED
+        if template == application_texts.APPROVED
+        else ReviewState.NEEDS_DOCUMENTS
     )
 
 

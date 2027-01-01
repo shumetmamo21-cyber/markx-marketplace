@@ -416,8 +416,8 @@ TEXTS: dict[str, dict[str, str]] = named(
             "am": "የምርቱ ስም ገጹን ይከፍታል። ምርቱን በርካታ ሱቆች የሚሸጡት ከሆነ ሁሉም ከነዋጋዎቻቸው እዚያ ይታያሉ።",
         },
         "list_left_out": {
-            "en": "Left out, because buyers cannot order it now:",
-            "am": "ገዢዎች አሁን ማዘዝ ስለማይችሉ ያልተካተቱ፦",
+            "en": "Left out, and why:",
+            "am": "ያልተካተቱ፣ ከነምክንያታቸው፦",
         },
         # The list itself, for buyers.
         "list_title": {"en": "Price list, {day}", "am": "የዋጋ ዝርዝር፣ {day}"},
@@ -534,6 +534,14 @@ TEXTS: dict[str, dict[str, str]] = named(
         "no_list_nothing": {
             "en": "There is no price list now: buyers can order none of your products at the moment.",
             "am": "አሁን የዋጋ ዝርዝር የለም፦ ገዢዎች በአሁኑ ጊዜ ከምርቶችዎ አንዱንም ማዘዝ አይችሉም።",
+        },
+        "no_list_digital": {
+            "en": "There is no price list for Telegram now: what buyers can order from you is digital, and "
+            "that is sold on the site alone. Send the link of your shop's page instead.",
+            "am": (
+                "አሁን ለቴሌግራም የሚሆን የዋጋ ዝርዝር የለም፦ ገዢዎች ከእርስዎ ማዘዝ የሚችሉት ዲጂታል ነው፤ ዲጂታል ዕቃ ደግሞ የሚሸጠው በድረ ገጹ ላይ ብቻ "
+                "ነው። በምትኩ የሱቅዎን ገጽ ሊንክ ይላኩ።"
+            ),
         },
         "no_list_empty": {
             "en": "There is no price list yet: your shop has no product on sale.",

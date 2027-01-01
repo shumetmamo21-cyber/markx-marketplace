@@ -186,7 +186,7 @@
     "noShop": "No shop right now",
     "delivery": "Delivery {price} · {time}",
     "deliveryFree": "Free delivery · {time}",
-    "fetch": "Pick up in {place}"
+    "fetch": "Pick up at the shop"
   },
   "condition": {
     "new": "New",
@@ -1587,7 +1587,7 @@
     "priceListOpenBot": "Open the [[brand]] bot",
     "priceListNoScript": "The buttons need JavaScript. You can select the list and copy it yourself.",
     "priceListLeft": "Left out ({count})",
-    "priceListLeftLead": "Buyers cannot order these now, so they are not in the list.",
+    "priceListLeftLead": "These are not in the list. Each says why.",
     "priceListOpenOffer": "Open it in your offers",
     "priceListOpenOwn": "Open this item",
     "priceListSellOwn": "Sell it as your own item",
@@ -1879,7 +1879,7 @@
     "checkNotDone": "not done",
     "setLevelTitle": "Change the verification level",
     "newLevel": "New level",
-    "level0": "Level 0: phone confirmed only",
+    "level0": "Level 0: nothing checked by [[brand]] yet",
     "level3": "Level 3: a track record at level 2",
     "setLevel": "Set the level",
     "recheckTitle": "Record the periodic re-check",

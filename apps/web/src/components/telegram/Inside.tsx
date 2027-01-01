@@ -100,8 +100,10 @@ export function Inside({ lang, t, bot, chat }: { lang: Locale; t: Words; bot: st
 
   useEffect(() => {
     if (!inTelegram()) return;
+    // MarkX knows of a yes before the page goes on, and with it what the next page says (D-207).
+    let noted: Promise<unknown> | undefined;
     const heard = on("write_access_requested", ({ status }) => {
-      if (status === "allowed") void browserApi.POST("/api/v1/telegram-app/may-write", {});
+      if (status === "allowed") noted = browserApi.POST("/api/v1/telegram-app/may-write", {});
     });
     const undo = [copyHere(), theirPlace(), heard];
     window.markxTg = {
@@ -121,6 +123,7 @@ export function Inside({ lang, t, bot, chat }: { lang: Locale; t: Words; bot: st
         say(about === "order" ? a.mayWrite : a.mayWriteShop);
         // An order does not wait for long. A yes that comes later counts all the same (`heard`).
         await ask("web_app_request_write_access", "write_access_requested", "", 15_000);
+        await noted;
         setSaid(null);
       },
       outside: () => setSheet({ at: performance.now(), is: "bought" }),
