@@ -69,12 +69,13 @@ export default async function ListingPage({ params, searchParams }: PageProps<"/
           listing.digital_delivery
             ? t.digital[`badge_${listing.digital_delivery}`]
             : listing.made_to_order_days !== null ? fill(l.madeToOrderBadge, { days: listing.made_to_order_days }) : fill(l.inStock, { count: listing.available }),
+          listing.choices?.length ? fill(t.sizes.several, { count: listing.choices.length }) : null,
           listing.handmade ? l.handmade : null,
         ].filter(Boolean).join(" · ")}
       </p>
       <p className={`font-semibold ${state === "live" ? "text-highland" : state === "takenDown" ? "text-clay" : "text-slate"}`}>{preparing ? l.preparing : stateText[state]}</p>
       {state === "live" ? <PageLink href={`/${lang}/p/${listing.slug}`} className={LINK}>{l.view}</PageLink> : null}
-      <ListingEditor lang={lang} sellerId={sellerId} listing={listing} trades={trades} t={{ listings: listingRules(t.listings, (await api.GET("/api/v1/help", {})).data), apiErrors: t.apiErrors, digital: t.digital }} />
+      <ListingEditor lang={lang} sellerId={sellerId} listing={listing} trades={trades} t={{ listings: listingRules(t.listings, (await api.GET("/api/v1/help", {})).data), apiErrors: t.apiErrors, digital: t.digital, sizes: t.sizes }} />
     </div>
   );
 }

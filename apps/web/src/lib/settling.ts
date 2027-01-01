@@ -6,7 +6,10 @@ import { fill, listed, type Locale, type Messages } from "./i18n";
 // the API's own.
 
 export type Problem = components["schemas"]["ProblemOut"];
-export type Item = { id: string; title: string; variant_label?: string | null; quantity: number; digital_delivery?: string | null };
+export type Item = { id: string; title: string; variant_label?: string | null; quantity: number; digital_delivery?: string | null; sizes?: components["schemas"]["SizeThereOut"][] };
+type Goods = Problem["goods"];
+/** Another size in the place of the one that was bought (D-209): "Size 42". */
+const otherSizes = (goods: Goods | undefined, lang: Locale) => listed([...new Set((goods ?? []).flatMap((one) => one.other_label || []))], lang);
 type T = Pick<Messages, "settle">;
 
 /** The shop's time to answer (`orders/settling.py`; `settling.test.ts` holds both to it). */
@@ -17,10 +20,11 @@ const DAY = 24 * 60 * 60 * 1000;
 const silentFrom = (since: string) => new Date(new Date(since).getTime() + SILENT_DAYS * DAY).toISOString();
 
 /** What the buyer gets: "7,000 birr back". */
-export function offerText(offer: NonNullable<Problem["offer"]>, digital: boolean, lang: Locale, t: T): string {
+export function offerText(offer: NonNullable<Problem["offer"]>, digital: boolean, lang: Locale, t: T, goods?: Goods): string {
   const s = t.settle;
   const amount = offer.amount_santim ? formatPrice(offer.amount_santim, lang) : "";
-  if (offer.way === "another_piece") return digital ? s.way_another_digital : s.way_another_piece;
+  const other = otherSizes(goods, lang);
+  if (offer.way === "another_piece") return digital ? s.way_another_digital : `${s.way_another_piece}${other ? ` (${other})` : ""}`;
   if (offer.way === "part_back") return fill(s.way_part_back, { amount });
   return fill(digital ? s.way_all_back_digital : s.way_all_back, { amount });
 }
@@ -50,8 +54,11 @@ export function endText(problem: Problem, digital: boolean, lang: Locale, t: Pic
   const { offer } = problem;
   // Decided before the shop could answer in this way, or the sale stands.
   if (problem.decision === "no_action" || !offer || offer.way === "none") return fill(t.orders.problemDecision, { decision: decision[problem.decision ?? ""] ?? "" });
-  return fill(t.settle.endedAs, { offer: offerText(offer, digital, lang, t) });
+  return fill(t.settle.endedAs, { offer: offerText(offer, digital, lang, t, problem.goods) });
 }
+
+/** The size that the buyer would like, before the shop has answered (D-209). */
+export const wouldFit = (problem: Problem, lang: Locale) => (problem.offer ? "" : otherSizes(problem.goods, lang));
 
 /** Whose words `offer.reason` are: the shop's, until staff have decided. */
 export const reasonBy = (problem: Problem): "shop" | "staff" => (problem.settled_by === "staff" ? "staff" : "shop");
@@ -59,7 +66,7 @@ export const reasonBy = (problem: Problem): "shop" | "staff" => (problem.settled
 // What the shop's forms send to the browser of MarkX's words: only their own.
 const SHOP_WORDS = [
   "shopTitle", "offerPiece", "offerDigital", "noPiece", "offerPart", "offerPartHow", "offerPartHint", "badPart", "offerAll", "offerAllHint", "offerGoodsBack", "offerNone", "offerNoneHint", "offerWords",
-  "offerWordsNone", "offerSend", "offerSent", "shopChange", "back", "paidBack", "pieceThere", "keyFor", "saidDone", "goodsGood", "goodsNone", "goodsSaid", "moved",
+  "offerWordsNone", "offerSend", "offerSent", "shopChange", "back", "paidBack", "pieceThere", "keyFor", "saidDone", "goodsGood", "goodsNone", "goodsSaid", "moved", "sendWhich", "sizeFree",
 ] as const satisfies readonly (keyof Messages["settle"])[];
 export type ShopProblemWords = Pick<Messages["settle"], (typeof SHOP_WORDS)[number]>;
 export const shopProblemWords = (t: Pick<Messages, "settle">) => Object.fromEntries(SHOP_WORDS.map((key) => [key, t.settle[key]])) as ShopProblemWords;

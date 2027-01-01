@@ -1,6 +1,7 @@
 import { SHORTS } from "@/lib/brand";
 import { notFound } from "next/navigation";
 
+import { sizedGoods } from "@/components/WhichSize";
 import { DispatchForm, FeeReversalForm, ReissueCodeForm, ResolveProblemForm } from "@/components/admin/StaffActions";
 import { WithAmount } from "@/components/AmountLine";
 import { StaffPaid } from "@/components/DigitalPayPart";
@@ -128,7 +129,7 @@ export default async function OrdersDeskPage({ params, searchParams }: PageProps
                 <div className="space-y-2 border-t border-line pt-3">
                   <h3 className="font-bold">{a.decideTitle}</h3>
                   {part.problem && part.problem.stage !== "staff" ? <p className="text-sm">{a.decideMeanwhile}</p> : null}
-                  <ResolveProblemForm sellerOrderId={part.id} digital={order.is_digital ?? false} t={text} />
+                  <ResolveProblemForm sellerOrderId={part.id} digital={order.is_digital ?? false} goods={part.problem ? sizedGoods(part.problem, part.items) : []} sizes={{ ask: t.settle.sendWhich, left: t.settle.sizeFree }} t={text} />
                 </div>
               ) : null}
               {["ready", "delivery_failed"].includes(part.status) && part.delivery_method !== "shop_collection" ? (

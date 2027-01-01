@@ -79,6 +79,7 @@ def _choice_lines(
                         choices.read(product.choices), one.variant.choice or [], strict=False
                     )
                 ],
+                "kept": one.variant.choice or [],
                 "label": choices.label(product.choices, one.variant.choice or [], language),
                 "price_santim": one.offer.price_santim,
                 "own_price": one.offer.own_price,

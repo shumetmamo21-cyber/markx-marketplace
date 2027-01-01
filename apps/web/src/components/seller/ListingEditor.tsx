@@ -18,9 +18,10 @@ import { DoneLine } from "../DoneLine";
 import { PageLink } from "../PageLink";
 import { ProblemNotice } from "../Resilience";
 import { ListingWords } from "./ListingWords";
+import { SizesEditor } from "./SizesEditor";
 
 type Listing = components["schemas"]["SellerListingDetailOut"];
-type T = Pick<Messages, "listings" | "apiErrors" | "digital">;
+type T = Pick<Messages, "listings" | "apiErrors" | "digital" | "sizes">;
 type Result = { ok: boolean; body?: unknown };
 
 // Green for every positive step, red only for what takes something away (D-113).
@@ -55,6 +56,34 @@ function Action({ t, run, label, children, done }: { t: T; run: (form: FormData)
   );
 }
 
+/** Which colour a photo shows: kept with the choice itself. */
+function PhotoColour({ path, now, colours, name, lang, t }: { path: { seller_id: string; product_id: string; image_id: string }; now: string; colours: [string, string][]; name: string; lang: "am" | "en"; t: T }) {
+  const { busy, act } = useActing();
+  const [problem, setProblem] = useState("");
+  return (
+    <label className="block space-y-1 text-sm">
+      <span className="block">{t.sizes.photoColour}<span className="sr-only"> ({name})</span></span>
+      <select
+        value={colours.some(([word]) => word === now) ? now : ""}
+        disabled={busy}
+        onChange={(event) => {
+          const colour = event.target.value || null;
+          void act(async () => {
+            const { error } = await browserApi.PUT("/api/v1/seller/{seller_id}/listings/{product_id}/photos/{image_id}/colour", { params: { path, query: { lang } }, body: { colour } });
+            setProblem(error ? errorCode(error) : "");
+            return !error;
+          });
+        }}
+        className={FIELD}
+      >
+        <option value="">{t.sizes.photoAny}</option>
+        {colours.map(([word, said]) => <option key={word} value={word}>{said}</option>)}
+      </select>
+      {problem ? <span role="alert" className="block font-semibold text-clay">{apiErrorText(t, problem)}</span> : null}
+    </label>
+  );
+}
+
 // The shop changes its own listing (D-114): the words, the handmade mark and
 // "made to order"; adds or removes photos (never the last one, D-113); or
 // ends it. Price, stock and delivery are the offer's, changed on the offers
@@ -71,6 +100,9 @@ export function ListingEditor({ lang, sellerId, listing, trades, t }: { lang: "a
   const ended = listing.status !== "approved" || listing.offer_status === "removed";
   const open = trades && !ended;
   const photos = listing.photos;
+  // The colours that it comes in, to say which one a photo shows (D-209).
+  const at = (listing.differs_in ?? []).findIndex((way) => way.kind === "colour");
+  const colours = at < 0 ? [] : [...new Map((listing.choices ?? []).map((one) => [one.kept?.[at] ?? "", one.words[at] ?? ""])).entries()];
   const title = given(listing.title_en, listing.title_am, lang);
   const words = given(listing.description_en, listing.description_am, lang);
   const { busy, act } = useActing();
@@ -118,6 +150,7 @@ export function ListingEditor({ lang, sellerId, listing, trades, t }: { lang: "a
                   <span className="p-2 text-center text-xs text-slate">{l.photoProcessing}</span>
                 )}
               </div>
+              {open && colours.length ? <PhotoColour path={{ ...path, image_id: photo.id }} now={photo.colour ?? ""} colours={colours} name={`${listing.title} ${index + 1}`} lang={lang} t={t} /> : null}
               {!open || photos.length < 2 ? null : asking === photo.id ? (
                 <>
                   <AskFirst ask={l.removePhotoAsk} yes={l.removePhotoYes} no={l.removePhotoNo} busy={busy} onYes={() => void removePhoto(photo.id)} onNo={() => setAsking("")} />
@@ -155,6 +188,8 @@ export function ListingEditor({ lang, sellerId, listing, trades, t }: { lang: "a
           </Action>
         ) : null}
       </section>
+
+      {open && !digital ? <SizesEditor lang={lang} sellerId={sellerId} listing={listing} t={t} /> : null}
 
       {digital ? (
         <section aria-labelledby="listing-digital" className={`${CARD} space-y-3 p-4`}>

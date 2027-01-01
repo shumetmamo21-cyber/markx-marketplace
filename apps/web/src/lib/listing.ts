@@ -5,6 +5,7 @@ import { addisDay } from "./format";
 import { goesOf } from "./goes";
 import type { Locale } from "./i18n";
 import type { ListingValues } from "./listing-draft";
+import { NO_SIZES, type Sizes, sizesOf, sizesRequest } from "./sizes";
 import { firstSigns, given } from "./words-lang";
 
 type Condition = "new" | "used" | "refurbished" | "open_box";
@@ -33,6 +34,10 @@ export type ListingIn = {
   // for a link listing. A file is sent next, on its own.
   digital_delivery: DigitalKind | null;
   digital_link: string | null;
+  // Several sizes or colours (D-209), and the colour that each photo shows.
+  differs_in: components["schemas"]["DiffersIn"][];
+  choices: components["schemas"]["ChoiceIn"][];
+  photo_colours: (string | null)[];
   accepts_banned_list: true;
 };
 
@@ -53,7 +58,7 @@ export function startNamed(words: string): ListingValues {
 /** The form for "another like this one" (D-147): the same words, category, condition,
  * price, delivery and warranty. Not the photos, the number of pieces, a file or a private
  * link: these are the new product's own. */
-export function startLike(listing: Pick<components["schemas"]["SellerListingDetailOut"], "title_en" | "title_am" | "description_en" | "description_am" | "category_id" | "condition" | "handmade" | "price_santim" | "made_to_order_days" | "digital_delivery" | "delivers_by_seller_rider" | "delivers_by_partner_courier" | "offers_shop_collection" | "own_town_only" | "warranty_months">, page: Locale): ListingValues {
+export function startLike(listing: Pick<components["schemas"]["SellerListingDetailOut"], "title_en" | "title_am" | "description_en" | "description_am" | "category_id" | "condition" | "handmade" | "price_santim" | "made_to_order_days" | "digital_delivery" | "delivers_by_seller_rider" | "delivers_by_partner_courier" | "offers_shop_collection" | "own_town_only" | "warranty_months" | "differs_in" | "choices">, page: Locale): ListingValues {
   const title = given(listing.title_en, listing.title_am, page);
   const words = given(listing.description_en, listing.description_am, page);
   const on = (value: boolean) => (value ? "on" : "");
@@ -63,6 +68,8 @@ export function startLike(listing: Pick<components["schemas"]["SellerListingDeta
     title_en: title.en, title_am: title.am, description_en: words.en, description_am: words.am,
     category_id: listing.category_id, condition: listing.condition, handmade: on(listing.handmade),
     price: String(listing.price_santim / 100),
+    // Which sizes, and not how many of them: those are the new product's own.
+    ...(listing.choices?.length ? { choices: JSON.stringify(sizesOf(listing, false)) } : {}),
     sold: listing.made_to_order_days === null ? "stock" : "made_to_order",
     ...(listing.made_to_order_days === null ? {} : { days: String(listing.made_to_order_days) }),
     ...(listing.digital_delivery ? {} : {
@@ -85,7 +92,7 @@ type Fields = { get(name: string): FormDataEntryValue | null };
  * no days. A digital item (D-115) is new, has no stock, is never made to
  * order and is never carried; only a link listing sends a link. The API
  * checks every value again. */
-export function listingRequest(form: Fields): ListingIn | null {
+export function listingRequest(form: Fields, sizes: Sizes = NO_SIZES, photoColours: (string | null)[] = []): ListingIn | null {
   const text = (name: string) => String(form.get(name) ?? "").trim();
   if (form.get("banned") !== "on") return null;
   const kind = text("selling") === "digital" ? text("digital_kind") : "";
@@ -105,7 +112,9 @@ export function listingRequest(form: Fields): ListingIn | null {
       digital_link: kind === "link" ? text("digital_link") : null,
     };
   }
-  return carriedListing(form, text);
+  const carried = carriedListing(form, text);
+  const several = sizesRequest(sizes, carried.made_to_order_days !== null);
+  return sizes.on ? { ...carried, ...several, quantity: 0, photo_colours: sizes.kinds.includes("colour") ? photoColours : [] } : carried;
 }
 
 function carriedListing(form: Fields, text: (name: string) => string): ListingIn {
@@ -126,6 +135,9 @@ function carriedListing(form: Fields, text: (name: string) => string): ListingIn
     ...goesOf(form),
     digital_delivery: null,
     digital_link: null,
+    differs_in: [],
+    choices: [],
+    photo_colours: [],
     accepts_banned_list: true,
   };
 }

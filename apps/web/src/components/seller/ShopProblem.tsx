@@ -11,6 +11,7 @@ import type { Item, ShopProblemWords } from "@/lib/settling";
 import { AREA, BUTTON, BUTTON_QUIET, FIELD } from "@/lib/ui";
 
 import { useSay } from "../Notices";
+import { type SizedGoods, sizesChosen, WhichSize } from "../WhichSize";
 import { ProblemNotice } from "../Resilience";
 
 type Answer = components["schemas"]["ShopAnswerIn"];
@@ -41,7 +42,7 @@ function useSend(w: ShopProblemWords) {
 
 // The shop's answer to a problem (S-16, D-176): four ways, and what belongs to the one that is chosen. It
 // can be changed until the buyer has answered: then the form is behind a button (`before`).
-export function ShopAnswer({ of, before, pieceLeft, digital, all, below, words: w, t }: Props & { before: { way: Way; amount_santim?: number | null; goods_back: boolean; reason?: string | null } | null; pieceLeft: boolean; digital: boolean; all: string; below: number }) {
+export function ShopAnswer({ of, goods = [], before, pieceLeft, digital, all, below, words: w, t }: Props & { goods?: SizedGoods[]; before: { way: Way; amount_santim?: number | null; goods_back: boolean; reason?: string | null } | null; pieceLeft: boolean; digital: boolean; all: string; below: number }) {
   const { busy, failed, setFailed, send } = useSend(w);
   const [open, setOpen] = useState(!before);
   const [way, setWay] = useState<Way | null>(before?.way ?? null);
@@ -65,7 +66,7 @@ export function ShopAnswer({ of, before, pieceLeft, digital, all, below, words: 
         void send(async () => {
           const answer = await browserApi.POST("/api/v1/seller/{seller_id}/orders/{seller_order_id}/problem/answer", {
             params: { path: { seller_id: of.sellerId, seller_order_id: of.partId } },
-            body: { way, amount_santim: amount, goods_back: form.get("goods_back") === "on", reason: String(form.get("reason") ?? "").trim() || null },
+            body: { way, amount_santim: amount, goods_back: form.get("goods_back") === "on", reason: String(form.get("reason") ?? "").trim() || null, sizes: way === "another_piece" && goods.length ? sizesChosen(goods, form) : null },
           });
           if (!answer.error) setOpen(false);
           return answer;
@@ -81,6 +82,7 @@ export function ShopAnswer({ of, before, pieceLeft, digital, all, below, words: 
               <span className="font-semibold">{text}</span>
             </label>
             {hint && (way === one || (one === "another_piece" && !pieceLeft)) ? <p className="pb-1 pl-8 text-slate">{hint}</p> : null}
+            {way === one && one === "another_piece" ? <div className="space-y-2 pl-8"><WhichSize goods={goods} ask={w.sendWhich} left={w.sizeFree} /></div> : null}
             {way === one && one === "part_back" ? (
               <label className="block space-y-1 pl-8">
                 <span className="font-semibold">{w.offerPartHow}</span>

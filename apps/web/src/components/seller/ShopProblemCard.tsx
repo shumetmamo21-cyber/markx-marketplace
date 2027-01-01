@@ -11,6 +11,7 @@ import { PageLink } from "../PageLink";
 import { PhotoUpload } from "../PhotoUpload";
 import { OfferLines, ProblemFacts, ProblemTalk } from "../ProblemCard";
 import { ProblemMessageForm } from "../ProblemMessageForm";
+import { sizedGoods } from "../WhichSize";
 import { GoodsBack, ShopAnswer, ShopDone } from "./ShopProblem";
 
 type Order = components["schemas"]["SellerOrderOut"];
@@ -28,12 +29,14 @@ export function ShopProblemCard({ order, sellerId, photos, lang, t }: { order: O
   const forms = { of, words: shopProblemWords(t), t: { apiErrors: t.apiErrors } };
   const items = order.items.map(({ id, title, variant_label, quantity, digital_delivery }) => ({ id, title, variant_label, quantity, digital_delivery }));
   const date = until(problem, lang);
-  const offered = offer && offer.way !== "none" ? offerText(offer, digital, lang, t) : "";
+  const offered = offer && offer.way !== "none" ? offerText(offer, digital, lang, t, problem.goods) : "";
   const wrong = new Set(problem.goods.map((one) => one.order_item_id));
   const piece = offer?.way === "another_piece";
   const keys = piece ? items.filter((item) => item.digital_delivery === "key" && wrong.has(item.id)) : [];
   const files = piece && items.some((item) => item.digital_delivery && item.digital_delivery !== "key" && wrong.has(item.id));
-  const answer = (before: typeof offer) => <ShopAnswer {...forms} before={before} pieceLeft={problem.piece_left ?? false} digital={digital} all={fill(s.offerAll, { amount: formatPrice(order.total_santim, lang) })} below={order.items_total_santim} />;
+  // Of a product in several sizes another one may take its place (D-209).
+  const goods = sizedGoods(problem, order.items);
+  const answer = (before: typeof offer) => <ShopAnswer {...forms} goods={goods} before={before} pieceLeft={problem.piece_left ?? false} digital={digital} all={fill(s.offerAll, { amount: formatPrice(order.total_santim, lang) })} below={order.items_total_santim} />;
   const settled = <OfferLines title={fill(problem.settled_by === "staff" ? s.decided : s.agreedShop, { offer: offered })} problem={problem} digital={digital} shop t={t} />;
   const toDo = (
     <>

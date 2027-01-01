@@ -15,6 +15,7 @@ function problemText(t: CartWords, problem: string): string {
   if (problem === "out_of_stock" || problem === "not_enough_stock") return t.cart.problem_out_of_stock;
   if (problem === "shop_takes_no_orders") return t.cart.problem_no_orders;
   if (problem.endsWith("_not_available")) return t.cart.problem_unavailable;
+  if (problem === "choice_needed") return t.cart.problem_choice;
   return t.cart.problemGeneric;
 }
 

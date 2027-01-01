@@ -17,6 +17,7 @@ import { BirrField } from "../BirrField";
 import { ProblemNotice } from "../Resilience";
 import { SameRider } from "../SameRider";
 import { button, field, StaffForm } from "./StaffForm";
+import { type SizedGoods, sizesChosen, WhichSize } from "../WhichSize";
 
 type T = Pick<Messages, "admin" | "apiErrors">;
 type Result = { error?: unknown };
@@ -26,7 +27,7 @@ const text = (form: FormData, name: string) => String(form.get(name) ?? "").trim
 type Decision = "no_action" | "seller_refunded" | "part_back" | "another_piece";
 
 /** Every way that a problem can end (D-176), and whether it has happened or the shop has to do it now. */
-export function ResolveProblemForm({ sellerOrderId, digital, t }: { sellerOrderId: string; digital: boolean; t: T }) {
+export function ResolveProblemForm({ sellerOrderId, digital, goods = [], sizes, t }: { sellerOrderId: string; digital: boolean; /** Of products in several sizes (D-209). */ goods?: SizedGoods[]; sizes?: { ask: string; left: string }; t: T }) {
   const a = t.admin;
   const [decision, setDecision] = useState<Decision>("no_action");
   const ways: [Decision, string][] = [["no_action", a.decisionNoAction], ["another_piece", a.decisionPiece], ["part_back", a.decisionPart], ["seller_refunded", a.decisionAll]];
@@ -45,6 +46,7 @@ export function ResolveProblemForm({ sellerOrderId, digital, t }: { sellerOrderI
             goods_returned: form.get("goods_returned") === "on",
             amount_santim: amount,
             happened: decision === "no_action" || form.get("happened") === "yes",
+            sizes: decision === "another_piece" && goods.length && sizes ? sizesChosen(goods, form) : null,
           },
         });
       }}
@@ -55,6 +57,7 @@ export function ResolveProblemForm({ sellerOrderId, digital, t }: { sellerOrderI
           <label key={one} className="flex min-h-12 items-center gap-3"><input type="radio" name="decision" value={one} checked={decision === one} onChange={() => setDecision(one)} className="h-5 w-5 shrink-0" />{words}</label>
         ))}
       </fieldset>
+      {decision === "another_piece" && sizes ? <WhichSize goods={goods} ask={sizes.ask} left={sizes.left} /> : null}
       {decision === "part_back" ? <label className="block space-y-1"><span className="text-sm font-semibold">{a.partHowMuch}</span><input name="amount" required inputMode="decimal" autoComplete="off" className={field} /></label> : null}
       {decision === "seller_refunded" && !digital ? <label className="flex min-h-12 items-center gap-3"><input type="checkbox" name="goods_returned" className="h-5 w-5 shrink-0" />{a.goodsGoBack}</label> : null}
       {decision === "no_action" ? null : (

@@ -4047,6 +4047,26 @@
         "title": "ByPhoneOut",
         "type": "object"
       },
+      "CameBackOut": {
+        "additionalProperties": false,
+        "properties": {
+          "label": {
+            "description": "Empty: from before the product had sizes.",
+            "title": "Label",
+            "type": "string"
+          },
+          "pieces": {
+            "title": "Pieces",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "label",
+          "pieces"
+        ],
+        "title": "CameBackOut",
+        "type": "object"
+      },
       "CancelIn": {
         "additionalProperties": false,
         "properties": {
@@ -4984,6 +5004,104 @@
         "title": "CheckoutIn",
         "type": "object"
       },
+      "ChoiceIn": {
+        "additionalProperties": false,
+        "description": "One size or colour: a word for each of `differs_in`, in their order.",
+        "properties": {
+          "price_santim": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 10000000000.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Santim"
+          },
+          "quantity": {
+            "anyOf": [
+              {
+                "maximum": 1000000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quantity"
+          },
+          "words": {
+            "items": {
+              "maxLength": 24,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 2,
+            "minItems": 1,
+            "title": "Words",
+            "type": "array"
+          }
+        },
+        "required": [
+          "words"
+        ],
+        "title": "ChoiceIn",
+        "type": "object"
+      },
+      "ChoicesIn": {
+        "additionalProperties": false,
+        "description": "The sizes and colours that a product has from now on (D-209). One that is not named any more is\ntaken out; orders with it go on. Both lists empty: it has one version again, `quantity` pieces.",
+        "properties": {
+          "choices": {
+            "items": {
+              "$ref": "#/components/schemas/ChoiceIn"
+            },
+            "maxItems": 60,
+            "title": "Choices",
+            "type": "array"
+          },
+          "differs_in": {
+            "items": {
+              "$ref": "#/components/schemas/DiffersIn"
+            },
+            "maxItems": 2,
+            "title": "Differs In",
+            "type": "array"
+          },
+          "price_santim": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 10000000000.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Santim"
+          },
+          "quantity": {
+            "anyOf": [
+              {
+                "maximum": 1000000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quantity"
+          }
+        },
+        "title": "ChoicesIn",
+        "type": "object"
+      },
       "ConfirmByPhoneIn": {
         "additionalProperties": false,
         "description": "Staff called a buyer who cannot show the code (D-183).",
@@ -5162,6 +5280,48 @@
           "items"
         ],
         "title": "CorrectionsOut",
+        "type": "object"
+      },
+      "CountIn": {
+        "additionalProperties": false,
+        "properties": {
+          "offer_id": {
+            "format": "uuid",
+            "title": "Offer Id",
+            "type": "string"
+          },
+          "on_hand": {
+            "maximum": 1000000.0,
+            "minimum": 0.0,
+            "title": "On Hand",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "offer_id",
+          "on_hand"
+        ],
+        "title": "CountIn",
+        "type": "object"
+      },
+      "CountsIn": {
+        "additionalProperties": false,
+        "description": "How many of each size are in the shop now; those that are not named stay as they are.",
+        "properties": {
+          "counts": {
+            "items": {
+              "$ref": "#/components/schemas/CountIn"
+            },
+            "maxItems": 60,
+            "minItems": 1,
+            "title": "Counts",
+            "type": "array"
+          }
+        },
+        "required": [
+          "counts"
+        ],
+        "title": "CountsIn",
         "type": "object"
       },
       "CustomerOrderOut": {
@@ -5937,6 +6097,63 @@
           "sent_at"
         ],
         "title": "DevSmsOut",
+        "type": "object"
+      },
+      "DiffersIn": {
+        "additionalProperties": false,
+        "description": "What the choices of a product differ in (D-209): its size, its colour, or a word of the shop's\nown, such as \"Litres\".",
+        "properties": {
+          "kind": {
+            "enum": [
+              "size",
+              "colour",
+              "own"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 24,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "title": "DiffersIn",
+        "type": "object"
+      },
+      "DiffersOut": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "enum": [
+              "size",
+              "colour",
+              "own"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "name"
+        ],
+        "title": "DiffersOut",
         "type": "object"
       },
       "DigitalFileOut": {
@@ -9600,6 +9817,28 @@
       "ListingPhotoOut": {
         "additionalProperties": false,
         "properties": {
+          "colour": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Colour"
+          },
+          "colour_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Colour Label"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -11682,6 +11921,13 @@
             "title": "Quantity",
             "type": "integer"
           },
+          "sizes": {
+            "items": {
+              "$ref": "#/components/schemas/SizeThereOut"
+            },
+            "title": "Sizes",
+            "type": "array"
+          },
           "thumb_url": {
             "anyOf": [
               {
@@ -12641,6 +12887,29 @@
         "title": "PhoneYesIn",
         "type": "object"
       },
+      "PhotoColourIn": {
+        "additionalProperties": false,
+        "properties": {
+          "colour": {
+            "anyOf": [
+              {
+                "maxLength": 24,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Colour"
+          }
+        },
+        "required": [
+          "colour"
+        ],
+        "title": "PhotoColourIn",
+        "type": "object"
+      },
       "PickUpIn": {
         "additionalProperties": false,
         "description": "Who picks everything up at the shops (D-187): checked as a guest's name and number are.",
@@ -13166,6 +13435,11 @@
             "title": "Brought In Own Town",
             "type": "boolean"
           },
+          "comes_in": {
+            "default": "",
+            "title": "Comes In",
+            "type": "string"
+          },
           "condition": {
             "title": "Condition",
             "type": "string"
@@ -13274,6 +13548,11 @@
           "price_santim": {
             "title": "Price Santim",
             "type": "integer"
+          },
+          "prices_differ": {
+            "default": false,
+            "title": "Prices Differ",
+            "type": "boolean"
           },
           "product_name": {
             "title": "Product Name",
@@ -13578,9 +13857,33 @@
             "title": "Order Item Id",
             "type": "string"
           },
+          "other_label": {
+            "default": "",
+            "title": "Other Label",
+            "type": "string"
+          },
+          "other_offer_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Other Offer Id"
+          },
           "quantity": {
             "title": "Quantity",
             "type": "integer"
+          },
+          "sizes": {
+            "items": {
+              "$ref": "#/components/schemas/SizeThereOut"
+            },
+            "title": "Sizes",
+            "type": "array"
           }
         },
         "required": [
@@ -13634,6 +13937,26 @@
             ],
             "title": "Problem Type",
             "type": "string"
+          },
+          "sizes": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "maxProperties": 30,
+                "propertyNames": {
+                  "format": "uuid"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The size that would fit, of a product in several (D-209).",
+            "title": "Sizes"
           },
           "wish": {
             "default": "unknown",
@@ -14431,6 +14754,14 @@
             "title": "Description",
             "type": "string"
           },
+          "differs_in": {
+            "description": "What the buyer chooses before ordering (D-209): size, colour.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Differs In",
+            "type": "array"
+          },
           "handmade": {
             "default": false,
             "title": "Handmade",
@@ -14729,6 +15060,17 @@
       },
       "PublicImageOut": {
         "properties": {
+          "colour": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Colour"
+          },
           "height": {
             "title": "Height",
             "type": "integer"
@@ -16165,6 +16507,17 @@
       },
       "RealPhotoOut": {
         "properties": {
+          "colour": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Colour"
+          },
           "height": {
             "title": "Height",
             "type": "integer"
@@ -16726,7 +17079,8 @@
             "enum": [
               "offer_unavailable",
               "cart_full",
-              "shop_takes_no_orders"
+              "shop_takes_no_orders",
+              "choice_needed"
             ],
             "title": "Reason",
             "type": "string"
@@ -16950,6 +17304,26 @@
             "minLength": 3,
             "title": "Reason",
             "type": "string"
+          },
+          "sizes": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "maxProperties": 30,
+                "propertyNames": {
+                  "format": "uuid"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "With `another_piece`: another size in the place of a line.",
+            "title": "Sizes"
           }
         },
         "required": [
@@ -18229,6 +18603,74 @@
         "title": "SellerAdminOut",
         "type": "object"
       },
+      "SellerChoiceOut": {
+        "additionalProperties": false,
+        "description": "One size or colour of a shop's own product, as its shop sees it (D-209).",
+        "properties": {
+          "available": {
+            "title": "Available",
+            "type": "integer"
+          },
+          "kept": {
+            "description": "The same words as they are kept: a common colour by its code.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Kept",
+            "type": "array"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "offer_id": {
+            "format": "uuid",
+            "title": "Offer Id",
+            "type": "string"
+          },
+          "on_hand": {
+            "title": "On Hand",
+            "type": "integer"
+          },
+          "on_the_way": {
+            "title": "On The Way",
+            "type": "integer"
+          },
+          "own_price": {
+            "description": "It keeps its price when the price of all changes.",
+            "title": "Own Price",
+            "type": "boolean"
+          },
+          "price_santim": {
+            "title": "Price Santim",
+            "type": "integer"
+          },
+          "reserved": {
+            "title": "Reserved",
+            "type": "integer"
+          },
+          "words": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Words",
+            "type": "array"
+          }
+        },
+        "required": [
+          "offer_id",
+          "words",
+          "label",
+          "price_santim",
+          "own_price",
+          "on_hand",
+          "reserved",
+          "available",
+          "on_the_way"
+        ],
+        "title": "SellerChoiceOut",
+        "type": "object"
+      },
       "SellerContactOut": {
         "additionalProperties": false,
         "properties": {
@@ -18393,6 +18835,13 @@
             "title": "Available",
             "type": "integer"
           },
+          "came_back": {
+            "items": {
+              "$ref": "#/components/schemas/CameBackOut"
+            },
+            "title": "Came Back",
+            "type": "array"
+          },
           "category_id": {
             "format": "uuid",
             "title": "Category Id",
@@ -18401,6 +18850,18 @@
           "category_name": {
             "title": "Category Name",
             "type": "string"
+          },
+          "choice_count": {
+            "default": 0,
+            "title": "Choice Count",
+            "type": "integer"
+          },
+          "choices": {
+            "items": {
+              "$ref": "#/components/schemas/SellerChoiceOut"
+            },
+            "title": "Choices",
+            "type": "array"
           },
           "condition": {
             "title": "Condition",
@@ -18426,6 +18887,13 @@
           "description_en": {
             "title": "Description En",
             "type": "string"
+          },
+          "differs_in": {
+            "items": {
+              "$ref": "#/components/schemas/DiffersOut"
+            },
+            "title": "Differs In",
+            "type": "array"
           },
           "digital_delivery": {
             "anyOf": [
@@ -18611,6 +19079,11 @@
         "properties": {
           "available": {
             "title": "Available",
+            "type": "integer"
+          },
+          "choice_count": {
+            "default": 0,
+            "title": "Choice Count",
             "type": "integer"
           },
           "condition": {
@@ -18802,6 +19275,14 @@
             "description": "What of it is free to sell.",
             "title": "Available",
             "type": "integer"
+          },
+          "choices": {
+            "description": "Its sizes or colours; the counts above are those of all together.",
+            "items": {
+              "$ref": "#/components/schemas/SellerChoiceOut"
+            },
+            "title": "Choices",
+            "type": "array"
           },
           "condition": {
             "title": "Condition",
@@ -19036,6 +19517,14 @@
             "description": "What of it is free to sell.",
             "title": "Available",
             "type": "integer"
+          },
+          "choices": {
+            "description": "Its sizes or colours; the counts above are those of all together.",
+            "items": {
+              "$ref": "#/components/schemas/SellerChoiceOut"
+            },
+            "title": "Choices",
+            "type": "array"
           },
           "condition": {
             "title": "Condition",
@@ -20226,6 +20715,26 @@
             "description": "The buyer reads it. With `none` it is needed.",
             "title": "Reason"
           },
+          "sizes": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "maxProperties": 30,
+                "propertyNames": {
+                  "format": "uuid"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "With `another_piece`: another size in the place of a line.",
+            "title": "Sizes"
+          },
           "way": {
             "enum": [
               "another_piece",
@@ -21364,6 +21873,33 @@
         "title": "SignInMethodsOut",
         "type": "object"
       },
+      "SizeThereOut": {
+        "additionalProperties": false,
+        "description": "One size or colour in which a product is sold now (D-209).",
+        "properties": {
+          "available": {
+            "description": "For a buyer at most 5.",
+            "title": "Available",
+            "type": "integer"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "offer_id": {
+            "format": "uuid",
+            "title": "Offer Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "offer_id",
+          "label",
+          "available"
+        ],
+        "title": "SizeThereOut",
+        "type": "object"
+      },
       "SpecOut": {
         "additionalProperties": false,
         "properties": {
@@ -21947,6 +22483,14 @@
           "description_en": {
             "title": "Description En",
             "type": "string"
+          },
+          "differs_in": {
+            "description": "What the buyer chooses before ordering (D-209): size, colour.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Differs In",
+            "type": "array"
           },
           "handmade": {
             "default": false,
@@ -24941,6 +25485,17 @@
             "title": "Attribute Values",
             "type": "object"
           },
+          "colour": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Colour"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -24964,6 +25519,20 @@
               }
             ],
             "title": "Model Code"
+          },
+          "words": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Words"
           }
         },
         "required": [
@@ -42998,6 +43567,156 @@
         ]
       }
     },
+    "/api/v1/seller/{seller_id}/listings/{product_id}/choices": {
+      "put": {
+        "description": "The sizes and colours of the shop's own product (D-209), each with its pieces and, where it has\none, a price of its own. The product keeps its link, photos, reviews and orders.",
+        "operationId": "set_listing_choices_api_v1_seller__seller_id__listings__product_id__choices_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "product_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Product Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "seller_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Seller Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "lang",
+            "required": false,
+            "schema": {
+              "default": "am",
+              "pattern": "^(am|en)$",
+              "title": "Lang",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChoicesIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SellerListingDetailOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Listing Choices",
+        "tags": [
+          "seller: offers"
+        ]
+      }
+    },
+    "/api/v1/seller/{seller_id}/listings/{product_id}/counts": {
+      "put": {
+        "description": "How many of each size are in the shop now (D-209). All of these numbers are kept, or none:\n`stock_below_reserved` says with `offer_id` which one is smaller than what orders hold.",
+        "operationId": "count_listing_choices_api_v1_seller__seller_id__listings__product_id__counts_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "product_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Product Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "seller_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Seller Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "lang",
+            "required": false,
+            "schema": {
+              "default": "am",
+              "pattern": "^(am|en)$",
+              "title": "Lang",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CountsIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SellerListingDetailOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Count Listing Choices",
+        "tags": [
+          "seller: offers"
+        ]
+      }
+    },
     "/api/v1/seller/{seller_id}/listings/{product_id}/digital-file": {
       "post": {
         "description": "The file a digital file listing sells (D-115): a photo, a PDF, an EPUB\ne-book or an MP3, up to 20 MB, kept privately. The first file puts the\nlisting on sale; a later one replaces it for orders released from then on.",
@@ -43272,6 +43991,91 @@
           }
         },
         "summary": "Add Listing Photo",
+        "tags": [
+          "seller: offers"
+        ]
+      }
+    },
+    "/api/v1/seller/{seller_id}/listings/{product_id}/photos/{image_id}/colour": {
+      "put": {
+        "description": "The colour that a photo shows (D-209).",
+        "operationId": "set_listing_photo_colour_api_v1_seller__seller_id__listings__product_id__photos__image_id__colour_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "product_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Product Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "image_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Image Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "seller_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Seller Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "lang",
+            "required": false,
+            "schema": {
+              "default": "am",
+              "pattern": "^(am|en)$",
+              "title": "Lang",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PhotoColourIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SellerListingDetailOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Listing Photo Colour",
         "tags": [
           "seller: offers"
         ]

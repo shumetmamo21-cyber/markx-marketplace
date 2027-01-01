@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 
 import { AddToCart } from "@/components/AddToCart";
+import { ChooseAndBuy } from "@/components/ChooseAndBuy";
 import { DeliverTo, deliverToHref } from "@/components/DeliverTo";
 import { DigitalBuyerSteps } from "@/components/DigitalSteps";
 import { Gallery } from "@/components/Gallery";
@@ -233,7 +234,13 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
     : []);
   const first = catalogue[0];
   const realPhotos = (pictures.data?.real_photos ?? []).filter((p) => p.main_url && p.thumb_url);
-  const ranked = offers.offers.filter((offer) => offer.variant_id === variant?.id);
+  // A shop's own product in several sizes or colours (D-209): one offer to read, and a choice to make.
+  const ways = product.differs_in ?? [];
+  const sized = ways.length ? variants.flatMap((v) => {
+    const offer = offers.offers.find((each) => each.variant_id === v.id);
+    return offer ? [{ v, offer }] : [];
+  }) : [];
+  const ranked = ways.length ? sized.filter(({ offer }) => offer.in_stock).concat(sized).slice(0, 1).map(({ offer }) => offer) : offers.offers.filter((offer) => offer.variant_id === variant?.id);
   const best = ranked.find((offer) => offer.is_default) ?? ranked[0];
   // A digital listing (D-115) has no delivery to compare and no handover to
   // check at: how buying it works is shown instead.
@@ -259,6 +266,10 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
     name: product.name, description: product.description || undefined, brand: product.brand?.name, url: `${origin}${path}`,
     pictures: catalogue.map((picture) => new URL(picture.main, origin).href), offers: ranked, rating,
   }) : null;
+  const open = sized.filter(({ offer }) => offer.in_stock);
+  const prices = (open.length ? open : sized).map(({ offer }) => offer.price_santim);
+  const lowest = Math.min(...prices);
+  const photoOf = (colour: string | null | undefined) => (colour ? (pictures.data?.catalogue ?? []).find((p) => p.colour === colour && p.main_url)?.id : undefined);
 
   return (
     <div className="space-y-8">
@@ -304,7 +315,26 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
             ) : null}
           </div>
 
-          {best ? (
+          {best && ways.length ? (
+            <ChooseAndBuy
+              ways={ways}
+              picks={sized.map(({ v, offer }) => ({ offerId: offer.id, variantId: v.id, words: v.words ?? [], price: formatPrice(offer.price_santim, lang), there: offer.in_stock, photo: photoOf(v.colour) }))}
+              named={one(raw.variant) || null}
+              priceOfAll={lowest < Math.max(...prices) ? fill(t.card.from, { price: formatPrice(lowest, lang) }) : formatPrice(lowest, lang)}
+              orders={best.takes_orders !== false}
+              cartHref={`/${lang}/cart`}
+              labels={addToCartLabels(t)}
+              note={best.made_to_order_days != null ? { label: t.product.note, hint: t.product.noteHint } : undefined}
+              t={{ choose: t.sizes.choose, chooseFirst: t.sizes.chooseFirst, soldOut: t.sizes.soldOut }}
+            >
+              <div>
+                <OfferShop offer={best} lang={lang} t={t} />
+                <OfferOpening offer={best} lang={lang} t={t} />
+                <OfferTerms offer={best} lang={lang} t={t} />
+              </div>
+              {best.takes_orders === false ? <p className="font-semibold text-clay">{t.opening.notNow}</p> : open.length ? null : <p className="font-semibold text-clay">{t.product.outOfStock}</p>}
+            </ChooseAndBuy>
+          ) : best ? (
             <div className="space-y-1">
               <p className="price text-3xl">{formatPrice(best.price_santim, lang)}</p>
               {ranked.length > 1 && best.is_default ? (
@@ -318,7 +348,7 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
             <p className="rounded-card bg-mint p-4 font-semibold" data-not-here={offers.only_on_the_site ? "" : undefined}>{offers.only_on_the_site ? t.digital.notHere : t.product.noOffers}</p>
           )}
 
-          {variants.length > 1 ? (
+          {variants.length > 1 && !ways.length ? (
             <section aria-labelledby="variant" className="space-y-2">
               <h2 id="variant" className="text-sm font-bold">{t.product.variant}</h2>
               <ul className="flex flex-wrap gap-2">
@@ -338,7 +368,9 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
             </section>
           ) : null}
 
-          {best ? (
+          {best && ways.length ? (
+            open.length && best.takes_orders !== false ? <Delivery best={best} area={area} back={back} lang={lang} t={t} /> : null
+          ) : best ? (
             <>
               <div>
                 <OfferShop offer={best} lang={lang} t={t} />

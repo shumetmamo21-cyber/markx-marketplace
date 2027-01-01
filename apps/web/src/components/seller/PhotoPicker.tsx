@@ -6,11 +6,13 @@ import { fill, type Messages } from "@/lib/i18n";
 import { PLUS } from "@/lib/icons";
 import { moveItem } from "@/lib/photo-order";
 import { shrinkPhoto } from "@/lib/shrink-photo";
-import { BUTTON_QUIET } from "@/lib/ui";
+import { BUTTON_QUIET, FIELD } from "@/lib/ui";
 
 import { Icon } from "../Icon";
 
-export type Photo = { id: number; file: File; url: string };
+export type Photo = { id: number; file: File; url: string; /** The colour that it shows (D-209). */ colour?: string };
+/** The colours of the product, where it comes in several, and the words to ask with. */
+export type PhotoColours = { words: { word: string; said: string }[]; ask: string; any: string };
 
 // The photos of a new product, small and in their order, as soon as they are chosen
 // (D-147). The first is the one buyers see in lists; any of them can be made the first,
@@ -18,7 +20,7 @@ export type Photo = { id: number; file: File; url: string };
 // time. Each is made smaller at once (D-107), so that many of them do not fill a small
 // phone, and what stands here is what is sent. What a button did is read out, and the
 // keyboard stands on those words, because the button itself has moved or gone.
-export function PhotoPicker({ photos, onChange, onReading, most, t }: { photos: Photo[]; onChange: (change: (photos: Photo[]) => Photo[]) => void; onReading: (reading: boolean) => void; most: number | undefined; t: Pick<Messages, "listings"> }) {
+export function PhotoPicker({ photos, onChange, onReading, most, colours, t }: { colours?: PhotoColours; photos: Photo[]; onChange: (change: (photos: Photo[]) => Photo[]) => void; onReading: (reading: boolean) => void; most: number | undefined; t: Pick<Messages, "listings"> }) {
   const l = t.listings;
   const [said, setSaid] = useState("");
   const [waiting, setWaiting] = useState(0);
@@ -86,6 +88,15 @@ export function PhotoPicker({ photos, onChange, onReading, most, t }: { photos: 
                 {/* eslint-disable-next-line @next/next/no-img-element -- a picture on this phone, not sent yet */}
                 <img src={photo.url} alt={name} className="aspect-square w-full rounded-card object-contain" />
                 <p className={`text-sm font-semibold ${index ? "" : "text-highland"}`}>{index ? name : l.photoFirst}</p>
+                {colours?.words.length ? (
+                  <label className="block space-y-1 text-sm">
+                    <span className="block">{colours.ask}<span className="sr-only"> ({name})</span></span>
+                    <select value={photo.colour && colours.words.some((one) => one.word === photo.colour) ? photo.colour : ""} onChange={(event) => onChange((now) => now.map((one) => (one.id === photo.id ? { ...one, colour: event.target.value || undefined } : one)))} className={FIELD}>
+                      <option value="">{colours.any}</option>
+                      {colours.words.map((one) => <option key={one.word} value={one.word}>{one.said}</option>)}
+                    </select>
+                  </label>
+                ) : null}
                 {index ? (
                   <button type="button" onClick={() => change(l.photoFirstDone, (now) => moveItem(now, index, 0))} className={`${BUTTON_QUIET} w-full text-sm`}>
                     {l.photoMakeFirst}<span className="sr-only"> ({name})</span>
