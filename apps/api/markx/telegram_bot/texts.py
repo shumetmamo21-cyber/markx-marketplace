@@ -27,7 +27,8 @@ TEXTS: dict[str, dict[str, str]] = named(
             "/orders – orders waiting for you, with Accept, Decline, Ready and Sent buttons\n"
             "/offers – your listings and their references\n"
             "/price REF AMOUNT – a new price in birr, for example /price 4F2A9C 12500\n"
-            "/stock REF COUNT – how many are in the shop now, for example /stock 4F2A9C 3\n"
+            "/stock REF COUNT – how many are in the shop now, for example /stock 4F2A9C 3; of a product "
+            "in sizes /stock 4F2A9C 41=3, 42=0\n"
             "/checkin – all your prices and stock are still right\n"
             "/away – we are away until a day that you choose, or we are back\n"
             "/help – this list",
@@ -36,7 +37,7 @@ TEXTS: dict[str, dict[str, str]] = named(
                 "/orders – እርስዎን የሚጠብቁ ትዕዛዞች፣ ከ«ተቀበል»፣ «አትቀበል»፣ «ዝግጁ» እና «ተልኳል» ቁልፎች ጋር\n"
                 "/offers – ዕቃዎችዎና የዕቃ ኮዶቻቸው\n"
                 "/price ኮድ ዋጋ – አዲስ ዋጋ በብር፣ ለምሳሌ /price 4F2A9C 12500\n"
-                "/stock ኮድ ብዛት – አሁን በሱቁ ያለው ብዛት፣ ለምሳሌ /stock 4F2A9C 3\n"
+                "/stock ኮድ ብዛት – አሁን በሱቁ ያለው ብዛት፣ ለምሳሌ /stock 4F2A9C 3፤ በመጠን ለሚመጣ ዕቃ /stock 4F2A9C 41=3, 42=0\n"
                 "/checkin – ዋጋዎችዎና የዕቃ ብዛቶችዎ ሁሉ አሁንም ትክክል ናቸው\n"
                 "/away – እስከመረጡት ቀን ድረስ ለጊዜው ዝግ ነን፣ ወይም ተመልሰናል\n"
                 "/help – ይህ ዝርዝር"
@@ -586,6 +587,30 @@ TEXTS: dict[str, dict[str, str]] = named(
         "usage_stock": {
             "en": "Send it like this: /stock 4F2A9C 3 (the REF from /offers, then the count).",
             "am": "እንዲህ ይላኩ፦ /stock 4F2A9C 3 (ከ/offers ያገኙት የዕቃ ኮድ፣ ከዚያ ብዛቱ)።",
+        },
+        # A product in several sizes or colours (D-209).
+        "btn_sizes": {"en": "🔢 {name}: how many of each", "am": "🔢 {name}፦ ከእያንዳንዱ ስንት"},
+        "sizes_title": {
+            "en": "{name} ({ref}). In the shop now:",
+            "am": "{name} ({ref})። አሁን በሱቁ ያለው፦",
+        },
+        "sizes_line": {"en": "{which}: {on_hand}", "am": "{which}፦ {on_hand}"},
+        "sizes_line_kept": {
+            "en": "{which}: {on_hand}, {kept} of them kept for orders",
+            "am": "{which}፦ {on_hand}፣ ከእነሱ ለትዕዛዝ የተቀመጡ {kept}",
+        },
+        "sizes_how": {
+            "en": "One press on ➖ or ➕ is one piece. Or write several at once: /stock {ref} 41=3, 42=0",
+            "am": "➖ ወይም ➕ን አንዴ ሲጫኑ አንድ ዕቃ ነው። ወይም ብዙዎቹን በአንዴ ይጻፉ፦ /stock {ref} 41=3, 42=0",
+        },
+        "sizes_set": {"en": "✅ Saved.", "am": "✅ ተቀምጧል።"},
+        "sizes_unclear": {
+            "en": "I could not read that, so nothing was changed. This product comes in these:",
+            "am": "የጻፉትን ማንበብ አልቻልኩም፤ ስለዚህ ምንም አልተቀየረም። ይህ ዕቃ የሚመጣው በእነዚህ ነው፦",
+        },
+        "sizes_kept": {
+            "en": "This many are kept for orders, so it cannot be less. Look at /orders.",
+            "am": "ይህን ያህል ለትዕዛዝ የተቀመጠ ስለሆነ ከዚህ ማነስ አይችልም። /orders ይመልከቱ።",
         },
         "offer_unknown": {
             "en": "No listing of yours has that REF. Send /offers to see them.",

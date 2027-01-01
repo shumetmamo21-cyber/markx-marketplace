@@ -58,6 +58,7 @@ from markx.delivery.models import DeliveryMode, Shipment
 from markx.kept import service as keeping
 from markx.offers import selectors as offer_selectors
 from markx.offers import service as offers
+from markx.offers import sizes as product_sizes
 from markx.offers.models import Offer
 from markx.offers.service import MAX_PRICE_SANTIM, MAX_STOCK
 from markx.orders import paying
@@ -65,7 +66,7 @@ from markx.orders import service as orders
 from markx.orders.models import Order, OrderItem, SellerOrder, SellerOrderStatus
 from markx.orders.selectors import NUMBER_MATTERS
 from markx.sellers.models import Seller, SellerMember, SellerStatus, Store
-from markx.telegram_bot import away, kept, price_list, products, questions, rider_link
+from markx.telegram_bot import away, kept, price_list, products, questions, rider_link, sizes
 from markx.telegram_bot import keyboards as kb
 from markx.telegram_bot.texts import DECLINE_REASONS, error_text, say
 
@@ -77,6 +78,9 @@ logger = logging.getLogger("markx.telegram_bot")
 #   The engineer's guess; THE FOUNDER MUST CONFIRM OR CHANGE IT BEFORE MARKX
 #   GOES LIVE.
 ACTIONS_PER_TELEGRAM_ACCOUNT_PER_HOUR = 120
+# PROVISIONAL (P-209-4): presses on ➖ and ➕ under the sizes of a product. A delivery of new shoes is
+# a hundred of them, and they take nothing from the presses that answer orders.
+PIECES_PER_TELEGRAM_ACCOUNT_PER_HOUR = 900
 # PROVISIONAL (P-102-3): orders shown in one inbox message; the rest are on
 # the website.
 INBOX_LIMIT = 10
@@ -96,6 +100,8 @@ COMMANDS = frozenset({"help", "orders", "offers", "price", "stock", "checkin", "
 _REF = r"([0-9A-Fa-f]{6})"
 _PRICE_ARGS = re.compile(_REF + r"[ \t]+(.*[0-9].*)")
 _STOCK_ARGS = re.compile(_REF + r"[ \t]+([0-9]{1,9})")
+# Of a product in sizes: "41=3, 42=0" (D-209).
+_SIZES_ARGS = re.compile(_REF + r"[ \t]+(.*=.*)")
 _MAX_TELEGRAM_ID = 2**52
 
 
@@ -146,12 +152,16 @@ def _person(db: Session, sender_id: int) -> User | None:
     return user
 
 
-def _throttled(sender_id: int) -> bool:
+def _throttled(sender_id: int, *, one_piece: bool = False) -> bool:
+    """`one_piece`: a press that counts one piece more or less (D-209)."""
     ref = keyed_hash("telegram-ref", str(sender_id)).hex()[:32]
+    name, limit = (
+        (f"telegram:bot:pieces:{ref}", PIECES_PER_TELEGRAM_ACCOUNT_PER_HOUR)
+        if one_piece
+        else (f"telegram:bot:tg:{ref}", ACTIONS_PER_TELEGRAM_ACCOUNT_PER_HOUR)
+    )
     try:
-        ratelimit.hit(
-            f"telegram:bot:tg:{ref}", ACTIONS_PER_TELEGRAM_ACCOUNT_PER_HOUR, timedelta(hours=1)
-        )
+        ratelimit.hit(name, limit, timedelta(hours=1))
     except RateLimited:
         return True
     return False
@@ -313,7 +323,7 @@ def _callback(db: Session, callback: dict[str, Any], *, replay: bool) -> dict[st
         from markx.accounts.telegram_link import REPLIES
 
         return {"method": "sendMessage", "chat_id": chat_id, "text": REPLIES["help"]}
-    if not replay and _throttled(sender_id):
+    if not replay and _throttled(sender_id, one_piece=match.group("by") is not None):
         return None
     press = Press(user=user, sender_id=sender_id, chat_id=chat_id, message_id=message_id)
     if match.group("word") == "inbox":
@@ -326,6 +336,10 @@ def _callback(db: Session, callback: dict[str, Any], *, replay: bool) -> dict[st
         return _offers(db, press, page=int(match.group("shops_page")))
     if match.group("offers_of") is not None:
         return _offers(db, press, of=uuid.UUID(match.group("offers_of")))
+    if match.group("size") is not None:
+        return _one_size(
+            db, press, uuid.UUID(match.group("size")), match.group("by"), replay=replay
+        )
     if match.group("shop") is not None:
         text, buttons = away.pressed(
             db, user.id, uuid.UUID(match.group("shop")), match.group("when"), press.language,
@@ -700,6 +714,7 @@ def _offers(
                 available=row["available"],
                 flag=flag,
             )
+            + (f"\n   {sizes.in_a_line(row)}" if row["choices"] else "")
         )
     shown = f"{first + 1}-{first + len(rows)}"
     if count > first + len(rows):
@@ -711,6 +726,8 @@ def _offers(
         lines.append(say("offers_page", language, shown=shown, count=count))
     can_check_in = bool(_stores(db, press.user, SellerCapability.MANAGE_OFFERS))
     buttons = [[kb.checkin_button(language)]] if can_check_in else []
+    if can_check_in:
+        buttons += sizes.buttons(rows, language)
     # Whoever may see the products may make the price list (D-188).
     buttons += price_list.buttons(db, stores, language) + back
     return _reply(press, "\n".join(lines), kb.markup(buttons))
@@ -735,8 +752,10 @@ def _which_shop(db: Session, press: Press, stores: list[Seller], page: int) -> d
     return _reply(press, text, kb.markup(rows))
 
 
-def _find_offer(db: Session, press: Press, ref: str) -> tuple[Offer, Seller, Actor] | str:
-    """The listing with this reference in a store where this person may
+def _find_offer(
+    db: Session, press: Press, ref: str, offer_id: uuid.UUID | None = None
+) -> tuple[Offer, Seller, Actor] | str:
+    """The listing with this reference, or this very number, in a store where this person may
     manage offers, checked as the website checks it; or the reply's key."""
     assert press.user is not None
     stores = _stores(db, press.user, None)
@@ -744,7 +763,9 @@ def _find_offer(db: Session, press: Press, ref: str) -> tuple[Offer, Seller, Act
         db.scalars(
             select(Offer).where(
                 Offer.seller_id.in_([s.id for s in stores]),
-                func.right(func.replace(cast(Offer.id, Text), "-", ""), 6) == ref.lower(),
+                func.right(func.replace(cast(Offer.id, Text), "-", ""), 6) == ref.lower()
+                if offer_id is None
+                else Offer.id == offer_id,
             )
         )
     )
@@ -800,13 +821,17 @@ def _price(db: Session, press: Press, args: str, *, replay: bool) -> dict[str, A
 
 def _stock(db: Session, press: Press, args: str, *, replay: bool) -> dict[str, Any]:
     language = press.language
-    match = _STOCK_ARGS.fullmatch(args)
+    match = _STOCK_ARGS.fullmatch(args) or _SIZES_ARGS.fullmatch(args)
     if match is None:
         return _reply(press, say("usage_stock", language))
     found = _find_offer(db, press, match.group(1))
     if isinstance(found, str):
         return _reply(press, say(found, language))
     offer, seller, actor = found
+    if (several := _offer_summary(db, press, offer))["choices"]:
+        return _stock_by_size(db, press, found, several, match.group(2), replay=replay)
+    if "=" in match.group(2):
+        return _reply(press, say("usage_stock", language))
     count = int(match.group(2))
     if not replay:
         # The website's own limit on the field (`Quantity`), then its service.
@@ -832,6 +857,62 @@ def _stock(db: Session, press: Press, args: str, *, replay: bool) -> dict[str, A
             kept=row["reserved"],
             available=row["available"],
         ),
+    )
+
+
+def _stock_by_size(
+    db: Session, press: Press, found: tuple[Offer, Seller, Actor], row: dict[str, Any], words: str,
+    *, replay: bool,
+) -> dict[str, Any]:  # fmt: skip
+    """ "41=3, 42=0" of a product in sizes (D-209): all of these numbers, or none."""
+    offer, seller, actor = found
+    language, ref = press.language, offer_ref(offer.id)
+    counts = sizes.named(row, words)
+    if counts is None:
+        return _reply(
+            press, *sizes.page(row, language, ref=ref, note=say("sizes_unclear", language))
+        )
+    note = say("sizes_set", language)
+    if not replay:
+        if any(count > MAX_STOCK for count in counts.values()):
+            return _reply(press, error_text("stock_invalid", language))
+        try:
+            with db.begin_nested():
+                product_sizes.count(db, actor, seller, offer.id, counts)
+        except AppError as exc:
+            if exc.code == "stock_below_reserved":
+                return _reply(press, *_kept(exc.details or {}, language))
+            return _reply(press, error_text(exc.code, language))
+        row = _offer_summary(db, press, offer)
+    at = next(iter(counts))
+    return _reply(press, *sizes.page(row, language, ref=ref, at=at, note=note))
+
+
+def _one_size(
+    db: Session, press: Press, offer_id: uuid.UUID, by: str | None, *, replay: bool
+) -> dict[str, Any]:
+    """The sizes of a product, and with `by` one piece less or more of this one."""
+    language = press.language
+    found = _find_offer(db, press, offer_ref(offer_id), offer_id)
+    if isinstance(found, str):
+        return _reply(press, say(found, language))
+    offer, seller, actor = found
+    note = ""
+    if by is not None and not replay:
+        try:
+            with db.begin_nested():
+                product_sizes.count_by_one(db, actor, seller, offer.id, 1 if by == "m" else -1)
+        except AppError as exc:
+            note = (
+                say("sizes_kept", language)
+                if exc.code == "stock_below_reserved"
+                else error_text(exc.code, language)
+            )
+    row = _offer_summary(db, press, offer)
+    if not row["choices"]:
+        return _reply(press, say("offer_unknown", language))
+    return _reply(
+        press, *sizes.page(row, language, ref=offer_ref(offer.id), at=offer.id, note=note)
     )
 
 

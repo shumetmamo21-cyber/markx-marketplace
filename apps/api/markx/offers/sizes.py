@@ -240,6 +240,28 @@ def count(
     db.flush()
 
 
+def count_by_one(db: Session, actor: Actor, seller: Seller, offer_id: uuid.UUID, by: int) -> None:
+    """One piece more or less of one size, counted from what is in the shop at this moment."""
+    offers.require_trading(seller)
+    offer = offers.get_own_offer(db, seller.id, offer_id, lock=True)
+    if offer.status == OfferStatus.REMOVED:
+        raise Conflict("offer_removed", "That offer was removed. Create it again to relist.")
+    inventory = db.scalar(
+        select(Inventory)
+        .where(Inventory.offer_id == offer.id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+    assert inventory is not None, "an offer is always created with its inventory row"
+    away = shelf.away(db, [offer.id]).get(offer.id, shelf.NOTHING).pieces
+    offers.set_in_shop(
+        db, offer, max(inventory.on_hand - away + by, 0),
+        reason=MovementReason.SELLER_ADJUST, actor_user_id=actor.user_id,
+    )  # fmt: skip
+    offer.stock_confirmed_at = datetime.now(UTC)
+    db.flush()
+
+
 def came_back(db: Session, product: Product, language: str) -> list[dict[str, Any]]:
     """Pieces of sizes that are not sold any more, of orders that were called off since: they are in
     the shop, and no size counts them."""
