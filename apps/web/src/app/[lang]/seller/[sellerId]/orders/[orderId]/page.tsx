@@ -96,11 +96,13 @@ export default async function SellerOrderPage({ params }: PageProps<"/[lang]/sel
   // A founding shop in its free months (D-117) sees 0, the last free day
   // and what the sale pays if it completes after that day.
   const fee = feeLine(order);
+  // At the most of one order it is no share of the items any more (D-207).
+  const most = (amount: number) => amount === order.fee_cap_santim;
   const feeText =
     fee.kind === "founding"
-      ? fill(s.feeFoundingBeforeAccept, { amount: formatPrice(0, lang), date: formatDate(lastFreeDay(fee.freeUntil), lang), after: formatPrice(fee.after, lang), rate: formatRate(order.fee_rate_bps ?? 0) })
+      ? fill(most(fee.after) ? s.feeFoundingMostBeforeAccept : s.feeFoundingBeforeAccept, { amount: formatPrice(0, lang), date: formatDate(lastFreeDay(fee.freeUntil), lang), after: formatPrice(fee.after, lang), rate: formatRate(order.fee_rate_bps ?? 0) })
       : {
-          estimate: fill(s.feeBeforeAccept, { amount: formatPrice(fee.amount, lang), rate: formatRate(order.fee_rate_bps ?? 0), payout: formatPrice(order.total_santim - fee.amount, lang) }),
+          estimate: fill(most(fee.amount) ? s.feeMostBeforeAccept : s.feeBeforeAccept, { amount: formatPrice(fee.amount, lang), rate: formatRate(order.fee_rate_bps ?? 0), payout: formatPrice(order.total_santim - fee.amount, lang) }),
           charged: fill(s.feeCharged, { amount: formatPrice(fee.amount, lang) }),
           reversed: fill(s.feeReversed, { amount: formatPrice(fee.amount, lang) }),
           none: s.feeNone,

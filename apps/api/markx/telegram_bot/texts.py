@@ -474,6 +474,11 @@ TEXTS: dict[str, dict[str, str]] = named(
             "en": "[[brand]] took it down. Contact [[brand]].",
             "am": "[[brand:am]] ከገጹ አስወግዶታል። [[brand:am]]ን ያነጋግሩ።",
         },
+        "left_only_on_the_site": {
+            "en": "A digital item is sold on the site alone, not inside Telegram. So it is not in the "
+            "list for Telegram.",
+            "am": "ዲጂታል ዕቃ የሚሸጠው በድረ ገጹ ላይ ብቻ ነው፤ በቴሌግራም ውስጥ አይሸጥም። ስለዚህ በቴሌግራም ዝርዝር ውስጥ የለም።",
+        },
         "left_other": {
             "en": "Buyers cannot order it at this moment. Make the list again in a little while.",
             "am": "ገዢዎች በዚህ ቅጽበት ማዘዝ አይችሉም። ከጥቂት ጊዜ በኋላ ዝርዝሩን እንደገና ያዘጋጁ።",

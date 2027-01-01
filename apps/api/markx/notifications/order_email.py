@@ -46,7 +46,15 @@ from markx.billing.models import (
 from markx.core import settings_store
 from markx.core.config import get_config
 from markx.core.db import session_scope
-from markx.notifications import delivery, email, email_texts, reach, shop_texts, texts
+from markx.notifications import (
+    application_texts,
+    delivery,
+    email,
+    email_texts,
+    reach,
+    shop_texts,
+    texts,
+)
 from markx.notifications import service as notifications
 from markx.notifications.delivery import Reason
 from markx.notifications.models import (
@@ -61,6 +69,7 @@ from markx.notifications.models import (
 )
 from markx.notifications.order_email_texts import (
     ABSENCE,
+    APPLICATIONS,
     ASKS_FOR_THE_BILL,
     BILLS,
     BY_EMAIL,
@@ -83,7 +92,7 @@ from markx.orders.models import (
 )
 from markx.orders.status import AWAITING_HANDOVER
 from markx.sellers.hours import ADDIS_ABABA, next_morning
-from markx.sellers.models import RestDay, Seller, SellerStatus, ShopRestDay
+from markx.sellers.models import RestDay, ReviewState, Seller, SellerStatus, ShopRestDay
 from markx.trust.models import CaseStage, DisputeCase
 
 logger = logging.getLogger("markx.notifications.order_email")
@@ -200,6 +209,8 @@ def still_true(db: Session, template: str, params: dict[str, Any], now: datetime
         return shop.away_since is None
     if template in SHOP_DAYS:
         return _of_the_shop_still(db, template, params, now)
+    if template in APPLICATIONS:
+        return _still_decided(db, template, params)
     if template in QUESTIONS:
         from markx.questions import news
 
@@ -323,6 +334,21 @@ def _bill_still(db: Session, template: str, params: dict[str, Any], now: datetim
     return True
 
 
+def _still_decided(db: Session, template: str, params: dict[str, Any]) -> bool:
+    """D-207: how it stands with an application now: it may have been sent once more."""
+    shop = db.get(Seller, _uuid(params.get("seller_id")), populate_existing=True)
+    if shop is None or shop.status == SellerStatus.CLOSED:
+        return False
+    return (
+        shop.review_state
+        == {
+            application_texts.APPROVED: ReviewState.APPROVED,
+            application_texts.REJECTED: ReviewState.REJECTED,
+            application_texts.NEEDS_MORE: ReviewState.NEEDS_DOCUMENTS,
+        }[template]
+    )
+
+
 def _of_the_shop_still(db: Session, template: str, params: dict[str, Any], now: datetime) -> bool:
     """D-184: orders that came while it was closed still wait; the day of rest is still to come and
     holds for this shop; the figures of a week stay true."""
@@ -377,7 +403,7 @@ def _nobody_answered(db: Session, notification: Notification) -> bool:
 def _has_had_enough(db: Session, notification: Notification, now: datetime) -> bool:
     """Whether a person has had their share of 24 hours: a buyer of all their orders, somebody
     of a shop of this one order. A new order, and the reminder of it, have no such end."""
-    if notification.template in {*TIME_TO_ANSWER, *BILLS, *ABSENCE, *SHOP_DAYS}:
+    if notification.template in {*TIME_TO_ANSWER, *BILLS, *ABSENCE, *SHOP_DAYS, *APPLICATIONS}:
         return False
     params: dict[str, Any] = notification.params or {}
     if notification.template in QUESTIONS:
@@ -447,6 +473,8 @@ def path(template: str, params: dict[str, Any], language: str) -> str:
         if not _SLUG.fullmatch(slug):
             raise texts.UnsafeText("the product of a question needs a plain address")
         return f"{origin}/p/{slug}#questions"
+    if template in APPLICATIONS:
+        return f"{origin}/seller/{uuid.UUID(str(params['seller_id']))}"
     if template in shop_texts.PATH:
         return f"{origin}/seller/{uuid.UUID(str(params['seller_id']))}{shop_texts.PATH[template]}"
     if "seller_id" in params and "seller_order_id" not in params:

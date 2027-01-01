@@ -42,6 +42,11 @@ class TelegramAppOut(ApiModel):
         description="This is the person's first order and Telegram does not let the bot write to "
         "them yet: the page has Telegram ask them now, not before.",
     )
+    ask_for_shop: bool = Field(
+        default=False,
+        description="Telegram does not let the bot write to this person yet: the page has Telegram "
+        "ask them before a shop's application is sent, whose answer comes there.",
+    )
 
 
 class TelegramAppOpenIn(ApiModel):

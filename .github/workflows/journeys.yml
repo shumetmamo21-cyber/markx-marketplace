@@ -405,6 +405,9 @@ jobs:
         run: |
           $COMPOSE up -d --wait api
           cd apps/web && node e2e/inside-telegram.mjs "$RUNNER_TEMP/shots"
+          # D-207: what the last check found: the own neighbourhood in Addis Ababa while none is entered,
+          # nothing digital in the list for Telegram, the most of a fee, the end of "Show more" in the app.
+          node e2e/a-week-played.mjs "$RUNNER_TEMP/shots"
       - name: SMS on and Telegram off again
         if: always() && matrix.part == 1
         run: $COMPOSE up -d --wait api

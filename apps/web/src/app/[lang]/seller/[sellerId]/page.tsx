@@ -57,14 +57,16 @@ export default async function SellerOverview({ params }: PageProps<"/[lang]/sell
   const path = { params: { path: { seller_id: sellerId } } };
   const me = await getMe();
   const membership = me?.sellers.find((m) => m.seller_id === sellerId);
+  const waits = membership?.status === "active" ? "handle_orders" : membership?.status === "applied" ? "change_legal_details" : "";
+  const waitsForNews = Boolean(membership?.capabilities.includes(waits));
   const [seller, dashboard, summary, telegram, news, steps, sends] = await Promise.all([
     api.GET("/api/v1/seller/{seller_id}", path),
     tried(api.GET("/api/v1/seller/{seller_id}/dashboard", path)),
     tried(api.GET("/api/v1/seller/{seller_id}/summary", path)),
     // The signed-in person's own connection, never a colleague's (D-093).
     tried(api.GET("/api/v1/me/telegram", {})),
-    // Only whoever may answer orders waits for news of them (D-166).
-    membership?.status === "active" && membership.capabilities.includes("handle_orders") ? tried(api.GET("/api/v1/me/news", {})) : null,
+    // Only whoever may answer orders waits for news of them (D-166), and who applied for MarkX's answer (D-207).
+    waitsForNews ? tried(api.GET("/api/v1/me/news", {})) : null,
     // Only for whoever may do them (D-147); nothing for a shop that has done them all.
     membership?.status === "active" && membership.capabilities.includes("edit_store") ? tried(api.GET("/api/v1/seller/{seller_id}/first-steps", path)) : null,
     // Whoever can change where the shop sends reads that a price of it is too high (D-180).
@@ -92,7 +94,9 @@ export default async function SellerOverview({ params }: PageProps<"/[lang]/sell
       ])
     : [[], [], null];
   const others = papers.filter((one) => one.doc_type === "other");
-  const told = !telegram.data || telegram.data.available === false ? "by_message" : telegramStatus(telegram.data) === "connected" ? "connected" : "can_connect";
+  // How MarkX's answer comes, as this person's news comes now and not as it might (D-207).
+  const comes = { telegram: t.applying.nextTelegram, email: t.applying.nextEmail, phone: t.applying.nextPhone, none: null }[news?.data?.by ?? "none"];
+  const canConnect = telegram.data && telegram.data.available !== false && telegramStatus(telegram.data) !== "connected";
   const standing = fill(s.homeStatus, { status: codeLabel(t, "sellerStatus", shop.status), review: codeLabel(t, "reviewState", shop.review_state) });
   const levelAndRole = `${fill(s.homeLevel, { level: shop.verification_level })} · ${fill(s.homeRole, { role: codeLabel(t, "sellerRole", shop.role) })}`;
   const paused = summary.data?.orders_paused_since;
@@ -122,7 +126,7 @@ export default async function SellerOverview({ params }: PageProps<"/[lang]/sell
         </Note>
       ) : null}
 
-      <NoNews news={news?.data} who="shop" lang={lang} t={t} />
+      <NoNews news={news?.data} who={applying ? "applicant" : "shop"} lang={lang} t={t} />
 
       {shop.review_note ? <Note tone="problem">{fill(s.reviewNote, { note: shop.review_note })}</Note> : null}
 
@@ -130,7 +134,7 @@ export default async function SellerOverview({ params }: PageProps<"/[lang]/sell
         <FirstSteps
           sellerId={sellerId}
           steps={steps.data}
-          links={{ product: `${base}/listings/new`, shop: `${base}/store`, hours: `${base}/hours`, delivery: `${base}/delivery`, telegram: `${accountHref(lang, "security")}#telegram`, sign: `${base}/store#share-store` }}
+          links={{ product: `${base}/listings/new`, shop: `${base}/store`, hours: `${base}/hours`, delivery: `${base}/delivery`, telegram: news?.data?.bot_link ?? `${accountHref(lang, "security")}#telegram`, sign: `${base}/store#share-store` }}
           t={{ firstSteps: t.firstSteps, apiErrors: t.apiErrors }}
         />
       ) : null}
@@ -226,12 +230,13 @@ export default async function SellerOverview({ params }: PageProps<"/[lang]/sell
           <h2 id="next" className={HEADING}>{t.applying.nextTitle}</h2>
           <p>{t.applying.next1}</p>
           <p>{t.applying.next2}</p>
-          {told === "connected" ? <p className="font-semibold">{t.applying.nextTelegram}</p> : told === "can_connect" ? (
+          {comes ? <p className="font-semibold">{comes}</p> : null}
+          {canConnect ? (
             <>
               <p className="font-semibold">{t.applying.nextConnect}</p>
               <PageLink href={`${accountHref(lang, "security")}#telegram`} className={BUTTON}>{s.telegramManage}</PageLink>
             </>
-          ) : <p className="font-semibold">{t.applying.nextMessages}</p>}
+          ) : comes ? null : <p className="font-semibold">{t.applying.nextMessages}</p>}
         </Note>
       ) : null}
 

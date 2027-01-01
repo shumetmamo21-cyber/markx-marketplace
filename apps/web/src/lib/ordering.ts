@@ -241,7 +241,7 @@ export function useOrdering<Placed>({ lang, zone: chosen, collects = true, given
     // minute, and nobody orders at what they did not read (D-180).
     const read = quote.groups.map((group) => ({ store_slug: group.store_slug, fee_santim: group.delivery_fee_santim, promised_hours: group.promised_hours }));
     // Inside Telegram: its own question comes with the first order, whose news it is about (D-202).
-    await window.markxTg?.beforeOrder(setBusy);
+    await window.markxTg?.mayWrite("order", setBusy);
     const made = { deliveries: choices(ways), expected_total_santim: quote.grand_total_santim, idempotency_key: key, read };
     await send(key, { facts, send: order(made, review.digital, review.pickUp) }, ways);
   }

@@ -68,6 +68,7 @@ export default async function SellerPriceListPage({ params, searchParams }: Page
           <PassOnList
             text={list.text}
             forTelegram={list.text_for_telegram ?? null}
+            noDigital={list.digital_not_in_telegram}
             chat={(await isInside()) ? { sellerId, list_lang: listLang, category: category ?? null } : null}
             t={{ telegramApp: t.telegramApp, apiErrors: listErrors(t), share: t.share.telegram, priceListCopy: s.priceListCopy, priceListCopied: s.priceListCopied, priceListCopyFailed: s.priceListCopyFailed }}
           />

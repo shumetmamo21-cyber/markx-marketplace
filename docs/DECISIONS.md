@@ -19152,3 +19152,43 @@ A new helper that built nothing of it read the code and tried it. Repaired, each
 4. Smaller: the bot says when there are more orders, and what an accepted digital order waits for; the message about more time for a bill says how to pay on the site too; a wrong app password of Gmail gets its own sentence; where the name's lines are not at Google, the visit says how two SPF lines become one.
 
 The same helper then looked at the repairs alone.
+
+## D-207 The last check: one real week, played (the founder's request of the evening of 31 December 2026)
+
+### 1. How it was played
+
+A new helper that had built and reviewed nothing of D-202 to D-206 played one market with all parts together, from 1 January to 3 May 2027, with the clock really moved: on a phone of 360 x 740 pixels, in Amharic and in English, with a Telegram, a mail server, a phone service and a Google that are only played, and with SMS off, as on the real site. It pressed what the pages offer, read every message that each side got, and worked out every sum by hand.
+
+**All seven stories were walked to their end, and every sum was right:** the owner who has only Telegram; the customer who came from one line in a channel; the one from TikTok's browser without an account; the one whose network broke off in the middle (one order, both times); the one who settled a problem, was deleted a month later, and stayed deleted when a backup was brought back; the only member of staff, who has time in the evening alone; and the old links, news and icons after a new name and a new address.
+
+### 2. What it found, and what is so now
+
+1. **MarkX's answer to an application reaches the shop.** Telegram lets a bot write only to whoever allowed it, and that was asked before a first order alone. Inside Telegram it is asked before an application is sent too. The page says how the answer really comes: in Telegram, by email, on the phone, or nowhere, and then with the ways out of it. The answer goes by email and to a phone as well, where Telegram does not reach the owner: what was decided, never why. Among a shop's first steps Telegram is done only when it takes the messages.
+2. **"Phone confirmed"** stands at a shop only when its owner's account has a number. A number comes to an account only with a code or from Telegram itself; since an account can be made with an email address or inside Telegram, it may have none.
+3. **The price list for Telegram names nothing digital,** in the bot and under "Copy for Telegram", and both say so: it cannot be bought there (D-204). The list for everywhere else has it.
+4. **A buyer in Addis Ababa can always say where.** As long as staff have entered no neighbourhood, the own one is typed, and it counts as Addis Ababa for every shop that sends there. Once there are some, the nearest is taken from the list, as before. "Before real customers" says how many there are.
+5. **Help** says where somebody deletes the own account.
+6. **"Show more" on the home page** comes to its end inside Telegram and in the app too: it counts what is shown there.
+7. **The fee of a dear order** is called what it is, the most for one order, and no longer a share of the goods.
+
+### 3. PROVISIONAL values, one
+
+| | What | Why so |
+| --- | --- | --- |
+| P-207-1 | Telegram's own question also comes before a shop's application is sent, every time as long as the bot may not write | The founder said "with the first order, not before" of a buyer. Whoever applies waits for MarkX's answer, and would not hear it |
+
+### 4. Existing tests that were changed
+
+| Test | Why |
+| --- | --- |
+| `application-boxes.test.ts` (one test) | How the answer comes is asked of the way in which news really comes; seven cases in place of three |
+| `guide.test.ts` (one line) | The answer in Help names one button more |
+| `launch.test.ts`, `price-list.test.ts` (one line each) | One fact, and one reason, more |
+
+### 5. New tests
+
+`test_d207_a_week_played.py` (11), `a-week-played.test.ts` (3), the journey `a-week-played.mjs`, and the owner who has only Telegram in `inside-telegram.mjs`. The pages: `docs/design/screenshots/a-week-played.md`.
+
+### 6. Not verified
+
+How a real Telegram, TikTok's browser, Google, a phone's maker and a real phone behave: all of them were played.

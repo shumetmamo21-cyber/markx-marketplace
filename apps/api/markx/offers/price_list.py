@@ -33,7 +33,7 @@ from sqlalchemy.orm import Session
 from markx.catalog import visibility
 from markx.catalog.models import Product, ProductStatus, ProductVariant
 from markx.catalog.selectors import category_tree
-from markx.core import settings_store
+from markx.core import settings_store, shell
 from markx.core.config import get_config
 from markx.core.ethiopian import date_in_words, day_in_words, moment_in_words
 from markx.core.money import Money
@@ -230,6 +230,8 @@ def _why_left_out(
         return "nowhere_to_pay"
     if not offer.unstocked and inventory.on_hand <= inventory.reserved:
         return "sold_out"
+    if offer.digital_delivery is not None and not shell.sells_digital():
+        return "only_on_the_site"  # D-207
     return "other"  # it was changed while the list was made
 
 
@@ -244,6 +246,16 @@ def _categories(db: Session, language: str) -> dict[uuid.UUID, tuple[int, str, s
 
     walk(category_tree(db, language, active_only=False))
     return found
+
+
+def for_telegram(
+    db: Session, seller: Seller, language: str, *, category: str | None = None,
+    reader: str | None = None, bot: str | None = None,
+) -> PriceList:  # fmt: skip
+    """The list as it goes to Telegram: nothing digital stands in it, for nobody can buy it there
+    (D-204, D-207). `bot`: its links open MarkX inside Telegram."""
+    with shell.as_in_telegram():
+        return make(db, seller, language, category=category, reader=reader, bot=bot)
 
 
 def make(

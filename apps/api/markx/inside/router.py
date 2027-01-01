@@ -86,7 +86,8 @@ def read_inside_telegram(request: Request, principal: OptionalPrincipal, db: Db)
     found = service.known(db, _visit(request), principal.user if principal else None)
     return TelegramAppOut(
         standing=found.standing, first_name=found.first_name, fresh=found.fresh,
-        signed_in=principal is not None, ask_to_write=found.ask_to_write, bot=links.bot_of(db),
+        signed_in=principal is not None, ask_to_write=found.ask_to_write,
+        ask_for_shop=found.ask_for_shop, bot=links.bot_of(db),
         chat=telegram_link.bot_username() if telegram_link.linking_available() else None,
     )  # fmt: skip
 

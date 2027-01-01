@@ -304,6 +304,11 @@ class ShopPriceListOut(ApiModel):
     # The same list for Telegram, with a link at its end that opens the shop inside Telegram (D-202).
     # Empty while the bot is not prepared for it.
     text_for_telegram: str | None = None
+    digital_not_in_telegram: bool = Field(
+        default=False,
+        description="What is digital stands in `text` and not in `text_for_telegram`: it is sold on "
+        "the site alone.",
+    )
 
 
 class HeldOfferOut(ApiModel):

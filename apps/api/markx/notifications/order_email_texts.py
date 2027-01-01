@@ -16,7 +16,7 @@ from collections.abc import Mapping
 from typing import Any
 
 from markx.core.brand import named
-from markx.notifications import question_texts, shop_texts, texts
+from markx.notifications import application_texts, question_texts, shop_texts, texts
 
 TOPIC = "email.order_news"
 
@@ -408,7 +408,9 @@ ABSENCE = frozenset(ABSENCE_SUBJECTS)
 QUESTIONS = question_texts.TEMPLATES
 # The shop's days: what came while it was closed, a day of rest, its week (D-184).
 SHOP_DAYS = shop_texts.TEMPLATES
-BY_EMAIL = TEMPLATES | BILLS | ABSENCE | QUESTIONS | SHOP_DAYS
+# What was decided about an application (D-207).
+APPLICATIONS = application_texts.TEMPLATES
+BY_EMAIL = TEMPLATES | BILLS | ABSENCE | QUESTIONS | SHOP_DAYS | APPLICATIONS
 
 # Their words in Telegram speak of the buttons under the message there.
 _NOT_TELEGRAMS_WORDS = frozenset({NEW_ORDER, "order.approaching_response_deadline"})
@@ -449,6 +451,8 @@ def subject(template: str, code: str, language: str) -> str:
         return question_texts.SUBJECTS[template][language]
     if template in SHOP_DAYS:
         return shop_texts.SUBJECTS[template][language]
+    if template in APPLICATIONS:
+        return application_texts.SUBJECTS[template][language]
     if template in LEAVING_SUBJECTS:
         return LEAVING_SUBJECTS[template][language].replace("{code}", code)
     return SUBJECTS[template][language].replace("{code}", code)
@@ -493,6 +497,8 @@ def _lines(template: str, params: Mapping[str, Any], language: str) -> tuple[str
             return shop_texts.lines(template, params, language, by_email=True)
         except shop_texts.Missing as exc:
             raise texts.UnsafeText(f"text for {template!r} needs {exc}") from None
+    if template in APPLICATIONS:
+        return (application_texts.WORDS[template][language],)
     said = (
         texts.render(template, params, language)
         if template in _NOT_TELEGRAMS_WORDS

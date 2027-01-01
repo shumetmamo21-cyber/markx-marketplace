@@ -26,6 +26,7 @@ describe("the way to put right what keeps a product out of the price list (D-188
       being_checked: null,
       not_in_catalogue: "/en/seller/s-1/listings/new",
       taken_down: "/en/help",
+      only_on_the_site: null,
       other: null,
     });
   });

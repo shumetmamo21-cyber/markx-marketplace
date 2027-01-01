@@ -21,6 +21,7 @@ function Row({ place, regions, lang }: { place: Place; regions: Places["regions"
   );
 }
 
+const ADDIS_ABABA = "addis_ababa";
 const ROW = "flex min-h-12 w-full flex-wrap items-center gap-x-2 px-3 py-2 text-left hover:bg-mint";
 
 /** What stands under the field in which a place is typed (D-180): the places that begin with it, in
@@ -66,8 +67,10 @@ export function PlaceList({ lang, t, typed, pick, next = "", first, other: begun
   const other = otherFor === typed;
   const places = list?.places ?? [];
   const found = findPlaces(places.filter((place) => !place.is_other), typed);
-  // Addis Ababa has all its neighbourhoods on the list: whoever does not find one takes the nearest.
-  const others = places.filter((place) => place.is_other && place.region !== "addis_ababa");
+  // Whoever does not find the own neighbourhood in Addis Ababa takes the nearest on the list: as long as
+  // it has any (D-207).
+  const inAddis = places.some((place) => place.region === ADDIS_ABABA && !place.is_other);
+  const others = places.filter((place) => place.is_other && !(inAddis && place.region === ADDIS_ABABA));
   const regions = list?.regions ?? [];
   const nameOf = (region: string) => {
     const one = regions.find(({ code }) => code === region);
@@ -110,7 +113,7 @@ export function PlaceList({ lang, t, typed, pick, next = "", first, other: begun
               {others.map((place) => <option key={place.zone} value={writePlace(asMine(place))}>{nameOf(place.region)}</option>)}
             </select>
           </label>
-          {towns ? null : <p className="text-sm text-slate">{w.nearest}</p>}
+          {towns || !inAddis ? null : <p className="text-sm text-slate">{w.nearest}</p>}
           <label className="block space-y-1">
             <span className="block text-sm font-semibold">{w.name}</span>
             <input name={pick ? undefined : "typed"} required minLength={2} maxLength={80} value={name} onChange={(event) => setName(event.target.value)} className={FIELD} />

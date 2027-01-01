@@ -66,6 +66,7 @@ def _hears_of_orders(db: Session, seller: Seller) -> bool:
                     SellerMember.role.in_(roles),
                     User.id == SellerMember.user_id,
                     User.telegram_id.is_not(None),
+                    User.telegram_refused_at.is_(None),  # D-207
                 )
             )
         )

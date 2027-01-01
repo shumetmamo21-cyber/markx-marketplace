@@ -15975,6 +15975,12 @@ export interface components {
         ShopPriceListOut: {
             /** Bot */
             bot: string | null;
+            /**
+             * Digital Not In Telegram
+             * @description What is digital stands in `text` and not in `text_for_telegram`: it is sold on the site alone.
+             * @default false
+             */
+            digital_not_in_telegram: boolean;
             /** Groups */
             groups: components["schemas"]["PriceListGroupOut"][];
             /** Left Out */
@@ -17093,6 +17099,12 @@ export interface components {
          * @description What MarkX knows of the Telegram in which this page is open (D-202).
          */
         TelegramAppOut: {
+            /**
+             * Ask For Shop
+             * @description Telegram does not let the bot write to this person yet: the page has Telegram ask them before a shop's application is sent, whose answer comes there.
+             * @default false
+             */
+            ask_for_shop: boolean;
             /**
              * Ask To Write
              * @description This is the person's first order and Telegram does not let the bot write to them yet: the page has Telegram ask them now, not before.

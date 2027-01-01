@@ -8,7 +8,7 @@ import { BUTTON_QUIET, HEADING } from "@/lib/ui";
 /** Whoever MarkX can reach neither in Telegram nor by email reads it where they wait for news
  * (D-166): a buyer on the page of an order, a shop on its first page. With the ways out of it
  * that this server and this account have. Nothing for anybody else, or while MarkX does not know. */
-export function NoNews({ news, who, lang, t }: { news: components["schemas"]["NewsOut"] | undefined; who: "buyer" | "shop"; lang: Locale; t: Pick<Messages, "reach"> }) {
+export function NoNews({ news, who, lang, t }: { news: components["schemas"]["NewsOut"] | undefined; who: "buyer" | "shop" | "applicant"; lang: Locale; t: Pick<Messages, "reach"> }) {
   if (news?.by !== "none") return null;
   const r = t.reach;
   const security = accountHref(lang, "security");

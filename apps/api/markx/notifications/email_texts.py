@@ -21,7 +21,13 @@ from typing import Any
 
 from markx.core.brand import A_BRAND, BRAND, BRAND_AM, named
 from markx.core.ethiopian import date_in_words
-from markx.notifications import order_email_texts, question_texts, shop_texts, staff_texts
+from markx.notifications import (
+    application_texts,
+    order_email_texts,
+    question_texts,
+    shop_texts,
+    staff_texts,
+)
 from markx.notifications.email import OutgoingEmail
 
 LANGUAGES = ("en", "am")
@@ -828,6 +834,8 @@ def order_email(
             if template in order_email_texts.QUESTIONS
             else shop_texts.BUTTON[template]
             if template in order_email_texts.SHOP_DAYS
+            else application_texts.BUTTON
+            if template in order_email_texts.APPLICATIONS
             else order_email_texts.OPEN_ORDER
         )[language],
         after=(
