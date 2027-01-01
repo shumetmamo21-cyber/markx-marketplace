@@ -65,7 +65,7 @@ def _set(monkeypatch: pytest.MonkeyPatch, **values: Any) -> None:
     real = get_config()
     names = (
         "public_origin", "email_address", "telegram_bot_token", "alert_telegram_chat_id",
-        "bot_check_provider", "email_on", "search_engines",
+        "bot_check_provider", "email_on", "search_engines", "google_on",
     )  # fmt: skip
     now = SimpleNamespace(**{name: getattr(real, name) for name in names} | values)
     monkeypatch.setattr(launch, "get_config", lambda: now)

@@ -19052,7 +19052,7 @@ Decided by the founder on 9 December 2026 for the day of the domain. Built now; 
 
 ### 4. Changed beside it
 
-- An account may have an email address without a password (migration 0081; the rule grew wider, nothing else changed).
+- An account may have an email address without a password (migration 0081), when the address is confirmed or Google or Telegram says whose account it is; otherwise the rule stands as it was.
 - The pages for signing in carry only the words of the refusals that they can meet (`lib/sign-in-errors.ts`): eleven kilobytes less, which is the room for the button.
 - The visit to Google Cloud has an eighth step: it asks Google whether it knows the two words and the address, and only then puts them on the server.
 
@@ -19074,6 +19074,7 @@ Decided by the founder on 9 December 2026 for the day of the domain. Built now; 
 | `what-a-browser-keeps.test.ts` | One cookie more, which the privacy notice names |
 | `test_d152_…`, `test_d160_…`, `test_d197_the_visit.py` | The visit has eight steps where it had seven |
 | `every-page-a11y.mjs`, `test_protection.py` | One page and one table more |
+| `test_d190_signing_in_stays_quick.py`, `test_d130_the_owner_is_told.py`, `test_d162_before_real_customers.py` | Their lists know two routes that take a password, two notices to the owner, and one setting more |
 
 ### 7. New tests
 

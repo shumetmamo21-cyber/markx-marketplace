@@ -33,9 +33,9 @@ def _listed(values: Sequence[str]) -> str:
     return ", ".join(f"'{value}'" for value in values)
 
 
-def _wider(table: str, name: str, rule: str, was: str | None = None) -> None:
+def _wider(table: str, name: str, rule: str) -> None:
     """The same rule, with one more thing allowed: checked without keeping anybody waiting."""
-    op.execute(f"alter table {table} drop constraint {was or name}")
+    op.execute(f"alter table {table} drop constraint {name}")
     op.execute(f"alter table {table} add constraint {name} check ({rule}) not valid")
     op.execute(f"alter table {table} validate constraint {name}")
 
@@ -52,9 +52,9 @@ def upgrade() -> None:
         "and (google_sub is null) = (google_linked_at is null)",
     )  # fmt: skip
     _wider(
-        "users", "ck_users_password_comes_with_an_email",
-        "password_hash is null or email is not null",
-        was="ck_users_email_comes_with_a_password",
+        "users", "ck_users_email_comes_with_a_password",
+        "(email is null and password_hash is null) or (email is not null and (password_hash is not null "
+        "or email_confirmed_at is not null or google_sub is not null or bound_telegram_id is not null))",
     )  # fmt: skip
     _wider(
         "sessions", "ck_sessions_sign_in_method_allowed", f"sign_in_method in ({_listed(METHODS)})"
@@ -75,7 +75,7 @@ def upgrade() -> None:
         sa.Column("email", sa.Text()),
         sa.Column("vouched", sa.Boolean()),
         sa.Column("name", sa.Text()),
-        sa.Column("created_at", moment, nullable=False),
+        sa.Column("created_at", moment, server_default=sa.text("now()"), nullable=False),
         sa.Column("expires_at", moment, nullable=False),
         sa.Column("finished_at", moment),
         sa.CheckConstraint(
@@ -113,6 +113,8 @@ def upgrade() -> None:
     op.create_index(op.f("ix_google_sign_ins_browser_hash"), "google_sign_ins", ["browser_hash"])
     op.create_index(op.f("ix_google_sign_ins_user_id"), "google_sign_ins", ["user_id"])
     op.create_index(op.f("ix_google_sign_ins_created_at"), "google_sign_ins", ["created_at"])
+    # Whose Google account it is: nothing for whoever only reads figures.
+    op.execute("revoke all on google_sign_ins from markx_readonly")
 
 
 def downgrade() -> None:
