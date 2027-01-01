@@ -86,7 +86,7 @@ const black = await picture(shop, '#1b1b1b');
 const red = await picture(shop, '#c8102e');
 const chip = (word, page = shop) => page.locator('[data-sizes] label').filter({ hasText: new RegExp(`^${word}$`) });
 await shop.getByLabel('Title', { exact: true }).fill(TITLE);
-await shop.locator('select[name=category_id]').selectOption({ label: 'Shoes' });
+await shop.locator('select[name=category_id]').selectOption(await shop.locator('select[name=category_id] option').filter({ hasText: /Shoes$/ }).first().getAttribute('value'));
 await shop.getByLabel('Description', { exact: true }).fill('Light shoes for every day.');
 await shop.getByLabel('Price in birr').fill('2500');
 await main(shop).locator('[data-sizes] label', { hasText: s.yes }).first().tap();
@@ -173,8 +173,22 @@ await inBoth(buyer, 'cart', async (lang) => {
 console.log('3 chosen before it is ordered; the photo follows, and the cart says which one');
 
 // 4. One that was there before gets sizes.
-const old = (await done(asShop('GET', `/api/v1/seller/${sellerId}/offers?lang=en&newest_first=true&limit=50`), 'the offers')).find((one) => one.is_own_listing && !one.choices.length && !one.made_to_order_days && !one.digital_delivery && one.available > 0);
-if (old) {
+const shirt = await done(shop.evaluate(async ([id, title]) => {
+  const csrf = decodeURIComponent((document.cookie.split('; ').find((c) => c.startsWith('markx_csrf=')) || '=').split('=')[1]);
+  const all = (list) => list.flatMap((one) => [one, ...all(one.children ?? [])]);
+  const category = all(await (await fetch('/api/v1/catalog/categories?lang=en')).json()).find((one) => one.slug === 'clothing');
+  const canvas = Object.assign(document.createElement('canvas'), { width: 400, height: 300 });
+  canvas.getContext('2d').fillRect(40, 40, 200, 120);
+  const form = new FormData();
+  form.append('listing', JSON.stringify({ category_id: category.id, title_en: title, description_en: 'Made up for the demo.', condition: 'new', handmade: false, price_santim: 90_000, quantity: 3, accepts_banned_list: true }));
+  form.append('photos', await new Promise((resolve) => canvas.toBlob(resolve, 'image/png')), 'photo.png');
+  const answer = await fetch(`/api/v1/seller/${id}/listings?lang=en`, { method: 'POST', body: form, headers: { 'X-MarkX-Client': 'web', 'X-CSRF-Token': csrf } });
+  return { status: answer.status, body: await answer.json() };
+}, [sellerId, `Shirt ${RUN}`]), 'a shirt in one size');
+work();
+const old = (await done(asShop('GET', `/api/v1/seller/${sellerId}/offers?lang=en&newest_first=true&limit=50`), 'the offers')).find((one) => one.product_id === shirt.product_id);
+expect(old && !old.choices.length, `the shirt is not among the offers: ${JSON.stringify(old)}`);
+{
   const asBuyer = caller(buyer);
   await done(asBuyer('PUT', `/api/v1/cart/items/${old.id}`, { quantity: 1 }), 'into the cart');
   await shop.goto(`${BASE}/en/seller/${sellerId}/listings/${old.product_id}`);

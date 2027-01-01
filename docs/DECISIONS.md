@@ -19336,3 +19336,15 @@ When several buyers want the last pair at the same moment, the row of its count 
 | P-209-5 | Another size that has another price is given at the price that was paid | MarkX moves no money; the two can settle a difference between themselves |
 | P-209-6 | Saving the sizes confirms all prices and counts of the product | All of them stand on the page that was saved |
 | P-209-7 | "Few left" looks at all sizes together; each that is sold out is named at its number | With one or two pairs of each size every product would always be "low" |
+
+### 5. Existing tests that were changed
+
+| Test | Why |
+| --- | --- |
+| `checkout-errors.test.ts`, `listing-errors.test.ts`, `page-errors.test.ts` | The new refusals of this part stand in the lists that these tests hold to the API's own code |
+
+None checks less than before.
+
+### 6. New tests
+
+`test_d209_sizes_and_colours.py` (21), `test_d209_another_size_instead.py` (4), `test_d209_sizes_in_the_bot.py` (4), `sizes.test.ts`, the journey `sizes.mjs`, and the played market with sizes (`python -m play --week`). The pages: `docs/design/screenshots/sizes.md`.

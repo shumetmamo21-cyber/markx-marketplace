@@ -448,6 +448,13 @@ never one bucket:
   that person, while signed in and still allowed to see it; the API reads
   the object and answers with its bytes. **No bucket address, object key or
   provider link ever reaches a browser for these files.**
+- **A shop's own product in several sizes and colours (D-209):** `products.choices`
+  says what they differ in, `product_variants.choice` is one of them, and each
+  has an offer and a stock row of its own, as every version always had.
+  `catalog/choices.py` holds the usual words and how a choice is called in both
+  languages; `offers/sizes.py` puts, counts and takes them out;
+  `offers/family.py` says which offers are one product and which of them stands
+  for all: lists, counts, prices, pauses and take-downs ask it.
 - **Public** (`get_public_storage()`): the rendered WebP pictures, served by
   the CDN's own cookieless domain on a real server
   (`MARKX_PUBLIC_MEDIA_BASE_URL`) and by the API's media route on a laptop.

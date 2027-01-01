@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import uuid
+from collections.abc import Iterable
 from typing import Any
 
 from sqlalchemy import select
@@ -10,7 +11,8 @@ from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.orm import Session
 
 from markx.catalog import visibility
-from markx.catalog.models import ImageKind, ImageStatus, Product, ProductImage
+from markx.catalog.choices import colour_of
+from markx.catalog.models import ImageKind, ImageStatus, Product, ProductImage, ProductVariant
 from markx.catalog.selectors import resolve_merged
 from markx.core import settings_store
 from markx.core.errors import NotFound
@@ -103,14 +105,53 @@ def first_thumbnails(db: Session, product_ids: list[uuid.UUID]) -> dict[uuid.UUI
     return {image.product_id: public_url(thumb_key(image)) for image in _first(db, product_ids)}
 
 
+def _of_choices(db: Session, variant_ids: Iterable[uuid.UUID]) -> dict[uuid.UUID, ProductImage]:
+    """For what somebody has chosen, by its version: the first photo of its colour, where the shop said
+    which photo shows it (D-209), else the product's first one. Red shoes in a cart are red."""
+    chosen = db.execute(
+        select(ProductVariant.id, ProductVariant.product_id, ProductVariant.choice, Product.choices)
+        .join(Product, Product.id == ProductVariant.product_id)
+        .where(ProductVariant.id.in_(set(variant_ids)))
+    ).all()
+    first = {one.product_id: one for one in _first(db, sorted({row.product_id for row in chosen}))}
+    colours = {row.id: colour_of(row.choices, row.choice) for row in chosen}
+    of_colour: dict[tuple[uuid.UUID, str | None], ProductImage] = {}
+    with_colour = {row.product_id for row in chosen if colours[row.id]}
+    if with_colour:
+        for image in db.scalars(
+            select(ProductImage)
+            .where(
+                ProductImage.product_id.in_(with_colour),
+                ProductImage.colour.is_not(None),
+                ProductImage.kind == ImageKind.CATALOGUE,
+                ProductImage.status == ImageStatus.READY,
+                ProductImage.public_copies_removed_at.is_(None),
+            )
+            .order_by(ProductImage.position, ProductImage.created_at, ProductImage.id)
+        ):
+            of_colour.setdefault((image.product_id, image.colour), image)
+    found = {
+        row.id: of_colour.get((row.product_id, colours[row.id])) or first.get(row.product_id)
+        for row in chosen
+    }
+    return {variant_id: image for variant_id, image in found.items() if image is not None}
+
+
+def thumbnails_of_choices(db: Session, variant_ids: Iterable[uuid.UUID]) -> dict[uuid.UUID, str]:
+    return {
+        key: public_url(thumb_key(image)) for key, image in _of_choices(db, variant_ids).items()
+    }
+
+
+def main_picture_of_choice(db: Session, variant_id: uuid.UUID) -> str | None:
+    """Its address (a Telegram photo, D-113)."""
+    image = _of_choices(db, [variant_id]).get(variant_id)
+    return public_url(main_key(image)) if image is not None else None
+
+
 def first_main_keys(db: Session, product_ids: list[uuid.UUID]) -> dict[uuid.UUID, str]:
     """The same first picture at its main size: its name in the public store."""
     return {image.product_id: main_key(image) for image in _first(db, product_ids)}
-
-
-def first_main_pictures(db: Session, product_ids: list[uuid.UUID]) -> dict[uuid.UUID, str]:
-    """Its address (a Telegram photo, D-113)."""
-    return {key: public_url(name) for key, name in first_main_keys(db, product_ids).items()}
 
 
 def taken_down_thumbnails(
