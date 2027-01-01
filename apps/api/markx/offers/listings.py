@@ -46,15 +46,7 @@ from sqlalchemy.orm import Session
 from markx.audit.service import Actor, record_by
 from markx.catalog import service as catalog
 from markx.catalog.choices import Differs, colour_kept
-from markx.catalog.models import (
-    ImageKind,
-    ImageStatus,
-    Product,
-    ProductImage,
-    ProductStatus,
-    ProductTranslation,
-    ProductVariant,
-)
+from markx.catalog.models import Product, ProductStatus, ProductTranslation, ProductVariant
 from markx.core.errors import Conflict, NotFound, ValidationFailed
 from markx.core.ethiopic import detect_script, written_in
 from markx.images import service as images
@@ -140,7 +132,7 @@ def create_listing(
     kind = data.digital_delivery
     digital.check_kind(kind)
     link = None
-    ways, each = _in_choices(db, kind, data.differs_in, data.choices)
+    ways, each = sizes.in_choices(db, kind, data.differs_in, data.choices)
     if kind is not None:
         # A digital item (D-115): new, not made to order, nothing carried, no
         # stock. The delivery choices of a carried item do not apply.
@@ -247,22 +239,6 @@ def _note_created(
     )  # fmt: skip
 
 
-def _in_choices(
-    db: Session, digital_delivery: str | None, ways: Sequence[Differs], each: Sequence[sizes.Size]
-) -> tuple[list[Differs], list[sizes.Size]]:
-    """Its sizes and colours (D-209) as they are kept; two empty lists: it has one version."""
-    if not ways:
-        if each:
-            raise ValidationFailed(
-                "choices_invalid",
-                "Say what the choices differ in: size, colour or a word of your own.",
-            )
-        return [], []
-    if digital_delivery is not None:
-        raise ValidationFailed("choices_not_digital", "A digital item has no sizes or colours.")
-    return sizes.checked(db, ways, each)
-
-
 def set_choices(
     db: Session, actor: Actor, seller: Seller, product_id: uuid.UUID, *,
     differs_in: Sequence[Differs], choices: Sequence[sizes.Size], quantity: int | None = None,
@@ -275,7 +251,7 @@ def set_choices(
     offer = listing_offer(db, product)
     if product.status != ProductStatus.APPROVED or offer.status == OfferStatus.REMOVED:
         raise Conflict("listing_not_editable", "This listing was taken down and cannot be changed.")
-    ways, each = _in_choices(db, offer.digital_delivery, differs_in, choices)
+    ways, each = sizes.in_choices(db, offer.digital_delivery, differs_in, choices)
     if not ways:
         each = [sizes.Size((), quantity)]
     common = db.scalar(
@@ -302,30 +278,6 @@ def count_choices(
     offers.require_trading(seller)
     product = own_listing(db, seller.id, product_id)
     sizes.count(db, actor, seller, listing_offer(db, product).id, counts)
-    return product
-
-
-def set_photo_colour(
-    db: Session, seller: Seller, product_id: uuid.UUID, image_id: uuid.UUID, colour: str | None
-) -> Product:
-    """The colour that a photo of the product shows (D-209): its page shows it when a buyer chooses
-    that colour."""
-    offers.require_trading(seller)
-    product = own_listing(db, seller.id, product_id)
-    image = db.scalar(
-        select(ProductImage)
-        .where(
-            ProductImage.id == image_id,
-            ProductImage.product_id == product.id,
-            ProductImage.kind == ImageKind.CATALOGUE,
-            ProductImage.status != ImageStatus.REMOVED,
-        )
-        .with_for_update()
-    )
-    if image is None:
-        raise NotFound("image_not_found", "That picture was not found.")
-    image.colour = colour_kept(colour) if colour else None
-    db.flush()
     return product
 
 

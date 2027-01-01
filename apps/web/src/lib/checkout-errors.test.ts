@@ -15,8 +15,8 @@ import { apiErrorText } from "./i18n";
 
 const API = fileURLToPath(new URL("../../../api/markx/", import.meta.url));
 /** What happens with goods that came (D-176) begins long after checkout; where a shop sends, and which
- * towns are on the list, is said on pages of their own (D-180). */
-const LATER = ["settling.py", "problem_router.py", "shops.py", "places_desk.py"];
+ * towns are on the list, is said on pages of their own (D-180), and so is what sizes a product has (D-209). */
+const LATER = ["settling.py", "problem_router.py", "shops.py", "places_desk.py", "sizes.py"];
 /** And so do paying for something digital, the talk, whether it came, a file, and a shop's own listing
  * (D-204). `tests/unit/test_d204_the_words_of_refusals.py` follows the calls of the API itself. */
 const AFTER = ["talk.py", "received.py", "aftercare.py", "paying.py", "digital.py", "listings.py"];

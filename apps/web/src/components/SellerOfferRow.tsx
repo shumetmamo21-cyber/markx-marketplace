@@ -7,7 +7,7 @@ import { priceToSantim, santimAsTyped } from "@/lib/amounts";
 import { browserApi, errorCode } from "@/lib/api/browser";
 import type { components } from "@/lib/api/schema";
 import { goesOf } from "@/lib/goes";
-import { apiErrorText, fill, type Locale, type Messages } from "@/lib/i18n";
+import { apiErrorText, fill, listed, type Locale, type Messages } from "@/lib/i18n";
 import type { OfferRowWords } from "@/lib/offer-words";
 import { BUTTON, BUTTON_QUIET, CARD, LINK } from "@/lib/ui";
 import { langOf } from "@/lib/words-lang";
@@ -182,7 +182,7 @@ export function SellerOfferRow({ lang, sellerId, offer, said, hidden, price, t, 
       )}
       {several.length && !hidden && !offer.made_to_order_days ? (
         <details>
-          <summary className="min-h-12 cursor-pointer py-3 text-sm font-semibold text-highland underline">{fill(t.sizes.several, { count: several.length })}: {several.map((one) => `${one.words.join(" ")} (${one.on_hand})`).join(", ")}</summary>
+          <summary className="min-h-12 cursor-pointer py-3 text-sm font-semibold text-highland underline">{fill(t.sizes.several, { count: several.length })}: {listed(several.map((one) => `${one.words.join(" ")} (${one.on_hand})`), lang)}</summary>
           <SizeCounts lang={lang} sellerId={sellerId} productId={offer.product_id} choices={several} t={t} />
         </details>
       ) : null}

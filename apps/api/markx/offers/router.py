@@ -493,7 +493,8 @@ def set_listing_photo_colour(
     lang: LangQuery = "am",
 ) -> SellerListingDetailOut:
     """The colour that a photo shows (D-209)."""
-    listings.set_photo_colour(db, context.seller, product_id, image_id, body.colour)
+    service.require_trading(context.seller)
+    images.set_listing_photo_colour(db, context.seller.id, product_id, image_id, body.colour)
     return _listing(db, context, product_id, lang)
 
 

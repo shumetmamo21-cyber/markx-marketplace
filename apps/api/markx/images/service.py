@@ -46,6 +46,7 @@ from markx.accounts.permissions import (
     staff_can,
 )
 from markx.audit.service import Actor, record_by
+from markx.catalog.choices import colour_kept
 from markx.catalog.models import (
     ImageKind,
     ImageStatus,
@@ -433,6 +434,33 @@ def add_listing_photo(
         db, actor, product, upload, kind=ImageKind.CATALOGUE, seller_id=None,
         position=_next_position(db, product.id),
     )  # fmt: skip
+
+
+def set_listing_photo_colour(
+    db: Session,
+    seller_id: uuid.UUID,
+    product_id: uuid.UUID,
+    image_id: uuid.UUID,
+    colour: str | None,
+) -> ProductImage:
+    """The colour that a photo of the shop's own product shows (D-209): the page of the product brings
+    it into view when a buyer chooses that colour. None: it shows no one colour."""
+    product = _own_listing(db, seller_id, product_id)
+    image = db.scalar(
+        select(ProductImage)
+        .where(
+            ProductImage.id == image_id,
+            ProductImage.product_id == product.id,
+            ProductImage.kind == ImageKind.CATALOGUE.value,
+            ProductImage.status != ImageStatus.REMOVED,
+        )
+        .with_for_update()
+    )
+    if image is None:
+        raise NotFound("image_not_found", "That picture was not found.")
+    image.colour = colour_kept(colour) if colour else None
+    db.flush()
+    return image
 
 
 def remove_listing_photo(

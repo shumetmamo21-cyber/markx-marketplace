@@ -1190,8 +1190,7 @@
     "choice_twice": "One size or colour stands there twice.",
     "choice_count_missing": "Write how many you have of each new size or colour.",
     "choices_not_digital": "A digital item has no sizes or colours.",
-    "problem_size": "Choose a size or colour in which this product is sold now.",
-    "choice_needed": "This product comes in several sizes or colours now. Choose yours."
+    "problem_size": "Choose a size or colour in which this product is sold now."
   },
   "seller": {
     "title": "Seller centre",
@@ -4023,7 +4022,8 @@
       "words": "a word for the search: every word for one thing, with ; between them",
       "places": "the names of the regions and towns",
       "checkoutRefusal": "what the checkout says when an order cannot be placed yet",
-      "phone": "A message on the phone"
+      "phone": "A message on the phone",
+      "choice": "what a size or a colour of a product is called: on its page, in the cart, in the order and in the messages"
     },
     "save": "Send",
     "cancel": "Cancel",

@@ -36,29 +36,38 @@ WORD_MAX = 24
 LETTERS = ("XS", "S", "M", "L", "XL", "XXL", "XXXL")
 NUMBERS = tuple(str(n) for n in range(36, 47))
 
-# Code, English, Amharic: the words of the search's own list (`search/words.tsv`).
-_COLOURS = (
-    ("black", "Black", "ጥቁር"),
-    ("white", "White", "ነጭ"),
-    ("grey", "Grey", "ግራጫ"),
-    ("brown", "Brown", "ቡናማ"),
-    ("beige", "Beige", "ክሬም ቀለም"),
-    ("red", "Red", "ቀይ"),
-    ("pink", "Pink", "ሮዝ"),
-    ("orange", "Orange", "ብርቱካናማ"),
-    ("yellow", "Yellow", "ቢጫ"),
-    ("green", "Green", "አረንጓዴ"),
-    ("blue", "Blue", "ሰማያዊ"),
-    ("purple", "Purple", "ሐምራዊ"),
-    ("gold", "Gold", "ወርቃማ"),
-    ("silver", "Silver", "ብርማ"),
-)
-COLOURS = {code: {"en": english, "am": amharic} for code, english, amharic in _COLOURS}
+# The words of the search's own list (`search/words.tsv`).
+COLOURS = {
+    "black": {"en": "Black", "am": "ጥቁር"},
+    "white": {"en": "White", "am": "ነጭ"},
+    "grey": {"en": "Grey", "am": "ግራጫ"},
+    "brown": {"en": "Brown", "am": "ቡናማ"},
+    "beige": {"en": "Beige", "am": "ክሬም ቀለም"},
+    "red": {"en": "Red", "am": "ቀይ"},
+    "pink": {"en": "Pink", "am": "ሮዝ"},
+    "orange": {"en": "Orange", "am": "ብርቱካናማ"},
+    "yellow": {"en": "Yellow", "am": "ቢጫ"},
+    "green": {"en": "Green", "am": "አረንጓዴ"},
+    "blue": {"en": "Blue", "am": "ሰማያዊ"},
+    "purple": {"en": "Purple", "am": "ሐምራዊ"},
+    "gold": {"en": "Gold", "am": "ወርቃማ"},
+    "silver": {"en": "Silver", "am": "ብርማ"},
+}
+# What else a shop may write for one of them, and its code.
+_ALSO = (("ቡኒ", "brown"), ("ክሬም", "beige"))
 _COLOUR_OF = {
-    word.casefold(): code for code, *names in _COLOURS for word in (code, *names)
-} | {"gray": "grey", "ቡኒ": "brown", "ክሬም": "beige", "cream": "beige"}  # fmt: skip
+    **{
+        word.casefold(): code for code, names in COLOURS.items() for word in (code, *names.values())
+    },
+    **dict(_ALSO),
+    "gray": "grey",
+    "cream": "beige",
+}
 
 _NAMES = {Kind.SIZE: {"en": "Size", "am": "መጠን"}, Kind.COLOUR: {"en": "Colour", "am": "ቀለም"}}
+# 41 is called a number in Amharic, and XL a size.
+_NUMBER = {"en": "Size {word}", "am": "ቁጥር {word}"}
+_SIZE = {"en": "Size {word}", "am": "መጠን {word}"}
 
 
 @dataclass(frozen=True, slots=True)
@@ -149,10 +158,8 @@ def _said(way: Differs, word: str, language: str) -> str:
     if way.kind == Kind.COLOUR:
         return word_of(way, word, language)
     if way.kind == Kind.OWN:
-        return f"{way.name}: {word}" if language == "en" else f"{way.name}፦ {word}"
-    if language == "am":
-        return f"{'ቁጥር' if word.isdecimal() else 'መጠን'} {word}"
-    return f"Size {word}"
+        return f"{way.name}{': ' if language == 'en' else '፦ '}{word}"
+    return (_NUMBER if word.isdecimal() else _SIZE)[language].format(word=word)
 
 
 def label(stored_ways: list[dict[str, Any]] | None, words: Sequence[str], language: str) -> str:

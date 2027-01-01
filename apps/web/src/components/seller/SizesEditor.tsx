@@ -5,7 +5,7 @@ import { useState } from "react";
 import { useActing } from "@/lib/acting";
 import { browserApi, errorCode } from "@/lib/api/browser";
 import type { components } from "@/lib/api/schema";
-import { apiErrorText, fill, type Messages } from "@/lib/i18n";
+import { apiErrorText, fill, listed, type Messages } from "@/lib/i18n";
 import { NO_SIZES, type Sizes, sizesOf, sizesRequest } from "@/lib/sizes";
 import { BUTTON, BUTTON_QUIET, CARD, FIELD, HEADING } from "@/lib/ui";
 
@@ -29,9 +29,9 @@ export function SizesEditor({ lang, sellerId, listing, t }: { lang: "am" | "en";
     <section aria-labelledby="listing-sizes" className={`${CARD} space-y-3 p-4`}>
       <h2 id="listing-sizes" className={HEADING}>{s.title}</h2>
       {done ? <DoneLine key={done} words={s.saved} /> : null}
-      {cameBack.length ? <p data-came-back="" className="rounded-card bg-mint p-3 font-semibold">{fill(s.cameBack, { which: cameBack.join(", ") })}</p> : null}
+      {cameBack.length ? <p data-came-back="" className="rounded-card bg-mint p-3 font-semibold">{fill(s.cameBack, { which: listed(cameBack, lang) })}</p> : null}
       {!choices.length ? <p className="text-sm text-slate">{s.none}</p>
-        : madeToOrder ? <p className="font-semibold">{choices.map((one) => one.label).join(", ")}</p>
+        : madeToOrder ? <p className="font-semibold">{listed(choices.map((one) => one.label), lang)}</p>
         : <SizeCounts lang={lang} sellerId={sellerId} productId={listing.product_id} choices={choices} t={t} />}
       {open ? (
         // Drawn anew for what the product comes in now.

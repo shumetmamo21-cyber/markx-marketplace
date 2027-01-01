@@ -71,7 +71,8 @@ class SellerChoiceOut(ApiModel):
     offer_id: uuid.UUID
     words: list[str]
     kept: list[str] = Field(
-        default_factory=list, description="The same words as they are kept: a common colour by its code."
+        default_factory=list,
+        description="The same words as they are kept: a common colour by its code.",
     )
     label: str
     price_santim: int

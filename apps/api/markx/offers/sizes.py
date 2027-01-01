@@ -61,6 +61,22 @@ class Terms:
     status: str = OfferStatus.ACTIVE.value
 
 
+def in_choices(
+    db: Session, digital_delivery: str | None, ways: Sequence[Differs], each: Sequence[Size]
+) -> tuple[list[Differs], list[Size]]:
+    """The sizes and colours of a listing as they are kept; two empty lists: it has one version."""
+    if not ways:
+        if each:
+            raise ValidationFailed(
+                "choices_invalid",
+                "Say what the choices differ in: size, colour or a word of your own.",
+            )
+        return [], []
+    if digital_delivery is not None:
+        raise ValidationFailed("choices_not_digital", "A digital item has no sizes or colours.")
+    return checked(db, ways, each)
+
+
 def checked(
     db: Session, ways: Sequence[Differs], sizes: Sequence[Size]
 ) -> tuple[list[Differs], list[Size]]:

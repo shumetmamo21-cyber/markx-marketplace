@@ -89,6 +89,7 @@ const AROUND_AN_ORDER = [
   "problem_nothing_to_do",
   "problem_offer_changed",
   "problem_reason",
+  "problem_size",
   "problem_type_unfit",
   "problem_window_closed",
   "problem_wish",
