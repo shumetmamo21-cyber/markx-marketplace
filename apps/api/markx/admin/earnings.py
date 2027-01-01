@@ -12,7 +12,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from markx.billing import service as billing
-from markx.billing.models import BillPayment, BillStatus, SellerBill
+from markx.billing.models import BillStatus, SellerBill
 from markx.orders import service as orders
 from markx.orders.models import OrderItem, SellerOrder
 from markx.payments.models import FeeCharge
@@ -68,16 +68,19 @@ def of_month(db: Session, month: date) -> Month:
             )
         ),
     )  # fmt: skip
-    sent = (SellerBill.month == month, SellerBill.status != BillStatus.DRAFT)
-    billed = db.scalar(select(func.coalesce(func.sum(SellerBill.total_santim), 0)).where(*sent))
-    paid = db.scalar(
-        select(func.coalesce(func.sum(BillPayment.for_bill_santim), 0))
-        .join(SellerBill, SellerBill.id == BillPayment.bill_id)
-        .where(*sent)
-    )
+    # One below zero is a credit for the next, and nobody pays it.
+    billed, paid = db.execute(
+        select(
+            func.coalesce(func.sum(SellerBill.total_santim), 0),
+            func.coalesce(func.sum(SellerBill.came_santim), 0),
+        ).where(
+            SellerBill.month == month, SellerBill.status != BillStatus.DRAFT,
+            SellerBill.total_santim > 0,
+        )
+    ).one()  # fmt: skip
     return Month(
         month=month, sales=int(sales), sales_santim=int(value), fee_santim=int(paying) + free,
-        free_santim=free, billed_santim=int(billed or 0), paid_santim=int(paid or 0),
+        free_santim=free, billed_santim=int(billed), paid_santim=int(paid),
     )  # fmt: skip
 
 

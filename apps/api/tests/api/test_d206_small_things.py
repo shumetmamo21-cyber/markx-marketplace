@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session as DbSession
 from markx.accounts.models import User
 from markx.admin import earnings
 from markx.billing import service as billing
-from markx.billing.models import BillPayment, SellerBill
+from markx.billing.models import SellerBill
 from markx.notifications import order_email_texts, texts
 from markx.notifications.models import Notification
 from markx.orders import service as orders
@@ -246,7 +246,8 @@ def test_today_shows_the_founder_what_markx_earns(bazaar: Bazaar, db: DbSession)
         db.execute(update(SellerOrder).where(SellerOrder.id == part).values(completed_at=when))
     bill = SellerBill(
         seller_id=uuid.UUID(bazaar.a_id), month=last, status="sent", sales_santim=value,
-        fees_santim=fee, reversals_santim=0, credit_santim=0, total_santim=fee, sent_at=now,
+        fees_santim=fee, reversals_santim=0, credit_santim=0, total_santim=fee, came_santim=100_00,
+        sent_at=now,
         due_at=now + timedelta(days=14),
     )  # fmt: skip
     db.add(bill)
@@ -261,9 +262,8 @@ def test_today_shows_the_founder_what_markx_earns(bazaar: Bazaar, db: DbSession)
     before = {k: v for k, v in got[1].items() if k != "month"}
     assert before == {
         "sales": 1, "sales_santim": value, "fee_santim": fee, "free_santim": 0,
-        "billed_santim": fee, "paid_santim": 0,
+        "billed_santim": fee, "paid_santim": 100_00,
     }  # fmt: skip
-    assert db.scalar(select(func.count()).select_from(BillPayment)) == 0
 
 
 def test_nobody_else_reads_it(bazaar: Bazaar, db: DbSession) -> None:
