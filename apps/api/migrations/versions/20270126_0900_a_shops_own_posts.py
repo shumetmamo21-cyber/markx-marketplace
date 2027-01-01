@@ -144,6 +144,7 @@ def upgrade() -> None:
             "message_ids", postgresql.ARRAY(sa.BigInteger()), server_default="{}", nullable=False
         ),
         sa.Column("file_refs", postgresql.ARRAY(sa.Text()), server_default="{}", nullable=False),
+        sa.Column("album", sa.Text(), nullable=True),
         sa.Column("words", sa.Text(), server_default="", nullable=False),
         sa.Column(
             "read", postgresql.JSONB(astext_type=sa.Text()), server_default="{}", nullable=False

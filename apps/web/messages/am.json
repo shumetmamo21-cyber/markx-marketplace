@@ -5205,7 +5205,8 @@
     "pasteDone": "ተሞልቷል። ይመልከቱት፣ የጎደለውን ይጨምሩ።",
     "pasteAsks": "በጽሑፉ ውስጥ ያልተገኘ፦ {what}።",
     "pasteLeft": "የቀረ፦ {what}",
-    "seeThem": "ይመልከቷቸው"
+    "seeThem": "ይመልከቷቸው",
+    "m_choices_too_many": "ከ60 በላይ የመጠንና የቀለም ጥምረቶች አሉት፤ የተወሰኑትን ይተዉ"
   },
   "channels": {
     "title": "የሁለት ሱቆች ቻናሎች",

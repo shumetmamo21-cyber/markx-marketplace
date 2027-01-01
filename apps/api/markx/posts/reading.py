@@ -26,6 +26,8 @@ from markx.search.words import GOODS, Unit, Words, split
 
 TITLE_MAX = 100
 TEXT_MAX = 4_096  # what Telegram allows, and the field on the page
+# A title stands at the beginning of its line, and so does what a line sells: nothing looks further.
+LINE_LOOKED_AT = 300
 
 
 class Ask(StrEnum):
@@ -75,7 +77,8 @@ def _bare(line: str) -> str:
     """A line without its decoration."""
     line = _KEYCAP.sub(r"\1", line)
     line = _DECOR.sub(" ", line)
-    line = re.sub(r"[*_~`]{1,3}", "", line)
+    # Telegram's signs for thick and slanted letters; "120*190" is a measure.
+    line = re.sub(r"(?<!\d)[*_~`]{1,3}|[*_~`]{1,3}(?!\d)|~{2}|`", "", line)
     return " ".join(line.split()).strip(" -–—=:|>,.፣፡")
 
 
@@ -88,6 +91,13 @@ _PHONE = re.compile(
 _LINK = re.compile(
     r"(?:https?://|www\.)\S+|\b(?:t|telegram|wa|m|fb|instagram|facebook|tiktok)\s?\.\s?(?:me|com)\s?/\s?\S+"
     r"|[\w.+-]+@[\w-]+\.\w{2,}|(?<![\w@])@\s?[A-Za-z]\w{2,}|\b[a-z0-9-]{2,}\.(?:com|net|org|et|shop|store)\b(?:/\S*)?",
+    re.IGNORECASE,
+)
+# Somebody by name, and a name in a messenger without its sign.
+_SOMEBODY = re.compile(
+    r"(?:ወ/ሮ|ወ/ሪት|ወ/ት|አቶ|ባለቤት\w*|ባለቤቷ)\s+[\u1200-\u137f]{2,}|\b(?:mr|mrs|ms|miss|owner)\b\.?\s*:?\s+[A-Z][a-z]+"
+    r"|(?:telegram|tg|ig|insta(?:gram)?|tik\s?tok|facebook|fb|ቴሌግራም|ኢንስታግራም|ቲክቶክ)\s*[:፦፡@\-]?\s*[a-z][a-z0-9_.]{4,}\s*$"
+    r"|(?:ዜሮ|zero)\s+(?:ዘጠኝ|ሰባት|nine|seven)",
     re.IGNORECASE,
 )
 _MESSENGER = (
@@ -149,8 +159,25 @@ _NEW = re.compile(
 )
 
 
+# "Like new" is said of what is not new, and so is how old it is.
+_AS_NEW = re.compile(
+    r"\b(?:like|almost|nearly|as\s+good\s+as|looks?(?:\s+like)?|close\s+to|same\s+as|practically)\s+(?:brand\s*)?new\b"
+    r"|(?:ልክ\s+)?እንደ\s*አዲስ\w*|አዲስ\s+(?:የ?ሚመስል|ይመስላል)|\b(?:\d+|a|one|two|three|few)\s+(?:months?|years?|weeks?|yrs?)\s+old\b|\bopen[\s-]?box\b"
+    r"|(?:\d+|አንድ|ሁለት|ሦስት|ሶስት)\s*(?:ወር|ዓመት|አመት)\s+(?:የሰራ|የሠራ|የተጠቀምኩ\w*|የቆየ)",
+    re.IGNORECASE,
+)
+# New is only a part of it: the goods themselves may be old.
+_A_NEW_PART = re.compile(
+    r"\bnew\s+(?:battery|cover|covers|tyres?|tires?|screen|display|paint|engine|motor|charger|case|strap|belt|sole|seat|seats|lens|ssd|ram|keyboard|cable|box|parts?|glass|handle|filter|plate)\b"
+    r"|አዲስ\s+(?:ባትሪ|ጎማ|ስክሪን|ቀለም|ሞተር|ቻርጀር|ሽፋን|ልባስ|ማሰሪያ|ሶል|መስታወት|ሳጥን)\w*",
+    re.IGNORECASE,
+)
+
+
 def _condition(text: str) -> str | None:
-    used = _USED.search(_NOT_USED.sub(" ", text)) is not None
+    used = _USED.search(_NOT_USED.sub(" ", text)) is not None or _AS_NEW.search(text) is not None
+    part = _A_NEW_PART.search(text) is not None
+    text = _A_NEW_PART.sub(" ", _AS_NEW.sub(" ", text))
     # "New Maxi Dress" says that the shop has it newly.
     told = re.sub(r"^\W*new\s+(?=[A-Z])", " ", text, flags=re.MULTILINE | re.IGNORECASE)
     new = _NEW.search(told) is not None
@@ -160,12 +187,14 @@ def _condition(text: str) -> str | None:
         re.IGNORECASE,
     ):
         return None
+    if part and not used and not new:
+        return None  # a new battery: in what? The shop says it.
     return "used" if used else "new" if new else None
 
 
 # -- sizes and colours ------------------------------------------------------------------------------
 
-_SAYS_SIZE = r"(?:\bsizes?|\bsz|\bnumbers?|\bwaist|መጠን\w*|ቁጥር\w*|ቁጥሮ\w*|ሳይዝ\w*|ልክ|ወገብ)"
+_SAYS_SIZE = r"(?:\bsizes?|\bsz|\bnumbers?|\bwaist|መጠን\w*|ቁጥር\w*|ቁጥሮ\w*|ሳይዝ\w*|ልክ(?!\s*እንደ)|ወገብ)"
 _LETTER = r"(?:XXXL|XXL|XL|XS|2XL|3XL|4XL|S|M|L)"
 _LETTER_ROW = re.compile(
     rf"{_LETTER}(?:[\s,/፣&|\-–]+(?:{_LETTER}|and|እና))+(?:\s*(?:only|ብቻ)\b.*)?", re.IGNORECASE
@@ -185,7 +214,9 @@ def _row_of_sizes(bare: str) -> str:
     """What a line says about sizes, to the next thing that is said there."""
     if said := re.search(_SAYS_SIZE + r"\s*[:፦፡=\-–]?\s*(.*)", bare, re.IGNORECASE):
         return re.split(
-            r"price|ዋጋ|colou?rs?|ቀለም|birr|ብር|etb|\(|cm|ሴ\.?ሜ|ሳ\.?ሜ|inch|ኢንች|feet|ሜትር|\d\s*m\b",
+            r"price|ዋጋ|colou?rs?|ቀለም|birr|ብር|etb|\("
+            # What has a unit, or stands in a measure, is no size: "55 inch", "60x90", "185/65 R15", "34B".
+            r"|\d[\d.]*\s*(?:cm|ሴ\.?ሜ|ሳ\.?ሜ|inch|ኢንች|\"|”|''|feet|ft|ሜትር|m\b|gb|tb|kg|ሊትር|l\b|ml)|\d+\s*[x×*]\s*\d|\d{3}\s*/|\bR\d{2}\b|\d{2}[A-Fa-f]\b",
             said[1],
             maxsplit=1,
             flags=re.IGNORECASE,
@@ -325,7 +356,7 @@ def _sorted_out(text: str) -> _Lines:
         kept, gone = [], had
         for at in range(0, len(pieces), 2):
             piece, sign = pieces[at], pieces[at - 1] if at else ""
-            about = _ABOUT_THE_SHOP.search(piece)
+            about = _ABOUT_THE_SHOP.search(piece) or _SOMEBODY.search(piece)
             if about is None and not _names_goods_or_money(piece):
                 about = _PLACE.search(piece)
             if about is not None and _bare(piece):
@@ -425,13 +456,14 @@ _LABEL_OF_TITLE = re.compile(
     re.IGNORECASE,
 )
 _PRICE_IN_TITLE = re.compile(
-    r"\s*(?:[\-–—:|,@(]\s*)*(?:(?:price|ዋጋ\w*)\s*(?:is)?\s*[:፦፡=\-]*\s*)?(?:(?:br\.?|etb|birr|ብር)\s*)?\d[\d,. ]*(?:k|ሺህ?)?\s*(?:/=|/-)?\s*(?:birr|br\.?|etb|ብር)\b.*$"
+    r"\s*(?:[\-–—:|,@(]\s*)*(?:(?:price|ዋጋ\w*)\s*(?:is)?\s*[:፦፡=\-]*\s*)?(?:(?:br\.?|etb|birr|ብር)\s*)?(?<![*x×_\d.,])\d[\d,. ]*(?:k|ሺህ?)?\s*(?:/=|/-)?\s*(?:birr|br\.?|etb|ብር)\b.*$"
     r"|\s*(?:[\-–—:|,@(]\s*)*(?:price|ዋጋ\w*)\s*(?:is)?\s*[:፦፡=\-].*$",
     re.IGNORECASE,
 )
 
 
 def _as_title(line: str) -> str:
+    line = line[:LINE_LOOKED_AT]
     line = _HASHTAG.sub(lambda m: m[1].replace("_", " "), line)
     line = _LABEL_OF_TITLE.sub("", line)
     line = re.sub(
@@ -464,6 +496,7 @@ def _categories(words: Words, title: str, lines: Iterable[str]) -> tuple[str, ..
 
 def _several_products(words: Words, lines: list[str]) -> bool:
     """Two lines or more that each name other goods with a price of their own; or a numbered list."""
+    lines = [line[:LINE_LOOKED_AT] for line in lines]
     priced: list[str] = []
     for line in lines:
         if read_price(line).why is not Why.NONE and (
@@ -472,12 +505,23 @@ def _several_products(words: Words, lines: list[str]) -> bool:
             priced.append(goods[0])
     if any(one != other for one, other in pairwise(priced)):
         return True
+    # A shirt at 1,500 and trousers at 1,500 are two goods also where both are clothes.
+    named = [
+        frozenset(code for unit in _goods(words, one) for code in unit.codes)
+        for line in lines
+        for one in re.split(r"(?<=[.!።])\s+", line)
+        if re.search(r"\d{3}", one) and read_price(one).seen
+    ]
+    named = [one for one in named if one]
+    if any(not one & other for one, other in pairwise(named)):
+        return True
     numbered = [line for line in lines if re.match(r"\d{1,2}\s*[.)\-]\s*\D", line)]
     return len([line for line in numbered if _is_title(words, line)]) >= 2
 
 
-def frame(texts: Iterable[str]) -> frozenset[str]:
-    """The lines that stand in several posts of one shop: its name, its greeting. They are no goods."""
+def frame(texts: Iterable[str], words: Words | None = None) -> frozenset[str]:
+    """The lines that stand in several posts of one shop: its name, its greeting. They are no goods. Of few
+    posts twice is enough, but not for a line that names goods: two kinds of "የሴቶች ጫማ"."""
     count: dict[str, int] = {}
     many = 0
     for text in texts:
@@ -485,7 +529,23 @@ def frame(texts: Iterable[str]) -> frozenset[str]:
         for line in {_bare(line).casefold() for line in text.split("\n")} - {""}:
             count[line] = count.get(line, 0) + 1
     return frozenset(
-        line for line, times in count.items() if times >= 3 or (times == 2 and many <= 4)
+        line
+        for line, times in count.items()
+        if times >= 3 or (times == 2 and many <= 4 and not (words and _is_title(words, line)))
+    )
+
+
+def _of_the_shop(words: Words, lines: list[str], own: frozenset[str]) -> frozenset[str]:
+    """Which of these lines are the shop's own, and not about the goods. What stands in several posts may be
+    the name of what is sold ("የሴቶች ጫማ" over three kinds) or something that holds for all of it (a
+    warranty). So only the first line counts, and the last one; and a line that names goods only where
+    another line names them too."""
+    ends = {line.casefold() for line in (*lines[:1], *lines[-1:])} & own
+    others = any(_is_title(words, line) for line in lines if line.casefold() not in ends)
+    return frozenset(
+        line.casefold()
+        for line in lines
+        if line.casefold() in ends and (others or not _is_title(words, line))
     )
 
 
@@ -508,7 +568,7 @@ def read(text: str, words: Words, shops_own: frozenset[str] = frozenset()) -> Re
     """What the post says. The same text is always read the same way. `shops_own`: what `frame` found."""
     text = text[:TEXT_MAX].replace("\r", "\n").replace("\u00a0", " ")
     lines = _sorted_out(text)
-    own = shops_own | {_heading(text)}
+    own = _of_the_shop(words, lines.goods, shops_own | {_heading(text)})
     calls = {_bare(line).casefold() for line in text.split("\n") if re.search(r"[!‼❗]\W*$", line)}
     calls = {line for line in calls if not re.search(r"\d{3}", line)}
     about = [line for line in lines.goods if not _SLOGAN.match(line)]
@@ -542,6 +602,8 @@ def read(text: str, words: Words, shops_own: frozenset[str] = frozenset()) -> Re
         )
     if not title:
         asks.append(Ask.TITLE)
+    # What does not stand in the words any more, the shop sees.
+    lines.left_out += [line for line in lines.goods if line.casefold() in own]
     categories = _categories(words, title, titles)
     category = categories[0] if len(categories) == 1 and not several else None
     if category is None:

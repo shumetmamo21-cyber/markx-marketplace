@@ -2971,6 +2971,7 @@
   "posts.m_category": ["/seller/[sellerId]/listings/new","/seller/[sellerId]/posts"],
   "posts.m_channel_held": ["/seller/[sellerId]/posts"],
   "posts.m_channel_refused": ["/seller/[sellerId]/posts"],
+  "posts.m_choices_too_many": ["/seller/[sellerId]/posts"],
   "posts.m_condition": ["/seller/[sellerId]/posts"],
   "posts.m_photo": ["/seller/[sellerId]/posts"],
   "posts.m_photo_failed": ["/seller/[sellerId]/posts"],

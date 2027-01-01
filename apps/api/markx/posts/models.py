@@ -113,6 +113,8 @@ class BroughtPost(UUIDPrimaryKey, CreatedAt, Base):
         ARRAY(BigInteger), nullable=False, server_default="{}"
     )
     file_refs: Mapped[list[str]] = mapped_column(ARRAY(Text), nullable=False, server_default="{}")
+    # Telegram's number of the album, for a piece of it that comes late.
+    album: Mapped[str | None] = mapped_column(Text)
     words: Mapped[str] = mapped_column(Text, nullable=False, server_default="")
     # What MarkX read in it (`posts/reading.py`), and what the shop wrote over it.
     read: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, server_default="{}")

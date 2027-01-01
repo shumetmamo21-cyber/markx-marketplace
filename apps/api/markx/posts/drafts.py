@@ -18,7 +18,7 @@ from dataclasses import asdict, dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, exists, select
 from sqlalchemy.orm import Session
 
 from markx.accounts.deps import seller_membership
@@ -30,11 +30,12 @@ from markx.catalog.models import Category, ProductVariant
 from markx.core.errors import AppError, Conflict, NotFound, PermissionDenied
 from markx.core.ethiopic import detect_script
 from markx.core.security import constant_time_equal, sign
-from markx.core.storage import StorageUnavailable, get_private_storage
+from markx.core.storage import StorageUnavailable, StoredFileMissing, get_private_storage
 from markx.offers import listings, sizes
 from markx.offers.models import Condition
 from markx.posts import channels, photos
 from markx.posts.models import (
+    BroughtChannel,
     BroughtPhoto,
     BroughtPost,
     BroughtTerms,
@@ -157,6 +158,8 @@ def as_draft(
         missing.append("photo_failed")
     # What is said once for all is asked once, above the drafts, and not at each of them; nothing goes up
     # before it is said (`put_up`).
+    if max(len(of_sizes), 1) * max(len(of_colours), 1) > CHOICES_MAX:
+        missing.append("choices_too_many")
     if for_all.own and condition is None:
         missing.append("condition")
     if for_all.own and pieces is None and for_all.made_to_order_days is None:
@@ -357,8 +360,8 @@ def _delete(db: Session, posts: Sequence[BroughtPost]) -> int:
         for key in row
     ]
     db.execute(delete(BroughtPost).where(BroughtPost.id.in_(ids)))
+    photos.forget_files(db, keys)
     db.flush()
-    photos.forget_files(keys)
     return len(ids)
 
 
@@ -389,8 +392,8 @@ def leave_out_photo(
     keys = [photo.file_key, photo.small_key]
     db.delete(photo)
     post.touched_at = datetime.now(UTC)
+    photos.forget_files(db, keys)
     db.flush()
-    photos.forget_files(keys)
 
 
 def put_up(
@@ -452,14 +455,38 @@ def put_up_wanted(db: Session, now: datetime) -> int:
             with db.begin_nested():
                 _put_up_one(db, post, of_it)
         except StorageUnavailable:
-            raise
-        except AppError as exc:
+            # Nothing can be put up now. What was done in this turn holds; the others wait a minute.
+            logger.warning("the storage is away: what a shop puts up waits")
             db.refresh(post)
-            post.state, post.wanted_at = PostState.DRAFT.value, None
-            post.problem = {"code": exc.code, "message": exc.message, "details": exc.details or {}}
+            post.wanted_at = now + timedelta(minutes=1)
             db.flush()
+            break
+        except StoredFileMissing:
+            # Its photos are asked for again from the draft; nothing else waits for them.
+            logger.warning("a photo of a draft is gone", extra={"post_id": str(post.id)})
+            photos.forget_files(db, [key for one in of_it for key in (one.file_key, one.small_key)])
+            for photo in of_it:
+                db.refresh(photo)
+                photo.state, photo.file_key, photo.small_key = PhotoState.FAILED.value, None, None
+            _back(db, post, None)
+        except AppError as exc:
+            _back(
+                db, post,
+                {"code": exc.code, "message": exc.message, "details": exc.details or {}},
+            )  # fmt: skip
+        except Exception:
+            # One that cannot be put up stops no other shop's.
+            logger.exception("a draft could not be put up", extra={"post_id": str(post.id)})
+            _back(db, post, {"code": "unknown", "message": "Something went wrong.", "details": {}})
         done += 1
     return done
+
+
+def _back(db: Session, post: BroughtPost, problem: dict[str, Any] | None) -> None:
+    """It is a draft again, and says why."""
+    db.refresh(post)
+    post.state, post.wanted_at, post.problem = PostState.DRAFT.value, None, problem
+    db.flush()
 
 
 def _put_up_one(db: Session, post: BroughtPost, of_it: list[BroughtPhoto]) -> None:
@@ -490,8 +517,8 @@ def _put_up_one(db: Session, post: BroughtPost, of_it: list[BroughtPhoto]) -> No
     db.execute(delete(BroughtPhoto).where(BroughtPhoto.post_id == post.id))
     post.state, post.product_id, post.wanted_at = PostState.LISTED.value, product_id, None
     post.words, post.read, post.said, post.problem = "", {}, {}, None
+    photos.forget_files(db, keys)
     db.flush()
-    photos.forget_files(keys)
 
 
 def _as_listing(draft: Draft, for_all: ForAll, key: str) -> listings.ListingInput:
@@ -521,7 +548,7 @@ def _as_listing(draft: Draft, for_all: ForAll, key: str) -> listings.ListingInpu
         delivers_by_partner_courier=for_all.delivers_by_partner_courier,
         offers_shop_collection=for_all.offers_shop_collection, own_town_only=for_all.own_town_only,
         key=key, differs_in=ways,
-        choices=[sizes.Size(words=words, quantity=None if to_order is not None else pieces) for words in rows[:CHOICES_MAX]],
+        choices=[sizes.Size(words=words, quantity=None if to_order is not None else pieces) for words in rows],
     )  # fmt: skip
 
 
@@ -529,7 +556,8 @@ def _as_listing(draft: Draft, for_all: ForAll, key: str) -> listings.ListingInpu
 
 
 def prune(db: Session, now: datetime) -> int:
-    """The scheduled `posts.prune` job."""
+    """The scheduled `posts.prune` job, some at a time until none is left. A draft that waits for staff to
+    decide about its channel waits as long as they do."""
     from markx.posts import arriving
 
     arriving.forget_choice(db, now)
@@ -539,6 +567,11 @@ def prune(db: Session, now: datetime) -> int:
             .where(
                 BroughtPost.state == PostState.DRAFT,
                 BroughtPost.touched_at < now - timedelta(days=DRAFT_DAYS),
+                ~exists().where(
+                    BroughtChannel.seller_id == BroughtPost.seller_id,
+                    BroughtChannel.channel_id == BroughtPost.channel_id,
+                    BroughtChannel.state == ChannelState.HELD,
+                ),
             )
             .limit(200)
             .with_for_update(skip_locked=True)

@@ -5205,7 +5205,8 @@
     "pasteDone": "Filled in. Look at it, and add what is missing.",
     "pasteAsks": "Not found in the text: {what}.",
     "pasteLeft": "Left out: {what}",
-    "seeThem": "Look at them"
+    "seeThem": "Look at them",
+    "m_choices_too_many": "It has more than 60 combinations of size and colour: leave some out"
   },
   "channels": {
     "title": "Channels of two shops",

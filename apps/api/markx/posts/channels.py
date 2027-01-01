@@ -43,13 +43,13 @@ def brings(
     if mine is not None:
         mine.title, mine.name = title or mine.title, name or mine.name
         return mine
-    others = [row for row in rows if row.state != ChannelState.REFUSED]
     mine = BroughtChannel(channel_id=channel_id, seller_id=seller_id, title=title or "", name=name)
     db.add(mine)
-    if others:
-        for row in (mine, *others):
-            # What staff have decided about a shop holds; the new one is looked at.
-            if row.state != ChannelState.ALLOWED:
+    if rows:
+        for row in (mine, *rows):
+            # What staff have decided about a shop holds; the new one is looked at, also where the one
+            # before it was refused.
+            if row.state not in (ChannelState.ALLOWED, ChannelState.REFUSED):
                 row.state, row.held_at = ChannelState.HELD.value, func.now()
     db.flush()
     return mine
