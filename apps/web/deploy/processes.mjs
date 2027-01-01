@@ -53,7 +53,12 @@ export function shareTheWork(cluster, many, mib, { on = process, exit = process.
   cluster.on("message", (one) => heard.set(one.id, now()));
   // A process gets its time from the moment it is started.
   cluster.on("fork", (one) => heard.set(one.id, now()));
+  let looked = now();
   const look = () => {
+    // The whole machine stood still, and this process with it: nobody hangs, and each is heard first.
+    const late = now() - looked > silent / 2;
+    looked = now();
+    if (late) for (const id of heard.keys()) heard.set(id, looked);
     for (const one of Object.values(cluster.workers ?? {})) {
       if (!one || now() - (heard.get(one.id) ?? now()) <= silent) continue;
       say(`website: a process has not answered for ${Math.round(silent / 1000)} seconds and is ended`);

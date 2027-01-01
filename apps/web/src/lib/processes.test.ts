@@ -1,13 +1,15 @@
 // Several processes of the website share one port on a bigger machine (D-199, deploy/processes.mjs).
 import { type ChildProcess, spawn } from "node:child_process";
+import type { Cluster } from "node:cluster";
+import { EventEmitter } from "node:events";
 import { cpSync, mkdtempSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { webEnvironmentProblems } from "../../deploy/check-env.mjs";
-import { howManyProcesses, memoryOfEach } from "../../deploy/processes.mjs";
+import { howManyProcesses, memoryOfEach, shareTheWork } from "../../deploy/processes.mjs";
 
 const running: ChildProcess[] = [];
 afterEach(() => {
@@ -100,6 +102,28 @@ describe("the processes of the website", () => {
     site.child.kill("SIGTERM");
     expect(await site.ended).toBe(0);
   }, 30_000);
+
+  it("are all left alone when the whole machine stood still", async () => {
+    let clock = 0;
+    const ended: string[] = [];
+    const cluster = Object.assign(new EventEmitter(), {
+      workers: { 1: { id: 1, process: { kill: (signal: string) => ended.push(signal) } } },
+      setupPrimary: () => undefined,
+      fork: () => cluster.emit("fork", cluster.workers[1]),
+    });
+    const passes = async (ms: number) => { clock += ms; await vi.advanceTimersByTimeAsync(5_000); };
+    vi.useFakeTimers();
+    try {
+      shareTheWork(cluster as unknown as Cluster, 1, 0, { on: new EventEmitter(), exit: () => undefined, now: () => clock, say: () => undefined });
+      await passes(600_000);
+      expect(ended).toEqual([]);
+      // And one that stays silent while the time goes on as usual is ended.
+      for (let i = 0; i < 11; i += 1) await passes(5_000);
+      expect(ended[0]).toBe("SIGKILL");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 
   it("end together when the container is told to stop", async () => {
     const site = await begin("2");

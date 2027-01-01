@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { allFree, billStage, birrToSantim, feeLine, formatMonth, formatRate, lastFreeDay, percentToBps, stillFree } from "./bills";
+import { allFree, billStage, birrToSantim, feeLine, formatMonth, formatRate, lastFreeDay, monthAfter, percentToBps, stillFree } from "./bills";
 import { BRAND } from "@/lib/brand";
 
 describe(`${BRAND}'s fee and monthly bills (D-116)`, () => {
@@ -92,5 +92,15 @@ describe("Founding shops' free months (D-117)", () => {
     expect(allFree({ total_santim: 63_000, reversals_santim: 0, credit_santim: 0, free_sales: 1 })).toBe(false);
     expect(allFree({ total_santim: 0, reversals_santim: 55_500, credit_santim: 0, free_sales: 1 })).toBe(false);
     expect(allFree({ total_santim: -55_500, reversals_santim: 0, credit_santim: 55_500, free_sales: 0 })).toBe(false);
+  });
+});
+
+// What a shop reads before its first bill (D-206).
+describe("the month after", () => {
+  it("is when a month's sales are billed, also over the end of a year", () => {
+    expect(monthAfter("2027-04-01")).toBe("2027-05-01");
+    expect(monthAfter("2027-03-31")).toBe("2027-04-01");
+    expect(monthAfter("2027-12-31")).toBe("2028-01-01");
+    expect(monthAfter("2027-09-30")).toBe("2027-10-01");
   });
 });
