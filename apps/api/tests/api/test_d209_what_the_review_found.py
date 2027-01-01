@@ -24,6 +24,7 @@ from tests.api.test_d209_sizes_and_colours import (
     _listing,
     _offers,
     _put,
+    _work,
     shoes,
 )
 from tests.bazaar import Bazaar, assert_stock_is_consistent, stock
@@ -347,3 +348,30 @@ def test_the_worker_ends_many_orders_while_the_shop_counts(
         counting.join()
     assert (ended, set(answered)) == (8, {200})
     assert_stock_is_consistent(db)
+
+
+def test_a_card_says_from_also_while_the_shop_is_away(bazaar: Bazaar) -> None:
+    """The played market found it: nothing of a shop that is away can be ordered, so there was no highest
+    price to compare with, and the search failed for everybody who found the product."""
+    dear = [
+        {"words": ["40"], "quantity": 1},
+        {"words": ["41"], "quantity": 1, "price_santim": 400_000},
+    ]
+    made = shoes(bazaar, title_en="Sandals of Dire", choices=dear)
+    _work()
+
+    def card() -> tuple[bool, bool]:
+        found = ApiClient().get("/search?q=sandals of dire&lang=en")
+        assert found.status_code == 200, found.text
+        (facts,) = [
+            one for one in found.json()["on_cards"] if one["product_id"] == made["product_id"]
+        ]
+        return facts["price_from"], facts["takes_orders"]
+
+    assert card() == (True, True)
+    back = (datetime.now(UTC) + timedelta(days=3)).date().isoformat()
+    assert bazaar.a.put(f"/seller/{bazaar.a_id}/away", json={"back_on": back}).status_code == 200
+    assert card() == (True, False)
+    # Sold out, all of it: a card without a price.
+    _put(bazaar, made, differs_in=[SIZE], choices=[{**one, "quantity": 0} for one in dear])
+    assert card()[0] is False
