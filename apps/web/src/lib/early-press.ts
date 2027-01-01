@@ -64,9 +64,7 @@ function keep(w: Window, d: Document) {
     const field = event.target as Field;
     // The last one stands last: what was changed twice counts as it was left.
     early.fields = early.fields.filter((one) => one !== field);
-    // A radio button or a box that is ticked while the page takes it over goes back a moment later: once more, then.
-    if (heard(field) && !/o$|x$/.test(field.type)) return;
-    field.early = [field.value, (field as HTMLInputElement).checked];
+    field.early = [field.value, (field as HTMLInputElement).checked, heard(field)];
     early.fields.push(field);
   }
   // Some fields bring what they need when somebody turns to them: the list of the towns.

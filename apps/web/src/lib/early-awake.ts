@@ -1,8 +1,8 @@
 // The little that every page carries of what its scripts do with what was pressed before they came (D-136).
 // The rest, `early-wake.ts`, is fetched only where somebody did type or press something early (D-205).
 
-/** `early`: what it held when somebody typed or chose, and whether it was ticked. */
-export type Field = (HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement) & { early?: [string, boolean] };
+/** `early`: what it held when somebody typed or chose, whether it was ticked, and whether React knew it. */
+export type Field = (HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement) & { early?: [string, boolean, boolean] };
 export type Early = { button: HTMLButtonElement | null; fields: Field[]; event: Event | null; turned: HTMLElement | null; heard: (at: object) => boolean; stop: () => void };
 declare global {
   interface Window {
@@ -28,6 +28,10 @@ export function wake(w: Window) {
   }
 }
 
+/** What the page heard itself needs nobody; but a radio button or a box that is pressed in the very moment in
+ * which React takes it over goes back a moment later. */
+export const counts = (field: Field) => !field.early?.[2] || /^(radio|checkbox)$/.test(field.type);
+
 /** What a page is used with: as long as one of these sleeps, something can be typed that nobody hears. */
 export const partsOf = (w: Window) => [...(w.document?.querySelectorAll?.("main :is(button,input,select,textarea)") ?? [])];
 
@@ -48,8 +52,9 @@ export function awake(w: Window, rest: () => Promise<typeof import("./early-wake
     w.addEventListener?.("submit", after);
     since = Date.now();
   }
+  early.fields = early.fields.filter(counts);
   const again = (ms: number) => void setTimeout(() => awake(w, rest, since), ms);
-  if (early.button || early.fields.length || early.turned) rest().then(({ pressEarly }) => pressEarly(w), () => again(1_000));
+  if (early.button || early.fields.length || early.turned) rest().then(({ pressEarly }) => pressEarly(w), () => again(Math.min(1_000 + (Date.now() - since) / 4, 30_000)));
   else if (Date.now() - since < LONGEST_MS && !partsOf(w).every(early.heard)) again(LOOK_MS);
   else {
     early.stop();

@@ -220,9 +220,30 @@ describe("a press before the page answers (D-136)", () => {
         home.checked = false;
         shop.checked = true;
         type(shop); // React has marked it, and does not answer yet
+        shop.checked = false; // and shows what it knows
+        home.checked = true;
         passes(2_000);
         expect([home.click.mock.calls.length, shop.click.mock.calls.length], `${before}`).toEqual([0, 1]);
       }
+    });
+
+    it("presses a box once more only where the page took it back: some forms turn it over at each press", () => {
+      const [cleared, late, sleeping] = [1, 2, 3].map(() => ({ nodeName: "INPUT", type: "checkbox", name: "shop", form: null, value: "", isConnected: true, checked: true, click: vi.fn() }));
+      const { window, type } = page(cleared!, late!, sleeping!);
+      cleared!.checked = false;
+      type(cleared!); // heard by nobody
+      wake(window);
+      pressEarly(window);
+      [cleared!, late!].forEach(taken);
+      late!.checked = false;
+      type(late!); // heard by the page
+      passes(2_000);
+      expect([cleared!.click.mock.calls.length, late!.click.mock.calls.length, late!.checked]).toEqual([1, 0, false]);
+      late!.checked = false;
+      type(late!);
+      late!.checked = true; // it was the very moment: React put it back
+      passes(2_000);
+      expect(late!.click).toHaveBeenCalledOnce();
     });
 
     it("lets go in the end, also of a press whose part never wakes", () => {
