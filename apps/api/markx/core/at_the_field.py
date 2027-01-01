@@ -46,7 +46,7 @@ _BY_FIELD: Final = """
 phone: phone_invalid
 email: email_invalid
 name: name_required store_name_invalid store_name_ours
-password: password_too_short password_too_long password_too_easy account_password_required
+password: password_too_short password_too_long password_too_easy
 current_password: current_password_required
 code: telegram_code_six_digits
 title: title_required

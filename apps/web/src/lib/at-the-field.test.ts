@@ -26,3 +26,10 @@ it("has words in both languages for each, and for each kind of mistake that the 
     for (const code of SAID) expect(words.said[code], code).toBeTruthy();
   }
 });
+
+it("leaves alone what only asks who it is: that is a question, and no mistake in a field", () => {
+  const asks = readFileSync(new URL("../components/AskAgain.tsx", import.meta.url), "utf8");
+  const codes = [.../const ASKS[^{]*\{([^}]*)\}/.exec(asks)![1]!.matchAll(/(\w+):/g)].map(([, code]) => code!);
+  expect(codes).toContain("account_password_required");
+  for (const code of codes) expect(SAID as readonly string[], code).not.toContain(code);
+});

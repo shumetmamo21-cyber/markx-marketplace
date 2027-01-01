@@ -6,7 +6,7 @@ import type { Messages } from "./i18n";
  * holds the two together. */
 export const SAID = [
   "phone_invalid", "email_invalid", "name_required", "password_too_short", "password_too_long",
-  "password_too_easy", "account_password_required", "current_password_required", "telegram_code_six_digits",
+  "password_too_easy", "current_password_required", "telegram_code_six_digits",
   "title_required", "description_required", "restricted_goods", "price_invalid", "stock_invalid",
   "stock_or_made_to_order", "made_to_order_days_invalid", "digital_link_invalid", "choices_word_missing",
   "category_inactive", "tin_invalid", "tin_required", "store_name_invalid", "store_name_ours",
