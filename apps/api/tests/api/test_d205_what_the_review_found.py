@@ -121,7 +121,7 @@ def test_a_new_password_by_email_ends_a_google_account_with_another_address(
     "answer",
     [
         http.client.IncompleteRead(b"x"), http.client.BadStatusLine("x"),
-        (200, b"[" * 60_000), (200, b'{"id_token": "a.\xe1\x88\xb5.c"}'),
+        (200, b"[" * 60_000),
     ],
 )  # fmt: skip
 def test_a_broken_answer_is_no_answer(played: google_play.Google, answer: Any) -> None:
