@@ -146,6 +146,8 @@ with session_scope() as db:
   await page.waitForTimeout(900); // a second tap never answers the question
   await button(page, l.yes).tap();
   const password = main(page).locator('[data-leaving-proof] input[name=password]');
+  // The password of the account, and nobody's staff password.
+  expect((await main(page).locator('[data-leaving-proof]').innerText()).includes(en.askAgain.password), 'it asks for another password');
   await password.fill('not the password at all');
   await button(page, en.askAgain.go).tap();
   await main(page).getByRole('alert').first().waitFor();
@@ -253,6 +255,8 @@ with session_scope() as db:
   watch(app, 'app');
   const title = `Course code ${RUN} (DEMO)`;
   const search = `/en/search?q=Course+code+${RUN}`;
+  // The app asked for a page that never came, as on a poor network: the browser does not take its place.
+  await context.request.get(`${BASE}/en?app=1`);
   await site.goto(`${BASE}${search}`);
   const there = (tab) => main(tab).getByText(title).count();
   expect(await there(site), 'the browser does not find the key');

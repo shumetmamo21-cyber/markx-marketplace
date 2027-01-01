@@ -78,6 +78,7 @@ from markx.core import ratelimit
 from markx.core.brand import BRAND
 from markx.core.errors import Conflict, PermissionDenied
 from markx.core.storage import get_private_storage
+from markx.kept import service as kept
 from markx.kept.service import OVER
 from markx.notifications import security, step_texts, steps
 from markx.notifications import service as notifications
@@ -90,10 +91,29 @@ from markx.notifications.models import (
 )
 from markx.notifications.sms import phone_reference
 from markx.ops.models import StaffNotice, StaffNoticeEvent
-from markx.orders.models import Cart, KeptOrder, Order, OrderItem, SellerOrder, SellerOrderStatus
+from markx.orders.models import (
+    Cart,
+    DigitalPayment,
+    KeptOrder,
+    Order,
+    OrderItem,
+    OrderStatusEvent,
+    SellerOrder,
+    SellerOrderStatus,
+)
 from markx.questions.models import ProductQuestion
 from markx.search.models import SearchQuery
-from markx.sellers.models import Seller, SellerInvitation, SellerMember, SellerRole, SellerStatus
+from markx.sellers import service as sellers
+from markx.sellers.models import (
+    BuyerPaymentAccount,
+    Seller,
+    SellerInvitation,
+    SellerMember,
+    SellerPayoutAccount,
+    SellerRole,
+    SellerStatus,
+    Store,
+)
 from markx.trust.models import CaseStatus, DisputeCase, DisputeMessage, Report
 
 logger = logging.getLogger(__name__)
@@ -321,6 +341,8 @@ def ask_for_order(db: DbSession, order: Order) -> AccountDeletion:
     db.add(row)
     db.flush()
     record_by(db, Actor.system(), "order.deletion_asked", "order", order.id)
+    # Whoever has the link can ask for it: the buyer hears of it where they wanted the news.
+    kept.tell_whoever_keeps(db, order, kept.LEAVING, None, now=now)
     return row
 
 
@@ -373,9 +395,11 @@ def _do(
     now: datetime,
 ) -> int:
     """Under the same locks as `ask` and `call_back`: whichever comes first counts."""
-    if user_id is not None:
-        _hold(db, user_id)
-    else:
+    if user_id is not None and _hold(db, user_id).status == UserStatus.BLOCKED:
+        # Whoever MarkX has shut out does not come back as somebody new: it waits until they may
+        # sign in again (P-204-5).
+        return 0
+    if user_id is None:
         assert order_id is not None
         _hold_order(db, order_id)
     row = db.execute(
@@ -431,6 +455,8 @@ def again(db: DbSession, lines: Iterable[dict[str, Any]]) -> int:
         # Not before now is it done here; and it was due when it was done there.
         row.goes_at = min(moment, now)
         db.flush()
+        if user_id is not None:
+            _shut_shops_with_nobody(db, user_id, now)
         _forget(db, row, now)
         row.done_at = now
         record_by(
@@ -441,6 +467,27 @@ def again(db: DbSession, lines: Iterable[dict[str, Any]]) -> int:
         db.commit()
         done += 1
     return done
+
+
+def _shut_shops_with_nobody(db: DbSession, user_id: uuid.UUID, now: datetime) -> None:
+    """A backup from before its owner closed a shop: it was closed, so it does not sell again. One
+    that has open orders there is stopped instead, and MarkX's staff look after them."""
+    for shop in db.scalars(_alone_owned(user_id)).all():
+        seller = db.get_one(Seller, shop)
+        if seller.status == SellerStatus.CLOSED.value:
+            continue
+        try:
+            with db.begin_nested():
+                sellers.close_seller(db, Actor.system(), seller)
+        except Conflict:
+            before = seller.status
+            seller.status = SellerStatus.SUSPENDED
+            seller.suspended_at = seller.suspended_at or now
+            record_by(
+                db, Actor.system(), "seller.suspend", "seller", seller.id,
+                before={"status": str(before)}, after={"status": SellerStatus.SUSPENDED.value},
+            )  # fmt: skip
+    db.flush()
 
 
 def _forget(db: DbSession, row: AccountDeletion, now: datetime) -> None:
@@ -486,6 +533,22 @@ def _forget_orders(db: DbSession, which: Select[uuid.UUID], now: datetime) -> No
         update(DisputeMessage)
         .where(DisputeMessage.case_id.in_(cases), DisputeMessage.author_type == "buyer")
         .values(body=GONE),
+        # What the buyer wrote when the shop did not see the money (D-132), and why they cancelled.
+        update(DigitalPayment)
+        .where(DigitalPayment.seller_order_id.in_(parts), DigitalPayment.problem_text.is_not(None))
+        .values(problem_text=GONE),
+        update(SellerOrder)
+        .where(
+            SellerOrder.id.in_(parts),
+            SellerOrder.status == SellerOrderStatus.CANCELLED,
+            SellerOrder.closed_reason.not_in(("cancelled_by_buyer", "cancelled_late")),
+            exists().where(
+                OrderStatusEvent.seller_order_id == SellerOrder.id,
+                OrderStatusEvent.actor_type == "buyer",
+                OrderStatusEvent.to_status == SellerOrderStatus.CANCELLED.value,
+            ),
+        )
+        .values(closed_reason="cancelled_by_buyer"),
         update(KeptOrder)
         .where(KeptOrder.order_id.in_(which), KeptOrder.forgotten_at.is_(None))
         .values(
@@ -560,13 +623,28 @@ def _forget_person(db: DbSession, user: User, now: datetime) -> None:
             ),
         )
     if closed:
-        # Its name, its papers and its bills stay for the books; how to reach this person does not.
+        # Its name, its papers and its bills stay for the books; how to reach this person, where they
+        # were paid, and what the shop wrote about itself do not.
+        nobody: dict[str, Any] = {
+            "account_name": GONE, "account_number_encrypted": b"", "account_last4": "",
+        }  # fmt: skip
         _run(
             db,
             update(Seller)
             .where(Seller.id.in_(closed))
             .values(contact_phone="", shop_address=GONE, shop_latitude=None, shop_longitude=None),
-        )
+            update(BuyerPaymentAccount)
+            .where(BuyerPaymentAccount.seller_id.in_(closed))
+            .values(**nobody),
+            update(SellerPayoutAccount)
+            .where(SellerPayoutAccount.seller_id.in_(closed))
+            .values(**nobody),
+            update(Store)
+            .where(Store.seller_id.in_(closed))
+            .values(
+                description="", return_policy="", working_hours="", telegram_channel=None,
+            ),
+        )  # fmt: skip
     _run(
         db,
         update(ProductQuestion)

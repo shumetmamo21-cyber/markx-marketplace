@@ -18,6 +18,7 @@ Status rules, all enforced here and backed by CHECK constraints:
 
 from __future__ import annotations
 
+import hashlib
 import re
 import secrets
 import uuid
@@ -1328,8 +1329,20 @@ def update_store(
         "areas_served": list(store.areas_served), "telegram_channel": store.telegram_channel,
     }  # fmt: skip
     if after != before:
+        # The record of actions is never changed, so a shop's own words about itself, which may name
+        # somebody, do not stand in it: only that they changed, and how long they are (D-204).
+        for one in (before, after):
+            for key in ("description", "telegram_channel"):
+                one[key] = _how_long(one[key])
         record_by(db, actor, "store.update", "store", store.id, before=before, after=after)
     return store
+
+
+def _how_long(said: object) -> str | None:
+    words = str(said or "")
+    if not words:
+        return None
+    return f"{len(words)} signs ({hashlib.sha256(words.encode()).hexdigest()[:8]})"
 
 
 def set_store_logo(db: Session, actor: Actor, seller: Seller, data: bytes) -> Store:

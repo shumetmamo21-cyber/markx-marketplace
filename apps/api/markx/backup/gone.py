@@ -28,7 +28,7 @@ from psycopg import errors
 
 from markx.backup import crypto
 from markx.backup.crypto import RecoveryKey, SignatureError, SignerKey
-from markx.backup.destination import Destination
+from markx.backup.destination import Destination, DestinationError
 from markx.backup.runner import BackupContext
 
 logger = logging.getLogger("markx.backup.gone")
@@ -127,7 +127,7 @@ def everyone(
             lines = _open(destination.read_bytes(one.key, limit=MAX_BYTES), keys, signers)
         except (
             ValueError, KeyError, TypeError, AttributeError, binascii.Error, SignatureError,
-            crypto.DecryptionError,
+            crypto.DecryptionError, DestinationError,
         ):  # fmt: skip
             unreadable.append(one.key)
             continue

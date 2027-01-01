@@ -90,6 +90,8 @@ TOPICS = {
 WAYS = (KeptChannel.TELEGRAM, KeptChannel.PHONE, KeptChannel.EMAIL)
 # The order's own link, as the first message; its words are in `texts`.
 LINK = "kept.link"
+# Somebody asked with the order's link that what it says of its buyer is deleted (D-204).
+LEAVING = "order.deletion_asked"
 # To a Telegram only: the page of the order shows the code itself.
 NEW_CODE = "order.handover_code_reissued"
 
@@ -789,7 +791,7 @@ def tell_whoever_keeps(
     db: Session,
     order: Order,
     template: str,
-    seller_order_id: uuid.UUID,
+    seller_order_id: uuid.UUID | None,
     *,
     now: datetime | None = None,
 ) -> None:
@@ -798,7 +800,7 @@ def tell_whoever_keeps(
     not kept in the one before, or when that certainly did not take it (`news`)."""
     from markx.kept.texts import TEMPLATES
 
-    if template not in TEMPLATES:
+    if template not in TEMPLATES and template != LEAVING:
         return
     for channel in WAYS:
         kept = of(db, order, channel)

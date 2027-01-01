@@ -122,7 +122,7 @@ jobs:
           # The same key the second time, and a file that is signed already is refused.
           [[ "$(grep fingerprint first.txt)" == "$(grep fingerprint second.txt)" ]]
           jarsigner -verify "$RUNNER_TEMP/signed.aab" | grep -q 'jar verified'
-          ! bash infra/google-play/sign.sh "$RUNNER_TEMP/signed.aab"
+          if bash infra/google-play/sign.sh "$RUNNER_TEMP/signed.aab"; then echo "a signed file was signed again"; exit 1; fi
           rm -rf "$RUNNER_TEMP/key"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

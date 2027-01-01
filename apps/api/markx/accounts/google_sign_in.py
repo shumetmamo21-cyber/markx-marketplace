@@ -168,9 +168,10 @@ def _start(
     now = _now()
     if previous_secret:
         _give_up(db, previous_secret, now)
-    word, secret = new_token(), new_token()
-    until = now + timedelta(minutes=settings.get_int(db, "auth.google_minutes"))
     language = language if language in LANGUAGES else "am"
+    # Google sends everybody back to one address. In which language the page is, stands before the word.
+    word, secret = f"{language}.{new_token()}", new_token()
+    until = now + timedelta(minutes=settings.get_int(db, "auth.google_minutes"))
     db.add(
         GoogleSignIn(
             id=uuid7(), state_hash=_state_hash(word), browser_hash=_browser_hash(secret),

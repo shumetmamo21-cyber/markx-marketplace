@@ -97,7 +97,7 @@ sessions that built them.** The founder says that D-187 to D-195 are live since 
 **Not there:** a domain of its own; a payment partner (buyers pay shops directly,
 MarkX holds no money); a courier's system; an outside monitor of its own (GitHub looks since D-143) and a restore of a
 backup on a separate machine (both are steps of the visit of D-152, which the founder made on 26 December 2026; what came
-of each step is not known from here); a way to delete an account. A native speaker's review of the Amharic (its pages are there, D-157), and a try of the bot's
+of each step is not known from here). A native speaker's review of the Amharic (its pages are there, D-157), and a try of the bot's
 newest messages on a real phone, are open.
 
 **Waiting for the founder:** the questions and PROVISIONAL values listed at the

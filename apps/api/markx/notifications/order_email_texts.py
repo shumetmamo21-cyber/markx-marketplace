@@ -356,6 +356,14 @@ BILL_SUBJECTS: dict[str, dict[str, str]] = named(
 )
 BILLS = frozenset(BILL_SUBJECTS)
 
+# What the link of an order without an account was used for (D-204).
+LEAVING_SUBJECTS: dict[str, dict[str, str]] = {
+    "order.deletion_asked": {
+        "en": "Your name and number will be deleted from order {code}",
+        "am": "ስምዎና ቁጥርዎ ከትዕዛዝ {code} ይሰረዛሉ",
+    },
+}
+
 # A shop that is away because orders passed without an answer, and one that is back (D-171): for
 # a shop that only an address reaches too. Their words in Telegram speak of its buttons.
 ABSENCE_SUBJECTS: dict[str, dict[str, str]] = {
@@ -437,6 +445,8 @@ def subject(template: str, code: str, language: str) -> str:
         return question_texts.SUBJECTS[template][language]
     if template in SHOP_DAYS:
         return shop_texts.SUBJECTS[template][language]
+    if template in LEAVING_SUBJECTS:
+        return LEAVING_SUBJECTS[template][language].replace("{code}", code)
     return SUBJECTS[template][language].replace("{code}", code)
 
 
