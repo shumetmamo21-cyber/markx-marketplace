@@ -713,6 +713,7 @@ class OrderMessage(UUIDPrimaryKey, Base):
 
 class KeptChannel(StrEnum):
     TELEGRAM = "telegram"
+    PHONE = "phone"  # on the phone itself (D-203)
     EMAIL = "email"
 
 
@@ -746,7 +747,12 @@ class KeptOrder(UUIDPrimaryKey, Base):
         ),
         CheckConstraint("(stopped_at is null) = (stop_reason is null)", name="stop_has_a_reason"),
         CheckConstraint(
-            "by_mail_version is null or channel = 'telegram'", name="by_mail_only_in_telegram"
+            "by_mail_version is null or channel in ('telegram', 'phone')",
+            name="by_mail_only_in_telegram",
+        ),
+        CheckConstraint(
+            "phone_id is null or (channel = 'phone' and forgotten_at is null)",
+            name="phone_while_kept",
         ),
         CheckConstraint("cardinality(address_refs) <= 3", name="three_addresses"),
         UniqueConstraint("order_id", "channel"),
@@ -755,6 +761,7 @@ class KeptOrder(UUIDPrimaryKey, Base):
             "telegram_id",
             postgresql_where=text("telegram_id is not null"),
         ),
+        Index("ix_kept_orders_phone_id", "phone_id", postgresql_where=text("phone_id is not null")),
         Index("ix_kept_orders_email", "email", postgresql_where=text("email is not null")),
         Index(
             "ix_kept_orders_email_ref", "email_ref", postgresql_where=text("email_ref is not null")
@@ -779,7 +786,11 @@ class KeptOrder(UUIDPrimaryKey, Base):
     # By email: which links in the emails of this order work. A corrected address, or "This is not
     # mine", begins the next version, and every earlier link has ended (D-174).
     link_version: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("0"))
-    # In Telegram: kept there from the page behind such a link. It ends with that link.
+    # On a phone: which one. Empty again once that phone is not reached any more (D-203).
+    phone_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("phones.id", ondelete="SET NULL")
+    )
+    # In Telegram or on a phone: kept there from the page behind such a link. It ends with that link.
     by_mail_version: Mapped[int | None] = mapped_column(Integer)
     # By email: a keyed hash of every address the order was ever sent to, corrected ones included
     # (D-190), for as long as it can be kept. The clean-up takes them away with the address.

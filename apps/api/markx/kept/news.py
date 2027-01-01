@@ -1,9 +1,9 @@
 """Sending to whoever keeps an order without an account (D-167): the order's link by email, what
-becomes of the order in Telegram or by email, and the links of an address's open orders.
+becomes of the order in Telegram, on the phone (D-203) or by email, and the links of an address's open orders.
 
 The rules are those of the news for a buyer with an account (`order_email`, D-166): once at most
 (`kept_order_news` says `sending` before anybody outside hears anything), only while it is still
-true, in Telegram or by email and never in both, inside the same part of the day's emails, where a
+true, in Telegram, on the phone or by email and never in two of them, inside the same part of the day's emails, where a
 shop's new order comes first. No log and no error names a number or an address.
 """
 
@@ -24,7 +24,7 @@ from markx.core.db import session_scope
 from markx.delivery.models import Shipment
 from markx.kept import service as keeping
 from markx.kept import texts as kept_texts
-from markx.notifications import email, order_email, texts
+from markx.notifications import email, order_email, order_email_texts, texts
 from markx.notifications import service as notifications
 from markx.notifications.delivery import Reason, telegram_is_away
 from markx.notifications.models import EmailPurpose, EmailRecord, EmailStatus, Outbox
@@ -44,6 +44,9 @@ from markx.orders.models import (
     Order,
     SellerOrder,
 )
+from markx.phones import news as phone_news
+from markx.phones import service as phones
+from markx.phones.sender import get_phone_sender
 from markx.telegram_bot import kept as bot
 
 logger = logging.getLogger("markx.kept.news")
@@ -122,7 +125,8 @@ def _claim(side: Session, news: KeptOrderNews, kept: KeptOrder) -> int | None:
         return None
     if (
         still.stopped_at is not None
-        or (still.telegram_id, still.email) != (kept.telegram_id, kept.email)
+        or (still.telegram_id, still.phone_id, still.email)
+        != (kept.telegram_id, kept.phone_id, kept.email)
         or (still.corrected_at is not None and still.corrected_at > row.created_at)
     ):
         _note(news.id, KeptNewsStatus.SKIPPED, "stopped", side=side)
@@ -141,20 +145,62 @@ def _again(db: Session, row: Outbox, news: KeptOrderNews, when: datetime, **more
 # -- Telegram --------------------------------------------------------------------------------------
 
 
-def _kept_by_email(db: Session, order: Order) -> KeptOrder | None:
-    there = keeping.of(db, order, KeptChannel.EMAIL)
-    open_ = there is not None and there.stopped_at is None and there.forgotten_at is None
-    return there if open_ else None
+def _next_place(db: Session, order: Order, channel: KeptChannel) -> KeptOrder | None:
+    """Where the order is kept after this one (`keeping.WAYS`), and can be heard of."""
+    for way in keeping.WAYS[keeping.WAYS.index(channel) + 1 :]:
+        there = keeping.of(db, order, way)
+        if keeping.hears(db, there):
+            return there
+    return None
 
 
-def _by_email_instead(db: Session, news: KeptOrderNews, order: Order) -> None:
-    """Telegram certainly did not take it: by email, where the order is kept there too. That the
-    code is a new one (D-174) stands on the page of the order."""
-    if news.template == keeping.NEW_CODE:
+def _the_next_way(
+    db: Session, news: KeptOrderNews, order: Order, channel: KeptChannel = KeptChannel.TELEGRAM
+) -> None:
+    """This one certainly did not take it: the next, where the order is kept there too. That the
+    code is a new one (D-174) no email says: it stands on the page of the order."""
+    there = _next_place(db, order, channel)
+    if there is None or (news.template == keeping.NEW_CODE and there.channel == KeptChannel.EMAIL):
+        if channel is KeptChannel.PHONE:
+            _on_with_telegram(db, news, order)
         return
-    there = _kept_by_email(db, order)
-    if there is not None:
-        keeping.tell(db, there, news.template, news.seller_order_id, datetime.now(UTC))
+    keeping.tell(db, there, news.template, news.seller_order_id, datetime.now(UTC))
+
+
+def _given_up_in_telegram(db: Session, news: KeptOrderNews, order: Order) -> KeptOrderNews | None:
+    """The same news in Telegram, which was only away when it was given up for the phone."""
+    there = keeping.of(db, order, KeptChannel.TELEGRAM)
+    if there is None or not keeping.hears(db, there):
+        return None
+    return db.scalar(
+        select(KeptOrderNews)
+        .where(
+            KeptOrderNews.kept_order_id == there.id,
+            KeptOrderNews.template == news.template,
+            KeptOrderNews.seller_order_id.is_not_distinct_from(news.seller_order_id),
+            KeptOrderNews.status == KeptNewsStatus.FAILED.value,
+            KeptOrderNews.reason.in_([code.value for code in RETRYABLE_PUSH_ERRORS]),
+            KeptOrderNews.created_at > datetime.now(UTC) - order_email.GIVE_UP,
+        )
+        .order_by(KeptOrderNews.created_at.desc())
+        .limit(1)
+        .with_for_update()
+    )
+
+
+def _on_with_telegram(db: Session, news: KeptOrderNews, order: Order) -> None:
+    """No phone took it, and no email says it. Where Telegram was only away, it is tried on there for
+    a day, as for everybody whom nothing else reaches (D-170)."""
+    before = _given_up_in_telegram(db, news, order)
+    if before is None:
+        return
+    before.status, before.updated_at = KeptNewsStatus.PENDING.value, datetime.now(UTC)
+    db.flush()
+    notifications.enqueue(
+        db, keeping.TOPICS[KeptChannel.TELEGRAM],
+        {"news_id": str(before.id), "deferred": 0, "only_telegram": True},
+        run_after=datetime.now(UTC) + TRY_ON_EVERY,
+    )  # fmt: skip
 
 
 def handle_telegram(db: Session, row: Outbox) -> None:
@@ -165,12 +211,14 @@ def handle_telegram(db: Session, row: Outbox) -> None:
     sender = get_push_sender()
     if sender is None:
         _note(news.id, KeptNewsStatus.FAILED, "telegram_provider_not_configured")
-        _by_email_instead(db, news, order)
+        _the_next_way(db, news, order)
         return
     assert kept.telegram_id is not None
+    # The phone was tried already, and did not take it (`_on_with_telegram`).
+    another = not row.payload.get("only_telegram") and _next_place(db, order, KeptChannel.TELEGRAM)
     if (
         news.attempts >= TELEGRAM_TRIES
-        and not _kept_by_email(db, order)
+        and not another
         and telegram_is_away(db)
         and _again(db, row, news, datetime.now(UTC) + TRY_ON_EVERY)
     ):
@@ -192,19 +240,72 @@ def handle_telegram(db: Session, row: Outbox) -> None:
         wait = WAITS[tries - 1] if tries < TELEGRAM_TRIES else TRY_ON_EVERY
         if (
             exc.code in RETRYABLE_PUSH_ERRORS
-            and (tries < TELEGRAM_TRIES or not _kept_by_email(db, order))
+            and (tries < TELEGRAM_TRIES or not another)
             and _again(db, row, news, datetime.now(UTC) + wait)
         ):
             _note(news.id, KeptNewsStatus.PENDING, exc.code.value)
             return
         _note(news.id, KeptNewsStatus.FAILED, exc.code.value)
-        _by_email_instead(db, news, order)
+        if another:
+            _the_next_way(db, news, order)
         return
     except Exception as exc:
         logger.warning("the push adapter raised", extra={"error": type(exc).__name__})
         _note(news.id, KeptNewsStatus.UNKNOWN, "send_error")
         return
     _note(news.id, KeptNewsStatus.ACCEPTED)
+
+
+# -- on the phone (D-203) --------------------------------------------------------------------------
+
+
+def handle_phone(db: Session, row: Outbox) -> None:
+    ready = _ready(db, row)
+    if ready is None:
+        return
+    news, kept, order = ready
+    phone, carrier = phones.of_order(db, kept), get_phone_sender()
+    if phone is None or carrier is None:
+        _note(news.id, KeptNewsStatus.SKIPPED, phone_news.Reason.NO_PHONE)
+        _the_next_way(db, news, order, KeptChannel.PHONE)
+        return
+    language, params = kept.language, _params(db, news, order)
+    message = phone_news.short(
+        phone_news.title(news.template, order.code, language),
+        order_email_texts.lines(news.template, params, language),
+        path=keeping.link_of(kept, order, language).removeprefix(
+            get_config().public_origin.rstrip("/")
+        ),
+        language=language, tag=str(news.id), lives=timedelta(days=1), urgent=False,
+    )  # fmt: skip
+    with session_scope() as side:
+        tries = _claim(side, news, kept)
+    if tries is None:
+        return
+    outcome = phone_news.to_each(carrier, [phone], message)
+    if outcome.took:
+        _note(news.id, KeptNewsStatus.ACCEPTED)
+        return
+    # Whom nothing else reaches is tried on for a day (D-170).
+    alone = not _next_place(db, order, KeptChannel.PHONE) and not _given_up_in_telegram(
+        db, news, order
+    )
+    wait = phone_news.WAITS[tries - 1] if tries < phone_news.TRIES else TRY_ON_EVERY
+    if (
+        outcome.again
+        and (tries < phone_news.TRIES or alone)
+        and _again(db, row, news, datetime.now(UTC) + wait)
+    ):
+        _note(news.id, KeptNewsStatus.PENDING, outcome.reason)
+        return
+    if outcome.gone:
+        with session_scope() as side:
+            phones.forget(side, outcome.gone)
+    if outcome.perhaps:  # never a second one
+        _note(news.id, KeptNewsStatus.UNKNOWN, outcome.reason)
+        return
+    _note(news.id, KeptNewsStatus.FAILED, outcome.reason)
+    _the_next_way(db, news, order, KeptChannel.PHONE)
 
 
 def _params(db: Session, news: KeptOrderNews, order: Order) -> dict[str, str]:

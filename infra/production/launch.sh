@@ -326,6 +326,10 @@ make_the_settings() {
   set_line "$api" MARKX_TELEGRAM_BOT_TOKEN "$token"
   ensure_line "$api" MARKX_TELEGRAM_PUSH_PROVIDER bot_api
   ensure_line "$api" MARKX_TELEGRAM_WEBHOOK_SECRET "$(random_secret)"
+  # The key for news on people's phones (D-203), made once. In a file of its own, because it never
+  # leaves this server: the copy of the secrets that goes away with the backups (escrow) holds api.env
+  # and not this. A new server makes a new one, and each phone is asked for its yes once more.
+  ensure_line "$config_dir/push.env" MARKX_PUSH_KEY "$(fernet_key)"
   if [[ "$rehearsal" == 1 ]]; then
     set_line "$api" MARKX_STORAGE_ENDPOINT_URL "$inside_url"
     set_line "$api" MARKX_GCS_METADATA_URL "$inside_url"

@@ -9,6 +9,7 @@ import { apiErrorText, type ErrorTexts, fill, type Locale, type Messages } from 
 import { BUTTON, BUTTON_QUIET, FIELD, HEADING } from "@/lib/ui";
 
 import { DoneLine } from "./DoneLine";
+import { PhoneLate } from "./phone/PhoneLate";
 import { ProblemNotice } from "./Resilience";
 
 const GOOD = "font-semibold text-highland wrap-anywhere";
@@ -122,6 +123,7 @@ export function KeepOrder({ link, copy = false, lang, t }: { link: OrderLink; co
         </form>
       ) : null}
       {said ? <p role="status" className="text-sm font-semibold text-highland">{said}</p> : null}
+      {keep.phone_key ? <PhoneLate who="guest" guest={{ id, expires, signature, key: keep.phone_key, now: shows }} home lang={lang} /> : null}
       <p className="text-sm text-slate">{k.yours}</p>
     </div>
   );

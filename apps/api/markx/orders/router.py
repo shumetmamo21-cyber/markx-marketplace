@@ -96,6 +96,7 @@ from markx.orders.schemas import (
     SellerOrderOut,
     WithoutSaleListOut,
 )
+from markx.phones.schemas import PhoneHereIn, PhoneYesIn
 from markx.trust.models import CaseDecision
 
 router = APIRouter()
@@ -821,6 +822,57 @@ def guest_keeps_the_order_by_email(
         by_mail=by_mail,
     )  # fmt: skip
     return KeepOut(**asdict(kept.state(db, order, by_mail=by_mail)))
+
+
+@router.post("/track/{order_id}/keep/phone", response_model=KeepOut, tags=["orders"])
+def guest_keeps_the_order_on_this_phone(
+    order_id: uuid.UUID,
+    body: PhoneYesIn,
+    expires: Annotated[int, Query(ge=0)],
+    signature: Annotated[str, Query(min_length=20, max_length=64)],
+    request: Request,
+    db: Db,
+) -> KeepOut:
+    """What becomes of the order is said on this phone from now on, where no Telegram says it
+    (D-203)."""
+    order = _guests_order(db, order_id, expires, signature)
+    by_mail = service.mail_version(signature)
+    kept.keep_on_phone(
+        db, order, given=body.given(), language=body.language, ip=client_ip(request),
+        by_mail=by_mail,
+    )  # fmt: skip
+    return _kept_here(db, order, signature, body.endpoint)
+
+
+def _kept_here(db: Db, order: Order, signature: str, endpoint: str) -> KeepOut:
+    said = kept.state(db, order, by_mail=service.mail_version(signature))
+    return KeepOut(**asdict(said), on_this_phone=kept.on_this_phone(db, order, endpoint))
+
+
+@router.post("/track/{order_id}/keep/phone/here", response_model=KeepOut, tags=["orders"])
+def is_the_order_kept_on_this_phone(
+    order_id: uuid.UUID,
+    body: PhoneHereIn,
+    expires: Annotated[int, Query(ge=0)],
+    signature: Annotated[str, Query(min_length=20, max_length=64)],
+    db: Db,
+) -> KeepOut:
+    """Whether its news come to the browser that asks: its own address is not written into a link."""
+    order = _guests_order(db, order_id, expires, signature)
+    return _kept_here(db, order, signature, body.endpoint)
+
+
+@router.post("/track/{order_id}/keep/phone/no", response_model=KeepOut, tags=["orders"])
+def guest_ends_the_news_on_this_phone(
+    order_id: uuid.UUID,
+    body: PhoneHereIn,
+    expires: Annotated[int, Query(ge=0)],
+    signature: Annotated[str, Query(min_length=20, max_length=64)],
+    db: Db,
+) -> KeepOut:
+    order = _guests_order(db, order_id, expires, signature)
+    kept.not_on_phone(db, order, endpoint=body.endpoint)
+    return _kept_here(db, order, signature, body.endpoint)
 
 
 @router.get("/guest-orders/lost", response_model=LostOrderWaysOut, tags=["orders"])

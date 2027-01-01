@@ -3,6 +3,8 @@ import { notFound } from "next/navigation";
 import { Icon } from "@/components/Icon";
 import { FoldTitle } from "@/components/Fold";
 import { NoNews } from "@/components/NoNews";
+import { PhoneLate } from "@/components/phone/PhoneLate";
+import { PhoneAsk } from "@/components/phone/PhoneAsk";
 import { Note } from "@/components/Note";
 import { NotLoaded } from "@/components/NotLoaded";
 import { OwedBills } from "@/components/OwedBills";
@@ -248,6 +250,8 @@ export default async function SellerOverview({ params }: PageProps<"/[lang]/sell
           <ProblemsLine orders={summary.data?.orders} base={base} t={t} />
           <QuestionsLine waiting={summary.data?.questions_waiting} base={base} t={t} />
           {summary.data ? <SellerSummary summary={summary.data} base={base} lang={lang} t={t} /> : <NotLoaded t={t} />}
+          {/* After its numbers. The home screen is offered once the shop was approved, and not before (D-203). */}
+          {news?.data?.phone_offered ? <PhoneLate who="shop" home={active} lang={lang}><PhoneAsk who="shop" by={news.data.by} t={t} /></PhoneLate> : null}
           <QuickActions can={(capability) => shop.capabilities.includes(capability)} active={active} base={base} t={t} />
         </>
       )}

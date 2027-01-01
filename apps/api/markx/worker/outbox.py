@@ -54,6 +54,7 @@ from markx.notifications.sms import get_sms_sender
 from markx.offers import reminders
 from markx.ops import service as ops
 from markx.ops import staff_news
+from markx.phones import news as phone_news
 from markx.reviews import service as reviews
 from markx.search import service as search
 from markx.telegram_bot import rider_link
@@ -125,8 +126,10 @@ HANDLERS: dict[str, Handler] = {
     security.TOPIC_NOTICE: security.handle,
     reminders.TOPIC_EMAIL: reminders.handle_email,
     staff_news.TOPIC_EMAIL: staff_news.handle_email,
+    phone_news.TOPIC: phone_news.handle,
     order_email_texts.TOPIC: order_email.handle,
     kept.TOPIC_TELEGRAM: kept_news.handle_telegram,
+    kept.TOPIC_PHONE: kept_news.handle_phone,
     kept.TOPIC_EMAIL: kept_news.handle_email,
     kept.TOPIC_LOST: kept_news.handle_lost,
     telegram_removal.TOPIC_EMAIL: telegram_removal.send_email,

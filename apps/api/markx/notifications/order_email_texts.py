@@ -411,10 +411,21 @@ WHY_BY_EMAIL = named(
         "am": "[[brand:am]] ይህን በቴሌግራም ሊነግርዎ ስላልቻለ በኢሜይል ልኮታል።",
     }
 )
+# A shop's new order goes there in any case (D-203).
+WHY_EVERY_WAY = named(
+    {
+        "en": "A new order comes in every way in which [[brand]] reaches you.",
+        "am": "አዲስ ትዕዛዝ [[brand:am]] እርስዎን በሚያገኝባቸው መንገዶች ሁሉ ይመጣል።",
+    }
+)
 CONNECT = {
     "en": "To hear of your orders in Telegram, connect it in your account.",
     "am": "ስለ ትዕዛዞችዎ በቴሌግራም እንዲነገርዎ በመለያዎ ውስጥ ቴሌግራምን ያገናኙ።",
 }
+
+
+def why(template: str) -> dict[str, str]:
+    return WHY_EVERY_WAY if template == NEW_ORDER else WHY_BY_EMAIL
 
 
 def subject(template: str, code: str, language: str) -> str:

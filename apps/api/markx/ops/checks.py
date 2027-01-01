@@ -71,6 +71,7 @@ from markx.orders.models import (
     SellerOrderStatus,
 )
 from markx.payments.models import FeeCharge, LedgerEntry
+from markx.phones.sender import PhoneErrorCode
 from markx.trust.models import (
     CaseStage,
     DisputeCase,
@@ -889,6 +890,11 @@ def notification_delivery_failures(db: Session, now: datetime) -> list[Finding]:
         select(NotificationDelivery.channel, NotificationDelivery.reason, func.count())
         .where(
             NotificationDelivery.status.in_(NOT_DELIVERED),
+            # Somebody took the browser off their phone (D-203): no fault, and another way goes on.
+            or_(
+                NotificationDelivery.reason.is_(None),
+                NotificationDelivery.reason != PhoneErrorCode.GONE.value,
+            ),
             NotificationDelivery.completed_at >= now - timedelta(hours=1),
             NotificationDelivery.completed_at <= now,
         )

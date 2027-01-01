@@ -11,7 +11,7 @@ const BEGINS = {
   guests: ["guest_checkout.", "risk."],
   bills: ["billing.", "payments."],
   reviews: ["reviews.", "questions."],
-  contact: ["support.", "staff.", "telegram.", "notifications.failure_", "notifications.stale_"],
+  contact: ["support.", "staff.", "telegram.", "phone.", "notifications.failure_", "notifications.stale_"],
   staffSignIn: ["auth.staff_"],
   email: ["email.", "auth.email_"],
   sms: ["sms.", "auth.sms_", "auth.otp_", "notifications.sms_"],

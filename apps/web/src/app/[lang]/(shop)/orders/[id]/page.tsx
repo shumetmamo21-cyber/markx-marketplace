@@ -10,6 +10,9 @@ import { JustDone } from "@/components/JustDone";
 import { NeedsScript } from "@/components/NeedsScript";
 import { Note } from "@/components/Note";
 import { NoNews } from "@/components/NoNews";
+import { KeepCodes } from "@/components/phone/KeepCodes";
+import { PhoneLate } from "@/components/phone/PhoneLate";
+import { PhoneAsk } from "@/components/phone/PhoneAsk";
 import { NotForStaff } from "@/components/NotForStaff";
 import { Notices } from "@/components/Notices";
 import { OrderActions } from "@/components/OrderActions";
@@ -30,6 +33,7 @@ import { type Locale, fill, isLocale } from "@/lib/i18n";
 import { BACK, PIN, STAR } from "@/lib/icons";
 import { paymentLabel, statusLabel } from "@/lib/labels";
 import { accountHref } from "@/lib/account-parts";
+import { keptCodes } from "@/lib/phone/kept-codes";
 import { getMessages } from "@/lib/messages";
 import { goesTo } from "@/lib/order-address";
 import { isOver, orderStatus, orderWay } from "@/lib/order-progress";
@@ -101,12 +105,15 @@ export default async function OrderPage({ params }: PageProps<"/[lang]/orders/[i
   const address = goesTo(order, lang);
   // An order that is over is opened to order the same again: on top then.
   const over = isOver(order);
+  // Right after the order it stands on top. Later the code for the door and what the shop says come first.
+  const justPlaced = order.seller_orders.every((part) => part.status === "placed");
+  const onThisPhone = over || !news.data?.phone_offered ? null : <PhoneLate who="buyer" home lang={lang}><PhoneAsk who="buyer" by={news.data.by} t={t} /></PhoneLate>;
   const again = <ReorderButton orderId={order.id} lang={lang} t={pressed} />;
 
   return (
     <div className="mx-auto max-w-3xl space-y-4">
       {/* Checkout leads here; said until a shop has done something. */}
-      {order.seller_orders.every((part) => part.status === "placed") ? <JustDone what={`placed-${order.id}`} words={fill(t.guest.placed, { code: order.code })} /> : null}
+      {justPlaced ? <JustDone what={`placed-${order.id}`} words={fill(t.guest.placed, { code: order.code })} /> : null}
       {/* The same, where something was changed after it was sent. */}
       <JustDone what={`older-${order.id}`} words={`${fill(t.guest.placed, { code: order.code })} ${t.guest.asFirstSent}`} className="font-semibold text-clay" />
       <NeedsScript words={t.cart.needsScript} />
@@ -122,6 +129,8 @@ export default async function OrderPage({ params }: PageProps<"/[lang]/orders/[i
       </header>
       {/* Of an order that is over nothing more is told. */}
       {over ? again : <NoNews news={news.data} who="buyer" lang={lang} t={t} />}
+      {justPlaced ? onThisPhone : null}
+      <KeepCodes mine order={keptCodes(order, lang, t)} />
 
       {order.seller_orders.map((part) => {
         // A digital order (D-115): the shop confirms, the buyer pays the shop
@@ -254,6 +263,8 @@ export default async function OrderPage({ params }: PageProps<"/[lang]/orders/[i
           {address.notes ? <p className="whitespace-pre-line break-words text-sm text-slate">{address.notes}</p> : null}
         </section>
       ) : null}
+
+      {justPlaced ? null : onThisPhone}
 
       {over ? null : again}
 

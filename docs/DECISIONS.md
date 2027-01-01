@@ -18872,3 +18872,83 @@ Of the smaller things it named, these were repaired as well: the number of anoth
 ### 10. A recovery drill at the hour of the nightly backup
 
 Found while this part was checked: a drill that begins in the second in which the nightly backup begins gave up, because two backups are never made at once. It now waits for the other one, half an hour at most, and then makes its own (`run_when_free`), as `deploy.sh` did before. Test: `test_backup_commands.py`.
+
+## D-203 News on every phone, and a page without a network (the founder's request of the evening of 31 December 2026, part 2)
+
+**Asked for by the founder on 31 December 2026,** as part 2 of five and a last check. Branch `claude/sweet-albattani-u4271i-part2`. **Changes** P-141-4 (the icon on a home screen opens a window of its own), D-166 and D-170 (the ways of news), D-167 (a third place for an order without an account),
+D-153 (the draft about privacy). **Migration 0079 only adds:** one table, one column, and three rules that grow wider. Nothing deployed; no account, no paid resource, no money. Nothing was sent to a real phone.
+
+### 1. News on the phone
+
+- **Web Push:** the browser makes keys of its own, and MarkX's server hands each message, locked with them, to the browser maker's service, which wakes the phone. It costs nothing and needs no account anywhere. Nobody on the way can read it. Written with the library that is there already (`phones/crypto.py`),
+  and held to the standard's own example (RFC 8291).
+- **One press, and only where somebody waits for news:** after an order, on the account page, on a shop's first page. Never on arrival. Also without an account: the order is then kept on the phone as it is kept in a Telegram or at an address (D-167), with the same rules about a wrong address (D-174).
+- **One way at a time:** Telegram; the phone where Telegram certainly did not take it; email where no phone took it either. **Only a shop's new order goes every way that its people have, at once.** What a phone may have, because the answer was lost, is not sent again, there or anywhere else. Where Telegram was only away and no phone took it either, whoever has no email address is tried on in Telegram for a day, as before (D-170).
+- **It says what the email says,** shorter: the code of the order, and for a shop its own products (F-26). Never a buyer's name, number or place, never the code for the door, never the key of a digital product. Pressed, it opens the page of the order, and no other site.
+- **The quiet hours stay:** what waits for the morning waits for it here too; news of an order come at once, as in Telegram.
+- **It ends with the sign-in:** whoever signs out there, or on every device, hears nothing there any more, and neither does whoever signs in next, before their own yes. A phone that is not reached any more is forgotten at once (404, 410), and the same news go by email.
+- **The key** is made by the launch, in a file of its own (`/etc/markx/push.env`), which no copy of the settings takes along. A new server makes a new one.
+- **The server calls no address that somebody made up:** only the services of the browsers (Google, Mozilla, Apple, Microsoft).
+
+### 2. The home screen
+
+MarkX can stand there with its icon, in a window of its own. It is offered once in a phone's life: after an order, or on the first page of a shop that was approved. On an iPhone the page says which two buttons do it, because no browser there can; and that news come there only once it stands on the home screen (Apple's rule).
+
+### 3. Without a network
+
+- **A page that is open says so,** in both languages. It keeps what was typed: a link does not lead away from it. As soon as the network is back, an order and what goes into the cart are sent once more by themselves: an order has its key (D-100), so it arrives once, also when only the answer was lost. Everything else waits for the press on "Try again", with what was typed: a price, a payment or a half-written sentence must not go out by itself. It also waits once something was changed, and after ten minutes; and nothing is sent by itself more than three times.
+- **A page that is asked for** and cannot come has a page in both languages in its place, which comes back by itself.
+- **The code for the door** of an order that was opened before is there without a network, with the shop and how the order stood. Nothing else is kept: no name, no number, no place. It goes when somebody signs out or in there, and with the next page that is opened after a sign-in was ended on another phone or by its time. Of an order without an account it stays for 60 days at the most.
+- **No phone stays on an old version:** as long as there is a network every page comes from the server. The phone's own program is asked for with every page and is never kept on the way. A page that was left open is read anew when somebody comes back to it, unless something stands in one of its fields.
+- **One setting, `phone.enabled`,** switches all of it off: no news go out, nothing is offered, and every phone takes away what it kept, and the program itself, the next time it opens MarkX.
+- No page carries more than 0.6 KB for it, and where the question stands 1 KB: everything else comes when it is needed (`/gone.js` from the phone itself; what follows a yes, with its words, after the press).
+
+### 4. PROVISIONAL values, eight
+
+| Id | Value | Why |
+| --- | --- | --- |
+| P-203-1 | Only the services of Google, Mozilla, Apple and Microsoft are called | Every browser that people use here has one of them. Another one is told that it cannot be done |
+| P-203-2 | One account hears news on five phones and computers at the most; the one that said yes longest ago gives way | A shop's phones and its computer |
+| P-203-3 | 120 times an hour one network may say yes or no | Many people share one address of a mobile network |
+| P-203-4 | A service that does not answer is left alone for a minute | So that the messages of everybody else do not wait for it |
+| P-203-5 | A guest on an iPhone is offered Telegram and email, and no news on the phone | There it works only from the home screen, and a guest's link opens in the browser |
+| P-203-7 | A message that a phone may have is never sent a second time; only a shop's new order is | Rather once too few than twice: every news stands in MarkX itself too. Whoever must answer within hours shall not miss it |
+| P-203-8 | By itself something is sent again for ten minutes and three times at the most | Later, nobody knows any more what it was |
+| P-203-6 | A sign-in that ended by itself after 30 days without a visit ends the news too | A phone that was sold or lost must fall silent |
+
+### 5. After the day of the domain
+
+A phone says yes to one address. After a move nobody gets the same news from the old and the new place: phones of the old address are not used any more. Each person says yes once more: `docs/runbooks/the-domain.md`, part 3.
+
+### 6. Existing tests that were changed
+
+| Where | What changed, and why |
+| --- | --- |
+| `link-card.test.ts`, `link-card.mjs` | The icon opens a window of its own (P-141-4) |
+| `network-recovery.mjs` | The page goes on by itself when the network is back, so nobody presses "Try again" there; that one order comes of it is still counted, also when its answer is lost several times. The button itself is still pressed where the server fails |
+| `test_d166_news_reach_whoever_has_no_telegram.py` | A shop's new order goes by email too when Telegram has it, so three tests ask the same of the buyer's news or of the next news of the shop; the answer about how news arrive has one field more |
+| `test_d167_a_guest_keeps_the_order.py` | Where an order is kept has three fields more; "nothing is offered" holds for the phone too |
+| `no-news.test.ts`, `what-a-browser-keeps.test.ts`, `without-telegram.test.ts`, `test_protection.py` | Their lists have the new field, names, words and table |
+
+None checks less than before.
+
+### 7. New tests
+
+`tests/api/test_d203_news_on_every_phone.py` (57), `lib/phone/worker.test.ts` (14), `lib/phone/gone.test.ts` (6), and the journey `on-the-phone.mjs`, which breaks off the network in the middle of an order, twice. **UNKNOWN:** how real phones behave; whether a phone that saves its battery shows a message late. The pages: `docs/design/screenshots/on-the-phone.md`.
+
+### 8. The independent review
+
+Somebody who had built nothing of it read the code, ran it in a browser of their own and took single rules out to see whether a test noticed. Eight things had to be repaired, and are, each with a test:
+
+1. When the network came back, the page sent everything once more by itself, also an old price and stock over newer ones. Now only what counts once however often it arrives.
+2. The same with a sentence that somebody was still writing.
+3. The same without an end, where one address always breaks off.
+4. The code for the door stayed on a phone whose sign-in was ended on another one.
+5. News came twice where the answer of a phone's service was lost: by email too, or on the phone again.
+6. News did not come at all to whoever has Telegram while it was away, and a phone that is not reached any more.
+7. The page of a guest's order said "on this phone" of any phone, and the button ended the news on another one.
+8. A signature that the services refuse, for instance because the server's clock is wrong, would have forgotten every phone.
+
+Of the smaller things these were repaired as well: news that still stand on the screen go when somebody signs out; a browser that was taken off a phone raises no alert; a choice in a list is not lost when a new version is taken in; "Try again" beside a price sends what stands in the fields; two sentences that were not quite true; and tests for eleven rules that no test had held.
+
+Then it looked at the repairs, and found two things that they had brought: whoever stopped the bot was given up on the phone after a quarter of an hour instead of a day, because their Telegram counted as another way; and the page still promised to go on by itself where it waits for a press now, and did so only once in the life of a tab. Both are repaired, each with a test. A third look found that an order of hours ago could still go out by itself after a second, short outage: now it is counted for each button, and one that is too old waits for a press for good.

@@ -31,7 +31,7 @@ from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
 from sqlalchemy import exists, func, or_, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, aliased
 
 from markx.accounts.models import User, UserStatus
 from markx.billing import service as billing
@@ -173,7 +173,7 @@ _AT_STAGE: dict[str, CaseStage] = {
     "order.problem_with_staff_for_seller": CaseStage.STAFF,
     "order.problem_not_there_for_seller": CaseStage.STAFF,
 }
-_TIME_TO_ANSWER = (NEW_ORDER, "order.approaching_response_deadline")
+TIME_TO_ANSWER = (NEW_ORDER, "order.approaching_response_deadline")
 
 
 _SLUG = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*")
@@ -225,7 +225,7 @@ def still_true(db: Session, template: str, params: dict[str, Any], now: datetime
     if template in _AT_STAGE:
         stage = select(DisputeCase.stage).where(DisputeCase.seller_order_id == part.id)
         return db.scalar(stage) == _AT_STAGE[template]
-    if template in _TIME_TO_ANSWER:
+    if template in TIME_TO_ANSWER:
         return part.response_deadline > now
     if template == "order.rider_handed_over_for_seller":
         return part.paid_at is None  # it asks the shop to write the payment down
@@ -367,7 +367,7 @@ def _nobody_answered(db: Session, notification: Notification) -> bool:
     part_id = _uuid(params.get("seller_order_id"))
     part = db.get(SellerOrder, part_id) if part_id is not None else None
     return (
-        notification.template in _TIME_TO_ANSWER
+        notification.template in TIME_TO_ANSWER
         and part is not None
         and part.status in (SellerOrderStatus.PLACED, SellerOrderStatus.EXPIRED)
     )
@@ -376,7 +376,7 @@ def _nobody_answered(db: Session, notification: Notification) -> bool:
 def _has_had_enough(db: Session, notification: Notification, now: datetime) -> bool:
     """Whether a person has had their share of 24 hours: a buyer of all their orders, somebody
     of a shop of this one order. A new order, and the reminder of it, have no such end."""
-    if notification.template in {*_TIME_TO_ANSWER, *BILLS, *ABSENCE, *SHOP_DAYS}:
+    if notification.template in {*TIME_TO_ANSWER, *BILLS, *ABSENCE, *SHOP_DAYS}:
         return False
     params: dict[str, Any] = notification.params or {}
     if notification.template in QUESTIONS:
@@ -388,7 +388,7 @@ def _has_had_enough(db: Session, notification: Notification, now: datetime) -> b
     of, of_a_shop = NotificationDelivery, Notification.params.has_key("seller_id")
     share = (
         (Notification.params["seller_order_id"].astext == str(params.get("seller_order_id")),
-         of_a_shop, of.template.not_in(_TIME_TO_ANSWER))
+         of_a_shop, of.template.not_in(TIME_TO_ANSWER))
         if to_shop
         else (~of_a_shop, of.template.not_in(QUESTIONS))
     )  # fmt: skip
@@ -430,8 +430,12 @@ def _questions_today(db: Session, notification: Notification, now: datetime) -> 
 
 
 def _link(template: str, params: dict[str, Any], language: str) -> str:
+    return f"{get_config().public_origin}{path(template, params, language)}"
+
+
+def path(template: str, params: dict[str, Any], language: str) -> str:
     """The order's own page, which asks whoever is not signed in to sign in first."""
-    origin = f"{get_config().public_origin}/{language}"
+    origin = f"/{language}"
     if "bill_id" in params:
         shop, bill = uuid.UUID(str(params["seller_id"])), uuid.UUID(str(params["bill_id"]))
         return f"{origin}/seller/{shop}/bills/{bill}"
@@ -455,7 +459,11 @@ def _link(template: str, params: dict[str, Any], language: str) -> str:
     return f"{origin}/orders/{uuid.UUID(str(params['order_id']))}"
 
 
-def _message(db: Session, notification: Notification, user: User) -> email.OutgoingEmail:
+def what_it_says(
+    db: Session, notification: Notification, user: User
+) -> tuple[str, dict[str, Any], str]:
+    """The template as it stands now, what its words are filled with, and the reader's language: for
+    an email, and for a message to a phone (D-203)."""
     params: dict[str, Any] = dict(notification.params or {})
     names = delivery._product_names(db, notification, user)
     if names:
@@ -477,7 +485,11 @@ def _message(db: Session, notification: Notification, user: User) -> email.Outgo
     now_said = when_sent.as_it_is_now(db, template, params, datetime.now(UTC))
     if now_said is None:
         raise texts.UnsafeText("the reminder is not true any more")
-    params = now_said
+    return template, now_said, language
+
+
+def _message(db: Session, notification: Notification, user: User) -> email.OutgoingEmail:
+    template, params, language = what_it_says(db, notification, user)
     assert user.email is not None
     return email_texts.order_email(
         to=user.email,
@@ -625,6 +637,13 @@ def news(db: Session, now: datetime) -> News:
     counted: Callable[..., Any] = func.count().filter
     of = NotificationDelivery
     not_taken = (DeliveryStatus.FAILED.value, DeliveryStatus.UNKNOWN.value)
+    # A new order goes every way (D-203): one that came in another needs nobody's call.
+    other = aliased(NotificationDelivery)
+    came = exists().where(
+        other.notification_id == of.notification_id,
+        other.channel.in_((DeliveryChannel.TELEGRAM.value, DeliveryChannel.PHONE.value)),
+        other.status == DeliveryStatus.ACCEPTED.value,
+    )
     row = db.execute(
         select(
             counted(of.status == DeliveryStatus.ACCEPTED.value),
@@ -632,10 +651,12 @@ def news(db: Session, now: datetime) -> News:
             counted(
                 of.reason == Reason.EMAIL_PART_USED,
                 of.template.not_in(QUESTIONS | {shop_texts.WEEK}),
+                ~came,
             ),
-            counted(of.status.in_(not_taken)),
+            counted(of.status.in_(not_taken), ~came),
             counted(
                 of.template == NEW_ORDER,
+                ~came,
                 or_(of.reason == Reason.EMAIL_PART_USED, of.status.in_(not_taken)),
             ),
         ).where(of.channel == CHANNEL.value, of.updated_at > now - email.TOTAL_WINDOW)

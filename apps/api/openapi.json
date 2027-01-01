@@ -8721,10 +8721,34 @@
             "title": "New Codes",
             "type": "integer"
           },
+          "on_a_phone": {
+            "default": false,
+            "description": "A phone said yes to news of the order, and still takes them.",
+            "title": "On A Phone",
+            "type": "boolean"
+          },
+          "on_this_phone": {
+            "default": false,
+            "description": "That phone is the one that asks. Said only where it gave its own address.",
+            "title": "On This Phone",
+            "type": "boolean"
+          },
           "open": {
             "description": "Something can still happen with the order: it can be kept.",
             "title": "Open",
             "type": "boolean"
+          },
+          "phone_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "News on the phone itself (D-203): what its browser needs to say yes. Null where that is switched off.",
+            "title": "Phone Key"
           },
           "telegram_by_email": {
             "default": false,
@@ -10320,9 +10344,10 @@
             "title": "Bot Link"
           },
           "by": {
-            "description": "`telegram`: their Telegram takes MarkX's messages. `email`: to their confirmed address, because no message in Telegram reaches them. `none`: they read it only in MarkX.",
+            "description": "`telegram`: their Telegram takes MarkX's messages. `phone`: to the phones that said yes, because no message in Telegram reaches them (D-203). `email`: to their confirmed address, because neither does. `none`: they read it only in MarkX.",
             "enum": [
               "telegram",
+              "phone",
               "email",
               "none"
             ],
@@ -10355,6 +10380,12 @@
             "default": false,
             "description": "This account opens with one Telegram alone, and its owner has not put away the words that an email address with a password opens it on any phone (D-183).",
             "title": "Only Telegram",
+            "type": "boolean"
+          },
+          "phone_offered": {
+            "default": false,
+            "description": "A phone can say yes to news here (D-203).",
+            "title": "Phone Offered",
             "type": "boolean"
           },
           "telegram_refuses": {
@@ -11931,6 +11962,143 @@
           "low_stock_offers"
         ],
         "title": "PerformanceOut",
+        "type": "object"
+      },
+      "PhoneHereIn": {
+        "additionalProperties": false,
+        "properties": {
+          "endpoint": {
+            "maxLength": 1024,
+            "minLength": 10,
+            "title": "Endpoint",
+            "type": "string"
+          }
+        },
+        "required": [
+          "endpoint"
+        ],
+        "title": "PhoneHereIn",
+        "type": "object"
+      },
+      "PhoneMovedIn": {
+        "additionalProperties": false,
+        "properties": {
+          "before": {
+            "description": "Its address until now.",
+            "maxLength": 1024,
+            "minLength": 10,
+            "title": "Before",
+            "type": "string"
+          },
+          "endpoint": {
+            "maxLength": 1024,
+            "minLength": 10,
+            "title": "Endpoint",
+            "type": "string"
+          },
+          "point": {
+            "description": "Its public key, base64url.",
+            "maxLength": 100,
+            "minLength": 80,
+            "title": "Point",
+            "type": "string"
+          },
+          "secret": {
+            "description": "Its secret, base64url.",
+            "maxLength": 32,
+            "minLength": 20,
+            "title": "Secret",
+            "type": "string"
+          }
+        },
+        "required": [
+          "endpoint",
+          "point",
+          "secret",
+          "before"
+        ],
+        "title": "PhoneMovedIn",
+        "type": "object"
+      },
+      "PhoneOut": {
+        "additionalProperties": false,
+        "properties": {
+          "first": {
+            "default": "none",
+            "description": "Where the news of this account go now.",
+            "enum": [
+              "telegram",
+              "phone",
+              "email",
+              "none"
+            ],
+            "title": "First",
+            "type": "string"
+          },
+          "key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What a browser needs to say yes. Null: news on phones are switched off.",
+            "title": "Key"
+          },
+          "on": {
+            "default": false,
+            "description": "News of this account come to this browser.",
+            "title": "On",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "key"
+        ],
+        "title": "PhoneOut",
+        "type": "object"
+      },
+      "PhoneYesIn": {
+        "additionalProperties": false,
+        "properties": {
+          "endpoint": {
+            "maxLength": 1024,
+            "minLength": 10,
+            "title": "Endpoint",
+            "type": "string"
+          },
+          "language": {
+            "enum": [
+              "am",
+              "en"
+            ],
+            "title": "Language",
+            "type": "string"
+          },
+          "point": {
+            "description": "Its public key, base64url.",
+            "maxLength": 100,
+            "minLength": 80,
+            "title": "Point",
+            "type": "string"
+          },
+          "secret": {
+            "description": "Its secret, base64url.",
+            "maxLength": 32,
+            "minLength": 20,
+            "title": "Secret",
+            "type": "string"
+          }
+        },
+        "required": [
+          "endpoint",
+          "point",
+          "secret",
+          "language"
+        ],
+        "title": "PhoneYesIn",
         "type": "object"
       },
       "PickUpIn": {
@@ -38498,6 +38666,195 @@
         ]
       }
     },
+    "/api/v1/phone": {
+      "get": {
+        "description": "Whether news can come to phones, and what a browser needs to say yes.",
+        "operationId": "news_on_phones_api_v1_phone_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PhoneOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "News On Phones",
+        "tags": [
+          "account"
+        ]
+      }
+    },
+    "/api/v1/phone/here": {
+      "post": {
+        "description": "The same, for this browser: its own address is not written into a link.",
+        "operationId": "news_on_this_phone_api_v1_phone_here_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PhoneHereIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PhoneOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "News On This Phone",
+        "tags": [
+          "account"
+        ]
+      }
+    },
+    "/api/v1/phone/moved": {
+      "post": {
+        "description": "The browser changed its own address and says so by itself, without its owner.",
+        "operationId": "this_phone_has_another_address_api_v1_phone_moved_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PhoneMovedIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ok"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "This Phone Has Another Address",
+        "tags": [
+          "account"
+        ]
+      }
+    },
+    "/api/v1/phone/no": {
+      "post": {
+        "operationId": "no_news_on_this_phone_api_v1_phone_no_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PhoneHereIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PhoneOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "No News On This Phone",
+        "tags": [
+          "account"
+        ]
+      }
+    },
+    "/api/v1/phone/yes": {
+      "post": {
+        "description": "News of this account come to this browser, for as long as it is signed in there.",
+        "operationId": "yes_to_news_on_this_phone_api_v1_phone_yes_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PhoneYesIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PhoneOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Yes To News On This Phone",
+        "tags": [
+          "account"
+        ]
+      }
+    },
     "/api/v1/problem-photos/{photo_id}/content": {
       "get": {
         "description": "The photo behind a signed link. The link alone is not enough: the same\nperson it was issued to must be signed in, and still be allowed.",
@@ -46448,6 +46805,230 @@
           }
         },
         "summary": "Guest Keeps The Order By Email",
+        "tags": [
+          "orders"
+        ]
+      }
+    },
+    "/api/v1/track/{order_id}/keep/phone": {
+      "post": {
+        "description": "What becomes of the order is said on this phone from now on, where no Telegram says it\n(D-203).",
+        "operationId": "guest_keeps_the_order_on_this_phone_api_v1_track__order_id__keep_phone_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Order Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "expires",
+            "required": true,
+            "schema": {
+              "minimum": 0,
+              "title": "Expires",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "signature",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 20,
+              "title": "Signature",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PhoneYesIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KeepOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Guest Keeps The Order On This Phone",
+        "tags": [
+          "orders"
+        ]
+      }
+    },
+    "/api/v1/track/{order_id}/keep/phone/here": {
+      "post": {
+        "description": "Whether its news come to the browser that asks: its own address is not written into a link.",
+        "operationId": "is_the_order_kept_on_this_phone_api_v1_track__order_id__keep_phone_here_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Order Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "expires",
+            "required": true,
+            "schema": {
+              "minimum": 0,
+              "title": "Expires",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "signature",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 20,
+              "title": "Signature",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PhoneHereIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KeepOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Is The Order Kept On This Phone",
+        "tags": [
+          "orders"
+        ]
+      }
+    },
+    "/api/v1/track/{order_id}/keep/phone/no": {
+      "post": {
+        "operationId": "guest_ends_the_news_on_this_phone_api_v1_track__order_id__keep_phone_no_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Order Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "expires",
+            "required": true,
+            "schema": {
+              "minimum": 0,
+              "title": "Expires",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "signature",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 20,
+              "title": "Signature",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PhoneHereIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KeepOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Guest Ends The News On This Phone",
         "tags": [
           "orders"
         ]

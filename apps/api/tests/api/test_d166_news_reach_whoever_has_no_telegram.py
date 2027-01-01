@@ -247,7 +247,6 @@ def test_in_a_shop_everybody_who_may_answer_orders_and_nobody_else(
     assert len(_mails(email_on, SHOP)) == 3
     # Somebody who left the shop meanwhile hears nothing of it.
     _with_addresses(db, bazaar)
-    drain(limit=None)
     db.execute(
         update(SellerMember).where(SellerMember.user_id == helper_id).values(is_active=False)
     )
@@ -286,8 +285,17 @@ def test_whoever_has_telegram_gets_it_there_and_no_email(
     _set(db, _buyers_phone(order), BUYER, telegram_id=502)
     _work()
     assert {m["telegram_id"] for m in read_dev_push_outbox()} == {501, 502}
-    assert email_on.taken == []
-    assert _by_email(db) == []
+    # A shop's new order alone goes every way that its people have (D-203).
+    assert _mails(email_on, BUYER) == []
+    assert _mails(email_on, SHOP) == [f"{BRAND}: New order {order['code']}: please answer"]
+    assert _by_email(db) == [("order.placed_for_seller", "accepted", None)]
+    gone = order["buyer"].post(
+        f"/me/orders/{order['id']}/seller-orders/{order['part']}/cancel", json={"reason": None}
+    )
+    assert gone.status_code == 200, gone.text
+    _work()
+    assert "order.cancelled_by_buyer" in {m["template"] for m in read_dev_push_outbox()}
+    assert len(email_on.taken) == 1
 
 
 @pytest.mark.parametrize(
@@ -338,15 +346,16 @@ def test_never_in_telegram_and_by_email(
     bazaar: Bazaar, db: DbSession, email_on: SmtpStandIn, monkeypatch: pytest.MonkeyPatch,
     answers: list[tuple[PushErrorCode, PushStatus]], emails: int,
 ) -> None:  # fmt: skip
+    # To the buyer: a shop's new order goes both ways on purpose (D-203).
     _telegram_says(monkeypatch, *answers)
-    _set(db, A_PHONE, SHOP, telegram_id=501)
     order = _order(bazaar)
+    _set(db, _buyers_phone(order), BUYER, telegram_id=502)
     _as_it_stands(db, order, response_deadline=datetime.now(UTC) + timedelta(hours=9))
     now = datetime.now(UTC)
     for _ in range(delivery.MAX_DELIVERY_ATTEMPTS + 2):
         now += timedelta(hours=1)
         _work(now)
-    assert len(_mails(email_on, SHOP)) == emails
+    assert len(_mails(email_on, BUYER)) == emails
 
 
 def test_a_worker_that_stops_in_the_middle_never_sends_it_twice(
@@ -365,10 +374,15 @@ def test_a_worker_that_stops_in_the_middle_never_sends_it_twice(
         raise Crash
 
     monkeypatch.setattr(email, "send_reserved", dies)
-    drain(limit=None)  # Telegram is not connected: the emails are asked for
-    for _ in range(2):
-        with pytest.raises(Crash):
+    # The shop's is asked for with the order (D-203), the buyer's once Telegram did not take it: the
+    # worker stops over each of them, in passes of their own.
+    stopped = 0
+    for _ in range(4):
+        try:
             drain(limit=None)
+        except Crash:
+            stopped += 1
+    assert stopped == 2
     monkeypatch.setattr(email, "send_reserved", real)
     _work(datetime.now(UTC) + outbox.retry_delay(1))
     assert sorted(sent) == sorted([BUYER, SHOP])
@@ -705,7 +719,10 @@ def test_everybody_reads_how_news_reaches_them(
     )
     monkeypatch.setattr(reach, "get_config", lambda: both)
     # `only_telegram`: an account that opens with Telegram alone (D-183).
-    nothing = {"telegram_refuses": False, "bot_link": None, "only_telegram": False}
+    # `phone_offered`: a phone can say yes to news here (D-203).
+    nothing = {
+        "telegram_refuses": False, "bot_link": None, "only_telegram": False, "phone_offered": True,
+    }  # fmt: skip
     shop = bazaar.a
     # Signed in with a number, no address, no Telegram.
     assert _news(shop) == {

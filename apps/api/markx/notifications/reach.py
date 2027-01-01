@@ -1,5 +1,5 @@
-"""How news of an order reaches one person outside MarkX (D-166): in Telegram, by email, or in
-neither way. The pages say it to the person themselves, where they wait for such news."""
+"""How news of an order reaches one person outside MarkX (D-166): in Telegram, on the
+phone, by email, or in no way. The pages say it to the person themselves, where they wait for such news."""
 
 from __future__ import annotations
 
@@ -14,15 +14,18 @@ from markx.accounts.models import User
 from markx.core.config import get_config
 from markx.notifications import email
 from markx.notifications.push import get_push_sender
+from markx.phones import service as phones
 
 
 @dataclass(frozen=True, slots=True)
 class Reach:
-    by: Literal["telegram", "email", "none"]
+    by: Literal["telegram", "phone", "email", "none"]
     telegram_refuses: bool
     can_connect_telegram: bool
     email_to_do: Literal["confirm", "add"] | None
     bot_link: str | None
+    # A browser may say yes to news here (D-203).
+    phone_offered: bool = False
 
 
 def of(db: Session, user: User) -> Reach:
@@ -33,7 +36,15 @@ def of(db: Session, user: User) -> Reach:
     emails = config.email_on and email.parts(db).orders > 0
     by_email = emails and user.email is not None and user.email_confirmed_at is not None
     return Reach(
-        by="telegram" if connected and not refuses else "email" if by_email else "none",
+        by=(
+            "telegram"
+            if connected and not refuses
+            else "phone"
+            if phones.of_account(db, user.id)
+            else "email"
+            if by_email
+            else "none"
+        ),
         telegram_refuses=refuses,
         can_connect_telegram=(
             user.telegram_id is None
@@ -49,4 +60,5 @@ def of(db: Session, user: User) -> Reach:
             if refuses and config.telegram_bot_username
             else None
         ),
+        phone_offered=phones.is_on(db),
     )

@@ -5115,6 +5115,103 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/phone": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * News On Phones
+         * @description Whether news can come to phones, and what a browser needs to say yes.
+         */
+        get: operations["news_on_phones_api_v1_phone_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/phone/here": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * News On This Phone
+         * @description The same, for this browser: its own address is not written into a link.
+         */
+        post: operations["news_on_this_phone_api_v1_phone_here_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/phone/moved": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * This Phone Has Another Address
+         * @description The browser changed its own address and says so by itself, without its owner.
+         */
+        post: operations["this_phone_has_another_address_api_v1_phone_moved_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/phone/no": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** No News On This Phone */
+        post: operations["no_news_on_this_phone_api_v1_phone_no_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/phone/yes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Yes To News On This Phone
+         * @description News of this account come to this browser, for as long as it is signed in there.
+         */
+        post: operations["yes_to_news_on_this_phone_api_v1_phone_yes_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/problem-photos/{photo_id}/content": {
         parameters: {
             query?: never;
@@ -7509,6 +7606,64 @@ export interface paths {
          *     for the door that could be seen with it becomes a new one (`new_code`, D-174).
          */
         post: operations["guest_keeps_the_order_by_email_api_v1_track__order_id__keep_email_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/track/{order_id}/keep/phone": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Guest Keeps The Order On This Phone
+         * @description What becomes of the order is said on this phone from now on, where no Telegram says it
+         *     (D-203).
+         */
+        post: operations["guest_keeps_the_order_on_this_phone_api_v1_track__order_id__keep_phone_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/track/{order_id}/keep/phone/here": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Is The Order Kept On This Phone
+         * @description Whether its news come to the browser that asks: its own address is not written into a link.
+         */
+        post: operations["is_the_order_kept_on_this_phone_api_v1_track__order_id__keep_phone_here_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/track/{order_id}/keep/phone/no": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Guest Ends The News On This Phone */
+        post: operations["guest_ends_the_news_on_this_phone_api_v1_track__order_id__keep_phone_no_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -11072,10 +11227,27 @@ export interface components {
              */
             new_codes: number;
             /**
+             * On A Phone
+             * @description A phone said yes to news of the order, and still takes them.
+             * @default false
+             */
+            on_a_phone: boolean;
+            /**
+             * On This Phone
+             * @description That phone is the one that asks. Said only where it gave its own address.
+             * @default false
+             */
+            on_this_phone: boolean;
+            /**
              * Open
              * @description Something can still happen with the order: it can be kept.
              */
             open: boolean;
+            /**
+             * Phone Key
+             * @description News on the phone itself (D-203): what its browser needs to say yes. Null where that is switched off.
+             */
+            phone_key?: string | null;
             /**
              * Telegram By Email
              * @description News of the order go to a Telegram that came from the link in an email: it ends with that link. The guest can still choose one that stays.
@@ -11652,10 +11824,10 @@ export interface components {
             bot_link?: string | null;
             /**
              * By
-             * @description `telegram`: their Telegram takes MarkX's messages. `email`: to their confirmed address, because no message in Telegram reaches them. `none`: they read it only in MarkX.
+             * @description `telegram`: their Telegram takes MarkX's messages. `phone`: to the phones that said yes, because no message in Telegram reaches them (D-203). `email`: to their confirmed address, because neither does. `none`: they read it only in MarkX.
              * @enum {string}
              */
-            by: "telegram" | "email" | "none";
+            by: "telegram" | "phone" | "email" | "none";
             /**
              * Can Connect Telegram
              * @description No Telegram is connected, and this server can connect one.
@@ -11673,6 +11845,12 @@ export interface components {
              * @default false
              */
             only_telegram: boolean;
+            /**
+             * Phone Offered
+             * @description A phone can say yes to news here (D-203).
+             * @default false
+             */
+            phone_offered: boolean;
             /**
              * Telegram Refuses
              * @description Telegram is connected, but refused the last message: the person stopped the bot, or never pressed Start there.
@@ -12279,6 +12457,72 @@ export interface components {
              * Format: date-time
              */
             to_time: string;
+        };
+        /** PhoneHereIn */
+        PhoneHereIn: {
+            /** Endpoint */
+            endpoint: string;
+        };
+        /** PhoneMovedIn */
+        PhoneMovedIn: {
+            /**
+             * Before
+             * @description Its address until now.
+             */
+            before: string;
+            /** Endpoint */
+            endpoint: string;
+            /**
+             * Point
+             * @description Its public key, base64url.
+             */
+            point: string;
+            /**
+             * Secret
+             * @description Its secret, base64url.
+             */
+            secret: string;
+        };
+        /** PhoneOut */
+        PhoneOut: {
+            /**
+             * First
+             * @description Where the news of this account go now.
+             * @default none
+             * @enum {string}
+             */
+            first: "telegram" | "phone" | "email" | "none";
+            /**
+             * Key
+             * @description What a browser needs to say yes. Null: news on phones are switched off.
+             */
+            key: string | null;
+            /**
+             * On
+             * @description News of this account come to this browser.
+             * @default false
+             */
+            on: boolean;
+        };
+        /** PhoneYesIn */
+        PhoneYesIn: {
+            /** Endpoint */
+            endpoint: string;
+            /**
+             * Language
+             * @enum {string}
+             */
+            language: "am" | "en";
+            /**
+             * Point
+             * @description Its public key, base64url.
+             */
+            point: string;
+            /**
+             * Secret
+             * @description Its secret, base64url.
+             */
+            secret: string;
         };
         /**
          * PickUpIn
@@ -25865,6 +26109,158 @@ export interface operations {
             };
         };
     };
+    news_on_phones_api_v1_phone_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PhoneOut"];
+                };
+            };
+        };
+    };
+    news_on_this_phone_api_v1_phone_here_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PhoneHereIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PhoneOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    this_phone_has_another_address_api_v1_phone_moved_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PhoneMovedIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ok"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    no_news_on_this_phone_api_v1_phone_no_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PhoneHereIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PhoneOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    yes_to_news_on_this_phone_api_v1_phone_yes_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PhoneYesIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PhoneOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     read_problem_photo_api_v1_problem_photos__photo_id__content_get: {
         parameters: {
             query: {
@@ -30344,6 +30740,120 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["KeepByEmailIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KeepOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    guest_keeps_the_order_on_this_phone_api_v1_track__order_id__keep_phone_post: {
+        parameters: {
+            query: {
+                expires: number;
+                signature: string;
+            };
+            header?: never;
+            path: {
+                order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PhoneYesIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KeepOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    is_the_order_kept_on_this_phone_api_v1_track__order_id__keep_phone_here_post: {
+        parameters: {
+            query: {
+                expires: number;
+                signature: string;
+            };
+            header?: never;
+            path: {
+                order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PhoneHereIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KeepOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    guest_ends_the_news_on_this_phone_api_v1_track__order_id__keep_phone_no_post: {
+        parameters: {
+            query: {
+                expires: number;
+                signature: string;
+            };
+            header?: never;
+            path: {
+                order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PhoneHereIn"];
             };
         };
         responses: {

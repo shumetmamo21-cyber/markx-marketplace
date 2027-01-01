@@ -8,7 +8,7 @@
 
 - **Your account:** your name, phone number, email address and language, your password in a form that cannot be read back, and the number of your Telegram account when you connect it. It is there so that you can sign in and be told about your orders. [[brand]] tells you in Telegram; when no message reaches you there, and you have confirmed your email address, by email.
 - **Your places of delivery:** names, up to two phone numbers, the town or the area, landmarks, a note for the rider, a photo of your gate if you add one, and the point on the map where you are, if you press the button for it there. Your phone is asked for that point only then, and you can take it away again; an order that you have placed keeps the point it was placed with. It is there so that your goods find you.
-- **Your orders:** what you ordered, from whom, the price, the place, how it went, and what was written about it; and, when you confirmed by phone that an order may be handed over without the code, whom [[brand]]'s staff reached and at which number. For an order as a guest the same, with the name and phone number you gave; and, if you choose to keep the order in Telegram or by email, the number of that Telegram account or the email address, for this order only. [[brand]] makes no account of them.
+- **Your orders:** what you ordered, from whom, the price, the place, how it went, and what was written about it; and, when you confirmed by phone that an order may be handed over without the code, whom [[brand]]'s staff reached and at which number. For an order as a guest the same, with the name and phone number you gave; and, if you choose to keep the order in Telegram or by email, the number of that Telegram account or the email address, for this order only; the same holds for the phone on which you say yes to its news. [[brand]] makes no account of them.
 - **Problems, reviews and reports:** what you write and the photos you add. [[brand]] takes the place and the camera out of every photo.
 - **Payments:** which way you paid, and the reference number you type for a digital product. [[brand]] never sees your bank account or your telebirr account.
 - **What you searched for,** and what you asked [[brand]] to find, with the phone number you left for it.
@@ -47,6 +47,7 @@
 # Who else gets something
 
 - **Telegram,** when you connect it, or keep an order as a guest there: messages about your orders, with the number of the order and, for a shop, the names of the products; for the buyer of a digital product, its key. Never a buyer's name, phone number or place. The link for a rider passes through Telegram, or another app for messages, when the shop sends it there.
+- **The maker of your browser** (Google, Apple, Mozilla or Microsoft), when you say yes to news on your phone: where the phone is reached, and when [[brand]] sends it something. What the news say goes through locked, and only your phone can read it.
 - **The map on the phone of the shop or the rider,** Google's, Apple's or OpenStreetMap, when they press "Open the map": the point, and nothing about you.
 - **Google's mail service,** when [[brand]] sends you an email: your address and what the email says. News of an order holds the number of the order and, for a shop, the names of the products; never a buyer's name, phone number or place, the code for the door, or the key of a digital product.
 
@@ -63,6 +64,7 @@
 - The phone number you left when you asked for a product: 90 days after the answer.
 - That it was you who asked a shop a question: 90 days. The question and the answer stay without you.
 - The Telegram number and the email address where a guest keeps an order: 30 days after the order has ended; when it never ends, 30 days after its link stops working.
+- Where a phone is reached that said yes to news: until you say no more or sign out there, or until it is not reached any more, and a day longer at most. For an order as a guest: 30 days after the order has ended.
 - That somebody said "This is not mine" at an address: 30 days, in a form that cannot be read back.
 - What was searched for: 180 days.
 - Messages in [[brand]]: one year after you read them. A message nobody has read stays.
@@ -82,6 +84,8 @@
 - Your language, and the town or the area where your goods should go, once you have said it: one year.
 - For some minutes: the steps of signing in with Telegram.
 - When you open [[brand]] inside Telegram: in whose Telegram the page is open, for at most 12 hours; and that it is open there, in which of its apps, until Telegram is closed.
+- When you open an order whose code for the door is there: the number of the order, the shop and the code, so that you can see them without a network. Until you sign out; for an order as a guest, for at most 60 days.
+- That [[brand]] offered you its sign for the home screen of your phone, so that it asks only once: until you clear your browser.
 - When an important step asks you to sign in again first: what you typed for it, for 15 minutes, in this window alone. For a shop that is for example who joins its team; for [[brand]]'s staff a setting, the fee, or who works here and as what. Never a password.
 - A question that you typed for a shop before you signed in: for half an hour, in this window alone, until it is sent.
 - When you order as a guest: a key with which the page shows you the link to your order again, for 30 minutes, in this window alone.

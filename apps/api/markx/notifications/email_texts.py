@@ -726,7 +726,7 @@ def order_email(
         )[language],
         after=(
             " ".join(
-                [order_email_texts.WHY_BY_EMAIL[language]]
+                [order_email_texts.why(template)[language]]
                 + ([order_email_texts.CONNECT[language]] if connect else [])
             ),
         )

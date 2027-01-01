@@ -253,6 +253,17 @@ def icon(sign: list[dict[str, Any]], size: int, *, corners: bool = True, of_it: 
     return out
 
 
+def badge(sign: list[dict[str, Any]], size: int) -> Image.Image:
+    """The sign alone, white on nothing: what a phone shows at its upper edge while there is news
+    (D-203). It takes the shape and gives it a colour of its own."""
+    big = size * SMOOTH
+    drawn = Image.new("RGB", (big, big), (0, 0, 0))
+    draw_sign(ImageDraw.Draw(drawn), sign, (0, 0), big, WHITE)
+    out = Image.new("RGBA", (size, size), (*WHITE, 0))
+    out.putalpha(drawn.convert("L").resize((size, size), Image.Resampling.LANCZOS))
+    return out
+
+
 def card(sign: list[dict[str, Any]], latin: str) -> Image.Image:
     """What a chat shows for a link without a photo of its own, 1200 × 630 (D-141)."""
     wide, high = 1200 * 2, 630 * 2
@@ -343,6 +354,7 @@ def everything(name: dict[str, Any], svg: str) -> dict[Path, bytes]:
         public / "icon-512.png": _png(icon(sign, 512)),
         # A phone cuts its own shape out of this one, so the sign keeps to the middle.
         public / "icon-maskable-512.png": _png(icon(sign, 512, corners=False, of_it=0.6)),
+        public / "icon-badge.png": _png(badge(sign, 96)),
         public / "apple-touch-icon.png": _png(icon(sign, 180, corners=False)),
         public / "card.png": _png(card(sign, name["latin"])),
     }

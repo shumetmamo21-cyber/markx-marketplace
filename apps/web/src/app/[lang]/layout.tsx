@@ -11,7 +11,9 @@ import { FORGET_START_UP, ledByAnotherSite } from "@/lib/foreign";
 import { LOCALES, isLocale } from "@/lib/i18n";
 import { publicPage, siteAddress } from "@/lib/link-card";
 import { getMessages } from "@/lib/messages";
-import { isInside } from "@/lib/session";
+import { MINE_KEY } from "@/lib/phone/names";
+import { startPhone } from "@/lib/phone/start";
+import { hasEnded, isInside } from "@/lib/session";
 import { COLOURS } from "@/lib/theme";
 
 export const dynamicParams = false;
@@ -43,6 +45,7 @@ export default async function RootLayout({ children, params }: LayoutProps<"/[la
   const { lang } = await params;
   if (!isLocale(lang)) notFound();
   const t = await getMessages(lang);
+  const ended = await hasEnded();
   // What only a page inside Telegram needs is fetched there alone (D-202).
   const passedOn = ledByAnotherSite((await headers()).get("sec-fetch-site"));
   const inside = (await isInside()) ? await (await import("@/components/telegram/InsideHere")).insideHere(lang, t) : null;
@@ -52,6 +55,8 @@ export default async function RootLayout({ children, params }: LayoutProps<"/[la
         {passedOn ? <script dangerouslySetInnerHTML={{ __html: FORGET_START_UP }} /> : null}
         {/* What is pressed before the page can answer is not lost (D-136). */}
         <script dangerouslySetInnerHTML={{ __html: EARLY_PRESS }} />
+        {/* What a phone does for the site by itself (D-203). */}
+        <script dangerouslySetInnerHTML={{ __html: startPhone(MINE_KEY, ended) }} />
         <p id={EARLY_SAID} aria-live="polite" className="sr-only" data-words={t.nav.waits} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: "" }} />
         {/* The words for a failed call and the error pages (D-100). */}
         <ResilienceProvider text={resilienceText(lang, t)}>{children}</ResilienceProvider>

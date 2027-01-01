@@ -18,6 +18,9 @@ from markx.notifications import lines
 from markx.notifications.models import Notification, Outbox
 
 TOPIC_PUSH = "notify.push"
+# A shop's new order goes in Telegram, to the phone and by email, and not in one of them (D-203).
+EVERY_WAY = frozenset({"order.placed_for_seller"})
+_OTHER_WAYS = ("phone.news", "email.order_news")
 
 
 def enqueue(
@@ -51,6 +54,9 @@ def notify(
     enqueue(
         db, TOPIC_PUSH, {"notification_id": str(notification.id)}, line=lines.of_template(template)
     )  # fmt: skip
+    if template in EVERY_WAY:
+        for topic in _OTHER_WAYS:
+            enqueue(db, topic, {"notification_id": str(notification.id), "deferred": 0})
     return notification
 
 

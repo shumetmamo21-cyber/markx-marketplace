@@ -199,8 +199,9 @@ describe("the list of all public pages, where one file is not enough (D-193)", (
 
 describe(`${BRAND}'s icon`, () => {
   it("is there in every measure the browser and the home screen ask for, in the site's green", async () => {
-    const manifest = (await import("../app/manifest")).default();
-    expect(manifest).toMatchObject({ name: `${BRAND}`, display: "browser", theme_color: "#11694e" });
+    const manifest = await (await import("../app/manifest")).default();
+    // In a window of its own, from its first page, for every page of the site (D-203 changes P-141-4).
+    expect(manifest).toMatchObject({ name: `${BRAND}`, display: "standalone", start_url: "/", scope: "/", id: "/", theme_color: "#11694e" });
     for (const { src, sizes } of manifest.icons!) {
       const png = readFileSync(new URL(`../../public${src}`, import.meta.url));
       expect(`${png.readUInt32BE(16)}x${png.readUInt32BE(20)}`, src).toBe(sizes);

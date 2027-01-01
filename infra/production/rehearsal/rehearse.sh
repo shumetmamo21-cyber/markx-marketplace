@@ -1375,7 +1375,7 @@ launch_compose() {
 }
 launch_secrets() { # every secret the launch made, and the token: none may be printed
   printf '%s\n' "$launch_token"
-  sed -n -E 's/^(POSTGRES_PASSWORD|MARKX_DB_[A-Z]+_PASSWORD|MARKX_SECRET_KEY|MARKX_ENCRYPTION_KEY|MARKX_TELEGRAM_WEBHOOK_SECRET|PGPASSWORD)=//p' \
+  sed -n -E 's/^(POSTGRES_PASSWORD|MARKX_DB_[A-Z]+_PASSWORD|MARKX_SECRET_KEY|MARKX_ENCRYPTION_KEY|MARKX_PUSH_KEY|MARKX_TELEGRAM_WEBHOOK_SECRET|PGPASSWORD)=//p' \
     "$launch_etc"/*.env | sort -u
   cut -d: -f2 "$launch_etc/backup-signing.key" "$launch_recovery"/*.key 2>/dev/null
 }
@@ -1435,6 +1435,13 @@ grep -q -- "--register-unsafely-without-email --keep-until-expiring" "$launch/ce
   && pass "Let's Encrypt is asked without an email address, never for a certificate not yet due" \
   || fail "certbot calls: $(cat "$launch/certbot.calls")"
 webhook="$(docker logs markx-rehearsal-telegram 2>&1 | tail -1)"
+# D-203: the key for news on phones is made here, in a file that only root reads, and the API has it.
+push_key="$(sed -n 's/^MARKX_PUSH_KEY=//p' "$launch_etc/push.env" 2>/dev/null)"
+[[ ${#push_key} -eq 44 && "$(stat -c '%u %a' "$launch_etc/push.env")" == "0 600" ]] \
+  && ! grep -q MARKX_PUSH_KEY "$launch_etc/api.env" \
+  && [[ "$(https_launch "https://$launch_host:$https_port/api/v1/phone")" == *'"key":"B'* ]] \
+  && pass "the key for news on phones: made once, readable by root alone, and phones get its public half" \
+  || fail "the key for news on phones: ${#push_key} signs, $(https_launch "https://$launch_host:$https_port/api/v1/phone")"
 secret_now="$(sed -n 's/^MARKX_TELEGRAM_WEBHOOK_SECRET=//p' "$launch_etc/api.env")"
 if grep -q "telegram      webhook set for @markx_rehearsal_bot at https://$launch_host/api/v1/telegram/webhook" "$work/launch-1.txt" \
    && [[ "$(sed -n 's/^MARKX_TELEGRAM_BOT_USERNAME=//p' "$launch_etc/api.env")" == markx_rehearsal_bot ]] \
@@ -1603,8 +1610,8 @@ else
   fail "the email the stand-in took"
 fi
 # As the guide says: the launch once more starts the site with them.
-before="$(sha256sum "$launch_etc/api.env")"
-if run_launch "$work/launch-3.txt" && [[ "$(sha256sum "$launch_etc/api.env")" == "$before" ]]; then
+before="$(sha256sum "$launch_etc/api.env" "$launch_etc/push.env")"
+if run_launch "$work/launch-3.txt" && [[ "$(sha256sum "$launch_etc/api.env" "$launch_etc/push.env")" == "$before" ]]; then
   pass "the launch, run once more, keeps the four lines as they are"
 else
   fail "the launch after the email settings"; tail -40 "$work/launch-3.txt"

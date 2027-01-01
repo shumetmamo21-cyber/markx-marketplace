@@ -84,7 +84,7 @@ const map = await (await fetch(`${BASE}/sitemap.xml`)).text();
 for (const lang of ['en', 'am']) expect(map.includes(`<loc>${BASE}/${lang}/p/${product}</loc>`), 'the list of pages lacks a product');
 expect(!/\/(orders|account|seller|admin|track)\b/.test(map), 'the list of pages names one that is not public');
 const manifest = await (await fetch(`${BASE}/manifest.webmanifest`)).json();
-expect(manifest.display === 'browser' && manifest.icons.length === 3, JSON.stringify(manifest));
+expect(manifest.display === 'standalone' && manifest.scope === '/' && manifest.icons.length === 3, JSON.stringify(manifest));
 for (const { src } of manifest.icons) expect((await picture(`${BASE}${src}`)).type === 'image/png', src);
 const { html } = await read('/en');
 const icons = [...html.matchAll(/<link rel="(?:icon|apple-touch-icon)" href="([^"]+)"/g)].map(([, href]) => href);

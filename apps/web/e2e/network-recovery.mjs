@@ -11,14 +11,14 @@
 // Both are required; without them the journey fails rather than skip.
 //
 // 1. Add to cart with the browser offline: a message and "try again", the
-//    button free; back online, "try again" adds it.
+//    button free; back online it is added by itself (D-203).
 // 2. A proxy's 502 page on the cart: "MarkX could not answer", try again.
 // 3. Checkout, review, then "Place order" offline: nothing is sent, the
 //    order button is free, "try again" is offered.
-// 4. Online, but the answer to "Place order" is lost after the server took
+// 4. Online again the page sends it by itself, but the answer to "Place order" is lost after the server took
 //    the order (the connection resets on the way back): the page says so.
-// 5. "Try again": the same order (same idempotency key) is shown; exactly
-//    ONE new order exists.
+// 5. The page goes on by itself: the same order (same idempotency key) is
+//    shown; exactly ONE new order exists.
 // 6. The API itself stops: the next page is the error page, in English and
 //    in Amharic, with no technical details; the API starts again and "try
 //    again" brings the page back.
@@ -110,9 +110,9 @@ async function saysAndIsFree(page, words, button) {
   await buyer.screenshot({ path: `${SHOTS}/offline-add-to-cart.png`, fullPage: true });
   await checkAccessibility(buyer, 'product page with the no-connection notice');
   await context.setOffline(false);
-  await buyer.getByRole('button', { name: 'Try again' }).first().click();
+  // Nobody presses anything: it goes on by itself (D-203).
   await buyer.getByText('Added to your cart').waitFor();
-  console.log('1 add to cart offline: message, "Try again", button free; back online, "Try again" added it');
+  console.log('1 add to cart offline: message, "Try again", button free; back online it is added by itself');
 
   // 2. Something between the browser and the API answers instead of it.
   await buyer.route('**/api/v1/cart?*', (route) => route.fulfill({ status: 502, contentType: 'text/html', body: '<html><body><h1>502 Bad Gateway</h1>nginx</body></html>' }));
@@ -138,27 +138,28 @@ async function saysAndIsFree(page, words, button) {
   await saysAndIsFree(buyer, 'No connection. Check your internet, then try again.', 'Place order');
   await buyer.screenshot({ path: `${SHOTS}/offline-place-order.png`, fullPage: true });
   await checkAccessibility(buyer, 'checkout with the no-connection notice');
-  await context.setOffline(false);
-  expect((await call('GET', '/api/v1/me/orders')).body.length === before, 'an order was placed while offline');
-  console.log('3 "Place order" offline: message, "Try again", button free; no order placed');
 
-  // 4. Online, but the answer is lost after the server took the order.
+  // 4. Online again, but the answer is lost after the server took the order.
   let reached = 0;
   await buyer.route('**/api/v1/checkout?*', async (route) => {
     if (route.request().method() !== 'POST') return route.continue();
-    reached += 1;
     await route.fetch(); // the server receives it and places the order...
+    reached += 1;
     await route.abort('connectionreset'); // ...and the answer never arrives
   });
-  await buyer.getByRole('button', { name: 'Try again' }).click();
+  expect((await call('GET', '/api/v1/healthz').catch(() => null)) === null, 'the network was not cut');
+  expect(reached === 0, 'the order went out while offline');
+  console.log('3 "Place order" offline: message, "Try again", button free; no order placed');
+  await context.setOffline(false);
+  // The page sends it once more by itself (D-203), and again after a while, three times at most.
+  for (const end = Date.now() + 15_000; reached < 1 && Date.now() < end;) await buyer.waitForTimeout(100);
+  expect(reached >= 1, 'the page did not go on by itself');
   await saysAndIsFree(buyer, 'No connection. Check your internet, then try again.', 'Place order');
-  await buyer.unroute('**/api/v1/checkout?*');
-  expect(reached === 1, `the server was reached ${reached} times`);
   expect((await call('GET', '/api/v1/me/orders')).body.length === before + 1, 'the server did not take the order');
+  await buyer.unroute('**/api/v1/checkout?*');
   console.log('4 the answer lost on the way back: the page says so; the server had the order');
 
-  // 5. Try again: the same order, not a second one.
-  await buyer.getByRole('button', { name: 'Try again' }).click();
+  // 5. The same order, not a second one, however often it was sent.
   await buyer.waitForURL(/\/en\/orders\/[0-9a-f-]{36}$/);
   const orders = (await call('GET', '/api/v1/me/orders')).body;
   expect(orders.length === before + 1, `${orders.length - before} new orders instead of one`);
@@ -166,7 +167,7 @@ async function saysAndIsFree(page, words, button) {
   expect(orders.some((o) => o.id === orderId), 'the page shows another order');
   const store = await buyer.locator('section h2').first().innerText();
   await checkAccessibility(buyer, 'order page');
-  console.log('5 "Try again" opened the order page; exactly one new order, from', store);
+  console.log('5 the order page opened by itself; exactly one new order, from', store);
 
   // 6. The API stops: the error page, in both languages, without details.
   execSync(STOP_API, { stdio: 'inherit' });

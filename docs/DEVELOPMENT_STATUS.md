@@ -85,7 +85,8 @@
   GitHub builds, keeps and signs the images of each version, and the server takes them when that is proved, instead of building for twelve minutes (D-194); what a last check of all of it found is
   repaired: a shop hears what became of a suggestion, the yearly check of a shop waits on "Today", Telegram says what happened (D-195);
   the name of the marketplace stands in one place, one small change gives it another one, and a check on GitHub walks through all of it with made-up names (D-196);
-  MarkX opens inside Telegram, where nobody types anything to sign in (D-202).
+  MarkX opens inside Telegram, where nobody types anything to sign in (D-202);
+  news come to a phone without Telegram, and a page answers without a network (D-203).
 
 **Live:** for testing since 2 December 2026, on one server at a temporary
 address (D-111, D-112), with test data and no real customers. The server runs the
@@ -201,6 +202,11 @@ hardening session (D-099, pull request #7) as `fae2514`; the staff conflict
 and phone digits session (D-098, pull request #6) as `c70b338`; the checks
 and secret-scan session (D-097, pull request #5) as `d01fef7`, and the
 backup trust hardening session (D-096, pull request #4) as `773bbb6`.
+
+## News on every phone, and a page without a network (31 December 2026, D-203)
+
+Built and tested on `claude/sweet-albattani-u4271i-part2`. Whoever presses yes hears of an order on the phone itself, also while no page is open, with or without an account; MarkX can stand on the home screen; when the network goes, a page says so, keeps what was typed and goes on by itself, and the code for
+the door is there. The key is made by the next launch. One setting, `phone.enabled`, takes all of it away. **Not verified:** nothing was sent to a real phone.
 
 ## MarkX inside Telegram (31 December 2026, D-202)
 

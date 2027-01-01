@@ -146,6 +146,7 @@ from markx.notifications.models import (
     NotificationDelivery,
     SmsMessage,
 )
+from markx.phones import service as phones
 from markx.questions import service as questions
 from markx.search import requests as product_requests
 from markx.search.models import SearchQuery
@@ -320,6 +321,8 @@ def prune(db: DbSession, now: datetime) -> int:
     )
     # D-167: where a buyer without an account kept an order that ended long ago.
     kept_orders = kept.forget(db, now)
+    # D-203: phones on which nobody hears anything any more.
+    phones_forgotten = phones.clean_up(db, now)
     # D-172: who asked a shop a question.
     askers = questions.forget_askers(db, now)
     total = (
@@ -353,6 +356,7 @@ def prune(db: DbSession, now: datetime) -> int:
                 "telegram_codes_given_up": codes_given_up,
                 "request_numbers_taken_off": request_numbers,
                 "kept_orders_forgotten": kept_orders,
+                "phones_forgotten": phones_forgotten,
                 "question_askers_forgotten": askers,
                 "otp_challenges": codes, "sessions": sessions, "sms_messages": sms,
                 "notification_deliveries": deliveries, "notifications_read": messages,

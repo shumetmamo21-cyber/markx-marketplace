@@ -80,6 +80,10 @@ export function forgetDrafts(): void {
   }
 }
 
+/** The page is told that a call did not get through, also where the phone believes that it has a
+ * network (D-203, `lib/phone/start.ts`). */
+const noNetwork = () => globalThis.dispatchEvent?.(new Event("markx-lost"));
+
 /** The error body for a failure, shaped like the API's own (`{error: {code}}`). */
 function failureBody(code: typeof NETWORK_FAILED | typeof SERVER_FAILED | typeof TOO_MANY) {
   return { error: { code, message: "" } };
@@ -152,6 +156,7 @@ export function createBrowserApi(timeoutMs = REQUEST_TIMEOUT_MS, baseUrl = "") {
       }
       return { error, response };
     } catch {
+      noNetwork();
       return { data: undefined, error: failureBody(NETWORK_FAILED), response: failureResponse(NETWORK_FAILED) };
     }
   };

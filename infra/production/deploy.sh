@@ -1163,6 +1163,7 @@ cmd_escrow_secrets() { # [--if-changed]
   export MARKX_RELEASE="${MARKX_RELEASE:-$(last_release)}"
   [[ -n "$MARKX_RELEASE" ]] || fail "no release deployed yet; give MARKX_RELEASE"
   local settings=() tls=() name
+  # Not push.env: the key for news on phones never leaves this server (D-203).
   for name in api.env postgres.env migrate.env backup.env web.env compose.env \
               backup-signing.key backup-public.key; do
     [[ -f "$config_dir/$name" && ! -L "$config_dir/$name" ]] && settings+=("$name")

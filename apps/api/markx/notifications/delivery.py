@@ -135,6 +135,10 @@ SHOP_NEWS: dict[str, SellerCapability] = {
     question_texts.ASKED: SellerCapability.HANDLE_ORDERS,  # D-172
 }
 
+# Whoever must answer a new order within hours hears of it in every way there is, at once (the
+# founder, D-203): `service.notify` asks for each of them. Everything else goes one way.
+EVERY_WAY = notifications.EVERY_WAY
+
 # Fewer than the outbox's own eight, so a delivery always ends with its own
 # explicit status before the outbox would give the row up.
 MAX_DELIVERY_ATTEMPTS = 6
@@ -414,17 +418,71 @@ def recipient_may_receive(db: Session, notification: Notification, user: User) -
 # -- Telegram ----------------------------------------------------------------------------
 
 
-def _by_email_instead(side: Session, notification: Notification, user: User) -> None:
-    """The same news by email, asked for in the transaction that writes down that Telegram did
-    not take it (D-166). The email asks all its own questions again when it is sent."""
-    if _goes_by_email(notification, user):
+def _the_next_way(side: Session, notification: Notification, user: User) -> None:
+    """The same news on the person's phone, or by email where no phone says yes (D-203): asked for
+    in the transaction that writes down that Telegram did not take it."""
+    from markx.phones import news
+
+    if news.takes(side, notification, user):
+        if notification.template not in EVERY_WAY:
+            news.ask(side, notification)
+        return
+    by_email(side, notification, user)
+
+
+def by_email(side: Session, notification: Notification, user: User) -> None:
+    """The same news by email, asked for in the transaction that writes down that neither Telegram
+    nor a phone took it (D-166). The email asks all its own questions again when it is sent."""
+    if notification.template not in EVERY_WAY and goes_by_email(notification, user):
         notifications.enqueue(
             side, order_email_texts.TOPIC, {"notification_id": str(notification.id), "deferred": 0},
             line=lines.of_template(notification.template),
         )  # fmt: skip
 
 
-def _goes_by_email(notification: Notification, user: User) -> bool:
+def telegram_was_only_away(notification: Notification, user: User) -> bool:
+    """Whether this news can still come in Telegram, which was given up for the phone: it certainly
+    did not go out, and Telegram has nothing against this person."""
+    there = _current(notification.id, DeliveryChannel.TELEGRAM)
+    return (
+        there is not None
+        and user.telegram_id is not None
+        and there.status == DeliveryStatus.FAILED
+        and there.reason in {code.value for code in RETRYABLE_PUSH_ERRORS} - _PERHAPS
+        and not _a_day_old(notification)
+    )
+
+
+def came_in_telegram(notification: Notification) -> bool:
+    there = _current(notification.id, DeliveryChannel.TELEGRAM)
+    return there is not None and there.status == DeliveryStatus.ACCEPTED
+
+
+def no_phone_took_it(side: Session, notification: Notification, user: User) -> None:
+    """Certainly no phone has it (D-203): by email, or, for whoever has no email address, in
+    Telegram once more, which is tried on for the day that it is tried on for everybody whom nothing
+    else reaches (D-170). A shop's new order goes every way by itself."""
+    if notification.template in EVERY_WAY:
+        return
+    if goes_by_email(notification, user):
+        by_email(side, notification, user)
+        return
+    there = _current(notification.id, DeliveryChannel.TELEGRAM)
+    if there is None or not telegram_was_only_away(notification, user):
+        return
+    _write(
+        side, notification, DeliveryChannel.TELEGRAM, status=DeliveryStatus.RETRYING,
+        reason=there.reason,
+    )  # fmt: skip
+    notifications.enqueue(
+        side, notifications.TOPIC_PUSH,
+        {"notification_id": str(notification.id), "only_telegram": True},
+        run_after=_now() + staff_news.TRY_AGAIN_EVERY,
+        line=lines.of_template(notification.template),
+    )  # fmt: skip
+
+
+def goes_by_email(notification: Notification, user: User) -> bool:
     return (
         notification.template in order_email_texts.BY_EMAIL
         and user.email_confirmed_at is not None
@@ -432,11 +490,25 @@ def _goes_by_email(notification: Notification, user: User) -> bool:
     )
 
 
-def _only_telegram(notification: Notification, user: User, perhaps_sent: bool) -> bool:
+def _only_telegram(
+    db: Session, notification: Notification, user: User, perhaps_sent: bool, *, alone: bool
+) -> bool:
     """Whether to go on trying although the first tries are used up: this news reaches the person
-    in no other way, it certainly has not gone out at any of them, and it is less than a day old."""
+    in no other way, it certainly has not gone out at any of them, and it is less than a day old.
+    `alone`: the phones were tried, and none took it. A shop's new order was sent to them at once:
+    whether one has it counts, not whether there is one (D-203)."""
+    from markx.phones import news
+
+    on_a_phone = (
+        news.arrived(notification)
+        if notification.template in EVERY_WAY
+        else not alone and news.takes(db, notification, user)
+    )
     return (
-        not perhaps_sent and not _goes_by_email(notification, user) and not _a_day_old(notification)
+        not perhaps_sent
+        and not goes_by_email(notification, user)
+        and not on_a_phone
+        and not _a_day_old(notification)
     )
 
 
@@ -495,7 +567,7 @@ def _without_telegram(notification: Notification, user: User) -> None:
             side, notification, DeliveryChannel.TELEGRAM, status=DeliveryStatus.SKIPPED,
             reason=Reason.NO_TELEGRAM,
         )  # fmt: skip
-        _by_email_instead(side, notification, user)
+        _the_next_way(side, notification, user)
 
 
 def _refuses(side: Session, user: User, now: datetime | None) -> None:
@@ -649,7 +721,7 @@ def _telegram(
                 reason=Reason.TELEGRAM_UNAVAILABLE,
             )  # fmt: skip
             if perhaps is None:
-                _by_email_instead(side, notification, user)
+                _the_next_way(side, notification, user)
         _log(notification, channel, DeliveryStatus.UNAVAILABLE.value, Reason.TELEGRAM_UNAVAILABLE)
         return
     assert user.telegram_id is not None
@@ -731,7 +803,13 @@ def _telegram(
             raise DeliveryRetry(f"telegram:{exc.code.value}") from exc
         if again and (
             about is staff_news
-            or _only_telegram(notification, user, ambiguous or perhaps is not None)
+            or _only_telegram(
+                db,
+                notification,
+                user,
+                ambiguous or perhaps is not None,
+                alone=bool(row.payload.get("only_telegram")),
+            )
         ):
             # An outage of a few minutes must not cost MarkX's staff their one message of
             # the day (D-146), nor one of half a day somebody who has nothing but Telegram
@@ -755,7 +833,7 @@ def _telegram(
                 _refuses(side, user, _now())
             # A Telegram that refuses this person took nothing a moment ago either.
             if final is DeliveryStatus.FAILED and (perhaps is None or exc.code in _REFUSES):
-                _by_email_instead(side, notification, user)
+                _the_next_way(side, notification, user)
         _log(notification, channel, final.value, exc.code.value)
         return
     except Exception as exc:

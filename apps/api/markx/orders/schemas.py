@@ -318,6 +318,18 @@ class KeepOut(ApiModel):
         description="News of the order go to a Telegram that came from the link in an email: it ends "
         "with that link. The guest can still choose one that stays.",
     )
+    phone_key: str | None = Field(
+        default=None,
+        description="News on the phone itself (D-203): what its browser needs to say yes. Null where "
+        "that is switched off.",
+    )
+    on_a_phone: bool = Field(
+        default=False, description="A phone said yes to news of the order, and still takes them."
+    )
+    on_this_phone: bool = Field(
+        default=False,
+        description="That phone is the one that asks. Said only where it gave its own address.",
+    )
 
 
 class KeepByEmailIn(ApiModel):

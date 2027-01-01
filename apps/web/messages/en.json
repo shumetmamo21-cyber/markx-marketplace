@@ -1161,7 +1161,10 @@
     "telegram_messages_off": "Messages in Telegram are switched off at the moment. Open it in your browser.",
     "telegram_app_being_removed": "This Telegram account is being taken off its [[brand]] account, so it cannot sign in there.",
     "file_not_for_the_chat": "This file cannot be sent to the chat. Open it in your browser.",
-    "price_list_empty": "There is no list at the moment. Open the page again to see why."
+    "price_list_empty": "There is no list at the moment. Open the page again to see why.",
+    "phone_cannot": "This browser cannot show news.",
+    "phone_off": "News on phones are switched off at the moment.",
+    "order_on_another_phone": "The news of this order already come to another phone."
   },
   "seller": {
     "title": "Seller centre",
@@ -3960,7 +3963,8 @@
       "details": "the names of a product's details, such as its colour",
       "words": "a word for the search: every word for one thing, with ; between them",
       "places": "the names of the regions and towns",
-      "checkoutRefusal": "what the checkout says when an order cannot be placed yet"
+      "checkoutRefusal": "what the checkout says when an order cannot be placed yet",
+      "phone": "A message on the phone"
     },
     "save": "Send",
     "cancel": "Cancel",
@@ -4809,5 +4813,34 @@
     "staffKeys": {
       "lead": "Your staff password and your authenticator. After each change every other phone and computer is signed out, and you are told in [[brand]] and, if your email address is confirmed, by email."
     }
+  },
+  "phone": {
+    "title": "News on this phone",
+    "buyer": "[[brand]] can tell you here what happens with your orders, also when this page is closed. It costs nothing.",
+    "shop": "[[brand]] can tell you here of every new order, also when this page is closed. It costs nothing.",
+    "guest": "[[brand]] can tell you here what happens with this order, also when this page is closed. It costs nothing.",
+    "telegramFirst": "Your news come in Telegram. This phone shows them only when Telegram does not take them.",
+    "telegramShop": "A new order comes in Telegram and on this phone. This phone shows all other news only when Telegram does not take them.",
+    "yes": "Yes, tell me here",
+    "asking": "Your browser is asking you…",
+    "on": "News come to this phone.",
+    "no": "No more news on this phone",
+    "stopped": "No more news come to this phone.",
+    "refused": "This browser does not let [[brand]] show news. Press the sign beside the address of this page, allow notifications there, and press here once more.",
+    "failed": "That did not work. Check your internet, then press once more.",
+    "iphone": "On an iPhone news come only when [[brand]] stands on the home screen. Put it there first, open it from there, sign in, and say yes on your account page.",
+    "homeTitle": "[[brand]] on your home screen",
+    "homeLead": "It gets a sign of its own beside your apps, and opens in a window of its own. Nothing is taken from a store.",
+    "homeYes": "Put it there",
+    "homeNo": "Not now",
+    "homeDone": "[[brand]] is on your home screen now.",
+    "homeIphone1": "Press the Share button of your browser: the square with an arrow that points up.",
+    "homeIphone2": "Press “Add to Home Screen”, then “Add”.",
+    "goneTitle": "There is no network",
+    "goneLead": "This page comes by itself as soon as the network is back. Your cart is kept.",
+    "goneOrders": "You can open these orders without a network, with the code for the door:",
+    "goneAsOf": "This is how the order stood on {when}.",
+    "gone": "No network. What you typed stays here. When the network is soon back, an order and what goes into the cart go on by themselves; for everything else press “Try again” then.",
+    "back": "The network is back."
   }
 }
