@@ -1,16 +1,18 @@
 import { notFound, redirect } from "next/navigation";
 
 import { RegisterForm } from "@/components/EmailForms";
+import { GoogleButton } from "@/components/google/GoogleButton";
 import { PageLink } from "@/components/PageLink";
 import { rulesShown } from "@/components/RulesSentence";
 import { TelegramSignIn } from "@/components/TelegramSignIn";
 import { accountHref } from "@/lib/account-parts";
 import { turnstileSiteKey } from "@/lib/bot-check";
 import { registerWords, shownAs } from "@/lib/email-sign-in";
+import { googleWords } from "@/lib/google";
 import { fill, isLocale } from "@/lib/i18n";
 import { getMessages } from "@/lib/messages";
 import { safeNext } from "@/lib/safe-next";
-import { getEmailOffer, getSignedIn, getSignInMethods, isInside } from "@/lib/session";
+import { getEmailOffer, getSignedIn, getSignInMethods, googleOpens, isInside } from "@/lib/session";
 import { titled } from "@/lib/title";
 import { BUTTON, CARD } from "@/lib/ui";
 
@@ -69,6 +71,7 @@ export default async function RegisterPage({ params, searchParams }: PageProps<"
               <TelegramSignIn lang={lang} t={{ auth: t.auth, apiErrors: t.apiErrors, telegramCode: t.telegramCode }} next={next} label={e.continueTelegram} quiet {...rules} />
             </>
           ) : null}
+          {methods.google && (await googleOpens()) ? <GoogleButton lang={lang} t={{ apiErrors: t.apiErrors, google: googleWords(t) }} next={next} /> : null}
           <p className="flex flex-wrap items-center gap-x-2">
             <span>{e.haveAccount}</span>
             <PageLink href={`/${lang}/sign-in${keep}`} className="inline-flex min-h-12 items-center font-bold text-pine underline">{e.signInInstead}</PageLink>

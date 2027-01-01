@@ -268,6 +268,7 @@ export default async function AccountPage({ params, searchParams }: PageProps<"/
                   {/* "Forgot it?" names Telegram only where it opens this same account:
                       its Telegram connected, on a server that has Telegram. Otherwise
                       a Telegram sign-in would make a second account (D-119). */}
+                  {me.has_password ? null : <p className="text-sm text-slate">{t.google.noPassword}</p>}
                   {me.has_password ? <ChangePasswordForm lang={lang} t={emailText} minLength={methods.password_min_length} needsCurrent={me.password_change_needs_current ?? true} telegramRecovery={telegram.data?.available === true && telegram.data.state === "connected"} emailRecovery={emailRecovery} /> : null}
                 </>
               ) : (
@@ -283,6 +284,13 @@ export default async function AccountPage({ params, searchParams }: PageProps<"/
                 </>
               )}
             </Notices>
+            {/* With Google (D-205): shown here, changed on a page of its own, which this one has no room for. */}
+            {methods.google || me.google ? (
+              <p className="flex flex-wrap items-center gap-x-3" data-google-line="">
+                <span className="wrap-anywhere">{me.google ? fill(t.google.isConnected, { email: `Google, ${me.google}` }) : t.google.isNot}</span>
+                <PageLink href={`/${lang}/google`} className={LINK}>{t.google.manage}</PageLink>
+              </p>
+            ) : null}
             {/* How to recover the account: by email once the address is confirmed
                 (D-122); else Telegram where this server can connect it, MarkX
                 support where it cannot. */}

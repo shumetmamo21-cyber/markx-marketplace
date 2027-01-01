@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 
 import { EmailSignInForm } from "@/components/EmailForms";
+import { GoogleButton } from "@/components/google/GoogleButton";
 import { PageLink } from "@/components/PageLink";
 import { NobodyHere } from "@/components/phone/NobodyHere";
 import { rulesShown } from "@/components/RulesSentence";
@@ -11,10 +12,11 @@ import { TelegramSignIn } from "@/components/TelegramSignIn";
 import { accountHref } from "@/lib/account-parts";
 import { turnstileSiteKey } from "@/lib/bot-check";
 import { shownAs, signInWords } from "@/lib/email-sign-in";
+import { googleWords } from "@/lib/google";
 import { fill, isLocale } from "@/lib/i18n";
 import { getMessages } from "@/lib/messages";
 import { safeNext } from "@/lib/safe-next";
-import { getGuestCheckoutTerms, getMe, getInsideTelegram, getSignInMethods, isInside } from "@/lib/session";
+import { getGuestCheckoutTerms, getMe, getInsideTelegram, getSignInMethods, googleOpens, isInside } from "@/lib/session";
 import { openShop } from "@/lib/shops";
 import { titled } from "@/lib/title";
 import { BUTTON, BUTTON_QUIET, CARD, HEADING, LINK } from "@/lib/ui";
@@ -38,6 +40,8 @@ export default async function SignInPage({ params, searchParams }: PageProps<"/[
   // On a page inside Telegram that very Telegram account is the way in (D-202).
   const inside = !me && methods?.telegram && (await isInside()) ? await getInsideTelegram() : null;
   const guest = me ? null : await getGuestCheckoutTerms();
+  // Beside them (D-205), where the server has Google and this browser can open its page.
+  const google = methods?.google === true && (await googleOpens());
   const keep = next === `/${lang}/orders` ? "" : `?next=${encodeURIComponent(next)}`;
   const e = t.email;
   // "Sell on MarkX" (D-118): signing in comes first, then the application, which staff review
@@ -66,7 +70,7 @@ export default async function SignInPage({ params, searchParams }: PageProps<"/[
   const byEmail = methods?.email ? (
     <section aria-labelledby="email-sign-in" className={`${CARD} space-y-4 p-5`}>
       <h2 id="email-sign-in" className="sr-only">{e.continue}</h2>
-      <p className="text-slate">{methods.telegram ? e.lead : e.leadEmailOnly}</p>
+      <p className="text-slate">{google && methods.telegram ? e.leadGoogle : <>{methods.telegram ? e.lead : e.leadEmailOnly}</>}</p>
       <EmailSignInForm lang={lang} t={{ email: signInWords(e), apiErrors: t.apiErrors }} next={next} />
     </section>
   ) : null;
@@ -105,6 +109,7 @@ export default async function SignInPage({ params, searchParams }: PageProps<"/[
               {methods.email ? <p className="text-sm text-slate">{e.telegramEmailNote}</p> : null}
             </>
           ) : null}
+          {google ? <GoogleButton lang={lang} t={{ apiErrors: t.apiErrors, google: googleWords(t) }} next={next} /> : null}
           {methods?.email ? (
             <p className="flex flex-wrap items-center gap-x-2">
               <span>{e.newHere}</span>

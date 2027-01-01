@@ -30,7 +30,9 @@ const SOURCES = [
   readFileSync(join(API, "core", "turns", "busy.py"), "utf8"),
   readFileSync(join(API, "images", "gate_photos.py"), "utf8"),
   ...PHOTO.map((name) => functionOf(readFileSync(join(API, "images", "service.py"), "utf8"), name)),
-].join("\n");
+].join("\n")
+  // Signing in with Google, connecting it and taking it off stand on a page of their own (D-205), which has every word.
+  .replace(readFileSync(join(API, "accounts", "google_sign_in.py"), "utf8"), "");
 /** Of these only the staff area asks, though they lie in the same files (D-153): a person's
  * own account never comes back with their refusals. The test below sees to it that no route of
  * the account calls one. */
