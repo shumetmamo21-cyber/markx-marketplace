@@ -40,7 +40,7 @@ import { isOver, orderStatus, orderWay } from "@/lib/order-progress";
 import { buyerOrderWords, reportWords } from "@/lib/order-words";
 import { ORDER_ERRORS, withErrors } from "@/lib/page-errors";
 import { reviewErrors } from "@/lib/review-words";
-import { getSignedIn } from "@/lib/session";
+import { getSignedIn, inAShell } from "@/lib/session";
 import { titled } from "@/lib/title";
 import { CARD, HEADING, LINK } from "@/lib/ui";
 import { langOf } from "@/lib/words-lang";
@@ -65,6 +65,7 @@ export default async function OrderPage({ params }: PageProps<"/[lang]/orders/[i
   if (!isLocale(lang)) notFound();
   if (!(await getSignedIn())) redirect(`/${lang}/sign-in?next=/${lang}/orders/${id}`);
   const all = await getMessages(lang);
+  const inShell = await inAShell();
   const t = withErrors(all, ORDER_ERRORS);
   const api = await serverApi();
   const [answer, news, pending] = await Promise.all([

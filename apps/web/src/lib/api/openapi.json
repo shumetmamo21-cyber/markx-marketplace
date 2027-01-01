@@ -13972,6 +13972,12 @@
             "title": "Offers",
             "type": "array"
           },
+          "only_on_the_site": {
+            "default": false,
+            "description": "A digital product, asked for inside Telegram or in the app, where none is sold.",
+            "title": "Only On The Site",
+            "type": "boolean"
+          },
           "product_slug": {
             "title": "Product Slug",
             "type": "string"
@@ -33060,6 +33066,36 @@
         "summary": "Today",
         "tags": [
           "admin: operations"
+        ]
+      }
+    },
+    "/api/v1/app-links": {
+      "get": {
+        "description": "Which apps may open this site as their own (D-204). The web app makes of it what Android reads,\n`/.well-known/assetlinks.json`.",
+        "operationId": "apps_of_this_site_api_v1_app_links_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
+                  "title": "Response Apps Of This Site Api V1 App Links Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Apps Of This Site",
+        "tags": [
+          "health",
+          "meta"
         ]
       }
     },

@@ -654,6 +654,18 @@ _WRITTEN: tuple[SettingSpec, ...] = (
         "network. Off: no news go to phones, nothing of it is offered, and every phone takes it off "
         "by itself the next time it opens [[brand]] (D-203).",
     ),
+    # D-204. The package and the fingerprint are public: every phone reads them.
+    SettingSpec(
+        "app.trusted",
+        "",
+        "str",
+        "Which apps are [[brand]]'s own, one in a line: the name of the package, a space, and the "
+        "SHA-256 fingerprint of the key that signed it. An app that stands here opens links to "
+        "[[brand]], without a bar with the address above it. Google Play shows the line of the app "
+        "in the store; a trial's stands where it was built (docs/runbooks/google-play.md). Empty: none (D-204).",
+        None,
+        1000,
+    ),
     # F-36, decided by the founder (D-121): a phone number never connects
     # Telegram to an existing account; an invitation link made for the person
     # does. PROVISIONAL (P-121-1, D-121): how long a link lives is the
@@ -1380,6 +1392,11 @@ def set_setting(db: Session, key: str, value: Any) -> tuple[Any, Any]:
         raise NotFound("setting_not_found", f"no setting named {key}")
     new_value = _coerce(spec, value)
     _fits_the_mail(key, new_value)
+    if key == "app.trusted" and own_apps(str(new_value)) is None:
+        raise ValidationFailed(
+            "setting_invalid",
+            "Each line: the name of the package, a space, and 32 pairs of signs with a colon between.",
+        )
     before = get_setting(db, key)
     row = db.get(Setting, key)
     if row is None:
@@ -1403,6 +1420,22 @@ def is_an_address(value: str) -> bool:
     except (ValueError, HeaderParseError):
         return False
     return True
+
+
+_AN_APP = re.compile(
+    r"(?P<package>[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+) +(?P<print>([0-9A-Fa-f]{2}:){31}[0-9A-Fa-f]{2})"
+)
+
+
+def own_apps(said: str) -> dict[str, list[str]] | None:
+    """The fingerprints of each package, or None where a line says something else (D-204)."""
+    found: dict[str, list[str]] = {}
+    for line in filter(None, (one.strip() for one in said.splitlines())):
+        app = _AN_APP.fullmatch(line)
+        if app is None:
+            return None
+        found.setdefault(app["package"], []).append(app["print"].upper())
+    return found
 
 
 def _fits_the_mail(key: str, value: bool | int | str) -> None:

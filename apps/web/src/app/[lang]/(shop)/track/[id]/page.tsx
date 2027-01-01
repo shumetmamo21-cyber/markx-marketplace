@@ -137,7 +137,7 @@ export default async function TrackPage({ params, searchParams }: PageProps<"/[l
       ))}
       <WholeOrder order={order} lang={lang} t={t} />
       {order.is_guest ? (
-        <PageLink href={`/${lang}/delete-account?order=${id}&expires=${expires}&signature=${signature}&code=${order.code}`} className={LINK}>{t.leaving.orderLink}</PageLink>
+        <PageLink href={`/${lang}/track/${id}/delete?expires=${expires}&signature=${signature}&code=${order.code}`} className={LINK}>{t.leaving.orderLink}</PageLink>
       ) : null}
       {awaitsGoods(order) ? <p className="text-sm text-slate">{t.product.inspect}</p> : null}
     </div>

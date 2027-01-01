@@ -16,6 +16,7 @@ from sqlalchemy import func, select
 
 from markx.accounts.deps import Principal, require_staff
 from markx.accounts.permissions import StaffCapability
+from markx.core import settings_store
 from markx.core.config import get_config
 from markx.core.http import Db
 from markx.core.paging import more
@@ -33,6 +34,13 @@ OpsReader = Annotated[Principal, Depends(require_staff(StaffCapability.FIND_ORDE
 
 # The fastest job runs every minute; five quiet minutes means no worker.
 WORKER_LATE_AFTER = timedelta(minutes=5)
+
+
+@public_router.get("/app-links", tags=["meta"])
+def apps_of_this_site(db: Db) -> dict[str, list[str]]:
+    """Which apps may open this site as their own (D-204). The web app makes of it what Android reads,
+    `/.well-known/assetlinks.json`."""
+    return settings_store.own_apps(settings_store.get_text(db, "app.trusted")) or {}
 
 
 @public_router.get("/healthz/worker")

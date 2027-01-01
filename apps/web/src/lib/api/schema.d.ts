@@ -2755,6 +2755,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/app-links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Apps Of This Site
+         * @description Which apps may open this site as their own (D-204). The web app makes of it what Android reads,
+         *     `/.well-known/assetlinks.json`.
+         */
+        get: operations["apps_of_this_site_api_v1_app_links_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/email": {
         parameters: {
             query?: never;
@@ -13268,6 +13289,12 @@ export interface components {
             offer_count: number;
             /** Offers */
             offers: components["schemas"]["RankedOfferOut"][];
+            /**
+             * Only On The Site
+             * @description A digital product, asked for inside Telegram or in the app, where none is sold.
+             * @default false
+             */
+            only_on_the_site: boolean;
             /** Product Slug */
             product_slug: string;
             /** Zone Code */
@@ -22410,6 +22437,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TodayOut"];
+                };
+            };
+        };
+    };
+    apps_of_this_site_api_v1_app_links_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: string[];
+                    };
                 };
             };
         };

@@ -447,9 +447,7 @@ def product_offers(
             db.scalar(
                 select(Offer.id)
                 .join(ProductVariant, ProductVariant.id == Offer.variant_id)
-                .where(
-                    ProductVariant.product_id == product.id, Offer.digital_delivery.is_not(None)
-                )
+                .where(ProductVariant.product_id == product.id, Offer.digital_delivery.is_not(None))
                 .limit(1)
             )
         ),
