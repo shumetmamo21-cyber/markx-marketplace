@@ -133,10 +133,10 @@ function put(control: Control, text: string, aloud: boolean) {
   control.setAttribute("aria-describedby", [control.getAttribute("aria-describedby"), said.id].filter(Boolean).join(" "));
   const radio = (control as HTMLInputElement).type === "radio";
   const wrong = !control.validity.valid;
-  // What is wrong with a day or with all sizes together is put right in any field of them.
+  // What the API refused of a day or of all sizes together is put right in any field of them.
   const around = control.closest<HTMLElement>("[data-around]");
   const field = control.dataset.field ?? "";
-  const together = around && (field === around.dataset.around || (/\.\d+$/.test(around.dataset.around ?? "") && field.startsWith(`${around.dataset.around}.`))) ? around : null;
+  const together = !wrong && around && (field === around.dataset.around || (/\.\d+$/.test(around.dataset.around ?? "") && field.startsWith(`${around.dataset.around}.`))) ? around : null;
   const mine = new AbortController();
   // Of several to choose from, any of them puts it right.
   const right = ({ target }: Event) => {
@@ -146,7 +146,12 @@ function put(control: Control, text: string, aloud: boolean) {
     forget(control, said);
     mine.abort();
   };
-  for (const event of ["input", "change"]) document.addEventListener(event, right, { signal: mine.signal });
+  // Heard before the page itself does: a size that is taken out is gone afterwards.
+  for (const event of ["input", "change"]) document.addEventListener(event, right, { capture: true, signal: mine.signal });
+  // One that takes itself away with the press, such as a size of one's own, tells nobody that it changed.
+  if (together) document.addEventListener("click", ({ target }) => {
+    if ((target as HTMLInputElement).type === "checkbox" && together.contains(target as Node)) goes();
+  }, { capture: true, signal: mine.signal });
   // A button beside it, such as "+" or a price to press, fills it in without a word to anybody.
   if (wrong) document.addEventListener("click", () => setTimeout(() => {
     if (!mine.signal.aborted && control.validity.valid) goes();
@@ -202,7 +207,8 @@ export async function heard(control: Control): Promise<void> {
   // One that is pressed again while the words are on their way is heard already.
   if (onItsWay) return;
   onItsWay = true;
-  await Promise.resolve();
+  // After a press a browser goes on with what waits between one field and the next: a promise alone is too early.
+  await new Promise((go) => setTimeout(go));
   const known = await load().catch((why: unknown) => {
     waiting = new Set();
     throw why;

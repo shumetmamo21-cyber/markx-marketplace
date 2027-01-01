@@ -344,10 +344,10 @@ const words = (page) => page.evaluate(() => [...document.querySelectorAll('[data
   const field = document.querySelector(`[aria-describedby~="${said.id}"]`);
   return { said: said.textContent, at: field?.dataset.field ?? field?.name ?? null, loud: said.getAttribute('role') === 'alert', here: document.activeElement === field };
 }));
-const one = async (page, what, at_, text) => {
+const one = async (page, what, at_, text, there = true) => {
   await page.locator('[data-said-at-the-field]').first().waitFor().catch(() => undefined);
   const now = await words(page);
-  expect(now.length === 1 && now[0].at === at_ && (!text || now[0].said === text) && now[0].here, `${what}: ${JSON.stringify(now)}`);
+  expect(now.length === 1 && now[0].at === at_ && (!text || now[0].said === text) && now[0].here === there, `${what}: ${JSON.stringify(now)}`);
 };
 const none_ = async (page, what) => {
   await page.waitForTimeout(150);
@@ -381,6 +381,15 @@ await one(shop, 'yes, it comes in sizes, and none is chosen', 'choices', t.apiEr
 await shop.locator('[data-sizes]').getByText('M', { exact: true }).tap();
 await none_(shop, 'a size is chosen now');
 await product_({});
+await theSizes('en', ['S']);
+await shop.locator('[data-field="choices"]').fill('pistol');
+await send(shop, t.sizes.add);
+for (const n of [0, 1]) await shop.locator('[data-counts] li input[type=number]').nth(n).fill('1');
+await up();
+await one(shop, 'a size that is never sold', 'choices', t.apiErrors.restricted_goods);
+await shop.locator('[data-sizes]').getByText('pistol', { exact: true }).first().tap();
+await none_(shop, 'that size is taken out again');
+await product_({});
 await theSizes('en', ['XS', 'S', 'M', 'L', 'XL', 'XXL', 'XXXL', '36', '37', '38', '39', '40', '41', '42', '43', '44']);
 await shop.locator('[data-sizes]').getByRole('checkbox', { name: t.sizes.colour, exact: true }).check();
 for (const colour of ['black', 'white', 'red', 'blue']) await shop.locator('[data-sizes]').getByText(t.sizes[`colour_${colour}`], { exact: true }).tap();
@@ -412,6 +421,11 @@ await send(shop, t.hours.save);
 await one(shop, 'a day that ends before it begins', 'week.2.close', t.apiErrors.hours_end_before_begin);
 await shop.locator('[data-field="week.2.open"]').fill('08:00');
 await none_(shop, 'the day begins earlier now');
+for (const end of ['open', 'close']) await shop.locator(`[data-field="week.2.${end}"]`).fill('');
+await send(shop, t.hours.save);
+await shop.locator('[data-said-at-the-field]').nth(1).waitFor();
+await shop.locator('[data-field="week.2.open"]').fill('08:00');
+await one(shop, 'the other time of the day is still empty', 'week.2.close', t.atField.missing, false);
 
 // Who stands in the only wrong field hears it: nobody goes there.
 await guest.goto(`${BASE}/en/ask`);
