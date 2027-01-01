@@ -19081,7 +19081,7 @@ Decided by the founder on 9 December 2026 for the day of the domain. Built now; 
 | `test_d152_…`, `test_d160_…`, `test_d197_the_visit.py` | The visit has eight steps where it had seven |
 | `every-page-a11y.mjs`, `test_protection.py` | One page and one table more |
 | `test_d190_signing_in_stays_quick.py`, `test_d130_the_owner_is_told.py`, `test_d162_before_real_customers.py` | Their lists know two routes that take a password, two notices to the owner, and one setting more |
-| `test_telegram_sign_in.py` (one test) | The answer about the ways to sign in names Google too |
+| `test_telegram_sign_in.py`, `test_sign_in_abuse.py` (one test each) | The answer about the ways to sign in names Google too |
 | `page-errors.test.ts`, `team-words.test.ts`, `account-words.test.ts` | One refusal more where a password is asked for, which an account from Google does not have. A shop's store page has a list of its own without the words about offers, for it has no room left; a town without a name has its words on the account page |
 
 ### 7. New tests
