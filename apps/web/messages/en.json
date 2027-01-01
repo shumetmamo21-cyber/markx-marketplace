@@ -3701,7 +3701,7 @@
     "earn_free": "of it free, in founding months",
     "earn_billed": "Billed for this month",
     "earn_paid": "Paid of it until now",
-    "earn_note": "A month is billed after it has ended. Sales whose fee was taken back are not counted."
+    "earn_note": "A month is billed after it has ended. Sales whose [[brand]] fee was taken back are not counted."
   },
   "staffKeys": {
     "title": "My sign-in",

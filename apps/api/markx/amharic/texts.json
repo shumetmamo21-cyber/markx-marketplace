@@ -4106,7 +4106,7 @@
 {"part": 5, "am": "ከዚህ ውስጥ በመጀመሪያ ወራት ነጻ የሆነው", "en": "of it free, in founding months", "where_am": "የ[[brand:am]] ሰራተኞች › ዛሬ", "where_en": "[[brand]] staff › Today"},
 {"part": 5, "am": "ለዚህ ወር በመጠየቂያ የተላከ", "en": "Billed for this month", "where_am": "የ[[brand:am]] ሰራተኞች › ዛሬ", "where_en": "[[brand]] staff › Today"},
 {"part": 5, "am": "ከእሱ እስካሁን የተከፈለ", "en": "Paid of it until now", "where_am": "የ[[brand:am]] ሰራተኞች › ዛሬ", "where_en": "[[brand]] staff › Today"},
-{"part": 5, "am": "አንድ ወር የሚጠየቀው ካበቃ በኋላ ነው። ክፍያቸው የተመለሰ ሽያጮች አይቆጠሩም።", "en": "A month is billed after it has ended. Sales whose fee was taken back are not counted.", "where_am": "የ[[brand:am]] ሰራተኞች › ዛሬ", "where_en": "[[brand]] staff › Today"},
+{"part": 5, "am": "አንድ ወር የሚጠየቀው ካበቃ በኋላ ነው። የ[[brand:am]] ክፍያ የተመለሰባቸው ሽያጮች አይቆጠሩም።", "en": "A month is billed after it has ended. Sales whose [[brand]] fee was taken back are not counted.", "where_am": "የ[[brand:am]] ሰራተኞች › ዛሬ", "where_en": "[[brand]] staff › Today"},
 {"part": 5, "am": "ከእውነተኛ ደንበኞች በፊት", "en": "Before real customers", "where_am": "የ[[brand:am]] ሰራተኞች › ዛሬ፣ ተጨማሪ፣ እና ሌሎች ገጾች", "where_en": "[[brand]] staff › Today, More, and other pages"},
 {"part": 5, "am": "ከእውነተኛ ደንበኞች በፊት ያሉት አሥራ ሁለት ምልክቶች", "en": "All twelve marks before real customers", "where_am": "የ[[brand:am]] ሰራተኞች › ዛሬ", "where_en": "[[brand]] staff › Today"},
 {"part": 5, "am": "[[brand:am]] የራሱ አድራሻ፣ ኢሜይል እና በGoogle መግቢያ አለው", "en": "[[brand]] has its own address, email and Google sign-in", "where_am": "የ[[brand:am]] ሰራተኞች › ዛሬ፣ ተጨማሪ፣ እና ሌሎች ገጾች", "where_en": "[[brand]] staff › Today, More, and other pages"},
