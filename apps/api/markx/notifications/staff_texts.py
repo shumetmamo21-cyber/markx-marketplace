@@ -20,7 +20,9 @@ from markx.core.ethiopian import date_in_words
 NEWS, WAITING = "staff.news", "staff.waiting"
 # What happened with one order, and with orders at night (D-165).
 ORDER, ORDERS_AT_NIGHT = "staff.order", "staff.orders_at_night"
-TEMPLATES = frozenset({NEWS, WAITING, ORDER, ORDERS_AT_NIGHT})
+# Somebody was refused because of strangers, the first time on a day (D-208).
+PEOPLE_REFUSED = "staff.people_refused"
+TEMPLATES = frozenset({NEWS, WAITING, ORDER, ORDERS_AT_NIGHT, PEOPLE_REFUSED})
 # So many lines of news; the rest is a number.
 LINES_AT_MOST = 10
 ORDERS_AT_MOST = 20
@@ -52,8 +54,93 @@ LISTS: dict[str, dict[str, str]] = {
     "asked_for": {"en": "Asked for", "am": "የተጠየቁ ምርቶች"},
 }
 
+# What a rule is called, in the message and on "Today" (`ops/refused.py`): first those that count
+# strangers together, then what one person may do.
+REFUSED_RULES: dict[str, dict[str, str]] = {
+    "orders_of_an_address": {
+        "en": "Too many orders with an unconfirmed number from one internet address",
+        "am": "ከአንድ የኢንተርኔት አድራሻ ያልተረጋገጠ ቁጥር ያላቸው በጣም ብዙ ትዕዛዞች",
+    },
+    "accounts_of_an_address": {
+        "en": "Too many new accounts from one internet address",
+        "am": "ከአንድ የኢንተርኔት አድራሻ በጣም ብዙ አዲስ መለያዎች",
+    },
+    "passwords_of_an_address": {
+        "en": "Too many wrong passwords from one internet address",
+        "am": "ከአንድ የኢንተርኔት አድራሻ በጣም ብዙ የተሳሳቱ የይለፍ ቃላት",
+    },
+    "sign_ins_of_an_address": {
+        "en": "Too many sign-ins begun from one internet address",
+        "am": "ከአንድ የኢንተርኔት አድራሻ በጣም ብዙ የተጀመሩ መግቢያዎች",
+    },
+    "emails_of_an_address": {
+        "en": "Too many emails asked for from one internet address",
+        "am": "ከአንድ የኢንተርኔት አድራሻ በጣም ብዙ የኢሜይል ጥያቄዎች",
+    },
+    "phones_of_an_address": {
+        "en": "Too many phones asked for news from one internet address",
+        "am": "ከአንድ የኢንተርኔት አድራሻ ዜና የጠየቁ በጣም ብዙ ስልኮች",
+    },
+    "wishes_of_an_address": {
+        "en": "Too many products asked for from one internet address",
+        "am": "ከአንድ የኢንተርኔት አድራሻ በጣም ብዙ የተጠየቁ ምርቶች",
+    },
+    "reports_of_an_address": {
+        "en": "Too many reports from one internet address",
+        "am": "ከአንድ የኢንተርኔት አድራሻ በጣም ብዙ ሪፖርቶች",
+    },
+    "looking": {
+        "en": "Too many searches from one internet address",
+        "am": "ከአንድ የኢንተርኔት አድራሻ በጣም ብዙ ፍለጋዎች",
+    },
+    "questions_of_a_shop": {
+        "en": "A shop got too many questions in one day",
+        "am": "አንድ ሱቅ በአንድ ቀን በጣም ብዙ ጥያቄዎች ደርሰውታል",
+    },
+    "sign_in_busy": {
+        "en": "Too many people signed in at the same moment",
+        "am": "በአንድ ቅጽበት በጣም ብዙ ሰዎች ገብተዋል",
+    },
+    "front_door": {
+        "en": "Too many pages opened at once from one internet address",
+        "am": "ከአንድ የኢንተርኔት አድራሻ በአንድ ጊዜ በጣም ብዙ የተከፈቱ ገጾች",
+    },
+    "open_orders": {
+        "en": "As many open orders as one person may have",
+        "am": "አንድ ሰው ሊኖሩት የሚችሉት ገና ያልተጠናቀቁ ትዕዛዞች ቁጥር ሞልቷል",
+    },
+    "order_too_large": {
+        "en": "An order above the highest sum",
+        "am": "ከተፈቀደው ከፍተኛ ዋጋ በላይ የሆነ ትዕዛዝ",
+    },
+    "waiting_pieces": {
+        "en": "As many pieces as one person may order before the shop answers",
+        "am": "አንድ ሰው ሱቁ መልስ ከመስጠቱ በፊት ማዘዝ የሚችለው ብዛት ሞልቷል",
+    },
+    "cancellations": {
+        "en": "Several orders cancelled by the same person",
+        "am": "አንድ ሰው በርካታ ትዕዛዞችን ሰርዟል",
+    },
+    "own_questions": {
+        "en": "As many questions as one person may ask in a day",
+        "am": "አንድ ሰው በቀን ሊጠይቅ የሚችለው የጥያቄ ቁጥር ሞልቷል",
+    },
+}
+_REFUSED_PEOPLE = {
+    "en": "People turned away in the last 24 hours because of others: {n}",
+    "am": "ባለፉት 24 ሰዓታት በሌሎች ሰዎች ምክንያት የተከለከሉ ሰዎች፦ {n}",
+}
+_REFUSED_NEXT = {
+    "en": "“Today” in the staff area shows it as it is now. In “Settings” the limit can be made higher.",
+    "am": "በሰራተኞች ክፍል «ዛሬ» የሚለው ገጽ አሁን ያለውን ያሳያል። ገደቡን በ«ቅንብሮች» ውስጥ ከፍ ማድረግ ይቻላል።",
+}
+
 _HEAD: dict[str, dict[str, str]] = named(
     {
+        PEOPLE_REFUSED: {
+            "en": "[[brand]]: buyers were turned away today",
+            "am": "[[brand:am]]፦ ዛሬ የተከለከሉ ገዢዎች አሉ",
+        },
         NEWS: {"en": "[[brand]], for the staff:", "am": "[[brand:am]]፣ ለሰራተኞች፦"},
         WAITING: {"en": "[[brand]]: what waits for you", "am": "[[brand:am]]፦ እርስዎን የሚጠብቁ ሥራዎች"},
         ORDER: {"en": "[[brand]], for the staff:", "am": "[[brand:am]]፣ ለሰራተኞች፦"},
@@ -240,6 +327,18 @@ def lines(template: str, params: Mapping[str, Any], language: str) -> list[str]:
             out.append(line)
         if len(orders) > len(out):
             out.append(_MORE[lang].replace("{n}", str(len(orders) - len(out))))
+    elif template == PEOPLE_REFUSED:
+        out = [_REFUSED_PEOPLE[lang].replace("{n}", _number(params.get("people")))]
+        for one in params.get("rules") or []:
+            words = REFUSED_RULES.get(str(one.get("rule")))
+            if words is None:
+                raise Unsafe("a message to staff has no words for that rule")
+            out.append(
+                f"{words[lang]}: {_number(one.get('count'))}"
+                if lang == "en"
+                else f"{words[lang]}፦ {_number(one.get('count'))}"
+            )
+        out.append(_REFUSED_NEXT[lang])
     else:
         out = [list_line(one, lang) for one in params.get("lists") or []]
         if params.get("new"):

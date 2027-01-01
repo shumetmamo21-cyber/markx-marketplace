@@ -372,6 +372,22 @@ class GuestOrderOut(ApiModel):
     tracking_expires_at: datetime
 
 
+class NumberIn(ApiModel):
+    """The phone number of the order that is about to be placed (D-208)."""
+
+    phone: PhoneText
+
+
+class NumberLinkOut(ApiModel):
+    # Opens the bot, which asks for the number with Telegram's own button.
+    link: str
+    expires_at: datetime
+
+
+class NumberStandingOut(ApiModel):
+    state: Literal["none", "waiting", "confirmed", "another_number"]
+
+
 class GuestCheckoutTermsOut(ApiModel):
     """What the guest checkout offers today (C-07, AD-13; D-108)."""
 
@@ -1133,6 +1149,9 @@ class SellerOrderOut(ApiModel):
     where_to_pay_missing: bool = False
     shipment: ShipmentOut
     delivery_area: DeliveryAreaOut
+    # Nobody has confirmed the phone number on this order, and the shop can still call before it packs
+    # or sends (D-208).
+    number_unconfirmed: bool = False
     # Null until this seller confirms (blueprint C.5).
     buyer: BuyerContactOut | None
     items: list[OrderItemOut]

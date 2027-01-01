@@ -12,6 +12,7 @@ from collections.abc import Awaitable, Callable, Iterator
 from typing import Annotated, Any
 
 from fastapi import Depends, FastAPI, Request, Response
+from fastapi.concurrency import run_in_threadpool
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from sqlalchemy.exc import DataError
@@ -203,9 +204,15 @@ def json_error(
     )
 
 
-def install_error_handlers(app: FastAPI) -> None:
+def install_error_handlers(
+    app: FastAPI, *, refused: Callable[[Request, AppError], None] = lambda *_: None
+) -> None:
+    """`refused`: told of each refusal, beside the answer (D-208)."""
+
     @app.exception_handler(AppError)
-    async def _app_error(_: Request, exc: AppError) -> JSONResponse:
+    async def _app_error(request: Request, exc: AppError) -> JSONResponse:
+        if exc.status_code in (403, 409, 422, 429, 503):
+            await run_in_threadpool(refused, request, exc)
         response = json_error(exc.status_code, exc.code, exc.message, exc.details)
         retry_after = exc.details.get("retry_after_seconds")
         if retry_after is not None:

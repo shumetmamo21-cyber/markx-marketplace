@@ -7,22 +7,25 @@
 
 from __future__ import annotations
 
+import html
 from datetime import UTC, datetime, timedelta
 from typing import Annotated
 
-from fastapi import APIRouter, Depends
-from fastapi.responses import JSONResponse
+from fastapi import APIRouter, Depends, Request, Response
+from fastapi.responses import HTMLResponse, JSONResponse
 from sqlalchemy import func, select
 
 from markx.accounts.deps import Principal, require_staff
 from markx.accounts.permissions import StaffCapability
 from markx.core import settings_store
+from markx.core.brand import BRAND
 from markx.core.config import get_config
-from markx.core.http import Db
+from markx.core.errors import NotFound, error_body
+from markx.core.http import Db, current_request_id
 from markx.core.paging import more
 from markx.notifications import order_email
 from markx.notifications.models import Outbox
-from markx.ops import service
+from markx.ops import refused, service
 from markx.ops.schemas import AlertOut, JobOut, NewsByEmailOut, OpsStatusOut, OutboxCountOut
 from markx.worker.models import ScheduledJob
 
@@ -41,6 +44,36 @@ def apps_of_this_site(db: Db) -> dict[str, list[str]]:
     """Which apps may open this site as their own (D-204). The web app makes of it what Android reads,
     `/.well-known/assetlinks.json`."""
     return settings_store.own_apps(settings_store.get_text(db, "app.trusted")) or {}
+
+
+_DOOR = (
+    '<!doctype html><html lang="am"><head><meta charset="utf-8"><meta name="viewport" '
+    'content="width=device-width"><meta http-equiv="refresh" content="5"><title>{brand}</title></head>'
+    '<body><p lang="am">{am}</p><p lang="en">{en}</p></body></html>'
+).format(
+    brand=html.escape(BRAND),
+    am="በአሁኑ ጊዜ በጣም ብዙ ሰዎች ገጾችን እየከፈቱ ነው። ይህ ገጽ ከጥቂት ሰከንዶች በኋላ በራሱ ይከፈታል።",
+    en="Very many people are opening pages right now. This page opens by itself in a few seconds.",
+)
+
+
+@public_router.get("/door", include_in_schema=False)
+def at_the_front_door(request: Request) -> Response:
+    """The front door (nginx) sends somebody here whom it would turn away, with a mark that it alone can
+    put on a request: they are counted, and read when it goes on (D-208)."""
+    if request.headers.get("x-markx-door") != "1":
+        raise NotFound("not_found", "Not Found")
+    refused.count(request, refused.DOOR)
+    headers = {"Retry-After": "5"}
+    if "text/html" in request.headers.get("accept", ""):
+        return HTMLResponse(_DOOR, status_code=429, headers=headers)
+    return JSONResponse(
+        error_body(
+            "rate_limited", "Too many requests. Please wait and try again.", current_request_id(),
+            {"retry_after_seconds": 5},
+        ),
+        status_code=429, headers=headers,
+    )  # fmt: skip
 
 
 @public_router.get("/healthz/worker")

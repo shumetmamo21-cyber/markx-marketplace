@@ -44,6 +44,7 @@ from markx.notifications.sms import read_dev_sms_inbox
 from markx.offers.router import admin_router as offers_admin_router
 from markx.offers.router import public_router as offers_public_router
 from markx.offers.router import router as offers_router
+from markx.ops import refused
 from markx.ops.health import readiness
 from markx.ops.router import admin_router as ops_admin_router
 from markx.ops.router import public_router as ops_public_router
@@ -143,7 +144,7 @@ def create_app() -> FastAPI:
         dependencies=[Depends(enforce_request_origin)],
     )
     install_middleware(app)
-    install_error_handlers(app)
+    install_error_handlers(app, refused=refused.note)
 
     api = APIRouter(prefix=API_PREFIX)
     api.include_router(_health_router())

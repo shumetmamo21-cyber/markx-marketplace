@@ -70,7 +70,8 @@ LangQuery = Annotated[str, Query(pattern="^(am|en)$")]
 Slug = Annotated[str | None, Query(pattern=r"^[a-z0-9]+(-[a-z0-9]+)*$", max_length=60)]
 # The buyer's place: a part of Addis Ababa, or another town (D-180).
 ZoneQuery = Annotated[str | None, Query(pattern=r"^[a-z][a-z0-9_]*$", max_length=60)]
-PRODUCT_REQUESTS_PER_HOUR = 10
+# PROVISIONAL (P-208-7): of one network address, behind which there may be many phones.
+PRODUCT_REQUESTS_PER_HOUR = 100
 # More than anything costs, and less than the database can hold: whoever types a
 # longer number finds the same as with this one (D-136).
 MOST_SANTIM = 10**15

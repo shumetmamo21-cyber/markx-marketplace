@@ -82,11 +82,13 @@ def hit(bucket: str, limit: int, window: timedelta, *, now: datetime | None = No
         counted.append((bucket, window_start))
     if count > limit:
         retry_after = int((window_start + window - now).total_seconds()) + 1
-        raise RateLimited(
+        refused = RateLimited(
             "rate_limited",
             "Too many requests. Please wait and try again.",
             details={"retry_after_seconds": max(retry_after, 1)},
         )
+        refused.bucket = bucket  # for the count of who was refused (D-208); never sent
+        raise refused
     return int(count)
 
 

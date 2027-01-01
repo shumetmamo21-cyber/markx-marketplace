@@ -12,6 +12,7 @@ from sqlalchemy import (
     ForeignKey,
     Index,
     Integer,
+    LargeBinary,
     Text,
     func,
     text,
@@ -122,6 +123,7 @@ class StaffNoticeKind(StrEnum):
     DAILY = "daily"
     ORDER = "order"  # one thing that happened with one order (D-165)
     ORDERS_AT_NIGHT = "orders_at_night"
+    PEOPLE_REFUSED = "people_refused"  # the first time on a day (D-208)
 
 
 class StaffNotice(UUIDPrimaryKey, CreatedAt, Base):
@@ -136,6 +138,10 @@ class StaffNotice(UUIDPrimaryKey, CreatedAt, Base):
         Index(
             "uq_staff_notices_daily", "user_id", "day", unique=True,
             postgresql_where=text("kind = 'daily'"),
+        ),
+        Index(
+            "uq_staff_notices_people_refused", "user_id", "day", unique=True,
+            postgresql_where=text("kind = 'people_refused'"),
         ),
         Index("ix_staff_notices_user_created", "user_id", "created_at"),
     )  # fmt: skip
@@ -165,3 +171,24 @@ class StaffNoticeEvent(Base):
     notice_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), ForeignKey("staff_notices.id", ondelete="CASCADE"), nullable=False
     )
+
+
+class PersonRefused(Base):
+    """Somebody whom a rule of MarkX sent away on a day in Addis Ababa (D-208), for the count on
+    "Today". `who` is a keyed hash of the account, the browser or the address, and of the day: nobody
+    can be found by it, and nobody is followed from one day to the next."""
+
+    __tablename__ = "people_refused"
+    __table_args__ = (
+        CheckConstraint("octet_length(who) = 32", name="who_length"),
+        CheckConstraint("times > 0", name="times_positive"),
+        CheckConstraint("length(rule) <= 60", name="rule_length"),
+        Index("ix_people_refused_last_at", "last_at"),
+    )
+
+    day: Mapped[date] = mapped_column(Date, primary_key=True)
+    rule: Mapped[str] = mapped_column(Text, primary_key=True)
+    who: Mapped[bytes] = mapped_column(LargeBinary, primary_key=True)
+    times: Mapped[int] = mapped_column(Integer, nullable=False, server_default="1")
+    first_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    last_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)

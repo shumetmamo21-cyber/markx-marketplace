@@ -37,6 +37,7 @@ from markx.inside.schemas import (
     TelegramAppPhoneOut,
 )
 from markx.offers import digital, price_list
+from markx.orders import number
 from markx.sellers import selectors
 from markx.telegram_bot import price_list as bot_list
 
@@ -162,13 +163,18 @@ def ask_telegram_for_the_phone(request: Request, db: Db) -> Ok:
 
 @router.post("/phone", response_model=TelegramAppPhoneOut)
 def take_the_phone_from_telegram(
-    request: Request, principal: OptionalPrincipal, db: Db
+    request: Request, response: Response, principal: OptionalPrincipal, db: Db
 ) -> TelegramAppPhoneOut:
     """The number, once Telegram has sent it; then MarkX keeps it no longer. `none`: nothing is
     waited for, or it was no Ethiopian mobile number."""
     took = service.take_phone(
         db, _visit(request), principal.user if principal is not None else None
     )
+    if took.phone is not None:
+        # An order with it has a confirmed number (D-208).
+        browser = _browser_token_or_new(request)
+        number.confirmed_inside(db, browser, took.phone)
+        _set_browser_cookie(response, db, browser)
     return TelegramAppPhoneOut.model_validate(
         {"state": took.state, "phone": took.phone, "of_another": took.of_another}
     )

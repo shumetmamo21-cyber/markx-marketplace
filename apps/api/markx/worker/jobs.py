@@ -135,6 +135,8 @@ JOBS: tuple[Job, ...] = (
     # Every order, for the super administrator, until the first goal is reached (D-165).
     Job("staff.tell_of_orders", timedelta(minutes=1), staff_news.tell_of_orders),
     Job("staff.what_waits", timedelta(minutes=5), staff_news.tell_what_waits),
+    # Buyers were turned away because of others, the first time on a day (D-208).
+    Job("staff.tell_of_refused", timedelta(minutes=2), staff_news.tell_of_refused),
     Job(
         "sellers.activate_due_payout_accounts",
         timedelta(minutes=5),

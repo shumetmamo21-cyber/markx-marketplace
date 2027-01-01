@@ -61,6 +61,8 @@ class Conflict(AppError):
 class RateLimited(AppError):
     status_code = 429
     code = "rate_limited"
+    # The counter that was full, where one was. It never leaves the server.
+    bucket: str = ""
 
 
 def error_body(

@@ -1,0 +1,312 @@
+"""A phone number that somebody confirms in Telegram for an order, with one press (D-208).
+
+Phone companies let many phones share one network address. So the limit of a whole address stands
+high, and whoever meets it is not sent away: confirming the own number is enough, and the order then
+counts for that number and no longer for the address.
+
+1. **The page asks** (`start`) for the number that stands in the order. MarkX makes a link to its bot
+   that only this browser can use the answer of.
+2. **The person opens it in Telegram** and presses Telegram's own button "share my phone number". Only
+   the sender's own number counts, and only when it is the one of the order.
+3. **The page sees it** (`standing`), and the order is sent again.
+
+On a page inside Telegram the first two are one press (`confirmed_inside`).
+
+It is no sign-in: no account is made, found or changed by it, and nothing is said about whether the
+number has one (C-07, D-108). Somebody who types another person's number and sends them the link gains
+nothing but an order with that number, and the bot says with its question to go on only when one is
+ordering. So no code comes back to the page, as it does for signing in (D-130).
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
+from typing import Any
+
+from sqlalchemy import delete, select
+from sqlalchemy.orm import Session
+
+from markx.accounts import service as accounts
+from markx.accounts import telegram_codes, telegram_link, telegram_sign_in
+from markx.accounts.models import TelegramSignIn, TelegramSignInStatus
+from markx.core import ratelimit
+from markx.core import settings_store as settings
+from markx.core.brand import named
+from markx.core.errors import AppError, RateLimited
+from markx.core.ids import uuid7
+from markx.core.phone import InvalidPhoneNumber, mask_phone, normalize_phone
+from markx.core.security import keyed_hash, new_token
+from markx.orders.models import NumberProof, NumberState
+
+PAYLOAD = re.compile(r"cn-([A-Za-z0-9_-]{43})")
+# How long a link waits for its number.
+LINK_LIVES = timedelta(minutes=30)
+# PROVISIONAL (P-208-6): so long a number that was confirmed in a browser is not asked for again there.
+HOLDS = timedelta(days=30)
+STARTS_PER_BROWSER_PER_HOUR = 20
+
+
+def _now() -> datetime:
+    return datetime.now(UTC)
+
+
+def browser_ref(token: str | None) -> bytes | None:
+    """The browser behind the cookie `browser` (D-119), as an order and a proof know it."""
+    return keyed_hash("order-browser", token) if token else None
+
+
+def number_ref(phone: str) -> bytes:
+    return keyed_hash("order-number", phone)
+
+
+def _token_hash(token: str) -> bytes:
+    return keyed_hash("number-proof", token)
+
+
+def available() -> bool:
+    return telegram_link.linking_available()
+
+
+# -- the page -----------------------------------------------------------------------------------
+
+
+@dataclass(frozen=True, slots=True)
+class Started:
+    link: str
+    expires_at: datetime
+
+
+def start(db: Session, *, browser_token: str, raw_phone: str, ip: str | None) -> Started:
+    """A link to the bot for the number of this order. An earlier one of this browser ends."""
+    if not available():
+        raise AppError(
+            "number_proof_unavailable", "Numbers cannot be confirmed just now.", status_code=503
+        )
+    phone = accounts.parse_phone(raw_phone)
+    here = browser_ref(browser_token)
+    assert here is not None
+    hour = timedelta(hours=1)
+    ratelimit.hit(f"number-proof:browser:{here.hex()[:32]}", STARTS_PER_BROWSER_PER_HOUR, hour)
+    ratelimit.hit(
+        f"number-proof:ip:{ip or 'unknown'}",
+        settings.get_int(db, "guest_checkout.attempts_per_ip_per_hour"),
+        hour,
+    )
+    now = _now()
+    db.execute(
+        delete(NumberProof).where(
+            NumberProof.browser_hash == here, NumberProof.state != NumberState.CONFIRMED.value
+        )
+    )
+    token = new_token()
+    db.add(
+        NumberProof(
+            id=uuid7(), browser_hash=here, token_hash=_token_hash(token), phone=phone,
+            state=NumberState.ASKED.value, created_at=now, expires_at=now + LINK_LIVES,
+        )
+    )  # fmt: skip
+    db.flush()
+    return Started(
+        f"https://t.me/{telegram_link.bot_username()}?start=cn-{token}", now + LINK_LIVES
+    )
+
+
+def is_confirmed(db: Session, here: bytes | None, phone: str, now: datetime) -> bool:
+    """Whether this browser confirmed this number, and lately enough."""
+    if here is None:
+        return False
+    return (
+        db.scalar(
+            select(NumberProof.id)
+            .where(
+                NumberProof.browser_hash == here,
+                NumberProof.phone == phone,
+                NumberProof.state == NumberState.CONFIRMED.value,
+                NumberProof.expires_at > now,
+            )
+            .limit(1)
+        )
+        is not None
+    )
+
+
+def standing(db: Session, *, browser_token: str | None, raw_phone: str) -> str:
+    """For the page that waits: `none`, `waiting`, `confirmed`, or `another_number`."""
+    here, now = browser_ref(browser_token), _now()
+    try:
+        phone = accounts.parse_phone(raw_phone)
+    except AppError:
+        return "none"
+    if is_confirmed(db, here, phone, now):
+        return "confirmed"
+    state = db.scalar(
+        select(NumberProof.state)
+        .where(
+            NumberProof.browser_hash == here,
+            NumberProof.phone == phone,
+            NumberProof.expires_at > now,
+        )
+        .order_by(NumberProof.created_at.desc())
+        .limit(1)
+    )
+    if state is None:
+        return "none"
+    return "another_number" if state == NumberState.ANOTHER else "waiting"
+
+
+def confirmed_inside(db: Session, browser_token: str, phone: str) -> None:
+    """Telegram gave the number to a page that is open inside it (D-202): the number of whoever has
+    this Telegram in hand."""
+    here, now = browser_ref(browser_token), _now()
+    assert here is not None
+    db.execute(
+        delete(NumberProof).where(NumberProof.browser_hash == here, NumberProof.phone == phone)
+    )
+    db.add(
+        NumberProof(
+            id=uuid7(), browser_hash=here, phone=phone, state=NumberState.CONFIRMED.value,
+            created_at=now, confirmed_at=now, expires_at=now + HOLDS,
+        )
+    )  # fmt: skip
+    db.flush()
+
+
+# -- the bot ------------------------------------------------------------------------------------
+
+REPLIES: dict[str, str] = named(
+    {
+        "share": telegram_codes.both(
+            am="በ[[brand:am]] ላይ የሚያዝዙበትን ስልክ ቁጥር ለማረጋገጥ ከታች ያለውን «📱 ስልክ ቁጥሬን አጋራ» ቁልፍ ይጫኑ። ይህን የሚያደርጉት እርስዎ ራስዎ "
+            "አሁን እያዘዙ ከሆነ ብቻ ነው፤ ሌላ ሰው ሊንኩን ከላከልዎ አይቀጥሉ።",
+            en="To confirm the phone number of your order on [[brand]], press “📱 Share my phone number” "
+            "below. Only continue if you are ordering yourself just now; if someone sent you this "
+            "link, stop.",
+        ),
+        "confirmed": telegram_codes.both(
+            am="✅ ስልክ ቁጥርዎ ተረጋግጧል። አሁን ወደ [[brand:am]] ገጹ ይመለሱና ትዕዛዝዎን ይላኩ። ቅርጫትዎ እንዳለ ነው።",
+            en="✅ Your number is confirmed. Go back to the [[brand]] page now and place your order. "
+            "Your cart is still there.",
+        ),
+        "another": telegram_codes.both(
+            am="በትዕዛዙ ላይ የተጻፈው ቁጥር ({typed}) የዚህ የቴሌግራም መለያ ቁጥር ({here}) አይደለም። በ[[brand:am]] ገጹ ላይ የዚህን ቴሌግራም ቁጥር ይጻፉና "
+            "እንደገና ይሞክሩ።",
+            en="The number in the order ({typed}) is not the one of this Telegram account ({here}). Type "
+            "the number of this Telegram on the [[brand]] page, and try again.",
+        ),
+        "invalid": telegram_codes.both(
+            am="ይህ ሊንክ አይሠራም ወይም ጊዜው አልፏል። በ[[brand:am]] ገጹ ላይ ቁልፉን እንደገና ይጫኑ።",
+            en="This link does not work, or its time is over. Press the button on the [[brand]] page "
+            "again.",
+        ),
+    }
+)  # fmt: skip
+
+
+def _reply(chat_id: int, key: str, markup: dict[str, Any], **values: str) -> dict[str, Any]:
+    words = REPLIES[key]
+    for name, value in values.items():
+        words = words.replace(f"{{{name}}}", value)
+    return telegram_link.WebhookReply.message(chat_id, words, reply_markup=markup)
+
+
+def open_from_telegram(db: Session, token: str, telegram_id: int) -> dict[str, Any] | None:
+    """`/start cn-<token>`. None: this Telegram account asked too often."""
+    try:
+        ratelimit.hit(
+            f"number-proof:tg:{telegram_sign_in._telegram_ref(telegram_id)}",
+            telegram_link.ATTEMPTS_PER_TELEGRAM_ACCOUNT_PER_HOUR,
+            timedelta(hours=1),
+        )
+    except RateLimited:
+        return None
+    now = _now()
+    proof = db.scalar(
+        select(NumberProof)
+        .where(NumberProof.token_hash == _token_hash(token), NumberProof.expires_at > now)
+        .with_for_update()
+    )
+    if (
+        proof is None
+        or proof.state not in (NumberState.ASKED, NumberState.OPENED)
+        or proof.telegram_id not in (None, telegram_id)
+    ):
+        return _reply(telegram_id, "invalid", telegram_sign_in._REMOVE_KEYBOARD)
+    proof.state, proof.telegram_id, proof.opened_at = NumberState.OPENED.value, telegram_id, now
+    db.flush()
+    return _reply(telegram_id, "share", telegram_sign_in._ASK_FOR_PHONE)
+
+
+def _waits_here(db: Session, telegram_id: int, now: datetime) -> NumberProof | None:
+    """What this Telegram account opened last, unless it began to sign in after that."""
+    proof = db.scalar(
+        select(NumberProof)
+        .where(
+            NumberProof.telegram_id == telegram_id,
+            NumberProof.state == NumberState.OPENED.value,
+            NumberProof.expires_at > now,
+        )
+        .order_by(NumberProof.opened_at.desc())
+        .limit(1)
+        .with_for_update()
+    )
+    if proof is None:
+        return None
+    later = db.scalar(
+        select(TelegramSignIn.id)
+        .where(
+            TelegramSignIn.telegram_id == telegram_id,
+            TelegramSignIn.status == TelegramSignInStatus.OPENED,
+            TelegramSignIn.expires_at > now,
+            TelegramSignIn.opened_at > proof.opened_at,
+        )
+        .limit(1)
+    )
+    return proof if later is None else None
+
+
+def contact_from_telegram(
+    db: Session, message: dict[str, Any], telegram_id: int
+) -> dict[str, Any] | None:
+    """A number that somebody shared with the bot, where an order waits for it; None where none does."""
+    now = _now()
+    proof = _waits_here(db, telegram_id, now)
+    if proof is None:
+        return None
+    contact = message.get("contact")
+    owner = contact.get("user_id") if isinstance(contact, dict) else None
+    raw = contact.get("phone_number") if isinstance(contact, dict) else None
+    forwarded = any(key in message for key in ("forward_origin", "forward_from", "forward_date"))
+    # Telegram fills `user_id` with the account that the number belongs to (D-101).
+    own = owner == telegram_id and not isinstance(owner, bool) and not forwarded
+    if not own or not isinstance(raw, str):
+        return telegram_sign_in._reply(
+            telegram_id, "own_number_only", telegram_sign_in._ASK_FOR_PHONE
+        )
+    shown = raw if raw.startswith("+") else f"+{raw}"
+    try:
+        phone = normalize_phone(shown)
+    except InvalidPhoneNumber:
+        phone = ""
+    proof.telegram_id = None
+    gone = telegram_sign_in._REMOVE_KEYBOARD
+    if phone != proof.phone:
+        proof.state = NumberState.ANOTHER.value
+        db.flush()
+        return _reply(
+            telegram_id, "another", gone, typed=mask_phone(proof.phone), here=mask_phone(shown)
+        )
+    proof.state, proof.token_hash = NumberState.CONFIRMED.value, None
+    proof.confirmed_at, proof.expires_at = now, now + HOLDS
+    db.flush()
+    return _reply(telegram_id, "confirmed", gone)
+
+
+# -- what goes ------------------------------------------------------------------------------------
+
+
+def forget(db: Session, now: datetime) -> int:
+    """For `retention.prune`: whose time is over."""
+    gone = db.execute(delete(NumberProof).where(NumberProof.expires_at < now))
+    return int(getattr(gone, "rowcount", 0) or 0)

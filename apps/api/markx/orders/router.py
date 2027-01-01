@@ -24,6 +24,7 @@ from urllib.parse import quote
 from fastapi import APIRouter, Depends, Path, Query, Request, Response
 from sqlalchemy.orm import Session
 
+from markx.accounts import browsers
 from markx.accounts.deps import (
     CurrentPrincipal,
     OptionalPrincipal,
@@ -49,7 +50,7 @@ from markx.core.paging import more
 from markx.core.schemas import Ok
 from markx.delivery import ways
 from markx.kept import service as kept
-from markx.orders import aftercare, desk, digital, selectors, service
+from markx.orders import aftercare, desk, digital, number, selectors, service
 from markx.orders.models import Cart, Order
 from markx.orders.schemas import (
     AlternativeOut,
@@ -78,6 +79,9 @@ from markx.orders.schemas import (
     LostOrderIn,
     LostOrderWaysOut,
     NotReceivedIn,
+    NumberIn,
+    NumberLinkOut,
+    NumberStandingOut,
     OpenProblemOut,
     OrderCountOut,
     OrderOut,
@@ -151,6 +155,16 @@ def _cart(
         cart, token = service.create_anonymous_cart(db)
         cookies.put(response, "cart", token, max_age=CART_COOKIE_DAYS * 24 * 3600)
     return cart
+
+
+def _browser(request: Request, response: Response, db: Db) -> str:
+    """The cookie by which an order without a confirmed number counts for its browser (D-208): that of
+    signing in (D-119), made here where there is none yet."""
+    token = browsers.presented(cookies.read(request, "browser"))
+    if token is None:
+        token = browsers.new_token()
+        cookies.put(response, "browser", token, max_age=browsers.kept_days(db) * 24 * 3600)
+    return token
 
 
 # -- cart ------------------------------------------------------------------------
@@ -299,6 +313,7 @@ def quote_checkout(
     `lang`."""
     cart = _cart(request, response, buyer, db, create=True)
     assert cart is not None
+    _browser(request, response, db)
     quote = service.build_quote(
         db, buyer.user, cart, address_id=body.address_id, pick_up=_picks_up(body),
         deliveries=_choices(body),
@@ -332,6 +347,7 @@ def place_order(
         idempotency_key=body.idempotency_key,
         channel="telegram" if buyer.session.transport == "header" else "web",
         ip=client_ip(request),
+        browser_token=_browser(request, response, db),
     )
     response.status_code = 200 if replayed else 201
     return OrderOut.model_validate(selectors.buyer_order(db, buyer.user.id, order.id, lang))
@@ -383,6 +399,7 @@ def guest_checkout_terms(db: Db) -> GuestCheckoutTermsOut:
 def quote_guest_checkout(
     body: GuestQuoteIn,
     request: Request,
+    response: Response,
     principal: OptionalPrincipal,
     db: Db,
     lang: LangQuery = "am",
@@ -399,7 +416,32 @@ def quote_guest_checkout(
     quote = service.build_guest_quote(
         db, cart, guest, deliveries=_choices(body), language="en" if lang == "en" else "am"
     )
+    _browser(request, response, db)
     return QuoteOut.model_validate(selectors.quote_out(db, quote, lang, guest=True))
+
+
+@router.post("/checkout/number", response_model=NumberLinkOut, tags=["checkout"])
+def confirm_the_number(
+    body: NumberIn, request: Request, response: Response, principal: OptionalPrincipal, db: Db
+) -> NumberLinkOut:
+    """A link to the bot, where the person confirms the phone number of this order with Telegram's own
+    button (D-208). No account is made, found or changed."""
+    _refuse_staff(principal)
+    made = number.start(
+        db, browser_token=_browser(request, response, db), raw_phone=body.phone,
+        ip=client_ip(request),
+    )  # fmt: skip
+    return NumberLinkOut(link=made.link, expires_at=made.expires_at)
+
+
+@router.post("/checkout/number/standing", response_model=NumberStandingOut, tags=["checkout"])
+def how_the_number_stands(body: NumberIn, request: Request, db: Db) -> NumberStandingOut:
+    """For the page that waits: `waiting`, `confirmed`, `another_number` (Telegram has another one
+    than the order), or `none`. Only the browser that asked learns it."""
+    token = browsers.presented(cookies.read(request, "browser"))
+    return NumberStandingOut.model_validate(
+        {"state": number.standing(db, browser_token=token, raw_phone=body.phone)}
+    )
 
 
 @router.post("/checkout/guest", response_model=GuestOrderOut, tags=["checkout"])
@@ -424,6 +466,7 @@ def place_guest_order(
         cart_token=token,
         guest_fields=_guest_fields(body.guest),
         ip=client_ip(request),
+        browser_token=_browser(request, response, db),
         bot_token=body.bot_token,
         deliveries=_choices(body),
         payment_method=body.payment_method,

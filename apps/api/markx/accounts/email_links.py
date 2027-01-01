@@ -68,8 +68,8 @@ account has the address:
   the lesson of D1). It comes after the person's own share. Someone with many
   accounts can still use it up, so then these people count as everyone else
   there does and are not refused: they are never worse off than a stranger.
-  Both together stay under the total, so one network never takes everyone's
-  emails;
+  New accounts have a count of their own there (D-208), and each purpose its part of the
+  total, so one network's new accounts never take the links of whoever forgot a password;
 * per email address: one network can only use up a part of the address's
   share, so a stranger cannot by themselves stop the owner. For
   confirmations this counts per inbox (`_inbox`): `name+1@`, `name+2@` and,
@@ -147,8 +147,8 @@ ASKED_PER_DAY = 5
 # PROVISIONAL (P-122-3): so many requests a day are kept on each network for
 # people who are signed in and browsers that have signed in to the account they
 # ask for, all of them together; after that they count among everyone else
-# there. With the 100 of everyone else, even two days' worth at once (the days
-# change at midnight UTC) stays under the total for 24 hours.
+# there. What one network may ask for is less than the total of 24 hours; that new accounts never take
+# the emails of whoever forgot the password is held by the parts of that total (P-122-2, D-166).
 OURS_PER_NETWORK_PER_DAY = 50
 
 # How long the worker keeps trying while the mail server takes nothing. Someone
@@ -657,8 +657,9 @@ def send_first_confirmation(
     try:
         if signed_in:
             _refuse_from_a_full_network(db, ip)
-        else:  # new accounts are free to make: they count as strangers
-            _count_request(db, ip)
+        else:  # new accounts are free to make: they count as strangers, but never take a link to a
+            # new password from somebody behind the same address (D-208)
+            _count_request(db, ip, "email:new")
         _count_confirmation(db, user, ip)
         if signed_in:
             _count_ours(db, ip)

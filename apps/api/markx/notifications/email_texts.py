@@ -888,17 +888,30 @@ def guest_email(
 
 
 def staff_email(
-    *, to: str, language: str, params: Mapping[str, Any], contact: str, origin: str
-) -> OutgoingEmail:
-    """What waits, for a member of staff without Telegram (D-146): numbers and days."""
-    said = {
-        "en": ("What waits for you", "Open the staff area", "You sign in there as always."),
-        "am": ("እርስዎን የሚጠብቁ ሥራዎች", "የሰራተኞችን ክፍል ክፈት", "እንደ ወትሮው ይገባሉ።"),
-    }
+    *, to: str, language: str, params: Mapping[str, Any], contact: str, origin: str,
+    template: str = staff_texts.WAITING,
+) -> OutgoingEmail:  # fmt: skip
+    """What waits, for a member of staff without Telegram (D-146): numbers and days. And that buyers
+    were turned away (D-208)."""
+    said = (
+        {
+            "en": (
+                "Buyers were turned away today",
+                "Open the staff area",
+                "You sign in there as always.",
+            ),
+            "am": ("ዛሬ የተከለከሉ ገዢዎች አሉ", "የሰራተኞችን ክፍል ክፈት", "እንደ ወትሮው ይገባሉ።"),
+        }
+        if template == staff_texts.PEOPLE_REFUSED
+        else {
+            "en": ("What waits for you", "Open the staff area", "You sign in there as always."),
+            "am": ("እርስዎን የሚጠብቁ ሥራዎች", "የሰራተኞችን ክፍል ክፈት", "እንደ ወትሮው ይገባሉ።"),
+        }
+    )
     words = {
         code: _Words(
             subject=said[code][0],
-            before=tuple(staff_texts.lines(staff_texts.WAITING, params, code)),
+            before=tuple(staff_texts.lines(template, params, code)),
             button=said[code][1],
             after=(said[code][2],),
         )
