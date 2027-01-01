@@ -19080,4 +19080,14 @@ Decided by the founder on 9 December 2026 for the day of the domain. Built now; 
 
 `test_d205_signing_in_with_google.py` (55, against a played Google that refuses what the real one refuses), `test_d205_the_visit.py` (5), `google.test.ts`, `sign-in-errors.test.ts`, and the journey `google.mjs`, which plays Google's page too. The pages: `docs/design/screenshots/google.md`. **UNKNOWN:** nothing was sent to the real Google.
 
-@@REVIEW5@@
+### 8. The independent review
+
+A new helper that built nothing of it read the whole difference and made 36 tries of its own. Repaired, each with a test (`test_d205_what_the_review_found.py`, `test_d205_the_visit.py`):
+
+1. A session that Google opened could take the staff's second step. Now it is refused there, at an invitation to the staff and at the link for a new authenticator, as one opened by email is (D-101, D-119).
+2. When an account without Google was deleted, every sign-in with Google that was under way ended. Now only the person's own goes.
+3. When the site did not start with the two new words, the visit did not take them out again. Now everything is as before, and the stand-in of the tests sees these words.
+4. A new password by email leaves no Google account with another address connected: whoever knew the old password may have connected it.
+5. Smaller: an answer of Google that breaks off or is nonsense counts as no answer; the way back to a long search is kept; somebody without a password gets a clear answer at each form that asks for one.
+
+The same helper then looked at the repairs alone.

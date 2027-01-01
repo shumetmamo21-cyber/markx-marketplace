@@ -20,12 +20,13 @@ from __future__ import annotations
 
 import base64
 import binascii
+import http.client
 import json
 import logging
 import urllib.parse
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta
 from typing import Any
 
 from markx.core.botcheck import MAX_RESPONSE_BYTES, urllib_transport
@@ -41,6 +42,7 @@ GMAIL = "@gmail.com"
 TIMEOUT_SECONDS = 8.0
 # A clock that runs a little wrong, here or there.
 LEEWAY = timedelta(minutes=2)
+A_DAY = timedelta(days=1)
 MAX_CODE_LENGTH = 2048
 
 Transport = Callable[[str, dict[str, str], float], tuple[int, bytes]]
@@ -104,7 +106,7 @@ def _claims(token: object) -> dict[str, Any]:
         raise GoogleAway("no answer about a person")
     try:
         said = json.loads(base64.urlsafe_b64decode(parts[1] + "=" * (-len(parts[1]) % 4)))
-    except (binascii.Error, ValueError) as exc:
+    except (binascii.Error, ValueError, RecursionError) as exc:
         raise GoogleAway("an answer that cannot be read") from exc
     if not isinstance(said, dict):
         raise GoogleAway("an answer that cannot be read")
@@ -121,7 +123,8 @@ def person(said: dict[str, Any], *, nonce: str, now: datetime) -> Person:
         or (for_whom != ours and for_whom != [ours])
         or said.get("azp", ours) != ours
         or not isinstance(until, int | float)
-        or datetime.fromtimestamp(until, UTC) < now - LEEWAY
+        # Good for an hour; what is no time at all ("NaN", a number without an end) is refused too.
+        or not (now - LEEWAY).timestamp() <= until <= (now + A_DAY).timestamp()
         or said.get("nonce") != nonce
     ):
         raise GoogleRefused("not for this question")
@@ -160,7 +163,7 @@ def ask_who(code: str, *, verifier: str, nonce: str, now: datetime) -> Person:
     }
     try:
         status, body = transport(_at("/token", TOKEN_AT, from_here=True), fields, TIMEOUT_SECONDS)
-    except (OSError, ValueError) as exc:
+    except (OSError, ValueError, http.client.HTTPException) as exc:
         logger.warning("google did not answer", extra={"why": type(exc).__name__})
         raise GoogleAway("no answer") from exc
     if status in (400, 401, 403):
@@ -176,7 +179,7 @@ def ask_who(code: str, *, verifier: str, nonce: str, now: datetime) -> Person:
         raise GoogleAway("no good answer")
     try:
         answer = json.loads(body)
-    except ValueError as exc:
+    except (ValueError, RecursionError) as exc:
         raise GoogleAway("an answer that cannot be read") from exc
     return person(
         _claims(answer.get("id_token") if isinstance(answer, dict) else None), nonce=nonce, now=now

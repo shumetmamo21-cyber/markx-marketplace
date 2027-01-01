@@ -697,8 +697,14 @@ def _forget_person(db: DbSession, user: User, now: datetime) -> None:
         delete(AccountRecoveryCode).where(AccountRecoveryCode.user_id == own),
         delete(TelegramSignIn).where(TelegramSignIn.user_id == own),
         delete(GoogleSignIn).where(
-            (GoogleSignIn.user_id == own) | (GoogleSignIn.google_sub == user.google_sub)
-            | (GoogleSignIn.email == user.email)
+            # Only what is this person's: an empty word would mean everybody who is signing in now.
+            or_(GoogleSignIn.user_id == own, *(
+                column == word
+                for column, word in (
+                    (GoogleSignIn.google_sub, user.google_sub), (GoogleSignIn.email, user.email),
+                )
+                if word is not None
+            ))
         ),
         delete(TelegramLinkToken).where(TelegramLinkToken.user_id == own),
         delete(Phone).where(Phone.user_id == own),

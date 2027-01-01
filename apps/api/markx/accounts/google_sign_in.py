@@ -66,7 +66,7 @@ from markx.rules import service as rules
 logger = logging.getLogger("markx.accounts.google")
 
 MAX_NAME_LENGTH = passwords.MAX_NAME_LENGTH
-MAX_NEXT_LENGTH = 300
+MAX_NEXT_LENGTH = 2_000
 
 
 class State(StrEnum):

@@ -169,7 +169,7 @@ def standing(db: DbSession, user: User) -> Standing:
     refusal = None
     if service.active_staff_for(db, user.id) is not None:
         refusal = "staff_account"
-    elif user.email is None:
+    elif user.email is None or user.password_hash is None:
         refusal = "needs_email"
     return Standing(
         has_telegram=user.bound_telegram_id is not None,

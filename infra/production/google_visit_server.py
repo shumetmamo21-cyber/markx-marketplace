@@ -421,7 +421,7 @@ class Settings:
         self.write()
 
     def put_back(self, *which: str) -> None:
-        for name in which:
+        for name in list(which):
             self.new.pop(name, None)
         self.write()
 
@@ -480,7 +480,7 @@ def _all_as_before(settings: Settings, why: str, *, asked_for_a_token: bool) -> 
     """The old secrets back in the files and running; when that is not the whole
     truth, it is said."""
     try:
-        settings.put_back("bot", "email")
+        settings.put_back(*settings.new)
     except OSError as exc:
         _start()
         raise Refused("the_files_are_not_put_back", type(exc).__name__) from None

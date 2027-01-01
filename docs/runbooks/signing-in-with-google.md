@@ -40,7 +40,7 @@ Until Google has looked at your name ("brand verification") its page shows your 
 
 ## Switching it off
 
-In the staff area: "Settings", type `Google`, switch "Signing in with Google" off. Nobody comes in with Google from then on. Whoever has no password uses "Forgot password?" with their email address.
+In the staff area: "Settings", type `Google`, switch "Signing in with Google" off. Nobody comes in with Google from then on. Whoever has no password uses "Forgot password?" with their email address. Somebody whose address was never confirmed and who has ordered already gets no link there: you help them in the staff area ("Account recovery").
 
 ## When the address of the site changes
 

@@ -7677,14 +7677,14 @@
           "next": {
             "anyOf": [
               {
-                "maxLength": 300,
+                "maxLength": 8000,
                 "type": "string"
               },
               {
                 "type": "null"
               }
             ],
-            "description": "The page to go on to. Given back as it came: the page itself looks at it.",
+            "description": "The page to go on to; a very long one is left out. Given back as it came: the page itself looks at it.",
             "title": "Next"
           }
         },

@@ -187,7 +187,8 @@ class GoogleAndTheServer:
     bots: dict[str, str] = field(default_factory=lambda: {
         NEW_TOKEN: TEST_BOT, OLD_TOKEN: TEST_BOT, OTHER_BOTS_TOKEN: "AnotherBot"})  # fmt: skip
     app_passwords: set[str] = field(default_factory=lambda: {OLD_PASSWORD, NEW_PASSWORD})
-    running: tuple[str, str] = (OLD_TOKEN, OLD_PASSWORD)
+    # The secrets it runs with: a bot's, a mailbox's, and the two words of Google (D-205).
+    running: tuple[str, ...] = (OLD_TOKEN, OLD_PASSWORD)
     api_starts: bool = True
     old_starts: bool = True  # whether it starts again with the secrets it had
     is_running: bool = True
@@ -868,11 +869,16 @@ class GoogleAndTheServer:
                 return 1, "telegram: FAILED: telegram_refused:400 (Bad Request)\n"
             return 0, "telegram: webhook set\n"
         if "up" in argv:
-            before = (token, password) == self.running
+            now = (
+                token,
+                password,
+                *re.findall(r"^MARKX_GOOGLE_CLIENT_(?:ID|SECRET)='.*'$", env, re.M),
+            )
+            before = now == self.running
             if not (self.old_starts if before else self.api_starts):
                 self.is_running = False
                 return 1, "container api is unhealthy\n"
-            self.running, self.is_running = (token, password), True
+            self.running, self.is_running = now, True
             return 0, ""
         assert "record-drill" in argv, line
         mounted = argv[argv.index("-v") + 1].split(":")[0]

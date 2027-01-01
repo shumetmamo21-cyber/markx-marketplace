@@ -108,6 +108,7 @@ _NOT_FOR_STAFF = frozenset(
         SignInMethod.RECOVERY_CODE.value,
         SignInMethod.EMAIL_LINK.value,  # D-122
         SignInMethod.MINI_APP.value,  # D-202: the staff area never opens inside Telegram
+        SignInMethod.GOOGLE.value,  # D-205
     }
 )
 

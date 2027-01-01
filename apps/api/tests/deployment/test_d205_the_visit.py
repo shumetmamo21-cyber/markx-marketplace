@@ -91,3 +91,17 @@ def test_it_waits_for_the_domain_and_enter_leaves_it(
     done = _go(phone, secret="")
     assert (done.code, world.google_asked) == (0, [])
     assert "MARKX_GOOGLE" not in before + world.env_file()
+
+
+@pytest.mark.parametrize("starts_again", [True, False])
+def test_when_the_site_does_not_start_with_them_everything_is_as_before(
+    world: GoogleAndTheServer, ready: Phone, starts_again: bool
+) -> None:
+    """The review found that the two words stayed in the file, and the site stood still."""
+    before = world.env_file()
+    world.api_starts, world.old_starts = False, starts_again
+    done = _go(ready)
+    assert done.code != 0
+    assert world.env_file() == before
+    assert world.is_running is starts_again
+    assert ("api_did_not_start" if starts_again else "the_site_is_not_running") in done.lines[0]
