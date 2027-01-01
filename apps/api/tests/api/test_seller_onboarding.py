@@ -83,7 +83,10 @@ def test_a_seller_goes_from_application_to_verified(staff: ApiClient, db: DbSess
     assert approved["review_state"] == "approved"
     assert approved["verification_level"] == 2
     assert approved["recheck_due_on"] is not None
-    assert all(approved["checks"].values())
+    # Buyers get the number that was confirmed, so there is no second one of the owner's (D-211).
+    assert [name for name, done in approved["checks"].items() if not done] == [
+        "owner_phone_confirmed"
+    ]
 
     me = seller.get("/me").json()
     assert me["sellers"][0]["status"] == "active"

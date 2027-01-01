@@ -19483,6 +19483,8 @@ None checks less than before.
 | Test | Why |
 | --- | --- |
 | `test_telegram_bot.py` (the new order names the products) | The message has one more line, the number of pieces; the test reads both lines |
+| `test_seller_onboarding.py` | A shop's checks have one more, "Phone of the owner confirmed"; the test reads that all others are done and this one is not needed |
+| `test_python_audit_gate.py` | An exception holds 31 days at most; for the one of Pillow alone the founder decided 15 February 2027, and the test names it |
 | `menu.test.ts` | One more page in the staff area: 34 instead of 33, named in its group |
 | `without-telegram.test.ts` | The page for shop owners says that its link opens inside Telegram: staff read whose bot it is, as on the other pages of the staff area |
 

@@ -116,7 +116,7 @@ const seen = [];
 let tried = 0;
 
 /** One page of somebody, every form on it. `skip`: forms that are no forms for somebody to fill in. */
-async function look(page, who, path, { before, name, button: pressed_ } = {}) {
+async function look(page, who, path, { before, name, at: at_, button: pressed_ } = {}) {
   if (only && !only.split(',').some((one) => `${who} ${path}`.includes(one))) return;
   for (const lang of ['am', 'en']) {
     const go = async () => {
@@ -177,7 +177,7 @@ async function look(page, who, path, { before, name, button: pressed_ } = {}) {
           page.off('response', noted);
           if (now.said && (lang === 'en' || AMHARIC.test(now.said)) && now.invalid && (now.here || !pressed) && (now.inSight || !pressed)) {
             passed.push(title);
-            if (shots && name && passed.length && !page.shot?.[`${name}-${lang}`]) {
+            if (shots && name && (!at_ || field.name === at_) && !page.shot?.[`${name}-${lang}`]) {
               page.shot = { ...page.shot, [`${name}-${lang}`]: true };
               for (const [device, size] of [['desktop', { width: 1280, height: 900 }], ['phone', PHONE.viewport]]) {
                 await page.setViewportSize(size);
@@ -216,7 +216,7 @@ await look(guest, 'visitor', '/lost-order');
 await look(guest, 'visitor', '/ask');
 const WORDS = { en: messages('en'), am: messages('am') };
 const bole = (page) => async () => { await choosePlace(page.getByRole('main'), 'Bole'); };
-await look(guest, 'visitor', '/checkout/guest', { name: 'guest', before: bole(guest), button: { en: WORDS.en.checkout.review, am: WORDS.am.checkout.review } });
+await look(guest, 'visitor', '/checkout/guest', { name: 'guest', at: 'phone2', before: bole(guest), button: { en: WORDS.en.checkout.review, am: WORDS.am.checkout.review } });
 await look(guest, 'visitor', `/p/${slug}`);
 
 // -- a buyer -----------------------------------------------------------------------------------------------
@@ -229,7 +229,7 @@ await ok(asBuyer('PUT', `/api/v1/cart/items/${offer.id ?? offer.offer_id}`, { qu
 await look(buyer, 'buyer', '/account?show=addresses', { before: bole(buyer) });
 await look(buyer, 'buyer', '/account?show=profile');
 await look(buyer, 'buyer', '/account?show=security');
-await look(buyer, 'buyer', '/checkout', { name: 'address', before: bole(buyer) });
+await look(buyer, 'buyer', '/checkout', { name: 'address', at: 'phone2', before: bole(buyer) });
 await look(buyer, 'buyer', `/p/${slug}`);
 await look(buyer, 'buyer', '/delete-account');
 const orders = await ok(asBuyer('GET', '/api/v1/me/orders?lang=en'), 'the orders');
@@ -244,13 +244,6 @@ const asShop = caller(shop);
 const id = (await ok(asShop('GET', '/api/v1/me'), 'the shop')).sellers.find((one) => one.store_slug === 'merkato-mobile').seller_id;
 const own = (await ok(asShop('GET', `/api/v1/seller/${id}/listings?lang=en`), 'its own products'))[0];
 const parts = await ok(asShop('GET', `/api/v1/seller/${id}/orders?lang=en`), 'its orders');
-await look(shop, 'shop', `/seller/${id}/listings/new`, { name: 'product' });
-if (own) await look(shop, 'shop', `/seller/${id}/listings/${own.product_id}`);
-for (const page of ['offers', 'store', 'hours', 'delivery', 'payout', 'buyers-pay', 'team', 'questions', 'legal', 'documents', 'reviews', 'posts']) await look(shop, 'shop', `/seller/${id}/${page}`);
-for (const status of ['placed', 'confirmed', 'ready', 'shipped']) {
-  const part = (parts.items ?? parts).find((one) => one.status === status);
-  if (part) await look(shop, 'shop', `/seller/${id}/orders/${part.id ?? part.seller_order_id}`);
-}
 // -- an order, from the shop's answer to the review: the rider's page, a problem, a review ---------------------
 const its = await ok(asShop('GET', `/api/v1/seller/${id}/offers?lang=en&limit=50`), 'its offers');
 const line = its.find((one) => one.status === 'active' && one.delivers_by_seller_rider && one.available > 2 && !one.digital_delivery && one.made_to_order_days === null && one.price_santim < 2_500_000);
@@ -277,12 +270,20 @@ const rider = await open('the rider');
 const { url } = await ok(asShop('POST', `/api/v1/seller/${id}/orders/${part}/rider-link`, {}), "the rider's link");
 await rider.goto(url.replace(/^https?:\/\/[^/]+/, BASE));
 await rider.locator('[data-rider=open]').waitFor();
-await look(rider, 'rider', '/rider', { name: 'rider' });
+await look(rider, 'rider', '/rider', { name: 'rider', before: () => rider.locator('input[name=code]').waitFor() });
 await step('handover', { code: (await ok(asBuyer('GET', `/api/v1/me/orders/${order.id}`), 'the order')).seller_orders[0].handover_code });
 await look(buyer, 'buyer', `/orders/${order.id}`, { name: 'problem', before: press(buyer, (t) => t.orders.problem) });
 await ok(asBuyer('POST', `/api/v1/me/orders/${order.id}/seller-orders/${part}/confirm-received`), 'received');
 await look(buyer, 'buyer', '/reviews', { name: 'review' });
 
+// -- the other pages of the shop, and somebody who applies for one ------------------------------------------------
+await look(shop, 'shop', `/seller/${id}/listings/new`, { name: 'product' });
+if (own) await look(shop, 'shop', `/seller/${id}/listings/${own.product_id}`);
+for (const page of ['offers', 'store', 'hours', 'delivery', 'payout', 'buyers-pay', 'team', 'questions', 'legal', 'documents', 'reviews', 'posts']) await look(shop, 'shop', `/seller/${id}/${page}`);
+for (const status of ['placed', 'confirmed', 'ready', 'shipped']) {
+  const part = (parts.items ?? parts).find((one) => one.status === status);
+  if (part) await look(shop, 'shop', `/seller/${id}/orders/${part.id ?? part.seller_order_id}`);
+}
 const applicant = await open('somebody who applies');
 await applicant.goto(`${BASE}/en/sign-in`);
 await signIn(applicant, `09${10_000_000 + randomInt(8e7)}`);
