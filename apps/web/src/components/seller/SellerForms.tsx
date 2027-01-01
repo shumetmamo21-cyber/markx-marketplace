@@ -13,10 +13,11 @@ import type { LegalWords } from "@/lib/shop-form-words";
 import { AREA, FIELD, FILE } from "@/lib/ui";
 import type { ListingErrors } from "@/lib/listing-errors";
 import type { GoesWords } from "@/lib/place-words";
+import type { StoreWords } from "@/lib/store-words";
 
 import { BirrField } from "../BirrField";
 import { OfferDelivery } from "./OfferDelivery";
-import { Field, optional, SellerForm, type T, text } from "./SellerForm";
+import { Field, optional, SellerForm, text } from "./SellerForm";
 
 // The seller dashboard's forms (blueprint I.5, C.3). Each sends what the
 // member typed and shows the API's answer in words; the API checks the role,
@@ -63,7 +64,7 @@ export function DocumentUploadForm({ sellerId, t, types }: { sellerId: string; t
 
 /** `fixed`: the shop was approved, and its web address stays as it is
  * (store_slug_locked): it is read here, not typed. */
-export function StoreForm({ sellerId, store, fixed, t }: { sellerId: string; store: Schemas["StoreOut"]; fixed: boolean; t: T }) {
+export function StoreForm({ sellerId, store, fixed, t }: { sellerId: string; store: Schemas["StoreOut"]; fixed: boolean; t: { seller: StoreWords; apiErrors: Messages["apiErrors"] } }) {
   const s = t.seller;
   return (
     <SellerForm
