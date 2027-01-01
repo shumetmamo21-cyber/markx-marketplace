@@ -506,8 +506,8 @@ def _lines(template: str, params: Mapping[str, Any], language: str) -> tuple[str
     )
     said = said.removeprefix(_BEGINS[language])
     first, *more = (said[:1].upper() + said[1:]).split("\n")
-    names = params.get(texts.PRODUCTS_PARAM)
-    if (names or params.get(texts.PART_PARAM)) and template in _NOT_TELEGRAMS_WORDS:
+    also = (texts.PRODUCTS_PARAM, texts.PART_PARAM, texts.CALL_FIRST_PARAM)
+    if any(params.get(one) for one in also) and template in _NOT_TELEGRAMS_WORDS:
         # The products and the shop, as `render_telegram` writes and checks them.
         more = texts.render_telegram(template, params, language).split("\n")[1:]
     return (first, *more)

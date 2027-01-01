@@ -51,7 +51,7 @@ from markx.core import ratelimit, settings_store, shell
 from markx.core.botcheck import GUEST_CHECKOUT_ACTION, get_bot_check
 from markx.core.brand import BRAND
 from markx.core.codes import new_order_code
-from markx.core.errors import Conflict, NotFound, PermissionDenied, ValidationFailed
+from markx.core.errors import Conflict, NotFound, PermissionDenied, RateLimited, ValidationFailed
 from markx.core.ethiopic import other_language
 from markx.core.ids import uuid7
 from markx.core.money import Money
@@ -82,6 +82,7 @@ from markx.delivery.models import (
 from markx.delivery.ways import Place, Sends, Way, place_in
 from markx.kept import service as kept
 from markx.notifications import service as notifications
+from markx.notifications import texts
 from markx.offers import digital as digital_items
 from markx.offers import selectors as offer_selectors
 from markx.offers import service as offers
@@ -95,7 +96,7 @@ from markx.offers.models import (
 )
 from markx.ops import staff_events
 from markx.ops.models import StaffEventKind
-from markx.orders import last_days, limits, paying, received, stalled
+from markx.orders import crowd, last_days, limits, number, paying, received, stalled
 from markx.orders.deadlines import ADDIS_ABABA
 from markx.orders.models import (
     MAX_QUANTITY_PER_LINE,
@@ -1383,28 +1384,16 @@ def _refuse_during_cancellation_cooldown(db: Session, user: User, now: datetime)
         )
 
 
-def _refuse_during_guest_cancellation_cooldown(
-    db: Session, by_phone: Any, by_network: Any, now: datetime
-) -> None:
-    """The cool-down for a guest (D-109): the number's own cancellations in
-    the account's words, then the address's in the guest page's own words,
-    since a guest refused for an address they share may have cancelled
-    nothing. Guest orders only: an account's cancellations never count
-    against a guest with its number, nor a guest's against the account."""
-    again_at = _cancellation_cooldown_ends(db, by_phone, now)
+def _refuse_during_guest_cancellation_cooldown(db: Session, whose: Any, now: datetime) -> None:
+    """The cool-down of a guest's number (D-109), and of the browser (D-208). Guest orders only for the
+    number: an account's cancellations never count against a guest with its number, nor a guest's
+    against the account."""
+    again_at = _cancellation_cooldown_ends(db, whose, now)
     if again_at is not None:
         raise Conflict(
             "cancellation_cooldown",
             "You cancelled several orders recently, so new orders are paused for a while. "
             "Please try again later.",
-            details={"order_again_at": again_at.isoformat()},
-        )
-    again_at = _cancellation_cooldown_ends(db, by_network, now)
-    if again_at is not None:
-        raise Conflict(
-            "guest_network_cooldown",
-            "Several guest orders from your connection were cancelled recently, so guest orders "
-            "from it are paused for a while.",
             details={"order_again_at": again_at.isoformat()},
         )
 
@@ -1413,13 +1402,9 @@ def _refuse_above_unconfirmed_limits(db: Session, user: User, quote: Quote) -> N
     _refuse_above_unconfirmed_for(db, Order.buyer_user_id == user.id, quote)
 
 
-def _refuse_above_unconfirmed_for(
-    db: Session, whose: Any, quote: Quote, *, network: Callable[[str, int], Conflict] | None = None
-) -> None:
+def _refuse_above_unconfirmed_for(db: Session, whose: Any, quote: Quote) -> None:
     """The per-offer and per-shop unit limits (H2, D-099) for any one buyer:
-    an account, a guest's phone number, or a network address, whose refusal
-    `network` words: the guest orders from it (D-108), or the orders of
-    accounts with no confirmed phone number from it (D-119)."""
+    an account, a guest's phone number (D-108), or a browser (D-208)."""
     per_offer = settings_store.get_int(db, "orders.max_unconfirmed_units_per_offer")
     per_seller = settings_store.get_int(db, "orders.max_unconfirmed_units_per_seller")
     waiting = db.execute(
@@ -1437,8 +1422,6 @@ def _refuse_above_unconfirmed_for(
     for group in quote.groups:
         for line in group.lines:
             if by_offer.get(line.offer.id, 0) + line.item.quantity > per_offer:
-                if network is not None:
-                    raise network("unconfirmed_offer", per_offer)
                 raise Conflict(
                     "unconfirmed_offer_limit",
                     f"You have ordered as many of this item as {BRAND} allows before the shop "
@@ -1447,8 +1430,6 @@ def _refuse_above_unconfirmed_for(
                 )
         units = sum(line.item.quantity for line in group.lines)
         if by_seller.get(group.seller.id, 0) + units > per_seller:
-            if network is not None:
-                raise network("unconfirmed_store", per_seller)
             raise Conflict(
                 "unconfirmed_store_limit",
                 f"You have ordered as many items from this shop as {BRAND} allows before it "
@@ -1457,15 +1438,125 @@ def _refuse_above_unconfirmed_for(
             )
 
 
-def _guest_network_limit(kind: str, limit: int) -> Conflict:
-    """A guest refused because of the guest orders from their network address
-    (D-108). It says nothing about whose orders they are."""
-    return Conflict(
-        "guest_network_limit",
-        "Too many guest orders are waiting from your connection right now. Try again later, "
-        "or sign in.",
-        details={"limit_kind": kind, "limit": limit},
-    )
+# -- what one browser, and a whole address, may have open (D-208) ---------------------------
+
+
+@dataclass(frozen=True, slots=True)
+class _Unproved:
+    """Somebody whose number no account of MarkX has confirmed: a guest, or an account without one
+    (D-119), before the sellers are locked."""
+
+    guest: bool
+    browser: bytes | None
+    # The guest's cart, which the same browser keeps after an order: whoever leaves out the one cookie
+    # alone is known by the other.
+    cart: bytes | None
+    network: bytes
+    # The number of this order was confirmed in Telegram, in this browser (`orders/number.py`): it
+    # counts for that number then, and no longer for the address.
+    proved: str | None
+    phone: str | None
+    language: limits.Language
+
+    @property
+    def code(self) -> str:
+        return "guest_network_limit" if self.guest else "unconfirmed_network_limit"
+
+
+def _hold_unproved(
+    db: Session, *, guest: bool, phone: str | None, browser_token: str | None, ip: str | None,
+    language: limits.Language, now: datetime, cart: bytes | None = None,
+) -> _Unproved:  # fmt: skip
+    """Counts this try against the address, and makes everybody take turns who shares a browser or an
+    address. A number that Telegram confirmed waits for nobody at its address."""
+    network = guest_network_hash(ip) if guest else unconfirmed_network_hash(ip)
+    browser = number.browser_ref(browser_token)
+    proved = phone if phone and number.is_confirmed(db, browser, phone, now) else None
+    held = _Unproved(guest, browser, cart, network, proved, phone, language)
+    if browser is not None:
+        _lock_guest(db, "browser", browser.hex())
+    if proved is not None:
+        _lock_guest(db, "proved", proved)
+        return held
+    limit = settings_store.get_int(db, "guest_checkout.attempts_per_ip_per_hour")
+    hour = timedelta(hours=1)
+    try:
+        ratelimit.hit(
+            f"checkout:{'guest' if guest else 'unconfirmed'}:ip:{ip or 'unknown'}", limit, hour
+        )
+    except RateLimited as exc:
+        again_at = now + timedelta(seconds=int(exc.details["retry_after_seconds"]))
+        raise crowd.address_full(
+            held.code, "attempts", limit=limit, again_at=again_at, language=language,
+            phone=phone,
+        ) from exc  # fmt: skip
+    _lock_guest(db, "network" if guest else "unconfirmed-network", network.hex())
+    return held
+
+
+def _refuse_above_browser_and_address(
+    db: Session, who: _Unproved, quote: Quote, now: datetime
+) -> None:
+    """P-208-1: what one browser may have open; P-208-2 to P-208-5: what an address may."""
+    places, unproved = _takes_a_place(db, now), Order.confirmed_phone_hash.is_(None)
+    if who.proved is not None:
+        limit = settings_store.get_int(db, "orders.max_open_direct_orders")
+        of_it = Order.confirmed_phone_hash == number.number_ref(who.proved)
+        if _open_orders(db, of_it, now=now) >= limit:
+            raise crowd.number_full(limit, language=who.language)
+        _refuse_during_guest_cancellation_cooldown(db, of_it, now)
+        _refuse_above_unconfirmed_for(db, of_it, quote)
+        return
+    of_browser = [
+        *([Order.browser_hash == who.browser] if who.browser is not None else []),
+        *([Order.guest_browser_hash == who.cart] if who.cart is not None else []),
+    ]
+    if of_browser:
+        here = and_(or_(*of_browser), unproved)
+        limit = settings_store.get_int(db, "guest_checkout.max_open_orders_per_browser")
+        if _open_orders(db, here, now=now) >= limit:
+            raise crowd.browser_full(limit, guest=who.guest, language=who.language, phone=who.phone)
+        _refuse_during_guest_cancellation_cooldown(db, here, now)
+        _refuse_above_unconfirmed_for(db, here, quote)
+
+    def refuse(kind: str, limit: int, again_at: datetime | None) -> None:
+        if again_at is not None:
+            cancelled = who.guest and kind == "cancellations"
+            raise crowd.address_full(
+                "guest_network_cooldown" if cancelled else who.code, kind, limit=limit, again_at=again_at, language=who.language,
+                phone=who.phone,
+            )  # fmt: skip
+
+    there = and_(
+        Order.guest_network_hash == who.network if who.guest
+        else Order.buyer_network_hash == who.network,
+        unproved,
+    )  # fmt: skip
+    limit = settings_store.get_int(db, "guest_checkout.max_open_orders_per_ip")
+    refuse("open_orders", limit, crowd.open_orders_free_at(db, there, places, limit=limit, now=now))
+    limit = settings_store.get_int(db, "guest_checkout.cancellations_per_ip_per_day")
+    refuse(
+        "cancellations", limit,
+        crowd.cancelled_free_at(
+            db, there, allowed=limit, buyer=OrderStatusEvent.actor_type == ActorType.BUYER,
+            not_late=OrderStatusEvent.reason.is_distinct_from(CANCELLED_LATE), now=now,
+        ),
+    )  # fmt: skip
+    of_shop = {
+        group.seller.id: sum(line.item.quantity for line in group.lines) for group in quote.groups
+    }
+    of_offer: dict[uuid.UUID, int] = {}
+    for line in quote.lines:
+        of_offer[line.offer.id] = of_offer.get(line.offer.id, 0) + line.item.quantity
+    for kind, setting, wanted in (
+        ("unconfirmed_offer", "guest_checkout.waiting_pieces_per_ip_and_offer", of_offer),
+        ("unconfirmed_store", "guest_checkout.waiting_pieces_per_ip_and_shop", of_shop),
+    ):
+        limit = settings_store.get_int(db, setting)
+        free = crowd.waiting_pieces_free_at(
+            db, there, wanted, of_shop=wanted is of_shop, limit=limit, now=now
+        )
+        refuse(kind, limit, free)
 
 
 # -- accounts with no confirmed phone number (D-119) -------------------------------------
@@ -1480,9 +1571,8 @@ def _guest_network_limit(kind: str, limit: int) -> Conflict:
 #
 # - always counts as a brand-new buyer (AD-13), as a guest does, whatever
 #   its age;
-# - is held to the guest limits counted per network address, with the guest
-#   values: open orders (P-108-4), the per-offer and per-shop units waiting
-#   for the shop's answer, and checkout attempts an hour (P-108-5). They
+# - is held to the limits of its browser, which counts a guest's orders too, and to
+#   those of its network address, with the guest values (D-208). The address's
 #   count the orders of every such account from that address; guest orders
 #   keep their own count, and an account with a confirmed number counts in
 #   neither;
@@ -1501,42 +1591,6 @@ def unconfirmed_network_hash(ip: str | None) -> bytes:
     confirmed phone number came from (D-119), never the address. A caller
     with no identifiable address shares one count: fail safe, not open."""
     return keyed_hash(UNCONFIRMED_NETWORK_PURPOSE, ip or "unknown")
-
-
-def _unconfirmed_network_limit(kind: str, limit: int) -> Conflict:
-    """An account with no confirmed phone number refused because of the
-    orders of such accounts from its network address (D-119). It says
-    nothing about whose orders they are."""
-    return Conflict(
-        "unconfirmed_network_limit",
-        "Too many orders from accounts without a confirmed phone number are waiting from your "
-        "connection right now. Try again later, or connect Telegram on your account page and sign "
-        "in with it once: that confirms your number.",
-        details={"limit_kind": kind, "limit": limit},
-    )
-
-
-def _hold_unconfirmed_account(db: Session, ip: str | None) -> bytes:
-    """Counts this checkout attempt against the network address and locks
-    the address's count, for an account with no confirmed phone number."""
-    ratelimit.hit(
-        f"checkout:unconfirmed:ip:{ip or 'unknown'}",
-        settings_store.get_int(db, "guest_checkout.attempts_per_ip_per_hour"),
-        timedelta(hours=1),
-    )
-    network_hash = unconfirmed_network_hash(ip)
-    _lock_guest(db, "unconfirmed-network", network_hash.hex())
-    return network_hash
-
-
-def _refuse_above_unconfirmed_network_limits(
-    db: Session, network_hash: bytes, quote: Quote, *, now: datetime
-) -> None:
-    by_network = Order.buyer_network_hash == network_hash
-    limit = settings_store.get_int(db, "guest_checkout.max_open_orders_per_ip")
-    if _open_orders(db, by_network, now=now) >= limit:
-        raise _unconfirmed_network_limit("open_orders", limit)
-    _refuse_above_unconfirmed_for(db, by_network, quote, network=_unconfirmed_network_limit)
 
 
 # -- limits for brand-new buyers (AD-13, D-108) ------------------------------------------
@@ -1644,14 +1698,15 @@ def place_order(
     language: limits.Language | None = None,
     channel: str = "web",
     ip: str | None = None,
+    browser_token: str | None = None,
     now: datetime | None = None,
 ) -> tuple[Order, bool]:
     """Turn the buyer's cart into one order with a seller order per seller.
     A cart of digital items (D-115) needs no address (`address_id` None), nor does one whose every
     part is picked up at its shop (`pick_up`: who comes for it, D-187).
-    `ip` is the network address the request came from: it counts only for
-    an account with no confirmed phone number (D-119). `language`: that of the
-    page, for the words of a refusal (`limits`).
+    `ip` is the network address the request came from, and `browser_token` the browser's cookie:
+    they count only for an account with no confirmed phone number (D-119, D-208). `language`: that
+    of the page, for the words of a refusal (`limits`).
 
     Returns the order and whether it already existed: the same idempotency key
     sent again returns the first order and changes nothing. Any refusal raises,
@@ -1672,9 +1727,13 @@ def place_order(
     if user.status != UserStatus.ACTIVE:
         raise PermissionDenied("account_not_active", "This account cannot place orders.")
     _refuse_while_it_goes(db, user.id)
-    # D-119: no confirmed phone number, so counted per network address too.
+    said_in: limits.Language = language or ("en" if user.language == "en" else "am")
+    # D-119: no confirmed phone number, so counted per browser and per network address too.
     known = is_known(db, user, now=now)
-    network_hash = None if known else _hold_unconfirmed_account(db, ip)
+    phone = None if cart_is_digital(db, cart.id) else _number_of(db, user, address_id, pick_up)
+    unproved = None if known else _hold_unproved(
+        db, guest=False, phone=phone, browser_token=browser_token, ip=ip, language=said_in, now=now
+    )  # fmt: skip
 
     quote = build_quote(
         db, user, cart, address_id=address_id, pick_up=pick_up, deliveries=deliveries, lock=True
@@ -1706,7 +1765,6 @@ def place_order(
             },
         )
     _refuse_above_order_value(db, quote)
-    said_in: limits.Language = language or ("en" if user.language == "en" else "am")
     new_until = limits.new_until(db, user, now)
     has_a_name = known or user.phone is not None or has_received(db, user)
     who = limits.Who(
@@ -1718,7 +1776,7 @@ def place_order(
         return _open_ones(db, Order.buyer_user_id == user.id, now)
 
     open_orders = open_order_count(db, user.id, now=now)
-    small = network_hash is not None or new_until is not None
+    small = unproved is not None or new_until is not None
     if not small:
         _refuse_too_many_open_orders(db, open_orders, who=who, orders=still_open, language=said_in)
     # AD-13 (D-108): a brand-new account's own, smaller limits, for the
@@ -1731,13 +1789,15 @@ def place_order(
         _refuse_too_many_open_orders(db, open_orders, who=who, orders=still_open, language=said_in)
     _refuse_during_cancellation_cooldown(db, user, now)
     _refuse_above_unconfirmed_limits(db, user, quote)
-    if network_hash is not None:
-        _refuse_above_unconfirmed_network_limits(db, network_hash, quote, now=now)
+    if unproved is not None:
+        _refuse_above_browser_and_address(db, unproved, quote, now)
 
     order = _write_order(
         db, quote, now=now, buyer_user_id=user.id, guest=None, payment_method=payment_method,
         idempotency_key=idempotency_key, channel=channel, language=user.language,
-        buyer_network_hash=network_hash,
+        unproved=unproved,
+        number_confirmed=None if phone is None
+        else phone == user.phone or _proved(db, unproved, browser_token, phone, now),
     )  # fmt: skip
     notifications.notify(
         db, user.id, "order.placed",
@@ -1752,6 +1812,27 @@ def place_order(
     clear_cart(db, cart)
     db.flush()
     return order, False
+
+
+def _number_of(
+    db: Session, user: User, address_id: uuid.UUID | None, pick_up: PicksUp | None
+) -> str | None:
+    """The number that will stand on the order."""
+    if pick_up is not None:
+        return pick_up.phone
+    return db.scalar(
+        select(Address.phone).where(Address.id == address_id, Address.user_id == user.id)
+    )
+
+
+def _proved(
+    db: Session, unproved: _Unproved | None, browser_token: str | None, phone: str, now: datetime
+) -> bool:
+    """Whether the number on the order was confirmed in Telegram, also where no limit asked for it: an
+    account that is known may have its goods brought to somebody with another number."""
+    if unproved is not None:
+        return unproved.proved is not None
+    return number.is_confirmed(db, number.browser_ref(browser_token), phone, now)
 
 
 def _when_it_is_answered(db: Session, quote: Quote, now: datetime) -> dict[str, Any]:
@@ -1853,7 +1934,8 @@ def _write_order(
     idempotency_key: str,
     channel: str,
     language: str,
-    buyer_network_hash: bytes | None = None,
+    unproved: _Unproved | None = None,
+    number_confirmed: bool | None = None,
 ) -> Order:
     """G.5 steps 3 to 7 for a priced, checked quote: the stock holds, then the
     order, its seller orders, lines, reservations, shipments, payment intents
@@ -1890,7 +1972,13 @@ def _write_order(
         guest_network_hash=guest.network_hash if guest else None,
         guest_browser_hash=guest.browser_hash if guest else None,
         # D-119: an account with no confirmed phone number, counted per address.
-        buyer_network_hash=buyer_network_hash,
+        buyer_network_hash=unproved.network if unproved and guest is None else None,
+        # D-208: what its browser has open, or what the number has that Telegram confirmed.
+        browser_hash=unproved.browser if unproved else None,
+        confirmed_phone_hash=number.number_ref(unproved.proved)
+        if unproved and unproved.proved
+        else None,
+        number_confirmed=number_confirmed,
         # Release 1 has only direct payment, at the door; for a guest the
         # database holds it too (`ck_orders_guest_pays_at_the_door`).
         payment_mode=PaymentMode.DIRECT.value,
@@ -2012,7 +2100,9 @@ def _write_order(
             )
         )
         db.flush()
-        _notify_seller(db, seller_order, order, "order.placed_for_seller")
+        # D-208: the shop hears with it that nobody has confirmed the number.
+        call_first = {texts.CALL_FIRST_PARAM: True} if number_confirmed is False else {}
+        _notify_seller(db, seller_order, order, "order.placed_for_seller", **call_first)
         if index == 1:  # one order, also when several shops have a part of it
             staff_events.note_order(db, StaffEventKind.ORDER_CAME, seller_order)
     return order
@@ -2096,6 +2186,7 @@ def place_guest_order(
     idempotency_key: str,
     language: str,
     read: Read | None = None,
+    browser_token: str | None = None,
     now: datetime | None = None,
 ) -> tuple[Order, bool]:
     """Turn a visitor's cart into a guest order (C-07, D-108).
@@ -2124,23 +2215,29 @@ def place_guest_order(
         raise PermissionDenied("bot_check_failed", "We could not confirm you are a person.")
     hour = timedelta(hours=1)
     ratelimit.hit(f"checkout:guest:phone:{guest.phone}", GUEST_CHECKOUTS_PER_PHONE_PER_HOUR, hour)
-    ratelimit.hit(
-        f"checkout:guest:ip:{ip or 'unknown'}",
-        settings_store.get_int(db, "guest_checkout.attempts_per_ip_per_hour"),
-        hour,
-    )
-    network_hash = guest_network_hash(ip)
     _lock_guest(db, "phone", guest.phone)
-    _lock_guest(db, "network", network_hash.hex())
-
     said_in: limits.Language = "en" if language == "en" else "am"
+    unproved = _hold_unproved(
+        db, guest=True, phone=guest.phone, browser_token=browser_token, ip=ip, language=said_in,
+        now=now, cart=browser_hash,
+    )  # fmt: skip
+
     quote = build_guest_quote(db, cart, guest, deliveries=deliveries, lock=True, language=said_in)
     _refuse_changed_quote(quote, expected_total_santim, read)
     _refuse_cash_for_transport(quote, payment_method)
     _refuse_above_order_value(db, quote)
-    # Counted over guest orders only: never an account's, whatever its number.
+    # Counted over guest orders only: never an account's, whatever its number. Whoever confirmed that the
+    # number is theirs is not held up by a stranger who typed it somewhere else (D-208).
     by_phone = Order.guest_phone == guest.phone
-    by_network = Order.guest_network_hash == network_hash
+    if unproved.proved is not None:
+        by_phone = and_(
+            by_phone,
+            or_(
+                Order.confirmed_phone_hash.is_not(None),
+                Order.guest_browser_hash == browser_hash,
+                *([Order.browser_hash == unproved.browser] if unproved.browser else []),
+            ),
+        )
     open_orders = _open_orders(db, by_phone, now=now)
 
     def still_open() -> list[limits.OpenOrder]:
@@ -2152,25 +2249,18 @@ def place_guest_order(
         db, quote, open_orders=open_orders, who=who, orders=still_open, language=said_in
     )
     _refuse_too_many_open_orders(db, open_orders, who=who, orders=still_open, language=said_in)
-    if _open_orders(db, by_network, now=now) >= settings_store.get_int(
-        db, "guest_checkout.max_open_orders_per_ip"
-    ):
-        raise _guest_network_limit(
-            "open_orders", settings_store.get_int(db, "guest_checkout.max_open_orders_per_ip")
-        )
     # The cancellation cool-down (D-099) counts a buyer's own cancellations.
-    # A guest may cancel since F-28 (D-109), so it counts per number and per
-    # address, with the existing values (PROVISIONAL P-109-1, to be
-    # confirmed before going live; P-108-6 extended).
-    _refuse_during_guest_cancellation_cooldown(db, by_phone, by_network, now)
+    # A guest may cancel since F-28 (D-109), so it counts per number (PROVISIONAL P-109-1), and per
+    # browser (D-208).
+    _refuse_during_guest_cancellation_cooldown(db, by_phone, now)
     _refuse_above_unconfirmed_for(db, by_phone, quote)
-    _refuse_above_unconfirmed_for(db, by_network, quote, network=_guest_network_limit)
+    _refuse_above_browser_and_address(db, unproved, quote, now)
 
     order = _write_order(
         db, quote, now=now, buyer_user_id=None,
-        guest=_Guest(phone=guest.phone, network_hash=network_hash, browser_hash=browser_hash),
+        guest=_Guest(phone=guest.phone, network_hash=unproved.network, browser_hash=browser_hash),
         payment_method=payment_method, idempotency_key=idempotency_key, channel="web",
-        language=language,
+        language=language, unproved=unproved, number_confirmed=unproved.proved is not None,
     )  # fmt: skip
     clear_cart(db, cart)
     db.flush()

@@ -857,6 +857,17 @@ def orders_to_receive(db: Session, user_id: uuid.UUID) -> int:
 # -- orders: the seller ----------------------------------------------------------------
 
 
+# While the shop can still call before it packs, or before it sends (D-208).
+NUMBER_MATTERS = frozenset(
+    {
+        SellerOrderStatus.PLACED,
+        SellerOrderStatus.CONFIRMED,
+        SellerOrderStatus.PAID,
+        SellerOrderStatus.READY,
+    }
+)
+
+
 def _seller_order_out(
     order: Order,
     seller_order: SellerOrder,
@@ -969,6 +980,9 @@ def _seller_order_out(
         }
         # Null where everything is picked up (D-187).
         | {"town_has_areas": address.get("town_has_areas") is not False},
+        # D-208: a wrong number costs the shop a way, so it is said until the parcel goes out.
+        "number_unconfirmed": order.number_confirmed is False
+        and seller_order.status in NUMBER_MATTERS,
         "buyer": {
             key: address.get(key)
             for key in (

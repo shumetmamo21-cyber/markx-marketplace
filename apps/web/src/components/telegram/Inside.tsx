@@ -32,6 +32,9 @@ declare global {
       /** Telegram's own question, whether MarkX may write: before the first order, and before a shop's
        * application, whose answer comes there (D-207). */
       mayWrite: (about: "order" | "shop", busy?: (now: boolean) => void) => Promise<void>;
+      /** The number of whoever has this Telegram in hand, with one press and Telegram's own yes: MarkX
+       * knows then that it is confirmed (D-208). Null: it did not come. */
+      number?: () => Promise<string | null>;
       open: (address: string) => void;
       /** What was bought and is fetched in the browser alone. */
       outside: () => void;
@@ -107,6 +110,7 @@ export function Inside({ lang, t, bot, chat }: { lang: Locale; t: Words; bot: st
     });
     const undo = [copyHere(), theirPlace(), heard];
     window.markxTg = {
+      number: knows("6.9") ? async () => (await numberFromTelegram()).phone ?? null : undefined,
       open: openOutside,
       print: () => setSheet({ at: performance.now(), is: "print" }),
       again: (path) => {
@@ -206,6 +210,21 @@ function write(input: HTMLInputElement, value: string): void {
   input.dispatchEvent(new Event("input", { bubbles: true }));
 }
 
+/** Telegram's own question for the number, and what MarkX got of it from the bot. */
+async function numberFromTelegram(asked?: () => void): Promise<{ state: "here" | "none" | "no"; phone?: string; another?: boolean }> {
+  const { error } = await browserApi.POST("/api/v1/telegram-app/phone/ask", {});
+  const answer = error ? null : await ask("web_app_request_phone", "phone_requested");
+  if (answer?.status !== "sent") return { state: error ? "none" : "no" };
+  asked?.();
+  for (let tries = 0; tries < 15; tries++) {
+    const { data } = await browserApi.POST("/api/v1/telegram-app/phone", {});
+    if (data?.state === "here" && data.phone) return { state: "here", phone: data.phone, another: data.of_another };
+    if (data?.state === "none") break;
+    await new Promise((go) => setTimeout(go, 1_000));
+  }
+  return { state: "none" };
+}
+
 /** The number that Telegram has, with one press and Telegram's own yes (D-202). It goes to the bot,
  * and MarkX gives it to this page: a page alone could say any number. */
 function PhoneFromTelegram({ input, a }: { input: HTMLInputElement; a: Messages["telegramApp"] }) {
@@ -213,21 +232,11 @@ function PhoneFromTelegram({ input, a }: { input: HTMLInputElement; a: Messages[
   const take = async () => {
     if (!knows("6.9")) return setState("old");
     setState("asking");
-    const { error } = await browserApi.POST("/api/v1/telegram-app/phone/ask", {});
-    const answer = error ? null : await ask("web_app_request_phone", "phone_requested");
-    if (answer?.status !== "sent") return setState(error ? "none" : "");
-    setState("waiting");
-    for (let tries = 0; tries < 15; tries++) {
-      const { data } = await browserApi.POST("/api/v1/telegram-app/phone", {});
-      if (data?.state === "here" && data.phone) {
-        write(input, data.phone.replace(/^\+251/, "0"));
-        input.focus();
-        return setState(data.of_another ? "another" : "here");
-      }
-      if (data?.state === "none") break;
-      await new Promise((go) => setTimeout(go, 1_000));
-    }
-    setState("none");
+    const { state: came, phone, another } = await numberFromTelegram(() => setState("waiting"));
+    if (!phone) return setState(came === "none" ? "none" : "");
+    write(input, phone.replace(/^\+251/, "0"));
+    input.focus();
+    setState(another ? "another" : "here");
   };
   const busy = state === "asking" || state === "waiting";
   const words = { "": "", asking: a.phoneAsking, waiting: a.phoneWaiting, here: a.phoneHere, another: a.phoneAnother, none: a.phoneNone, old: a.phoneOld }[state];

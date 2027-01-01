@@ -50,6 +50,8 @@ from markx.admin.schemas import (
     LaunchMarkOut,
     LaunchMarksOut,
     LaunchSayIn,
+    RefusedLatelyOut,
+    RefusedOut,
     SettingIn,
     SettingOut,
     StaffAccountOut,
@@ -64,7 +66,8 @@ from markx.core.http import Db, client_ip
 from markx.core.paging import more
 from markx.core.schemas import Ok
 from markx.core.turns.queue import InOwnTurn
-from markx.ops import waiting
+from markx.notifications import staff_texts
+from markx.ops import refused, waiting
 from markx.orders import selectors as order_selectors
 from markx.orders.schemas import ConfirmByPhoneIn, OrderOut
 from markx.sellers import opening
@@ -388,6 +391,24 @@ def today(staff: AnyStaff, db: Db) -> TodayOut:
         earnings=[EarningsOut(**asdict(one)) for one in earnings.both(db, datetime.now(UTC))]
         if role == StaffRole.SUPER_ADMIN
         else None,
+        refused=_refused(db) if role == StaffRole.SUPER_ADMIN else None,
+    )
+
+
+def _refused(db: Db) -> RefusedLatelyOut:
+    found = refused.lately(db, datetime.now(UTC))
+    return RefusedLatelyOut(
+        people=found.people,
+        because_of_strangers=found.because_of_strangers,
+        rules=[
+            RefusedOut(
+                **asdict(one),
+                name_en=staff_texts.REFUSED_RULES[one.rule]["en"],
+                name_am=staff_texts.REFUSED_RULES[one.rule]["am"],
+            )
+            for one in found.rules
+            if one.rule in staff_texts.REFUSED_RULES
+        ],
     )
 
 

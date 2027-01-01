@@ -765,6 +765,7 @@ def handle_update(db: DbSession, body: bytes) -> dict[str, Any]:
     # Imported here: the sign-in and invitation modules build on this one.
     from markx.accounts import invitations, telegram_sign_in
     from markx.inside import service as inside
+    from markx.orders import number
     from markx.telegram_bot import kept
 
     if contact:
@@ -775,6 +776,10 @@ def handle_update(db: DbSession, body: bytes) -> dict[str, Any]:
             # A page inside this Telegram asked for the number (D-202): it says there what came.
             if inside.phone_from_telegram(db, message, sender_id):
                 return WebhookReply.nothing()
+            # An order waits for it (D-208).
+            for_an_order = number.contact_from_telegram(db, message, sender_id)
+            if for_an_order is not None:
+                return for_an_order
             answer = telegram_sign_in.contact_from_telegram(db, message, sender_id)
         return answer if answer is not None else _ignored("rate_limited")
     assert isinstance(text, str)
@@ -812,6 +817,11 @@ def handle_update(db: DbSession, body: bytes) -> dict[str, Any]:
     sign_in = telegram_sign_in.PAYLOAD.fullmatch(payload)
     if sign_in is not None:
         answer = telegram_sign_in.open_from_telegram(db, sign_in.group(1), sender_id)
+        return answer if answer is not None else _ignored("rate_limited")
+    for_an_order_too = number.PAYLOAD.fullmatch(payload)
+    if for_an_order_too is not None:
+        # The number of an order is confirmed (D-208).
+        answer = number.open_from_telegram(db, for_an_order_too.group(1), sender_id)
         return answer if answer is not None else _ignored("rate_limited")
     invitation = invitations.PAYLOAD.fullmatch(payload)
     if invitation is not None:
@@ -875,6 +885,7 @@ def _code_again(db: DbSession, data: dict[str, Any]) -> dict[str, Any] | None:
     that answer was a code which is still waited for, the bot shows the same
     code once more. Only reads: nothing is opened, counted or changed."""
     from markx.accounts import telegram_sign_in
+    from markx.orders import number
     from markx.telegram_bot import service as bot
 
     callback = data.get("callback_query")
@@ -902,6 +913,8 @@ def _code_again(db: DbSession, data: dict[str, Any]) -> dict[str, Any] | None:
         return None
     if telegram_sign_in.PAYLOAD.fullmatch(payload):
         return telegram_sign_in.code_again(db, sender_id)
+    if (again := number.PAYLOAD.fullmatch(payload)) is not None:
+        return number.open_from_telegram(db, again.group(1), sender_id)
     row = db.scalar(
         select(TelegramLinkToken).where(
             TelegramLinkToken.token_hash == token_hash(payload),

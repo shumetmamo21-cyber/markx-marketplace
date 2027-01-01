@@ -95,6 +95,7 @@ from markx.orders.models import (
     Cart,
     DigitalPayment,
     KeptOrder,
+    NumberProof,
     Order,
     OrderItem,
     OrderStatusEvent,
@@ -527,6 +528,12 @@ def _forget_orders(db: DbSession, which: Select[uuid.UUID], now: datetime) -> No
     )
     _run(
         db,
+        # A number that was confirmed in Telegram for one of them (D-208).
+        delete(NumberProof).where(
+            NumberProof.phone.in_(
+                select(Order.address_snapshot["phone"].astext).where(Order.id.in_(which))
+            )
+        ),
         update(OrderItem)
         .where(OrderItem.seller_order_id.in_(parts), OrderItem.buyer_note.is_not(None))
         .values(buyer_note=None),
@@ -560,7 +567,8 @@ def _forget_orders(db: DbSession, which: Select[uuid.UUID], now: datetime) -> No
         .where(Order.id.in_(which))
         .values(
             address_snapshot=snapshot, guest_phone=None, guest_network_hash=None,
-            guest_browser_hash=None, buyer_network_hash=None,
+            guest_browser_hash=None, buyer_network_hash=None, browser_hash=None,
+            confirmed_phone_hash=None,
             forgotten_at=func.coalesce(Order.forgotten_at, now),
         ),
     )  # fmt: skip
@@ -656,6 +664,7 @@ def _forget_person(db: DbSession, user: User, now: datetime) -> None:
     if user.phone is not None:
         _run(
             db,
+            delete(NumberProof).where(NumberProof.phone == user.phone),
             delete(OtpChallenge).where(OtpChallenge.phone == user.phone),
             delete(OtpLock).where(OtpLock.phone == user.phone),
             delete(SellerInvitation).where(SellerInvitation.phone == user.phone),

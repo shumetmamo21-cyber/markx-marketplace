@@ -26,7 +26,8 @@ router = APIRouter(tags=["reports"])
 admin_router = APIRouter(prefix="/admin/reports", tags=["admin: reports"])
 ReportHandler = Annotated[Principal, Depends(require_staff(StaffCapability.MODERATE_REVIEWS))]
 
-REPORTS_PER_ADDRESS_PER_HOUR = 10
+# PROVISIONAL (P-208-7): behind one address there may be many phones.
+REPORTS_PER_ADDRESS_PER_HOUR = 60
 REPORTS_PER_PERSON_PER_DAY = 20
 
 

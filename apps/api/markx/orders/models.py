@@ -182,6 +182,12 @@ class Order(UUIDPrimaryKey, CreatedAt, Base):
             f"and octet_length(buyer_network_hash) = {HASH_BYTES})",
             name="buyer_network_hash_of_an_account",
         ),
+        CheckConstraint(
+            f"(browser_hash is null or octet_length(browser_hash) = {HASH_BYTES}) and"
+            " (confirmed_phone_hash is null or"
+            f" (octet_length(confirmed_phone_hash) = {HASH_BYTES} and number_confirmed is true))",
+            name="browser_and_number_hashes",
+        ),
         # A digital order (D-115) goes to no address: it has no delivery zone
         # and no delivery fee, and it belongs to an account, because only the
         # signed-in buyer may download what it releases. Everything else is
@@ -221,6 +227,16 @@ class Order(UUIDPrimaryKey, CreatedAt, Base):
             "buyer_network_hash",
             postgresql_where=text("buyer_network_hash is not null"),
         ),
+        Index(
+            "ix_orders_browser_hash",
+            "browser_hash",
+            postgresql_where=text("browser_hash is not null"),
+        ),
+        Index(
+            "ix_orders_confirmed_phone_hash",
+            "confirmed_phone_hash",
+            postgresql_where=text("confirmed_phone_hash is not null"),
+        ),
     )
 
     code: Mapped[str] = mapped_column(Text, unique=True, nullable=False)
@@ -238,6 +254,14 @@ class Order(UUIDPrimaryKey, CreatedAt, Base):
     # D-119: for an account with no confirmed phone number only, a keyed hash
     # of the network address the order came from; never the address.
     buyer_network_hash: Mapped[bytes | None] = mapped_column(LargeBinary)
+    # D-208: the browser that placed an order of somebody whose number nobody confirmed (a guest, or
+    # such an account), as a keyed hash of its cookie.
+    browser_hash: Mapped[bytes | None] = mapped_column(LargeBinary)
+    # A keyed hash of the number that Telegram confirmed for this order (`orders/number.py`): it
+    # counts for that number, and not for the network address it came from.
+    confirmed_phone_hash: Mapped[bytes | None] = mapped_column(LargeBinary)
+    # Whether anybody confirmed the number that stands on the order. None: an order from before.
+    number_confirmed: Mapped[bool | None] = mapped_column(Boolean)
     payment_mode: Mapped[str] = mapped_column(Text, nullable=False)
     currency: Mapped[str] = mapped_column(Text, nullable=False, server_default="ETB")
     items_total_santim: Mapped[int] = mapped_column(BigInteger, nullable=False)
@@ -858,3 +882,46 @@ class KeptOrderNews(UUIDPrimaryKey, Base):
     attempts: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class NumberState(StrEnum):
+    ASKED = "asked"  # the link was made
+    OPENED = "opened"  # the bot asked for the number
+    CONFIRMED = "confirmed"
+    ANOTHER = "another_number"  # the one in Telegram is not the one of the order
+
+
+class NumberProof(UUIDPrimaryKey, Base):
+    """A phone number that somebody confirms in Telegram for an order without an account, or with one
+    that has no confirmed number (D-208). It holds for this browser and this number alone, and is no
+    account and no sign-in. `telegram_id` stands there only until the number has come."""
+
+    __tablename__ = "number_proofs"
+    __table_args__ = (
+        in_check("state", NumberState),
+        CheckConstraint(
+            f"octet_length(browser_hash) = {HASH_BYTES} and"
+            f" (token_hash is null or octet_length(token_hash) = {HASH_BYTES})",
+            name="hash_lengths",
+        ),
+        CheckConstraint(f"phone ~ '{PHONE_PATTERN}'", name="phone_international_format"),
+        CheckConstraint(
+            "(state = 'confirmed') = (confirmed_at is not null)", name="confirmed_has_its_time"
+        ),
+        Index("ix_number_proofs_browser_hash", "browser_hash"),
+        Index(
+            "ix_number_proofs_telegram_id",
+            "telegram_id",
+            postgresql_where=text("telegram_id is not null"),
+        ),
+    )
+
+    browser_hash: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+    token_hash: Mapped[bytes | None] = mapped_column(LargeBinary, unique=True)
+    phone: Mapped[str] = mapped_column(Text, nullable=False)
+    state: Mapped[str] = mapped_column(Text, nullable=False)
+    telegram_id: Mapped[int | None] = mapped_column(BigInteger)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    opened_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    confirmed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

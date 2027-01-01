@@ -257,6 +257,8 @@ def test_the_cancellation_cool_down_counts_for_guests_per_number_and_per_address
     bazaar: Bazaar, db: DbSession
 ) -> None:
     settings_store.set_setting(db, "orders.cancellations_before_cooldown", 2)
+    # An address has a number of its own since D-208, much higher; here it is the same.
+    settings_store.set_setting(db, "guest_checkout.cancellations_per_ip_per_day", 2)
     db.commit()
 
     def place_and_cancel(phone: str, ip: str) -> None:
@@ -294,4 +296,7 @@ def test_the_cancellation_cool_down_counts_for_guests_per_number_and_per_address
 def test_the_guest_cool_down_is_marked_provisional_where_it_lives() -> None:
     service_py = Path(service.__file__).read_text(encoding="utf-8")
     assert "PROVISIONAL P-109-1" in service_py
-    assert "_refuse_during_guest_cancellation_cooldown(db, by_phone, by_network, now)" in service_py
+    assert "_refuse_during_guest_cancellation_cooldown(db, by_phone, now)" in service_py
+    # And for the browser, and for a number that Telegram confirmed (D-208).
+    assert "_refuse_during_guest_cancellation_cooldown(db, here, now)" in service_py
+    assert "_refuse_during_guest_cancellation_cooldown(db, of_it, now)" in service_py

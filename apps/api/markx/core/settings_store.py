@@ -151,9 +151,9 @@ _WRITTEN: tuple[SettingSpec, ...] = (
     ),
     SettingSpec(
         "questions.per_shop_a_day",
-        40,
+        300,
         "int",
-        "PROVISIONAL (P-172-3): how many questions one shop gets in 24 hours. Then the page asks "
+        "PROVISIONAL (P-208-7): how many questions one shop gets in 24 hours. Then the page asks "
         "people to come back tomorrow.",
         1,
         1000,
@@ -451,21 +451,58 @@ _WRITTEN: tuple[SettingSpec, ...] = (
         "delivered only.",
     ),
     SettingSpec(
-        "guest_checkout.max_open_orders_per_ip",
+        "guest_checkout.max_open_orders_per_browser",
         3,
         "int",
-        "PROVISIONAL (P-108-4), to be confirmed before going live: open guest orders that may "
-        "come from one network address at a time. Many customers may share one mobile address, "
-        "so raise this first if honest guests are refused.",
+        "PROVISIONAL (P-208-1): open orders with a phone number that nobody has confirmed, which one "
+        "browser may have at a time, whichever numbers were typed there. Each number has its own, "
+        "smaller limit beside it.",
+        1,
+        50,
+    ),
+    SettingSpec(
+        "guest_checkout.max_open_orders_per_ip",
+        200,
+        "int",
+        "PROVISIONAL (P-208-2): open orders with an unconfirmed number that may come from one network "
+        "address in 24 hours. Phone companies let many phones share one address, so only something "
+        "unusual may reach it. Whoever meets it confirms the number in Telegram with one press, and "
+        "orders all the same.",
         1,
         10_000,
     ),
     SettingSpec(
         "guest_checkout.attempts_per_ip_per_hour",
-        30,
+        600,
         "int",
-        "PROVISIONAL (P-108-5), to be confirmed before going live: guest orders one network "
-        "address may try to place in an hour.",
+        "PROVISIONAL (P-208-3): such orders that one network address may try to place in an hour.",
+        1,
+        100_000,
+    ),
+    SettingSpec(
+        "guest_checkout.cancellations_per_ip_per_day",
+        60,
+        "int",
+        "PROVISIONAL (P-208-4): orders that buyers behind one network address may cancel in 24 hours "
+        "before the next ones there have to confirm their number. One number, and one browser, has "
+        "orders.cancellations_before_cooldown.",
+        1,
+        10_000,
+    ),
+    SettingSpec(
+        "guest_checkout.waiting_pieces_per_ip_and_offer",
+        100,
+        "int",
+        "PROVISIONAL (P-208-5): pieces of one product that may wait for the shop's answer from one "
+        "network address. One number, and one browser, has orders.max_unconfirmed_units_per_offer.",
+        1,
+        100_000,
+    ),
+    SettingSpec(
+        "guest_checkout.waiting_pieces_per_ip_and_shop",
+        400,
+        "int",
+        "PROVISIONAL (P-208-5): the same for all products of one shop together.",
         1,
         100_000,
     ),
@@ -713,18 +750,18 @@ _WRITTEN: tuple[SettingSpec, ...] = (
     ),
     SettingSpec(
         "auth.google_sign_ins_per_ip_per_hour",
-        60,
+        600,
         "int",
-        "PROVISIONAL (P-205-2): sign-ins with Google one network address may start per hour. "
+        "PROVISIONAL (P-208-7): sign-ins with Google one network address may start per hour. "
         "Generous, because many mobile customers share one address.",
         1,
         10_000,
     ),
     SettingSpec(
         "auth.telegram_sign_ins_per_ip_per_hour",
-        60,
+        600,
         "int",
-        "PROVISIONAL (P-101-2), to be confirmed before going live: Telegram sign-ins one "
+        "PROVISIONAL (P-208-7): Telegram sign-ins one "
         "network address may start per hour. Generous, because many mobile customers share one "
         "address and a Telegram sign-in costs nothing to send.",
         1,
@@ -844,9 +881,9 @@ _WRITTEN: tuple[SettingSpec, ...] = (
     ),
     SettingSpec(
         "auth.password_attempts_per_ip_per_hour",
-        60,
+        300,
         "int",
-        "PROVISIONAL (P-119-5), to be confirmed before going live: wrong passwords from one "
+        "PROVISIONAL (P-208-7): wrong passwords from one "
         "network address in an hour, whatever the email address; a right password uses up "
         "nothing (D-192). The same number holds for new accounts and recovery codes together, "
         "right or wrong, which are counted apart (P-192-1).",
@@ -855,9 +892,9 @@ _WRITTEN: tuple[SettingSpec, ...] = (
     ),
     SettingSpec(
         "auth.password_attempts_per_network_per_hour",
-        300,
+        1_500,
         "int",
-        "PROVISIONAL (P-119-6), to be confirmed before going live: the same from one network "
+        "PROVISIONAL (P-208-7): the same from one network "
         "(the same first three parts of an IPv4 address, or the same /64 of an IPv6 "
         "address) in an hour.",
         1,
@@ -865,9 +902,9 @@ _WRITTEN: tuple[SettingSpec, ...] = (
     ),
     SettingSpec(
         "auth.registrations_per_ip_per_hour",
-        20,
+        300,
         "int",
-        "PROVISIONAL (P-119-7), to be confirmed before going live: new accounts made with an "
+        "PROVISIONAL (P-208-7): new accounts made with an "
         "email address from one network address in an hour.",
         1,
         10000,
@@ -1022,9 +1059,9 @@ _WRITTEN: tuple[SettingSpec, ...] = (
     ),
     SettingSpec(
         "auth.email_requests_per_ip_per_hour",
-        20,
+        150,
         "int",
-        "PROVISIONAL (P-122-3), to be confirmed before going live: requests for an email "
+        "PROVISIONAL (P-208-7): requests for an email "
         "(\u201cForgot password?\u201d, confirming an address, new accounts) from one network address "
         "in an hour, whether or not an account has the address. People who are signed in, and "
         "browsers that have signed in to the account before, are counted apart.",
@@ -1033,13 +1070,13 @@ _WRITTEN: tuple[SettingSpec, ...] = (
     ),
     SettingSpec(
         "auth.email_requests_per_network_per_day",
-        100,
+        60,
         "int",
-        "PROVISIONAL (P-122-3), to be confirmed before going live: the same from one network "
+        "PROVISIONAL (P-208-7): links to a new password asked for from one network "
         "(the same first three parts of an IPv4 address, or the same /64 of an IPv6 address) "
-        "in a day. For people who are signed in, and browsers that have signed in to the "
-        "account before, 50 more a day are kept there, which nobody else touches; after "
-        "those they count here too.",
+        "in any 24 hours. Beside them new accounts and orders of guests there have 150 together, and "
+        "people who are signed in, or whose browser has signed in to the account before, 50 a day; "
+        "after those they count here too. All of it stays below four fifths of the emails of a day.",
         1,
         10000,
     ),

@@ -177,6 +177,24 @@ class EarningsOut(BaseModel):
     paid_santim: int
 
 
+class RefusedOut(BaseModel):
+    rule: str
+    # What the rule is called, as in the message about it.
+    name_en: str
+    name_am: str
+    people: int
+    # A count that strangers share: nobody should meet it.
+    of_strangers: bool
+
+
+class RefusedLatelyOut(BaseModel):
+    """People who were turned away in the last 24 hours, and by which rule (D-208)."""
+
+    people: int
+    because_of_strangers: int
+    rules: list[RefusedOut]
+
+
 class TodayOut(BaseModel):
     """The staff area's first page (D-148)."""
 
@@ -186,6 +204,8 @@ class TodayOut(BaseModel):
     goal: FirstGoalOut | None
     # This month and the one before; for the super administrator alone (D-206).
     earnings: list[EarningsOut] | None = None
+    # For the super administrator alone (D-208).
+    refused: RefusedLatelyOut | None = None
 
 
 class BusinessDashboardOut(BaseModel):

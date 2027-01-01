@@ -450,6 +450,9 @@ def test_what_guests_ask_for_takes_nothing_from_a_forgotten_password(
     bazaar: Bazaar, db: DbSession, email_on: SmtpStandIn
 ) -> None:
     here = "198.51.100.55"
+    # What one address may ask for stands higher since D-208; here it is what it was.
+    settings_store.set_setting(db, "auth.email_requests_per_ip_per_hour", 20)
+    db.commit()
     said = [_lost(f"guest{n}@example.com", ip=here).status_code for n in range(21)]
     assert (said[0], said[-1]) == (202, 429)
     forgot = ApiClient(ip=here).post(

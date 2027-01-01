@@ -98,6 +98,14 @@ the checks actually printed.
 
 ---
 
+# Part 208 — Many buyers behind one address (1 January 2027, D-208)
+
+Part 1 of the founder's request of 1 January 2027. Branch `claude/youthful-fermi-d7j5qp`. **Nothing deployed. Migration 0082 only adds.** Details: `docs/DECISIONS.md`, D-208. From here on a part has the number of its decision.
+
+**For the founder, in plain words:** look at "Today" after a busy evening: "Turned away since this time yesterday". A number beside "because of others" means that a limit is too low: raise it in "Settings". How big a machine an evening needs stands in `docs/runbooks/a-bigger-machine.md`.
+
+**For the next engineer:** a new limit that strangers share gets its rule in `ops/refused.py` and its words in `staff_texts.REFUSED_RULES`, or nobody hears of it. Whether somebody is refused is asked of `tests/api/test_d208_the_evening_of_the_first_shop.py`: play a new thing there. The load of an evening: `MARKX_CROWD_MACHINE=… MARKX_CROWD_EVENING="…" rehearse.sh --crowd`.
+
 # Part Part0 — The last check: one real week, played (1 January 2027, D-207)
 
 The last part of the same request. Branch `claude/sweet-albattani-u4271i-last`. **Nothing deployed. No migration.** Details: `docs/DECISIONS.md`, D-207.

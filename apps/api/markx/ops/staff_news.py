@@ -58,7 +58,7 @@ from markx.notifications.models import (
     Outbox,
 )
 from markx.offers.reminders import may_send
-from markx.ops import staff_events, waiting
+from markx.ops import refused, staff_events, waiting
 from markx.ops.models import (
     StaffEvent,
     StaffEventKind,
@@ -464,6 +464,15 @@ def tell_what_waits(db: Session, now: datetime) -> int:
     return _each(db, "staff.what_waits", tell)
 
 
+def tell_of_refused(db: Session, now: datetime) -> int:
+    """The scheduled `staff.tell_of_refused` job (D-208)."""
+    told = refused.tell(db, now)
+    for user, notice_id in told:
+        if user.telegram_id is None:
+            _ask_for_email(db, notice_id, user)
+    return len(told)
+
+
 # -- what is true when it is sent -----------------------------------------------------------------
 
 
@@ -518,6 +527,9 @@ def _said(db: Session, notice: StaffNotice, now: datetime) -> tuple[str, dict[st
     role = _role_now(db, notice.user_id)
     if role is None:
         return None
+    if notice.kind == StaffNoticeKind.PEOPLE_REFUSED:
+        who = refused.said(db, now) if role == StaffRole.SUPER_ADMIN else None
+        return (staff_texts.PEOPLE_REFUSED, who) if who else None
     if notice.kind in (StaffNoticeKind.ORDER, StaffNoticeKind.ORDERS_AT_NIGHT):
         if role != StaffRole.SUPER_ADMIN or not staff_events.order_news_on(db):
             return None
@@ -541,6 +553,11 @@ def _said(db: Session, notice: StaffNotice, now: datetime) -> tuple[str, dict[st
     return staff_texts.WAITING, {"lists": lists, "new": len(news)}
 
 
+def _hour_of(notice: StaffNotice, now: datetime) -> bool:
+    """Whether it may go out at this hour: a busy evening is told until later (D-208)."""
+    return refused.may_tell(now) if notice.kind == StaffNoticeKind.PEOPLE_REFUSED else may_send(now)
+
+
 def to_send(
     db: Session, notification: Notification, now: datetime
 ) -> tuple[str, dict[str, Any]] | None:
@@ -553,7 +570,7 @@ def to_send(
         return None
     # Held until the outcome is written: see `_locked`.
     notice = db.get(StaffNotice, notice_id, with_for_update={"key_share": True})
-    if notice is None or notice.day != _today(now) or not may_send(now):
+    if notice is None or notice.day != _today(now) or not _hour_of(notice, now):
         return None
     return _said(db, notice, now)
 
@@ -571,7 +588,7 @@ def email_instead(side: Session, notification: Notification, user: User) -> None
     """Telegram says that this person has blocked the bot: the day's message goes by email,
     as to somebody without Telegram (D-145 does the same for shops). Called in the
     transaction that writes that down."""
-    if notification.template == staff_texts.WAITING:
+    if notification.template in (staff_texts.WAITING, staff_texts.PEOPLE_REFUSED):
         _ask_for_email(side, uuid.UUID(str(notification.params["notice_id"])), user)
 
 
@@ -587,15 +604,19 @@ def handle_email(db: Session, row: Outbox) -> None:
     if not get_config().email_on:
         return
 
+    def _hour(at: datetime) -> bool:
+        return waits_for_it is not None and _hour_of(waits_for_it, at)
+
     def later(when: datetime, why: str, *, deferred: int = deferred) -> None:
-        if _today(when) != _today(now) or not may_send(when):
+        if _today(when) != _today(now) or not _hour(when):
             logger.info("the staff's message is not emailed", extra={"why": why})
             return
         notifications.enqueue(
             db, TOPIC_EMAIL, {**row.payload, "deferred": deferred}, run_after=when
         )
 
-    if not may_send(now):
+    waits_for_it = db.get(StaffNotice, notice_id)
+    if waits_for_it is None or not _hour(now):
         return
     wait = email.pause(db, now)
     if wait is not None:
@@ -625,7 +646,7 @@ def handle_email(db: Session, row: Outbox) -> None:
         else:
             record_id = record.id
             message = email_texts.staff_email(
-                to=address, language=user.language, params=said[1],
+                to=address, language=user.language, template=said[0], params=said[1],
                 contact=settings_store.get_text(side, "support.contact"),
                 origin=get_config().public_origin,
             )  # fmt: skip

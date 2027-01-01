@@ -416,6 +416,8 @@ HIDDEN_FROM_ANALYSIS = frozenset(
         "payment_claims",
         "account_deletions",  # who asked to be deleted (D-204)
         "google_sign_ins",  # whose Google account it is, while somebody signs in (D-205)
+        "number_proofs",  # a number that Telegram confirmed for an order (D-208)
+        "people_refused",  # who was turned away, as a hash of one day (D-208)
         "phones",  # where a browser is reached, and for whose account (D-203)
         "rider_links",
         "rule_acceptances",
@@ -458,6 +460,7 @@ HIDDEN_COLUMNS = {
     "orders": {
         "address_snapshot", "guest_phone", "guest_network_hash", "guest_browser_hash",
         "buyer_network_hash", "idempotency_key",
+        "browser_hash", "confirmed_phone_hash", "number_confirmed",  # D-208
     },
     "payment_attempts": {"provider_reference", "raw_result"},
     "problem_photos": {"file_key"},

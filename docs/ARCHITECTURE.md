@@ -365,6 +365,13 @@ Blueprint G.5 to G.7. All in `markx/orders/`.
   `cancel_by_buyer` does; a signed-in buyer's link never acts. The
   cancellation cool-down (`_cancellation_cooldown_ends`) counts an account,
   or a guest's number and address, never across the two.
+- **What a browser and a whole address may have open (D-208):** `_hold_unproved`
+  and `_refuse_above_browser_and_address` in `orders/service.py`, for a guest
+  and for an account with no confirmed number alike; the counts and the words
+  of a refusal are in `orders/crowd.py`. A number that somebody confirms in
+  Telegram for an order is a row of `number_proofs` (`orders/number.py`): no
+  sign-in, no account. Who was refused by which rule is counted beside the
+  request's own transaction (`ops/refused.py`, called by the error handler).
 - **The notice before ordering (C-27, D-110):** `orders/notice.py` holds
   its words, English and Amharic side by side, the one place to change them
   (PROVISIONAL P-110-1). `selectors.quote_out` adds it to both review steps
@@ -374,7 +381,9 @@ Blueprint G.5 to G.7. All in `markx/orders/`.
   (`components/OrderNotice.tsx`, `lib/order-notice.ts`).
 - **Locks are taken in one order, each kind in ascending id:** the buyer's
   cart, then (a guest's checkout only) an advisory lock on the guest's
-  phone number and then one on the network address, then sellers, then
+  phone number, then (also for an account with no confirmed number) one on
+  the browser and one on the number that Telegram confirmed or else on the
+  network address (D-208), then sellers, then
   offers, then seller orders, then the seller order's shipment, then stock
   through `hold_stock`, `release_stock` and `commit_stock`. Sellers, offers,
   seller orders, shipments and payment intents are locked with

@@ -38,6 +38,10 @@ LIVE. They are settings, so changing them needs no code.
   the outside review's D1), kept `auth.known_browser_days` (365, PROVISIONAL
   P-119-15) after their last sign-in there. A row holds a keyed hash of the
   browser's cookie, never the cookie.
+* `number_proofs`: a number that Telegram confirmed for an order (D-208), gone when it holds no longer:
+  `orders.number.HOLDS` after it was confirmed, and after half an hour when it never was.
+* `people_refused`: how many people were turned away by which rule (D-208), kept `ops.refused.KEPT` (30
+  days). A row says of nobody who it was.
 * `account_invitations`: invitation links (F-36, D-121), kept
   `ACCOUNT_INVITATIONS_KEPT` (30 days) after they were made. A link lives
   14 days at most (`auth.invitation_link_hours`), so these are all used,
@@ -146,6 +150,8 @@ from markx.notifications.models import (
     NotificationDelivery,
     SmsMessage,
 )
+from markx.ops import refused
+from markx.orders import number
 from markx.phones import service as phones
 from markx.questions import service as questions
 from markx.search import requests as product_requests
@@ -259,6 +265,8 @@ def prune(db: DbSession, now: datetime) -> int:
     # D-202: whose Telegram a page was open in.
     visits = _deleted(db.execute(delete(TelegramAppVisit).where(TelegramAppVisit.expires_at < now)))
     known = browsers.forget_old(db, now)
+    # D-208: numbers that were confirmed for an order, and who was refused on which day.
+    proofs, refusals = number.forget(db, now), refused.forget(db, now)
     invitations = _deleted(
         db.execute(
             delete(AccountInvitation).where(
@@ -328,7 +336,7 @@ def prune(db: DbSession, now: datetime) -> int:
     # D-172: who asked a shop a question.
     askers = questions.forget_askers(db, now)
     total = (
-        searches + counters + updates + links + sign_ins + init_data + visits + known + invitations
+        proofs + refusals + searches + counters + updates + links + sign_ins + init_data + visits + known + invitations
         + emails + from_google + email_links + team_links + codes + sessions + sms + deliveries + messages
     )  # fmt: skip
     if (
@@ -351,6 +359,7 @@ def prune(db: DbSession, now: datetime) -> int:
                 "telegram_sign_ins": sign_ins, "telegram_init_data_uses": init_data,
                 "telegram_app_visits": visits, "google_sign_ins": from_google,
                 "known_browsers": known, "account_invitations": invitations,
+                "number_proofs": proofs, "people_refused": refusals,
                 "email_messages": emails, "email_links": email_links,
                 "team_invitations": team_links, "team_invitations_ended": ended,
                 "staff_keys_given_up": keys_given_up,

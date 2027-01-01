@@ -90,7 +90,8 @@
   the app for Android can be tried, everybody can delete the own account, and digital goods are sold on the site alone (D-204);
   signing in with Google is built and waits for the two words from Google (D-205);
   the founder sees on "Today" what MarkX earns, and other small things (D-206);
-  a real week was played with all of it together, and what it found is repaired (D-207).
+  a real week was played with all of it together, and what it found is repaired (D-207);
+  nobody is refused because of strangers who share the same network address, and the founder sees who was turned away (D-208).
 
 **Live:** for testing since 2 December 2026, on one server at a temporary
 address (D-111, D-112), with test data and no real customers. The server runs the
@@ -206,6 +207,10 @@ hardening session (D-099, pull request #7) as `fae2514`; the staff conflict
 and phone digits session (D-098, pull request #6) as `c70b338`; the checks
 and secret-scan session (D-097, pull request #5) as `d01fef7`, and the
 backup trust hardening session (D-096, pull request #4) as `773bbb6`.
+
+## Many buyers behind one address (1 January 2027, D-208)
+
+Built and tested on `claude/youthful-fermi-d7j5qp`. One phone number and one browser have only a few open orders; the limit of a whole address stands so high that only something unusual reaches it, and whoever does confirms the number in Telegram and orders. The shop reads when nobody has confirmed a number, and the founder sees on "Today" who was turned away and by which rule. How many people an hour each machine carries stands in `docs/runbooks/a-bigger-machine.md`. **Not verified:** how many people really share one address of Ethio telecom or Safaricom; the real Telegram.
 
 ## The last check: one real week, played (1 January 2027, D-207)
 

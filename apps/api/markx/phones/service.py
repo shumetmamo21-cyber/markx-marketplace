@@ -35,7 +35,7 @@ from markx.phones import crypto, sender
 # yes longest ago gives way.
 PHONES_OF_AN_ACCOUNT = 5
 # PROVISIONAL (P-203-3): how often one network may say yes or no in an hour. Many people share one.
-A_NETWORK_PER_HOUR = 120
+A_NETWORK_PER_HOUR = 600  # PROVISIONAL (P-208-7)
 # A phone on which nothing is kept any more and nobody is signed in is forgotten after a day.
 UNUSED_FOR = timedelta(days=1)
 

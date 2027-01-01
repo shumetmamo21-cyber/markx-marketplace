@@ -761,12 +761,22 @@ def _network_hashes(db: DbSession) -> dict[str | None, bytes | None]:
     return {email or phone: hashed for email, phone, hashed in rows}
 
 
+def _names_the_limit_and_the_way_on(refused: Any, kind: str, limit: int) -> None:
+    """Since D-208 the refusal says also from when it is possible again, and how to go on now."""
+    details = refused.json()["error"]["details"]
+    assert (details["limit_kind"], details["limit"]) == (kind, limit)
+    assert set(details) == {"limit_kind", "limit", "order_again_at", "words", "confirm"}
+    assert datetime.fromisoformat(details["order_again_at"]) > datetime.now(UTC)
+    assert details["words"]
+
+
 def test_accounts_without_a_confirmed_phone_are_counted_per_network_address_like_guests(
     bazaar: Bazaar, db: DbSession
 ) -> None:
     # Before D-119 every account had a confirmed phone number, so the limits
     # were per account (D.2). One person may now make many accounts with
     # email: three behind one network address, one open order each...
+    _set(db, "guest_checkout.max_open_orders_per_ip", 3)  # 200 as MarkX ships (D-208)
     for n in range(3):
         buyer, address = _email_buyer(bazaar, f"buyer{n}@example.com", "203.0.113.150")
         add_to_cart(buyer, bazaar.a128["id"], 1)
@@ -778,7 +788,7 @@ def test_accounts_without_a_confirmed_phone_are_counted_per_network_address_like
     refused = checkout(fourth, address, RIDER)
     assert refused.status_code == 409, refused.text
     assert error_code(refused) == "unconfirmed_network_limit"
-    assert refused.json()["error"]["details"] == {"limit_kind": "open_orders", "limit": 3}
+    _names_the_limit_and_the_way_on(refused, "open_orders", 3)
     assert "buyer0" not in refused.text  # nothing of the others is named
     # An account with a confirmed number, from the same address, is not counted.
     confirmed = ApiClient(ip="203.0.113.150")
@@ -845,6 +855,7 @@ def test_the_units_waiting_count_per_network_address_without_a_confirmed_phone(
     # Room for bigger orders, so the unit limits (5 of an offer) decide.
     _set(db, "risk.new_account_max_order_value_santim", 100_000_000)
     _set(db, "risk.new_account_max_open_orders", 10)
+    _set(db, "guest_checkout.waiting_pieces_per_ip_and_offer", 5)  # 100 as MarkX ships (D-208)
     first, address = _email_buyer(bazaar, "first@example.com", "203.0.113.180")
     add_to_cart(first, bazaar.a128["id"], 3)
     assert checkout(first, address, RIDER).status_code == 201
@@ -852,7 +863,7 @@ def test_the_units_waiting_count_per_network_address_without_a_confirmed_phone(
     add_to_cart(neighbour, bazaar.a128["id"], 3)  # 3 + 3 > 5 from one address
     refused = checkout(neighbour, theirs, RIDER)
     assert error_code(refused) == "unconfirmed_network_limit"
-    assert refused.json()["error"]["details"] == {"limit_kind": "unconfirmed_offer", "limit": 5}
+    _names_the_limit_and_the_way_on(refused, "unconfirmed_offer", 5)
     add_to_cart(neighbour, bazaar.a128["id"], 2)  # two fit
     assert checkout(neighbour, theirs, RIDER).status_code == 201
     assert_stock_is_consistent(db)
@@ -868,8 +879,9 @@ def test_checkouts_without_a_confirmed_phone_are_limited_per_network_address_eac
     assert error_code(checkout(buyer, address, RIDER)) == "order_too_large"
     assert error_code(checkout(buyer, address, RIDER)) == "order_too_large"
     limited = checkout(buyer, address, RIDER)
-    assert limited.status_code == 429
-    assert error_code(limited) == "rate_limited"
+    assert limited.status_code == 409  # with the way on, since D-208
+    assert error_code(limited) == "unconfirmed_network_limit"
+    _names_the_limit_and_the_way_on(limited, "attempts", 2)
     assert ratelimit.current("checkout:unconfirmed:ip:203.0.113.170", timedelta(hours=1)) == 3
     # A buyer with a confirmed number behind the same address is not held back.
     confirmed = ApiClient(ip="203.0.113.170")
@@ -1008,7 +1020,11 @@ def test_the_sign_in_settings_are_provisional_in_both_languages() -> None:
         "auth.registrations_per_ip_per_hour", "auth.recovery_code_minutes",
     ]  # fmt: skip
     specs = settings_store.SETTINGS
+    # What a whole address or network may do has new values since D-208.
+    wider = {5: 300, 6: 1_500, 7: 300}
     for number, key in enumerate(keys, start=1):
-        assert specs[key].description.startswith(f"PROVISIONAL (P-119-{number})"), key
-        assert DESCRIPTIONS_AM[key].startswith(f"ጊዜያዊ (P-119-{number})"), key
+        name = "P-208-7" if number in wider else f"P-119-{number}"
+        assert specs[key].description.startswith(f"PROVISIONAL ({name})"), key
+        assert DESCRIPTIONS_AM[key].startswith(f"ጊዜያዊ ({name})"), key
+        assert specs[key].default == wider.get(number, specs[key].default), key
     assert specs["auth.password_min_length"].default == 10
