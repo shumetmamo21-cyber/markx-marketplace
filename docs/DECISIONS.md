@@ -19585,6 +19585,7 @@ One person's late orders come as one message each; after an exchange the shop's 
 | Test | Why |
 | --- | --- |
 | `buying-words.test.ts`, `checkout-parts.test.ts` | "None is left" and "not enough left" are two things now |
+| `test_d148_today.py` (one test) | "Today" has two things more, and the test reads both |
 
 None checks less than before.
 
