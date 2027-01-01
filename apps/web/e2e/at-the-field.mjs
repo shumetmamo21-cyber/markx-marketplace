@@ -88,7 +88,7 @@ const wrongs = ({ type, tag, required, least, name, words, helps }) => {
   const all = required ? [['empty', '']] : [];
   if (type === 'tel' || /^phone|contact_phone/.test(name)) return [...all, ['no number', '12'], ['another number', '0111 23 45 67 8']];
   if (type === 'email') return [...all, ['no address', 'nobody']];
-  if (type === 'date') return all;
+  if (type === 'date' || type === 'time') return all;
   if (type === 'number') return [...all, ['less than nothing', '-7']];
   if (/price|\bbirr|amount|ብር|ዋጋ/i.test(`${name} ${words}`) && type === 'text') return [...all, ['two meanings', '1.50,0']];
   if (least > 1) all.push(['too short', 'x']);
@@ -174,8 +174,8 @@ async function look(page, who, path, { before, name, at: at_, button: pressed_, 
             await page.waitForTimeout(100);
             now = await at(page, form, field);
           }
-          // The page moves there, and does not jump.
-          for (let n = 0; n < 15 && now.said && !now.inSight; n += 1) {
+          // The page goes there when it has heard all that is wrong, and it moves there: it does not jump.
+          for (let n = 0; n < 15 && now.said && !(now.inSight && now.here); n += 1) {
             await page.waitForTimeout(100);
             now = await at(page, form, field);
           }
@@ -200,7 +200,7 @@ async function look(page, who, path, { before, name, at: at_, button: pressed_, 
           if (now.gone || sent.length > 1) {
             await go();
             await formsOf(page, pressed_);
-          } else if (form.fields.length > 1 || field.value) await put(page, form, field, right({ ...field, value: '' }) ?? field.value);
+          } else if (form.fields.length > 1 || field.value) await put(page, form, field, field.value || right({ ...field, value: '' }) || '');
         }
       }
     }
@@ -256,7 +256,7 @@ await signIn(shop, SHOPS['merkato-mobile']);
 await shop.waitForURL((url) => !url.pathname.includes('sign-in'));
 const asShop = caller(shop);
 const id = (await ok(asShop('GET', '/api/v1/me'), 'the shop')).sellers.find((one) => one.store_slug === 'merkato-mobile').seller_id;
-const own = (await ok(asShop('GET', `/api/v1/seller/${id}/listings?lang=en`), 'its own products'))[0];
+const own = (await ok(asShop('GET', `/api/v1/seller/${id}/listings?lang=en`), 'its own products')).find((one) => one.status === 'approved' && !one.digital_delivery);
 const parts = await ok(asShop('GET', `/api/v1/seller/${id}/orders?lang=en`), 'its orders');
 // -- an order, from the shop's answer to the review: the rider's page, a problem, a review ---------------------
 const its = await ok(asShop('GET', `/api/v1/seller/${id}/offers?lang=en&limit=50`), 'its offers');
