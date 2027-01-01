@@ -152,10 +152,8 @@ ORDER_TEXTS: dict[str, dict[str, str]] = named(
         },
         # Nobody said that it was paid, so nobody is asked whether it came (D-206).
         "order.digital_ended_nobody_paid": {
-            "en": "[[brand]]: order {code} has ended: nobody said that it was paid. Nothing is owed. You can "
-            "order it again at any time.",
-            "am": "[[brand:am]]፦ ትዕዛዝ {code} አብቅቷል፦ እንደተከፈለ ማንም አልተናገረም። ምንም ዕዳ የለብዎትም። በማንኛውም ጊዜ እንደገና "
-            "ማዘዝ ይችላሉ።",
+            "en": "[[brand]]: order {code} has ended, because nobody said that it was paid.",
+            "am": "[[brand:am]]፦ ትዕዛዝ {code} አብቅቷል፦ እንደተከፈለ ማንም አልተናገረም።",
         },
         "order.digital_released": {
             "en": "[[brand]]: your digital item for order {code} is ready. Open your order page on "
@@ -914,6 +912,18 @@ TELEGRAM_TEXTS["order.digital_ended_unpaid"] = named(
         "am": (
             "[[brand:am]]፦ ሱቁ ክፍያዎ ስላልደረሰው ትዕዛዝ {code}ን ዘግቷል። ከፍለው ከሆነ የክፍያውን የማጣቀሻ ቁጥር ይዘው የ[[brand:am]] "
             "ድጋፍን ያነጋግሩ።"
+        ),
+    }
+)
+# Nobody said so; the buyer may have paid and not pressed it (D-206).
+TELEGRAM_TEXTS["order.digital_ended_nobody_paid"] = named(
+    {
+        "en": "[[brand]]: order {code} has ended, because nobody said that it was paid. If you did not pay, "
+        "you owe nothing. If you did pay, contact [[brand]] support and have the payment’s reference at "
+        "hand.",
+        "am": (
+            "[[brand:am]]፦ ትዕዛዝ {code} አብቅቷል፦ እንደተከፈለ ማንም አልተናገረም። ካልከፈሉ ምንም ዕዳ የለብዎትም። ከፍለው ከሆነ የክፍያውን "
+            "የማጣቀሻ ቁጥር ይዘው የ[[brand:am]] ድጋፍን ያነጋግሩ።"
         ),
     }
 )

@@ -490,24 +490,31 @@ def _my_orders(db: Session, press: Press) -> dict[str, Any]:
     assert press.user is not None
     language = press.language
     rows = db.execute(
-        select(SellerOrder.status, Order.id, Order.code, Store.name)
+        select(SellerOrder.status, Order.is_digital, Order.id, Order.code, Store.name)
         .join(Order, Order.id == SellerOrder.order_id)
         .join(Store, Store.seller_id == SellerOrder.seller_id)
         .where(Order.buyer_user_id == press.user.id, SellerOrder.status.not_in(keeping.OVER))
         .order_by(Order.id.desc(), SellerOrder.id)
-        .limit(INBOX_LIMIT)
+        .limit(INBOX_LIMIT + 1)
     ).all()
+    more, rows = len(rows) > INBOX_LIMIT, rows[:INBOX_LIMIT]
     buttons = {row.id: kb.own_order(language, row.id, f"{row.code} ›") for row in rows}
     under = kb.markup([[button] for button in buttons.values()] + kb.buyer_rows(language))
     if not rows:
         return _reply(press, say("my_orders_none", language), under)
     lines = [
         say("my_orders_line", language, code=row.code, shop=" ".join(row.name.split()),
-            state=say(f"mine_{row.status}", language))
+            state=say(
+                "mine_confirmed_digital"
+                if row.is_digital and row.status == SellerOrderStatus.CONFIRMED
+                else f"mine_{row.status}",
+                language,
+            ))
         for row in rows
     ]  # fmt: skip
+    said = [say("my_orders_title", language), *(f"• {x}" for x in lines)]
     return _reply(
-        press, "\n".join([say("my_orders_title", language), *(f"• {x}" for x in lines)]), under
+        press, "\n".join([*said, *([say("my_orders_more", language)] if more else [])]), under
     )
 
 
@@ -537,7 +544,7 @@ def _inbox(db: Session, press: Press) -> dict[str, Any]:
         total = db.scalar(select(func.count()).select_from(query.subquery())) or 0
         lines.append(say("inbox_more", language, more=int(total) - INBOX_LIMIT))
     rows = [[kb.open_order(language, v.seller_order.id, f"{v.code} ›")] for v in shown]
-    rows.append([kb.inbox_button(language)])
+    rows += [[kb.inbox_button(language)], kb.my_orders_row(language)]
     return _reply(press, "\n".join(lines), kb.markup(rows))
 
 

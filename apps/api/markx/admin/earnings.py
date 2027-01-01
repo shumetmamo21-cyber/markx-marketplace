@@ -7,6 +7,7 @@ import uuid
 from collections import defaultdict
 from dataclasses import dataclass
 from datetime import date, datetime
+from itertools import batched
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -16,6 +17,9 @@ from markx.billing.models import BillStatus, SellerBill
 from markx.orders import service as orders
 from markx.orders.models import OrderItem, SellerOrder
 from markx.payments.models import FeeCharge
+
+# So many sales are asked about in one question to the database.
+AT_ONCE = 1_000
 
 
 @dataclass(frozen=True, slots=True)
@@ -38,12 +42,13 @@ def _fee_of_the_free(db: Session, parts: list[SellerOrder]) -> int:
     """What the sales that were free would have cost: reckoned as the fee itself is, from the rate and the
     ceiling that each line got when it was ordered."""
     lines: dict[uuid.UUID, list[OrderItem]] = defaultdict(list)
-    for item in db.scalars(
-        select(OrderItem)
-        .where(OrderItem.seller_order_id.in_([part.id for part in parts]))
-        .order_by(OrderItem.id)
-    ):
-        lines[item.seller_order_id].append(item)
+    for some in batched(parts, AT_ONCE, strict=False):
+        for item in db.scalars(
+            select(OrderItem)
+            .where(OrderItem.seller_order_id.in_([part.id for part in some]))
+            .order_by(OrderItem.id)
+        ):
+            lines[item.seller_order_id].append(item)
     return sum(orders.fee_as_ordered(db, part, lines[part.id]).amount.amount for part in parts)
 
 

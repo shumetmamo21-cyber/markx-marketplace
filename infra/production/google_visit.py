@@ -2147,6 +2147,9 @@ def _lines_for_email(v: Visit, name: str, spf: str) -> list[str]:
         if spf:
             v.line(f"   {name}           TXT    {spf}")
         v.line(f"   _dmarc.{name}    TXT    {policy}\n")
+        v.say("በv=spf1 የሚጀምር መስመር አስቀድሞ ካለ ሁለተኛ አይጨምሩ፦ በዚያው መስመር ውስጥ ከመጨረሻው ቃል በፊት አዲሱን include:… ያስገቡ። ሁለት መስመሮች እንደሌሉ ይቆጠራሉ።",
+              "Does a line that begins with v=spf1 stand there already? Then add no second one: put the new "
+              "include:… into that line, before its last word. Two such lines count as none.")  # fmt: skip
         return []
     v.say("የኢሜይል አገልግሎትዎ የሚያሳያቸውን መስመሮች አንድ በአንድ ይለጥፉ፦ ስም፣ ዓይነት፣ ይዘት። ለምሳሌ፦\n"
           f"   abc._domainkey.{name} CNAME abc.dkim.amazonses.com\nሁሉንም ሲጨርሱ Enter ብቻ ይጫኑ።",
@@ -2194,23 +2197,26 @@ def _lines_for_email(v: Visit, name: str, spf: str) -> list[str]:
 
 
 def _joined_spf(lines: list[str]) -> str:
-    """One line of several, each once and in its order. What stands last ("all": what becomes of everybody
-    else) is that of the first line that has one, or a redirect to somebody else's rule, which a line with
-    an "all" does not follow."""
+    """One line of several: whoever may send by one of them, each once and in its order. What stands last
+    ("all": what becomes of everybody else) is that of the first line that has one. A line may also lead to
+    somebody else's rule ("redirect"), which counts only where it has no "all": it joins the others as they do
+    ("include"), for a redirect beside an "all" is read by nobody (RFC 7208, 6.1)."""
     senders: list[str] = []
-    last = ""
+    ends: list[str] = []
     for line in lines:
-        for word in line.replace('" "', "").strip('"').split()[1:]:
-            low = word.lower()
-            if re.fullmatch(r"[+~?-]?all", low) or low.startswith("redirect="):
-                last = last or word
-            elif low not in [one.lower() for one in senders]:
+        words = line.replace('" "', "").strip('"').split()[1:]
+        everybody = [word for word in words if re.fullmatch(r"[+~?-]?all", word.lower())]
+        ends += everybody
+        for word in words:
+            if word in everybody:
+                continue
+            if word.lower().startswith("redirect="):
+                if everybody:
+                    continue
+                word = "include:" + word.partition("=")[2]
+            if word.lower() not in [one.lower() for one in senders]:
                 senders.append(word)
-    # Somebody else's rule counts only where nothing else stands: it joins the others as they are.
-    if last.lower().startswith("redirect="):
-        senders.append("include:" + last.partition("=")[2])
-        last = "~all"
-    return _as_google_keeps_it("TXT", " ".join(["v=spf1", *senders, last or "~all"]))
+    return _as_google_keeps_it("TXT", " ".join(["v=spf1", *senders, ends[0] if ends else "~all"]))
 
 
 def _beside(v: Visit, zone: str, at: str, value: str) -> list[str]:
@@ -2240,8 +2246,12 @@ def _try_the_mail(v: Visit, mail: dict[str, str], title: str) -> None:
     answer = v.server("new-email", {**mail, "send_to": v.address}, timeout=2400)  # fmt: skip
     v.at = "server new-email"
     if answer.get("email") != "new":
-        v.say("የመልዕክት ሰርቨሩ አልተቀበለውም፤ የድሮው ተመልሷል። ብዙ አገልግሎቶች መጀመሪያ መለያዎን ያጸድቃሉ።",
-              "The mail server did not take it; the old one is back. Many services first have to approve your account.")  # fmt: skip
+        if mail["server"] == "smtp.gmail.com":
+            v.say("ጂሜይል አልተቀበለውም፤ የድሮው ተመልሷል። App password የዚሁ ሳጥን መሆኑን ያረጋግጡ።",
+                  "Gmail did not take it; the old one is back. See that the app password is one of this very mailbox.")  # fmt: skip
+        else:
+            v.say("የመልዕክት ሰርቨሩ አልተቀበለውም፤ የድሮው ተመልሷል። ብዙ አገልግሎቶች መጀመሪያ መለያዎን ያጸድቃሉ።",
+                  "The mail server did not take it; the old one is back. Many services first have to approve your account.")  # fmt: skip
         raise Trouble("the_mail_service_refused", str(answer.get("why")))
     v.proven = True
     v.say(f"ኢሜይሎቹ አሁን ከ{mail['address']} ይላካሉ{f' ({title})' if title else ''}። የሙከራ ኢሜይል ወደ {v.address} ተልኳል፤ ሳጥንዎን ይመልከቱ።",

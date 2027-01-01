@@ -82,13 +82,23 @@ def test_a_wrong_password_of_gmail_leaves_the_service_as_it_is(
         (["v=spf1 include:AmazonSES.com ~all"], "v=spf1 include:AmazonSES.com ~all"),
         # Two lines counted as none: now there is one.
         (["v=spf1 mx ~all", "v=spf1 a -all"], "v=spf1 mx a include:amazonses.com ~all"),
-        (["v=spf1 redirect=mail.example.com"], "v=spf1 include:amazonses.com include:mail.example.com ~all"),
+        (["v=spf1 redirect=mail.example.com"], "v=spf1 include:mail.example.com include:amazonses.com ~all"),
+        # Beside an "all" nobody reads a redirect.
+        (["v=spf1 mx redirect=mail.example.com -all"], "v=spf1 mx include:amazonses.com -all"),
         ([], "v=spf1 include:amazonses.com ~all"),
     ],
 )  # fmt: skip
 def test_one_line_says_who_may_send(there: list[str], joined: str) -> None:
     new = "v=spf1 include:amazonses.com ~all"
     assert _visit()._joined_spf([f'"{one}"' for one in [*there, new]]) == f'"{joined}"'
+
+
+def test_a_service_whose_line_leads_elsewhere_may_send_too() -> None:
+    joined = _visit()._joined_spf
+    leads = '"v=spf1 redirect=_spf.mail.example.net"'
+    assert joined(['"v=spf1 mx ~all"', leads]) == '"v=spf1 mx include:_spf.mail.example.net ~all"'
+    both = joined(['"v=spf1 redirect=one.example.com"', leads])
+    assert both == '"v=spf1 include:one.example.com include:_spf.mail.example.net ~all"'
 
 
 def test_the_services_own_sender_joins_also_when_nobody_pasted_it(

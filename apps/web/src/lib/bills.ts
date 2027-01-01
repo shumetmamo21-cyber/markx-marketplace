@@ -119,10 +119,11 @@ export function lastFreeDay(freeUntil: string): string {
   return addisDay(new Date(new Date(freeUntil).getTime() - 1));
 }
 
-/** The first day of the month after this day's, as "2027-04-01": what is sold in a month is billed when it
- * has ended (D-206). */
-export function monthAfter(day: string): string {
-  const [year, month] = day.split("-").map(Number) as [number, number];
+/** In which month the first bill with something to pay can come, as "2027-05-01" (D-206). Counted from the
+ * first day that costs something, which may begin a month of its own: what is sold in a month is billed when
+ * it has ended. */
+export function firstPaidBill(freeUntil: string): string {
+  const [year, month] = addisDay(new Date(freeUntil)).split("-").map(Number) as [number, number];
   return month === 12 ? `${year + 1}-01-01` : `${year}-${String(month + 1).padStart(2, "0")}-01`;
 }
 

@@ -2883,9 +2883,9 @@
     "shopAwayNoDay": "The shop is taking a break. Call it before you go there.",
     "bill_part_still_stopped": "Your payment is written down. It was a part of the bill: open it to see what is left and until when. Your shop's new orders stay stopped until the rest is paid.",
     "bill_part_another_stops": "Your payment is written down. It was a part of the bill: open it to see what is left and until when. Your shop's new orders stay stopped: another [[brand]] fee bill is unpaid. They go on once every bill that stopped them is paid.",
-    "bill_more_time": "You have more time for [[a brand]] fee bill. Open it to see until when, and what [[brand]] writes to you.",
-    "bill_more_time_open_again": "You have more time for [[a brand]] fee bill, and your shop takes new orders again. Open the bill to see until when to pay, and what [[brand]] writes to you.",
-    "bill_more_time_still_stopped": "You have more time for [[a brand]] fee bill. Open it to see until when, and what [[brand]] writes to you. Your shop's new orders stay stopped: another [[brand]] fee bill is unpaid.",
+    "bill_more_time": "You have more time for [[a brand]] fee bill. Open it to see until when and how to pay, and what [[brand]] writes to you.",
+    "bill_more_time_open_again": "You have more time for [[a brand]] fee bill, and your shop takes new orders again. Open the bill to see until when and how to pay, and what [[brand]] writes to you.",
+    "bill_more_time_still_stopped": "You have more time for [[a brand]] fee bill. Open it to see until when and how to pay, and what [[brand]] writes to you. Your shop's new orders stay stopped: another [[brand]] fee bill is unpaid.",
     "somebody": "a member",
     "seller_team_invited": "{who} made an invitation link to the team of your shop {shop}. Role: {role}. If you know nothing of it, take {who} off the team.",
     "seller_team_link_ended": "{who} ended an invitation link to the team of your shop {shop}.",
@@ -2919,7 +2919,7 @@
     "auth_deletion_called_back": "Your account stays. Everything is as it was.",
     "auth_google_connected": "A Google account was connected to your [[brand]] account. It can sign in to it. If it was not you, take it off under “Sign-in and security”, change your password and sign out on every device.",
     "auth_google_taken_off": "The Google account was taken off your [[brand]] account and cannot sign in to it any more. If it was not you, change your password and contact [[brand]] support at once.",
-    "order_digital_ended_nobody_paid": "Order {code} has ended: nobody said that it was paid. Nothing is owed. You can order it again at any time.",
+    "order_digital_ended_nobody_paid": "Order {code} has ended, because nobody said that it was paid. If you did not pay, you owe nothing. If you did pay, contact [[brand]] support.",
     "review_shown_again": "Your review of {product} is there again: buyers read it."
   },
   "catalogue": {

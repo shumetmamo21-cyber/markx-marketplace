@@ -220,8 +220,17 @@ TEXTS: dict[str, dict[str, str]] = named(
             "en": "You have no open order. Behind “My orders” are those that have ended.",
             "am": "ክፍት ትዕዛዝ የለዎትም። ያበቁት «ትዕዛዞቼ» በሚለው ቁልፍ ይገኛሉ።",
         },
+        "my_orders_more": {
+            "en": "…and more. Behind “My orders” are all of them.",
+            "am": "…እና ሌሎችም። ሁሉም «ትዕዛዞቼ» በሚለው ቁልፍ ይገኛሉ።",
+        },
         "mine_placed": {"en": "waiting for the shop", "am": "ሱቁን በመጠበቅ ላይ"},
         "mine_confirmed": {"en": "confirmed by the shop", "am": "ሱቁ አረጋግጧል"},
+        # Something digital comes when it is paid.
+        "mine_confirmed_digital": {
+            "en": "confirmed; it comes when the shop has your payment",
+            "am": "ሱቁ አረጋግጧል፤ ዕቃው የሚመጣው ክፍያዎ ሱቁ ሲደርሰው ነው",
+        },
         "mine_paid": {"en": "paid", "am": "ተከፍሏል"},
         "mine_ready": {"en": "ready", "am": "ዝግጁ"},
         "mine_out_for_delivery": {"en": "on the way", "am": "በመንገድ ላይ"},
