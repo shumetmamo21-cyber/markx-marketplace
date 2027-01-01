@@ -544,34 +544,22 @@ def test_a_browser_that_leaves_out_one_cookie_is_known_by_the_other(bazaar: Baza
     assert _details(_order(bazaar, "0911777903", browser)[1], "browser_open_orders")
 
 
-def test_one_address_leaves_half_of_what_there_is_to_everybody_else(
-    bazaar: Bazaar, db: DbSession
-) -> None:
-    """Somebody who is a new browser with a new number each time: sixty pieces are there."""
-    held, answer = 0, None
-    for n in range(30):
-        browser, answer = _order(bazaar, f"09117781{n:02d}", pieces=2)
-        if answer.status_code != 201:
-            break
-        held += 2
-    assert held == 30
-    told = _details(answer, "guest_network_limit")
-    assert (told["limit_kind"], told["limit"]) == ("unconfirmed_offer", 30)
-    # Nobody is sent away: the number is confirmed with one press, and the order goes through.
-    assert "confirmed" in _confirm(browser, "0911778115", "251911778115")
-    _fine(_place(browser, bazaar, phone="0911778115"))
-    _fine(_order(bazaar, "0911778199", ApiClient(ip="203.0.113.9"))[1])
-    # Another product of the shop is not held up by it, nor one that is made or sent without a count.
-    _fine(_order(bazaar, "0911778198", offer="a256")[1])
+def test_forty_people_behind_one_address_get_forty_of_sixty_pieces(bazaar: Bazaar) -> None:
+    """Nobody is refused because of the others, as long as there are goods."""
+    for n in range(40):
+        _fine(_order(bazaar, f"09117781{n:02d}")[1])
 
 
-def test_of_few_pieces_an_address_gets_as_many_as_one_number(
+def test_ten_people_behind_one_address_get_the_ten_pieces_of_a_small_shop(
     db: DbSession, telegram_linking: Any
 ) -> None:
-    few = Bazaar(db, stock=8)
-    for n in range(5):
-        _fine(_order(few, f"091177820{n}")[1])
-    assert _details(_order(few, "0911778209")[1], "guest_network_limit")["limit"] == 5
+    few = Bazaar(db, stock=10)
+    for n in range(10):
+        _fine(_order(few, f"09117782{n:02d}")[1])
+    # What stops the eleventh is that nothing is left.
+    browser = ApiClient(ip=HERE)
+    add_to_cart(browser, few.a128["id"])
+    assert browser.get("/cart").json()["groups"][0]["items"][0]["problem"] == "out_of_stock"
 
 
 def test_whoever_confirmed_the_number_is_not_held_up_by_a_stranger_who_typed_it(

@@ -19254,7 +19254,7 @@ Behind other walls of an address nobody stood that evening, but a busier one wou
 
 EVENING_TABLE
 
-### 4. PROVISIONAL values, twelve
+### 4. PROVISIONAL values, eleven
 
 | Id | Value | Why |
 | --- | --- | --- |
@@ -19269,7 +19269,6 @@ EVENING_TABLE
 | P-208-9 | The rows behind the count are kept for 30 days | To look back at a month |
 | P-208-10 | The front door, for one address: 120 requests a second with a burst of 600, 900 on their way at once, five a second and a burst of 120 to sign in, ten files at once | Six times what fifty people were measured to ask for (D-170) |
 | P-208-11 | Of one address 300 different people are told apart for each rule in an hour; all who come after them count as one | A count for the founder must not grow with what somebody invents |
-| P-208-12 | One address leaves half of the pieces of a product to everybody else, but may have at least five, as one number | Then the number is confirmed with one press, as at the other limits of an address |
 
 ### 5. Existing tests that were changed
 
@@ -19288,7 +19287,7 @@ None checks less than before.
 
 ### 6. The review, and what it changed
 
-A new helper that had built nothing of it read and attacked it. It found six things, and all are repaired: the limit of the front door's own counter did nothing, because nginx looks at its limits once in a request; the table of who was turned away grew with every invented cookie; the emails of one network were counted in three places and could add up to those of a whole day; a browser that left out one cookie was a new one, and one address could hold all pieces of a product; an order's own link could come into the error log of the front door; and a test still held an old number. Each has a test that fails without the repair.
+A new helper that had built nothing of it read and attacked it. It found six things, and all are repaired: the limit of the front door's own counter did nothing, because nginx looks at its limits once in a request; the table of who was turned away grew with every invented cookie; the emails of one network were counted in three places and could add up to those of a whole day; a browser that left out one cookie was a new one; an order's own link could come into the error log of the front door; and a test still held an old number. Each has a test that fails without the repair. In its second look it found that one repair went too far: an address would have left half of the pieces to others, and so of ten people who want the ten pieces of a small shop five were refused. That rule is out again, and two tests hold that nobody is refused as long as there are goods.
 
 ### 7. New tests
 
