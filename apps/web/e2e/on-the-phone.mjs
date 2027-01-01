@@ -235,10 +235,13 @@ try {
   const last = news.at(-1);
   await wakes(buyer, last);
   await wakes(buyer, last); // the same twice
-  await until(page, async (title) => (await (await navigator.serviceWorker.ready).getNotifications()).some((one) => one.title === title), last.title, 'the phone shows nothing');
+  // The browser shows it a moment after it came.
+  const stands = (title) => until(page, async (wanted) => (await (await navigator.serviceWorker.ready).getNotifications()).some((one) => one.title === wanted), title, `the phone does not show "${title}"`);
+  await stands(last.title);
   const list = await shown(page);
   expect(list.length === 1 && list[0].body === last.body, `the phone shows ${JSON.stringify(list)}`);
   await wakes(buyer, { ...last, tag: 'x', title: 'x', path: 'https://evil.example/' });
+  await stands('x');
   const program = buyer.context.serviceWorkers()[0];
   const press = (title) => program.evaluate(async (wanted) => {
     const one = (await self.registration.getNotifications()).find((it) => it.title === wanted);

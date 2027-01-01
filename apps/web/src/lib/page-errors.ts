@@ -1,4 +1,4 @@
-import { CHECKOUT_ERRORS } from "./checkout-errors";
+import { AFTER_CHECKOUT_ERRORS, CHECKOUT_ERRORS } from "./checkout-errors";
 import type { ErrorTexts, Messages } from "./i18n";
 
 // The refusals that four more pages can get (D-153), which stand at the limit of what a page
@@ -11,6 +11,7 @@ type Code = keyof Messages["apiErrors"];
  * upload of photos can, and a problem with goods that came (D-176). */
 export const ORDER_ERRORS = [
   ...CHECKOUT_ERRORS,
+  ...AFTER_CHECKOUT_ERRORS,
   "digital_file_same",
   "digital_key_same",
   "gate_photo_not_available",

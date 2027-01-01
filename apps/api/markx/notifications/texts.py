@@ -949,12 +949,12 @@ TELEGRAM_TEXTS["telegram.removal_there"] = named(
 TELEGRAM_TEXTS["auth.deletion_asked"] = named(
     {
         "en": (
-            "[[brand]]: Your account will be deleted in 7 days, because somebody who is signed in to it "
+            "[[brand]]: Your account will be deleted in {leaving_days} days, because somebody who is signed in to it "
             "asked for it. To keep it, press the button below, then “Keep my account”. If it was "
             "not you, change your password too."
         ),
         "am": (
-            "[[brand:am]]፦ ወደ መለያዎ የገባ ሰው እንዲሰረዝ ስለጠየቀ መለያዎ በ7 ቀናት ውስጥ ይሰረዛል። ለማቆየት ከታች ያለውን ቁልፍ፣ ከዚያም "
+            "[[brand:am]]፦ ወደ መለያዎ የገባ ሰው እንዲሰረዝ ስለጠየቀ መለያዎ በ{leaving_days} ቀናት ውስጥ ይሰረዛል። ለማቆየት ከታች ያለውን ቁልፍ፣ ከዚያም "
             "«መለያዬ ይቆይ» የሚለውን ይጫኑ። እርስዎ ካልሆኑ የይለፍ ቃልዎንም ይቀይሩ።"
         ),
     }
@@ -994,12 +994,12 @@ TELEGRAM_TEXTS["order.deletion_asked"] = named(
     {
         "en": (
             "[[brand]]: Somebody who has the link of order {code} asked us to delete your name, number "
-            "and address from it. It happens in 7 days; after that its link opens nothing any more. "
+            "and address from it. It happens in {leaving_days} days; after that its link opens nothing any more. "
             "If it was not you: open the order, press “Delete my name and number from this order” at "
             "its end, then “Do not delete”."
         ),
         "am": (
-            "[[brand:am]]፦ የትዕዛዝ {code} ሊንክ ያለው ሰው ስምዎ፣ ቁጥርዎና አድራሻዎ ከትዕዛዙ እንዲሰረዙ ጠይቋል። ከ7 ቀናት በኋላ ይፈጸማል፤ ከዚያ በኋላ ሊንኩ "
+            "[[brand:am]]፦ የትዕዛዝ {code} ሊንክ ያለው ሰው ስምዎ፣ ቁጥርዎና አድራሻዎ ከትዕዛዙ እንዲሰረዙ ጠይቋል። ከ{leaving_days} ቀናት በኋላ ይፈጸማል፤ ከዚያ በኋላ ሊንኩ "
             "ምንም አይከፍትም። እርስዎ ካልሆኑ፦ ትዕዛዙን ይክፈቱ፣ መጨረሻው ላይ «ስሜንና ቁጥሬን ከዚህ ትዕዛዝ ሰርዝ» የሚለውን፣ ከዚያም «አይሰረዝ» የሚለውን ይጫኑ።"
         ),
     }
@@ -1093,6 +1093,7 @@ TELEGRAM_PLACEHOLDERS: dict[str, str] = {
 def _days_of_the_rules() -> dict[str, int]:
     """Days that a text names and the code has as a rule (D-145), read where the rule is."""
     from markx.accounts.telegram_removal import WAIT
+    from markx.leaving.service import WAIT as LEAVING
     from markx.orders.paying import ANSWER_AFTER_END
     from markx.orders.received import ANSWER_WITHIN
 
@@ -1100,6 +1101,7 @@ def _days_of_the_rules() -> dict[str, int]:
         "answer_days": ANSWER_WITHIN.days,
         "after_end_days": ANSWER_AFTER_END.days,
         "removal_days": WAIT.days,
+        "leaving_days": LEAVING.days,
     }
 
 
