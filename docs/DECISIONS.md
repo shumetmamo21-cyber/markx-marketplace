@@ -19530,7 +19530,7 @@ A helper that had built nothing of it read and ran the whole. Everything that it
 - **The draft of a product was lost after "back",** because the browser puts a part of the words there by itself. This came from this part itself. The draft comes back now, with what was typed meanwhile.
 - **A screen reader heard nothing** when somebody stood in the wrong field already.
 - **The journey promised more than it did:** on ten pages it had found no form and passed. It fails there now, and eleven more forms are in it. The wider journey found more at once: in the price of a delivery stood "undefined" where the price could not be read, and three forms (a question, its answer, the counts of sizes) only switched their button off where something was missing. They say it now.
-- Smaller: "Phone of the owner confirmed: not done" stood at every shop whose own number was confirmed; a code of a second shop could be written over on a guest's phone; and some sentences here said more than was true. The page of a shop's settings was 0.1 KB too heavy when MarkX has a longer name: it carries only its own words now.
+- Smaller: "Phone of the owner confirmed: not done" stood at every shop whose own number was confirmed; a code of a second shop could be written over on a guest's phone; and some sentences here said more than was true. The page of a shop's settings was 0.1 KB too heavy when MarkX has a longer name: it carries only its own words now. And the question for the password before an important step (D-190) was taken for a mistake in that field: on a slow start the page jumped there while somebody was typing.
 
 ### 6. New tests
 
