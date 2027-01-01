@@ -11,6 +11,8 @@ import am from "../../messages/am.json";
 import { STANDS } from "@/lib/api/examples.test.data";
 import en from "../../messages/en.json";
 
+// They come to the browser only with a problem; here they are drawn at once, as they are.
+vi.mock("./seller/OrderLate", async () => ({ ...(await import("./seller/ShopProblem")), ...(await import("./PhotoUpload")), ...(await import("./ProblemMessageForm")), ...(await import("./seller/RiderLink")) }));
 vi.mock("server-only", () => ({}));
 /** The page that is open, for the parts that mark it. */
 const open = vi.hoisted(() => ({ path: "/en/account" }));

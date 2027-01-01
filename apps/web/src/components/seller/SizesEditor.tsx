@@ -6,6 +6,7 @@ import { useActing } from "@/lib/acting";
 import { browserApi, errorCode } from "@/lib/api/browser";
 import type { components } from "@/lib/api/schema";
 import { apiErrorText, fill, listed, type Messages } from "@/lib/i18n";
+import type { ListingErrors } from "@/lib/listing-errors";
 import { NO_SIZES, type Sizes, sizesOf, sizesRequest } from "@/lib/sizes";
 import { BUTTON, BUTTON_QUIET, CARD, FIELD, HEADING } from "@/lib/ui";
 
@@ -18,7 +19,7 @@ type Listing = components["schemas"]["SellerListingDetailOut"];
 
 // The sizes and colours of a product that is there (D-209): how many of each, in a few presses; which ones
 // it comes in, also for a product that had none; and back to one kind again.
-export function SizesEditor({ lang, sellerId, listing, t }: { lang: "am" | "en"; sellerId: string; listing: Listing; t: Pick<Messages, "sizes" | "apiErrors"> }) {
+export function SizesEditor({ lang, sellerId, listing, t }: { lang: "am" | "en"; sellerId: string; listing: Listing; t: Pick<Messages, "sizes"> & { apiErrors: ListingErrors } }) {
   const s = t.sizes;
   const choices = listing.choices ?? [];
   const madeToOrder = listing.made_to_order_days !== null;
@@ -50,7 +51,7 @@ export function SizesEditor({ lang, sellerId, listing, t }: { lang: "am" | "en";
   );
 }
 
-function Change({ lang, sellerId, listing, t, onDone }: { lang: "am" | "en"; sellerId: string; listing: Listing; t: Pick<Messages, "sizes" | "apiErrors">; onDone: () => void }) {
+function Change({ lang, sellerId, listing, t, onDone }: { lang: "am" | "en"; sellerId: string; listing: Listing; t: Pick<Messages, "sizes"> & { apiErrors: ListingErrors }; onDone: () => void }) {
   const s = t.sizes;
   const madeToOrder = listing.made_to_order_days !== null;
   const had = Boolean(listing.choices?.length);

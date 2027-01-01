@@ -747,6 +747,10 @@ EVERYDAY = {
     "PATCH /seller/{seller_id}/listings/{product_id}",
     "POST /seller/{seller_id}/listings/{product_id}/digital-file",
     "PUT /seller/{seller_id}/listings/{product_id}/digital-link",
+    # Its sizes and colours, and how many there are of each (D-209): as a price and a count are.
+    "PUT /seller/{seller_id}/listings/{product_id}/choices",
+    "PUT /seller/{seller_id}/listings/{product_id}/counts",
+    "PUT /seller/{seller_id}/listings/{product_id}/photos/{image_id}/colour",
     "POST /seller/{seller_id}/listings/{product_id}/end",
     "POST /seller/{seller_id}/listings/{product_id}/photos",
     "POST /seller/{seller_id}/listings/{product_id}/photos/{image_id}/remove",
