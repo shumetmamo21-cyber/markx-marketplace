@@ -18,7 +18,7 @@ const API = fileURLToPath(new URL("../../../api/markx/", import.meta.url));
  * towns are on the list, is said on pages of their own (D-180). */
 const LATER = ["settling.py", "problem_router.py", "shops.py", "places_desk.py"];
 /** And so do paying for something digital, the talk, whether it came, a file, and a shop's own listing
- * (D-204). `tests/unit/test_d204_what_checkout_can_be_refused.py` follows the calls of the API itself. */
+ * (D-204). `tests/unit/test_d204_the_words_of_refusals.py` follows the calls of the API itself. */
 const AFTER = ["talk.py", "received.py", "aftercare.py", "paying.py", "digital.py", "listings.py"];
 const python = (folder: string, without = [...LATER, ...AFTER]) => readdirSync(join(API, folder)).filter((file) => file.endsWith(".py") && !without.includes(file)).map((file) => readFileSync(join(API, folder, file), "utf8"));
 /** All that a checkout runs through: orders with their prices, delivery, money and the item
