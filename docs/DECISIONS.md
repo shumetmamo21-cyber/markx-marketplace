@@ -19360,8 +19360,9 @@ A helper that had built nothing of it read and ran the whole. Everything it name
 - **Once more the order of the locks,** in a second look: settling a problem gives one size back after it held another, and saving the counts locked the offers in two steps. Now settling locks every count it can touch first (`orders.service.hold_counts`), two jobs of the worker that end many orders at once do the same for all of them, and the whole product is locked once. Tests let each of them meet.
 - **The bot** says which pieces came back, and a press on ➕ is one of them.
 - **An answer that comes late** is not said of the size that was chosen meanwhile.
+- **A product of a shop that is away** made a search fail after the first repair of "from"; the played market found it before anything was merged.
 - Smaller: a cart asks for another size only while one is sold; a note that was typed stays when the size changes; a price field does not close while it is written; a size that does not go with the chosen colour says so to a screen reader; signs that nobody sees are left out of a word.
 
 ### 7. New tests
 
-`test_d209_what_the_review_found.py` (18), `sizes-on-pages.test.ts` (3), `test_d209_sizes_and_colours.py` (21), `test_d209_another_size_instead.py` (4), `test_d209_sizes_in_the_bot.py` (5), `sizes.test.ts`, the journey `sizes.mjs`, and the played market with sizes (`python -m play --week`). The pages: `docs/design/screenshots/sizes.md`.
+`test_d209_what_the_review_found.py` (19), `sizes-on-pages.test.ts` (3), `test_d209_sizes_and_colours.py` (21), `test_d209_another_size_instead.py` (4), `test_d209_sizes_in_the_bot.py` (5), `sizes.test.ts`, the journey `sizes.mjs`, and the played market with sizes (`python -m play --week`). The pages: `docs/design/screenshots/sizes.md`.
