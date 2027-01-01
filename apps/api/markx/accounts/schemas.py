@@ -58,8 +58,8 @@ class GoogleStartIn(ApiModel):
     language: Language = "am"
     next: str | None = Field(
         default=None,
-        max_length=300,
-        description="The page to go on to. Given back as it came: the page itself looks at it.",
+        max_length=8_000,
+        description="The page to go on to; a very long one is left out. Given back as it came: the page itself looks at it.",
     )
 
 

@@ -10948,7 +10948,7 @@ export interface components {
             language: string;
             /**
              * Next
-             * @description The page to go on to. Given back as it came: the page itself looks at it.
+             * @description The page to go on to; a very long one is left out. Given back as it came: the page itself looks at it.
              */
             next?: string | null;
         };

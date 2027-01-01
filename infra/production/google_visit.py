@@ -128,7 +128,7 @@ ANSWER = "MARKX-ANSWER:"
 # The other file of the visit, as it was when this one was written. They are loaded one after
 # the other: when a new version came in between, the visit does not begin. (A file that breaks
 # off on the way is loaded again by the line itself.) A test holds the two together.
-SERVER_FILE = "44e8a82568def8a71d7cb31d931f9924e838d877be93e19c5c7846a6d98f8ea5"
+SERVER_FILE = "a14618f911fc97760c34e53176efd290eae61f0d5251ef0cd2b1a7616f9e0be7"
 # Google's own page for choosing an account, which leads back to Cloud Shell.
 CHOOSE_ACCOUNT = (
     "https://accounts.google.com/AccountChooser?continue=https://shell.cloud.google.com"

@@ -897,7 +897,8 @@ def prove_current_password(
     """Whoever is signed in types the account's password once more. Wrong ones
     pause this session only, never the account (review D1). The caller holds
     the account's row, so the password cannot change meanwhile."""
-    assert user.password_hash is not None
+    if user.password_hash is None:  # whoever came with Google (D-205)
+        raise Conflict("no_password_yet", "Add an email address and a password first.")
     bucket = f"password:current:{session.id}"
     limit = settings.get_int(db, "auth.password_failures_before_pause")
     if ratelimit.current(bucket, _pause(db), now=now) >= limit:

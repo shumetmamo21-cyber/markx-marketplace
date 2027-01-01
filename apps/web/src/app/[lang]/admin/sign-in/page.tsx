@@ -43,7 +43,7 @@ export default async function StaffSignInPage({ params, searchParams }: PageProp
   const onlyTelegram = methods?.telegram === true && AFTER === `way=${asked.way}`;
   const who = me ? shownAs(me) : "";
   const forms = { admin: t.admin, apiErrors: t.apiErrors };
-  const emailSession = me?.sign_in_method === "password" || me?.sign_in_method === "recovery_code" || me?.sign_in_method === "email_link";
+  const emailSession = me?.sign_in_method === "password" || me?.sign_in_method === "recovery_code" || me?.sign_in_method === "email_link" || me?.sign_in_method === "google";
   return (
     <main id="main" className="mx-auto max-w-sm space-y-5 px-4 py-12">
       <Wordmark label={t.brand.tagline} />
