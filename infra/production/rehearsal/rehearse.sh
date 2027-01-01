@@ -1727,18 +1727,23 @@ fi
 echo "== the website hangs: it still runs and answers nobody (D-206)"
 # The process that draws the pages is stopped where it stands, as in a loop without an end.
 cat > "$work/drawing.cjs" <<'JS'
-// Which processes draw pages: those that the first process of deploy/start.mjs has started.
+// Which processes draw pages: the children of the first process of deploy/start.mjs. They are known by that
+// alone, for Next.js gives itself another name.
 const fs = require("node:fs");
-const ours = new Map();
+const parent = new Map();
+const starts = new Set();
 for (const pid of fs.readdirSync("/proc").filter((name) => /^[0-9]+$/.test(name))) {
   try {
     const stat = fs.readFileSync(`/proc/${pid}/stat`, "utf8");
-    if (fs.readFileSync(`/proc/${pid}/cmdline`, "utf8").split("\0").some((word) => word.endsWith("deploy/start.mjs"))) ours.set(pid, stat.slice(stat.lastIndexOf(")") + 2).split(" ")[1]);
+    parent.set(pid, stat.slice(stat.lastIndexOf(")") + 2).split(" ")[1]);
+    const [program, ...words] = fs.readFileSync(`/proc/${pid}/cmdline`, "utf8").split("\0");
+    if (/(^|\/)node$/.test(program) && words.some((word) => word.endsWith("deploy/start.mjs"))) starts.add(pid);
   } catch {
     // it has ended meanwhile
   }
 }
-const drawing = [...ours].filter(([, parent]) => parent !== "1" && ours.has(parent)).map(([pid]) => pid);
+const first = [...starts].filter((pid) => !starts.has(parent.get(pid)));
+const drawing = [...parent].filter(([, from]) => first.includes(from)).map(([pid]) => pid);
 if (process.env.STOP_THEM) for (const pid of drawing) process.kill(Number(pid), "SIGSTOP");
 console.log(drawing.join(" "));
 JS
