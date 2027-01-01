@@ -174,9 +174,16 @@ def test_whoever_is_turned_away_at_the_door_is_counted_and_a_flood_is_not() -> N
     assert text.count("error_page 429 = @door;") == 1
     door = _location("@door")
     assert "internal;" in door
-    assert "limit_req zone=markx_door " in door
-    assert 'proxy_set_header X-MarkX-Door "1";' in door
-    assert "rewrite ^ /api/v1/door break;" in door
+    # nginx looks at its limits once in a request, so the one of the door stands in a server of its
+    # own behind it: `rehearse.sh` counts how many of a flood reach the API.
+    assert "limit_req" not in "\n".join(line for line in door.splitlines() if "#" not in line)
+    assert "proxy_pass http://127.0.0.1:8082;" in door
+    inner = text[text.index("listen 127.0.0.1:8082;") : text.index("# Port 80:")]
+    assert "limit_req zone=markx_door burst=10 nodelay;" in inner
+    assert 'proxy_set_header X-MarkX-Door "1";' in inner
+    assert "proxy_set_header X-Forwarded-For $http_x_forwarded_for;" in inner
+    assert "rewrite ^ /api/v1/door break;" in inner
+    assert "limit_req_zone $http_x_forwarded_for zone=markx_door:" in NGINX_CONF.read_text()
     assert "location = /api/v1/door { return 404; }" in text
     assert text.count("X-MarkX-Door") == 1
     assert ApiClient().get("/door", headers={"X-MarkX-Door": "1"}).status_code == 429
@@ -227,7 +234,8 @@ def test_files_on_their_way_wait_on_the_disk_and_are_few_at_once() -> None:
 
 
 def test_an_orders_own_link_is_not_written_into_the_error_log() -> None:
-    for opening in ("^~ /api/v1/track/", "~ ^/(am|en)/track/"):
+    # Also when it is turned away at the door, which then asks somewhere else (D-208).
+    for opening in ("^~ /api/v1/track/", "~ ^/(am|en)/track/", "@door"):
         assert "error_log /dev/stderr crit;" in _location(opening)
     assert "$request_uri" not in NGINX_CONF.read_text()
     assert "$args" not in NGINX_CONF.read_text()

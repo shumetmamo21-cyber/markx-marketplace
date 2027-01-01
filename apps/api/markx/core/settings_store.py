@@ -1070,13 +1070,13 @@ _WRITTEN: tuple[SettingSpec, ...] = (
     ),
     SettingSpec(
         "auth.email_requests_per_network_per_day",
-        200,
+        60,
         "int",
-        "PROVISIONAL (P-208-7): the same from one network "
+        "PROVISIONAL (P-208-7): links to a new password asked for from one network "
         "(the same first three parts of an IPv4 address, or the same /64 of an IPv6 address) "
-        "in any 24 hours. For people who are signed in, and browsers that have signed in to the "
-        "account before, 50 more a day are kept there, which nobody else touches; after "
-        "those they count here too.",
+        "in any 24 hours. Beside them new accounts and orders of guests there have 150 together, and "
+        "people who are signed in, or whose browser has signed in to the account before, 50 a day; "
+        "after those they count here too. All of it stays below four fifths of the emails of a day.",
         1,
         10000,
     ),

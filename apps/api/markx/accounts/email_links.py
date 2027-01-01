@@ -150,6 +150,11 @@ ASKED_PER_DAY = 5
 # there. What one network may ask for is less than the total of 24 hours; that new accounts never take
 # the emails of whoever forgot the password is held by the parts of that total (P-122-2, D-166).
 OURS_PER_NETWORK_PER_DAY = 50
+# PROVISIONAL (P-208-7): what new accounts and the orders of guests of one network may ask for in any 24
+# hours, both together, beside what `auth.email_requests_per_network_per_day` leaves to whoever forgot
+# the password. All that one network can get is less than four fifths of the emails of a day, which
+# are few (`test_one_network_never_takes_everyones_emails`).
+NEWS_PER_NETWORK_PER_DAY = 150
 
 # How long the worker keeps trying while the mail server takes nothing. Someone
 # who forgot their password is waiting now; a confirmation can come later.
@@ -275,6 +280,7 @@ def _everyones(db: DbSession, ip: str | None, whose: str = "email") -> list[_Any
     """The counts of one network address and of its network (P-122-3), of `whose` requests. That of
     the network is of any 24 hours: many buyers share it, so it stands high, and around midnight
     it must not let twice as many through (D-208)."""
+    news = whose != "email"
     return [
         (
             f"{whose}:ip:{ip or 'unknown'}",
@@ -282,8 +288,10 @@ def _everyones(db: DbSession, ip: str | None, whose: str = "email") -> list[_Any
             _HOUR,
         ),
         (
-            f"{whose}:net:{service._network_of(ip)}",
-            settings.get_int(db, "auth.email_requests_per_network_per_day"),
+            f"{'email:news' if news else whose}:net:{service._network_of(ip)}",
+            NEWS_PER_NETWORK_PER_DAY
+            if news
+            else settings.get_int(db, "auth.email_requests_per_network_per_day"),
             None,
         ),
     ]

@@ -1448,6 +1448,9 @@ class _Unproved:
 
     guest: bool
     browser: bytes | None
+    # The guest's cart, which the same browser keeps after an order: whoever leaves out the one cookie
+    # alone is known by the other.
+    cart: bytes | None
     network: bytes
     # The number of this order was confirmed in Telegram, in this browser (`orders/number.py`): it
     # counts for that number then, and no longer for the address.
@@ -1462,14 +1465,14 @@ class _Unproved:
 
 def _hold_unproved(
     db: Session, *, guest: bool, phone: str | None, browser_token: str | None, ip: str | None,
-    language: limits.Language, now: datetime,
+    language: limits.Language, now: datetime, cart: bytes | None = None,
 ) -> _Unproved:  # fmt: skip
     """Counts this try against the address, and makes everybody take turns who shares a browser or an
     address. A number that Telegram confirmed waits for nobody at its address."""
     network = guest_network_hash(ip) if guest else unconfirmed_network_hash(ip)
     browser = number.browser_ref(browser_token)
     proved = phone if phone and number.is_confirmed(db, browser, phone, now) else None
-    held = _Unproved(guest, browser, network, proved, phone, language)
+    held = _Unproved(guest, browser, cart, network, proved, phone, language)
     if browser is not None:
         _lock_guest(db, "browser", browser.hex())
     if proved is not None:
@@ -1504,11 +1507,15 @@ def _refuse_above_browser_and_address(
         _refuse_during_guest_cancellation_cooldown(db, of_it, now)
         _refuse_above_unconfirmed_for(db, of_it, quote)
         return
-    if who.browser is not None:
-        here = and_(Order.browser_hash == who.browser, unproved)
+    of_browser = [
+        *([Order.browser_hash == who.browser] if who.browser is not None else []),
+        *([Order.guest_browser_hash == who.cart] if who.cart is not None else []),
+    ]
+    if of_browser:
+        here = and_(or_(*of_browser), unproved)
         limit = settings_store.get_int(db, "guest_checkout.max_open_orders_per_browser")
         if _open_orders(db, here, now=now) >= limit:
-            raise crowd.browser_full(limit, guest=who.guest, language=who.language)
+            raise crowd.browser_full(limit, guest=who.guest, language=who.language, phone=who.phone)
         _refuse_during_guest_cancellation_cooldown(db, here, now)
         _refuse_above_unconfirmed_for(db, here, quote)
 
@@ -1541,6 +1548,24 @@ def _refuse_above_browser_and_address(
     of_offer: dict[uuid.UUID, int] = {}
     for line in quote.lines:
         of_offer[line.offer.id] = of_offer.get(line.offer.id, 0) + line.item.quantity
+    # Half of what the shop has of a product is left to everybody else (P-208-12), but never fewer than
+    # one number may order.
+    one_number = settings_store.get_int(db, "orders.max_unconfirmed_units_per_offer")
+    most = settings_store.get_int(db, "guest_checkout.waiting_pieces_per_ip_and_offer")
+    for offer_id, on_hand in db.execute(
+        select(Inventory.offer_id, Inventory.on_hand)
+        .join(Offer, Offer.id == Inventory.offer_id)
+        .where(
+            Inventory.offer_id.in_(list(of_offer)),
+            Offer.made_to_order_days.is_(None),
+            Offer.digital_delivery.is_(None),
+        )
+    ):
+        half = min(max(one_number, on_hand // 2), most)
+        free = crowd.waiting_pieces_free_at(
+            db, there, {offer_id: of_offer[offer_id]}, of_shop=False, limit=half, now=now
+        )
+        refuse("unconfirmed_offer", half, free)
     for kind, setting, wanted in (
         ("unconfirmed_offer", "guest_checkout.waiting_pieces_per_ip_and_offer", of_offer),
         ("unconfirmed_store", "guest_checkout.waiting_pieces_per_ip_and_shop", of_shop),
@@ -2212,15 +2237,25 @@ def place_guest_order(
     said_in: limits.Language = "en" if language == "en" else "am"
     unproved = _hold_unproved(
         db, guest=True, phone=guest.phone, browser_token=browser_token, ip=ip, language=said_in,
-        now=now,
+        now=now, cart=browser_hash,
     )  # fmt: skip
 
     quote = build_guest_quote(db, cart, guest, deliveries=deliveries, lock=True, language=said_in)
     _refuse_changed_quote(quote, expected_total_santim, read)
     _refuse_cash_for_transport(quote, payment_method)
     _refuse_above_order_value(db, quote)
-    # Counted over guest orders only: never an account's, whatever its number.
+    # Counted over guest orders only: never an account's, whatever its number. Whoever confirmed that the
+    # number is theirs is not held up by a stranger who typed it somewhere else (D-208).
     by_phone = Order.guest_phone == guest.phone
+    if unproved.proved is not None:
+        by_phone = and_(
+            by_phone,
+            or_(
+                Order.confirmed_phone_hash.is_not(None),
+                Order.guest_browser_hash == browser_hash,
+                *([Order.browser_hash == unproved.browser] if unproved.browser else []),
+            ),
+        )
     open_orders = _open_orders(db, by_phone, now=now)
 
     def still_open() -> list[limits.OpenOrder]:

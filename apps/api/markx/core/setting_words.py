@@ -24,8 +24,8 @@ _OF_THEIR_OWN: dict[str, dict[str, str]] = named(
             "am": "ለአንድ ኢሜይል አድራሻ በአንድ ቀን ውስጥ አዲስ የይለፍ ቃል ለመምረጥ የሚጠየቁ ሊንኮች",
         },
         "auth.email_requests_per_network_per_day": {
-            "en": "requests for an email from one network in a day",
-            "am": "ከአንድ ኔትወርክ በአንድ ቀን ውስጥ የሚቀርቡ የኢሜይል ጥያቄዎች",
+            "en": "links to a new password asked for from one network in any 24 hours",
+            "am": "ከአንድ ኔትወርክ በማንኛውም 24 ሰዓት ውስጥ የሚጠየቁ አዲስ የይለፍ ቃል መምረጫ ሊንኮች",
         },
         "auth.password_attempts_per_network_per_hour": {
             "en": "wrong passwords from one network in an hour",

@@ -530,3 +530,85 @@ def test_a_full_counter_of_an_address_is_counted_by_its_rule(
         page.get("/search?q=phone")
     rules = {one["rule"] for one in _lately(bazaar.staff)["rules"]}
     assert rules == {"wishes_of_an_address", "looking", "sign_ins_of_an_address"}
+
+
+# -- what the review found -----------------------------------------------------------------------
+
+
+def test_a_browser_that_leaves_out_one_cookie_is_known_by_the_other(bazaar: Bazaar) -> None:
+    browser = ApiClient(ip=HERE)
+    for n in range(3):
+        _fine(_order(bazaar, f"091177790{n}", browser)[1])
+        for one in [c for c in browser.http.cookies.jar if c.name.endswith("browser")]:
+            browser.http.cookies.delete(one.name)
+    assert _details(_order(bazaar, "0911777903", browser)[1], "browser_open_orders")
+
+
+def test_one_address_leaves_half_of_what_there_is_to_everybody_else(
+    bazaar: Bazaar, db: DbSession
+) -> None:
+    """Somebody who is a new browser with a new number each time: sixty pieces are there."""
+    held, answer = 0, None
+    for n in range(30):
+        browser, answer = _order(bazaar, f"09117781{n:02d}", pieces=2)
+        if answer.status_code != 201:
+            break
+        held += 2
+    assert held == 30
+    told = _details(answer, "guest_network_limit")
+    assert (told["limit_kind"], told["limit"]) == ("unconfirmed_offer", 30)
+    # Nobody is sent away: the number is confirmed with one press, and the order goes through.
+    assert "confirmed" in _confirm(browser, "0911778115", "251911778115")
+    _fine(_place(browser, bazaar, phone="0911778115"))
+    _fine(_order(bazaar, "0911778199", ApiClient(ip="203.0.113.9"))[1])
+    # Another product of the shop is not held up by it, nor one that is made or sent without a count.
+    _fine(_order(bazaar, "0911778198", offer="a256")[1])
+
+
+def test_of_few_pieces_an_address_gets_as_many_as_one_number(
+    db: DbSession, telegram_linking: Any
+) -> None:
+    few = Bazaar(db, stock=8)
+    for n in range(5):
+        _fine(_order(few, f"091177820{n}")[1])
+    assert _details(_order(few, "0911778209")[1], "guest_network_limit")["limit"] == 5
+
+
+def test_whoever_confirmed_the_number_is_not_held_up_by_a_stranger_who_typed_it(
+    bazaar: Bazaar,
+) -> None:
+    _fine(_order(bazaar, "0911777500", ApiClient(ip="203.0.113.77"))[1])
+    mine, answer = _order(bazaar, "0911777500")
+    assert _details(answer, "new_buyer_too_many_open_orders")
+    _confirm(mine, "0911777500", "251911777500")
+    _fine(_place(mine, bazaar, phone="0911777500"))
+    # One open order at a time holds for them as for every new buyer.
+    add_to_cart(mine, bazaar.a256["id"])
+    assert _details(_place(mine, bazaar, phone="0911777500"), "new_buyer_too_many_open_orders")
+
+
+def test_in_a_shared_browser_the_own_number_is_a_way_too(bazaar: Bazaar) -> None:
+    browser = ApiClient(ip=HERE)
+    for n in range(3):
+        _fine(_order(bazaar, f"091177760{n}", browser)[1])
+    told = _details(_order(bazaar, "0911777603", browser)[1], "browser_open_orders")
+    assert told["confirm"]["phone"] == "+251911777603"
+    assert crowd.WORDS["confirm"]["en"] in told["words"]
+    _confirm(browser, "0911777603", "251911777603")
+    _fine(_place(browser, bazaar, phone="0911777603"))
+
+
+def test_invented_cookies_fill_no_table(
+    bazaar: Bazaar, db: DbSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(refused, "NEW_PEOPLE_PER_ADDRESS_PER_HOUR", 5)
+    settings_store.set_setting(db, "search.requests_per_ip_per_minute", 10)
+    db.commit()
+    page = ApiClient(ip=HERE)
+    for n in range(50):
+        page.get("/search?q=phone", headers={"Cookie": f"markx_browser=invented-{n}"})
+    db.rollback()
+    rows = db.scalars(select(PersonRefused)).all()
+    # The five first, and one for all who came after them. Nothing of the count is lost.
+    assert len(rows) == 6
+    assert sum(one.times for one in rows) >= 30
