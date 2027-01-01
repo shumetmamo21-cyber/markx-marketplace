@@ -13,6 +13,7 @@ and ጥቁር are one colour and every buyer reads it in their own language.
 from __future__ import annotations
 
 import json
+import unicodedata
 from collections.abc import Sequence
 from dataclasses import dataclass
 from enum import StrEnum
@@ -79,7 +80,9 @@ class Differs:
 
 
 def _clean(word: str) -> str:
-    return " ".join(word.split())
+    """Without what nobody sees: an invisible sign, or one that turns the words round."""
+    seen = "".join(" " if unicodedata.category(one) == "Cc" else one for one in word)
+    return " ".join("".join(one for one in seen if unicodedata.category(one) != "Cf").split())
 
 
 def checked_ways(ways: Sequence[Differs]) -> list[Differs]:

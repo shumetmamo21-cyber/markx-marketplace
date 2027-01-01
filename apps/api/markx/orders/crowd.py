@@ -24,8 +24,11 @@ from typing import Any
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from markx.catalog.models import ProductVariant
 from markx.core import ethiopian
 from markx.core.errors import Conflict
+from markx.offers import family
+from markx.offers.models import Offer
 from markx.orders import number
 from markx.orders.limits import Language
 from markx.orders.models import Order, OrderItem, OrderStatusEvent, SellerOrder, SellerOrderStatus
@@ -196,11 +199,13 @@ def waiting_pieces_free_at(
     now: datetime,
 ) -> datetime | None:  # fmt: skip
     """The same for pieces that wait for a shop's answer: of one product, or of one shop."""
-    where = SellerOrder.seller_id if of_shop else OrderItem.offer_id
+    where = SellerOrder.seller_id if of_shop else family.LINE
     rows = db.execute(
         select(where, Order.created_at, func.sum(OrderItem.quantity))
         .join(SellerOrder, SellerOrder.id == OrderItem.seller_order_id)
         .join(Order, Order.id == SellerOrder.order_id)
+        .join(Offer, Offer.id == OrderItem.offer_id)
+        .join(ProductVariant, ProductVariant.id == Offer.variant_id)
         .where(
             whose, Order.created_at > now - WINDOW,
             SellerOrder.status == SellerOrderStatus.PLACED, where.in_(list(wanted)),

@@ -134,6 +134,41 @@ def locked(db: Session, offer_id: uuid.UUID, *, seller_id: uuid.UUID | None = No
             return [offers.pop(offer_id), *offers.values()]
 
 
+def on_sale(db: Session, product_ids: Sequence[uuid.UUID]) -> set[uuid.UUID]:
+    """Those of these products of which some size or colour is on sale, there or not at this moment."""
+    if not product_ids:
+        return set()
+    return set(
+        db.scalars(
+            select(ProductVariant.product_id)
+            .join(Offer, Offer.variant_id == ProductVariant.id)
+            .where(
+                ProductVariant.product_id.in_(product_ids),
+                ProductVariant.choice.is_not(None),
+                ProductVariant.is_active,
+                Offer.status == OfferStatus.ACTIVE,
+            )
+        )
+    )
+
+
+def choices_of(db: Session, offer_ids: Iterable[uuid.UUID]) -> dict[uuid.UUID, dict[str, Any]]:
+    """What each of these offers is, to be kept with something else: in no language yet."""
+    return {
+        offer_id: {"ways": differs or [], "words": words or []}
+        for offer_id, differs, words in db.execute(
+            select(Offer.id, Product.choices, ProductVariant.choice)
+            .join(ProductVariant, ProductVariant.id == Offer.variant_id)
+            .join(Product, Product.id == ProductVariant.product_id)
+            .where(Offer.id.in_(list(offer_ids)))
+        )
+    }
+
+
+def called(kept: dict[str, Any] | None, language: str) -> str:
+    return choices.label(kept["ways"], kept["words"], language) if kept else ""
+
+
 def labels(db: Session, offer_ids: Iterable[uuid.UUID], language: str) -> dict[uuid.UUID, str]:
     """What the size or colour of each of these offers is called (D-209)."""
     found = list(offer_ids)

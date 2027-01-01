@@ -61,6 +61,8 @@ class CardFactsOut(ApiModel):
     # It costs more in another version or shop, and less in none: the price is
     # a "from".
     prices_differ: bool
+    # One product in several sizes or colours, and some cost more (D-209): the card says "from".
+    price_from: bool = False
     # Confirmed by that shop lately (`offers.sink_after_days`).
     price_is_fresh: bool
     store_slug: str | None

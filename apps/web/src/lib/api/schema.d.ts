@@ -9848,6 +9848,11 @@ export interface components {
             orders_from?: string | null;
             /** Other Shops */
             other_shops: number;
+            /**
+             * Price From
+             * @default false
+             */
+            price_from: boolean;
             /** Price Is Fresh */
             price_is_fresh: boolean;
             /** Price Santim */
@@ -15929,6 +15934,8 @@ export interface components {
             own_town_only: boolean;
             /** Photos */
             photos: components["schemas"]["ListingPhotoOut"][];
+            /** Price From Santim */
+            price_from_santim?: number | null;
             /** Price Santim */
             price_santim: number;
             /**
@@ -15989,6 +15996,8 @@ export interface components {
             offer_id: string;
             /** Offer Status */
             offer_status: string;
+            /** Price From Santim */
+            price_from_santim?: number | null;
             /** Price Santim */
             price_santim: number;
             /**

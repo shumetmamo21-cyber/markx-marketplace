@@ -5109,7 +5109,8 @@
     "colour_blue": "Blue",
     "colour_purple": "Purple",
     "colour_gold": "Gold",
-    "colour_silver": "Silver"
+    "colour_silver": "Silver",
+    "notTogether": "not together with what you chose"
   },
   "posts": {
     "title": "Your own posts",

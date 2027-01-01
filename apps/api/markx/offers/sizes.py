@@ -12,7 +12,7 @@ pieces are in the shop and count for nobody: the shop reads how many and adds th
 from __future__ import annotations
 
 import uuid
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
@@ -139,6 +139,7 @@ def put(
                 f"{BRAND} staff took this listing down. Contact support to list it again.",
             )
         sold = {one.variant_id: one for one in its}
+        _hold_counts(db, its)
     product.choices = choices.stored(ways) if ways else None
     out, named = [], set()
     for position, size in enumerate(sizes):
@@ -156,6 +157,8 @@ def put(
         if variant.id not in named and variant.is_active:
             variant.is_active = False
             _takes_out(db, actor, sold.get(variant.id))
+    if any(size.quantity is not None for size in sizes):
+        _counted_anew(db, actor, sold.values())
     # The price of all is one that some size has.
     if out and all(one.own_price for one in out):
         for one in out:
@@ -212,16 +215,40 @@ def _takes_out(db: Session, actor: Actor, offer: Offer | None) -> None:
     if offer is None or offer.status == OfferStatus.REMOVED:
         return
     if not offer.unstocked:
-        # What is free is counted under the sizes that are named now; what an order holds stays held.
-        inventory = db.scalar(select(Inventory).where(Inventory.offer_id == offer.id))
-        assert inventory is not None, "an offer is always created with its inventory row"
-        db.refresh(inventory, with_for_update=True)
-        away = shelf.away(db, [offer.id]).get(offer.id, shelf.NOTHING).pieces
-        offers.set_in_shop(
-            db, offer, inventory.reserved - away,
-            reason=MovementReason.SELLER_ADJUST, actor_user_id=actor.user_id,
-        )  # fmt: skip
+        _only_what_is_held(db, actor, offer)
     offers.take_out(db, actor, offer)
+
+
+def _only_what_is_held(db: Session, actor: Actor, offer: Offer) -> None:
+    """What is free is counted under the sizes that are named now; what an order holds stays held."""
+    inventory = db.scalar(select(Inventory).where(Inventory.offer_id == offer.id))
+    assert inventory is not None, "an offer is always created with its inventory row"
+    db.refresh(inventory, with_for_update=True)
+    away = shelf.away(db, [offer.id]).get(offer.id, shelf.NOTHING).pieces
+    offers.set_in_shop(
+        db, offer, inventory.reserved - away,
+        reason=MovementReason.SELLER_ADJUST, actor_user_id=actor.user_id,
+    )  # fmt: skip
+
+
+def _hold_counts(db: Session, its: Collection[Offer]) -> None:
+    """The counts of all these offers, in the order in which everybody locks them: a cancelled order
+    that gives two sizes back never waits for this while this waits for it."""
+    db.scalars(
+        select(Inventory)
+        .where(Inventory.offer_id.in_([one.id for one in its]))
+        .order_by(Inventory.offer_id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    ).all()
+
+
+def _counted_anew(db: Session, actor: Actor, its: Iterable[Offer]) -> None:
+    """The shop has just said how many of each size it has. Pieces that came back of a size that is not
+    sold any more are among them, or not in the shop: nobody is told of them again (`came_back`)."""
+    for one in sorted(its, key=lambda each: each.id):
+        if one.status == OfferStatus.REMOVED and not one.unstocked:
+            _only_what_is_held(db, actor, one)
 
 
 def terms_of(offer: Offer, price_santim: int) -> Terms:
@@ -241,9 +268,12 @@ def count(
 ) -> None:
     """The shop has counted several sizes of one product: all of these numbers, or none (D-209)."""
     offers.require_trading(seller)
-    its = {one.id: one for one in family.locked(db, offer_id, seller_id=seller.id)}
+    its = {
+        one.id: one for one in family.locked(db, offer_id, seller_id=seller.id, taken_out_too=True)
+    }
     if not its or set(counts) - its.keys():
         raise NotFound("offer_not_found", "That offer was not found.")
+    _hold_counts(db, its.values())
     now = datetime.now(UTC)
     for one in sorted(counts):
         if its[one].status == OfferStatus.REMOVED:
@@ -253,6 +283,7 @@ def count(
             reason=MovementReason.SELLER_ADJUST, actor_user_id=actor.user_id,
         )  # fmt: skip
         its[one].stock_confirmed_at = now
+    _counted_anew(db, actor, its.values())
     db.flush()
 
 
