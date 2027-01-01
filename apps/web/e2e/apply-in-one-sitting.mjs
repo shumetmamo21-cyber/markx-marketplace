@@ -25,7 +25,7 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { accessible, BASE, caller, connection, expect, fits, main, nothingElseWentWrong, signIn, signInStaff, watch, weigh, weightOf } from './phone.mjs';
+import { accessible, BASE, caller, connection, expect, fits, main, NOTHING_BETWEEN, nothingElseWentWrong, signIn, signInStaff, watch, weigh, weightOf } from './phone.mjs';
 import { choosePlace } from './place.mjs';
 import { messages } from './name.mjs';
 
@@ -78,7 +78,7 @@ const DEVICE = SLOW ? { viewport: { width: 320, height: 568 }, hasTouch: true, i
       : { viewport: { width: 360, height: 780 }, hasTouch: true, isMobile: true };
 const browser = await engines[ENGINE].launch();
 const opened = async (who, more = {}) => {
-  const context = await browser.newContext({ ...DEVICE, ...(shots ? { deviceScaleFactor: 2 } : {}), ...more });
+  const context = await browser.newContext({ ...NOTHING_BETWEEN, ...DEVICE, ...(shots ? { deviceScaleFactor: 2 } : {}), ...more });
   context.setDefaultTimeout(PATIENCE);
   const page = await context.newPage();
   watch(page, who);

@@ -24,7 +24,7 @@
 import { randomInt } from 'node:crypto';
 import { createRequire } from 'node:module';
 
-import { accessible, BASE, caller, connection, expect, fits, letters, main, nothingElseWentWrong, signInStaff, until, watch, weigh, weightOf } from './phone.mjs';
+import { accessible, BASE, caller, connection, expect, fits, letters, main, NOTHING_BETWEEN, nothingElseWentWrong, signInStaff, until, watch, weigh, weightOf } from './phone.mjs';
 import { BRAND, messages } from './name.mjs';
 
 const engines = createRequire(import.meta.url)('playwright');
@@ -46,7 +46,7 @@ const DEVICE = SLOW ? { viewport: { width: 320, height: 568 }, hasTouch: true, i
 const DESK = { viewport: { width: 1280, height: 900 }, hasTouch: false, isMobile: false };
 const browser = await engines[ENGINE].launch();
 const opened = async (who, more = {}) => {
-  const context = await browser.newContext({ ...(who === 'reader' ? DEVICE : ENGINE === 'firefox' ? { viewport: DESK.viewport } : DESK), ...(shots ? { deviceScaleFactor: 2 } : {}), ...more });
+  const context = await browser.newContext({ ...NOTHING_BETWEEN, ...(who === 'reader' ? DEVICE : ENGINE === 'firefox' ? { viewport: DESK.viewport } : DESK), ...(shots ? { deviceScaleFactor: 2 } : {}), ...more });
   // Only Chromium lets a journey read what was copied.
   if (ENGINE === 'chromium') await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: BASE });
   if (SLOW) context.setDefaultTimeout(60_000);
