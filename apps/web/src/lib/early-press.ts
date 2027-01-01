@@ -14,9 +14,10 @@
 // What is typed and pressed in between was heard by nobody. So it listens on, leaves alone what React knows
 // already (`heard`), and remembers what a field held, for React empties a field that it did not see being filled.
 
-import type { Early, Field } from "./early-wake";
+import type { Early, Field } from "./early-awake";
 
-export { EARLY_SAID, pressEarly, wake } from "./early-wake";
+export { awake, EARLY_SAID, wake } from "./early-awake";
+export { pressEarly } from "./early-wake";
 
 /** Runs in the page before anything else: plain, and as old as any phone's browser. */
 function keep(w: Window, d: Document) {

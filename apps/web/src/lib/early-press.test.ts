@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import am from "../../messages/am.json";
 import en from "../../messages/en.json";
 
-import { EARLY_PRESS, EARLY_SAID, pressEarly, wake } from "./early-press";
+import { awake, EARLY_PRESS, EARLY_SAID, pressEarly, wake } from "./early-press";
 
 // A page as the script at its top meets it: its listeners, a button, a form, a field.
 type Listener = (event: object) => void;
@@ -247,13 +247,14 @@ describe("a press before the page answers (D-136)", () => {
       expect([field.said.length, send.click.mock.calls.length, send.marks.size]).toEqual([2, 1, 0]);
     });
 
-    it("leaves a press alone that the page hears itself, also the one that woke its part", () => {
+    it("leaves a press alone that the page hears itself, also the one that woke its part", async () => {
       const wakes = button();
       const { window, click } = page(wakes);
       const acts = new Map<string, Listener>();
       Object.assign(window, { addEventListener: (kind: string, act: Listener) => acts.set(kind, act), removeEventListener: (kind: string) => acts.delete(kind) });
       wake(window);
-      pressEarly(window);
+      const rest = vi.fn(() => import("./early-wake"));
+      awake(window, rest);
       const known = taken(button());
       click(known);
       const event = {};
@@ -262,9 +263,29 @@ describe("a press before the page answers (D-136)", () => {
       taken(wakes); // React takes it over in the same moment, and hears it
       Object.assign(window, { event });
       acts.get("click")?.(event);
-      passes(10_000);
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(rest, "nothing had to be done").not.toHaveBeenCalled();
       expect([known, wakes].map((one) => [one.marks.size, one.click.mock.calls.length])).toEqual([[0, 0], [0, 0]]);
       expect(acts.size, "nothing is left behind").toBe(0);
+    });
+
+    it("fetches what does the work only when there is some, and asks again where it did not come", async () => {
+      const field = new Field();
+      const { window, listeners, type } = page(field);
+      const rest = vi.fn(() => import("./early-wake"));
+      rest.mockImplementationOnce(() => Promise.reject(new Error("no network")));
+      wake(window);
+      awake(window, rest);
+      await vi.advanceTimersByTimeAsync(3_000);
+      expect(rest).not.toHaveBeenCalled();
+      field.held = "Sara";
+      type(field);
+      taken(field);
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect([rest.mock.calls.length, field.said.map(([kind]) => kind), listeners.size]).toEqual([2, ["input", "change"], 0]);
+      const quiet = page(taken(button()));
+      awake(quiet.window, rest);
+      expect([rest.mock.calls.length, quiet.listeners.size, quiet.window.markxEarly], "a page that is awake listens no more").toEqual([2, 0, undefined]);
     });
 
     it("turns to the field once more in which somebody stands: some bring their list only then", () => {

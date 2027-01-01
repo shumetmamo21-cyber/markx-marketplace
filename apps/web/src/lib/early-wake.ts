@@ -1,32 +1,8 @@
-// What the scripts of a page do with what was pressed before they came (D-136): the other half of
-// `early-press.ts`, whose first half stands in the page itself and is not sent a second time.
+// What the scripts of a page do with what was typed and pressed before they came (D-136): the other half of
+// `early-press.ts`, whose first half stands in the page itself. It is fetched only where there is something
+// to do (`early-awake.ts`).
 
-/** `early`: what it held when somebody typed or chose, and whether it was ticked. */
-export type Field = (HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement) & { early?: [string, boolean] };
-export type Early = { button: HTMLButtonElement | null; fields: Field[]; event: Event | null; turned: HTMLElement | null; heard: (at: object) => boolean; stop: () => void };
-declare global {
-  interface Window {
-    markxEarly?: Early;
-  }
-}
-
-export const EARLY_SAID = "early-said";
-
-const sayNoMore = (w: Window) => {
-  const said = w.document?.getElementById(EARLY_SAID);
-  if (said) said.textContent = "";
-};
-
-/** The frame of the page is awake. A press that woke it, or a part of it, is heard by it too, so it is not
- * kept as well. */
-export function wake(w: Window) {
-  const early = w.markxEarly;
-  if (early?.button && early.event && w.event === early.event) {
-    early.button.removeAttribute("data-early");
-    early.button = null;
-    sayNoMore(w);
-  }
-}
+import { type Field, partsOf, sayNoMore } from "./early-awake";
 
 const isChoice = (field: Field) => field.type === "radio" && Boolean(field.name) && Boolean(field.early?.[1]);
 
@@ -64,10 +40,6 @@ const LONGEST_MS = 120_000;
 export function pressEarly(w: Window) {
   const early = w.markxEarly;
   if (!early) return;
-  // A part may wake up in the very moment in which it is pressed: then it has heard it.
-  const after = (event: Event) => event === early.event && early.button && early.heard(early.button) && wake(w);
-  w.addEventListener?.("click", after);
-  w.addEventListener?.("submit", after);
   // Seen once already: React marks a field a moment before it answers.
   const seen = new Set<object>();
   const answers = (at: object, late: boolean) => late || (early.heard(at) && (seen.has(at) || !seen.add(at)));
@@ -99,12 +71,9 @@ export function pressEarly(w: Window) {
         if (button.isConnected && !button.disabled) button.click();
       }, 0);
     }
-    const parts = w.document?.querySelectorAll?.("main :is(button,input,select,textarea)") ?? [];
-    if (!late && (early.button || early.turned || early.fields.length || ![...parts].every(early.heard))) return void setTimeout(look, LOOK_MS[Date.now() - since < AT_FIRST_MS ? 0 : 1]);
+    if (!late && (early.button || early.turned || early.fields.length || !partsOf(w).every(early.heard))) return void setTimeout(look, LOOK_MS[Date.now() - since < AT_FIRST_MS ? 0 : 1]);
     delete w.markxEarly;
     early.stop();
-    w.removeEventListener?.("click", after);
-    w.removeEventListener?.("submit", after);
   };
   look();
 }
