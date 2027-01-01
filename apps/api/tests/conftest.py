@@ -11,7 +11,7 @@ import os
 import subprocess
 import tempfile
 import time
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -26,6 +26,8 @@ _PG_PORT = os.environ.get("MARKX_TEST_PGPORT", "5432")
 _PG_SUPERUSER = os.environ.get("MARKX_TEST_PGUSER", "postgres")
 _PG_SUPERPASS = os.environ.get("MARKX_TEST_PGPASSWORD", "postgres_dev_only")
 _DB_NAME = "markx_test"
+# Seconds: a quarter of an hour, and how long before its end no test begins any more.
+QUARTER, BEFORE_THE_EDGE = 900, 12
 _STORAGE = Path(tempfile.mkdtemp(prefix="markx-test-storage-"))
 
 
@@ -536,6 +538,19 @@ def client() -> ApiClient:
 def make_client() -> Any:
     """A factory, for tests that need several independent visitors."""
     return ApiClient
+
+
+def wait_for_the_edge(now: Callable[[], float], sleep: Callable[[float], None]) -> None:
+    while (left := QUARTER - now() % QUARTER) < BEFORE_THE_EDGE:
+        sleep(min(left + 0.01, 1))
+
+
+@pytest.fixture(autouse=True)
+def _not_over_the_edge_of_a_quarter() -> None:
+    """Tries are counted in quarters and hours by the clock (`ratelimit`). A test that makes five wrong
+    ones at 04:44:59 and the next at 04:45:00 would meet a count that has just begun anew: it begins
+    after the edge. It costs some seconds four times an hour, and no test looks at less."""
+    wait_for_the_edge(time.time, time.sleep)
 
 
 @pytest.fixture
