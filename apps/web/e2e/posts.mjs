@@ -226,6 +226,7 @@ await far.getByRole('button', { name: p.change }).tap();
 await far.locator('input[name=title]').fill('Typed and not saved yet');
 await near.getByRole('button', { name: p.change }).tap();
 await near.locator('input[name=title]').fill(`Nokia of the journey ${RUN}`);
+await near.locator('select[name=category_id]').selectOption({ label: '— Phones' });
 await near.getByRole('button', { name: p.save, exact: true }).tap();
 await shop.page.getByRole('heading', { name: `Nokia of the journey ${RUN}` }).waitFor();
 await shop.page.waitForLoadState('networkidle');
