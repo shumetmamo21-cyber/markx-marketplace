@@ -26,6 +26,10 @@ Since D-209: English on the left, Amharic on the right, first on a phone, then i
 
 ## One card on the shop's page, with “from” where some sizes cost more
 
+<p><img src="sizes-shop-page-phone-en.png" width="48%" alt="One card on the shop's page, with “from” where some sizes cost more, phone, English">
+<img src="sizes-shop-page-phone-am.png" width="48%" alt="One card on the shop's page, with “from” where some sizes cost more, phone, Amharic"></p>
+<p><img src="sizes-shop-page-desktop-en.png" width="48%" alt="One card on the shop's page, with “from” where some sizes cost more, computer, English">
+<img src="sizes-shop-page-desktop-am.png" width="48%" alt="One card on the shop's page, with “from” where some sizes cost more, computer, Amharic"></p>
 
 ## A buyer chooses on the product's page
 
