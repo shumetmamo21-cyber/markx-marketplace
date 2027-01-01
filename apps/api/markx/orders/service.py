@@ -1574,24 +1574,6 @@ def _refuse_above_browser_and_address(
     of_offer: dict[uuid.UUID, int] = {}
     for line in quote.lines:
         of_offer[line.offer.id] = of_offer.get(line.offer.id, 0) + line.item.quantity
-    # Half of what the shop has of a product is left to everybody else (P-208-12), but never fewer than
-    # one number may order.
-    one_number = settings_store.get_int(db, "orders.max_unconfirmed_units_per_offer")
-    most = settings_store.get_int(db, "guest_checkout.waiting_pieces_per_ip_and_offer")
-    for offer_id, on_hand in db.execute(
-        select(Inventory.offer_id, Inventory.on_hand)
-        .join(Offer, Offer.id == Inventory.offer_id)
-        .where(
-            Inventory.offer_id.in_(list(of_offer)),
-            Offer.made_to_order_days.is_(None),
-            Offer.digital_delivery.is_(None),
-        )
-    ):
-        half = min(max(one_number, on_hand // 2), most)
-        free = crowd.waiting_pieces_free_at(
-            db, there, {offer_id: of_offer[offer_id]}, of_shop=False, limit=half, now=now
-        )
-        refuse("unconfirmed_offer", half, free)
     for kind, setting, wanted in (
         ("unconfirmed_offer", "guest_checkout.waiting_pieces_per_ip_and_offer", of_offer),
         ("unconfirmed_store", "guest_checkout.waiting_pieces_per_ip_and_shop", of_shop),
