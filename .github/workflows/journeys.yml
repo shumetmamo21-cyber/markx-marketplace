@@ -968,6 +968,14 @@ jobs:
           # other goes on, and the code for the door is a new one.
           (cd apps/web && node e2e/wrong-address.mjs "$RUNNER_TEMP/shots")
           cancellations 3
+      # D-208: many buyers behind one address. The same bot; the limit of an address is set to one while it
+      # runs. What it leaves (an order of a guest, one of an unconfirmed number) no later journey counts.
+      - name: Nobody is sent away because of strangers at the same address (Telegram played by the journey)
+        if: matrix.part == 1
+        working-directory: apps/web
+        env:
+          MARKX_TELEGRAM_WEBHOOK_SECRET: test-only-journey-webhook-secret-0123456789abcdef
+        run: node e2e/one-address.mjs "$RUNNER_TEMP/shots"
       - name: Email off again
         if: always() && (matrix.part == 1 || matrix.part == 4)
         run: $COMPOSE up -d --wait api

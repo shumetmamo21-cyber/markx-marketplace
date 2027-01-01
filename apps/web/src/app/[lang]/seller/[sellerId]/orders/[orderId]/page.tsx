@@ -158,7 +158,7 @@ export default async function SellerOrderPage({ params }: PageProps<"/[lang]/sel
         {order.number_unconfirmed ? (
           <Note tone="ask" className="space-y-2" data-call-first="">
             <p className="font-semibold">{order.buyer?.phone ? s.callFirst : s.callFirstLater}</p>
-            {order.buyer?.phone ? <a href={`tel:${order.buyer.phone}`} className={BUTTON_QUIET}><span>{t.rider.callBuyer} <bdi dir="ltr">{order.buyer.phone}</bdi></span></a> : null}
+            {order.buyer?.phone ? <a href={`tel:${order.buyer.phone}`} className={`${BUTTON_QUIET} max-w-full`}><span className="min-w-0 text-center wrap-anywhere">{t.rider.callBuyer} <bdi dir="ltr">{order.buyer.phone}</bdi></span></a> : null}
           </Note>
         ) : null}
         {digital ? <BuyerSaidPaid order={order} lang={lang} t={t} /> : null}

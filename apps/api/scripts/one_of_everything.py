@@ -93,6 +93,11 @@ ROWS: dict[str, dict[str, Any]] = {
         "currency": "ETB", "items_total_santim": 100, "delivery_total_santim": 25,
         "grand_total_santim": 125, "is_digital": False,
     },
+    # A number that Telegram confirmed for an order, and somebody who was turned away (D-208).
+    "number_proofs": {
+        "browser_hash": HASH, "token_hash": HASH, "phone": "+251911000000", "state": "asked",
+        "confirmed_at": None,
+    },
     "payment_claims": {"method": "telebirr"},
     "price_reminders": {"hidden": 0, "soon": 2, "first_day": "2026-12-05"},
     "product_requests": {

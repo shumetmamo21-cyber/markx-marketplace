@@ -69,6 +69,11 @@ WORDS: dict[str, dict[str, str]] = {
     },
     "find": {"en": "Find my order", "am": "ትዕዛዜን ፈልግ"},
 }
+# What the front door says to whoever it turns away (`ops/router.py`).
+DOOR: dict[str, str] = {
+    "en": "Very many people are opening pages right now. This page opens by itself in a few seconds.",
+    "am": "በአሁኑ ጊዜ በጣም ብዙ ሰዎች ገጾችን እየከፈቱ ነው። ይህ ገጽ ከጥቂት ሰከንዶች በኋላ በራሱ ይከፈታል።",
+}
 # What stands on the page while the number is confirmed (`ConfirmNumber.tsx`).
 STEPS: dict[str, dict[str, str]] = {
     "button": {
@@ -84,8 +89,8 @@ STEPS: dict[str, dict[str, str]] = {
         "am": "ቴሌግራም ቁጥርዎን ያጋሩ እንደሆነ ይጠይቅዎታል። አዎ ይበሉ።",
     },
     "confirmed": {
-        "en": "Your number is confirmed. Now place your order.",
-        "am": "ቁጥርዎ ተረጋግጧል። አሁን ትዕዛዝዎን ይላኩ።",
+        "en": "Your number is confirmed. Now press “Place order”.",
+        "am": "ቁጥርዎ ተረጋግጧል። አሁን «ትዕዛዝ አስገባ»ን ይጫኑ።",
     },
     "another": {
         "en": "Your Telegram has another number than your order. Write that number in the order, and "
@@ -96,7 +101,6 @@ STEPS: dict[str, dict[str, str]] = {
         "en": "That did not work. Please try again.",
         "am": "ይህ አልተሳካም። እባክዎ እንደገና ይሞክሩ።",
     },
-    "place": {"en": "Place order", "am": "ትዕዛዙን ላክ"},
 }
 
 

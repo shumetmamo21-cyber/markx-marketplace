@@ -185,7 +185,7 @@ REPLIES: dict[str, str] = named(
             "link, stop.",
         ),
         "confirmed": telegram_codes.both(
-            am="✅ ስልክ ቁጥርዎ ተረጋግጧል። አሁን ወደ [[brand:am]] ገጹ ይመለሱና ትዕዛዝዎን ይላኩ። ቅርጫትዎ እንዳለ ነው።",
+            am="✅ ስልክ ቁጥርዎ ተረጋግጧል። አሁን ወደ [[brand:am]] ገጹ ይመለሱና ትዕዛዝዎን ያስገቡ። ቅርጫትዎ እንዳለ ነው።",
             en="✅ Your number is confirmed. Go back to the [[brand]] page now and place your order. "
             "Your cart is still there.",
         ),

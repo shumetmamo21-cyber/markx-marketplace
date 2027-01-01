@@ -6,7 +6,7 @@ import { browserApi } from "@/lib/api/browser";
 import { BUTTON } from "@/lib/ui";
 
 /** What the API says with the refusal (`markx/orders/crowd.py`): the number of this order, and the words. */
-export type Confirm = { phone: string; button: string; waiting: string; asking: string; confirmed: string; another: string; failed: string; place: string };
+export type Confirm = { phone: string; button: string; waiting: string; asking: string; confirmed: string; another: string; failed: string };
 type State = "ready" | "asking" | "waiting" | "confirmed" | "another" | "failed";
 
 // How often the page asks whether the number has come, and for how long: as long as the link lives.
@@ -16,7 +16,7 @@ const LIVES = 30 * 60_000;
 /** Very many orders came from this network address, which strangers share (D-208). The own number,
  * confirmed in Telegram, takes the order through: the cart and everything typed stay as they are.
  * Inside Telegram it is one press; elsewhere a link opens the bot, and this page waits for it. */
-export function ConfirmNumber({ confirm: w, place, busy }: { confirm: Confirm; place: () => void; busy: boolean }) {
+export function ConfirmNumber({ confirm: w }: { confirm: Confirm }) {
   const [state, setState] = useState<State>("ready");
   const [link, setLink] = useState<string | null>(null);
   const [inside] = useState(() => typeof window !== "undefined" && !!window.markxTg?.number);
@@ -73,9 +73,8 @@ export function ConfirmNumber({ confirm: w, place, busy }: { confirm: Confirm; p
   const words = { ready: "", asking: w.asking, waiting: w.waiting, confirmed: w.confirmed, another: w.another, failed: w.failed }[state];
   return (
     <div className="space-y-2" data-confirm-number={state}>
-      {state === "confirmed" ? (
-        <button type="button" disabled={busy} onClick={place} className={`${BUTTON} w-full`}>{w.place}</button>
-      ) : inside ? (
+      {/* Then the page's own button, right below, sends the order again. */}
+      {state === "confirmed" ? null : inside ? (
         <button type="button" disabled={state === "asking"} onClick={() => void withOnePress()} className={`${BUTTON} w-full`}>{w.button}</button>
       ) : link ? (
         <a

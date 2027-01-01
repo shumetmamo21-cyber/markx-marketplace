@@ -27,6 +27,7 @@ from markx.notifications import order_email
 from markx.notifications.models import Outbox
 from markx.ops import refused, service
 from markx.ops.schemas import AlertOut, JobOut, NewsByEmailOut, OpsStatusOut, OutboxCountOut
+from markx.orders import crowd
 from markx.worker.models import ScheduledJob
 
 public_router = APIRouter(tags=["health"])
@@ -52,8 +53,8 @@ _DOOR = (
     '<body><p lang="am">{am}</p><p lang="en">{en}</p></body></html>'
 ).format(
     brand=html.escape(BRAND),
-    am="በአሁኑ ጊዜ በጣም ብዙ ሰዎች ገጾችን እየከፈቱ ነው። ይህ ገጽ ከጥቂት ሰከንዶች በኋላ በራሱ ይከፈታል።",
-    en="Very many people are opening pages right now. This page opens by itself in a few seconds.",
+    am=crowd.DOOR["am"],
+    en=crowd.DOOR["en"],
 )
 
 

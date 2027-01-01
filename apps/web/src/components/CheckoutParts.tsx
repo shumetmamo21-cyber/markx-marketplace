@@ -221,7 +221,7 @@ export function CheckoutProblem({ problem, stuck, retry, busy, lang, t }: { prob
   return (
     <div ref={box} tabIndex={-1} className="space-y-2" data-checkout-problem="">
       <ProblemNotice code={problem.code} text={problem.text} retry={retry} itself busy={busy} />
-      {problem.confirm ? <ConfirmLate confirm={problem.confirm} place={retry} busy={busy} /> : null}
+      {problem.confirm ? <ConfirmLate confirm={problem.confirm} /> : null}
       {problem.way ? <PageLink href={problem.way.href} className={BUTTON_QUIET}>{problem.way.words}</PageLink> : null}
       {way === "cart" ? <PageLink href={`/${lang}/cart`} className={BUTTON_QUIET}>{t.checkout.toCart}</PageLink> : null}
       {way === "sign_in" ? <SignInAgain lang={lang} t={t} /> : null}
