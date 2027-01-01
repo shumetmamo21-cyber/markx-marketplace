@@ -3222,7 +3222,7 @@
     "change": "Change password",
     "changed": "Your password is changed. You were signed out on your other devices.",
     "telegramForRecovery": "Connect Telegram below to be able to recover your account yourself if you forget your password.",
-    "staffNeedTelegram": "You signed in with email and password. [[brand]] staff sign in with Telegram first, then add their password and code: sign out, then sign in here with Telegram.",
+    "staffNeedTelegram": "You did not sign in with Telegram. [[brand]] staff sign in with Telegram first, then add their password and code: sign out, then sign in here with Telegram.",
     "backToSignIn": "Back to sign in",
     "staffForRecovery": "If you forget your password, [[brand]] support can help you back in: open “Forgot password?” on the sign-in page.",
     "notConfirmedNoteNoTelegram": "[[brand]] cannot send email yet, so your address stays “not yet confirmed” for now. Keep your password safe: if you forget it, [[brand]] support can help you back in, as “Forgot password?” on the sign-in page explains.",

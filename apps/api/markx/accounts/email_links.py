@@ -1039,7 +1039,10 @@ def reset(
         )  # fmt: skip
     elif user.google_email != user.email:
         # Connected by whoever knew the old password, perhaps: this link proves the mailbox, and says
-        # nothing about another address at Google. It can be connected again at once (D-205).
+        # nothing about another address at Google. The owner hears it, and can connect it again when the
+        # days after a recovery are over (P-205-5).
+        if user.google_sub is not None:
+            security.tell(db, user, security.GOOGLE_TAKEN_OFF)
         service.google_ends(db, user)
     db.flush()
     recovery_codes.revoke_reset_links(db, user.id, now)

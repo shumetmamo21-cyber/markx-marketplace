@@ -15,7 +15,13 @@ from sqlalchemy.orm import Session as DbSession
 
 from markx.accounts.models import GoogleSignIn, StaffRole
 from tests import google_play
-from tests.api.test_d119_email_sign_in import NEW_PASSWORD, _connect_telegram, _registered, _sign_in
+from tests.api.test_d119_email_sign_in import (
+    NEW_PASSWORD,
+    _connect_telegram,
+    _registered,
+    _sign_in,
+    _user,
+)
 from tests.api.test_d122_email_links import STAFF_PASSWORD, _make_staff_of, _reset, _reset_token
 from tests.api.test_d127_team_invitations import ADMIN
 from tests.api.test_d204_deleting_the_own_account import _due, _run
@@ -26,6 +32,7 @@ from tests.api.test_d205_signing_in_with_google import (
     _come,
     _confirmed,
     _made,
+    _told,
     played,
 )
 from tests.conftest import ApiClient, error_code
@@ -106,6 +113,7 @@ def test_a_new_password_by_email_ends_a_google_account_with_another_address(
     there = thief.post("/auth/google/back", json=played.choose(asked["address"], THIEF)).json()
     assert there["state"] == "connected"
     assert _reset(ApiClient(), _reset_token(email_on, GMAIL), NEW_PASSWORD).status_code == 200
+    assert _told(db, _user(db, GMAIL)).count("auth.google_taken_off") == 1
     again = ApiClient()
     assert _come(again, played, THIEF)["state"] == "choosing"
     assert again.get("/me").status_code == 401
