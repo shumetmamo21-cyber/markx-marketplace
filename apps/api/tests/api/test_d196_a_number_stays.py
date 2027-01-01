@@ -47,6 +47,7 @@ def test_a_number_from_another_time_is_read_wherever_a_number_is(
     found = bazaar.staff.get(f"/admin/orders/{ELSEWHEN}")
     assert found.status_code == 200, found.text
     assert found.json()["seller_orders"][0]["id"] == part
+    assert bazaar.staff.get(f"/admin/orders/{ELSEWHEN.replace('-', '')}").json()["code"] == ELSEWHEN
     # The buyer's own page and messages.
     buyer = ApiClient()
     buyer.sign_in("0911555001")

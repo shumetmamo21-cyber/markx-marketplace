@@ -6698,6 +6698,51 @@
         "title": "EarlierShopOut",
         "type": "object"
       },
+      "EarningsOut": {
+        "description": "What MarkX earns in one month (D-206). Money in santim.",
+        "properties": {
+          "billed_santim": {
+            "title": "Billed Santim",
+            "type": "integer"
+          },
+          "fee_santim": {
+            "title": "Fee Santim",
+            "type": "integer"
+          },
+          "free_santim": {
+            "title": "Free Santim",
+            "type": "integer"
+          },
+          "month": {
+            "format": "date",
+            "title": "Month",
+            "type": "string"
+          },
+          "paid_santim": {
+            "title": "Paid Santim",
+            "type": "integer"
+          },
+          "sales": {
+            "title": "Sales",
+            "type": "integer"
+          },
+          "sales_santim": {
+            "title": "Sales Santim",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "month",
+          "sales",
+          "sales_santim",
+          "fee_santim",
+          "free_santim",
+          "billed_santim",
+          "paid_santim"
+        ],
+        "title": "EarningsOut",
+        "type": "object"
+      },
       "EligibilityOut": {
         "additionalProperties": false,
         "properties": {
@@ -24434,6 +24479,20 @@
       "TodayOut": {
         "description": "The staff area's first page (D-148).",
         "properties": {
+          "earnings": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/EarningsOut"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Earnings"
+          },
           "goal": {
             "anyOf": [
               {
@@ -30166,7 +30225,7 @@
             "name": "code",
             "required": true,
             "schema": {
-              "pattern": "^[A-Z]{2}-[34679ACDEFGHJKMNPQRTUVWXY]{6}$",
+              "pattern": "^(?:[A-Za-z]{2}[ -]?)?[34679ACDEFGHJKMNPQRTUVWXY34679acdefghjkmnpqrtuvwxy]{6}$",
               "title": "Code",
               "type": "string"
             }

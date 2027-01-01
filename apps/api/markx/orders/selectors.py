@@ -11,6 +11,7 @@ Who may see what (blueprint C.5, G.11):
 
 from __future__ import annotations
 
+import re
 import uuid
 from collections.abc import Iterable
 from dataclasses import asdict
@@ -24,6 +25,7 @@ from markx.billing import founding
 from markx.catalog import selectors as catalog_selectors
 from markx.catalog.models import ProductTranslation
 from markx.core import settings_store
+from markx.core.codes import order_codes_meant
 from markx.core.errors import NotFound
 from markx.core.money import Money
 from markx.delivery import places, ways
@@ -1279,8 +1281,13 @@ def tracking_view(db: Session, order: Order, language: str) -> dict[str, Any]:
 
 def staff_order(db: Session, code: str, language: str) -> dict[str, Any]:
     """The whole order by its code, for the orders desk (P11): every part,
-    with the handover code left out. Staff never need it."""
-    return _staff_order_out(db, db.scalar(select(Order).where(Order.code == code)), language)
+    with the handover code left out. Staff never need it. Somebody on the phone often leaves out
+    the two letters before it: then it is the order with today's ones, or else with the ones that
+    were before (D-206). A whole code is looked for as it is, whatever its letters (D-196)."""
+    signs = re.sub(r"[\s-]", "", code).upper()
+    meant = [f"{signs[:2]}-{signs[2:]}", *order_codes_meant(code)]
+    there = {o.code: o for o in db.scalars(select(Order).where(Order.code.in_(meant)))}
+    return _staff_order_out(db, next((there[c] for c in meant if c in there), None), language)
 
 
 def staff_order_by_id(db: Session, order_id: uuid.UUID, language: str) -> dict[str, Any]:

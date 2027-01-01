@@ -11,6 +11,7 @@ import { ShopStatusBadge } from "@/components/StatusBadge";
 import { Tabs } from "@/components/Tabs";
 import { allowed, tried } from "@/lib/api/found";
 import { serverApi } from "@/lib/api/server";
+import { lastSaid } from "@/lib/digital-pay";
 import type { operations } from "@/lib/api/schema";
 import { feeLine, shopKeeps } from "@/lib/bills";
 import { formatDateTime, formatDay, formatPrice } from "@/lib/format";
@@ -18,7 +19,7 @@ import { fill, isLocale } from "@/lib/i18n";
 import { getMessages } from "@/lib/messages";
 import { SHOP_PAGE, pageBefore, pageOf } from "@/lib/orders-view";
 import { shopTitled } from "@/lib/title";
-import { CARD } from "@/lib/ui";
+import { BADGE, CARD } from "@/lib/ui";
 import { langOf } from "@/lib/words-lang";
 
 type Status = NonNullable<NonNullable<operations["list_seller_orders_api_v1_seller__seller_id__orders_get"]["parameters"]["query"]>["status"]>;
@@ -120,6 +121,8 @@ export default async function SellerOrdersPage({ params, searchParams }: PagePro
                   <span>{fill(s.buyerArea, { area: (lang === "am" ? order.delivery_area.area_name_am : order.delivery_area.area_name_en) ?? "" })}</span>
                 )}
               </p>
+              {/* The buyer has said it, and the shop has neither written it down nor answered (D-206). */}
+              {order.status === "confirmed" && order.digital_payment && lastSaid(order.digital_payment) === "waiting" ? <p className={`${BADGE} w-fit`} data-says-paid="">{s.buyerSaysPaid}</p> : null}
               {order.status === "placed" ? (
                 <p className="text-sm">
                   <Countdown

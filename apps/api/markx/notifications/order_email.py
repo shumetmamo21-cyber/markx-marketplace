@@ -144,6 +144,7 @@ _WHILE: dict[str, frozenset[str]] = {
     "order.returned": frozenset({_S.RETURNED}),
     "order.did_you_get_it": frozenset({_S.OUT_FOR_DELIVERY}),
     "order.cancelled_not_fulfilled": frozenset({_S.CANCELLED}),
+    "order.digital_ended_nobody_paid": frozenset({_S.CANCELLED}),
     "order.digital_not_received": frozenset({_S.CONFIRMED}),
     "order.problem_seller_replied": frozenset({_S.DISPUTED}),
     "order.problem_buyer_added": frozenset({_S.DISPUTED}),

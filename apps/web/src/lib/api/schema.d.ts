@@ -10510,6 +10510,29 @@ export interface components {
             /** Trade Name */
             trade_name: string;
         };
+        /**
+         * EarningsOut
+         * @description What MarkX earns in one month (D-206). Money in santim.
+         */
+        EarningsOut: {
+            /** Billed Santim */
+            billed_santim: number;
+            /** Fee Santim */
+            fee_santim: number;
+            /** Free Santim */
+            free_santim: number;
+            /**
+             * Month
+             * Format: date
+             */
+            month: string;
+            /** Paid Santim */
+            paid_santim: number;
+            /** Sales */
+            sales: number;
+            /** Sales Santim */
+            sales_santim: number;
+        };
         /** EligibilityOut */
         EligibilityOut: {
             /** Individual Enabled */
@@ -17368,6 +17391,8 @@ export interface components {
          * @description The staff area's first page (D-148).
          */
         TodayOut: {
+            /** Earnings */
+            earnings?: components["schemas"]["EarningsOut"][] | null;
             goal: components["schemas"]["FirstGoalOut"] | null;
             /** Waiting */
             waiting: components["schemas"]["WaitingOut"][];

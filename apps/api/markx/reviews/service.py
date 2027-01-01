@@ -334,13 +334,18 @@ def moderate(
         _notify_seller(db, review)
     if target == ReviewStatus.HIDDEN:
         _tell_whose_it_is(db, review)
+    if before == ReviewStatus.HIDDEN:
+        # Whoever heard that it was hidden hears that it is there again (D-206).
+        notifications.notify(
+            db, review.buyer_user_id, "review.shown_again",
+            {"review_id": str(review.id), **_the_product(db, review)},
+        )  # fmt: skip
     return review
 
 
-def _tell_whose_it_is(db: Session, review: Review) -> None:
-    """The buyer reads that the review is hidden, and the reason that staff wrote (D-200). Outside
-    MarkX only that it is so."""
-    names = {
+def _the_product(db: Session, review: Review) -> dict[str, str]:
+    """Its name in each language that it has one in."""
+    return {
         f"product_{language}": name
         for language, name in db.execute(
             select(ProductTranslation.language, ProductTranslation.name).where(
@@ -348,10 +353,15 @@ def _tell_whose_it_is(db: Session, review: Review) -> None:
             )
         ).all()
     }
+
+
+def _tell_whose_it_is(db: Session, review: Review) -> None:
+    """The buyer reads that the review is hidden, and the reason that staff wrote (D-200). Outside
+    MarkX only that it is so."""
     note = (review.moderation_reason or "").strip()
     notifications.notify(
         db, review.buyer_user_id, "review.hidden",
-        {"review_id": str(review.id), "note": note, **names},
+        {"review_id": str(review.id), "note": note, **_the_product(db, review)},
     )  # fmt: skip
 
 

@@ -40,11 +40,12 @@ from markx.accounts.schemas import (
     StaffTelegramRemovalOut,
     TelegramRemovalStopIn,
 )
-from markx.admin import by_phone, goals, launch, service
+from markx.admin import by_phone, earnings, goals, launch, service
 from markx.admin.schemas import (
     AuditEntryOut,
     BusinessDashboardOut,
     DispatchRowOut,
+    EarningsOut,
     FirstGoalOut,
     LaunchMarkOut,
     LaunchMarksOut,
@@ -382,6 +383,9 @@ def today(staff: AnyStaff, db: Db) -> TodayOut:
     return TodayOut(
         waiting=[WaitingOut(**asdict(one)) for one in waits],
         goal=FirstGoalOut.model_validate(asdict(goals.first_goal(db)))
+        if role == StaffRole.SUPER_ADMIN
+        else None,
+        earnings=[EarningsOut(**asdict(one)) for one in earnings.both(db, datetime.now(UTC))]
         if role == StaffRole.SUPER_ADMIN
         else None,
     )

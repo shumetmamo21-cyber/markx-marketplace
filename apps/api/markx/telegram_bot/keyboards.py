@@ -122,6 +122,15 @@ def markup(rows: list[list[Button]]) -> dict[str, Any] | None:
     return {"inline_keyboard": rows} if rows else None
 
 
+def own_order(language: str, order_id: uuid.UUID, text: str) -> Button:
+    """To one order of somebody who buys (D-206)."""
+    return {**_link("btn_open", language, f"orders/{order_id}"), "text": text}
+
+
+def my_orders_row(language: str) -> list[Button]:
+    return [_link("btn_my_orders", language, "orders")]
+
+
 def buyer_rows(language: str) -> list[list[Button]]:
     """Where a buyer goes from the bot (D-200)."""
     return [
@@ -312,6 +321,13 @@ def for_notification(template: str, params: dict[str, Any], language: str) -> di
             rows.append([{**_link("btn_staff", language, "admin/orders?show=all"), "text": say("btn_all_orders", language)}])  # fmt: skip
         return markup(rows)
     if template == "seller.weekly_report":
+        # Only where there is something to check (D-206).
+        if params.get("prices_to_confirm") == 0:
+            return (
+                markup([[_link("btn_open", language, f"seller/{seller_id}")]])
+                if seller_id
+                else None
+            )
         return markup([[checkin_button(language)]])
     if template == "seller.invitation_accepted" and seller_id is not None:
         return markup([[_link("btn_team", language, f"seller/{seller_id}/team")]])
@@ -360,7 +376,7 @@ def for_notification(template: str, params: dict[str, Any], language: str) -> di
     if template in APPLICATION_TEMPLATES and seller_id is not None:
         # The shop's own page, which says what was decided and what to do (D-159).
         return markup([[_link("btn_open", language, f"seller/{seller_id}")]])
-    if template == "review.hidden":
+    if template in ("review.hidden", "review.shown_again"):
         return markup([[_link("btn_open", language, "reviews")]])
     if template == "seller.product_declined":
         return markup([[_link("btn_open", language, "account?show=messages")]])

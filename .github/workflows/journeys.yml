@@ -442,6 +442,13 @@ jobs:
         if: always() && matrix.part == 2
         run: $COMPOSE up -d --wait api
 
+      # D-206: what MarkX earns on "Today", an order without its two letters, the days of rest in the
+      # settings; a shop's first bill, and "the buyer says: paid"; a guest's order that is not there.
+      - name: Small things that people would notice
+        if: matrix.part == 2
+        working-directory: apps/web
+        run: node e2e/noticed.mjs "$RUNNER_TEMP/shots"
+
       # D-107: search by the total to the door and delivery speed,
       # a shop's share page and cards, a gate photo made smaller on the phone
       # and seen by the delivering shop. Last of the journeys that place

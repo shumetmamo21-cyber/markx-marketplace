@@ -1000,8 +1000,11 @@ class Book:
 
     def never_sent(self, part: Part) -> None:
         self.moved(part, "cancelled", "system")
-        self._ask(part, "not_marked")
-        self.tell_buyer(part, "order.cancelled_not_fulfilled", "cancelled")
+        if part.digital:  # nobody said that it was paid, and nobody is asked (D-206)
+            self.tell_buyer(part, "order.digital_ended_nobody_paid", "cancelled")
+        else:
+            self._ask(part, "not_marked")
+            self.tell_buyer(part, "order.cancelled_not_fulfilled", "cancelled")
         self.tell_shop(part, "order.cancelled_not_fulfilled_for_seller")
 
     def asked_on_the_road(self, part: Part) -> None:

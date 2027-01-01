@@ -19105,3 +19105,50 @@ A new helper that built nothing of it read the whole difference and made 36 trie
 5. Smaller: an answer of Google that breaks off or is nonsense counts as no answer; the way back to a long search is kept; somebody without a password gets a clear answer at each form that asks for one.
 
 The same helper then looked at the repairs alone, and a third time at the two older faults (section 4). There it found one that the repair had brought: on a page that still slept, whoever changed their mind twice between two choices had the other one afterwards. Now the last choice counts, also one of the very moment in which the page wakes up (`early-press.test.ts`, `email-account.mjs`).
+
+## D-206 Small things (the founder's request of the evening of 31 December 2026)
+
+### 1. What changed
+
+1. **A digital order that nobody said was paid** ends without a question. A file or a key goes out only with the shop's word that it was paid, so there is nothing to ask about. The buyer reads that the order has ended, that nothing is owed where nothing was paid, and whom to ask where it was. When the buyer said "I have paid", it never ends by itself, and the question stays as it was; goods that are carried are asked about as before.
+2. **The bot:** `/orders` shows a buyer the own open orders, each with its shop and how it stands, and one press away. What was bought does not stand there (F-26). A shop sees the orders that wait for it, as before; when none waits, "My orders" stands below. The weekly message asks about prices only when there are some to check.
+3. **Staff:** an order is found as somebody says it on the phone, also without the two letters, the line or in small letters. "Days of rest" is found in the settings. Whoever heard that a review was hidden hears when it is shown again.
+4. **A shop** reads before its first bill when that comes, and that its founding months are free until which day. Its list of orders says "The buyer says: paid" until the shop answers. The message about more time for a bill says how to pay, and its email has the ways to pay in it.
+5. **"Today" shows the founder alone** what MarkX earns, for this month and the last one (`markx/admin/earnings.py`): completed sales, the fee on them, how much of it is free because of founding months, what was billed for that month, and what was paid of it. The fee of a free sale is reckoned as the real one is, from the rate and the ceiling of each line. Sales whose fee was taken back are not counted.
+6. **A guest whose order is not there any more** reads why that may be, and is led to "Find my order".
+7. **A website that hangs is started anew by itself.** Docker starts only what has ended. Now each process that draws pages says every five seconds that it is there; one that says nothing for 45 seconds is ended and replaced (`deploy/processes.mjs`). Also where one is enough, a second, small one looks after it. The rehearsal stops such a process and waits for the next one.
+8. **The visit to Google Cloud:** the step "email" has a way back from a mail service to Gmail, tried with a test email as the others are. And the line that says who may send from the name (SPF) is joined to the one that is there: whoever could send before still can, and there is one line.
+9. **Pillow 13.1.0 is not out** (13.0.0 is the newest on PyPI on 1 January 2027). Its exception stays and ends on 15 January 2027; from that day the check of the packages fails until 13.1.0 is taken in or the founder decides otherwise.
+
+### 2. PROVISIONAL values, two
+
+| | What | Why so |
+| --- | --- | --- |
+| P-206-1 | A process of the website that says nothing for 45 seconds hangs | Longer than any page takes, shorter than people wait |
+| P-206-2 | "Billed" and "paid" belong to the month of the bill, not to the day when the money came | So the five numbers of a month belong together |
+
+### 3. Existing tests that were changed
+
+| Test | Why |
+| --- | --- |
+| `test_d197_the_visit.py` (`test_an_spf_line_joins_the_one_before`) | The line joins the one before, where it took its place |
+| `processes.test.ts` ("is one when nothing is said") | The one process that draws pages is looked after by another one now |
+| `test_d134_did_you_get_it.py` (one test) | A digital order that nobody said was paid asked both sides; now it asks nobody, takes no answer, and costs nothing |
+| `test_d148_today.py` (one test) | "Today" holds what MarkX earns as well |
+| `test_telegram_bot.py` (one test) | The weekly message of a shop without a price to check opens the shop, where it asked about prices |
+| `play/book.py`, `play/news.py` | The played market knows the new end of a digital order |
+
+### 4. New tests
+
+`test_d206_small_things.py` (13), `test_d206_the_visit.py` (12), one in `processes.test.ts` with a server that really hangs, the journey `noticed.mjs`, and the step in the rehearsal. The pages: `docs/design/screenshots/noticed.md`.
+
+### 5. The independent review
+
+A new helper that built nothing of it read the code and tried it. Repaired, each with a test:
+
+1. A shop whose free months end with the last day of a month read a month too early for its first bill. It is counted from the first day that costs something.
+2. The message at the end of an unpaid digital order asked the buyer to order again, also where the buyer had paid without saying so, or where the shop sells no more. It says now whom to ask.
+3. A new mail service whose SPF line only leads to another rule ("redirect") was left out when a line stood there already. It joins as the others do.
+4. Smaller: the bot says when there are more orders, and what an accepted digital order waits for; the message about more time for a bill says how to pay on the site too; a wrong app password of Gmail gets its own sentence; where the name's lines are not at Google, the visit says how two SPF lines become one.
+
+The same helper then looked at the repairs alone.

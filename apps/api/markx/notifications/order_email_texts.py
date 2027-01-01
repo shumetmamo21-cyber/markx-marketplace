@@ -197,6 +197,10 @@ SUBJECTS: dict[str, dict[str, str]] = named(
             "en": "The shop has not received your payment for order {code}",
             "am": "የትዕዛዝ {code} ክፍያዎ ለሱቁ አልደረሰም",
         },
+        "order.digital_ended_nobody_paid": {
+            "en": "Order {code} has ended",
+            "am": "ትዕዛዝ {code} አብቅቷል",
+        },
         "order.digital_ended_unpaid": {
             "en": "The shop ended order {code}",
             "am": "ሱቁ ትዕዛዝ {code}ን ዘግቷል",
@@ -457,6 +461,7 @@ ASKS_FOR_THE_BILL = frozenset(
     {
         "bill.sent", "bill.overdue", "bill.overdue_nothing_came", "bill.overdue_closed",
         "bill.paused", "bill.paused_nothing_came", "bill.unpaid_closed", "bill.nothing",
+        "bill.more_time", "bill.more_time_open_again", "bill.more_time_still_stopped",
         "bill.part", "bill.part_open_again", "bill.part_still_stopped", "bill.part_another_stops",
     }
 )  # fmt: skip

@@ -218,7 +218,9 @@ def test_an_order_that_ends_by_itself_asks_and_the_answer_is_open_for_seven_days
     assert other.get(f"/me/orders/{placed['id']}").json()["seller_orders"][0]["received"] is None
 
 
-def test_a_digital_order_that_nobody_marked_asks_too(bazaar: Bazaar, db: DbSession) -> None:
+def test_a_digital_order_that_nobody_said_was_paid_asks_nothing(
+    bazaar: Bazaar, db: DbSession
+) -> None:
     from tests.factories import new_idempotency_key, say_where_buyers_pay
 
     listing = make_listing(
@@ -239,17 +241,21 @@ def test_a_digital_order_that_nobody_marked_asks_too(bazaar: Bazaar, db: DbSessi
     assert bazaar.a.post(f"/seller/{bazaar.a_id}/orders/{part}/confirm", json={}).status_code == 200
     assert service.cancel_overdue_fulfilment(db, now=datetime.now(UTC) + timedelta(days=15)) == 1
     db.commit()
+    # The founder's decision of 31 December 2026 (D-206): without "I have paid" nothing was handed over,
+    # so nobody is asked, no answer is taken, and nothing is owed.
+    now = buyer.get(f"/me/orders/{order['id']}").json()["seller_orders"][0]
+    assert (now["status"], now["received"]) == ("cancelled", None)
     said = buyer.post(
         f"/me/orders/{order['id']}/seller-orders/{part}/received", json={"got_it": True}
     )
-    assert said.status_code == 200, said.text
-    admin = f"/admin/orders/seller-orders/{part}/decide-received"
     decided = bazaar.staff.post(
-        admin, json={"delivered": True, "reason": "The key was sent in a chat"}
+        f"/admin/orders/seller-orders/{part}/decide-received",
+        json={"delivered": True, "reason": "The key was sent in a chat"},
     )
-    assert decided.status_code == 200, decided.text
+    assert (said.status_code, error_code(said)) == (409, "received_question_closed"), said.text
+    assert (decided.status_code, error_code(decided)) == (409, "received_not_waiting"), decided.text
     db.rollback()
-    assert db.scalar(select(func.count()).select_from(FeeCharge)) == 1
+    assert db.scalar(select(func.count()).select_from(FeeCharge)) == 0
 
 
 @pytest.mark.founders_new_account_days

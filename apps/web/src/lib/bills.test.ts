@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { allFree, billStage, birrToSantim, feeLine, formatMonth, formatRate, lastFreeDay, percentToBps, stillFree } from "./bills";
+import { allFree, billStage, birrToSantim, feeLine, formatMonth, formatRate, lastFreeDay, firstPaidBill, percentToBps, stillFree } from "./bills";
 import { BRAND } from "@/lib/brand";
 
 describe(`${BRAND}'s fee and monthly bills (D-116)`, () => {
@@ -92,5 +92,25 @@ describe("Founding shops' free months (D-117)", () => {
     expect(allFree({ total_santim: 63_000, reversals_santim: 0, credit_santim: 0, free_sales: 1 })).toBe(false);
     expect(allFree({ total_santim: 0, reversals_santim: 55_500, credit_santim: 0, free_sales: 1 })).toBe(false);
     expect(allFree({ total_santim: -55_500, reversals_santim: 0, credit_santim: 55_500, free_sales: 0 })).toBe(false);
+  });
+});
+
+// What a shop reads before its first bill (D-206).
+describe("the first bill with something to pay", () => {
+  it("is counted from the first day that is no longer free, also at the end of a month and of a year", () => {
+    // Each `freeUntil` is midnight in Addis Ababa, three hours before that of the world's clock.
+    for (const [freeUntil, lastFree, comes] of [
+      ["2027-03-31T21:00:00Z", "2027-03-31", "2027-05-01"], // the first paid sale is one of April
+      ["2027-04-01T21:00:00Z", "2027-04-01", "2027-05-01"],
+      ["2027-02-28T21:00:00Z", "2027-02-28", "2027-04-01"],
+      ["2027-11-30T21:00:00Z", "2027-11-30", "2028-01-01"],
+      ["2027-12-30T21:00:00Z", "2027-12-30", "2028-01-01"],
+      ["2027-12-31T21:00:00Z", "2027-12-31", "2028-02-01"],
+      // A shop approved at noon: what is sold on the last morning is free, and in the afternoon it is not.
+      ["2027-03-31T09:00:00Z", "2027-03-31", "2027-04-01"],
+    ] as const) {
+      expect(lastFreeDay(freeUntil), freeUntil).toBe(lastFree);
+      expect(firstPaidBill(freeUntil), freeUntil).toBe(comes);
+    }
   });
 });

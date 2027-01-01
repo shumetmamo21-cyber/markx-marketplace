@@ -26,14 +26,53 @@ export function memoryOfEach(bytesOfAll, many) {
   return Math.max(128, Math.floor((mib / many) * 0.6));
 }
 
-/** Starts them, puts a new one where one has died, and ends all of them together. */
-export function shareTheWork(cluster, many, mib, { on = process, exit = process.exit, now = Date.now, say = console.error } = {}) {
+/** One that hangs (D-206): it still runs, and answers nobody, as with an endless loop. Each says every five
+ * seconds that it is there; one that has said nothing for so long is ended, and a new one takes its place.
+ * PROVISIONAL (P-206-1). Docker itself starts nothing anew that only hangs. */
+export const SAYS_EVERY_MS = 5_000;
+export const SILENT_FOR_MS = 45_000;
+
+/** The tests wait less long than people do: MARKX_WEB_SILENT_MS is set by them alone. */
+export function patience(env) {
+  const silent = Number(env.MARKX_WEB_SILENT_MS) || SILENT_FOR_MS;
+  return { silent, every: Math.min(SAYS_EVERY_MS, Math.ceil(silent / 5)) };
+}
+
+/** In each process that draws pages: it can say so only while it is not stuck. */
+export function sayThatIAmHere(it = process, every = SAYS_EVERY_MS) {
+  const say = () => it.connected && it.send?.("here", undefined, undefined, () => undefined);
+  say();
+  setInterval(say, every).unref();
+}
+
+/** Starts them, puts a new one where one has died or hangs, and ends all of them together. */
+export function shareTheWork(cluster, many, mib, { on = process, exit = process.exit, now = Date.now, say = console.error, every = SAYS_EVERY_MS, silent = SILENT_FOR_MS } = {}) {
   let ending = false;
   let died = [];
+  const heard = new Map();
+  cluster.on("message", (one) => heard.set(one.id, now()));
+  // A process gets its time from the moment it is started.
+  cluster.on("fork", (one) => heard.set(one.id, now()));
+  let looked = now();
+  const look = () => {
+    // The whole machine stood still, and this process with it: nobody hangs, and each is heard first.
+    const late = now() - looked > silent / 2;
+    looked = now();
+    if (late) for (const id of heard.keys()) heard.set(id, looked);
+    for (const one of Object.values(cluster.workers ?? {})) {
+      if (!one || now() - (heard.get(one.id) ?? now()) <= silent) continue;
+      say(`website: a process has not answered for ${Math.round(silent / 1000)} seconds and is ended`);
+      // Also while all of them end: what hangs hears no kinder word.
+      one.process.kill("SIGKILL");
+    }
+  };
+  const looking = setInterval(look, every);
+  looking.unref?.();
   if (mib) cluster.setupPrimary({ execArgv: [...process.execArgv, `--max-old-space-size=${mib}`] });
   for (let i = 0; i < many; i += 1) cluster.fork();
 
   cluster.on("exit", (one, code, signal) => {
+    heard.delete(one.id);
     if (ending) {
       if (Object.keys(cluster.workers ?? {}).length === 0) exit(0);
       return;

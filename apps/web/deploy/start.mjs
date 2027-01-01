@@ -4,11 +4,12 @@
 import cluster from "node:cluster";
 
 import { webEnvironmentProblems, webEnvironmentWarnings } from "./check-env.mjs";
-import { howManyProcesses, memoryOfEach, shareTheWork } from "./processes.mjs";
+import { howManyProcesses, memoryOfEach, patience, sayThatIAmHere, shareTheWork } from "./processes.mjs";
 import { writeMediaOrigin } from "./media-origin.mjs";
 
 // D-199: one of several that share the work. What follows was done by the first one.
 if (cluster.isWorker) {
+  sayThatIAmHere(process, patience(process.env).every);
   await import("../server.js");
 } else {
   await begin();
@@ -29,7 +30,7 @@ async function begin() {
 
   // server.js is written by `next build` with output "standalone" next to this
   // folder; it reads PORT and HOSTNAME.
+  // Also where one is enough: the first process is the one that sees when it hangs (D-206).
   const many = howManyProcesses(process.env);
-  if (many === 1) await import("../server.js");
-  else shareTheWork(cluster, many, memoryOfEach(process.constrainedMemory?.() ?? 0, many));
+  shareTheWork(cluster, many, many === 1 ? 0 : memoryOfEach(process.constrainedMemory?.() ?? 0, many), patience(process.env));
 }

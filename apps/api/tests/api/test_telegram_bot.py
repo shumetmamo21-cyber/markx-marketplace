@@ -22,6 +22,7 @@ from sqlalchemy.orm import Session
 from markx.accounts.models import User
 from markx.core import settings_store
 from markx.core.brand import BRAND
+from markx.core.config import get_config
 from markx.core.db import session_scope
 from markx.core.ethiopian import date_in_words
 from markx.notifications import texts as outside_texts
@@ -598,7 +599,12 @@ def test_the_weekly_message_reads_as_figures_in_telegram(bazaar: Bazaar, db: Ses
     assert alpha["text"].startswith(
         f"{BRAND} weekly report, week from {week}: 1 orders received, 1 accepted, 0 completed."
     )
-    assert _buttons(alpha["reply_markup"]) == ["checkin"]
+    # No price waits, so none is asked about (D-206): the button opens the shop. With prices it asks as
+    # before: test_d206_small_things.py.
+    assert _buttons(alpha["reply_markup"]) == [
+        f"{get_config().public_origin}/en/seller/{bazaar.a_id}"
+    ]
+    assert "/checkin" not in alpha["text"]
     (beta,) = _pushed(BETA_TG, "seller.weekly_report")
     assert ETHIOPIC.search(beta["text"])
     assert "0" in beta["text"]

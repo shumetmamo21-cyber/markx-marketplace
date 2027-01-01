@@ -1724,6 +1724,40 @@ fi
 
 # -- 11b2. a bigger machine, and back (D-199) -------------------------------------------------
 
+echo "== the website hangs: it still runs and answers nobody (D-206)"
+# The process that draws the pages is stopped where it stands, as in a loop without an end.
+cat > "$work/drawing.cjs" <<'JS'
+// Which processes draw pages: the children of the first process of deploy/start.mjs. They are known by that
+// alone, for Next.js gives itself another name.
+const fs = require("node:fs");
+const parent = new Map();
+const starts = new Set();
+for (const pid of fs.readdirSync("/proc").filter((name) => /^[0-9]+$/.test(name))) {
+  try {
+    const stat = fs.readFileSync(`/proc/${pid}/stat`, "utf8");
+    parent.set(pid, stat.slice(stat.lastIndexOf(")") + 2).split(" ")[1]);
+    const [program, ...words] = fs.readFileSync(`/proc/${pid}/cmdline`, "utf8").split("\0");
+    if (/(^|\/)node$/.test(program) && words.some((word) => word.endsWith("deploy/start.mjs"))) starts.add(pid);
+  } catch {
+    // it has ended meanwhile
+  }
+}
+const first = [...starts].filter((pid) => !starts.has(parent.get(pid)));
+const drawing = [...parent].filter(([, from]) => first.includes(from)).map(([pid]) => pid);
+if (process.env.STOP_THEM) for (const pid of drawing) process.kill(Number(pid), "SIGSTOP");
+console.log(drawing.join(" "));
+JS
+drawing() { launch_compose exec -T "$@" web node - < "$work/drawing.cjs" | tr -d '\r'; }
+pages_come() { [[ "$(at "$launch_host" /en)" == *"</html>"* ]]; }
+hung="$(drawing --env STOP_THEM=1)"
+if [[ -z "$hung" ]]; then
+  fail "the process that draws the pages was not found"
+else
+  for _ in $(seq 40); do sleep 3; now="$(drawing)"; [[ -n "$now" && "$now" != "$hung" ]] && pages_come && break; done
+  if [[ -n "$now" && "$now" != "$hung" ]] && pages_come; then pass "a website that hangs is started anew by itself ($hung, now $now)"
+  else fail "the website hangs and nobody starts it anew ($hung, $now)"; launch_compose logs --tail 20 web; fi
+fi
+
 echo "== a bigger machine (D-199): the launch gives each part more, and on the small one as much as before"
 as_it_was="$(grep -E '^MARKX_.*(MEMORY|CPUS|PIDS|WORKERS|PROCESSES|_DB_.*)=' "$launch_etc/compose.env" | sort)"
 a_machine_with 3920
