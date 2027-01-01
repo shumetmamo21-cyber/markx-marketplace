@@ -91,6 +91,8 @@ async function wakes({ context, page }, message) {
   await cdp.send('ServiceWorker.deliverPushMessage', { origin: BASE, registrationId: await found, data: JSON.stringify(message) });
   await cdp.detach();
 }
+/** What a message says and where it leads: not the address of the phone or its mark, which are made by chance. */
+const says = ({ title, body, path }) => JSON.stringify([title, body, path.replace(/[0-9a-f-]{36}/g, '…')]);
 const shown = (page) => page.evaluate(async () => (await (await navigator.serviceWorker.ready).getNotifications()).map(({ title, body, tag, data }) => ({ title, body, tag, path: data?.path })));
 /** The same, once it stands still: a message that takes the place of the one before is gone for a moment.
  * Two at once are told at the first look. */
@@ -243,7 +245,7 @@ try {
   expect(news.length >= 1 && news.every((one) => one.path === `/en/orders/${order}`), `the phone's service got ${JSON.stringify(news)}`);
   const detail = (await caller(page)('GET', `/api/v1/me/orders/${order}`)).body;
   const code = detail.seller_orders[0].handover_code;
-  expect(code && !JSON.stringify(news).includes(code), 'the news say the code for the door');
+  expect(code && !news.map(says).join().includes(code), 'the news say the code for the door');
   const last = news.at(-1);
   await wakes(buyer, last);
   await wakes(buyer, last); // the same twice
@@ -253,19 +255,28 @@ try {
   const list = await settled(page);
   expect(list.length === 1 && list[0].body === last.body, `the phone shows ${JSON.stringify(list)}`);
   await wakes(buyer, { ...last, tag: 'x', title: 'x', path: 'https://evil.example/' });
-  await stands('x');
   const program = buyer.context.serviceWorkers()[0];
-  const press = (title) => program.evaluate(async (wanted) => {
-    const one = (await self.registration.getNotifications()).find((it) => it.title === wanted);
-    self.opened = [];
-    self.clients.openWindow = async (to) => { self.opened.push(to); };
-    self.dispatchEvent(new NotificationEvent('notificationclick', { notification: one }));
-    await new Promise((go) => setTimeout(go, 300));
-    return self.opened;
-  }, title);
-  const [to] = await press(last.title);
-  expect(to === `${BASE}/en/orders/${order}`, `pressed, it opens ${to}`);
-  expect((await press('x'))[0] === `${BASE}/`, 'news lead to another site');
+  // Both are taken in hand first: while one goes, the browser may not name the other for a moment.
+  const [opens, leads] = await program.evaluate(async (wanted) => {
+    let those = [];
+    for (let looks = 0; looks < 100 && !(those.length && those.every(Boolean)); looks += 1) {
+      const all = await self.registration.getNotifications();
+      those = wanted.map((title) => all.find((one) => one.title === title));
+      if (!those.every(Boolean)) await new Promise((go) => setTimeout(go, 100));
+    }
+    if (!those.every(Boolean)) throw new Error(`the phone does not show ${JSON.stringify(wanted)}`);
+    const all = [];
+    for (const one of those) {
+      const opened = [];
+      self.clients.openWindow = async (to) => { opened.push(to); };
+      self.dispatchEvent(new NotificationEvent('notificationclick', { notification: one }));
+      await new Promise((go) => setTimeout(go, 300));
+      all.push(opened);
+    }
+    return all;
+  }, [last.title, 'x']);
+  expect(opens.length === 1 && opens[0] === `${BASE}/en/orders/${order}`, `pressed, it opens ${opens}`);
+  expect(leads.length === 1 && leads[0] === `${BASE}/`, `news lead to another site: ${leads}`);
   console.log('4 the news come while no page is open, once, and open the order');
 
   // 5. At the door.
@@ -380,7 +391,7 @@ try {
   await other.page.locator('a[href*="/track/"]').first().waitFor();
   work();
   const [ring] = sent(shop.endpoint);
-  expect(ring?.urgent && new RegExp(`^/(am|en)/seller/${seller}/orders/`).test(ring.path) && !/Sara|\+251|09\d{8}/.test(JSON.stringify(ring)), `the shop's phone got ${JSON.stringify(ring)}`);
+  expect(ring?.urgent && new RegExp(`^/(am|en)/seller/${seller}/orders/`).test(ring.path) && !/Sara|\+251|09\d{8}/.test(says(ring)), `the shop's phone got ${JSON.stringify(ring)}`);
   // A price that did not arrive waits for a press: it may be another one by now.
   await shop.page.goto(`${BASE}/en/seller/${seller}/offers`);
   const row = main(shop.page).locator('li').filter({ has: shop.page.locator('input[name=price]') }).first();
