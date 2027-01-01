@@ -123,7 +123,7 @@ export function Inside({ lang, t, bot, chat }: { lang: Locale; t: Words; bot: st
         say(about === "order" ? a.mayWrite : a.mayWriteShop);
         // An order does not wait for long. A yes that comes later counts all the same (`heard`).
         await ask("web_app_request_write_access", "write_access_requested", "", 15_000);
-        await noted;
+        await Promise.race([noted, new Promise((go) => setTimeout(go, 3_000))]);
         setSaid(null);
       },
       outside: () => setSheet({ at: performance.now(), is: "bought" }),
