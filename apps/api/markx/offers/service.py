@@ -41,7 +41,7 @@ from markx.core.errors import Conflict, NotFound, PermissionDenied, ValidationFa
 from markx.core.ids import uuid7
 from markx.images import copies
 from markx.notifications import service as notifications
-from markx.offers import digital, reminders, shelf
+from markx.offers import digital, family, reminders, shelf
 from markx.offers.models import (
     Condition,
     DigitalDelivery,
@@ -112,6 +112,15 @@ def get_own_offer(
     if offer is None:
         raise NotFound("offer_not_found", "That offer was not found.")
     return offer
+
+
+def _own_offers(db: Session, seller_id: uuid.UUID, offer_id: uuid.UUID) -> list[Offer]:
+    """The shop's offer, locked, and behind it the other sizes of the same product (D-209): what the
+    shop says of a product it says of all of them."""
+    offers = family.locked(db, offer_id, seller_id=seller_id)
+    if not offers:
+        raise NotFound("offer_not_found", "That offer was not found.")
+    return offers
 
 
 def _offer_snapshot(offer: Offer) -> dict[str, object]:
@@ -309,7 +318,7 @@ def take_back(
     )  # fmt: skip
 
 
-def _set_in_shop(
+def set_in_shop(
     db: Session,
     offer: Offer,
     in_shop: int,
@@ -337,7 +346,11 @@ def _set_in_shop(
         raise Conflict(
             "stock_below_reserved",
             f"{kept} units in the shop are kept for open orders; stock cannot go below that.",
-            details={"reserved": kept, "orders": shelf.kept_for(db, offer.id)},
+            details={
+                "reserved": kept,
+                "orders": shelf.kept_for(db, offer.id),
+                "offer_id": str(offer.id),
+            },
         )
     on_hand = in_shop + elsewhere
     delta = on_hand - inventory.on_hand
@@ -532,7 +545,7 @@ def create_offer(
             .values(low_stock_threshold=data.low_stock_threshold)
         )
     reason = MovementReason.INITIAL if existing is None else MovementReason.SELLER_ADJUST
-    _set_in_shop(db, offer, data.quantity, reason=reason, actor_user_id=actor.user_id)
+    set_in_shop(db, offer, data.quantity, reason=reason, actor_user_id=actor.user_id)
     if old_price != data.price_santim:
         db.add(
             OfferPriceHistory(
@@ -566,53 +579,65 @@ def update_offer(
     """Quick edit (S-04, S-24). A price change is written to the price
     history and counts as confirming the price."""
     _require_trading(seller)
-    offer = get_own_offer(db, seller.id, offer_id, lock=True)
-    if offer.status == OfferStatus.REMOVED:
+    offers = _own_offers(db, seller.id, offer_id)
+    first = offers[0]
+    if first.status == OfferStatus.REMOVED:
         raise Conflict("offer_removed", "That offer was removed. Create it again to relist.")
-    if offer.digital_delivery is not None and (
+    if first.digital_delivery is not None and (
         delivers_by_seller_rider or delivers_by_partner_courier or offers_shop_collection
     ):
         raise ValidationFailed(
             "digital_not_carried", f"A digital item is released on {BRAND}, never delivered."
         )
-    before = _offer_snapshot(offer)
     now = _now()
-    if price_santim is not None and price_santim != offer.price_santim:
-        _check_price(price_santim)
-        db.add(
-            OfferPriceHistory(
-                offer_id=offer.id, old_price_santim=offer.price_santim,
-                new_price_santim=price_santim, changed_by_user_id=actor.user_id, changed_at=now,
-            )
-        )  # fmt: skip
-        offer.price_santim = price_santim
     if price_santim is not None:
-        # Sending the price, changed or not, is the seller confirming it.
-        offer.price_confirmed_at = now
-        if offer.status == OfferStatus.STALE:
-            offer.status = OfferStatus.ACTIVE
-    if warranty_months is not None:
-        offer.warranty_months = warranty_months
-    if warranty_note is not None:
-        offer.warranty_note = warranty_note or None
-    if delivers_by_seller_rider is not None:
-        offer.delivers_by_seller_rider = delivers_by_seller_rider
-    if delivers_by_partner_courier is not None:
-        offer.delivers_by_partner_courier = delivers_by_partner_courier
-    if offers_shop_collection is not None:
-        offer.offers_shop_collection = offers_shop_collection
-    if own_town_only is not None:
-        offer.own_town_only = own_town_only and offer.digital_delivery is None
-    if offer.digital_delivery is None:
-        _check_delivery(
-            offer.delivers_by_seller_rider, offer.delivers_by_partner_courier,
-            offer.offers_shop_collection,
-        )  # fmt: skip
-    db.flush()
-    after = _offer_snapshot(offer)
-    if after != before:
-        record_by(db, actor, "offer.update", "offer", offer.id, before=before, after=after)
-    return offer
+        _check_price(price_santim)
+    for offer in offers:
+        before = _offer_snapshot(offer)
+        # The price of all: a size with a price of its own keeps it (D-209).
+        if price_santim is not None and not offer.own_price:
+            change_price(db, actor, offer, price_santim, now)
+        if price_santim is not None:
+            # Sending the price, changed or not, is the seller confirming it.
+            offer.price_confirmed_at = now
+            if offer.status == OfferStatus.STALE:
+                offer.status = OfferStatus.ACTIVE
+        if warranty_months is not None:
+            offer.warranty_months = warranty_months
+        if warranty_note is not None:
+            offer.warranty_note = warranty_note or None
+        if delivers_by_seller_rider is not None:
+            offer.delivers_by_seller_rider = delivers_by_seller_rider
+        if delivers_by_partner_courier is not None:
+            offer.delivers_by_partner_courier = delivers_by_partner_courier
+        if offers_shop_collection is not None:
+            offer.offers_shop_collection = offers_shop_collection
+        if own_town_only is not None:
+            offer.own_town_only = own_town_only and offer.digital_delivery is None
+        if offer.digital_delivery is None:
+            _check_delivery(
+                offer.delivers_by_seller_rider, offer.delivers_by_partner_courier,
+                offer.offers_shop_collection,
+            )  # fmt: skip
+        db.flush()
+        after = _offer_snapshot(offer)
+        if after != before:
+            record_by(db, actor, "offer.update", "offer", offer.id, before=before, after=after)
+    return first
+
+
+def change_price(db: Session, actor: Actor, offer: Offer, price_santim: int, now: datetime) -> None:
+    """Another price, written to the price history. The caller holds the offer."""
+    if price_santim == offer.price_santim:
+        return
+    _check_price(price_santim)
+    db.add(
+        OfferPriceHistory(
+            offer_id=offer.id, old_price_santim=offer.price_santim,
+            new_price_santim=price_santim, changed_by_user_id=actor.user_id, changed_at=now,
+        )
+    )  # fmt: skip
+    offer.price_santim = price_santim
 
 
 def set_stock(
@@ -630,7 +655,7 @@ def set_stock(
     offer = get_own_offer(db, seller.id, offer_id, lock=True)
     if offer.status == OfferStatus.REMOVED:
         raise Conflict("offer_removed", "That offer was removed. Create it again to relist.")
-    inventory = _set_in_shop(
+    inventory = set_in_shop(
         db, offer, on_hand, reason=MovementReason.SELLER_ADJUST, actor_user_id=actor.user_id
     )
     if low_stock_threshold is not None:
@@ -656,31 +681,47 @@ def _change_status(
 
 def pause_offer(db: Session, actor: Actor, seller: Seller, offer_id: uuid.UUID) -> Offer:
     _require_trading(seller)
-    offer = get_own_offer(db, seller.id, offer_id, lock=True)
-    if offer.status not in (OfferStatus.ACTIVE, OfferStatus.STALE):
+    offers = _own_offers(db, seller.id, offer_id)
+    live = [one for one in offers if one.status in (OfferStatus.ACTIVE, OfferStatus.STALE)]
+    if not live:
         raise Conflict("offer_not_live", "Only a live offer can be paused.")
-    return _change_status(db, actor, offer, OfferStatus.PAUSED, "offer.pause")
+    for offer in live:
+        _change_status(db, actor, offer, OfferStatus.PAUSED, "offer.pause")
+    return offers[0]
 
 
 def resume_offer(db: Session, actor: Actor, seller: Seller, offer_id: uuid.UUID) -> Offer:
     """Resuming is a statement that the price and stock are right today."""
     _require_trading(seller)
-    offer = get_own_offer(db, seller.id, offer_id, lock=True)
-    if offer.status != OfferStatus.PAUSED:
+    offers = _own_offers(db, seller.id, offer_id)
+    paused = [one for one in offers if one.status == OfferStatus.PAUSED]
+    if not paused:
         raise Conflict("offer_not_paused", "Only a paused offer can be resumed.")
-    if not digital.ready_to_sell(db, offer):
+    if not all(digital.ready_to_sell(db, offer) for offer in paused):
         # A digital file or link listing goes on sale only with what it sells (D-115).
         raise Conflict("digital_file_missing", "Add the file or link this listing sells first.")
-    offer.price_confirmed_at = offer.stock_confirmed_at = _now()
-    return _change_status(db, actor, offer, OfferStatus.ACTIVE, "offer.resume")
+    now = _now()
+    for offer in paused:
+        offer.price_confirmed_at = offer.stock_confirmed_at = now
+        _change_status(db, actor, offer, OfferStatus.ACTIVE, "offer.resume")
+    return offers[0]
 
 
 def remove_offer(db: Session, actor: Actor, seller: Seller, offer_id: uuid.UUID) -> Offer:
     """Take the offer down. The row stays: orders and price history point at it."""
-    offer = get_own_offer(db, seller.id, offer_id, lock=True)
-    if offer.status == OfferStatus.REMOVED:
+    offers = [
+        one for one in _own_offers(db, seller.id, offer_id) if one.status != OfferStatus.REMOVED
+    ]
+    if not offers:
         raise Conflict("offer_removed", "That offer was already removed.")
-    return _change_status(db, actor, offer, OfferStatus.REMOVED, "offer.remove")
+    for offer in offers:
+        take_out(db, actor, offer)
+    return offers[0]
+
+
+def take_out(db: Session, actor: Actor, offer: Offer) -> None:
+    """The shop sells this one no more. The caller holds it."""
+    _change_status(db, actor, offer, OfferStatus.REMOVED, "offer.remove")
 
 
 def confirm_offers(
@@ -689,7 +730,8 @@ def confirm_offers(
     """The one-tap check-in (S-08): "my prices and stock are still right".
 
     Confirms the given offers, or every live one, and brings stale offers
-    back. Paused and removed offers are left alone. Returns how many.
+    back. Paused and removed offers are left alone. Returns how many; a product in several
+    sizes is one, and is confirmed with all of them (D-209).
     """
     _require_trading(seller)
     now = _now()
@@ -706,7 +748,7 @@ def confirm_offers(
         .with_for_update(key_share=True)
     )
     if offer_ids is not None:
-        query = query.where(Offer.id.in_(offer_ids))
+        query = query.where(Offer.id.in_(family.ids(db, offer_ids)))
     locked = list(db.scalars(query))
     if not locked:
         return 0
@@ -721,8 +763,18 @@ def confirm_offers(
         )
     )
     search.queue_for_offers(db, locked)
-    record_by(db, actor, "offer.confirm", "seller", seller.id, after={"offers": len(locked)})
-    return len(locked)
+    products = (
+        db.scalar(
+            select(func.count(family.LINE.distinct()))
+            .select_from(Offer)
+            .join(ProductVariant, ProductVariant.id == Offer.variant_id)
+            .join(Product, Product.id == ProductVariant.product_id)
+            .where(Offer.id.in_(locked))
+        )
+        or 0
+    )
+    record_by(db, actor, "offer.confirm", "seller", seller.id, after={"offers": products})
+    return products
 
 
 # -- staff moderation --------------------------------------------------------------
@@ -730,9 +782,11 @@ def confirm_offers(
 
 def staff_remove_offer(db: Session, actor: Actor, offer_id: uuid.UUID, *, reason: str) -> Offer:
     """Listing moderation (AD-03): staff take an offer down, with a reason."""
-    offer = db.scalar(select(Offer).where(Offer.id == offer_id).with_for_update(key_share=True))
-    if offer is None:
+    # Every size of it, also one that the shop has taken out (D-209).
+    offers = family.locked(db, offer_id, taken_out_too=True)
+    if not offers:
         raise NotFound("offer_not_found", "That offer was not found.")
+    offer = offers[0]
     conflict.refuse_conflict(
         db, actor, action="offer.staff_remove", target_type="offer", target_id=offer.id,
         seller_ids=[offer.seller_id],
@@ -741,8 +795,10 @@ def staff_remove_offer(db: Session, actor: Actor, offer_id: uuid.UUID, *, reason
         raise Conflict("offer_removed", "That offer was already removed.")
     # An offer the seller removed first is held too: removing it yourself
     # must not be a way to dodge a takedown and list it again tomorrow.
-    offer.removed_by_staff_at = _now()
-    _change_status(db, actor, offer, OfferStatus.REMOVED, "offer.staff_remove", reason=reason)
+    now = _now()
+    for one in offers:
+        one.removed_by_staff_at = now
+        _change_status(db, actor, one, OfferStatus.REMOVED, "offer.staff_remove", reason=reason)
     copies.queue_for_offer(db, offer)  # its photos' public copies go (D-137)
     _notify_owner(db, offer, "offer.removed_by_staff")
     return offer
@@ -751,21 +807,23 @@ def staff_remove_offer(db: Session, actor: Actor, offer_id: uuid.UUID, *, reason
 def staff_restore_offer(db: Session, actor: Actor, offer_id: uuid.UUID, *, reason: str) -> Offer:
     """Staff lift a takedown. Nothing is published by this: the offer stays
     removed, and the seller may list it again with today's price and stock."""
-    offer = db.scalar(select(Offer).where(Offer.id == offer_id).with_for_update(key_share=True))
-    if offer is None:
+    offers = family.locked(db, offer_id, taken_out_too=True)
+    if not offers:
         raise NotFound("offer_not_found", "That offer was not found.")
+    offer = offers[0]
     conflict.refuse_conflict(
         db, actor, action="offer.staff_restore", target_type="offer", target_id=offer.id,
         seller_ids=[offer.seller_id],
     )  # fmt: skip
     if offer.removed_by_staff_at is None:
         raise Conflict("offer_not_held", "That offer was not taken down by staff.")
-    offer.removed_by_staff_at = None
-    db.flush()
-    record_by(
-        db, actor, "offer.staff_restore", "offer", offer.id,
-        before={"held": True}, after={"held": False, "reason": reason},
-    )  # fmt: skip
+    for one in offers:
+        one.removed_by_staff_at = None
+        db.flush()
+        record_by(
+            db, actor, "offer.staff_restore", "offer", one.id,
+            before={"held": True}, after={"held": False, "reason": reason},
+        )  # fmt: skip
     copies.queue_for_offer(db, offer)  # ... and are made again
     _notify_owner(db, offer, "offer.restored_by_staff")
     return offer
@@ -812,6 +870,18 @@ def mark_stale_offers(db: Session, *, now: datetime | None = None) -> int:
         )
     )
     if stale:
+        # With a size go the others of its product (D-209), but never by waiting for somebody: whoever
+        # holds one of them is changing it.
+        stale += db.scalars(
+            select(Offer.id)
+            .where(
+                Offer.id.in_(set(family.ids(db, stale)) - set(stale)),
+                Offer.status == OfferStatus.ACTIVE,
+                Offer.price_confirmed_at < cutoff,
+            )
+            .order_by(Offer.id)
+            .with_for_update(key_share=True, skip_locked=True)
+        ).all()
         db.execute(
             update(Offer)
             .where(Offer.id.in_(stale))

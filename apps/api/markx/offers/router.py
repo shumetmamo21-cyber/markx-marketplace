@@ -22,6 +22,7 @@ from markx.accounts.deps import Principal, SellerContext, require_seller, requir
 from markx.accounts.permissions import SellerCapability, StaffCapability
 from markx.audit.service import record_list_view
 from markx.catalog import service as catalog
+from markx.catalog.choices import Differs
 from markx.catalog.models import ProductStatus, ProductVariant
 from markx.catalog.schemas import ProductIn
 from markx.core import ratelimit, settings_store
@@ -37,6 +38,8 @@ from markx.offers import digital, listings, price_list, reminders, selectors, se
 from markx.offers.schemas import (
     CheckInIn,
     CheckInOut,
+    ChoicesIn,
+    CountsIn,
     DashboardOut,
     DigitalLinkIn,
     HeldOfferOut,
@@ -46,6 +49,7 @@ from markx.offers.schemas import (
     OfferIn,
     OfferStatusOut,
     OfferUpdateIn,
+    PhotoColourIn,
     PriceHistoryOut,
     PriceListGroupOut,
     PriceListItemOut,
@@ -60,6 +64,7 @@ from markx.offers.schemas import (
     StaffListingOut,
     StockIn,
 )
+from markx.offers.sizes import Size
 from markx.sellers.models import SellerStatus
 
 router = APIRouter(prefix="/seller/{seller_id}", tags=["seller: offers"])
@@ -334,6 +339,14 @@ def _listing_body(listing: str) -> ListingIn:
         ) from exc
 
 
+def _differs(body: ListingIn | ChoicesIn) -> list[Differs]:
+    return [Differs(one.kind, one.name or "") for one in body.differs_in]
+
+
+def _sizes(body: ListingIn | ChoicesIn) -> list[Size]:
+    return [Size(one.words, one.quantity, one.price_santim) for one in body.choices]
+
+
 def _listing(
     db: Db, context: SellerContext, product_id: uuid.UUID, lang: str
 ) -> SellerListingDetailOut:
@@ -390,10 +403,13 @@ def create_listing(
     # One byte past the limit is enough to know a file is too large.
     most = settings_store.get_int(db, "images.max_upload_bytes") + 1
     uploads = [photo.file.read(most) for photo in photos or []]
-    fields = body.model_dump(exclude={"accepts_banned_list"})
+    fields = body.model_dump(exclude={"accepts_banned_list", "differs_in", "choices"})
     offer = listings.create_listing(
         db, context.principal.actor(request), context.seller,
-        listings.ListingInput(**fields, key=idempotency_key), uploads,
+        listings.ListingInput(
+            **fields, key=idempotency_key, differs_in=_differs(body), choices=_sizes(body)
+        ),
+        uploads,
     )  # fmt: skip
     product_id = db.scalar(
         select(ProductVariant.product_id).where(ProductVariant.id == offer.variant_id)
@@ -425,6 +441,60 @@ def update_listing(
         db, context.principal.actor(request), context.seller, product_id,
         listings.ListingChanges(fields=frozenset(sent), **body.model_dump(include=sent)),
     )  # fmt: skip
+    return _listing(db, context, product_id, lang)
+
+
+@router.put("/listings/{product_id}/choices", response_model=SellerListingDetailOut)
+def set_listing_choices(
+    product_id: uuid.UUID,
+    body: ChoicesIn,
+    context: OfferManager,
+    request: Request,
+    db: Db,
+    lang: LangQuery = "am",
+) -> SellerListingDetailOut:
+    """The sizes and colours of the shop's own product (D-209), each with its pieces and, where it has
+    one, a price of its own. The product keeps its link, photos, reviews and orders."""
+    listings.set_choices(
+        db, context.principal.actor(request), context.seller, product_id,
+        differs_in=_differs(body), choices=_sizes(body), quantity=body.quantity,
+        price_santim=body.price_santim,
+    )  # fmt: skip
+    return _listing(db, context, product_id, lang)
+
+
+@router.put("/listings/{product_id}/counts", response_model=SellerListingDetailOut)
+def count_listing_choices(
+    product_id: uuid.UUID,
+    body: CountsIn,
+    context: OfferManager,
+    request: Request,
+    db: Db,
+    lang: LangQuery = "am",
+) -> SellerListingDetailOut:
+    """How many of each size are in the shop now (D-209). All of these numbers are kept, or none:
+    `stock_below_reserved` says with `offer_id` which one is smaller than what orders hold."""
+    listings.count_choices(
+        db, context.principal.actor(request), context.seller, product_id,
+        {one.offer_id: one.on_hand for one in body.counts},
+    )  # fmt: skip
+    return _listing(db, context, product_id, lang)
+
+
+@router.put(
+    "/listings/{product_id}/photos/{image_id}/colour", response_model=SellerListingDetailOut
+)
+def set_listing_photo_colour(
+    product_id: uuid.UUID,
+    image_id: uuid.UUID,
+    body: PhotoColourIn,
+    context: OfferManager,
+    db: Db,
+    lang: LangQuery = "am",
+) -> SellerListingDetailOut:
+    """The colour that a photo shows (D-209)."""
+    service.require_trading(context.seller)
+    images.set_listing_photo_colour(db, context.seller.id, product_id, image_id, body.colour)
     return _listing(db, context, product_id, lang)
 
 

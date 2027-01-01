@@ -6363,6 +6363,48 @@ export interface paths {
         patch: operations["update_listing_api_v1_seller__seller_id__listings__product_id__patch"];
         trace?: never;
     };
+    "/api/v1/seller/{seller_id}/listings/{product_id}/choices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Listing Choices
+         * @description The sizes and colours of the shop's own product (D-209), each with its pieces and, where it has
+         *     one, a price of its own. The product keeps its link, photos, reviews and orders.
+         */
+        put: operations["set_listing_choices_api_v1_seller__seller_id__listings__product_id__choices_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/seller/{seller_id}/listings/{product_id}/counts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Count Listing Choices
+         * @description How many of each size are in the shop now (D-209). All of these numbers are kept, or none:
+         *     `stock_below_reserved` says with `offer_id` which one is smaller than what orders hold.
+         */
+        put: operations["count_listing_choices_api_v1_seller__seller_id__listings__product_id__counts_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/seller/{seller_id}/listings/{product_id}/digital-file": {
         parameters: {
             query?: never;
@@ -6441,6 +6483,26 @@ export interface paths {
          * @description Another photo of the shop's own listing, after its others.
          */
         post: operations["add_listing_photo_api_v1_seller__seller_id__listings__product_id__photos_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/seller/{seller_id}/listings/{product_id}/photos/{image_id}/colour": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Listing Photo Colour
+         * @description The colour that a photo shows (D-209).
+         */
+        put: operations["set_listing_photo_colour_api_v1_seller__seller_id__listings__product_id__photos__image_id__colour_put"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -9540,6 +9602,16 @@ export interface components {
             /** Reached */
             reached?: string | null;
         };
+        /** CameBackOut */
+        CameBackOut: {
+            /**
+             * Label
+             * @description Empty: from before the product had sizes.
+             */
+            label: string;
+            /** Pieces */
+            pieces: number;
+        };
         /** CancelIn */
         CancelIn: {
             /** Reason */
@@ -9576,6 +9648,11 @@ export interface components {
             orders_from?: string | null;
             /** Other Shops */
             other_shops: number;
+            /**
+             * Price From
+             * @default false
+             */
+            price_from: boolean;
             /** Price Is Fresh */
             price_is_fresh: boolean;
             /** Price Santim */
@@ -9877,6 +9954,33 @@ export interface components {
             read?: components["schemas"]["ReadDeliveryIn"][] | null;
         };
         /**
+         * ChoiceIn
+         * @description One size or colour: a word for each of `differs_in`, in their order.
+         */
+        ChoiceIn: {
+            /** Price Santim */
+            price_santim?: number | null;
+            /** Quantity */
+            quantity?: number | null;
+            /** Words */
+            words: string[];
+        };
+        /**
+         * ChoicesIn
+         * @description The sizes and colours that a product has from now on (D-209). One that is not named any more is
+         *     taken out; orders with it go on. Both lists empty: it has one version again, `quantity` pieces.
+         */
+        ChoicesIn: {
+            /** Choices */
+            choices?: components["schemas"]["ChoiceIn"][];
+            /** Differs In */
+            differs_in?: components["schemas"]["DiffersIn"][];
+            /** Price Santim */
+            price_santim?: number | null;
+            /** Quantity */
+            quantity?: number | null;
+        };
+        /**
          * ConfirmByPhoneIn
          * @description Staff called a buyer who cannot show the code (D-183).
          */
@@ -9948,6 +10052,24 @@ export interface components {
              * @description How many wait for a decision, whichever were asked for.
              */
             waiting: number;
+        };
+        /** CountIn */
+        CountIn: {
+            /**
+             * Offer Id
+             * Format: uuid
+             */
+            offer_id: string;
+            /** On Hand */
+            on_hand: number;
+        };
+        /**
+         * CountsIn
+         * @description How many of each size are in the shop now; those that are not named stay as they are.
+         */
+        CountsIn: {
+            /** Counts */
+            counts: components["schemas"]["CountIn"][];
         };
         /** CustomerOrderOut */
         CustomerOrderOut: {
@@ -10233,6 +10355,30 @@ export interface components {
             sent_at: string;
             /** Text */
             text: string;
+        };
+        /**
+         * DiffersIn
+         * @description What the choices of a product differ in (D-209): its size, its colour, or a word of the shop's
+         *     own, such as "Litres".
+         */
+        DiffersIn: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "size" | "colour" | "own";
+            /** Name */
+            name?: string | null;
+        };
+        /** DiffersOut */
+        DiffersOut: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "size" | "colour" | "own";
+            /** Name */
+            name: string;
         };
         /**
          * DigitalFileOut
@@ -11413,6 +11559,26 @@ export interface components {
             /** Width */
             width: number;
         };
+        /**
+         * InsteadOut
+         * @description A line that is wrong, of a product in several sizes (D-209).
+         */
+        InsteadOut: {
+            /**
+             * Order Item Id
+             * Format: uuid
+             */
+            order_item_id: string;
+            /**
+             * Other Label
+             * @default
+             */
+            other_label: string;
+            /** Other Offer Id */
+            other_offer_id?: string | null;
+            /** Sizes */
+            sizes?: components["schemas"]["SizeThereOut"][];
+        };
         /** InvitationIn */
         InvitationIn: {
             /** Note */
@@ -11737,6 +11903,10 @@ export interface components {
         };
         /** ListingPhotoOut */
         ListingPhotoOut: {
+            /** Colour */
+            colour?: string | null;
+            /** Colour Label */
+            colour_label?: string | null;
             /**
              * Id
              * Format: uuid
@@ -12576,6 +12746,8 @@ export interface components {
             offer_id: string;
             /** Quantity */
             quantity: number;
+            /** Sizes */
+            sizes?: components["schemas"]["SizeThereOut"][];
             /** Thumb Url */
             thumb_url: string | null;
             /** Title */
@@ -12966,6 +13138,11 @@ export interface components {
              */
             secret: string;
         };
+        /** PhotoColourIn */
+        PhotoColourIn: {
+            /** Colour */
+            colour: string | null;
+        };
         /**
          * PickUpIn
          * @description Who picks everything up at the shops (D-187): checked as a guest's name and number are.
@@ -13152,6 +13329,11 @@ export interface components {
             available: number;
             /** Brought In Own Town */
             brought_in_own_town: boolean;
+            /**
+             * Comes In
+             * @default
+             */
+            comes_in: string;
             /** Condition */
             condition: string;
             /** Currency */
@@ -13190,6 +13372,11 @@ export interface components {
             price_is_fresh: boolean;
             /** Price Santim */
             price_santim: number;
+            /**
+             * Prices Differ
+             * @default false
+             */
+            prices_differ: boolean;
             /** Product Name */
             product_name: string;
             /** Product Slug */
@@ -13347,6 +13534,13 @@ export interface components {
              */
             problem_type: "not_received" | "wrong_item" | "not_as_described" | "damaged" | "suspected_fake" | "other" | "does_not_fit" | "file_does_not_open" | "key_does_not_work";
             /**
+             * Sizes
+             * @description The size that would fit, of a product in several (D-209).
+             */
+            sizes?: {
+                [key: string]: string;
+            } | null;
+            /**
              * Wish
              * @default unknown
              * @enum {string}
@@ -13426,6 +13620,8 @@ export interface components {
              * @default false
              */
             goods_to_look_at: boolean;
+            /** Instead */
+            instead?: components["schemas"]["InsteadOut"][];
             /** Messages */
             messages: components["schemas"]["ProblemMessageOut"][];
             offer: components["schemas"]["ProblemOfferOut"] | null;
@@ -13619,6 +13815,11 @@ export interface components {
             /** Description */
             description: string;
             /**
+             * Differs In
+             * @description What the buyer chooses before ordering (D-209): size, colour.
+             */
+            differs_in?: string[];
+            /**
              * Handmade
              * @default false
              */
@@ -13723,6 +13924,8 @@ export interface components {
         };
         /** PublicImageOut */
         PublicImageOut: {
+            /** Colour */
+            colour?: string | null;
             /** Height */
             height: number;
             /**
@@ -14255,6 +14458,8 @@ export interface components {
         };
         /** RealPhotoOut */
         RealPhotoOut: {
+            /** Colour */
+            colour?: string | null;
             /** Height */
             height: number;
             /**
@@ -14516,7 +14721,7 @@ export interface components {
              * Reason
              * @enum {string}
              */
-            reason: "offer_unavailable" | "cart_full" | "shop_takes_no_orders";
+            reason: "offer_unavailable" | "cart_full" | "shop_takes_no_orders" | "choice_needed";
             /** Title */
             title: string;
             /** Title Lang */
@@ -14610,6 +14815,13 @@ export interface components {
             happened: boolean;
             /** Reason */
             reason: string;
+            /**
+             * Sizes
+             * @description With `another_piece`: another size in the place of a line.
+             */
+            sizes?: {
+                [key: string]: string;
+            } | null;
         };
         /** ResolveReportIn */
         ResolveReportIn: {
@@ -15088,6 +15300,41 @@ export interface components {
             /** Verified At */
             verified_at: string | null;
         };
+        /**
+         * SellerChoiceOut
+         * @description One size or colour of a shop's own product, as its shop sees it (D-209).
+         */
+        SellerChoiceOut: {
+            /** Available */
+            available: number;
+            /**
+             * Kept
+             * @description The same words as they are kept: a common colour by its code.
+             */
+            kept?: string[];
+            /** Label */
+            label: string;
+            /**
+             * Offer Id
+             * Format: uuid
+             */
+            offer_id: string;
+            /** On Hand */
+            on_hand: number;
+            /** On The Way */
+            on_the_way: number;
+            /**
+             * Own Price
+             * @description It keeps its price when the price of all changes.
+             */
+            own_price: boolean;
+            /** Price Santim */
+            price_santim: number;
+            /** Reserved */
+            reserved: number;
+            /** Words */
+            words: string[];
+        };
         /** SellerContactOut */
         SellerContactOut: {
             /** Phone */
@@ -15154,6 +15401,8 @@ export interface components {
         SellerListingDetailOut: {
             /** Available */
             available: number;
+            /** Came Back */
+            came_back?: components["schemas"]["CameBackOut"][];
             /**
              * Category Id
              * Format: uuid
@@ -15161,6 +15410,13 @@ export interface components {
             category_id: string;
             /** Category Name */
             category_name: string;
+            /**
+             * Choice Count
+             * @default 0
+             */
+            choice_count: number;
+            /** Choices */
+            choices?: components["schemas"]["SellerChoiceOut"][];
             /** Condition */
             condition: string;
             /**
@@ -15176,6 +15432,8 @@ export interface components {
             description_am: string;
             /** Description En */
             description_en: string;
+            /** Differs In */
+            differs_in?: components["schemas"]["DiffersOut"][];
             /** Digital Delivery */
             digital_delivery?: ("file" | "key" | "link") | null;
             digital_file?: components["schemas"]["DigitalFileOut"] | null;
@@ -15203,6 +15461,8 @@ export interface components {
             own_town_only: boolean;
             /** Photos */
             photos: components["schemas"]["ListingPhotoOut"][];
+            /** Price From Santim */
+            price_from_santim?: number | null;
             /** Price Santim */
             price_santim: number;
             /**
@@ -15238,6 +15498,11 @@ export interface components {
         SellerListingOut: {
             /** Available */
             available: number;
+            /**
+             * Choice Count
+             * @default 0
+             */
+            choice_count: number;
             /** Condition */
             condition: string;
             /**
@@ -15258,6 +15523,8 @@ export interface components {
             offer_id: string;
             /** Offer Status */
             offer_status: string;
+            /** Price From Santim */
+            price_from_santim?: number | null;
             /** Price Santim */
             price_santim: number;
             /**
@@ -15309,6 +15576,11 @@ export interface components {
              * @description What of it is free to sell.
              */
             available: number;
+            /**
+             * Choices
+             * @description Its sizes or colours; the counts above are those of all together.
+             */
+            choices?: components["schemas"]["SellerChoiceOut"][];
             /** Condition */
             condition: string;
             /**
@@ -15419,6 +15691,11 @@ export interface components {
              * @description What of it is free to sell.
              */
             available: number;
+            /**
+             * Choices
+             * @description Its sizes or colours; the counts above are those of all together.
+             */
+            choices?: components["schemas"]["SellerChoiceOut"][];
             /** Condition */
             condition: string;
             /**
@@ -15843,6 +16120,13 @@ export interface components {
              */
             reason?: string | null;
             /**
+             * Sizes
+             * @description With `another_piece`: another size in the place of a line.
+             */
+            sizes?: {
+                [key: string]: string;
+            } | null;
+            /**
              * Way
              * @enum {string}
              */
@@ -16252,6 +16536,24 @@ export interface components {
              */
             telegram: boolean;
         };
+        /**
+         * SizeThereOut
+         * @description One size or colour in which a product is sold now (D-209).
+         */
+        SizeThereOut: {
+            /**
+             * Available
+             * @description For a buyer at most 5.
+             */
+            available: number;
+            /** Label */
+            label: string;
+            /**
+             * Offer Id
+             * Format: uuid
+             */
+            offer_id: string;
+        };
         /** SpecOut */
         SpecOut: {
             /** Code */
@@ -16487,6 +16789,11 @@ export interface components {
             description_am: string;
             /** Description En */
             description_en: string;
+            /**
+             * Differs In
+             * @description What the buyer chooses before ordering (D-209): size, colour.
+             */
+            differs_in?: string[];
             /**
              * Handmade
              * @default false
@@ -17605,6 +17912,8 @@ export interface components {
             attribute_values: {
                 [key: string]: string;
             };
+            /** Colour */
+            colour?: string | null;
             /**
              * Id
              * Format: uuid
@@ -17616,6 +17925,8 @@ export interface components {
             label: string;
             /** Model Code */
             model_code: string | null;
+            /** Words */
+            words?: string[] | null;
         };
         /** VerificationLevelIn */
         VerificationLevelIn: {
@@ -28891,6 +29202,82 @@ export interface operations {
             };
         };
     };
+    set_listing_choices_api_v1_seller__seller_id__listings__product_id__choices_put: {
+        parameters: {
+            query?: {
+                lang?: string;
+            };
+            header?: never;
+            path: {
+                product_id: string;
+                seller_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChoicesIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SellerListingDetailOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    count_listing_choices_api_v1_seller__seller_id__listings__product_id__counts_put: {
+        parameters: {
+            query?: {
+                lang?: string;
+            };
+            header?: never;
+            path: {
+                product_id: string;
+                seller_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CountsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SellerListingDetailOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     set_listing_digital_file_api_v1_seller__seller_id__listings__product_id__digital_file_post: {
         parameters: {
             query?: {
@@ -29024,6 +29411,45 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ImageOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_listing_photo_colour_api_v1_seller__seller_id__listings__product_id__photos__image_id__colour_put: {
+        parameters: {
+            query?: {
+                lang?: string;
+            };
+            header?: never;
+            path: {
+                product_id: string;
+                image_id: string;
+                seller_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PhotoColourIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SellerListingDetailOut"];
                 };
             };
             /** @description Validation Error */

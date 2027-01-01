@@ -1,9 +1,10 @@
 "use client";
 
-import { useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import { fill } from "@/lib/i18n";
 import { BACK, NEXT } from "@/lib/icons";
+import { SHOW_PHOTO } from "@/lib/photo-of";
 
 import { Icon } from "./Icon";
 
@@ -34,6 +35,17 @@ export function Gallery({ pictures, t }: { pictures: GalleryPicture[]; t: Words 
     strip.current?.scrollTo({ left: index * strip.current.clientWidth });
   };
   const many = pictures.length > 1;
+  // A colour was chosen beside the photos (D-209).
+  useEffect(() => {
+    const look = (event: Event) => {
+      const index = pictures.findIndex((picture) => picture.id === (event as CustomEvent<string>).detail);
+      if (index < 0) return;
+      setReached(true);
+      strip.current?.scrollTo({ left: index * strip.current.clientWidth });
+    };
+    window.addEventListener(SHOW_PHOTO, look);
+    return () => window.removeEventListener(SHOW_PHOTO, look);
+  }, [pictures]);
   return (
     <section aria-label={t.title} className="space-y-2">
       <div className="relative" onPointerEnter={reach} onTouchStart={reach} onFocus={reach}>

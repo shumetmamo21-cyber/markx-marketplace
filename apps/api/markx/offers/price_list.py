@@ -38,7 +38,7 @@ from markx.core.config import get_config
 from markx.core.ethiopian import date_in_words, day_in_words, moment_in_words
 from markx.core.money import Money
 from markx.inside import links as inside
-from markx.offers import digital, selectors
+from markx.offers import digital, family, selectors
 from markx.offers.models import Condition, Inventory, Offer, OfferStatus
 from markx.sellers import buyer_payments, opening
 from markx.sellers.hours import ADDIS_ABABA
@@ -203,11 +203,11 @@ def _no_orders(
 def _why_left_out(
     db: Session,
     offer: Offer,
-    inventory: Inventory,
     variant: ProductVariant,
     product: Product,
     shown: bool,
     can_be_paid: bool,
+    left: int,
 ) -> str:
     """What is in the way first: each sentence must be true for whoever does what it says."""
     own = product.owner_seller_id is not None
@@ -228,7 +228,7 @@ def _why_left_out(
         return "old_price"
     if offer.digital_delivery is not None and not can_be_paid:
         return "nowhere_to_pay"
-    if not offer.unstocked and inventory.on_hand <= inventory.reserved:
+    if not offer.unstocked and left <= 0:
         return "sold_out"
     if offer.digital_delivery is not None and not shell.sells_digital():
         return "only_on_the_site"  # D-207
@@ -306,6 +306,7 @@ def make(
             Offer.seller_id == seller.id,
             # What the shop itself took out is not missing.
             (Offer.status != OfferStatus.REMOVED) | Offer.removed_by_staff_at.is_not(None),
+            family.stands_for_all(),  # several sizes are one line (D-209)
         )
         .order_by(Offer.id)
     ).all()
@@ -353,16 +354,20 @@ def make(
             group=heading[1],
             name=clean(row["product_name"]),
             details=_details(
-                row["variant_label"], offer.condition,
+                row["comes_in"] or row["variant_label"], offer.condition,
                 offer.made_to_order_days is not None, offer.digital_delivery is not None,
                 language,
             ),
-            price=Money(row["price_santim"], row["currency"]).format(
-                "en" if language == "en" else "am"
-            ),
-            # The page with the version that the price is for.
-            url=(bot and inside.product_link(bot, language, row["product_slug"], variant.id))
-            or f"{origin}/p/{row['product_slug']}?variant={row['variant_id']}",
+            price=_price(row, language),
+            # The page with the version that the price is for; of several sizes the buyer chooses.
+            url=(
+                bot
+                and inside.product_link(
+                    bot, language, row["product_slug"], None if row["comes_in"] else variant.id
+                )
+            )
+            or f"{origin}/p/{row['product_slug']}"
+            + ("" if row["comes_in"] else f"?variant={row['variant_id']}"),
         )
         for heading, row, offer, variant in in_order
     ]  # fmt: skip
@@ -380,6 +385,11 @@ def make(
     return replace(made, never=never, groups=groups, left_out=left, page=page)
 
 
+def _price(row: dict[str, Any], language: str) -> str:
+    price = Money(row["price_santim"], row["currency"]).format("en" if language == "en" else "am")
+    return say("list_from", language, price=price) if row["prices_differ"] else price
+
+
 def _left_out(
     db: Session, rows: list[Any], reader: str, *, can_be_paid: bool
 ) -> tuple[LeftOut, ...]:
@@ -390,16 +400,19 @@ def _left_out(
             db, rows[0][0].seller_id, [offer.id for offer, *_ in rows], reader
         )
     } if rows else {}  # fmt: skip
+    several = family.of_products(db, [product for *_, product in rows])
     found = []
     for offer, inventory, variant, product in rows:
+        each = several.get(product.id) or [family.Choice(offer, inventory, variant)]
         code = _why_left_out(
-            db, offer, inventory, variant, product, product.id in shown, can_be_paid
-        )
+            db, offer, variant, product, product.id in shown, can_be_paid,
+            sum(one.available for one in each),
+        )  # fmt: skip
         found.append(
             LeftOut(
                 offer.id, product.id, clean(names[offer.id]["name"]),
                 _details(
-                    names[offer.id]["variant_label"], offer.condition,
+                    "" if product.choices else names[offer.id]["variant_label"], offer.condition,
                     offer.made_to_order_days is not None, offer.digital_delivery is not None,
                     reader,
                 ),

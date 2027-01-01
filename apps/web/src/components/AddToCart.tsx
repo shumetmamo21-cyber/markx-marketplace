@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 
 import type { AddToCartLabels } from "@/lib/add-to-cart";
 import { browserApi, errorCode } from "@/lib/api/browser";
@@ -22,18 +22,31 @@ type Note = { label: string; hint: string };
 // which the shop reads before it confirms. With `price`, the button stands
 // with it in the bar that stays at the bottom of a phone's screen (`.buy-bar`,
 // D-123), and so does what came of pressing it.
-export function AddToCart({ offerId, cartHref, labels, quantity = 1, note, price }: { offerId: string; cartHref: string; labels: AddToCartLabels; quantity?: number; note?: Note; price?: string }) {
+export function AddToCart({ offerId, onMissing, cartHref, labels, quantity = 1, note, price }: { /** Null: the size is still to be chosen (D-209), and the button says so. */ offerId: string | null; onMissing?: () => void; cartHref: string; labels: AddToCartLabels; quantity?: number; note?: Note; price?: string }) {
   const [state, setState] = useState<"idle" | "adding" | "added" | "failed">("idle");
   const [code, setCode] = useState("unknown");
   const [words, setWords] = useState("");
   const noteId = useId();
+  // Another size is chosen (D-209): what was said of the one before is not said of it. The note stays.
+  const [said, setSaid] = useState(offerId);
+  if (said !== offerId) {
+    setSaid(offerId);
+    setState("idle");
+  }
+  const now = useRef(offerId);
+  useEffect(() => {
+    now.current = offerId;
+  }, [offerId]);
   const add = async () => {
+    if (!offerId) return onMissing?.();
     setState("adding");
     const { data, error } = await browserApi.PUT("/api/v1/cart/items/{offer_id}", {
       params: { path: { offer_id: offerId } },
       body: { quantity, keep_larger: true, ...(note ? { note: cleanNote(words) } : {}) },
     });
     if (data) tellCartCount(itemsIn(data));
+    // Meanwhile another size was chosen: the answer is not about that one.
+    if (now.current !== offerId) return;
     setCode(errorCode(error));
     setState(error ? "failed" : "added");
   };

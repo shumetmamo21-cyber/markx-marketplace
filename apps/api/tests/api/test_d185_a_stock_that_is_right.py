@@ -156,6 +156,8 @@ def test_a_number_below_what_is_kept_names_the_orders(bazaar: Bazaar, db: DbSess
     assert (refused.status_code, error_code(refused)) == (409, "stock_below_reserved")
     # Those whose goods lie in the shop, and not the one that is on its way.
     assert refused.json()["error"]["details"] == {
+        # Which count it is, where several are saved at once (D-209).
+        "offer_id": bazaar.a128["id"],
         "reserved": 2,
         "orders": [
             {"seller_order_id": one["part"], "order_code": one["code"], "pieces": 1}

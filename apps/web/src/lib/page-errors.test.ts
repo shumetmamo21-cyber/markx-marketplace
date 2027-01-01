@@ -11,8 +11,9 @@ import { DELIVERY_ERRORS, NOT_ON_AN_ORDER, ORDER_ERRORS, SHOP_ERRORS, STORE_ERRO
 
 const SRC = fileURLToPath(new URL("../", import.meta.url));
 const API = fileURLToPath(new URL("../../../api/markx/", import.meta.url));
-/** Said on the shop's page "Delivery" and on the staff's page "Places", and by no order (D-180). */
-const ELSEWHERE = ["delivery/shops.py", "delivery/places_desk.py"];
+/** Said on the shop's page "Delivery" and on the staff's page "Places", and by no order (D-180); and on the
+ * page of a product and the form for one, where its sizes are given (D-209). */
+const ELSEWHERE = ["delivery/shops.py", "delivery/places_desk.py", "offers/sizes.py"];
 const folder = (name: string) => readdirSync(join(API, name)).filter((file) => file.endsWith(".py") && !ELSEWHERE.includes(`${name}/${file}`)).map((file) => readFileSync(join(API, name, file), "utf8"));
 const file = (name: string) => readFileSync(join(API, name), "utf8");
 const OWN = ["network_unavailable", "server_unavailable", "unknown"];

@@ -28,7 +28,7 @@ from __future__ import annotations
 import logging
 import re
 import uuid
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import UTC, date, datetime, time, timedelta
 from types import EllipsisType
@@ -84,6 +84,7 @@ from markx.kept import service as kept
 from markx.notifications import service as notifications
 from markx.notifications import texts
 from markx.offers import digital as digital_items
+from markx.offers import family
 from markx.offers import selectors as offer_selectors
 from markx.offers import service as offers
 from markx.offers.models import (
@@ -362,6 +363,27 @@ def set_cart_item(
         )
         .on_conflict_do_update(index_elements=[CartItem.cart_id, CartItem.offer_id], set_=changes)
     )
+    _instead_of_what_is_gone(db, cart, offer_id)
+
+
+def _instead_of_what_is_gone(db: Session, cart: Cart, offer_id: uuid.UUID) -> None:
+    """The buyer has chosen a size (D-209): a line of the same product from before it had sizes, or
+    with one that is not sold any more, asked for just that."""
+    its = aliased(ProductVariant)
+    same_product = (
+        select(its.product_id).join(Offer, Offer.variant_id == its.id).where(Offer.id == offer_id)
+    ).scalar_subquery()
+    gone = (
+        select(Offer.id)
+        .join(ProductVariant, ProductVariant.id == Offer.variant_id)
+        .join(Product, Product.id == ProductVariant.product_id)
+        .where(
+            Product.id == same_product,
+            Product.choices.is_not(None),
+            Offer.status == OfferStatus.REMOVED,
+        )
+    )
+    db.execute(delete(CartItem).where(CartItem.cart_id == cart.id, CartItem.offer_id.in_(gone)))
 
 
 def _refuse_while_it_takes_no_orders(db: Session, offer_id: uuid.UUID) -> None:
@@ -480,6 +502,9 @@ def reorder(
                 else None,
                 "reason": refused.code
                 if refused.code in ("cart_full", "shop_takes_no_orders")
+                else "choice_needed"
+                if product is not None and visibility.is_shown(db, product)
+                and family.on_sale(db, [product.id])
                 else "offer_unavailable",
             })  # fmt: skip
             continue
@@ -515,6 +540,13 @@ class Line:
     shown: bool
     # Its shop is not away, nor closed for longer than an order may wait (D-171).
     takes_orders: bool = True
+    # Where this size is not sold any more: another one is (D-209).
+    sizes_left: bool = False
+
+    @property
+    def counts_as(self) -> uuid.UUID:
+        """What is one product for the limits on waiting pieces: all its sizes together (D-209)."""
+        return self.product.id if self.variant.choice is not None else self.offer.id
 
     @property
     def price(self) -> Money:
@@ -568,6 +600,7 @@ def load_lines(db: Session, cart_id: uuid.UUID, *, lock: bool = False) -> list[L
         seller_id: hours.takes_orders_from(now, *wait) is None
         for seller_id, hours in opening.hours_of(db, {seller.id for _, seller, *_ in rows}).items()
     }
+    left = family.on_sale(db, [product.id for *_, product, _inv in rows if product.choices])
     lines = []
     for item in items:
         offer, seller, store, variant, product, inventory = by_offer[item.offer_id]
@@ -576,6 +609,7 @@ def load_lines(db: Session, cart_id: uuid.UUID, *, lock: bool = False) -> list[L
                 item=item, offer=offer, seller=seller, store=store, variant=variant,
                 product=product, available=max(inventory.on_hand - inventory.reserved, 0),
                 shown=product.id in shown, takes_orders=takes_orders[seller.id],
+                sizes_left=product.id in left,
             )
         )  # fmt: skip
     return lines
@@ -584,6 +618,9 @@ def load_lines(db: Session, cart_id: uuid.UUID, *, lock: bool = False) -> list[L
 def line_problem(line: Line, min_level: int) -> str | None:
     """Why this line cannot be ordered right now, or None (G.5 step 2).
     A missing note on an item made to order is `missing_note`, not this."""
+    if line.shown and line.product.choices and line.offer.status == OfferStatus.REMOVED:
+        # From before it came in sizes, or a size that is not sold any more (D-209).
+        return "choice_needed" if line.sizes_left else "offer_not_available"
     if line.offer.status != OfferStatus.ACTIVE:
         return "offer_not_available"
     if line.seller.status != SellerStatus.ACTIVE or line.seller.verification_level < min_level:
@@ -1408,11 +1445,13 @@ def _refuse_above_unconfirmed_for(db: Session, whose: Any, quote: Quote) -> None
     per_offer = settings_store.get_int(db, "orders.max_unconfirmed_units_per_offer")
     per_seller = settings_store.get_int(db, "orders.max_unconfirmed_units_per_seller")
     waiting = db.execute(
-        select(OrderItem.offer_id, SellerOrder.seller_id, func.sum(OrderItem.quantity))
+        select(family.LINE, SellerOrder.seller_id, func.sum(OrderItem.quantity))
         .join(SellerOrder, SellerOrder.id == OrderItem.seller_order_id)
+        .join(Offer, Offer.id == OrderItem.offer_id)
+        .join(ProductVariant, ProductVariant.id == Offer.variant_id)
         .join(Order, Order.id == SellerOrder.order_id)
         .where(whose, SellerOrder.status == SellerOrderStatus.PLACED)
-        .group_by(OrderItem.offer_id, SellerOrder.seller_id)
+        .group_by(family.LINE, SellerOrder.seller_id)
     ).all()
     by_offer: dict[uuid.UUID, int] = {}
     by_seller: dict[uuid.UUID, int] = {}
@@ -1420,8 +1459,10 @@ def _refuse_above_unconfirmed_for(db: Session, whose: Any, quote: Quote) -> None
         by_offer[offer_id] = by_offer.get(offer_id, 0) + int(units)
         by_seller[seller_id] = by_seller.get(seller_id, 0) + int(units)
     for group in quote.groups:
+        wanted: dict[uuid.UUID, int] = {}
         for line in group.lines:
-            if by_offer.get(line.offer.id, 0) + line.item.quantity > per_offer:
+            wanted[line.counts_as] = wanted.get(line.counts_as, 0) + line.item.quantity
+            if by_offer.get(line.counts_as, 0) + wanted[line.counts_as] > per_offer:
                 raise Conflict(
                     "unconfirmed_offer_limit",
                     f"You have ordered as many of this item as {BRAND} allows before the shop "
@@ -1547,7 +1588,7 @@ def _refuse_above_browser_and_address(
     }
     of_offer: dict[uuid.UUID, int] = {}
     for line in quote.lines:
-        of_offer[line.offer.id] = of_offer.get(line.offer.id, 0) + line.item.quantity
+        of_offer[line.counts_as] = of_offer.get(line.counts_as, 0) + line.item.quantity
     for kind, setting, wanted in (
         ("unconfirmed_offer", "guest_checkout.waiting_pieces_per_ip_and_offer", of_offer),
         ("unconfirmed_store", "guest_checkout.waiting_pieces_per_ip_and_shop", of_shop),
@@ -2348,6 +2389,44 @@ def _move(
         )
     )
     db.flush()
+
+
+def hold_counts(
+    db: Session, seller_order_ids: Collection[uuid.UUID], others: Collection[uuid.UUID] = ()
+) -> None:
+    """Every count that these orders can still change, locked in the order in which everybody locks
+    them: of what was ordered, of what is held for it or in its place, and of the `others` of the same
+    shop. A shop locks all sizes of a product at once (D-209), so the order matters."""
+    if not seller_order_ids:
+        return
+    of_them = OrderItem.seller_order_id.in_(list(seller_order_ids))
+    touched = {
+        *others,
+        *db.scalars(select(OrderItem.offer_id).where(of_them)),
+        *db.scalars(
+            select(InventoryReservation.offer_id)
+            .join(OrderItem, OrderItem.id == InventoryReservation.order_item_id)
+            .where(of_them, InventoryReservation.status == "held")
+        ),
+        *db.scalars(
+            select(DisputeItem.other_offer_id)
+            .join(OrderItem, OrderItem.id == DisputeItem.order_item_id)
+            .where(of_them, DisputeItem.other_offer_id.is_not(None))
+        ),
+    }
+    db.scalars(
+        select(Inventory)
+        .join(Offer, Offer.id == Inventory.offer_id)
+        .where(
+            Inventory.offer_id.in_(touched),
+            Offer.seller_id.in_(
+                select(SellerOrder.seller_id).where(SellerOrder.id.in_(list(seller_order_ids)))
+            ),
+        )
+        .order_by(Inventory.offer_id)
+        .with_for_update(of=Inventory)
+        .execution_options(populate_existing=True)
+    ).all()
 
 
 def _release_everything(
@@ -3438,6 +3517,8 @@ def complete_after_problem_window(db: Session, *, now: datetime | None = None) -
         )
     )
     completed = 0
+    # What an earlier one locked stays locked until the end: so all of them at once, in the one order.
+    hold_counts(db, [one.id for one in due])
     for seller_order in due:
         seller_order_id = seller_order.id
         try:
@@ -3980,6 +4061,7 @@ def open_dispute(
     description: str,
     wish: str = "unknown",
     wrong: Mapping[uuid.UUID, int] | None = None,
+    sizes: Mapping[uuid.UUID, uuid.UUID] | None = None,
     now: datetime | None = None,
 ) -> SellerOrder:
     """The buyer reports a problem on their own order (`settling.report`)."""
@@ -3998,7 +4080,7 @@ def open_dispute(
         raise NotFound("order_not_found", "That order was not found.")
     return settling.report(
         db, order, seller_order, user_id=user.id, problem_type=problem_type,
-        description=description, wish=wish, wrong=wrong, now=now,
+        description=description, wish=wish, wrong=wrong, sizes=sizes, now=now,
     )  # fmt: skip
 
 
@@ -4123,6 +4205,7 @@ def resolve_dispute(
     goods_returned: bool = False,
     amount_santim: int | None = None,
     happened: bool = True,
+    sizes: Mapping[uuid.UUID, uuid.UUID] | None = None,
     now: datetime | None = None,
 ) -> SellerOrder:
     """Staff decide a reported problem (`settling.decide`)."""
@@ -4130,7 +4213,7 @@ def resolve_dispute(
 
     return settling.decide(
         db, actor, seller_order_id, decision=decision, reason=reason,
-        goods_returned=goods_returned, amount_santim=amount_santim, happened=happened, now=now,
+        goods_returned=goods_returned, amount_santim=amount_santim, happened=happened, sizes=sizes, now=now,
     )  # fmt: skip
 
 

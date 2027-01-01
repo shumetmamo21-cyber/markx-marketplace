@@ -11,6 +11,7 @@ import { apiErrorText, fill, type Locale, type Messages } from "@/lib/i18n";
 import type { ListingErrors } from "@/lib/listing-errors";
 import { isAsSent, LISTING_CONDITIONS, listingRequest, MADE_TO_ORDER_MAX_DAYS } from "@/lib/listing";
 import { draftOf, dropArrived, dropDraft, keepDraft, type ListingValues, typedIn } from "@/lib/listing-draft";
+import { NO_SIZES, type Sizes, sizesKept } from "@/lib/sizes";
 import { BUTTON, BUTTON_QUIET, CARD, FIELD, FILE, HEADING, LINK } from "@/lib/ui";
 import type { ListingDigitalWords } from "@/lib/offer-words";
 import type { GoesWords } from "@/lib/place-words";
@@ -24,6 +25,7 @@ import { Naming } from "../ShopWords";
 import { ListingWords } from "./ListingWords";
 import { OfferDelivery } from "./OfferDelivery";
 import { type Photo, PhotoPicker } from "./PhotoPicker";
+import { SizesField, wordSaid } from "./SizesField";
 
 type Props = {
   lang: Locale;
@@ -34,7 +36,7 @@ type Props = {
   categories: { id: string; label: string }[];
   /** Where the shop sends (D-180). */
   said: components["schemas"]["ShopDeliveryOut"];
-  t: Pick<Messages, "listings" | "banned" | "condition"> & { apiErrors: ListingErrors; digital: ListingDigitalWords; sending: GoesWords };
+  t: Pick<Messages, "listings" | "banned" | "condition" | "sizes"> & { apiErrors: ListingErrors; digital: ListingDigitalWords; sending: GoesWords };
 };
 
 const BANNED = ["weapons", "drugs", "counterfeit", "stolen", "pirated", "adult", "wildlife", "other"] as const;
@@ -139,6 +141,8 @@ function Form({ lang, sellerId, like, categories, photosAtMost, said: sends, sta
   const [kind, setKind] = useState<DigitalKind>(isDigitalKind(start.digital_kind) ? start.digital_kind : "file");
   const [madeToOrder, setMadeToOrder] = useState(start.sold === "made_to_order");
   const [photos, setPhotos] = useState<Photo[]>([]);
+  const [sizes, setSizes] = useState<Sizes>(() => sizesKept(start.choices) ?? NO_SIZES);
+  const several = sizes.on && !digital;
   const [reading, setReading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<{ text: string; code: string } | null>(null);
@@ -157,6 +161,7 @@ function Form({ lang, sellerId, like, categories, photosAtMost, said: sends, sta
     session.current = sessionMark();
   }, []);
   const seller = encodeURIComponent(sellerId);
+  const whole = useRef<HTMLFormElement>(null);
   /** Kept at once with every letter: nobody knows when the phone takes the page away. */
   const keep = (form: HTMLFormElement) => {
     // Not after it is published, and not once somebody has signed out in another tab.
@@ -165,15 +170,24 @@ function Form({ lang, sellerId, like, categories, photosAtMost, said: sends, sta
     keepDraft(sellerId, { like, key: key.current, sent: sent.current, values: typed.current });
   };
 
+  // What is pressed there stands in no field of its own: kept as soon as it is in the form.
+  const drawn = useRef(sizes);
+  useEffect(() => {
+    if (drawn.current === sizes || !whole.current) return;
+    drawn.current = sizes;
+    keep(whole.current);
+  });
+
   return (
     <form
+      ref={whole}
       className="space-y-4"
       onInput={(event) => keep(event.currentTarget)}
       onSubmit={async (event) => {
         event.preventDefault();
         const element = event.currentTarget;
         const form = new FormData(element);
-        const body = listingRequest(form);
+        const body = listingRequest(form, sizes, photos.map((photo) => (photo.colour && sizes.words.colour.includes(photo.colour) ? photo.colour : null)));
         if (!body) return;
         const file = body.digital_delivery === "file" ? form.get("digital_file") : null;
         if (body.digital_delivery === "file") {
@@ -249,7 +263,14 @@ function Form({ lang, sellerId, like, categories, photosAtMost, said: sends, sta
 
       <fieldset className={`${CARD} space-y-3 p-4`}>
         <legend className={HEADING}>{l.stepPhotos}</legend>
-        <PhotoPicker photos={photos} onChange={setPhotos} onReading={setReading} most={photosAtMost} t={t} />
+        <PhotoPicker
+          photos={photos}
+          onChange={setPhotos}
+          onReading={setReading}
+          most={photosAtMost}
+          colours={several && sizes.kinds.includes("colour") ? { ask: t.sizes.photoColour, any: t.sizes.photoAny, words: sizes.words.colour.map((word) => ({ word, said: wordSaid("colour", word, t.sizes) })) } : undefined}
+          t={t}
+        />
       </fieldset>
 
       <fieldset className={`${CARD} space-y-3 p-4`}>
@@ -291,9 +312,11 @@ function Form({ lang, sellerId, like, categories, photosAtMost, said: sends, sta
                 <label className="block space-y-1"><span className="text-sm font-semibold">{l.madeToOrderDays}</span><input name="days" type="number" required min={1} max={MADE_TO_ORDER_MAX_DAYS} step={1} inputMode="numeric" defaultValue={start.days} className={FIELD} /></label>
                 <p className="text-sm text-slate">{l.madeToOrderLead}</p>
               </>
-            ) : (
+            ) : several ? null : (
               <label className="block space-y-1"><span className="text-sm font-semibold">{l.quantity}</span><input name="quantity" type="number" required min={1} step={1} inputMode="numeric" defaultValue={start.quantity} className={FIELD} /></label>
             )}
+            <input type="hidden" name="choices" value={JSON.stringify(sizes)} />
+            <SizesField value={sizes} onChange={setSizes} madeToOrder={madeToOrder} t={t.sizes} price={t.apiErrors} />
           </>
         )}
       </fieldset>

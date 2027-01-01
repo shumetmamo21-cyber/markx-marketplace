@@ -7,7 +7,7 @@ import { priceToSantim, santimAsTyped } from "@/lib/amounts";
 import { browserApi, errorCode } from "@/lib/api/browser";
 import type { components } from "@/lib/api/schema";
 import { goesOf } from "@/lib/goes";
-import { apiErrorText, fill, type Locale, type Messages } from "@/lib/i18n";
+import { apiErrorText, fill, listed, type Locale, type Messages } from "@/lib/i18n";
 import type { OfferRowWords } from "@/lib/offer-words";
 import { BUTTON, BUTTON_QUIET, CARD, LINK } from "@/lib/ui";
 import { langOf } from "@/lib/words-lang";
@@ -15,6 +15,7 @@ import { langOf } from "@/lib/words-lang";
 import { BirrField } from "./BirrField";
 import { PageLink } from "./PageLink";
 import { OfferDelivery } from "./seller/OfferDelivery";
+import { SizeCounts } from "./seller/SizeCounts";
 import { ProductThumb } from "./ProductThumb";
 import { ProblemNotice } from "./Resilience";
 import { Mark } from "./StatusBadge";
@@ -46,6 +47,9 @@ export function SellerOfferRow({ lang, sellerId, offer, said, hidden, price, t, 
 }) {
   const s = t.seller;
   const digital = offer.digital_delivery ?? null;
+  // In several sizes (D-209) each has its own number, below; the price here is the one of all.
+  const several = offer.choices ?? [];
+  const counted = !digital && !several.length;
   const { busy, act } = useActing();
   const [changed, setChanged] = useState(false);
   const [note, setNote] = useState<{ ok: boolean; text: string; code: string; retry?: () => void; kept?: Kept } | null>(null);
@@ -84,7 +88,7 @@ export function SellerOfferRow({ lang, sellerId, offer, said, hidden, price, t, 
   const typed = (form: HTMLFormElement) => {
     const answers = new FormData(form);
     // What cannot be read is not saved (the field says so): it is no other price either.
-    return { price: priceToSantim(String(answers.get("price") ?? "")) ?? 0, stock: digital ? offer.on_hand : Number(answers.get("stock")) };
+    return { price: priceToSantim(String(answers.get("price") ?? "")) ?? 0, stock: counted ? Number(answers.get("stock")) : offer.on_hand };
   };
 
   const statusText = s[`offer_${offer.status}` as "offer_active"] ?? offer.status;
@@ -147,12 +151,12 @@ export function SellerOfferRow({ lang, sellerId, offer, said, hidden, price, t, 
             <span className="block text-sm font-semibold">{s.price}</span>
             <BirrField name="price" words={t.apiErrors} required defaultValue={santimAsTyped(offer.price_santim)} className="min-h-12 w-36 rounded-card border border-line bg-white px-3" />
           </label>
-          {digital ? null : (
+          {counted ? (
             <label className="space-y-1">
               <span className="block text-sm font-semibold">{s.stockInShop}</span>
               <input name="stock" type="number" required min={0} inputMode="numeric" defaultValue={offer.on_hand} className="min-h-12 w-24 rounded-card border border-line bg-white px-3" />
             </label>
-          )}
+          ) : null}
           {/* One of many on the page: loud only where something waits to be saved. */}
           <button type="submit" disabled={busy} className={changed ? BUTTON : BUTTON_QUIET}>{s.save}</button>
           {offer.status === "active" || offer.status === "paused" ? (
@@ -176,6 +180,12 @@ export function SellerOfferRow({ lang, sellerId, offer, said, hidden, price, t, 
           {offer.on_the_way ? <p className="text-slate">{fill(s.stockAway, { count: offer.on_the_way })}</p> : null}
         </div>
       )}
+      {several.length && !hidden && !offer.made_to_order_days ? (
+        <details>
+          <summary className="min-h-12 cursor-pointer py-3 text-sm font-semibold text-highland underline">{fill(t.sizes.several, { count: several.length })}: {listed(several.map((one) => `${one.words.join(" ")} (${one.on_hand})`), lang)}</summary>
+          <SizeCounts lang={lang} sellerId={sellerId} productId={offer.product_id} choices={several} t={t} />
+        </details>
+      ) : null}
       {/* One product can be kept in the shop's town, or at the shop (D-180). While the shop sends nowhere
           there is nothing to choose. */}
       {!hidden && !digital && said && (said.own_town !== "none" || said.other_towns !== "none") ? (

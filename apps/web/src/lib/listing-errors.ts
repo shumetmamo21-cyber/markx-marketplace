@@ -8,6 +8,8 @@ export const LISTING_ERRORS = [
   "amount_unclear", "attribute_belongs_to_variants", "attribute_code_taken", "attribute_not_found",
   "attribute_not_in_category", "attribute_required", "attribute_value_invalid", "brand_exists",
   "brand_not_found", "category_inactive", "category_not_found", "category_slug_taken",
+  "choice_count_missing", "choice_twice", "choice_word_invalid", "choices_invalid",
+  "choices_missing", "choices_not_digital", "choices_too_many", "choices_word_missing",
   "conflict_of_interest", "conflict_own_account", "conflict_own_order", "conflict_own_submission",
   "delivery_option_required", "description_required", "digital_delivery_invalid", "digital_file_empty",
   "digital_file_missing", "digital_file_not_accepted", "digital_file_too_large", "digital_file_type",

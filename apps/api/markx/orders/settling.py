@@ -38,20 +38,25 @@ from datetime import datetime, timedelta
 from typing import Any
 
 from sqlalchemy import and_, exists, func, or_, select, text, update
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, aliased
 
 from markx.audit import service as audit
 from markx.audit.service import Actor
+from markx.catalog import choices
+from markx.catalog.models import Product, ProductVariant
 from markx.core import settings_store
 from markx.core.errors import Conflict, NotFound, ValidationFailed
 from markx.core.security import decrypt_text, encrypt_text
 from markx.delivery.models import Shipment
 from markx.offers import digital as digital_items
+from markx.offers import family
 from markx.offers import service as offers
 from markx.offers.models import (
     DigitalDelivery,
     Inventory,
     InventoryReservation,
+    Offer,
+    OfferStatus,
     ReservationStatus,
 )
 from markx.ops import staff_events
@@ -152,6 +157,69 @@ def _wrong(db: Session, case: DisputeCase) -> dict[uuid.UUID, DisputeItem]:
     }
 
 
+# -- another size in its place (D-209) --------------------------------------------------------------
+
+
+def sizes_of(db: Session, offer_ids: Sequence[uuid.UUID], language: str) -> dict[uuid.UUID, list[dict[str, Any]]]:  # fmt: skip
+    """For each of these offers the sizes and colours in which its product is sold now, and how many
+    are free of each; none for a product that has one version."""
+    its = aliased(ProductVariant)
+    products: dict[uuid.UUID, Product] = {}
+    for offer_id, product in db.execute(
+        select(Offer.id, Product)
+        .join(its, its.id == Offer.variant_id)
+        .join(Product, Product.id == its.product_id)
+        .where(Offer.id.in_(offer_ids), Product.choices.is_not(None))
+    ):
+        products[offer_id] = product
+    several = family.of_products(db, products.values())
+    return {
+        offer_id: [
+            {
+                "offer_id": one.offer.id,
+                "label": choices.label(product.choices, one.variant.choice or [], language),
+                "available": one.available,
+            }
+            for one in several.get(product.id, [])
+        ]
+        for offer_id, product in products.items()
+    }
+
+
+def _in_its_place(bought: uuid.UUID, other: uuid.UUID | None) -> uuid.UUID | None:
+    """The same size again is the same goods, and no other one."""
+    return None if other == bought else other
+
+
+def _say_which(
+    db: Session, part: SellerOrder, case: DisputeCase, others: Mapping[uuid.UUID, uuid.UUID] | None
+) -> bool:
+    """Which size takes the place of which line: a size of the same product. None: as it was said
+    before. Whether that is another one than before."""
+    if others is None:
+        return False
+    wrong = _wrong(db, case)
+    bought = {item.id: item.offer_id for item in _items(db, part)}
+    sold = sizes_of(db, list(bought.values()), "en")
+    for item_id, offer_id in others.items():
+        there = {one["offer_id"] for one in sold.get(bought.get(item_id, item_id), [])}
+        if item_id not in wrong or offer_id not in there:
+            raise ValidationFailed(
+                "problem_size", "Choose a size or colour in which this product is sold."
+            )
+    changed = False
+    words = family.choices_of(db, others.values())
+    for item_id, one in wrong.items():
+        other = _in_its_place(bought[item_id], others.get(item_id))
+        changed = changed or one.other_offer_id != other
+        if one.other_offer_id != other:
+            # What it is called stays with the problem, whatever the shop calls its goods later.
+            one.other_choice = words[other] if other else None
+        one.other_offer_id = other
+    db.flush()
+    return changed
+
+
 # -- the report ------------------------------------------------------------------------------------
 
 
@@ -165,12 +233,13 @@ def report(
     description: str,
     wish: str = "unknown",
     wrong: Mapping[uuid.UUID, int] | None = None,
+    sizes: Mapping[uuid.UUID, uuid.UUID] | None = None,
     now: datetime | None = None,
 ) -> SellerOrder:
     """The buyer reports a problem (`delivered -> disputed`, C-16), only on a delivered part and only
     inside its problem window; a guest by the order's own link, in the same time and words. `wrong`:
-    the lines that are wrong, and how many of each; none named: all of them. The caller holds the
-    part."""
+    the lines that are wrong, and how many of each; none named: all of them. `sizes`: the size that
+    would fit, for lines of a product in several (D-209). The caller holds the part."""
     now = now or service._now()
     if part.status != SellerOrderStatus.DELIVERED:
         raise Conflict(
@@ -204,6 +273,7 @@ def report(
     db.add(case)
     db.flush()
     _mark(db, case, marked)
+    _say_which(db, part, case, sizes)
     service._notify_buyer(db, part, order, "order.problem_reported")
     service._notify_seller(db, part, order, "order.problem_reported_for_seller")
     if problem_type in STAFF_DECIDE:
@@ -262,10 +332,12 @@ def shop_answers(
     amount_santim: int | None = None,
     goods_back: bool = False,
     reason: str | None = None,
+    sizes: Mapping[uuid.UUID, uuid.UUID] | None = None,
     now: datetime | None = None,
 ) -> SellerOrder:
     """What the shop offers, or that it does not agree. The same answer again changes nothing: its
-    answer was lost on the way."""
+    answer was lost on the way. `sizes`: with another piece, the size that takes the place of a line
+    (D-209); none named: the one that the buyer wished for, or the same goods."""
     part = service._own_seller_order(db, seller, member, seller_order_id)
     now = now or service._now()
     case = _case(db, part)
@@ -278,9 +350,14 @@ def shop_answers(
     same = (case.way, case.amount_santim, case.goods_back, case.way_reason) == (
         way.value, amount, goods_back, reason,
     )  # fmt: skip
-    if same and (
-        case.stage == CaseStage.BUYER
-        or (case.stage == CaseStage.STAFF and case.staff_why == StaffWhy.DISAGREES)
+    another_size = way == Way.ANOTHER_PIECE and _another_size(db, case, sizes)
+    if (
+        same
+        and not another_size
+        and (
+            case.stage == CaseStage.BUYER
+            or (case.stage == CaseStage.STAFF and case.staff_why == StaffWhy.DISAGREES)
+        )
     ):
         return part
     _refuse_if_over(case)
@@ -294,12 +371,16 @@ def shop_answers(
             "problem_answers_used",
             "You have changed your answer often enough. The buyer answers the one that stands.",
         )
+    _hold_counts(db, part, sizes)
     if way != Way.ANOTHER_PIECE:
         _free_replacement(db, part, member.user_id, now)
-    elif case.way != Way.ANOTHER_PIECE and not _hold_replacement(db, case, member.user_id, now):
-        raise Conflict(
-            "no_piece_left", "No other piece is left. Correct your stock first, or offer the money."
-        )
+    elif _say_which(db, part, case, sizes) or case.way != Way.ANOTHER_PIECE:
+        _free_replacement(db, part, member.user_id, now)
+        if not _hold_replacement(db, case, member.user_id, now):
+            raise Conflict(
+                "no_piece_left",
+                "No other piece is left. Correct your stock first, or offer the money.",
+            )
     case.way, case.amount_santim, case.goods_back = way.value, amount, goods_back
     case.way_reason = reason
     case.offer_number += 1
@@ -488,6 +569,7 @@ def _end(
     """What was settled has happened: the part ends as it was settled, and so does the case."""
     way = Way(case.way or Way.NONE)
     decision = DECISION_OF[way]
+    _hold_counts(db, part)
     if way == Way.ALL_BACK:
         _refund(db, part, actor_type=actor_type, user_id=user_id, now=now)
     else:
@@ -542,25 +624,55 @@ def _refund(
 # -- the pieces ------------------------------------------------------------------------------------
 
 
+def _another_size(
+    db: Session, case: DisputeCase, sizes: Mapping[uuid.UUID, uuid.UUID] | None
+) -> bool:
+    """Whether these are other sizes than those that were said before."""
+    if sizes is None:
+        return False
+    wrong = _wrong(db, case)
+    bought = dict(
+        db.execute(select(OrderItem.id, OrderItem.offer_id).where(OrderItem.id.in_(wrong))).all()
+    )
+    return any(
+        one.other_offer_id != _in_its_place(bought[item_id], sizes.get(item_id))
+        for item_id, one in wrong.items()
+    )
+
+
+def _hold_counts(
+    db: Session, part: SellerOrder, sizes: Mapping[uuid.UUID, uuid.UUID] | None = None
+) -> None:
+    """Every count that settling this order can touch, before the first of them changes. One size may be
+    given back after another one was held (D-209)."""
+    service.hold_counts(db, [part.id], (sizes or {}).values())
+
+
 def _hold_replacement(
     db: Session, case: DisputeCase, user_id: uuid.UUID | None, now: datetime, *,
     left_the_shop: bool = False,
 ) -> bool:  # fmt: skip
-    """Another piece of each line that is wrong, held as the first one was. Nothing is held for goods
+    """Another piece of each line that is wrong, held as the first one was, or the other size in its
+    place (D-209). Nothing is held for goods
     without a count: made to order, or digital. False: one of them has none left, and nothing is
     held; unless they have `left_the_shop` already: then the others are held all the same, and the
     count of that one may say so too."""
     ordered = db.execute(
-        select(InventoryReservation, DisputeItem.quantity)
+        select(
+            InventoryReservation.order_item_id,
+            func.coalesce(DisputeItem.other_offer_id, InventoryReservation.offer_id),
+            DisputeItem.quantity,
+        )
         .join(DisputeItem, DisputeItem.order_item_id == InventoryReservation.order_item_id)
         .where(DisputeItem.case_id == case.id, ~InventoryReservation.replacement)
         .order_by(InventoryReservation.offer_id, InventoryReservation.id)
     ).all()
     with db.begin_nested() as all_or_none:
-        for first, many in ordered:
+        # In the order in which everybody locks the counts.
+        for item_id, offer_id, many in sorted(ordered, key=lambda one: (one[1], one[0])):
             if not offers.hold_stock(
-                db, first.offer_id, many, reference_type="order_item",
-                reference_id=first.order_item_id, actor_user_id=user_id,
+                db, offer_id, many, reference_type="order_item",
+                reference_id=item_id, actor_user_id=user_id,
             ):  # fmt: skip
                 if left_the_shop:
                     continue
@@ -568,7 +680,7 @@ def _hold_replacement(
                 return False
             db.add(
                 InventoryReservation(
-                    offer_id=first.offer_id, order_item_id=first.order_item_id, quantity=many,
+                    offer_id=offer_id, order_item_id=item_id, quantity=many,
                     replacement=True, expires_at=now + timedelta(days=30),
                 )
             )  # fmt: skip
@@ -601,9 +713,25 @@ def _free_replacement(
 
 
 def another_piece_is_there(db: Session, case: DisputeCase) -> bool:
-    """Whether the shop can offer another piece of everything that is wrong: for its page."""
+    """Whether the shop can offer another piece of everything that is wrong: for its page. Of a
+    product in several sizes any of them may do (D-209)."""
     if case.way == Way.ANOTHER_PIECE:
         return True
+    of_it, its, left = aliased(ProductVariant), aliased(ProductVariant), aliased(Inventory)
+    other = aliased(Offer)
+    another_size = (
+        exists()
+        .where(
+            of_it.id == OrderItem.variant_id,
+            its.product_id == of_it.product_id,
+            its.choice.is_not(None),
+            other.variant_id == its.id,
+            other.status != OfferStatus.REMOVED,
+            left.offer_id == other.id,
+            left.on_hand - left.reserved >= DisputeItem.quantity,
+        )
+        .correlate(OrderItem, DisputeItem)
+    )
     short = db.scalar(
         select(DisputeItem.order_item_id)
         .join(OrderItem, OrderItem.id == DisputeItem.order_item_id)
@@ -612,6 +740,7 @@ def another_piece_is_there(db: Session, case: DisputeCase) -> bool:
         .where(
             DisputeItem.case_id == case.id,
             Inventory.on_hand - Inventory.reserved < DisputeItem.quantity,
+            ~another_size,
         )
         .limit(1)
     )
@@ -708,6 +837,7 @@ def decide(
     goods_returned: bool = False,
     amount_santim: int | None = None,
     happened: bool = True,
+    sizes: Mapping[uuid.UUID, uuid.UUID] | None = None,
     now: datetime | None = None,
 ) -> SellerOrder:
     """Staff decide a reported problem (G.7, AD-09), with a written reason, whatever its stage.
@@ -740,6 +870,7 @@ def decide(
         # What the shop had answered stays there to read.
         case.shop_way, case.shop_amount_santim = case.way, case.amount_santim
         case.shop_goods_back, case.shop_reason = case.goods_back, case.way_reason
+    _hold_counts(db, part, sizes)
     if decision == CaseDecision.NO_ACTION:
         _free_replacement(db, part, actor.user_id, now)
         service.complete_seller_order(
@@ -760,10 +891,10 @@ def decide(
         amount = _amount(part, amount_santim) if way == Way.PART_BACK else None
         if way != Way.ANOTHER_PIECE:
             _free_replacement(db, part, actor.user_id, now)
-        elif case.way != Way.ANOTHER_PIECE and not _hold_replacement(
-            db, case, actor.user_id, now, left_the_shop=happened
-        ):
-            raise Conflict("no_piece_left", "The shop has no other piece left.")
+        elif _say_which(db, part, case, sizes) or case.way != Way.ANOTHER_PIECE:
+            _free_replacement(db, part, actor.user_id, now)
+            if not _hold_replacement(db, case, actor.user_id, now, left_the_shop=happened):
+                raise Conflict("no_piece_left", "The shop has no other piece left.")
         case.way, case.amount_santim = way.value, amount
         case.goods_back = goods_returned
         case.way_reason = reason
@@ -868,6 +999,8 @@ def move_on(db: Session, now: datetime) -> int:
         .limit(BATCH)
     ).all()
     moved = 0
+    # What an earlier one locked stays locked until the end: so all of them at once, in the one order.
+    service.hold_counts(db, [part_id for _, part_id in due])
     for case_id, part_id in due:
         try:
             with db.begin_nested():

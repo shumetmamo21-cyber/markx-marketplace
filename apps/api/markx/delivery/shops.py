@@ -13,16 +13,18 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import ColumnElement, delete, func, or_, select
+from sqlalchemy import ColumnElement, delete, exists, or_, select
 from sqlalchemy.orm import Session
 
 from markx.audit.service import Actor, record_by
+from markx.catalog.models import Product, ProductVariant
 from markx.core import settings_store
 from markx.core.brand import BRAND
 from markx.core.errors import Conflict, ValidationFailed
 from markx.delivery import places
 from markx.delivery.models import Region, ShopDelivery, ShopDeliveryPrice, Town
 from markx.delivery.ways import markx_parts, sends
+from markx.offers import family
 from markx.offers.models import Offer, OfferStatus
 from markx.sellers.models import Seller
 
@@ -166,15 +168,37 @@ def _stays(seller_id: uuid.UUID, asked: datetime) -> tuple[ColumnElement[bool], 
         Offer.digital_delivery.is_(None),
         ~Offer.delivers_by_seller_rider,
         ~Offer.delivers_by_partner_courier,
-        Offer.created_at <= asked,
+        # A product of the shop's own that was there then may have got its sizes since (D-209).
+        or_(
+            Offer.created_at <= asked,
+            exists().where(
+                ProductVariant.id == Offer.variant_id,
+                Product.id == ProductVariant.product_id,
+                Product.owner_seller_id == seller_id,
+                Product.created_at <= asked,
+            ),
+        ),
     )
 
 
 def _pick_up_only(db: Session, seller: Seller, row: ShopDelivery | None) -> int:
     if row is None or row.pick_up_asked_at is None or row.pick_up_answered_at is not None:
         return 0
-    query = select(func.count()).select_from(Offer)
-    return db.scalar(query.where(*_stays(seller.id, row.pick_up_asked_at))) or 0
+    return len(_asked_about(db, seller, row.pick_up_asked_at))
+
+
+def _asked_about(db: Session, seller: Seller, asked: datetime) -> list[uuid.UUID]:
+    """One offer for each product, the newest first: its sizes go the same way (D-209)."""
+    rows = db.execute(
+        select(family.LINE, Offer.id)
+        .join(ProductVariant, ProductVariant.id == Offer.variant_id)
+        .where(*_stays(seller.id, asked))
+        .order_by(Offer.id)
+    )
+    first: dict[uuid.UUID, uuid.UUID] = {}
+    for product, offer_id in rows:
+        first.setdefault(product, offer_id)
+    return sorted(first.values(), reverse=True)
 
 
 def pick_up_only(db: Session, seller: Seller) -> list[uuid.UUID]:
@@ -182,13 +206,7 @@ def pick_up_only(db: Session, seller: Seller) -> list[uuid.UUID]:
     row = db.get(ShopDelivery, seller.id)
     if row is None or row.pick_up_asked_at is None:
         return []
-    return list(
-        db.scalars(
-            select(Offer.id)
-            .where(*_stays(seller.id, row.pick_up_asked_at))
-            .order_by(Offer.id.desc())
-        )
-    )
+    return _asked_about(db, seller, row.pick_up_asked_at)
 
 
 def send_too(db: Session, actor: Actor, seller: Seller, only: Collection[uuid.UUID] | None) -> int:
@@ -202,10 +220,21 @@ def send_too(db: Session, actor: Actor, seller: Seller, only: Collection[uuid.UU
     if row.pick_up_answered_at is not None:
         # Another tab, or another member of the team, was first: its answer stands.
         raise Conflict("send_too_answered", "This question has been answered already.")
-    query = select(Offer).where(*_stays(seller.id, row.pick_up_asked_at))
+    asked = _asked_about(db, seller, row.pick_up_asked_at)
     if only is not None:
-        query = query.where(Offer.id.in_(list(only)))
-    offers = db.scalars(query.order_by(Offer.id).with_for_update(key_share=True)).all()
+        # Any size that is named names its product.
+        named = set(family.ids(db, list(only)))
+        asked = [one for one in asked if one in named]
+    offers = db.scalars(
+        select(Offer)
+        .where(
+            Offer.id.in_(family.ids(db, asked)),
+            ~Offer.delivers_by_seller_rider,
+            ~Offer.delivers_by_partner_courier,
+        )
+        .order_by(Offer.id)
+        .with_for_update(key_share=True)
+    ).all()
     for offer in offers:
         offer.delivers_by_seller_rider = True
         record_by(
@@ -214,7 +243,7 @@ def send_too(db: Session, actor: Actor, seller: Seller, only: Collection[uuid.UU
         )  # fmt: skip
     row.pick_up_answered_at = datetime.now(UTC)
     db.flush()
-    return len(offers)
+    return len(asked)
 
 
 def _rows(

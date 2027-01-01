@@ -14,7 +14,7 @@ import { BUTTON, BUTTON_QUIET, CARD } from "@/lib/ui";
 import { PageLink } from "./PageLink";
 import { ProblemNotice } from "./Resilience";
 
-type Text = Pick<Messages["orders"], "reorder" | "reordering" | "reorderLead" | "reorderDone" | "reorderPriceChanged" | "reorderUnavailable" | "reorderNotNow" | "reorderCartFull" | "reorderOtherShops" | "reorderGoToCart" | "reorderFailed">;
+type Text = Pick<Messages["orders"], "reorder" | "reordering" | "reorderLead" | "reorderDone" | "reorderPriceChanged" | "reorderUnavailable" | "reorderChoice" | "reorderChoose" | "reorderNotNow" | "reorderCartFull" | "reorderOtherShops" | "reorderGoToCart" | "reorderFailed">;
 
 /** The product's name in its place, in its own language (D-150). The API says which: this
  * page has no room to find it out. */
@@ -69,9 +69,9 @@ export function ReorderButton({ orderId, lang, t }: { orderId: string; lang: Loc
           <ul className="space-y-1">
             {result.missing.map((line) => (
               <li key={line.offer_id} className="text-clay">
-                {named({ cart_full: t.reorderCartFull, shop_takes_no_orders: t.reorderNotNow, offer_unavailable: t.reorderUnavailable }[line.reason], line)}
+                {named({ cart_full: t.reorderCartFull, shop_takes_no_orders: t.reorderNotNow, offer_unavailable: t.reorderUnavailable, choice_needed: t.reorderChoice }[line.reason], line)}
                 {line.product_slug ? (
-                  <> · <PageLink href={`/${lang}/p/${line.product_slug}`} className="font-semibold underline">{t.reorderOtherShops}</PageLink></>
+                  <> · <PageLink href={`/${lang}/p/${line.product_slug}`} className="font-semibold underline">{line.reason === "choice_needed" ? t.reorderChoose : t.reorderOtherShops}</PageLink></>
                 ) : null}
               </li>
             ))}

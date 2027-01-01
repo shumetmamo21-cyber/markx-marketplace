@@ -3,6 +3,7 @@ from __future__ import annotations
 import uuid
 from datetime import datetime
 from enum import StrEnum
+from typing import Any
 
 from sqlalchemy import (
     BigInteger,
@@ -18,7 +19,7 @@ from sqlalchemy import (
     func,
     text,
 )
-from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from markx.core.db import Base, CreatedAt, Timestamps, UUIDPrimaryKey, in_check
@@ -374,6 +375,12 @@ class DisputeItem(Base):
         UUID(as_uuid=True), ForeignKey("order_items.id", ondelete="RESTRICT"), primary_key=True
     )
     quantity: Mapped[int] = mapped_column(Integer, nullable=False)
+    # The other size in its place (D-209), where shop and buyer settle on one; else the same goods.
+    other_offer_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("offers.id", ondelete="RESTRICT")
+    )
+    # What that size was called when they settled on it: {"ways": [...], "words": [...]}.
+    other_choice: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
 
 
 class DisputeReplacedItem(UUIDPrimaryKey, CreatedAt, Base):

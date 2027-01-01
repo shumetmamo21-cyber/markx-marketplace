@@ -9,7 +9,7 @@ const SELLER = [
 ] as const satisfies readonly (keyof Messages["seller"])[];
 const DIGITAL = ["badge_file", "badge_key", "badge_link"] as const satisfies readonly (keyof Messages["digital"])[];
 
-export type OfferRowWords = Pick<Messages, "condition" | "apiErrors"> & {
+export type OfferRowWords = Pick<Messages, "condition" | "apiErrors" | "sizes"> & {
   seller: Pick<Messages["seller"], (typeof SELLER)[number]>;
   digital: Pick<Messages["digital"], (typeof DIGITAL)[number]>;
   sending: GoesWords;
@@ -18,7 +18,7 @@ export type OfferRowWords = Pick<Messages, "condition" | "apiErrors"> & {
 const pick = <T extends object, K extends keyof T>(from: T, keys: readonly K[]) => Object.fromEntries(keys.map((key) => [key, from[key]])) as Pick<T, K>;
 
 export const offerRowWords = (t: Messages): OfferRowWords => ({
-  seller: pick(t.seller, SELLER), digital: pick(t.digital, DIGITAL), sending: goesWords(t.sending), condition: t.condition, apiErrors: t.apiErrors,
+  seller: pick(t.seller, SELLER), digital: pick(t.digital, DIGITAL), sending: goesWords(t.sending), condition: t.condition, apiErrors: t.apiErrors, sizes: t.sizes,
 });
 
 const LISTING = [

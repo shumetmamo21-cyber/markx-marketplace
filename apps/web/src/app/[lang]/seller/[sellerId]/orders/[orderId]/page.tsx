@@ -33,7 +33,7 @@ import { PageLink } from "@/components/PageLink";
 import { ProductThumb } from "@/components/ProductThumb";
 import { ShopReceived } from "@/components/ReceivedPart";
 import { NotAllowed } from "@/components/seller/NotAllowed";
-import { RiderLink } from "@/components/seller/RiderLink";
+import { RiderLink } from "@/components/seller/OrderLate";
 import { ShopProblemCard } from "@/components/seller/ShopProblemCard";
 import { RiderThen } from "@/components/RiderThen";
 import { allowed } from "@/lib/api/found";

@@ -16,6 +16,7 @@ import { fill, isLocale } from "@/lib/i18n";
 import { getMessages } from "@/lib/messages";
 import { pageBefore, pageOf, SHOP_PAGE } from "@/lib/orders-view";
 import { shopRefuses } from "@/lib/session";
+import { priceOfSizes } from "@/lib/sizes";
 import { shopTitled } from "@/lib/title";
 import { BUTTON, BUTTON_QUIET, LINK } from "@/lib/ui";
 import { offerRowWords } from "@/lib/offer-words";
@@ -79,7 +80,7 @@ export default async function SellerOffersPage({ params, searchParams }: PagePro
             offer={offer}
             said={sends.data}
             hidden={trades ? null : t.listings.hidden}
-            price={formatPrice(offer.price_santim, lang)}
+            price={priceOfSizes(offer, (santim) => formatPrice(santim, lang), t.card.from)}
             t={rowText}
             confirmedText={fill(s.confirmedAgo, { ago: timeAgo(offer.price_confirmed_at, lang) })}
             // A shop's own listing keeps its photos on its listing page (D-114).

@@ -13,8 +13,8 @@ import { LISTING_ERRORS, listingErrors } from "./listing-errors";
 
 const API = fileURLToPath(new URL("../../../api/markx/", import.meta.url));
 const FILES = [
-  ...["listings", "service", "digital", "reminders", "shelf", "router"].map((name) => `offers/${name}.py`),
-  "images/service.py", "images/copies.py", "accounts/deps.py", "catalog/service.py", "trust/conflict.py",
+  ...["listings", "sizes", "service", "digital", "reminders", "shelf", "router"].map((name) => `offers/${name}.py`),
+  "images/service.py", "images/copies.py", "accounts/deps.py", "catalog/service.py", "catalog/choices.py", "trust/conflict.py",
   ...readdirSync(`${API}core`).filter((name) => name.endsWith(".py")).map((name) => `core/${name}`),
 ];
 /** What the browser finds out by itself: no connection, no answer, a price that cannot be read. */

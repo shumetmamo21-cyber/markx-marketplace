@@ -10,7 +10,7 @@ from typing import Any
 from sqlalchemy import func, select, tuple_
 from sqlalchemy.orm import Session
 
-from markx.catalog import service, visibility
+from markx.catalog import choices, service, visibility
 from markx.catalog.models import (
     Attribute,
     AttributeOption,
@@ -296,12 +296,23 @@ def product_out(
             {
                 "id": v.id,
                 "attribute_values": v.attribute_values,
-                "label": _variant_label(attributes, v.attribute_values),
+                "label": choices.label(product.choices, v.choice, language)
+                if v.choice is not None
+                else _variant_label(attributes, v.attribute_values),
+                "words": [
+                    choices.word_of(way, word, language)
+                    for way, word in zip(choices.read(product.choices), v.choice, strict=False)
+                ]
+                if v.choice is not None
+                else None,
+                "colour": choices.colour_of(product.choices, v.choice),
                 "model_code": v.model_code,
                 "is_active": v.is_active,
             }
             for v in variants
         ],
+        # What a buyer chooses before ordering (D-209): "Size", "Colour"; empty: nothing.
+        "differs_in": [choices.name_of(way, language) for way in choices.read(product.choices)],
         "redirected_from": None,
         "handmade": product.handmade,
         "sold_by": None,
@@ -336,7 +347,9 @@ def variant_labels(db: Session, products: Iterable[Product], language: str) -> d
     shows it, for screens that list variants of several products. Asked for all of them
     together, and what a category's details are called once for each category (D-170): most
     products have one version without a label."""
-    category_of = {product.id: product.category_id for product in products}
+    category_of, differs = {}, {}
+    for product in products:
+        category_of[product.id], differs[product.id] = product.category_id, product.choices
     labels: dict[uuid.UUID, str] = {}
     attributes: dict[uuid.UUID, dict[str, dict[str, Any]]] = {}
     for variant in db.scalars(
@@ -348,8 +361,10 @@ def variant_labels(db: Session, products: Iterable[Product], language: str) -> d
             assert category is not None
             rules = service.attribute_rules(db, category)
             attributes[category_id] = {a["code"]: a for a in attributes_out(db, rules, language)}
-        labels[variant.id] = _variant_label(
-            attributes.get(category_id, {}), variant.attribute_values
+        labels[variant.id] = (
+            choices.label(differs[variant.product_id], variant.choice, language)
+            if variant.choice is not None
+            else _variant_label(attributes.get(category_id, {}), variant.attribute_values)
         )
     return labels
 

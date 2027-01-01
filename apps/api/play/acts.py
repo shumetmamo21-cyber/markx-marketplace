@@ -745,19 +745,41 @@ class Acts:
 
     def shop_offers(self, part: Part, way: str, *, amount: int = 0, goods_back: bool = False) -> None:  # fmt: skip
         """Another piece, a part of the money, all of it, or "I do not agree"."""
+        instead = self.another_size(part) if way == "another_piece" else {}
+        sizes = {line.item_id: instead.get(line.item_id, line.good).offer_id for line in part.lines if line.good.size}  # fmt: skip
+        assert part.problem is not None
+        sizes = {one: offer for one, offer in sizes.items() if one in part.problem.wrong}
         self._shop(
             part, "problem/answer",
             {"way": way, "amount_santim": in_the_form(amount) if amount else None,
              "goods_back": goods_back,
-             "reason": "It was whole when we gave it." if way == "none" else None},
+             "reason": "It was whole when we gave it." if way == "none" else None,
+             **({"sizes": sizes} if way == "another_piece" and sizes else {})},
         )  # fmt: skip
-        self.book.offered(part, way, amount, goods_back)
+        self.book.offered(part, way, amount, goods_back, instead)
         self.looks(part)
+
+    def another_size(self, part: Part) -> dict[str, Good]:
+        """What does not fit is changed for another size where one is there (D-209): the one of which
+        most are left."""
+        assert part.problem is not None
+        out: dict[str, Good] = {}
+        for line in part.lines:
+            pieces = part.problem.wrong.get(line.item_id, 0)
+            others = [
+                good for good in part.shop.goods
+                if line.good.size and good.line == line.good.line and good is not line.good
+                and good.free >= pieces > 0
+            ]  # fmt: skip
+            if others:
+                out[line.item_id] = max(others, key=lambda good: (good.free, good.size))
+        return out
 
     def another_piece_is_there(self, part: Part) -> bool:
         assert part.problem is not None
+        others = self.another_size(part)
         return all(
-            line.good.free >= part.problem.wrong[line.item_id]
+            line.item_id in others or line.good.free >= part.problem.wrong[line.item_id]
             for line in part.lines
             if line.good.counted and line.item_id in part.problem.wrong
         )
@@ -1006,7 +1028,22 @@ class Acts:
     def new_price(self, good: Good, price: int) -> None:
         owner = good.shop.owner
         self.new_prices += 1
-        if owner.telegram_works and not self.world.telegram.away and self.new_prices % 2:
+        several = [one for one in good.shop.goods if good.size and one.line == good.line]
+        if good.own_price:
+            # One size has a price of its own (D-209): the page of the product keeps all of them.
+            owner.browser.put(
+                f"/seller/{good.shop.id}/listings/{good.product_id}/choices",
+                {
+                    "differs_in": [{"kind": "size"}],
+                    "choices": [
+                        {"words": [one.size],
+                         "price_santim": in_the_form(price if one is good else one.price, price=True)
+                         if one.own_price else None}
+                        for one in several
+                    ],
+                },
+            )  # fmt: skip
+        elif owner.telegram_works and not self.world.telegram.away and self.new_prices % 2:
             # In the bot, as people write an amount (D-189).
             ref = good.offer_id.replace("-", "")[-6:]
             said = owner.says(text=f"/price {ref} {typed(price, price=True)}")
@@ -1016,26 +1053,42 @@ class Acts:
                 f"/seller/{good.shop.id}/offers/{good.offer_id}",
                 {"price_santim": in_the_form(price, price=True)},
             )
-        good.price, good.confirmed_at = price, self.world.clock.now()
+        for one in several or [good]:
+            # The price of all: a size with one of its own keeps it, and is confirmed with them.
+            if one is good or not (one.own_price or good.own_price):
+                one.price = price
+            one.confirmed_at = self.world.clock.now()
 
     def counts(self, good: Good, there: int, *, in_the_bot: bool = False) -> None:
         """The shop counts what lies there and writes the number down (D-185)."""
         self.book.follow_the_pieces()
-        path = f"/seller/{good.shop.id}/offers/{good.offer_id}/stock"
+        path, body = f"/seller/{good.shop.id}/offers/{good.offer_id}/stock", {"on_hand": there}
+        if good.size:  # all sizes stand on one page (D-209)
+            path = f"/seller/{good.shop.id}/listings/{good.product_id}/counts"
+            body = {"counts": [{"offer_id": good.offer_id, "on_hand": there}]}  # type: ignore[dict-item]
         kept = self.book.kept_in_the_shop(good)
         if there < sum(kept.values()):
             named = refused(
-                lambda: good.shop.owner.browser.put(path, {"on_hand": there}),
+                lambda: good.shop.owner.browser.put(path, body),
                 "stock_below_reserved",
             ).details["orders"]
             assert {one["order_code"]: one["pieces"] for one in named} == kept, (named, kept)
             return
-        if in_the_bot:
+        if in_the_bot and good.size and abs(there - good.shelf) in (1, 2):
+            press = f"z{'m' if there > good.shelf else 'l'}:{good.offer_id.replace('-', '')}"
+            for _ in range(abs(there - good.shelf)):
+                said = good.shop.owner.presses(press)
+            assert any(f"{good.size}{sign} {there}" in said["text"] for sign in (":", "፦")), said
+        elif in_the_bot and good.size:
+            ref = good.offer_id.replace("-", "")[-6:]
+            said = good.shop.owner.says(text=f"/stock {ref} {good.size}={there}")
+            assert said["text"].startswith("✅"), said
+        elif in_the_bot:
             ref = good.offer_id.replace("-", "")[-6:]
             said = good.shop.owner.says(text=f"/stock {ref} {there}")
             assert str(there) in said["text"], said
         else:
-            good.shop.owner.browser.put(path, {"on_hand": there})
+            good.shop.owner.browser.put(path, body)
         good.on_hand += there - good.shelf
         good.shelf = there
 

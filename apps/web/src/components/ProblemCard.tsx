@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import type { components } from "@/lib/api/schema";
 import { fill, type Locale, type Messages } from "@/lib/i18n";
 import { codeLabel } from "@/lib/labels";
-import { endText, type Item, offerText, type Problem, reasonBy, until, wishText, wrongGoods } from "@/lib/settling";
+import { endText, type Item, offerText, type Problem, reasonBy, until, wishText, wouldFit, wrongGoods } from "@/lib/settling";
 
 import { NotLoaded } from "./NotLoaded";
 import { Note } from "./Note";
@@ -24,6 +24,7 @@ export function ProblemFacts({ problem, items, digital, shop = false, lang, t }:
     <>
       {goods && items.length + (items[0]?.quantity ?? 0) > 2 ? <p className="wrap-anywhere">{fill(s.wrongGoods, { goods })}</p> : null}
       {problem.wish === "unknown" ? null : <p>{fill(shop ? s.buyerWishes : s.wished, { wish: wishText(problem.wish, digital, t) })}</p>}
+      {wouldFit(problem, lang) ? <p className="font-semibold">{fill(s.wouldFit, { which: wouldFit(problem, lang) })}</p> : null}
     </>
   );
 }
@@ -75,7 +76,7 @@ export function ProblemCard({ whose, part, digital, photos, photoPath, lang, t }
   const s = t.settle;
   const { stage, offer } = problem;
   const date = until(problem, lang);
-  const offered = offer && offer.way !== "none" ? offerText(offer, digital, lang, t) : "";
+  const offered = offer && offer.way !== "none" ? offerText(offer, digital, lang, t, problem.instead) : "";
   const steps = { yes: s.yes, no: s.no, noWords: s.noWords, noSend: s.noSend, back: s.back, itIsThere: s.itIsThere, notYet: s.notYet, thereAlready: s.thereAlready, saidYes: s.saidYes, saidNo: s.saidNo, ended: s.ended, saidNotYet: s.saidNotYet, moved: s.moved };
   const act = (kind: "offer" | "doing" | "check" | "late") => <ProblemSteps whose={whose} kind={kind} offer={offer?.number ?? 0} words={steps} t={{ apiErrors: t.apiErrors }} />;
   const now: ReactNode =

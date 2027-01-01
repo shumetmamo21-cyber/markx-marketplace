@@ -152,7 +152,7 @@ export default async function OrderPage({ params }: PageProps<"/[lang]/orders/[i
             cancel={{ ask: fill(part.digital_payment?.claims.length ? t.digitalPay.cancelAsk : t.guest.cancelAsk, { shop: part.store_name }), yes: t.guest.cancelYes, no: t.guest.cancelNo }}
             part={{ id: part.id, can_cancel: part.can_cancel, can_confirm_received: part.can_confirm_received, can_report_problem: part.can_report_problem }}
             t={pressed}
-            items={part.items.map(({ id, title, variant_label, quantity, digital_delivery }) => ({ id, title, variant_label, quantity, digital_delivery }))}
+            items={part.items.map(({ id, title, variant_label, quantity, digital_delivery, sizes }) => ({ id, title, variant_label, quantity, digital_delivery, sizes }))}
             digital={order.is_digital ?? false}
             report={reportWords(t)}
           />

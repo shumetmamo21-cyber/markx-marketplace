@@ -163,7 +163,8 @@ OF_THE_GROUP = {
 MET_PART = {
     "places": BUYER,
     "bot": MESSAGES, "sms": MESSAGES, "telegram": MESSAGES, "phone": MESSAGES, "email": MESSAGES,
-    "staffMessage": MESSAGES, "settings": STAFF, "notice": BUYER, "checkoutRefusal": BUYER, "dates": BUYER,
+    "staffMessage": MESSAGES, "settings": STAFF, "notice": BUYER, "checkoutRefusal": BUYER, "choice": BUYER,
+    "dates": BUYER,
     "prices": BUYER, "errors": BUYER, "language": BUYER, "words": WORDS,
 }  # fmt: skip
 PLACES_SAID = 2
@@ -186,6 +187,7 @@ def _place_of(found: Found, pages: dict[str, list[str]]) -> tuple[int, int, list
         first = {
             "notice": "/checkout",
             "checkoutRefusal": "/checkout",
+            "choice": "/p/[slug]",
             "settings": "/admin/settings",
         }.get(found.met)
         early = ORDER[first] if first else len(ORDER)

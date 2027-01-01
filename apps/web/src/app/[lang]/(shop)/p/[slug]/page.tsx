@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
+import type { ReactNode } from "react";
 
 import { AddToCart } from "@/components/AddToCart";
+import { ChooseAndBuy, OfTheChosen } from "@/components/ChooseAndBuy";
 import { DeliverTo, deliverToHref } from "@/components/DeliverTo";
 import { DigitalBuyerSteps } from "@/components/DigitalSteps";
 import { Gallery } from "@/components/Gallery";
@@ -58,6 +60,12 @@ export async function generateMetadata({ params }: PageProps<"/[lang]/p/[slug]">
     picture: first ? `/api/v1/cards/products/${product.slug}.jpg?v=${first.id.slice(-12)}` : undefined,
   });
 }
+
+/** One price, or the lowest of several with "from". */
+const from = (prices: number[], lang: Locale, t: Messages) => {
+  const lowest = formatPrice(Math.min(...prices), lang);
+  return prices.some((one) => one !== prices[0]) ? fill(t.card.from, { price: lowest }) : lowest;
+};
 
 type OfferProps = { offer: RankedOffer; lang: Locale; t: Messages };
 
@@ -116,7 +124,10 @@ const townOf = (offer: RankedOffer, lang: Locale) => (lang === "am" ? offer.town
 
 /** What it costs to get it to the buyer's place, as the API worked it out; or that nobody brings it
  * there, and in which town the shop stands (D-180). */
-function DeliveryFacts({ offer, area, lang, t }: OfferProps & { area: string }) {
+const totalThere = (offer: RankedOffer, price: string, t: Messages) => fill(offer.delivery_method === "transport" ? t.product.totalWithDelivery : t.product.totalToDoor, { price });
+
+/** `total`: of a product in several sizes, what the chosen one costs there. */
+function DeliveryFacts({ offer, area, total, lang, t }: OfferProps & { area: string; total?: ReactNode }) {
   const p = t.product;
   const fee = offer.delivery_fee_santim;
   if (fee === null || fee === undefined) {
@@ -126,7 +137,7 @@ function DeliveryFacts({ offer, area, lang, t }: OfferProps & { area: string }) 
   return (
     <>
       <p>{fill(fee === 0 ? p.deliveredFree : p.deliveredTo, { area, fee: formatPrice(fee, lang), time: howLong(offer.delivery_promised_hours ?? 24, t) })}</p>
-      <p className="font-bold">{fill(offer.delivery_method === "transport" ? p.totalWithDelivery : p.totalToDoor, { price: formatPrice(offer.total_santim, lang) })}</p>
+      <p className="font-bold">{total ?? totalThere(offer, formatPrice(offer.total_santim, lang), t)}</p>
       {offer.delivery_method === "transport" ? <p className="text-slate">{p.byTransport}</p> : null}
     </>
   );
@@ -152,7 +163,7 @@ function Buy({ offer, lang, t, bar = false }: OfferProps & { bar?: boolean }) {
 
 /** Delivery or collection (D-123): the buyer's place, what delivery there
  * costs and how long it takes, and whether the shop can be collected from. */
-function Delivery({ best, area, back, lang, t }: { best: RankedOffer; area: string | null; back: string; lang: Locale; t: Messages }) {
+function Delivery({ best, area, back, total, lang, t }: { best: RankedOffer; area: string | null; back: string; total?: ReactNode; lang: Locale; t: Messages }) {
   const p = t.product;
   const town = townOf(best, lang);
   const pickUpOnly = !best.brought_in_own_town && !best.sent_to_other_towns;
@@ -163,7 +174,7 @@ function Delivery({ best, area, back, lang, t }: { best: RankedOffer; area: stri
         <Icon d={TRUCK} className="h-5 w-5 text-highland" />
         <div className="space-y-1">
           {pickUpOnly ? <p>{fill(p.pickUpOnly, { town })}</p>
-            : area ? <DeliveryFacts offer={best} area={area} lang={lang} t={t} />
+            : area ? <DeliveryFacts offer={best} area={area} total={total} lang={lang} t={t} />
             : <p>{best.sent_to_other_towns ? p.deliveryAsk : fill(p.ownTownOnly, { town })}</p>}
           {pickUpOnly ? null : <PageLink href={deliverToHref(lang, `${back}#delivery`)} className={area ? LINK : `${BUTTON_QUIET} my-1`}>{area ? t.town.change : t.town.ask}</PageLink>}
         </div>
@@ -233,7 +244,13 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
     : []);
   const first = catalogue[0];
   const realPhotos = (pictures.data?.real_photos ?? []).filter((p) => p.main_url && p.thumb_url);
-  const ranked = offers.offers.filter((offer) => offer.variant_id === variant?.id);
+  // A shop's own product in several sizes or colours (D-209): one offer to read, and a choice to make.
+  const ways = product.differs_in ?? [];
+  const sized = ways.length ? variants.flatMap((v) => {
+    const offer = offers.offers.find((each) => each.variant_id === v.id);
+    return offer ? [{ v, offer }] : [];
+  }) : [];
+  const ranked = ways.length ? sized.filter(({ offer }) => offer.in_stock).concat(sized).slice(0, 1).map(({ offer }) => offer) : offers.offers.filter((offer) => offer.variant_id === variant?.id);
   const best = ranked.find((offer) => offer.is_default) ?? ranked[0];
   // A digital listing (D-115) has no delivery to compare and no handover to
   // check at: how buying it works is shown instead.
@@ -250,15 +267,21 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
   const shown = reviews.data?.reviews ?? [];
   const origin = publicOrigin(process.env);
   const path = `/${lang}/p/${product.slug}`;
-  const keep = `${variant ? `variant=${variant.id}&` : ""}${zone ? `zone=${zone}&` : ""}`;
+  // A size that nobody has chosen is not in the page's own addresses either: it would stand chosen there (D-209).
+  const named = ways.length && !variants.some((one_) => one_.id === one(raw.variant)) ? undefined : variant?.id;
+  const keep = `${named ? `variant=${named}&` : ""}${zone ? `zone=${zone}&` : ""}`;
   const report = reportTexts(t);
-  const back = productAddress(lang, product.slug, variant?.id);
+  const back = productAddress(lang, product.slug, named);
 
   // What search engines read of it (D-141): the page's own facts, so the offers it shows.
   const facts = origin ? productFacts({
     name: product.name, description: product.description || undefined, brand: product.brand?.name, url: `${origin}${path}`,
     pictures: catalogue.map((picture) => new URL(picture.main, origin).href), offers: ranked, rating,
   }) : null;
+  const open = sized.filter(({ offer }) => offer.in_stock);
+  const prices = (open.length ? open : sized).map(({ offer }) => offer.price_santim);
+  const totals = (open.length ? open : sized).map(({ offer }) => offer.total_santim);
+  const photoOf = (colour: string | null | undefined) => (colour ? (pictures.data?.catalogue ?? []).find((p) => p.colour === colour && p.main_url)?.id : undefined);
 
   return (
     <div className="space-y-8">
@@ -304,7 +327,27 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
             ) : null}
           </div>
 
-          {best ? (
+          {best && ways.length ? (
+            <ChooseAndBuy
+              ways={ways}
+              picks={sized.map(({ v, offer }) => ({ offerId: offer.id, variantId: v.id, words: v.words ?? [], price: formatPrice(offer.price_santim, lang), there: offer.in_stock, photo: photoOf(v.colour) }))}
+              named={one(raw.variant) || null}
+              priceOfAll={from(prices, lang, t)}
+              orders={best.takes_orders !== false}
+              cartHref={`/${lang}/cart`}
+              labels={addToCartLabels(t)}
+              note={best.made_to_order_days != null ? { label: t.product.note, hint: t.product.noteHint } : undefined}
+              t={{ choose: t.sizes.choose, chooseFirst: t.sizes.chooseFirst, soldOut: t.sizes.soldOut, notTogether: t.sizes.notTogether }}
+              after={open.length && best.takes_orders !== false ? <Delivery best={best} area={area} back={back} total={<OfTheChosen each={Object.fromEntries(sized.map(({ offer }) => [offer.id, totalThere(best, formatPrice(offer.total_santim, lang), t)]))} all={totalThere(best, from(totals, lang, t), t)} />} lang={lang} t={t} /> : null}
+            >
+              <div>
+                <OfferShop offer={best} lang={lang} t={t} />
+                <OfferOpening offer={best} lang={lang} t={t} />
+                <OfferTerms offer={best} lang={lang} t={t} />
+              </div>
+              {best.takes_orders === false ? <p className="font-semibold text-clay">{t.opening.notNow}</p> : open.length ? null : <p className="font-semibold text-clay">{t.product.outOfStock}</p>}
+            </ChooseAndBuy>
+          ) : best ? (
             <div className="space-y-1">
               <p className="price text-3xl">{formatPrice(best.price_santim, lang)}</p>
               {ranked.length > 1 && best.is_default ? (
@@ -318,7 +361,7 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
             <p className="rounded-card bg-mint p-4 font-semibold" data-not-here={offers.only_on_the_site ? "" : undefined}>{offers.only_on_the_site ? t.digital.notHere : t.product.noOffers}</p>
           )}
 
-          {variants.length > 1 ? (
+          {variants.length > 1 && !ways.length ? (
             <section aria-labelledby="variant" className="space-y-2">
               <h2 id="variant" className="text-sm font-bold">{t.product.variant}</h2>
               <ul className="flex flex-wrap gap-2">
@@ -338,7 +381,7 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
             </section>
           ) : null}
 
-          {best ? (
+          {best && !ways.length ? (
             <>
               <div>
                 <OfferShop offer={best} lang={lang} t={t} />

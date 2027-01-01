@@ -42,6 +42,8 @@ CALLBACK = re.compile(
     r"|m:(?P<lists_of>[0-9a-f]{32})"
     # s: what one of many shops sells; p: a page of the shops to choose from (D-192).
     r"|s:(?P<offers_of>[0-9a-f]{32})|p:(?P<shops_page>[0-9]{1,3})"
+    # z: the sizes of a product and how many there are; zl, zm: one less, one more (D-209).
+    r"|z(?P<by>[lm])?:(?P<size>[0-9a-f]{32})"
     r"|(?P<word>inbox|checkin|away)"
 )
 MAX_CALLBACK_BYTES = 64

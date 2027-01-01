@@ -98,6 +98,14 @@ the checks actually printed.
 
 ---
 
+# Part 209 — One product in several sizes and colours (1 January 2027, D-209)
+
+Part 2 of the founder's request of 1 January 2027. Branch `claude/youthful-fermi-d7j5qp-part2`. **Nothing deployed. Migration 0083 only adds.** Details: `docs/DECISIONS.md`, D-209.
+
+**For the founder, in plain words:** in "List an item" there is one new question: "Does it come in several sizes or colours?" After a yes press the sizes, press the colours, and write how many there are of each. In the morning the shop changes all numbers on one page, or in the bot with ➖ and ➕.
+
+**For the next engineer:** each choice is a version with its own offer and its own stock row, so everything that holds and sells pieces is the code that was there. What holds for the product as a whole asks `offers/family.py`: count products with it, and never offers, or a shoe in eleven sizes is eleven goods. The photo beside something that was chosen comes from `images.selectors.thumbnails_of_choices`.
+
 # Part 208 — Many buyers behind one address (1 January 2027, D-208)
 
 Part 1 of the founder's request of 1 January 2027. Branch `claude/youthful-fermi-d7j5qp`. **Nothing deployed. Migration 0082 only adds.** Details: `docs/DECISIONS.md`, D-208. From here on a part has the number of its decision.

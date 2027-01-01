@@ -65,6 +65,24 @@ class CheckInOut(ApiModel):
     confirmed: int
 
 
+class SellerChoiceOut(ApiModel):
+    """One size or colour of a shop's own product, as its shop sees it (D-209)."""
+
+    offer_id: uuid.UUID
+    words: list[str]
+    kept: list[str] = Field(
+        default_factory=list,
+        description="The same words as they are kept: a common colour by its code.",
+    )
+    label: str
+    price_santim: int
+    own_price: bool = Field(description="It keeps its price when the price of all changes.")
+    on_hand: int
+    reserved: int
+    available: int
+    on_the_way: int
+
+
 class SellerOfferOut(ApiModel):
     id: uuid.UUID
     variant_id: uuid.UUID
@@ -97,6 +115,10 @@ class SellerOfferOut(ApiModel):
     )
     low_stock_threshold: int
     is_low_stock: bool
+    choices: list[SellerChoiceOut] = Field(
+        default_factory=list,
+        description="Its sizes or colours; the counts above are those of all together.",
+    )
     # Days the shop needs to make it, or null when it is sold from stock (D-114).
     made_to_order_days: int | None = None
     # A digital item (D-115): "file", "key" or "link"; null for anything carried.
@@ -242,6 +264,10 @@ class PriceListItemOut(PublicOfferOut):
     product_name: str
     variant_attributes: dict[str, Any]
     variant_label: str
+    # In several sizes or colours (D-209) the price is the lowest of what is there; whether others
+    # cost more; and which there are, as one line.
+    prices_differ: bool = False
+    comes_in: str = ""
     # The product's first photo (D-113).
     thumb_url: str | None
     # As on the product's card everywhere else (D-123): whether the price was
@@ -347,6 +373,57 @@ ListingDescription = Annotated[str, StringConstraints(strip_whitespace=True, max
 MadeToOrderDays = Annotated[int, Field(ge=1, le=MADE_TO_ORDER_MAX_DAYS)]
 
 
+ChoiceWord = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=24)]
+
+
+class DiffersIn(ApiModel):
+    """What the choices of a product differ in (D-209): its size, its colour, or a word of the shop's
+    own, such as "Litres"."""
+
+    kind: Literal["size", "colour", "own"]
+    name: ChoiceWord | None = None
+
+
+class ChoiceIn(ApiModel):
+    """One size or colour: a word for each of `differs_in`, in their order."""
+
+    words: Annotated[list[ChoiceWord], Field(min_length=1, max_length=2)]
+    # How many are in the shop. Null: made to order, or as many as before.
+    quantity: Quantity | None = None
+    # A price of its own; null: the price of all.
+    price_santim: PriceSantim | None = None
+
+
+DiffersInList = Annotated[list[DiffersIn], Field(max_length=2)]
+ChoiceList = Annotated[list[ChoiceIn], Field(max_length=60)]
+
+
+class ChoicesIn(ApiModel):
+    """The sizes and colours that a product has from now on (D-209). One that is not named any more is
+    taken out; orders with it go on. Both lists empty: it has one version again, `quantity` pieces."""
+
+    differs_in: DiffersInList = Field(default_factory=list)
+    choices: ChoiceList = Field(default_factory=list)
+    quantity: Quantity | None = None
+    # Another price of all; null: as before.
+    price_santim: PriceSantim | None = None
+
+
+class CountIn(ApiModel):
+    offer_id: uuid.UUID
+    on_hand: Quantity
+
+
+class CountsIn(ApiModel):
+    """How many of each size are in the shop now; those that are not named stay as they are."""
+
+    counts: Annotated[list[CountIn], Field(min_length=1, max_length=60)]
+
+
+class PhotoColourIn(ApiModel):
+    colour: ChoiceWord | None
+
+
 class ListingIn(ApiModel):
     """A shop's own listing of anything legal (D-114), sent from a phone in a
     few steps. One language is enough, Amharic or English (D-147): a title and a
@@ -378,6 +455,13 @@ class ListingIn(ApiModel):
     digital_delivery: DigitalKind | None = None
     # The shop's https download link, for a link listing only.
     digital_link: DigitalLink | None = None
+    # Several sizes or colours (D-209). Then `quantity` counts for nothing.
+    differs_in: DiffersInList = Field(default_factory=list)
+    choices: ChoiceList = Field(default_factory=list)
+    # The colour that each photo shows, in the order of the photos; null: no one colour.
+    photo_colours: Annotated[list[ChoiceWord | None], Field(max_length=20)] = Field(
+        default_factory=list
+    )
     # The shop has read the list of things never sold on MarkX.
     accepts_banned_list: Literal[True]
 
@@ -424,6 +508,9 @@ class ListingPhotoOut(ApiModel):
     position: int
     thumb_url: str | None
     main_url: str | None
+    # The colour that it shows (D-209), as it is kept and as it is called.
+    colour: str | None = None
+    colour_label: str | None = None
 
 
 class SellerListingOut(ApiModel):
@@ -440,6 +527,8 @@ class SellerListingOut(ApiModel):
     # Taken down by staff (D-032): the reason the shop is given.
     removed_by_staff: bool
     price_santim: int
+    # The lowest price, where some of its sizes cost more (D-209); null: they all cost the same.
+    price_from_santim: int | None = None
     available: int
     made_to_order_days: int | None
     # A digital item (D-115): "file", "key" or "link".
@@ -447,9 +536,21 @@ class SellerListingOut(ApiModel):
     handmade: bool
     condition: str
     thumb_url: str | None
+    # In how many sizes or colours it comes (D-209); 0: it has one version.
+    choice_count: int = 0
     # Live for buyers now: approved, a ready photo, an active offer.
     shown_to_buyers: bool
     created_at: datetime
+
+
+class DiffersOut(ApiModel):
+    kind: Literal["size", "colour", "own"]
+    name: str
+
+
+class CameBackOut(ApiModel):
+    label: str = Field(description="Empty: from before the product had sizes.")
+    pieces: int
 
 
 class SellerListingDetailOut(SellerListingOut):
@@ -471,6 +572,11 @@ class SellerListingDetailOut(SellerListingOut):
     digital_file: DigitalFileOut | None = None
     digital_link: str | None = None
     photos: list[ListingPhotoOut]
+    # Its sizes and colours (D-209), and pieces of a size that is not sold any more which came back
+    # to the shop: no size counts them.
+    differs_in: list[DiffersOut] = Field(default_factory=list)
+    choices: list[SellerChoiceOut] = Field(default_factory=list)
+    came_back: list[CameBackOut] = Field(default_factory=list)
 
 
 class StaffListingOut(ApiModel):

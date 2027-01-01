@@ -174,6 +174,8 @@ def test_every_result_says_whose_price_it_is_and_how_it_is_rated(shelf: Shelf) -
         "price_santim": 1_790_000,
         # Alpha's costs 18,500, and its 256 GB 21,000: "from".
         "prices_differ": True,
+        # Only where one shop's own product comes in sizes that cost more (D-209).
+        "price_from": False,
         "price_is_fresh": True,
         "takes_orders": True,  # its shop is not away (D-171)
         "orders_from": None,

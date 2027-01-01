@@ -37,7 +37,7 @@ from typing import Any
 
 from sqlalchemy import Row, Select, and_, case, exists, func, or_, select, text, union_all, update
 from sqlalchemy.dialects.postgresql import insert
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, aliased
 
 from markx.accounts.models import User, UserStatus
 from markx.accounts.permissions import SELLER_PERMISSIONS, SellerCapability
@@ -49,6 +49,7 @@ from markx.core.db import session_scope
 from markx.notifications import email, email_texts, texts
 from markx.notifications import service as notifications
 from markx.notifications.models import EmailPurpose, EmailStatus, Notification, Outbox
+from markx.offers import family
 from markx.offers.models import Inventory, Offer, OfferStatus, PriceReminder, PriceReminderOffer
 from markx.orders.deadlines import ADDIS_ABABA
 from markx.sellers import opening
@@ -243,12 +244,30 @@ def may_be_hidden(db: Session, now: datetime, limit: int) -> Any:
         )
         .correlate(Offer)
     )
+    # A size that is sold out goes with the others of its product, and not before them (D-209).
+    other, its, left = aliased(Offer), aliased(ProductVariant), aliased(Inventory)
+    another_size_sells = (
+        exists()
+        .where(
+            ProductVariant.id == Offer.variant_id,
+            Product.id == ProductVariant.product_id,
+            Product.choices.is_not(None),
+            its.product_id == Product.id,
+            other.variant_id == its.id,
+            other.status == OfferStatus.ACTIVE,
+            left.offer_id == other.id,
+            left.on_hand > left.reserved,
+        )
+        .correlate(Offer)
+    )
     waited = and_(
         Offer.due_unwarned_at >= Offer.price_confirmed_at,
         Offer.due_unwarned_at < now - WAIT,
         _not_away_since(Seller.returned_at > Offer.due_unwarned_at),
     )
-    return and_(_shop_is_there(db, now), or_(waited, _warned(now, limit), ~sells))
+    return and_(
+        _shop_is_there(db, now), or_(waited, _warned(now, limit), and_(~sells, ~another_size_sells))
+    )
 
 
 def _shop_is_there(db: Session, now: datetime) -> Any:
@@ -323,8 +342,9 @@ def _figures(now: datetime, limit: int) -> Any:
     return (
         select(
             Offer.seller_id,
-            func.count().filter(hidden).label("hidden"),
-            func.count().filter(soon).label("soon"),
+            # A product in several sizes counts once (D-209).
+            func.count(family.LINE.distinct()).filter(hidden).label("hidden"),
+            func.count(family.LINE.distinct()).filter(soon).label("soon"),
             func.min(goes).filter(soon).label("first"),
             # Before `hidden_at` was written, the last change was the nearest to it.
             func.min(func.coalesce(Offer.hidden_at, Offer.updated_at))

@@ -174,6 +174,10 @@ class VariantOut(ApiModel):
     label: str
     model_code: str | None
     is_active: bool
+    # One size or colour of a shop's own product (D-209): its words in the order of `differs_in`.
+    words: list[str] | None = None
+    # The colour among them as the photos name it.
+    colour: str | None = None
 
 
 class ListingShopOut(ApiModel):
@@ -200,6 +204,10 @@ class ProductOut(ApiModel):
     # words and photos. Null for a shared catalogue product.
     sold_by: ListingShopOut | None = None
     handmade: bool = False
+    differs_in: list[str] = Field(
+        default_factory=list,
+        description="What the buyer chooses before ordering (D-209): size, colour.",
+    )
 
 
 class AliasOut(ApiModel):

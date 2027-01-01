@@ -474,6 +474,8 @@ def card_facts(
                 ),
                 func.min(price).label("lowest"),
                 func.max(price).label("highest"),
+                # Also while its shop takes no orders (D-171).
+                func.max(case((_is_there(), Offer.price_santim))).label("dearest"),
             )
             .where(of_these, *wanted)
             .group_by(ProductVariant.product_id)
@@ -516,6 +518,12 @@ def card_facts(
             .ext(distinct_on(version.product_id))
         ).all()
     )
+    # Of a product in several sizes the buyer says which (D-209): its link names none.
+    to_choose = set(
+        db.scalars(
+            select(Product.id).where(Product.id.in_(product_ids), Product.choices.is_not(None))
+        )
+    )
     to_the_door: dict[uuid.UUID, Any] = {}
     if place is not None:
         way = ways.ways(db, place)
@@ -547,6 +555,14 @@ def card_facts(
                     and offer.price is not None
                     and sold.lowest == offer.price < sold.highest
                 ),
+                "price_from": bool(
+                    product_id in to_choose
+                    and offer
+                    and sold
+                    and offer.price is not None
+                    and sold.dearest is not None
+                    and offer.price < sold.dearest
+                ),
                 "price_is_fresh": bool(offer and offer.price is not None and offer.fresh),
                 "takes_orders": bool(offer is None or offer.price is None or offer.takes_orders),
                 "orders_from": offer.orders_from
@@ -557,7 +573,9 @@ def card_facts(
                 "store_level": offer.level if offer else 0,
                 "other_shops": max(sold.open_shops - 1, 0) if sold else 0,
                 "variant_id": offer.variant_id
-                if offer and offer.variant_id != opens_with.get(product_id)
+                if offer
+                and offer.variant_id != opens_with.get(product_id)
+                and product_id not in to_choose
                 else None,
                 "is_digital": bool(offer and offer.digital),
                 "door_fee_santim": door.fee if door else None,
