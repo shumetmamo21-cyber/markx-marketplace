@@ -176,7 +176,7 @@ service.remind_of_the_last_days(db, datetime.combine(now.astimezone(ADDIS_ABABA)
   for (const [page, path] of [[late.page, `/orders/${late.order.id}`], [guest, track]]) {
     await page.goto(`${BASE}/en${path}`, { waitUntil: 'networkidle' });
     await main(page).getByRole('button', { name: /^Cancel/ }).first().tap();
-    await main(page).getByRole('button', { name: /^Yes/ }).first().tap();
+    await main(page).getByRole('button', { name: en.guest.cancelYes, exact: true }).tap();
     await main(page).getByText(en.orders.late).waitFor({ state: 'detached' });
   }
   await inBoth(late.page, `/orders/${late.order.id}`, 'late-cancelled', (t) => [t.orders.reason_cancelled_late]);
