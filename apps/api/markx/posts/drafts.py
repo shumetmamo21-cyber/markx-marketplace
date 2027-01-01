@@ -43,7 +43,7 @@ from markx.posts.models import (
     PhotoState,
     PostState,
 )
-from markx.posts.reading import TITLE_MAX, Ask
+from markx.posts.reading import TITLE_MAX, Ask, words_ref
 from markx.sellers.models import Seller
 
 logger = logging.getLogger("markx.posts")
@@ -353,9 +353,11 @@ def _delete(db: Session, posts: Sequence[BroughtPost]) -> int:
     keys = [
         key
         for row in db.execute(
-            select(BroughtPhoto.file_key, BroughtPhoto.small_key).where(
-                BroughtPhoto.post_id.in_(ids)
-            )
+            # One that the worker fetches at this moment: its files are known only after it.
+            select(BroughtPhoto.file_key, BroughtPhoto.small_key)
+            .where(BroughtPhoto.post_id.in_(ids))
+            .order_by(BroughtPhoto.id)
+            .with_for_update()
         )
         for key in row
     ]
@@ -370,7 +372,10 @@ def _own_photo(
 ) -> tuple[BroughtPost, BroughtPhoto]:
     post = _own(db, seller_id, post_id, lock=True)
     photo = db.scalar(
-        select(BroughtPhoto).where(BroughtPhoto.id == photo_id, BroughtPhoto.post_id == post.id)
+        select(BroughtPhoto)
+        .where(BroughtPhoto.id == photo_id, BroughtPhoto.post_id == post.id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
     )
     if photo is None or post.state == PostState.WANTED:
         raise NotFound("photo_not_found", "That photo was not found.")
@@ -516,7 +521,8 @@ def _put_up_one(db: Session, post: BroughtPost, of_it: list[BroughtPhoto]) -> No
     keys = [name for photo in of_it for name in (photo.file_key, photo.small_key)]
     db.execute(delete(BroughtPhoto).where(BroughtPhoto.post_id == post.id))
     post.state, post.product_id, post.wanted_at = PostState.LISTED.value, product_id, None
-    post.words, post.read, post.said, post.problem = "", {}, {}, None
+    # Its words go; whether the same come once more can still be told.
+    post.read, post.words, post.said, post.problem = {"of": words_ref(post.words)}, "", {}, None
     photos.forget_files(db, keys)
     db.flush()
 

@@ -11,7 +11,7 @@ from __future__ import annotations
 import uuid
 from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session, aliased
 
 from markx.audit.service import Actor, record_by
@@ -29,8 +29,11 @@ def _turn(db: Session, channel_id: int) -> None:
 
 
 def brings(
-    db: Session, seller_id: uuid.UUID, channel_id: int, title: str | None, name: str | None
-) -> BroughtChannel:
+    db: Session, seller_id: uuid.UUID, channel_id: int, title: str | None, name: str | None, *,
+    hidden: bool = False,
+) -> BroughtChannel:  # fmt: skip
+    """`hidden`: Telegram did not say the channel, a photo did. Then the shop that brought it waits, and
+    nobody else: it may be a picture that many shops have from the same supplier."""
     _turn(db, channel_id)
     rows = db.scalars(
         select(BroughtChannel)
@@ -43,10 +46,13 @@ def brings(
     if mine is not None:
         mine.title, mine.name = title or mine.title, name or mine.name
         return mine
+    before = next((row for row in rows if row.title or row.name), None)
+    if before is not None:
+        title, name = title or before.title, name or before.name
     mine = BroughtChannel(channel_id=channel_id, seller_id=seller_id, title=title or "", name=name)
     db.add(mine)
     if rows:
-        for row in (mine, *rows):
+        for row in (mine, *(() if hidden else rows)):
             # What staff have decided about a shop holds; the new one is looked at, also where the one
             # before it was refused.
             if row.state not in (ChannelState.ALLOWED, ChannelState.REFUSED):
@@ -127,6 +133,12 @@ def decide(
     was = row.state
     row.state = (ChannelState.ALLOWED if allow else ChannelState.REFUSED).value
     row.decided_at, row.decided_by = func.now(), actor.user_id
+    # Its drafts waited for this, and the days that a draft is kept begin now (`drafts.prune`).
+    db.execute(
+        update(BroughtPost)
+        .where(BroughtPost.seller_id == seller_id, BroughtPost.channel_id == channel_id)
+        .values(touched_at=func.now())
+    )
     db.flush()
     record_by(
         db, actor, "brought_channel.decide", "seller", seller_id,

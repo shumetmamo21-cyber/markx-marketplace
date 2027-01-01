@@ -116,12 +116,12 @@ const seen = [];
 let tried = 0;
 
 /** One page of somebody, every form on it. `skip`: forms that are no forms for somebody to fill in. */
-async function look(page, who, path, { before, name, at: at_, button: pressed_ } = {}) {
+async function look(page, who, path, { before, name, at: at_, button: pressed_, keeps } = {}) {
   if (only && !only.split(',').some((one) => `${who} ${path}`.includes(one))) return;
   for (const lang of ['am', 'en']) {
     const go = async () => {
-      // What the browser kept of the wrong things before.
-      await page.evaluate(() => { localStorage.clear(); sessionStorage.clear(); }).catch(() => undefined);
+      // What the browser kept of the wrong things before; but the rider's page keeps its link there.
+      if (!keeps) await page.evaluate(() => { localStorage.clear(); sessionStorage.clear(); }).catch(() => undefined);
       await page.goto(`${BASE}/${lang}${path}`);
       await page.waitForLoadState('networkidle');
       await before?.(lang);
@@ -270,7 +270,7 @@ const rider = await open('the rider');
 const { url } = await ok(asShop('POST', `/api/v1/seller/${id}/orders/${part}/rider-link`, {}), "the rider's link");
 await rider.goto(url.replace(/^https?:\/\/[^/]+/, BASE));
 await rider.locator('[data-rider=open]').waitFor();
-await look(rider, 'rider', '/rider', { name: 'rider', before: () => rider.locator('input[name=code]').waitFor() });
+await look(rider, 'rider', '/rider', { name: 'rider', keeps: true, before: () => rider.locator('input[name=code]').waitFor() });
 await step('handover', { code: (await ok(asBuyer('GET', `/api/v1/me/orders/${order.id}`), 'the order')).seller_orders[0].handover_code });
 await look(buyer, 'buyer', `/orders/${order.id}`, { name: 'problem', before: press(buyer, (t) => t.orders.problem) });
 await ok(asBuyer('POST', `/api/v1/me/orders/${order.id}/seller-orders/${part}/confirm-received`), 'received');
