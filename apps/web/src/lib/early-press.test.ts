@@ -203,6 +203,28 @@ describe("a press before the page answers (D-136)", () => {
       expect([bank, telebirr, other].map((one) => one.click.mock.calls.length)).toEqual([1, 0, 1]);
     });
 
+    it("keeps the choice of the very moment in which the page takes them over", () => {
+      const box = (value: string) => ({ nodeName: "INPUT", type: "radio", name: "address", form: null, value, isConnected: true, checked: false, click: vi.fn() });
+      for (const before of [true, false]) {
+        const [home, shop, sleeping] = [box("home"), box("shop"), button()];
+        const { window, type } = page(home, shop, sleeping);
+        // As in a browser: what is pressed here is heard at the top of the page too.
+        for (const one of [home, shop]) one.click.mockImplementation(() => { one.checked = true; type(one); });
+        if (before) {
+          home.checked = true;
+          type(home);
+        }
+        wake(window);
+        pressEarly(window);
+        [home, shop].forEach(taken);
+        home.checked = false;
+        shop.checked = true;
+        type(shop); // React has marked it, and does not answer yet
+        passes(2_000);
+        expect([home.click.mock.calls.length, shop.click.mock.calls.length], `${before}`).toEqual([0, 1]);
+      }
+    });
+
     it("lets go in the end, also of a press whose part never wakes", () => {
       const [field, send] = [new Field(), button()];
       const { window, listeners, click, type } = page(field);

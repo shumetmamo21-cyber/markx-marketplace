@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 import am from "../../messages/am.json";
 import en from "../../messages/en.json";
 import { apiErrorText } from "./i18n";
-import { DELIVERY_ERRORS, ORDER_ERRORS, SHOP_ERRORS, STORE_ERRORS, withErrors } from "./page-errors";
+import { DELIVERY_ERRORS, NOT_ON_AN_ORDER, ORDER_ERRORS, SHOP_ERRORS, STORE_ERRORS, withErrors } from "./page-errors";
 
 const SRC = fileURLToPath(new URL("../", import.meta.url));
 const API = fileURLToPath(new URL("../../../api/markx/", import.meta.url));
@@ -80,7 +80,11 @@ function drawn(from: string, seen = new Set<string>()): Set<string> {
 describe.each(Object.entries(PAGES))("the refusals of a page: %s", (_, { codes, pages, sources, routes, elsewhere }) => {
   it("are those its parts of the API can give, and no others", () => {
     const code = sources.join("\n");
-    const given = Object.keys(en.apiErrors).filter((one) => code.includes(`"${one}"`));
+    const all = Object.keys(en.apiErrors).filter((one) => code.includes(`"${one}"`));
+    // What the same parts say where an order is placed or goods are listed (D-205): each is really one of theirs.
+    const elsewhereSaid: readonly string[] = codes === ORDER_ERRORS ? NOT_ON_AN_ORDER : [];
+    expect(elsewhereSaid.filter((one) => !all.includes(one))).toEqual([]);
+    const given = all.filter((one) => !elsewhereSaid.includes(one));
     expect(given.length).toBeGreaterThan(60);
     expect([...new Set([...given, ...OWN])].sort()).toEqual([...new Set<string>(codes)].sort());
   });

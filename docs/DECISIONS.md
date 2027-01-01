@@ -19088,7 +19088,7 @@ Decided by the founder on 9 December 2026 for the day of the domain. Built now; 
 | `test_d190_signing_in_stays_quick.py`, `test_d130_the_owner_is_told.py`, `test_d162_before_real_customers.py` | Their lists know two routes that take a password, two notices to the owner, and one setting more |
 | `another-name.yml` | The job for the messages has 45 minutes where it had 30: it needs 24 to 30 |
 | `test_telegram_sign_in.py`, `test_sign_in_abuse.py` (one test each) | The answer about the ways to sign in names Google too |
-| `page-errors.test.ts`, `team-words.test.ts`, `account-words.test.ts` | One refusal more where a password is asked for, which an account from Google does not have. A shop's store page has a list of its own without the words about offers, for it has no room left; a town without a name has its words on the account page |
+| `page-errors.test.ts`, `team-words.test.ts`, `account-words.test.ts` | One refusal more where a password is asked for, which an account from Google does not have. A shop's store page and the pages of an order carry no words about offers, listings and placing an order, for they have no room left (`test_d204_the_words_of_refusals.py` follows the calls of the API); a town without a name has its words on the account page |
 
 ### 7. New tests
 
@@ -19104,4 +19104,4 @@ A new helper that built nothing of it read the whole difference and made 36 trie
 4. A new password by email leaves no Google account with another address connected: whoever knew the old password may have connected it.
 5. Smaller: an answer of Google that breaks off or is nonsense counts as no answer; the way back to a long search is kept; somebody without a password gets a clear answer at each form that asks for one.
 
-The same helper then looked at the repairs alone, and a third time at the two older faults (section 4). There it found one that the repair had brought: on a page that still slept, whoever changed their mind twice between two choices had the other one afterwards. Now the last choice counts (`early-press.test.ts`, `email-account.mjs`).
+The same helper then looked at the repairs alone, and a third time at the two older faults (section 4). There it found one that the repair had brought: on a page that still slept, whoever changed their mind twice between two choices had the other one afterwards. Now the last choice counts, also one of the very moment in which the page wakes up (`early-press.test.ts`, `email-account.mjs`).

@@ -28,7 +28,7 @@ function keep(w: Window, d: Document) {
     if (d.cookie.indexOf("in_tg=") >= 0) w.location.reload();
   }
   // React leaves its mark on everything that it has taken over.
-  const heard = (at: object) => Object.keys(at).some((key) => key.indexOf("__reactProps") === 0);
+  const heard = (at: object) => Object.keys(at).some((key) => /^__reactProps/.test(key));
   const early: Early = {
     heard,
     button: null,
@@ -47,13 +47,12 @@ function keep(w: Window, d: Document) {
   }
   function pressed(event: Event) {
     const at = event.target as Element | null;
-    const on = at && at.closest ? at.closest("button,a[href]") : null;
+    const on = (at && at.closest ? at.closest("button,a[href]") : null) as HTMLButtonElement | null;
     if (!on) return;
-    const button = on as HTMLButtonElement;
     if (on.nodeName === "A" || heard(on)) mark(null, event);
     // Not one that opens a panel by itself: a second press would close it again. One
     // that sends a form: when the browser has looked at what was typed.
-    else if (!button.hasAttribute("popovertarget") && !(button.type === "submit" && button.form)) mark(button, event);
+    else if (!on.hasAttribute("popovertarget") && !(on.type === "submit" && on.form)) mark(on, event);
   }
   function sent(event: Event) {
     const form = event.target as HTMLFormElement;
@@ -65,14 +64,14 @@ function keep(w: Window, d: Document) {
     const field = event.target as Field;
     // The last one stands last: what was changed twice counts as it was left.
     early.fields = early.fields.filter((one) => one !== field);
-    if (heard(field)) return;
+    // A radio button or a box that is ticked while the page takes it over goes back a moment later: once more, then.
+    if (heard(field) && !/o$|x$/.test(field.type)) return;
     field.early = [field.value, (field as HTMLInputElement).checked];
     early.fields.push(field);
   }
   // Some fields bring what they need when somebody turns to them: the list of the towns.
   function turned(event: Event) {
-    const at = event.target as HTMLElement;
-    early.turned = heard(at) ? null : at;
+    early.turned = heard(event.target as HTMLElement) ? null : (event.target as HTMLElement);
   }
   const all: [string, (event: Event) => void][] = [["click", pressed], ["submit", sent], ["input", typed], ["change", typed], ["focusin", turned]];
   all.forEach(([kind, act]) => d.addEventListener(kind, act, true));

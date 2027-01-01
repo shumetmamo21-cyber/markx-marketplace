@@ -7,9 +7,60 @@ import type { ErrorTexts, Messages } from "./i18n";
 
 type Code = keyof Messages["apiErrors"];
 
+/** Said where an order is placed, and where a shop lists its goods: never on the page of an order (D-205).
+ * `tests/unit/test_d204_the_words_of_refusals.py` follows the calls of the API from that page's own forms. */
+export const NOT_ON_AN_ORDER = [
+  "area_exists",
+  "bot_check_failed",
+  "cancellation_cooldown",
+  "cart_empty",
+  "cart_item_unavailable",
+  "category_not_found",
+  "delivery_changed",
+  "delivery_choice_missing",
+  "delivery_choice_unknown",
+  "delivery_option_required",
+  "description_required",
+  "digital_delivery_invalid",
+  "digital_is_new",
+  "digital_listing_only",
+  "digital_needs_account",
+  "digital_not_carried",
+  "digital_not_made_to_order",
+  "image_already_removed",
+  "image_order_invalid",
+  "last_photo",
+  "listing_not_editable",
+  "listing_not_found",
+  "made_to_order_days_invalid",
+  "made_to_order_listing_only",
+  "new_buyer_order_too_large",
+  "new_buyer_too_many_open_orders",
+  "no_offer_for_product",
+  "offer_exists",
+  "offer_removed_by_staff",
+  "order_too_large",
+  "price_changed",
+  "price_invalid",
+  "product_not_editable",
+  "stock_below_reserved",
+  "stock_or_made_to_order",
+  "title_required",
+  "too_many_images",
+  "too_many_open_orders",
+  "total_changed",
+  "town_unknown",
+  "unconfirmed_network_limit",
+  "unconfirmed_offer_limit",
+  "unconfirmed_store_limit",
+  "used_goods_need_level_two",
+  "variant_not_found",
+  "zone_code_taken",
+] as const satisfies readonly Code[];
+
 /** An order, the buyer's page and the shop's (D-175) and a guest's: what checkout can get, what an
- * upload of photos can, and a problem with goods that came (D-176). */
-export const ORDER_ERRORS = [
+ * upload of photos can, and a problem with goods that came (D-176), without what is said elsewhere. */
+const AROUND_AN_ORDER = [
   ...CHECKOUT_ERRORS,
   ...AFTER_CHECKOUT_ERRORS,
   "digital_file_same",
@@ -45,6 +96,7 @@ export const ORDER_ERRORS = [
   "too_many_images",
   "too_many_photos",
 ] as const satisfies readonly Code[];
+export const ORDER_ERRORS: readonly Code[] = AROUND_AN_ORDER.filter((code) => !(NOT_ON_AN_ORDER as readonly Code[]).includes(code));
 
 /** A shop's store page: the shop itself and its pictures. It changes no offer and no listing (D-205). */
 export const STORE_ERRORS = [

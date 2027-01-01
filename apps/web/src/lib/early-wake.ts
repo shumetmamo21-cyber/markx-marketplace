@@ -58,8 +58,9 @@ export function pressEarly(w: Window) {
     early.fields = early.fields.filter((one, at, all) => !(isChoice(one) && all.slice(at + 1).some((other) => isChoice(other) && other.name === one.name && other.form === one.form)));
     for (const field of [...early.fields]) {
       if (field.isConnected && !answers(field, late)) continue;
-      early.fields.splice(early.fields.indexOf(field), 1);
       say(field);
+      // Only now: what was just said is heard at the top of the page too.
+      early.fields = early.fields.filter((one) => one !== field);
     }
     const { button } = early;
     if (button && !early.fields.length && (!button.isConnected || answers(button, late))) {

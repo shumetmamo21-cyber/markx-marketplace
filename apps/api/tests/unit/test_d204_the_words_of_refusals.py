@@ -16,6 +16,7 @@ from fastapi import APIRouter
 
 from markx.accounts import router as accounts
 from markx.images import router as images
+from markx.orders import problem_router as problems
 from markx.orders import router as orders
 from markx.sellers import router as sellers
 
@@ -150,3 +151,40 @@ def test_every_refusal_of_the_forms_on_a_shops_store_page_has_its_words_there() 
     # Staff are asked for their password in their own area (D-190).
     refused -= {"staff_password_required"}
     assert refused - _there("page-errors.ts", "STORE_ERRORS") == set()
+
+
+def test_every_refusal_on_the_page_of_an_order_has_its_words_there() -> None:
+    """D-205: the buyer's page, the shop's and a guest's carry nothing about placing an order or listing
+    goods. Keeping the order, reviews and the phone have lists of their own beside it."""
+    forms = (
+        "/me/orders/",
+        "/cart/",
+        "/track/",
+        "/seller/{seller_id}/orders/",
+        "/seller/{seller_id}/problems",
+    )
+    routes = [
+        one
+        for module in (orders, problems, images)
+        for router in vars(module).values()
+        if isinstance(router, APIRouter)
+        for one in router.routes
+        if one.path.startswith(forms)  # type: ignore[attr-defined]
+    ]
+    assert len(routes) >= 30
+    refused = _refused(routes)
+    assert {"order_not_found", "problem_window_closed", "image_not_a_photo"} <= refused
+    left_out = _there("page-errors.ts", "NOT_ON_AN_ORDER")
+    assert len(left_out) > 30
+    assert refused & left_out == set()
+    there = (
+        _there("checkout-errors.ts", "CHECKOUT_ERRORS")
+        | _there("checkout-errors.ts", "AFTER_CHECKOUT_ERRORS")
+        | _there("page-errors.ts", "AROUND_AN_ORDER")
+        | _there("page-errors.ts", "KEEP_ERRORS")
+        | _there("review-words.ts", "REVIEW_ERRORS")
+    )
+    # The password once more, and a phone that takes no news: on the parts that ask for them.
+    beside = {"account_password_required", "recent_sign_in_required", "staff_password_required",
+              "order_on_another_phone", "phone_cannot", "phone_off"}  # fmt: skip
+    assert refused - there - beside == set()
