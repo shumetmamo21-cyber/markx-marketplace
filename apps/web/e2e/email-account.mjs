@@ -227,6 +227,23 @@ try {
   await shot(page, 'account');
   console.log('2 account made with name, email and password: signed in; the account page shows the address in lower case, "Not yet confirmed" and how to recover it');
 
+  // On a slow phone, before the page is awake: whoever changes their mind twice has what they chose last (D-205).
+  for (const last of ['am', 'en']) {
+    const other = last === 'am' ? 'en' : 'am';
+    let come;
+    const scripts = new Promise((go) => { come = go; });
+    const hold = async (route) => { await scripts; await route.continue().catch(() => {}); };
+    await page.route(/_next\/static\/.*\.js/, hold);
+    await page.goto(`${BASE}/en/account`, { waitUntil: 'commit' });
+    const radio = (code) => page.locator(`input[type=radio][name=language][value=${code}]`);
+    for (const code of [last, other, last]) await page.locator('main label').filter({ has: radio(code) }).click();
+    come();
+    await page.waitForFunction(() => !window.markxEarly);
+    expect(await radio(last).isChecked() && !(await radio(other).isChecked()), `${last} was chosen last, and ${other} stands there`);
+    await page.unroute(/_next\/static\/.*\.js/, hold);
+  }
+  await page.goto(`${BASE}/en/account`, { waitUntil: 'networkidle' });
+
   // 3. Sign out; the same words for a wrong password and an unknown address.
   await page.getByRole('button', { name: 'Sign out', exact: true }).tap();
   await page.waitForURL(`${BASE}/en`);

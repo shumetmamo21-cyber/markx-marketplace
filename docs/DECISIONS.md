@@ -19104,7 +19104,7 @@ A new helper that built nothing of it read the whole difference and made 36 trie
 4. A new password by email leaves no Google account with another address connected: whoever knew the old password may have connected it.
 5. Smaller: an answer of Google that breaks off or is nonsense counts as no answer; the way back to a long search is kept; somebody without a password gets a clear answer at each form that asks for one.
 
-The same helper then looked at the repairs alone.
+The same helper then looked at the repairs alone, and a third time at the two older faults (section 4). There it found one that the repair had brought: on a page that still slept, whoever changed their mind twice between two choices had the other one afterwards. Now the last choice counts (`early-press.test.ts`, `email-account.mjs`).
 
 ## D-206 Small things (the founder's request of the evening of 31 December 2026)
 
