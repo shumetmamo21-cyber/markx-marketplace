@@ -228,6 +228,7 @@ def test_a_name_that_several_posts_share_stays_the_name_of_the_goods() -> None:
         ),
         ("የቤት ካርታ ባለቤትነት ማረጋገጫ ያለው\n5,000,000 ብር", "የቤት ካርታ ባለቤትነት ማረጋገጫ ያለው", 5_000_000),
         ("Infinix Hot 40i 8+256 = 21,500 Birr", "Infinix Hot 40i 8+256", 21_500),
+        ("Samsung 43 inch 4K TV\n14,000 birr", "Samsung 43 inch 4K TV", 14_000),
     ],
 )
 def test_goods_are_no_names_of_people(words: str, title: str, birr: int) -> None:

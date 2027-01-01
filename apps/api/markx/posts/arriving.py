@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import Callable
+from dataclasses import dataclass
 from datetime import datetime, timedelta
 from functools import partial
 from typing import Any
@@ -30,7 +31,15 @@ from markx.core.security import keyed_hash
 from markx.notifications import service as notifications
 from markx.notifications.post_texts import BROUGHT
 from markx.posts import channels
-from markx.posts.models import BroughtFor, BroughtMessage, BroughtPhoto, BroughtPost, PostState
+from markx.posts.models import (
+    BroughtChannel,
+    BroughtFor,
+    BroughtMessage,
+    BroughtPhoto,
+    BroughtPost,
+    ChannelState,
+    PostState,
+)
 from markx.posts.reading import TEXT_MAX, Ask, Read, frame, read, words_ref
 from markx.search import vocabulary
 from markx.sellers.models import Seller, SellerMember, SellerStatus, Store
@@ -285,13 +294,13 @@ def _as_posts(
         first = album[0]
         channel = _channel_of(db, seller.id, album)
         post = BroughtPost(
-            seller_id=seller.id, user_id=user.id, channel_id=channel[0] if channel else None,
+            seller_id=seller.id, user_id=user.id, channel_id=channel.channel_id if channel else None,
             album=first.album,
             # Of another channel than the one it is taken for they would say nothing.
             message_ids=[
                 row.channel_message_id
                 for row in album
-                if row.channel_message_id and channel and row.channel_id == channel[0]
+                if row.channel_message_id and channel and row.channel_id == channel.channel_id
             ],
             file_refs=[row.file_ref for row in album if row.file_ref],
             words=text, read=as_json(said),
@@ -302,7 +311,10 @@ def _as_posts(
             assert row.file_id is not None
             db.add(BroughtPhoto(post_id=post.id, position=position, file_id=row.file_id))
         if channel is not None:
-            channels.brings(db, seller.id, *channel)
+            channels.brings(
+                db, seller.id, channel.channel_id, channel.title, channel.name,
+                hidden=channel.hidden,
+            )  # fmt: skip
         counted["drafts"] += 1
         counted["need" if said.asks or not photos else "ready"] += 1
     return counted
@@ -326,12 +338,23 @@ def _is_a_late_piece(
     reads: Callable[[], Read], most_photos: int,
 ) -> bool:  # fmt: skip
     """A photo of an album whose draft is there already: Telegram delivers again what it could not deliver
-    the first time, and that may be minutes later. It joins the draft."""
-    if album[0].album is None:
-        return False
+    the first time, and that may be minutes later. It joins the draft. So do the words of a photo that was
+    sent without them before."""
+    refs = [row.file_ref for row in album if row.file_ref]
+    its_words = (
+        (BroughtPost.state == PostState.DRAFT)
+        & (BroughtPost.words == "")
+        & BroughtPost.file_refs.contains(refs)
+        & BroughtPost.file_refs.contained_by(refs)
+        if text and refs
+        else false()
+    )
+    its_album = BroughtPost.album == album[0].album if album[0].album is not None else false()
     post = db.scalar(
         select(BroughtPost)
-        .where(BroughtPost.seller_id == seller_id, BroughtPost.album == album[0].album)
+        .where(BroughtPost.seller_id == seller_id, or_(its_album, its_words))
+        .order_by(BroughtPost.created_at)
+        .limit(1)
         .with_for_update()
     )
     if post is None:
@@ -358,32 +381,51 @@ def _is_a_late_piece(
     return True
 
 
-def _channel_of(
-    db: Session, seller_id: uuid.UUID, album: list[BroughtMessage]
-) -> tuple[int, str | None, str | None] | None:
-    """In which channel it stood first. Whoever passes a post on can hide that ("Hide sender's name"), or
-    pass it through a channel of their own; but the photo keeps its number at Telegram. Where another shop
-    has brought the same photos before, it is a post of that shop's channel, and what staff decided about
-    it holds (D-210)."""
+@dataclass(frozen=True, slots=True)
+class _Channel:
+    channel_id: int
+    title: str | None = None
+    name: str | None = None
+    # Nobody named it: its photos did.
+    hidden: bool = False
+
+
+def _channel_of(db: Session, seller_id: uuid.UUID, album: list[BroughtMessage]) -> _Channel | None:
+    """In which channel it stood first, as Telegram says it. Whoever passes a post on can hide that ("Hide
+    sender's name"), or pass it through a channel of their own; but the photo keeps its number at Telegram,
+    and so the post of another shop's channel is known by it.
+
+    Many shops here sell the same supplier's goods with the supplier's pictures. So a post that names its
+    channel is a post of that channel, unless this shop waits for staff, or was refused, for the other one.
+    And where nothing is named only the shop that brought it waits (`channels.brings`)."""
     first = album[0]
-    own = first.channel_id
+    named = first.channel_id is not None
     refs = [row.file_ref for row in album if row.file_ref]
     if refs:
-        of_another = [] if own is None else [BroughtPost.seller_id != seller_id]
         found = db.scalar(
             select(BroughtPost.channel_id)
             .where(
                 BroughtPost.channel_id.is_not(None),
-                *of_another,
+                BroughtPost.channel_id != (first.channel_id or 0),
                 BroughtPost.file_refs.overlap(refs),
                 or_(BroughtPost.file_refs.contains(refs), BroughtPost.file_refs.contained_by(refs)),
+                BroughtPost.channel_id.in_(
+                    select(BroughtChannel.channel_id).where(
+                        BroughtChannel.seller_id == seller_id,
+                        BroughtChannel.state.in_([ChannelState.HELD, ChannelState.REFUSED]),
+                    )
+                )
+                if named
+                else true(),
             )
             .order_by(BroughtPost.created_at)
             .limit(1)
         )
-        if found is not None and found != own:
-            return found, None, None
-    return (own, first.channel_title, first.channel_name) if own is not None else None
+        if found is not None:
+            return _Channel(found, hidden=True)
+    if first.channel_id is None:
+        return None
+    return _Channel(first.channel_id, first.channel_title, first.channel_name)
 
 
 def _is_there_already(

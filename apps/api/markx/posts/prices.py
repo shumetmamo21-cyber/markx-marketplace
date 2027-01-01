@@ -314,6 +314,11 @@ def _left_over(text: str, found: list[_Found]) -> list[int | None]:
             r"\s*(?:gold|ወርቅ|የወርቅ)", text[times.end() : times.end() + 12], re.IGNORECASE
         ):
             continue  # "21k gold"
+        if times and re.match(
+            r"\W*(?:tv|uhd|hdr|video|ultra|smart|led|camera|display|monitor|screen|resolution)\b",
+            text[times.end() : times.end() + 16], re.IGNORECASE,
+        ):  # fmt: skip
+            continue  # "4K TV"
         if any(one.at < end and at < one.end for one in found) or (
             times is None and len(re.sub(r"\D", "", match[0])) < 3
         ):

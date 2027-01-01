@@ -363,17 +363,61 @@ def test_hidden_first_and_openly_later_is_one(bazaar: Bazaar, db: DbSession) -> 
 
 
 def test_a_channel_of_ones_own_in_between_changes_nothing(bazaar: Bazaar, db: DbSession) -> None:
-    """Passed into another channel with the name hidden, and from there openly: the photo says whose it is."""
+    """Passed into another channel with the name hidden, and from there openly: the photo says whose it is,
+    and what staff look at, or have decided, holds."""
     _connect(db, bazaar.b, OTHER_TG)
     _picture("one")
     _pass_on(PHONE, photo="one", post=1)
     _arrive(db)
+    _pass_on(PHONE, photo="one", post=1, tg=OTHER_TG)
+    _arrive(db)
+    (old,) = _page(bazaar.b, bazaar.b_id)["drafts"]
+    bazaar.b.post(f"/seller/{bazaar.b_id}/posts/throw-away", json={"ids": [old["id"]]})
     _pass_on(PHONE, photo="one", post=5, channel=-100777, tg=OTHER_TG)
     _arrive(db)
     assert "channel_held" in _page(bazaar.b, bazaar.b_id)["drafts"][0]["missing"]
-    # The shop's own two channels are its own affair.
-    _pass_on("Nokia 105\nዋጋ 1,500 ብር", photo="one", post=6, channel=-100778)
-    assert _arrive(db)[0]["drafts"] == 1
+
+
+def test_two_honest_resellers_with_one_suppliers_picture(bazaar: Bazaar, db: DbSession) -> None:
+    """Each brings its own channel, and the picture in both is the supplier's: nobody waits."""
+    _connect(db, bazaar.b, OTHER_TG)
+    _picture("one")
+    _picture("two")
+    _pass_on(PHONE, photo="one", post=1)
+    _pass_on("Samsung Galaxy A16\nዋጋ 11,600 ብር", photo="two", post=2)
+    _arrive(db)
+    _pass_on(PHONE, photo="one", post=7, channel=-100555, title="Hawi", tg=OTHER_TG)
+    _arrive(db)
+    for shop, seller_id in ((bazaar.a, bazaar.a_id), (bazaar.b, bazaar.b_id)):
+        page = _page(shop, seller_id)
+        assert page["held_channels"] == []
+        assert all(one["missing"] == [] for one in page["drafts"])
+
+
+def test_a_picture_without_a_channel_lets_only_who_brought_it_wait(
+    bazaar: Bazaar, db: DbSession
+) -> None:
+    _connect(db, bazaar.b, OTHER_TG)
+    _picture("one")
+    _pass_on(PHONE, photo="one", post=1)
+    _arrive(db)
+    _pass_on(PHONE, photo="one", channel=None, tg=OTHER_TG)
+    _arrive(db)
+    assert _page(bazaar.a, bazaar.a_id)["held_channels"] == []
+    other = _page(bazaar.b, bazaar.b_id)
+    assert other["held_channels"] == ["Abol"]
+    assert other["drafts"][0]["missing"] == ["channel_held"]
+
+
+def test_a_photo_first_and_then_with_its_words(bazaar: Bazaar, db: DbSession) -> None:
+    _picture("one")
+    _pass_on(photo="one", channel=None)
+    _arrive(db)
+    _pass_on(PHONE, photo="one", channel=None)
+    _arrive(db)
+    (draft,) = _page(bazaar.a, bazaar.a_id)["drafts"]
+    assert (draft["title"], draft["price_santim"]) == ("Samsung Galaxy A15", 1_250_000)
+    assert len(draft["photos"]) == 1
 
 
 def test_one_photo_for_two_goods_makes_two(bazaar: Bazaar, db: DbSession) -> None:
