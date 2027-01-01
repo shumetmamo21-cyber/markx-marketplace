@@ -1032,6 +1032,7 @@ def reset(
         user.new_email = user.new_email_asked_at = None
         _end_confirmations(db, user, now)
         browsers.forget_all(db, user.id)
+        service.google_ends(db, user)
         audit.record_by(
             db, actor, "account.email_confirmed", "user", user.id,
             after={"email": passwords.mask_email(user.email), "link_id": str(link.id)},

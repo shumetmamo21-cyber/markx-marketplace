@@ -193,6 +193,7 @@ def never_signed_in_to(db: DbSession, user: User) -> bool:
         or user.bound_telegram_id is not None
         or user.email is not None
         or user.password_hash is not None
+        or user.google_sub is not None
     ):
         return False
     return db.scalar(select(Session.id).where(Session.user_id == user.id).limit(1)) is None

@@ -64,6 +64,7 @@ class SignInMethod(StrEnum):
     PASSWORD = "password"  # noqa: S105 (a method name: email and password, D-119)
     RECOVERY_CODE = "recovery_code"  # a one-time code from MarkX staff (D-119)
     EMAIL_LINK = "email_link"  # a link MarkX emailed: "Forgot password?" (D-122)
+    GOOGLE = "google"  # the person's account at Google (D-205)
     STAFF = "staff"  # a staff session: password and authenticator code on top
 
 
@@ -106,7 +107,9 @@ class User(UUIDPrimaryKey, Timestamps, Base):
             name="email_lower_case_format",
         ),
         CheckConstraint(
-            "(email is null) = (password_hash is null)", name="email_comes_with_a_password"
+            # Whoever comes with Google has an address and no password (D-205).
+            "password_hash is null or email is not null",
+            name="password_comes_with_an_email",
         ),
         CheckConstraint(
             "(password_hash is null) = (password_changed_at is null)",
@@ -138,6 +141,11 @@ class User(UUIDPrimaryKey, Timestamps, Base):
         CheckConstraint(
             "(telegram_id is null) = (telegram_linked_at is null)",
             name="telegram_linked_at_with_telegram_id",
+        ),
+        CheckConstraint(
+            "(google_sub is null) = (google_email is null) "
+            "and (google_sub is null) = (google_linked_at is null)",
+            name="google_together",
         ),
         CheckConstraint(
             # In full (D-104, migration 0022): `x = null` is not false, so
@@ -183,11 +191,73 @@ class User(UUIDPrimaryKey, Timestamps, Base):
     # bot, or never pressed Start there. Empty again with the first message it
     # takes, or the first one that comes from there (D-166).
     telegram_refused_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # The person's account at Google (D-205): Google's own number for it, which never changes and is
+    # given to nobody else. The address there is only shown: it may change, and opens nothing.
+    google_sub: Mapped[str | None] = mapped_column(Text, unique=True)
+    google_email: Mapped[str | None] = mapped_column(Text)
+    google_linked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     name: Mapped[str | None] = mapped_column(Text)
     language: Mapped[str] = mapped_column(Text, nullable=False, server_default="am")
     status: Mapped[str] = mapped_column(Text, nullable=False, server_default="active")
     buyer_reliability: Mapped[int | None] = mapped_column(SmallInteger)
     last_seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class GoogleSignInStatus(StrEnum):
+    WAITING = "waiting"  # the browser is at Google
+    ASKING = "asking"  # it came back, and its code was used
+    CHOOSING = (
+        "choosing"  # nobody has this Google account: a new account, or one that is there (F-35)
+    )
+    OLD_WAY = "old_way"  # the address has an account: first once in the old way
+    DONE = "done"
+    REFUSED = "refused"
+
+
+class GoogleSignIn(UUIDPrimaryKey, CreatedAt, Base):
+    """A sign-in on its way to Google and back (D-205). Only keyed hashes of its words are stored;
+    what Google said stands here only while the person chooses. `user_id` and `session_id`: somebody
+    signed in connects Google to their account, in this very session."""
+
+    __tablename__ = "google_sign_ins"
+    __table_args__ = (
+        in_check("status", GoogleSignInStatus),
+        in_check("language", LANGUAGES),
+        CheckConstraint(
+            "octet_length(state_hash) = 32 and octet_length(browser_hash) = 32", name="hash_length"
+        ),
+        CheckConstraint(
+            "(user_id is null) = (session_id is null)", name="account_with_its_session"
+        ),
+        CheckConstraint(
+            "(google_sub is not null) = (status in ('choosing', 'old_way')) "
+            "and (google_sub is null) = (email is null) "
+            "and (google_sub is null) = (vouched is null) "
+            "and (name is null or google_sub is not null)",
+            name="known_while_choosing",
+        ),
+        CheckConstraint(
+            "(finished_at is null) = (status in ('waiting', 'asking', 'choosing', 'old_way'))",
+            name="finished_once_settled",
+        ),
+        Index(None, "created_at"),
+    )
+
+    state_hash: Mapped[bytes] = mapped_column(LargeBinary, nullable=False, unique=True)
+    browser_hash: Mapped[bytes] = mapped_column(LargeBinary, nullable=False, index=True)
+    status: Mapped[str] = mapped_column(Text, nullable=False, server_default="waiting")
+    language: Mapped[str] = mapped_column(Text, nullable=False)
+    next: Mapped[str | None] = mapped_column(Text)
+    user_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    session_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    google_sub: Mapped[str | None] = mapped_column(Text)
+    email: Mapped[str | None] = mapped_column(Text)
+    vouched: Mapped[bool | None] = mapped_column(Boolean)
+    name: Mapped[str | None] = mapped_column(Text)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class OtpChallenge(UUIDPrimaryKey, CreatedAt, Base):

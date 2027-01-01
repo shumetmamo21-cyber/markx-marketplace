@@ -25,7 +25,7 @@ from urllib.parse import urlsplit
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from markx.accounts.models import SignInMethod, StaffMember, StaffRole, User, UserStatus
+from markx.accounts.models import StaffMember, StaffRole, User, UserStatus
 from markx.admin import goals
 from markx.admin.models import LaunchWord
 from markx.amharic import service as amharic
@@ -117,7 +117,7 @@ def _domain(_: Session) -> list[Fact]:
     seen = genuine.now()
     if seen is not None:
         facts.append(Fact("genuine", seen.yes, missing=seen.missing))
-    facts.append(Fact("google_sign_in", "google" in {str(way) for way in SignInMethod}))
+    facts.append(Fact("google_sign_in", config.google_on))
     # The last one: the word is said when everything else is ready.
     facts.append(Fact("search_engines", own_name(host) and config.search_engines == "allow"))
     return facts

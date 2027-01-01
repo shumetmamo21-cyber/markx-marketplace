@@ -1476,6 +1476,7 @@ def recover_with_code(
     row.used_at = now
     user.password_hash = password_hash
     user.password_changed_at = now
+    service.google_ends(db, user)
     recovery_codes.revoke_reset_links(db, user.id, now)
     recovery_codes.end_removal_for_staff(
         db, user.id, now, Actor(type="user", user_id=user.id, ip=ip), "new_password"

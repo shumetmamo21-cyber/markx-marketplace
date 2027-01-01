@@ -230,6 +230,11 @@ class Config(BaseSettings):
     push_key: SecretStr | None = None
     phone_push_provider: Literal["none", "fake", "web_push"] | None = None
     phone_push_timeout_seconds: float = Field(default=6.0, gt=0, le=30)
+    # Signing in with Google (D-205): the two words that Google gives for the site. Without both of
+    # them no page offers it. `google_played_at`: a played Google, for a laptop and the tests alone.
+    google_client_id: str | None = None
+    google_client_secret: SecretStr | None = None
+    google_played_at: str | None = None
     # Connecting a person's Telegram to their MarkX account (D-093): the
     # one-time link `POST /me/telegram/link`, the bot's webhook
     # `POST /telegram/webhook` and the Mini App's `POST /me/telegram`. OFF by
@@ -508,6 +513,39 @@ class Config(BaseSettings):
         if not re.fullmatch(r"[A-Za-z0-9_-]{43}", text) or _looks_like_a_placeholder(text):
             raise ValueError("MARKX_PUSH_KEY must be 32 random bytes in base64url (43 characters)")
         return self
+
+    @field_validator("google_client_id", "google_client_secret", "google_played_at", mode="before")
+    @classmethod
+    def _an_empty_line_is_none(cls, value: object) -> object:
+        return (value.strip() or None) if isinstance(value, str) else value
+
+    @model_validator(mode="after")
+    def _google_needs_both_words(self) -> Config:
+        if self.google_played_at is not None and self.is_real_environment:
+            raise ValueError("MARKX_GOOGLE_PLAYED_AT is for a laptop and the tests only")
+        ours, secret = self.google_client_id, self.google_client_secret
+        if ours is None and secret is None:
+            return self
+        if ours is None or secret is None:
+            raise ValueError(
+                "Google: MARKX_GOOGLE_CLIENT_ID and MARKX_GOOGLE_CLIENT_SECRET come together"
+            )
+        if not re.fullmatch(r"[A-Za-z0-9_-]{1,200}\.apps\.googleusercontent\.com", ours):
+            raise ValueError(
+                "MARKX_GOOGLE_CLIENT_ID must be the client ID from Google: it ends in "
+                ".apps.googleusercontent.com"
+            )
+        said = secret.get_secret_value()
+        if not re.fullmatch(r"[\x21-\x7e]{10,200}", said) or (
+            self.is_real_environment and _looks_like_a_placeholder(said)
+        ):
+            raise ValueError("MARKX_GOOGLE_CLIENT_SECRET must be the client secret from Google")
+        return self
+
+    @property
+    def google_on(self) -> bool:
+        """Whether this server has both words from Google (D-205)."""
+        return self.google_client_id is not None
 
     @model_validator(mode="after")
     def _bot_api_needs_the_token(self) -> Config:

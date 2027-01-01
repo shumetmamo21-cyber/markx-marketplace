@@ -517,6 +517,59 @@ _NOTICE_WORDS["auth.deletion_called_back"] = named(
 )
 
 
+# Signing in with Google (D-205).
+_NOTICE_WORDS["auth.google_connected"] = named(
+    {
+        "en": _Words(
+            subject="Google was connected to your account",
+            before=(
+                "A Google account was just connected to your [[brand]] account. It can sign in to your "
+                "account.",
+                "If it was you, there is nothing to do.",
+                "If it was not you: open the page below, take Google off, change your password, and "
+                "sign out on every device. Then contact [[brand]] support.",
+            ),
+            button="Open sign-in and security",
+        ),
+        "am": _Words(
+            subject="Google ከመለያዎ ጋር ተገናኝቷል",
+            before=(
+                "አንድ የGoogle መለያ አሁን ከ[[brand:am]] መለያዎ ጋር ተገናኝቷል። በእሱ ወደ መለያዎ መግባት ይቻላል።",
+                "እርስዎ ከሆኑ ምንም ማድረግ አያስፈልግዎትም።",
+                (
+                    "እርስዎ ካልሆኑ፦ ከታች ያለውን ገጽ ይክፈቱ፣ Googleን ያንሱ፣ የይለፍ ቃልዎን ይቀይሩ፣ በሁሉም መሣሪያዎችም ይውጡ። ከዚያም "
+                    "የ[[brand:am]] ድጋፍን ያነጋግሩ።"
+                ),
+            ),
+            button="መግቢያና ደህንነትን ክፈት",
+        ),
+    }
+)
+_NOTICE_WORDS["auth.google_taken_off"] = named(
+    {
+        "en": _Words(
+            subject="Google was taken off your account",
+            before=(
+                "The Google account was just taken off your [[brand]] account. It cannot sign in to "
+                "your account any more.",
+                "If it was you, there is nothing to do.",
+                "If it was not you: change your password and contact [[brand]] support at once.",
+            ),
+            button="Open sign-in and security",
+        ),
+        "am": _Words(
+            subject="Google ከመለያዎ ተነስቷል",
+            before=(
+                "የGoogle መለያው አሁን ከ[[brand:am]] መለያዎ ተነስቷል። ከእንግዲህ በእሱ ወደ መለያዎ መግባት አይቻልም።",
+                "እርስዎ ከሆኑ ምንም ማድረግ አያስፈልግዎትም።",
+                "እርስዎ ካልሆኑ፦ የይለፍ ቃልዎን ይቀይሩ፣ ወዲያውኑም የ[[brand:am]] ድጋፍን ያነጋግሩ።",
+            ),
+            button="መግቢያና ደህንነትን ክፈት",
+        ),
+    }
+)
+
+
 def _removal_words(language: str, days: int) -> _Words:
     if language == "am":
         return _Words(

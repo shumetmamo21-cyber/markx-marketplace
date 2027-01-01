@@ -1034,6 +1034,19 @@ def staff_step_up(
     return user, staff, token
 
 
+def google_ends(db: DbSession, user: User) -> None:
+    """The account came back to its owner without Google (D-205): whoever's account at Google was
+    connected to it may be somebody else's, and opens it no more. The caller holds the row."""
+    if user.google_sub is None:
+        return
+    user.google_sub = user.google_email = user.google_linked_at = None
+    db.flush()
+    audit.record_by(
+        db, Actor(type="user", user_id=user.id), "google.unlinked", "user", user.id,
+        after={"why": "recovered"},
+    )  # fmt: skip
+
+
 def active_staff_for(db: DbSession, user_id: uuid.UUID) -> StaffMember | None:
     return db.scalar(
         select(StaffMember).where(StaffMember.user_id == user_id, StaffMember.is_active)

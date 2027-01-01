@@ -56,6 +56,7 @@ from markx.accounts.models import (
     Address,
     DataRequest,
     EmailLink,
+    GoogleSignIn,
     KnownBrowser,
     OtpChallenge,
     OtpLock,
@@ -589,6 +590,10 @@ def _forget_person(db: DbSession, user: User, now: datetime) -> None:
         delete(AccountInvitation).where(AccountInvitation.user_id == own),
         delete(AccountRecoveryCode).where(AccountRecoveryCode.user_id == own),
         delete(TelegramSignIn).where(TelegramSignIn.user_id == own),
+        delete(GoogleSignIn).where(
+            (GoogleSignIn.user_id == own) | (GoogleSignIn.google_sub == user.google_sub)
+            | (GoogleSignIn.email == user.email)
+        ),
         delete(TelegramLinkToken).where(TelegramLinkToken.user_id == own),
         delete(Phone).where(Phone.user_id == own),
         delete(KnownBrowser).where(KnownBrowser.user_id == own),
@@ -615,6 +620,7 @@ def _forget_person(db: DbSession, user: User, now: datetime) -> None:
             email_confirmed_at=None, new_email=None, new_email_asked_at=None, password_hash=None,
             password_changed_at=None, telegram_id=None, telegram_linked_at=None,
             bound_telegram_id=None, telegram_unlinked_at=None, telegram_refused_at=None,
+            google_sub=None, google_email=None, google_linked_at=None,
             email_hint_closed_at=None, buyer_reliability=None, last_seen_at=None,
         ),
     )  # fmt: skip
