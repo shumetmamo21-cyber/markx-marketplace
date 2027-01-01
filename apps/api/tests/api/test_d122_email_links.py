@@ -37,10 +37,11 @@ from markx.accounts.models import (
     User,
 )
 from markx.audit.models import AuditLog
-from markx.core import botcheck, settings_store
+from markx.core import botcheck, ratelimit, settings_store
 from markx.core.brand import BRAND
 from markx.core.config import get_config
 from markx.core.db import get_engine
+from markx.core.errors import RateLimited
 from markx.core.models import RateLimitCounter
 from markx.core.security import encrypt_text, hash_password
 from markx.notifications import email as sending
@@ -1292,8 +1293,21 @@ def test_one_network_never_takes_everyones_emails(db: DbSession) -> None:
     """Even just before and just after the day changes (midnight UTC): of the
     emails for 24 hours at least a fifth is left to everyone else."""
     strangers = settings_store.get_int(db, "auth.email_requests_per_network_per_day")
-    two_days = 2 * (strangers + email_links.OURS_PER_NETWORK_PER_DAY)
-    assert two_days <= settings_store.get_int(db, "email.daily_total") * 4 // 5
+    # Those of everyone are counted over any 24 hours since D-208, those kept beside them by the day.
+    any_day = strangers + 2 * email_links.OURS_PER_NETWORK_PER_DAY
+    assert any_day <= settings_store.get_int(db, "email.daily_total") * 4 // 5
+    late, early = datetime(2027, 1, 9, 23, 58, tzinfo=UTC), datetime(2027, 1, 10, 0, 2, tzinfo=UTC)
+    for _ in range(strangers):
+        ratelimit.hit_in_any_day("email:net:midnight", strangers, now=late)
+    for now in (late, early, late + timedelta(hours=23, minutes=59)):
+        for _ in range(3):  # a refusal counts nothing, and says when there is room again
+            with pytest.raises(RateLimited) as refused:
+                ratelimit.hit_in_any_day("email:net:midnight", strangers, now=now)
+        seconds = refused.value.details["retry_after_seconds"]
+        assert ratelimit.full_in_any_day("email:net:midnight", strangers, now=now) == seconds
+        again = now + timedelta(seconds=seconds)
+        assert ratelimit.full_in_any_day("email:net:midnight", strangers, now=again) is None
+        assert again - late <= timedelta(hours=25)
 
 
 def test_requests_from_one_place_are_limited_whatever_the_address(

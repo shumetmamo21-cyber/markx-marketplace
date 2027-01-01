@@ -20,6 +20,7 @@ from markx.accounts.models import StaffRole
 from markx.audit.models import AuditLog
 from markx.catalog.models import ProductRequest
 from markx.search.models import SearchQuery
+from markx.search.router import PRODUCT_REQUESTS_PER_HOUR
 from markx.worker.runner import run_once
 from tests.bazaar import Bazaar
 from tests.conftest import ApiClient, error_code
@@ -269,12 +270,12 @@ def test_a_visitor_can_ask_for_a_product_nobody_sells(shelf: Shelf, db: DbSessio
     bad = shelf.visitor.post("/product-requests", json={"query": "x", "contact_phone": "12345678"})
     assert error_code(bad) in ("phone_invalid", "validation_failed")
     assert shelf.visitor.post("/product-requests", json={"query": " "}).status_code == 422
-    # Ten an hour from one address.
-    for _ in range(9):
+    # So many an hour from one address: a hundred since D-208, ten before.
+    for _ in range(PRODUCT_REQUESTS_PER_HOUR - 1):
         assert shelf.visitor.post("/product-requests", json={"query": "Pixel"}).status_code == 201
     assert shelf.visitor.post("/product-requests", json={"query": "Pixel"}).status_code == 429
     db.rollback()
-    assert db.scalar(select(func.count()).select_from(ProductRequest)) == 10
+    assert db.scalar(select(func.count()).select_from(ProductRequest)) == PRODUCT_REQUESTS_PER_HOUR
 
 
 def test_a_withdrawn_product_disappears_before_the_worker_runs(shelf: Shelf) -> None:
