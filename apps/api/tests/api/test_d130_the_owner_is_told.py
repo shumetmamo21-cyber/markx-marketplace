@@ -150,6 +150,8 @@ def test_every_email_notice_names_nobody_and_says_what_to_do() -> None:
         | {"auth.telegram_removal_called_back", "auth.telegram_removed"}
         # The own account is deleted, or stays (D-204).
         | {"auth.deletion_asked", "auth.deletion_called_back"}
+        # A Google account is connected, or taken off (D-205).
+        | {"auth.google_connected", "auth.google_taken_off"}
         # A staff member's own keys (D-151).
         | {"auth.staff_password_changed", "auth.staff_authenticator_changed"}
         | {"auth.staff_authenticator_link"}

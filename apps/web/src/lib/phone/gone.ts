@@ -83,6 +83,7 @@ export function gone(w: Window & { markxGone?: { why: string; again?: (why: stri
   // minute), so this is counted anew.
   function anotherOne() {
     young();
+    setTimeout(young, 50); // the page draws its button in this moment: from now on it grows old
     if (!away && Date.now() - pressedAt > 40_000) tries = 0;
   }
   function changed(event: Event) {

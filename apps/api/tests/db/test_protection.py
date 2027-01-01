@@ -415,6 +415,7 @@ HIDDEN_FROM_ANALYSIS = frozenset(
         "outbox",
         "payment_claims",
         "account_deletions",  # who asked to be deleted (D-204)
+        "google_sign_ins",  # whose Google account it is, while somebody signs in (D-205)
         "phones",  # where a browser is reached, and for whose account (D-203)
         "rider_links",
         "rule_acceptances",

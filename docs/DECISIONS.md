@@ -19018,7 +19018,7 @@ One helper that had built nothing of it looked three times, the last two at the 
 
 - **First:** a closed shop kept where its owner was paid, what the shop had written about itself, and the record of actions kept those words; what a buyer wrote about a payment or as the reason for cancelling stayed; an order that was paid for on the site led to a dead end inside Telegram; the way to restore by hand did not delete again; an ordinary tab could take itself for the app; a blocked account came back as somebody new; a guest was not told; the tests held too few of the rules. All repaired.
 - **Second:** whoever had bought at such a shop could not open the order any more; a store that did not answer counted as an empty list; the app forgot that it is the app when its first page led on to another. All repaired.
-@@REVIEW3@@
+- **Third:** nothing that must be repaired is left.
 
 **To know:** where the app is installed, a phone may open a link to MarkX in it that the bot meant for the browser. Then the page says that it cannot be paid for there. What a real phone does is UNKNOWN; the trial shows it.
 
@@ -19052,7 +19052,7 @@ Decided by the founder on 9 December 2026 for the day of the domain. Built now; 
 
 ### 4. Changed beside it
 
-- An account may have an email address without a password (migration 0081; the rule grew wider, nothing else changed).
+- An account may have an email address without a password (migration 0081), when the address is confirmed or Google or Telegram says whose account it is; otherwise the rule stands as it was.
 - The pages for signing in carry only the words of the refusals that they can meet (`lib/sign-in-errors.ts`): eleven kilobytes less, which is the room for the button.
 - The visit to Google Cloud has an eighth step: it asks Google whether it knows the two words and the address, and only then puts them on the server.
 
@@ -19074,6 +19074,7 @@ Decided by the founder on 9 December 2026 for the day of the domain. Built now; 
 | `what-a-browser-keeps.test.ts` | One cookie more, which the privacy notice names |
 | `test_d152_…`, `test_d160_…`, `test_d197_the_visit.py` | The visit has eight steps where it had seven |
 | `every-page-a11y.mjs`, `test_protection.py` | One page and one table more |
+| `test_d190_signing_in_stays_quick.py`, `test_d130_the_owner_is_told.py`, `test_d162_before_real_customers.py` | Their lists know two routes that take a password, two notices to the owner, and one setting more |
 
 ### 7. New tests
 

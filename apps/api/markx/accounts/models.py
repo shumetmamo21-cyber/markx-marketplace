@@ -107,9 +107,12 @@ class User(UUIDPrimaryKey, Timestamps, Base):
             name="email_lower_case_format",
         ),
         CheckConstraint(
-            # Whoever comes with Google has an address and no password (D-205).
-            "password_hash is null or email is not null",
-            name="password_comes_with_an_email",
+            # Whoever came with Google has an address and no password (D-205): then something else
+            # says whose it is.
+            "(email is null and password_hash is null) or (email is not null and (password_hash is "
+            "not null or email_confirmed_at is not null or google_sub is not null or "
+            "bound_telegram_id is not null))",
+            name="email_comes_with_a_password",
         ),
         CheckConstraint(
             "(password_hash is null) = (password_changed_at is null)",

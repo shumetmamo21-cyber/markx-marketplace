@@ -115,6 +115,9 @@ try {
   await signIn(shop.page, SHOPS[SHOP]);
   await shop.page.waitForURL((url) => !url.pathname.endsWith('/sign-in'));
   const seller = (await caller(shop.page)('GET', '/api/v1/me')).body.sellers.find((one) => one.store_slug === SHOP).seller_id;
+  // Enough of it for this journey, whatever the ones before it have bought.
+  const counted = await caller(shop.page)('PUT', `/api/v1/seller/${seller}/offers/${offer}/stock`, { on_hand: 40 });
+  expect(counted.status === 200, `the stock: ${counted.status} ${JSON.stringify(counted.body)}`);
   const does = async (part, ...steps) => { for (const step of steps) { const { status, body } = await caller(shop.page)('POST', `/api/v1/seller/${seller}/orders/${part}/${step}`, step === 'delivery-failed' ? { reason: 'Demo: nobody opened the door.' } : {}); expect(status === 200, `${step}: ${status} ${JSON.stringify(body)}`); } };
 
   // 1. On arrival.

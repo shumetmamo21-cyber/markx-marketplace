@@ -756,7 +756,7 @@ def _pay_to(
     ):
         return None
     account = buyer_payments.current(db, seller)
-    if account is None:
+    if account is None or buyer_payments.is_gone(account):
         return None
     return {
         "kind": account.kind,
