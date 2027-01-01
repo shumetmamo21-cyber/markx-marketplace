@@ -19,6 +19,7 @@ from markx.core.db import session_scope
 from markx.notifications.models import Notification
 from markx.ops import service as ops
 from markx.ops.models import OpsAlert
+from markx.reports.router import REPORTS_PER_ADDRESS_PER_HOUR
 from markx.trust.models import Report
 from tests.api.test_reviews import Bought
 from tests.bazaar import Bazaar
@@ -90,7 +91,7 @@ def test_one_open_report_per_person_and_a_limit_per_address(bazaar: Bazaar) -> N
     assert again.status_code == 409
     assert error_code(again) == "already_reported"
     visitor = ApiClient(ip="198.51.100.20")
-    for _ in range(10):
+    for _ in range(REPORTS_PER_ADDRESS_PER_HOUR):  # sixty since D-208, ten before
         assert _report(visitor, "store", store_slug="alpha").status_code == 201
     flood = _report(visitor, "store", store_slug="alpha")
     assert flood.status_code == 429

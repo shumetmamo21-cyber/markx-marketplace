@@ -61,6 +61,9 @@ class Wire:
     def __init__(self, crowd: Crowd, source: str | None) -> None:
         self.crowd, self.source = crowd, source
         self.http: http.client.HTTPSConnection | None = None
+        self.set_cookies: list[
+            str
+        ] = []  # of the last answer, for whoever keeps them (`evening.py`)
 
     def ask(self, method: str, path: str, headers: dict[str, str], body: bytes | None) -> tuple[int, bytes]:  # fmt: skip
         for again in (False, True):
@@ -78,6 +81,7 @@ class Wire:
                 if again:
                     raise
                 continue
+            self.set_cookies = answer.headers.get_all("Set-Cookie") or []
             if answer.headers.get("Content-Encoding") == "gzip":
                 data = gzip.decompress(data)
             return answer.status, data

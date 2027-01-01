@@ -15823,6 +15823,8 @@ deciding, but product pages are shared by every seller."
   blocked, and add that count before the launch. Operations can change both
   values in the settings screen.
 - **Founder's approval required: yes**, for the values.
+- **Decided on 1 January 2027 (D-208):** no honest buyer is refused because of strangers who share the
+  same network address. What one phone number and one browser may do stays small.
 
 ### F-30 The words of the notice before ordering (C-27; D-110, P-110-1 and P-110-2)
 
@@ -19206,3 +19208,82 @@ The same helper then looked at the repairs alone. Repaired, each with a test:
 ### 7. Not verified
 
 How a real Telegram, TikTok's browser, Google, a phone's maker and a real phone behave: all of them were played.
+
+## D-208 Many buyers behind one address (the founder's request of 1 January 2027, part 1)
+
+**Asked for by the founder on 1 January 2027,** as part 1 of four and a last check. Branch `claude/youthful-fermi-d7j5qp`. **Answers** F-29. **Changes** D-108, D-109 and D-119 (what counts a whole address), D-099 (the pieces that wait), D-122 (requests for an email), D-133 and D-170 (the front door), D-172 (questions to one shop). **Migration 0082 only adds.** Nothing deployed; no account, no paid resource, no money.
+
+### 0. What the founder decided on 1 January 2027
+
+- MarkX is a real marketplace, complete from end to end. Exact comes before quick.
+- By 31 March 2027, 30 real shops with 500 goods and 50 orders come to MarkX.
+- **No honest buyer is refused because of strangers who share the same network address** (F-29). What one phone number and one browser may do stays small.
+- A shop's own product may come in several sizes and colours. It replaces "one version" of D-114.
+- A shop may bring its own posts from Telegram (S-18 of the blueprint, now instead of later, and without a paid AI). Nothing goes on sale before somebody of the shop has confirmed it.
+- Every PROVISIONAL value of D-202 to D-207 is accepted as it is. P-204-4 (nobody can be blocked) changes later, as a task of its own.
+- If the repaired Pillow is not out yet, its exception may run until 15 February 2027: MarkX does not use the part with the fault.
+- The name is still open.
+
+### 1. The evening, played on the code of before
+
+`tests/api/test_d208_the_evening_of_the_first_shop.py`: within one hour 1,000 people come from ten addresses of one phone company, 300 of them from one. 150 sign in or make an account, 100 order at the same shop, 70 of them without an account, 40 want the same product, of which there are 60, and nobody of the shop answers in that hour. What honest people met:
+
+| The wall | How many |
+| --- | --- |
+| The fourth open order without an account at one address | 41 of 70 |
+| The fourth of accounts whose number nobody has confirmed | 5 of 20 |
+| More than 40 questions to one shop in a day | 60 of 100 |
+| More than 100 requests for an email from one network in a day | 3 who forgot the password; and of 70 new accounts some got no email that confirms the address, without a word |
+
+Behind other walls of an address nobody stood that evening, but a busier one would have: 20 new accounts, 60 wrong passwords, 60 sign-ins begun with Telegram or Google, 10 products asked for and 10 reports in an hour; three cancelled orders in a day; five pieces of one product; and 40 things a second at the front door.
+
+### 2. What holds now
+
+- **One phone number** has what it had: one open order without an account, five pieces of one product and ten of a shop that wait, three cancellations in a day (D-099, D-108).
+- **One browser** has three open orders with a number that nobody has confirmed (P-208-1), whichever numbers are typed there, and no more waiting pieces and cancellations than one number. Before, a browser was not counted at all. It is known by the cookie of D-119; an order keeps a keyed hash of it.
+- **A whole address** may have so many that only something unusual reaches the limit (P-208-2 to P-208-5). Only what was ordered in the last 24 hours counts, so the page can say from when it is possible again.
+- **Whoever meets it is not sent away.** The page says that it has nothing to do with them, and has one button: confirm the number in Telegram. The bot asks with Telegram's own button; only the sender's own number counts, and only when it is the one of the order (`orders/number.py`). The cart and everything typed stay. Inside Telegram it is one press. An order with such a number counts for the number (three at a time) and no longer for the address. Without Telegram the page names the time.
+- **It is no sign-in.** No account is made, found or changed, and nothing is said about whether the number has one (C-07). So no code comes back to the page, as it does for signing in (D-130): whoever lets somebody else confirm a number gains an order with that number, and the bot says to go on only when one is ordering.
+- **The shop** reads on an order, in the message about it and in the bot that nobody has confirmed the number, with the advice to call before it packs; the button to call stands there once it has accepted. An order with the confirmed number of the buyer's account, or one confirmed in Telegram, says nothing. So does an order from before: nobody knows.
+- **"Today"** shows the founder how many people were turned away since this time yesterday, and by which rule: first the rules that strangers share, then what one person may do. The first time on a day that a rule of strangers turns somebody away, a message comes (Telegram, else email), between eight and ten in the evening at once, at night in the morning.
+- **Who was turned away is not kept:** a keyed hash of the browser, the account or the address, and of the day, for 30 days (`ops/refused.py`).
+- **The front door** has room for three hundred phones behind one address (P-208-10). Whoever is turned away there is counted, and reads that the page opens by itself in some seconds.
+- **Left as they are:** codes by SMS (SMS is off, and each costs money), searches (600 a minute for an address are far from what the evening needs), sign-in of the staff, and links that do not work.
+
+### 3. How many people an hour
+
+EVENING_TABLE
+
+### 4. PROVISIONAL values, ten
+
+| Id | Value | Why |
+| --- | --- | --- |
+| P-208-1 | One browser: 3 open orders with an unconfirmed number | A family with one phone; more is unusual |
+| P-208-2 | One address: 200 open orders in 24 hours without an account, and 200 of accounts without a number | Twice what the whole evening orders, if all came from one address |
+| P-208-3 | 600 tries to order an hour from one address | Three for each of those |
+| P-208-4 | 60 orders cancelled in 24 hours from one address | One in seven changed their mind that evening |
+| P-208-5 | 100 waiting pieces of one product and 400 of one shop from one address | More than twice the forty who want the same |
+| P-208-6 | A number that was confirmed in a browser holds there for 30 days | So that nobody is asked with each order |
+| P-208-7 | One address in an hour: 300 new accounts, 300 wrong passwords, 600 sign-ins begun with Telegram or Google, 150 emails, 100 products asked for, 60 reports, 600 phones with news. One network: 1,500 wrong passwords an hour, 250 emails a day. One shop: 300 questions a day | Room for the evening with all of it at one address. What stops somebody who tries one account's password again and again is counted for that account, as before |
+| P-208-8 | The message about people who were turned away comes between 8:00 and 22:00 | The evening is the busiest time; messages to staff end at 20:00 otherwise (P-146-2) |
+| P-208-9 | The rows behind the count are kept for 30 days | To look back at a month |
+| P-208-10 | The front door, for one address: 120 requests a second with a burst of 600, 900 on their way at once, five a second and a burst of 120 to sign in, ten files at once | Six times what fifty people were measured to ask for (D-170) |
+
+**What is not stopped by it,** said plainly: somebody who types a new number and empties the browser each time could hold more goods than before for the 30 minutes until the shop has to answer. Against that stand the limit of the browser, the shop's own call, and the check "are you a person?", which is there and waits for the founder's key (D-111).
+
+### 5. Existing tests that were changed
+
+| Test | Why |
+| --- | --- |
+| `test_d108_guest_checkout.py` (four tests), `test_d108_guest_limit_contention.py` (one), `test_d109_guest_cancel.py` (two), `test_d119_email_sign_in.py` (three) | They reach the limit of an address, which stands high now: they set it to what it was, and check everything as before. The refusal also has the time, the words and the way on, and that is checked too. Too many tries in an hour get the same refusal as the address's other limits |
+| `test_d108_guest_checkout.py` (one of them) | The message about a new order says that nobody confirmed the number: for the guest and for the signed-in buyer with another number alike |
+| `test_d108_new_account_limits.py`, `test_d119_email_sign_in.py`, `test_d122_email_sending.py`, `test_sign_in_abuse.py` (one test each) | The new values with their new numbers, in both languages |
+| `test_protection.py`, `test_worker.py` | Two tables, three columns and one job more |
+| `test_proxy_upload_routes.py` (one test) | The new numbers of the front door for one address |
+| `rehearse.sh` | It sends 300 requests at once where 45 one after the other were enough, and looks whether who was turned away is counted |
+
+None checks less than before.
+
+### 6. New tests
+
+`test_d208_the_evening_of_the_first_shop.py`, `test_d208_one_browser_one_number_one_address.py` (24), two in `test_proxy_upload_routes.py`, `confirm-number.test.ts`, the journey `one-address.mjs`, and `play/crowd/evening.py` for the numbers of section 3. The pages: `docs/design/screenshots/one-address.md`.

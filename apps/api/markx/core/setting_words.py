@@ -39,6 +39,10 @@ _OF_THEIR_OWN: dict[str, dict[str, str]] = named(
             "en": "minutes that somebody waits after too many wrong passwords",
             "am": "ብዙ የተሳሳቱ የይለፍ ቃሎች ከገቡ በኋላ የሚጠበቁት ደቂቃዎች",
         },
+        "guest_checkout.waiting_pieces_per_ip_and_shop": {
+            "en": "pieces of one shop that may wait for its answer from one network address",
+            "am": "ከአንድ የኔትወርክ አድራሻ ታዝዘው የሱቁን መልስ ሊጠብቁ የሚችሉ የአንድ ሱቅ ዕቃዎች",
+        },
         "questions.per_product_a_day": {
             "en": "how many questions one person may ask about one product in 24 hours",
             "am": "አንድ ሰው በ24 ሰዓት ውስጥ ስለ አንድ ምርት ስንት ጥያቄ ሊጠይቅ እንደሚችል",

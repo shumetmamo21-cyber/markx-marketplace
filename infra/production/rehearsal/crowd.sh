@@ -9,6 +9,7 @@
 #
 #   MARKX_CROWD_MINUTES (10)   MARKX_CROWD_SECONDS (2: 95 of 100 pages)
 #   MARKX_CROWD_PAUSE ("5 15": who looks around stays so many seconds on a page)
+#   MARKX_CROWD_EVENING="600 900" people an hour come and go instead (D-208)
 #   MARKX_CROWD_STAY=1 leaves the stack there for a closer look
 
 crowd_minutes="${MARKX_CROWD_MINUTES:-10}"
@@ -127,6 +128,60 @@ PY
       compose logs --since "$(( crowd_minutes + 1 ))m" api web proxy 2>/dev/null | grep -E '"level": "ERROR"|Error|\[error\]|" 50[0-9] ' | cut -c1-600 | tail -12
       break
     fi
+    grep MEASURED "$work/last.txt" | awk -v most="$crowd_seconds" '{ sub(/.*of95=/, ""); exit !($1 + 0 <= most) }' || break
+    sleep 5
+  done
+  exit 0
+fi
+
+# D-208: how many people may come within one hour on the evening on which a shop shows its goods:
+# MARKX_CROWD_EVENING="600 900 1200", each for MARKX_CROWD_MINUTES, on a machine whose store for bursts is
+# used up. It ends with the first number for which the pages are too slow.
+if [[ -n "${MARKX_CROWD_EVENING:-}" ]]; then
+  processors="$(nproc)"; crowds=$(( processors > 3 ? 2 : 1 ))
+  evening() { # an hour, minutes, name
+    local waiting=() part
+    for (( part = 0; part < crowds; part++ )); do
+      taskset -c "2-$(( processors - 1 ))" python3 "$api_source/play/crowd/evening.py" --seed "$work/seed.json" --out "$work/$3-$part.json" \
+        --connect "$proxy_ip:8443" --host "$host" --ca "$tls/fullchain.pem" --from-addresses "$net.101-$net.110" \
+        --an-hour "$1" --minutes "$2" --part "$part" "$crowds" > "$work/$3-$part.txt" 2>&1 & waiting+=($!)
+    done
+    wait "${waiting[@]}"
+  }
+  evening 1500 "${MARKX_CROWD_WARM:-1.5}" warm || { tail -5 "$work/warm-0.txt"; fail "nobody came"; }
+  for many in $MARKX_CROWD_EVENING; do
+    like=""
+    if [[ -z "$crowd_like" ]]; then
+      python3 "$here/like_e2_small.py" "$crowd_group" "$crowd_machine" empty > "$work/processor.txt" & like=$!
+    fi
+    before="$(python3 -c "print(open('$crowd_usage').read())")"
+    evening "$many" "$crowd_minutes" "e$many" || { tail -5 "$work/e$many-0.txt"; fail "the crowd broke off"; }
+    [[ -z "$like" ]] || kill "$like"
+    python3 - "$many" "$crowd_minutes" "$crowd_machine" "$before" "$crowd_usage" "$work"/e"$many"-?.json <<'PY' | tee "$work/last.txt"
+import json, sys
+many, minutes, machine, before, usage = sys.argv[1:6]
+seen = [json.load(open(one)) for one in sys.argv[6:]]
+pages = sorted(s for one in seen for kind, s in one["pages"] if not kind.startswith("press"))
+at = lambda share: pages[min(len(pages) - 1, int(len(pages) * share))]
+add = lambda key: sum(one["summary"][key] for one in seen)
+bad, said_no, kinds = {}, {}, {}
+for one in seen:
+    for k, n in one["summary"]["statuses"].items():
+        if k[0] in "45n" and k not in ("401", "404", "409"):
+            bad[k] = bad.get(k, 0) + n
+    for words, n in one["summary"]["refused"].items():
+        said_no[words[:90]] = said_no.get(words[:90], 0) + n
+    for kind, s in one["pages"]:
+        kinds.setdefault(kind, []).append(s)
+work = (int(open(usage).read()) - int(before)) / 1e9 / (float(minutes) * 60)
+print(f"MEASURED {machine} an_hour={many} came={add('came')} at_once={add('most_at_once')} pages={len(pages)} half={at(.5):.2f} of95={at(.95):.2f}"
+      f" longest={pages[-1]:.2f} orders={add('orders')} processors_used={work:.2f} errors={bad}")
+print("    " + ", ".join(f"{kind} {len(v)}: {sorted(v)[int(len(v) * .95)]:.1f}" for kind, v in sorted(kinds.items())))
+if said_no:
+    print("    said no:", said_no)
+for one in [t for one in seen for t in one["summary"]["troubles"]][:3]:
+    print("   ", one[:200])
+PY
     grep MEASURED "$work/last.txt" | awk -v most="$crowd_seconds" '{ sub(/.*of95=/, ""); exit !($1 + 0 <= most) }' || break
     sleep 5
   done
