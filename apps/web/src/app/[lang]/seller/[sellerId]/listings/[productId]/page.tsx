@@ -76,7 +76,7 @@ export default async function ListingPage({ params, searchParams }: PageProps<"/
           listing.handmade ? l.handmade : null,
         ].filter(Boolean).join(" · ")}
       </p>
-      {trades ? <NewBuyers most={rules?.guest_order_at_most_santim ?? null} santim={listing.price_santim} lang={lang} t={t} /> : null}
+      {trades ? <NewBuyers most={rules?.guest_order_at_most_santim ?? null} santim={Math.max(listing.price_santim, ...(listing.choices ?? []).map((one) => one.price_santim))} lang={lang} t={t} /> : null}
       <p className={`font-semibold ${state === "live" ? "text-highland" : state === "takenDown" ? "text-clay" : "text-slate"}`}>{preparing ? l.preparing : stateText[state]}</p>
       {state === "live" ? <PageLink href={`/${lang}/p/${listing.slug}`} className={LINK}>{l.view}</PageLink> : null}
       <ListingEditor lang={lang} sellerId={sellerId} listing={listing} trades={trades} t={{ listings: listingRules(t.listings, rules), apiErrors: listingErrors(t), digital: t.digital, sizes: t.sizes }} />

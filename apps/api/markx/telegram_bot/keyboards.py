@@ -46,7 +46,7 @@ CALLBACK = re.compile(
     r"|z(?P<by>[lm])?:(?P<size>[0-9a-f]{32})"
     # n: no piece of it is left but those that orders hold; q: yes, this low price is meant (D-212).
     r"|n:(?P<none_left>[0-9a-f]{32})"
-    r"|q:(?P<priced>[0-9a-f]{32}):(?P<santim>[1-9][0-9]{0,11})"
+    r"|q:(?P<priced>[0-9a-f]{32}):(?P<santim>[1-9][0-9]{0,11}):(?P<before>[1-9][0-9]{0,11})"
     # b: for which of several shops somebody brings posts (D-210).
     r"|b:(?P<posts_for>[0-9a-f]{32})"
     r"|(?P<word>inbox|checkin|away)"

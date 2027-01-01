@@ -85,9 +85,13 @@ work();
 
 // 1. Above what somebody new may order for.
 const buyer = await open('a buyer');
-await buyer.goto(`${BASE}/en/sign-in`);
-await signIn(buyer, `09${10_000_000 + randomInt(8e7)}`);
-await buyer.waitForURL((url) => !url.pathname.includes('sign-in'));
+// With an email address, and no confirmed number: that is who the limit holds (D-119).
+await buyer.goto(`${BASE}/en/register`);
+await buyer.getByLabel('Your name').fill('Last Check (DEMO)');
+await buyer.locator('input[name=email]').fill(`last.check.${RUN}@example.com`);
+await buyer.locator('input[name=password]').fill('a made-up journey password');
+await buyer.getByRole('main').getByRole('button', { name: 'Create account', exact: true }).tap();
+await buyer.waitForURL((url) => url.pathname === '/en/account');
 const asBuyer = caller(buyer);
 const above = (page) => page.getByRole('main').locator('[data-above-new-buyers]');
 await inBoth(buyer, 'product', async (lang) => {
@@ -110,6 +114,9 @@ await inBoth(shop, 'shop-product', async (lang) => {
   await shop.goto(`${BASE}/${lang}/seller/${sellerId}/listings/${dear.product_id}`);
   await above(shop).waitFor();
 });
+await shop.goto(`${BASE}/en/p/${dear.slug}`);
+await shop.getByRole('heading', { name: DEAR }).waitFor();
+expect(!(await above(shop).count()), 'somebody with a confirmed number reads of a limit that does not hold them');
 console.log('1 what is too dear for a first order says so before anybody fills in an address');
 
 // 2. From the form for one product to the posts of a channel.

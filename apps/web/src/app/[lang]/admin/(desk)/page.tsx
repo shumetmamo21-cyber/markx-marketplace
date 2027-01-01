@@ -51,7 +51,7 @@ export default async function TodayPage({ params }: PageProps<"/[lang]/admin">) 
           />
         </section>
       )}
-      {settled ? <p data-being-settled={settled}>{fill(w.settled, { count: settled })} <PageLink href={`/${lang}/admin/problems`} className={LINK}>{t.admin.navProblems}</PageLink></p> : null}
+      {settled ? <p data-being-settled={settled}>{fill(w.settled, { count: settled })} <PageLink href={`/${lang}/admin/problems?show=between`} className={LINK}>{t.admin.navProblems}</PageLink></p> : null}
       {refused ? (
         <section aria-labelledby="refused" className="space-y-2" data-refused={refused.because_of_strangers}>
           <h2 id="refused" className={HEADING}>{w.refused}</h2>

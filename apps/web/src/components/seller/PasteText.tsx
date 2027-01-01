@@ -12,7 +12,7 @@ import { AREA, BUTTON_QUIET, CARD } from "@/lib/ui";
 import { FoldTitle } from "../Fold";
 import { ProblemNotice } from "../Resilience";
 
-const ASKS = { price: "m_price", prices: "m_prices", price_unclear: "m_prices", category: "m_category", title: "m_title", no_goods: "m_title", several: "m_several", sold: "m_sold" } as const;
+const ASKS = { price: "m_price", prices: "m_prices", price_unclear: "m_prices", category: "m_category", title: "m_title", no_goods: "m_title", several: "m_several", sold: "m_sold", colours: "m_colours" } as const;
 
 // "Paste the text of your post" (D-210): for a shop that sells on TikTok or Facebook, or has not brought its
 // posts by the bot. MarkX fills in what it can read; the shop looks at it and publishes as always.

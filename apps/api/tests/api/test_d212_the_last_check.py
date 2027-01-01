@@ -10,8 +10,10 @@ import pytest
 from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session as DbSession
 
+from markx.accounts.models import User
 from markx.notifications import order_email_texts, texts
-from markx.ops.models import StaffEvent
+from markx.ops import staff_news
+from markx.ops.models import StaffEvent, StaffNotice, StaffNoticeEvent, StaffNoticeKind
 from markx.ops.waiting import WORKER_QUIET
 from markx.orders import when_sent
 from markx.orders.models import SellerOrder
@@ -32,6 +34,19 @@ def bazaar(db: DbSession, telegram_linking: Any) -> Bazaar:
     market = Bazaar(db, stock=3)
     _connect(db, A_PHONE, OWNER, "en")
     return market
+
+
+def _told_of(db: DbSession, event: StaffEvent) -> int:
+    """How many lines a message with this event has now."""
+    user_id = db.scalars(select(User.id).limit(1)).one()
+    notice = StaffNotice(user_id=user_id, kind=StaffNoticeKind.ORDER, day=datetime.now(UTC).date())
+    db.add(notice)
+    db.flush()
+    db.add(StaffNoticeEvent(notice_id=notice.id, event_id=event.id, user_id=user_id))
+    db.flush()
+    lines = len(staff_news._of_orders(db, notice.id, datetime.now(UTC)))
+    db.execute(delete(StaffNoticeEvent).where(StaffNoticeEvent.notice_id == notice.id))
+    return lines
 
 
 def _ordered(bazaar: Bazaar, db: DbSession, offer_id: str) -> SellerOrder:
@@ -83,6 +98,9 @@ def test_out_of_stock_can_be_said_of_the_goods_too(bazaar: Bazaar, db: DbSession
     assert stock(db, offer_id) == (3, 1)
     done = _press(OWNER, button)
     assert "1 in the shop, 1 of them kept for orders, 0 free to sell" in done["text"]
+    # It says of what, in a message of its own: the buttons for other goods of that order stay.
+    assert done["method"] == "sendMessage"
+    assert done["text"].splitlines()[0].startswith("Samsung Galaxy A16")
     assert stock(db, offer_id) == (1, 1)
     assert other.status == "placed"
     assert_stock_is_consistent(db)
@@ -104,6 +122,11 @@ def test_a_price_that_lost_two_zeros_is_asked_about(bazaar: Bazaar, db: DbSessio
     assert "less than half of it. Nothing has changed yet." in asked["text"]
     assert price() == before
     (yes,) = _buttons(asked["reply_markup"])
+    # The right price was sent meanwhile: the old question does nothing any more.
+    _say(OWNER, f"/price {ref} {before // 100 + 100}")
+    assert "so nothing has changed" in _press(OWNER, yes)["text"]
+    assert price() == before + 10_000
+    (yes,) = _buttons(_say(OWNER, f"/price {ref} 185")["reply_markup"])
     assert "the price is now ETB 185." in _press(OWNER, yes)["text"]
     assert price() == 18_500
     # A little less, or more, needs no question.
@@ -128,11 +151,20 @@ def test_sizes_that_cost_more_are_named(bazaar: Bazaar, db: DbSession) -> None:
     line = next(
         one for one in _say(OWNER, "/offers")["text"].splitlines() if "Walking shoes" in one
     )
-    assert f"ETB from {all_of_it // 100:,}" in line or f"from {all_of_it // 100:,}" in line
+    assert f"from ETB {all_of_it // 100:,}," in line
     ref = offer_ref(uuid.UUID(its["40"]))
     said = _say(OWNER, f"/price {ref} {all_of_it // 100 - 100}")["text"]
     assert "These keep their own price:" in said
     assert f"42 {(all_of_it + 50_000) // 100:,}" in said
+
+
+def test_nothing_is_still_for_sale_that_is_not(bazaar: Bazaar, db: DbSession) -> None:
+    offer_id = bazaar.a128["id"]
+    part = _ordered(bazaar, db, offer_id)
+    assert bazaar.a.post(f"/seller/{bazaar.a_id}/offers/{offer_id}/pause").status_code == 200
+    said = _press(OWNER, f"dr:0:{part.id.hex}")
+    assert "still for sale" not in said["text"]
+    assert not any(one.startswith("n:") for one in _buttons(said["reply_markup"]))
 
 
 def test_an_order_whose_time_has_passed_does_not_wait(bazaar: Bazaar, db: DbSession) -> None:
@@ -163,6 +195,14 @@ def test_the_founder_hears_of_a_problem_and_sees_how_many_are_open(
     db.rollback()
     assert db.scalar(select(StaffEvent.kind).where(StaffEvent.kind == "order_problem"))
     assert settled() == 1
+    # What is settled by the morning is no news then.
+    event = db.scalars(select(StaffEvent).where(StaffEvent.kind == "order_problem")).one()
+    for still, told in (("disputed", 1), ("completed", 0)):
+        part = db.get_one(SellerOrder, event.seller_order_id)
+        part.status = still
+        db.flush()
+        assert _told_of(db, event) == told
+    db.rollback()
     # One that staff have to decide stands in their list, and is not told twice.
     assert not db.scalar(select(StaffEvent.kind).where(StaffEvent.kind == "problem_reported"))
 

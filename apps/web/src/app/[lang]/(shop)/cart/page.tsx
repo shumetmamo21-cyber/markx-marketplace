@@ -4,7 +4,7 @@ import { CartView } from "@/components/CartView";
 import { EmptyState } from "@/components/EmptyState";
 import { NeedsScript } from "@/components/NeedsScript";
 import { NotForStaff } from "@/components/NotForStaff";
-import { atMostAtFirst } from "@/components/NewBuyers";
+import { atMostAtFirst, notNew } from "@/components/NewBuyers";
 import { PageLink } from "@/components/PageLink";
 import { myPlace } from "@/lib/here";
 import { fill, isLocale } from "@/lib/i18n";
@@ -21,7 +21,7 @@ export default async function CartPage({ params }: PageProps<"/[lang]/cart">) {
   if (!isLocale(lang)) notFound();
   const [t, me, mine] = await Promise.all([getMessages(lang), getMe(), myPlace()]);
   if (me?.session_kind === "staff") return <NotForStaff lang={lang} t={t} />;
-  const most = await atMostAtFirst();
+  const most = notNew(me) ? null : await atMostAtFirst();
   return (
     <div className="mx-auto max-w-5xl space-y-4">
       <h1 className="text-2xl font-extrabold">{t.cart.title}</h1>

@@ -370,14 +370,15 @@ TEXTS: dict[str, dict[str, str]] = named(
         "btn_all_shops": {"en": "‹ All shops", "am": "‹ ሁሉም ሱቆች"},
         "offers_empty": {"en": "You have no listings yet.", "am": "እስካሁን ለሽያጭ ያቀረቡት ዕቃ የለም።"},
         "offer_line": {
-            "en": "{ref} {name}: ETB {price}, {on_hand} in the shop, {available} free to sell{flag}",
-            "am": "{ref} {name}፦ {price} ብር፣ በሱቁ {on_hand}፣ ሊሸጥ የሚችል {available}{flag}",
+            "en": "{ref} {name}: {price}, {on_hand} in the shop, {available} free to sell{flag}",
+            "am": "{ref} {name}፦ {price}፣ በሱቁ {on_hand}፣ ሊሸጥ የሚችል {available}{flag}",
         },
         # Some sizes of it cost more (D-209, D-212).
-        "offer_price_from": {"en": "from {price}", "am": "ከ{price} ጀምሮ"},
+        "offer_price": {"en": "ETB {price}", "am": "{price} ብር"},
+        "offer_price_from": {"en": "from ETB {price}", "am": "ከ{price} ብር ጀምሮ"},
         "offer_line_uncounted": {
-            "en": "{ref} {name}: ETB {price}{flag}",
-            "am": "{ref} {name}፦ {price} ብር{flag}",
+            "en": "{ref} {name}: {price}{flag}",
+            "am": "{ref} {name}፦ {price}{flag}",
         },
         # More than stand in one message (D-195).
         "offers_more": {
@@ -591,6 +592,11 @@ TEXTS: dict[str, dict[str, str]] = named(
             "en": "{ref}: the price is ETB {before} now, and ETB {price} is less than half of it. Nothing has "
             "changed yet. Is it meant?",
             "am": "{ref}፦ አሁን ዋጋው {before} ብር ነው፤ {price} ብር ከግማሹ ያነሰ ነው። ገና ምንም አልተለወጠም። እንደዚህ ይሁን?",
+        },
+        # Pressed later, when the price is another one already.
+        "price_moved": {
+            "en": "{ref}: the price is ETB {price} by now, so nothing has changed.",
+            "am": "{ref}፦ ዋጋው አሁን {price} ብር ሆኗል፤ ስለዚህ ምንም አልተለወጠም።",
         },
         "btn_price_low": {"en": "Yes, ETB {price}", "am": "አዎ፣ {price} ብር"},
         # After "Out of stock" (D-212): the pieces themselves are still for sale.

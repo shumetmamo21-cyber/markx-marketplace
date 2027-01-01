@@ -38,6 +38,7 @@ class Ask(StrEnum):
     PRICES = "prices"  # two or more stand there
     PRICE_UNCLEAR = "price_unclear"
     SEVERAL = "several"  # several products in one post
+    COLOURS = "colours"  # two colours: whether it comes in both, or has both
     TITLE = "title"
     CATEGORY = "category"
     SOLD = "sold"  # it says that it is sold
@@ -182,7 +183,7 @@ def _condition(text: str) -> str | None:
     text = _A_NEW_PART.sub(" ", _AS_NEW.sub(" ", text))
     # "New Maxi Dress" says that the shop has it newly.
     # A line of its own says it of the goods, whatever the next line begins with (D-212).
-    told = re.sub(r"^[^\w\n]*(?i:new)[^\S\n]+(?=[A-Z])", " ", text, flags=re.MULTILINE)
+    told = re.sub(r"^[^\w\n]*new[^\S\n]+(?=[A-Z])", " ", text, flags=re.MULTILINE | re.IGNORECASE)
     new = _NEW.search(told) is not None
     if used and re.search(
         r"\b(?:new\s+(?:and|&|or)\s+used|used\s+(?:and|&|or)\s+new)\b|አዲስ(?:ና|\s+እና)\s+ያገለገ",
@@ -324,20 +325,25 @@ _AND = re.compile(r"(?<!\w)(?:and|እና)(?!\w)|&", re.IGNORECASE)
 
 
 def _comes_in(text: str) -> tuple[str, ...]:
-    """Two colours or more in one list: "black, white, red", or behind "colours:"; and a line that says
-    nothing else: "አረንጓዴ እና ቢጫ" (D-212). "A red and white dress" is one dress."""
+    """Two colours or more in one list: "black, white, red", or behind "colours:"."""
     for line in text.split("\n"):
         named = _colours(line)
-        alone = [
-            word for word in re.findall(r"[^\W\d_]+", _AND.sub(" ", line)) if not _colours(word)
-        ]
-        if len(named) >= 2 and not alone:
-            return named
         if len(named) >= 2 and (
             _SAYS_COLOUR.search(line) or len(_A_LIST.findall(line)) >= len(named) - 1
         ):
             return named
     return ()
+
+
+def _two_or_both(text: str) -> bool:
+    """ "አረንጓዴ እና ቢጫ" on a line of its own (D-212): it may come in two colours, or have both of them. Only the
+    shop knows, so it is asked; "ቀይ በነጭ" and "a red and white dress" are one thing."""
+    for line in text.split("\n"):
+        words = re.findall(r"[^\W\d_]+", _AND.sub(" ", line))
+        joined = _AND.search(line) or any(word.endswith("ና") for word in words)
+        if joined and len(_colours(line)) >= 2 and all(_colours(word) for word in words):
+            return not any(word.startswith("በ") for word in words)
+    return False
 
 
 # -- the lines ---------------------------------------------------------------------------------------
@@ -626,6 +632,9 @@ def read(text: str, words: Words, shops_own: frozenset[str] = frozenset()) -> Re
     category = categories[0] if len(categories) == 1 and not several else None
     if category is None:
         asks.append(Ask.CATEGORY)
+    comes_in = _comes_in(whole)
+    if not comes_in and _two_or_both(whole):
+        asks.append(Ask.COLOURS)
     return Read(
         title=title,
         description=_described(lines.goods, title, own),
@@ -638,7 +647,7 @@ def read(text: str, words: Words, shops_own: frozenset[str] = frozenset()) -> Re
         or (_sizes_of_shoes(whole) if "shoes" in categories else ())
         or _measures(whole),
         colours=_colours(whole),
-        comes_in=_comes_in(whole),
+        comes_in=comes_in,
         left_out=tuple(lines.left_out),
         asks=tuple(asks),
     )

@@ -275,8 +275,18 @@ def test_new_on_a_line_of_its_own_is_new(words: str) -> None:
     assert read("New Maxi Dress\n2,500 birr", WORDS).condition is None
 
 
-def test_two_colours_on_a_line_of_their_own_are_those_it_comes_in() -> None:
-    """ "አረንጓዴ እና ቢጫ" (D-212); and "a red and white dress" is one dress."""
-    assert read("የሴቶች ቀሚስ\nአረንጓዴ እና ቢጫ\n1,800 ብር", WORDS).comes_in == ("green", "yellow")
-    assert read("Dress\nblack & white\n1,800 birr", WORDS).comes_in == ()
-    assert read("A red and white dress\n1,800 birr", WORDS).comes_in == ()
+@pytest.mark.parametrize(
+    "words", ["new price 12,000 birr", "New design\n12,000 birr", "new model\n12,000 birr"]
+)
+def test_a_new_price_is_no_new_thing(words: str) -> None:
+    assert read(f"Wooden sofa\n{words}", WORDS).condition is None
+
+
+def test_two_colours_alone_on_a_line_are_asked_about() -> None:
+    """ "አረንጓዴ እና ቢጫ" (D-212): a dress in two colours, or one that has both. "ቀይ በነጭ" is one shirt."""
+    for line in ("አረንጓዴ እና ቢጫ", "green and yellow", "ቀይና ነጭ"):
+        said = read(f"የሴቶች ቀሚስ\n{line}\n1,800 ብር", WORDS)
+        assert (said.comes_in, Ask.COLOURS in said.asks) == ((), True), line
+    for line in ("ቀይ በነጭ", "A red and white dress", "#ጥቁር #ነጭ"):
+        said = read(f"የሴቶች ቀሚስ\n{line}\n1,800 ብር", WORDS)
+        assert (said.comes_in, Ask.COLOURS in said.asks) == ((), False), line

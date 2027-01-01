@@ -409,6 +409,8 @@ def _of_orders(db: Session, notice_id: uuid.UUID, now: datetime) -> list[dict[st
             part.status != SellerOrderStatus.DELIVERY_FAILED
         ):
             continue
+        if event.kind == StaffEventKind.ORDER_PROBLEM and part.status != SellerOrderStatus.DISPUTED:
+            continue  # settled meanwhile
         # A new order may be from several shops; everything else is about the one of its part.
         shops = select(Store.name).join(SellerOrder, SellerOrder.seller_id == Store.seller_id)
         shops = (

@@ -297,7 +297,7 @@ export function CartView({ lang, t, conditions, digital, opening, time, place = 
             <span className="price block whitespace-nowrap text-lg">{formatPrice(cart.items_total_santim, lang)}</span>
           </p>
           {onTop ? <p className="text-sm text-slate max-lg:hidden">{onTop}</p> : null}
-          {newBuyers && cart.items_total_santim > newBuyers.most ? <p className="basis-full text-sm" data-above-new-buyers="">{newBuyers.words}</p> : null}
+          {newBuyers && cart.items_total_santim >= newBuyers.most ? <p className="basis-full text-sm" data-above-new-buyers="">{newBuyers.words}</p> : null}
           {cart.can_check_out ? (
             <PageLink href={`/${lang}/checkout`} onClick={checkOut} className={`${BUTTON} text-center max-lg:px-4 lg:w-full`}>{t.checkout}</PageLink>
           ) : (

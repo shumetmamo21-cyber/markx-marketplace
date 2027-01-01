@@ -9,7 +9,7 @@ import { DigitalBuyerSteps } from "@/components/DigitalSteps";
 import { Gallery } from "@/components/Gallery";
 import { Icon } from "@/components/Icon";
 import { OpeningLine } from "@/components/OpeningLine";
-import { atMostAtFirst, NewBuyers } from "@/components/NewBuyers";
+import { atMostAtFirst, NewBuyers, notNew } from "@/components/NewBuyers";
 import { PageLink } from "@/components/PageLink";
 import { PriceHistoryChart } from "@/components/PriceHistoryChart";
 import { ReportForm } from "@/components/ReportForm";
@@ -228,7 +228,7 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
       api.GET("/api/v1/catalog/products/{slug}/questions", { params: { path: { slug: product.slug }, query: { limit: questionsAsked(one(raw.questions)) } } }),
       signedIn ? api.GET("/api/v1/me/questions", { params: { query: { product: product.slug } } }) : null,
     ]);
-    return { signedIn: signedIn !== null, standing: standing.data ?? [], mine: mine?.data ?? [] };
+    return { known: notNew(signedIn), signedIn: signedIn !== null, standing: standing.data ?? [], mine: mine?.data ?? [] };
   };
   const [{ offers, variant, history }, reviews, pictures, asked, most] = await Promise.all([
     offered(),
@@ -329,7 +329,7 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
             ) : null}
           </div>
 
-          {prices.length || best ? <NewBuyers most={most} santim={ways.length ? Math.min(...prices) : best!.price_santim} lang={lang} t={t} /> : null}
+          {!asked.known && (prices.length || best) ? <NewBuyers most={most} santim={ways.length ? Math.min(...prices) : best!.price_santim} lang={lang} t={t} /> : null}
           {best && ways.length ? (
             <ChooseAndBuy
               ways={ways}

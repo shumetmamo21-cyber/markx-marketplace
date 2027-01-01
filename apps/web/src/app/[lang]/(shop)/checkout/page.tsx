@@ -3,7 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { Checkout } from "@/components/Checkout";
 import { EmptyState } from "@/components/EmptyState";
 import { NeedsScript } from "@/components/NeedsScript";
-import { atMostAtFirst, NewBuyers } from "@/components/NewBuyers";
+import { atMostAtFirst, NewBuyers, notNew } from "@/components/NewBuyers";
 import { NotForStaff } from "@/components/NotForStaff";
 import { PageLink } from "@/components/PageLink";
 import { checkoutErrors } from "@/lib/checkout-errors";
@@ -29,7 +29,7 @@ export default async function CheckoutPage({ params }: PageProps<"/[lang]/checko
   const t = await getMessages(lang);
   if (me.session_kind === "staff") return <NotForStaff lang={lang} t={t} />;
   const api = await serverApi();
-  const [addresses, mine, cart, most] = await Promise.all([api.GET("/api/v1/me/addresses", {}), myPlace(), api.GET("/api/v1/cart", { params: { query: { lang } } }), atMostAtFirst()]);
+  const [addresses, mine, cart, most] = await Promise.all([api.GET("/api/v1/me/addresses", {}), myPlace(), api.GET("/api/v1/cart", { params: { query: { lang } } }), notNew(me) ? null : atMostAtFirst()]);
   return (
     <div className="mx-auto max-w-5xl space-y-4">
       <h1 className="text-2xl font-extrabold">{t.checkout.title}</h1>

@@ -372,7 +372,7 @@
     "sellNext": "Sign in to apply to sell on [[brand]]. No account yet? Make one first. The application is one page, and [[brand]] staff look at it."
   },
   "cart": {
-    "newBuyers": "At first a buyer can order for at most {amount} at a time, and this is more. Whoever is new here cannot order it yet.",
+    "newBuyers": "At first a buyer can order for at most {amount} at a time, with the delivery. Whoever is new here cannot order this yet.",
     "title": "Your cart",
     "empty": "Your cart is empty.",
     "browse": "Find products",
@@ -5134,6 +5134,7 @@
   },
   "posts": {
     "many": "You have a Telegram channel with your goods? Bring its posts, many at once:",
+    "dear": "At first a buyer can order for at most {amount} at a time, with the delivery. Whoever is new here cannot order these yet: {titles}",
     "title": "Your own posts",
     "lead": "Posts of your Telegram channel become products here. Nothing goes on sale before you press it.",
     "nav": "My posts",
@@ -5176,6 +5177,7 @@
     "m_price": "a price",
     "m_prices": "the right price",
     "m_category": "the category",
+    "m_colours": "whether it comes in both colours, or has both in one",
     "m_several": "one product only: several stand in this post",
     "m_sold": "a look: the post says that it is sold",
     "m_photo": "a photo",

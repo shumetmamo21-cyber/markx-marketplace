@@ -43,5 +43,5 @@ function sizesRead(sizes: string[], colours: string[]): Sizes | null {
 export const isOfSizes = (draft: Pick<Draft, "sizes" | "colours">) => draft.sizes.length > 0 || draft.colours.length > 0;
 
 /** The words of the field, and of what a post can lack. */
-export type PasteWords = Pick<Messages["posts"], "pasteTitle" | "pasteLead" | "pasteRead" | "pasteDone" | "pasteAsks" | "pasteLeft" | "m_price" | "m_prices" | "m_category" | "m_title" | "m_several" | "m_sold">;
-export const pasteWords = ({ pasteTitle, pasteLead, pasteRead, pasteDone, pasteAsks, pasteLeft, m_price, m_prices, m_category, m_title, m_several, m_sold }: Messages["posts"]): PasteWords => ({ pasteTitle, pasteLead, pasteRead, pasteDone, pasteAsks, pasteLeft, m_price, m_prices, m_category, m_title, m_several, m_sold });
+export type PasteWords = Pick<Messages["posts"], "pasteTitle" | "pasteLead" | "pasteRead" | "pasteDone" | "pasteAsks" | "pasteLeft" | "m_price" | "m_prices" | "m_category" | "m_title" | "m_several" | "m_sold" | "m_colours">;
+export const pasteWords = ({ pasteTitle, pasteLead, pasteRead, pasteDone, pasteAsks, pasteLeft, m_price, m_prices, m_category, m_title, m_several, m_sold, m_colours }: Messages["posts"]): PasteWords => ({ pasteTitle, pasteLead, pasteRead, pasteDone, pasteAsks, pasteLeft, m_price, m_prices, m_category, m_title, m_several, m_sold, m_colours });
