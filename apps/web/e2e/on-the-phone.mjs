@@ -92,6 +92,18 @@ async function wakes({ context, page }, message) {
   await cdp.detach();
 }
 const shown = (page) => page.evaluate(async () => (await (await navigator.serviceWorker.ready).getNotifications()).map(({ title, body, tag, data }) => ({ title, body, tag, path: data?.path })));
+/** The same, once it stands still: a message that takes the place of the one before is gone for a moment.
+ * Two at once are told at the first look. */
+async function settled(page) {
+  let list = [];
+  for (let still = 0, looks = 0; still < 5 && looks < 50; looks += 1) {
+    await page.waitForTimeout(100);
+    list = await shown(page);
+    if (list.length > 1) return list;
+    still = list.length === 1 ? still + 1 : 0;
+  }
+  return list;
+}
 /** As when the browser says that it can put the site on the home screen. */
 const canStand = (page) => page.evaluate(() => {
   const event = new Event('beforeinstallprompt', { cancelable: true });
@@ -238,7 +250,7 @@ try {
   // The browser shows it a moment after it came.
   const stands = (title) => until(page, async (wanted) => (await (await navigator.serviceWorker.ready).getNotifications()).some((one) => one.title === wanted), title, `the phone does not show "${title}"`);
   await stands(last.title);
-  const list = await shown(page);
+  const list = await settled(page);
   expect(list.length === 1 && list[0].body === last.body, `the phone shows ${JSON.stringify(list)}`);
   await wakes(buyer, { ...last, tag: 'x', title: 'x', path: 'https://evil.example/' });
   await stands('x');
