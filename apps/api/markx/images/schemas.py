@@ -14,6 +14,8 @@ class PublicImageOut(BaseModel):
     height: int
     thumb_url: str | None
     main_url: str | None
+    # The colour that it shows, of a product in several colours (D-209).
+    colour: str | None = None
 
 
 class RealPhotoOut(PublicImageOut):

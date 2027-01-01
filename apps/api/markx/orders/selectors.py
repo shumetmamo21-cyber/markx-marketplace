@@ -38,6 +38,7 @@ from markx.delivery.models import (
 )
 from markx.images import gate_photos
 from markx.images.selectors import first_thumbnails
+from markx.offers import family
 from markx.orders import digital, last_days, notice, paying, received, service, settling, talk
 from markx.orders.models import (
     Cart,
@@ -362,7 +363,7 @@ def _fee_status(seller_order: SellerOrder, reversed_fee: bool, sold_after_all: b
 
 
 def _problems(
-    db: Session, seller_order_ids: list[uuid.UUID], *, for_shop: bool = False
+    db: Session, seller_order_ids: list[uuid.UUID], language: str, *, for_shop: bool = False
 ) -> dict[uuid.UUID, dict[str, Any]]:
     """The problem reported on each seller order, if any, with what each side
     wrote (D.17) and how they settle it (D-176). Authors by role, never by person. `for_shop`: with
@@ -429,13 +430,25 @@ def _problems(
             out["goods_to_look_at"] = settling.goods_may_be_back(db, part, case)
         by_order[case.seller_order_id] = by_case[case.id] = out
     if by_case:
-        for one in db.scalars(
-            select(DisputeItem)
+        wrong = db.execute(
+            select(DisputeItem, OrderItem.offer_id)
+            .join(OrderItem, OrderItem.id == DisputeItem.order_item_id)
             .where(DisputeItem.case_id.in_(list(by_case)))
             .order_by(DisputeItem.order_item_id)
-        ):
+        ).all()
+        others = family.labels(
+            db, [one.other_offer_id for one, _ in wrong if one.other_offer_id], language
+        )
+        sizes = settling.sizes_of(db, [offer for _, offer in wrong], language) if for_shop else {}
+        for one, offer_id in wrong:
             by_case[one.case_id]["goods"].append(
-                {"order_item_id": one.order_item_id, "quantity": one.quantity}
+                {
+                    "order_item_id": one.order_item_id,
+                    "quantity": one.quantity,
+                    "other_offer_id": one.other_offer_id,
+                    "other_label": others[one.other_offer_id] if one.other_offer_id else "",
+                    "sizes": sizes.get(offer_id, []),
+                }
             )
         for message in db.scalars(
             select(DisputeMessage)
@@ -605,7 +618,7 @@ def _buyer_order_out(
     tracking = _tracking(db, shipments)
     if for_staff:
         _name_the_riders(db, events, shipments)
-    problems = _problems(db, ids)
+    problems = _problems(db, ids, language, for_shop=for_staff)
     now = datetime.now(UTC)
     # Where the buyer pays, and what they said of it (D-132): in full only on
     # the signed-in buyer's own order page, never on the tracking link.
@@ -632,6 +645,17 @@ def _buyer_order_out(
     towns = places.of_shops(db, [seller.id for _, seller, _ in rows])
     ends = last_days.last_days_of(db, [part for part, _, _ in rows])
     late = last_days.late_ones(db, [part for part, _, _ in rows], now)
+    # Which size would fit instead (D-209): asked only where a problem can be reported.
+    sizes = settling.sizes_of(
+        db,
+        [
+            item.offer_id
+            for part, _, _ in rows
+            if part.status == SellerOrderStatus.DELIVERED
+            for item in items.get(part.id, [])
+        ],
+        language,
+    )
     seller_orders = []
     for seller_order, seller, store in rows:
         shipment, intent = shipments[seller_order.id], intents[seller_order.id]
@@ -706,14 +730,23 @@ def _buyer_order_out(
                 }
                 if shows_contact
                 else None,
-                "items": _buyer_items(
-                    db,
-                    items.get(seller_order.id, []),
-                    seller_order,
-                    language,
-                    thumbs,
-                    reveal_digital=reveal_digital and order.is_digital,
-                ),
+                "items": [
+                    item
+                    | {
+                        "sizes": [
+                            one | {"available": min(one["available"], PUBLIC_STOCK_CAP)}
+                            for one in sizes.get(item["offer_id"], [])
+                        ]
+                    }
+                    for item in _buyer_items(
+                        db,
+                        items.get(seller_order.id, []),
+                        seller_order,
+                        language,
+                        thumbs,
+                        reveal_digital=reveal_digital and order.is_digital,
+                    )
+                ],
                 "events": events.get(seller_order.id, []),
             }
         )
@@ -1046,7 +1079,7 @@ def seller_orders(
     shipments, intents = _shipments(db, ids), _intents(db, ids)
     tracking = _tracking(db, shipments)
     _name_the_riders(db, events, shipments)
-    problems = _problems(db, ids, for_shop=True)
+    problems = _problems(db, ids, language, for_shop=True)
     reversed_fees = _reversed_fees(db, ids)
     free_now = founding.free_rule_at(db, seller_id, datetime.now(UTC))
     free_sales = _free_sales(db, ids)
@@ -1095,7 +1128,7 @@ def seller_order(
         order, found, items.get(found.id, []), events.get(found.id, []),
         shipments[found.id], _tracking(db, shipments).get(shipments[found.id].id, []),
         _intents(db, ids)[found.id], language, may_see_contact=may_see_contact,
-        problem=_problems(db, ids, for_shop=True).get(found.id), thumbs=_thumbs(db, items),
+        problem=_problems(db, ids, language, for_shop=True).get(found.id), thumbs=_thumbs(db, items),
         reversed_fee=found.id in _reversed_fees(db, ids),
         free_now=founding.free_rule_at(db, seller_id, datetime.now(UTC)),
         free_sale_until=_free_sales(db, ids).get(found.id),

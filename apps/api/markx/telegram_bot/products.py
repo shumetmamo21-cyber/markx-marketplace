@@ -5,7 +5,8 @@ reminder before it expires, every other seller order message, and the
 `/orders` inbox) name the products: the store's own public listings, as the
 order line copied them when the buyer ordered (`order_items.title_en` and
 `title_am`). Product names only: never the buyer's name, phone number,
-address or handover code, never a price, a quantity or a variant.
+address or handover code, never a price or a quantity. A product that comes in sizes or
+colours says which one was ordered (D-209); a variant of the shared catalogue stays out.
 
 One rule for every message, here:
 
@@ -16,7 +17,7 @@ One rule for every message, here:
   formatting mode, so nothing in a name is read as markup);
 * each name at most `NAME_LIMIT` characters, cut at a word where one is near
   the end, with "…";
-* the same product twice (two variants) named once;
+* the same product twice (two variants) named once, two sizes of it each (D-209);
 * at most `NAMES_SHOWN` names, then "and N more".
 """
 
@@ -26,9 +27,10 @@ import re
 import uuid
 from collections.abc import Iterable
 
-from sqlalchemy import select
+from sqlalchemy import case, select
 from sqlalchemy.orm import Session
 
+from markx.catalog.models import ProductVariant
 from markx.orders.models import OrderItem, SellerOrder
 from markx.telegram_bot.texts import lang_of, say
 
@@ -42,6 +44,8 @@ NAMES_SHOWN = 3
 # The longest text this module can make: the names, their separators and
 # "and N more". `notifications.texts` refuses anything longer.
 MAX_TEXT = NAMES_SHOWN * (NAME_LIMIT + 2) + 40
+# A size and a colour behind the name, each with what it is (D-209): `catalog.choices.WORD_MAX`.
+MAX_WITH_CHOICES = MAX_TEXT + NAMES_SHOWN * 110
 
 _CONTROL = re.compile(r"[\x00-\x1f\x7f-\x9f  ]")
 _SPACES = re.compile(r"\s+")
@@ -62,16 +66,18 @@ def shorten(name: str, limit: int = NAME_LIMIT) -> str:
     return cut.rstrip(" ,;:-–—(") + "…"
 
 
-def describe(names: Iterable[str], language: str | None) -> str:
-    """The product names of one order, ready for a message ("" for none)."""
+def describe(names: Iterable[str | tuple[str, str]], language: str | None) -> str:
+    """The product names of one order, ready for a message ("" for none). With a name may come the
+    size or colour that was ordered."""
     shown: list[str] = []
     seen: set[str] = set()
     for raw in names:
-        name = clean(raw)
-        if not name or name.casefold() in seen:
+        name, which = (raw, "") if isinstance(raw, str) else raw
+        name, which = clean(name), clean(which)
+        if not name or f"{name}|{which}".casefold() in seen:
             continue
-        seen.add(name.casefold())
-        shown.append(shorten(name))
+        seen.add(f"{name}|{which}".casefold())
+        shown.append(shorten(name) + (f" ({which})" if which else ""))
     if not shown:
         return ""
     separator = ", " if lang_of(language) == "en" else "፣ "
@@ -89,14 +95,20 @@ def for_seller_orders(
     if not ids:
         return {}
     english = lang_of(language) == "en"
-    names: dict[uuid.UUID, list[str]] = {i: [] for i in ids}
-    for seller_order_id, title_en, title_am in db.execute(
-        select(OrderItem.seller_order_id, OrderItem.title_en, OrderItem.title_am)
+    names: dict[uuid.UUID, list[str | tuple[str, str]]] = {i: [] for i in ids}
+    for seller_order_id, title_en, title_am, which_en, which_am in db.execute(
+        select(
+            OrderItem.seller_order_id, OrderItem.title_en, OrderItem.title_am,
+            case((ProductVariant.choice.is_not(None), OrderItem.variant_label_en), else_=""),
+            case((ProductVariant.choice.is_not(None), OrderItem.variant_label_am), else_=""),
+        )
+        .join(ProductVariant, ProductVariant.id == OrderItem.variant_id)
         .where(OrderItem.seller_order_id.in_(ids))
         .order_by(OrderItem.seller_order_id, OrderItem.id)
-    ):
+    ):  # fmt: skip
         first, other = (title_en, title_am) if english else (title_am, title_en)
-        names[seller_order_id].append(first if clean(first) else other)
+        which = which_en if english else which_am
+        names[seller_order_id].append((first if clean(first) else other, which))
     return {i: describe(found, language) for i, found in names.items()}
 
 

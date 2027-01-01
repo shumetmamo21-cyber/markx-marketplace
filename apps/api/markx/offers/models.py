@@ -124,6 +124,8 @@ class Offer(UUIDPrimaryKey, Timestamps, Base):
     )
     condition: Mapped[str] = mapped_column(Text, nullable=False)
     price_santim: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    # Of a product in several sizes (D-209): this choice keeps its price when the price of all changes.
+    own_price: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("false"))
     currency: Mapped[str] = mapped_column(Text, nullable=False, server_default="ETB")
     warranty_months: Mapped[int] = mapped_column(SmallInteger, nullable=False, server_default="0")
     warranty_note: Mapped[str | None] = mapped_column(Text)

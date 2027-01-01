@@ -362,6 +362,27 @@ def set_cart_item(
         )
         .on_conflict_do_update(index_elements=[CartItem.cart_id, CartItem.offer_id], set_=changes)
     )
+    _instead_of_what_is_gone(db, cart, offer_id)
+
+
+def _instead_of_what_is_gone(db: Session, cart: Cart, offer_id: uuid.UUID) -> None:
+    """The buyer has chosen a size (D-209): a line of the same product from before it had sizes, or
+    with one that is not sold any more, asked for just that."""
+    its = aliased(ProductVariant)
+    same_product = (
+        select(its.product_id).join(Offer, Offer.variant_id == its.id).where(Offer.id == offer_id)
+    ).scalar_subquery()
+    gone = (
+        select(Offer.id)
+        .join(ProductVariant, ProductVariant.id == Offer.variant_id)
+        .join(Product, Product.id == ProductVariant.product_id)
+        .where(
+            Product.id == same_product,
+            Product.choices.is_not(None),
+            Offer.status == OfferStatus.REMOVED,
+        )
+    )
+    db.execute(delete(CartItem).where(CartItem.cart_id == cart.id, CartItem.offer_id.in_(gone)))
 
 
 def _refuse_while_it_takes_no_orders(db: Session, offer_id: uuid.UUID) -> None:
@@ -480,6 +501,8 @@ def reorder(
                 else None,
                 "reason": refused.code
                 if refused.code in ("cart_full", "shop_takes_no_orders")
+                else "choice_needed"
+                if product is not None and product.choices and visibility.is_shown(db, product)
                 else "offer_unavailable",
             })  # fmt: skip
             continue
@@ -584,6 +607,9 @@ def load_lines(db: Session, cart_id: uuid.UUID, *, lock: bool = False) -> list[L
 def line_problem(line: Line, min_level: int) -> str | None:
     """Why this line cannot be ordered right now, or None (G.5 step 2).
     A missing note on an item made to order is `missing_note`, not this."""
+    if line.shown and line.product.choices and line.offer.status == OfferStatus.REMOVED:
+        # From before it came in sizes, or a size that is not sold any more (D-209).
+        return "choice_needed"
     if line.offer.status != OfferStatus.ACTIVE:
         return "offer_not_available"
     if line.seller.status != SellerStatus.ACTIVE or line.seller.verification_level < min_level:
@@ -3963,6 +3989,7 @@ def open_dispute(
     description: str,
     wish: str = "unknown",
     wrong: Mapping[uuid.UUID, int] | None = None,
+    sizes: Mapping[uuid.UUID, uuid.UUID] | None = None,
     now: datetime | None = None,
 ) -> SellerOrder:
     """The buyer reports a problem on their own order (`settling.report`)."""
@@ -3981,7 +4008,7 @@ def open_dispute(
         raise NotFound("order_not_found", "That order was not found.")
     return settling.report(
         db, order, seller_order, user_id=user.id, problem_type=problem_type,
-        description=description, wish=wish, wrong=wrong, now=now,
+        description=description, wish=wish, wrong=wrong, sizes=sizes, now=now,
     )  # fmt: skip
 
 
@@ -4106,6 +4133,7 @@ def resolve_dispute(
     goods_returned: bool = False,
     amount_santim: int | None = None,
     happened: bool = True,
+    sizes: Mapping[uuid.UUID, uuid.UUID] | None = None,
     now: datetime | None = None,
 ) -> SellerOrder:
     """Staff decide a reported problem (`settling.decide`)."""
@@ -4113,7 +4141,7 @@ def resolve_dispute(
 
     return settling.decide(
         db, actor, seller_order_id, decision=decision, reason=reason,
-        goods_returned=goods_returned, amount_santim=amount_santim, happened=happened, now=now,
+        goods_returned=goods_returned, amount_santim=amount_santim, happened=happened, sizes=sizes, now=now,
     )  # fmt: skip
 
 

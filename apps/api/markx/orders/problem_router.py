@@ -108,7 +108,7 @@ def guest_reports_a_problem(
         db, order_id, seller_order_id, expires, signature, response, lang,
         lambda order, part: settling.report(
             db, order, part, user_id=None, problem_type=body.problem_type,
-            description=body.description, wish=body.wish, wrong=body.goods,
+            description=body.description, wish=body.wish, wrong=body.goods, sizes=body.sizes,
         ),
     )  # fmt: skip
 
@@ -192,7 +192,7 @@ def shop_answers_a_problem(
     buyer has answered."""
     settling.shop_answers(
         db, context.seller, context.member, seller_order_id, way=Way(body.way),
-        amount_santim=body.amount_santim, goods_back=body.goods_back, reason=body.reason,
+        amount_santim=body.amount_santim, goods_back=body.goods_back, reason=body.reason, sizes=body.sizes,
     )  # fmt: skip
     return _seller_order_out(db, context, seller_order_id, lang)
 

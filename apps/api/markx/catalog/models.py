@@ -223,6 +223,10 @@ class Product(UUIDPrimaryKey, Timestamps, Base):
             unique=True,
             postgresql_where=text("listing_key is not null"),
         ),
+        # Sizes and colours (D-209): a shop's own product alone.
+        CheckConstraint(
+            "choices is null or owner_seller_id is not null", name="choices_of_a_shops_own"
+        ),
         Index(
             "ix_products_owner_seller_id",
             "owner_seller_id",
@@ -259,6 +263,9 @@ class Product(UUIDPrimaryKey, Timestamps, Base):
     )
     # Values of the category's non-variant attributes: {"screen_inches": 6.7}.
     specs: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, server_default="{}")
+    # What the choices of a shop's own product differ in (D-209): [{"kind": "size"}]; null: it has one
+    # version. The choices themselves are its variants with a `choice`.
+    choices: Mapped[list[dict[str, Any]] | None] = mapped_column(JSONB(none_as_null=True))
     review_note: Mapped[str | None] = mapped_column(Text)
     # When staff archived a shop's own listing (D-137); one that its shop ended has none.
     archived_by_staff_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
@@ -303,6 +310,8 @@ class ProductVariant(UUIDPrimaryKey, CreatedAt, Base):
     model_code: Mapped[str | None] = mapped_column(Text)
     position: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("true"))
+    # One size or colour of a shop's own product (D-209), a word for each of `products.choices`.
+    choice: Mapped[list[str] | None] = mapped_column(JSONB(none_as_null=True))
 
 
 class ProductImage(UUIDPrimaryKey, CreatedAt, Base):
@@ -344,6 +353,8 @@ class ProductImage(UUIDPrimaryKey, CreatedAt, Base):
     height: Mapped[int] = mapped_column(Integer, nullable=False)
     position: Mapped[int] = mapped_column(SmallInteger, nullable=False, server_default="0")
     status: Mapped[str] = mapped_column(Text, nullable=False, server_default="processing")
+    # The colour that it shows, of a product in several colours (D-209).
+    colour: Mapped[str | None] = mapped_column(Text)
     # The cleaned upload, in private storage; never served.
     source_key: Mapped[str | None] = mapped_column(Text, unique=True)
     uploaded_by_user_id: Mapped[uuid.UUID | None] = mapped_column(

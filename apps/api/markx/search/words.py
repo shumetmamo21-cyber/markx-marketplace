@@ -419,6 +419,9 @@ UNITS_OF_MEASURE = frozenset({
     "hours", "ኪሎ", "ኪ", "ግራም", "ግ", "ሊትር", "ሊ", "ሚሊ", "ሜትር", "ሜ", "ሳ", "ሴሜ", "ሳሜ", "ኢንች", "ፍሬ", "ጂቢ", "ጊባ",
     "ቴራ", "ዋት", "ቮልት", "ገጽ", "ዓመት", "አመት", "ወር", "ሰው", "ሰዎች", "ጥቅል", "ጥንድ", "እሽግ", "ፓኬት", "ቁጥር", "ሳይዝ", "ሰዓት",
 })  # fmt: skip
+# "ጫማ ቁጥር 41", "shirt size XL": says of the next word that it is a size, and nothing of the goods (D-209).
+_SAYS_SIZE = frozenset({"size", "sizes", "number", "ቁጥር", "መጠን", "ሳይዝ"})
+_SIZES = frozenset({"xs", "s", "m", "l", "xl", "xxl", "xxxl", "2xl", "3xl"})
 _MORE_OF_IT = frozenset({"pro", "plus", "max", "ultra", "mini", "lite", "air", "premium", "series"})
 _JOINS = frozenset({"and", "plus", "or", "እና", "ena", "ina"})
 
@@ -631,6 +634,11 @@ class Words:
         while end > 0:
             last = words[end - 1]
             if end > 1 and last in UNITS_OF_MEASURE and words[end - 2][-1].isdigit():
+                units.append(Unit((last,), what=FILLER))
+                end -= 1
+                continue
+            behind = words[end] if end < len(words) else ""
+            if end > 1 and last in _SAYS_SIZE and (behind[:1].isdigit() or behind in _SIZES):
                 units.append(Unit((last,), what=FILLER))
                 end -= 1
                 continue

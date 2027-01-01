@@ -374,6 +374,10 @@ class DisputeItem(Base):
         UUID(as_uuid=True), ForeignKey("order_items.id", ondelete="RESTRICT"), primary_key=True
     )
     quantity: Mapped[int] = mapped_column(Integer, nullable=False)
+    # The other size in its place (D-209), where shop and buyer settle on one; else the same goods.
+    other_offer_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("offers.id", ondelete="RESTRICT")
+    )
 
 
 class DisputeReplacedItem(UUIDPrimaryKey, CreatedAt, Base):

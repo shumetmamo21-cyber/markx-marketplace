@@ -75,7 +75,14 @@ def public_images(db: Session, slug: str) -> dict[str, Any]:
     return {
         "product_slug": product.slug,
         "catalogue": [
-            {"id": i.id, "width": i.width, "height": i.height, **_urls(i)} for i in catalogue
+            {
+                "id": i.id,
+                "width": i.width,
+                "height": i.height,
+                "colour": i.colour,
+                **_urls(i),
+            }
+            for i in catalogue
         ],
         "real_photos": [
             {"id": i.id, "store_slug": store, "width": i.width, "height": i.height, **_urls(i)}

@@ -59,7 +59,7 @@ class ReorderMissingOut(ApiModel):
     variant_label: str
     # The product's page, for another shop's offer; null when it is not shown.
     product_slug: str | None
-    reason: Literal["offer_unavailable", "cart_full", "shop_takes_no_orders"]
+    reason: Literal["offer_unavailable", "cart_full", "shop_takes_no_orders", "choice_needed"]
 
 
 class ReorderOut(ApiModel):
@@ -457,6 +457,14 @@ class QuoteOut(ApiModel):
     notice: OrderNoticeOut
 
 
+class SizeThereOut(ApiModel):
+    """One size or colour in which a product is sold now (D-209)."""
+
+    offer_id: uuid.UUID
+    label: str
+    available: int = Field(description="For a buyer at most 5.")
+
+
 class OrderItemOut(ApiModel):
     id: uuid.UUID
     offer_id: uuid.UUID
@@ -486,6 +494,8 @@ class OrderItemOut(ApiModel):
     can_download: bool = False
     digital_file_name: str | None = None
     digital_size_bytes: int | None = None
+    # Once it is delivered, of a product in several sizes (D-209): which are there instead.
+    sizes: list[SizeThereOut] = Field(default_factory=list)
 
 
 class DownloadLinkOut(ApiModel):
@@ -551,6 +561,12 @@ class ProblemGoodsOut(ApiModel):
 
     order_item_id: uuid.UUID
     quantity: int
+    # Another size in its place (D-209): the one that would fit, and once the shop has offered another
+    # piece the one that comes. Empty: the same goods.
+    other_offer_id: uuid.UUID | None = None
+    other_label: str = ""
+    # For the shop and for staff: in which sizes the product is sold now.
+    sizes: list[SizeThereOut] = Field(default_factory=list)
 
 
 class ProblemOfferOut(ApiModel):
@@ -872,6 +888,10 @@ LongText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=3,
 Wish = Literal["another_piece", "part_back", "all_back", "unknown"]
 
 
+# The offer of the size that takes the place of a line, by its `order_item_id` (D-209).
+Sizes = Annotated[dict[uuid.UUID, uuid.UUID], Field(max_length=30)]
+
+
 class ProblemIn(ApiModel):
     problem_type: Literal[
         "not_received", "wrong_item", "not_as_described", "damaged", "suspected_fake", "other",
@@ -884,6 +904,9 @@ class ProblemIn(ApiModel):
         default=None, max_length=30,
         description="Which goods are wrong: how many of each `order_item_id`. Left out: all of them.",
     )  # fmt: skip
+    sizes: Sizes | None = Field(
+        default=None, description="The size that would fit, of a product in several (D-209)."
+    )
 
 
 class ProblemAnswerIn(ApiModel):
@@ -908,6 +931,9 @@ class ShopAnswerIn(ApiModel):
     goods_back: bool = Field(default=False, description="With `all_back`: the goods come back.")
     reason: Annotated[str, StringConstraints(strip_whitespace=True, max_length=500)] | None = Field(
         default=None, description="The buyer reads it. With `none` it is needed."
+    )
+    sizes: Sizes | None = Field(
+        default=None, description="With `another_piece`: another size in the place of a line."
     )
 
 
@@ -946,6 +972,9 @@ class ResolveProblemIn(ApiModel):
         default=True,
         description="It has happened, and the order ends. Otherwise the shop does it now, and the "
         "buyer says whether it is there (D-176).",
+    )
+    sizes: Sizes | None = Field(
+        default=None, description="With `another_piece`: another size in the place of a line."
     )
 
 

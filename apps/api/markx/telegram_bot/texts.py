@@ -430,6 +430,7 @@ TEXTS: dict[str, dict[str, str]] = named(
         "list_open_box": {"en": "open box", "am": "ሳጥኑ የተከፈተ"},
         "list_made_to_order": {"en": "made to order", "am": "በትዕዛዝ የሚሠራ"},
         "list_digital": {"en": "digital item", "am": "ዲጂታል ዕቃ"},
+        "list_from": {"en": "from {price}", "am": "ከ{price} ጀምሮ"},
         "list_more": {"en": "and {more} more products", "am": "እና ሌሎች {more} ምርቶች"},
         "list_more_one": {"en": "and 1 more product", "am": "እና ሌላ 1 ምርት"},
         "list_link": {"en": "See and order here:", "am": "ለማየትና ለማዘዝ፦"},

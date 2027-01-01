@@ -15,7 +15,7 @@ from sqlalchemy import and_, func, select
 from sqlalchemy.orm import Session
 
 from markx.audit.models import AuditLog
-from markx.catalog import visibility
+from markx.catalog import choices, visibility
 from markx.catalog.models import (
     Category,
     CategoryTranslation,
@@ -33,7 +33,7 @@ from markx.delivery import places, ways
 from markx.delivery.ways import Place, Sends, Way
 from markx.images import selectors as image_selectors
 from markx.images.selectors import first_thumbnails, taken_down_thumbnails
-from markx.offers import digital, shelf
+from markx.offers import digital, family, shelf, sizes
 from markx.offers.models import (
     Condition,
     Inventory,
@@ -63,11 +63,47 @@ def _product_names(db: Session, product_ids: set[uuid.UUID], language: str) -> d
     return {pid: by.get(language) or by.get(other) or "" for pid, by in names.items()}
 
 
+def _choice_lines(
+    product: Product, each: list[family.Choice], aways: dict[uuid.UUID, shelf.Away], language: str
+) -> list[dict[str, Any]]:
+    """Each size or colour as its shop sees it (D-209)."""
+    out = []
+    for one in each:
+        away = aways.get(one.offer.id, shelf.NOTHING)
+        out.append(
+            {
+                "offer_id": one.offer.id,
+                "words": [
+                    choices.word_of(way, word, language)
+                    for way, word in zip(
+                        choices.read(product.choices), one.variant.choice or [], strict=False
+                    )
+                ],
+                "label": choices.label(product.choices, one.variant.choice or [], language),
+                "price_santim": one.offer.price_santim,
+                "own_price": one.offer.own_price,
+                "on_hand": one.inventory.on_hand - away.pieces,
+                "reserved": one.inventory.reserved - away.pieces,
+                "available": one.inventory.on_hand - one.inventory.reserved,
+                "on_the_way": away.on_the_way,
+            }
+        )
+    return out
+
+
 def _seller_row(
     offer: Offer, inventory: Inventory, variant: ProductVariant, product: Product, name: str,
-    sink_before: datetime, label: str, thumb: str | None, away: shelf.Away,
+    sink_before: datetime, label: str, thumb: str | None, aways: dict[uuid.UUID, shelf.Away],
+    several: list[family.Choice], language: str,
 ) -> dict[str, Any]:  # fmt: skip
-    available = inventory.on_hand - inventory.reserved
+    """One product of the shop. In several sizes (D-209) the counts are those of all together, the
+    price is the one that holds for all, and each size stands in `choices`."""
+    each = several or [family.Choice(offer, inventory, variant)]
+    lines = _choice_lines(product, each, aways, language)
+    price = next((one.offer for one in each if not one.offer.own_price), each[0].offer)
+    statuses = {one.offer.status for one in each}
+    status = next(one.value for one in OfferStatus if one in statuses)
+    available = sum(one["available"] for one in lines)
     # Made to order (D-114) and digital (D-115): no stock count.
     unstocked = offer.unstocked
     return {
@@ -81,7 +117,7 @@ def _seller_row(
         "variant_label": label,
         "model_code": variant.model_code,
         "condition": offer.condition,
-        "price_santim": offer.price_santim,
+        "price_santim": price.price_santim,
         "currency": offer.currency,
         "warranty_months": offer.warranty_months,
         "warranty_note": offer.warranty_note,
@@ -89,12 +125,13 @@ def _seller_row(
         "delivers_by_partner_courier": offer.delivers_by_partner_courier,
         "offers_shop_collection": offer.offers_shop_collection,
         "own_town_only": offer.own_town_only,
-        "status": offer.status,
+        "status": status,
         # What is in the shop now, and what of it is kept for orders (D-185).
-        "on_hand": inventory.on_hand - away.pieces,
-        "reserved": inventory.reserved - away.pieces,
+        "on_hand": sum(one["on_hand"] for one in lines),
+        "reserved": sum(one["reserved"] for one in lines),
         "available": available,
-        "on_the_way": away.on_the_way,
+        "on_the_way": sum(one["on_the_way"] for one in lines),
+        "choices": lines if several else [],
         "low_stock_threshold": inventory.low_stock_threshold,
         # Made to order keeps no stock, so it is never "low" (D-114), nor is
         # a digital item (D-115).
@@ -103,9 +140,15 @@ def _seller_row(
         "digital_delivery": offer.digital_delivery,
         # A shop's own listing (D-114) is changed on its listing page.
         "is_own_listing": product.owner_seller_id is not None,
-        "needs_confirmation": offer.status == OfferStatus.STALE
-        or (offer.status == OfferStatus.ACTIVE and offer.price_confirmed_at < sink_before),
-        "price_confirmed_at": offer.price_confirmed_at,
+        "needs_confirmation": any(
+            one.offer.status == OfferStatus.STALE
+            or (
+                one.offer.status == OfferStatus.ACTIVE
+                and one.offer.price_confirmed_at < sink_before
+            )
+            for one in each
+        ),
+        "price_confirmed_at": min(one.offer.price_confirmed_at for one in each),
         "stock_confirmed_at": offer.stock_confirmed_at,
         "created_at": offer.created_at,
     }
@@ -156,7 +199,13 @@ def how_many_offers(db: Session, seller_ids: Sequence[uuid.UUID]) -> int:
         db.scalar(
             select(func.count())
             .select_from(Offer)
-            .where(Offer.seller_id.in_(seller_ids), Offer.status != OfferStatus.REMOVED)
+            .join(ProductVariant, ProductVariant.id == Offer.variant_id)
+            .join(Product, Product.id == ProductVariant.product_id)
+            .where(
+                Offer.seller_id.in_(seller_ids),
+                Offer.status != OfferStatus.REMOVED,
+                family.stands_for_all(),
+            )
         )
         or 0
     )
@@ -174,9 +223,10 @@ def seller_offers(
     limit: int,
 ) -> list[dict[str, Any]]:
     """The seller's quick-edit list, oldest first or newest first, paged by
-    cursor. Removed offers are listed only when asked for."""
+    cursor. Removed offers are listed only when asked for. A product in several sizes is one line."""
     query = (
         _seller_query(seller_id)
+        .where(family.stands_for_all())
         .order_by(Offer.id.desc() if newest_first else Offer.id)
         .limit(limit)
     )
@@ -193,12 +243,17 @@ def seller_offers(
     labels = variant_labels(db, (product for *_, product in rows), language)
     thumbs = first_thumbnails(db, sorted({product.id for *_, product in rows}))
     sink_before = _sink_before(db)
-    away = shelf.away(db, [offer.id for offer, *_ in rows])
+    several = family.of_products(db, [product for *_, product in rows])
+    away = shelf.away(
+        db,
+        [offer.id for offer, *_ in rows]
+        + [one.offer.id for each in several.values() for one in each],
+    )
     return [
         _seller_row(
             offer, inventory, variant, product, names.get(product.id, ""), sink_before,
-            labels.get(variant.id, ""), thumbs.get(product.id),
-            away.get(offer.id, shelf.NOTHING),
+            "" if several.get(product.id) else labels.get(variant.id, ""),
+            thumbs.get(product.id), away, several.get(product.id, []), language,
         )
         for offer, inventory, variant, product in rows
     ]  # fmt: skip
@@ -212,11 +267,12 @@ def seller_offer_detail(
         raise NotFound("offer_not_found", "That offer was not found.")
     offer, inventory, variant, product = row
     names = _product_names(db, {product.id}, language)
+    several = family.of_products(db, [product]).get(product.id, [])
     out = _seller_row(
         offer, inventory, variant, product, names.get(product.id, ""), _sink_before(db),
-        variant_labels(db, [product], language).get(variant.id, ""),
+        "" if several else variant_labels(db, [product], language).get(variant.id, ""),
         first_thumbnails(db, [product.id]).get(product.id),
-        shelf.away(db, [offer.id]).get(offer.id, shelf.NOTHING),
+        shelf.away(db, [offer.id, *(one.offer.id for one in several)]), several, language,
     )  # fmt: skip
     out["price_history"] = [
         {
@@ -252,29 +308,43 @@ def seller_offer_detail(
 
 def seller_dashboard(db: Session, seller_id: uuid.UUID) -> dict[str, int]:
     """Counts for the dashboard shell (blueprint D.4): what needs attention."""
-    by_status = dict(
-        db.execute(
-            select(Offer.status, func.count()).where(Offer.seller_id == seller_id).group_by(
-                Offer.status
-            )
-        ).all()
-    )  # fmt: skip
-    live = (Offer.seller_id == seller_id, Offer.status == OfferStatus.ACTIVE)
-    low_stock = db.scalar(
-        select(func.count())
+
+    def lines(*columns: Any) -> Any:
+        """A product in several sizes counts once (D-209)."""
+        return (
+            select(*columns, func.count(family.LINE.distinct()))
+            .select_from(Offer)
+            .join(ProductVariant, ProductVariant.id == Offer.variant_id)
+            .join(Product, Product.id == ProductVariant.product_id)
+            .where(Offer.seller_id == seller_id)
+        )
+
+    by_status = dict(db.execute(lines(Offer.status).group_by(Offer.status)).all())
+    # Few are left: of a product in several sizes, of all of them together.
+    free = (
+        select(family.LINE)
         .select_from(Offer)
+        .join(ProductVariant, ProductVariant.id == Offer.variant_id)
+        .join(Product, Product.id == ProductVariant.product_id)
         .join(Inventory, Inventory.offer_id == Offer.id)
         .where(
-            *live,
+            Offer.seller_id == seller_id,
+            Offer.status == OfferStatus.ACTIVE,
             Offer.made_to_order_days.is_(None),
             Offer.digital_delivery.is_(None),
-            Inventory.on_hand - Inventory.reserved <= Inventory.low_stock_threshold,
         )
+        .group_by(family.LINE)
+        .having(
+            func.sum(Inventory.on_hand - Inventory.reserved)
+            <= func.min(Inventory.low_stock_threshold)
+        )
+        .subquery()
     )
+    low_stock = db.scalar(select(func.count()).select_from(free))
     unconfirmed = db.scalar(
-        select(func.count())
-        .select_from(Offer)
-        .where(*live, Offer.price_confirmed_at < _sink_before(db))
+        lines().where(
+            Offer.status == OfferStatus.ACTIVE, Offer.price_confirmed_at < _sink_before(db)
+        )
     )
     return {
         "active_offers": int(by_status.get(OfferStatus.ACTIVE, 0)),
@@ -439,7 +509,8 @@ def product_offers(
         "zone_code": place.zone.code if place else None,
         "zone_name_am": place.zone.name_am if place else None,
         "zone_name_en": place.zone.name_en if place else None,
-        "offer_count": len(offers),
+        # Several sizes of a shop's own product are one offer (D-209).
+        "offer_count": len(offers) if product.choices is None else min(len(offers), 1),
         "lowest_price_santim": min(in_stock_prices) if in_stock_prices else None,
         "offers": offers,
         "only_on_the_site": not shell.sells_digital()
@@ -509,6 +580,27 @@ def _how_near(place: Place | None, row: dict[str, Any]) -> int:
     return 1 if row["in_the_same_town"] and row["offers_shop_collection"] else 2
 
 
+def _of_several(product: Product, each: list[family.Choice], language: str) -> dict[str, Any]:
+    """What one line says of a product in several sizes (D-209): the lowest price of what is there,
+    whether the others cost more, and which sizes there are."""
+    if not each:
+        return {"prices_differ": False, "comes_in": ""}
+    there = [one for one in each if one.offer.unstocked or one.available > 0]
+    prices = [one.offer.price_santim for one in there or each]
+    unstocked = each[0].offer.unstocked
+    return {
+        "price_santim": min(prices),
+        "prices_differ": min(prices) < max(prices),
+        "in_stock": bool(there),
+        "available": PUBLIC_STOCK_CAP
+        if unstocked
+        else min(sum(one.available for one in each), PUBLIC_STOCK_CAP),
+        "comes_in": choices.comes_in(
+            product.choices, [one.variant.choice or [] for one in there or each], language
+        ),
+    }
+
+
 def store_price_list(
     db: Session, store_slug: str, language: str, *, limit: int | None, zone_code: str | None = None
 ) -> list[dict[str, Any]]:
@@ -527,6 +619,7 @@ def store_price_list(
             Seller.verification_level >= min_level,
             visibility.shown_to_buyers(),  # approved, with a ready photo (D-113)
             ProductVariant.is_active,
+            family.stands_for_all(),  # several sizes are one product (D-209)
         )
         .order_by(Offer.id)
         .limit(limit)
@@ -541,18 +634,20 @@ def store_price_list(
     openings = opening.openings(db, sellers)
     towns, sends = places.of_shops(db, sorted(sellers)), ways.sends(db, sellers)
     there = ways.of_shops(db, place, sellers) if place is not None else {}
+    several = family.of_products(db, [product for *_, product in rows])
     out = []
     for offer, inventory, seller, store, variant, product in rows:
         row = _public_row(
             offer, inventory, seller, store, openings[seller.id], towns[seller.id],
             sends[seller.id],
         )  # fmt: skip
+        row.update(_of_several(product, several.get(product.id, []), language))
         row.update(_to_the_place(there, place, offer, seller))
         row["product_slug"] = product.slug
         row["product_name"] = names.get(product.id, "")
         row["thumb_url"] = thumbs.get(product.id)
         row["variant_attributes"] = variant.attribute_values
-        row["variant_label"] = labels.get(variant.id, "")
+        row["variant_label"] = "" if product.choices else labels.get(variant.id, "")
         row["price_is_fresh"] = offer.price_confirmed_at >= sink_before
         row["rating_average"], row["rating_count"] = ratings.get(product.id, (None, 0))
         out.append(row)
@@ -745,7 +840,8 @@ def _lowest_by_day(
 
 
 def _listing_query() -> Any:
-    """Each listing with its one offer (the owner's) and that offer's stock."""
+    """Each listing with its one offer (the owner's) and that offer's stock; of one in several sizes
+    (D-209) the offer that stands for all."""
     return (
         select(Product, Offer, Inventory)
         .join(ProductVariant, ProductVariant.product_id == Product.id)
@@ -754,7 +850,7 @@ def _listing_query() -> Any:
             and_(Offer.variant_id == ProductVariant.id, Offer.seller_id == Product.owner_seller_id),
         )
         .join(Inventory, Inventory.offer_id == Offer.id)
-        .where(Product.owner_seller_id.is_not(None))
+        .where(Product.owner_seller_id.is_not(None), family.stands_for_all())
     )
 
 
@@ -772,11 +868,18 @@ def _listing_rows(
             select(Seller).where(Seller.id.in_({p.owner_seller_id for p, _, _ in rows}))
         )
     }
+    several = family.of_products(db, [product for product, _, _ in rows])
     out = []
     for product, offer, inventory in rows:
         seller = sellers[product.owner_seller_id]
         unstocked = offer.unstocked
-        available = max(inventory.on_hand - inventory.reserved, 0)
+        each = several.get(product.id, [])
+        available = (
+            sum(one.available for one in each)
+            if each
+            else max(inventory.on_hand - inventory.reserved, 0)
+        )
+        price = next((one.offer for one in each if not one.offer.own_price), offer)
         row = {
             "product_id": product.id,
             "offer_id": offer.id,
@@ -785,7 +888,8 @@ def _listing_rows(
             "status": product.status,
             "offer_status": offer.status,
             "removed_by_staff": offer.removed_by_staff_at is not None,
-            "price_santim": offer.price_santim,
+            "price_santim": price.price_santim,
+            "choice_count": len(each),
             "available": PUBLIC_STOCK_CAP if unstocked else available,
             "made_to_order_days": offer.made_to_order_days,
             "digital_delivery": offer.digital_delivery,
@@ -860,6 +964,10 @@ def seller_listing_detail(
         )
     }
     other = "en" if language == "am" else "am"
+    each = family.of_products(db, [product]).get(product.id) or [
+        family.Choice(offer, inventory, db.get_one(ProductVariant, offer.variant_id))
+    ]
+    lines = _choice_lines(product, each, shelf.away(db, [o.offer.id for o in each]), language)
     category = db.get(Category, product.category_id)
     photos = db.scalars(
         select(ProductImage)
@@ -887,13 +995,24 @@ def seller_listing_detail(
         "offers_shop_collection": offer.offers_shop_collection,
         "own_town_only": offer.own_town_only,
         # What is in the shop now (D-185).
-        "on_hand": inventory.on_hand
-        - shelf.away(db, [offer.id]).get(offer.id, shelf.NOTHING).pieces,
+        "on_hand": sum(one["on_hand"] for one in lines),
+        "differs_in": [
+            {"kind": way.kind, "name": choices.name_of(way, language)}
+            for way in choices.read(product.choices)
+        ],
+        "choices": lines if product.choices else [],
+        "came_back": sizes.came_back(db, product, language),
         # A digital item (D-115): the file or link it hands over, to its shop.
         **digital.shop_view(db, offer),
         "photos": [
             {key: picture[key] for key in ("id", "status", "position", "thumb_url", "main_url")}
-            for picture in (image_selectors.one(image, viewer_user_id) for image in photos)
+            | {
+                "colour": image.colour,
+                "colour_label": image.colour and choices.colour_called(image.colour, language),
+            }
+            for image, picture in (
+                (image, image_selectors.one(image, viewer_user_id)) for image in photos
+            )
         ],
     }
 
@@ -916,8 +1035,13 @@ def staff_listings(
             select(Store).where(Store.seller_id.in_({o.seller_id for _, _, o, _ in rows}))
         )
     }
+    several = family.of_products(db, [product for _, product, _, _ in rows])
+    its_offers = {
+        product.id: {offer.id, *(one.offer.id for one in several.get(product.id, []))}
+        for _, product, offer, _ in rows
+    }
     targets = [(ReportTarget.PRODUCT.value, p.id) for _, p, _, _ in rows] + [
-        (ReportTarget.OFFER.value, o.id) for _, _, o, _ in rows
+        (ReportTarget.OFFER.value, one) for each in its_offers.values() for one in each
     ]
     reports: dict[uuid.UUID, int] = {}
     if targets:
@@ -946,7 +1070,8 @@ def staff_listings(
             | {
                 "store_slug": store.slug,
                 "store_name": store.name,
-                "open_reports": reports.get(product.id, 0) + reports.get(offer.id, 0),
+                "open_reports": reports.get(product.id, 0)
+                + sum(reports.get(one, 0) for one in its_offers[product.id]),
             }
         )  # fmt: skip
     return out

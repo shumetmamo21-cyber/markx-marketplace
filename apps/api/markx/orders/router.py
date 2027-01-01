@@ -672,7 +672,7 @@ def report_a_problem(
     completes by no clock until it has ended (D-176)."""
     service.open_dispute(
         db, buyer.user, order_id, seller_order_id, problem_type=body.problem_type,
-        description=body.description, wish=body.wish, wrong=body.goods,
+        description=body.description, wish=body.wish, wrong=body.goods, sizes=body.sizes,
     )  # fmt: skip
     return OrderOut.model_validate(selectors.buyer_order(db, buyer.user.id, order_id, lang))
 
@@ -1445,6 +1445,6 @@ def staff_resolve_problem(
         db, staff.actor(request), seller_order_id,
         decision=CaseDecision(body.decision), reason=body.reason,
         goods_returned=body.goods_returned, amount_santim=body.amount_santim,
-        happened=body.happened,
+        happened=body.happened, sizes=body.sizes,
     )  # fmt: skip
     return OrderOut.model_validate(selectors.staff_order_by_id(db, seller_order.order_id, lang))

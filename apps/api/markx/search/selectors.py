@@ -516,6 +516,12 @@ def card_facts(
             .ext(distinct_on(version.product_id))
         ).all()
     )
+    # Of a product in several sizes the buyer says which (D-209): its link names none.
+    to_choose = set(
+        db.scalars(
+            select(Product.id).where(Product.id.in_(product_ids), Product.choices.is_not(None))
+        )
+    )
     to_the_door: dict[uuid.UUID, Any] = {}
     if place is not None:
         way = ways.ways(db, place)
@@ -557,7 +563,9 @@ def card_facts(
                 "store_level": offer.level if offer else 0,
                 "other_shops": max(sold.open_shops - 1, 0) if sold else 0,
                 "variant_id": offer.variant_id
-                if offer and offer.variant_id != opens_with.get(product_id)
+                if offer
+                and offer.variant_id != opens_with.get(product_id)
+                and product_id not in to_choose
                 else None,
                 "is_digital": bool(offer and offer.digital),
                 "door_fee_santim": door.fee if door else None,

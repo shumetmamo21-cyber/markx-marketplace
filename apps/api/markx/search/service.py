@@ -46,7 +46,7 @@ from sqlalchemy.dialects.postgresql import TSVECTOR, insert
 from sqlalchemy.orm import Session
 
 from markx.audit.service import Actor, record_by
-from markx.catalog import visibility
+from markx.catalog import choices, visibility
 from markx.catalog.models import (
     Attribute,
     AttributeOption,
@@ -176,8 +176,6 @@ def rebuild_document(
         .order_by(CategoryTranslation.language)
     )
     search_text = normalize_text(" ".join(words))
-    tsv, kinds, spoken = _described(db, product, category, brand, variants)
-
     # The offers a buyer may see, exactly as the product page filters them.
     live = db.execute(
         select(Offer, Inventory, Seller)
@@ -200,6 +198,8 @@ def rebuild_document(
     now = datetime.now(UTC)
     ordered = [(o, s) for o, s in there if s.orders_from is None or s.orders_from <= now]
     in_stock = ordered or there
+    sold = {o.variant_id for o, _ in there}
+    tsv, kinds, spoken = _described(db, product, category, brand, variants, sold)
 
     facets: dict[str, set[str]] = {"condition": {o.condition for o, _ in there}}
     for code, value in product.specs.items():
@@ -227,7 +227,8 @@ def rebuild_document(
         "brand_id": product.brand_id,
         "facets": {code: sorted(found) for code, found in facets.items() if found},
         "min_price_santim": min((o.price_santim for o, _ in in_stock), default=None),
-        "offer_count": len(live),
+        # A product in several sizes has one offer of its shop (D-209).
+        "offer_count": len(live) if product.choices is None else min(len(live), 1),
         "seller_count": len({s.id for _, _, s in live}),
         "in_stock": bool(ordered),
         "best_seller_level": max((s.verification_level for _, _, s in live), default=0),
@@ -260,6 +261,7 @@ def _described(
     category: Category,
     brand: Brand | None,
     variants: Sequence[ProductVariant],
+    sold: set[uuid.UUID],
 ) -> tuple[str, set[str] | None, set[str]]:
     """The words of a product by where they stand, each beside its root; what kind of thing it
     is; and the words themselves."""
@@ -275,6 +277,14 @@ def _described(
         .where(ProductAlias.product_id == product.id)
         .order_by(ProductAlias.created_at, ProductAlias.id)
     )
+    # Sizes and colours that are there, so that "shoes 41" finds a pair in 41 (D-209). One that is
+    # sold out comes back with its pieces (`offers.service._movement`).
+    there = [
+        word
+        for variant in variants
+        if variant.choice is not None and variant.id in sold
+        for word in choices.searched(product.choices, variant.choice)
+    ]
     chosen = {
         (code, str(value).lower())
         for source in (product.specs, *(variant.attribute_values for variant in variants))
@@ -298,6 +308,7 @@ def _described(
         *(variant.model_code for variant in variants if variant.model_code),
         *aliases,
         *labels,
+        *dict.fromkeys(there),
     ]
     called: dict[str, list[str]] = {}
     for path, name in db.execute(
