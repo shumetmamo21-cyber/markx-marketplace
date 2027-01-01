@@ -10,7 +10,7 @@ import pytest
 from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session as DbSession
 
-from markx.notifications import texts
+from markx.notifications import order_email_texts, texts
 from markx.ops.models import StaffEvent
 from markx.ops.waiting import WORKER_QUIET
 from markx.orders import when_sent

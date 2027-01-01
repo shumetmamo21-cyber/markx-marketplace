@@ -19535,3 +19535,59 @@ A helper that had built nothing of it read and ran the whole. Everything that it
 ### 6. New tests
 
 `test_d211_small_things.py` (13), `at-the-field.test.ts`, `for-shops.test.ts`, `go-on.test.ts`, more in `worker.test.ts`, `inside.test.ts` and `processes.test.ts`, the journeys `at-the-field.mjs` and `first-days.mjs`, and a twelfth step in `inside-telegram.mjs`. The pages: `docs/design/screenshots/first-days.md`.
+
+## D-212 What the last check with all parts together found (the founder's request of 1 January 2027)
+
+**Asked for by the founder on 1 January 2027:** one new helper, who had built and reviewed nothing of it, plays the first visit to a shop with phones, the same to a shop with shoes and dresses, the evening on which both show their goods, a wrong size, the next morning, and the founder's own evening; and what is wrong is repaired. Branch `claude/youthful-fermi-d7j5qp-last`. Migration 0085 only adds one kind of news. **Changes** D-102 and D-166 (what a shop reads of a new order), D-108 (where the limit of a new buyer is said), D-148 and D-165 (what the founder sees), D-200 and D-209 (the bot), D-210 (two things in the reader) and D-211 (the link for shop owners).
+
+### 1. How it was played
+
+On a copy of the site with a clock that can be moved, from Monday to Wednesday, with a played Telegram, a played mail server and a screen of 360 by 800. 302 people came within an hour, 239 of them behind two addresses; nobody was refused because of an address. Every sum and every number of pieces was worked out in a book beside it: 171 pieces, of which 44 were kept, and 312,050 birr of orders that the two shops had taken or still had to answer. Everything agreed. Of ten who wanted the last pair in 41 one got it, and nine read that it was gone.
+
+| | Phones, English, inside Telegram | Shoes and dresses, Amharic, without Telegram |
+| --- | --- | --- |
+| On sale at the end | 32 goods from 34 posts | 10 products in sizes and colours, 107 pieces |
+| Minutes, assumed for reading, typing and pressing | 29, of them 12 for the guide | 36, of them 8 for the guide |
+| Minutes that the machine needed, measured | 1.2 | 1.1 |
+| Presses of the owner and of the founder | 140 and 24 | 235 and 26 |
+| Waits, and questions to the founder | 4 and 2 | 2 and 2 |
+
+Assumed: 2 seconds for a press, 0.4 for a sign, 200 words a minute, 20 seconds for a photo. Nobody has measured a person.
+
+### 2. What was wrong, and is repaired
+
+- **Both lists of orders did not say which size it is.** The shop packed from a list that said only "1 × shoes".
+- **Goods above 50,000 birr (P-108-2)** could be bought by nobody who is new, and that was said only at "Place order". It stands now on the product's page, in the cart, before the address, and on the shop's page of the product. The limit itself is as it was.
+- **A new order says until when the shop may answer,** in Telegram and by email; "before the deadline" was no time.
+- **"new" on a line of its own** was not read from a post when the next line began with a Latin letter, and "አረንጓዴ እና ቢጫ" on a line of its own not as the colours that it comes in.
+- **"Out of stock" in the bot** answered one order, and the goods stayed for sale. Below it stands now a button for each: none left. What other orders hold stays kept.
+- **The founder heard nothing of a problem** that shop and buyer settle themselves (D-176). Until the first goal is reached a message says it, as of every other thing with an order; "Today" says how many there are, and leads to them. Staff still decide only what is left to them.
+- **"Today" says when nothing is sent or ended by itself any more,** and since when.
+- **The first step promises the posts of a channel,** and led to the form for one product. The form leads on to them.
+- **Prices in the bot:** "from" where some sizes cost more; the sizes that keep a price of their own are named; a price of less than half is asked about before it holds, because two lost zeros look like that.
+- **The page for shop owners** has the site's own link and QR code too, for an owner without Telegram.
+- **Sold out at the checkout** names the size, and the cart says when none is left and where the others stand.
+- Smaller: an order whose time has passed is not "waiting for your answer" any more; "1 people" is gone.
+
+### 3. What stays as it is
+
+One person's late orders come as one message each; after an exchange the shop's emails name the size that was bought first; in the bot a whole colour cannot be set to nothing at once; a holiday greeting with an address below it becomes a draft that the shop throws away; a product with two pieces is "low". None of it is wrong, and each is a wish for later. The shop's page of an order with an open problem weighs 211.7 KB, 172.0 KB of it script: two more than the limit that holds for every other page, because the answers to a problem come with it (D-209). On the website a price of less than half is not asked about: it stands beside the old one while it is typed.
+
+### 4. PROVISIONAL values
+
+| | Value | Why |
+| --- | --- | --- |
+| P-212-1 | "Today" speaks after 5 minutes without any job | Jobs run every few seconds |
+| P-212-2 | In the bot a price of less than half of the old one is asked about | A sale of half the price is common, and more is seldom |
+
+### 5. Existing tests that were changed
+
+| Test | Why |
+| --- | --- |
+| `buying-words.test.ts`, `checkout-parts.test.ts` | "None is left" and "not enough left" are two things now |
+
+None checks less than before.
+
+### 6. New tests
+
+`test_d212_the_last_check.py` (8), four cases more in `test_d210_reading_a_post.py`, and the journey `last-check.mjs`. The pages: `docs/design/screenshots/last-check.md`.
