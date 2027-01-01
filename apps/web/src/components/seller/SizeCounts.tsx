@@ -57,6 +57,7 @@ export function SizeCounts({ lang, sellerId, productId, choices, t }: { lang: Lo
       <ul className="divide-y divide-line rounded-card border border-line">
         {choices.map((one) => {
           const number = Number(now(one)) || 0;
+          const place = changed.indexOf(one);
           const kept = problem?.at === one.offer_id;
           return (
             <li key={one.offer_id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2">
@@ -67,7 +68,7 @@ export function SizeCounts({ lang, sellerId, productId, choices, t }: { lang: Lo
               </div>
               <div className="flex max-w-full items-center gap-1">
                 <button type="button" disabled={number <= 0} onClick={() => type(one, String(Math.max(0, number - 1)))} className={STEP}><span aria-hidden="true">−</span><span className="sr-only">{fill(s.less, { which: one.label })}</span></button>
-                <input type="number" min={0} max={1_000_000} step={1} required inputMode="numeric" aria-label={fill(s.countOf, { which: one.label })} aria-invalid={kept || undefined} value={now(one)} onChange={(event) => type(one, event.target.value)} className="min-h-12 w-[min(4rem,72px)] rounded-card border border-line bg-white px-1 text-center" />
+                <input type="number" min={0} max={1_000_000} step={1} required data-field={place < 0 ? undefined : `counts.${place}.on_hand`} inputMode="numeric" aria-label={fill(s.countOf, { which: one.label })} aria-invalid={kept || undefined} value={now(one)} onChange={(event) => type(one, event.target.value)} className="min-h-12 w-[min(4rem,72px)] rounded-card border border-line bg-white px-1 text-center" />
                 <button type="button" onClick={() => type(one, String(number + 1))} className={STEP}><span aria-hidden="true">+</span><span className="sr-only">{fill(s.more, { which: one.label })}</span></button>
               </div>
             </li>

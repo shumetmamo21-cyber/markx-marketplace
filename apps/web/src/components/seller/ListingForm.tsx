@@ -79,12 +79,12 @@ export function ListingForm({ start = {}, ...props }: Props & { start?: ListingV
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const draft = draftOf(sellerId, like);
-    // On a slow phone somebody has chosen something before this page was awake: an old draft does not come
-    // back over it (D-211).
-    if (!draft || (box.current && touched(box.current))) return;
+    if (!draft) return;
+    // On a slow phone somebody has typed or chosen something before this page was awake: that stays, and the
+    // rest comes back (D-211). So does all of it after "back", where the browser puts a part there by itself.
+    const meanwhile = box.current ? typedMeanwhile(box.current) : {};
     let gone = false;
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- what the phone kept is known only here, after the server's page
-    setFrom((before) => ({ round: before.round + 1, key: draft.key, sent: draft.sent, values: draft.values, again: true }));
+    setFrom((before) => ({ round: before.round + 1, key: draft.key, sent: draft.sent, values: { ...draft.values, ...meanwhile }, again: true }));
     if (draft.sent) {
       void findSent(sellerId, lang, draft.key).then(({ data }) => {
         // Said, and nothing more: what stands in the form is the shop's to keep or to leave.
@@ -136,9 +136,14 @@ export function ListingForm({ start = {}, ...props }: Props & { start?: ListingV
   );
 }
 
-/** Whether something stands in the form that the page did not put there. */
-const touched = (part: HTMLElement) => [...part.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>("form [name]")].some((one) =>
-  one instanceof HTMLSelectElement ? [...one.options].some((option) => option.selected !== option.defaultSelected && option.value !== "" && option.selected) : one.type === "hidden" ? false : one.type === "checkbox" || one.type === "radio" ? (one as HTMLInputElement).checked !== (one as HTMLInputElement).defaultChecked : one.value !== one.defaultValue);
+/** What stands in the form that the page did not put there. */
+function typedMeanwhile(part: HTMLElement): ListingValues {
+  const form = part.querySelector<HTMLFormElement>("form");
+  if (!form) return {};
+  const changed = [...form.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>("[name]")].filter((one) =>
+    one instanceof HTMLSelectElement ? [...one.options].some((option) => option.value !== "" && option.selected && !option.defaultSelected) : one.type === "hidden" ? false : one.type === "checkbox" || one.type === "radio" ? (one as HTMLInputElement).checked !== (one as HTMLInputElement).defaultChecked : one.value !== one.defaultValue).map((one) => one.name);
+  return Object.fromEntries(Object.entries(typedIn(form, {})).filter(([name]) => changed.includes(name)));
+}
 
 /** The product that was made from the form with this number, as it is now; null when none
  * arrived; or why that could not be asked. */

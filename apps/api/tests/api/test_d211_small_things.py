@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import json
+import re
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -21,12 +24,18 @@ from tests.api.test_d176_goods_that_are_wrong import PART, _done, _offer, _repor
 from tests.api.test_disputes import Delivered
 from tests.bazaar import Bazaar
 from tests.conftest import ApiClient, error_code
-from tests.factories import add_to_cart, address_body
+from tests.factories import add_to_cart, address_body, create_listing, listing_body
+
+REPO = Path(__file__).parents[4]
 
 
 @pytest.fixture
 def bazaar(db: DbSession, telegram_linking: Any) -> Bazaar:
     return Bazaar(db, stock=9)
+
+
+def _a_category(bazaar: Bazaar) -> str:
+    return str(bazaar.product["category"]["id"])
 
 
 def _fields(answer: Any) -> list[dict[str, Any]]:
@@ -68,6 +77,60 @@ def test_the_second_number_leads_to_the_second_field(bazaar: Bazaar) -> None:
 def test_a_refusal_of_something_else_names_no_field(bazaar: Bazaar) -> None:
     assert at_the_field.of_a_service("out_of_stock", {"a": 1}) == {"a": 1}
     assert "fields" not in str(ApiClient().get("/me").json())
+
+
+def test_a_word_that_is_never_sold_is_named_where_it_stands(bazaar: Bazaar, db: DbSession) -> None:
+    def refused(**more: Any) -> Any:
+        body = listing_body(_a_category(bazaar), **more)
+        answer = create_listing(bazaar.a, bazaar.a_id, body)
+        assert error_code(answer) == "restricted_goods"
+        (said,) = _fields(answer)
+        return said["field"]
+
+    bazaar.staff.post(
+        "/admin/catalog/restricted-terms", json={"term": "pistol", "reason": "Never sold."}
+    )
+    assert refused(title_en="A pistol") == "title"
+    assert refused(description_en="Nearly a pistol.") == "description"
+    size = {"differs_in": [{"kind": "size"}], "choices": [{"words": ["pistol"], "quantity": 1}]}
+    assert refused(**size) == "choices"
+
+
+def test_more_choices_than_one_product_has_are_said_in_words(bazaar: Bazaar) -> None:
+    """The form of the request refused them before the service could say it."""
+    body = listing_body(
+        _a_category(bazaar), differs_in=[{"kind": "size"}],
+        choices=[{"words": [str(n)], "quantity": 1} for n in range(61)],
+    )  # fmt: skip
+    answer = create_listing(bazaar.a, bazaar.a_id, body)
+    assert error_code(answer) == "choices_too_many"
+    assert _fields(answer) == [{"field": "choices", "kind": "said"}]
+
+
+def test_of_several_rows_the_right_one_is_named(bazaar: Bazaar) -> None:
+    week: list[Any] = [{"open": "08:00", "close": "18:00"}] * 7
+    week[2] = {"open": "18:00", "close": "09:00"}
+    answer = bazaar.a.put(f"/seller/{bazaar.a_id}/hours", json={"week": week})
+    assert error_code(answer) == "hours_end_before_begin"
+    assert _fields(answer) == [{"field": "week.2.close", "kind": "said"}]
+    week[2] = {"open": "08:00", "close": "18:00", "break_from": "12:00", "break_to": "19:00"}
+    answer = bazaar.a.put(f"/seller/{bazaar.a_id}/hours", json={"week": week})
+    assert _fields(answer) == [{"field": "week.2.break_to", "kind": "said"}]
+    places = [
+        {"region": "oromia", "fee_santim": 10_000, "days": 2},
+        {"region": "amhara", "fee_santim": 9_000_000, "days": 2},
+    ]
+    said = {
+        "own_town": "none",
+        "own": None,
+        "other_towns": "some",
+        "carrier": "transport",
+        "others": None,
+        "prices": places,
+    }
+    answer = bazaar.a.put(f"/seller/{bazaar.a_id}/delivery", json=said)
+    assert error_code(answer) == "delivery_fee_too_high"
+    assert _fields(answer) == [{"field": "prices.1.fee_santim", "kind": "said"}]
 
 
 # -- the bot ---------------------------------------------------------------------------------------------
@@ -160,12 +223,16 @@ def test_a_website_that_hangs_again_and_again_raises_an_alarm(
     def found() -> list[tuple[str, str]]:
         return [(one.key, one.severity) for one in checks.website_hangs(db, datetime.now(UTC))]
 
+    # Exactly what the process that looks after the others sends, and nothing that this test adds.
+    it = (REPO / "apps" / "web" / "deploy" / "processes.mjs").read_text()
+    (sent,) = re.findall(r'website/hung`, \{ method: "POST", headers: (\{[^}]*\})', it)
+    website = ApiClient(send_client_header=False)
     assert client.post("/website/hung").status_code == 404  # only the website itself
     for expected in ([], [], [("website.hangs", "warning")]):
-        assert client.post("/website/hung", headers={"X-MarkX-Website": "1"}).status_code == 204
+        assert website.post("/website/hung", headers=json.loads(sent)).status_code == 204
         assert found() == expected
     for _ in range(7):
-        client.post("/website/hung", headers={"X-MarkX-Website": "1"})
+        website.post("/website/hung", headers=json.loads(sent))
     assert found() == [("website.hangs", "critical")]
     assert checks.website_hangs in checks.WATCH
     # A day later nothing of it is left.

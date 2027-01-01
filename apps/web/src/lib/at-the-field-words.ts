@@ -14,7 +14,8 @@ export const SAID = [
   "bill_payment_amount", "bill_payment_day", "payment_reference_invalid", "place_name_required",
   "town_unknown", "question_leads_elsewhere", "request_words_personal", "courier_phone_invalid",
   "arrives_on_invalid", "ready_by_invalid", "ready_by_required", "reason_required", "away_day_out_of_range",
-  "digital_key_required", "buyer_note_too_long", "buyer_note_required", "problem_amount",
+  "choices_missing", "choices_too_many", "choice_twice", "choice_word_invalid", "hours_end_before_begin",
+  "hours_break_half", "hours_break_outside", "delivery_fee_too_high", "digital_key_required", "buyer_note_too_long", "buyer_note_required", "problem_amount",
 ] as const satisfies readonly (keyof Messages["apiErrors"])[];
 
 export type FieldWords = { kinds: Messages["atField"]; said: Record<string, string> };

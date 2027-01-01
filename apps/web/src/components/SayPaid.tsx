@@ -9,6 +9,7 @@ import { amountToSantim, santimAsTyped } from "@/lib/amounts";
 import { cleanReference } from "@/lib/digital-pay";
 import { apiErrorText, type ErrorTexts, type Messages } from "@/lib/i18n";
 import { BUTTON, BUTTON_QUIET, FIELD } from "@/lib/ui";
+import { wrongAt } from "@/lib/wrong-at";
 
 import { DoneLine } from "./DoneLine";
 import { ProblemNotice } from "./Resilience";
@@ -70,8 +71,8 @@ export function SayPaid({ of, claim, paid, left, stands, first, today, t }: Prop
             const form = new FormData(event.currentTarget);
             const reference = cleanReference(String(form.get("reference") ?? ""));
             const amount = amountToSantim(String(form.get("amount") ?? ""));
-            if (!amount) return refuse("bill_payment_amount", p.badAmount);
-            if (!reference) return refuse("payment_reference_invalid");
+            if (!amount) return wrongAt(event.currentTarget, "amount", p.badAmount);
+            if (!reference) return wrongAt(event.currentTarget, "reference", apiErrorText(t, "payment_reference_invalid"));
             void send({ paid_on: String(form.get("paid_on")), method: String(form.get("method")) as Body["method"], amount_santim: amount, reference, stands });
           }}
         >

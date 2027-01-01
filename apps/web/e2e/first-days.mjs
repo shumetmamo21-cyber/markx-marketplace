@@ -12,12 +12,11 @@ import { randomInt } from 'node:crypto';
 import { createRequire } from 'node:module';
 
 import { messages } from './name.mjs';
-import { accessible, BASE, birr, caller, expect, fits, letters, main, nothingElseWentWrong, PHONE, SHOPS, signIn, signInStaff, watch } from './phone.mjs';
+import { accessible, BASE, caller, expect, fits, letters, main, nothingElseWentWrong, PHONE, SHOPS, signIn, signInStaff, watch } from './phone.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const shots = process.argv[2];
 const WORDS = { en: messages('en'), am: messages('am') };
-const fill = (text, values) => text.replace(/\{(\w+)\}/g, (_, key) => values[key]);
 const RUN = `${randomInt(1e5, 1e6)}`;
 
 const browser = await chromium.launch();
@@ -55,18 +54,6 @@ const inBoth = async (page, name, go, part) => {
   }
 };
 /** A picture of one colour, drawn by the browser itself. */
-const picture = async (page, colour) => Buffer.from(await page.evaluate(async (fillStyle) => {
-  const canvas = Object.assign(document.createElement('canvas'), { width: 400, height: 400 });
-  const pen = canvas.getContext('2d');
-  pen.fillStyle = '#fff'; pen.fillRect(0, 0, 400, 400);
-  pen.fillStyle = fillStyle; pen.beginPath(); pen.roundRect(60, 170, 280, 110, 50); pen.fill();
-  return [...new Uint8Array(await (await new Promise((go) => { canvas.toBlob(go, 'image/png'); })).arrayBuffer())];
-}, colour));
-function work() {
-  const worker = spawnSync('uv', ['run', '--no-sync', 'python', '-m', 'markx.worker', '--once'], { cwd: new URL('../../api/', import.meta.url), encoding: 'utf8' });
-  expect(worker.status === 0, `the worker pass failed: ${`${worker.stdout}${worker.stderr}`.slice(-600)}`);
-}
-
 const puts = (page, seller, listing) => page.evaluate(async ([id, more]) => {
   const csrf = decodeURIComponent((document.cookie.split('; ').find((c) => c.startsWith('markx_csrf=')) || '=').split('=')[1]);
   const all = (list) => list.flatMap((one) => [one, ...all(one.children ?? [])]);

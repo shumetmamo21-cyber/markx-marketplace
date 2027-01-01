@@ -141,20 +141,21 @@ def _out(question: ProductQuestion, store_name: str, store_slug: str) -> dict[st
 # -- asking ----------------------------------------------------------------------------------
 
 
-def checked(db: Session, words: str) -> str:
+def checked(db: Session, words: str, field: str) -> str:
     """The words of a question or an answer, or why they are not taken."""
     words = words.strip()
     if leads_elsewhere(words):
         raise ValidationFailed(
             "question_leads_elsewhere",
             "No phone number, website or name in a messenger, please. Ask and answer here.",
+            details={"field": field},
         )
     term = find_restricted_term(db, words)
     if term is not None:
         raise ValidationFailed(
             "restricted_goods",
             f"This is on the list of things never sold on {BRAND}.",
-            details={"term": term.term},
+            details={"term": term.term, "field": field},
         )
     return words
 
@@ -199,7 +200,7 @@ def ask(
         )
     ):
         raise PermissionDenied("own_store_question", "You cannot ask a shop you work for.")
-    body = checked(db, words)
+    body = checked(db, words, "question")
     now = _now()
     _refuse_too_many(db, user, product, seller, now)
     question = ProductQuestion(
@@ -368,7 +369,7 @@ def answer(
     first = question.answer is None
     if not first and not again:
         raise Conflict("question_answered", "This question already has an answer.")
-    said = checked(db, words)
+    said = checked(db, words, "answer")
     if question.answer == said:
         return question
     before = question.answer

@@ -41,7 +41,7 @@ export function patience(env) {
 /** The API hears of each that hung: when it happens again and again, the watch raises an alarm (D-211). It is told
  * inside the server alone, and the site goes on whether it hears it or not. */
 export function tellTheApi(origin, { ask = fetch, say = console.error } = {}) {
-  return () => ask(`${origin}/api/v1/website/hung`, { method: "POST", headers: { "X-MarkX-Website": "1" }, signal: AbortSignal.timeout(5_000) }).then((answer) => answer.ok || say(`website: the API did not note it (${answer.status})`), () => say("website: the API could not be told"));
+  return () => ask(`${origin}/api/v1/website/hung`, { method: "POST", headers: { "X-MarkX-Website": "1", "X-MarkX-Client": "website" }, signal: AbortSignal.timeout(5_000) }).then((answer) => answer.ok || say(`website: the API did not note it (${answer.status})`), () => say("website: the API could not be told"));
 }
 
 /** In each process that draws pages: it can say so only while it is not stuck. */

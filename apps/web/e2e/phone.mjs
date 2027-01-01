@@ -168,6 +168,17 @@ export const readOut = (page, words, label) => until(page, (said) => {
   return at?.getAttribute('role') === 'status' && at.textContent.includes(said);
 }, words, `${label}: nobody who listens is told "${words}"`);
 
+/** The words stand at the field, and the page is there (D-211). */
+export const atField = async (field, words) => {
+  const said = () => field.evaluate((one) => [document.activeElement === one, (one.getAttribute('aria-describedby') ?? '').split(' ').map((id) => document.getElementById(id)?.textContent ?? '').join(' ')]);
+  for (let n = 0; n < 50; n += 1) {
+    const [here, now] = await said();
+    if (here && now.includes(words)) return;
+    await field.page().waitForTimeout(100);
+  }
+  throw new Error(`at the field stands ${JSON.stringify(await said())}, and not "${words}"`);
+};
+
 /** How many milliseconds pass on a page from one moment to another; each is a
  * function that says whether it has come. */
 export const between = (page, from, to) => page.evaluate(`(async () => {

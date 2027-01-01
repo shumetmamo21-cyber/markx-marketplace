@@ -7,12 +7,17 @@
 // form is filled in as it should be, and then one field after the other is made wrong, each in every way that it
 // can be (empty, too short, too long, no number, no telephone number), and the form is sent. Each time the words
 // must stand at that very field, in the language of the page, a screen reader must hear them there, and the page
-// must have gone there. What a form lets through although it is wrong is named too.
+// must have gone there. What a form lets through although it is wrong is named too. Then come the cases in which
+// the words stood at a wrong field, stayed too long or did not come at all.
+//
+// The pages are a list, by hand: a new page or a form behind a button has to be written here. A page on which the
+// journey finds nothing to fill in makes it fail, unless the list says why. Three forms are looked at where
+// they belong: a draft in posts.mjs, a bill in shop-pays-its-bill.mjs, an invitation in team-invitation.mjs.
 import { randomInt } from 'node:crypto';
 import { createRequire } from 'node:module';
 
 import { messages } from './name.mjs';
-import { accessible, BASE, caller, expect, PHONE, SHOPS, signIn, watch } from './phone.mjs';
+import { accessible, BASE, caller, expect, PHONE, same, SHOPS, signIn, watch } from './phone.mjs';
 import { choosePlace } from './place.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
@@ -116,7 +121,7 @@ const seen = [];
 let tried = 0;
 
 /** One page of somebody, every form on it. `skip`: forms that are no forms for somebody to fill in. */
-async function look(page, who, path, { before, name, at: at_, button: pressed_, keeps } = {}) {
+async function look(page, who, path, { before, name, at: at_, button: pressed_, keeps, none } = {}) {
   if (only && !only.split(',').some((one) => `${who} ${path}`.includes(one))) return;
   for (const lang of ['am', 'en']) {
     const go = async () => {
@@ -129,7 +134,9 @@ async function look(page, who, path, { before, name, at: at_, button: pressed_, 
     await go();
     const every = await formsOf(page, pressed_);
     const forms = every.filter((form) => !form.get && form.sends && form.fields.some((field) => wrongs(field).length));
-    seen.push(`${who} ${path} (${lang}): ${forms.length} forms, ${forms.reduce((n, form) => n + form.fields.filter((field) => wrongs(field).length).length, 0)} fields`);
+    // A page on which it finds nothing to fill in is no proof: that is said here, with the reason, or it is wrong.
+    if (Boolean(none) === forms.length > 0) failures.push(`${who}, ${path} (${lang}): ${forms.length} forms with something to fill in${none ? `, though "${none}"` : ''}`);
+    seen.push(`${who} ${path} (${lang})${none ? `, ${none}` : ''}: ${forms.length} forms, ${forms.reduce((n, form) => n + form.fields.filter((field) => wrongs(field).length).length, 0)} fields`);
     for (const form of forms) {
       for (const field of form.fields) {
         for (const [what, value] of wrongs(field)) {
@@ -212,7 +219,7 @@ await ok(asGuest('PUT', `/api/v1/cart/items/${offer.id ?? offer.offer_id}`, { qu
 await look(guest, 'visitor', '/sign-in', { name: 'sign-in' });
 await look(guest, 'visitor', '/register');
 await look(guest, 'visitor', '/forgot-password');
-await look(guest, 'visitor', '/lost-order');
+await look(guest, 'visitor', '/lost-order', (await guest.request.get(`${BASE}/en/lost-order`).then((page) => page.text())).includes('id="lost-email"') ? {} : { none: 'it asks for something only where MarkX can send emails' });
 await look(guest, 'visitor', '/ask');
 const WORDS = { en: messages('en'), am: messages('am') };
 const bole = (page) => async () => { await choosePlace(page.getByRole('main'), 'Bole'); };
@@ -231,7 +238,13 @@ await look(buyer, 'buyer', '/account?show=profile');
 await look(buyer, 'buyer', '/account?show=security');
 await look(buyer, 'buyer', '/checkout', { name: 'address', at: 'phone2', before: bole(buyer) });
 await look(buyer, 'buyer', `/p/${slug}`);
-await look(buyer, 'buyer', '/delete-account');
+await look(buyer, 'buyer', '/delete-account', { none: 'nothing is typed there' });
+const press = (page, words) => async (lang) => {
+  const button = page.getByRole('main').getByRole('button', { name: words(WORDS[lang]), exact: true }).first();
+  await button.waitFor();
+  await button.tap();
+};
+await look(buyer, 'buyer', `/p/${slug}`, { before: press(buyer, (t) => t.questions.ask) });
 const orders = await ok(asBuyer('GET', '/api/v1/me/orders?lang=en'), 'the orders');
 for (const order of (orders.orders ?? orders).slice(0, 3)) await look(buyer, 'buyer', `/orders/${order.id}`);
 
@@ -257,29 +270,59 @@ const quote = await ok(asBuyer('POST', '/api/v1/checkout/quote?lang=en', { addre
 const order = await ok(asBuyer('POST', '/api/v1/checkout?lang=en', { address_id: address.id, deliveries, payment_method: 'cash', expected_total_santim: quote.grand_total_santim, idempotency_key: `journey-at-the-field-${RUN}` }), 'the order');
 const part = order.seller_orders[0].id;
 const step = (name, body = {}) => ok(asShop('POST', `/api/v1/seller/${id}/orders/${part}/${name}`, body), name);
-const press = (page, words) => async (lang) => {
-  const button = page.getByRole('main').getByRole('button', { name: words(WORDS[lang]), exact: true }).first();
-  await button.waitFor();
-  await button.tap();
-};
 await look(shop, 'shop', `/seller/${id}/orders/${part}`, { before: press(shop, (t) => t.seller.decline) });
 for (const name of ['confirm', 'ready']) await step(name);
 await look(shop, 'shop', `/seller/${id}/orders/${part}`, { name: 'dispatch', before: press(shop, (t) => t.seller.dispatch) });
 await step('dispatch', { rider_name: 'Demo Rider', rider_phone: '0922000000' });
+const send_ = (page, name) => page.getByRole('main').getByRole('button', { name, exact: true }).first().tap();
 const rider = await open('the rider');
 const { url } = await ok(asShop('POST', `/api/v1/seller/${id}/orders/${part}/rider-link`, {}), "the rider's link");
 await rider.goto(url.replace(/^https?:\/\/[^/]+/, BASE));
 await rider.locator('[data-rider=open]').waitFor();
 await look(rider, 'rider', '/rider', { name: 'rider', keeps: true, before: () => rider.locator('input[name=code]').waitFor() });
+await rider.goto(`${BASE}/en/rider`);
+await send_(rider, WORDS.en.rider.didNotWork);
+await send_(rider, WORDS.en.rider.sendWhy);
+await rider.locator('[data-said-at-the-field]').waitFor();
+await rider.locator('input[name=reason]').nth(2).check();
+await rider.waitForTimeout(150);
+expect(!(await rider.locator('[data-said-at-the-field]').count()), 'the third of several is chosen, and the words at the first stay');
 await step('handover', { code: (await ok(asBuyer('GET', `/api/v1/me/orders/${order.id}`), 'the order')).seller_orders[0].handover_code });
 await look(buyer, 'buyer', `/orders/${order.id}`, { name: 'problem', before: press(buyer, (t) => t.orders.problem) });
 await ok(asBuyer('POST', `/api/v1/me/orders/${order.id}/seller-orders/${part}/confirm-received`), 'received');
 await look(buyer, 'buyer', '/reviews', { name: 'review' });
+const bought = order.seller_orders[0].items[0].id;
+await ok(asBuyer('POST', `/api/v1/me/orders/${order.id}/items/${bought}/review`, { product_rating: 4, seller_rating: 4, body: 'It is as the page says.' }), 'a review');
 
 // -- the other pages of the shop, and somebody who applies for one ------------------------------------------------
 await look(shop, 'shop', `/seller/${id}/listings/new`, { name: 'product' });
 if (own) await look(shop, 'shop', `/seller/${id}/listings/${own.product_id}`);
-for (const page of ['offers', 'store', 'hours', 'delivery', 'payout', 'buyers-pay', 'team', 'questions', 'legal', 'documents', 'reviews', 'posts']) await look(shop, 'shop', `/seller/${id}/${page}`);
+const chosen = (page, name, value) => page.getByRole('main').locator(`input[name=${name}][value=${value}]`).check();
+const theSizes = async (lang, words = ['S', 'M']) => {
+  const sizes = shop.locator('[data-sizes]');
+  await sizes.getByRole('radio', { name: WORDS[lang].sizes.yes, exact: true }).check();
+  for (const word of words) await sizes.getByText(word, { exact: true }).tap();
+};
+await look(shop, 'shop', `/seller/${id}/listings/new`, { before: async (lang) => {
+  await theSizes(lang);
+  const numbers = shop.locator('[data-counts] li input[type=number]');
+  for (let n = 0; n < 2; n += 1) await numbers.nth(n).fill('3');
+} });
+await look(shop, 'shop', `/seller/${id}/listings/new`, { before: () => chosen(shop, 'sold', 'made_to_order') });
+await look(shop, 'shop', `/seller/${id}/listings/new`, { before: () => chosen(shop, 'selling', 'digital') });
+await ok(asBuyer('POST', `/api/v1/catalog/products/${line.product_slug}/questions`, { store_slug: 'merkato-mobile', question: 'Is it there today?', idempotency_key: `journey-at-the-field-${RUN}` }), 'a question');
+for (const page of ['offers', 'store', 'hours', 'payout', 'buyers-pay', 'team', 'questions', 'legal', 'reviews']) await look(shop, 'shop', `/seller/${id}/${page}`);
+await look(shop, 'shop', `/seller/${id}/documents`, { none: 'photos only' });
+await look(shop, 'shop', `/seller/${id}/posts`, { none: 'without a draft; posts.mjs looks at one' });
+await look(shop, 'shop', `/seller/${id}/delivery`, { before: async (lang) => {
+  await chosen(shop, 'own', 'shop');
+  await chosen(shop, 'other', 'all');
+  const w = WORDS[lang].sending;
+  for (const region of [3, 4]) {
+    await shop.getByRole('button', { name: w.addRegion, exact: true }).tap();
+    await shop.getByRole('main').locator('select').selectOption({ index: region });
+  }
+} });
 for (const status of ['placed', 'confirmed', 'ready', 'shipped']) {
   const part = (parts.items ?? parts).find((one) => one.status === status);
   if (part) await look(shop, 'shop', `/seller/${id}/orders/${part.id ?? part.seller_order_id}`);
@@ -290,9 +333,119 @@ await signIn(applicant, `09${10_000_000 + randomInt(8e7)}`);
 await applicant.waitForURL((url) => !url.pathname.includes('sign-in'));
 await look(applicant, 'applicant', '/seller', { before: async () => { await choosePlace(applicant.getByRole('main'), 'Bahir Dar'); } });
 
-await browser.close();
 for (const one of seen) console.log(`  ${one.replace(/[0-9a-f-]{36}/g, '…')}`);
 console.log(`${passed.length} of ${tried} wrong fields say so where they are`);
 for (const one of failures) console.log(`  MISSING ${one.slice(0, 420)}`);
+
+// -- where the words stand, and when they go ------------------------------------------------------------------------
+/** Each of these happened to somebody who looked at this part before it was merged. */
+const words = (page) => page.evaluate(() => [...document.querySelectorAll('[data-said-at-the-field]')].map((said) => {
+  const field = document.querySelector(`[aria-describedby~="${said.id}"]`);
+  return { said: said.textContent, at: field?.dataset.field ?? field?.name ?? null, loud: said.getAttribute('role') === 'alert', here: document.activeElement === field };
+}));
+const one = async (page, what, at_, text) => {
+  await page.locator('[data-said-at-the-field]').first().waitFor().catch(() => undefined);
+  const now = await words(page);
+  expect(now.length === 1 && now[0].at === at_ && (!text || now[0].said === text) && now[0].here, `${what}: ${JSON.stringify(now)}`);
+};
+const none_ = async (page, what) => {
+  await page.waitForTimeout(150);
+  expect(!(await words(page)).length, `${what}: ${JSON.stringify(await words(page))}`);
+};
+const t = WORDS.en;
+const send = send_;
+const product_ = async (more) => {
+  await shop.evaluate(() => { localStorage.clear(); sessionStorage.clear(); });
+  await shop.goto(`${BASE}/en/seller/${id}/listings/new`);
+  await shop.waitForLoadState('networkidle');
+  const form = shop.getByRole('main');
+  await form.locator('input[name=photos]').first().setInputFiles({ name: 'photo.png', mimeType: 'image/png', buffer: PHOTO });
+  for (const [name, value] of Object.entries({ title_en: 'Made up for the demo', description_en: 'Made up for the demo', price: '500', ...more })) if (value !== null) await form.locator(`[name=${name}]`).fill(value);
+  await form.locator('select[name=category_id]').selectOption({ index: 1 });
+  await form.locator('input[name=banned]').check();
+};
+const up = () => shop.getByRole('main').locator('form button[type=submit]').last().tap();
+await product_({ quantity: '' });
+await up();
+await one(shop, 'the number of pieces is missing', 'quantity', t.atField.missing);
+await chosen(shop, 'sold', 'made_to_order');
+await none_(shop, 'the field is gone, and its words are not');
+await product_({ quantity: '3', description_en: 'A pistol for children' });
+await up();
+await one(shop, 'a word that is never sold, in the description', 'description_en', t.apiErrors.restricted_goods);
+await product_({});
+await theSizes('en', []);
+await up();
+await one(shop, 'yes, it comes in sizes, and none is chosen', 'choices', t.apiErrors.choices_missing);
+await product_({});
+await theSizes('en', ['XS', 'S', 'M', 'L', 'XL', 'XXL', 'XXXL', '36', '37', '38', '39', '40', '41', '42', '43', '44']);
+await shop.locator('[data-sizes]').getByRole('checkbox', { name: t.sizes.colour, exact: true }).check();
+for (const colour of ['black', 'white', 'red', 'blue']) await shop.locator('[data-sizes]').getByText(t.sizes[`colour_${colour}`], { exact: true }).tap();
+await shop.locator('[data-counts] input[type=number]').first().fill('1');
+await send(shop, t.sizes.put);
+await up();
+await one(shop, 'more than sixty choices', 'choices', t.apiErrors.choices_too_many);
+
+await shop.goto(`${BASE}/en/seller/${id}/delivery`);
+await shop.waitForLoadState('networkidle');
+await chosen(shop, 'own', 'none');
+await chosen(shop, 'other', 'some');
+for (const region of [3, 4]) {
+  await send(shop, t.sending.addRegion);
+  await shop.getByRole('main').locator('select').selectOption({ index: region });
+}
+const rows = await shop.locator('[data-place]').count();
+for (let n = 0; n < rows; n += 1) await shop.locator(`[data-field="prices.${n}.fee_santim"]`).fill(n === rows - 1 ? '90,000,000' : '100').catch(() => undefined);
+await send(shop, t.sending.save);
+await shop.waitForFunction((field) => document.activeElement?.dataset.field === field, `prices.${rows - 1}.fee_santim`).catch(() => undefined);
+const dear = await shop.evaluate(() => ({ at: document.activeElement?.dataset.field, said: (document.activeElement?.getAttribute('aria-describedby') ?? '').split(' ').map((one) => document.getElementById(one)?.textContent).join(' ') }));
+expect(dear.at === `prices.${rows - 1}.fee_santim` && dear.said.length > 10, `a price of a delivery that is too high: ${JSON.stringify(dear)}`);
+
+await shop.goto(`${BASE}/en/seller/${id}/hours`);
+await shop.waitForLoadState('networkidle');
+await shop.locator('[data-field="week.2.open"]').fill('18:00');
+await shop.locator('[data-field="week.2.close"]').fill('09:00');
+await send(shop, t.hours.save);
+await one(shop, 'a day that ends before it begins', 'week.2.close', t.apiErrors.hours_end_before_begin);
+
+// Who stands in the only wrong field hears it: nobody goes there.
+await guest.goto(`${BASE}/en/ask`);
+await guest.waitForLoadState('networkidle');
+const asked = guest.getByRole('main').locator('input[name=phone]');
+await guest.getByRole('main').locator('input[name=query]').fill('A lamp');
+await asked.fill('12');
+await asked.press('Enter');
+await guest.locator('[data-said-at-the-field]').waitFor();
+expect(same((await words(guest)).map(({ loud, here }) => [loud, here]), [[true, true]]), `Enter in the wrong field: ${JSON.stringify(await words(guest))}`);
+
+// On a slow phone somebody presses again, and then puts it right, while the words are on their way.
+await guest.reload();
+await guest.waitForLoadState('networkidle');
+let go_;
+const gate = new Promise((done) => { go_ = done; });
+await guest.route('**/field-words/**', async (route) => { await gate; await route.continue(); });
+const query = guest.getByRole('main').locator('input[name=query]');
+await query.fill('');
+const sendIt = guest.getByRole('main').locator('form:has(input[name=query]) button[type=submit]');
+for (let n = 0; n < 3; n += 1) await sendIt.tap();
+await query.fill('A lamp');
+go_();
+await guest.waitForTimeout(600);
+await none_(guest, 'it was put right while the words were on their way');
+await query.fill('');
+for (let n = 0; n < 3; n += 1) await sendIt.tap();
+await one(guest, 'pressed three times', 'query', t.atField.missing);
+
+// What was typed for a product comes back with "back", also where the browser brings a part of it by itself.
+await product_({ quantity: '7' });
+await shop.waitForTimeout(400);
+await shop.goto(`${BASE}/en/help`);
+await shop.goBack();
+await shop.waitForLoadState('networkidle');
+await shop.waitForTimeout(500);
+const back = await shop.getByRole('main').evaluate((part) => ['title_en', 'description_en', 'price', 'quantity'].map((name) => part.querySelector(`[name=${name}]`)?.value));
+expect(same(back, ['Made up for the demo', 'Made up for the demo', '500', '7']), `after "back": ${JSON.stringify(back)}`);
+
+await browser.close();
 expect(!failures.length, `${failures.length} wrong fields without their words`);
 console.log('at the field ok');

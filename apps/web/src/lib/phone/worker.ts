@@ -87,7 +87,11 @@ export function worker(w: Scope, given: Given): void {
       const answer = await w.fetch(`/api/v1${url.pathname.replace(/^\/(?:am|en)/, "")}${url.search}`, { headers: { Accept: "application/json" } });
       const now = answer.ok ? ((await answer.json()) as { seller_orders?: { handover_code?: string | null }[] }) : null;
       if (now ? !now.seller_orders?.some((part) => part.handover_code) : answer.status === 403 || answer.status === 404 || answer.status === 410) await box.delete(request);
-      else await box.put(request, new Response(JSON.stringify({ ...order, looked: Date.now() })));
+      else {
+        // The page may have kept newer codes meanwhile: what is there now gets the time, and not what was read before.
+        const there = (await (await box.match(request))?.json()) as KeptOrder | undefined;
+        if (there) await box.put(request, new Response(JSON.stringify({ ...there, looked: Date.now() })));
+      }
     }
   }
 

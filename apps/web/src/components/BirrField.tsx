@@ -36,7 +36,7 @@ export function BirrField({ words, free = false, onInput, onBlur, onInvalid, ...
         autoComplete="off"
         {...field}
         type="text"
-        aria-invalid={problem ? true : undefined}
+        aria-invalid={problem ? true : field["aria-invalid"]}
         aria-describedby={[field["aria-describedby"], problem ? id : ""].filter(Boolean).join(" ") || undefined}
         // Also what stands there from the start, as a draft that the phone has kept.
         ref={(element) => { if (element) look(element); }}

@@ -39,16 +39,27 @@ const sentAt = (sent: unknown, path: string[]): unknown => path.reduce<unknown>(
   return part && typeof part === "object" ? (part as Record<string, unknown>)[name] : undefined;
 }, sent);
 
-/** The field on the page: by its name, by the name that the form has for it, or by what stands in it. */
+/** The field on the page: by its whole path, where one of several rows is meant (`data-field="prices.1.days"`),
+ * by its name, by the name that the form has for it, or by what stands in it. */
 export function fieldFor(part: ParentNode, field: string, sent: unknown): Control | undefined {
   const path = field.split(".").filter(Boolean);
   const own = path.filter((one) => !/^\d+$/.test(one));
   const last = own.at(-1);
   if (!last) return undefined;
+  const marked = (steps: string[]) => controls(part).find((one) => one.dataset.field === steps.join("."));
+  // A form with photos sends its words in one part of it: "listing.choices.2.quantity".
+  const exact = marked(path) ?? (path.length > 1 ? marked(path.slice(1)) : undefined);
+  if (exact) return exact;
   const plain = last.replace(/_(santim|en|am|id)$/, "");
   for (const name of [last, plain, `${plain}_${document.documentElement.lang}`, ...(ALSO[last] ?? [])]) {
     const found = named(part, name);
-    if (found) return found;
+    // Of several rows with the same fields the first would be a guess.
+    if (found && (own.length === path.length || controls(part).filter((one) => one.name === name || one.dataset.field === name).length === 1)) return found;
+  }
+  // What a list is about has one place for all of it: "choices.4.words.0" is of "choices".
+  for (let steps = path; steps.length; steps = steps.slice(0, -1)) {
+    const whole = marked(steps) ?? marked(steps.slice(1));
+    if (whole) return whole;
   }
   const value = sentAt(sent, path);
   if (value === undefined || value === null || value === "" || typeof value === "object") return undefined;
@@ -91,18 +102,53 @@ function forget(control: Control, said: HTMLElement) {
   said.remove();
 }
 
-function put(control: Control, text: string) {
-  // A price says it itself (`BirrField`), below the field.
-  if (control.parentElement?.querySelector("[data-birr-problem]")) return;
+/** The words below a field that is gone meanwhile are of no field any more: another answer to a question took
+ * it away. It looks only while words stand there. */
+let looks: MutationObserver | undefined;
+function goesWithIt() {
+  looks ??= new MutationObserver(() => {
+    const left = [...document.querySelectorAll<HTMLElement>(`[${MARK}]`)];
+    for (const said of left) if (!document.querySelector(`[aria-describedby~="${said.id}"]`)) said.remove();
+    if (!left.length) {
+      looks?.disconnect();
+      looks = undefined;
+    }
+  });
+  looks.observe(document.body, { childList: true, subtree: true });
+}
+
+/** `aloud`: nobody goes to the field, because somebody stands in it; so a screen reader is told. */
+function put(control: Control, text: string, aloud: boolean) {
+  // A price says it itself (`BirrField`), below the field; and so does one that is too high (`DeliveryForm`).
+  const its = (control.getAttribute("aria-describedby") ?? "").split(" ").map((id) => id && document.getElementById(id));
+  if (its.some((one) => one && one.hasAttribute("data-birr-problem")) || control.parentElement?.querySelector("[data-birr-problem]")) return;
   const said = document.createElement("p");
   said.id = `at-the-field-${(at += 1)}`;
   said.setAttribute(MARK, "");
+  if (aloud) said.setAttribute("role", "alert");
   said.className = "text-sm font-semibold text-clay";
   said.textContent = text;
   (control.closest("label") ?? control).after(said);
   control.setAttribute("aria-invalid", "true");
   control.setAttribute("aria-describedby", [control.getAttribute("aria-describedby"), said.id].filter(Boolean).join(" "));
-  for (const event of ["input", "change"]) control.addEventListener(event, () => forget(control, said), { once: true });
+  const radio = (control as HTMLInputElement).type === "radio";
+  const mine = new AbortController();
+  // Of several to choose from, any of them puts it right.
+  const right = ({ target }: Event) => {
+    if (target !== control && !(radio && (target as HTMLInputElement).name === control.name)) return;
+    forget(control, said);
+    mine.abort();
+  };
+  for (const event of ["input", "change"]) document.addEventListener(event, right, { signal: mine.signal });
+  goesWithIt();
+}
+
+/** The words at each field, and the page goes to the first of them. */
+function say(all: [Control, string][]) {
+  const inOrder = all.sort(([a], [b]) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1));
+  const first = inOrder[0]?.[0];
+  inOrder.forEach(([control, text], n) => put(control, text, !n && document.activeElement === control));
+  if (first) go(first);
 }
 
 function go(control: Control) {
@@ -126,33 +172,34 @@ const inWords = ({ kinds, said }: FieldWords, { kind, n, text }: Said, code = ""
   text || (kind === "said" ? said[code] : undefined) || (kinds[kind as keyof typeof kinds] ?? kinds.other).replace("{n}", String(n ?? ""));
 
 /** A field of a telephone number or an email address says how one is written, whatever is wrong with it. */
-function kindAt(control: Control, { kind, n }: Refused): Said {
+function kindAt(control: Control, { field, kind, n }: Refused): Said {
   const empty = !control.value.trim();
-  if (empty && kind !== "said") return { kind: control.tagName === "SELECT" ? "choose" : "missing" };
+  // A list has its place at a field that may well be empty.
+  if (empty && kind !== "said" && kind !== "too_many") return { kind: control.tagName === "SELECT" ? "choose" : "missing" };
   const type = (control as HTMLInputElement).type;
   if (kind !== "said" && (type === "tel" || type === "email")) return { kind: type === "tel" ? "phone" : "email" };
-  return { kind: kind ?? "other", n };
+  // The API counts in santim, and people write birr.
+  return { kind: kind ?? "other", n: n !== undefined && /_santim$/.test(field) ? (n / 100).toLocaleString("en") : n };
 }
 
-let waiting: Control[] = [];
+let waiting = new Set<Control>();
 /** The browser says it of each field by itself, one right after the other: all are heard, and the page goes to
  * the first of them. */
 export async function heard(control: Control): Promise<void> {
-  waiting.push(control);
-  if (waiting.length > 1) return;
+  waiting.add(control);
+  if (waiting.size > 1) return;
   await Promise.resolve();
-  const all = waiting;
-  const known = await load().finally(() => {
-    waiting = [];
+  const known = await load().catch((why: unknown) => {
+    waiting = new Set();
+    throw why;
   });
-  clear(all[0]?.form ?? document);
+  // On a slow phone something was put right, or sent once more, while the words were on their way.
+  const all = [...waiting].filter((one) => one.isConnected && !one.validity.valid);
+  waiting = new Set();
+  clear(control.form ?? document);
   const groups = new Set<string>();
-  for (const one of all) {
-    // Of several to choose from, one is enough.
-    if ((one as HTMLInputElement).type === "radio" && (groups.has(one.name) || !groups.add(one.name))) continue;
-    put(one, inWords(known, ofTheBrowser(one)));
-  }
-  if (all[0]) go(all[0]);
+  // Of several to choose from, one is enough.
+  say(all.filter((one) => (one as HTMLInputElement).type !== "radio" || (!groups.has(one.name) && groups.add(one.name))).map((one) => [one, inWords(known, ofTheBrowser(one))]));
 }
 
 /** Whether every field that the API named was found. */
@@ -161,17 +208,13 @@ export async function refused({ error, sent }: FromTheApi, form: ParentNode): Pr
   if (!details?.fields?.length) return false;
   const known = await load();
   clear(form);
-  let first: Control | undefined;
+  const found = new Map<Control, string>();
   let all = true;
   for (const one of details.fields) {
     const control = fieldFor(form, one.field, sent) ?? fieldFor(document, one.field, sent);
-    if (!control) {
-      all = false;
-      continue;
-    }
-    if (control.getAttribute("aria-invalid") !== "true") put(control, inWords(known, kindAt(control, one), code));
-    if (!first || control.compareDocumentPosition(first) & Node.DOCUMENT_POSITION_FOLLOWING) first = control;
+    if (!control) all = false;
+    else if (!found.has(control)) found.set(control, inWords(known, kindAt(control, one), code));
   }
-  if (first) go(first);
+  say([...found]);
   return all;
 }

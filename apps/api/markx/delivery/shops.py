@@ -8,7 +8,7 @@ only, and it waits for the checkouts that are running (the seller's row is their
 from __future__ import annotations
 
 import uuid
-from collections.abc import Collection, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
@@ -61,13 +61,15 @@ class Said:
     prices: Sequence[OtherPrice]
 
 
-def _refuse_too_dear(db: Session, fees: Sequence[int]) -> None:
+def _refuse_too_dear(db: Session, fees: Mapping[str, int | None]) -> None:
+    """`fees`: each under the name of its field, so that the page can go there (D-211)."""
     most = settings_store.get_int(db, "delivery.max_fee_santim")
-    if any(fee > most for fee in fees):
+    dear = next((field for field, fee in fees.items() if fee is not None and fee > most), None)
+    if dear is not None:
         raise ValidationFailed(
             "delivery_fee_too_high",
             f"This delivery price is above the highest that {BRAND} allows.",
-            details={"max_santim": most},
+            details={"max_santim": most, "field": dear},
         )
 
 
@@ -101,10 +103,14 @@ def say(db: Session, actor: Actor, seller: Seller, said: Said) -> None:
         )
     _refuse_too_dear(
         db,
-        [
-            *(one.fee_santim for one in (said.own, said.others) if one is not None),
-            *(one.fee_santim for one in named if one.fee_santim is not None),
-        ],
+        {
+            **{
+                f"{name}.fee_santim": one.fee_santim
+                for name, one in (("own", said.own), ("others", said.others))
+                if one
+            },
+            **{f"prices.{at}.fee_santim": one.fee_santim for at, one in enumerate(named)},
+        },
     )
     rows = _rows(db, seller, town, named)
 

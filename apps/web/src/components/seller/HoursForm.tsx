@@ -42,10 +42,12 @@ export function HoursForm({ sellerId, week, usual, names, waits, t }: { sellerId
     setSaid(error ? { code: errorCode(error), day: typeof wrong === "number" ? names[wrong] : undefined } : "saved");
     return !error;
   });
+  // What the API calls each of them.
+  const FIELDS = { from: "open", to: "close", pauseFrom: "break_from", pauseTo: "break_to" };
   const time = (at: number, name: "from" | "to" | "pauseFrom" | "pauseTo", label: string) => (
     <label className="min-w-0 flex-1 basis-32 space-y-1">
       <span className="block text-sm">{label}</span>
-      <input type="time" required value={days[at]![name]} onChange={(event) => change(at, { [name]: event.target.value })} className={FIELD} />
+      <input type="time" required data-field={`week.${at}.${FIELDS[name]}`} value={days[at]![name]} onChange={(event) => change(at, { [name]: event.target.value })} className={FIELD} />
     </label>
   );
   return (

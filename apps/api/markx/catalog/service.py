@@ -415,6 +415,19 @@ def remove_restricted_term(db: Session, actor: Actor, term_id: uuid.UUID) -> Non
     db.delete(row)
 
 
+def refuse_restricted(db: Session, texts: Mapping[str, Sequence[str]]) -> None:
+    """Nothing of the list of goods that are never sold. `texts`: each under the name of its field, so that
+    the page can say where the word stands (D-211)."""
+    for field, its in texts.items():
+        found = find_restricted_term(db, *its)
+        if found is not None:
+            raise ValidationFailed(
+                "restricted_goods",
+                "This item is on the restricted-goods list and cannot be listed.",
+                details={"term": found.term, "field": field},
+            )
+
+
 def find_restricted_term(db: Session, *texts: str) -> RestrictedTerm | None:
     """The first restricted term that appears, as whole words, in any of the texts.
 
@@ -684,15 +697,11 @@ def create_product(
     if brand_id is not None and db.get(Brand, brand_id) is None:
         raise NotFound("brand_not_found", "That brand was not found.")
 
-    restricted = find_restricted_term(
-        db, name_am, name_en, description_am, description_en, model or ""
-    )
-    if restricted is not None:
-        raise ValidationFailed(
-            "restricted_goods",
-            "This item is on the restricted-goods list and cannot be listed.",
-            details={"term": restricted.term},
-        )
+    refuse_restricted(
+        db,
+        {"title": (name_am, name_en), "description": (description_am, description_en),
+         "model": (model or "",)},
+    )  # fmt: skip
 
     if owner_seller_id is not None:
         # A shop's own listing is described in the shop's own words and has
@@ -814,13 +823,10 @@ def update_product_text(
     product = get_product(db, product_id)
     if product.status == ProductStatus.MERGED:
         raise Conflict("product_not_editable", "This product was merged into another.")
-    restricted = find_restricted_term(db, name_am, name_en, description_am, description_en)
-    if restricted is not None:
-        raise ValidationFailed(
-            "restricted_goods",
-            "This item is on the restricted-goods list and cannot be listed.",
-            details={"term": restricted.term},
-        )
+    refuse_restricted(
+        db,
+        {"title": (name_am, name_en), "description": (description_am, description_en)},
+    )  # fmt: skip
     before = _product_text(db, product.id)
     _set_product_text(db, product.id, "am", name_am, description_am)
     _set_product_text(db, product.id, "en", name_en, description_en)

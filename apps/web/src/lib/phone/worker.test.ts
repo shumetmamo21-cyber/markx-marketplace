@@ -126,6 +126,21 @@ describe("a page", () => {
     expect([...boxes[KEPT_KEY]!.kept.keys()]).toEqual(["2", "4"].map((id) => `${HOUSE}/am/track/${id}?signature=s`));
   });
 
+  it("writes nothing old over a code that the page has kept while it was asking", async () => {
+    const { asks, scope, boxes } = phone(worker, given);
+    const at = `${HOUSE}/am/track/1?signature=s`;
+    const { kept } = boxes[KEPT_KEY]!;
+    kept.set(at, JSON.stringify(order({ at: Date.now() - 86_400_000 })));
+    const two = order({ parts: [...order().parts, { shop: "Hawi", status: "On the way", code: "222222" }] });
+    scope.fetch.mockImplementation((async (to: string | { url: string }) => {
+      if (typeof to !== "string") return new Response("from the server");
+      kept.set(at, JSON.stringify(two)); // a second shop has sent its goods, and the page shows both codes
+      return new Response(JSON.stringify({ seller_orders: [{ handover_code: "418203" }, { handover_code: "222222" }] }));
+    }) as never);
+    await asks("/am");
+    expect(JSON.parse(kept.get(at)!)).toMatchObject({ parts: two.parts, looked: expect.any(Number) as number });
+  });
+
   it("keeps no code of an account when somebody signs in or out, and those of guests stay", async () => {
     for (const path of ["/api/v1/auth/sign-out", "/api/v1/auth/email/sign-in", "/api/v1/telegram-app/open"]) {
       const { asks, boxes } = phone(worker, given);

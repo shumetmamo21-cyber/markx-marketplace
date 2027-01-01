@@ -40,19 +40,24 @@ _KINDS: Final[dict[str, tuple[str, str | None]]] = {
 }
 
 # A refusal by a service has words of its own; this is the field that it is about, as the request names it.
-# One line for a field: its name, and the refusals that are about it.
+# One line for a field: its name, and the refusals that are about it. "-": only the service knows which of
+# several fields it is, and says it (`details["field"]`); where it does not, no field is named.
 _BY_FIELD: Final = """
 phone: phone_invalid
 email: email_invalid
-name: name_required choices_word_missing store_name_invalid store_name_ours
+name: name_required store_name_invalid store_name_ours
 password: password_too_short password_too_long password_too_easy account_password_required
 current_password: current_password_required
 code: telegram_code_six_digits
-title: title_required restricted_goods
+title: title_required
 description: description_required
 price: price_invalid
 quantity: stock_invalid stock_or_made_to_order
 made_to_order_days: made_to_order_days_invalid
+differs_in: choices_word_missing
+choices: choices_missing choices_too_many choice_twice choice_word_invalid
+week: hours_end_before_begin hours_break_half hours_break_outside
+-: restricted_goods delivery_fee_too_high
 digital_link: digital_link_invalid
 category_id: category_inactive
 tin: tin_invalid tin_required
@@ -79,6 +84,7 @@ FIELD_OF: Final[dict[str, str]] = {
     code: field
     for field, _, codes in (line.partition(":") for line in _BY_FIELD.split("\n"))
     for code in codes.split()
+    if field != "-"
 }
 
 

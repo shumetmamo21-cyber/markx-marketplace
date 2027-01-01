@@ -115,7 +115,7 @@ export default async function SellerReviewPage({ params }: PageProps<"/[lang]/ad
         <div>
           <h3 className="text-sm font-semibold">{a.checksTitle}</h3>
           <ul className="grid gap-1 text-sm sm:grid-cols-2">
-            {Object.entries(seller.checks).map(([key, done]) => (
+            {Object.entries(seller.checks).filter(([key, done]) => done || key !== "owner_phone_confirmed").map(([key, done]) => (
               <li key={key}>{key === "shop_visited" ? a.seenHow : (t.store[`check_${key}` as keyof Messages["store"]] ?? key)}: {done ? a.checkDone : a.checkNotDone}</li>
             ))}
           </ul>
