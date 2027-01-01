@@ -1078,7 +1078,7 @@ class Acts:
             press = f"z{'m' if there > good.shelf else 'l'}:{good.offer_id.replace('-', '')}"
             for _ in range(abs(there - good.shelf)):
                 said = good.shop.owner.presses(press)
-            assert f"{good.size}: {there}" in said["text"], said
+            assert any(f"{good.size}{sign} {there}" in said["text"] for sign in (":", "፦")), said
         elif in_the_bot and good.size:
             ref = good.offer_id.replace("-", "")[-6:]
             said = good.shop.owner.says(text=f"/stock {ref} {good.size}={there}")

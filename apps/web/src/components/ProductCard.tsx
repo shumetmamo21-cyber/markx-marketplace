@@ -35,7 +35,7 @@ function CardPhoto({ url, eager }: { url: string; eager: boolean }) {
 
 // The same card everywhere (D-179, the founder's form of it): the photo, large,
 // and below it, with no frame around them, the name in up to two lines, the
-// price, the stars if there are any, the shop with its tick, and what bringing it
+// price ("from", where other sizes of it cost more: D-209), the stars if there are any, the shop with its tick, and what bringing it
 // to the buyer's place costs once that is known. What stands beside each other
 // lines up: the name always takes two lines. That it is sold out, or that its shop
 // is away, is said; how old the price is and how many more shops have it stand on
@@ -57,7 +57,7 @@ export function ProductCard({ card, facts, lang, t, place, zone, eager = false, 
   version?: string;
 }) {
   const santim = facts ? facts.price_santim : card.min_price_santim;
-  const price = santim === null ? null : formatPrice(santim, lang);
+  const price = santim === null ? null : facts?.price_from ? fill(t.card.from, { price: formatPrice(santim, lang) }) : formatPrice(santim, lang);
   const fee = facts?.door_fee_santim;
   return (
     <PageLink href={productAddress(lang, card.slug, facts?.variant_id, zone)} className="group relative flex h-full flex-col gap-1 rounded-card">

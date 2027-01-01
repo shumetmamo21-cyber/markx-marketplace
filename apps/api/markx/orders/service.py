@@ -84,6 +84,7 @@ from markx.kept import service as kept
 from markx.notifications import service as notifications
 from markx.notifications import texts
 from markx.offers import digital as digital_items
+from markx.offers import family
 from markx.offers import selectors as offer_selectors
 from markx.offers import service as offers
 from markx.offers.models import (
@@ -502,7 +503,8 @@ def reorder(
                 "reason": refused.code
                 if refused.code in ("cart_full", "shop_takes_no_orders")
                 else "choice_needed"
-                if product is not None and product.choices and visibility.is_shown(db, product)
+                if product is not None and visibility.is_shown(db, product)
+                and family.on_sale(db, [product.id])
                 else "offer_unavailable",
             })  # fmt: skip
             continue
@@ -538,6 +540,13 @@ class Line:
     shown: bool
     # Its shop is not away, nor closed for longer than an order may wait (D-171).
     takes_orders: bool = True
+    # Where this size is not sold any more: another one is (D-209).
+    sizes_left: bool = False
+
+    @property
+    def counts_as(self) -> uuid.UUID:
+        """What is one product for the limits on waiting pieces: all its sizes together (D-209)."""
+        return self.product.id if self.variant.choice is not None else self.offer.id
 
     @property
     def price(self) -> Money:
@@ -591,6 +600,7 @@ def load_lines(db: Session, cart_id: uuid.UUID, *, lock: bool = False) -> list[L
         seller_id: hours.takes_orders_from(now, *wait) is None
         for seller_id, hours in opening.hours_of(db, {seller.id for _, seller, *_ in rows}).items()
     }
+    left = family.on_sale(db, [product.id for *_, product, _inv in rows if product.choices])
     lines = []
     for item in items:
         offer, seller, store, variant, product, inventory = by_offer[item.offer_id]
@@ -599,6 +609,7 @@ def load_lines(db: Session, cart_id: uuid.UUID, *, lock: bool = False) -> list[L
                 item=item, offer=offer, seller=seller, store=store, variant=variant,
                 product=product, available=max(inventory.on_hand - inventory.reserved, 0),
                 shown=product.id in shown, takes_orders=takes_orders[seller.id],
+                sizes_left=product.id in left,
             )
         )  # fmt: skip
     return lines
@@ -609,7 +620,7 @@ def line_problem(line: Line, min_level: int) -> str | None:
     A missing note on an item made to order is `missing_note`, not this."""
     if line.shown and line.product.choices and line.offer.status == OfferStatus.REMOVED:
         # From before it came in sizes, or a size that is not sold any more (D-209).
-        return "choice_needed"
+        return "choice_needed" if line.sizes_left else "offer_not_available"
     if line.offer.status != OfferStatus.ACTIVE:
         return "offer_not_available"
     if line.seller.status != SellerStatus.ACTIVE or line.seller.verification_level < min_level:
@@ -1434,11 +1445,13 @@ def _refuse_above_unconfirmed_for(db: Session, whose: Any, quote: Quote) -> None
     per_offer = settings_store.get_int(db, "orders.max_unconfirmed_units_per_offer")
     per_seller = settings_store.get_int(db, "orders.max_unconfirmed_units_per_seller")
     waiting = db.execute(
-        select(OrderItem.offer_id, SellerOrder.seller_id, func.sum(OrderItem.quantity))
+        select(family.LINE, SellerOrder.seller_id, func.sum(OrderItem.quantity))
         .join(SellerOrder, SellerOrder.id == OrderItem.seller_order_id)
+        .join(Offer, Offer.id == OrderItem.offer_id)
+        .join(ProductVariant, ProductVariant.id == Offer.variant_id)
         .join(Order, Order.id == SellerOrder.order_id)
         .where(whose, SellerOrder.status == SellerOrderStatus.PLACED)
-        .group_by(OrderItem.offer_id, SellerOrder.seller_id)
+        .group_by(family.LINE, SellerOrder.seller_id)
     ).all()
     by_offer: dict[uuid.UUID, int] = {}
     by_seller: dict[uuid.UUID, int] = {}
@@ -1446,8 +1459,10 @@ def _refuse_above_unconfirmed_for(db: Session, whose: Any, quote: Quote) -> None
         by_offer[offer_id] = by_offer.get(offer_id, 0) + int(units)
         by_seller[seller_id] = by_seller.get(seller_id, 0) + int(units)
     for group in quote.groups:
+        wanted: dict[uuid.UUID, int] = {}
         for line in group.lines:
-            if by_offer.get(line.offer.id, 0) + line.item.quantity > per_offer:
+            wanted[line.counts_as] = wanted.get(line.counts_as, 0) + line.item.quantity
+            if by_offer.get(line.counts_as, 0) + wanted[line.counts_as] > per_offer:
                 raise Conflict(
                     "unconfirmed_offer_limit",
                     f"You have ordered as many of this item as {BRAND} allows before the shop "
@@ -1573,7 +1588,7 @@ def _refuse_above_browser_and_address(
     }
     of_offer: dict[uuid.UUID, int] = {}
     for line in quote.lines:
-        of_offer[line.offer.id] = of_offer.get(line.offer.id, 0) + line.item.quantity
+        of_offer[line.counts_as] = of_offer.get(line.counts_as, 0) + line.item.quantity
     for kind, setting, wanted in (
         ("unconfirmed_offer", "guest_checkout.waiting_pieces_per_ip_and_offer", of_offer),
         ("unconfirmed_store", "guest_checkout.waiting_pieces_per_ip_and_shop", of_shop),

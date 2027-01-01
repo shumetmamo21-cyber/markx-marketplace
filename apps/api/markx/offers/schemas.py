@@ -527,6 +527,8 @@ class SellerListingOut(ApiModel):
     # Taken down by staff (D-032): the reason the shop is given.
     removed_by_staff: bool
     price_santim: int
+    # The lowest price, where some of its sizes cost more (D-209); null: they all cost the same.
+    price_from_santim: int | None = None
     available: int
     made_to_order_days: int | None
     # A digital item (D-115): "file", "key" or "link".

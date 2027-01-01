@@ -153,6 +153,24 @@ await inBoth(buyer, 'choose', async (lang) => {
   await buyer.locator('fieldset').first().waitFor();
 }, () => buyer.locator('h1'));
 await buyer.getByText('from ETB 2,500').first().waitFor();
+// From the shop's own page, and after the place was named, nobody has chosen for the buyer either.
+await inBoth(buyer, 'shop-page', async (lang) => {
+  await buyer.goto(`${BASE}/${lang}/s/merkato-mobile`);
+}, () => buyer.locator('#shop-offers li').filter({ hasText: TITLE }));
+const chosen = () => buyer.locator('fieldset input:checked').count();
+await buyer.goto(`${BASE}/en/s/merkato-mobile`);
+const card = buyer.locator('#shop-offers li').filter({ hasText: TITLE });
+expect(/from ETB 2,500/.test(await card.innerText()), `the card on the shop's page: ${await card.innerText()}`);
+await card.getByRole('link').tap();
+await buyer.locator('fieldset').first().waitFor();
+expect(!buyer.url().includes('variant=') && await chosen() === 0, `a size stands chosen after the shop's page: ${buyer.url()}`);
+await main(buyer).locator('#delivery').locator('..').getByRole('link').first().tap();
+await buyer.waitForURL(/deliver-to/);
+await main(buyer).locator('input[type=search]').first().fill('Bole');
+await main(buyer).locator('li').getByText('Bole').first().tap();
+await buyer.waitForURL(new RegExp(`${page}`));
+await buyer.locator('fieldset').first().waitFor();
+expect(!buyer.url().includes('variant=') && await chosen() === 0, `a size stands chosen after the place: ${buyer.url()}`);
 await buyer.getByRole('button', { name: 'Add to cart' }).tap();
 await buyer.getByText(fill(s.chooseFirst, { what: s.size })).waitFor();
 expect(await buyer.evaluate(() => document.activeElement?.getAttribute('type')) === 'radio', 'the keyboard does not stand at the choice');

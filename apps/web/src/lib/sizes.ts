@@ -2,6 +2,7 @@
 // to press are those of the API (apps/api/markx/catalog/choices.py); a test holds the two together.
 import { priceToSantim } from "./amounts";
 import type { components } from "./api/schema";
+import { fill } from "./i18n";
 
 export type Kind = "size" | "colour" | "own";
 export const KINDS: readonly Kind[] = ["size", "colour", "own"];
@@ -110,4 +111,11 @@ export function afterPress(picks: readonly OneOf[], chosen: readonly (string | n
   const now = chosen.map((one, other) => (other === at ? word : one));
   const fits = picks.some((one) => one.there && now.every((each, other) => each === null || one.words[other] === each));
   return fits ? now : now.map((one, other) => (other === at ? one : null));
+}
+
+/** What a shop's own product costs in the shop's lists: "from" where some of its sizes cost more. */
+export function priceOfSizes(row: { price_santim: number; choices?: readonly { price_santim: number }[] }, one: (santim: number) => string, from: string): string {
+  const prices = row.choices?.length ? row.choices.map((each) => each.price_santim) : [row.price_santim];
+  const lowest = Math.min(...prices);
+  return Math.max(...prices) > lowest ? fill(from, { price: one(lowest) }) : one(lowest);
 }

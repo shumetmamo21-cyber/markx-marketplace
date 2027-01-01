@@ -4143,6 +4143,11 @@
             "title": "Other Shops",
             "type": "integer"
           },
+          "price_from": {
+            "default": false,
+            "title": "Price From",
+            "type": "boolean"
+          },
           "price_is_fresh": {
             "title": "Price Is Fresh",
             "type": "boolean"
@@ -19856,6 +19861,17 @@
             "title": "Photos",
             "type": "array"
           },
+          "price_from_santim": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price From Santim"
+          },
           "price_santim": {
             "title": "Price Santim",
             "type": "integer"
@@ -20014,6 +20030,17 @@
           "offer_status": {
             "title": "Offer Status",
             "type": "string"
+          },
+          "price_from_santim": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price From Santim"
           },
           "price_santim": {
             "title": "Price Santim",

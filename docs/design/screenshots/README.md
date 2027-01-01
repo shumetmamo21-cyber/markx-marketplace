@@ -76,5 +76,5 @@ The names say what a picture shows:
 - [Signing in with Google](google.md): the button, the question to somebody new, the account page (D-205)
 - [Small things that people would notice](noticed.md): what MarkX earns, the first bill, an order that is gone (D-206)
 - [Many buyers behind one address](one-address.md): 6 pages
-- [One product in several sizes and colours](sizes.md): 10 pages
+- [One product in several sizes and colours](sizes.md): 11 pages
 - [A shop's own posts become its goods](posts.md): 7 pages

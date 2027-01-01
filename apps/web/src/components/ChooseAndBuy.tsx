@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { createContext, type ReactNode, useContext, useEffect, useId, useRef, useState } from "react";
 
 import type { AddToCartLabels } from "@/lib/add-to-cart";
 import { fill } from "@/lib/i18n";
@@ -12,13 +12,22 @@ import { AddToCart } from "./AddToCart";
 /** One size or colour as the page has it: its price in words, whether it can be ordered now, and the
  * photo that shows its colour. */
 export type Pick = { offerId: string; variantId: string; words: string[]; price: string; there: boolean; photo?: string };
-type Words = { choose: string; chooseFirst: string; soldOut: string };
+type Words = { choose: string; chooseFirst: string; soldOut: string; notTogether: string };
+
+/** What was chosen, for what stands on the page further down. */
+const Chosen = createContext<string | null>(null);
+
+/** Words that are another for each size, such as what one costs at the door; `all` before one is chosen. */
+export function OfTheChosen({ each, all }: { each: Record<string, string>; all: string }) {
+  const chosen = useContext(Chosen);
+  return (chosen && each[chosen]) || all;
+}
 
 const TAP = "inline-flex min-h-12 min-w-12 cursor-pointer items-center justify-center rounded-full border border-line bg-white px-4 py-1.5 text-sm font-semibold hover:border-highland has-checked:border-highland has-checked:bg-highland has-checked:text-white has-focus-visible:outline-3";
 
 // A product in several sizes or colours (D-209): the buyer chooses, sees what is gone, and cannot order
 // before the choice is made. Pressed too early, the button leads to what is still to choose.
-export function ChooseAndBuy({ ways, picks, named, priceOfAll, orders, cartHref, labels, note, t, children }: {
+export function ChooseAndBuy({ ways, picks, named, priceOfAll, orders, cartHref, labels, note, t, children, after }: {
   /** "Size", "Colour": what there is to choose. */
   ways: string[];
   picks: Pick[];
@@ -33,6 +42,8 @@ export function ChooseAndBuy({ ways, picks, named, priceOfAll, orders, cartHref,
   note?: { label: string; hint: string };
   t: Words;
   children: ReactNode;
+  /** What comes below the button, and may name the price of the chosen one. */
+  after?: ReactNode;
 }) {
   const id = useId();
   const [chosen, setChosen] = useState<(string | null)[]>(() => {
@@ -50,6 +61,7 @@ export function ChooseAndBuy({ ways, picks, named, priceOfAll, orders, cartHref,
   }, [photo]);
   const price = one?.price ?? priceOfAll;
   return (
+    <Chosen value={one?.offerId ?? null}>
     <div className="space-y-4">
       <p aria-live="polite" className="price text-3xl">{price}</p>
       {ways.map((way, at) => (
@@ -76,7 +88,7 @@ export function ChooseAndBuy({ ways, picks, named, priceOfAll, orders, cartHref,
                   className="sr-only"
                 />
                 <span className={there ? "" : "line-through"}>{word}</span>
-                {gone ? <span className="pl-1 font-normal">{t.soldOut}</span> : null}
+                {gone ? <span className="pl-1 font-normal">{t.soldOut}</span> : there ? null : <span className="sr-only"> {t.notTogether}</span>}
               </label>
             ))}
           </div>
@@ -85,7 +97,6 @@ export function ChooseAndBuy({ ways, picks, named, priceOfAll, orders, cartHref,
       {children}
       {orders && picks.some((each) => each.there) ? (
         <AddToCart
-          key={one?.offerId ?? "none"}
           offerId={one?.there ? one.offerId : null}
           onMissing={() => {
             setAsked(true);
@@ -100,5 +111,7 @@ export function ChooseAndBuy({ ways, picks, named, priceOfAll, orders, cartHref,
         />
       ) : null}
     </div>
+    {after}
+    </Chosen>
   );
 }

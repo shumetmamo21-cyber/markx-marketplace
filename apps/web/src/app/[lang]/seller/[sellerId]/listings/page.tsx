@@ -58,7 +58,7 @@ export default async function SellerListingsPage({ params, searchParams }: PageP
                   <p lang={langOf(row.title, lang)} className="font-semibold wrap-anywhere group-hover:underline">{row.title}</p>
                   <p className="text-sm text-slate">
                     {[
-                      formatPrice(row.price_santim, lang),
+                      typeof row.price_from_santim === "number" ? fill(t.card.from, { price: formatPrice(row.price_from_santim, lang) }) : formatPrice(row.price_santim, lang),
                       row.digital_delivery
                         ? t.digital[`badge_${row.digital_delivery}`]
                         : row.made_to_order_days !== null ? fill(l.madeToOrderBadge, { days: row.made_to_order_days }) : fill(l.inStock, { count: row.available }),
