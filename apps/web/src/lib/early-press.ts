@@ -62,10 +62,11 @@ function keep(w: Window, d: Document) {
   }
   function typed(event: Event) {
     const field = event.target as Field;
-    const at = early.fields.indexOf(field);
-    if (heard(field)) return void (at < 0 || early.fields.splice(at, 1));
+    // The last one stands last: what was changed twice counts as it was left.
+    early.fields = early.fields.filter((one) => one !== field);
+    if (heard(field)) return;
     field.early = [field.value, (field as HTMLInputElement).checked];
-    if (at < 0) early.fields.push(field);
+    early.fields.push(field);
   }
   // Some fields bring what they need when somebody turns to them: the list of the towns.
   function turned(event: Event) {

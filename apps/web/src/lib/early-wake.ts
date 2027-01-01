@@ -28,6 +28,8 @@ export function wake(w: Window) {
   }
 }
 
+const isChoice = (field: Field) => field.type === "radio" && Boolean(field.name) && Boolean(field.early?.[1]);
+
 /** What a field holds, said to the page as if it were typed or chosen now. */
 function say(field: Field) {
   if (!field.isConnected) return;
@@ -73,11 +75,15 @@ export function pressEarly(w: Window) {
   const look = () => {
     if (w.markxEarly !== early) return;
     const late = Date.now() - since >= LONGEST_MS;
+    // The last time: what it says now is no more typed by somebody.
+    if (late) early.stop();
     const { turned } = early;
     if (turned && (!turned.isConnected || answers(turned, late))) {
       early.turned = null;
       if (w.document.activeElement === turned) turned.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
     }
+    // Of several that exclude each other only the last choice was meant.
+    early.fields = early.fields.filter((one, at, all) => !(isChoice(one) && all.slice(at + 1).some((other) => isChoice(other) && other.name === one.name && other.form === one.form)));
     for (const field of [...early.fields]) {
       if (field.isConnected && !answers(field, late)) continue;
       early.fields.splice(early.fields.indexOf(field), 1);

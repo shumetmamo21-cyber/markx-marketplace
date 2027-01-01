@@ -286,6 +286,23 @@ try {
     expect(answer.status() === 200 && given.recipient_name === 'Slow Phone' && given.phone === '0911000977' && given.landmark === 'Demo building, second floor', `typed while the scripts came (${late} ms late): ${answer.status()} ${JSON.stringify(given)}`);
     await slow.context().close();
   }
+  // And whoever changes their mind twice has what they chose last.
+  {
+    const slow = await (await browser.newContext({ viewport: { width: 360, height: 800 }, serviceWorkers: 'block' })).newPage();
+    await slow.goto(`${BASE}/en`, { waitUntil: 'networkidle' });
+    expect((await caller(slow)('PUT', `/api/v1/cart/items/${offer.id}`, { quantity: 1 })).status === 200, 'the cart of a slow phone');
+    let come;
+    const scripts = new Promise((go) => { come = go; });
+    await slow.route(/_next\/static\/.*\.js/, async (route) => { await scripts; await route.continue().catch(() => {}); });
+    await slow.goto(`${BASE}/en/checkout/guest`, { waitUntil: 'commit' });
+    const [bring, collect] = [slow.getByLabel('Bring it to me'), slow.getByLabel('I pick everything up at the shop')];
+    for (const one of [collect, bring, collect]) await one.click();
+    come();
+    await slow.locator('input[name=landmark]').waitFor({ state: 'detached' });
+    await slow.waitForTimeout(500);
+    expect(await collect.isChecked() && !(await bring.isChecked()), 'what was chosen last is not what stands there');
+    await slow.context().close();
+  }
   console.log('9 on a slow phone nothing is lost that was typed while the page woke up');
 } finally {
   await browser.close();

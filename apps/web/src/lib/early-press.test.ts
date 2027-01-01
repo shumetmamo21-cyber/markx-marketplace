@@ -183,6 +183,40 @@ describe("a press before the page answers (D-136)", () => {
       expect(field.said.length, "once").toBe(2);
     });
 
+    it("keeps the last choice, also of somebody who changed their mind twice", () => {
+      const box = (value: string, name = "pay") => ({ nodeName: "INPUT", type: "radio", name, form: null, value, isConnected: true, checked: false, click: vi.fn() });
+      const [bank, telebirr, other] = [box("bank"), box("telebirr"), box("yes", "news")];
+      const { window, type } = page(bank, telebirr, other);
+      const choose = (one: ReturnType<typeof box>) => {
+        for (const each of [bank, telebirr]) each.checked = each === one;
+        type(one);
+      };
+      other.checked = true;
+      type(other);
+      choose(bank);
+      choose(telebirr);
+      choose(bank);
+      wake(window);
+      pressEarly(window);
+      [bank, telebirr, other].forEach(taken);
+      passes(200);
+      expect([bank, telebirr, other].map((one) => one.click.mock.calls.length)).toEqual([1, 0, 1]);
+    });
+
+    it("lets go in the end, also of a press whose part never wakes", () => {
+      const [field, send] = [new Field(), button()];
+      const { window, listeners, click, type } = page(field);
+      field.held = "Sara";
+      type(field);
+      click(send);
+      // As in a browser: what is said to the field is heard at the top of the page too.
+      field.dispatchEvent = () => { type(field); return true; };
+      wake(window);
+      pressEarly(window);
+      passes(130_000);
+      expect([send.click.mock.calls.length, send.marks.size, listeners.size, window.markxEarly]).toEqual([1, 0, 0, undefined]);
+    });
+
     it("says nothing old over what the page has heard itself since", () => {
       const { window, type } = page();
       const field = new Field();
