@@ -386,7 +386,9 @@ def test_stock_cannot_be_set_below_what_is_held_for_orders(market: Market, db: D
     response = market.a.put(f"{base}/stock", json={"on_hand": 2})
     assert response.status_code == 409
     assert error_code(response) == "stock_below_reserved"
-    assert response.json()["error"]["details"] == {"reserved": 3, "orders": []}
+    assert response.json()["error"]["details"] == {
+        "offer_id": offer["id"], "reserved": 3, "orders": [],
+    }  # fmt: skip
     detail = market.a.put(f"{base}/stock", json={"on_hand": 3}).json()
     assert (detail["on_hand"], detail["reserved"], detail["available"]) == (3, 3, 0)
     assert market.public()["offers"][0]["in_stock"] is False

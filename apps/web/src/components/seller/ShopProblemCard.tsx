@@ -5,14 +5,12 @@ import { formatPrice } from "@/lib/format";
 import { fill, type Locale, type Messages } from "@/lib/i18n";
 import { endText, offerText, shopProblemWords, until } from "@/lib/settling";
 import { HEADING, LINK } from "@/lib/ui";
+import { sizedGoods } from "@/lib/which-size";
 
 import { Note } from "../Note";
 import { PageLink } from "../PageLink";
-import { PhotoUpload } from "../PhotoUpload";
 import { OfferLines, ProblemFacts, ProblemTalk } from "../ProblemCard";
-import { ProblemMessageForm } from "../ProblemMessageForm";
-import { sizedGoods } from "../WhichSize";
-import { GoodsBack, ShopAnswer, ShopDone } from "./ShopProblem";
+import { GoodsBack, PhotoUpload, ProblemMessageForm, ShopAnswer, ShopDone } from "./OrderLate";
 
 type Order = components["schemas"]["SellerOrderOut"];
 type Photo = components["schemas"]["ProblemPhotoOut"];

@@ -11,6 +11,7 @@ import { formatPrice } from "@/lib/format";
 import { apiErrorText, fill, isLocale } from "@/lib/i18n";
 import { BACK } from "@/lib/icons";
 import { listingState } from "@/lib/listing";
+import { listingErrors } from "@/lib/listing-errors";
 import { getMessages } from "@/lib/messages";
 import { listingRules } from "@/lib/rules";
 import { shopRefuses } from "@/lib/session";
@@ -75,7 +76,7 @@ export default async function ListingPage({ params, searchParams }: PageProps<"/
       </p>
       <p className={`font-semibold ${state === "live" ? "text-highland" : state === "takenDown" ? "text-clay" : "text-slate"}`}>{preparing ? l.preparing : stateText[state]}</p>
       {state === "live" ? <PageLink href={`/${lang}/p/${listing.slug}`} className={LINK}>{l.view}</PageLink> : null}
-      <ListingEditor lang={lang} sellerId={sellerId} listing={listing} trades={trades} t={{ listings: listingRules(t.listings, (await api.GET("/api/v1/help", {})).data), apiErrors: t.apiErrors, digital: t.digital, sizes: t.sizes }} />
+      <ListingEditor lang={lang} sellerId={sellerId} listing={listing} trades={trades} t={{ listings: listingRules(t.listings, (await api.GET("/api/v1/help", {})).data), apiErrors: listingErrors(t), digital: t.digital, sizes: t.sizes }} />
     </div>
   );
 }

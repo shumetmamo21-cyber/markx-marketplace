@@ -474,6 +474,8 @@ def card_facts(
                 ),
                 func.min(price).label("lowest"),
                 func.max(price).label("highest"),
+                # Also while its shop takes no orders (D-171).
+                func.max(case((_is_there(), Offer.price_santim))).label("dearest"),
             )
             .where(of_these, *wanted)
             .group_by(ProductVariant.product_id)
@@ -558,7 +560,8 @@ def card_facts(
                     and offer
                     and sold
                     and offer.price is not None
-                    and offer.price < sold.highest
+                    and sold.dearest is not None
+                    and offer.price < sold.dearest
                 ),
                 "price_is_fresh": bool(offer and offer.price is not None and offer.fresh),
                 "takes_orders": bool(offer is None or offer.price is None or offer.takes_orders),
