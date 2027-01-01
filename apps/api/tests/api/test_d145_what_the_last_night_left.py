@@ -407,10 +407,11 @@ def test_the_price_message_in_telegram_says_which_shop(
 
 def test_days_in_the_messages_are_the_rules_own(monkeypatch: pytest.MonkeyPatch) -> None:
     from markx.accounts import telegram_removal
+    from markx.leaving import service as leaving
     from markx.orders import paying, received
 
     for module, name in ((received, "ANSWER_WITHIN"), (paying, "ANSWER_AFTER_END"),
-                         (telegram_removal, "WAIT")):  # fmt: skip
+                         (telegram_removal, "WAIT"), (leaving, "WAIT")):  # fmt: skip
         monkeypatch.setattr(module, name, timedelta(days=9))
     seen = 0
     for template in texts.TELEGRAM_TEXTS:

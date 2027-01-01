@@ -697,7 +697,9 @@ try {
       const { offers } = (await call('GET', `/api/v1/catalog/products/${slug}/offers`)).body;
       const other = offers.find((one) => one.condition === 'new' && !sells.includes(one.variant_id));
       // What two shops sell is in the catalogue, no shop's own listing.
-      if (other && new Set(offers.map((one) => one.store_slug)).size > 1) return { slug, name, ...other };
+      if (!other || new Set(offers.map((one) => one.store_slug)).size < 2) continue;
+      // And it has several versions, so that one is chosen: which product comes first changes with every sale.
+      if ((await call('GET', `/api/v1/catalog/products/${slug}?lang=en`)).body.variants.filter((one) => one.is_active).length > 1) return { slug, name, ...other };
     }
     throw new Error('the demo shop sells everything there is');
   })();

@@ -22,20 +22,19 @@ function mark(w: Window, d: Document, key: string, cookie: string) {
 }
 
 function which(w: Window, d: Document, key: string, name: string, more: string) {
+  // Short, because every page carries it. A browser that keeps nothing is no app.
   try {
-    const said = () => (d.cookie.match(`(?:^|; )${name}=([^;]*)`) || [])[1] || "";
-    const app = w.sessionStorage.getItem(key) ? "app" : "";
+    const said = () => d.cookie.includes(`${name}=app`);
+    const app = !!w.sessionStorage.getItem(key);
     const before = said();
     const say = () => {
-      if (d.visibilityState !== "hidden" && said() !== app) d.cookie = `${name}=${app}; Path=/;${app ? "" : " Max-Age=0;"} SameSite=Lax${more}`;
+      if (!d.hidden && said() !== app) d.cookie = `${name}=${app ? "app" : "; Max-Age=0"}; Path=/; SameSite=Lax${more}`;
     };
     say();
     d.addEventListener("visibilitychange", say);
     // The server made this page for the other one. Never twice, where a browser takes no cookie.
     if (before !== app && said() === app) w.location.reload();
-  } catch {
-    // a browser that keeps nothing is no app
-  }
+  } catch {}
 }
 
 export const whichShell = (secure: boolean) => `(${which.toString()})(window,document,"${APP_KEY}","${secure ? "__Host-" : "markx_"}shell","${secure ? "; Secure" : ""}")`;
