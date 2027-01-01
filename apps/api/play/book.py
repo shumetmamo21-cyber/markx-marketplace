@@ -167,6 +167,7 @@ ORDER_EMAILS, OTHER_ORDER_EMAILS, WEEK_EMAILS = 120, 72, 24
 NEWS_BY_EMAIL = (
     "order.", "dispute.", "kept.", "bill.", "seller.away", "seller.back", "question.",
     "seller.weekly", "seller.orders_", "seller.rest_day",
+    "seller.application_", "seller.documents_requested",  # D-207
 )  # fmt: skip
 
 # How long somebody has while a problem is settled (D-176).

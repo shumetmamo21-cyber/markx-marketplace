@@ -19185,6 +19185,7 @@ A new helper that had built and reviewed nothing of D-202 to D-206 played one ma
 | `guide.test.ts` (one line) | The answer in Help names one button more |
 | `launch.test.ts`, `price-list.test.ts` (one line each) | One fact, and one reason, more |
 | `test_d193_room_for_many.py` (one line) | "Before real customers" reads the neighbourhoods as well |
+| `play/book.py` | The played market counts the email about an application in the day's share for news, as MarkX does |
 | `product-results.test.ts` (one test) | The card says "Pick up at the shop", where it named the buyer's own place |
 | `test_d202_inside_telegram.py` (two lines) | The page inside Telegram reads one thing more |
 
