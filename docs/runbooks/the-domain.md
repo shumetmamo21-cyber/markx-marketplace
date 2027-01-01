@@ -15,7 +15,7 @@ From this day the site stands at a name of its own, such as `abuvo.com`, instead
 
 1. Open **https://shell.cloud.google.com** in your phone's browser and sign in with your Google account.
 2. Paste the one line of [one-visit-to-google-cloud.md](one-visit-to-google-cloud.md) and press Enter.
-3. Say `n` at each step until **6 / 7, the domain**. There say `y`.
+3. Say `n` at each step until **6 / 8, the domain**. There say `y`.
 4. It asks whether the server's number shall be yours for good. Say `y`: it costs what it costs today, about 3.65 US dollars a month. Without that the number goes to somebody else when the server is stopped once, and your name leads nowhere.
 5. Type the name, and `y` when it is spelled right. Then: **`y`** when you buy it here (or have it here already), **`n`** when you bought it somewhere else.
    - **`y`:** it says whether the name is free and what it costs each year. After your `y` it asks what Google wants to know of an owner: name, email, phone, street, city, region, postal code (Enter when you have none) and country (`ET`). That goes only to Google. Then it asks once more, with the price, and only after that `y` it is bought.
@@ -57,11 +57,13 @@ Until this is done email goes on from the mailbox as today.
 1. Open an account at a mail service. The report of D-197 compares three. Amazon SES (you have an account at AWS): open **SES**, region **Frankfurt (eu-central-1)**, **Create identity**, **Domain**, type your name, **Easy DKIM**. It shows three lines of kind CNAME.
 2. **Ask for real sending.** At SES: **Account dashboard**, **Request production access**. Say what you send (news of orders, links to a new password), to whom (your own customers who ordered or signed up), and the address of the site. Amazon answers first within about four days. Before that it sends only to addresses that you have proven to it.
 3. Make the sign-in for sending: at SES **SMTP settings**, **Create SMTP credentials**. It shows a user name and a password once. Leave that page open.
-4. Go to Cloud Shell as above and do step **7 / 7, email**. Choose the service, and press Enter for its mail server (or type the one that the service shows you). Paste the lines of tap 1, one after the other, as `name CNAME value`; the visit writes them, and with them the lines SPF and DMARC. Then the address that emails shall come from (such as `hello@abuvo.com`), the user name and the password, and last your own address for the test.
+4. Go to Cloud Shell as above and do step **7 / 8, email**. Choose the service, and press Enter for its mail server (or type the one that the service shows you). Paste the lines of tap 1, one after the other, as `name CNAME value`; the visit writes them, and with them the lines SPF and DMARC. Then the address that emails shall come from (such as `hello@abuvo.com`), the user name and the password, and last your own address for the test.
 5. It sends a test email to you. Look in the inbox and in the spam folder. When the service refuses, the old mailbox is back at once.
 6. On the site, in the staff area, **Settings**: `email.reply_to` is the address where people's answers go, one that somebody reads. `email.daily_total` is how many emails a day your service allows you. With Gmail it stays at 399; with a higher number the parts for orders and for confirmations grow with it.
 
 Whether everybody can see that these emails are genuine (SPF, DKIM, DMARC) the site looks at itself. The page **Before real customers**, mark 2, names the line that is missing, as it has to be written. Where a line that begins with the same word (`v=spf1`) stands already, the new one takes its place: two of them count as none.
+
+**Signing in with Google** is the next thing that needs the domain: [signing-in-with-google.md](signing-in-with-google.md).
 
 ## 5. Open it for search engines
 

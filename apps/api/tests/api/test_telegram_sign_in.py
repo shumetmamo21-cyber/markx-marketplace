@@ -83,6 +83,7 @@ def test_a_new_person_signs_in_with_telegram_and_their_number_is_confirmed(db: S
     assert browser.get("/auth/methods").json() == {
         "email": True,
         "telegram": True,
+        "google": False,  # its two words are not on this server (D-205)
         "sms": True,
         "staff_phone_password": True,
         "password_min_length": 10,

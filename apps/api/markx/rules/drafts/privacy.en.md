@@ -47,6 +47,7 @@
 # Who else gets something
 
 - **Telegram,** when you connect it, or keep an order as a guest there: messages about your orders, with the number of the order and, for a shop, the names of the products; for the buyer of a digital product, its key. Never a buyer's name, phone number or place. The link for a rider passes through Telegram, or another app for messages, when the shop sends it there.
+- **Google,** only when you sign in with it: Google learns that you sign in to [[brand]], and tells [[brand]] your name, your email address there and the number of your account there. [[brand]] keeps the address and the number until you take Google off or delete your account. Nothing of your orders goes to Google this way.
 - **The maker of your browser** (Google, Apple, Mozilla or Microsoft), when you say yes to news on your phone: where the phone is reached, and when [[brand]] sends it something. What the news say goes through locked, and only your phone can read it.
 - **The map on the phone of the shop or the rider,** Google's, Apple's or OpenStreetMap, when they press "Open the map": the point, and nothing about you.
 - **Google's mail service,** when [[brand]] sends you an email: your address and what the email says. News of an order holds the number of the order and, for a shop, the names of the products; never a buyer's name, phone number or place, the code for the door, or the key of a digital product.
@@ -59,6 +60,7 @@
 - Counters that stop misuse: about two days.
 - A corrected email address that nobody confirmed: 7 days.
 - Steps of signing in with Telegram, and records of emails: 30 days.
+- Steps of signing in with Google: one day after their time is over. What Google said of you there: only until you have chosen.
 - In whose Telegram a page of [[brand]] was open, with the first name there: at most two days. The phone number that you let Telegram give to that page: until the page has it, at most a few minutes.
 - The list of where you are signed in: 90 days after each ends. Records of emails with news of an order, and of sent Telegram messages: 90 days. When a guest keeps an order, that a message was sent stays with the order, without the number or address.
 - The phone number you left when you asked for a product: 90 days after the answer.
@@ -83,6 +85,7 @@
 - Your cart as a visitor: 30 days.
 - Your language, and the town or the area where your goods should go, once you have said it: one year.
 - For some minutes: the steps of signing in with Telegram.
+- When you sign in with Google: a secret of this one sign-in, until it is done, for at most an hour.
 - When you open [[brand]] in its app: that the page is open there, until the app or the browser is closed.
 - When you open [[brand]] inside Telegram: in whose Telegram the page is open, for at most 12 hours; and that it is open there, in which of its apps, until Telegram is closed.
 - When you open an order whose code for the door is there: the number of the order, the shop and the code, so that you can see them without a network. Until you sign out; for an order as a guest, for at most 60 days.

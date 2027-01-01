@@ -12,13 +12,19 @@ from pathlib import Path
 from types import FunctionType, ModuleType
 from typing import Any
 
+from fastapi import APIRouter
+
 from markx.accounts import router as accounts
+from markx.images import router as images
+from markx.orders import problem_router as problems
 from markx.orders import router as orders
+from markx.sellers import router as sellers
 
 WEB = Path(__file__).resolve().parents[3] / "web"
 
 
 def _reached(start: list[FunctionType]) -> set[FunctionType]:
+    """These functions, and each one that they call or hand on to be called."""
     seen: set[FunctionType] = set()
     todo = list(start)
     while todo:
@@ -26,20 +32,38 @@ def _reached(start: list[FunctionType]) -> set[FunctionType]:
         if one in seen or not one.__module__.startswith("markx."):
             continue
         seen.add(one)
-        names = importlib.import_module(one.__module__).__dict__
-        for call in ast.walk(_tree(one)):
-            called = call.func if isinstance(call, ast.Call) else None
-            if isinstance(called, ast.Name):
-                found = names.get(called.id)
-            elif isinstance(called, ast.Attribute) and isinstance(called.value, ast.Name):
-                module = names.get(called.value.id)
-                found = (
-                    getattr(module, called.attr, None) if isinstance(module, ModuleType) else None
-                )
-            else:
+        names = dict(importlib.import_module(one.__module__).__dict__)
+        tree = _tree(one)
+        for line in ast.walk(tree):  # what is imported only here
+            if isinstance(line, ast.ImportFrom) and (line.module or "").startswith("markx"):
+                home = importlib.import_module(line.module or "")
+                for name in line.names:
+                    found_there = getattr(home, name.name, None)
+                    names[name.asname or name.name] = (
+                        importlib.import_module(f"{line.module}.{name.name}")
+                        if found_there is None
+                        else found_there
+                    )
+        # A name that is given anew inside is no function of the module.
+        own = {
+            node.id
+            for node in ast.walk(tree)
+            if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Store)
+        }
+        own |= {node.arg for node in ast.walk(tree) if isinstance(node, ast.arg)}
+        for call in ast.walk(tree):
+            if not isinstance(call, ast.Call):
                 continue
-            if isinstance(found, FunctionType):
-                todo.append(found)
+            for part in (call.func, *call.args, *(word.value for word in call.keywords)):
+                found: Any = None
+                if isinstance(part, ast.Name) and part.id not in own:
+                    found = names.get(part.id)
+                elif isinstance(part, ast.Attribute) and isinstance(part.value, ast.Name):
+                    module = names.get(part.value.id)
+                    if isinstance(module, ModuleType):
+                        found = getattr(module, part.attr, None)
+                if isinstance(found, FunctionType):
+                    todo.append(found)
     return seen
 
 
@@ -92,7 +116,13 @@ def test_every_refusal_on_the_way_through_checkout_has_its_words_there() -> None
 
 def test_every_refusal_of_the_accounts_own_routes_has_its_words_on_the_account_page() -> None:
     """Without what has a page of its own: an invitation, the staff's keys, a problem with an order."""
-    elsewhere = ("/me/team-invitation", "/me/staff-authenticator", "/me/orders", "/me/deletion")
+    elsewhere = (
+        "/me/team-invitation",
+        "/me/staff-authenticator",
+        "/me/orders",
+        "/me/deletion",
+        "/me/google",
+    )
     routes = [
         one
         for one in accounts.router.routes
@@ -102,3 +132,59 @@ def test_every_refusal_of_the_accounts_own_routes_has_its_words_on_the_account_p
     refused = _refused(routes)
     assert {"current_password_wrong", "email_in_use", "too_many_addresses"} <= refused
     assert refused - _there("account-words.ts", "ACCOUNT_ERRORS") == set()
+
+
+def test_every_refusal_of_the_forms_on_a_shops_store_page_has_its_words_there() -> None:
+    """D-205: this page carries nothing about offers and listings. Its forms: the store, its logo, the sign."""
+    forms = ("/seller/{seller_id}/store", "/seller/{seller_id}/first-steps")
+    routes = [
+        one
+        for module in (sellers, images)
+        for router in vars(module).values()
+        if isinstance(router, APIRouter)
+        for one in router.routes
+        if one.path.startswith(forms)  # type: ignore[attr-defined]
+    ]
+    assert len(routes) >= 4, routes
+    refused = _refused(routes)
+    assert {"store_name_taken", "image_not_a_photo"} <= refused
+    # Staff are asked for their password in their own area (D-190).
+    refused -= {"staff_password_required"}
+    assert refused - _there("page-errors.ts", "STORE_ERRORS") == set()
+
+
+def test_every_refusal_on_the_page_of_an_order_has_its_words_there() -> None:
+    """D-205: the buyer's page, the shop's and a guest's carry nothing about placing an order or listing
+    goods. Keeping the order, reviews and the phone have lists of their own beside it."""
+    forms = (
+        "/me/orders/",
+        "/cart/",
+        "/track/",
+        "/seller/{seller_id}/orders/",
+        "/seller/{seller_id}/problems",
+    )
+    routes = [
+        one
+        for module in (orders, problems, images)
+        for router in vars(module).values()
+        if isinstance(router, APIRouter)
+        for one in router.routes
+        if one.path.startswith(forms)  # type: ignore[attr-defined]
+    ]
+    assert len(routes) >= 30
+    refused = _refused(routes)
+    assert {"order_not_found", "problem_window_closed", "image_not_a_photo"} <= refused
+    left_out = _there("page-errors.ts", "NOT_ON_AN_ORDER")
+    assert len(left_out) > 30
+    assert refused & left_out == set()
+    there = (
+        _there("checkout-errors.ts", "CHECKOUT_ERRORS")
+        | _there("checkout-errors.ts", "AFTER_CHECKOUT_ERRORS")
+        | _there("page-errors.ts", "AROUND_AN_ORDER")
+        | _there("page-errors.ts", "KEEP_ERRORS")
+        | _there("review-words.ts", "REVIEW_ERRORS")
+    )
+    # The password once more, and a phone that takes no news: on the parts that ask for them.
+    beside = {"account_password_required", "recent_sign_in_required", "staff_password_required",
+              "order_on_another_phone", "phone_cannot", "phone_off"}  # fmt: skip
+    assert refused - there - beside == set()

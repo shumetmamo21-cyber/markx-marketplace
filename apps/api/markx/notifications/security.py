@@ -41,6 +41,8 @@ TOPIC_NOTICE = "email.notice"
 
 NEW_SIGN_IN = "auth.new_sign_in"
 TELEGRAM_CONNECTED = "auth.telegram_connected"
+GOOGLE_CONNECTED = "auth.google_connected"  # D-205
+GOOGLE_TAKEN_OFF = "auth.google_taken_off"
 EMAIL_ADDED = "auth.email_added"
 EMAIL_CORRECTED = "auth.email_corrected"
 PASSWORD_CHANGED = "auth.password_changed"  # noqa: S105 (a template's name)
@@ -67,6 +69,8 @@ STAFF_AUTHENTICATOR_LINK = "auth.staff_authenticator_link"
 # What also goes by email, and what it counts as.
 EMAILED: dict[str, EmailPurpose] = {
     TELEGRAM_CONNECTED: EmailPurpose.NOTICE,
+    GOOGLE_CONNECTED: EmailPurpose.NOTICE,
+    GOOGLE_TAKEN_OFF: EmailPurpose.NOTICE,
     EMAIL_ADDED: EmailPurpose.NOTICE,
     EMAIL_CORRECTED: EmailPurpose.NOTICE,
     PASSWORD_CHANGED: EmailPurpose.NOTICE,

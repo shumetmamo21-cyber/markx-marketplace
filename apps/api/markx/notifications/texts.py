@@ -965,6 +965,31 @@ TELEGRAM_TEXTS["auth.deletion_called_back"] = named(
         "am": "[[brand:am]]፦ መለያዎ ይቆያል። ሁሉም ነገር እንደነበረ ነው።",
     }
 )
+TELEGRAM_TEXTS["auth.google_connected"] = named(
+    {
+        "en": (
+            "[[brand]]: a Google account was connected to your [[brand]] account, and can sign in to it. "
+            "If it was not you: open “Sign-in and security” in your account, take Google off, change "
+            "your password and sign out on every device."
+        ),
+        "am": (
+            "[[brand:am]]፦ አንድ የGoogle መለያ ከ[[brand:am]] መለያዎ ጋር ተገናኝቷል፤ በእሱ መግባት ይቻላል። እርስዎ ካልሆኑ፦ በመለያዎ ውስጥ "
+            "«መግቢያና ደህንነት»ን ይክፈቱ፣ Googleን ያንሱ፣ የይለፍ ቃልዎን ይቀይሩ፣ በሁሉም መሣሪያዎችም ይውጡ።"
+        ),
+    }
+)
+TELEGRAM_TEXTS["auth.google_taken_off"] = named(
+    {
+        "en": (
+            "[[brand]]: the Google account was taken off your [[brand]] account and cannot sign in to it "
+            "any more. If it was not you: change your password and contact [[brand]] support at once."
+        ),
+        "am": (
+            "[[brand:am]]፦ የGoogle መለያው ከ[[brand:am]] መለያዎ ተነስቷል፤ ከእንግዲህ በእሱ መግባት አይቻልም። እርስዎ ካልሆኑ፦ የይለፍ ቃልዎን "
+            "ይቀይሩ፣ ወዲያውኑም የ[[brand:am]] ድጋፍን ያነጋግሩ።"
+        ),
+    }
+)
 TELEGRAM_TEXTS["order.deletion_asked"] = named(
     {
         "en": (

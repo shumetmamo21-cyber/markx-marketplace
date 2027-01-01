@@ -140,7 +140,7 @@ async function checkColours(page, label) {
   await sweep(visitor, 'visitor', [
     '', '/search', '/search?q=samsung', '/c/phones', `/p/${product}`, `/p/${product}/share`,
     `/s/${store}`, `/s/${store}/share`, '/cart', '/sign-in', '/checkout/guest', '/admin/sign-in', '/admin/new-authenticator', '/rider',
-    '/banned-items', '/help', '/selling', '/register', '/forgot-password', '/confirm-email', '/reset-password', '/invitation', '/keep-telegram', '/lost-order', '/delete-account', '/order-emails', '/ask',
+    '/banned-items', '/help', '/selling', '/register', '/forgot-password', '/confirm-email', '/reset-password', '/invitation', '/keep-telegram', '/lost-order', '/delete-account', '/google', '/order-emails', '/ask',
     // D-123: every category, with its picture.
     '/categories', '/deliver-to', '/deliver-to?q=haw',
     // D-153: the rules of MarkX, each once it is published.

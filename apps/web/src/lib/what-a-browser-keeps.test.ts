@@ -37,6 +37,7 @@ const SAID: Record<string, string> = {
   tg_app: "in whose Telegram the page is open, for at most 12 hours",
   in_tg: "that it is open there, in which of its apps, until Telegram is closed",
   markx_app: "that the page is open there, until the app or the browser is closed",
+  google: "When you sign in with Google: a secret of this one sign-in",
   shell: "that the page is open there, until the app or the browser is closed",
   "markx-mine": "the number of the order, the shop and the code, so that you can see them without a network. Until you sign out",
   "markx-kept": `for an order as a guest, for at most ${KEPT_CODES_DAYS} days`,

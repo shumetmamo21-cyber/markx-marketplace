@@ -54,6 +54,77 @@ class TelegramConnectIn(ApiModel):
     password: str | None = Field(default=None, min_length=1, max_length=256)
 
 
+class GoogleStartIn(ApiModel):
+    language: Language = "am"
+    next: str | None = Field(
+        default=None,
+        max_length=8_000,
+        description="The page to go on to; a very long one is left out. Given back as it came: the page itself looks at it.",
+    )
+
+
+class GoogleConnectIn(ApiModel):
+    """`password`: the account's, when `GET /me` says `proof_needed` (D-130)."""
+
+    language: Language = "am"
+    password: str | None = Field(default=None, min_length=1, max_length=256)
+
+
+class GoogleStartOut(ApiModel):
+    """This browser's secret goes in an HttpOnly cookie, never in this body."""
+
+    address: str = Field(description="The page at Google to open in this same tab.")
+
+
+class GoogleBackIn(ApiModel):
+    """What Google wrote behind the address of `/google`. None of it: how this browser stands."""
+
+    state: str | None = Field(default=None, max_length=200)
+    code: str | None = Field(default=None, max_length=2048)
+
+
+class GoogleStandingOut(ApiModel):
+    state: Literal["none", "choosing", "old_way", "signed_in", "connected", "refused"]
+    why: (
+        Literal[
+            "stopped",
+            "away",
+            "expired",
+            "no_address",
+            "staff",
+            "blocked",
+            "other_google",
+            "in_use",
+            "recently_recovered",
+            "signed_out",
+        ]
+        | None
+    ) = None
+    email: str | None = Field(default=None, description="The address at Google, while they choose.")
+    next: str | None = None
+    is_new_account: bool = False
+
+
+class GoogleOldWayIn(ApiModel):
+    """The old way, once: then Google opens the account too. Without `email`: the address at
+    Google."""
+
+    email: str | None = Field(default=None, min_length=3, max_length=320)
+    password: str = Field(min_length=1, max_length=256)
+
+
+class GoogleOldWayOut(ApiModel):
+    """Signed in either way. `why`: why Google was not connected."""
+
+    connected: bool
+    why: str | None = None
+    next: str | None = None
+
+
+class GoogleCreateIn(ApiModel):
+    rules_seen: RulesSeen | None = None
+
+
 class TelegramLinkIn(ApiModel):
     """Ask for a link that connects Telegram. `password`: the account's, when
     `GET /me` says `proof_needed` (D-130)."""
@@ -85,6 +156,11 @@ class SignInMethodsOut(ApiModel):
         "(D-119). On every server.",
     )
     telegram: bool = Field(description="Signing in with Telegram is set up and switched on.")
+    google: bool = Field(
+        default=False,
+        description="Signing in with Google is switched on, and this server has the two words from "
+        "Google (D-205).",
+    )
     sms: bool = Field(description="Signing in with an SMS code is switched on (a backup).")
     staff_phone_password: bool = Field(
         description="Staff may sign in with phone, password and code without Telegram. "
@@ -377,6 +453,13 @@ class MeOut(ApiModel):
         "Said only here, to the person signed in.",
     )
     has_password: bool = False
+    google: str | None = Field(
+        default=None, description="The address of the Google account that opens this one (D-205)."
+    )
+    only_google: bool = Field(
+        default=False,
+        description="Nothing but Google opens this account now: it cannot be taken off (D-205).",
+    )
     sign_in_method: str | None = Field(
         default=None,
         description="How this session was signed in: sms, telegram, mini_app, password, "

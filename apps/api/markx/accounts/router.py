@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import uuid
+from collections.abc import Callable
 from dataclasses import asdict
 from typing import Annotated
 
@@ -12,6 +13,7 @@ from markx.accounts import (
     browsers,
     data_requests,
     email_links,
+    google_sign_in,
     passwords,
     recovery_codes,
     service,
@@ -44,6 +46,14 @@ from markx.accounts.schemas import (
     EmailResetCheckOut,
     EmailResetIn,
     EmailSignInIn,
+    GoogleBackIn,
+    GoogleConnectIn,
+    GoogleCreateIn,
+    GoogleOldWayIn,
+    GoogleOldWayOut,
+    GoogleStandingOut,
+    GoogleStartIn,
+    GoogleStartOut,
     MeOut,
     NewsOut,
     NotificationOut,
@@ -163,6 +173,8 @@ def _me(
         new_email=user.new_email,
         email_recovery=email_links.recovers(db, user),
         has_password=user.password_hash is not None,
+        google=user.google_email,
+        only_google=user.google_sub is not None and not google_sign_in.another_way_stays(db, user),
         sign_in_method=method,
         password_change_needs_current=passwords.needs_current_password(
             db, user, method, here.created_at if here is not None else None
@@ -277,9 +289,156 @@ def sign_in_methods(db: Db) -> SignInMethodsOut:
     return SignInMethodsOut(
         email=True,
         telegram=web_sign_in.available(),
+        google=google_sign_in.available(db),
         sms=sms_on,
         staff_phone_password=sms_on,
         password_min_length=settings_store.get_int(db, "auth.password_min_length"),
+    )
+
+
+# -- with Google (D-205) --------------------------------------------------------------------
+
+
+def _to_google(response: Response, started: google_sign_in.Started) -> GoogleStartOut:
+    lasts = int((started.expires_at - service._now()).total_seconds()) + 60
+    cookies.put(response, "google", started.browser_secret, max_age=lasts)
+    return GoogleStartOut(address=started.address)
+
+
+@router.post("/auth/google", response_model=GoogleStartOut, status_code=201, tags=["auth"])
+def start_google_sign_in(
+    body: GoogleStartIn, request: Request, response: Response, db: Db
+) -> GoogleStartOut:
+    """ "Continue with Google": the page there, and a secret that only this browser keeps."""
+    return _to_google(
+        response,
+        google_sign_in.start(
+            db, ip=client_ip(request), language=body.language, next_page=body.next,
+            previous_secret=cookies.read(request, "google"),
+        ),
+    )  # fmt: skip
+
+
+@router.post("/auth/google/back", response_model=GoogleStandingOut, tags=["auth"])
+def back_from_google(
+    body: GoogleBackIn, request: Request, response: Response, principal: OptionalPrincipal, db: Db
+) -> GoogleStandingOut:
+    """The browser is back from Google with a code, which this server changes for an answer. It is
+    signed in, asked what to do (F-35), or told why not. Without `state`: where it stands."""
+    secret = cookies.read(request, "google")
+    if body.state is None:
+        stands = google_sign_in.standing(db, secret)
+    else:
+        stands = google_sign_in.back(
+            db, secret, word=body.state, code=body.code,
+            session=principal.session if principal is not None else None,
+            open_session=_open_from_google(request, response, db),
+        )  # fmt: skip
+    return _google_out(response, stands)
+
+
+@router.post("/auth/google/create", response_model=GoogleStandingOut, tags=["auth"])
+def create_account_from_google(
+    body: GoogleCreateIn, request: Request, response: Response, db: Db
+) -> GoogleStandingOut:
+    """ "Create a new account" (F-35), chosen on the page."""
+    stands = google_sign_in.create(
+        db, cookies.read(request, "google"), rules_seen=body.rules_seen,
+        open_session=_open_from_google(request, response, db),
+    )  # fmt: skip
+    if stands.is_new_account and stands.user is not None:
+        email_links.send_first_confirmation(
+            db, stands.user, language=stands.user.language, ip=client_ip(request)
+        )
+    return _google_out(response, stands)
+
+
+@router.post(
+    "/auth/google/old-way", response_model=GoogleOldWayOut, tags=["auth"], dependencies=[InTurn]
+)
+def connect_google_in_the_old_way(
+    body: GoogleOldWayIn, request: Request, response: Response, db: Db
+) -> GoogleOldWayOut:
+    """Sign in with an email address and a password, with every limit of that (D-119), and connect
+    the Google account that waits in this browser."""
+    row = google_sign_in.waiting(db, cookies.read(request, "google"))
+    browser, goes_on = _browser_token_or_new(request), row.next
+    user, token = passwords.sign_in(
+        db,
+        raw_email=body.email or row.email or "",
+        password=body.password,
+        ip=client_ip(request),
+        user_agent=request.headers.get("user-agent"),
+        previous_session_token=_previous_token(request),
+        browser_token=browser,
+        caller_holds_a_row=True,  # `row`, until the answer
+    )
+    why = google_sign_in.connect_to(db, row, user)
+    cookies.drop(response, "google")
+    _set_session_cookies(response, token, SessionKind.CUSTOMER)
+    _set_browser_cookie(response, db, browser)
+    return GoogleOldWayOut(connected=why is None, why=why, next=goes_on)
+
+
+def _open_from_google(request: Request, response: Response, db: Db) -> Callable[[User, bool], None]:
+    previous, browser = _previous_token(request), _browser_token_or_new(request)
+
+    def open_session(user: User, is_new_account: bool) -> None:
+        now = service._now()
+        if previous:
+            service.end_previous_session(db, user, previous)
+        # Not this browser's own session, which has just ended.
+        elsewhere = passwords._had_other_sessions(db, user.id, now)
+        token = service.start_session(
+            db, user, kind=SessionKind.CUSTOMER, transport="cookie", ip=client_ip(request),
+            user_agent=request.headers.get("user-agent"), method=SignInMethod.GOOGLE,
+        )  # fmt: skip
+        after_sign_in(
+            db, user, browser_token=browser, now=now,
+            actor=Actor(type="user", user_id=user.id, ip=client_ip(request)),
+            is_new_account=is_new_account, signed_in_elsewhere=elsewhere,
+        )  # fmt: skip
+        _set_session_cookies(response, token, SessionKind.CUSTOMER)
+        _set_browser_cookie(response, db, browser)
+
+    return open_session
+
+
+def _google_out(response: Response, stands: google_sign_in.Standing) -> GoogleStandingOut:
+    waits = stands.state in (google_sign_in.State.CHOOSING, google_sign_in.State.OLD_WAY)
+    if not waits:
+        cookies.drop(response, "google")
+    return GoogleStandingOut(
+        state=stands.state.value, why=stands.why.value if stands.why else None,
+        email=stands.email, next=stands.next, is_new_account=stands.is_new_account,
+    )  # fmt: skip
+
+
+@router.post(
+    "/me/google", response_model=GoogleStartOut, status_code=201, tags=["me"],
+    dependencies=[InOwnTurn],
+)  # fmt: skip
+def connect_google(
+    body: GoogleConnectIn, request: Request, response: Response, principal: CurrentPrincipal,
+    db: Db,
+) -> GoogleStartOut:  # fmt: skip
+    """Connect a Google account to this one. Needs the account's password unless the sign-in is
+    recent (D-130)."""
+    return _to_google(
+        response,
+        google_sign_in.start_to_connect(
+            db, principal.user, principal.session, password=body.password, ip=client_ip(request),
+            language=body.language, previous_secret=cookies.read(request, "google"),
+        ),
+    )  # fmt: skip
+
+
+@router.delete("/me/google", response_model=MeOut, tags=["me"])
+def take_google_off(request: Request, principal: CurrentPrincipal, db: Db) -> MeOut:
+    """Google opens this account no more, as long as another way stays (D-205)."""
+    user = google_sign_in.take_off(db, principal.user, principal.session, principal.actor(request))
+    return _me(
+        db, user, principal.session.kind, principal.token, principal.staff, principal.session
     )
 
 

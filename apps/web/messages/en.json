@@ -1168,7 +1168,15 @@
     "account_going": "You asked us to delete this account, so it cannot order any more. To order again, open “Delete your account” and press “Keep my account”.",
     "something_is_open": "Something is still open. Load the page again: it says what must be finished first.",
     "staff_account_stays": "This is the account of a member of [[brand]]'s staff. A super administrator switches the staff role off first.",
-    "digital_not_here": "Files, keys and links cannot be bought here. Take them out of the cart to order something else."
+    "digital_not_here": "Files, keys and links cannot be bought here. Take them out of the cart to order something else.",
+    "google_sign_in_unavailable": "Signing in with Google is not available now. Sign in another way.",
+    "google_connected_already": "Your account has a Google account already.",
+    "google_after_recovery": "This account was recovered a few days ago. For safety no new way to sign in can be connected yet.",
+    "google_not_for_staff": "Members of [[brand]]'s staff do not sign in with Google.",
+    "google_sign_in_busy": "Something changed at this very moment. Please try again.",
+    "google_choice_not_waiting": "This sign-in with Google is over. Begin again.",
+    "google_none": "Your account has no Google account.",
+    "google_is_the_only_way": "Google is the only way into your account. Choose a password, or connect Telegram, first."
   },
   "seller": {
     "title": "Seller centre",
@@ -2904,7 +2912,9 @@
     "seller_product_declined": "[[brand]] did not take {product}, which you suggested, into its catalogue.{note}",
     "seller_paper_refused": "[[brand]] did not accept a paper that your shop sent.{note} Send another one.",
     "auth_deletion_asked": "Your account will be deleted in {days} days, because somebody who is signed in to it asked for it. Press here to keep it. If it was not you, change your password too.",
-    "auth_deletion_called_back": "Your account stays. Everything is as it was."
+    "auth_deletion_called_back": "Your account stays. Everything is as it was.",
+    "auth_google_connected": "A Google account was connected to your [[brand]] account. It can sign in to it. If it was not you, take it off under “Sign-in and security”, change your password and sign out on every device.",
+    "auth_google_taken_off": "The Google account was taken off your [[brand]] account and cannot sign in to it any more. If it was not you, change your password and contact [[brand]] support at once."
   },
   "catalogue": {
     "nameAm": "Name in Amharic",
@@ -3212,7 +3222,7 @@
     "change": "Change password",
     "changed": "Your password is changed. You were signed out on your other devices.",
     "telegramForRecovery": "Connect Telegram below to be able to recover your account yourself if you forget your password.",
-    "staffNeedTelegram": "You signed in with email and password. [[brand]] staff sign in with Telegram first, then add their password and code: sign out, then sign in here with Telegram.",
+    "staffNeedTelegram": "You did not sign in with Telegram. [[brand]] staff sign in with Telegram first, then add their password and code: sign out, then sign in here with Telegram.",
     "backToSignIn": "Back to sign in",
     "staffForRecovery": "If you forget your password, [[brand]] support can help you back in: open “Forgot password?” on the sign-in page.",
     "notConfirmedNoteNoTelegram": "[[brand]] cannot send email yet, so your address stays “not yet confirmed” for now. Keep your password safe: if you forget it, [[brand]] support can help you back in, as “Forgot password?” on the sign-in page explains.",
@@ -3258,7 +3268,8 @@
     "confirmNote": "[[brand]] emails you a link to confirm your address. If none comes, ask for a new one on your account page. Once your address is confirmed, [[brand]] can also email you a link to choose a new password if you forget yours.",
     "changeForgotEmail": "Forgot it? [[brand]] can email you a link to choose a new one:",
     "resetFor": "This link chooses a new password for the [[brand]] account with the address {email}. If that is not your address, do not go on.",
-    "wayTelegramTextEmail": "Only for an account whose email address is not confirmed. If your account is connected to Telegram, continue with Telegram below; then, on your account page under “How you sign in”, choose a new password. The old one is not needed. With a confirmed address, use the first way."
+    "wayTelegramTextEmail": "Only for an account whose email address is not confirmed. If your account is connected to Telegram, continue with Telegram below; then, on your account page under “How you sign in”, choose a new password. The old one is not needed. With a confirmed address, use the first way.",
+    "leadGoogle": "Sign in with your email address and password, with Telegram or with Google."
   },
   "invitation": {
     "hint": "Added by phone number and has not signed in yet. A phone number alone never opens an account: send this person their invitation link. Making a new link ends the one made here before.",
@@ -4090,7 +4101,7 @@
     "fact_genuine_no": "Inboxes cannot see yet that these emails are genuine, and may take them for spam.",
     "fact_genuine_unknown": "[[brand]] could not see just now whether its emails show that they are genuine.",
     "fact_google_sign_in_yes": "People can sign in with Google.",
-    "fact_google_sign_in_no": "Nobody can sign in with Google yet: it is not built.",
+    "fact_google_sign_in_no": "Nobody can sign in with Google yet: the two words from Google are not on the server.",
     "fact_search_engines_yes": "Search engines such as Google may list [[brand]].",
     "fact_search_engines_no": "Search engines such as Google are asked not to list [[brand]] yet.",
     "fact_rules": "{have} of {of} rules are published.",
@@ -4125,7 +4136,7 @@
     "next_own_email": "Make the step “email” of the visit to Google Cloud: it asks for what your mail service shows you.",
     "next_genuine": "Enter the missing line where the lines of the domain stand, as it is written here, and in place of one that begins with the same word.",
     "next_genuine_unknown": "Look here again in some minutes, and if it stays so, enter how your mail service calls its DKIM lines in the step “email” of the visit to Google Cloud.",
-    "next_google_sign_in": "Ask your architect to have the sign-in with Google built.",
+    "next_google_sign_in": "Do the taps of the runbook “Signing in with Google”, then step 8 of the visit to Google Cloud.",
     "next_search_engines": "When everything else is ready, say yes to search engines in the visit to Google Cloud, at its step “the domain”.",
     "next_rules": "Give the drafts to a lawyer, and then publish them on the page of the rules.",
     "next_lawyer": "Give the four rules to a lawyer, and say here when the lawyer has read them.",
@@ -4786,7 +4797,8 @@
       "password_attempts_paused": "Too many tries from here. Wait a while and try again, or press “Forgot password?”.",
       "password_sign_in_paused": "Too many wrong tries for this email address. Wait a few minutes and try again, or press “Forgot password?”.",
       "password_sign_in_slowed": "Many wrong passwords were tried for this email address recently, so sign-ins from here are slowed down. Wait a little and try again, or press “Forgot password?”.",
-      "unconfirmed_network_limit": "Too many orders are waiting from your connection right now. Try again later."
+      "unconfirmed_network_limit": "Too many orders are waiting from your connection right now. Try again later.",
+      "google_is_the_only_way": "Google is the only way into your account. Choose a password first."
     },
     "email": {
       "lead": "Sign in with your email address and password.",
@@ -4797,7 +4809,8 @@
       "forgotLeadEmail": "[[brand]] can email you a link to choose a new password. If that does not work for you, use the other way below.",
       "wayStaffTitle": "With [[brand]] support",
       "wayStaffThird": "2. With [[brand]] support",
-      "withTelegramOnly": "Add an email address and a password, so that you can always sign in."
+      "withTelegramOnly": "Add an email address and a password, so that you can always sign in.",
+      "leadGoogle": "Sign in with your email address and password, or with Google."
     },
     "seller": {
       "priceListLead": "What buyers can order from you now, at the prices of your page. Put it into your own channel: [[brand]] posts nothing by itself."
@@ -4822,6 +4835,11 @@
     },
     "staffKeys": {
       "lead": "Your staff password and your authenticator. After each change every other phone and computer is signed out, and you are told in [[brand]] and, if your email address is confirmed, by email."
+    },
+    "google": {
+      "telegram": "",
+      "telegramLead": "",
+      "onlyWay": "Google is the only way into your account, so it cannot be taken off. Choose a password with “Forgot password?” first."
     }
   },
   "phone": {
@@ -4904,5 +4922,57 @@
     "orderBack": "Back to the order",
     "orderLink": "Delete my name and number from this order",
     "accountLink": "Delete my account"
+  },
+  "google": {
+    "title": "Google",
+    "continue": "Continue with Google",
+    "starting": "Opening Google…",
+    "wait": "One moment: [[brand]] is asking Google…",
+    "chooseTitle": "No [[brand]] account uses this Google account yet",
+    "chooseWho": "At Google you chose {email}.",
+    "chooseLead": "Nothing is made until you choose. If you already have [[a brand]] account, sign in to it once, so that you do not get a second one.",
+    "create": "Create a new account",
+    "have": "I have an account already",
+    "haveTitle": "Sign in to your account once",
+    "haveLead": "After that Google opens it too.",
+    "oldTitle": "[[A brand]] account with {email} is there already",
+    "oldLead": "Sign in to it once with your password. After that Google opens it too.",
+    "oldWhy": "[[brand]] asks because nobody has confirmed this address there yet, or because Google cannot say whose it is today.",
+    "email": "Email address",
+    "password": "Password",
+    "connect": "Sign in and connect Google",
+    "forgot": "Forgot password?",
+    "telegram": "I sign in with Telegram",
+    "telegramLead": "Then sign in with Telegram, and connect Google in your account under “Sign-in and security”.",
+    "back": "Back to the two choices",
+    "notConnected": "You are signed in. But Google was not connected:",
+    "goOn": "Go on",
+    "again": "Try again with Google",
+    "otherWays": "Other ways to sign in",
+    "why_stopped": "You did not choose an account at Google. Nobody was signed in.",
+    "why_away": "Google does not answer right now. Try again in a moment, or sign in another way.",
+    "why_expired": "This sign-in is over, or it was begun in another browser. Begin again.",
+    "why_no_address": "Google gave no confirmed email address that [[brand]] can use. Choose another Google account, or sign in another way.",
+    "why_staff": "Members of [[brand]]'s staff do not sign in with Google. Sign in the way you always do.",
+    "why_blocked": "This account cannot sign in. Contact [[brand]] support.",
+    "why_other_google": "This [[brand]] account is connected to another Google account. Choose that one, or sign in another way.",
+    "why_in_use": "This Google account opens another [[brand]] account, so it cannot open this one too.",
+    "why_recently_recovered": "This account was recovered a few days ago. For safety no new way to sign in can be connected yet. Try again in a few days.",
+    "why_signed_out": "You are no longer signed in to the account that you wanted to connect. Sign in, then connect Google again.",
+    "settingsLead": "Whoever can use this Google account can sign in to your [[brand]] account with it.",
+    "isConnected": "Connected: {email}",
+    "isNot": "No Google account is connected.",
+    "connectButton": "Connect Google",
+    "takeOff": "Take Google off",
+    "takeOffAsk": "Take {email} off? You then sign in another way.",
+    "takeOffYes": "Yes, take it off",
+    "takeOffNo": "No, keep it",
+    "takenOff": "Google was taken off.",
+    "onlyWay": "Google is the only way into your account, so it cannot be taken off. Choose a password with “Forgot password?”, or connect Telegram, first.",
+    "proof": "Google opens your whole account, so we ask whether it is you.",
+    "toAccount": "Back to sign-in and security",
+    "manage": "Google: see or change",
+    "noPassword": "You have no password here. If you want one too, use “Forgot password?”.",
+    "elsewhere": "Google does not work in this small browser inside another app. Open [[brand]] in Chrome or Safari to connect it."
   }
 }

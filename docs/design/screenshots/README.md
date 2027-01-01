@@ -72,3 +72,4 @@ The names say what a picture shows:
 - [MarkX inside Telegram](inside-telegram.md): 14 pages
 - [On the phone](on-the-phone.md): news without Telegram, the home screen, and no network (D-203)
 - [Deleting the own account, and the app](leaving.md): what goes and what stays, and a digital product in the app and on the site (D-204)
+- [Signing in with Google](google.md): the button, the question to somebody new, the account page (D-205)

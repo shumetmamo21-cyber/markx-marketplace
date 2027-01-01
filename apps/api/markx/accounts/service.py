@@ -108,6 +108,7 @@ _NOT_FOR_STAFF = frozenset(
         SignInMethod.RECOVERY_CODE.value,
         SignInMethod.EMAIL_LINK.value,  # D-122
         SignInMethod.MINI_APP.value,  # D-202: the staff area never opens inside Telegram
+        SignInMethod.GOOGLE.value,  # D-205
     }
 )
 
@@ -1032,6 +1033,19 @@ def staff_step_up(
         previous_session_token=session_token, method="telegram",
     )  # fmt: skip
     return user, staff, token
+
+
+def google_ends(db: DbSession, user: User) -> None:
+    """The account came back to its owner without Google (D-205): whoever's account at Google was
+    connected to it may be somebody else's, and opens it no more. The caller holds the row."""
+    if user.google_sub is None:
+        return
+    user.google_sub = user.google_email = user.google_linked_at = None
+    db.flush()
+    audit.record_by(
+        db, Actor(type="user", user_id=user.id), "google.unlinked", "user", user.id,
+        after={"why": "recovered"},
+    )  # fmt: skip
 
 
 def active_staff_for(db: DbSession, user_id: uuid.UUID) -> StaffMember | None:

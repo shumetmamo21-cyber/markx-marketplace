@@ -21,6 +21,7 @@ that starts with `MARKX-ANSWER:`, JSON again.
                     where it is when the name or the certificate is not there yet (D-197)
     search-engines  open or close the site for them, only at the domain
     new-email       the settings of a mail service, tried and put back like the others
+    google-words    the two words with which people sign in with Google, asked about at Google first (D-205)
     record-drill    enter the report of a drill run on another machine
 
 Only the Python of Ubuntu itself is used (3.12), and Docker through the
@@ -47,6 +48,7 @@ import sys
 import tempfile
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from collections.abc import Callable, Iterator
 from pathlib import Path
@@ -60,6 +62,8 @@ SIGNER_NAME = re.compile(r"signer-public-([0-9]{8}T[0-9]{6}Z)\.key")
 KEY_NAME = re.compile(r"recovery-([0-9]{8}T[0-9]{6}Z)\.key")
 TOKEN = re.compile(r"[0-9]{5,16}:[A-Za-z0-9_-]{30,64}")
 GOOGLE_PASSWORD = re.compile(r"[a-z]{16}", re.IGNORECASE)
+GOOGLE_CLIENT = re.compile(r"[A-Za-z0-9_-]{1,200}\.apps\.googleusercontent\.com")
+GOOGLE_SECRET = re.compile(r"[A-Za-z0-9_-]{10,200}")
 EMAIL = re.compile(r"[^\s@'\"\\]{1,64}@[A-Za-z0-9.-]{3,190}")
 # `sudo` hands over none of the caller's settings, so on the real server these
 # two are always empty; only the tests, which use no sudo, set them.
@@ -68,6 +72,8 @@ METADATA = os.environ.get("MARKX_VISIT_TEST_METADATA") or "http://169.254.169.25
 SECRET_MANAGER = (
     os.environ.get("MARKX_VISIT_TEST_SECRETS") or "https://secretmanager.googleapis.com"
 )
+
+GOOGLE_TOKEN = os.environ.get("MARKX_VISIT_TEST_GOOGLE") or "https://oauth2.googleapis.com/token"
 
 CONFIG = ROOT / "etc/markx"
 RECOVERY = ROOT / "root/markx-recovery"
@@ -415,7 +421,7 @@ class Settings:
         self.write()
 
     def put_back(self, *which: str) -> None:
-        for name in which:
+        for name in list(which):
             self.new.pop(name, None)
         self.write()
 
@@ -474,7 +480,7 @@ def _all_as_before(settings: Settings, why: str, *, asked_for_a_token: bool) -> 
     """The old secrets back in the files and running; when that is not the whole
     truth, it is said."""
     try:
-        settings.put_back("bot", "email")
+        settings.put_back(*settings.new)
     except OSError as exc:
         _start()
         raise Refused("the_files_are_not_put_back", type(exc).__name__) from None
@@ -638,6 +644,58 @@ def new_email(given: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _google_knows(client: str, secret: str, address: str) -> str:
+    """Google is asked about a code that nobody was given. Whoever has the right two words hears that the
+    code is wrong: "yes". "client": it does not know the words; "address": it knows them, and not where
+    people come back to; "unknown": it said something else, or nothing."""
+    asked = urllib.request.Request(GOOGLE_TOKEN, data=urllib.parse.urlencode({
+        "grant_type": "authorization_code", "code": "markx-asks-whether-you-know-it",
+        "client_id": client, "client_secret": secret, "redirect_uri": address,
+    }).encode())  # fmt: skip
+    try:
+        with urllib.request.urlopen(asked, timeout=15):
+            return "unknown"
+    except urllib.error.HTTPError as exc:
+        with contextlib.suppress(OSError, ValueError, AttributeError):
+            said = str(json.loads(exc.read(10_000)).get("error"))
+            if said == "invalid_grant":
+                return "yes"
+            if said in ("invalid_client", "unauthorized_client", "deleted_client"):
+                return "client"
+            if said == "redirect_uri_mismatch":
+                return "address"
+    except (OSError, ValueError):
+        pass
+    return "unknown"
+
+
+def google_words(given: dict[str, Any]) -> dict[str, Any]:
+    """Signing in with Google begins with these two words in `api.env` (D-205). Wrong ones change nothing."""
+    client, secret = (str(given.get(k) or "").strip() for k in ("client", "secret"))
+    if not GOOGLE_CLIENT.fullmatch(client) or not GOOGLE_SECRET.fullmatch(secret):
+        raise Refused("not_the_two_words")
+    if (CONFIG / "deploy-halted").exists():
+        raise Refused("a_deployment_is_halted")
+    host = get_line(CONFIG / "compose.env", "MARKX_SITE_HOSTNAME")
+    known = _google_knows(client, secret, f"https://{host}/google")
+    if known in ("client", "address"):
+        raise Refused(f"google_does_not_know_the_{known}")
+    with _only_one():
+        settings = Settings()
+        try:
+            settings.take("google", {
+                "MARKX_GOOGLE_CLIENT_ID": f"'{client}'", "MARKX_GOOGLE_CLIENT_SECRET": f"'{secret}'",
+            })  # fmt: skip
+            if not _start(tries=3):
+                raise Refused("api_did_not_start")
+        except BaseException as exc:
+            why = exc.code if isinstance(exc, Refused) else type(exc).__name__
+            _all_as_before(settings, why, asked_for_a_token=False)
+            raise
+    copied = deploy_sh("escrow-secrets")
+    return {"known": known, "secrets_copy": "made" if copied.returncode == 0 else "failed"}
+
+
 # -- the drill's result -----------------------------------------------------------------------
 
 
@@ -674,6 +732,7 @@ COMMANDS: dict[str, Callable[[dict[str, Any]], dict[str, Any]]] = {
     "move": move,
     "search-engines": search_engines,
     "new-email": new_email,
+    "google-words": google_words,
     "record-drill": record_drill,
 }
 

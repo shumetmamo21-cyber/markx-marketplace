@@ -30,7 +30,9 @@ const SOURCES = [
   readFileSync(join(API, "core", "turns", "busy.py"), "utf8"),
   readFileSync(join(API, "images", "gate_photos.py"), "utf8"),
   ...PHOTO.map((name) => functionOf(readFileSync(join(API, "images", "service.py"), "utf8"), name)),
-].join("\n");
+].join("\n")
+  // Signing in with Google, connecting it and taking it off stand on a page of their own (D-205), which has every word.
+  .replace(readFileSync(join(API, "accounts", "google_sign_in.py"), "utf8"), "");
 /** Of these only the staff area asks, though they lie in the same files (D-153): a person's
  * own account never comes back with their refusals. The test below sees to it that no route of
  * the account calls one. */
@@ -47,12 +49,14 @@ const ACCOUNTS_OWN = [...[...STAFFS_OWN, ...SIGNING_IN].map(own), functionOf(rea
   .reduce((all, part) => all.replace(part.replace("def AccountLookupOut(", "class AccountLookupOut("), ""), SOURCES);
 /** What the browser finds out by itself: no connection, no answer. */
 const OWN = ["network_unavailable", "server_unavailable"];
+/** A new address in a place that is on no list (D-180): `typed_name` in `delivery/places.py`. */
+const PLACE = ["place_name_required"];
 
 describe("the words the account's forms get", () => {
   it("are those of every refusal the account's part of the API can give, and no others", () => {
     const given = Object.keys(en.apiErrors).filter((code) => ACCOUNTS_OWN.includes(`"${code}"`));
     expect(given).toEqual(expect.arrayContaining(["image_too_large", "too_many_addresses", "phone_invalid", "current_password_wrong", "rate_limited"]));
-    expect([...new Set([...given, ...OWN, "unknown"])].sort()).toEqual([...ACCOUNT_ERRORS].sort());
+    expect([...new Set([...given, ...OWN, ...PLACE, "unknown"])].sort()).toEqual([...ACCOUNT_ERRORS].sort());
   });
 
   it("know every refusal of a photo, also one that a function of its own words", () => {

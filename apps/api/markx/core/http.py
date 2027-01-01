@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import ipaddress
 import logging
+import os
 import time
 import uuid
 from collections.abc import Awaitable, Callable, Iterator
@@ -19,7 +20,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
 
 from markx.core.brand import BRAND
-from markx.core.config import get_config
+from markx.core.config import Config, get_config
 from markx.core.db import get_session_factory
 from markx.core.errors import AppError, PermissionDenied, error_body
 from markx.core.logging import request_id_var
@@ -57,7 +58,23 @@ def get_db() -> Iterator[Session]:
         session.close()
 
 
-Db = Annotated[Session, Depends(get_db, scope="function")]
+def _at_once() -> int:
+    """So many requests of one process work with the database at once: as many as it has connections, but one
+    for what is read beside a request (`inside/links.py`).
+
+    The others wait before they take a thread (D-205). A request keeps its connection until its answer is
+    written out, and that takes a thread too: when all forty were held by requests that waited for a
+    connection, nobody could go on, until those gave up after half a minute. Read from the environment alone:
+    whoever only loads this file, such as a script, needs no other setting for it."""
+
+    def said(name: str) -> int:
+        given = os.environ.get(f"MARKX_{name.upper()}", "").strip()
+        return int(given) if given.isdigit() else int(Config.model_fields[name].default)
+
+    return max(1, said("db_pool_size") + said("db_max_overflow") - 1)
+
+
+Db = Annotated[Session, Depends(get_db, scope="function", max_concurrency=_at_once())]
 
 
 def client_ip(request: Request) -> str | None:

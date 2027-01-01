@@ -1,12 +1,13 @@
 import { type CookieBase, cookieName, isSecure } from "./cookies";
 import "server-only";
 
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { cache } from "react";
 
 import { found } from "./api/found";
 import { serverApi } from "./api/server";
 import type { components } from "./api/schema";
+import { googleWorksIn } from "./google";
 import { whyNot } from "./shops";
 
 export type Me = components["schemas"]["MeOut"];
@@ -64,6 +65,9 @@ export const isInside = () => hasCookie("in_tg");
 /** Whether the page is open inside Telegram or in the app (D-204): nothing digital is for sale there. */
 export const inAShell = () => hasCookie("in_tg", "shell");
 
+/** Whether Google opens its page in this browser: not in the small ones inside other apps (D-205). */
+export const googleOpens = async () => !(await isInside()) && googleWorksIn((await headers()).get("user-agent") ?? "");
+
 export type InsideTelegram = components["schemas"]["TelegramAppOut"];
 
 /** What MarkX knows of the Telegram in which this page is open, and whose links open it there. */
@@ -89,7 +93,7 @@ export async function getSignInMethods(): Promise<SignInMethods> {
     // The API is unreachable: the error page and "try again" are for pages
     // that need data; a sign-in page still renders and says so.
   }
-  return { email: false, telegram: false, sms: false, staff_phone_password: false, password_min_length: 0 };
+  return { email: false, telegram: false, google: false, sms: false, staff_phone_password: false, password_min_length: 0 };
 }
 
 export type EmailOffer = components["schemas"]["EmailOfferOut"];

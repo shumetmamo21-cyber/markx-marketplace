@@ -365,7 +365,7 @@ def test_the_monitor_looks_at_the_domain_in_the_same_visit(
     begun: list[int] = []
 
     def begin(_: str) -> str:
-        number = int(re.findall(r"=+ (\d) / 7 =+", phone.seen)[-1])
+        number = int(re.findall(r"=+ (\d) / 8 =+", phone.seen)[-1])
         begun.append(number)
         return "y" if number == 6 or (number == 2 and begun.count(2) == 2) else "n"
 
@@ -540,7 +540,7 @@ def test_every_call_fails_once(tmp_path: Path, step: str, how: str) -> None:
             world.fail_at, world.fail_how = index, how
             done = _go(phone, step)
             where = f"{step} {how} at {index}: {world.calls[index]}\n{done.text}"
-            assert "7 / 7" in done.text, where
+            assert "8 / 8" in done.text, where
             _nothing_personal_in(done.text)
             assert list((phone.home / "tmp").iterdir()) == [], where
             if done.code:

@@ -42,7 +42,9 @@ function answer(request: NextRequest): NextResponse {
     headers.set(NOT_FOUND_HEADER, "1");
     return NextResponse.rewrite(request.nextUrl, { status: 404, request: { headers } });
   }
-  const remembered = request.cookies.get(cookieName("lang", isSecure()))?.value ?? "";
+  // Back from Google (D-205): in the language in which the person went there.
+  const google = pathname === "/google" ? (request.nextUrl.searchParams.get("state") ?? "").split(".")[0] : "";
+  const remembered = google || (request.cookies.get(cookieName("lang", isSecure()))?.value ?? "");
   const locale = isLocale(remembered) ? remembered : DEFAULT_LOCALE;
   const url = request.nextUrl.clone();
   url.pathname = `/${locale}${pathname === "/" ? "" : pathname}`;

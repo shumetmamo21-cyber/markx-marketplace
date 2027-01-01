@@ -19027,3 +19027,81 @@ One helper that had built nothing of it looked three times, the last two at the 
 - **Third:** nothing that must be repaired is left.
 
 **To know:** where the app is installed, a phone may open a link to MarkX in it that the bot meant for the browser. Then the page says that it cannot be paid for there. What a real phone does is UNKNOWN; the trial shows it.
+
+## D-205 Signing in with Google (the founder's request of the evening of 31 December 2026)
+
+Decided by the founder on 9 December 2026 for the day of the domain. Built now; **nobody sees it until the two words from Google are on the server** (`docs/runbooks/signing-in-with-google.md`).
+
+### 1. What people see
+
+- **"Continue with Google"** beside email and Telegram, on the page for signing in and on the page for a new account. The checkout sends whoever is signed out to that page and takes them back. Never on the staff's page.
+- **Not in the small browsers inside other apps** (Telegram, TikTok, Facebook, Instagram and others): Google refuses there. They are known by what they write about themselves (`lib/google.ts`).
+- **Somebody new is asked** before an account is made, as after Telegram (F-35, D-120).
+- The account page shows Google among the ways to sign in; its own page `/google` connects it and takes it off.
+
+### 2. Which account opens
+
+1. Google's own number for the person decides. It never changes and is given to nobody else. The address at Google may change and opens nothing by itself.
+2. **An address for which Google itself vouches** is one of Gmail, or one of a company or school whose addresses Google runs (the word `hd` in its answer). Of any other address Google says in its own documents that it may have another owner today. Is there an account with the same address, confirmed there, and does Google vouch for it: that account opens, Google is connected to it, and the owner is told (D-130).
+3. Is the address there but never confirmed, or does Google not vouch for it: first once the old way, with the password. Then Google opens it too, and an address for which Google vouches counts as confirmed.
+4. Nobody: the question. The new account has the address and no password. "Forgot password?" gives it one.
+
+**Never for staff:** the account of an active member of staff is neither opened nor connected.
+
+### 3. What keeps it safe
+
+- The browser that began is the one that ends: a secret in a cookie that no script reads. A link that somebody sends with their own code signs nobody in to the sender's account. The code is changed for an answer by the server alone, with its own secret and a proof (PKCE); it stands in the address for a moment and is good for once.
+- Connecting needs the password, or a sign-in of the last ten minutes (D-130), and ends only in the very session that began it. Taking off asks too (D-190), only while a password or Telegram stays, and ends what Google had opened elsewhere.
+- **An account that comes back to its owner** through a link in the mailbox (D-131) or a code from staff leaves the Google account behind: it may be somebody else's.
+- Stored are Google's number, the address there and since when. What Google said of somebody who is still choosing goes with the choice; the rest a day after its time.
+- The signature of Google's answer is not looked at, because it comes straight from Google over HTTPS; the standard says so (OpenID Connect Core, 3.1.3.7). Who made it, for whom, until when and for which question is looked at.
+
+### 4. Changed beside it
+
+- An account may have an email address without a password (migration 0081), when the address is confirmed or Google or Telegram says whose account it is; otherwise the rule stands as it was.
+- The pages for signing in carry only the words of the refusals that they can meet (`lib/sign-in-errors.ts`): eleven kilobytes less, which is the room for the button.
+- The visit to Google Cloud has an eighth step: it asks Google whether it knows the two words and the address, and only then puts them on the server.
+
+**Two older faults, found while this part was checked:**
+
+- **What somebody typed while a page woke up could be lost.** On a slow phone the frame of a page is awake before its form. What was typed or pressed in between was heard by nobody: a guest who filled in the address at once read "not valid", and the field for the town stayed without its list. `early-press.ts` (D-136) listens on now until each part has taken over its own fields, and gives back what React emptied. In `guest-checkout.mjs` scripts come late in three ways.
+- **A large crowd could bring the API to a standstill for half a minute** (D-199). Each request waits for its connection to the database before it takes a thread now, so those who wait never keep the others from finishing (`core/http.py`). Test: 240 questions at once, three times.
+
+### 5. PROVISIONAL values, five
+
+| | What | Why so |
+| --- | --- | --- |
+| P-205-1 | A sign-in with Google may take 15 minutes | Choosing an account there, and a password here |
+| P-205-2 | 60 begun in an hour from one network address | As with Telegram: many phones share one address |
+| P-205-3 | The password is not taken off, only changed | With a confirmed address "Forgot password?" makes another one at once, so taking it off would shut nothing |
+| P-205-4 | An account that has another Google account already is not opened by a second one with the same address | The address may have been given to somebody else there |
+| P-205-5 | After a recovery no Google account is connected for some days, as with Telegram (P-119-20) | Whoever took the account over would keep a way in |
+
+### 6. Existing tests that were changed
+
+| Test | Why |
+| --- | --- |
+| `account-words.test.ts` | The refusals of Google stand on a page of their own, not among the account's forms |
+| `what-a-browser-keeps.test.ts` | One cookie more, which the privacy notice names |
+| `test_d152_…`, `test_d160_…`, `test_d197_the_visit.py` | The visit has eight steps where it had seven |
+| `every-page-a11y.mjs`, `test_protection.py` | One page and one table more |
+| `test_d190_signing_in_stays_quick.py`, `test_d130_the_owner_is_told.py`, `test_d162_before_real_customers.py` | Their lists know two routes that take a password, two notices to the owner, and one setting more |
+| `another-name.yml` | The job for the messages has 45 minutes where it had 30: it needs 24 to 30 |
+| `test_telegram_sign_in.py`, `test_sign_in_abuse.py` (one test each) | The answer about the ways to sign in names Google too |
+| `page-errors.test.ts`, `team-words.test.ts`, `account-words.test.ts` | One refusal more where a password is asked for, which an account from Google does not have. A shop's store page and the pages of an order carry no words about offers, listings and placing an order, for they have no room left (`test_d204_the_words_of_refusals.py` follows the calls of the API); a town without a name has its words on the account page |
+
+### 7. New tests
+
+`test_d205_signing_in_with_google.py` (55, against a played Google that refuses what the real one refuses), `test_d205_the_visit.py` (5), `google.test.ts`, `sign-in-errors.test.ts`, and the journey `google.mjs`, which plays Google's page too. The pages: `docs/design/screenshots/google.md`. **UNKNOWN:** nothing was sent to the real Google.
+
+### 8. The independent review
+
+A new helper that built nothing of it read the whole difference and made 36 tries of its own. Repaired, each with a test (`test_d205_what_the_review_found.py`, `test_d205_the_visit.py`):
+
+1. A session that Google opened could take the staff's second step. Now it is refused there, at an invitation to the staff and at the link for a new authenticator, as one opened by email is (D-101, D-119).
+2. When an account without Google was deleted, every sign-in with Google that was under way ended. Now only the person's own goes.
+3. When the site did not start with the two new words, the visit did not take them out again. Now everything is as before, and the stand-in of the tests sees these words.
+4. A new password by email leaves no Google account with another address connected: whoever knew the old password may have connected it.
+5. Smaller: an answer of Google that breaks off or is nonsense counts as no answer; the way back to a long search is kept; somebody without a password gets a clear answer at each form that asks for one.
+
+The same helper then looked at the repairs alone, and a third time at the two older faults (section 4). There it found one that the repair had brought: on a page that still slept, whoever changed their mind twice between two choices had the other one afterwards. Now the last choice counts, also one of the very moment in which the page wakes up (`early-press.test.ts`, `email-account.mjs`).

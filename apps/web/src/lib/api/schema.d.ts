@@ -2938,6 +2938,88 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/google": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start Google Sign In
+         * @description "Continue with Google": the page there, and a secret that only this browser keeps.
+         */
+        post: operations["start_google_sign_in_api_v1_auth_google_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/google/back": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Back From Google
+         * @description The browser is back from Google with a code, which this server changes for an answer. It is
+         *     signed in, asked what to do (F-35), or told why not. Without `state`: where it stands.
+         */
+        post: operations["back_from_google_api_v1_auth_google_back_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/google/create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create Account From Google
+         * @description "Create a new account" (F-35), chosen on the page.
+         */
+        post: operations["create_account_from_google_api_v1_auth_google_create_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/google/old-way": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Connect Google In The Old Way
+         * @description Sign in with an email address and a password, with every limit of that (D-119), and connect
+         *     the Google account that waits in this browser.
+         */
+        post: operations["connect_google_in_the_old_way_api_v1_auth_google_old_way_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/methods": {
         parameters: {
             query?: never;
@@ -4255,6 +4337,31 @@ export interface paths {
          */
         post: operations["correct_email_api_v1_me_email_correct_post"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/google": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Connect Google
+         * @description Connect a Google account to this one. Needs the account's password unless the sign-in is
+         *     recent (D-130).
+         */
+        post: operations["connect_google_api_v1_me_google_post"];
+        /**
+         * Take Google Off
+         * @description Google opens this account no more, as long as another way stays (D-205).
+         */
+        delete: operations["take_google_off_api_v1_me_google_delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -10735,6 +10842,105 @@ export interface components {
             order_item_ids: string[];
         };
         /**
+         * GoogleBackIn
+         * @description What Google wrote behind the address of `/google`. None of it: how this browser stands.
+         */
+        GoogleBackIn: {
+            /** Code */
+            code?: string | null;
+            /** State */
+            state?: string | null;
+        };
+        /**
+         * GoogleConnectIn
+         * @description `password`: the account's, when `GET /me` says `proof_needed` (D-130).
+         */
+        GoogleConnectIn: {
+            /**
+             * Language
+             * @default am
+             */
+            language: string;
+            /** Password */
+            password?: string | null;
+        };
+        /** GoogleCreateIn */
+        GoogleCreateIn: {
+            /** Rules Seen */
+            rules_seen?: {
+                [key: string]: number;
+            } | null;
+        };
+        /**
+         * GoogleOldWayIn
+         * @description The old way, once: then Google opens the account too. Without `email`: the address at
+         *     Google.
+         */
+        GoogleOldWayIn: {
+            /** Email */
+            email?: string | null;
+            /** Password */
+            password: string;
+        };
+        /**
+         * GoogleOldWayOut
+         * @description Signed in either way. `why`: why Google was not connected.
+         */
+        GoogleOldWayOut: {
+            /** Connected */
+            connected: boolean;
+            /** Next */
+            next?: string | null;
+            /** Why */
+            why?: string | null;
+        };
+        /** GoogleStandingOut */
+        GoogleStandingOut: {
+            /**
+             * Email
+             * @description The address at Google, while they choose.
+             */
+            email?: string | null;
+            /**
+             * Is New Account
+             * @default false
+             */
+            is_new_account: boolean;
+            /** Next */
+            next?: string | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "none" | "choosing" | "old_way" | "signed_in" | "connected" | "refused";
+            /** Why */
+            why?: ("stopped" | "away" | "expired" | "no_address" | "staff" | "blocked" | "other_google" | "in_use" | "recently_recovered" | "signed_out") | null;
+        };
+        /** GoogleStartIn */
+        GoogleStartIn: {
+            /**
+             * Language
+             * @default am
+             */
+            language: string;
+            /**
+             * Next
+             * @description The page to go on to; a very long one is left out. Given back as it came: the page itself looks at it.
+             */
+            next?: string | null;
+        };
+        /**
+         * GoogleStartOut
+         * @description This browser's secret goes in an HttpOnly cookie, never in this body.
+         */
+        GoogleStartOut: {
+            /**
+             * Address
+             * @description The page at Google to open in this same tab.
+             */
+            address: string;
+        };
+        /**
          * GuestCheckoutIn
          * @description There is no price, and no way to pay in advance, in this request: a
          *     guest pays at the door only (C-07).
@@ -11553,6 +11759,11 @@ export interface components {
              */
             email_recovery: boolean;
             /**
+             * Google
+             * @description The address of the Google account that opens this one (D-205).
+             */
+            google?: string | null;
+            /**
              * Has Password
              * @default false
              */
@@ -11571,6 +11782,12 @@ export interface components {
              * @description The corrected address, until the link that goes to it is opened (D-128). Until then the person signs in with `email`. It stands here whether or not another account has it.
              */
             new_email?: string | null;
+            /**
+             * Only Google
+             * @description Nothing but Google opens this account now: it cannot be taken off (D-205).
+             * @default false
+             */
+            only_google: boolean;
             /**
              * Password Change Needs Current
              * @description A new password needs the current one: false only within 30 minutes of a sign-in with Telegram, and only where “Forgot password?” by email cannot help this account (D-119, P-119-11; D-130).
@@ -15899,6 +16116,12 @@ export interface components {
              * @default true
              */
             email: boolean;
+            /**
+             * Google
+             * @description Signing in with Google is switched on, and this server has the two words from Google (D-205).
+             * @default false
+             */
+            google: boolean;
             /**
              * Password Min Length
              * @description The fewest characters a new password may have (the setting auth.password_min_length, D-119).
@@ -22681,6 +22904,138 @@ export interface operations {
             };
         };
     };
+    start_google_sign_in_api_v1_auth_google_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GoogleStartIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoogleStartOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    back_from_google_api_v1_auth_google_back_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GoogleBackIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoogleStandingOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_account_from_google_api_v1_auth_google_create_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GoogleCreateIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoogleStandingOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    connect_google_in_the_old_way_api_v1_auth_google_old_way_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GoogleOldWayIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoogleOldWayOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     sign_in_methods_api_v1_auth_methods_get: {
         parameters: {
             query?: never;
@@ -24834,6 +25189,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    connect_google_api_v1_me_google_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GoogleConnectIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoogleStartOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    take_google_off_api_v1_me_google_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeOut"];
                 };
             };
         };

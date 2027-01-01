@@ -1032,10 +1032,18 @@ def reset(
         user.new_email = user.new_email_asked_at = None
         _end_confirmations(db, user, now)
         browsers.forget_all(db, user.id)
+        service.google_ends(db, user)
         audit.record_by(
             db, actor, "account.email_confirmed", "user", user.id,
             after={"email": passwords.mask_email(user.email), "link_id": str(link.id)},
         )  # fmt: skip
+    elif user.google_email != user.email:
+        # Connected by whoever knew the old password, perhaps: this link proves the mailbox, and says
+        # nothing about another address at Google. The owner hears it, and can connect it again when the
+        # days after a recovery are over (P-205-5).
+        if user.google_sub is not None:
+            security.tell(db, user, security.GOOGLE_TAKEN_OFF)
+        service.google_ends(db, user)
     db.flush()
     recovery_codes.revoke_reset_links(db, user.id, now)
     recovery_codes.end_removal_for_staff(db, user.id, now, actor, "new_password")

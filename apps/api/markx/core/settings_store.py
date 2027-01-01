@@ -695,6 +695,32 @@ _WRITTEN: tuple[SettingSpec, ...] = (
         30,
     ),
     SettingSpec(
+        "auth.google_enabled",
+        True,
+        "bool",
+        "Signing in with Google, beside email and Telegram. It stands on the pages only on a server "
+        "that has the two words from Google. Off: no page offers it, nobody comes in with it, and "
+        "every other way stays (D-205).",
+    ),
+    SettingSpec(
+        "auth.google_minutes",
+        15,
+        "int",
+        "PROVISIONAL (P-205-1): minutes a sign-in with Google may take, from the button until the "
+        "person is signed in or has chosen.",
+        5,
+        60,
+    ),
+    SettingSpec(
+        "auth.google_sign_ins_per_ip_per_hour",
+        60,
+        "int",
+        "PROVISIONAL (P-205-2): sign-ins with Google one network address may start per hour. "
+        "Generous, because many mobile customers share one address.",
+        1,
+        10_000,
+    ),
+    SettingSpec(
         "auth.telegram_sign_ins_per_ip_per_hour",
         60,
         "int",

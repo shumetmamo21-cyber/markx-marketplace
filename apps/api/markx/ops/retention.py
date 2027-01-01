@@ -117,7 +117,7 @@ from typing import Any, cast
 from sqlalchemy import CursorResult, and_, delete, not_, or_, select, update
 from sqlalchemy.orm import Session as DbSession
 
-from markx.accounts import browsers
+from markx.accounts import browsers, google_sign_in
 from markx.accounts.models import (
     AccountInvitation,
     EmailLink,
@@ -254,6 +254,8 @@ def prune(db: DbSession, now: datetime) -> int:
             )
         )
     )
+    # D-205: on their way to Google and back.
+    from_google = google_sign_in.clear(db, now)
     # D-202: whose Telegram a page was open in.
     visits = _deleted(db.execute(delete(TelegramAppVisit).where(TelegramAppVisit.expires_at < now)))
     known = browsers.forget_old(db, now)
@@ -327,7 +329,7 @@ def prune(db: DbSession, now: datetime) -> int:
     askers = questions.forget_askers(db, now)
     total = (
         searches + counters + updates + links + sign_ins + init_data + visits + known + invitations
-        + emails + email_links + team_links + codes + sessions + sms + deliveries + messages
+        + emails + from_google + email_links + team_links + codes + sessions + sms + deliveries + messages
     )  # fmt: skip
     if (
         total
@@ -347,7 +349,7 @@ def prune(db: DbSession, now: datetime) -> int:
                 "rate_limit_counters_before": counter_cutoff.isoformat(),
                 "telegram_updates": updates, "telegram_link_tokens": links,
                 "telegram_sign_ins": sign_ins, "telegram_init_data_uses": init_data,
-                "telegram_app_visits": visits,
+                "telegram_app_visits": visits, "google_sign_ins": from_google,
                 "known_browsers": known, "account_invitations": invitations,
                 "email_messages": emails, "email_links": email_links,
                 "team_invitations": team_links, "team_invitations_ended": ended,
