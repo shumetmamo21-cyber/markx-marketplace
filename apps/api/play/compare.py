@@ -88,15 +88,29 @@ class Compare:
     def pieces(self) -> None:
         for shop in self.book.open_shops:
             seen: dict[str, Any] = {}
+            lines = 0
             after: str | None = None
             while True:
                 more: dict[str, Any] = {"after": after} if after else {}
                 page = shop.owner.browser.get(f"/seller/{shop.id}/offers", limit=50, **more)
                 seen |= {one["id"]: one for one in page}
+                lines += len(page)
                 if len(page) < 50:
                     break
                 after = page[-1]["id"]
-            self._same(f"goods: how many {shop.name} has", len(seen), len(shop.goods))
+            # A product in several sizes is one line, with the pieces of each (D-209).
+            self._same(
+                f"goods: how many {shop.name} has", lines, len({one.line for one in shop.goods})
+            )
+            for row in [one for one in seen.values() if one["choices"]]:
+                each = {one["offer_id"]: row | one for one in row["choices"]}
+                self._same(
+                    f"pieces: all sizes of {row['product_name']} in {shop.name}",
+                    (row["on_hand"], row["available"]),
+                    (sum(one["on_hand"] for one in each.values()),
+                     sum(one["available"] for one in each.values())),
+                )  # fmt: skip
+                seen |= each
             self.book.follow_the_pieces()
             for good in shop.goods:
                 one = seen[good.offer_id]
@@ -119,13 +133,15 @@ class Compare:
         made = shop.owner.browser.get(f"/seller/{shop.id}/price-list", list_lang="en")
         lines = [one for one in (made["text"] or "").split("\n") if one.startswith("• ")]
         found = sorted(one.rsplit("ETB\u00a0", 1)[1].replace(",", "") for one in lines)
-        there = [good for good in shop.goods if self.book.can_be_ordered(good)]
+        # Of several sizes one line, at the lowest price of what is there (D-209).
+        there = self._lines([good for good in shop.goods if self.book.can_be_ordered(good)])
         prices = sorted(_birr(good.price).removesuffix(".00") for good in there)
         self._same(f"price list: how many of {shop.name}", made["shown"] + made["more"], len(there))
         if not made["more"]:
             self._same(f"price list: the prices of {shop.name}", found, prices)
         if there:
-            missing = {good.offer_id for good in shop.goods} - {good.offer_id for good in there}
+            sold = {good.line for good in there}
+            missing = {self._leads(shop)[good.line] for good in shop.goods if good.line not in sold}
             self._same(
                 f"price list: what {shop.name} reads is left out",
                 {one["offer_id"] for one in made["left_out"]}, missing,
@@ -153,8 +169,8 @@ class Compare:
                     one["id"]: one
                     for one in visitor.get(f"/catalog/stores/{shop.slug}/offers", zone=zone)
                 }
-                for good in shop.goods:
-                    row = rows.get(good.offer_id)
+                for good in self._lines([g for g in shop.goods if self._listed(g)]):
+                    row = rows.get(self._leads(shop)[good.line])
                     if row is not None and self._listed(good):
                         self._door(f"doors: {good.name} of {shop.name} to {home}", row, good, home)
             self._cards(zone, home)
@@ -162,6 +178,22 @@ class Compare:
                 offers = visitor.get(f"/catalog/products/{good.slug}/offers", zone=zone)["offers"]
                 row = next(one for one in offers if one["id"] == good.offer_id)
                 self._door(f"doors: the page of {good.name} for {home}", row, good, home)
+
+    @staticmethod
+    def _lines(goods: list[Good]) -> list[Good]:
+        """One for each product: of several sizes the cheapest (D-209)."""
+        out: dict[str, Good] = {}
+        for good in sorted(goods, key=lambda one: one.price):
+            out.setdefault(good.line, good)
+        return list(out.values())
+
+    @staticmethod
+    def _leads(shop: Shop) -> dict[str, str]:
+        """The offer by which each product stands in the shop's lists: that of its first size."""
+        out: dict[str, str] = {}
+        for good in shop.goods:
+            out.setdefault(good.line, good.offer_id)
+        return out
 
     def _listed(self, good: Good) -> bool:
         return self.book.is_there(good) and not good.digital
@@ -192,6 +224,10 @@ class Compare:
     def _cards(self, zone: str, home: Home) -> None:
         """What comes there stands first, then what is fetched in the same town, then the rest."""
         by_product = {good.product_id: good for good in self.book.goods.values()}
+        by_product |= {
+            good.product_id: good
+            for good in self._lines([g for g in self.book.goods.values() if self._listed(g)])
+        }
         seen: list[int] = []
         for page in range(10):
             found = self.market.founder.browser.get(
@@ -395,7 +431,7 @@ class Compare:
         }
         for key, have in (
             ("shops", len(self.book.open_shops)),
-            ("products", sum(self.book.is_there(g) for g in self.book.goods.values())),
+            ("products", len({g.line for g in self.book.goods.values() if self.book.is_there(g)})),
             ("orders", len(done)),
         ):
             self._same(f"first goal: {key}", (goal[key]["have"], goal[key]["of"]), (have, GOAL[key]))  # fmt: skip
@@ -413,7 +449,7 @@ class Compare:
         answered = len(placed) - ended["placed"] - ended["expired"] - ended["cancelled"]
         arrived = sum(part.delivered_at is not None for part in placed)
         did_not = ended["delivery_failed"] + ended["returned"]
-        live = [good for good in self.book.goods.values() if self.book.on_sale(good)]
+        live = self._lines([g for g in self.book.goods.values() if self.book.on_sale(g)])
         products = {good.product_id for good in live}
         fresh = sum(
             good.confirmed_at is not None and good.confirmed_at >= self.now - SINKS_AFTER
@@ -596,8 +632,11 @@ class Compare:
         lately = [one["seller"] for one in shown if one["at"] >= start]
         # One buyer counts once in a shop's rating, with the newest (P-134-2).
         rated = list({one["by"]: one["seller"] for one in shown}.values())
-        stale = [good for good in shop.goods if self.book.is_stale(good)]
-        live = [good for good in shop.goods if good not in stale]
+        stale = self._lines([good for good in shop.goods if self.book.is_stale(good)])
+        live = self._lines([good for good in shop.goods if not self.book.is_stale(good)])
+        free: Counter[str] = Counter()
+        for good in shop.goods:
+            free[good.line] += good.free
         tries = moves["delivered"] + moves["delivery_failed"]
         book = {
             "orders_received": len(placed),
@@ -628,7 +667,7 @@ class Compare:
                 good.confirmed_at is not None and good.confirmed_at < self.now - 3 * DAY
                 for good in live
             ),
-            "low_stock_offers": sum(good.counted and good.free <= 2 for good in live),
+            "low_stock_offers": sum(good.counted and free[good.line] <= 2 for good in live),
         }  # fmt: skip
         self._same(f"performance: {shop.name}, {days} days", {key: seen[key] for key in book}, book)
         middle = statistics.median(minutes) if minutes else None
@@ -639,14 +678,18 @@ class Compare:
         self._same(f"performance: {shop.name}, minutes to answer", got if not close else 0, middle if not close else 0)  # fmt: skip
 
     def ratings(self, since: datetime) -> None:
-        """What everybody reads below a product: its stars, of all that are shown."""
+        """What everybody reads below a product: its stars, of all that are shown; of several sizes
+        together (D-209)."""
         for good in {
-            id(r["good"]): r["good"]
+            r["good"].product_id: r["good"]
             for r in self.book.reviews
             if r["at"] >= since and not r["shop"].closed
         }.values():
             page = self.market.founder.browser.get(f"/catalog/products/{good.slug}/reviews")
-            stars = [r["product"] for r in self.book.reviews if r["good"] is good and r["shown"]]
+            stars = [
+                r["product"] for r in self.book.reviews
+                if r["good"].product_id == good.product_id and r["shown"]
+            ]  # fmt: skip
             self._same(
                 f"ratings: {good.name}", (page["summary"]["count"], page["summary"]["average"]),
                 (len(stars), _mean(stars)),

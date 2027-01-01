@@ -665,7 +665,8 @@ def held_offers(
         .join(ProductVariant, ProductVariant.id == Offer.variant_id)
         .join(Product, Product.id == ProductVariant.product_id)
         .join(Store, Store.seller_id == Offer.seller_id)
-        .where(Offer.removed_by_staff_at.is_not(None))
+        # Several sizes were taken down together, and come back together (D-209).
+        .where(Offer.removed_by_staff_at.is_not(None), family.stands_for_all())
         .order_by(Offer.removed_by_staff_at.desc(), Offer.id.desc())
         .limit(limit)
     )

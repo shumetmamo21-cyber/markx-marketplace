@@ -389,6 +389,11 @@ def bring_goods(market: Market, shops: list[Shop], every: list[Shop], products: 
             "price_santim": price + at_ % 7 * 5,  # some with cents
             "quantity": market.chance.choice((1, 2, 3, 5, 8, 12, 20)),
         }
+        if row["category"] in ("shoes", "clothing") and at_ % 2:
+            # Every second pair of shoes and every second piece of clothing comes in sizes (D-209).
+            listing["sizes"] = (
+                ("39", "40", "41", "42") if row["category"] == "shoes" else ("S", "M", "L", "XL")
+            )
         for language in ("en", "am"):
             if row[f"name_{language}"]:
                 listing[f"title_{language}"] = row[f"name_{language}"]
@@ -434,6 +439,19 @@ def _flat(tree: Any) -> list[dict[str, Any]]:
 def _list(market: Market, shop: Shop, listing: dict[str, Any], seed: int) -> None:
     methods = METHODS[shop.kind]
     digital = listing.get("digital_delivery")
+    sizes, pieces = listing.pop("sizes", ()), listing.get("quantity", 0)
+    # The first size has most of them, and the largest costs more in every second product.
+    each = [(size, max(pieces - 2 * at_, 0)) for at_, size in enumerate(sizes)]
+    more = {sizes[-1]: listing["price_santim"] + 15_000} if sizes and seed % 4 == 1 else {}
+    if sizes:
+        listing |= {
+            "quantity": 0, "differs_in": [{"kind": "size"}],
+            "choices": [
+                {"words": [size], "quantity": there,
+                 "price_santim": in_the_form(more[size], price=True) if size in more else None}
+                for size, there in each
+            ],
+        }  # fmt: skip
     body = {
         "condition": "new", "accepts_banned_list": True,
         "delivers_by_seller_rider": "seller_rider" in methods,
@@ -455,6 +473,19 @@ def _list(market: Market, shop: Shop, listing: dict[str, Any], seed: int) -> Non
             "POST", f"/seller/{shop.id}/listings/{made['product_id']}/digital-file",
             files={"file": ("book.pdf", PDF, "application/pdf")},
         )  # fmt: skip
+    for choice, (size, there) in zip(made["choices"], each, strict=True):
+        one = shop.owner.browser.get(f"/seller/{shop.id}/offers/{choice['offer_id']}")
+        good = Good(
+            offer_id=choice["offer_id"], product_id=made["product_id"], variant_id=one["variant_id"],
+            slug=made["slug"], name=f"{made['title']} {size}", shop=shop,
+            price=more.get(size, listing["price_santim"]), on_hand=there, kind="stock",
+            confirmed_at=market.world.clock.now(), methods=methods, stays=bool(body["own_town_only"]),
+            size=size, own_price=size in more,
+        )  # fmt: skip
+        shop.goods.append(good)
+        market.book.goods[good.offer_id] = good
+    if sizes:
+        return
     offer = shop.owner.browser.get(f"/seller/{shop.id}/offers/{made['offer_id']}")
     days = listing.get("made_to_order_days", 0)
     good = Good(

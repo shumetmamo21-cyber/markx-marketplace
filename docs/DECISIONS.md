@@ -19287,3 +19287,39 @@ None checks less than before.
 ### 6. New tests
 
 `test_d208_the_evening_of_the_first_shop.py`, `test_d208_one_browser_one_number_one_address.py` (24), two in `test_proxy_upload_routes.py`, `confirm-number.test.ts`, the journey `one-address.mjs`, and `play/crowd/evening.py` for the numbers of section 3. The pages: `docs/design/screenshots/one-address.md`.
+
+## D-209 One product in several sizes and colours (the founder's request of 1 January 2027, part 2)
+
+**Asked for by the founder on 1 January 2027,** as part 2. Branch `claude/youthful-fermi-d7j5qp-part2`. **Changes** D-114 ("a listing has one version") and D-104 (the product names in the shop's messages now say which size was ordered). **Extends** D-113, D-147, D-169, D-176, D-179, D-185 and D-188.
+
+### 1. What was there
+
+The table of versions (D-006) has been there since November: each version has its own offer, and pieces are held, sold and given back by offer. The shared catalogue uses it with the attributes of its categories. A shop's own product had exactly one version, so each size of a shoe was a product of its own, with its own link, reviews and line in every list.
+
+### 2. What changed
+
+- **The data (migration 0083, only added):** `products.choices` says what the choices of a shop's own product differ in: size, colour, or a word of its own, at most two of them. `product_variants.choice` is one of them, with its words. Each has an offer and its own pieces, so that everything that holds, sells and gives back stock is the code that was there. `offers.own_price` marks a choice with a price of its own, `product_images.colour` the colour that a photo shows, `dispute_items.other_offer_id` the other size that shop and buyer settled on.
+- **One product stays one product.** `offers/family.py` says which offers belong together and which of them stands for all. Price, delivery, pause, "on sale again", the press that confirms the prices, and a take-down by staff are for all of them at once. The shop's lists, its figures, the price list, the first goal, the price reminders and the staff's lists count it once. A card, a search result and the shop's page show it once, with "from" where prices differ.
+- **The form (D-147) asks one question:** does it come in several sizes or colours? After a yes the usual ones are pressed (XS to XXXL, 36 to 46, fourteen colours), others are written. Each choice has its number: 0 is sold out now, empty is one that the shop never has, and one number can be put everywhere. A single choice may have its own price. Each photo may say which colour it shows. What is typed stays on the phone as before.
+- **The buyer** sees the sizes and colours on the product's page; what is gone is crossed out and says so. "Add to cart" before the choice is made leads to what is still to choose. The photo of the chosen colour comes into view. The cart, the order, the messages to the shop, the rider's page, the review, a problem and the price list say which one it is, in the reader's language: a common colour is kept by its code, whichever way the shop wrote it.
+- **The counts** stand together on the product's page and under its line in the list: one press for a piece more or less, and one button that keeps all numbers or none. In the bot a button under /offers opens the same with ➖ and ➕, and `/stock 4F2A9C 41=3, 42=0` writes several at once; what cannot be read changes nothing.
+- **A product that is there gets sizes later** and loses one again. Its link, photos, reviews, questions and open orders stay. A size that is taken out keeps only what orders hold; when such an order is called off, the page says how many pieces are in the shop that no size counts. A line in a cart from before asks for the choice, and choosing one takes its place.
+- **When it does not fit** the buyer says which size would, the shop offers it or another one, and it is held from the offer on. Once both have agreed and it is there, that size has one piece less, and the first one is counted again when the shop says that it is good. Staff can decide the same.
+- **The search** knows the sizes and colours that are there, in both languages: "shoes 41", "ጫማ 41" and "ጫማ ቁጥር 41" show first what is there in 41. One that is sold out counts no more until pieces come.
+- **Digital goods and the shared catalogue are as they were.** A filter by size comes later.
+
+### 3. Exact
+
+When several buyers want the last pair at the same moment, the row of its count decides, as for every product: one gets it, and the others read that it is gone (`test_two_buyers_want_the_last_pair_and_one_gets_it`). In the played market every second pair of shoes and every second piece of clothing comes in four sizes, some with a price of their own; they are bought, counted on the site and in the bot, sent back and changed for another size, and the market's own book agrees with MarkX at the end of every day, to the last piece and the last cent.
+
+### 4. PROVISIONAL values
+
+| | Value | Why |
+| --- | --- | --- |
+| P-209-1 | One product: at most 60 choices, in at most two ways, each word up to 24 signs | Eleven sizes in five colours fit; more would be hard to read on a phone |
+| P-209-2 | One line of a list or of the price list names 12 sizes or colours, then "…" | The price list is one message of Telegram |
+| P-209-3 | In the bot: 20 sizes under one message, a button for 10 products, and the sizes in up to 80 signs | Telegram allows a hundred buttons under a message |
+| P-209-4 | 900 presses on ➖ and ➕ an hour for one Telegram account, counted apart from the 120 others | New shoes are a hundred presses, and answering orders must not wait for them |
+| P-209-5 | Another size that has another price is given at the price that was paid | MarkX moves no money; the two can settle a difference between themselves |
+| P-209-6 | Saving the sizes confirms all prices and counts of the product | All of them stand on the page that was saved |
+| P-209-7 | "Few left" looks at all sizes together; each that is sold out is named at its number | With one or two pairs of each size every product would always be "low" |

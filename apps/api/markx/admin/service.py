@@ -41,6 +41,7 @@ from markx.core.errors import Conflict, NotFound, PermissionDenied, ValidationFa
 from markx.delivery.models import DeliveryMode, DeliveryZone, Shipment, ShipmentStatus
 from markx.notifications import service as notifications
 from markx.notifications import step_texts, steps
+from markx.offers import family
 from markx.offers.models import Offer, OfferStatus
 from markx.orders import paying, received
 from markx.orders.deadlines import ADDIS_ABABA
@@ -556,13 +557,14 @@ def _count(db: Session, query: Any) -> int:
     return int(db.scalar(query) or 0)
 
 
-def on_sale(db: Session) -> Select[uuid.UUID, datetime]:
+def on_sale(db: Session) -> Select[uuid.UUID, datetime, uuid.UUID]:
     """Every offer that a buyer can see and order now (AD-14): of a shop that trades, of a
-    product with a photo (D-113). One shop's product is one of them."""
+    product with a photo (D-113). One shop's product is one of them; in several sizes it has an offer for
+    each, and they are one by their last column (D-209)."""
     shown = visibility.all_shown()
     min_level = settings_store.get_int(db, "sellers.min_level_to_publish")
     return (
-        select(ProductVariant.product_id, Offer.price_confirmed_at)
+        select(ProductVariant.product_id, Offer.price_confirmed_at, family.LINE.label("line"))
         .join(Offer, Offer.variant_id == ProductVariant.id)
         .join(Seller, Seller.id == Offer.seller_id)
         .join(shown, shown.c.id == ProductVariant.product_id)
@@ -672,9 +674,11 @@ def dashboard(db: Session, *, now: datetime, days: int) -> dict[str, Any]:
     sink_after = timedelta(days=settings_store.get_int(db, "offers.sink_after_days"))
     live_offers, products_with_offers, fresh_offers = db.execute(
         select(
-            func.count(),
+            func.count(live.c.line.distinct()),
             func.count(func.distinct(live.c.product_id)),
-            func.count().filter(live.c.price_confirmed_at >= now - sink_after),
+            func.count(live.c.line.distinct()).filter(
+                live.c.price_confirmed_at >= now - sink_after
+            ),
         ).select_from(live)
     ).one()
     searches = _count(

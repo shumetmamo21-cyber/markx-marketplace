@@ -20,9 +20,8 @@ from markx.catalog import choices
 from markx.catalog.models import Product, ProductVariant
 from markx.offers.models import Inventory, Offer, OfferStatus
 
-# On `Offer`, `ProductVariant` and `Product`: what counts as one product of a shop. To be counted with
-# `distinct`.
-LINE: Any = case((Product.choices.is_not(None), Product.id), else_=Offer.id)
+# On `Offer` and `ProductVariant`: what counts as one product of a shop. To be counted with `distinct`.
+LINE: Any = case((ProductVariant.choice.is_not(None), ProductVariant.product_id), else_=Offer.id)
 
 
 def _turn(offer: Any, variant: Any) -> Any:

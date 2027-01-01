@@ -83,6 +83,13 @@ class Good:
     methods: tuple[str, ...] = ()
     days: int = 0  # made to order: how many the shop needs
     stays: bool = False  # only in the shop's own town (D-180)
+    size: str = ""  # one of several sizes of the product (D-209), each with its own pieces
+    own_price: bool = False  # it keeps its price when the price of all changes
+
+    @property
+    def line(self) -> str:
+        """What the shop's lists, the price list and the first goal count as one."""
+        return self.product_id if self.size else self.offer_id
 
     def ways_to(self, home: Home) -> dict[str, Way]:
         """How it reaches a buyer who lives there, for how much and in how many hours."""
@@ -198,6 +205,12 @@ class Problem:
     why: str = ""
     # Goods that came back and that the shop has yet to look at.
     to_look_at: bool = False
+    # Another size in the place of a line (D-209).
+    instead: dict[str, Good] = field(default_factory=dict)
+
+    def other(self, line: Line) -> Good:
+        """What the other piece is taken from."""
+        return self.instead.get(line.item_id, line.good)
 
     @property
     def other_is_sent(self) -> bool:
@@ -698,7 +711,7 @@ class Book:
             for line in part.lines:
                 if line.good.counted:
                     change = now.get(line.item_id, 0) - part.other_left.get(line.item_id, 0)
-                    line.good.shelf -= change
+                    problem.other(line).shelf -= change
             part.other_left = now
 
     def kept_in_the_shop(self, good: Good) -> dict[str, int]:
@@ -706,12 +719,11 @@ class Book:
         kept: dict[str, int] = {}
         for part in self.parts:
             for line in part.lines:
-                if line.good is not good:
-                    continue
-                pieces = line.pieces if part.status in ("placed", "confirmed", "ready") else 0
+                waits = line.good is good and part.status in ("placed", "confirmed", "ready")
+                pieces = line.pieces if waits else 0
                 problem = part.problem
                 if problem and problem.way == "another_piece" and not problem.other_is_sent:
-                    pieces += problem.wrong.get(line.item_id, 0)
+                    pieces += problem.wrong.get(line.item_id, 0) * (problem.other(line) is good)
                 if pieces:
                     kept[part.code] = kept.get(part.code, 0) + pieces
         return kept
@@ -801,18 +813,29 @@ class Book:
         part.problem.asked_again = None
         return part.problem
 
-    def _hold(self, part: Part, way: str | None) -> None:
-        """Another piece is held from the offer on, and free again with any other end."""
+    def _hold(self, part: Part, way: str | None, instead: dict[str, Good] | None = None) -> None:
+        """Another piece is held from the offer on, or the other size in its place (D-209), and free
+        again with any other end."""
         problem = part.problem
         assert problem is not None
-        change = (way == "another_piece") - (problem.way == "another_piece")
-        for line in part.lines:
-            if line.good.counted and line.item_id in problem.wrong:
-                line.good.held += change * problem.wrong[line.item_id]
+
+        def held(by: int) -> None:
+            assert problem is not None
+            for line in part.lines:
+                if line.good.counted and line.item_id in problem.wrong:
+                    problem.other(line).held += by * problem.wrong[line.item_id]
+
+        held(-(problem.way == "another_piece"))
+        if instead is not None:
+            problem.instead = instead
+        held(way == "another_piece")
         problem.way = way
 
-    def offered(self, part: Part, way: str, amount: int, goods_back: bool) -> None:
-        self._hold(part, way)
+    def offered(
+        self, part: Part, way: str, amount: int, goods_back: bool,
+        instead: dict[str, Good] | None = None,
+    ) -> None:  # fmt: skip
+        self._hold(part, way, instead)
         problem = self._step(part, "buyer" if way != "none" else "staff")
         problem.amount, problem.goods_back = amount, goods_back
         problem.number += 1
@@ -851,8 +874,8 @@ class Book:
         if problem.way == "another_piece":
             for line in part.lines:
                 if line.good.counted and line.item_id in problem.wrong:
-                    line.good.held -= problem.wrong[line.item_id]
-                    line.good.on_hand -= problem.wrong[line.item_id]
+                    problem.other(line).held -= problem.wrong[line.item_id]
+                    problem.other(line).on_hand -= problem.wrong[line.item_id]
         counted = any(line.good.counted for line in part.lines if line.item_id in problem.wrong)
         problem.to_look_at = problem.goods_back or (problem.way == "another_piece" and counted)
         self.moved(part, "refunded" if problem.way == "all_back" else "completed", by)
