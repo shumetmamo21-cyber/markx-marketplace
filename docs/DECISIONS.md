@@ -18014,7 +18014,7 @@ or the guarding of a sign-in, and no existing test weaker. Repaired is what it f
 
 **Where:** `apps/api/markx/core/sounds.py` (new), `core/slugs.py`, `accounts/passwords.py`, `sellers/service.py`, `orders/last_days.py`, `orders/when_sent.py` (new), `offers/price_list.py`,
 `telegram_bot/`, `rules/drafts/`; `apps/web`: `seller/ShopForms.tsx`, `ApplicationForms.tsx`, `admin/FindSetting.tsx` (new), `lib/setting-groups.ts` (new). Pictures:
-`docs/design/screenshots/small-things.md`.
+`docs/design/screenshots/first-days.md`.
 
 ## D-193 Room for many shops and many goods (the founder's request for the night of 30 December 2026, part 2)
 
@@ -19483,6 +19483,7 @@ None checks less than before.
 | Test | Why |
 | --- | --- |
 | `test_telegram_bot.py` (the new order names the products) | The message has one more line, the number of pieces; the test reads both lines |
+| `test_catalog.py`, `test_d114_made_to_order.py` | A refusal about one field names it; the tests read what is said, and the field too |
 | `test_seller_onboarding.py` | A shop's checks have one more, "Phone of the owner confirmed"; the test reads that all others are done and this one is not needed |
 | `test_python_audit_gate.py` | An exception holds 31 days at most; for the one of Pillow alone the founder decided 15 February 2027, and the test names it |
 | `menu.test.ts` | One more page in the staff area: 34 instead of 33, named in its group |
@@ -19492,4 +19493,4 @@ None checks less than before.
 
 ### 5. New tests
 
-`test_d211_small_things.py` (10), `at-the-field.test.ts`, `for-shops.test.ts`, more in `worker.test.ts`, `inside.test.ts` and `processes.test.ts`, the journeys `at-the-field.mjs` and `small-things.mjs`, and a twelfth step in `inside-telegram.mjs`. The pages: `docs/design/screenshots/small-things.md`.
+`test_d211_small_things.py` (10), `at-the-field.test.ts`, `for-shops.test.ts`, more in `worker.test.ts`, `inside.test.ts` and `processes.test.ts`, the journeys `at-the-field.mjs` and `first-days.mjs`, and a twelfth step in `inside-telegram.mjs`. The pages: `docs/design/screenshots/first-days.md`.

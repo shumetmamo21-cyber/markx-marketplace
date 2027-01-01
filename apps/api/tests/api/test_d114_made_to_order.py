@@ -108,7 +108,9 @@ def test_a_buyer_orders_it_with_a_note_and_the_shop_confirms_the_day_it_will_be_
     )  # fmt: skip
     assert quote.status_code == 422
     assert error_code(quote) == "buyer_note_required"
-    assert quote.json()["error"]["details"] == {"offer_ids": [offer_id]}
+    assert quote.json()["error"]["details"] == {
+        "offer_ids": [offer_id], "fields": [{"field": "note", "kind": "said"}],
+    }  # fmt: skip
     # A note of at most 300 characters, on an item made to order only.
     too_long = buyer.put(f"/cart/items/{offer_id}", json={"quantity": 1, "note": "x" * 301})
     assert too_long.status_code == 422
@@ -153,6 +155,7 @@ def test_a_buyer_orders_it_with_a_note_and_the_shop_confirms_the_day_it_will_be_
         assert (refused.status_code, error_code(refused)) == (422, "ready_by_invalid")
         assert refused.json()["error"]["details"] == {
             "earliest": today.isoformat(), "latest": (today + timedelta(days=90)).isoformat(),
+            "fields": [{"field": "ready_by", "kind": "said"}],
         }  # fmt: skip
     ready_by = today + timedelta(days=7)
     confirmed = _confirm(bazaar, part["id"], ready_by=ready_by)
