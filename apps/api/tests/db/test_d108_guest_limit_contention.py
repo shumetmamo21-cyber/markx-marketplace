@@ -108,8 +108,10 @@ def test_two_guests_with_one_number_at_once_get_one_order(
 def test_two_guests_behind_one_address_at_once_cannot_pass_its_limit_together(
     bazaar: Bazaar, db: Session, round_: int
 ) -> None:
-    """Two of the three open guest orders an address may have (P-108-4) are
-    taken; two new numbers from that address at the same moment: one order."""
+    """Two of the three open guest orders that an address may have here (200 as MarkX ships,
+    P-208-2) are taken; two new numbers from that address at the same moment: one order."""
+    settings_store.set_setting(db, "guest_checkout.max_open_orders_per_ip", 3)
+    db.commit()
     for n in range(2):
         _place(bazaar, _browser(bazaar), phone=f"091188810{n}", ip="198.51.100.20")
     tokens = [_browser(bazaar) for _ in range(2)]

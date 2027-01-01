@@ -135,7 +135,7 @@ DESCRIPTIONS_AM: dict[str, str] = named(
             "ምትክ)። ሲጠፋ፦ ለእንግዳ ዕቃው የሚደርሰው በማድረስ ብቻ ነው።"
         ),
         "guest_checkout.max_open_orders_per_browser": (
-            "ጊዜያዊ (P-208-1)፦ ማንም ያላረጋገጠው ስልክ ቁጥር ይዘው ከአንድ ብራውዘር በአንድ ጊዜ ሊኖሩ የሚችሉ ገና ያልተጠናቀቁ ትዕዛዞች፣ የተጻፉት ቁጥሮች "
+            "ጊዜያዊ (P-208-1)፦ ማንም ያላረጋገጠው ስልክ ቁጥር ይዘው ከአንድ አሳሽ በአንድ ጊዜ ሊኖሩ የሚችሉ ገና ያልተጠናቀቁ ትዕዛዞች፣ የተጻፉት ቁጥሮች "
             "ማንኛቸውም ቢሆኑ። ከዚህ ጎን እያንዳንዱ ቁጥር የራሱ ያነሰ ገደብ አለው።"
         ),
         "guest_checkout.max_open_orders_per_ip": (
@@ -146,10 +146,10 @@ DESCRIPTIONS_AM: dict[str, str] = named(
         "guest_checkout.attempts_per_ip_per_hour": "ጊዜያዊ (P-208-3)፦ አንድ የኔትወርክ አድራሻ በሰዓት ሊሞክራቸው የሚችላቸው እንዲህ ያሉ ትዕዛዞች።",
         "guest_checkout.cancellations_per_ip_per_day": (
             "ጊዜያዊ (P-208-4)፦ ከአንድ የኔትወርክ አድራሻ ያዘዙ ገዢዎች በ24 ሰዓት ውስጥ ሊሰርዟቸው የሚችሉ ትዕዛዞች፤ ከዚያ በኋላ ከዚያ የሚያዝዙት ቁጥራቸውን "
-            "ማረጋገጥ አለባቸው። ለአንድ ቁጥርና ለአንድ ብራውዘር የሚሠራው orders.cancellations_before_cooldown ነው።"
+            "ማረጋገጥ አለባቸው። ለአንድ ቁጥርና ለአንድ አሳሽ የሚሠራው orders.cancellations_before_cooldown ነው።"
         ),
         "guest_checkout.waiting_pieces_per_ip_and_offer": (
-            "ጊዜያዊ (P-208-5)፦ ከአንድ የኔትወርክ አድራሻ ታዝዘው የሱቁን መልስ ሊጠብቁ የሚችሉ የአንድ ምርት ብዛቶች። ለአንድ ቁጥርና ለአንድ ብራውዘር የሚሠራው "
+            "ጊዜያዊ (P-208-5)፦ ከአንድ የኔትወርክ አድራሻ ታዝዘው የሱቁን መልስ ሊጠብቁ የሚችሉ የአንድ ምርት ብዛቶች። ለአንድ ቁጥርና ለአንድ አሳሽ የሚሠራው "
             "orders.max_unconfirmed_units_per_offer ነው።"
         ),
         "guest_checkout.waiting_pieces_per_ip_and_shop": "ጊዜያዊ (P-208-5)፦ ተመሳሳዩ ለአንድ ሱቅ ምርቶች ሁሉ በአንድ ላይ።",

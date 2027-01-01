@@ -1090,8 +1090,6 @@ def test_the_email_settings_are_provisional_in_both_languages() -> None:
     shipped = {
         "email.daily_total": (1, 399, 0, settings_store.MOST_A_DAY),
         "email.daily_confirmations": (2, 300, 0, 399),
-        "auth.email_requests_per_ip_per_hour": (3, 20, 1, 1000),
-        "auth.email_requests_per_network_per_day": (3, 100, 1, 10000),
         "auth.email_per_address_per_hour": (4, 5, 1, 100),
         "auth.email_per_address_per_day": (4, 10, 1, 100),
         "auth.email_per_account_per_day": (5, 20, 1, 100),
@@ -1104,6 +1102,14 @@ def test_the_email_settings_are_provisional_in_both_languages() -> None:
         assert (spec.default, spec.minimum, spec.maximum) == (default, least, most), key
         assert spec.description.startswith(f"PROVISIONAL (P-122-{number})"), key
         assert DESCRIPTIONS_AM[key].startswith(f"ጊዜያዊ (P-122-{number})"), key
+    # What a whole address and network may ask for has new values since D-208.
+    for key, most in (("ip_per_hour", 1000), ("network_per_day", 10000)):
+        spec = settings_store.SETTINGS[f"auth.email_requests_per_{key}"]
+        assert (spec.default, spec.minimum, spec.maximum) == (
+            {"ip_per_hour": 150, "network_per_day": 250}[key], 1, most,
+        )  # fmt: skip
+        assert spec.description.startswith("PROVISIONAL (P-208-7)")
+        assert DESCRIPTIONS_AM[spec.key].startswith("ጊዜያዊ (P-208-7)")
     named = {key for key in settings_store.SETTINGS if "email" in key}
     assert set(shipped) == {
         key for key in named if "P-122-" in settings_store.SETTINGS[key].description

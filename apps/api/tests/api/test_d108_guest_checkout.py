@@ -457,7 +457,19 @@ def test_a_guest_always_counts_as_a_brand_new_buyer(bazaar: Bazaar, db: DbSessio
 # -- the buying limits, counted per phone number and per network address --------------------------------
 
 
+def _names_the_limit_and_the_way_on(refused: Any, kind: str, limit: int) -> None:
+    """Since D-208 the refusal says also from when it is possible again, and how to go on now."""
+    details = refused.json()["error"]["details"]
+    assert (details["limit_kind"], details["limit"]) == (kind, limit)
+    assert set(details) == {"limit_kind", "limit", "order_again_at", "words", "confirm"}
+    assert datetime.fromisoformat(details["order_again_at"]) > datetime.now(UTC)
+    assert details["words"]
+
+
 def test_the_open_order_limit_counts_per_network_address(bazaar: Bazaar, db: DbSession) -> None:
+    # The limit of a whole address stands high since D-208; here it is three, to reach it.
+    settings_store.set_setting(db, "guest_checkout.max_open_orders_per_ip", 3)
+    db.commit()
     for n in range(3):  # three guests behind one address, three numbers
         _guest_order(bazaar, phone=f"091177720{n}", ip="203.0.113.50")
     fourth = _visitor("203.0.113.50")
@@ -465,7 +477,7 @@ def test_the_open_order_limit_counts_per_network_address(bazaar: Bazaar, db: DbS
     refused = _place(fourth, bazaar, phone="0911777209")
     assert refused.status_code == 409, refused.text
     assert error_code(refused) == "guest_network_limit"
-    assert refused.json()["error"]["details"] == {"limit_kind": "open_orders", "limit": 3}
+    _names_the_limit_and_the_way_on(refused, "open_orders", 3)
     # Nothing of the other guests is named.
     for n in range(3):
         assert f"91177720{n}" not in refused.text
@@ -497,6 +509,8 @@ def test_the_unit_limits_count_per_phone_number_and_per_network_address(
     # Room for bigger orders, so the unit limits (5 of an offer, 10 of a shop) decide.
     settings_store.set_setting(db, "risk.new_account_max_order_value_santim", 100_000_000)
     settings_store.set_setting(db, "risk.new_account_max_open_orders", 10)
+    # An address has a limit of its own since D-208, much higher; here it is the same five.
+    settings_store.set_setting(db, "guest_checkout.waiting_pieces_per_ip_and_offer", 5)
     db.commit()
     _guest_order(bazaar, quantity=3, ip="203.0.113.70")
     # The same number from another address: 3 + 3 > 5 of one offer.
@@ -509,7 +523,7 @@ def test_the_unit_limits_count_per_phone_number_and_per_network_address(
     add_to_cart(neighbour, bazaar.a128["id"], 3)
     refused = _place(neighbour, bazaar, phone="0911777301")
     assert error_code(refused) == "guest_network_limit"
-    assert refused.json()["error"]["details"] == {"limit_kind": "unconfirmed_offer", "limit": 5}
+    _names_the_limit_and_the_way_on(refused, "unconfirmed_offer", 5)
     # Two units fit under both.
     add_to_cart(neighbour, bazaar.a128["id"], 2)
     assert _place(neighbour, bazaar, phone="0911777301").status_code == 201
@@ -527,8 +541,10 @@ def test_the_order_value_cap_and_the_checkout_rate_apply_to_guests(
     assert error_code(_place(visitor, bazaar)) == "order_too_large"
     assert error_code(_place(visitor, bazaar, phone="0911777401")) == "order_too_large"
     limited = _place(visitor, bazaar, phone="0911777402")
-    assert limited.status_code == 429
-    assert error_code(limited) == "rate_limited"
+    # Since D-208 in the words of the address's other limits, with the way on.
+    assert limited.status_code == 409
+    assert error_code(limited) == "guest_network_limit"
+    _names_the_limit_and_the_way_on(limited, "attempts", 2)
     assert ratelimit.current("checkout:guest:ip:203.0.113.80", timedelta(hours=1)) == 3
 
 
@@ -800,7 +816,8 @@ def test_the_shop_sees_a_guest_order_exactly_as_a_signed_in_buyers(
     ).all()
     assert len(placed_alerts) == 2
     assert {tuple(sorted(n.params)) for n in placed_alerts} == {
-        ("order_code", "seller_id", "seller_order_id")
+        # Nobody confirmed the number on either of them (D-208).
+        ("number_unconfirmed", "order_code", "seller_id", "seller_order_id")
     }
     assert {n.user_id for n in placed_alerts} == {placed_alerts[0].user_id}
 

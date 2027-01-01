@@ -130,12 +130,23 @@ def test_the_new_buyer_limits_are_provisional_settings(db: DbSession) -> None:
     for key, number in (
         ("risk.new_account_max_order_value_santim", "P-108-2"),
         ("risk.new_account_max_open_orders", "P-108-3"),
-        ("guest_checkout.max_open_orders_per_ip", "P-108-4"),
-        ("guest_checkout.attempts_per_ip_per_hour", "P-108-5"),
     ):
         spec = settings_store.SETTINGS[key]
         assert spec.description.startswith(f"PROVISIONAL ({number})"), key
         assert "before going live" in spec.description, key
+        assert DESCRIPTIONS_AM[key].startswith(f"ጊዜያዊ ({number})"), key
+    # What a whole network address may do has new values, and new numbers, since D-208.
+    for key, number, default in (
+        ("guest_checkout.max_open_orders_per_browser", "P-208-1", 3),
+        ("guest_checkout.max_open_orders_per_ip", "P-208-2", 200),
+        ("guest_checkout.attempts_per_ip_per_hour", "P-208-3", 600),
+        ("guest_checkout.cancellations_per_ip_per_day", "P-208-4", 60),
+        ("guest_checkout.waiting_pieces_per_ip_and_offer", "P-208-5", 100),
+        ("guest_checkout.waiting_pieces_per_ip_and_shop", "P-208-5", 400),
+    ):
+        spec = settings_store.SETTINGS[key]
+        assert spec.default == default, key
+        assert spec.description.startswith(f"PROVISIONAL ({number})"), key
         assert DESCRIPTIONS_AM[key].startswith(f"ጊዜያዊ ({number})"), key
     # The founder's decisions are settings too, and say whose decision they are:
     # P-108-1 became one on 25 November 2026 (F-27, D-109).

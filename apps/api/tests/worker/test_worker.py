@@ -114,6 +114,7 @@ def test_the_worker_runs_the_jobs_that_were_waiting_for_it(db: Session) -> None:
         "staff.tell_at_once": 0,  # nobody of the staff has Telegram here (D-146)
         "staff.tell_of_orders": 0,  # nor of single orders (D-165)
         "staff.what_waits": 0,
+        "staff.tell_of_refused": 0,  # nobody was turned away (D-208)
         "sellers.activate_due_payout_accounts": 0,
         "search.rebuild_older": 0,  # no document of an earlier version (D-169)
         "search.rebuild_all": 1,  # the one approved product
@@ -181,6 +182,7 @@ def test_the_worker_runs_the_jobs_that_were_waiting_for_it(db: Session) -> None:
         "rules.tell_everybody": (True, 0),
         "ops.reconcile": (True, 0),
         "ops.watch": (True, 0),
+        "staff.tell_of_refused": (True, 0),
     }
     db.rollback()
     assert db.scalar(select(Offer.status).where(Offer.id == offer["id"])) == "stale"

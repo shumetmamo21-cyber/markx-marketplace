@@ -8,7 +8,7 @@
 
 - **Your account:** your name, phone number, email address and language, your password in a form that cannot be read back, and the number of your Telegram account when you connect it. It is there so that you can sign in and be told about your orders. [[brand]] tells you in Telegram; when no message reaches you there, and you have confirmed your email address, by email.
 - **Your places of delivery:** names, up to two phone numbers, the town or the area, landmarks, a note for the rider, a photo of your gate if you add one, and the point on the map where you are, if you press the button for it there. Your phone is asked for that point only then, and you can take it away again; an order that you have placed keeps the point it was placed with. It is there so that your goods find you.
-- **Your orders:** what you ordered, from whom, the price, the place, how it went, and what was written about it; and, when you confirmed by phone that an order may be handed over without the code, whom [[brand]]'s staff reached and at which number. For an order as a guest the same, with the name and phone number you gave; and, if you choose to keep the order in Telegram or by email, the number of that Telegram account or the email address, for this order only; the same holds for the phone on which you say yes to its news. [[brand]] makes no account of them.
+- **Your orders:** what you ordered, from whom, the price, the place, how it went, and what was written about it; and, when you confirmed by phone that an order may be handed over without the code, whom [[brand]]'s staff reached and at which number. For an order as a guest the same, with the name and phone number you gave; and, if you choose to keep the order in Telegram or by email, the number of that Telegram account or the email address, for this order only; the same holds for the phone on which you say yes to its news. [[brand]] makes no account of them. When you confirm the number of an order in Telegram, [[brand]] keeps for 30 days that it was confirmed in this browser.
 - **Problems, reviews and reports:** what you write and the photos you add. [[brand]] takes the place and the camera out of every photo.
 - **Payments:** which way you paid, and the reference number you type for a digital product. [[brand]] never sees your bank account or your telebirr account.
 - **What you searched for,** and what you asked [[brand]] to find, with the phone number you left for it.
@@ -81,7 +81,7 @@
 # What your browser keeps
 
 - That you are signed in: for 90 days, or until you have not used [[brand]] for 30 days. [[brand]]'s staff: for at most 12 hours.
-- That this browser is known to you: one year.
+- That this browser is known to you: one year. An order with a phone number that nobody has confirmed is counted for this browser too, so that one browser cannot hold a shop's goods with many numbers.
 - Your cart as a visitor: 30 days.
 - Your language, and the town or the area where your goods should go, once you have said it: one year.
 - For some minutes: the steps of signing in with Telegram.

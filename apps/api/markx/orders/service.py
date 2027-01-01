@@ -2233,7 +2233,8 @@ def place_guest_order(
     )
     _refuse_too_many_open_orders(db, open_orders, who=who, orders=still_open, language=said_in)
     # The cancellation cool-down (D-099) counts a buyer's own cancellations.
-    # A guest may cancel since F-28 (D-109), so it counts per number, and per browser (D-208).
+    # A guest may cancel since F-28 (D-109), so it counts per number (PROVISIONAL P-109-1), and per
+    # browser (D-208).
     _refuse_during_guest_cancellation_cooldown(db, by_phone, now)
     _refuse_above_unconfirmed_for(db, by_phone, quote)
     _refuse_above_browser_and_address(db, unproved, quote, now)

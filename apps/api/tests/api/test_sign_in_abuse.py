@@ -402,7 +402,6 @@ def test_staff_are_alerted_before_the_budget_runs_out(db: Session) -> None:
 def test_the_new_limits_are_provisional_settings() -> None:
     for key, number in (
         ("auth.telegram_sign_in_minutes", "P-101-1"),
-        ("auth.telegram_sign_ins_per_ip_per_hour", "P-101-2"),
         ("auth.telegram_init_data_max_age_seconds", "P-101-3"),
         ("auth.staff_failures_before_lock", "P-101-4"),
         ("auth.staff_lock_minutes", "P-101-4"),
@@ -414,6 +413,10 @@ def test_the_new_limits_are_provisional_settings() -> None:
         spec = settings_store.SETTINGS[key]
         assert spec.description.startswith(f"PROVISIONAL ({number})"), key
         assert "before going live" in spec.description, key
+    # Many phones share one address (D-208).
+    wide = settings_store.SETTINGS["auth.telegram_sign_ins_per_ip_per_hour"]
+    assert wide.description.startswith("PROVISIONAL (P-208-7)")
+    assert wide.default == 600
 
 
 def test_the_rules_are_marked_provisional_where_they_live() -> None:

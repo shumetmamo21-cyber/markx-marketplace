@@ -56,7 +56,7 @@ WORDS: dict[str, dict[str, str]] = {
     "browser": {
         "en": "Orders from this browser with a phone number that nobody has confirmed: at most {limit} "
         "can be open at a time.",
-        "am": "ማንም ያላረጋገጠው ስልክ ቁጥር ይዘው ከዚህ ብራውዘር የታዘዙና ገና ያልተጠናቀቁ ትዕዛዞች በአንድ ጊዜ ቢበዛ {limit} ሊሆኑ ይችላሉ።",
+        "am": "ማንም ያላረጋገጠው ስልክ ቁጥር ይዘው ከዚህ አሳሽ የታዘዙና ገና ያልተጠናቀቁ ትዕዛዞች በአንድ ጊዜ ቢበዛ {limit} ሊሆኑ ይችላሉ።",
     },
     "browser_ends": {
         "en": "As soon as one of them is handed over, you can order again.",
