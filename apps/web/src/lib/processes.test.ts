@@ -24,7 +24,7 @@ async function freePort(): Promise<number> {
 }
 
 /** The image's own start, before a small server that says which process answers. */
-async function begin(many: string, server?: string) {
+async function begin(many: string, server?: string, more: Record<string, string> = {}) {
   const app = mkdtempSync(path.join(tmpdir(), "markx-web-"));
   cpSync("deploy", path.join(app, "deploy"), { recursive: true });
   writeFileSync(path.join(app, "package.json"), '{"type": "commonjs"}');
@@ -37,12 +37,12 @@ async function begin(many: string, server?: string) {
   const port = await freePort();
   const child = spawn(process.execPath, ["deploy/start.mjs"], {
     cwd: app,
-    env: { PATH: process.env.PATH, NODE_ENV: "production", PORT: String(port), MARKX_WEB_PROCESSES: many },
+    env: { PATH: process.env.PATH, NODE_ENV: "production", PORT: String(port), MARKX_WEB_PROCESSES: many, ...more },
     stdio: "ignore",
   });
   running.push(child);
   const ended = new Promise<number | null>((done) => child.on("exit", (code) => done(code)));
-  const ask = async (): Promise<[number, string[]]> => (await fetch(`http://127.0.0.1:${port}/`, { signal: AbortSignal.timeout(1_000) })).json();
+  const ask = async (where = "/"): Promise<[number, string[]]> => (await fetch(`http://127.0.0.1:${port}${where}`, { signal: AbortSignal.timeout(1_000) })).json();
   const who = async (times: number) => {
     const pids = new Set<number>();
     for (let i = 0; i < times; i += 1) pids.add((await ask())[0]);
@@ -60,11 +60,14 @@ const until = async (what: () => Promise<boolean>) => {
 };
 
 describe("the processes of the website", () => {
-  it("is one, as before, when nothing is said", async () => {
+  it("is one when nothing is said, beside the one that looks after it", async () => {
     expect(howManyProcesses({})).toBe(1);
     const site = await begin("");
     await until(async () => (await site.who(4)).size === 1);
-    expect([...(await site.who(4))]).toEqual([site.child.pid]);
+    const [only, ...more] = await site.who(4);
+    expect(more).toEqual([]);
+    // The first process draws no pages: a loop without an end in one page would stop it too (D-206).
+    expect(only).not.toBe(site.child.pid);
   });
 
   it("are as many as were said, all of them answer, and one that dies is replaced", async () => {
@@ -79,6 +82,24 @@ describe("the processes of the website", () => {
       return now.size === 3 && !now.has(gone);
     });
   }, 20_000);
+
+  it("is started anew by itself when it hangs, and one that only takes long is left alone", async () => {
+    const site = await begin("", `require("node:http").createServer((q, a) => {
+      if (q.url === "/hangs") for (;;);
+      if (q.url === "/long") { const end = Date.now() + 700; while (Date.now() < end); }
+      a.setHeader("connection", "close"); a.end(JSON.stringify([process.pid, process.execArgv]));
+    }).listen(process.env.PORT, "127.0.0.1");
+    process.on("SIGTERM", () => process.exit(0));`, { MARKX_WEB_SILENT_MS: "2500" });
+    await until(async () => (await site.who(2)).size === 1);
+    const [before] = await site.who(1);
+    await site.ask("/long");
+    expect([...(await site.who(1))]).toEqual([before]);
+    await expect(site.ask("/hangs")).rejects.toThrow();
+    await until(async () => ![...(await site.who(1))].includes(before!));
+    expect((await site.who(4)).size).toBe(1);
+    site.child.kill("SIGTERM");
+    expect(await site.ended).toBe(0);
+  }, 30_000);
 
   it("end together when the container is told to stop", async () => {
     const site = await begin("2");

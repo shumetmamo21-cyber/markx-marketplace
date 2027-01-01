@@ -124,7 +124,7 @@ from markx.orders.status import (
     move_allowed,
 )
 from markx.payments import ledger
-from markx.payments.fees import FeeLine, seller_order_fee
+from markx.payments.fees import Fee, FeeLine, seller_order_fee
 from markx.payments.models import (
     CommissionRule,
     FeeCharge,
@@ -3225,6 +3225,13 @@ def complete_seller_order(
     return seller_order
 
 
+def fee_as_ordered(db: Session, seller_order: SellerOrder, items: list[OrderItem]) -> Fee:
+    """The fee of a part by the rate and the ceiling that its lines got when they were ordered, on what
+    the shop keeps of their price (D-176)."""
+    # Each rule's cap per order applies here (D-099): no fee exceeds it.
+    return seller_order_fee(fee_lines(items, _given_back_of(db, seller_order, items)))
+
+
 def charge_fee_for(db: Session, seller_order: SellerOrder, *, now: datetime) -> None:
     """MarkX's fee on a sale that stands: one that completes, or one that staff
     find was delivered although the shop had said otherwise (D-134). Once for
@@ -3238,8 +3245,7 @@ def charge_fee_for(db: Session, seller_order: SellerOrder, *, now: datetime) -> 
             .order_by(OrderItem.id)
         )
     )
-    # Each rule's cap per order applies here (D-099): no fee exceeds it.
-    computed = seller_order_fee(fee_lines(items, _given_back_of(db, seller_order, items)))
+    computed = fee_as_ordered(db, seller_order, items)
     # D-117 (F-34): completed in its shop's free founding months, the sale
     # costs nothing; completed later, it pays the rate copied at placement.
     free = founding.free_rule_at(db, seller_order.seller_id, now)

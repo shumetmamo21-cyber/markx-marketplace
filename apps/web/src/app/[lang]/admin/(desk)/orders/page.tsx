@@ -35,7 +35,8 @@ import { BACK } from "@/lib/icons";
 import { BUTTON, CARD, FIELD, HEADING, LINK } from "@/lib/ui";
 
 const PART = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
-const CODE = /^[A-Z]{2}-[34679ACDEFGHJKMNPQRTUVWXY]{6}$/;
+// As somebody says it on the phone: also without the two letters or the line between (D-206).
+const CODE = /^(?:[A-Z]{2})?[34679ACDEFGHJKMNPQRTUVWXY]{6}$/;
 
 export const generateMetadata = ({ params }: PageProps<"/[lang]/admin/orders">) => staffTitled(params, (t) => t.admin.navOrders);
 
@@ -48,7 +49,7 @@ export default async function OrdersDeskPage({ params, searchParams }: PageProps
   const messages = await getMessages(lang);
   const query = await searchParams;
   const one = (value: string | string[] | undefined) => (typeof value === "string" ? value : "");
-  const code = one(query.code).trim().toUpperCase();
+  const code = one(query.code).replace(/[\s-]+/g, "").toUpperCase();
   // Without a code the page is the list (D-165).
   const show = SHOWS.find((name) => name === query.show) ?? "needs";
   const before = PART.test(one(query.before)) ? one(query.before) : undefined;

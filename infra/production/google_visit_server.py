@@ -605,7 +605,9 @@ def new_email(given: dict[str, Any]) -> dict[str, Any]:
         raise Refused("not_an_email_address")
     if not DOMAIN.fullmatch(texts["server"]):
         raise Refused("not_a_mail_server")
-    if not re.fullmatch(r"[!-&(-\[\]-~]{2,254}", texts["user"]) or not re.fullmatch(
+    # Gmail signs in with the address itself (D-206).
+    gmail = texts["server"] == "smtp.gmail.com" and not texts["user"]
+    if (not gmail and not re.fullmatch(r"[!-&(-\[\]-~]{2,254}", texts["user"])) or not re.fullmatch(
         r"[!-&(-\[\]-~]{8,250}", texts["password"]
     ):
         raise Refused("not_a_name_and_password")

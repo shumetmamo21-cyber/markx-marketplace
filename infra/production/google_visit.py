@@ -128,7 +128,7 @@ ANSWER = "MARKX-ANSWER:"
 # The other file of the visit, as it was when this one was written. They are loaded one after
 # the other: when a new version came in between, the visit does not begin. (A file that breaks
 # off on the way is loaded again by the line itself.) A test holds the two together.
-SERVER_FILE = "1d838d9b8c448c96120917cd06fa6a5cef0cd057047dc9c9852968b47dd55a6e"
+SERVER_FILE = "44e8a82568def8a71d7cb31d931f9924e838d877be93e19c5c7846a6d98f8ea5"
 # Google's own page for choosing an account, which leads back to Cloud Shell.
 CHOOSE_ACCOUNT = (
     "https://accounts.google.com/AccountChooser?continue=https://shell.cloud.google.com"
@@ -2179,9 +2179,8 @@ def _lines_for_email(v: Visit, name: str, spf: str) -> list[str]:
         if "._domainkey" in at:
             dkim.append(at.partition("._domainkey")[0])
         v.say(f"ተጽፏል፦ {at} {kind}", f"Written: {at} {kind}. The next one, or only Enter.")
-    if spf and not any(
-        "v=spf1" in x for x in (_line_there(v, zone, name, "TXT") or {}).get("rrdatas") or []
-    ):
+    there = " ".join((_line_there(v, zone, name, "TXT") or {}).get("rrdatas") or []).lower()
+    if spf and not all(w in there for w in spf.lower().split() if w.startswith("include:")):
         _write_line(v, zone, name, "TXT", _beside(v, zone, name, _as_google_keeps_it("TXT", spf)))
     if _line_there(v, zone, f"_dmarc.{name}", "TXT") is None:
         _write_line(v, zone, f"_dmarc.{name}", "TXT", [_as_google_keeps_it("TXT", policy)])
@@ -2194,15 +2193,90 @@ def _lines_for_email(v: Visit, name: str, spf: str) -> list[str]:
     return list(dict.fromkeys(dkim))
 
 
+def _joined_spf(lines: list[str]) -> str:
+    """One line of several, each once and in its order. What stands last ("all": what becomes of everybody
+    else) is that of the first line that has one, or a redirect to somebody else's rule, which a line with
+    an "all" does not follow."""
+    senders: list[str] = []
+    last = ""
+    for line in lines:
+        for word in line.replace('" "', "").strip('"').split()[1:]:
+            low = word.lower()
+            if re.fullmatch(r"[+~?-]?all", low) or low.startswith("redirect="):
+                last = last or word
+            elif low not in [one.lower() for one in senders]:
+                senders.append(word)
+    # Somebody else's rule counts only where nothing else stands: it joins the others as they are.
+    if last.lower().startswith("redirect="):
+        senders.append("include:" + last.partition("=")[2])
+        last = "~all"
+    return _as_google_keeps_it("TXT", " ".join(["v=spf1", *senders, last or "~all"]))
+
+
 def _beside(v: Visit, zone: str, at: str, value: str) -> list[str]:
-    """The other TXT lines of the name stay; an SPF line takes the place of the one before, for two
-    count as none."""
+    """The other TXT lines of the name stay. A name may have one SPF line alone, for two count as none:
+    who is named in the new one joins those who are there, and nobody is taken off (D-206)."""
     there = [str(x) for x in (_line_there(v, zone, at, "TXT") or {}).get("rrdatas") or []]
     if value.lower().startswith('"v=spf1'):
-        there = [x for x in there if not x.lower().startswith('"v=spf1')]
+        before = [x for x in there if x.lower().startswith('"v=spf1')]
+        there = [x for x in there if x not in before]
+        value = _joined_spf([*before, value])
     if value.lower().startswith('"v=dmarc1'):
         there = []
     return [*(x for x in there if x != value), value]
+
+
+def _try_the_mail(v: Visit, mail: dict[str, str], title: str) -> None:
+    """All of a mail service's settings at once, tried with one email; the ones before come back when it
+    does not go out."""
+    if not v.address:
+        v.address = v.ask_address(
+            "የሙከራ ኢሜይል ወደ የትኛው አድራሻ ልላክ?", "To which address shall I send a test email?"
+        )
+    v.say(
+        "ሰርቨሩ ላይ እየሞከርኩ ነው። እስከ 10 ደቂቃ ሊወስድ ይችላል።",
+        "I am trying it on the server. It may take up to 10 minutes.",
+    )
+    answer = v.server("new-email", {**mail, "send_to": v.address}, timeout=2400)  # fmt: skip
+    v.at = "server new-email"
+    if answer.get("email") != "new":
+        v.say("የመልዕክት ሰርቨሩ አልተቀበለውም፤ የድሮው ተመልሷል። ብዙ አገልግሎቶች መጀመሪያ መለያዎን ያጸድቃሉ።",
+              "The mail server did not take it; the old one is back. Many services first have to approve your account.")  # fmt: skip
+        raise Trouble("the_mail_service_refused", str(answer.get("why")))
+    v.proven = True
+    v.say(f"ኢሜይሎቹ አሁን ከ{mail['address']} ይላካሉ{f' ({title})' if title else ''}። የሙከራ ኢሜይል ወደ {v.address} ተልኳል፤ ሳጥንዎን ይመልከቱ።",
+          f"Emails come from {mail['address']} now{f' ({title})' if title else ''}. A test email is on its way to {v.address}; look in "
+          "that mailbox.")  # fmt: skip
+    if answer.get("genuine"):
+        v.line(f"   {answer['genuine']}\n")
+    if answer.get("secrets_copy") == "failed":
+        raise Trouble(
+            "new_secrets_not_all_taken",
+            "the new secrets work; deploy.sh escrow-secrets failed: run it again",
+        )
+
+
+def _back_to_gmail(v: Visit) -> None:
+    """From a mail service to a mailbox of Gmail again (D-206), without the domain's own sender. The lines
+    at the name stay: they harm nothing, and another day they are needed again."""
+    mailbox = v.ask_address("ኢሜይሎቹ ከየትኛው የጂሜይል አድራሻ ይላኩ?", "From which Gmail address shall the emails come?")
+    password = _hidden(
+        v, GOOGLE_PASSWORD,
+        "የጂሜይሉን App password ይለጥፉ (16 ፊደላት፣ https://myaccount.google.com/apppasswords)። አይታይም። ለመተው Enter ብቻ ይጫኑ።",
+        "Paste an app password of that mailbox (16 letters, https://myaccount.google.com/apppasswords). It is not "
+        "shown. Press only Enter to leave it.",
+        "App password 16 ፊደላት ብቻ ነው። የጂሜይሉን የራሱን የይለፍ ቃል አያስገቡ።",
+        "An app password is 16 letters. Never type the mailbox's own password.",
+    )  # fmt: skip
+    if not password:
+        v.say("ምንም አልተቀየረም።", "Nothing was changed.")
+        return
+    _try_the_mail(v, {
+        "address": mailbox, "server": "smtp.gmail.com", "user": "", "password": password, "dkim": "",
+    }, "Gmail")  # fmt: skip
+    v.say("ጂሜይል በቀን ወደ 400 ኢሜይሎች ብቻ ይልካል፦ በ«ቅንብሮች» ውስጥ email.daily_totalን ወደ 399 ይመልሱ፤ email.reply_toን ባዶ ያድርጉት።",
+          "Gmail sends only about 400 emails a day: in the staff area under \"Settings\" put email.daily_total back "
+          "to 399, and empty email.reply_to.")  # fmt: skip
 
 
 def step_email(v: Visit) -> None:
@@ -2210,8 +2284,11 @@ def step_email(v: Visit) -> None:
     name = str(found.get("domain") or "")
     if not name or found.get("host") != name:
         raise Trouble("the_site_has_no_domain_yet")
-    which = _ask(v, "የትኛው የኢሜይል አገልግሎት ነው?\n1. Amazon SES\n2. Resend\n3. SMTP2GO\n4. ሌላ",
-                 "Which mail service is it? (4: another one)", r"[1-4]")  # fmt: skip
+    which = _ask(v, "የትኛው የኢሜይል አገልግሎት ነው?\n1. Amazon SES\n2. Resend\n3. SMTP2GO\n4. ሌላ\n5. ወደ ጂሜይል መመለስ",
+                 "Which mail service is it? (4: another one; 5: back to Gmail)", r"[1-5]")  # fmt: skip
+    if which == "5":
+        _back_to_gmail(v)
+        return
     title, server, spf = SERVICES[which]
     shown = _ask(
         v,
@@ -2257,38 +2334,13 @@ def step_email(v: Visit) -> None:
         if not re.fullmatch(r"[!-&(-\[\]-~]{8,250}", password):
             v.say("ይህ እንዲህ ሊሆን አይችልም፤ እንደገና ይለጥፉ።", "It cannot be like that; paste it once more.")
             password = ""
-    if not v.address:
-        v.address = v.ask_address(
-            "የሙከራ ኢሜይል ወደ የትኛው አድራሻ ልላክ?", "To which address shall I send a test email?"
-        )
-    v.say(
-        "ሰርቨሩ ላይ እየሞከርኩ ነው። እስከ 10 ደቂቃ ሊወስድ ይችላል።",
-        "I am trying it on the server. It may take up to 10 minutes.",
-    )
-    answer = v.server("new-email", {
+    _try_the_mail(v, {
         "address": sender, "server": server, "user": user, "password": password, "dkim": ",".join(dkim),
-        "send_to": v.address,
-    }, timeout=2400)  # fmt: skip
-    v.at = "server new-email"
-    if answer.get("email") != "new":
-        v.say("የመልዕክት ሰርቨሩ አልተቀበለውም፤ የድሮው ተመልሷል። ብዙ አገልግሎቶች መጀመሪያ መለያዎን ያጸድቃሉ።",
-              "The mail server did not take it; the old one is back. Many services first have to approve your account.")  # fmt: skip
-        raise Trouble("the_mail_service_refused", str(answer.get("why")))
-    v.proven = True
-    v.say(f"ኢሜይሎቹ አሁን ከ{sender} ይላካሉ{f' ({title})' if title else ''}። የሙከራ ኢሜይል ወደ {v.address} ተልኳል፤ ሳጥንዎን ይመልከቱ።",
-          f"Emails come from {sender} now{f' ({title})' if title else ''}. A test email is on its way to {v.address}; look in "
-          "that mailbox.")  # fmt: skip
-    if answer.get("genuine"):
-        v.line(f"   {answer['genuine']}\n")
+    }, title)  # fmt: skip
     v.say("በድረ-ገጹ ላይ፣ በሰራተኞች ክፍል «ቅንብሮች» ውስጥ ሁለት ነገሮች ያስገቡ፦ ሰዎች ሲመልሱ የሚደርስበትን አድራሻ (email.reply_to) እና አገልግሎቱ "
           "በቀን የሚፈቅድልዎን ብዛት (email.daily_total)።",
           'On the site, in the staff area under "Settings", enter two things: the address where people\'s answers go '
           "(email.reply_to), and how many emails a day your service allows you (email.daily_total).")  # fmt: skip
-    if answer.get("secrets_copy") == "failed":
-        raise Trouble(
-            "new_secrets_not_all_taken",
-            "the new secrets work; deploy.sh escrow-secrets failed: run it again",
-        )
 
 
 # -- 8. signing in with Google (D-205) --------------------------------------------------------

@@ -57,6 +57,12 @@ TEXTS: dict[str, dict[str, str]] = named(
         "btn_my_orders": {"en": "My orders", "am": "ትዕዛዞቼ"},
         "btn_search": {"en": "Find something", "am": "ዕቃ ፈልግ"},
         "btn_help": {"en": "Help", "am": "እርዳታ"},
+        "not_a_seller": {
+            "en": "Your [[brand]] account does not handle a shop's orders, so none stand here. Your own "
+            "orders are behind “My orders”.",
+            "am": "የ[[brand:am]] መለያዎ የሱቅ ትዕዛዞችን አያስተዳድርም፤ ስለዚህ እዚህ የሱቅ ትዕዛዝ የለም። "
+            "የራስዎን ትዕዛዞች «ትዕዛዞቼ» በሚለው ቁልፍ ያገኛሉ።",
+        },
         "failed": {
             "en": "[[brand]] could not do that. Open [[brand]] to see why.",
             "am": "[[brand:am]] ይህን ማድረግ አልቻለም። ምክንያቱን በ[[brand:am]] ይመልከቱ።",

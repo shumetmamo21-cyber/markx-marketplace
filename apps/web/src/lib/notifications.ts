@@ -61,7 +61,7 @@ export function describeNotification(t: Pick<Messages, "notifications" | "openin
   if ((n.template === "seller.product_added" || n.template === "seller.product_merged") && typeof p.seller_id === "string" && typeof p.product_slug === "string") return { text, href: `/${lang}/seller/${p.seller_id}/offers/new?product=${p.product_slug}` };
   if (n.template === "seller.paper_refused" && typeof p.seller_id === "string") return { text, href: `/${lang}/seller/${p.seller_id}/documents` };
   if (n.template === "seller.product_declined") return { text, href: null };
-  if (n.template === "review.hidden") return { text, href: `/${lang}/reviews` };
+  if (n.template === "review.hidden" || n.template === "review.shown_again") return { text, href: `/${lang}/reviews` };
   if (n.template === "seller.payment_details_changed" && typeof p.seller_id === "string") return { text, href: `/${lang}/seller/${p.seller_id}/buyers-pay` };
   // Prices nobody confirmed (D-139): where one press confirms them.
   if (n.template.startsWith("seller.prices_") && typeof p.seller_id === "string") return { text, href: `/${lang}/seller/${p.seller_id}/offers` };

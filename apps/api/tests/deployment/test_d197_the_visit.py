@@ -459,13 +459,12 @@ def test_a_mail_service_is_set_up_with_its_lines_and_tried(
         assert secret not in done.text
 
 
-def test_an_spf_line_takes_the_place_of_the_one_before(
-    world: GoogleAndTheServer, phone: Phone
-) -> None:
+def test_an_spf_line_joins_the_one_before(world: GoogleAndTheServer, phone: Phone) -> None:
     _at_the_domain(world, phone)
     (zone,) = world.zones.values()
+    # Two lines count as none, and whoever sent from this name before still does (D-206).
     zone["lines"][(f"{NAME}.", "TXT")] = {
-        "name": f"{NAME}.", "type": "TXT", "ttl": 300, "rrdatas": ['"a=b"', '"v=spf1 -all"'],
+        "name": f"{NAME}.", "type": "TXT", "ttl": 300, "rrdatas": ['"a=b"', '"v=spf1 include:_spf.google.com -all"'],
     }  # fmt: skip
     pasted = iter(
         ["nonsense", "@ TXT v=spf1 include:amazonses.com,x ~all", "k TXT " + "A" * 300, ""]
@@ -476,7 +475,10 @@ def test_an_spf_line_takes_the_place_of_the_one_before(
         first=(("Paste the lines|next one|do not understand", lambda _: next(pasted)),),
     )
     assert done.code == 0, done.text
-    assert _line(world, NAME, "TXT") == ['"a=b"', '"v=spf1 include:amazonses.com,x ~all"']
+    assert _line(world, NAME, "TXT") == [
+        '"a=b"',
+        '"v=spf1 include:_spf.google.com include:amazonses.com,x -all"',
+    ]
     # A long one goes in pieces of 255 letters.
     assert _line(world, f"k.{NAME}", "TXT") == ['"' + "A" * 255 + '" "' + "A" * 45 + '"']
 

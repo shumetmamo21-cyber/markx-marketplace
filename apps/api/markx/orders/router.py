@@ -42,7 +42,7 @@ from markx.accounts.permissions import (
 from markx.audit.service import record_view
 from markx.core import cookies, ratelimit, settings_store
 from markx.core.brand import BRAND
-from markx.core.codes import ORDER_CODE_PATTERN
+from markx.core.codes import ORDER_CODE_SAID
 from markx.core.errors import Conflict, NotFound, PermissionDenied, ValidationFailed
 from markx.core.http import Db, client_ip
 from markx.core.paging import more
@@ -1303,7 +1303,8 @@ def staff_decide_received(
 
 @admin_router.get("/{code}", response_model=OrderOut)
 def staff_read_order(
-    code: Annotated[str, Path(pattern=ORDER_CODE_PATTERN)],
+    # As somebody says it, also without the two letters before it (D-206).
+    code: Annotated[str, Path(pattern=ORDER_CODE_SAID)],
     staff: OrderFinder,
     request: Request,
     db: Db,

@@ -119,6 +119,13 @@ export function lastFreeDay(freeUntil: string): string {
   return addisDay(new Date(new Date(freeUntil).getTime() - 1));
 }
 
+/** The first day of the month after this day's, as "2027-04-01": what is sold in a month is billed when it
+ * has ended (D-206). */
+export function monthAfter(day: string): string {
+  const [year, month] = day.split("-").map(Number) as [number, number];
+  return month === 12 ? `${year + 1}-01-01` : `${year}-${String(month + 1).padStart(2, "0")}-01`;
+}
+
 /** Whether a founding shop's free months still run (D-117). */
 export function stillFree(freeUntil: string, now: Date = new Date()): boolean {
   return new Date(freeUntil).getTime() > now.getTime();

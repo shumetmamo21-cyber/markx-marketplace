@@ -297,7 +297,9 @@
     "offlineLead": "You seem to be offline. Check your internet connection, then try again.",
     "goSeller": "Go to the Seller centre",
     "goAdmin": "Go to the staff area",
-    "notFoundLead": "It may have been taken away, or there is a mistake in its address."
+    "notFoundLead": "It may have been taken away, or there is a mistake in its address.",
+    "orderGone": "This order is not here any more",
+    "orderGoneLead": "Its link has ended, was written down wrongly, or the order was deleted. With “Find my order” [[brand]] sends you the links of your open orders once more, in Telegram or by email. The shop has your number too."
   },
   "auth": {
     "title": "Sign in",
@@ -1452,7 +1454,7 @@
     "billsLead": "Once a month [[brand]] sends one bill for its fee on your completed sales. A sale that was cancelled, declined, refunded or returned costs nothing, unless [[brand]] staff find that the buyer did get the goods.",
     "foundingFreeUntil": "Your shop is a founding shop: [[brand]] charges no fee on sales completed until {date}. After that, the normal fee applies.",
     "foundingFreeEnded": "Your free founding months lasted until {date}; sales completed after that pay the normal fee.",
-    "billsNone": "No bills yet.",
+    "billsNone": "No bill yet. The first one comes at the beginning of the month after your first completed sale.",
     "billFor": "Bill for {month}",
     "billStage_due": "Waiting for payment",
     "billStage_overdue": "Past its due day",
@@ -1594,7 +1596,9 @@
     "pickedUp": "The buyer picks it up at your shop.",
     "noCashByBus": "What went by bus or another transport is not paid in cash. Choose how the buyer paid you: Telebirr, bank transfer or ETHQR.",
     "recheckNow": "[[brand]] is checking your shop again, as every year. Has a paper of yours run out? Send the new one.",
-    "docRunOut": "Has run out"
+    "docRunOut": "Has run out",
+    "billsNoneFree": "No bill yet. Your founding months are free: sales completed until {date} cost nothing. The first bill with something to pay comes at the beginning of {month}, if you sell after that day.",
+    "buyerSaysPaid": "The buyer says: paid"
   },
   "admin": {
     "title": "[[brand]] staff",
@@ -2914,7 +2918,9 @@
     "auth_deletion_asked": "Your account will be deleted in {days} days, because somebody who is signed in to it asked for it. Press here to keep it. If it was not you, change your password too.",
     "auth_deletion_called_back": "Your account stays. Everything is as it was.",
     "auth_google_connected": "A Google account was connected to your [[brand]] account. It can sign in to it. If it was not you, take it off under “Sign-in and security”, change your password and sign out on every device.",
-    "auth_google_taken_off": "The Google account was taken off your [[brand]] account and cannot sign in to it any more. If it was not you, change your password and contact [[brand]] support at once."
+    "auth_google_taken_off": "The Google account was taken off your [[brand]] account and cannot sign in to it any more. If it was not you, change your password and contact [[brand]] support at once.",
+    "order_digital_ended_nobody_paid": "Order {code} has ended: nobody said that it was paid. Nothing is owed. You can order it again at any time.",
+    "review_shown_again": "Your review of {product} is there again: buyers read it."
   },
   "catalogue": {
     "nameAm": "Name in Amharic",
@@ -3688,7 +3694,14 @@
     "list_asked_for": "Asked for",
     "list_orders": "Orders that need somebody",
     "list_bill_claims": "Shops that say they paid",
-    "list_yearly_checks": "Shops to check again"
+    "list_yearly_checks": "Shops to check again",
+    "earnings": "What [[brand]] earns",
+    "earn_sales": "Completed sales ({count})",
+    "earn_fee": "[[brand]]'s fee on them",
+    "earn_free": "of it free, in founding months",
+    "earn_billed": "Billed for this month",
+    "earn_paid": "Paid of it until now",
+    "earn_note": "A month is billed after it has ended. Sales whose fee was taken back are not counted."
   },
   "staffKeys": {
     "title": "My sign-in",
@@ -4840,6 +4853,9 @@
       "telegram": "",
       "telegramLead": "",
       "onlyWay": "Google is the only way into your account, so it cannot be taken off. Choose a password with “Forgot password?” first."
+    },
+    "errors": {
+      "orderGoneLead": "Its link has ended, was written down wrongly, or the order was deleted. With “Find my order” [[brand]] sends you the links of your open orders once more by email. The shop has your number too."
     }
   },
   "phone": {

@@ -165,6 +165,18 @@ class LaunchSayIn(BaseModel):
     note: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=300)]
 
 
+class EarningsOut(BaseModel):
+    """What MarkX earns in one month (D-206). Money in santim."""
+
+    month: date
+    sales: int
+    sales_santim: int
+    fee_santim: int
+    free_santim: int
+    billed_santim: int
+    paid_santim: int
+
+
 class TodayOut(BaseModel):
     """The staff area's first page (D-148)."""
 
@@ -172,6 +184,8 @@ class TodayOut(BaseModel):
     waiting: list[WaitingOut]
     # For the super administrator alone; null for every other role.
     goal: FirstGoalOut | None
+    # This month and the one before; for the super administrator alone (D-206).
+    earnings: list[EarningsOut] | None = None
 
 
 class BusinessDashboardOut(BaseModel):

@@ -1,11 +1,13 @@
 import { notFound } from "next/navigation";
 
+import { AmountLine } from "@/components/AmountLine";
 import { EmptyState } from "@/components/EmptyState";
 import { PageLink } from "@/components/PageLink";
 import { Rows } from "@/components/Rows";
 import { found } from "@/lib/api/found";
 import { serverApi } from "@/lib/api/server";
-import { formatDate } from "@/lib/format";
+import { formatMonth } from "@/lib/bills";
+import { formatDate, formatPrice } from "@/lib/format";
 import { fill, isLocale, type Messages } from "@/lib/i18n";
 import { getMessages } from "@/lib/messages";
 import { getSignedIn } from "@/lib/session";
@@ -24,7 +26,7 @@ export default async function TodayPage({ params }: PageProps<"/[lang]/admin">) 
   if (!isLocale(lang)) notFound();
   const [t, me, answer] = await Promise.all([getMessages(lang), getSignedIn(), serverApi().then((api) => api.GET("/api/v1/admin/today", {}))]);
   const w = t.today;
-  const { waiting, goal } = found(answer);
+  const { waiting, goal, earnings } = found(answer);
   const icons = new Map(adminGroups(lang, me?.staff?.capabilities ?? [], t).flatMap((group) => group.items.map((item) => [item.href, item.icon])));
   return (
     <div className="space-y-6">
@@ -46,6 +48,24 @@ export default async function TodayPage({ params }: PageProps<"/[lang]/admin">) 
           />
         </section>
       )}
+      {earnings ? (
+        <section aria-labelledby="earnings" className="space-y-2" data-earnings="">
+          <h2 id="earnings" className={HEADING}>{w.earnings}</h2>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {earnings.map((month) => (
+              <div key={month.month} className={`${CARD} space-y-2 p-4`}>
+                <h3 className="font-bold">{formatMonth(month.month, lang)}</h3>
+                <AmountLine label={fill(w.earn_sales, { count: month.sales.toLocaleString("en") })} amount={formatPrice(month.sales_santim, lang)} />
+                <AmountLine label={w.earn_fee} amount={formatPrice(month.fee_santim, lang)} sum="part" />
+                <AmountLine label={w.earn_free} amount={formatPrice(month.free_santim, lang)} />
+                <AmountLine label={w.earn_billed} amount={formatPrice(month.billed_santim, lang)} />
+                <AmountLine label={w.earn_paid} amount={formatPrice(month.paid_santim, lang)} />
+              </div>
+            ))}
+          </div>
+          <p className="text-sm text-slate">{w.earn_note}</p>
+        </section>
+      ) : null}
       {goal ? (
         <section aria-labelledby="goal" className="space-y-2">
           <h2 id="goal" className={HEADING}>{w.goal}</h2>

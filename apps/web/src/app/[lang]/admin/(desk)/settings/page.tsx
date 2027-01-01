@@ -7,7 +7,7 @@ import { found } from "@/lib/api/found";
 import { serverApi } from "@/lib/api/server";
 import { askWords } from "@/lib/ask-again";
 import { addisDay } from "@/lib/format";
-import { fill, isLocale } from "@/lib/i18n";
+import { fill, isLocale, LOCALES } from "@/lib/i18n";
 import { getMessages } from "@/lib/messages";
 import { groupOf, plain, SETTING_GROUPS } from "@/lib/setting-groups";
 
@@ -57,7 +57,7 @@ export default async function SettingsPage({ params }: PageProps<"/[lang]/admin/
     <div className="space-y-4">
       <h1 className="text-2xl font-extrabold">{a.settingsTitle}</h1>
       <p className="text-slate">{a.settingsLead}</p>
-      <FindSetting groups={groups} t={{ label: a.settingFind, hint: a.settingFindHint, found: a.settingFound, none: a.settingNone }}>
+      <FindSetting groups={groups} childrenWords={rest.data ? plain((await Promise.all(LOCALES.map(getMessages))).map(({ restDays }) => `${restDays.title} ${restDays.lead}`).join(" ")) : ""} t={{ label: a.settingFind, hint: a.settingFindHint, found: a.settingFound, none: a.settingNone }}>
         {/* Only for the super administrator (D-171); the API refuses it to anybody else. */}
         {rest.data ? <RestDays days={rest.data} first={addisDay()} lang={lang} words={t.restDays} t={{ admin: { done: a.done }, apiErrors: t.apiErrors }} /> : null}
       </FindSetting>

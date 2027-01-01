@@ -18,6 +18,8 @@ ORDER_CODE_PREFIX = f"{NOW.short}-"
 ORDER_CODE_LENGTH = 6
 # What a code may look like, in the program, in the database and in an address.
 ORDER_CODE_PATTERN = rf"^[A-Z]{{2}}-[{ORDER_CODE_ALPHABET}]{{{ORDER_CODE_LENGTH}}}$"
+# And how somebody may say or type one: `order_codes_meant` reads it.
+ORDER_CODE_SAID = rf"^(?:[A-Za-z]{{2}}[ -]?)?[{ORDER_CODE_ALPHABET}{ORDER_CODE_ALPHABET.lower()}]{{{ORDER_CODE_LENGTH}}}$"
 
 _ORDER_CODE = re.compile(ORDER_CODE_PATTERN)
 

@@ -323,7 +323,11 @@ def for_notification(template: str, params: dict[str, Any], language: str) -> di
     if template == "seller.weekly_report":
         # Only where there is something to check (D-206).
         if params.get("prices_to_confirm") == 0:
-            return markup([[_link("btn_open", language, f"seller/{seller_id}")]]) if seller_id else None
+            return (
+                markup([[_link("btn_open", language, f"seller/{seller_id}")]])
+                if seller_id
+                else None
+            )
         return markup([[checkin_button(language)]])
     if template == "seller.invitation_accepted" and seller_id is not None:
         return markup([[_link("btn_team", language, f"seller/{seller_id}/team")]])

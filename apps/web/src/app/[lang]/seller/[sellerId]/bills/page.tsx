@@ -8,7 +8,7 @@ import { PageLink } from "@/components/PageLink";
 import { NotAllowed } from "@/components/seller/NotAllowed";
 import { allowed, tried } from "@/lib/api/found";
 import { serverApi } from "@/lib/api/server";
-import { formatMonth, lastFreeDay, stillFree } from "@/lib/bills";
+import { formatMonth, lastFreeDay, monthAfter, stillFree } from "@/lib/bills";
 import { formatDate, formatDay, formatPrice } from "@/lib/format";
 import { fill, isLocale } from "@/lib/i18n";
 import { getMessages } from "@/lib/messages";
@@ -64,7 +64,9 @@ export default async function SellerBillsPage({ params }: PageProps<"/[lang]/sel
           <p className="text-sm text-slate">{s.feesMonthNote}</p>
         </div>
       ) : <NotLoaded t={t} />}
-      {data.bills.length === 0 ? <p className="text-slate">{s.billsNone}</p> : null}
+      {data.bills.length === 0 ? (
+        <p className="text-slate">{freeUntil && free ? fill(s.billsNoneFree, { date: formatDate(lastFreeDay(freeUntil), lang), month: formatMonth(monthAfter(lastFreeDay(freeUntil)), lang) }) : s.billsNone}</p>
+      ) : null}
       <ul className="space-y-3">
         {data.bills.map((bill) => (
           <li key={bill.id}>

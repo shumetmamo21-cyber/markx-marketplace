@@ -506,7 +506,9 @@ def _my_orders(db: Session, press: Press) -> dict[str, Any]:
             state=say(f"mine_{row.status}", language))
         for row in rows
     ]  # fmt: skip
-    return _reply(press, "\n".join([say("my_orders_title", language), *(f"• {x}" for x in lines)]), under)
+    return _reply(
+        press, "\n".join([say("my_orders_title", language), *(f"• {x}" for x in lines)]), under
+    )
 
 
 def _inbox(db: Session, press: Press) -> dict[str, Any]:
@@ -514,6 +516,9 @@ def _inbox(db: Session, press: Press) -> dict[str, Any]:
     language, now = press.language, _now()
     stores = _stores(db, press.user, SellerCapability.HANDLE_ORDERS)
     if not stores:
+        if _stores(db, press.user, None):
+            # In a shop's team, and not for its orders: that is said, and the own ones are one press away.
+            return _reply(press, say("not_a_seller", language), kb.markup(kb.buyer_rows(language)))
         return _my_orders(db, press)
     query = select(SellerOrder).where(
         SellerOrder.seller_id.in_([s.id for s in stores]),
