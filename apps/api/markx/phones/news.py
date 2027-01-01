@@ -10,7 +10,8 @@ code for the door, and never the key of a digital product.
 
 **Never twice on one phone.** The delivery is written down as `sending` before anybody outside hears
 of it. A phone that may have it, because the answer was lost or the worker was stopped, gets it no
-second time, and nor does any other way (PROVISIONAL P-203-7: rather once too few than twice). Where
+second time, and nor does any other way (PROVISIONAL P-203-7: rather once too few than twice; only a
+shop's new order rather twice than never). Where
 certainly no phone took it, it goes by email; and where there is none, Telegram is tried on for its
 day (D-170; `delivery.no_phone_took_it`).
 """
@@ -42,6 +43,7 @@ from markx.notifications.models import (
     Notification,
     Outbox,
 )
+from markx.notifications.service import EVERY_WAY
 from markx.orders.models import SellerOrder
 from markx.phones import sender, service
 from markx.sellers.hours import next_morning
@@ -156,7 +158,10 @@ def handle(db: Session, row: Outbox) -> None:
                 delivery.no_phone_took_it(side, notification, user)
         delivery._log(notification, CHANNEL, status.value, reason)
 
-    if before is not None and before.status == DeliveryStatus.SENDING:
+    # Whoever must answer within hours shall not miss it: a new order rather twice than never, as in
+    # Telegram (D-034). Everything else comes once at the most.
+    twice = notification.template in EVERY_WAY
+    if before is not None and before.status == DeliveryStatus.SENDING and not twice:
         perhaps = True  # the worker was stopped in the middle of it
         end(DeliveryStatus.UNKNOWN, delivery.Reason.INTERRUPTED)
         return
@@ -192,6 +197,9 @@ def handle(db: Session, row: Outbox) -> None:
     outcome = to_each(carrier, phones, message)
     with session_scope() as side:
         service.forget(side, outcome.gone)
+    if twice:
+        outcome.again += outcome.perhaps
+        outcome.perhaps = []
     took, perhaps = took or bool(outcome.took), perhaps or bool(outcome.perhaps)
     done |= {str(one) for one in (*outcome.took, *outcome.perhaps)}
     wait = _next_try(notification, user, tries, now, others=took or perhaps)
@@ -215,7 +223,15 @@ def _next_try(
 ) -> timedelta | None:
     if tries < TRIES:
         return WAITS[tries - 1]
-    elsewhere = others or delivery.goes_by_email(notification, user) or user.telegram_id is not None
+    elsewhere = (
+        others
+        or delivery.goes_by_email(notification, user)
+        or (
+            delivery.came_in_telegram(notification)
+            if notification.template in EVERY_WAY
+            else delivery.telegram_was_only_away(notification, user)
+        )
+    )
     if not elsewhere and now - notification.created_at < delivery.TRY_ON_FOR:
         return TRY_ON_EVERY
     return None

@@ -440,6 +440,24 @@ def by_email(side: Session, notification: Notification, user: User) -> None:
         )  # fmt: skip
 
 
+def telegram_was_only_away(notification: Notification, user: User) -> bool:
+    """Whether this news can still come in Telegram, which was given up for the phone: it certainly
+    did not go out, and Telegram has nothing against this person."""
+    there = _current(notification.id, DeliveryChannel.TELEGRAM)
+    return (
+        there is not None
+        and user.telegram_id is not None
+        and there.status == DeliveryStatus.FAILED
+        and there.reason in {code.value for code in RETRYABLE_PUSH_ERRORS} - _PERHAPS
+        and not _a_day_old(notification)
+    )
+
+
+def came_in_telegram(notification: Notification) -> bool:
+    there = _current(notification.id, DeliveryChannel.TELEGRAM)
+    return there is not None and there.status == DeliveryStatus.ACCEPTED
+
+
 def no_phone_took_it(side: Session, notification: Notification, user: User) -> None:
     """Certainly no phone has it (D-203): by email, or, for whoever has no email address, in
     Telegram once more, which is tried on for the day that it is tried on for everybody whom nothing
@@ -449,21 +467,8 @@ def no_phone_took_it(side: Session, notification: Notification, user: User) -> N
     if goes_by_email(notification, user):
         by_email(side, notification, user)
         return
-    there = side.scalar(
-        select(NotificationDelivery)
-        .where(
-            NotificationDelivery.notification_id == notification.id,
-            NotificationDelivery.channel == DeliveryChannel.TELEGRAM.value,
-        )
-        .with_for_update()
-    )
-    if (
-        there is None
-        or user.telegram_id is None
-        or there.status != DeliveryStatus.FAILED
-        or there.reason not in {code.value for code in RETRYABLE_PUSH_ERRORS} - _PERHAPS
-        or _a_day_old(notification)
-    ):
+    there = _current(notification.id, DeliveryChannel.TELEGRAM)
+    if there is None or not telegram_was_only_away(notification, user):
         return
     _write(
         side, notification, DeliveryChannel.TELEGRAM, status=DeliveryStatus.RETRYING,

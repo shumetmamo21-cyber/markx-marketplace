@@ -188,8 +188,8 @@ def moved(db: Session, before: str, given: Given) -> None:
     here = _this_server()
     if row is None or here is None or (taken is not None and taken != row.id):
         return
+    # It said yes to the same key at the same address as before; another one would never fit.
     row.endpoint, row.point, row.secret = given.endpoint, point, secret
-    row.origin, row.key_ref = here
 
 
 def forget(db: Session, phone_ids: Sequence[uuid.UUID]) -> None:
