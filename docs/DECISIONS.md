@@ -19062,6 +19062,11 @@ Decided by the founder on 9 December 2026 for the day of the domain. Built now; 
 - The pages for signing in carry only the words of the refusals that they can meet (`lib/sign-in-errors.ts`): eleven kilobytes less, which is the room for the button.
 - The visit to Google Cloud has an eighth step: it asks Google whether it knows the two words and the address, and only then puts them on the server.
 
+**Two older faults, found while this part was checked:**
+
+- **What somebody typed while a page woke up could be lost.** On a slow phone the frame of a page is awake before its form. What was typed or pressed in between was heard by nobody: a guest who filled in the address at once read "not valid", and the field for the town stayed without its list. `early-press.ts` (D-136) listens on now until each part has taken over its own fields, and gives back what React emptied. In `guest-checkout.mjs` scripts come late in three ways.
+- **A large crowd could bring the API to a standstill for half a minute** (D-199). Each request waits for its connection to the database before it takes a thread now, so those who wait never keep the others from finishing (`core/http.py`). Test: 240 questions at once, three times.
+
 ### 5. PROVISIONAL values, five
 
 | | What | Why so |
@@ -19081,6 +19086,7 @@ Decided by the founder on 9 December 2026 for the day of the domain. Built now; 
 | `test_d152_…`, `test_d160_…`, `test_d197_the_visit.py` | The visit has eight steps where it had seven |
 | `every-page-a11y.mjs`, `test_protection.py` | One page and one table more |
 | `test_d190_signing_in_stays_quick.py`, `test_d130_the_owner_is_told.py`, `test_d162_before_real_customers.py` | Their lists know two routes that take a password, two notices to the owner, and one setting more |
+| `another-name.yml` | The job for the messages has 45 minutes where it had 30: it needs 24 to 30 |
 | `test_telegram_sign_in.py`, `test_sign_in_abuse.py` (one test each) | The answer about the ways to sign in names Google too |
 | `page-errors.test.ts`, `team-words.test.ts`, `account-words.test.ts` | One refusal more where a password is asked for, which an account from Google does not have. A shop's store page has a list of its own without the words about offers, for it has no room left; a town without a name has its words on the account page |
 
