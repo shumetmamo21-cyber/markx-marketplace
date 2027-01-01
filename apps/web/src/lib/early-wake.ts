@@ -2,7 +2,7 @@
 // `early-press.ts`, whose first half stands in the page itself. It is fetched only where there is something
 // to do (`early-awake.ts`).
 
-import { type Field, partsOf, sayNoMore } from "./early-awake";
+import { counts, type Field, partsOf, sayNoMore } from "./early-awake";
 
 const isChoice = (field: Field) => field.type === "radio" && Boolean(field.name) && Boolean(field.early?.[1]);
 
@@ -13,6 +13,8 @@ function say(field: Field) {
     const box = field as HTMLInputElement;
     const chosen = field.early?.[1] ?? box.checked;
     if (field.type === "radio" && !chosen) return; // another one of them is
+    // The page heard it, and it is as somebody left it: once more would take it back where each press turns it over.
+    if (field.early?.[2] && box.checked === chosen) return;
     // Back to what it was, and pressed: the browser and the page both see a change.
     box.checked = !chosen;
     box.click();
@@ -55,7 +57,7 @@ export function pressEarly(w: Window) {
       if (w.document.activeElement === turned) turned.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
     }
     // Of several that exclude each other only the last choice was meant.
-    early.fields = early.fields.filter((one, at, all) => !(isChoice(one) && all.slice(at + 1).some((other) => isChoice(other) && other.name === one.name && other.form === one.form)));
+    early.fields = early.fields.filter((one, at, all) => counts(one) && !(isChoice(one) && all.slice(at + 1).some((other) => isChoice(other) && other.name === one.name && other.form === one.form)));
     for (const field of [...early.fields]) {
       if (field.isConnected && !answers(field, late)) continue;
       say(field);
