@@ -222,7 +222,7 @@ function One({ draft, lang, sellerId, categories, busy, ready, t, onChanged, onP
       {goesUp ? null : (
         <div className="flex flex-wrap gap-2">
           {missing.length ? null : <button type="button" disabled={busy || !ready} onClick={onPutUp} className={BUTTON}>{p.putUp}<span className="sr-only"> {draft.title}</span></button>}
-          <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className={missing.length ? BUTTON : BUTTON_QUIET}>{open ? p.close : p.change}<span className="sr-only"> {draft.title}</span></button>
+          <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className={missing.length && !open ? BUTTON : BUTTON_QUIET}>{open ? p.close : p.change}<span className="sr-only"> {draft.title}</span></button>
           {sure ? null : <button type="button" disabled={busy} onClick={() => setSure(true)} className={BUTTON_DANGER}>{p.throwAway}<span className="sr-only"> {draft.title}</span></button>}
         </div>
       )}

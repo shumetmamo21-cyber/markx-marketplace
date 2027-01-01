@@ -19348,3 +19348,74 @@ None checks less than before.
 ### 6. New tests
 
 `test_d209_sizes_and_colours.py` (21), `test_d209_another_size_instead.py` (4), `test_d209_sizes_in_the_bot.py` (4), `sizes.test.ts`, the journey `sizes.mjs`, and the played market with sizes (`python -m play --week`). The pages: `docs/design/screenshots/sizes.md`.
+
+## D-210 A shop's own posts become its goods (the founder's request of 1 January 2027, part 3)
+
+**Asked for by the founder on 1 January 2027,** as part 3: S-18 of the blueprint, now instead of later, and without a paid AI. Branch `claude/youthful-fermi-d7j5qp-part3`. **Extends** D-102 and D-200 (the bot), D-113, D-114 and D-147 (a shop's own product), D-169 (the word list), D-172 (what leads elsewhere), D-195 and D-209. **Changes** D-102 in one point: a photo or a passed-on post was left without an answer. **Migration 0084 only adds.** Nothing deployed; no account, no paid resource, no money.
+
+### 1. What was there
+
+Shops here have sold in Telegram channels for years: a few photos, a few words, a price. Each product had to be typed anew into a form. Whoever passed a post on to the bot got no answer at all.
+
+### 2. How posts get here
+
+- **Somebody of the shop passes posts of its channel on to the bot,** also a hundred at once. While Telegram waits, each message is only written down (`posts/arriving.py`): one row, no reading, no photo.
+- **An album is one product.** Telegram sends it as several messages with the same number, with the words under one of them, and says nowhere that it was the last one. So the worker waits until nobody has sent more for eight seconds (P-210-1), puts each album together, and gives **one answer for all**: how many became drafts, how many need something, how many were there already, and one button that opens them.
+- **Whoever has no shop** reads how to open one; whoever may not put up its goods reads that; each once in ten minutes and not with every post. Whoever works in several shops says with one press for which one.
+- **The same post a second time** makes no second draft and no second product: Telegram says from which channel and which post it is, and that is what is compared.
+- **Without Telegram:** the form for a new product has the field "Paste the text of your post". It fills in what it can read. That serves shops that sell on TikTok or Facebook.
+
+### 3. What MarkX reads, and what it asks
+
+`posts/reading.py` and `posts/prices.py` work by rules and by the word list of the search. They take the title, the kind of goods with its category, the price, new or used, the sizes, the colours and the words.
+
+- **The price** is taken only when a number is said to be one (birr beside it, "price" or 💰 before it, or "12.5k"), and only when it can mean one thing. Telephone numbers, 128GB, size 42, "18k gold" and "+300 birr for a name on it" are none. An old and a new price, one for each size, "from", a price for a kilo or a dozen, a letter among the digits, 35 birr for a tent: MarkX asks, and where prices stand in the post the shop presses the right one.
+- **The category** is asked as soon as two come into question; those two stand first in the list.
+- **Several products in one post,** or a post that says it is sold: MarkX asks.
+- **Left out of the description:** telephone numbers, names in messengers, links, where the shop is, and lines such as "call us"; the line with the price, which would be wrong after the next change; and lines that stand in several posts of the shop, its name for example. The shop sees what was left out, and the whole post.
+
+**How right it is.** Somebody who did not know the rules wrote 306 posts of 47 shops that do not exist, of 24 kinds of goods, 184 of them mostly in Amharic letters, with faults and traps (`tests/data/posts.jsonl`). The first 192 served as the measure while the reader was made. **The other 114, of other shops, were read once before anybody had looked at them:**
+
+| Of the 114 that MarkX had never seen | |
+| --- | --- |
+| A price, where a person sees one clear price (72) | 54 right, 18 asked, **none wrong** |
+| No clear price (42) | 41 asked; for one, a rent of a loudspeaker by the day written in Latin letters, the daily price was taken. Repaired: such words are known now |
+| The title, where the post has one product (99) | 93 right |
+| The category (99) | 69 right, 20 asked, 10 another one than that person had chosen |
+
+Now, over all 306: of 204 clear prices 172 are read and 32 asked, **none is wrong, and none is taken where there is no clear one**. A test holds that for good.
+
+### 4. The drafts
+
+- **One page shows them all:** photo, title, price, sizes and colours, and what is missing. What holds for all is said once: how many pieces (of each size, where a post names sizes), new or used where the post does not say it, how they are brought, and that the posts and photos are the shop's own.
+- **One press puts up everything that is complete.** Each can be changed or thrown away first. Nothing goes on sale before somebody of the shop has pressed it.
+- **It is the same way as from the form** (`offers/listings.create_listing`): a photo, the things that are never sold, used goods only from level two on, who in the team may do it. What the form would refuse stands at the draft in the same words. The press only says that it is wanted; the worker puts one up after the other, and the page shows how far it is. Pressed twice, it goes up once: the post's own number is the number of the form (D-147).
+- **The photos are fetched by the worker,** at most six or three seconds in one turn (P-210-4), and between two turns the messages about orders go out. One that does not come is named, and can be asked for again. Telegram's own documents (read on 1 January 2027): a bot may fetch files of up to 20 MB, and the address of a file holds for at least an hour; so MarkX keeps no address and asks for a new one.
+- **Two shops with posts of the same channel:** nothing more of it goes on sale for either before staff have looked at both and decided about each ("Channels of two shops", with the other lists that wait on "Today"). What is on sale already stays.
+- **A draft that nobody touches goes after 30 days,** with its photos. So do the drafts of a shop that is closed when its owner deletes the account (D-204).
+
+### 5. PROVISIONAL values
+
+| | Value | Why |
+| --- | --- | --- |
+| P-210-1 | The answer comes 8 seconds after the last post, or after 5 minutes of posts without a pause | Telegram hands over a hundred messages within seconds |
+| P-210-2 | 2,000 messages with posts an hour from one Telegram account | Two hundred posts with ten photos each |
+| P-210-3 | 500 drafts of one shop at the same time | The first goal is 500 goods of all shops |
+| P-210-4 | One turn of the worker: at most 6 photos, or 3 seconds; and 3 seconds for putting up | An order's message waits a few seconds at most |
+| P-210-5 | A photo is asked for five times, after 1, 2, 4 and 8 minutes | Telegram is away for some minutes at times |
+| P-210-6 | A draft goes 30 days after it was last touched | The founder's number |
+| P-210-7 | 300 pasted texts an hour for one shop | More than anybody pastes |
+
+### 6. Existing tests that were changed
+
+| Test | Why |
+| --- | --- |
+| `test_protection.py` | Six tables more, none of which the role for analysis may read |
+| the shop's and the staff's `menu.test.ts` | One page more for each |
+| `guide.test.ts` | One line more in the guide |
+
+None checks less than before.
+
+### 7. New tests
+
+`test_d210_posts_become_goods.py` (16), `test_d210_reading_a_post.py` (33, with the 306 posts), and the journey `posts.mjs`. The pages: `docs/design/screenshots/posts.md`.

@@ -211,6 +211,6 @@ for (const lang of ['am', 'en']) {
 }
 console.log('6 two shops with one channel: staff look at both');
 
-nothingElseWentWrong();
+nothingElseWentWrong([]);
 await browser.close();
 console.log('posts ok');

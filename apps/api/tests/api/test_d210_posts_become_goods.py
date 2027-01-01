@@ -4,6 +4,7 @@ the code before, which left a photo and a passed-on post without an answer."""
 from __future__ import annotations
 
 import io
+import time
 import uuid
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -16,12 +17,16 @@ from sqlalchemy.orm import Session as DbSession
 
 from markx.accounts.models import User
 from markx.catalog.models import Product, ProductVariant
-from markx.notifications.models import Notification
+from markx.leaving import service as leaving
+from markx.notifications import service as notifications
+from markx.notifications.models import Notification, Outbox
 from markx.notifications.post_texts import BROUGHT
 from markx.notifications.push import dev_push_outbox_path
 from markx.offers.models import Inventory, Offer
 from markx.posts import arriving, drafts, photos
 from markx.posts.models import BroughtChannel, BroughtMessage, BroughtPhoto, BroughtPost
+from markx.sellers.models import SellerMember
+from markx.worker.runner import run_once
 from tests import telegram_play as telegram
 from tests.bazaar import Bazaar
 from tests.conftest import ApiClient, error_code
@@ -143,6 +148,8 @@ def test_an_album_with_one_text_becomes_one_product(bazaar: Bazaar, db: DbSessio
     assert (told["drafts"], told["ready"], told["need"]) == (1, 1, 0)
     assert db.scalar(select(func.count()).select_from(BroughtMessage)) == 0
 
+    # What holds for all is asked once, above them, and is missing at none of them.
+    assert _page(bazaar.a, bazaar.a_id)["drafts"][0]["missing"] == []
     _for_all(bazaar)
     page = _page(bazaar.a, bazaar.a_id)
     assert page["counts"] == {"all": 1, "ready": 1, "need": 0, "wanted": 0}
@@ -382,3 +389,83 @@ def test_a_pasted_post_fills_in_what_it_says(bazaar: Bazaar) -> None:
     assert (read["title"], read["price_santim"]) == ("Samsung Galaxy A15", 1_250_000)
     assert read["category_id"] is not None
     assert "0911" not in read["description"]
+
+
+def test_whoever_works_in_two_shops_says_for_which_one(bazaar: Bazaar, db: DbSession) -> None:
+    me = bazaar.a.get("/me").json()["id"]
+    db.add(SellerMember(seller_id=uuid.UUID(bazaar.b_id), user_id=uuid.UUID(me), role="manager"))
+    db.commit()
+    _picture("one")
+    asked = _pass_on(PHONE, photo="one", album="g")
+    buttons = [row[0] for row in asked["reply_markup"]["inline_keyboard"]]
+    assert {one["text"] for one in buttons} == {"Alpha", "Beta"}
+    # Asked once, and nothing is lost meanwhile.
+    assert _pass_on(photo="one", album="g") == NOTHING
+    assert _arrive(db) == []
+    beta = next(one["callback_data"] for one in buttons if one["text"] == "Beta")
+    assert "Beta" in telegram.press(OWNER_TG, beta)["text"]
+    (told,) = _arrive(db)
+    assert (told["seller_id"], told["drafts"]) == (bazaar.b_id, 1)
+    # A shop that is not theirs is none.
+    assert "Beta" not in telegram.press(OWNER_TG, f"b:{uuid.uuid4().hex}")["text"]
+
+
+def test_whoever_left_the_team_puts_nothing_up(bazaar: Bazaar, db: DbSession) -> None:
+    _picture("one")
+    _pass_on(PHONE, photo="one")
+    _arrive(db)
+    _for_all(bazaar)
+    assert bazaar.a.post(f"/seller/{bazaar.a_id}/posts/put-up", json={}).json()["up"] == 1
+    db.execute(update(SellerMember).values(is_active=False))
+    db.commit()
+    drafts.put_up_wanted(db, _later(120))
+    db.commit()
+    post = db.scalars(select(BroughtPost)).one()
+    db.refresh(post)
+    assert (post.state, (post.problem or {})["code"]) == ("draft", "seller_not_found")
+    assert db.scalar(select(func.count()).where(Product.listing_key.like("post-%"))) == 0
+
+
+def test_messages_about_orders_do_not_wait_for_photos(bazaar: Bazaar, db: DbSession) -> None:
+    """A hundred posts of one shop, and an order that comes meanwhile: with the next turn of the worker
+    its message is there, although most photos are not."""
+    for n in range(30):
+        _picture(f"m{n}")
+        _pass_on(f"Nokia 2{n:02d}\nዋጋ 1,5{n:02d} ብር", photo=f"m{n}")
+    arriving.sort_out(db, _later())
+    db.commit()
+    db.execute(update(BroughtPhoto).values(due_at=func.now() - timedelta(minutes=1)))
+    notifications.notify(
+        db,
+        uuid.UUID(bazaar.a.get("/me").json()["id"]),
+        "seller.back_open",
+        {"seller_id": bazaar.a_id},
+    )
+    db.commit()
+    began = time.monotonic()
+    run_once()
+    assert time.monotonic() - began < 12
+    db.rollback()
+    waiting = db.scalar(select(func.count()).where(BroughtPhoto.state == "waiting"))
+    assert waiting is not None
+    assert waiting >= 30 - photos.PHOTOS_IN_A_TURN
+    sent = db.scalars(select(Outbox.status).where(Outbox.topic == notifications.TOPIC_PUSH)).all()
+    assert sent
+    assert "pending" not in sent
+
+
+def test_when_the_owner_goes_the_drafts_of_the_closed_shop_go_too(
+    bazaar: Bazaar, db: DbSession
+) -> None:
+    _picture("one")
+    _pass_on(PHONE, photo="one")
+    _arrive(db)
+    _pass_on(PHONE, photo="one", post=5)
+    me = uuid.UUID(bazaar.a.get("/me").json()["id"])
+    leaving._forget_drafts(db, [uuid.UUID(bazaar.a_id)], me)
+    db.commit()
+    assert db.scalar(select(func.count()).select_from(BroughtPost)) == 0
+    assert db.scalar(select(func.count()).select_from(BroughtPhoto)) == 0
+    assert db.scalar(select(func.count()).select_from(BroughtChannel)) == 0
+    left = db.scalars(select(Outbox).where(Outbox.topic == leaving.TOPIC_FILES)).one()
+    assert len(left.payload["keys"]) == 2

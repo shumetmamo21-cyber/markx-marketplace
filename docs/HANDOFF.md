@@ -98,6 +98,14 @@ the checks actually printed.
 
 ---
 
+# Part 210 — A shop's own posts become its goods (1 January 2027, D-210)
+
+Part 3 of the founder's request of 1 January 2027. Branch `claude/youthful-fermi-d7j5qp-part3`. **Nothing deployed. Migration 0084 only adds.** Details: `docs/DECISIONS.md`, D-210.
+
+**For the founder, in plain words:** at a shop with a channel of its own, let the owner connect Telegram first. Then: hold a finger on a post, mark the others, "Forward", choose the bot. After some seconds the bot says how many drafts there are; press "My drafts", say once how many pieces there are and how they are brought, and press "Put up everything that is complete". When two shops bring posts of the same channel, "Channels of two shops" stands on "Today": look whose channel it is.
+
+**For the next engineer:** what MarkX reads is in `posts/prices.py` and `posts/reading.py`, by rules; a new way of writing a price goes there and as a post into `tests/data/posts.jsonl`, with what a person reads in it. The rule is: rather ask than read wrong. The webhook only writes down (`posts/arriving.py`); everything that takes time is a job of the worker.
+
 # Part 209 — One product in several sizes and colours (1 January 2027, D-209)
 
 Part 2 of the founder's request of 1 January 2027. Branch `claude/youthful-fermi-d7j5qp-part2`. **Nothing deployed. Migration 0083 only adds.** Details: `docs/DECISIONS.md`, D-209.

@@ -155,9 +155,11 @@ def as_draft(
         missing.append("photo")
     elif any(photo.state == PhotoState.FAILED for photo in photos_):
         missing.append("photo_failed")
-    if condition is None:
+    # What is said once for all is asked once, above the drafts, and not at each of them; nothing goes up
+    # before it is said (`put_up`).
+    if for_all.own and condition is None:
         missing.append("condition")
-    if pieces is None and for_all.made_to_order_days is None:
+    if for_all.own and pieces is None and for_all.made_to_order_days is None:
         missing.append("pieces")
     channel = stopped.get(post.channel_id) if post.channel_id is not None else None
     if channel is not None:
