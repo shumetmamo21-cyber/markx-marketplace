@@ -23,6 +23,7 @@ vi.mock("@/lib/session", () => ({
   getMe: async () => me,
   getSignedIn: async () => me,
   getInsideTelegram: async () => null,
+  inAShell: async () => false,
   shopRefuses: async (sellerId: string, capability: string, trading = false) => whyNot(me.sellers, sellerId, capability, trading),
   getSignInMethods: async () => ({ email: true, telegram: true, sms: false, staff_phone_password: false, password_min_length: 10 }),
   getEmailOffer: async () => ({ on: false, reset_minutes: 0, confirm_hours: 0 }),
@@ -631,7 +632,7 @@ describe("the pages of the account and of a shop", () => {
     for (const part of ["profile", "addresses", "messages", "language", "account-help"]) {
       expect(html, part).toMatch(new RegExp(`<section aria-labelledby="${part}" class="space-y-3">(<div [^>]*>)?<h2 id="${part}"`));
     }
-    expect(links(await draw(AccountPage, { show: "help" })).slice(1)).toEqual([["/en/help", a.helpAnswers], ["/en/help#help-contact", a.helpContact]]);
+    expect(links(await draw(AccountPage, { show: "help" })).slice(1)).toEqual([["/en/help", a.helpAnswers], ["/en/help#help-contact", a.helpContact], ["/en/delete-account", en.leaving.accountLink]]);
   });
 
   it("count every unread message, not only the newest that are listed", async () => {

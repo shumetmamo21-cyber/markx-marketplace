@@ -13,7 +13,7 @@ const PAGES = new Set([
   "deliver-to",
   "forgot-password",
   "help",
-  "invitation", "keep-telegram",
+  "invitation", "keep-telegram", "delete-account",
   "lost-order",
   "order-emails",
   "orders",

@@ -95,7 +95,9 @@ class User(UUIDPrimaryKey, Timestamps, Base):
         # D-119: an account is a phone number, an email address, or both; or, since D-202, a
         # Telegram account alone, for whoever went on with it inside Telegram.
         CheckConstraint(
-            "phone is not null or email is not null or bound_telegram_id is not null",
+            # Or none of them, once its owner has deleted it (D-204).
+            "phone is not null or email is not null or bound_telegram_id is not null "
+            "or status = 'deleted'",
             name="phone_or_email",
         ),
         CheckConstraint(
@@ -407,6 +409,44 @@ class GatePhoto(UUIDPrimaryKey, CreatedAt, Base):
     width: Mapped[int] = mapped_column(Integer, nullable=False)
     height: Mapped[int] = mapped_column(Integer, nullable=False)
     size_bytes: Mapped[int] = mapped_column(Integer, nullable=False)
+
+
+class AccountDeletion(UUIDPrimaryKey, Base):
+    """Somebody asked MarkX to delete the own account, or an order made without one (D-204).
+    Until `goes_at` it can be called back; then a job does it. A row that is done stays: it holds
+    nothing but which one it was, and with it the same is done again when an older backup is
+    brought back."""
+
+    __tablename__ = "account_deletions"
+    __table_args__ = (
+        CheckConstraint("(user_id is null) <> (order_id is null)", name="one_thing"),
+        CheckConstraint("called_back_at is null or done_at is null", name="called_back_or_done"),
+        *(
+            Index(
+                f"uq_account_deletions_{column}",
+                column,
+                unique=True,
+                postgresql_where=text(f"{column} is not null and called_back_at is null"),
+            )
+            for column in ("user_id", "order_id")
+        ),
+        Index(
+            "ix_account_deletions_due",
+            "goes_at",
+            postgresql_where=text("called_back_at is null and done_at is null"),
+        ),
+    )
+
+    user_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="RESTRICT")
+    )
+    order_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("orders.id", ondelete="RESTRICT")
+    )
+    asked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    goes_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    called_back_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    done_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class DataRequest(UUIDPrimaryKey, CreatedAt, Base):

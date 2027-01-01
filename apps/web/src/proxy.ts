@@ -5,6 +5,7 @@ import { DEFAULT_LOCALE, isLocale } from "@/lib/i18n";
 import { searchEnginesMayList } from "@/lib/link-card";
 import { NOT_FOUND_HEADER, hasPage } from "@/lib/pages";
 import { SHOP_PLACE_HEADER } from "@/lib/shop-next";
+import { appBegins } from "@/lib/shell";
 import { STAFF_PLACE_HEADER } from "@/lib/staff-next";
 
 // Every page lives under /am or /en (blueprint F.1). An address without one
@@ -23,6 +24,8 @@ const GONE_COOKIE = "markx_lite";
 
 function answer(request: NextRequest): NextResponse {
   const { pathname } = request.nextUrl;
+  // The app asks for a page of the site (D-204): first its tab learns that it is the app.
+  if (request.nextUrl.searchParams.has("app")) return new NextResponse(appBegins(isSecure()), { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } });
   const [, first = "", word = ""] = pathname.split("/");
   if (isLocale(first)) {
     if (word === "admin" || word === "seller") {

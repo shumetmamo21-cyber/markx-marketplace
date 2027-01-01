@@ -20,7 +20,9 @@
 // 9. One setting takes all of it away.
 import { randomInt } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
+import { createServer, request as ask } from 'node:http';
 import { createRequire } from 'node:module';
+import { connect } from 'node:net';
 
 import { BRAND, messages } from './name.mjs';
 import { accessible, BASE, caller, connection, expect, main, nothingElseWentWrong, PHONE, SHOPS, signIn, until, watch } from './phone.mjs';
@@ -53,9 +55,43 @@ const shot = async (page, name, lang, both = true) => {
 
 // The whole browser, without a window: the small one for journeys shows no news.
 const browser = await chromium.launch({ channel: 'chromium' });
+/** The phone's own line to the site, which the journey can cut: everything of this browser goes through it,
+ * also what the phone's program asks for in the moment in which the browser has just started it anew. */
+async function lineOf() {
+  const sockets = new Set();
+  const line = { up: true };
+  const server = createServer((request, answer) => {
+    const on = ask(request.url, { method: request.method, headers: request.headers }, (got) => {
+      answer.writeHead(got.statusCode, got.rawHeaders.reduce((all, word, at, raw) => (at % 2 ? all : [...all, [word, raw[at + 1]]]), []));
+      got.pipe(answer);
+    });
+    on.on('error', () => answer.destroy());
+    answer.on('close', () => on.destroy());
+    request.pipe(on);
+  });
+  server.on('connect', (request, socket, first) => {
+    const [host, port] = request.url.split(':');
+    if (`http://${host}:${port}` !== BASE) return socket.destroy();
+    const on = connect(Number(port), host, () => { socket.write('HTTP/1.1 200 OK\r\n\r\n'); if (first.length) on.write(first); on.pipe(socket).pipe(on); });
+    on.on('error', () => socket.destroy());
+    socket.on('close', () => on.destroy());
+  });
+  server.on('connection', (socket) => {
+    if (!line.up) return socket.destroy();
+    sockets.add(socket);
+    socket.on('close', () => sockets.delete(socket)).on('error', () => socket.destroy());
+  });
+  await new Promise((go) => server.listen(0, '127.0.0.1', go));
+  server.unref();
+  line.cut = () => { line.up = false; for (const socket of sockets) socket.destroy(); };
+  line.back = () => { line.up = true; };
+  line.proxy = { server: `http://127.0.0.1:${server.address().port}`, bypass: '<-loopback>' };
+  return line;
+}
 /** A phone whose browser can say yes: its address at the browser maker's service is made up. */
 async function phoneOf(who, more = {}) {
-  const context = await browser.newContext({ ...PHONE, permissions: ['notifications'], ...more });
+  const line = await lineOf();
+  const context = await browser.newContext({ ...PHONE, permissions: ['notifications'], proxy: line.proxy, ...more });
   context.setDefaultTimeout(15_000);
   const endpoint = `https://fcm.googleapis.com/fcm/send/journey-${who}-${randomInt(1e12)}`;
   await context.addInitScript((address) => {
@@ -76,13 +112,13 @@ async function phoneOf(who, more = {}) {
   }, endpoint);
   const page = await context.newPage();
   watch(page, who);
-  return { who, context, page, endpoint };
+  return { who, context, page, endpoint, line };
 }
 /** The program of the site for this phone runs, and has this page. */
 const has = (page) => page.waitForFunction(() => navigator.serviceWorker?.controller);
 /** Nothing gets through, for the page and for the phone's program. */
-const cut = async ({ context }) => { connection.drop(); await context.setOffline(true); };
-const back = async ({ context }) => { await context.setOffline(false); };
+const cut = async ({ context, line }) => { connection.drop(); line.cut(); await context.setOffline(true); };
+const back = async ({ context, line }) => { line.back(); await context.setOffline(false); };
 /** The browser maker's service wakes the phone. */
 async function wakes({ context, page }, message) {
   const cdp = await context.newCDPSession(page);
@@ -91,7 +127,24 @@ async function wakes({ context, page }, message) {
   await cdp.send('ServiceWorker.deliverPushMessage', { origin: BASE, registrationId: await found, data: JSON.stringify(message) });
   await cdp.detach();
 }
-const shown = (page) => page.evaluate(async () => (await (await navigator.serviceWorker.ready).getNotifications()).map(({ title, body, tag, data }) => ({ title, body, tag, path: data?.path })));
+/** What a message says and where it leads: not the address of the phone or its mark, which are made by chance. */
+const says = ({ title, body, path }) => JSON.stringify([title, body, path.replace(/[0-9a-f-]{36}/g, '…')]);
+/** From now on the phone's program keeps in hand what it shows, with how many of the same mark stand there
+ * then. A browser without a window takes each message off after some seconds, as a phone does with a banner:
+ * whoever looks later finds nothing. */
+const keepsWhatItShows = (program) => program.evaluate(() => {
+  self.taken = [];
+  const show = self.registration.showNotification.bind(self.registration);
+  self.registration.showNotification = async (title, how) => {
+    await show(title, how);
+    let there = [];
+    for (let looks = 0; looks < 40 && !there.length; looks += 1) {
+      there = await self.registration.getNotifications({ tag: how.tag });
+      if (!there.length) await new Promise((go) => setTimeout(go, 25));
+    }
+    self.taken.push({ title, one: there.at(-1), many: there.length });
+  };
+});
 /** As when the browser says that it can put the site on the home screen. */
 const canStand = (page) => page.evaluate(() => {
   const event = new Event('beforeinstallprompt', { cancelable: true });
@@ -231,26 +284,37 @@ try {
   expect(news.length >= 1 && news.every((one) => one.path === `/en/orders/${order}`), `the phone's service got ${JSON.stringify(news)}`);
   const detail = (await caller(page)('GET', `/api/v1/me/orders/${order}`)).body;
   const code = detail.seller_orders[0].handover_code;
-  expect(code && !JSON.stringify(news).includes(code), 'the news say the code for the door');
+  expect(code && !news.map(says).join().includes(code), 'the news say the code for the door');
   const last = news.at(-1);
+  const program = buyer.context.serviceWorkers()[0];
+  await keepsWhatItShows(program);
+  const taken = async (many) => {
+    for (const end = Date.now() + 15_000; Date.now() < end;) {
+      const all = await program.evaluate(() => self.taken.map(({ title, one, many }) => ({ title, many, body: one?.body })));
+      if (all.length >= many) return all;
+      await page.waitForTimeout(100);
+    }
+    throw new Error(`the phone shows no ${many} messages`);
+  };
   await wakes(buyer, last);
   await wakes(buyer, last); // the same twice
-  await until(page, async (title) => (await (await navigator.serviceWorker.ready).getNotifications()).some((one) => one.title === title), last.title, 'the phone shows nothing');
-  const list = await shown(page);
-  expect(list.length === 1 && list[0].body === last.body, `the phone shows ${JSON.stringify(list)}`);
+  const list = await taken(2);
+  expect(list.length === 2 && list.every((one) => one.many === 1 && one.title === last.title && one.body === last.body), `the phone shows ${JSON.stringify(list)}`);
   await wakes(buyer, { ...last, tag: 'x', title: 'x', path: 'https://evil.example/' });
-  const program = buyer.context.serviceWorkers()[0];
-  const press = (title) => program.evaluate(async (wanted) => {
-    const one = (await self.registration.getNotifications()).find((it) => it.title === wanted);
-    self.opened = [];
-    self.clients.openWindow = async (to) => { self.opened.push(to); };
-    self.dispatchEvent(new NotificationEvent('notificationclick', { notification: one }));
-    await new Promise((go) => setTimeout(go, 300));
-    return self.opened;
-  }, title);
-  const [to] = await press(last.title);
-  expect(to === `${BASE}/en/orders/${order}`, `pressed, it opens ${to}`);
-  expect((await press('x'))[0] === `${BASE}/`, 'news lead to another site');
+  await taken(3);
+  const [opens, leads] = await program.evaluate(async () => {
+    const all = [];
+    for (const { one } of self.taken.slice(1)) {
+      const opened = [];
+      self.clients.openWindow = async (to) => { opened.push(to); };
+      self.dispatchEvent(new NotificationEvent('notificationclick', { notification: one }));
+      await new Promise((go) => setTimeout(go, 300));
+      all.push(opened);
+    }
+    return all;
+  });
+  expect(opens.length === 1 && opens[0] === `${BASE}/en/orders/${order}`, `pressed, it opens ${opens}`);
+  expect(leads.length === 1 && leads[0] === `${BASE}/`, `news lead to another site: ${leads}`);
   console.log('4 the news come while no page is open, once, and open the order');
 
   // 5. At the door.
@@ -365,7 +429,7 @@ try {
   await other.page.locator('a[href*="/track/"]').first().waitFor();
   work();
   const [ring] = sent(shop.endpoint);
-  expect(ring?.urgent && new RegExp(`^/(am|en)/seller/${seller}/orders/`).test(ring.path) && !/Sara|\+251|09\d{8}/.test(JSON.stringify(ring)), `the shop's phone got ${JSON.stringify(ring)}`);
+  expect(ring?.urgent && new RegExp(`^/(am|en)/seller/${seller}/orders/`).test(ring.path) && !/Sara|\+251|09\d{8}/.test(says(ring)), `the shop's phone got ${JSON.stringify(ring)}`);
   // A price that did not arrive waits for a press: it may be another one by now.
   await shop.page.goto(`${BASE}/en/seller/${seller}/offers`);
   const row = main(shop.page).locator('li').filter({ has: shop.page.locator('input[name=price]') }).first();

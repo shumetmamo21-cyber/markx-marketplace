@@ -483,6 +483,13 @@ always starts on the recovery machine (above).
    says that it has not ended, so that also a machine that stops in the middle leaves
    one. Look at the data you expect to recover (as `markx_migrator`,
    through the socket: `psql -h "$PGHOST" -U markx_migrator markx_restored`).
+   **Whoever was deleted since that set was made** (D-204) is back in it. Take the list of them from the
+   store, in the same shell:
+
+   ```bash
+   uv run python -m markx.backup gone --recovery-key ~/markx-recovery/recovery.key \
+     --signer ~/markx-recovery/signer-public.key --out ~/markx-recovery/deleted.jsonl
+   ```
 5. **Put it in place**, once the founder agrees in writing. The verified
    set is restored a second time, now into the **new or repaired server's**
    PostgreSQL, still run from the recovery machine (through an SSH tunnel
@@ -505,9 +512,16 @@ always starts on the recovery machine (above).
    Point `MARKX_STORAGE_PRIVATE_BUCKET`/`_PUBLIC_BUCKET` at the restored
    buckets (or copy the objects back into new live buckets), and the
    picture CDN at the new public bucket.
+   **Then the list of who was deleted**: copy `deleted.jsonl` to the server, as `/etc/markx/deleted.jsonl`
+   (`sudo install -m 600 -o root -g root deleted.jsonl /etc/markx/deleted.jsonl`), before the next step.
+   The next deployment deletes them again before anybody can open the site, and takes the list away.
+   **Without it people who were promised to be gone are back.**
 7. **The release that matches the set's schema** (`application.release` and
    `alembic_revision` in the manifest): `deploy.sh deploy` the current
    release (it migrates forward) or roll back the code (`rollback.md`).
+   Its words must say "whoever was deleted since that backup was made is deleted again", and
+   `/etc/markx/deleted.jsonl` must be gone. When the code is rolled back to a release from before D-204
+   there is no such step: deploy the current one.
 8. Post-deployment checks (`checklists.md`); tell the founder what was lost
    (from the set's `created_at` to the damage).
 9. Drop `markx_damaged_<date>` and the old buckets only after the founder

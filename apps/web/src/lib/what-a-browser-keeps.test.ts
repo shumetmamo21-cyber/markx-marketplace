@@ -36,6 +36,8 @@ const SAID: Record<string, string> = {
   tg_sign_in: "the steps of signing in with Telegram",
   tg_app: "in whose Telegram the page is open, for at most 12 hours",
   in_tg: "that it is open there, in which of its apps, until Telegram is closed",
+  markx_app: "that the page is open there, until the app or the browser is closed",
+  shell: "that the page is open there, until the app or the browser is closed",
   "markx-mine": "the number of the order, the shop and the code, so that you can see them without a network. Until you sign out",
   "markx-kept": `for an order as a guest, for at most ${KEPT_CODES_DAYS} days`,
   markx_home: "so that it asks only once: until you clear your browser",
@@ -73,7 +75,7 @@ it("the draft about privacy names everything that a browser keeps", () => {
   for (const [name, sentence] of Object.entries(SAID)) expect(said, name).toContain(sentence);
   // Nothing is written into the browser under a name that this test cannot see.
   const calls = [...web.matchAll(/(?:local|session)Storage\.setItem\(([^,]+),|storage\.setItem\(([^,]+),/g)].map(([, a, b]) => (a ?? b)!);
-  expect(new Set(calls)).toEqual(new Set(["KEY", "ASKED_KEY", "KEYS[kind]", "STEP_KEY", "DRAFT_KEY", "RULE_DRAFT_KEY", "TYPED_KEY", "HOME_KEY"]));
+  expect(new Set(calls)).toEqual(new Set(["KEY", "key", "ASKED_KEY", "KEYS[kind]", "STEP_KEY", "DRAFT_KEY", "RULE_DRAFT_KEY", "TYPED_KEY", "HOME_KEY"]));
 });
 
 it("and says how long as the code has it, in both languages", () => {

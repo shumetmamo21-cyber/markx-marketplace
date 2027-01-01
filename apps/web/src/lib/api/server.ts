@@ -3,6 +3,7 @@ import "server-only";
 import { cookies, headers } from "next/headers";
 import createClient from "openapi-fetch";
 
+import { cookieName, isSecure } from "../cookies";
 import { forwardedHeaders } from "./forwarded";
 import { rememberingFetch } from "./same-for-all";
 import type { paths } from "./schema";
@@ -23,6 +24,7 @@ export async function serverApi() {
     cache: "no-store",
     fetch: remembering,
     // The visitor's address and the request id, as the proxy gave them (D-091).
-    headers: { ...forwardedHeaders(incoming), cookie: jar.toString() },
+    // Also where the page is open (D-204), for what is asked without cookies.
+    headers: { ...forwardedHeaders(incoming), cookie: jar.toString(), ...((["in_tg", "shell"] as const).some((name) => jar.has(cookieName(name, isSecure()))) ? { "x-markx-shell": "app" } : {}) },
   });
 }

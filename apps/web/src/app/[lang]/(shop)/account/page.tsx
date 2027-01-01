@@ -305,7 +305,8 @@ export default async function AccountPage({ params, searchParams }: PageProps<"/
               <NotLoaded t={t} />
             </section>
           )}
-          {removal.data && (!noTelegram || removal.data.open) ? <TelegramOff key={removal.data.open?.status ?? "none"} initial={removal.data} lang={lang} t={{ telegramOff: telegramOffWords(t.telegramOff), apiErrors: text.apiErrors }} /> : null}
+          {/* Whoever has none reads nothing of taking it off, and the page does not carry its words. */}
+          {removal.data && (removal.data.open || (!noTelegram && removal.data.has_telegram)) ? <TelegramOff key={removal.data.open?.status ?? "none"} initial={removal.data} lang={lang} t={{ telegramOff: telegramOffWords(t.telegramOff), apiErrors: text.apiErrors }} /> : null}
 
           <section aria-labelledby="security" className={box}>
             <h2 id="security" className={HEADING}>{a.securityTitle}</h2>
@@ -393,6 +394,7 @@ export default async function AccountPage({ params, searchParams }: PageProps<"/
               <p className="text-sm">{a.requestsNone}</p>
             )}
             <DataRequestForm t={text} kinds={t.labels.dataRequestKind} />
+            <PageLink href={`/${lang}/delete-account`} className={LINK}>{t.leaving.accountLink}</PageLink>
           </section>
         </>
       ) : null}

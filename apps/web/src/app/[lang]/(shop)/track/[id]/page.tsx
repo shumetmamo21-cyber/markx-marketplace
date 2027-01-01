@@ -10,6 +10,7 @@ import { NeedsScript } from "@/components/NeedsScript";
 import { Note } from "@/components/Note";
 import { Notices } from "@/components/Notices";
 import { FarWay, HandoverCode, OrderContact, OrderHistory, OrderItems, OrderPart, orderTotalText, PickUpHere, WholeOrder } from "@/components/OrderParts";
+import { PageLink } from "@/components/PageLink";
 import { ProblemCard } from "@/components/ProblemCard";
 import { ReceivedPart } from "@/components/ReceivedPart";
 import { found } from "@/lib/api/found";
@@ -26,6 +27,7 @@ import { getMessages } from "@/lib/messages";
 import { awaitsGoods, orderStatus, orderWay } from "@/lib/order-progress";
 import { ONLY_MARKX_AND_PICTURE } from "@/lib/link-card";
 import { titled } from "@/lib/title";
+import { LINK } from "@/lib/ui";
 
 type Link = { expires: number; signature: string };
 
@@ -134,6 +136,9 @@ export default async function TrackPage({ params, searchParams }: PageProps<"/[l
         </OrderPart>
       ))}
       <WholeOrder order={order} lang={lang} t={t} />
+      {order.is_guest ? (
+        <PageLink href={`/${lang}/track/${id}/delete?expires=${expires}&signature=${signature}&code=${order.code}`} className={LINK}>{t.leaving.orderLink}</PageLink>
+      ) : null}
       {awaitsGoods(order) ? <p className="text-sm text-slate">{t.product.inspect}</p> : null}
     </div>
   );

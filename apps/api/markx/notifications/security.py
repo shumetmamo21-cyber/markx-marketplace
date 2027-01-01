@@ -55,6 +55,9 @@ TELEGRAM_REMOVAL_STARTED = "auth.telegram_removal_started"
 TELEGRAM_REMOVAL_CALLED_BACK = "auth.telegram_removal_called_back"
 TELEGRAM_REMOVAL_REFUSED = "auth.telegram_removal_refused"
 TELEGRAM_REMOVED = "auth.telegram_removed"
+# Somebody asked to delete the account, or called that back (D-204).
+DELETION_ASKED = "auth.deletion_asked"
+DELETION_CALLED_BACK = "auth.deletion_called_back"
 
 # A staff member's own staff password and authenticator (D-151).
 STAFF_PASSWORD_CHANGED = "auth.staff_password_changed"  # noqa: S105 (a template's name)
@@ -71,6 +74,8 @@ EMAILED: dict[str, EmailPurpose] = {
     PAYMENT_DETAILS_CHANGED: EmailPurpose.NOTICE,
     TELEGRAM_REMOVAL_CALLED_BACK: EmailPurpose.NOTICE,
     TELEGRAM_REMOVED: EmailPurpose.NOTICE,
+    DELETION_ASKED: EmailPurpose.NOTICE,
+    DELETION_CALLED_BACK: EmailPurpose.NOTICE,
     STAFF_PASSWORD_CHANGED: EmailPurpose.NOTICE,
     STAFF_AUTHENTICATOR_CHANGED: EmailPurpose.NOTICE,
     STAFF_AUTHENTICATOR_LINK: EmailPurpose.NOTICE,

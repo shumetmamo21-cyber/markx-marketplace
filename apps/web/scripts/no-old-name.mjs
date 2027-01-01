@@ -17,9 +17,13 @@ const OLD = new RegExp([...earlier.flatMap((one) => ['latin', 'amharic'].filter(
 // An order's number from before stays as it is; only the page for lost orders speaks of its letters.
 const before = [...new Set(earlier.map((one) => one.short))].filter((short) => short !== now.short);
 const LETTERS = new RegExp(before.length ? `(?:${before.join('|')})-` : '(?!)');
-// Signatures and keys in addresses are 43 signs of chance, and may hold those letters too. Nothing that
+// Signatures and keys in addresses are 43 signs of chance, the word a form is held to (`csrf_token`) is 32,
+// and each may hold those letters too. Nothing that
 // anybody reads is so long without a space or a point; the name itself is looked for in them as well.
-const OF_CHANCE = /[\w-]{40,}/g;
+const OF_CHANCE = /[\w-]{32,}/g;
+// The six signs of an order's number are of chance too: "AT-PVVKMX-1", the first bank reference of such an
+// order, holds the letters of no earlier name. Only a whole number with today's letters is passed over.
+const OUR_NUMBER = new RegExp(`(?<![A-Z0-9])${now.short}-[34679ACDEFGHJKMNPQRTUVWXY]{6}(?![A-Z0-9])`, 'g');
 // What only programs say to each other: the name of a header in the web app's own code.
 const OF_PROGRAMS = /X-MarkX-Client/gi;
 
@@ -29,7 +33,7 @@ function look(where, text, letters = true) {
   read += 1;
   const plain = text.replace(OF_PROGRAMS, '');
   for (const pattern of letters ? [OLD, LETTERS] : [OLD]) {
-    const at = (pattern === LETTERS ? plain.replace(OF_CHANCE, (one) => ' '.repeat(one.length)) : plain).search(pattern);
+    const at = (pattern === LETTERS ? plain.replace(OUR_NUMBER, (one) => '_'.repeat(one.length)).replace(OF_CHANCE, (one) => ' '.repeat(one.length)) : plain).search(pattern);
     if (at >= 0) found.set(where.replace(/[0-9a-f-]{36}/g, '…').replace(/\?.*/, ''), plain.slice(Math.max(0, at - 60), at + 60).replace(/\s+/g, ' '));
   }
 }

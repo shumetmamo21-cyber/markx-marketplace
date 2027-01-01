@@ -37,9 +37,12 @@ const SOURCES = [
 const STAFFS_OWN = ["issue_recovery_code", "approve_recovery_code", "find_account", "_waiting_code", "_refusal", "_waiting_for_staff", "check", "approve", "stop", "_open_request", "answer", "close", "refuse_unproved_staff"];
 /** And these belong to making an account and to signing in by SMS, with Telegram and as
  * staff, on pages of their own. */
-const SIGNING_IN = ["request_login_code", "verify_login_code", "_otp_slow_down", "_spend_sms_budget", "_refuse_while_sms_is_off", "refuse_locked_staff", "_staff_failure", "staff_sign_in", "staff_step_up", "register", "telegram_sign_in", "_no_choice_waiting", "_busy", "require_available"];
+const SIGNING_IN = ["request_login_code", "verify_login_code", "_otp_slow_down", "_spend_sms_budget", "_refuse_while_sms_is_off", "refuse_locked_staff", "_staff_failure", "staff_sign_in", "staff_step_up", "register", "telegram_sign_in", "_no_choice_waiting", "_busy", "require_available",
+  // An email address with its password, a code from staff, a link for an invitation, and the link that calls a
+  // removal back (D-204). `tests/unit/test_d204_the_words_of_refusals.py` follows the account's own routes.
+  "_attempts_paused", "_refuse_while_paused", "_slow_down", "_not_right", "_recovery_refused", "_not_available", "_not_valid"];
 const own = (name: string) => functionOf(STAFF_FILES, name);
-const STAFF_FILES = ["passwords", "telegram_removal", "data_requests", "telegram_sign_in", "service", "proof"].map((file) => readFileSync(join(API, "accounts", `${file}.py`), "utf8")).join("\ndef a_file_ends_here(");
+const STAFF_FILES = ["passwords", "telegram_removal", "data_requests", "telegram_sign_in", "service", "proof", "invitations"].map((file) => readFileSync(join(API, "accounts", `${file}.py`), "utf8")).join("\ndef a_file_ends_here(");
 const ACCOUNTS_OWN = [...[...STAFFS_OWN, ...SIGNING_IN].map(own), functionOf(readFileSync(join(API, "accounts", "schemas.py"), "utf8").replace("class AccountLookupOut(", "def AccountLookupOut("), "AccountLookupOut")]
   .reduce((all, part) => all.replace(part.replace("def AccountLookupOut(", "class AccountLookupOut("), ""), SOURCES);
 /** What the browser finds out by itself: no connection, no answer. */
@@ -75,7 +78,7 @@ describe("the words the account's forms get", () => {
     for (const file of ["AccountForms", "EmailSettings", "NewAddress", "TelegramConnection", "TelegramOff"]) expect(readFileSync(join(COMPONENTS, `${file}.tsx`), "utf8"), file).not.toMatch(/auth\/(?:otp|staff|telegram|email\/register)/);
     const left = Object.keys(en.apiErrors).filter((code) => SOURCES.includes(`"${code}"`) && !ACCOUNTS_OWN.includes(`"${code}"`));
     expect(left.length).toBeGreaterThan(8);
-    expect(left.filter((code) => !/^(?:recovery|data_request|telegram_removal|telegram_sign_in|telegram_choice|telegram_not_linked|already_signed_in|registrations|staff|account|otp|sms|number)/.test(code))).toEqual([]);
+    expect(left.filter((code) => !/^(?:recovery|data_request|telegram_removal|telegram_sign_in|telegram_choice|telegram_not_linked|already_signed_in|registrations|staff|account|otp|sms|number|password_attempts|password_sign_in|email_password|invitation|telegram_recall)/.test(code))).toEqual([]);
   });
 
   it("read as they do everywhere, in both languages; any other refusal reads as the general line", () => {

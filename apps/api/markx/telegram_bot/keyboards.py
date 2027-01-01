@@ -75,6 +75,8 @@ OF_THE_SHOP = {
     "seller.paper_refused": "/documents", "seller.payout_account_changed": "/payout", "review.received_for_seller": "/reviews",
     "offer.removed_by_staff": "/offers", "offer.restored_by_staff": "/offers",
 }  # fmt: skip
+# A digital item is paid for on the site alone, never inside Telegram (D-204).
+PAID_ON_THE_SITE = frozenset({"order.digital_confirmed", "order.digital_not_received"})
 IN_THE_MESSAGES = frozenset({"report.resolved", "invitation.not_confirmed"})
 
 
@@ -95,6 +97,12 @@ def _link(key: str, language: str, path: str) -> Button:
         return {"text": text, "web_app": {"url": links.entry(language, path)}}
     origin = get_config().public_origin.rstrip("/")
     return {"text": text, "url": f"{origin}/{language}/{path}".rstrip("/")}
+
+
+def _in_the_browser(key: str, language: str, path: str) -> Button:
+    """To a page that cannot do inside Telegram what the message asks for."""
+    origin = get_config().public_origin.rstrip("/")
+    return {"text": say(key, language), "url": f"{origin}/{lang_of(language)}/{path}"}
 
 
 def keyed_page(text: str, url: str) -> Button:
@@ -373,6 +381,8 @@ def for_notification(template: str, params: dict[str, Any], language: str) -> di
         return markup([[_link("btn_open", language, f"p/{params['product_slug']}")]])
     if template == "request.not_yet":
         return markup([[_link("btn_open", language, "account?show=messages")]])
+    if template == "auth.deletion_asked":
+        return markup([[_link("btn_open", language, "delete-account")]])
     if template.startswith("auth."):
         # The person's own sign-in settings, where they can act (D-130). The
         # page asks them to sign in.
@@ -390,6 +400,8 @@ def for_notification(template: str, params: dict[str, Any], language: str) -> di
             [[_link("btn_open", language, f"track/{tracking.group(1)}{tracking.group(2)}")]]
         )
     if order_id is not None and template.startswith(("order.", "dispute.")):
+        if template in PAID_ON_THE_SITE:
+            return markup([[_in_the_browser("btn_open", language, f"orders/{order_id}")]])
         # The buyer's order page (C-10); it asks them to sign in.
         return markup([[_link("btn_open", language, f"orders/{order_id}")]])
     if template in OF_THE_SHOP and seller_id is not None:

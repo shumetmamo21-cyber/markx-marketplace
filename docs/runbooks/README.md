@@ -16,6 +16,7 @@ rehearsal is possible, and says so.
 | [secret-rotation.md](secret-rotation.md) | Changing a password or key |
 | [one-visit-to-google-cloud.md](one-visit-to-google-cloud.md) | For the founder, on a phone: the pictures store, a monitor, the backup key, a test restore and new secrets, in one visit (D-152) |
 | [staff-authenticator.md](staff-authenticator.md) | Somebody of the staff forgot the password or lost the authenticator, or one of them is to be changed (D-151, D-158) |
+| [google-play.md](google-play.md) | The app for Android: a trial on the founder's phone, and the way into Google Play up to the first twelve testers, on a phone (D-204) |
 | [the-new-name.md](the-new-name.md) | The marketplace gets another name: what the founder gives, what a session changes, what the founder does on the phone (D-196) |
 | [the-domain.md](the-domain.md) | The site gets a name of its own, and sends its email from there: from buying the name to the first email, on a phone (D-197) |
 | [the-machine-is-gone.md](the-machine-is-gone.md) | The server is broken, deleted or does not start: the founder brings everything back from a phone (D-198) |

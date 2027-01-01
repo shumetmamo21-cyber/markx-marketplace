@@ -18952,3 +18952,78 @@ Somebody who had built nothing of it read the code, ran it in a browser of their
 Of the smaller things these were repaired as well: news that still stand on the screen go when somebody signs out; a browser that was taken off a phone raises no alert; a choice in a list is not lost when a new version is taken in; "Try again" beside a price sends what stands in the fields; two sentences that were not quite true; and tests for eleven rules that no test had held.
 
 Then it looked at the repairs, and found two things that they had brought: whoever stopped the bot was given up on the phone after a quarter of an hour instead of a day, because their Telegram counted as another way; and the page still promised to go on by itself where it waits for a press now, and did so only once in the life of a tab. Both are repaired, each with a test. A third look found that an order of hours ago could still go out by itself after a second, short outage: now it is counted for each button, and one that is too old waits for a press for good.
+
+## D-204 Ready for Google Play, and deleting the own account (the founder's request of the evening of 31 December 2026)
+
+### 1. The app
+
+- **It is the site in a window of its own** (`apps/android`, a "Trusted Web Activity"): the phone's browser shows it, so nothing has to be updated when the site changes. Name, colours and icon come from `brand/make.py`; the address from the one place where GitHub knows it (`outside-check.yml`). It asks the phone for one thing, news.
+- **GitHub builds it** (`.github/workflows/app.yml`): a trial for the founder's phone, signed with a key that is made for it and thrown away, and the file for the store, not signed. The founder's own key is made by `infra/google-play/sign.sh` in the founder's own Google account, and no program of MarkX ever sends it anywhere. Nothing is published.
+- **A link to MarkX opens the app**, once the site says that the app is its own: the setting `app.trusted`, which the site hands to phones at `/.well-known/assetlinks.json`.
+
+### 2. Digital goods
+
+- Google Play wants digital goods in an app to be paid through Google, and Telegram wants them paid in its Stars. MarkX sells them **on the site alone**: inside Telegram and in the app no list shows one, none goes into the cart, and none is ordered or paid for. The server decides it for every query (`core/shell.py`), not the page.
+- A digital product's page says on the site that it is sold there alone. In the app it says that it cannot be bought there, and nothing about where else: Google forbids to lead people away. What was bought can be used everywhere.
+- **Which tab is the app** the tab itself knows (`lib/shell.ts`): the app and the browser of a phone have the same cookies, so the tab that is looked at says each time which of the two it is. The first thing that the app gets is a few lines that mark its tab, and then the page itself; so nothing stays behind for another tab, also where the page never came.
+- **Whoever ordered on the site and hears of it in Telegram** is led to the browser where the message asks to pay. Inside Telegram and in the app the order still shows what the shop answered, and the help of MarkX can be asked for; only paying is not there.
+
+### 3. Deleting the own account
+
+- The page "Delete your account" (`/delete-account`) is the same on the site, in the app and without signing in. It says what goes and what stays, then asks once more, and for the password or a new sign-in (D-190). For **7 days** one press keeps the account; until then it can order nothing. The owner is told in MarkX, in Telegram and by email.
+- **Gone afterwards:** name, numbers, email, Telegram, addresses with their places and photos, what was searched, messages, sign-ins, the phones with news, and who asked a question, reported something or wrote a review. Of every order the name, number and way to the door, what the buyer wrote, and the photos of a problem. A test reads every table of the database afterwards and finds the person nowhere.
+- **What stays, without name and number:** orders, bills, payments and the record of actions; of a shop that this person closed, what its bills were made out to, and its papers. Where such a shop was paid, and what it wrote about itself, goes. **The record of actions is never changed (D-094).** An old entry may hold a masked number; from before today also the whole number in an invitation to open a shop, and the words in which a shop described itself. From now on neither is written there.
+- **A blocked account** waits: it would come back as somebody new. It goes when the block ends.
+- **Not while something is open:** an order, a problem or a bill (also fees that are on no bill yet), and not for the only owner of a shop that is not closed, nor for staff. The page names each with the way there. It is looked at again when the seven days are over.
+- **A guest** does the same with the order's own link. Afterwards the link opens nothing. Whoever has the link can ask for it, so the buyer is told where they wanted the news of the order, and can call it back.
+- **The database itself** keeps photos, words of a conversation and whom staff reached by phone from being changed by the site. That stays so: one function (`markx_forget`) does it, and only for a deletion whose time has come.
+
+### 4. After a backup was brought back
+
+The backup service writes a list of who was deleted beside the backups (`gone/`): an id and a time for each, encrypted and signed. `rescue.sh` takes it from the store, and `deploy.sh` deletes them again before the site opens; by hand it is `python -m markx.backup gone` and `python -m markx.leaving again`. All lists count together, because a database that was just brought back knows fewer. A shop that its deleted owner had closed since does not sell again: it is closed, or stopped while it has open orders. Restoring by hand has the same steps (`docs/runbooks/backup-and-restore.md`).
+
+### 5. PROVISIONAL values, five
+
+| | What | Why so |
+| --- | --- | --- |
+| P-204-1 | An order that is finished, and not paid as its shop says, stands in the way for 30 days | A buyer should not leave a debt behind; and a shop that never writes a payment down should keep nobody for ever |
+| P-204-2 | What the buyer wrote to a shop or about a problem goes too, and the photos of it | They may say who it was. What was decided stays |
+| P-204-3 | Of a shop that was closed the legal name, tax number, papers and bills stay; its phone number and address go | Its books. **What the law asks is UNKNOWN:** it stands in the draft of the privacy notice as a question for the lawyer |
+| P-204-4 | Nobody can block a shop or a buyer | In MarkX two people write to each other about one order or one question alone. Google may want it all the same: then it is built |
+| P-204-5 | A blocked account is not deleted until the block ends | Else whoever MarkX has shut out comes back at once as somebody new. What the law says to that is UNKNOWN |
+
+### 6. For the founder
+
+`docs/runbooks/google-play.md` (numbered taps, from the trial to the first twelve testers), `docs/google-play/rules.md` (each rule, whether MarkX meets it, whose step), `store-page.md` (ready to paste, English and Amharic, with the pictures), `data-forms.md` (the answers for Google's forms). **The pages of Google and Telegram could not be opened from here;** everything comes from searches that quote them.
+
+### 7. Existing tests that were changed
+
+| Test | Why |
+| --- | --- |
+| `test_d130_the_owner_is_told.py` | Two more emails about an account; that one of them leads to the page that keeps it |
+| `test_worker.py`, `test_protection.py` | One more job, one more table that the read-only role does not see |
+| `account-and-seller-pages.test.ts` | The part "Help" of the account leads to the new page too; the stand-in for the session knows whether it is the app |
+| `what-a-browser-keeps.test.ts` | Two names more that the privacy notice speaks of |
+| `every-page-a11y.mjs` | One page more |
+| `no-old-name.mjs` (the check with another name) | What is made by chance is passed over where the two letters of an old number are looked for: a whole order number of today (`AT-PVVKMX-1`), and a token of 32 signs, where it was 40. The name itself is looked for in them as before |
+| `checkout-errors.test.ts`, `account-words.test.ts` | Checkout and the account page carry only the refusals that they can meet, for they have no room left: those of paying for something digital, the talk, a file, a shop's own listing, and of signing in stand on their own pages. `test_d204_the_words_of_refusals.py` follows the calls of the API itself, which nothing did before |
+| `test_d145_what_the_last_night_left.py` | It also holds the seven days of a deletion, which the messages take from the rule |
+| `tests/conftest.py` | No test begins in the last seconds of a quarter of an hour, in which the counts of tries begin anew: one that made five wrong tries at 04:44:59 and the sixth at 04:45:00 found no lock |
+| `on-the-phone.mjs`, `phone.mjs` | It keeps each message in hand in the moment in which it is shown, for the browser takes it off after some seconds; it still counts that the same one stands there once. The network is a line of its own that the journey cuts, for the phone's program too. And it looks for a name or a number in what a message says, not in the phone's made-up address |
+| `account-and-seller-centre.mjs` | It takes a product with several versions; which product came first had changed with the sales of earlier journeys |
+
+The form "Your data" no longer offers "delete": the page does it. Staff still see and answer requests of before.
+
+### 8. New tests
+
+`test_d204_deleting_the_own_account.py` (13), `test_d204_what_goes_and_what_stays.py` (16: each rule by itself), `test_d204_digital_goods_only_on_the_site.py` (6), `test_d204_deleted_again_after_a_backup.py` (4), `test_d204_the_app.py` (14), the journey `leaving.mjs`; the rehearsal deletes somebody, loses the machine and finds them still deleted; the workflow "The app" looks at what it built. The pages: `docs/design/screenshots/leaving.md`. **UNKNOWN:** how the app behaves on a real phone.
+
+### 9. The independent review
+
+One helper that had built nothing of it looked three times, the last two at the repairs alone.
+
+- **First:** a closed shop kept where its owner was paid, what the shop had written about itself, and the record of actions kept those words; what a buyer wrote about a payment or as the reason for cancelling stayed; an order that was paid for on the site led to a dead end inside Telegram; the way to restore by hand did not delete again; an ordinary tab could take itself for the app; a blocked account came back as somebody new; a guest was not told; the tests held too few of the rules. All repaired.
+- **Second:** whoever had bought at such a shop could not open the order any more; a store that did not answer counted as an empty list; the app forgot that it is the app when its first page led on to another. All repaired.
+- **Third:** nothing that must be repaired is left.
+
+**To know:** where the app is installed, a phone may open a link to MarkX in it that the bot meant for the browser. Then the page says that it cannot be paid for there. What a real phone does is UNKNOWN; the trial shows it.

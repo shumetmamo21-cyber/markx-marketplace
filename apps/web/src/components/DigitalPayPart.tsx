@@ -13,7 +13,9 @@ type Part = components["schemas"]["BuyerSellerOrderOut"];
 /** Paying the shop for an accepted digital item, on its buyer's own order
  * page (D-132): where to pay and the name to look for, then "I have paid",
  * the shop's answer, and MarkX's help when the shop leaves the buyer alone. */
-export function DigitalPayPart({ orderId, part, method, lang, t }: { orderId: string; part: Part; method: string; lang: Locale; t: Messages }) {
+/** `here`: whether anything digital is paid for here: inside Telegram and in the app it is not (D-204); the
+ * answer of the shop and the help stand there all the same. */
+export function DigitalPayPart({ orderId, part, method, lang, t, here = true }: { orderId: string; part: Part; method: string; lang: Locale; t: Messages; here?: boolean }) {
   const w = t.digitalPay;
   const payment = part.digital_payment;
   if (!payment) return null;
@@ -26,7 +28,7 @@ export function DigitalPayPart({ orderId, part, method, lang, t }: { orderId: st
   return (
     <Note tone={stands === "not_received" || payment.hold_back ? "problem" : "good"} strong as="section" aria-label={t.digital.payTitle} className="space-y-3" data-digital-pay="">
       <h3 className="font-bold">{t.digital.payTitle}</h3>
-      {payment.hold_back === "shop_suspended" ? <p className="font-bold text-clay">{w.stopped}</p> : to && payment.hold_back === "changed_since" ? (
+      {!here ? <p data-not-here="">{t.digital.payNotHere}</p> : payment.hold_back === "shop_suspended" ? <p className="font-bold text-clay">{w.stopped}</p> : to && payment.hold_back === "changed_since" ? (
         // What they were told stays to be read, but nothing asks to pay to it.
         <div className="space-y-1">
           <p className="font-bold text-clay">{w.changed}</p>
@@ -43,7 +45,7 @@ export function DigitalPayPart({ orderId, part, method, lang, t }: { orderId: st
       ) : (
         <p>{fill(t.digital.payLead, { store: part.store_name, amount, method })}</p>
       )}
-      {stands === "nothing" && !payment.hold_back ? <p className="text-sm">{w.thenSay}</p> : null}
+      {here && stands === "nothing" && !payment.hold_back ? <p className="text-sm">{w.thenSay}</p> : null}
       {said ? (
         <div className="space-y-1 border-t border-line pt-3">
           <p className="wrap-anywhere">{fill(w.youSaid, { date: date(said.claimed_at), method: ways[said.method as keyof typeof ways] ?? said.method, reference: said.reference })}</p>
@@ -68,7 +70,7 @@ export function DigitalPayPart({ orderId, part, method, lang, t }: { orderId: st
       <DigitalPay
         orderId={orderId}
         partId={part.id}
-        payment={{ claims: payment.claims, can_claim: payment.can_claim, can_report_problem: payment.can_report_problem }}
+        payment={{ claims: payment.claims, can_claim: here && payment.can_claim, can_report_problem: payment.can_report_problem }}
         usual={to?.kind === "bank" ? "bank_transfer" : to ? "telebirr" : (part.payment_method ?? "telebirr")}
         ways={ways}
         t={{

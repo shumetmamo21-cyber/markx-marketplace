@@ -39,6 +39,7 @@ from markx.images.router import public_router as images_public_router
 from markx.images.router import seller_router as images_seller_router
 from markx.inside.router import router as inside_router
 from markx.inside.router import seller_router as inside_seller_router
+from markx.leaving.router import router as leaving_router
 from markx.notifications.sms import read_dev_sms_inbox
 from markx.offers.router import admin_router as offers_admin_router
 from markx.offers.router import public_router as offers_public_router
@@ -150,6 +151,7 @@ def create_app() -> FastAPI:
     api.include_router(inside_router)
     api.include_router(inside_seller_router)
     api.include_router(phones_router)
+    api.include_router(leaving_router)
     api.include_router(teams_router)
     api.include_router(delivery_router)
     api.include_router(delivery_admin_router)

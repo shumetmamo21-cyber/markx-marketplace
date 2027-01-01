@@ -47,7 +47,7 @@ from markx.billing import founding
 from markx.catalog import selectors as catalog_selectors
 from markx.catalog import visibility
 from markx.catalog.models import Product, ProductVariant
-from markx.core import ratelimit, settings_store
+from markx.core import ratelimit, settings_store, shell
 from markx.core.botcheck import GUEST_CHECKOUT_ACTION, get_bot_check
 from markx.core.brand import BRAND
 from markx.core.codes import new_order_code
@@ -318,6 +318,8 @@ def set_cart_item(
         # An offer buyers cannot see looks exactly like one that does not exist.
         raise NotFound("offer_not_found", "That offer was not found.")
     price, made_to_order_days, digital_delivery = row
+    if digital_delivery is not None:
+        refuse_digital_here()
     if cleaned is not None and made_to_order_days is None:
         raise ValidationFailed(
             "buyer_note_not_accepted", "A note can be added only to an item made to order."
@@ -866,6 +868,8 @@ def _quote(
 ) -> Quote:
     # A digital order (D-115) goes to no address: none is needed or used.
     is_digital = cart_is_digital(db, cart.id)
+    if is_digital:
+        refuse_digital_here()
     area: DeliveryArea | None = None
     place: Place | None = None
     if is_digital:
@@ -1348,6 +1352,26 @@ def _cancellation_cooldown_ends(db: Session, whose: Any, now: datetime) -> datet
     return recent[allowed - 1] + period
 
 
+def _refuse_while_it_goes(db: Session, user_id: uuid.UUID) -> None:
+    """No new order of an account that is about to be deleted (D-204). The cart is held: deleting takes
+    it first too, so an order is there before and seen, or it is refused here."""
+    # Imported here: deleting an account looks at its orders.
+    from markx.leaving.service import open_one
+
+    if open_one(db, user_id=user_id) is not None:
+        raise Conflict(
+            "account_going",
+            "You asked us to delete this account. To order again, keep the account first.",
+        )
+
+
+def refuse_digital_here() -> None:
+    """Before a digital item is put into the cart, ordered or paid for: not inside Telegram, and not in
+    the app (D-204; `core.shell`)."""
+    if not shell.sells_digital():
+        raise Conflict("digital_not_here", "Files, keys and links cannot be bought here.")
+
+
 def _refuse_during_cancellation_cooldown(db: Session, user: User, now: datetime) -> None:
     again_at = _cancellation_cooldown_ends(db, Order.buyer_user_id == user.id, now)
     if again_at is not None:
@@ -1647,6 +1671,7 @@ def place_order(
         return existing, True
     if user.status != UserStatus.ACTIVE:
         raise PermissionDenied("account_not_active", "This account cannot place orders.")
+    _refuse_while_it_goes(db, user.id)
     # D-119: no confirmed phone number, so counted per network address too.
     known = is_known(db, user, now=now)
     network_hash = None if known else _hold_unconfirmed_account(db, ip)
@@ -4095,6 +4120,7 @@ def open_tracking_link(
     if expires < moment or expires > moment + TRACKING_LINK_SECONDS:
         raise _link_invalid()
     order = db.get(Order, order_id)
-    if order is None:
+    # Its buyer had it deleted (D-204): the link opens nothing any more.
+    if order is None or order.forgotten_at is not None:
         raise _link_invalid()
     return order

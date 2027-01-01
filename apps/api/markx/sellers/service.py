@@ -18,6 +18,7 @@ Status rules, all enforced here and backed by CHECK constraints:
 
 from __future__ import annotations
 
+import hashlib
 import re
 import secrets
 import uuid
@@ -52,6 +53,7 @@ from markx.core.images import (
     TooManyPixels,
     sanitize_image,
 )
+from markx.core.phone import mask_phone
 from markx.core.security import constant_time_equal, encrypt_text, sign
 from markx.core.slugs import slug_by_sound
 from markx.core.storage import StoredFileMissing, get_private_storage, get_public_storage
@@ -284,7 +286,7 @@ def create_invitation(
         raise Conflict("invitation_exists", "That number already has an open invitation.") from exc
     record_by(
         db, actor, "seller_invitation.create", "seller_invitation", invitation.id,
-        after={"phone": phone, "expires_at": invitation.expires_at.isoformat()},
+        after={"phone": mask_phone(phone), "expires_at": invitation.expires_at.isoformat()},
     )  # fmt: skip
     return invitation
 
@@ -302,7 +304,7 @@ def revoke_invitation(db: Session, actor: Actor, invitation_id: uuid.UUID) -> No
         db.flush()
         record_by(
             db, actor, "seller_invitation.revoke", "seller_invitation", invitation.id,
-            before={"phone": invitation.phone},
+            before={"phone": mask_phone(invitation.phone)},
         )  # fmt: skip
 
 
@@ -1327,8 +1329,20 @@ def update_store(
         "areas_served": list(store.areas_served), "telegram_channel": store.telegram_channel,
     }  # fmt: skip
     if after != before:
+        # The record of actions is never changed, so a shop's own words about itself, which may name
+        # somebody, do not stand in it: only that they changed, and how long they are (D-204).
+        for one in (before, after):
+            for key in ("description", "telegram_channel", "return_policy", "working_hours"):
+                one[key] = _how_long(one[key])
         record_by(db, actor, "store.update", "store", store.id, before=before, after=after)
     return store
+
+
+def _how_long(said: object) -> str | None:
+    words = str(said or "")
+    if not words:
+        return None
+    return f"{len(words)} signs ({hashlib.sha256(words.encode()).hexdigest()[:8]})"
 
 
 def set_store_logo(db: Session, actor: Actor, seller: Seller, data: bytes) -> Store:

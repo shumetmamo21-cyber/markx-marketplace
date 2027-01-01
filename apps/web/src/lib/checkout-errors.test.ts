@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 
 import am from "../../messages/am.json";
 import en from "../../messages/en.json";
-import { CHECKOUT_ERRORS, checkoutErrors } from "./checkout-errors";
+import { AFTER_CHECKOUT_ERRORS, CHECKOUT_ERRORS, checkoutErrors } from "./checkout-errors";
 import { apiErrorText } from "./i18n";
 
 // D-153: checkout is nearly full, and links to the rules of MarkX stand at its foot once they
@@ -17,11 +17,14 @@ const API = fileURLToPath(new URL("../../../api/markx/", import.meta.url));
 /** What happens with goods that came (D-176) begins long after checkout; where a shop sends, and which
  * towns are on the list, is said on pages of their own (D-180). */
 const LATER = ["settling.py", "problem_router.py", "shops.py", "places_desk.py"];
-const python = (folder: string) => readdirSync(join(API, folder)).filter((file) => file.endsWith(".py") && !LATER.includes(file)).map((file) => readFileSync(join(API, folder, file), "utf8"));
+/** And so do paying for something digital, the talk, whether it came, a file, and a shop's own listing
+ * (D-204). `tests/unit/test_d204_the_words_of_refusals.py` follows the calls of the API itself. */
+const AFTER = ["talk.py", "received.py", "aftercare.py", "paying.py", "digital.py", "listings.py"];
+const python = (folder: string, without = [...LATER, ...AFTER]) => readdirSync(join(API, folder)).filter((file) => file.endsWith(".py") && !without.includes(file)).map((file) => readFileSync(join(API, folder, file), "utf8"));
 /** All that a checkout runs through: orders with their prices, delivery, money and the item
  * itself; the person, their address and the checks on any request. */
 const SOURCES = [
-  ...["orders", "core", "delivery", "offers", "payments"].flatMap(python),
+  ...["orders", "core", "delivery", "offers", "payments"].flatMap((folder) => python(folder)),
   ...["accounts/deps.py", "accounts/service.py", "catalog/selectors.py", "catalog/visibility.py", "trust/conflict.py"].map((file) => readFileSync(join(API, file), "utf8")),
 ].join("\n");
 const OWN = ["network_unavailable", "server_unavailable", "unknown"];
@@ -31,6 +34,10 @@ describe("the refusals checkout gets", () => {
     const given = Object.keys(en.apiErrors).filter((code) => SOURCES.includes(`"${code}"`));
     expect(given).toEqual(expect.arrayContaining(["price_changed", "out_of_stock", "too_many_open_orders", "phone_invalid", "bot_check_failed"]));
     expect([...new Set([...given, ...OWN])].sort()).toEqual([...CHECKOUT_ERRORS].sort());
+    // And what comes after it is the rest of the same folders: nothing is lost between the two lists.
+    const all = ["orders", "core", "delivery", "offers", "payments"].flatMap((folder) => python(folder, LATER)).join("\n");
+    const later = Object.keys(en.apiErrors).filter((code) => all.includes(`"${code}"`) && !SOURCES.includes(`"${code}"`));
+    expect(later.sort()).toEqual([...AFTER_CHECKOUT_ERRORS].sort());
   });
 
   it("leave out only what no route of checkout calls", () => {

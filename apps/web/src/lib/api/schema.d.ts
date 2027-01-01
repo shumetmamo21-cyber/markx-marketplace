@@ -2755,6 +2755,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/app-links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Apps Of This Site
+         * @description Which apps may open this site as their own (D-204). The web app makes of it what Android reads,
+         *     `/.well-known/assetlinks.json`.
+         */
+        get: operations["apps_of_this_site_api_v1_app_links_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/email": {
         parameters: {
             query?: never;
@@ -4121,6 +4142,31 @@ export interface paths {
         /** Create Data Request */
         post: operations["create_data_request_api_v1_me_data_requests_post"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/deletion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Is My Account Going
+         * @description Whether this account is about to be deleted, and what must be done first.
+         */
+        get: operations["is_my_account_going_api_v1_me_deletion_get"];
+        put?: never;
+        /**
+         * Delete My Account
+         * @description In seven days. Somebody who has not shown lately who they are is asked first.
+         */
+        post: operations["delete_my_account_api_v1_me_deletion_post"];
+        /** Keep My Account */
+        delete: operations["keep_my_account_api_v1_me_deletion_delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -7565,6 +7611,28 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/track/{order_id}/deletion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Is My Order Going */
+        get: operations["is_my_order_going_api_v1_track__order_id__deletion_get"];
+        put?: never;
+        /**
+         * Delete What This Order Says Of Me
+         * @description Name, number and place of an order made without an account, in seven days.
+         */
+        post: operations["delete_what_this_order_says_of_me_api_v1_track__order_id__deletion_post"];
+        /** Keep My Order */
+        delete: operations["keep_my_order_api_v1_track__order_id__deletion_delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -11323,6 +11391,34 @@ export interface components {
             /** Note */
             note: string;
         };
+        /**
+         * LeavingOut
+         * @description Whether this account, or this order without an account, is about to be deleted (D-204).
+         */
+        LeavingOut: {
+            /** Asked At */
+            asked_at?: string | null;
+            /** Bills */
+            bills?: components["schemas"]["OpenBillOut"][];
+            /**
+             * Goes At
+             * @description From then on it is deleted; until then it can be called back.
+             */
+            goes_at?: string | null;
+            /** Orders */
+            orders?: components["schemas"]["OpenOrderOut"][];
+            /** Problems */
+            problems?: components["schemas"]["OpenOrderOut"][];
+            /** Shops */
+            shops?: components["schemas"]["OpenShopOut"][];
+            /**
+             * Staff
+             * @default false
+             */
+            staff: boolean;
+            /** Wait Days */
+            wait_days: number;
+        };
         /** LegalOut */
         LegalOut: {
             /** Contact Phone */
@@ -11980,6 +12076,34 @@ export interface components {
              */
             ok: boolean;
         };
+        /** OpenBillOut */
+        OpenBillOut: {
+            /**
+             * Id
+             * @description Null: its fees come with the next bill.
+             */
+            id: string | null;
+            /**
+             * Seller Id
+             * Format: uuid
+             */
+            seller_id: string;
+        };
+        /** OpenOrderOut */
+        OpenOrderOut: {
+            /** Code */
+            code: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Seller Id
+             * @description Of a closed shop of this person: the shop, and `id` is its part.
+             */
+            seller_id?: string | null;
+        };
         /** OpenProblemOut */
         OpenProblemOut: {
             /**
@@ -12027,6 +12151,16 @@ export interface components {
             store_name?: string | null;
             /** Store Slug */
             store_slug: string;
+        };
+        /** OpenShopOut */
+        OpenShopOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
         };
         /**
          * OpeningOut
@@ -13155,6 +13289,12 @@ export interface components {
             offer_count: number;
             /** Offers */
             offers: components["schemas"]["RankedOfferOut"][];
+            /**
+             * Only On The Site
+             * @description A digital product, asked for inside Telegram or in the app, where none is sold.
+             * @default false
+             */
+            only_on_the_site: boolean;
             /** Product Slug */
             product_slug: string;
             /** Zone Code */
@@ -22301,6 +22441,28 @@ export interface operations {
             };
         };
     };
+    apps_of_this_site_api_v1_app_links_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: string[];
+                    };
+                };
+            };
+        };
+    };
     email_offer_api_v1_auth_email_get: {
         parameters: {
             query?: never;
@@ -24480,6 +24642,66 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    is_my_account_going_api_v1_me_deletion_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeavingOut"];
+                };
+            };
+        };
+    };
+    delete_my_account_api_v1_me_deletion_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeavingOut"];
+                };
+            };
+        };
+    };
+    keep_my_account_api_v1_me_deletion_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeavingOut"];
                 };
             };
         };
@@ -30678,6 +30900,108 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OrderOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    is_my_order_going_api_v1_track__order_id__deletion_get: {
+        parameters: {
+            query: {
+                expires: number;
+                signature: string;
+            };
+            header?: never;
+            path: {
+                order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeavingOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_what_this_order_says_of_me_api_v1_track__order_id__deletion_post: {
+        parameters: {
+            query: {
+                expires: number;
+                signature: string;
+            };
+            header?: never;
+            path: {
+                order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeavingOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    keep_my_order_api_v1_track__order_id__deletion_delete: {
+        parameters: {
+            query: {
+                expires: number;
+                signature: string;
+            };
+            header?: never;
+            path: {
+                order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeavingOut"];
                 };
             };
             /** @description Validation Error */

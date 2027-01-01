@@ -84,6 +84,8 @@ ROWS: dict[str, dict[str, Any]] = {
         "endpoint": "https://example.com/phone", "point": HASH + HASH + b"\x04", "secret": HASH[:16],
         "language": "am", "key_ref": "0" * 16, "user_id": A_PARENT, "session_id": A_PARENT,
     },
+    # Somebody asked to delete the own account (D-204).
+    "account_deletions": {"user_id": A_PARENT, "order_id": None},
     # Telegram said that the bot is prepared (D-202).
     "telegram_app_state": {"ready": True, "ready_since": WHEN},
     "orders": {

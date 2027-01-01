@@ -462,6 +462,16 @@ running_schema() {
     || echo unknown
 }
 
+# After a backup was brought back (rescue.sh, or by hand): the list of who was deleted since it was
+# made, from the backup store (D-204). They go again before anybody can see the site.
+delete_again() {
+  local list="$config_dir/deleted.jsonl"
+  [[ -f "$list" ]] || return 0
+  say "== whoever was deleted since that backup was made is deleted again"
+  compose run --rm --no-deps -T api python -m markx.leaving again < "$list" || return 1
+  rm -f "$list"
+}
+
 backup_now() {
   say "== a verified, encrypted backup set before anything changes"
   # Exit 3: the nightly backup is running right now; wait for it, then take our own.
@@ -633,6 +643,10 @@ cmd_deploy() {
   say "== the new release against the migrated database"
   if ! preflight --deploying; then
     say "   the new release's preflight refused the migrated database"
+    recover "$release" "$previous"
+  fi
+  if ! delete_again; then
+    say "   whoever was deleted since the backup could not be deleted again"
     recover "$release" "$previous"
   fi
   say "== start"
