@@ -183,7 +183,8 @@ def names_of(
         {
             "offer_id": offer.id,
             "name": names.get(product.id, ""),
-            "variant_label": labels.get(variant.id, ""),
+            # All its sizes are meant (D-209).
+            "variant_label": "" if product.choices else labels.get(variant.id, ""),
             "thumb_url": thumbs.get(product.id),
         }
         for offer, variant, product in (rows[one] for one in offer_ids if one in rows)
@@ -881,6 +882,7 @@ def _listing_rows(
             if each
             else max(inventory.on_hand - inventory.reserved, 0)
         )
+        prices = [one.offer.price_santim for one in each] or [offer.price_santim]
         price = next((one.offer for one in each if not one.offer.own_price), offer)
         row = {
             "product_id": product.id,
@@ -891,6 +893,7 @@ def _listing_rows(
             "offer_status": offer.status,
             "removed_by_staff": offer.removed_by_staff_at is not None,
             "price_santim": price.price_santim,
+            "price_from_santim": min(prices) if min(prices) < max(prices) else None,
             "choice_count": len(each),
             "available": PUBLIC_STOCK_CAP if unstocked else available,
             "made_to_order_days": offer.made_to_order_days,

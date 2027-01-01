@@ -553,6 +553,13 @@ def card_facts(
                     and offer.price is not None
                     and sold.lowest == offer.price < sold.highest
                 ),
+                "price_from": bool(
+                    product_id in to_choose
+                    and offer
+                    and sold
+                    and offer.price is not None
+                    and offer.price < sold.highest
+                ),
                 "price_is_fresh": bool(offer and offer.price is not None and offer.fresh),
                 "takes_orders": bool(offer is None or offer.price is None or offer.takes_orders),
                 "orders_from": offer.orders_from

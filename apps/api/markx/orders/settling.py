@@ -186,6 +186,11 @@ def sizes_of(db: Session, offer_ids: Sequence[uuid.UUID], language: str) -> dict
     }
 
 
+def _in_its_place(bought: uuid.UUID, other: uuid.UUID | None) -> uuid.UUID | None:
+    """The same size again is the same goods, and no other one."""
+    return None if other == bought else other
+
+
 def _say_which(
     db: Session, part: SellerOrder, case: DisputeCase, others: Mapping[uuid.UUID, uuid.UUID] | None
 ) -> bool:
@@ -203,10 +208,13 @@ def _say_which(
                 "problem_size", "Choose a size or colour in which this product is sold."
             )
     changed = False
+    words = family.choices_of(db, others.values())
     for item_id, one in wrong.items():
-        # The same size again is the same goods.
-        other = others.get(item_id) if others.get(item_id) != bought[item_id] else None
+        other = _in_its_place(bought[item_id], others.get(item_id))
         changed = changed or one.other_offer_id != other
+        if one.other_offer_id != other:
+            # What it is called stays with the problem, whatever the shop calls its goods later.
+            one.other_choice = words[other] if other else None
         one.other_offer_id = other
     db.flush()
     return changed
@@ -618,8 +626,15 @@ def _another_size(
     db: Session, case: DisputeCase, sizes: Mapping[uuid.UUID, uuid.UUID] | None
 ) -> bool:
     """Whether these are other sizes than those that were said before."""
-    return sizes is not None and any(
-        one.other_offer_id != sizes.get(item_id) for item_id, one in _wrong(db, case).items()
+    if sizes is None:
+        return False
+    wrong = _wrong(db, case)
+    bought = dict(
+        db.execute(select(OrderItem.id, OrderItem.offer_id).where(OrderItem.id.in_(wrong))).all()
+    )
+    return any(
+        one.other_offer_id != _in_its_place(bought[item_id], sizes.get(item_id))
+        for item_id, one in wrong.items()
     )
 
 

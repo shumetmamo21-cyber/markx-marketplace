@@ -27,6 +27,12 @@ export function AddToCart({ offerId, onMissing, cartHref, labels, quantity = 1, 
   const [code, setCode] = useState("unknown");
   const [words, setWords] = useState("");
   const noteId = useId();
+  // Another size is chosen (D-209): what was said of the one before is not said of it. The note stays.
+  const [said, setSaid] = useState(offerId);
+  if (said !== offerId) {
+    setSaid(offerId);
+    setState("idle");
+  }
   const add = async () => {
     if (!offerId) return onMissing?.();
     setState("adding");

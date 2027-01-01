@@ -95,7 +95,7 @@ export function SizesField({ value, onChange, madeToOrder, t, price }: { value: 
                           <input type="number" min={0} max={1_000_000} step={1} inputMode="numeric" aria-label={fill(t.countOf, { which: said })} value={value.counts[key] ?? ""} onChange={(event) => set({ counts: { ...value.counts, [key]: event.target.value } })} className="min-h-12 w-24 rounded-card border border-line bg-white px-3" />
                         )}
                       </div>
-                      <details open={value.prices[key] ? true : undefined}>
+                      <details ref={value.prices[key] ? opened : undefined}>
                         <summary className="inline-flex min-h-12 cursor-pointer items-center text-sm font-semibold text-highland underline">{t.ownPrice}<span className="sr-only"> ({said})</span></summary>
                         <BirrField words={price} aria-label={fill(t.priceOf, { which: said })} value={value.prices[key] ?? ""} onChange={(event) => set({ prices: { ...value.prices, [key]: event.target.value } })} className={FIELD} />
                       </details>
@@ -110,6 +110,11 @@ export function SizesField({ value, onChange, madeToOrder, t, price }: { value: 
     </fieldset>
   );
 }
+
+/** A price that stands there is seen; the field does not close while one is writing it. */
+const opened = (fold: HTMLDetailsElement | null) => {
+  if (fold) fold.open = true;
+};
 
 /** The words of one way in which the product differs: the usual ones to press, and others to write. */
 function Words({ kind, words, onChange, t, children }: { kind: Kind; words: string[]; onChange: (words: string[]) => void; t: SizesWords; children: React.ReactNode }) {

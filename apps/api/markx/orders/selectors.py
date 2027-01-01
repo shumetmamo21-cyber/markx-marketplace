@@ -437,9 +437,6 @@ def _problems(
             .where(DisputeItem.case_id.in_(list(by_case)))
             .order_by(DisputeItem.order_item_id)
         ).all()
-        others = family.labels(
-            db, [one.other_offer_id for one, _ in wrong if one.other_offer_id], language
-        )
         sizes = settling.sizes_of(db, [offer for _, offer in wrong], language) if for_shop else {}
         for one, offer_id in wrong:
             by_case[one.case_id]["goods"].append(
@@ -453,7 +450,7 @@ def _problems(
                     {
                         "order_item_id": one.order_item_id,
                         "other_offer_id": one.other_offer_id,
-                        "other_label": others[one.other_offer_id] if one.other_offer_id else "",
+                        "other_label": family.called(one.other_choice, language),
                         "sizes": sizes.get(offer_id, []),
                     }
                 )

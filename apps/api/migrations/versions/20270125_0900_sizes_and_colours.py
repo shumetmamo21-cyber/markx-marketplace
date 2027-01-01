@@ -4,7 +4,8 @@
 * `product_variants.choice`: one size or colour of it. Each has its own offer and its own pieces.
 * `offers.own_price`: this choice has a price of its own.
 * `product_images.colour`: the colour that a photo shows.
-* `dispute_items.other_offer_id`: the other size that shop and buyer settled on.
+* `dispute_items.other_offer_id`: the other size that shop and buyer settled on, and `other_choice`:
+  what it was called then.
 
 Everything that is there stays as it is.
 
@@ -39,6 +40,7 @@ def upgrade() -> None:
     )
     op.add_column("product_images", sa.Column("colour", sa.Text()))
     op.add_column("dispute_items", sa.Column("other_offer_id", UUID(as_uuid=True)))
+    op.add_column("dispute_items", sa.Column("other_choice", JSONB()))
     op.create_foreign_key(
         op.f("fk_dispute_items_other_offer_id_offers"),
         "dispute_items",
@@ -47,13 +49,14 @@ def upgrade() -> None:
         ["id"],
         ondelete="RESTRICT",
     )
-    op.execute("grant select (other_offer_id) on dispute_items to markx_readonly")
+    op.execute("grant select (other_offer_id, other_choice) on dispute_items to markx_readonly")
 
 
 def downgrade() -> None:
     op.drop_constraint(
         op.f("fk_dispute_items_other_offer_id_offers"), "dispute_items", type_="foreignkey"
     )
+    op.drop_column("dispute_items", "other_choice")
     op.drop_column("dispute_items", "other_offer_id")
     op.drop_column("product_images", "colour")
     op.drop_column("offers", "own_price")
