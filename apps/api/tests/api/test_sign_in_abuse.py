@@ -21,7 +21,7 @@ from markx.core import ratelimit, settings_store
 from markx.core.config import Config
 from markx.notifications.sms import read_dev_sms_inbox
 from markx.ops import checks
-from tests.conftest import ApiClient, error_code, let_resend_cooldown_pass
+from tests.conftest import ApiClient, error_code, let_resend_cooldown_pass, wait_for_the_edge
 from tests.deployment.test_production_config import production
 from tests.factories import STAFF_PASSWORD, make_staff, telegram_init_data
 
@@ -242,6 +242,17 @@ def test_a_locked_attempt_looks_exactly_like_a_wrong_one(db: Session) -> None:
         assert response.json()["error"]["code"] == "staff_credentials_invalid"
         assert response.json()["error"]["details"] == {}
         assert "retry-after" not in {k.lower() for k in response.headers}
+
+
+@pytest.mark.parametrize(
+    ("at", "begins"),
+    [(900.0, 900.0), (1500.0, 1500.0), (1787.9, 1787.9), (1788.5, 1800.0), (1799.9, 1800.0)],
+)
+def test_no_test_begins_in_the_last_seconds_of_a_quarter(at: float, begins: float) -> None:
+    """The one above met a count that began anew between its fifth and its sixth try."""
+    clock = [at]
+    wait_for_the_edge(lambda: clock[0], lambda seconds: clock.__setitem__(0, clock[0] + seconds))
+    assert begins <= clock[0] < begins + 0.5
 
 
 def test_many_staff_numbers_and_many_strangers_give_the_same_answers(db: Session) -> None:
