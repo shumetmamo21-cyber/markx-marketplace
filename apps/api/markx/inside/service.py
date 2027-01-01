@@ -272,6 +272,7 @@ class Known:
     standing: Standing
     first_name: str | None = None
     ask_to_write: bool = False
+    ask_for_shop: bool = False
     # An account that is there is entered from this page without opening it anew.
     fresh: bool = False
 
@@ -288,13 +289,14 @@ def known(db: DbSession, visit_token: str | None, user: User | None) -> Known:
     # with every other one: the page of the order says how news can come there (D-166). Only news of
     # an account with this very Telegram come here: nobody else is promised any. A guest keeps the
     # order in their Telegram from the page after it (D-167).
-    ask = (
-        not visit.may_write
-        and user is not None
-        and user.telegram_id == visit.telegram_id
-        and not db.scalar(select(exists().where(Order.buyer_user_id == user.id)))
+    # Whoever sends a shop's application waits for MarkX's answer, ordered before or not (D-207).
+    could = not visit.may_write and user is not None and user.telegram_id == visit.telegram_id
+    ask = could and not db.scalar(
+        select(exists().where(Order.buyer_user_id == (user.id if user else None)))
     )
-    return Known(standing_of(db, visit.telegram_id), visit.first_name, ask, _fresh(visit, _now()))
+    return Known(
+        standing_of(db, visit.telegram_id), visit.first_name, ask, could, _fresh(visit, _now())
+    )
 
 
 def enter(
@@ -347,6 +349,8 @@ def create(
     user = User(
         id=uuid7(), phone=None, name=visit.first_name, language=language,
         telegram_id=visit.telegram_id, bound_telegram_id=visit.telegram_id, telegram_linked_at=now,
+        # Nobody who never let the bot write to them is promised its messages (D-207).
+        telegram_refused_at=None if visit.may_write else now,
     )  # fmt: skip
     try:
         with db.begin_nested():

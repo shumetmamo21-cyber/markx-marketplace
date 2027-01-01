@@ -79,7 +79,7 @@ from markx.delivery.models import (
     Town,
     TrackingEvent,
 )
-from markx.delivery.ways import Place, Sends, Way
+from markx.delivery.ways import Place, Sends, Way, place_in
 from markx.kept import service as kept
 from markx.notifications import service as notifications
 from markx.offers import digital as digital_items
@@ -887,7 +887,7 @@ def _quote(
             raise Conflict(
                 "address_not_served", f"{BRAND} does not deliver to that address at the moment."
             )
-        place = Place(zone, db.get_one(Town, zone.town_id))
+        place = place_in(db, zone, db.get_one(Town, zone.town_id))
 
     lines = load_lines(db, cart.id, lock=lock)
     if not lines:

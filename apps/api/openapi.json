@@ -14919,6 +14919,11 @@
             "title": "Name",
             "type": "string"
           },
+          "only_digital": {
+            "default": false,
+            "title": "Only Digital",
+            "type": "boolean"
+          },
           "opening": {
             "anyOf": [
               {
@@ -20764,6 +20769,12 @@
             ],
             "title": "Bot"
           },
+          "digital_not_in_telegram": {
+            "default": false,
+            "description": "What is digital stands in `text` and not in `text_for_telegram`: it is sold on the site alone.",
+            "title": "Digital Not In Telegram",
+            "type": "boolean"
+          },
           "groups": {
             "items": {
               "$ref": "#/components/schemas/PriceListGroupOut"
@@ -23812,6 +23823,12 @@
         "additionalProperties": false,
         "description": "What MarkX knows of the Telegram in which this page is open (D-202).",
         "properties": {
+          "ask_for_shop": {
+            "default": false,
+            "description": "Telegram does not let the bot write to this person yet: the page has Telegram ask them before a shop's application is sent, whose answer comes there.",
+            "title": "Ask For Shop",
+            "type": "boolean"
+          },
           "ask_to_write": {
             "default": false,
             "description": "This is the person's first order and Telegram does not let the bot write to them yet: the page has Telegram ask them now, not before.",

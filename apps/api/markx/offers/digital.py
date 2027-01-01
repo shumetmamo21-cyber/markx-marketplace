@@ -29,10 +29,11 @@ from datetime import UTC, datetime
 from typing import Any
 from urllib.parse import urlsplit
 
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from markx.audit.service import Actor, record_by
+from markx.catalog.models import Product, ProductVariant
 from markx.core.brand import BRAND
 from markx.core.errors import Conflict, ValidationFailed
 from markx.core.ids import uuid7
@@ -246,3 +247,22 @@ def shop_view(db: Session, offer: Offer) -> dict[str, Any]:
             "digital_link": None,
         }
     return {"digital_file": None, "digital_link": asset_link(asset)}
+
+
+def nothing_else(
+    db: Session, *, seller_id: uuid.UUID | None = None, product_slug: str | None = None
+) -> bool:
+    """Whether all that a shop sells, or every offer of a product, is digital: inside Telegram and in the
+    app nobody can buy any of it, so its links lead to the site (D-207)."""
+    asked = select(func.bool_and(Offer.digital_delivery.is_not(None))).where(
+        Offer.status == OfferStatus.ACTIVE
+    )
+    if seller_id is not None:
+        asked = asked.where(Offer.seller_id == seller_id)
+    if product_slug is not None:
+        asked = (
+            asked.join(ProductVariant, ProductVariant.id == Offer.variant_id)
+            .join(Product, Product.id == ProductVariant.product_id)
+            .where(Product.slug == product_slug)
+        )
+    return bool(db.scalar(asked))

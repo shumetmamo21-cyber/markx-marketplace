@@ -14,6 +14,7 @@ export const PAGE_OF: Record<string, [path: string, label: (t: Messages) => stri
   corrections: ["amharic/corrections", (t) => t.admin.navReading],
   shops: ["sellers", (t) => t.admin.navSellers],
   products: ["shops-to-call", (t) => t.admin.navToCall],
+  neighbourhoods: ["delivery", (t) => t.admin.navDelivery],
   wanted: ["asked-for", (t) => t.admin.navAsked],
   orders: ["orders", (t) => t.admin.navOrders],
 };

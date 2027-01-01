@@ -48,6 +48,7 @@ export function wayToOpen(reason: string | null, lang: string, sellerId: string,
     case "suspended":
       return { href: `/${lang}/help`, label: t.menu.help, needs: null };
     case "nothing":
+    case "digital":
     case "empty":
       return { href: `${base}/offers`, label: s.navOffers, needs: "manage_offers" };
     case "group":

@@ -139,6 +139,14 @@ def channel_price_list(
     price of its page. `list_lang` is the language of the list, `lang` that of its reader;
     `category` leaves only the products of one category (its slug)."""
     made = price_list.make(db, context.seller, list_lang, category=category, reader=lang)
+    bot = links.bot_of(db)
+    there = (
+        price_list.for_telegram(
+            db, context.seller, list_lang, category=category, reader=lang, bot=bot
+        )
+        if made.text is not None and bot is not None
+        else None
+    )
     user = context.principal.user
     connected = telegram_link.linking_available() and user.telegram_id is not None
     return ShopPriceListOut(
@@ -163,13 +171,8 @@ def channel_price_list(
             for one in made.left_out
         ],
         bot=telegram_link.bot_username() if connected else None,
-        text_for_telegram=(
-            price_list.make(
-                db, context.seller, list_lang, category=category, reader=lang, bot=bot
-            ).text
-            if made.text is not None and (bot := links.bot_of(db)) is not None
-            else None
-        ),
+        text_for_telegram=there.text if there is not None else None,
+        digital_not_in_telegram=there is not None and len(there.left_out) > len(made.left_out),
     )
 
 

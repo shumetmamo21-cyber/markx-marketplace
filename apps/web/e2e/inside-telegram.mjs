@@ -23,6 +23,9 @@
 // 10. A link that was passed on, with somebody else's start-up data behind it, signs nobody in or out:
 //    not in a browser, and not inside Telegram, where another page led to it. Whoever opens one that
 //    Telegram did not confirm goes on as nobody, and not as the one before.
+// 11. A shop owner who has only Telegram, and never pressed Start, applies. The page does not promise an
+//    answer there that cannot come. Telegram's question comes when the application is sent, and then
+//    what was decided is in the chat (D-207).
 import { randomInt } from 'node:crypto';
 import { createRequire } from 'node:module';
 
@@ -41,12 +44,15 @@ const id = () => 7_000_000_000 + randomInt(900_000_000);
 const HANNA = { id: id(), name: 'Hanna', language: 'am' };
 const DAWIT = { id: id(), name: 'Dawit', language: 'en' };
 const SARA = { id: id(), name: 'Sara', language: 'en' };
+const ABEL = { id: id(), name: 'Abel', language: 'am' };
+const RUTH = { id: id(), name: 'Ruth', language: 'am' };
 const OWNER = { id: id(), name: 'Kebede', language: 'en' };
 const EMAIL = `sara-${randomInt(1e9)}@journey.example`;
 // Hers alone: a number that another account has stays with that one.
 const NUMBER = `9${randomInt(1e7, 9.9e7)}`;
 const PASSWORD = 'journey-only-password-1';
-const refusals = [['Hanna', 401], ['Dawit', 401]]; // asked who they are, before anybody was signed in
+const refusals = [['Hanna', 401], ['Dawit', 401], ['Abel', 401], ['Ruth', 401]]; // asked who they are, before anybody was signed in
+const question = (page) => page.locator('[data-sign-in-inside=new]');
 const button = (page, name) => main(page).getByRole('button', { name, exact: true });
 
 const shot = async (page, name, lang) => {
@@ -449,6 +455,78 @@ def superuser_scope():
   await page.waitForTimeout(1_500);
   expect((await who(page)).email === EMAIL, 'a page of this site led to somebody else');
   console.log('10 a link that was passed on signs nobody in or out');
+
+  // 11. An application from there.
+  const applies = async (person, says) => {
+    const theirs = await telegramApp(browser, person, { says });
+    page = await theirs.press(`https://t.me/${BOT}?startapp=am_x_${Buffer.from('seller').toString('base64url')}`);
+    await question(page).waitFor();
+    await button(page, am.telegramApp.create).tap();
+    await page.waitForURL(`${BASE}/am/seller`);
+    const number = String(randomInt(1e7, 1e8));
+    const ask = caller(page);
+    const begun = await ask('POST', '/api/v1/seller/applications', { kind: 'business', legal_name: 'Example PLC', trade_name: `Example Shop ${number}`, tin: `00${number}`, licence_number: `AA/14/2/${number}/2019`, contact_phone: `09${number}`, shop_address: 'Merkato, example street, shop 9' });
+    expect(begun.status === 201, `the application: ${JSON.stringify(begun)}`);
+    const applied = begun.body.id;
+    const png = await page.screenshot({ clip: { x: 0, y: 0, width: 64, height: 64 } });
+    for (const kind of ['owner_id', 'business_licence', 'tin_certificate', 'shop_photo']) {
+      const paper = await page.evaluate(async ([where, what, bytes]) => {
+        const form = new FormData();
+        form.append('doc_type', what);
+        form.append('file', new Blob([new Uint8Array(bytes)], { type: 'image/png' }), 'photo.png');
+        const csrf = decodeURIComponent(document.cookie.match(/markx_csrf=([^;]+)/)?.[1] ?? '');
+        return (await fetch(where, { method: 'POST', body: form, headers: { 'X-MarkX-Client': 'web', 'X-CSRF-Token': csrf } })).status;
+      }, [`/api/v1/seller/${applied}/documents`, kind, [...png]]);
+      expect(paper === 201, `${kind}: ${paper}`);
+    }
+    const paid = await ask('PUT', `/api/v1/seller/${applied}/payout-account`, { kind: 'wallet', provider_name: 'telebirr', account_name: 'Example PLC', account_number: `09${number}` });
+    expect(paid.status === 200, `the account: ${JSON.stringify(paid)}`);
+    await page.goto(`${BASE}/am/seller/${applied}`);
+    const send = button(page, am.seller.submit);
+    await send.waitFor();
+    expect(!(await main(page).getByText(am.reach.title).count()), 'somebody who has sent nothing is told that no answer comes');
+    expect(theirs.last('web_app_request_write_access') === undefined, 'Telegram asked before the application was sent');
+    await send.tap();
+    await main(page).getByText(am.applying.nextTitle).waitFor();
+    expect(theirs.asked.filter(([event]) => event === 'web_app_request_write_access').length === 1, 'Telegram did not ask once');
+    return applied;
+  };
+  const answered = (applied, person) => {
+    python(`
+import sys, uuid
+from markx.core.db import session_scope
+from markx.sellers import service
+from markx.sellers.models import Seller
+with session_scope() as db:
+    service._notify_owner(db, db.get_one(Seller, uuid.UUID(sys.argv[1])), "seller.documents_requested")
+`, applied);
+    python('from markx.worker import runner; runner.main(["--once"])');
+    return sentTo(person.id).some((one) => one.template === 'seller.documents_requested');
+  };
+  // One says yes, and hears the answer there.
+  const yes = await applies(ABEL, {});
+  for (const lang of ['am', 'en']) {
+    await page.goto(`${BASE}/${lang}/seller/${yes}`);
+    await main(page).getByText(WORDS[lang].applying.nextTelegram).waitFor();
+    expect(!(await main(page).getByText(WORDS[lang].reach.title).count()), 'somebody whom news reach is told that none do');
+    await looked(page, `an application that is sent (${lang})`);
+    await shot(page, 'application-sent', lang);
+  }
+  expect(answered(yes, ABEL), 'the answer did not go into the chat');
+  // One says no: the page promises nothing that cannot come, and says the way out.
+  const no = await applies(RUTH, { write: 'cancelled' });
+  for (const lang of ['am', 'en']) {
+    await page.goto(`${BASE}/${lang}/seller/${no}`);
+    await main(page).getByText(WORDS[lang].reach.applicant).waitFor();
+    await main(page).getByRole('link', { name: WORDS[lang].reach.openBot }).waitFor();
+    expect(!(await main(page).getByText(WORDS[lang].applying.nextTelegram).count()), 'the page promises what cannot come');
+    await looked(page, `an application that no news reaches (${lang})`);
+    await shot(page, 'application', lang);
+  }
+  await telegramSends(RUTH, { text: '/start' });
+  await page.goto(`${BASE}/am/seller/${no}`);
+  await main(page).getByText(am.applying.nextTelegram).waitFor();
+  console.log('11 whoever has only Telegram applies, is asked once by Telegram, and hears the answer there, or reads how');
 
   await telegramSends(HANNA, { text: '/start' });
   nothingElseWentWrong(refusals);

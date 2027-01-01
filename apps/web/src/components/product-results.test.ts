@@ -54,9 +54,10 @@ describe("a product card", () => {
     expect(plain(draw(nobody, { place: "Hawassa" }))).toContain("|Not delivered to Hawassa|");
     expect(plain(draw(nobody))).not.toContain("Not delivered");
   });
-  it("says that it is picked up in the buyer's own town, where nobody brings it (D-180)", () => {
+  it("says that it is picked up at the shop in the buyer's own town, where nobody brings it, and not at the buyer's place (D-180, D-207)", () => {
     const html = plain(draw({ ...nobody, not_sent_there: false, fetch_there: true }, { place: "Hawassa" }));
-    expect(html).toContain("|Pick up in Hawassa|");
+    expect(html).toContain("|Pick up at the shop|");
+    expect(html).not.toContain("Hawassa");
     expect(html).not.toContain("Not delivered");
   });
   it("says of a digital item that nothing has to be delivered", () => {

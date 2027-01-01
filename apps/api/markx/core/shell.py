@@ -11,7 +11,8 @@ rests on it but this: whoever takes it away sees the site as every browser shows
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
+from contextlib import contextmanager
 from contextvars import ContextVar
 
 from sqlalchemy import ColumnElement, true
@@ -50,6 +51,16 @@ class WhereItIsOpen:
             await self.app(scope, receive, send)
         finally:
             _in_a_shell.reset(token)
+
+
+@contextmanager
+def as_in_telegram() -> Iterator[None]:
+    """For what the server writes for Telegram, wherever it is asked for it (D-207)."""
+    token = _in_a_shell.set(True)
+    try:
+        yield
+    finally:
+        _in_a_shell.reset(token)
 
 
 def sells_digital() -> bool:

@@ -522,7 +522,8 @@ def _still_true(db: Session, notification: Notification, before: NotificationDel
 
     if before.attempts < MAX_DELIVERY_ATTEMPTS or not (
         notification.template.startswith(("order.", "bill.", "question."))
-        or notification.template in order_email_texts.ABSENCE | shop_texts.IN_TELEGRAM
+        or notification.template
+        in order_email_texts.ABSENCE | shop_texts.IN_TELEGRAM | order_email_texts.APPLICATIONS
     ):
         return True
     return still_true(db, notification.template, dict(notification.params or {}), _now())

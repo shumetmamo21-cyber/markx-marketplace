@@ -35,6 +35,7 @@ from markx.core.addresses import own_name
 from markx.core.config import get_config
 from markx.core.errors import Conflict, ValidationFailed
 from markx.core.ids import uuid7
+from markx.delivery.models import ADDIS_ABABA_TOWN, DeliveryArea, DeliveryZone
 from markx.notifications import genuine
 from markx.notifications.models import Outbox
 from markx.ops import service as ops
@@ -204,6 +205,19 @@ def _audit(_: Session) -> list[Fact]:
     return [Fact("audit", True)]
 
 
+def _addis_ababa(db: Session) -> Fact:
+    """Whether a buyer there finds the own neighbourhood: staff enter them (D-180, D-207)."""
+    there = db.scalar(
+        select(func.count())
+        .select_from(DeliveryArea)
+        .join(DeliveryZone, DeliveryZone.id == DeliveryArea.zone_id)
+        .where(
+            DeliveryZone.town_id == ADDIS_ABABA_TOWN, DeliveryZone.is_active, DeliveryArea.is_active
+        )
+    )
+    return Fact("neighbourhoods", bool(there), have=there or 0)
+
+
 def _goal(db: Session) -> dict[int, list[Fact]]:
     """The marks 11 and 12, which one count through all offers and orders answers (D-193)."""
     goal = goals.first_goal(db)
@@ -213,7 +227,8 @@ def _goal(db: Session) -> dict[int, list[Fact]]:
         11: [
             Fact(key, one.have >= one.of, one.have, one.of)
             for key, one in (("shops", goal.shops), ("products", goal.products))
-        ],
+        ]
+        + [_addis_ababa(db)],
         12: [Fact("orders", orders.have >= orders.of, orders.have, orders.of)],
     }
 

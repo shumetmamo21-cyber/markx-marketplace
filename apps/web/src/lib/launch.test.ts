@@ -18,7 +18,7 @@ const fact = (key: string, yes: boolean | null, more: object = {}) => ({ key, ye
 describe("before real customers", () => {
   it("knows what the API can say", () => {
     expect(said.map((one) => one.key)).toEqual(["legal", "lawyer", "secrets", "key", "monitor", "devices", "test_data", "wanted"]);
-    expect(facts.sort()).toEqual(["alarms", "audit", "corrections", "corrections_in", "domain", "genuine", "google_sign_in", "orders", "own_email", "person_check", "products", "read", "restore", "rules", "search_engines", "second_admin", "shops"]);
+    expect(facts.sort()).toEqual(["alarms", "audit", "corrections", "corrections_in", "domain", "genuine", "google_sign_in", "neighbourhoods", "orders", "own_email", "person_check", "products", "read", "restore", "rules", "search_engines", "second_admin", "shops"]);
   });
   for (const [lang, t] of Object.entries(languages) as ["en" | "am", Messages][]) {
     it(`has a title for each mark, and words for each fact and each next step (${lang})`, () => {

@@ -23,6 +23,7 @@ from markx.accounts.router import (
 )
 from markx.accounts.schemas import EmailSignInIn, SessionOut
 from markx.core import cookies
+from markx.core.config import get_config
 from markx.core.errors import Conflict
 from markx.core.http import Db, client_ip
 from markx.core.schemas import Ok
@@ -35,7 +36,8 @@ from markx.inside.schemas import (
     TelegramAppOut,
     TelegramAppPhoneOut,
 )
-from markx.offers import price_list
+from markx.offers import digital, price_list
+from markx.sellers import selectors
 from markx.telegram_bot import price_list as bot_list
 
 router = APIRouter(prefix="/telegram-app", tags=["telegram"])
@@ -86,7 +88,8 @@ def read_inside_telegram(request: Request, principal: OptionalPrincipal, db: Db)
     found = service.known(db, _visit(request), principal.user if principal else None)
     return TelegramAppOut(
         standing=found.standing, first_name=found.first_name, fresh=found.fresh,
-        signed_in=principal is not None, ask_to_write=found.ask_to_write, bot=links.bot_of(db),
+        signed_in=principal is not None, ask_to_write=found.ask_to_write,
+        ask_for_shop=found.ask_for_shop, bot=links.bot_of(db),
         chat=telegram_link.bot_username() if telegram_link.linking_available() else None,
     )  # fmt: skip
 
@@ -181,6 +184,18 @@ def telegram_may_write(request: Request, principal: OptionalPrincipal, db: Db) -
 _SLUG = "^[a-z0-9]+(-[a-z0-9]+)*$"
 
 
+def _link_of(db: Db, bot: str, kind: str, slug: str, lang: str) -> str | None:
+    """What opens inside Telegram; on the site, where nobody could buy any of it there (D-207)."""
+    product = kind == "product"
+    shop = None if product else selectors.public_store(db, slug)
+    if digital.nothing_else(
+        db, seller_id=shop[0].id if shop else None, product_slug=slug if product else None
+    ) and (product or shop):
+        origin = get_config().public_origin.rstrip("/")
+        return f"{origin}/{lang}/{'p' if product else 's'}/{slug}"
+    return (links.product_link if product else links.shop_link)(bot, lang, slug)
+
+
 @router.post("/send-file", response_model=Ok)
 def send_file_to_my_chat(
     principal: CurrentPrincipal,
@@ -197,7 +212,7 @@ def send_file_to_my_chat(
     bot = links.bot_of(db)
     about = None
     if bot and kind and slug:
-        about = (links.product_link if kind == "product" else links.shop_link)(bot, lang, slug)
+        about = _link_of(db, bot, kind, slug, lang)
     data = file.file.read(to_chat.MOST_BYTES + 1)
     to_chat.send_file(
         principal.user, name=file.filename or "file", media_type=file.content_type or "",
@@ -213,7 +228,7 @@ def send_price_list_to_my_chat(
     """The shop's price list as a message of the bot in the chat of whoever asks, with a link on each
     product, ready to be forwarded to the shop's channel (D-202). For a page inside Telegram, where
     neither sharing nor copying works on every phone."""
-    made = price_list.make(
+    made = price_list.for_telegram(
         db, context.seller, body.list_lang, category=body.category, bot=links.bot_of(db)
     )
     if made.text is None:

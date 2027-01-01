@@ -28,7 +28,7 @@ export default async function ShareStorePage({ params }: PageProps<"/[lang]/s/[s
     <div className="mx-auto max-w-2xl space-y-4">
       <p><PageLink href={`/${lang}/s/${store.slug}`} className={LINK}>{store.name}</PageLink></p>
       <h1 className="text-2xl font-extrabold">{fill(t.share.titleOf, { name: store.name })}</h1>
-      <SharePanel origin={origin} lang={lang} bot={bot} kind="store" slug={store.slug} name={store.name} lines={storeLines(t, store.verification_level)} t={t} priceList={mine ? `/${lang}/seller/${mine.seller_id}/price-list` : null} />
+      <SharePanel origin={origin} lang={lang} bot={store.only_digital ? null : bot} kind="store" slug={store.slug} name={store.name} lines={storeLines(t, store.verification_level)} t={t} priceList={mine ? `/${lang}/seller/${mine.seller_id}/price-list` : null} />
     </div>
   );
 }

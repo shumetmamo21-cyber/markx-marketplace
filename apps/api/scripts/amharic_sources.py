@@ -68,6 +68,7 @@ MET = {
     "markx/phones/news.py": "phone",
     "markx/notifications/question_texts.py": "telegram",
     "markx/notifications/shop_texts.py": "telegram",
+    "markx/notifications/application_texts.py": "email",
     "markx/notifications/staff_texts.py": "staffMessage",
     "markx/notifications/step_texts.py": "telegram",
     "markx/notifications/texts.py": "telegram",

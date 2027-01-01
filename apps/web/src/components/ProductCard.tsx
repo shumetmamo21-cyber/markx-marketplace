@@ -97,7 +97,7 @@ export function ProductCard({ card, facts, lang, t, place, zone, eager = false, 
       ) : facts.is_digital ? (
         <span className="text-xs text-slate">{t.digital.noDelivery}</span>
       ) : facts.fetch_there ? (
-        <span className="text-xs font-semibold">{fill(t.card.fetch, { place })}</span>
+        <span className="text-xs font-semibold">{t.card.fetch}</span>
       ) : facts.not_sent_there ? (
         <span className="text-xs text-slate">{fill(t.card.noDelivery, { place })}</span>
       ) : null}

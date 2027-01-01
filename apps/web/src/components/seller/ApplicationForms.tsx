@@ -37,7 +37,11 @@ export function SubmitApplicationForm({ sellerId, missing, waits, t }: { sellerI
     );
   }
   return (
-    <SellerForm t={t} label={t.seller.submit} done={t.seller.submitted} onSubmit={() => browserApi.POST("/api/v1/seller/{seller_id}/submit", { params: { path: { seller_id: sellerId } } })}>
+    <SellerForm t={t} label={t.seller.submit} done={t.seller.submitted} onSubmit={async () => {
+      // Inside Telegram MarkX's answer can come there, if it may write (D-207).
+      await window.markxTg?.mayWrite("shop");
+      return browserApi.POST("/api/v1/seller/{seller_id}/submit", { params: { path: { seller_id: sellerId } } });
+    }}>
       {null}
     </SellerForm>
   );

@@ -14,7 +14,7 @@ type Words = { share: Messages["share"]["telegram"] } & ErrorTexts & Pick<Messag
  * link that opens the shop inside Telegram, once the bot is prepared for it (D-202); the usual one
  * stays for everywhere else. `chat`: on a page inside Telegram the bot sends it into the chat,
  * with a link on every product, for neither of the two works in every one of its apps. */
-export function PassOnList({ text, forTelegram, chat, t }: { text: string; forTelegram: string | null; chat: { sellerId: string; list_lang: "am" | "en"; category: string | null } | null; t: Words }) {
+export function PassOnList({ text, forTelegram, noDigital, chat, t }: { text: string; forTelegram: string | null; /** What is digital stands only in the other one (D-207). */ noDigital: boolean; chat: { sellerId: string; list_lang: "am" | "en"; category: string | null } | null; t: Words }) {
   const a = t.telegramApp;
   const [said, setSaid] = useState("");
   const [problem, setProblem] = useState("");
@@ -57,7 +57,7 @@ export function PassOnList({ text, forTelegram, chat, t }: { text: string; forTe
         {forTelegram ? <button type="button" className={BUTTON_QUIET} onClick={() => void copy(forTelegram)}>{a.copyForTelegram}</button> : null}
         <button type="button" className={BUTTON_QUIET} onClick={() => void copy(text)}>{forTelegram ? a.copyForElsewhere : t.priceListCopy}</button>
       </div>
-      {forTelegram ? <p className="text-sm text-slate">{a.copyLead}</p> : null}
+      {forTelegram ? <p className="text-sm text-slate">{a.copyLead}{noDigital ? ` ${a.copyNoDigital}` : ""}</p> : null}
       <p role="status" className="text-sm font-semibold text-highland">{said}</p>
       {problem ? <p role="alert" className="text-sm font-semibold text-clay">{problem}</p> : null}
     </div>

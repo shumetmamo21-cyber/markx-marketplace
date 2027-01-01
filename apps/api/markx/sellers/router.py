@@ -49,6 +49,7 @@ from markx.core.storage import public_url
 from markx.core.turns.queue import InOwnTurn
 from markx.delivery import places, shops
 from markx.delivery.schemas import ShopDeliveryPublicOut, ShopTownIn, WhereOut
+from markx.offers import digital
 from markx.offers.schemas import WrongGoodsOut
 from markx.orders import went_wrong
 from markx.performance import service as performance
@@ -738,6 +739,7 @@ def _public_store_out(db: Db, seller: Seller, store: Store) -> PublicStoreOut:
         confirmation_share=record["confirmation_share"],
         median_minutes_to_confirm=record["median_minutes_to_confirm"],
         delivery_success_share=record["delivery_success_share"],
+        only_digital=digital.nothing_else(db, seller_id=seller.id),
     )
 
 

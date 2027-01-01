@@ -98,6 +98,14 @@ the checks actually printed.
 
 ---
 
+# Part Part0 — The last check: one real week, played (1 January 2027, D-207)
+
+The last part of the same request. Branch `claude/sweet-albattani-u4271i-last`. **Nothing deployed. No migration.** Details: `docs/DECISIONS.md`, D-207.
+
+**For the founder, in plain words:** look in the staff area under "Addis Ababa: areas and prices" whether its neighbourhoods are there. Until then a buyer types the own one, and MarkX has no price of its own for it: only a shop that said its own price for Addis Ababa brings something.
+
+**For the next engineer:** what the server writes for Telegram, wherever it is asked for it, is made within `core.shell.as_in_telegram`. A page that promises a message asks `/me/news` how it comes, and never whether something is connected. A new message to a shop belongs into `order_email_texts.BY_EMAIL`, or nobody without Telegram hears it.
+
 # Part A.00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000 — Small things (1 January 2027, D-206)
 
 Part 5 of the same request. Branch `claude/sweet-albattani-u4271i-part5`. **Nothing deployed. No migration.** Details: `docs/DECISIONS.md`, D-206.

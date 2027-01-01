@@ -196,7 +196,7 @@ describe("both", () => {
     "guide.digital5": ["digitalPay.sayNotReceived"], "guide.fee4": ["seller.navBills"], "guide.fee5": ["billPay.havePaid"],
     "help.problemText": ["menu.orders", "orders.problem", "orders.received"], "help.guestText": ["guest.orderAsGuest"], "help.cancelText": ["orders.cancel"],
     "help.receivedTitle": ["received.title"], "help.receivedText": ["received.yes", "received.no"], "help.digitalText": ["digitalPay.havePaid", "digitalPay.help"],
-    "help.telegramText": ["email.continueTelegram"], "help.lostText": ["account.signInAndSecurity", "telegramOff.title"], "help.dataText": ["account.helpTitle", "account.privacyTitle"],
+    "help.telegramText": ["email.continueTelegram"], "help.lostText": ["account.signInAndSecurity", "telegramOff.title"], "help.dataText": ["account.helpTitle", "account.privacyTitle", "leaving.accountLink"],
     "help.sellText": ["menu.becomeSeller"], "help.signInText": ["email.forgot"],
   };
   it("name each button as it stands on its page", () => {

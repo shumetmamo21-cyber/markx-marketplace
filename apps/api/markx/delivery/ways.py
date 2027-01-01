@@ -48,6 +48,7 @@ from sqlalchemy.orm import Session, aliased
 from markx.core import settings_store
 from markx.core.errors import NotFound
 from markx.delivery.models import (
+    ADDIS_ABABA_TOWN,
     DeliveryArea,
     DeliveryMode,
     DeliveryRate,
@@ -103,7 +104,14 @@ def place_of(db: Session, zone_code: str) -> Place:
     ).first()
     if found is None:
         raise NotFound("zone_not_found", "That delivery zone was not found.")
-    return Place(found[0], found[1])
+    return place_in(db, found[0], found[1])
+
+
+def place_in(db: Session, zone: DeliveryZone, town: Town) -> Place:
+    """ "Another place" in Addis Ababa is in Addis Ababa: whoever stands or sends there does so to it
+    too, also before MarkX's staff have entered a neighbourhood (D-207)."""
+    addis = db.get(Town, ADDIS_ABABA_TOWN) if town.is_other else None
+    return Place(zone, addis if addis is not None and addis.region_id == town.region_id else town)
 
 
 def ways(db: Session, to: Place) -> Subquery:

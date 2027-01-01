@@ -416,8 +416,8 @@ TEXTS: dict[str, dict[str, str]] = named(
             "am": "የምርቱ ስም ገጹን ይከፍታል። ምርቱን በርካታ ሱቆች የሚሸጡት ከሆነ ሁሉም ከነዋጋዎቻቸው እዚያ ይታያሉ።",
         },
         "list_left_out": {
-            "en": "Left out, because buyers cannot order it now:",
-            "am": "ገዢዎች አሁን ማዘዝ ስለማይችሉ ያልተካተቱ፦",
+            "en": "Left out, and why:",
+            "am": "ያልተካተቱ፣ ከነምክንያታቸው፦",
         },
         # The list itself, for buyers.
         "list_title": {"en": "Price list, {day}", "am": "የዋጋ ዝርዝር፣ {day}"},
@@ -474,6 +474,11 @@ TEXTS: dict[str, dict[str, str]] = named(
             "en": "[[brand]] took it down. Contact [[brand]].",
             "am": "[[brand:am]] ከገጹ አስወግዶታል። [[brand:am]]ን ያነጋግሩ።",
         },
+        "left_only_on_the_site": {
+            "en": "A digital item is sold on the site alone, not inside Telegram. So it is not in the "
+            "list for Telegram.",
+            "am": "ዲጂታል ዕቃ የሚሸጠው በድረ ገጹ ላይ ብቻ ነው፤ በቴሌግራም ውስጥ አይሸጥም። ስለዚህ በቴሌግራም ዝርዝር ውስጥ የለም።",
+        },
         "left_other": {
             "en": "Buyers cannot order it at this moment. Make the list again in a little while.",
             "am": "ገዢዎች በዚህ ቅጽበት ማዘዝ አይችሉም። ከጥቂት ጊዜ በኋላ ዝርዝሩን እንደገና ያዘጋጁ።",
@@ -529,6 +534,14 @@ TEXTS: dict[str, dict[str, str]] = named(
         "no_list_nothing": {
             "en": "There is no price list now: buyers can order none of your products at the moment.",
             "am": "አሁን የዋጋ ዝርዝር የለም፦ ገዢዎች በአሁኑ ጊዜ ከምርቶችዎ አንዱንም ማዘዝ አይችሉም።",
+        },
+        "no_list_digital": {
+            "en": "There is no price list for Telegram now: what buyers can order from you is digital, and "
+            "that is sold on the site alone. Send the link of your shop's page instead.",
+            "am": (
+                "አሁን ለቴሌግራም የሚሆን የዋጋ ዝርዝር የለም፦ ገዢዎች ከእርስዎ ማዘዝ የሚችሉት ዲጂታል ነው፤ ዲጂታል ዕቃ ደግሞ የሚሸጠው በድረ ገጹ ላይ ብቻ "
+                "ነው። በምትኩ የሱቅዎን ገጽ ሊንክ ይላኩ።"
+            ),
         },
         "no_list_empty": {
             "en": "There is no price list yet: your shop has no product on sale.",

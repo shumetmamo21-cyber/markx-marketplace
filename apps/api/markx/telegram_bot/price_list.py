@@ -75,9 +75,13 @@ def message(
         return words(refusal(refused.code, reader))
     slug = None
     if group is not None:
-        there = price_list.make(db, seller, language, reader=reader).groups
+        there = price_list.for_telegram(
+            db, seller, language, reader=reader, bot=links.bot_of(db)
+        ).groups
         slug = next((one.slug for one in there if one.key == group), "")
-    made = price_list.make(db, seller, language, category=slug, reader=reader, bot=links.bot_of(db))
+    made = price_list.for_telegram(
+        db, seller, language, category=slug, reader=reader, bot=links.bot_of(db)
+    )
     if made.text is None:
         rows = _none_now(db, user_id, seller, reader)
         return words(
@@ -108,7 +112,7 @@ def choose(
         _, seller = seller_membership(db, user_id, seller_id, None)
     except AppError as refused:
         return refusal(refused.code, language), None
-    made = price_list.make(db, seller, language)
+    made = price_list.for_telegram(db, seller, language, bot=links.bot_of(db))
     if made.text is None:
         lines = [made.why_words or ""]
         rows = _none_now(db, user_id, seller, language)
@@ -126,7 +130,10 @@ def choose(
             lines.append(say("list_choose_category", language))
             # The same categories by their names in the other language, for a list in that one.
             other = "am" if language == "en" else "en"
-            named = {one.key: one for one in price_list.make(db, seller, other).groups}
+            named = {
+                one.key: one
+                for one in price_list.for_telegram(db, seller, other, bot=links.bot_of(db)).groups
+            }
             rows += [
                 [
                     kb.price_list_group(said, seller_id, one.key, name.name, one.count)

@@ -99,12 +99,34 @@ describe("the page of an application", () => {
 
   it("sends from the same page as soon as nothing is missing, and says afterwards what happens next", async () => {
     applying({}, PAPERS.business.map((type) => paper(type)), [ACCOUNT]);
-    expect(await page("seller/[sellerId]")).toMatch(new RegExp(`<button type="submit"[^>]*>${en.seller.submit}</button>`));
-    for (const [telegram, said] of [[{ available: true, state: "connected" }, "nextTelegram"], [{ available: true, state: "none" }, "nextConnect"], [{ available: false, state: "none" }, "nextMessages"]] as const) {
+    answers["/api/v1/me/news"] = { by: "none", telegram_refuses: false, can_connect_telegram: false, email_to_do: null, bot_link: null, phone_offered: false };
+    const before = await page("seller/[sellerId]");
+    expect(before).toMatch(new RegExp(`<button type="submit"[^>]*>${en.seller.submit}</button>`));
+    // Nobody waits for an answer yet.
+    expect(before).not.toContain(en.reach.applicant);
+    // How the answer really comes (D-207), and with it every way that is still to be had.
+    const news = (by: string, more = {}) => ({ by, telegram_refuses: false, can_connect_telegram: false, email_to_do: null, bot_link: null, phone_offered: false, ...more });
+    const [connected, none, off] = [{ available: true, state: "connected" }, { available: true, state: "none" }, { available: false, state: "none" }];
+    const refuses = news("none", { telegram_refuses: true, bot_link: "https://t.me/a_bot" });
+    for (const [telegram, by, said, never] of [
+      [connected, news("telegram"), ["nextTelegram"], ["nextConnect"]],
+      [none, news("none"), ["nextConnect"], ["nextTelegram", "nextEmail"]],
+      [none, news("email"), ["nextEmail", "nextConnect"], ["nextTelegram"]],
+      [off, news("email"), ["nextEmail"], ["nextConnect", "nextMessages"]],
+      [off, news("phone"), ["nextPhone"], ["nextMessages"]],
+      [off, news("none"), ["nextMessages"], ["nextTelegram", "nextConnect"]],
+      [connected, refuses, ["nextMessages"], ["nextTelegram", "nextConnect"]],
+    ] as const) {
       applying({ review_state: "pending" });
       answers["/api/v1/me/telegram"] = telegram;
+      answers["/api/v1/me/news"] = by;
       const html = await page("seller/[sellerId]");
-      for (const words of [en.applying.nextTitle, en.applying.next1, en.applying.next2, en.applying[said]]) expect(html, said).toContain(words);
+      for (const words of [en.applying.nextTitle, en.applying.next1, en.applying.next2, ...said.map((one) => en.applying[one])]) expect(html, words).toContain(words);
+      for (const one of never) expect(html, one).not.toContain(en.applying[one]);
+      // Whom nothing reaches reads it, with the way out of it; and nothing of orders, which there are none of yet.
+      expect(html.includes(en.reach.applicant)).toBe(by.by === "none");
+      expect(html.includes('href="https://t.me/a_bot"')).toBe(by === refuses);
+      expect(html).not.toContain(en.reach.shop);
       expect(html).not.toContain("data-box");
     }
   });

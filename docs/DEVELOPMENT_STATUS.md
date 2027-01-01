@@ -89,7 +89,8 @@
   news come to a phone without Telegram, and a page answers without a network (D-203);
   the app for Android can be tried, everybody can delete the own account, and digital goods are sold on the site alone (D-204);
   signing in with Google is built and waits for the two words from Google (D-205);
-  the founder sees on "Today" what MarkX earns, and other small things (D-206).
+  the founder sees on "Today" what MarkX earns, and other small things (D-206);
+  a real week was played with all of it together, and what it found is repaired (D-207).
 
 **Live:** for testing since 2 December 2026, on one server at a temporary
 address (D-111, D-112), with test data and no real customers. The server runs the
@@ -205,6 +206,10 @@ hardening session (D-099, pull request #7) as `fae2514`; the staff conflict
 and phone digits session (D-098, pull request #6) as `c70b338`; the checks
 and secret-scan session (D-097, pull request #5) as `d01fef7`, and the
 backup trust hardening session (D-096, pull request #4) as `773bbb6`.
+
+## The last check: one real week, played (1 January 2027, D-207)
+
+Built and tested on `claude/sweet-albattani-u4271i-last`. Seven stories were walked to their end, and every sum was right. Repaired: a shop hears MarkX's answer to its application also without Telegram, and inside Telegram is asked for it in time; "Phone confirmed" only where a number was; nothing digital in a list for Telegram; a buyer in Addis Ababa can always say where; and three smaller things. **Not verified:** real phones, and the real Telegram, Google and TikTok.
 
 ## Small things (1 January 2027, D-206)
 

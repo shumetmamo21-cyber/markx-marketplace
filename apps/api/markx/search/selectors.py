@@ -306,6 +306,14 @@ def _first_offered(shop: uuid.UUID | None = None) -> Any:
     )
 
 
+def _is_digital(product_id: Any) -> Any:
+    return exists().where(
+        ProductVariant.product_id == product_id,
+        Offer.variant_id == ProductVariant.id,
+        Offer.digital_delivery.is_not(None),
+    )
+
+
 def _public_documents() -> Select[Any]:
     """Documents of products a buyer may see right now. The document says so
     already, but it is rebuilt by the worker a little after a change; the
@@ -316,13 +324,7 @@ def _public_documents() -> Select[Any]:
         .join(Product, Product.id == SearchDocument.product_id)
         .where(
             visibility.shown_to_buyers(),
-            shell.only_sold_here(
-                exists().where(
-                    ProductVariant.product_id == Product.id,
-                    Offer.variant_id == ProductVariant.id,
-                    Offer.digital_delivery.is_not(None),
-                )
-            ),
+            shell.only_sold_here(_is_digital(Product.id)),
         )
     )
 
@@ -720,7 +722,7 @@ def home(db: Session, language: str, *, others: int, zone: str | None = None) ->
         select(func.count())
         .select_from(SearchDocument)
         .join(may_show, may_show.c.id == SearchDocument.product_id)
-        .where(*others_are)
+        .where(*others_are, shell.only_sold_here(_is_digital(SearchDocument.product_id)))
     )
     total = total or 0
     so_many = max(others, few) if one_group else others

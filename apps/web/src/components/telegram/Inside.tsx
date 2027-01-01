@@ -29,8 +29,9 @@ declare global {
   interface Window {
     /** What a page may ask for, where it is open inside Telegram. */
     markxTg?: {
-      /** Before the first order: Telegram's own question, whether MarkX may write. */
-      beforeOrder: (busy: (now: boolean) => void) => Promise<void>;
+      /** Telegram's own question, whether MarkX may write: before the first order, and before a shop's
+       * application, whose answer comes there (D-207). */
+      mayWrite: (about: "order" | "shop", busy?: (now: boolean) => void) => Promise<void>;
       open: (address: string) => void;
       /** What was bought and is fetched in the browser alone. */
       outside: () => void;
@@ -99,8 +100,10 @@ export function Inside({ lang, t, bot, chat }: { lang: Locale; t: Words; bot: st
 
   useEffect(() => {
     if (!inTelegram()) return;
+    // MarkX knows of a yes before the page goes on, and with it what the next page says (D-207).
+    let noted: Promise<unknown> | undefined;
     const heard = on("write_access_requested", ({ status }) => {
-      if (status === "allowed") void browserApi.POST("/api/v1/telegram-app/may-write", {});
+      if (status === "allowed") noted = browserApi.POST("/api/v1/telegram-app/may-write", {});
     });
     const undo = [copyHere(), theirPlace(), heard];
     window.markxTg = {
@@ -112,14 +115,15 @@ export function Inside({ lang, t, bot, chat }: { lang: Locale; t: Words; bot: st
         if (link) openOutside(link);
         setTimeout(() => post("web_app_close"), link ? 400 : 0);
       },
-      beforeOrder: async (busy) => {
+      mayWrite: async (about, busy) => {
         if (!knows("6.9")) return;
-        busy(true);
+        busy?.(true);
         const { data } = await browserApi.GET("/api/v1/telegram-app", {});
-        if (!data?.ask_to_write) return;
-        say(a.mayWrite);
+        if (!(about === "order" ? data?.ask_to_write : data?.ask_for_shop)) return;
+        say(about === "order" ? a.mayWrite : a.mayWriteShop);
         // An order does not wait for long. A yes that comes later counts all the same (`heard`).
         await ask("web_app_request_write_access", "write_access_requested", "", 15_000);
+        await Promise.race([noted, new Promise((go) => setTimeout(go, 3_000))]);
         setSaid(null);
       },
       outside: () => setSheet({ at: performance.now(), is: "bought" }),
