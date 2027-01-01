@@ -1202,6 +1202,8 @@
     "payout": "You receive {amount}",
     "fee": "[[brand]] fee {amount}",
     "buyerArea": "Buyer's area: {area}",
+    "callFirst": "Nobody has confirmed this buyer's phone number. Call before you pack.",
+    "callFirstLater": "Nobody has confirmed this buyer's phone number. Once you accept, it stands here: call before you pack.",
     "buyer": "Buyer",
     "recipient": "Recipient: {name}",
     "buyerPhone": "Phone: {phone}",
@@ -3704,7 +3706,13 @@
     "earn_free": "of it free, in founding months",
     "earn_billed": "Billed for this month",
     "earn_paid": "Paid of it until now",
-    "earn_note": "A month is billed after it has ended. Sales whose [[brand]] fee was taken back are not counted."
+    "earn_note": "A month is billed after it has ended. Sales whose [[brand]] fee was taken back are not counted.",
+    "refused": "Turned away since this time yesterday",
+    "refused_people": "{count} people. Of them because of others: {others}",
+    "refused_none": "Nobody was turned away.",
+    "refused_others": "Because of others: nobody should meet these",
+    "refused_own": "Because of what one person may do",
+    "refused_note": "The first time on a day that somebody is turned away because of others, you get a message. The limits stand in “Settings”."
   },
   "staffKeys": {
     "title": "My sign-in",

@@ -11,11 +11,12 @@ import { howLong } from "@/lib/how-long";
 import { fill, type Locale, type Messages } from "@/lib/i18n";
 import { deliveryLabel } from "@/lib/labels";
 import type { StepsOfCheckout } from "@/lib/order-words";
-import type { useOrdering } from "@/lib/ordering";
+import type { Problem, useOrdering } from "@/lib/ordering";
 import { formatPrice } from "@/lib/price";
 import { BUTTON, BUTTON_QUIET, CARD, CHOICE, FIELD, HEADING } from "@/lib/ui";
 
 import { AmountLine, WithAmount } from "./AmountLine";
+import type { ConfirmNumber } from "./ConfirmNumber";
 import { MadeToOrderLine } from "./MadeToOrder";
 import { PageLink } from "./PageLink";
 import { ProductThumb } from "./ProductThumb";
@@ -210,7 +211,7 @@ export function SoFar({ groups, chosen, digital, collected, lang, t, notice, chi
  * it is put right when that is not here. The button was switched off while it
  * worked, and may be gone with its review: someone who goes by keyboard or by
  * ear goes on from here. */
-export function CheckoutProblem({ problem, stuck, retry, busy, lang, t }: { problem: { code: string; text: string; way?: { href: string; words: string } }; stuck: boolean; retry: () => void; busy: boolean; lang: Locale; t: CheckoutText }) {
+export function CheckoutProblem({ problem, stuck, retry, busy, lang, t }: { problem: Problem; stuck: boolean; retry: () => void; busy: boolean; lang: Locale; t: CheckoutText }) {
   // While the cart is stuck, the way there stands in the button's place.
   const way = stuck && wayOut(problem.code) === "cart" ? null : wayOut(problem.code);
   const box = useRef<HTMLDivElement>(null);
@@ -220,11 +221,18 @@ export function CheckoutProblem({ problem, stuck, retry, busy, lang, t }: { prob
   return (
     <div ref={box} tabIndex={-1} className="space-y-2" data-checkout-problem="">
       <ProblemNotice code={problem.code} text={problem.text} retry={retry} itself busy={busy} />
+      {problem.confirm ? <ConfirmLate confirm={problem.confirm} place={retry} busy={busy} /> : null}
       {problem.way ? <PageLink href={problem.way.href} className={BUTTON_QUIET}>{problem.way.words}</PageLink> : null}
       {way === "cart" ? <PageLink href={`/${lang}/cart`} className={BUTTON_QUIET}>{t.checkout.toCart}</PageLink> : null}
       {way === "sign_in" ? <SignInAgain lang={lang} t={t} /> : null}
     </div>
   );
+}
+
+/** Only for whom the limit of a whole network address stopped (D-208). It comes with the last step. */
+function ConfirmLate(props: ComponentProps<typeof ConfirmNumber>) {
+  const { later } = useLater(true);
+  return later ? <later.ConfirmNumber {...props} /> : null;
 }
 
 /** The way back in, for a buyer who is not signed in any more. */

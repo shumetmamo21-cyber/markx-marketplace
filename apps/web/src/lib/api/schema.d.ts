@@ -3792,6 +3792,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/checkout/number": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm The Number
+         * @description A link to the bot, where the person confirms the phone number of this order with Telegram's own
+         *     button (D-208). No account is made, found or changed.
+         */
+        post: operations["confirm_the_number_api_v1_checkout_number_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/checkout/number/standing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * How The Number Stands
+         * @description For the page that waits: `waiting`, `confirmed`, `another_number` (Telegram has another one
+         *     than the order), or `none`. Only the browser that asked learns it.
+         */
+        post: operations["how_the_number_stands_api_v1_checkout_number_standing_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/checkout/quote": {
         parameters: {
             query?: never;
@@ -12226,6 +12268,32 @@ export interface components {
             /** Template */
             template: string;
         };
+        /**
+         * NumberIn
+         * @description The phone number of the order that is about to be placed (D-208).
+         */
+        NumberIn: {
+            /** Phone */
+            phone: string;
+        };
+        /** NumberLinkOut */
+        NumberLinkOut: {
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /** Link */
+            link: string;
+        };
+        /** NumberStandingOut */
+        NumberStandingOut: {
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "none" | "waiting" | "confirmed" | "another_number";
+        };
         /** OfferIn */
         OfferIn: {
             /**
@@ -14359,15 +14427,17 @@ export interface components {
             /** Shop Name */
             shop_name: string;
         };
-        /** RefusedOut */
-        RefusedOut: {
-            /** Code */
-            code: string;
-            /**
-             * Id
-             * Format: uuid
-             */
-            id: string;
+        /**
+         * RefusedLatelyOut
+         * @description People who were turned away in the last 24 hours, and by which rule (D-208).
+         */
+        RefusedLatelyOut: {
+            /** Because Of Strangers */
+            because_of_strangers: number;
+            /** People */
+            people: number;
+            /** Rules */
+            rules: components["schemas"]["markx__admin__schemas__RefusedOut"][];
         };
         /** RegionIn */
         RegionIn: {
@@ -15525,6 +15595,11 @@ export interface components {
              * @default false
              */
             needs_ready_by: boolean;
+            /**
+             * Number Unconfirmed
+             * @default false
+             */
+            number_unconfirmed: boolean;
             /** Order Code */
             order_code: string;
             /** Paid At */
@@ -15658,7 +15733,7 @@ export interface components {
              * Refused
              * @description These are still drafts, each with the reason.
              */
-            refused: components["schemas"]["RefusedOut"][];
+            refused: components["schemas"]["markx__billing__router__RefusedOut"][];
             /** Sent */
             sent: number;
         };
@@ -17411,6 +17486,7 @@ export interface components {
             /** Earnings */
             earnings?: components["schemas"]["EarningsOut"][] | null;
             goal: components["schemas"]["FirstGoalOut"] | null;
+            refused?: components["schemas"]["RefusedLatelyOut"] | null;
             /** Waiting */
             waiting: components["schemas"]["WaitingOut"][];
         };
@@ -17740,6 +17816,29 @@ export interface components {
             name_en?: string | null;
             /** Position */
             position?: number | null;
+        };
+        /** RefusedOut */
+        markx__admin__schemas__RefusedOut: {
+            /** Name Am */
+            name_am: string;
+            /** Name En */
+            name_en: string;
+            /** Of Strangers */
+            of_strangers: boolean;
+            /** People */
+            people: number;
+            /** Rule */
+            rule: string;
+        };
+        /** RefusedOut */
+        markx__billing__router__RefusedOut: {
+            /** Code */
+            code: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
         };
         /** ReasonIn */
         markx__orders__schemas__ReasonIn: {
@@ -24339,6 +24438,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GuestCheckoutTermsOut"];
+                };
+            };
+        };
+    };
+    confirm_the_number_api_v1_checkout_number_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NumberIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NumberLinkOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    how_the_number_stands_api_v1_checkout_number_standing_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NumberIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NumberStandingOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

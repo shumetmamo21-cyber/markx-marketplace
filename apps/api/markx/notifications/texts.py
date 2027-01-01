@@ -1185,6 +1185,12 @@ PRODUCTS_LINE: dict[str, str] = {
     "am": "ምርቶች፦ {products}",
 }
 MAX_PRODUCTS_TEXT = 200
+# D-208: nobody has confirmed the phone number on a new order.
+CALL_FIRST_PARAM = "number_unconfirmed"
+CALL_FIRST: dict[str, str] = {
+    "en": "☎️ Nobody has confirmed the buyer's phone number. Call before you pack.",
+    "am": "☎️ የገዢውን ስልክ ቁጥር ማንም አላረጋገጠም። ከማሸግዎ በፊት ይደውሉ።",
+}
 _NOT_ONE_PLAIN_LINE = re.compile(r"[\x00-\x1f\x7f-\x9f\u2028\u2029]")
 
 # D-145: a message about a shop's prices says which shop, for somebody who has two: its
@@ -1512,6 +1518,8 @@ def render_telegram(template: str, params: Mapping[str, Any], language: str) -> 
         words += "\n" + away(params, lang)
     if template in SAYS_UNTIL_WHEN and params.get("last_day") is not None:
         words += "\n" + kept(template, params, lang)
+    if template == "order.placed_for_seller" and params.get(CALL_FIRST_PARAM):
+        words += "\n" + CALL_FIRST[lang]
     part = params.get(PART_PARAM)
     if part is not None:
         if not isinstance(part, str) or not part.strip() or _NOT_ONE_PLAIN_LINE.search(part):

@@ -246,6 +246,10 @@ TEXTS: dict[str, dict[str, str]] = named(
             "en": "   Products: {products}",
             "am": "   ምርቶች፦ {products}",
         },
+        "call_first": {
+            "en": "   ☎️ Nobody has confirmed the buyer's phone number. Call before you pack.",
+            "am": "   ☎️ የገዢውን ስልክ ቁጥር ማንም አላረጋገጠም። ከማሸግዎ በፊት ይደውሉ።",
+        },
         "products_more": {
             "en": "{names} and {more} more",
             "am": "{names} እና ሌሎች {more}",

@@ -82,6 +82,7 @@ from markx.delivery.models import (
 from markx.delivery.ways import Place, Sends, Way, place_in
 from markx.kept import service as kept
 from markx.notifications import service as notifications
+from markx.notifications import texts
 from markx.offers import digital as digital_items
 from markx.offers import selectors as offer_selectors
 from markx.offers import service as offers
@@ -1484,7 +1485,7 @@ def _hold_unproved(
         again_at = now + timedelta(seconds=int(exc.details["retry_after_seconds"]))
         raise crowd.address_full(
             held.code, "attempts", limit=limit, again_at=again_at, language=language,
-            phone=phone is not None,
+            phone=phone,
         ) from exc  # fmt: skip
     _lock_guest(db, "network" if guest else "unconfirmed-network", network.hex())
     return held
@@ -1513,9 +1514,10 @@ def _refuse_above_browser_and_address(
 
     def refuse(kind: str, limit: int, again_at: datetime | None) -> None:
         if again_at is not None:
+            cancelled = who.guest and kind == "cancellations"
             raise crowd.address_full(
-                who.code, kind, limit=limit, again_at=again_at, language=who.language,
-                phone=who.phone is not None,
+                "guest_network_cooldown" if cancelled else who.code, kind, limit=limit, again_at=again_at, language=who.language,
+                phone=who.phone,
             )  # fmt: skip
 
     there = and_(
@@ -2091,7 +2093,9 @@ def _write_order(
             )
         )
         db.flush()
-        _notify_seller(db, seller_order, order, "order.placed_for_seller")
+        # D-208: the shop hears with it that nobody has confirmed the number.
+        call_first = {texts.CALL_FIRST_PARAM: True} if number_confirmed is False else {}
+        _notify_seller(db, seller_order, order, "order.placed_for_seller", **call_first)
         if index == 1:  # one order, also when several shops have a part of it
             staff_events.note_order(db, StaffEventKind.ORDER_CAME, seller_order)
     return order

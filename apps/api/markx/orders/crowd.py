@@ -69,14 +69,43 @@ WORDS: dict[str, dict[str, str]] = {
     },
     "find": {"en": "Find my order", "am": "ትዕዛዜን ፈልግ"},
 }
+# What stands on the page while the number is confirmed (`ConfirmNumber.tsx`).
+STEPS: dict[str, dict[str, str]] = {
+    "button": {
+        "en": "Confirm my number in Telegram",
+        "am": "ቁጥሬን በቴሌግራም አረጋግጥ",
+    },
+    "waiting": {
+        "en": "In Telegram, press “Start” and then “Share my phone number”. This page goes on by itself.",
+        "am": "በቴሌግራም ውስጥ «Start»ን፣ ከዚያ «ስልክ ቁጥሬን አጋራ»ን ይጫኑ። ይህ ገጽ በራሱ ይቀጥላል።",
+    },
+    "asking": {
+        "en": "Telegram asks whether you share your number. Say yes.",
+        "am": "ቴሌግራም ቁጥርዎን ያጋሩ እንደሆነ ይጠይቅዎታል። አዎ ይበሉ።",
+    },
+    "confirmed": {
+        "en": "Your number is confirmed. Now place your order.",
+        "am": "ቁጥርዎ ተረጋግጧል። አሁን ትዕዛዝዎን ይላኩ።",
+    },
+    "another": {
+        "en": "Your Telegram has another number than your order. Write that number in the order, and "
+        "try again.",
+        "am": "የቴሌግራምዎ ቁጥር በትዕዛዝዎ ላይ ካለው ይለያል። ያንን ቁጥር በትዕዛዙ ላይ ይጻፉና እንደገና ይሞክሩ።",
+    },
+    "failed": {
+        "en": "That did not work. Please try again.",
+        "am": "ይህ አልተሳካም። እባክዎ እንደገና ይሞክሩ።",
+    },
+    "place": {"en": "Place order", "am": "ትዕዛዙን ላክ"},
+}
 
 
 def address_full(
-    code: str, kind: str, *, limit: int, again_at: datetime, language: Language, phone: bool = True
+    code: str, kind: str, *, limit: int, again_at: datetime, language: Language, phone: str | None
 ) -> Conflict:
     """The limit of a whole address. It says nothing about whose orders they are, and how this person
     goes on. `phone`: a number stands on the order, which a digital one may not have."""
-    here = phone and number.available()
+    here = phone is not None and number.available()
     moment = ethiopian.moment_in_words(again_at, language)
     words = [WORDS["address"][language]]
     if here:
@@ -88,7 +117,10 @@ def address_full(
         "number in Telegram, or try again later.",
         details={
             "limit_kind": kind, "limit": limit, "order_again_at": again_at.isoformat(),
-            "words": words, "confirm_number": here,
+            "words": words,
+            # The number that they have just sent themselves, and the words of the way to confirm it.
+            "confirm": {"phone": phone, **{key: both[language] for key, both in STEPS.items()}}
+            if here else None,
         },
     )  # fmt: skip
 

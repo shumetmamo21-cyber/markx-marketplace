@@ -602,8 +602,13 @@ else
   fail "visitor address in the rate-limit counters: $buckets"
 fi
 
-codes="$(for _ in $(seq 1 45); do code "$url/api/v1/auth/sign-out-everywhere"; echo; done | sort | uniq -c | tr '\n' ' ')"
+# Three hundred at once: one address may begin to sign in 120 times at once, and five times a second then (D-208).
+codes="$(seq 1 300 | xargs -P 30 -I{} curl -sS --noproxy '*' --resolve "$host:$https_port:127.0.0.1" --cacert "$cacert" \
+  -o /dev/null -w '%{http_code}\n' "$url/api/v1/auth/sign-out-everywhere" | sort | uniq -c | tr '\n' ' ')"
 grep -q ' 429' <<<"$codes" && pass "the edge rate limit answers 429 to a burst on sign-in" || fail "edge rate limit: $codes"
+turned="$(psql_markx "select count(*) from people_refused where rule = 'front_door'")"
+[[ "$turned" == 1 ]] && pass "whoever is turned away at the front door is counted, once" || fail "counted at the front door: $turned"
+[[ "$(code "$url/api/v1/door")" == 404 ]] && pass "nobody else asks at the door's own address" || fail "the door's own address answers"
 
 # -- 6. health, migrations, backups ------------------------------------------------
 

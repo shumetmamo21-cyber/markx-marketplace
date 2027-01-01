@@ -26,7 +26,8 @@ export default async function TodayPage({ params }: PageProps<"/[lang]/admin">) 
   if (!isLocale(lang)) notFound();
   const [t, me, answer] = await Promise.all([getMessages(lang), getSignedIn(), serverApi().then((api) => api.GET("/api/v1/admin/today", {}))]);
   const w = t.today;
-  const { waiting, goal, earnings } = found(answer);
+  const { waiting, goal, earnings, refused } = found(answer);
+  const groups = refused ? ([[w.refused_others, refused.rules.filter((rule) => rule.of_strangers)], [w.refused_own, refused.rules.filter((rule) => !rule.of_strangers)]] as const) : [];
   const icons = new Map(adminGroups(lang, me?.staff?.capabilities ?? [], t).flatMap((group) => group.items.map((item) => [item.href, item.icon])));
   return (
     <div className="space-y-6">
@@ -48,6 +49,21 @@ export default async function TodayPage({ params }: PageProps<"/[lang]/admin">) 
           />
         </section>
       )}
+      {refused ? (
+        <section aria-labelledby="refused" className="space-y-2" data-refused={refused.because_of_strangers}>
+          <h2 id="refused" className={HEADING}>{w.refused}</h2>
+          <div className={`${CARD} space-y-3 p-4`}>
+            <p className="font-semibold">{refused.people ? fill(w.refused_people, { count: refused.people.toLocaleString("en"), others: refused.because_of_strangers.toLocaleString("en") }) : w.refused_none}</p>
+            {groups.map(([title, rules]) => rules.length ? (
+              <div key={title} className="space-y-1">
+                <h3 className="text-sm font-bold">{title}</h3>
+                {rules.map((rule) => <AmountLine key={rule.rule} label={lang === "am" ? rule.name_am : rule.name_en} amount={rule.people.toLocaleString("en")} />)}
+              </div>
+            ) : null)}
+            <p className="text-sm text-slate">{w.refused_note}</p>
+          </div>
+        </section>
+      ) : null}
       {earnings ? (
         <section aria-labelledby="earnings" className="space-y-2" data-earnings="">
           <h2 id="earnings" className={HEADING}>{w.earnings}</h2>

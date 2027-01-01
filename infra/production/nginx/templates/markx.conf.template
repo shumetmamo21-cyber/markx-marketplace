@@ -76,12 +76,12 @@ server {
     # Telegram follows no redirect: what it sends in the moment of the move still arrives. The
     # secret in the call decides, as at the new address.
     location = /api/v1/telegram/webhook {
-        limit_req zone=markx_requests burst=160 nodelay;
+        limit_req zone=markx_requests burst=600 nodelay;
         include /etc/nginx/snippets/proxy-api.conf;
     }
     # Whoever looks at the site from outside is answered here too, until it is told the new address.
     location ^~ /api/v1/healthz/ {
-        limit_req zone=markx_requests burst=160 nodelay;
+        limit_req zone=markx_requests burst=600 nodelay;
         include /etc/nginx/snippets/proxy-api.conf;
     }
     # The cards of links, which chats ask for.
@@ -119,22 +119,46 @@ server {
 
     # Each request on its way counts, not each phone (HTTP/2), and many phones
     # share one carrier address: a page asks for up to twenty things at once
-    # (PROVISIONAL P-133-6; 64 until D-133).
-    limit_conn markx_connections 192;
+    # (PROVISIONAL P-208-10; 64 until D-133, 192 until D-208).
+    limit_conn markx_connections 900;
+
+    # Whoever is turned away here is counted by the API, for "Today", and reads that the page opens by
+    # itself in a few seconds (D-208). A flood is not passed on: it gets nginx's own short answer.
+    error_page 429 = @door;
+    location @door {
+        internal;
+        limit_req zone=markx_door burst=10 nodelay;
+        include /etc/nginx/snippets/proxy-common.conf;
+        proxy_set_header Connection "";
+        proxy_set_header X-MarkX-Door "1";
+        proxy_method GET;
+        proxy_pass_request_body off;
+        proxy_set_header Content-Length "";
+        rewrite ^ /api/v1/door break;
+        proxy_pass http://markx_api;
+    }
+    # Nobody but this front door asks there.
+    location = /api/v1/door { return 404; }
 
     # A page that waits for somebody in Telegram asks every few seconds whether
     # they are back. That is no try at signing in, so it does not use up what
     # the next location allows everybody behind one carrier address (D-133).
     # The browser's own secret decides what it learns (D-101).
     location = /api/v1/auth/telegram/sign-in/check {
-        limit_req zone=markx_requests burst=160 nodelay;
-        limit_req zone=markx_waits burst=80 nodelay;
+        limit_req zone=markx_requests burst=600 nodelay;
+        limit_req zone=markx_waits burst=240 nodelay;
+        include /etc/nginx/snippets/proxy-api.conf;
+    }
+    # The same while a number is confirmed there for an order (D-208).
+    location = /api/v1/checkout/number/standing {
+        limit_req zone=markx_requests burst=600 nodelay;
+        limit_req zone=markx_waits burst=240 nodelay;
         include /etc/nginx/snippets/proxy-api.conf;
     }
 
     # Sign-in, codes and staff sign-in: a tighter edge limit (H.2).
     location ^~ /api/v1/auth/ {
-        limit_req zone=markx_signin burst=30 nodelay;
+        limit_req zone=markx_signin burst=120 nodelay;
         include /etc/nginx/snippets/proxy-api.conf;
     }
 
@@ -153,10 +177,10 @@ server {
     location ~ ^/api/v1/seller/[^/]+/documents$ {
         client_max_body_size 66m;
         client_body_timeout 60s;
-        limit_conn markx_connections 192;
-        limit_conn markx_uploads_of_one 6;
+        limit_conn markx_connections 900;
+        limit_conn markx_uploads_of_one 10;
         limit_conn markx_uploads 12;
-        limit_req zone=markx_requests burst=40 nodelay;
+        limit_req zone=markx_requests burst=120 nodelay;
         include /etc/nginx/snippets/proxy-api.conf;
     }
 
@@ -176,10 +200,10 @@ server {
         client_body_timeout 60s;
         # PROVISIONAL (P-133-6): the API reads a file only once it has arrived
         # here, so this is also the most it is ever given at once.
-        limit_conn markx_connections 192;
-        limit_conn markx_uploads_of_one 6;
+        limit_conn markx_connections 900;
+        limit_conn markx_uploads_of_one 10;
         limit_conn markx_uploads 12;
-        limit_req zone=markx_requests burst=40 nodelay;
+        limit_req zone=markx_requests burst=120 nodelay;
         include /etc/nginx/snippets/proxy-api.conf;
     }
 
@@ -189,29 +213,29 @@ server {
     # the path, as for every page.
     location ^~ /api/v1/track/ {
         error_log /dev/stderr crit;
-        limit_req zone=markx_requests burst=160 nodelay;
+        limit_req zone=markx_requests burst=600 nodelay;
         include /etc/nginx/snippets/proxy-api.conf;
         # A guest's photo of goods that are wrong (D-176): the limits of every
         # other photo, and still nothing of the link in the error log.
         location ~ ^/api/v1/track/[^/]+/seller-orders/[^/]+/problem/photos$ {
             client_max_body_size 21m;
             client_body_timeout 60s;
-            limit_conn markx_connections 192;
-            limit_conn markx_uploads_of_one 6;
+            limit_conn markx_connections 900;
+            limit_conn markx_uploads_of_one 10;
             limit_conn markx_uploads 12;
-            limit_req zone=markx_requests burst=40 nodelay;
+            limit_req zone=markx_requests burst=120 nodelay;
             include /etc/nginx/snippets/proxy-api.conf;
         }
     }
     location ~ ^/(am|en)/track/ {
         error_log /dev/stderr crit;
-        limit_req zone=markx_requests burst=160 nodelay;
+        limit_req zone=markx_requests burst=600 nodelay;
         include /etc/nginx/snippets/proxy-web.conf;
     }
 
     # Every other API call: JSON of at most 1 MB (http block).
     location /api/ {
-        limit_req zone=markx_requests burst=160 nodelay;
+        limit_req zone=markx_requests burst=600 nodelay;
         include /etc/nginx/snippets/proxy-api.conf;
     }
 
@@ -225,7 +249,7 @@ server {
 
     # Pages.
     location / {
-        limit_req zone=markx_requests burst=160 nodelay;
+        limit_req zone=markx_requests burst=600 nodelay;
         include /etc/nginx/snippets/proxy-web.conf;
     }
 }

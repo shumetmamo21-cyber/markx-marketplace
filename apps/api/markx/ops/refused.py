@@ -52,6 +52,7 @@ TOLD_FROM, TOLD_UNTIL = time(8), time(22)
 # Of strangers: by the code of the refusal.
 _OF_STRANGERS: Final = {
     "guest_network_limit": "orders_of_an_address",
+    "guest_network_cooldown": "orders_of_an_address",
     "unconfirmed_network_limit": "orders_of_an_address",
     "registrations_paused": "accounts_of_an_address",
     "password_attempts_paused": "passwords_of_an_address",

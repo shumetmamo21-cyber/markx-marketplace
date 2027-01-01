@@ -63,6 +63,7 @@ from markx.offers.service import MAX_PRICE_SANTIM, MAX_STOCK
 from markx.orders import paying
 from markx.orders import service as orders
 from markx.orders.models import Order, OrderItem, SellerOrder, SellerOrderStatus
+from markx.orders.selectors import NUMBER_MATTERS
 from markx.sellers.models import Seller, SellerMember, SellerStatus, Store
 from markx.telegram_bot import away, kept, price_list, products, questions, rider_link
 from markx.telegram_bot import keyboards as kb
@@ -375,19 +376,22 @@ class _OrderView:
     far: bool = False  # with whom it goes, the number and the day must be written (D-180)
     digital: bool = False
     says_paid: bool = False  # the buyer's word waits for the shop's answer (D-132)
+    call_first: bool = False  # nobody confirmed the number that stands on it (D-208)
 
 
 def _views(db: Session, seller_orders: list[SellerOrder], language: str | None) -> list[_OrderView]:
     ids = [s.id for s in seller_orders]
     if not ids:
         return []
-    codes = dict(
-        db.execute(
-            select(SellerOrder.id, Order.code)
-            .join(Order, Order.id == SellerOrder.order_id)
-            .where(SellerOrder.id.in_(ids))
-        ).all()
-    )
+    codes, unconfirmed = {}, set()
+    for part, code, confirmed in db.execute(
+        select(SellerOrder.id, Order.code, Order.number_confirmed)
+        .join(Order, Order.id == SellerOrder.order_id)
+        .where(SellerOrder.id.in_(ids))
+    ):
+        codes[part] = code
+        if confirmed is False:
+            unconfirmed.add(part)
     items = dict(
         db.execute(
             select(OrderItem.seller_order_id, func.sum(OrderItem.quantity))
@@ -412,6 +416,7 @@ def _views(db: Session, seller_orders: list[SellerOrder], language: str | None) 
             far=orders.says_who_and_when(parcels[s.id]),
             digital=parcels[s.id].mode == DeliveryMode.DIGITAL,
             says_paid=any(one.answered_at is None for one in said_paid.get(s.id, ())[-1:]),
+            call_first=s.id in unconfirmed and s.status in NUMBER_MATTERS,
         )
         for s in seller_orders
     ]
@@ -438,6 +443,8 @@ def _line(view: _OrderView, language: str, now: datetime) -> str:
     )
     if view.products:
         line += "\n" + say("order_products", language, products=view.products)
+    if view.call_first:  # nobody has confirmed the buyer's number (D-208)
+        line += "\n" + say("call_first", language)
     return line
 
 

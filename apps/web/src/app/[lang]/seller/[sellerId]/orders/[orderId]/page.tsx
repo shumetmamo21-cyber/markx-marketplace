@@ -154,6 +154,13 @@ export default async function SellerOrderPage({ params }: PageProps<"/[lang]/sel
         <EndedByStaff shop payment={order.digital_payment} t={t} />
         <ShopReceived part={order} whose={{ sellerId, partId: order.id }} t={t} />
 
+        {/* A wrong number costs the shop a way (D-208). */}
+        {order.number_unconfirmed ? (
+          <Note tone="ask" className="space-y-2" data-call-first="">
+            <p className="font-semibold">{order.buyer?.phone ? s.callFirst : s.callFirstLater}</p>
+            {order.buyer?.phone ? <a href={`tel:${order.buyer.phone}`} className={BUTTON_QUIET}><span>{t.rider.callBuyer} <bdi dir="ltr">{order.buyer.phone}</bdi></span></a> : null}
+          </Note>
+        ) : null}
         {digital ? <BuyerSaidPaid order={order} lang={lang} t={t} /> : null}
         {order.where_to_pay_missing ? (
           <Note tone="problem">

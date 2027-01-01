@@ -17,6 +17,7 @@ from markx.core.config import Config
 from markx.core.settings_store import SETTINGS
 from markx.core.uploads import AT_ONCE, LARGE_BYTES, is_large
 from markx.main import app
+from tests.conftest import ApiClient
 
 REPO_ROOT = Path(__file__).resolve().parents[4]
 TEMPLATE = REPO_ROOT / "infra/production/nginx/templates/markx.conf.template"
@@ -162,6 +163,40 @@ def test_waiting_for_telegram_uses_up_nobodys_tries_to_sign_in() -> None:
     assert "markx_signin" not in waiting
     assert "zone=markx_signin " in _location("^~ /api/v1/auth/")
     assert "/api/v1/auth/telegram/sign-in/check" in app.openapi()["paths"]
+    # A page that waits for a number to be confirmed asks as often (D-208).
+    assert _location("= /api/v1/checkout/number/standing") == waiting
+    assert "/api/v1/checkout/number/standing" in app.openapi()["paths"]
+
+
+def test_whoever_is_turned_away_at_the_door_is_counted_and_a_flood_is_not() -> None:
+    """D-208: the door passes a refusal on with a mark that nobody else can put on a request."""
+    text = TEMPLATE.read_text()
+    assert text.count("error_page 429 = @door;") == 1
+    door = _location("@door")
+    assert "internal;" in door
+    assert "limit_req zone=markx_door " in door
+    assert 'proxy_set_header X-MarkX-Door "1";' in door
+    assert "rewrite ^ /api/v1/door break;" in door
+    assert "location = /api/v1/door { return 404; }" in text
+    assert text.count("X-MarkX-Door") == 1
+    assert ApiClient().get("/door", headers={"X-MarkX-Door": "1"}).status_code == 429
+
+
+def test_the_door_has_room_for_three_hundred_phones_behind_one_address() -> None:
+    """D-208: fifty people were measured to ask for 20 things a second together (D-170), and up to
+    three at once are on their way for each."""
+    settings = NGINX_CONF.read_text()
+    rate = re.search(r"zone=markx_requests:10m rate=(\d+)r/s;", settings)
+    connections = re.search(r"worker_connections (\d+);", settings)
+    assert rate is not None
+    assert connections is not None
+    assert int(rate.group(1)) >= 300 / 50 * 20
+    at_once = {
+        int(n) for n in re.findall(r"limit_conn markx_connections (\d+);", TEMPLATE.read_text())
+    }
+    assert at_once == {300 * 3}
+    # Each of them has one connection to the phone and one to the site behind.
+    assert int(connections.group(1)) >= 2 * max(at_once)
 
 
 def test_files_on_their_way_wait_on_the_disk_and_are_few_at_once() -> None:
@@ -186,9 +221,9 @@ def test_files_on_their_way_wait_on_the_disk_and_are_few_at_once() -> None:
     assert int(at_once.group(1)) * int(limit.removesuffix("m")) <= 300
     assert most <= 300
     for one in (takes_files, takes_papers):
-        assert "limit_conn markx_uploads_of_one 6;" in one
+        assert "limit_conn markx_uploads_of_one 10;" in one
         # A location's own limits replace the site's: it names that one again.
-        assert "limit_conn markx_connections 192;" in one
+        assert "limit_conn markx_connections 900;" in one
 
 
 def test_an_orders_own_link_is_not_written_into_the_error_log() -> None:

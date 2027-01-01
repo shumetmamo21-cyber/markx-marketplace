@@ -3,6 +3,8 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 
 import { browserApi, errorCode, isConnectionProblem } from "./api/browser";
+import type { Confirm } from "@/components/ConfirmNumber";
+
 import type { components } from "./api/schema";
 import { cartChanged, chosenAgain, NOT_SERVED, notLookedFor, totalsSoFar } from "./checkout-steps";
 import type { Locale } from "./i18n";
@@ -14,7 +16,7 @@ type Option = NonNullable<Group["delivery_options"]>[number];
 type Quote = Schemas["QuoteOut"];
 type Choice = Schemas["DeliveryChoiceIn"];
 export type Method = Choice["method"];
-export type Problem = { code: string; text: string; way?: { href: string; words: string } };
+export type Problem = { code: string; text: string; way?: { href: string; words: string }; confirm?: Confirm | null };
 type Answer<Data> = Promise<{ data?: Data; error?: unknown }>;
 type Ways = Record<string, Method>;
 /** An order as it was sent, and is sent again. `facts`: all the buyer gave for it. */
@@ -32,7 +34,7 @@ const canCollect = (cart: Cart | null) => !!cart?.groups.every((group) => group.
 
 /** The newest of the orders that were never answered, with its key. */
 const newest = <Order>(lost: ReadonlyMap<string, Order>) => [...lost].at(-1);
-type Refusal = { error?: { details?: { words?: string[]; link?: string; link_words?: string } } } | undefined;
+type Refusal = { error?: { details?: { words?: string[]; link?: string; link_words?: string; confirm?: Confirm | null } } } | undefined;
 const choices = (ways: Ways): Choice[] => Object.entries(ways).map(([store_slug, method]) => ({ store_slug, method }));
 const allOf = (given: string, pickUp: boolean, ways: Ways) => JSON.stringify([given, pickUp, Object.entries(ways).sort()]);
 const getCart = (lang: Locale, zone: string | undefined): Answer<Cart> => browserApi.GET("/api/v1/cart", { params: { query: { lang, zone } } });
@@ -169,8 +171,8 @@ export function useOrdering<Placed>({ lang, zone: chosen, collects = true, given
     const unanswered = newest(lost.current);
     if (code === "cart_empty" && unanswered) return send(...unanswered);
     // Of the limits the API says itself what is true for this person, and the way to the open order (D-183).
-    const { words, link, link_words } = (error as Refusal)?.error?.details ?? {};
-    setProblem({ ...says(code, pickUp), ...(words ? { text: words.join(" ") } : {}), ...(link && link_words ? { way: { href: `/${lang}${link}`, words: link_words } } : {}) });
+    const { words, link, link_words, confirm } = (error as Refusal)?.error?.details ?? {};
+    setProblem({ ...says(code, pickUp), confirm, ...(words ? { text: words.join(" ") } : {}), ...(link && link_words ? { way: { href: `/${lang}${link}`, words: link_words } } : {}) });
     if (!cartChanged(code)) return;
     setReview(null);
     // Something else was chosen while the answer was on its way: what stands

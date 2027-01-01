@@ -10863,6 +10863,63 @@
         "title": "NotificationOut",
         "type": "object"
       },
+      "NumberIn": {
+        "additionalProperties": false,
+        "description": "The phone number of the order that is about to be placed (D-208).",
+        "properties": {
+          "phone": {
+            "maxLength": 24,
+            "minLength": 9,
+            "title": "Phone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "phone"
+        ],
+        "title": "NumberIn",
+        "type": "object"
+      },
+      "NumberLinkOut": {
+        "additionalProperties": false,
+        "properties": {
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "link": {
+            "title": "Link",
+            "type": "string"
+          }
+        },
+        "required": [
+          "link",
+          "expires_at"
+        ],
+        "title": "NumberLinkOut",
+        "type": "object"
+      },
+      "NumberStandingOut": {
+        "additionalProperties": false,
+        "properties": {
+          "state": {
+            "enum": [
+              "none",
+              "waiting",
+              "confirmed",
+              "another_number"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state"
+        ],
+        "title": "NumberStandingOut",
+        "type": "object"
+      },
       "OfferIn": {
         "additionalProperties": false,
         "properties": {
@@ -16458,24 +16515,31 @@
         "title": "ReferenceCountedOut",
         "type": "object"
       },
-      "RefusedOut": {
-        "additionalProperties": false,
+      "RefusedLatelyOut": {
+        "description": "People who were turned away in the last 24 hours, and by which rule (D-208).",
         "properties": {
-          "code": {
-            "title": "Code",
-            "type": "string"
+          "because_of_strangers": {
+            "title": "Because Of Strangers",
+            "type": "integer"
           },
-          "id": {
-            "format": "uuid",
-            "title": "Id",
-            "type": "string"
+          "people": {
+            "title": "People",
+            "type": "integer"
+          },
+          "rules": {
+            "items": {
+              "$ref": "#/components/schemas/markx__admin__schemas__RefusedOut"
+            },
+            "title": "Rules",
+            "type": "array"
           }
         },
         "required": [
-          "id",
-          "code"
+          "people",
+          "because_of_strangers",
+          "rules"
         ],
-        "title": "RefusedOut",
+        "title": "RefusedLatelyOut",
         "type": "object"
       },
       "RegionIn": {
@@ -19399,6 +19463,11 @@
             "title": "Needs Ready By",
             "type": "boolean"
           },
+          "number_unconfirmed": {
+            "default": false,
+            "title": "Number Unconfirmed",
+            "type": "boolean"
+          },
           "order_code": {
             "title": "Order Code",
             "type": "string"
@@ -19801,7 +19870,7 @@
           "refused": {
             "description": "These are still drafts, each with the reason.",
             "items": {
-              "$ref": "#/components/schemas/RefusedOut"
+              "$ref": "#/components/schemas/markx__billing__router__RefusedOut"
             },
             "title": "Refused",
             "type": "array"
@@ -24520,6 +24589,16 @@
               }
             ]
           },
+          "refused": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RefusedLatelyOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "waiting": {
             "items": {
               "$ref": "#/components/schemas/WaitingOut"
@@ -25392,6 +25471,59 @@
           }
         },
         "title": "ZoneUpdateIn",
+        "type": "object"
+      },
+      "markx__admin__schemas__RefusedOut": {
+        "properties": {
+          "name_am": {
+            "title": "Name Am",
+            "type": "string"
+          },
+          "name_en": {
+            "title": "Name En",
+            "type": "string"
+          },
+          "of_strangers": {
+            "title": "Of Strangers",
+            "type": "boolean"
+          },
+          "people": {
+            "title": "People",
+            "type": "integer"
+          },
+          "rule": {
+            "title": "Rule",
+            "type": "string"
+          }
+        },
+        "required": [
+          "rule",
+          "name_en",
+          "name_am",
+          "people",
+          "of_strangers"
+        ],
+        "title": "RefusedOut",
+        "type": "object"
+      },
+      "markx__billing__router__RefusedOut": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "code"
+        ],
+        "title": "RefusedOut",
         "type": "object"
       },
       "markx__orders__schemas__ReasonIn": {
@@ -35913,6 +36045,90 @@
           }
         },
         "summary": "Guest Checkout Terms",
+        "tags": [
+          "checkout"
+        ]
+      }
+    },
+    "/api/v1/checkout/number": {
+      "post": {
+        "description": "A link to the bot, where the person confirms the phone number of this order with Telegram's own\nbutton (D-208). No account is made, found or changed.",
+        "operationId": "confirm_the_number_api_v1_checkout_number_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NumberIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NumberLinkOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Confirm The Number",
+        "tags": [
+          "checkout"
+        ]
+      }
+    },
+    "/api/v1/checkout/number/standing": {
+      "post": {
+        "description": "For the page that waits: `waiting`, `confirmed`, `another_number` (Telegram has another one\nthan the order), or `none`. Only the browser that asked learns it.",
+        "operationId": "how_the_number_stands_api_v1_checkout_number_standing_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NumberIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NumberStandingOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "How The Number Stands",
         "tags": [
           "checkout"
         ]
