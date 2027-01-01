@@ -52,7 +52,7 @@ const formsOf = async (page, root) => {
       fields: fields.map((one, n) => {
         one.dataset.lookField = `${at}-${n}`;
         const words = (one.labels?.[0]?.innerText || one.getAttribute('aria-label') || one.name || '').split('\n')[0];
-        return { n, tag: one.tagName, type: one.type, name: one.name, words, required: one.required, min: one.min, max: one.max, least: one.minLength, most: one.maxLength, value: one.value };
+        return { n, tag: one.tagName, type: one.type, name: one.name, words, required: one.required, helps: one.dataset.field === 'choices', min: one.min, max: one.max, least: one.minLength, most: one.maxLength, value: one.value };
       }),
     };
   });
@@ -81,7 +81,8 @@ const right = ({ type, tag, name, words, min, value, required }) => {
   return 'Made up for the demo';
 };
 /** What would be wrong in it, each once. */
-const wrongs = ({ type, tag, required, least, name, words }) => {
+const wrongs = ({ type, tag, required, least, name, words, helps }) => {
+  if (helps) return []; // a word for the list above it, which is never sent itself
   if (['checkbox', 'radio', 'file'].includes(type)) return [];
   if (tag === 'SELECT') return required ? [['empty', '']] : [];
   const all = required ? [['empty', '']] : [];
@@ -180,7 +181,7 @@ async function look(page, who, path, { before, name, at: at_, button: pressed_, 
           }
           page.off('request', note);
           page.off('response', noted);
-          if (now.said && (lang === 'en' || AMHARIC.test(now.said)) && now.invalid && (now.here || !pressed) && (now.inSight || !pressed)) {
+          if (now.said && now.said !== 'undefined' && (lang === 'en' || AMHARIC.test(now.said)) && now.invalid && (now.here || !pressed) && (now.inSight || !pressed)) {
             passed.push(title);
             if (shots && name && (!at_ || field.name === at_) && !page.shot?.[`${name}-${lang}`]) {
               page.shot = { ...page.shot, [`${name}-${lang}`]: true };

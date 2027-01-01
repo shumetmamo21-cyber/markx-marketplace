@@ -23,8 +23,10 @@ export function SizeCounts({ lang, sellerId, productId, choices, t }: { lang: Lo
   const [typed, setTyped] = useState<Record<string, string>>({});
   const [problem, setProblem] = useState<{ code: string; at: string | null } | null>(null);
   const [saved, setSaved] = useState(false);
-  const now = (one: Choice) => typed[one.offer_id] ?? String(one.on_hand);
+    const now = (one: Choice) => typed[one.offer_id] ?? String(one.on_hand);
   const changed = choices.filter((one) => now(one).trim() !== "" && Number(now(one)) !== one.on_hand);
+  // An empty number keeps the button: pressing it says what is missing.
+  const empty = choices.some((one) => now(one).trim() === "");
   const type = (one: Choice, value: string) => {
     setSaved(false);
     setTyped((before) => ({ ...before, [one.offer_id]: value }));
@@ -75,7 +77,7 @@ export function SizeCounts({ lang, sellerId, productId, choices, t }: { lang: Lo
           );
         })}
       </ul>
-      <button type="submit" disabled={busy || !changed.length} className={changed.length ? BUTTON : BUTTON_QUIET}>{s.saveCounts}</button>
+      <button type="submit" disabled={busy || !(changed.length || empty)} className={changed.length ? BUTTON : BUTTON_QUIET}>{s.saveCounts}</button>
       {saved && !changed.length ? <p role="status" className="text-sm font-semibold text-highland">{s.savedCounts}</p> : null}
       {problem ? <ProblemNotice code={problem.code} text={problem.code === "stock_below_reserved" ? s.keptMore : apiErrorText(t, problem.code)} retry="submit" busy={busy} className="text-sm font-semibold text-clay" /> : null}
     </form>

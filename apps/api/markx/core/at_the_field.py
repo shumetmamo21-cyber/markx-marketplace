@@ -118,4 +118,5 @@ def of_a_service(code: str, details: Mapping[str, Any]) -> dict[str, Any]:
     field = details.get("field") or FIELD_OF.get(code)
     if field is None or "fields" in details:
         return dict(details)
-    return {**details, "fields": [{"field": field, "kind": "said"}]}
+    said = {name: value for name, value in details.items() if name != "field"}
+    return {**said, "fields": [{"field": field, "kind": "said"}]}

@@ -105,7 +105,11 @@ export function AskShop({ product, shops, signedIn, signIn, t }: { product: stri
       className={`${CARD} max-w-xl space-y-3 p-4`}
       onSubmit={(event) => {
         event.preventDefault();
-        send();
+        if (question.trim()) return send();
+        // Spaces alone ask nothing: said at the field, as an empty one is (D-211).
+        const form = event.currentTarget;
+        setQuestion("");
+        setTimeout(() => form.reportValidity());
       }}
     >
       {back ? <p role="status" className="font-semibold text-highland">{q.back}</p> : null}
@@ -128,7 +132,7 @@ export function AskShop({ product, shops, signedIn, signIn, t }: { product: stri
         <span><span className="block font-semibold">{q.onlyForMe}</span><span className="block text-sm text-slate">{q.onlyForMeHint}</span></span>
       </label>
       {signedIn ? null : <p className="text-sm">{q.signInHint}</p>}
-      <button type="submit" disabled={busy || !question.trim()} className={BUTTON}>{signedIn ? q.send : q.signIn}</button>
+      <button type="submit" disabled={busy} className={BUTTON}>{signedIn ? q.send : q.signIn}</button>
       {failed ? <ProblemNotice code={failed} text={apiErrorText(t, failed)} retry="submit" busy={busy} /> : null}
     </form>
   );

@@ -455,7 +455,7 @@ def test_the_restricted_goods_list_blocks_listings(
     )
     assert (blocked.status_code, error_code(blocked)) == (422, "restricted_goods")
     assert blocked.json()["error"]["details"] == {
-        "term": "rum", "fields": [{"field": "title", "kind": "said"}],
+        "term": "rum", "fields": [{"field": "title_en", "kind": "said"}],
     }  # fmt: skip
     # Letter case and same-sound Amharic letters cannot be used to slip past the list.
     assert (

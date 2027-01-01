@@ -19509,7 +19509,7 @@ None checks less than before.
 | `test_catalog.py`, `test_d114_made_to_order.py` | A refusal about one field names it; the tests read what is said, and the field too |
 | `test_seller_onboarding.py` | A shop's checks have one more, "Phone of the owner confirmed"; the test reads that all others are done and this one is not needed |
 | `test_python_audit_gate.py` | An exception holds 31 days at most; for the one of Pillow alone the founder decided 15 February 2027, and the test names it |
-| `menu.test.ts` | One more page in the staff area: 34 instead of 33, named in its group |
+| `menu.test.ts`, `admin-queues.mjs` | One more page in the staff area: 34 instead of 33, named in its group |
 | `without-telegram.test.ts` | The page for shop owners says that its link opens inside Telegram: staff read whose bot it is, as on the other pages of the staff area |
 
 None checks less than before.
@@ -19524,7 +19524,7 @@ A helper that had built nothing of it read and ran the whole. Everything that it
 - **Words that stayed** at the first of several to choose from when another was chosen, or when the field itself was gone; three presses on a slow phone said the same three times.
 - **The draft of a product was lost after "back",** because the browser puts a part of the words there by itself. This came from this part itself. The draft comes back now, with what was typed meanwhile.
 - **A screen reader heard nothing** when somebody stood in the wrong field already.
-- **The journey promised more than it did:** on ten pages it had found no form and passed. It fails there now, and eleven more forms are in it.
+- **The journey promised more than it did:** on ten pages it had found no form and passed. It fails there now, and eleven more forms are in it. The wider journey found more at once: in the price of a delivery stood "undefined" where the price could not be read, and three forms (a question, its answer, the counts of sizes) only switched their button off where something was missing. They say it now.
 - Smaller: "Phone of the owner confirmed: not done" stood at every shop whose own number was confirmed; a code of a second shop could be written over on a guest's phone; and some sentences here said more than was true.
 
 ### 6. New tests
