@@ -19256,7 +19256,7 @@ Measured as in D-199, on the production stack, held to what each machine has: pe
 
 | Machine | People an hour, and seconds | The next step | So it carries |
 | --- | --- | --- | --- |
-| e2-small (today) | 2,000: 0.20; 3,000: 0.23 | 4,500: 5.56, too slow | **3,000 an hour** |
+| e2-small (today) | 2,000: 0.20; 3,000: 0.33 (held for eight minutes) | 3,500 for eight minutes: the website ran out of its 288 MB and started anew, for about a minute nothing answered; 4,500: 5.56 | **3,000 an hour** |
 | e2-medium | 5,000: 0.28; 7,500: 1.38; 10,000: 0.56, with the whole share of processor that the machine has for good | not measured | **7,500 an hour** |
 | e2-standard-2 | 8,000: 0.31; 12,000: 0.49 | 16,000: 3.35, too slow | **12,000 an hour** |
 

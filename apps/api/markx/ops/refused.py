@@ -30,9 +30,9 @@ from sqlalchemy import delete, exists, func, select, text
 from sqlalchemy.orm import Session
 
 from markx.accounts.models import StaffMember, StaffRole, User, UserStatus
-from markx.core import cookies, ratelimit
+from markx.core import cookies
 from markx.core.db import get_side_engine
-from markx.core.errors import AppError, RateLimited
+from markx.core.errors import AppError
 from markx.core.http import client_ip
 from markx.core.ids import uuid7
 from markx.core.security import keyed_hash
@@ -119,6 +119,13 @@ _COUNT = text(
     " values (:day, :rule, :who, 1, :now, :now) on conflict (day, rule, who)"
     " do update set times = people_refused.times + 1, last_at = :now"
 )
+# How many new people one address has brought for one rule in this hour, in the same table.
+_ONE_MORE_NEW = text(
+    "insert into people_refused (day, rule, who, times, first_at, last_at)"
+    " values (:day, :new, :hour, 1, :now, :now) on conflict (day, rule, who)"
+    " do update set times = people_refused.times + 1, last_at = :now returning times"
+)
+NEW: Final = "new:"
 # PROVISIONAL (P-208-11): so many different people of one network address are told apart for one rule in
 # an hour. A cookie costs nothing to invent: whoever comes after them counts as one more, all together.
 NEW_PEOPLE_PER_ADDRESS_PER_HOUR: Final = 300
@@ -134,19 +141,20 @@ def count(request: Request, rule: str) -> None:
     """In a transaction of its own: that of the request is undone. It never stands in the way."""
     now = datetime.now(UTC)
     day = now.astimezone(ADDIS_ABABA).date()
-    row = {"day": day, "rule": rule, "who": _who(request, day.isoformat()), "now": now}
+    today = day.isoformat()
+    ip = client_ip(request) or "unknown"
+    row = {"day": day, "rule": rule, "who": _who(request, today), "now": now}
     try:
         with get_side_engine().begin() as connection:
             if connection.execute(_AGAIN, row).rowcount:
                 return
-        ip = client_ip(request) or "unknown"
-        try:
-            ratelimit.hit(
-                f"refused:{rule}:ip:{ip}", NEW_PEOPLE_PER_ADDRESS_PER_HOUR, timedelta(hours=1)
-            )
-        except RateLimited:
-            row["who"] = keyed_hash("person-refused", day.isoformat(), "address", ip)
-        with get_side_engine().begin() as connection:
+            hour = keyed_hash("new-people-refused", today, str(now.hour), rule, ip)
+            new = {"day": day, "new": f"{NEW}{rule}", "hour": hour, "now": now}
+            if (
+                connection.execute(_ONE_MORE_NEW, new).scalar_one()
+                > NEW_PEOPLE_PER_ADDRESS_PER_HOUR
+            ):
+                row["who"] = keyed_hash("person-refused", today, "address", ip)
             connection.execute(_COUNT, row)
     except Exception:
         logger.exception("somebody who was refused could not be counted", extra={"rule": rule})
@@ -171,7 +179,9 @@ def lately(db: Session, now: datetime) -> Lately:
     """The last 24 hours, the rules of strangers first. Somebody who came on both sides of midnight is
     two people here: nobody is followed from one day to the next."""
     rows = db.execute(
-        select(PersonRefused.rule, PersonRefused.who).where(PersonRefused.last_at > now - LATELY)
+        select(PersonRefused.rule, PersonRefused.who).where(
+            PersonRefused.last_at > now - LATELY, PersonRefused.rule.not_like(f"{NEW}%")
+        )
     ).all()
     by_rule: dict[str, set[bytes]] = defaultdict(set)
     for rule, who in rows:

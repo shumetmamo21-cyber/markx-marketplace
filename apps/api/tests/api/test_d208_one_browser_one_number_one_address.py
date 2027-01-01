@@ -596,7 +596,8 @@ def test_invented_cookies_fill_no_table(
     for n in range(50):
         page.get("/search?q=phone", headers={"Cookie": f"markx_browser=invented-{n}"})
     db.rollback()
-    rows = db.scalars(select(PersonRefused)).all()
+    assert db.scalar(select(func.count()).select_from(PersonRefused)) == 7
+    rows = db.scalars(select(PersonRefused).where(PersonRefused.rule == "looking")).all()
     # The five first, and one for all who came after them. Nothing of the count is lost.
     assert len(rows) == 6
     assert sum(one.times for one in rows) >= 30

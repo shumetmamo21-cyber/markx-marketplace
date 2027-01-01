@@ -23,7 +23,7 @@ On an evening on which a shop shows its goods to its customers (measured on 1 Ja
 | e2-medium | 7,500 | 1,250 within ten minutes |
 | e2-standard-2 | 12,000 | 2,000 within ten minutes |
 
-With a half more than that, pages took three to six seconds on the first and the last of them, and a page that takes so long loses people. **Most people open a link in the first ten minutes after it is shown.** So look at the last column: a shop with 5,000 followers of whom one in ten opens it at once (500 people) is what today's machine carries. For two such shops at the same hour, or for a paid advertisement, take the next machine the day before, and go back afterwards if you like.
+Today's machine was held at 3,000 an hour for eight minutes: 95 of 100 pages were there within 0.33 seconds. **Above that it does not only get slower: at 3,500 an hour the website ran out of its memory, and for about a minute people read that the page does not answer,** until it had started again by itself. On the largest of the three, 16,000 an hour took more than three seconds a page. **Most people open a link in the first ten minutes after it is shown.** So look at the last column: a shop with 5,000 followers of whom one in ten opens it at once (500 people) is what today's machine carries. For two such shops at the same hour, or for a paid advertisement, take the next machine the day before, and go back afterwards if you like.
 
 **UNKNOWN:** how many of a shop's followers really come, and how quickly. The first such evening will show it.
 

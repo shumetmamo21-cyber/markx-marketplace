@@ -3,16 +3,18 @@ error handlers, security headers and the anti-forgery guard."""
 
 from __future__ import annotations
 
+import asyncio
+import contextvars
 import ipaddress
 import logging
 import os
 import time
 import uuid
 from collections.abc import Awaitable, Callable, Iterator
+from concurrent.futures import ThreadPoolExecutor
 from typing import Annotated, Any
 
 from fastapi import Depends, FastAPI, Request, Response
-from fastapi.concurrency import run_in_threadpool
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from sqlalchemy.exc import DataError
@@ -204,6 +206,17 @@ def json_error(
     )
 
 
+# Threads for what is done beside an answer, apart from those of the requests: counting who was turned
+# away takes no thread from a crowd that waits, and waits for none of them (D-208).
+_BESIDE = ThreadPoolExecutor(max_workers=4, thread_name_prefix="beside")
+
+
+async def _beside(what: Callable[..., None], *given: object) -> None:
+    await asyncio.get_running_loop().run_in_executor(
+        _BESIDE, contextvars.copy_context().run, what, *given
+    )
+
+
 def install_error_handlers(
     app: FastAPI, *, refused: Callable[[Request, AppError], None] = lambda *_: None
 ) -> None:
@@ -212,7 +225,7 @@ def install_error_handlers(
     @app.exception_handler(AppError)
     async def _app_error(request: Request, exc: AppError) -> JSONResponse:
         if exc.status_code in (403, 409, 422, 429, 503):
-            await run_in_threadpool(refused, request, exc)
+            await _beside(refused, request, exc)
         response = json_error(exc.status_code, exc.code, exc.message, exc.details)
         retry_after = exc.details.get("retry_after_seconds")
         if retry_after is not None:
