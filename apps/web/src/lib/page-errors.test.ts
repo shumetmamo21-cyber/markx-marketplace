@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 import am from "../../messages/am.json";
 import en from "../../messages/en.json";
 import { apiErrorText } from "./i18n";
-import { DELIVERY_ERRORS, NOT_ON_AN_ORDER, ORDER_ERRORS, SHOP_ERRORS, STORE_ERRORS, withErrors } from "./page-errors";
+import { DELIVERY_ERRORS, NOT_ON_AN_ORDER, OFFERS_ERRORS, ORDER_ERRORS, SHOP_ERRORS, STORE_ERRORS, withErrors } from "./page-errors";
 
 const SRC = fileURLToPath(new URL("../", import.meta.url));
 const API = fileURLToPath(new URL("../../../api/markx/", import.meta.url));
@@ -55,6 +55,13 @@ const PAGES = {
     pages: ["app/[lang]/seller/[sellerId]/store/page.tsx"],
     sources: [...["sellers", "core", "images"].flatMap(folder), ...["accounts/deps.py", "trust/conflict.py"].map(file), ...PROOF],
     routes: /^(?:seller\/|me\/prove$)/,
+    elsewhere: null,
+  },
+  "a shop's offers (D-210)": {
+    codes: OFFERS_ERRORS,
+    pages: ["app/[lang]/seller/[sellerId]/offers/page.tsx"],
+    sources: [...["sellers", "core", "images", "offers"].flatMap(folder), ...["accounts/deps.py", "trust/conflict.py", "offers/sizes.py"].map(file), ...PROOF],
+    routes: /^seller\//,
     elsewhere: null,
   },
   "a shop's deliveries (D-180)": {

@@ -236,6 +236,18 @@ export const SHOP_ERRORS = [
   "variant_not_found",
 ] as const satisfies readonly Code[];
 
+/** The shop's offers: what every page of the shop can get, and what the counts of sizes can (D-209). */
+export const OFFERS_ERRORS = [
+  ...SHOP_ERRORS,
+  "choice_count_missing",
+  "choice_twice",
+  "choices_invalid",
+  "choices_missing",
+  "choices_not_digital",
+  "choices_too_many",
+  "restricted_goods",
+] as const satisfies readonly Code[];
+
 /** The shop's page "Delivery" (D-180): what every page of the shop can get, and what can be wrong with
  * a price, a day or a place. */
 export const DELIVERY_ERRORS = [
