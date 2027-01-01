@@ -19018,6 +19018,6 @@ One helper that had built nothing of it looked three times, the last two at the 
 
 - **First:** a closed shop kept where its owner was paid, what the shop had written about itself, and the record of actions kept those words; what a buyer wrote about a payment or as the reason for cancelling stayed; an order that was paid for on the site led to a dead end inside Telegram; the way to restore by hand did not delete again; an ordinary tab could take itself for the app; a blocked account came back as somebody new; a guest was not told; the tests held too few of the rules. All repaired.
 - **Second:** whoever had bought at such a shop could not open the order any more; a store that did not answer counted as an empty list; the app forgot that it is the app when its first page led on to another. All repaired.
-@@REVIEW3@@
+- **Third:** nothing that must be repaired is left.
 
 **To know:** where the app is installed, a phone may open a link to MarkX in it that the bot meant for the browser. Then the page says that it cannot be paid for there. What a real phone does is UNKNOWN; the trial shows it.
