@@ -25,6 +25,6 @@ export async function serverApi() {
     fetch: remembering,
     // The visitor's address and the request id, as the proxy gave them (D-091).
     // Also where the page is open (D-204), for what is asked without cookies.
-    headers: { ...forwardedHeaders(incoming), cookie: jar.toString(), ...((["in_tg", "shell"] as const).some((name) => jar.has(cookieName(name, isSecure()))) ? { "X-MarkX-Shell": "app" } : {}) },
+    headers: { ...forwardedHeaders(incoming), cookie: jar.toString(), ...((["in_tg", "shell"] as const).some((name) => jar.has(cookieName(name, isSecure()))) ? { "x-markx-shell": "app" } : {}) },
   });
 }

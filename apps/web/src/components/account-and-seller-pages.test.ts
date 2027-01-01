@@ -23,6 +23,7 @@ vi.mock("@/lib/session", () => ({
   getMe: async () => me,
   getSignedIn: async () => me,
   getInsideTelegram: async () => null,
+  inAShell: async () => false,
   shopRefuses: async (sellerId: string, capability: string, trading = false) => whyNot(me.sellers, sellerId, capability, trading),
   getSignInMethods: async () => ({ email: true, telegram: true, sms: false, staff_phone_password: false, password_min_length: 10 }),
   getEmailOffer: async () => ({ on: false, reset_minutes: 0, confirm_hours: 0 }),

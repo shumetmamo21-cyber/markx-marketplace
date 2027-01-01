@@ -6,6 +6,7 @@ import type { ErrorTexts, Messages } from "./i18n";
  * page could carry. */
 export const CHECKOUT_ERRORS = [
   "account_blocked",
+  "account_going",
   "account_not_active",
   "address_not_served",
   "address_required",
@@ -49,6 +50,7 @@ export const CHECKOUT_ERRORS = [
   "digital_link_not_accepted",
   "digital_listing_only",
   "digital_needs_account",
+  "digital_not_here",
   "digital_not_carried",
   "digital_not_made_to_order",
   "digital_one_copy",

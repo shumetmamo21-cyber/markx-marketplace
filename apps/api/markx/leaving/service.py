@@ -232,16 +232,6 @@ def open_one(
     return db.scalar(select(AccountDeletion).where(whose, AccountDeletion.called_back_at.is_(None)))
 
 
-def refuse_while_it_goes(db: DbSession, user_id: uuid.UUID) -> None:
-    """No new order of an account that is about to go. The caller holds the cart, which `ask` and
-    the job take first too: an order is there before them and seen, or it is refused here."""
-    if open_one(db, user_id=user_id) is not None:
-        raise Conflict(
-            "account_going",
-            "You asked us to delete this account. To order again, keep the account first.",
-        )
-
-
 # -- an account ------------------------------------------------------------------------------------
 
 

@@ -24,12 +24,11 @@ const GONE_COOKIE = "markx_lite";
 function answer(request: NextRequest): NextResponse {
   const { pathname } = request.nextUrl;
   if (request.nextUrl.searchParams.has("app")) {
-    // The app asks for a page of the site (D-204). The page goes on without the word, and its tab knows.
+    // The app asks for a page of the site (D-204). The page goes on without the word, and its tab knows (`lib/shell.ts`).
     const to = request.nextUrl.clone();
     to.searchParams.delete("app");
-    to.hash = "app";
     const response = NextResponse.redirect(to);
-    response.headers.append("Set-Cookie", cookieLine("shell", "app", null, isSecure()));
+    response.headers.append("Set-Cookie", cookieLine("shell", "new", null, isSecure()));
     return response;
   }
   const [, first = "", word = ""] = pathname.split("/");

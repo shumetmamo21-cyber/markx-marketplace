@@ -83,6 +83,7 @@
 - Your cart as a visitor: 30 days.
 - Your language, and the town or the area where your goods should go, once you have said it: one year.
 - For some minutes: the steps of signing in with Telegram.
+- When you open [[brand]] in its app: that the page is open there, until the app or the browser is closed.
 - When you open [[brand]] inside Telegram: in whose Telegram the page is open, for at most 12 hours; and that it is open there, in which of its apps, until Telegram is closed.
 - When you open an order whose code for the door is there: the number of the order, the shop and the code, so that you can see them without a network. Until you sign out; for an order as a guest, for at most 60 days.
 - That [[brand]] offered you its sign for the home screen of your phone, so that it asks only once: until you clear your browser.
@@ -99,11 +100,13 @@ When you sign out, what you typed and did not send goes from this browser, excep
 
 # What you can ask for
 
-- On your account, under "Your data", you can ask for a copy, for a correction, or that your account is deleted. [[brand]]'s staff answer you there in writing.
+- On your account, under "Your data", you can ask for a copy or for a correction. [[brand]]'s staff answer you there in writing.
 - You can change your name, language, places, password and Telegram account yourself, and end every sign-in at once.
-- There is no button that deletes an account by itself.
+- You can delete your account yourself, on the page "Delete your account". For 7 days you can still keep it. Then your name, numbers, email address, Telegram, places and photos of the gate go, and with them what you searched for, your messages and sign-ins, your name behind questions and reviews, and what you wrote to shops about an order or a problem. Your orders, bills and payments and the record of important steps stay, without your name and number; of a shop that you closed also the name it was opened with, its papers and its bills. It is not possible while an order, a problem or a bill is open, for the only owner of a shop that is not closed, or for [[brand]]'s staff.
+- For an order without an account you can have the same done with the order's own link, at the end of its page.
+- A backup keeps what was deleted until the backup itself goes. When one has to be used, whoever was deleted since is deleted again.
 
-[FOR THE LAWYER: what [[brand]] must keep although somebody asks to be deleted, which rights the law gives, within how many days [[brand]] must answer, how a guest asks, and to which office one can complain.]
+[FOR THE LAWYER: whether all of this may go, and may stay, as it is written here; what [[brand]] must keep although somebody asks to be deleted, and for how long; which rights the law gives, within how many days [[brand]] must answer, how a guest asks, and to which office one can complain.]
 
 # Children
 

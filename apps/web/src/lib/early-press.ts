@@ -22,26 +22,6 @@ function keep(w: Window, d: Document) {
     d.cookie = (secure ? "__Host-" : "markx_") + "in_tg=6.0-; Path=/; SameSite=Lax" + (secure ? "; Secure" : "");
     if (d.cookie.indexOf("in_tg=") >= 0) w.location.reload();
   }
-  // The app opened this tab (D-204; `proxy.ts` says so once). A phone's browser has the same cookies, so
-  // the tab that is looked at says each time which of the two it is.
-  try {
-    const secure = w.location.protocol === "https:";
-    const said = () => /(^|; )(__Host-|markx_)shell=[^;]/.test(d.cookie);
-    if (w.location.hash === "#app") {
-      w.sessionStorage.setItem("markx_app", "1");
-      w.history.replaceState(null, "", w.location.pathname + w.location.search);
-    }
-    const app = !!w.sessionStorage.getItem("markx_app");
-    const say = () => {
-      if (d.visibilityState !== "hidden" && said() !== app) d.cookie = (secure ? "__Host-" : "markx_") + "shell=" + (app ? "app" : "; Max-Age=0") + "; Path=/; SameSite=Lax" + (secure ? "; Secure" : "");
-      return said() === app;
-    };
-    const right = said() === app;
-    if (say() && !right) w.location.reload();
-    d.addEventListener("visibilitychange", say);
-  } catch {
-    // A browser that keeps nothing is no app.
-  }
   const early: Early = {
     button: null,
     fields: [],

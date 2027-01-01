@@ -4803,7 +4803,8 @@
       "priceListLead": "What buyers can order from you now, at the prices of your page. Put it into your own channel: [[brand]] posts nothing by itself."
     },
     "digital": {
-      "how4": "[[brand]] gives the buyer the item at once, on their order page."
+      "how4": "[[brand]] gives the buyer the item at once, on their order page.",
+      "onlyHere": "Files, keys and links are sold here on the site alone, not in the app."
     },
     "digitalPay": {
       "told": "We tell you of every change in [[brand]] and by email, in case it was not you."

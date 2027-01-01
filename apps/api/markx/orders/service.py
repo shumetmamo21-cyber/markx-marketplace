@@ -319,7 +319,7 @@ def set_cart_item(
         raise NotFound("offer_not_found", "That offer was not found.")
     price, made_to_order_days, digital_delivery = row
     if digital_delivery is not None:
-        shell.refuse_digital()
+        refuse_digital_here()
     if cleaned is not None and made_to_order_days is None:
         raise ValidationFailed(
             "buyer_note_not_accepted", "A note can be added only to an item made to order."
@@ -869,7 +869,7 @@ def _quote(
     # A digital order (D-115) goes to no address: none is needed or used.
     is_digital = cart_is_digital(db, cart.id)
     if is_digital:
-        shell.refuse_digital()
+        refuse_digital_here()
     area: DeliveryArea | None = None
     place: Place | None = None
     if is_digital:
@@ -1353,10 +1353,23 @@ def _cancellation_cooldown_ends(db: Session, whose: Any, now: datetime) -> datet
 
 
 def _refuse_while_it_goes(db: Session, user_id: uuid.UUID) -> None:
+    """No new order of an account that is about to be deleted (D-204). The cart is held: deleting takes
+    it first too, so an order is there before and seen, or it is refused here."""
     # Imported here: deleting an account looks at its orders.
-    from markx.leaving.service import refuse_while_it_goes
+    from markx.leaving.service import open_one
 
-    refuse_while_it_goes(db, user_id)
+    if open_one(db, user_id=user_id) is not None:
+        raise Conflict(
+            "account_going",
+            "You asked us to delete this account. To order again, keep the account first.",
+        )
+
+
+def refuse_digital_here() -> None:
+    """Before a digital item is put into the cart, ordered or paid for: not inside Telegram, and not in
+    the app (D-204; `core.shell`)."""
+    if not shell.sells_digital():
+        raise Conflict("digital_not_here", "Files, keys and links cannot be bought here.")
 
 
 def _refuse_during_cancellation_cooldown(db: Session, user: User, now: datetime) -> None:

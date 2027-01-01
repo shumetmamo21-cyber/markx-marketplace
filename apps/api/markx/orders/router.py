@@ -40,7 +40,7 @@ from markx.accounts.permissions import (
     staff_can,
 )
 from markx.audit.service import record_view
-from markx.core import cookies, ratelimit, settings_store, shell
+from markx.core import cookies, ratelimit, settings_store
 from markx.core.brand import BRAND
 from markx.core.codes import ORDER_CODE_PATTERN
 from markx.core.errors import Conflict, NotFound, PermissionDenied, ValidationFailed
@@ -671,7 +671,7 @@ def say_i_have_paid(
 ) -> OrderOut:
     """ "I have paid" for a digital product the shop has accepted (D-132), or
     its correction. The shop is told; nothing is released by it."""
-    shell.refuse_digital()  # nothing digital is paid for inside Telegram or the app (D-204)
+    service.refuse_digital_here()  # nothing digital is paid for inside Telegram or the app (D-204)
     ratelimit.hit(f"payment-claim:{buyer.user.id}", PAYMENT_CLAIMS_PER_HOUR, timedelta(hours=1))
     service.buyer_says_paid(
         db, buyer.user, order_id, seller_order_id, method=body.method, reference=body.reference

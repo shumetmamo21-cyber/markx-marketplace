@@ -18,7 +18,6 @@ from sqlalchemy import ColumnElement, true
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from markx.core.cookies import name_of
-from markx.core.errors import Conflict
 
 HEADER = b"x-markx-shell"
 _in_a_shell: ContextVar[bool] = ContextVar("in_a_shell", default=False)
@@ -60,9 +59,3 @@ def sells_digital() -> bool:
 def only_sold_here(is_digital: ColumnElement[bool]) -> ColumnElement[bool]:
     """For a list that buyers see: everything on the site, nothing digital anywhere else."""
     return true() if sells_digital() else ~is_digital
-
-
-def refuse_digital() -> None:
-    """Before a digital item is put into the cart, ordered or paid for."""
-    if not sells_digital():
-        raise Conflict("digital_not_here", "Files, keys and links cannot be bought here.")
