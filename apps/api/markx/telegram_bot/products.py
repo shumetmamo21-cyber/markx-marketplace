@@ -27,7 +27,7 @@ import re
 import uuid
 from collections.abc import Iterable
 
-from sqlalchemy import case, select
+from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
 
 from markx.catalog.models import ProductVariant
@@ -114,6 +114,16 @@ def for_seller_orders(
         which = which_en if english else which_am
         names[seller_order_id].append((first if clean(first) else other, which))
     return {i: describe(found, language) for i, found in names.items()}
+
+
+def pieces_of(db: Session, seller_order_id: uuid.UUID) -> int:
+    """How many pieces were ordered of this shop (D-211)."""
+    return int(
+        db.scalar(
+            select(func.sum(OrderItem.quantity)).where(OrderItem.seller_order_id == seller_order_id)
+        )
+        or 0
+    )
 
 
 def for_notification(

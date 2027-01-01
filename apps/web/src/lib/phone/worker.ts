@@ -66,11 +66,29 @@ export function worker(w: Scope, given: Given): void {
       for (const request of await box.keys()) {
         const order = (await (await box.match(request))?.json()) as KeptOrder | undefined;
         const url = new URL(request.url);
-        if (order && order.at > Date.now() - given.days * 86_400_000) found.push({ path: url.pathname + url.search, order });
+        if (order && order.at > Date.now() - given.days * 86_400_000 && !(order.until && order.until < Date.now())) found.push({ path: url.pathname + url.search, order });
         else await box.delete(request);
       }
     }
     return found.sort((a, b) => b.order.at - a.order.at);
+  }
+
+  /** The page of an order without an account may never be opened again once the goods are there. So while there
+   * is a network it is asked, twice a day at most, whether there is still a code for the door: an order that has
+   * ended goes from here (D-211). */
+  async function ended(): Promise<void> {
+    if (!(await w.caches.has(given.kept))) return;
+    await orders(); // what is too old goes
+    const box = await w.caches.open(given.kept);
+    for (const request of await box.keys()) {
+      const order = (await (await box.match(request))?.json()) as KeptOrder | undefined;
+      if (!order || (order.looked ?? order.at) > Date.now() - 43_200_000) continue;
+      const url = new URL(request.url);
+      const answer = await w.fetch(`/api/v1${url.pathname.replace(/^\/(?:am|en)/, "")}${url.search}`, { headers: { Accept: "application/json" } });
+      const now = answer.ok ? ((await answer.json()) as { seller_orders?: { handover_code?: string | null }[] }) : null;
+      if (now ? !now.seller_orders?.some((part) => part.handover_code) : answer.status === 403 || answer.status === 404 || answer.status === 410) await box.delete(request);
+      else await box.put(request, new Response(JSON.stringify({ ...order, looked: Date.now() })));
+    }
   }
 
   /** What stands in the place of a page while there is no network. */
@@ -124,7 +142,9 @@ export function worker(w: Scope, given: Given): void {
     event.respondWith(
       (async () => {
         try {
-          return (await event.preloadResponse) ?? (await w.fetch(request));
+          const answer = (await event.preloadResponse) ?? (await w.fetch(request));
+          event.waitUntil(ended().catch(() => undefined));
+          return answer;
         } catch {
           return without(url);
         }

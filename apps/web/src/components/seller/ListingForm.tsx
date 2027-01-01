@@ -76,9 +76,12 @@ export function ListingForm({ start = {}, ...props }: Props & { start?: ListingV
   const [photos, setPhotos] = useState<Photo[]>([]);
   /** It was sent, the page went before the answer came, and it is there. */
   const [arrived, setArrived] = useState<Arrived | null>(null);
+  const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const draft = draftOf(sellerId, like);
-    if (!draft) return;
+    // On a slow phone somebody has chosen something before this page was awake: an old draft does not come
+    // back over it (D-211).
+    if (!draft || (box.current && touched(box.current))) return;
     let gone = false;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- what the phone kept is known only here, after the server's page
     setFrom((before) => ({ round: before.round + 1, key: draft.key, sent: draft.sent, values: draft.values, again: true }));
@@ -100,7 +103,7 @@ export function ListingForm({ start = {}, ...props }: Props & { start?: ListingV
     if (from.again) words.current?.scrollIntoView({ block: "center" });
   }, [from.again]);
   return (
-    <div className="space-y-4">
+    <div ref={box} className="space-y-4">
       <div ref={words} className="empty:hidden">
         {from.again ? (
           <Note tone="ask" role="status" className="space-y-2">
@@ -132,6 +135,10 @@ export function ListingForm({ start = {}, ...props }: Props & { start?: ListingV
     </div>
   );
 }
+
+/** Whether something stands in the form that the page did not put there. */
+const touched = (part: HTMLElement) => [...part.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>("form [name]")].some((one) =>
+  one instanceof HTMLSelectElement ? [...one.options].some((option) => option.selected !== option.defaultSelected && option.value !== "" && option.selected) : one.type === "hidden" ? false : one.type === "checkbox" || one.type === "radio" ? (one as HTMLInputElement).checked !== (one as HTMLInputElement).defaultChecked : one.value !== one.defaultValue);
 
 /** The product that was made from the form with this number, as it is now; null when none
  * arrived; or why that could not be asked. */

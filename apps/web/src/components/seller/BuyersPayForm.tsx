@@ -69,7 +69,8 @@ export function BuyersPayForm({ sellerId, kind: before, proof, signIn, t }: { se
       ) : null}
       <label className="block space-y-1">
         <span className="block text-sm font-semibold">{kind === "bank" ? w.accountNumber : w.telebirrNumber}</span>
-        <input key={kind} name="account_number" required inputMode={kind === "bank" ? "numeric" : "tel"} autoComplete="off" minLength={6} maxLength={40} className={FIELD} />
+        {/* The same field for both: on a slow phone the number is there before the kind is known (D-211). */}
+        <input name="account_number" required inputMode={kind === "bank" ? "numeric" : "tel"} autoComplete="off" minLength={6} maxLength={40} className={FIELD} />
       </label>
       <label className="block space-y-1"><span className="block text-sm font-semibold">{w.accountName}</span><input name="account_name" required autoComplete="off" minLength={2} maxLength={100} className={FIELD} /></label>
       <MoneyProof ask={ask} signIn={signIn} t={t.moneyProof} />

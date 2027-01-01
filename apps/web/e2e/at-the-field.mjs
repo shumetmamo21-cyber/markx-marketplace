@@ -11,7 +11,9 @@
 import { randomInt } from 'node:crypto';
 import { createRequire } from 'node:module';
 
+import { messages } from './name.mjs';
 import { accessible, BASE, caller, expect, PHONE, SHOPS, signIn, watch } from './phone.mjs';
+import { choosePlace } from './place.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const [, , shots, only] = process.argv;
@@ -30,15 +32,18 @@ const ok = async (answer, what) => {
 };
 
 /** In the page: every form, its fields, and what each of them can have wrong. Nothing is sent here. */
-const formsOf = (page) => page.evaluate(() => {
+const formsOf = async (page, root) => {
+  // What is folded away comes only when it is opened.
+  await page.evaluate(() => { for (const fold of document.querySelectorAll('main details')) fold.open = true; });
+  await page.waitForLoadState('networkidle');
+  return page.evaluate((whole) => {
   const seen = (one) => one.getClientRects().length > 0 && getComputedStyle(one).visibility !== 'hidden';
-  for (const fold of document.querySelectorAll('main details')) fold.open = true;
-  return [...document.querySelectorAll('main form')].map((form, at) => {
+  return [...document.querySelectorAll(whole ? 'main' : 'main form')].map((form, at) => {
     form.dataset.look = `${at}`;
     const fields = [...form.querySelectorAll('input:not([type=hidden]), textarea, select')].filter((one) => seen(one) && !one.disabled && !one.readOnly);
     return {
       at, get: (form.getAttribute('method') ?? '').toLowerCase() === 'get' || form.getAttribute('role') === 'search',
-      sends: [...form.querySelectorAll('button')].some((one) => one.type === 'submit' && seen(one)),
+      sends: whole || [...form.querySelectorAll('button')].some((one) => one.type === 'submit' && seen(one)),
       fields: fields.map((one, n) => {
         one.dataset.lookField = `${at}-${n}`;
         const words = (one.labels?.[0]?.innerText || one.getAttribute('aria-label') || one.name || '').split('\n')[0];
@@ -46,14 +51,21 @@ const formsOf = (page) => page.evaluate(() => {
       }),
     };
   });
-});
+  }, Boolean(root));
+};
 
+/** A photo of two by two dots. */
+const PHOTO = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEElEQVR4nGP4z8AARAwQCgAf7gP9i18U1AAAAABJRU5ErkJggg==', 'base64');
 const soon = new Date(Date.now() + 5 * 864e5).toISOString().slice(0, 10);
 /** What would be right in a field. */
-const right = ({ type, tag, name, words, min, value }) => {
+const right = ({ type, tag, name, words, min, value, required }) => {
+  if (!required) return null; // it may stay empty
   if (value && type !== 'password') return null; // it stands there already
   if (tag === 'SELECT' || ['checkbox', 'radio', 'file'].includes(type)) return null;
-  if (type === 'tel' || /phone|telebirr/i.test(name)) return '0911 234 567';
+  if (type === 'tel' || /phone|telebirr|account_number/i.test(name)) return '0911 234 567';
+  if (/code/i.test(name)) return '12345678';
+  if (/slug|link_name/i.test(name)) return `made-up-${RUN}`;
+  if (/tin/i.test(name)) return '0000000009';
   if (type === 'email') return `demo-${RUN}@example.com`;
   if (type === 'date') return soon;
   if (type === 'number') return String(Math.max(Number(min) || 0, 1));
@@ -71,7 +83,7 @@ const wrongs = ({ type, tag, required, least, name, words }) => {
   if (type === 'email') return [...all, ['no address', 'nobody']];
   if (type === 'date') return all;
   if (type === 'number') return [...all, ['less than nothing', '-7']];
-  if (/price|birr|amount|ብር|ዋጋ/i.test(`${name} ${words}`) && type === 'text') return [...all, ['two meanings', '1.50,0']];
+  if (/price|\bbirr|amount|ብር|ዋጋ/i.test(`${name} ${words}`) && type === 'text') return [...all, ['two meanings', '1.50,0']];
   if (least > 1) all.push(['too short', 'x']);
   return [...all, ['too long', 'long '.repeat(2400)]];
 };
@@ -91,16 +103,18 @@ const at = (page, form, field) => page.evaluate((look) => {
   if (!one) return { gone: true };
   const box = one.getBoundingClientRect();
   const said = (one.getAttribute('aria-describedby') ?? '').split(' ').map((id) => document.getElementById(id)).filter((p) => p && (p.hasAttribute('data-said-at-the-field') || p.hasAttribute('data-birr-problem'))).map((p) => p.textContent).join(' ');
-  return { said, invalid: one.getAttribute('aria-invalid') === 'true', here: document.activeElement === one, inSight: box.top >= 0 && box.bottom <= innerHeight, others: document.querySelectorAll('[data-said-at-the-field]').length };
+  const where = [...document.querySelectorAll('[data-said-at-the-field]')].map((p) => document.querySelector(`[aria-describedby~="${p.id}"]`)?.name ?? '?').join();
+  return { said, where, invalid: one.getAttribute('aria-invalid') === 'true', here: document.activeElement === one, inSight: box.top >= 0 && box.bottom <= innerHeight };
 }, `${form.at}-${field.n}`);
 
 const AMHARIC = /[\u1200-\u135a]/;
 const failures = [];
 const passed = [];
+const seen = [];
 let tried = 0;
 
 /** One page of somebody, every form on it. `skip`: forms that are no forms for somebody to fill in. */
-async function look(page, who, path, { before, name } = {}) {
+async function look(page, who, path, { before, name, button: pressed_ } = {}) {
   if (only && !`${who} ${path}`.includes(only)) return;
   for (const lang of ['am', 'en']) {
     const go = async () => {
@@ -109,7 +123,9 @@ async function look(page, who, path, { before, name } = {}) {
       await before?.(lang);
     };
     await go();
-    const forms = (await formsOf(page)).filter((form) => !form.get && form.sends && form.fields.some((field) => wrongs(field).length));
+    const every = await formsOf(page, pressed_);
+    const forms = every.filter((form) => !form.get && form.sends && form.fields.some((field) => wrongs(field).length));
+    seen.push(`${who} ${path} (${lang}): ${forms.length} forms, ${forms.reduce((n, form) => n + form.fields.filter((field) => wrongs(field).length).length, 0)} fields`);
     for (const form of forms) {
       for (const field of form.fields) {
         for (const [what, value] of wrongs(field)) {
@@ -117,8 +133,11 @@ async function look(page, who, path, { before, name } = {}) {
           tried += 1;
           const sent = [];
           const note = (request) => { if (!['GET', 'HEAD'].includes(request.method()) && request.url().includes('/api/v1/')) sent.push(`${request.method()} ${new URL(request.url()).pathname}`); };
+          const noted = (answer) => { if (answer.status() >= 400 && answer.url().includes('/api/v1/')) sent.push(String(answer.status())); };
           page.on('request', note);
+          page.on('response', noted);
           for (const other of form.fields) {
+            if (other.type === 'file' && other.required) await page.locator(`[data-look-field="${form.at}-${other.n}"]`).setInputFiles({ name: 'photo.png', mimeType: 'image/png', buffer: PHOTO });
             const good = other.n === field.n ? null : right(other);
             if (good !== null) await put(page, form, other, good);
             if (other.tag === 'SELECT' && !other.value && other.n !== field.n) await page.evaluate((look_) => {
@@ -129,15 +148,26 @@ async function look(page, who, path, { before, name } = {}) {
             if (other.type === 'checkbox' && other.required) await page.evaluate((look_) => { const one = document.querySelector(`[data-look-field="${look_}"]`); if (!one.checked) one.click(); }, `${form.at}-${other.n}`);
           }
           await put(page, form, field, value);
-          const button = page.locator(`form[data-look="${form.at}"] button[type=submit], form[data-look="${form.at}"] button:not([type])`).first();
-          const pressed = await button.isEnabled().catch(() => false);
+          const button = pressed_ ? page.getByRole('main').getByRole('button', { name: pressed_[lang], exact: true }).first() : page.locator(`form[data-look="${form.at}"] button[type=submit], form[data-look="${form.at}"] button:not([type])`).first();
+          await button.waitFor({ timeout: 6_000 }).catch(() => undefined);
+          let pressed = false;
+          for (let n = 0; n < 40 && !pressed; n += 1) {
+            pressed = await button.isEnabled({ timeout: 200 }).catch(() => false);
+            if (!pressed) await page.waitForTimeout(100);
+          }
           if (pressed) await button.click({ timeout: 4_000 }).catch(() => undefined);
           let now = await at(page, form, field);
           for (let n = 0; n < 30 && !now.said && !now.gone; n += 1) {
             await page.waitForTimeout(100);
             now = await at(page, form, field);
           }
+          // The page moves there, and does not jump.
+          for (let n = 0; n < 15 && now.said && !now.inSight; n += 1) {
+            await page.waitForTimeout(100);
+            now = await at(page, form, field);
+          }
           page.off('request', note);
+          page.off('response', noted);
           if (now.said && (lang === 'en' || AMHARIC.test(now.said)) && now.invalid && (now.here || !pressed) && (now.inSight || !pressed)) {
             passed.push(title);
             if (shots && name && passed.length && !page.shot?.[`${name}-${lang}`]) {
@@ -154,7 +184,7 @@ async function look(page, who, path, { before, name } = {}) {
           // Anew only where the page is another one now: then something was let through.
           if (now.gone || sent.length > 1) {
             await go();
-            await formsOf(page);
+            await formsOf(page, pressed_);
           } else if (form.fields.length > 1 || field.value) await put(page, form, field, right({ ...field, value: '' }) ?? field.value);
         }
       }
@@ -167,7 +197,7 @@ const guest = await open('a visitor');
 await guest.goto(`${BASE}/en`);
 const asGuest = caller(guest);
 const found = await ok(asGuest('GET', '/api/v1/search?lang=en&limit=20'), 'the goods');
-const product = found.items.find((one) => one.in_stock) ?? found.items[0];
+const product = found.results.find((one) => one.in_stock) ?? found.results[0];
 const offers = await ok(asGuest('GET', `/api/v1/catalog/products/${product.slug ?? product.product_slug}/offers?lang=en`), 'its offers');
 const offer = offers.offers.find((one) => one.available !== 0) ?? offers.offers[0];
 const slug = product.slug ?? product.product_slug;
@@ -177,20 +207,26 @@ await look(guest, 'visitor', '/register');
 await look(guest, 'visitor', '/forgot-password');
 await look(guest, 'visitor', '/lost-order');
 await look(guest, 'visitor', '/ask');
-await look(guest, 'visitor', '/checkout/guest', { name: 'guest' });
+const WORDS = { en: messages('en'), am: messages('am') };
+const bole = (page) => async () => { await choosePlace(page.getByRole('main'), 'Bole'); };
+await look(guest, 'visitor', '/checkout/guest', { name: 'guest', before: bole(guest), button: { en: WORDS.en.checkout.review, am: WORDS.am.checkout.review } });
 await look(guest, 'visitor', `/p/${slug}`);
 
 // -- a buyer -----------------------------------------------------------------------------------------------
 const buyer = await open('a buyer');
 await buyer.goto(`${BASE}/en/sign-in`);
-await signIn(buyer, '0911000950');
+await signIn(buyer, `09${10_000_000 + randomInt(8e7)}`);
 await buyer.waitForURL((url) => !url.pathname.includes('sign-in'));
 const asBuyer = caller(buyer);
 await ok(asBuyer('PUT', `/api/v1/cart/items/${offer.id ?? offer.offer_id}`, { quantity: 1 }), 'into the cart');
-await look(buyer, 'buyer', '/account', { name: 'address' });
-await look(buyer, 'buyer', '/checkout');
+await look(buyer, 'buyer', '/account?show=addresses', { before: bole(buyer) });
+await look(buyer, 'buyer', '/account?show=profile');
+await look(buyer, 'buyer', '/account?show=security');
+await look(buyer, 'buyer', '/checkout', { name: 'address', before: bole(buyer) });
 await look(buyer, 'buyer', `/p/${slug}`);
 await look(buyer, 'buyer', '/delete-account');
+const orders = await ok(asBuyer('GET', '/api/v1/me/orders?lang=en'), 'the orders');
+for (const order of (orders.orders ?? orders).slice(0, 3)) await look(buyer, 'buyer', `/orders/${order.id}`);
 
 // -- a shop -----------------------------------------------------------------------------------------------------
 const shop = await open('a shop');
@@ -213,9 +249,9 @@ await applicant.goto(`${BASE}/en/sign-in`);
 await signIn(applicant, `09${10_000_000 + randomInt(8e7)}`);
 await applicant.waitForURL((url) => !url.pathname.includes('sign-in'));
 await look(applicant, 'applicant', '/selling');
-await look(applicant, 'applicant', '/account');
 
 await browser.close();
+for (const one of seen) console.log(`  ${one.replace(/[0-9a-f-]{36}/g, '…')}`);
 console.log(`${passed.length} of ${tried} wrong fields say so where they are`);
 for (const one of failures) console.log(`  MISSING ${one.slice(0, 420)}`);
 expect(!failures.length, `${failures.length} wrong fields without their words`);

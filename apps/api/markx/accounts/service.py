@@ -133,7 +133,8 @@ def parse_phone(raw: str, *, field: str = "phone") -> str:
         return normalize_phone(raw)
     except InvalidPhoneNumber as exc:
         raise ValidationFailed(
-            "phone_invalid", "Enter an Ethiopian mobile number, such as 0911 234 567.",
+            "phone_invalid",
+            "Enter an Ethiopian mobile number, such as 0911 234 567.",
             details={"field": field},
         ) from exc
 

@@ -1,9 +1,11 @@
 import "server-only";
 
 import { cookies, headers } from "next/headers";
+import { redirect } from "next/navigation";
 import createClient from "openapi-fetch";
 
 import { cookieName, isSecure } from "../cookies";
+import { STAFF_PAGES, STAFF_PLACE_HEADER, staffNext, staffSignIn } from "../staff-next";
 import { forwardedHeaders } from "./forwarded";
 import { rememberingFetch } from "./same-for-all";
 import type { paths } from "./schema";
@@ -16,9 +18,21 @@ const API_ORIGIN = process.env.MARKX_API_ORIGIN ?? "http://127.0.0.1:8000";
 const KEPT_SECONDS = Number(process.env.MARKX_SAME_FOR_ALL_SECONDS ?? 5);
 const remembering = rememberingFetch((request) => fetch(request), KEPT_SECONDS);
 
-export async function serverApi() {
+/** Nobody but staff reads a page of the staff area. Its frame leads everybody else to the sign-in, but the page
+ * is drawn at the same time: without this each stranger there was a fault in the log (D-211). */
+async function onlyForStaff(place: string): Promise<void> {
+  const [, lang = "am", page] = /^\/(am|en)\/admin(?:\/([a-z-]+))?/.exec(place) ?? [];
+  if (page && !STAFF_PAGES.has(page)) return;
+  const me = await (await import("../session")).getSignedIn();
+  if (me?.session_kind !== "staff" || !me.staff) redirect(staffSignIn(staffNext(place, lang), lang));
+}
+
+/** `ofMe`: only who is signed in is asked for. */
+export async function serverApi({ ofMe = false }: { ofMe?: boolean } = {}) {
   const jar = await cookies();
   const incoming = await headers();
+  const place = incoming.get(STAFF_PLACE_HEADER);
+  if (place && !ofMe) await onlyForStaff(place);
   return createClient<paths>({
     baseUrl: API_ORIGIN,
     cache: "no-store",

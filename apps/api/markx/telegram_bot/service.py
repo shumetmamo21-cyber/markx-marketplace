@@ -269,10 +269,11 @@ def _message(db: Session, message: dict[str, Any], *, replay: bool) -> dict[str,
 
         # Not connected (or the account is blocked): how to connect, in both
         # languages, naming no account.
-        button = kept.show_button(kept.language_of(message.get("from")))
+        language = kept.language_of(message.get("from"))
+        button = kept.show_button(language)
         return {
             "method": "sendMessage", "chat_id": chat_id, "text": REPLIES["help"],
-            "reply_markup": {"inline_keyboard": [[button]]},
+            "reply_markup": {"inline_keyboard": [kb.start_row(language), [button]]},
         }  # fmt: skip
     if not replay and _throttled(sender_id):
         return None
@@ -296,7 +297,9 @@ def _message(db: Session, message: dict[str, Any], *, replay: bool) -> dict[str,
     apart = [[kept.show_button(press.language)]] if keeping.kept_here(db, sender_id) else []
     # A shop reads its commands, a buyer what a buyer needs (D-200).
     if _stores(db, user, None):
-        return _reply(press, say("help", press.language), kb.markup(apart))
+        return _reply(
+            press, say("help", press.language), kb.markup([kb.start_row(press.language), *apart])
+        )
     return _reply(
         press, say("help_buyer", press.language), kb.markup(kb.buyer_rows(press.language) + apart)
     )

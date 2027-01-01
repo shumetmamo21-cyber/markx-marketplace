@@ -110,6 +110,16 @@ function go(control: Control) {
   for (let fold = control.closest("details"); fold; fold = fold.parentElement?.closest("details") ?? null) fold.open = true;
   control.focus({ preventScroll: true });
   control.scrollIntoView({ block: "center" });
+  // What the form itself says comes a moment later, and can push the field away or lead somewhere else. Whoever
+  // moves the page by hand meanwhile is left alone.
+  const mine = new AbortController();
+  for (const event of ["touchstart", "wheel", "keydown", "pointerdown"]) addEventListener(event, () => mine.abort(), { once: true, passive: true, signal: mine.signal });
+  for (const after of [120, 500])
+    setTimeout(() => {
+      const box = control.getBoundingClientRect();
+      if (!mine.signal.aborted && document.activeElement === control && (box.top < 0 || box.bottom > innerHeight)) control.scrollIntoView({ block: "center" });
+      if (after === 500) mine.abort();
+    }, after);
 }
 
 const inWords = ({ kinds, said }: FieldWords, { kind, n, text }: Said, code = "") =>
@@ -154,7 +164,7 @@ export async function refused({ error, sent }: FromTheApi, form: ParentNode): Pr
   let first: Control | undefined;
   let all = true;
   for (const one of details.fields) {
-    const control = fieldFor(form, one.field, sent);
+    const control = fieldFor(form, one.field, sent) ?? fieldFor(document, one.field, sent);
     if (!control) {
       all = false;
       continue;

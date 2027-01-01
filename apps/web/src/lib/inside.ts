@@ -82,3 +82,13 @@ export function goesOnTo({ start, to, chosen, language }: { start: string | null
   const lang = chosen && isLocale(chosen) ? chosen : (language ?? DEFAULT_LOCALE);
   return whereItLeads(start) ?? (to ? onlyHere(to) : null) ?? `/${lang}`;
 }
+
+/** The first name in Telegram's start-up data, only to say it: nothing is decided by it. */
+export function firstName(data: string): string {
+  try {
+    const user = JSON.parse(new URLSearchParams(data).get("user") ?? "{}") as { first_name?: unknown };
+    return typeof user.first_name === "string" ? user.first_name.trim().slice(0, 40) : "";
+  } catch {
+    return "";
+  }
+}

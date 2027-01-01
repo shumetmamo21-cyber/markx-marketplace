@@ -58,6 +58,9 @@ class PerformanceOut(BaseModel):
         description="Problems that shop and buyer settled without MarkX's staff (D-176)."
     )
     refunded: int
+    given_back_santim: int = Field(
+        default=0, description="The money that the shop gave back to buyers, all or a part (D-211)."
+    )
     new_reviews: int
     new_reviews_average: float | None
     rating_count: int

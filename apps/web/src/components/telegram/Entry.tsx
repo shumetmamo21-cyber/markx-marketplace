@@ -4,19 +4,21 @@ import { useEffect, useState } from "react";
 
 import { browserApi, errorCode } from "@/lib/api/browser";
 import { readCookie } from "@/lib/cookies";
-import { apiErrorText, type ErrorTexts, type Messages } from "@/lib/i18n";
-import { goesOnTo, type Launch, readLaunch } from "@/lib/inside";
+import { apiErrorText, type ErrorTexts, fill, type Messages } from "@/lib/i18n";
+import { firstName, goesOnTo, type Launch, readLaunch } from "@/lib/inside";
 import { inFrame, nobodyStays, openedByTelegram, post, rememberInside } from "@/lib/telegram-bridge";
 import { BUTTON, BUTTON_QUIET, CARD } from "@/lib/ui";
 
 import { ProblemNotice } from "../Resilience";
 
-type Shown = { is: "opening" } | { is: "frame"; to: string } | { is: "failed"; code: string; text: string; to: string };
+type Shown = { is: "opening" } | { is: "ask"; to: string } | { is: "frame"; to: string } | { is: "failed"; code: string; text: string; to: string };
 
 /** The page that Telegram opens first (D-202): it gives MarkX the signed start-up data, once, and goes
  * on to the page that was meant. Whoever has connected this Telegram account is signed in by then;
- * for anybody else nothing was made, and they look around. */
-export function Entry({ t }: { t: ErrorTexts & Pick<Messages, "telegramApp"> }) {
+ * for anybody else nothing was made, and they look around. `ask`: the browser does not say whether another site
+ * led here, as on an iPhone older than iOS 16.4. Then nobody is signed in before a press: else a link from
+ * somebody else could sign a person in to an account that is not theirs (D-211). */
+export function Entry({ ask, t }: { ask: boolean; t: ErrorTexts & Pick<Messages, "telegramApp"> }) {
   const a = t.telegramApp;
   const [shown, setShown] = useState<Shown>({ is: "opening" });
   const [launch, setLaunch] = useState<Launch | null>(null);
@@ -59,7 +61,8 @@ export function Entry({ t }: { t: ErrorTexts & Pick<Messages, "telegramApp"> }) 
     post("web_app_expand");
     const begin = setTimeout(() => {
       setLaunch(found);
-      void open(found, to);
+      if (ask) setShown({ is: "ask", to });
+      else void open(found, to);
     }, 0);
     return () => clearTimeout(begin);
     // Once, for the address that Telegram opened.
@@ -88,6 +91,20 @@ export function Entry({ t }: { t: ErrorTexts & Pick<Messages, "telegramApp"> }) 
       </section>
     );
   }
+  if (shown.is === "ask" && launch) {
+    const name = firstName(launch.data);
+    return (
+      <section className={`${CARD} space-y-4 p-5`} data-entry="ask">
+        <h1 className="text-2xl font-extrabold">{name ? fill(a.askTitle, { name }) : a.askTitleNoName}</h1>
+        <p>{a.askLead}</p>
+        <div className="flex flex-wrap gap-3">
+          <button type="button" disabled={busy} onClick={() => void open(launch, shown.to)} className={BUTTON}>{a.askYes}</button>
+          <button type="button" disabled={busy} onClick={() => void goOn(shown.to)} className={BUTTON_QUIET}>{a.goOn}</button>
+        </div>
+      </section>
+    );
+  }
+  if (shown.is !== "failed") return null;
   return (
     <section className={`${CARD} space-y-4 p-5`} data-entry="failed">
       <h1 className="text-2xl font-extrabold">{a.failedTitle}</h1>

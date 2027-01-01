@@ -27,7 +27,7 @@ from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from typing import Any, BinaryIO
 
-from sqlalchemy import exists, func, select, update
+from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -192,17 +192,21 @@ def verification_checks(db: Session, seller: Seller) -> dict[str, bool]:
     """
     # D-207: a number stands at an account only after a code, or Telegram itself, has confirmed it,
     # and an account may have none.
-    confirmed = db.scalar(
-        select(
-            exists().where(
+    confirmed = set(
+        db.scalars(
+            select(User.phone)
+            .join(SellerMember, SellerMember.user_id == User.id)
+            .where(
                 SellerMember.seller_id == seller.id,
                 SellerMember.role == SellerRole.OWNER,
                 SellerMember.is_active,
-                User.id == SellerMember.user_id,
                 User.phone.is_not(None),
             )
         )
     )
+    # The number that buyers get may be another one than the one that was confirmed (D-211): then it is said
+    # whose number that was.
+    given = seller.contact_phone in confirmed
     accepted = set(
         db.scalars(
             select(SellerDocument.doc_type).where(
@@ -213,7 +217,8 @@ def verification_checks(db: Session, seller: Seller) -> dict[str, bool]:
         )
     )
     return {
-        "phone_confirmed": bool(confirmed),
+        "phone_confirmed": given,
+        "owner_phone_confirmed": bool(confirmed) and not given,
         "identity_verified": DocumentType.OWNER_ID in accepted,
         "business_licence_verified": DocumentType.BUSINESS_LICENCE in accepted,
         "tin_verified": DocumentType.TIN_CERTIFICATE in accepted,
