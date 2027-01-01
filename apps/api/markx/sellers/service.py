@@ -1332,7 +1332,7 @@ def update_store(
         # The record of actions is never changed, so a shop's own words about itself, which may name
         # somebody, do not stand in it: only that they changed, and how long they are (D-204).
         for one in (before, after):
-            for key in ("description", "telegram_channel"):
+            for key in ("description", "telegram_channel", "return_policy", "working_hours"):
                 one[key] = _how_long(one[key])
         record_by(db, actor, "store.update", "store", store.id, before=before, after=after)
     return store

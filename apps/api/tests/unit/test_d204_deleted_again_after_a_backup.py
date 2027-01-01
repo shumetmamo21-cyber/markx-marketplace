@@ -13,7 +13,7 @@ import pytest
 from psycopg import errors
 
 from markx.backup import crypto, gone
-from markx.backup.destination import LocalDestination
+from markx.backup.destination import DestinationError, DestinationUnavailable, LocalDestination
 
 KEYS = crypto.generate_keys()
 OTHER = crypto.generate_keys()
@@ -124,3 +124,25 @@ def test_a_list_that_is_not_ours_deletes_nobody_and_stops_nothing(
     found = world.everyone()
     assert [line["user_id"] for line in found.lines] == [str(mine)]
     assert len(found.unreadable) == 3
+
+
+def test_a_store_that_does_not_answer_stops_everything_and_a_large_file_nothing(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Else people who were deleted would be back, and nobody would know."""
+    world.database.rows = [(uuid.uuid4(), None, NOW)]
+    world.lists.turn()
+
+    def reads(why: DestinationError) -> None:
+        def read(*_: object, **__: object) -> bytes:
+            raise why
+
+        monkeypatch.setattr(world.store, "read_bytes", read)
+
+    reads(DestinationError("object_too_large"))
+    found = world.everyone()
+    assert (found.lines, len(found.unreadable)) == ([], 1)
+    for why in (DestinationUnavailable("connection_lost"), DestinationError("access_denied")):
+        reads(why)
+        with pytest.raises(DestinationError):
+            world.everyone()

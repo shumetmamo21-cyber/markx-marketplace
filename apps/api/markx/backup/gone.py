@@ -119,15 +119,23 @@ def _open(data: bytes, keys: dict[str, RecoveryKey], signers: list[SignerKey]) -
 def everyone(
     destination: Destination, *, keys: dict[str, RecoveryKey], signers: list[SignerKey]
 ) -> Everyone:
-    """Of every list that is ours. One that nobody can read is named, and stops nothing."""
+    """Of every list that is ours. One that is not ours, or damaged, is named and stops nothing; a
+    store that does not answer stops everything."""
     found: dict[str, Line] = {}
     lists, unreadable = 0, []
     for one in destination.list(PREFIX):
         try:
             lines = _open(destination.read_bytes(one.key, limit=MAX_BYTES), keys, signers)
+        except DestinationError as exc:
+            # A file that is too large is none of ours. A store that does not answer, or refuses, is
+            # another thing: then nobody knows who is missing, and nothing may go on.
+            if str(exc) != "object_too_large":
+                raise
+            unreadable.append(one.key)
+            continue
         except (
             ValueError, KeyError, TypeError, AttributeError, binascii.Error, SignatureError,
-            crypto.DecryptionError, DestinationError,
+            crypto.DecryptionError,
         ):  # fmt: skip
             unreadable.append(one.key)
             continue
