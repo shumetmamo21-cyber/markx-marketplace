@@ -2269,7 +2269,9 @@ def _try_the_mail(v: Visit, mail: dict[str, str], title: str) -> None:
 def _back_to_gmail(v: Visit) -> None:
     """From a mail service to a mailbox of Gmail again (D-206), without the domain's own sender. The lines
     at the name stay: they harm nothing, and another day they are needed again."""
-    mailbox = v.ask_address("ኢሜይሎቹ ከየትኛው የጂሜይል አድራሻ ይላኩ?", "From which Gmail address shall the emails come?")
+    mailbox = v.ask_address(
+        "ኢሜይሎቹ ከየትኛው የጂሜይል አድራሻ ይላኩ?", "From which Gmail address shall the emails come?"
+    )
     password = _hidden(
         v, GOOGLE_PASSWORD,
         "የጂሜይሉን App password ይለጥፉ (16 ፊደላት፣ https://myaccount.google.com/apppasswords)። አይታይም። ለመተው Enter ብቻ ይጫኑ።",
