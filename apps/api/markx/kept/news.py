@@ -167,13 +167,12 @@ def _the_next_way(
     keeping.tell(db, there, news.template, news.seller_order_id, datetime.now(UTC))
 
 
-def _on_with_telegram(db: Session, news: KeptOrderNews, order: Order) -> None:
-    """No phone took it, and no email says it. Where Telegram was only away, it is tried on there for
-    a day, as for everybody whom nothing else reaches (D-170)."""
+def _given_up_in_telegram(db: Session, news: KeptOrderNews, order: Order) -> KeptOrderNews | None:
+    """The same news in Telegram, which was only away when it was given up for the phone."""
     there = keeping.of(db, order, KeptChannel.TELEGRAM)
     if there is None or not keeping.hears(db, there):
-        return
-    before = db.scalar(
+        return None
+    return db.scalar(
         select(KeptOrderNews)
         .where(
             KeptOrderNews.kept_order_id == there.id,
@@ -187,6 +186,12 @@ def _on_with_telegram(db: Session, news: KeptOrderNews, order: Order) -> None:
         .limit(1)
         .with_for_update()
     )
+
+
+def _on_with_telegram(db: Session, news: KeptOrderNews, order: Order) -> None:
+    """No phone took it, and no email says it. Where Telegram was only away, it is tried on there for
+    a day, as for everybody whom nothing else reaches (D-170)."""
+    before = _given_up_in_telegram(db, news, order)
     if before is None:
         return
     before.status, before.updated_at = KeptNewsStatus.PENDING.value, datetime.now(UTC)
@@ -282,8 +287,8 @@ def handle_phone(db: Session, row: Outbox) -> None:
         _note(news.id, KeptNewsStatus.ACCEPTED)
         return
     # Whom nothing else reaches is tried on for a day (D-170).
-    alone = not _next_place(db, order, KeptChannel.PHONE) and not keeping.hears(
-        db, keeping.of(db, order, KeptChannel.TELEGRAM)
+    alone = not _next_place(db, order, KeptChannel.PHONE) and not _given_up_in_telegram(
+        db, news, order
     )
     wait = phone_news.WAITS[tries - 1] if tries < phone_news.TRIES else TRY_ON_EVERY
     if (

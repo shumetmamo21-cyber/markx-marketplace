@@ -265,8 +265,9 @@ export function SellerOrderActions({ lang, sellerId, order, done, movedOn, trade
           className="space-y-2"
           onSubmit={(event) => {
             event.preventDefault();
-            const method = String(new FormData(event.currentTarget).get("method")) as Payment;
-            void run(() => browserApi.POST("/api/v1/seller/{seller_id}/orders/{seller_order_id}/payment", { ...path, body: { method } }));
+            const form = event.currentTarget;
+            // Read each time, also by "Try again": what is chosen now, not what was chosen when it failed.
+            void run(() => browserApi.POST("/api/v1/seller/{seller_id}/orders/{seller_order_id}/payment", { ...path, body: { method: String(new FormData(form).get("method")) as Payment } }));
           }}
         >
           <label className="block space-y-1">
@@ -285,12 +286,13 @@ export function SellerOrderActions({ lang, sellerId, order, done, movedOn, trade
           className="space-y-3"
           onSubmit={(event) => {
             event.preventDefault();
-            const body = releaseRequest(new FormData(event.currentTarget), order.items);
+            const form = event.currentTarget;
+            const body = releaseRequest(new FormData(form), order.items);
             if (!body) {
               setProblem({ code: "digital_key_required", text: apiErrorText(t, "digital_key_required"), retry: () => undefined });
               return;
             }
-            void run(() => browserApi.POST("/api/v1/seller/{seller_id}/orders/{seller_order_id}/payment", { ...path, body }));
+            void run(() => browserApi.POST("/api/v1/seller/{seller_id}/orders/{seller_order_id}/payment", { ...path, body: releaseRequest(new FormData(form), order.items) ?? body }));
           }}
         >
           <p className="rounded-card border border-clay p-3 text-sm font-semibold">{d.releaseLead}</p>

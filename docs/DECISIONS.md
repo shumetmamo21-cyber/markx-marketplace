@@ -18912,7 +18912,7 @@ MarkX can stand there with its icon, in a window of its own. It is offered once 
 | P-203-3 | 120 times an hour one network may say yes or no | Many people share one address of a mobile network |
 | P-203-4 | A service that does not answer is left alone for a minute | So that the messages of everybody else do not wait for it |
 | P-203-5 | A guest on an iPhone is offered Telegram and email, and no news on the phone | There it works only from the home screen, and a guest's link opens in the browser |
-| P-203-7 | A message that a phone may have is never sent a second time | Rather once too few than twice. Every news stands in MarkX itself too |
+| P-203-7 | A message that a phone may have is never sent a second time; only a shop's new order is | Rather once too few than twice: every news stands in MarkX itself too. Whoever must answer within hours shall not miss it |
 | P-203-8 | By itself something is sent again for ten minutes and three times at the most | Later, nobody knows any more what it was |
 | P-203-6 | A sign-in that ended by itself after 30 days without a visit ends the news too | A phone that was sold or lost must fall silent |
 
@@ -18934,7 +18934,7 @@ None checks less than before.
 
 ### 7. New tests
 
-`tests/api/test_d203_news_on_every_phone.py` (55), `lib/phone/worker.test.ts` (14), `lib/phone/gone.test.ts` (3), and the journey `on-the-phone.mjs`, which breaks off the network in the middle of an order, twice. **UNKNOWN:** how real phones behave; whether a phone that saves its battery shows a message late. The pages: `docs/design/screenshots/on-the-phone.md`.
+`tests/api/test_d203_news_on_every_phone.py` (57), `lib/phone/worker.test.ts` (14), `lib/phone/gone.test.ts` (5), and the journey `on-the-phone.mjs`, which breaks off the network in the middle of an order, twice. **UNKNOWN:** how real phones behave; whether a phone that saves its battery shows a message late. The pages: `docs/design/screenshots/on-the-phone.md`.
 
 ### 8. The independent review
 
@@ -18950,3 +18950,5 @@ Somebody who had built nothing of it read the code, ran it in a browser of their
 8. A signature that the services refuse, for instance because the server's clock is wrong, would have forgotten every phone.
 
 Of the smaller things these were repaired as well: news that still stand on the screen go when somebody signs out; a browser that was taken off a phone raises no alert; a choice in a list is not lost when a new version is taken in; "Try again" beside a price sends what stands in the fields; two sentences that were not quite true; and tests for eleven rules that no test had held.
+
+Then it looked at the repairs, and found two things that they had brought: whoever stopped the bot was given up on the phone after a quarter of an hour instead of a day, because their Telegram counted as another way; and the page still promised to go on by itself where it waits for a press now, and did so only once in the life of a tab. Both are repaired, each with a test.

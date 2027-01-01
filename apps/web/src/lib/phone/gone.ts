@@ -11,6 +11,7 @@ export function gone(w: Window & { markxGone?: { why: string; again?: (why: stri
   // Since when something could not be sent, and how often it was sent again without a press.
   let since = 0;
   let tries = 0;
+  let pressedAt = 0;
   const first = d.documentElement.lang === "en" ? (["en", "am"] as const) : (["am", "en"] as const);
 
   function say(what: "gone" | "back") {
@@ -62,15 +63,23 @@ export function gone(w: Window & { markxGone?: { why: string; again?: (why: stri
     for (const one of d.querySelectorAll<HTMLButtonElement>('button[data-retry="itself"]:not(:disabled)')) {
       if (!one.offsetParent) continue;
       tries++;
+      pressedAt = Date.now();
       one.click();
     }
+  }
+  // Something else broke off: what was pressed last is long through (a call is given up after half a
+  // minute), so this is counted anew.
+  function anotherOne() {
+    if (away || Date.now() - pressedAt < 40_000) return;
+    tries = 0;
+    since = Date.now();
   }
   function changed(event: Event) {
     if (event.isTrusted) d.querySelectorAll('button[data-retry="itself"]').forEach((one) => one.setAttribute("data-retry", ""));
   }
 
   function lost() {
-    if (!away && !tries) since = Date.now();
+    anotherOne();
     away = true;
     say("gone");
     clearTimeout(timer);
@@ -79,7 +88,7 @@ export function gone(w: Window & { markxGone?: { why: string; again?: (why: stri
   // One call broke off. That alone is no lost network, and nothing is said of one: it is looked for first.
   function broke() {
     if (away) return;
-    if (!tries) since = Date.now();
+    anotherOne();
     clearTimeout(timer);
     fetch("/healthz", { cache: "no-store" }).then(
       (answer) => (answer.ok ? void (timer = setTimeout(again, 2_000 * 4 ** tries)) : lost()),
@@ -91,7 +100,7 @@ export function gone(w: Window & { markxGone?: { why: string; again?: (why: stri
   // code is kept here opens all the same.
   function pressed(event: Event) {
     // Somebody tries by hand: from here it is counted anew.
-    if (event.isTrusted && (event.target as Element | null)?.closest?.("[data-retry]")) tries = 0;
+    if (event.isTrusted && (event.target as Element | null)?.closest?.("[data-retry]")) tries = pressedAt = 0;
     if (!away) return;
     const link = (event.target as Element | null)?.closest?.("a[href]") as HTMLAnchorElement | null;
     if (!link || link.origin !== location.origin || link.hasAttribute("download")) return;

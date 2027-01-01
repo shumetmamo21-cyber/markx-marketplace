@@ -1335,7 +1335,7 @@
 {"part": 1, "am": "ኔትወርኩ እንደተመለሰ ይህ ገጽ በራሱ ይከፈታል። ቅርጫትዎ ተጠብቋል።", "en": "This page comes by itself as soon as the network is back. Your cart is kept.", "where_am": "መለያዎ፣ የትዕዛዝ ገጽ", "where_en": "Your account, the page of an order"},
 {"part": 1, "am": "እነዚህን ትዕዛዞች ያለ ኔትወርክ ከማስረከቢያ ኮዳቸው ጋር መክፈት ይችላሉ፦", "en": "You can open these orders without a network, with the code for the door:", "where_am": "መለያዎ፣ የትዕዛዝ ገጽ", "where_en": "Your account, the page of an order"},
 {"part": 1, "am": "ትዕዛዙ በ{when} የነበረበት ሁኔታ ይህ ነው።", "en": "This is how the order stood on {when}.", "where_am": "መለያዎ፣ የትዕዛዝ ገጽ", "where_en": "Your account, the page of an order"},
-{"part": 1, "am": "ኔትወርክ የለም። የጻፉት እዚሁ ይቆያል፤ ኔትወርኩ ሲመለስ [[brand:am]] በራሱ ይቀጥላል።", "en": "No network. What you typed stays here, and [[brand]] goes on by itself when it is back.", "where_am": "መለያዎ፣ የትዕዛዝ ገጽ", "where_en": "Your account, the page of an order"},
+{"part": 1, "am": "ኔትወርክ የለም። የጻፉት እዚሁ ይቆያል። ኔትወርኩ ሲመለስ ትዕዛዝ በራሱ ይቀጥላል፤ ሌላው ሁሉ «እንደገና ይሞክሩ»ን እስኪጫኑ ይጠብቃል።", "en": "No network. What you typed stays here. An order goes on by itself when the network is back; everything else waits until you press “Try again”.", "where_am": "መለያዎ፣ የትዕዛዝ ገጽ", "where_en": "Your account, the page of an order"},
 {"part": 1, "am": "ኔትወርኩ ተመልሷል።", "en": "The network is back.", "where_am": "መለያዎ፣ የትዕዛዝ ገጽ", "where_en": "Your account, the page of an order"},
 {"part": 1, "am": "እስካሁን ትዕዛዝ የለዎትም።", "en": "You have no orders yet.", "where_am": "ትዕዛዞችዎ", "where_en": "Your orders"},
 {"part": 1, "am": "የሚታዩ ትዕዛዞች", "en": "Which orders to show", "where_am": "ትዕዛዞችዎ፣ ግምገማዎች", "where_en": "Your orders, Reviews"},

@@ -68,6 +68,31 @@ describe("when the network is back", () => {
     }
   });
 
+  it("a second time an hour later, in the same tab, it is sent as well", async () => {
+    const { net, does, order } = page();
+    for (const time of [1, 2]) {
+      net.on = false;
+      does("offline");
+      await later(20);
+      net.on = true;
+      does("online");
+      await later(3600);
+      expect(order.click).toHaveBeenCalledTimes(time);
+    }
+  });
+
+  it("whoever tries by hand begins anew", async () => {
+    const { does, order } = page();
+    order.click.mockImplementation(() => does("markx-lost"));
+    does("markx-lost");
+    await later(100);
+    expect(order.click).toHaveBeenCalledTimes(3);
+    does("click", { isTrusted: true, target: { closest: () => ({}) } });
+    does("markx-lost");
+    await later(3);
+    expect(order.click).toHaveBeenCalledTimes(4);
+  });
+
   it("a call that always breaks off is sent three times more, ever later, and nobody hears of a network", async () => {
     const { does, order, said } = page();
     order.click.mockImplementation(() => does("markx-lost"));
@@ -81,8 +106,7 @@ describe("when the network is back", () => {
     await later(3600);
     expect(order.click).toHaveBeenCalledTimes(3);
     expect(said).toEqual([]);
-    // Whoever tries by hand begins anew.
-    does("click", { isTrusted: true, target: { closest: () => ({}) } });
+    // A failure an hour later is another one.
     does("markx-lost");
     await later(3);
     expect(order.click).toHaveBeenCalledTimes(4);

@@ -771,6 +771,47 @@ def test_a_new_order_is_tried_on_in_telegram_when_the_phone_did_not_take_it(
     assert _in_telegram(700_203_006) == ["order.placed_for_seller"]
 
 
+def test_a_phone_is_tried_on_for_a_day_where_telegram_takes_nothing(
+    bazaar: Bazaar, db: DbSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Whoever stopped the bot has no other way than the phone, whatever number they have there."""
+    order, guest = _order(bazaar), Kept(bazaar, db)
+    _set(db, _buyers_phone(order), telegram_id=700_203_010)
+    _set(db, A_PHONE, telegram_id=700_203_011)
+    guest.start(700_203_012)
+    buyers, shops, guests = Browser(1), Browser(2), Browser(3)
+    _yes(order["buyer"], buyers)
+    _yes(bazaar.a, shops)
+    assert _keep(guest, guests).status_code == 200
+    _passes(db, 2)
+    with monkeypatch.context() as away:
+        _telegram_says(away, (PushErrorCode.RECIPIENT_BLOCKED, NO))
+        away.setattr("markx.kept.news.get_push_sender", push_sender.get_push_sender)
+        with away.context() as down:
+            asked = _phones_say(down, PhoneErrorCode.PROVIDER_UNAVAILABLE)
+            _shop(bazaar, order, "confirm")
+            guest.shop("confirm")
+            new = _order(bazaar)
+            _passes(db, 12)
+            assert len(asked) > 3 * news.TRIES
+        _passes(db, 1)
+    assert _titles(buyers).count(f"The shop accepted order {order['code']}") == 1
+    assert _titles(guests).count(f"The shop accepted order {guest.code}") == 1
+    assert _titles(shops).count(f"New order {new['code']}: please answer") == 1
+
+
+def test_a_new_order_rather_comes_twice_than_never(
+    bazaar: Bazaar, db: DbSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _set(db, A_PHONE)
+    _yes(bazaar.a, Browser(1))
+    asked = _phones_say(monkeypatch, PhoneErrorCode.TIMEOUT, None)
+    _order(bazaar)
+    _passes(db, 3)
+    assert len(asked) == 2
+    assert _ways(db, "order.placed_for_seller")["phone"] == ("accepted", None)
+
+
 def test_a_signature_that_is_refused_forgets_no_phone(
     bazaar: Bazaar, db: DbSession, monkeypatch: pytest.MonkeyPatch
 ) -> None:
