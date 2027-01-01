@@ -382,6 +382,7 @@ def do_due(db: DbSession, now: datetime) -> int:
         except Exception as exc:
             logger.exception("a deletion went wrong", extra={"deletion": str(one.id)})
             broken = broken or exc
+    _forget_shops(db, _closed_since(db))
     if broken is not None and not done:
         raise broken
     return done
@@ -578,13 +579,60 @@ def _leave_the_teams(db: DbSession, user: User, now: datetime) -> None:
     db.flush()
 
 
+def _forget_shops(db: DbSession, shops: list[uuid.UUID], *, reached: bool = True) -> None:
+    """Of a shop whose only owner goes: its name, its papers and its bills stay for the books. How to
+    reach this person (`reached`: not while it still has open orders), where they were paid, and what
+    the shop wrote about itself do not."""
+    if not shops:
+        return
+    nobody: dict[str, Any] = {
+        "account_name": GONE, "account_number_encrypted": b"", "account_last4": "",
+    }  # fmt: skip
+    _run(
+        db,
+        update(BuyerPaymentAccount)
+        .where(BuyerPaymentAccount.seller_id.in_(shops))
+        .values(**nobody),
+        update(SellerPayoutAccount)
+        .where(SellerPayoutAccount.seller_id.in_(shops))
+        .values(**nobody),
+        update(Store)
+        .where(Store.seller_id.in_(shops))
+        .values(description="", return_policy="", working_hours="", telegram_channel=None),
+    )
+    if reached:
+        _run(
+            db,
+            update(Seller)
+            .where(Seller.id.in_(shops))
+            .values(contact_phone="", shop_address=GONE, shop_latitude=None, shop_longitude=None),
+        )
+
+
+def _closed_since(db: DbSession) -> list[uuid.UUID]:
+    """Shops that staff closed after their only owner was gone: now nobody has to be reached there."""
+    owner, person = aliased(SellerMember), aliased(User)
+    owned_by = exists().where(
+        owner.seller_id == Seller.id,
+        owner.role == SellerRole.OWNER.value,
+        person.id == owner.user_id,
+    )
+    return list(
+        db.scalars(
+            select(Seller.id).where(
+                Seller.status == SellerStatus.CLOSED.value,
+                Seller.contact_phone != "",
+                owned_by.where(person.status == UserStatus.DELETED.value),
+                ~owned_by.where(person.status != UserStatus.DELETED.value, owner.is_active),
+            )
+        )
+    )
+
+
 def _forget_person(db: DbSession, user: User, now: datetime) -> None:
     own = user.id
-    closed = [
-        shop
-        for shop in db.scalars(_alone_owned(own))
-        if db.get_one(Seller, shop).status == SellerStatus.CLOSED.value
-    ]
+    alone = list(db.scalars(_alone_owned(own)))
+    closed = [one for one in alone if db.get_one(Seller, one).status == SellerStatus.CLOSED.value]
     ever = select(SellerMember.seller_id).where(SellerMember.user_id == own)
     colleagues = select(SellerMember.user_id).where(SellerMember.seller_id.in_(ever))
     _leave_the_teams(db, user, now)
@@ -622,29 +670,9 @@ def _forget_person(db: DbSession, user: User, now: datetime) -> None:
                 TelegramLinkToken.telegram_id == user.bound_telegram_id
             ),
         )
-    if closed:
-        # Its name, its papers and its bills stay for the books; how to reach this person, where they
-        # were paid, and what the shop wrote about itself do not.
-        nobody: dict[str, Any] = {
-            "account_name": GONE, "account_number_encrypted": b"", "account_last4": "",
-        }  # fmt: skip
-        _run(
-            db,
-            update(Seller)
-            .where(Seller.id.in_(closed))
-            .values(contact_phone="", shop_address=GONE, shop_latitude=None, shop_longitude=None),
-            update(BuyerPaymentAccount)
-            .where(BuyerPaymentAccount.seller_id.in_(closed))
-            .values(**nobody),
-            update(SellerPayoutAccount)
-            .where(SellerPayoutAccount.seller_id.in_(closed))
-            .values(**nobody),
-            update(Store)
-            .where(Store.seller_id.in_(closed))
-            .values(
-                description="", return_policy="", working_hours="", telegram_channel=None,
-            ),
-        )  # fmt: skip
+    _forget_shops(db, closed)
+    # Only after an older backup: one that was stopped because it has open orders there.
+    _forget_shops(db, [one for one in alone if one not in closed], reached=False)
     _run(
         db,
         update(ProductQuestion)

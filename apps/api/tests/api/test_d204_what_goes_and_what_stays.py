@@ -299,6 +299,25 @@ def test_what_was_written_about_a_digital_payment_goes(bazaar: Bazaar, db: DbSes
     assert db.scalar(select(DigitalPayment.problem_reported_at)) is not None
 
 
+def test_whoever_bought_there_keeps_their_order_when_the_shops_owner_goes(
+    bazaar: Bazaar, db: DbSession
+) -> None:
+    """Somebody else paid for a key: the page with it stays theirs, without where it was paid."""
+    say_where_buyers_pay(bazaar.a, bazaar.a_id, "0911222333")
+    bought = Bought(bazaar, _digital(bazaar, "key")["offer_id"])
+    assert bought.pay(digital_keys={bought.item_id: "ABCD-EFGH"}).status_code == 200
+    with session_scope() as session:
+        orders.complete_after_problem_window(session, now=datetime.now(UTC) + timedelta(days=9))
+    assert bazaar.a.post(f"/seller/{bazaar.a_id}/close").status_code == 200
+    _gone_without(bazaar.a, db)
+    page = bought.buyer.get(f"/me/orders/{bought.order['id']}")
+    assert page.status_code == 200, page.text
+    assert "ABCD-EFGH" in page.text
+    (part,) = page.json()["seller_orders"]
+    assert part["digital_payment"] is None or part["digital_payment"]["pay_to"] is None
+    assert bazaar.staff.get(f"/admin/orders/{bought.order['code']}").status_code == 200
+
+
 def test_why_a_buyer_cancelled_goes_and_why_a_shop_declined_stays(
     bazaar: Bazaar, db: DbSession
 ) -> None:
@@ -456,10 +475,18 @@ def test_one_with_open_orders_there_is_stopped(
     buyer, _ = _buyer_with_an_order(bazaar, EMAIL)
     _again(_me(bazaar.a), monkeypatch)
     db.rollback()
-    assert db.get_one(Seller, uuid.UUID(bazaar.a_id)).status == "suspended"
+    shop = db.get_one(Seller, uuid.UUID(bazaar.a_id))
+    assert (shop.status, shop.contact_phone != "") == ("suspended", True)
+    assert db.scalar(select(Store.description).where(Store.seller_id == shop.id)) == ""
     address = str(buyer.get("/me/addresses").json()[0]["id"])
     refused = buyer.put(f"/cart/items/{bazaar.a128['id']}", json={"quantity": 1})
     assert refused.is_error or checkout(buyer, address, RIDER).is_error
+    # Once staff have closed it, how to reach its owner goes too, with the next look.
+    db.execute(update(Seller).where(Seller.id == shop.id).values(status="closed"))
+    db.commit()
+    _run()
+    db.expire_all()
+    assert db.get_one(Seller, uuid.UUID(bazaar.a_id)).contact_phone == ""
 
 
 def test_the_owner_of_an_account_is_told_what_was_asked(bazaar: Bazaar, db: DbSession) -> None:

@@ -262,8 +262,19 @@ with session_scope() as db:
   expect(await there(site), 'the browser does not find the key');
   await app.bringToFront();
   await app.goto(`${BASE}${search}&app=1`);
+  await app.waitForURL((url) => !url.searchParams.has('app'));
+  await app.waitForLoadState('networkidle');
   expect(!new URL(app.url()).searchParams.has('app'), 'the word stays in the address');
   expect(!(await there(app)), 'the app shows a digital product');
+  // A page that leads on, as to signing in: the tab is the app's all the same.
+  const second = await context.newPage();
+  watch(second, 'app');
+  await second.goto(`${BASE}/en/orders?app=1`, { waitUntil: 'networkidle' });
+  expect(new URL(second.url()).pathname === '/en/sign-in' && await second.evaluate(() => sessionStorage.getItem('markx_app')), 'the tab forgot on the way that it is the app');
+  await second.goto(`${BASE}${search}`);
+  expect(!(await there(second)), 'the app sells a digital product after a page that led on');
+  await second.close();
+  await app.bringToFront();
   await app.goto(`${BASE}/en/p/${listing.body.slug}`);
   await main(app).locator('[data-not-here]').waitFor();
   expect(!(await button(app, en.product.addToCart ?? 'Add to cart').count()), 'the app sells a digital product');

@@ -351,6 +351,8 @@ def views(
     for part in accepted.values():
         # None for a part accepted before D-132: it can still be claimed.
         payment, account = kept.get(part.id, (None, None))
+        if account is not None and buyer_payments.is_gone(account):
+            account = None
         claims = said.get(part.id, [])
         reported_at = payment.problem_reported_at if payment is not None else None
         waits = part.status == SellerOrderStatus.CONFIRMED and part.paid_at is None
