@@ -107,7 +107,7 @@ export function watch(page, who) {
   endsReadingFirst(page);
   page.on('console', (m) => {
     if (cutOff(m.text())) return;
-    if (cut && /ERR_CONNECTION_FAILED|ERR_INTERNET_DISCONNECTED/.test(m.text())) return;
+    if (cut && /ERR_(?:CONNECTION_FAILED|CONNECTION_CLOSED|CONNECTION_RESET|EMPTY_RESPONSE|INTERNET_DISCONNECTED|PROXY_CONNECTION_FAILED)/.test(m.text())) return;
     if (m.type() === 'error' && !/_rsc=|404 \(Not Found\)/.test(m.text())) errors.push(`${who}: ${m.text().slice(0, 160)}`);
   });
   page.on('pageerror', (error) => { if (!cutOff(String(error))) errors.push(`${who}: ${String(error).slice(0, 160)}`); });
