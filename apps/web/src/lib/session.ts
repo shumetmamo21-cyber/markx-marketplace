@@ -46,6 +46,21 @@ export async function shopRefuses(sellerId: string, capability: string, trading 
   return whyNot((await getMe())?.sellers ?? [], sellerId, capability, trading);
 }
 
+/** Whether Telegram opened this page (D-202), as its entry left it said. The page itself looks again
+ * (`components/telegram/Inside.tsx`): a browser inside Telegram has the same cookies. */
+export const isInside = () => hasCookie("in_tg");
+
+export type InsideTelegram = components["schemas"]["TelegramAppOut"];
+
+/** What MarkX knows of the Telegram in which this page is open, and whose links open it there. */
+export const getInsideTelegram = cache(async (): Promise<InsideTelegram | null> => {
+  try {
+    return (await (await serverApi()).GET("/api/v1/telegram-app", {})).data ?? null;
+  } catch {
+    return null; // the page stands without it
+  }
+});
+
 export type SignInMethods = components["schemas"]["SignInMethodsOut"];
 
 /** Which ways of signing in the server offers (D-101). When the API cannot

@@ -98,6 +98,15 @@ the checks actually printed.
 
 ---
 
+# Part A.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000 — MarkX inside Telegram (31 December 2026, D-202)
+
+Part 1 of the founder's request of the evening of 31 December 2026. Branch `claude/sweet-albattani-u4271i-part1`. **Nothing deployed. Migration 0078 only adds.** Details: `docs/DECISIONS.md`, D-202.
+
+**For the founder, in plain words:** after the next launch do the taps of `docs/runbooks/inside-telegram.md`. Ten minutes later links in Telegram open MarkX there.
+
+**For the next engineer:** a link of the bot goes through `_link` in `telegram_bot/keyboards.py`, never written out; a page that a key opens goes through `keyed_page`. Something that a page inside Telegram cannot do gets its other way in `components/telegram/Inside.tsx`, which only stands on
+pages there (`Late` fetches it; written into a page, every page would carry it). A journey opens MarkX inside Telegram with `e2e/telegram-app.mjs`.
+
 # Part A.000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000 — What the last check found (31 December 2026, D-201)
 
 The last part of the founder's request of 31 December 2026. Branch `claude/clever-noether-cnv17l-last`. **Nothing deployed, no migration.** Details: `docs/DECISIONS.md`, D-201.

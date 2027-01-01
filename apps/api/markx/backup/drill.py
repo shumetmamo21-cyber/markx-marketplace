@@ -89,7 +89,7 @@ from markx.backup.restore import (
     restore_set,
     verify_set,
 )
-from markx.backup.runner import BackupContext, run_backup
+from markx.backup.runner import BackupContext, run_backup, run_when_free
 from markx.backup.staff_sign_in import StaffCredentials, sign_in_on_restored
 from markx.core.storage import (
     LocalPrivateStorage,
@@ -631,7 +631,7 @@ def run_drill(
     target_db = f"markx_drill_{started.strftime('%Y%m%d%H%M%S')}_{secrets.token_hex(2)}"
     disposable: DisposableTargets | None = None
     try:
-        outcome = run_backup(ctx)
+        outcome = run_when_free(lambda: run_backup(ctx))
         result.backup_id = run.backup_id = outcome.backup_id
         if outcome.status != "succeeded":
             result.notes.append(

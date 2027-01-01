@@ -69,3 +69,4 @@ The names say what a picture shows:
 - [Ten pages with a made-up name](another-name.md): one change is enough
 - [The day of the domain](the-domain.md): what the staff area says of the domain and its email (D-197)
 - [Small things that the last report left open](small-things-d200.md): hours, names, messages, the staff's pages on a phone, and the pages while Telegram is off (D-200)
+- [MarkX inside Telegram](inside-telegram.md): 13 pages

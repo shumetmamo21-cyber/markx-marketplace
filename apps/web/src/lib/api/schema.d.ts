@@ -6876,6 +6876,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/seller/{seller_id}/price-list/send": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send Price List To My Chat
+         * @description The shop's price list as a message of the bot in the chat of whoever asks, with a link on each
+         *     product, ready to be forwarded to the shop's channel (D-202). For a page inside Telegram, where
+         *     neither sharing nor copying works on every phone.
+         */
+        post: operations["send_price_list_to_my_chat_api_v1_seller__seller_id__price_list_send_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/seller/{seller_id}/product-proposals": {
         parameters: {
             query?: never;
@@ -7206,6 +7228,195 @@ export interface paths {
         get: operations["read_taken_down_picture_api_v1_taken_down_pictures__image_id__get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/telegram-app": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Inside Telegram
+         * @description Whether this page is open inside Telegram, what MarkX knows of that Telegram account, and whose
+         *     links open it there.
+         */
+        get: operations["read_inside_telegram_api_v1_telegram_app_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/telegram-app/create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create Inside Telegram
+         * @description F-35: "Go on with this Telegram account", a new account. Refused while an account has it.
+         */
+        post: operations["create_inside_telegram_api_v1_telegram_app_create_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/telegram-app/enter": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Enter Inside Telegram
+         * @description "Sign in", for whoever has an account with this Telegram account: after signing out, or after
+         *     "Disconnect Telegram", which connects it again. 409 `telegram_app_open_again` when the page has
+         *     been open for longer than a sign-in counts as recent.
+         */
+        post: operations["enter_inside_telegram_api_v1_telegram_app_enter_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/telegram-app/may-write": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Telegram May Write
+         * @description The person let the bot write to them, in Telegram's own question.
+         */
+        post: operations["telegram_may_write_api_v1_telegram_app_may_write_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/telegram-app/open": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Open Inside Telegram
+         * @description The page was opened inside Telegram: its signed start-up data, which is good once and for
+         *     minutes. Whoever has connected this Telegram account is signed in; for anybody else nothing is
+         *     made (F-35). Whoever was signed in here from another Telegram account is so no more.
+         */
+        post: operations["open_inside_telegram_api_v1_telegram_app_open_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/telegram-app/phone": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Take The Phone From Telegram
+         * @description The number, once Telegram has sent it; then MarkX keeps it no longer. `none`: nothing is
+         *     waited for, or it was no Ethiopian mobile number.
+         */
+        post: operations["take_the_phone_from_telegram_api_v1_telegram_app_phone_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/telegram-app/phone/ask": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask Telegram For The Phone
+         * @description The page is about to have Telegram ask for the number. Telegram sends it to MarkX's bot.
+         */
+        post: operations["ask_telegram_for_the_phone_api_v1_telegram_app_phone_ask_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/telegram-app/send-file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send File To My Chat
+         * @description A file that a page of MarkX made (a sign, a card), into the person's own chat with the bot: a
+         *     page inside Telegram cannot save one on every phone. `kind` and `slug`: the shop or the product
+         *     it is about, whose link then stands under it.
+         */
+        post: operations["send_file_to_my_chat_api_v1_telegram_app_send_file_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/telegram-app/sign-in-email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sign In With Email Inside Telegram
+         * @description F-35: "I have an account with an email address": the usual sign-in, with every limit of it
+         *     (D-119). It connects nothing: that the account page does, with a code from the bot (D-130).
+         */
+        post: operations["sign_in_with_email_inside_telegram_api_v1_telegram_app_sign_in_email_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -8675,6 +8886,25 @@ export interface components {
             photos?: string[] | null;
             /** Product */
             product: string;
+        };
+        /** Body_send_file_to_my_chat_api_v1_telegram_app_send_file_post */
+        Body_send_file_to_my_chat_api_v1_telegram_app_send_file_post: {
+            /**
+             * As Photo
+             * @default false
+             */
+            as_photo: boolean;
+            /** File */
+            file: string;
+            /** Kind */
+            kind?: string | null;
+            /**
+             * Lang
+             * @default am
+             */
+            lang: string;
+            /** Slug */
+            slug?: string | null;
         };
         /** Body_set_listing_digital_file_api_v1_seller__seller_id__listings__product_id__digital_file_post */
         Body_set_listing_digital_file_api_v1_seller__seller_id__listings__product_id__digital_file_post: {
@@ -14765,6 +14995,16 @@ export interface components {
             /** Bills */
             bills: components["schemas"]["SendDraftIn"][];
         };
+        /** SendPriceListIn */
+        SendPriceListIn: {
+            /** Category */
+            category?: string | null;
+            /**
+             * List Lang
+             * @default am
+             */
+            list_lang: string;
+        };
         /**
          * SendTooIn
          * @description All of them are sent from now on, those that are named, or none.
@@ -15125,6 +15365,8 @@ export interface components {
             shown: number;
             /** Text */
             text: string | null;
+            /** Text For Telegram */
+            text_for_telegram?: string | null;
             /** Words */
             words: string | null;
         };
@@ -16194,6 +16436,93 @@ export interface components {
              * @description The places of the shop's plan, the owner's included.
              */
             seats: number;
+        };
+        /** TelegramAppCreateIn */
+        TelegramAppCreateIn: {
+            /**
+             * Language
+             * @default am
+             * @enum {string}
+             */
+            language: "am" | "en";
+            /**
+             * Rules Seen
+             * @description The versions of the rules that the page showed (D-153).
+             */
+            rules_seen?: {
+                [key: string]: number;
+            } | null;
+        };
+        /** TelegramAppOpenIn */
+        TelegramAppOpenIn: {
+            /** Init Data */
+            init_data: string;
+        };
+        /**
+         * TelegramAppOut
+         * @description What MarkX knows of the Telegram in which this page is open (D-202).
+         */
+        TelegramAppOut: {
+            /**
+             * Ask To Write
+             * @description This is the person's first order and Telegram does not let the bot write to them yet: the page has Telegram ask them now, not before.
+             * @default false
+             */
+            ask_to_write: boolean;
+            /**
+             * Bot
+             * @description The bot whose links (`t.me/<bot>?startapp=`) open this site inside Telegram. Empty until it is prepared for it.
+             */
+            bot?: string | null;
+            /**
+             * Changed
+             * @description Only right after opening: somebody was signed in or out by it, so a page that was made before says something else.
+             * @default false
+             */
+            changed: boolean;
+            /**
+             * Chat
+             * @description The bot itself, whose chat has the buttons that open this site.
+             */
+            chat?: string | null;
+            /**
+             * First Name
+             * @description As Telegram says it, for the question before an account is made.
+             */
+            first_name?: string | null;
+            /**
+             * Fresh
+             * @description An account that is there can be entered from this page. Otherwise Telegram has to open the page anew.
+             * @default false
+             */
+            fresh: boolean;
+            /**
+             * Signed In
+             * @description Somebody is signed in on this page.
+             * @default false
+             */
+            signed_in: boolean;
+            /**
+             * Standing
+             * @description none (not open inside Telegram, or for too long), connected, disconnected, new (no account has this Telegram account), being_removed or blocked.
+             */
+            standing: string;
+        };
+        /** TelegramAppPhoneOut */
+        TelegramAppPhoneOut: {
+            /**
+             * Of Another
+             * @description Another account has this number, so the signed-in one did not get it.
+             * @default false
+             */
+            of_another: boolean;
+            /** Phone */
+            phone?: string | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "waiting" | "here" | "none";
         };
         /**
          * TelegramCodeIn
@@ -28953,6 +29282,41 @@ export interface operations {
             };
         };
     };
+    send_price_list_to_my_chat_api_v1_seller__seller_id__price_list_send_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                seller_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SendPriceListIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ok"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     propose_product_api_v1_seller__seller_id__product_proposals_post: {
         parameters: {
             query?: never;
@@ -29617,6 +29981,238 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_inside_telegram_api_v1_telegram_app_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TelegramAppOut"];
+                };
+            };
+        };
+    };
+    create_inside_telegram_api_v1_telegram_app_create_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TelegramAppCreateIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    enter_inside_telegram_api_v1_telegram_app_enter_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionOut"];
+                };
+            };
+        };
+    };
+    telegram_may_write_api_v1_telegram_app_may_write_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ok"];
+                };
+            };
+        };
+    };
+    open_inside_telegram_api_v1_telegram_app_open_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TelegramAppOpenIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TelegramAppOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    take_the_phone_from_telegram_api_v1_telegram_app_phone_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TelegramAppPhoneOut"];
+                };
+            };
+        };
+    };
+    ask_telegram_for_the_phone_api_v1_telegram_app_phone_ask_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ok"];
+                };
+            };
+        };
+    };
+    send_file_to_my_chat_api_v1_telegram_app_send_file_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_send_file_to_my_chat_api_v1_telegram_app_send_file_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ok"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    sign_in_with_email_inside_telegram_api_v1_telegram_app_sign_in_email_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmailSignInIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionOut"];
                 };
             };
             /** @description Validation Error */

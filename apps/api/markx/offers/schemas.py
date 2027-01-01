@@ -297,6 +297,9 @@ class ShopPriceListOut(ApiModel):
     left_out: list[PriceListLeftOutOut]
     # The bot's name, when this person's Telegram is connected: there the names are links.
     bot: str | None
+    # The same list for Telegram, with a link at its end that opens the shop inside Telegram (D-202).
+    # Empty while the bot is not prepared for it.
+    text_for_telegram: str | None = None
 
 
 class HeldOfferOut(ApiModel):

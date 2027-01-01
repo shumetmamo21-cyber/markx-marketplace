@@ -37,6 +37,7 @@ from markx.core import settings_store
 from markx.core.config import get_config
 from markx.core.ethiopian import date_in_words, day_in_words, moment_in_words
 from markx.core.money import Money
+from markx.inside import links as inside
 from markx.offers import digital, selectors
 from markx.offers.models import Condition, Inventory, Offer, OfferStatus
 from markx.sellers import buyer_payments, opening
@@ -100,6 +101,8 @@ class PriceList:
     why_words: str | None
     groups: tuple[Group, ...]
     left_out: tuple[LeftOut, ...]
+    # The shop's page on the site, whatever its last line leads to.
+    page: str = ""
 
 
 def clean(name: str) -> str:
@@ -251,9 +254,11 @@ def make(
     category: str | None = None,
     reader: str | None = None,
     now: datetime | None = None,
+    bot: str | None = None,
 ) -> PriceList:
     """The list in `language`, of all products or of one `category` (its slug). The names of the
-    categories to choose from, and what is said to the shop, are in the language of its `reader`."""
+    categories to choose from, and what is said to the shop, are in the language of its `reader`.
+    `bot`: it goes to Telegram, and its links open MarkX inside Telegram (D-202, `inside/links.py`)."""
     language, reader = lang_of(language), lang_of(reader or language)
     now = now or datetime.now(UTC)
     store = db.scalars(select(Store).where(Store.seller_id == seller.id)).one()
@@ -339,11 +344,13 @@ def make(
                 "en" if language == "en" else "am"
             ),
             # The page with the version that the price is for.
-            url=f"{origin}/p/{row['product_slug']}?variant={row['variant_id']}",
+            url=(bot and inside.product_link(bot, language, row["product_slug"], variant.id))
+            or f"{origin}/p/{row['product_slug']}?variant={row['variant_id']}",
         )
-        for heading, row, offer, _ in in_order
+        for heading, row, offer, variant in in_order
     ]  # fmt: skip
-    shop_page = f"{origin}/s/{store.slug}"
+    page = f"{origin}/s/{store.slug}"
+    shop_page = (bot and inside.shop_link(bot, language, store.slug)) or page
     made = _written(shop, day, rows, shop_page, language)
     never = made.more
     if made.more and category is None and len(groups) > 1:
@@ -353,7 +360,7 @@ def make(
                 row for row, one in zip(rows, in_order, strict=True) if one[0][2] == group.slug
             ]
             never += _written(shop, day, of_it, shop_page, language).more
-    return replace(made, never=never, groups=groups, left_out=left)
+    return replace(made, never=never, groups=groups, left_out=left, page=page)
 
 
 def _left_out(

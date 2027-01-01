@@ -42,6 +42,7 @@ SHOP_FRONT = {
     "/checkout/guest": "guest.title",
     "/track/[id]": "reading.at.guestOrder",
     "/sign-in": "auth.title",
+    "/tg": "telegramApp.opening",
     "/register": "email.registerTitle",
     "/confirm-email": "email.confirmTitle",
     "/forgot-password": "email.forgotTitle",

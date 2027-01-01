@@ -32,6 +32,7 @@ from markx.core.schemas import ApiModel, IdempotencyKey
 from markx.images import selectors as image_selectors
 from markx.images import service as images
 from markx.images.schemas import ImageOut
+from markx.inside import links
 from markx.offers import digital, listings, price_list, reminders, selectors, service
 from markx.offers.schemas import (
     CheckInIn,
@@ -162,6 +163,13 @@ def channel_price_list(
             for one in made.left_out
         ],
         bot=telegram_link.bot_username() if connected else None,
+        text_for_telegram=(
+            price_list.make(
+                db, context.seller, list_lang, category=category, reader=lang, bot=bot
+            ).text
+            if made.text is not None and (bot := links.bot_of(db)) is not None
+            else None
+        ),
     )
 
 

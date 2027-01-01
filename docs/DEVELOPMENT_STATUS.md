@@ -84,7 +84,8 @@
   can search inside one shop, a month's bills go out with one press, and lists and exports have no silent end (D-193);
   GitHub builds, keeps and signs the images of each version, and the server takes them when that is proved, instead of building for twelve minutes (D-194); what a last check of all of it found is
   repaired: a shop hears what became of a suggestion, the yearly check of a shop waits on "Today", Telegram says what happened (D-195);
-  the name of the marketplace stands in one place, one small change gives it another one, and a check on GitHub walks through all of it with made-up names (D-196).
+  the name of the marketplace stands in one place, one small change gives it another one, and a check on GitHub walks through all of it with made-up names (D-196);
+  MarkX opens inside Telegram, where nobody types anything to sign in (D-202).
 
 **Live:** for testing since 2 December 2026, on one server at a temporary
 address (D-111, D-112), with test data and no real customers. The server runs the
@@ -200,6 +201,11 @@ hardening session (D-099, pull request #7) as `fae2514`; the staff conflict
 and phone digits session (D-098, pull request #6) as `c70b338`; the checks
 and secret-scan session (D-097, pull request #5) as `d01fef7`, and the
 backup trust hardening session (D-096, pull request #4) as `773bbb6`.
+
+## MarkX inside Telegram (31 December 2026, D-202)
+
+Built and tested on `claude/sweet-albattani-u4271i-part1`. A line in a channel, a price list or a button of the bot opens the page inside Telegram; whoever connected this Telegram account is in at once, somebody new is asked once with two buttons; the number and the
+permission to write come from Telegram; what a page cannot do there has another way. It begins when the founder has prepared the bot (`docs/runbooks/inside-telegram.md`); until then nothing changes. **Not verified:** nothing was tried with the real bot or on a real phone.
 
 ## What the last check found (31 December 2026, D-201)
 

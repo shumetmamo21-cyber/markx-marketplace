@@ -6,6 +6,7 @@ import { BUTTON_QUIET } from "@/lib/ui";
  * (`loading="lazy"`) are fetched first. */
 export function PrintButton({ label }: { label: string }) {
   const print = async () => {
+    if (window.markxTg) return window.markxTg.print();
     const pictures = [...document.querySelectorAll<HTMLImageElement>('main img[loading="lazy"]')];
     for (const picture of pictures) picture.loading = "eager";
     // One that does not come is not waited for longer than this.

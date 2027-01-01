@@ -1,4 +1,4 @@
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 
 import { RegisterForm } from "@/components/EmailForms";
 import { PageLink } from "@/components/PageLink";
@@ -10,7 +10,7 @@ import { registerWords, shownAs } from "@/lib/email-sign-in";
 import { fill, isLocale } from "@/lib/i18n";
 import { getMessages } from "@/lib/messages";
 import { safeNext } from "@/lib/safe-next";
-import { getEmailOffer, getMe, getSignInMethods } from "@/lib/session";
+import { getEmailOffer, getSignedIn, getSignInMethods, isInside } from "@/lib/session";
 import { titled } from "@/lib/title";
 import { BUTTON, CARD } from "@/lib/ui";
 
@@ -25,7 +25,9 @@ export default async function RegisterPage({ params, searchParams }: PageProps<"
   if (!isLocale(lang)) notFound();
   const t = await getMessages(lang);
   const next = safeNext((await searchParams).next, `/${lang}/account`);
-  const me = await getMe();
+  const me = await getSignedIn();
+  // On a page inside Telegram that very Telegram account makes the account (D-202), with one press.
+  if (!me && (await isInside())) redirect(`/${lang}/sign-in?next=${encodeURIComponent(next)}`);
   const [methods, offer] = me ? [null, null] : await Promise.all([getSignInMethods(), getEmailOffer()]);
   const keep = next === `/${lang}/account` ? "" : `?next=${encodeURIComponent(next)}`;
   const e = t.email;

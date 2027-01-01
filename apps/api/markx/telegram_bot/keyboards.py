@@ -5,7 +5,7 @@ A button's data names one action and one seller order id, at most 37 bytes
 store, the role and the order again when the button is pressed, exactly as the
 website does (`markx.telegram_bot.service`).
 
-Links open MarkX itself. The buyer's "order placed" message opens the secure
+Links open MarkX itself, inside Telegram or in the browser (`_link`, D-202). The buyer's "order placed" message opens the secure
 tracking link made for it (D.14, C-10: no sign-in, never the handover code);
 later updates, and every seller message, open the order page, which needs the
 person to be signed in, so the link alone shows nothing.
@@ -22,6 +22,7 @@ from typing import Any
 from markx.core.codes import is_order_code
 from markx.core.config import get_config
 from markx.core.ethiopian import day_in_words
+from markx.inside import links
 from markx.notifications import question_texts, shop_texts, staff_texts, step_texts
 from markx.telegram_bot.texts import DECLINE_REASONS, lang_of, say
 
@@ -44,6 +45,7 @@ CALLBACK = re.compile(
     r"|(?P<word>inbox|checkin|away)"
 )
 MAX_CALLBACK_BYTES = 64
+Button = dict[str, Any]
 # The languages of a price list, the first one first.
 LANGUAGES = ("am", "en")
 # The lists that the staff's morning message leads to one by one: the most urgent.
@@ -76,28 +78,43 @@ OF_THE_SHOP = {
 IN_THE_MESSAGES = frozenset({"report.resolved", "invitation.not_confirmed"})
 
 
-def _button(key: str, language: str, data: str) -> dict[str, str]:
+def _button(key: str, language: str, data: str) -> Button:
     assert len(data.encode()) <= MAX_CALLBACK_BYTES
     return {"text": say(key, language), "callback_data": data}
 
 
-def _link(key: str, language: str, path: str) -> dict[str, str]:
+# Never inside Telegram: the staff area, which has a sign-in of its own (D-101).
+_ONLY_IN_THE_BROWSER = re.compile(r"admin(?:[/?#].*)?", re.DOTALL)
+
+
+def _link(key: str, language: str, path: str) -> Button:
+    """To a page of MarkX: inside Telegram once the bot is prepared for it (D-202), else, and always
+    for staff, in the browser."""
+    language, text = lang_of(language), say(key, language)
+    if not _ONLY_IN_THE_BROWSER.fullmatch(path) and links.bot() is not None:
+        return {"text": text, "web_app": {"url": links.entry(language, path)}}
     origin = get_config().public_origin.rstrip("/")
-    return {"text": say(key, language), "url": f"{origin}/{lang_of(language)}/{path}".rstrip("/")}
+    return {"text": text, "url": f"{origin}/{language}/{path}".rstrip("/")}
 
 
-def _list(language: str, key: str, path: str) -> dict[str, str]:
+def keyed_page(text: str, url: str) -> Button:
+    """To a page that its own link opens, without signing in (an order without an account): Telegram
+    opens that very page, and the link stands in no other address (D-108)."""
+    return {"text": text, **({"web_app": {"url": url}} if links.bot() else {"url": url})}
+
+
+def _list(language: str, key: str, path: str) -> Button:
     """To one list of the staff area, by its name there."""
     link = _link("btn_staff", language, f"admin/{path}")
     return {**link, "text": staff_texts.LISTS[key][lang_of(language)]}
 
 
-def markup(rows: list[list[dict[str, str]]]) -> dict[str, Any] | None:
+def markup(rows: list[list[Button]]) -> dict[str, Any] | None:
     rows = [row for row in rows if row]
     return {"inline_keyboard": rows} if rows else None
 
 
-def buyer_rows(language: str) -> list[list[dict[str, str]]]:
+def buyer_rows(language: str) -> list[list[Button]]:
     """Where a buyer goes from the bot (D-200)."""
     return [
         [_link("btn_my_orders", language, "orders")],
@@ -105,40 +122,38 @@ def buyer_rows(language: str) -> list[list[dict[str, str]]]:
     ]
 
 
-def inbox_button(language: str) -> dict[str, str]:
+def inbox_button(language: str) -> Button:
     return _button("btn_inbox", language, "inbox")
 
 
-def checkin_button(language: str) -> dict[str, str]:
+def checkin_button(language: str) -> Button:
     return _button("btn_checkin", language, "checkin")
 
 
-def away_shop(seller_id: uuid.UUID, name: str) -> dict[str, str]:
+def away_shop(seller_id: uuid.UUID, name: str) -> Button:
     return {"text": name[:60], "callback_data": f"w:{seller_id.hex}"}
 
 
-def away_again(language: str, seller_id: uuid.UUID) -> dict[str, str]:
+def away_again(language: str, seller_id: uuid.UUID) -> Button:
     return _button("btn_away_again", language, f"w:{seller_id.hex}")
 
 
-def away_day(seller_id: uuid.UUID, day: date, language: str) -> dict[str, str]:
+def away_day(seller_id: uuid.UUID, day: date, language: str) -> Button:
     return {
         "text": day_in_words(day, lang_of(language)),
         "callback_data": f"w:{seller_id.hex}:{day:%Y%m%d}",
     }
 
 
-def back_button(language: str, seller_id: uuid.UUID) -> dict[str, str]:
+def back_button(language: str, seller_id: uuid.UUID) -> Button:
     return _button("btn_we_are_back", language, f"w:{seller_id.hex}:now")
 
 
-def hours_link(language: str, seller_id: uuid.UUID) -> dict[str, str]:
+def hours_link(language: str, seller_id: uuid.UUID) -> Button:
     return _link("btn_hours", language, f"seller/{seller_id}/hours")
 
 
-def price_list_rows(
-    language: str, shops: Sequence[tuple[uuid.UUID, str]]
-) -> list[list[dict[str, str]]]:
+def price_list_rows(language: str, shops: Sequence[tuple[uuid.UUID, str]]) -> list[list[Button]]:
     """Under /offers: one press for the price list of a shop, and one for another way to have it."""
     rows = []
     for seller_id, name in shops:
@@ -151,7 +166,7 @@ def price_list_rows(
 
 def shops_to_choose(
     language: str, shops: Sequence[tuple[uuid.UUID, str]], page: int, *, more: bool
-) -> list[list[dict[str, str]]]:
+) -> list[list[Button]]:
     """One button for each shop, and one for the next page of them."""
     rows = [
         [{"text": name[:60], "callback_data": f"s:{seller_id.hex}"}] for seller_id, name in shops
@@ -159,17 +174,17 @@ def shops_to_choose(
     return [*rows, [_button("btn_more_shops", language, f"p:{page + 1}")] if more else []]
 
 
-def all_shops_button(language: str) -> dict[str, str]:
+def all_shops_button(language: str) -> Button:
     return _button("btn_all_shops", language, "p:0")
 
 
-def price_list_languages(language: str, seller_id: uuid.UUID) -> list[dict[str, str]]:
+def price_list_languages(language: str, seller_id: uuid.UUID) -> list[Button]:
     return [_button(f"btn_list_{one}", language, f"l:{seller_id.hex}:{one}") for one in LANGUAGES]
 
 
 def price_list_group(
     language: str, seller_id: uuid.UUID, key: str, name: str, count: int
-) -> dict[str, str]:
+) -> Button:
     data = f"l:{seller_id.hex}:{lang_of(language)}:{key}"
     assert len(data.encode()) <= MAX_CALLBACK_BYTES
     return {
@@ -178,50 +193,48 @@ def price_list_group(
     }
 
 
-def price_list_link(language: str, seller_id: uuid.UUID) -> dict[str, str]:
+def price_list_link(language: str, seller_id: uuid.UUID) -> Button:
     return _link("btn_open", language, f"seller/{seller_id}/price-list")
 
 
-def questions_link(language: str, seller_id: uuid.UUID) -> dict[str, str]:
+def questions_link(language: str, seller_id: uuid.UUID) -> Button:
     return _link("btn_questions", language, f"seller/{seller_id}/questions")
 
 
-def seller_order_link(
-    language: str, seller_id: uuid.UUID, seller_order_id: uuid.UUID
-) -> dict[str, str]:
+def seller_order_link(language: str, seller_id: uuid.UUID, seller_order_id: uuid.UUID) -> Button:
     return _link("btn_open", language, f"seller/{seller_id}/orders/{seller_order_id}")
 
 
-def open_order(language: str, seller_order_id: uuid.UUID, label: str) -> dict[str, str]:
+def open_order(language: str, seller_order_id: uuid.UUID, label: str) -> Button:
     return {"text": label, "callback_data": f"o:{seller_order_id.hex}"}
 
 
-def answer_row(language: str, seller_order_id: uuid.UUID) -> list[dict[str, str]]:
+def answer_row(language: str, seller_order_id: uuid.UUID) -> list[Button]:
     return [
         _button("btn_accept", language, f"a:{seller_order_id.hex}"),
         _button("btn_decline", language, f"d:{seller_order_id.hex}"),
     ]
 
 
-def ready_row(language: str, seller_order_id: uuid.UUID) -> list[dict[str, str]]:
+def ready_row(language: str, seller_order_id: uuid.UUID) -> list[Button]:
     return [_button("btn_ready", language, f"r:{seller_order_id.hex}")]
 
 
-def sent_row(language: str, seller_order_id: uuid.UUID) -> list[dict[str, str]]:
+def sent_row(language: str, seller_order_id: uuid.UUID) -> list[Button]:
     return [_button("btn_sent", language, f"x:{seller_order_id.hex}")]
 
 
 def sent_on_web_row(
     language: str, seller_id: uuid.UUID, seller_order_id: uuid.UUID
-) -> list[dict[str, str]]:
+) -> list[Button]:
     return [_link("btn_sent_on_web", language, f"seller/{seller_id}/orders/{seller_order_id}")]
 
 
-def same_rider_row(language: str, seller_order_id: uuid.UUID) -> list[dict[str, str]]:
+def same_rider_row(language: str, seller_order_id: uuid.UUID) -> list[Button]:
     return [_button("btn_sent_same", language, f"y:{seller_order_id.hex}")]
 
 
-def reason_rows(language: str, seller_order_id: uuid.UUID) -> list[list[dict[str, str]]]:
+def reason_rows(language: str, seller_order_id: uuid.UUID) -> list[list[Button]]:
     return [
         [_button(key, language, f"dr:{n}:{seller_order_id.hex}")]
         for n, key in enumerate(DECLINE_REASONS)
@@ -369,7 +382,10 @@ def for_notification(template: str, params: dict[str, Any], language: str) -> di
     if order_id is not None and tracking is not None and tracking.group(1) == str(order_id):
         # The order placed (C-10): the buyer's secure tracking link, which opens
         # without signing in and never shows the handover code (D.14). It was
-        # made for this message; it expires on its own (`TRACKING_LINK_SECONDS`).
+        # made for this message; it expires on its own (`TRACKING_LINK_SECONDS`). Inside
+        # Telegram its buyer is signed in, and reads the whole order.
+        if links.bot() is not None:
+            return markup([[_link("btn_open", language, f"orders/{order_id}")]])
         return markup(
             [[_link("btn_open", language, f"track/{tracking.group(1)}{tracking.group(2)}")]]
         )

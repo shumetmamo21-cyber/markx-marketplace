@@ -43,5 +43,7 @@ export function safeNext(value: string | string[] | undefined | null, fallback: 
   // The parser takes "." and ".." out of a path, and what is left may begin
   // with two slashes, which a browser reads as another site (D-133).
   if (url.pathname.startsWith("//")) return fallback;
-  return `${url.pathname}${url.search}${url.hash}`;
+  // Nor may it carry somebody's start-up data of Telegram, which would sign its reader in as them
+  // (D-202). Telegram alone puts that there, when it opens a page itself.
+  return `${url.pathname}${url.search}${/tgWebApp/i.test(decoded) ? "" : url.hash}`;
 }

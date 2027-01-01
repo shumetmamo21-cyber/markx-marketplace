@@ -30,3 +30,31 @@ def test_who_says_nothing_is_silent_in_the_pass_that_comes_a_day_later(
     now = ASKED + (BUYER_IS_SILENT - BUYER_IS_ASKED_AGAIN) + later
     Book._problem_goes_on(book, part, now)
     assert ended == (["system"] if over else [])
+
+
+def test_the_played_telegram_answers_what_the_worker_asks_of_its_bot(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """D-202: nothing that the play does reaches the real Telegram."""
+    from markx.kept import texts as kept_texts
+    from markx.notifications import email_texts, push
+    from markx.ops import telegram_setup
+    from play.outside import Telegram
+    from play.world import World
+
+    for where, names in (
+        (telegram_setup.BotApi, ("call",)), (push, ("UrllibTransport",)),
+        (push.BotApiPushSender, ("send",)), (kept_texts, ("news_email", "link_email", "lost_email")),
+        (email_texts, ("order_email", "staff_email", "prices_email")),
+    ):  # fmt: skip
+        for name in names:
+            monkeypatch.setattr(where, name, getattr(where, name))  # put back after this test
+    monkeypatch.setattr(telegram_setup.urllib3, "PoolManager", lambda **_: None)
+    here = cast("Any", SimpleNamespace(telegram=Telegram(lambda: ASKED, "a_bot")))
+    World._listen(here)
+    api = telegram_setup.BotApi("123:PLAY-ONLY")
+    assert api.call("getMe") == {"username": "a_bot", "has_main_web_app": False}
+    assert api.call("setChatMenuButton", {}) is True
+    here.telegram.away = True
+    with pytest.raises(telegram_setup.SetupFailed):
+        api.call("getMe")

@@ -123,6 +123,8 @@ def test_the_worker_runs_the_jobs_that_were_waiting_for_it(db: Session) -> None:
         "billing.prepare_monthly": 0,  # no fee charged yet (D-116)
         "billing.remind_and_pause": 0,  # no bill sent (D-116)
         "accounts.cut_telegram": 0,  # nobody takes one off (D-135)
+        "telegram.look_at_the_app": 0,  # no real bot (D-202)
+        "telegram.forget_numbers": 0,  # none was sent (D-202)
         "rules.tell_everybody": 0,  # nothing is published (D-155)
         "retention.prune": 0,  # nothing old enough (F-08, D-083)
         "ops.reconcile": 0,  # nothing out of line (D-064)
@@ -172,6 +174,8 @@ def test_the_worker_runs_the_jobs_that_were_waiting_for_it(db: Session) -> None:
         "billing.prepare_monthly": (True, 0),
         "billing.remind_and_pause": (True, 0),
         "accounts.cut_telegram": (True, 0),
+        "telegram.look_at_the_app": (True, 0),
+        "telegram.forget_numbers": (True, 0),
         "rules.tell_everybody": (True, 0),
         "ops.reconcile": (True, 0),
         "ops.watch": (True, 0),

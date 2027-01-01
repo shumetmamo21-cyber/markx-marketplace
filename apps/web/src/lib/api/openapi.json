@@ -3109,6 +3109,56 @@
         "title": "Body_propose_product_api_v1_seller__seller_id__product_proposals_post",
         "type": "object"
       },
+      "Body_send_file_to_my_chat_api_v1_telegram_app_send_file_post": {
+        "properties": {
+          "as_photo": {
+            "default": false,
+            "title": "As Photo",
+            "type": "boolean"
+          },
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "type": "string"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "pattern": "^(product|store)$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kind"
+          },
+          "lang": {
+            "default": "am",
+            "pattern": "^(am|en)$",
+            "title": "Lang",
+            "type": "string"
+          },
+          "slug": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Slug"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_send_file_to_my_chat_api_v1_telegram_app_send_file_post",
+        "type": "object"
+      },
       "Body_set_listing_digital_file_api_v1_seller__seller_id__listings__product_id__digital_file_post": {
         "properties": {
           "file": {
@@ -19015,6 +19065,31 @@
         "title": "SendDraftsIn",
         "type": "object"
       },
+      "SendPriceListIn": {
+        "additionalProperties": false,
+        "properties": {
+          "category": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category"
+          },
+          "list_lang": {
+            "default": "am",
+            "pattern": "^(am|en)$",
+            "title": "List Lang",
+            "type": "string"
+          }
+        },
+        "title": "SendPriceListIn",
+        "type": "object"
+      },
       "SendTooIn": {
         "additionalProperties": false,
         "description": "All of them are sent from now on, those that are named, or none.",
@@ -20079,6 +20154,17 @@
               }
             ],
             "title": "Text"
+          },
+          "text_for_telegram": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text For Telegram"
           },
           "words": {
             "anyOf": [
@@ -23007,6 +23093,168 @@
           "invitations"
         ],
         "title": "TeamRoomOut",
+        "type": "object"
+      },
+      "TelegramAppCreateIn": {
+        "additionalProperties": false,
+        "properties": {
+          "language": {
+            "default": "am",
+            "enum": [
+              "am",
+              "en"
+            ],
+            "title": "Language",
+            "type": "string"
+          },
+          "rules_seen": {
+            "anyOf": [
+              {
+                "maxProperties": 2,
+                "patternProperties": {
+                  "^(buyers|privacy)$": {
+                    "type": "integer"
+                  }
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The versions of the rules that the page showed (D-153).",
+            "title": "Rules Seen"
+          }
+        },
+        "title": "TelegramAppCreateIn",
+        "type": "object"
+      },
+      "TelegramAppOpenIn": {
+        "additionalProperties": false,
+        "properties": {
+          "init_data": {
+            "maxLength": 8192,
+            "minLength": 1,
+            "title": "Init Data",
+            "type": "string"
+          }
+        },
+        "required": [
+          "init_data"
+        ],
+        "title": "TelegramAppOpenIn",
+        "type": "object"
+      },
+      "TelegramAppOut": {
+        "additionalProperties": false,
+        "description": "What MarkX knows of the Telegram in which this page is open (D-202).",
+        "properties": {
+          "ask_to_write": {
+            "default": false,
+            "description": "This is the person's first order and Telegram does not let the bot write to them yet: the page has Telegram ask them now, not before.",
+            "title": "Ask To Write",
+            "type": "boolean"
+          },
+          "bot": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The bot whose links (`t.me/<bot>?startapp=`) open this site inside Telegram. Empty until it is prepared for it.",
+            "title": "Bot"
+          },
+          "changed": {
+            "default": false,
+            "description": "Only right after opening: somebody was signed in or out by it, so a page that was made before says something else.",
+            "title": "Changed",
+            "type": "boolean"
+          },
+          "chat": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The bot itself, whose chat has the buttons that open this site.",
+            "title": "Chat"
+          },
+          "first_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "As Telegram says it, for the question before an account is made.",
+            "title": "First Name"
+          },
+          "fresh": {
+            "default": false,
+            "description": "An account that is there can be entered from this page. Otherwise Telegram has to open the page anew.",
+            "title": "Fresh",
+            "type": "boolean"
+          },
+          "signed_in": {
+            "default": false,
+            "description": "Somebody is signed in on this page.",
+            "title": "Signed In",
+            "type": "boolean"
+          },
+          "standing": {
+            "description": "none (not open inside Telegram, or for too long), connected, disconnected, new (no account has this Telegram account), being_removed or blocked.",
+            "title": "Standing",
+            "type": "string"
+          }
+        },
+        "required": [
+          "standing"
+        ],
+        "title": "TelegramAppOut",
+        "type": "object"
+      },
+      "TelegramAppPhoneOut": {
+        "additionalProperties": false,
+        "properties": {
+          "of_another": {
+            "default": false,
+            "description": "Another account has this number, so the signed-in one did not get it.",
+            "title": "Of Another",
+            "type": "boolean"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          },
+          "state": {
+            "enum": [
+              "waiting",
+              "here",
+              "none"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state"
+        ],
+        "title": "TelegramAppPhoneOut",
         "type": "object"
       },
       "TelegramCodeIn": {
@@ -44462,6 +44710,60 @@
         ]
       }
     },
+    "/api/v1/seller/{seller_id}/price-list/send": {
+      "post": {
+        "description": "The shop's price list as a message of the bot in the chat of whoever asks, with a link on each\nproduct, ready to be forwarded to the shop's channel (D-202). For a page inside Telegram, where\nneither sharing nor copying works on every phone.",
+        "operationId": "send_price_list_to_my_chat_api_v1_seller__seller_id__price_list_send_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "seller_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Seller Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SendPriceListIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ok"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Send Price List To My Chat",
+        "tags": [
+          "seller: offers"
+        ]
+      }
+    },
     "/api/v1/seller/{seller_id}/product-proposals": {
       "post": {
         "description": "A seller proposes a product missing from the catalogue, with at least\none photo of it (D-113): `product` holds the same fields as a staff\nmember's new product, as JSON; `photos` one file each. It is shown to\nnobody until catalogue staff approve it or merge it into an existing one,\nand the photos become its catalogue pictures. 201 the first time; 200\nwith the same suggestion when the same `idempotency_key` is sent again\n(D-128).",
@@ -45628,6 +45930,284 @@
         "summary": "Read Taken Down Picture",
         "tags": [
           "orders"
+        ]
+      }
+    },
+    "/api/v1/telegram-app": {
+      "get": {
+        "description": "Whether this page is open inside Telegram, what MarkX knows of that Telegram account, and whose\nlinks open it there.",
+        "operationId": "read_inside_telegram_api_v1_telegram_app_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TelegramAppOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Read Inside Telegram",
+        "tags": [
+          "telegram"
+        ]
+      }
+    },
+    "/api/v1/telegram-app/create": {
+      "post": {
+        "description": "F-35: \"Go on with this Telegram account\", a new account. Refused while an account has it.",
+        "operationId": "create_inside_telegram_api_v1_telegram_app_create_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TelegramAppCreateIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Inside Telegram",
+        "tags": [
+          "telegram"
+        ]
+      }
+    },
+    "/api/v1/telegram-app/enter": {
+      "post": {
+        "description": "\"Sign in\", for whoever has an account with this Telegram account: after signing out, or after\n\"Disconnect Telegram\", which connects it again. 409 `telegram_app_open_again` when the page has\nbeen open for longer than a sign-in counts as recent.",
+        "operationId": "enter_inside_telegram_api_v1_telegram_app_enter_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Enter Inside Telegram",
+        "tags": [
+          "telegram"
+        ]
+      }
+    },
+    "/api/v1/telegram-app/may-write": {
+      "post": {
+        "description": "The person let the bot write to them, in Telegram's own question.",
+        "operationId": "telegram_may_write_api_v1_telegram_app_may_write_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ok"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Telegram May Write",
+        "tags": [
+          "telegram"
+        ]
+      }
+    },
+    "/api/v1/telegram-app/open": {
+      "post": {
+        "description": "The page was opened inside Telegram: its signed start-up data, which is good once and for\nminutes. Whoever has connected this Telegram account is signed in; for anybody else nothing is\nmade (F-35). Whoever was signed in here from another Telegram account is so no more.",
+        "operationId": "open_inside_telegram_api_v1_telegram_app_open_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TelegramAppOpenIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TelegramAppOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Open Inside Telegram",
+        "tags": [
+          "telegram"
+        ]
+      }
+    },
+    "/api/v1/telegram-app/phone": {
+      "post": {
+        "description": "The number, once Telegram has sent it; then MarkX keeps it no longer. `none`: nothing is\nwaited for, or it was no Ethiopian mobile number.",
+        "operationId": "take_the_phone_from_telegram_api_v1_telegram_app_phone_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TelegramAppPhoneOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Take The Phone From Telegram",
+        "tags": [
+          "telegram"
+        ]
+      }
+    },
+    "/api/v1/telegram-app/phone/ask": {
+      "post": {
+        "description": "The page is about to have Telegram ask for the number. Telegram sends it to MarkX's bot.",
+        "operationId": "ask_telegram_for_the_phone_api_v1_telegram_app_phone_ask_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ok"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Ask Telegram For The Phone",
+        "tags": [
+          "telegram"
+        ]
+      }
+    },
+    "/api/v1/telegram-app/send-file": {
+      "post": {
+        "description": "A file that a page of MarkX made (a sign, a card), into the person's own chat with the bot: a\npage inside Telegram cannot save one on every phone. `kind` and `slug`: the shop or the product\nit is about, whose link then stands under it.",
+        "operationId": "send_file_to_my_chat_api_v1_telegram_app_send_file_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_send_file_to_my_chat_api_v1_telegram_app_send_file_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ok"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Send File To My Chat",
+        "tags": [
+          "telegram"
+        ]
+      }
+    },
+    "/api/v1/telegram-app/sign-in-email": {
+      "post": {
+        "description": "F-35: \"I have an account with an email address\": the usual sign-in, with every limit of it\n(D-119). It connects nothing: that the account page does, with a code from the bot (D-130).",
+        "operationId": "sign_in_with_email_inside_telegram_api_v1_telegram_app_sign_in_email_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailSignInIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Sign In With Email Inside Telegram",
+        "tags": [
+          "telegram"
         ]
       }
     },

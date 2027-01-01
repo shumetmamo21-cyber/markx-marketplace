@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session
 
 from markx.accounts.permissions import SellerCapability
 from markx.core.errors import AppError
+from markx.inside import links
 from markx.offers import price_list
 from markx.sellers.models import Seller, Store
 from markx.telegram_bot import keyboards as kb
@@ -51,7 +52,7 @@ def named(db: Session, stores: Sequence[Seller]) -> list[tuple[uuid.UUID, str]]:
     return sorted(names.items(), key=lambda one: (one[1].casefold(), one[0]))
 
 
-def buttons(db: Session, stores: Sequence[Seller], language: str) -> list[list[dict[str, str]]]:
+def buttons(db: Session, stores: Sequence[Seller], language: str) -> list[list[kb.Button]]:
     names = _names(db, [store.id for store in stores])
     return kb.price_list_rows(language, [(store.id, names[store.id]) for store in stores])
 
@@ -76,20 +77,24 @@ def message(
     if group is not None:
         there = price_list.make(db, seller, language, reader=reader).groups
         slug = next((one.slug for one in there if one.key == group), "")
-    made = price_list.make(db, seller, language, category=slug, reader=reader)
+    made = price_list.make(db, seller, language, category=slug, reader=reader, bot=links.bot_of(db))
     if made.text is None:
         rows = _none_now(db, user_id, seller, reader)
         return words(
             made.why_words or "", kb.markup([*rows, [kb.price_list_link(reader, seller_id)]])
         )
+    return {**words(made.text), **as_message(made)}
+
+
+def as_message(made: price_list.PriceList) -> dict[str, Any]:
+    """What Telegram is told about the text of a list beside its words."""
     return {
-        **words(made.text),
         "entities": [
             {"type": "text_link", "offset": one.offset, "length": one.length, "url": one.url}
             for one in made.links
         ],
         # Under the list Telegram shows the shop's page, not that of the first product.
-        "link_preview_options": {"url": made.links[-1].url},
+        "link_preview_options": {"url": made.page},
     }
 
 
@@ -143,7 +148,7 @@ def choose(
 
 def _none_now(
     db: Session, user_id: uuid.UUID, seller: Seller, language: str
-) -> list[list[dict[str, str]]]:
+) -> list[list[kb.Button]]:
     """Under the words that there is no list: "We are back", for whoever may press it (D-195)."""
     from markx.accounts.deps import seller_membership
 

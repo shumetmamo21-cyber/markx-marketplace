@@ -27,11 +27,10 @@ _PRESSED = re.compile(r"k([sa]):([0-9a-f]{32})")
 SHOWN = 20
 
 
-def _open(kept: KeptOrder, order: Order, language: str) -> dict[str, str]:
-    return {
-        "text": say("btn_kept_open", language, code=order.code),
-        "url": keeping.link_of(kept, order, language),
-    }
+def _open(kept: KeptOrder, order: Order, language: str) -> keyboards.Button:
+    return keyboards.keyed_page(
+        say("btn_kept_open", language, code=order.code), keeping.link_of(kept, order, language)
+    )
 
 
 def show_button(language: str) -> dict[str, str]:

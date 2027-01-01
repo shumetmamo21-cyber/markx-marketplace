@@ -58,6 +58,7 @@
 - Counters that stop misuse: about two days.
 - A corrected email address that nobody confirmed: 7 days.
 - Steps of signing in with Telegram, and records of emails: 30 days.
+- In whose Telegram a page of [[brand]] was open, with the first name there: at most two days. The phone number that you let Telegram give to that page: until the page has it, at most a few minutes.
 - The list of where you are signed in: 90 days after each ends. Records of emails with news of an order, and of sent Telegram messages: 90 days. When a guest keeps an order, that a message was sent stays with the order, without the number or address.
 - The phone number you left when you asked for a product: 90 days after the answer.
 - That it was you who asked a shop a question: 90 days. The question and the answer stay without you.
@@ -80,6 +81,7 @@
 - Your cart as a visitor: 30 days.
 - Your language, and the town or the area where your goods should go, once you have said it: one year.
 - For some minutes: the steps of signing in with Telegram.
+- When you open [[brand]] inside Telegram: in whose Telegram the page is open, for at most 12 hours; and that it is open there, in which of its apps, until Telegram is closed.
 - When an important step asks you to sign in again first: what you typed for it, for 15 minutes, in this window alone. For a shop that is for example who joins its team; for [[brand]]'s staff a setting, the fee, or who works here and as what. Never a password.
 - A question that you typed for a shop before you signed in: for half an hour, in this window alone, until it is sent.
 - When you order as a guest: a key with which the page shows you the link to your order again, for 30 minutes, in this window alone.

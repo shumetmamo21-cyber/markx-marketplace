@@ -768,6 +768,8 @@ EVERYDAY = {
     "POST /seller/{seller_id}/orders/{seller_order_id}/payment",
     "POST /seller/{seller_id}/orders/{seller_order_id}/payment-not-received",
     "POST /seller/{seller_id}/orders/{seller_order_id}/problem/answer",
+    # Its own prices, to its own chat (D-202).
+    "POST /seller/{seller_id}/price-list/send",
     "POST /seller/{seller_id}/orders/{seller_order_id}/problem/done",
     "POST /seller/{seller_id}/orders/{seller_order_id}/problem/goods-good",
     "POST /seller/{seller_id}/orders/{seller_order_id}/problem/photos",

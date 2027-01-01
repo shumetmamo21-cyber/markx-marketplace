@@ -635,6 +635,15 @@ _WRITTEN: tuple[SettingSpec, ...] = (
         "Nothing is made until they choose. On: the founder's decision F-35 (D-120). Off makes "
         "the new account at once, as before D-120.",
     ),
+    # D-202: whether the bot is prepared for it Telegram says itself (`inside/links.py`).
+    SettingSpec(
+        "telegram.open_inside",
+        True,
+        "bool",
+        "Links in Telegram (in the bot, in a shop's price list and where something is shared "
+        "there) open [[brand]] inside Telegram, once the bot is prepared for it at @BotFather. Off: "
+        "they open the site in the browser. Links that were given before go on working (D-202).",
+    ),
     # F-36, decided by the founder (D-121): a phone number never connects
     # Telegram to an existing account; an invitation link made for the person
     # does. PROVISIONAL (P-121-1, D-121): how long a link lives is the

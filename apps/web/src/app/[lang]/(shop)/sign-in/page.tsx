@@ -5,6 +5,7 @@ import { PageLink } from "@/components/PageLink";
 import { rulesShown } from "@/components/RulesSentence";
 import { SignInForm } from "@/components/SignInForm";
 import { SignOutButton } from "@/components/SignOutButton";
+import { Late } from "@/components/telegram/Late";
 import { TelegramSignIn } from "@/components/TelegramSignIn";
 import { accountHref } from "@/lib/account-parts";
 import { turnstileSiteKey } from "@/lib/bot-check";
@@ -12,7 +13,7 @@ import { shownAs, signInWords } from "@/lib/email-sign-in";
 import { fill, isLocale } from "@/lib/i18n";
 import { getMessages } from "@/lib/messages";
 import { safeNext } from "@/lib/safe-next";
-import { getGuestCheckoutTerms, getMe, getSignInMethods } from "@/lib/session";
+import { getGuestCheckoutTerms, getMe, getInsideTelegram, getSignInMethods, isInside } from "@/lib/session";
 import { openShop } from "@/lib/shops";
 import { titled } from "@/lib/title";
 import { BUTTON, BUTTON_QUIET, CARD, HEADING, LINK } from "@/lib/ui";
@@ -33,6 +34,8 @@ export default async function SignInPage({ params, searchParams }: PageProps<"/[
   // only while the server has SMS switched on, as a backup.
   const methods = me ? null : await getSignInMethods();
   // No account at all: a visitor may order as a guest (C-07, D-108).
+  // On a page inside Telegram that very Telegram account is the way in (D-202).
+  const inside = !me && methods?.telegram && (await isInside()) ? await getInsideTelegram() : null;
   const guest = me ? null : await getGuestCheckoutTerms();
   const keep = next === `/${lang}/orders` ? "" : `?next=${encodeURIComponent(next)}`;
   const e = t.email;
@@ -50,6 +53,22 @@ export default async function SignInPage({ params, searchParams }: PageProps<"/[
       <p><PageLink href={`/${lang}/selling`} className={LINK}>{t.guide.link}</PageLink></p>
     </section>
   );
+  const order = guest?.enabled ? (
+    <section aria-labelledby="guest-order" className="space-y-2 pt-2">
+      <h2 id="guest-order" className={HEADING}>{inside ? t.withoutTelegram.guest.noTelegram : t.guest.noTelegram}</h2>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <PageLink href={`/${lang}/checkout/guest`} className={BUTTON_QUIET}>{t.guest.orderAsGuest}</PageLink>
+        <PageLink href={`/${lang}/lost-order`} className={LINK}>{t.lostOrder.link}</PageLink>
+      </div>
+    </section>
+  ) : null;
+  const byEmail = methods?.email ? (
+    <section aria-labelledby="email-sign-in" className={`${CARD} space-y-4 p-5`}>
+      <h2 id="email-sign-in" className="sr-only">{e.continue}</h2>
+      <p className="text-slate">{methods.telegram ? e.lead : e.leadEmailOnly}</p>
+      <EmailSignInForm lang={lang} t={{ email: signInWords(e), apiErrors: t.apiErrors }} next={next} />
+    </section>
+  ) : null;
   return (
     <div className="mx-auto max-w-md space-y-5">
       <h1 className="text-2xl font-extrabold">{me ? t.nav.account : t.auth.title}</h1>
@@ -63,15 +82,17 @@ export default async function SignInPage({ params, searchParams }: PageProps<"/[
             <SignOutButton label={t.auth.signOut} home={`/${lang}`} />
           </div>
         </div>
+      ) : inside ? (
+        <>
+          <Late name="SignInInside" props={{ lang, t: { telegramApp: t.telegramApp, telegram: t.auth.telegram, apiErrors: t.apiErrors }, known: inside, next, ...rules }}><p role="status" className="font-semibold">{t.telegramApp.opening}</p></Late>
+          {/* A page that does not know its Telegram: the address still opens an account. */}
+          {inside.standing === "none" ? byEmail : null}
+          {/* Not beside "You are signed in". */}
+          <div className="[[data-sign-in-inside=connect]~&]:hidden">{order}</div>
+        </>
       ) : (
         <>
-          {methods?.email ? (
-            <section aria-labelledby="email-sign-in" className={`${CARD} space-y-4 p-5`}>
-              <h2 id="email-sign-in" className="sr-only">{e.continue}</h2>
-              <p className="text-slate">{methods.telegram ? e.lead : e.leadEmailOnly}</p>
-              <EmailSignInForm lang={lang} t={{ email: signInWords(e), apiErrors: t.apiErrors }} next={next} />
-            </section>
-          ) : null}
+          {byEmail}
           {methods?.telegram ? (
             <>
               {methods.email ? <p className="text-center font-semibold text-slate">{e.or}</p> : <p className="text-slate">{t.auth.leadTelegram}</p>}
@@ -108,15 +129,7 @@ export default async function SignInPage({ params, searchParams }: PageProps<"/[
             </section>
           ) : null}
           {!methods?.email && !methods?.telegram && !methods?.sms ? <p role="alert" className="font-semibold">{t.auth.unavailable}</p> : null}
-          {guest?.enabled ? (
-            <section aria-labelledby="guest-order" className="space-y-2 pt-2">
-              <h2 id="guest-order" className={HEADING}>{t.guest.noTelegram}</h2>
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-                <PageLink href={`/${lang}/checkout/guest`} className={BUTTON_QUIET}>{t.guest.orderAsGuest}</PageLink>
-                <PageLink href={`/${lang}/lost-order`} className={LINK}>{t.lostOrder.link}</PageLink>
-              </div>
-            </section>
-          ) : null}
+          {order}
         </>
       )}
       {selling && !me ? null : sell}

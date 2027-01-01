@@ -880,7 +880,12 @@ def add_email(
 
 def sign_out_everywhere(db: DbSession, user_id: uuid.UUID) -> None:
     """Every session ends, and with them any link to choose a new password
-    that MarkX emailed: whoever has one open elsewhere is out as well (D-122)."""
+    that MarkX emailed: whoever has one open elsewhere is out as well (D-122). So is every page that
+    is still open inside Telegram (D-202); before the account, as everywhere."""
+    # Imported here: signing in inside Telegram builds on this module.
+    from markx.inside import service as inside
+
+    inside.end_visits(db, db.scalar(select(User.bound_telegram_id).where(User.id == user_id)))
     _lock_user(db, user_id)
     service.end_all_sessions(db, user_id)
     recovery_codes.revoke_reset_links(db, user_id, _now())

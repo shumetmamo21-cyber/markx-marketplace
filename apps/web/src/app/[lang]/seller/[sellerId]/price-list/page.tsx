@@ -12,8 +12,8 @@ import { serverApi } from "@/lib/api/server";
 import { one } from "@/lib/browse";
 import { fill, isLocale } from "@/lib/i18n";
 import { getMessages } from "@/lib/messages";
-import { moreWords, type Way, wayBack, wayToOpen } from "@/lib/price-list";
-import { getMe } from "@/lib/session";
+import { listErrors, moreWords, type Way, wayBack, wayToOpen } from "@/lib/price-list";
+import { getMe, isInside } from "@/lib/session";
 import { shopTitled } from "@/lib/title";
 import { BUTTON, BUTTON_QUIET, CARD, FIELD, HEADING, LINK } from "@/lib/ui";
 import { langOf } from "@/lib/words-lang";
@@ -65,7 +65,12 @@ export default async function SellerPriceListPage({ params, searchParams }: Page
           <h2 id="the-list" className={HEADING}>{s.priceListHere}</h2>
           <div lang={listLang} data-price-list="" className="rounded-card border border-highland bg-white p-4 whitespace-pre-wrap wrap-anywhere">{list.text}</div>
           <NeedsScript words={s.priceListNoScript} />
-          <PassOnList text={list.text} t={{ share: t.share.telegram, priceListCopy: s.priceListCopy, priceListCopied: s.priceListCopied, priceListCopyFailed: s.priceListCopyFailed }} />
+          <PassOnList
+            text={list.text}
+            forTelegram={list.text_for_telegram ?? null}
+            chat={(await isInside()) ? { sellerId, list_lang: listLang, category: category ?? null } : null}
+            t={{ telegramApp: t.telegramApp, apiErrors: listErrors(t), share: t.share.telegram, priceListCopy: s.priceListCopy, priceListCopied: s.priceListCopied, priceListCopyFailed: s.priceListCopyFailed }}
+          />
           <p className="text-sm text-slate">{s.priceListShareHint}</p>
           {more ? <Note>{more}</Note> : null}
           <p className="text-sm">{s.priceListOpens}</p>

@@ -24,6 +24,8 @@ from markx.accounts import telegram_removal
 from markx.billing import service as billing
 from markx.core.db import session_scope
 from markx.images import copies
+from markx.inside import links
+from markx.inside import service as inside
 from markx.offers import reminders
 from markx.offers import service as offers
 from markx.ops import retention, staff_news
@@ -162,6 +164,10 @@ JOBS: tuple[Job, ...] = (
     # The Telegram accounts that owners take off for good, seven days after they
     # were told how to call it back (D-135).
     Job("accounts.cut_telegram", timedelta(minutes=10), telegram_removal.cut_due),
+    # Whether the bot is prepared for MarkX inside Telegram, as Telegram itself says (D-202).
+    Job("telegram.look_at_the_app", timedelta(minutes=10), links.look),
+    # A number that Telegram sent to a page that was closed before it took it (D-202).
+    Job("telegram.forget_numbers", timedelta(minutes=1), inside.forget_numbers),
     # A new version of the terms for buyers or of the privacy notice (D-155).
     Job("rules.tell_everybody", timedelta(minutes=1), telling.tell_everybody),
     # Deleting old search logs and rate-limit counters (H.2). PROVISIONAL

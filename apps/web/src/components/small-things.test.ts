@@ -17,7 +17,7 @@ vi.mock("next/navigation", async (original) => ({
     throw new Error(`redirect ${to}`);
   },
 }));
-vi.mock("@/lib/session", () => ({ shopRefuses: async () => null }));
+vi.mock("@/lib/session", () => ({ shopRefuses: async () => null, getInsideTelegram: async () => null }));
 vi.mock("@/lib/messages", () => ({ getMessages: async (lang: string) => (lang === "am" ? am : en) }));
 vi.mock("@/lib/share", async (original) => ({ ...(await original<object>()), publicOrigin: () => "https://markx.example" }));
 const asked: { path: string; query: Record<string, unknown> }[] = [];

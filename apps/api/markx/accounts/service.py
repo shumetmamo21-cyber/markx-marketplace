@@ -107,6 +107,7 @@ _NOT_FOR_STAFF = frozenset(
         SignInMethod.PASSWORD.value,
         SignInMethod.RECOVERY_CODE.value,
         SignInMethod.EMAIL_LINK.value,  # D-122
+        SignInMethod.MINI_APP.value,  # D-202: the staff area never opens inside Telegram
     }
 )
 
@@ -1046,6 +1047,9 @@ def active_staff_for(db: DbSession, user_id: uuid.UUID) -> StaffMember | None:
 class TelegramIdentity:
     id: int
     first_name: str | None
+    # Of their Telegram, and whether the bot may write to them, as Telegram says (D-202).
+    language: str | None = None
+    may_write: bool = False
 
 
 def verify_telegram_init_data(
@@ -1106,18 +1110,26 @@ def verify_telegram_init_data(
     except (ValueError, KeyError, TypeError):
         raise invalid from None
     if db is not None and purpose is not None:
-        _use_init_data_once(db, received_hash, purpose)
-    first_name = telegram_user.get("first_name")
+        use_init_data_once(db, received_hash, purpose)
+    first_name, language = telegram_user.get("first_name"), telegram_user.get("language_code")
     return TelegramIdentity(
-        id=telegram_id, first_name=first_name if isinstance(first_name, str) else None
+        id=telegram_id,
+        first_name=first_name if isinstance(first_name, str) else None,
+        language=language if isinstance(language, str) else None,
+        may_write=telegram_user.get("allows_write_to_pm") is True,
     )
 
 
-def _use_init_data_once(db: DbSession, signature: str, purpose: str) -> None:
+def init_data_digest(signature: str) -> bytes:
+    """What is kept of start-up data: a keyed hash of Telegram's signature."""
+    return keyed_hash("telegram-init-data", signature)
+
+
+def use_init_data_once(db: DbSession, signature: str, purpose: str) -> None:
     """Remember signed start-up data as used for `purpose`; refuse it if it
     was used for that purpose before (M4). Committed at once, in its own
     transaction, so a refusal later in the request cannot undo it."""
-    digest = keyed_hash("telegram-init-data", signature)
+    digest = init_data_digest(signature)
     with get_session_factory()() as side:
         first = side.execute(
             pg_insert(TelegramInitDataUse)
@@ -1165,7 +1177,7 @@ def telegram_sign_in(
         raise PermissionDenied("account_blocked", "This account cannot sign in.")
     # Used up only by a sign-in that succeeds (M4), so the same start-up can
     # still sign in once the person has linked this Telegram account.
-    _use_init_data_once(db, dict(parse_qsl(init_data, keep_blank_values=True))["hash"], "sign_in")
+    use_init_data_once(db, dict(parse_qsl(init_data, keep_blank_values=True))["hash"], "sign_in")
     # Cookies are unreliable in embedded web views, so the Mini App carries its
     # session in a header, issued afresh at each launch (blueprint F.4).
     token = start_session(
