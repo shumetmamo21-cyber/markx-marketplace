@@ -76,7 +76,11 @@ def test_41_goes_back_and_42_comes(bazaar: Bazaar, db: DbSession) -> None:
     assert worn.goods()["other_label"] == "Size 42"
     seen = bazaar.a.get(f"{worn.seller}?lang=en").json()["problem"]
     assert (seen["instead"][0]["other_label"], seen["piece_left"]) == ("Size 42", True)
-    assert [one["label"] for one in seen["instead"][0]["sizes"]] == ["Size 41", "Size 42", "Size 43"]
+    assert [one["label"] for one in seen["instead"][0]["sizes"]] == [
+        "Size 41",
+        "Size 42",
+        "Size 43",
+    ]
 
     # The shop offers what was wished for, and holds it.
     assert worn.shop("answer", way="another_piece").status_code == 200

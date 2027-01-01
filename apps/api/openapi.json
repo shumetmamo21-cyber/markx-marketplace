@@ -8910,6 +8910,46 @@
         "title": "ImageOut",
         "type": "object"
       },
+      "InsteadOut": {
+        "additionalProperties": false,
+        "description": "A line that is wrong, of a product in several sizes (D-209).",
+        "properties": {
+          "order_item_id": {
+            "format": "uuid",
+            "title": "Order Item Id",
+            "type": "string"
+          },
+          "other_label": {
+            "default": "",
+            "title": "Other Label",
+            "type": "string"
+          },
+          "other_offer_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Other Offer Id"
+          },
+          "sizes": {
+            "items": {
+              "$ref": "#/components/schemas/SizeThereOut"
+            },
+            "title": "Sizes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "order_item_id"
+        ],
+        "title": "InsteadOut",
+        "type": "object"
+      },
       "InvitationIn": {
         "additionalProperties": false,
         "properties": {
@@ -13857,33 +13897,9 @@
             "title": "Order Item Id",
             "type": "string"
           },
-          "other_label": {
-            "default": "",
-            "title": "Other Label",
-            "type": "string"
-          },
-          "other_offer_id": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Other Offer Id"
-          },
           "quantity": {
             "title": "Quantity",
             "type": "integer"
-          },
-          "sizes": {
-            "items": {
-              "$ref": "#/components/schemas/SizeThereOut"
-            },
-            "title": "Sizes",
-            "type": "array"
           }
         },
         "required": [
@@ -14185,6 +14201,13 @@
             "default": false,
             "title": "Goods To Look At",
             "type": "boolean"
+          },
+          "instead": {
+            "items": {
+              "$ref": "#/components/schemas/InsteadOut"
+            },
+            "title": "Instead",
+            "type": "array"
           },
           "messages": {
             "items": {

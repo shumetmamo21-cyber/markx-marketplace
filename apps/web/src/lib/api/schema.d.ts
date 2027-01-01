@@ -11554,6 +11554,26 @@ export interface components {
             /** Width */
             width: number;
         };
+        /**
+         * InsteadOut
+         * @description A line that is wrong, of a product in several sizes (D-209).
+         */
+        InsteadOut: {
+            /**
+             * Order Item Id
+             * Format: uuid
+             */
+            order_item_id: string;
+            /**
+             * Other Label
+             * @default
+             */
+            other_label: string;
+            /** Other Offer Id */
+            other_offer_id?: string | null;
+            /** Sizes */
+            sizes?: components["schemas"]["SizeThereOut"][];
+        };
         /** InvitationIn */
         InvitationIn: {
             /** Note */
@@ -13489,17 +13509,8 @@ export interface components {
              * Format: uuid
              */
             order_item_id: string;
-            /**
-             * Other Label
-             * @default
-             */
-            other_label: string;
-            /** Other Offer Id */
-            other_offer_id?: string | null;
             /** Quantity */
             quantity: number;
-            /** Sizes */
-            sizes?: components["schemas"]["SizeThereOut"][];
         };
         /** ProblemIn */
         ProblemIn: {
@@ -13604,6 +13615,8 @@ export interface components {
              * @default false
              */
             goods_to_look_at: boolean;
+            /** Instead */
+            instead?: components["schemas"]["InsteadOut"][];
             /** Messages */
             messages: components["schemas"]["ProblemMessageOut"][];
             offer: components["schemas"]["ProblemOfferOut"] | null;
