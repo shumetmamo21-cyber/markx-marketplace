@@ -933,7 +933,15 @@ def test_each_list_counts_what_waits_there_and_each_role_gets_its_own(
     assert own(buyer) == {"problems", "dispatch"}
     db.add(SellerMember(seller_id=uuid.UUID(bazaar.a_id), user_id=colleague, role="manager"))
     db.commit()
-    of_the_shop = {"problems", "dispatch", "reviews", "bills", "bill_claims", "yearly_checks"}
+    of_the_shop = {
+        "problems",
+        "dispatch",
+        "reviews",
+        "bills",
+        "bill_claims",
+        "yearly_checks",
+        "channels",
+    }
     assert own(colleague) == of_the_shop
     for kind, thing in (
         ("offer", bazaar.a256["id"]),

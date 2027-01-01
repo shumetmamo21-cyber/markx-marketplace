@@ -932,6 +932,7 @@ def test_nothing_but_start_in_a_private_chat_from_a_person_changes_anything(
     assert _connect(client, token)
 
 
+@pytest.mark.usefixtures("telegram_linking")
 def test_a_photo_with_a_link_below_it_connects_nothing(db: Session) -> None:
     """A photo is for a shop's drafts (D-210): somebody without a shop reads that, and what stands below it
     is no command."""
