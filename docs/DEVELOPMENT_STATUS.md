@@ -212,7 +212,7 @@ backup trust hardening session (D-096, pull request #4) as `773bbb6`.
 
 ## A shop's own posts become its goods (1 January 2027, D-210)
 
-Built and tested on `claude/youthful-fermi-d7j5qp-part3`. A shop passes posts of its channel on to the bot, a hundred at once; each becomes a draft with its photos, title, price, category, sizes and words. MarkX asks where it is not sure. One press puts up what is complete. The text of a post can also be pasted into the form. Of 306 posts that somebody else wrote, and of 171 that were written to lead it astray, no price is read wrong. **Not verified:** the real Telegram with real channels; posts of real shops.
+Built and tested on `claude/youthful-fermi-d7j5qp-part3`. A shop passes posts of its channel on to the bot, a hundred at once; each becomes a draft with its photos, title, price, category, sizes and words. MarkX asks where it is not sure. One press puts up what is complete. The text of a post can also be pasted into the form. Of 306 posts that were written for it, and of 265 that were written to lead it astray, no price is read clearly wrong; a few can be argued about, and the card shows every price before it goes up. **Not verified:** the real Telegram with real channels; posts of real shops.
 
 ## One product in several sizes and colours (1 January 2027, D-209)
 
