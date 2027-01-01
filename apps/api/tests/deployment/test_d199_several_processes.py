@@ -26,6 +26,7 @@ from sqlalchemy.orm import Session
 
 from markx.accounts.models import User
 from markx.core import db as db_module
+from markx.core import http
 from markx.core import settings_store as settings
 from markx.core.ids import uuid7
 from markx.core.security import hash_password
@@ -118,6 +119,26 @@ def test_all_of_them_answer(site: Site) -> None:
     for _ in range(4):
         assert codes(at_once(60, lambda _: site.ask("GET", "/catalog/categories"))) == {"200": 60}
     assert all(now > was for now, was in zip(site.worked(), before, strict=True))
+
+
+def test_a_crowd_far_larger_than_the_connections_is_answered(site: Site) -> None:
+    """D-205: a request keeps its connection until its answer is written out, which takes a thread. Those
+    who waited for a connection held the threads meanwhile, and everything stood still for half a minute."""
+    begun = time.monotonic()
+    for _ in range(3):
+        assert codes(at_once(240, lambda _: site.ask("GET", "/catalog/categories"))) == {"200": 240}
+    assert time.monotonic() - begun < 29  # as long as one of them waited before it was given up
+
+
+@pytest.mark.parametrize(
+    ("size", "more", "at_once"), [(None, None, 19), ("2", "2", 3), ("1", "0", 1), ("40", "", 49)]
+)
+def test_one_connection_is_kept_for_what_is_read_beside_a_request(
+    monkeypatch: pytest.MonkeyPatch, size: str | None, more: str | None, at_once: int
+) -> None:
+    for name, said in (("MARKX_DB_POOL_SIZE", size), ("MARKX_DB_MAX_OVERFLOW", more)):
+        monkeypatch.delenv(name, raising=False) if said is None else monkeypatch.setenv(name, said)
+    assert http._at_once() == at_once
 
 
 def test_the_last_pieces_are_sold_once_and_one_press_is_one_order(site: Site, db: Session) -> None:
