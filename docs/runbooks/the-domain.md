@@ -61,7 +61,9 @@ Until this is done email goes on from the mailbox as today.
 5. It sends a test email to you. Look in the inbox and in the spam folder. When the service refuses, the old mailbox is back at once.
 6. On the site, in the staff area, **Settings**: `email.reply_to` is the address where people's answers go, one that somebody reads. `email.daily_total` is how many emails a day your service allows you. With Gmail it stays at 399; with a higher number the parts for orders and for confirmations grow with it.
 
-Whether everybody can see that these emails are genuine (SPF, DKIM, DMARC) the site looks at itself. The page **Before real customers**, mark 2, names the line that is missing, as it has to be written. Where a line that begins with the same word (`v=spf1`) stands already, the new one takes its place: two of them count as none.
+Whether everybody can see that these emails are genuine (SPF, DKIM, DMARC) the site looks at itself. The page **Before real customers**, mark 2, names the line that is missing, as it has to be written. Where a line that begins with the same word (`v=spf1`) stands already, the visit joins the two into one: two of them count as none, and whoever sent emails from this name before still does (D-206).
+
+**Back to Gmail:** do step 7 again and choose `5`. Give the Gmail address and a new app password (https://myaccount.google.com/apppasswords). It is tried with a test email like everything else; when it does not go out, the mail service stays. Then, on the site under **Settings**, put `email.daily_total` back to 399 and empty `email.reply_to`. The lines at the name stay as they are.
 
 **Signing in with Google** is the next thing that needs the domain: [signing-in-with-google.md](signing-in-with-google.md).
 

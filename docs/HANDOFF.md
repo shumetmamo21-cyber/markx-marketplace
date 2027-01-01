@@ -98,6 +98,14 @@ the checks actually printed.
 
 ---
 
+# Part A.00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000 — Small things (1 January 2027, D-206)
+
+Part 5 of the same request. Branch `claude/sweet-albattani-u4271i-part5`. **Nothing deployed. No migration.** Details: `docs/DECISIONS.md`, D-206.
+
+**For the founder, in plain words:** open the staff area: "Today" says what MarkX earns. **Before 15 January 2027** Pillow 13.1.0 has to be taken in (`.github/workflows/ci.yml` holds the exception), or every check of the packages fails from that day.
+
+**For the next engineer:** a page that computes for 45 seconds without a break is ended as one that hangs (`deploy/processes.mjs`).
+
 # Part A.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000 — Signing in with Google (1 January 2027, D-205)
 
 Part 4 of the same request. Branch `claude/sweet-albattani-u4271i-part4`. **Nothing deployed, nothing sent to Google. Migration 0081 only adds.** Details: `docs/DECISIONS.md`, D-205.

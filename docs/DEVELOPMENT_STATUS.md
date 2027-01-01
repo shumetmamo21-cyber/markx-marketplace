@@ -88,7 +88,8 @@
   MarkX opens inside Telegram, where nobody types anything to sign in (D-202);
   news come to a phone without Telegram, and a page answers without a network (D-203);
   the app for Android can be tried, everybody can delete the own account, and digital goods are sold on the site alone (D-204);
-  signing in with Google is built and waits for the two words from Google (D-205).
+  signing in with Google is built and waits for the two words from Google (D-205);
+  the founder sees on "Today" what MarkX earns, and other small things (D-206).
 
 **Live:** for testing since 2 December 2026, on one server at a temporary
 address (D-111, D-112), with test data and no real customers. The server runs the
@@ -204,6 +205,10 @@ hardening session (D-099, pull request #7) as `fae2514`; the staff conflict
 and phone digits session (D-098, pull request #6) as `c70b338`; the checks
 and secret-scan session (D-097, pull request #5) as `d01fef7`, and the
 backup trust hardening session (D-096, pull request #4) as `773bbb6`.
+
+## Small things (1 January 2027, D-206)
+
+Built and tested on `claude/sweet-albattani-u4271i-part5`: what MarkX earns on "Today", `/orders` for buyers, an order found without its two letters, when a shop's first bill comes, a website that hangs is started anew, a way back to Gmail, and others. **Open:** Pillow 13.1.0 is not out; its exception ends on 15 January 2027.
 
 ## Signing in with Google (1 January 2027, D-205)
 

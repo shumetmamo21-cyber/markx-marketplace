@@ -19080,3 +19080,38 @@ Decided by the founder on 9 December 2026 for the day of the domain. Built now; 
 `test_d205_signing_in_with_google.py` (55, against a played Google that refuses what the real one refuses), `test_d205_the_visit.py` (5), `google.test.ts`, `sign-in-errors.test.ts`, and the journey `google.mjs`, which plays Google's page too. The pages: `docs/design/screenshots/google.md`. **UNKNOWN:** nothing was sent to the real Google.
 
 @@REVIEW5@@
+
+## D-206 Small things (the founder's request of the evening of 31 December 2026)
+
+### 1. What changed
+
+1. **A digital order that nobody said was paid** ends without a question. A file or a key goes out only with the shop's word that it was paid, so there is nothing to ask about. The buyer reads that the order has ended, that nothing is owed, and that it can be ordered again. When the buyer said "I have paid", it never ends by itself, and the question stays as it was; goods that are carried are asked about as before.
+2. **The bot:** `/orders` shows a buyer the own open orders, each with its shop and how it stands, and one press away. What was bought does not stand there (F-26). A shop sees the orders that wait for it, as before; when none waits, "My orders" stands below. The weekly message asks about prices only when there are some to check.
+3. **Staff:** an order is found as somebody says it on the phone, also without the two letters, the line or in small letters. "Days of rest" is found in the settings. Whoever heard that a review was hidden hears when it is shown again.
+4. **A shop** reads before its first bill when that comes, and that its founding months are free until which day. Its list of orders says "The buyer says: paid" until the shop answers. The message about more time for a bill says how to pay, and its email has the ways to pay in it.
+5. **"Today" shows the founder alone** what MarkX earns, for this month and the last one (`markx/admin/earnings.py`): completed sales, the fee on them, how much of it is free because of founding months, what was billed for that month, and what was paid of it. The fee of a free sale is reckoned as the real one is, from the rate and the ceiling of each line. Sales whose fee was taken back are not counted.
+6. **A guest whose order is not there any more** reads why that may be, and is led to "Find my order".
+7. **A website that hangs is started anew by itself.** Docker starts only what has ended. Now each process that draws pages says every five seconds that it is there; one that says nothing for 45 seconds is ended and replaced (`deploy/processes.mjs`). Also where one is enough, a second, small one looks after it. The rehearsal stops such a process and waits for the next one.
+8. **The visit to Google Cloud:** the step "email" has a way back from a mail service to Gmail, tried with a test email as the others are. And the line that says who may send from the name (SPF) is joined to the one that is there: whoever could send before still can, and there is one line.
+9. **Pillow 13.1.0 is not out** (13.0.0 is the newest on PyPI on 1 January 2027). Its exception stays and ends on 15 January 2027; from that day the check of the packages fails until 13.1.0 is taken in or the founder decides otherwise.
+
+### 2. PROVISIONAL values, two
+
+| | What | Why so |
+| --- | --- | --- |
+| P-206-1 | A process of the website that says nothing for 45 seconds hangs | Longer than any page takes, shorter than people wait |
+| P-206-2 | "Billed" and "paid" belong to the month of the bill, not to the day when the money came | So the five numbers of a month belong together |
+
+### 3. Existing tests that were changed
+
+| Test | Why |
+| --- | --- |
+| `test_d197_the_visit.py` (`test_an_spf_line_joins_the_one_before`) | The line joins the one before, where it took its place |
+| `processes.test.ts` ("is one when nothing is said") | The one process that draws pages is looked after by another one now |
+| `play/book.py`, `play/news.py` | The played market knows the new end of a digital order |
+
+### 4. New tests
+
+`test_d206_small_things.py` (12), `test_d206_the_visit.py` (10), one in `processes.test.ts` with a server that really hangs, the journey `noticed.mjs`, and the step in the rehearsal. The pages: `docs/design/screenshots/noticed.md`.
+
+@@REVIEW6@@
