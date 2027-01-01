@@ -19007,7 +19007,7 @@ The backup service writes a list of who was deleted beside the backups (`gone/`)
 | `every-page-a11y.mjs` | One page more |
 
 The form "Your data" no longer offers "delete": the page does it. Staff still see and answer requests of before.
-| `no-old-name.mjs` (the check with another name) | A whole order number with today's letters is passed over: by chance `AT-PVVKMX-1` held the letters of the old one |
+| `no-old-name.mjs` (the check with another name) | What is made by chance is passed over where the two letters of an old number are looked for: a whole order number of today (`AT-PVVKMX-1`), and a token of 32 signs, where it was 40. The name itself is looked for in them as before |
 | `checkout-errors.test.ts`, `account-words.test.ts` | Checkout and the account page carry only the refusals that they can meet, for they have no room left: those of paying for something digital, the talk, a file, a shop's own listing, and of signing in stand on their own pages. `test_d204_the_words_of_refusals.py` follows the calls of the API itself, which nothing did before |
 | `test_d145_what_the_last_night_left.py` | It also holds the seven days of a deletion, which the messages take from the rule |
 | `on-the-phone.mjs` | It waits until the phone shows the second message, before it presses it |
