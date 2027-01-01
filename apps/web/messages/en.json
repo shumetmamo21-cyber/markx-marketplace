@@ -4849,7 +4849,7 @@
     "goneLead": "This page comes by itself as soon as the network is back. Your cart is kept.",
     "goneOrders": "You can open these orders without a network, with the code for the door:",
     "goneAsOf": "This is how the order stood on {when}.",
-    "gone": "No network. What you typed stays here. An order goes on by itself when the network is back; everything else waits until you press “Try again”.",
+    "gone": "No network. What you typed stays here. When the network is soon back, an order and what goes into the cart go on by themselves; for everything else press “Try again” then.",
     "back": "The network is back."
   },
   "leaving": {

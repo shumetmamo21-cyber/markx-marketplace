@@ -18934,7 +18934,7 @@ None checks less than before.
 
 ### 7. New tests
 
-`tests/api/test_d203_news_on_every_phone.py` (57), `lib/phone/worker.test.ts` (14), `lib/phone/gone.test.ts` (5), and the journey `on-the-phone.mjs`, which breaks off the network in the middle of an order, twice. **UNKNOWN:** how real phones behave; whether a phone that saves its battery shows a message late. The pages: `docs/design/screenshots/on-the-phone.md`.
+`tests/api/test_d203_news_on_every_phone.py` (57), `lib/phone/worker.test.ts` (14), `lib/phone/gone.test.ts` (6), and the journey `on-the-phone.mjs`, which breaks off the network in the middle of an order, twice. **UNKNOWN:** how real phones behave; whether a phone that saves its battery shows a message late. The pages: `docs/design/screenshots/on-the-phone.md`.
 
 ### 8. The independent review
 
@@ -18951,4 +18951,4 @@ Somebody who had built nothing of it read the code, ran it in a browser of their
 
 Of the smaller things these were repaired as well: news that still stand on the screen go when somebody signs out; a browser that was taken off a phone raises no alert; a choice in a list is not lost when a new version is taken in; "Try again" beside a price sends what stands in the fields; two sentences that were not quite true; and tests for eleven rules that no test had held.
 
-Then it looked at the repairs, and found two things that they had brought: whoever stopped the bot was given up on the phone after a quarter of an hour instead of a day, because their Telegram counted as another way; and the page still promised to go on by itself where it waits for a press now, and did so only once in the life of a tab. Both are repaired, each with a test.
+Then it looked at the repairs, and found two things that they had brought: whoever stopped the bot was given up on the phone after a quarter of an hour instead of a day, because their Telegram counted as another way; and the page still promised to go on by itself where it waits for a press now, and did so only once in the life of a tab. Both are repaired, each with a test. A third look found that an order of hours ago could still go out by itself after a second, short outage: now it is counted for each button, and one that is too old waits for a press for good.

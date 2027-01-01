@@ -805,11 +805,17 @@ def test_a_new_order_rather_comes_twice_than_never(
 ) -> None:
     _set(db, A_PHONE)
     _yes(bazaar.a, Browser(1))
-    asked = _phones_say(monkeypatch, PhoneErrorCode.TIMEOUT, None)
-    _order(bazaar)
-    _passes(db, 3)
+    with monkeypatch.context() as once:
+        asked = _phones_say(once, PhoneErrorCode.TIMEOUT, None)
+        _order(bazaar)
+        _passes(db, 3)
     assert len(asked) == 2
     assert _ways(db, "order.placed_for_seller")["phone"] == ("accepted", None)
+    # And not for ever, where no answer comes at all.
+    asked = _phones_say(monkeypatch, PhoneErrorCode.TIMEOUT)
+    _order(bazaar)
+    _passes(db, 20)
+    assert len(asked) == news.TRIES
 
 
 def test_a_signature_that_is_refused_forgets_no_phone(
