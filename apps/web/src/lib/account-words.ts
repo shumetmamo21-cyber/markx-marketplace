@@ -45,6 +45,7 @@ export const ACCOUNT_ERRORS = [
   "password_too_short",
   "permission_denied",
   "phone_invalid",
+  "place_name_required",
   "photo_file_missing",
   "pictures_busy",
   "rate_limited",
