@@ -10,7 +10,7 @@ export type Drafts = components["schemas"]["PostDraftsOut"];
 export type Pasted = components["schemas"]["PastedOut"];
 
 /** What can be missing, as the API names it (`posts/drafts.py`). */
-export const MISSING = ["title", "price", "prices", "category", "several", "sold", "photo", "photo_failed", "condition", "pieces", "channel_held", "channel_refused"] as const;
+export const MISSING = ["title", "price", "prices", "category", "several", "sold", "photo", "photo_failed", "condition", "pieces", "channel_held", "channel_refused", "choices_too_many"] as const;
 export type Missing = (typeof MISSING)[number];
 export const isMissing = (code: string): code is Missing => (MISSING as readonly string[]).includes(code);
 

@@ -211,6 +211,28 @@ for (const lang of ['am', 'en']) {
 }
 console.log('6 two shops with one channel: staff look at both');
 
+// 7. Many drafts: one further down stays open, with what is typed in it, while the page asks for all anew.
+for (let n = 0; n < 34; n += 1) await passOn(TELEGRAM, 100 + n, { words: `Nokia ${RUN}-${n}\nprice 2,${100 + n} birr\nnew` });
+await shop.page.waitForTimeout(9_000);
+work();
+await shop.page.goto(at('en'));
+const drafts = shop.page.locator('[data-draft]');
+await drafts.nth(29).waitFor();
+await shop.page.getByRole('button', { name: p.more, exact: true }).tap();
+await drafts.nth(33).waitFor();
+const [far, near] = [drafts.nth(32), drafts.nth(1)];
+const farId = await far.getAttribute('data-draft');
+await far.getByRole('button', { name: p.change }).tap();
+await far.locator('input[name=title]').fill('Typed and not saved yet');
+await near.getByRole('button', { name: p.change }).tap();
+await near.locator('input[name=title]').fill(`Nokia of the journey ${RUN}`);
+await near.getByRole('button', { name: p.save, exact: true }).tap();
+await shop.page.getByRole('heading', { name: `Nokia of the journey ${RUN}` }).waitFor();
+await shop.page.waitForLoadState('networkidle');
+expect(await drafts.count() >= 34, `after a save only ${await drafts.count()} drafts stand there`);
+expect(await shop.page.locator(`[data-draft="${farId}"] input[name=title]`).inputValue() === 'Typed and not saved yet', 'what was typed further down is gone');
+console.log('7 what is typed in a draft far down stays while the page asks anew');
+
 nothingElseWentWrong([]);
 await browser.close();
 console.log('posts ok');

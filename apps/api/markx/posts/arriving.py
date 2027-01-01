@@ -12,10 +12,12 @@ messages.
 from __future__ import annotations
 
 import uuid
+from collections.abc import Callable
 from datetime import datetime, timedelta
+from functools import partial
 from typing import Any
 
-from sqlalchemy import delete, func, or_, select
+from sqlalchemy import delete, false, func, or_, select, true
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
@@ -200,21 +202,21 @@ def choose(db: Session, user_id: uuid.UUID, seller_id: uuid.UUID | None) -> None
 
 
 def sort_out(db: Session, now: datetime) -> int:
-    """The scheduled `posts.sort_out` job: everybody who has sent nothing more for some seconds. Returns
-    how many people got their posts."""
+    """The scheduled `posts.sort_out` job: somebody who has sent nothing more for some seconds. One person
+    at a time, each in a transaction of its own (`in_pieces`): no shop is held while the posts of another
+    one are read. Returns how many people got their posts. Whoever has not said yet for which shop they
+    are stands in nobody's way."""
     db.execute(delete(BroughtMessage).where(BroughtMessage.created_at < now - WAIT_AT_MOST))
     last, first = func.max(BroughtMessage.created_at), func.min(BroughtMessage.created_at)
-    done = 0
     for telegram_id in db.scalars(
         select(BroughtMessage.telegram_id)
         .group_by(BroughtMessage.telegram_id)
         .having(or_(last < now - QUIET, first < now - AT_THE_LATEST))
         .order_by(first)
-        .limit(20)
     ).all():
-        with db.begin_nested():
-            done += _sort_out_of(db, telegram_id, now)
-    return done
+        if _sort_out_of(db, telegram_id, now):
+            return 1
+    return 0
 
 
 def _sort_out_of(db: Session, telegram_id: int, now: datetime) -> int:
@@ -223,7 +225,7 @@ def _sort_out_of(db: Session, telegram_id: int, now: datetime) -> int:
     shops = may_bring(db, user)[0] if user and user.status == UserStatus.ACTIVE else []
     if user is None or not shops:
         db.execute(delete(BroughtMessage).where(of_them))
-        return 0
+        return 1
     if len(shops) == 1:
         seller = shops[0]
     else:
@@ -237,14 +239,16 @@ def _sort_out_of(db: Session, telegram_id: int, now: datetime) -> int:
     )
     counted = _as_posts(db, seller, user, rows)
     db.execute(delete(BroughtMessage).where(BroughtMessage.id.in_([row.id for row in rows])))
-    notifications.notify(db, user.id, BROUGHT, {"seller_id": str(seller.id), **counted})
+    # Whoever has several shops reads for which one they were taken: the choice holds for an hour.
+    of_shop = {"shop": dict(names_of(db, [seller.id])).get(seller.id, "")} if len(shops) > 1 else {}
+    notifications.notify(db, user.id, BROUGHT, {"seller_id": str(seller.id), **of_shop, **counted})
     return 1
 
 
 def _as_posts(
     db: Session, seller: Seller, user: User, rows: list[BroughtMessage]
 ) -> dict[str, int]:
-    db.execute(select(Seller.id).where(Seller.id == seller.id).with_for_update())
+    db.execute(select(Seller.id).where(Seller.id == seller.id).with_for_update(key_share=True))
     albums: dict[str, list[BroughtMessage]] = {}
     for row in rows:
         albums.setdefault(row.album or f"-{row.message_id}", []).append(row)
@@ -257,11 +261,15 @@ def _as_posts(
         .limit(40)
     )
     texts = [_text_of(album) for album in albums.values()]
-    own = frame([*texts, *before])
     words = vocabulary.current(db)
+    own = frame([*texts, *before], words)
     most_photos = settings_store.get_int(db, "images.max_catalogue_per_product")
     counted = dict.fromkeys(("drafts", "ready", "need", "again", "no_goods", "left"), 0)
     for album, text in zip(albums.values(), texts, strict=True):
+        reads = partial(read, text, words, own)
+        if _is_a_late_piece(db, seller.id, album, text, reads, most_photos):
+            counted["again"] += 1
+            continue
         if _is_there_already(db, seller.id, album, text):
             counted["again"] += 1
             continue
@@ -275,8 +283,10 @@ def _as_posts(
             continue
         there += 1
         first = album[0]
+        channel = _channel_of(db, album)
         post = BroughtPost(
-            seller_id=seller.id, user_id=user.id, channel_id=first.channel_id,
+            seller_id=seller.id, user_id=user.id, channel_id=channel[0] if channel else None,
+            album=first.album,
             message_ids=[row.channel_message_id for row in album if row.channel_message_id],
             file_refs=[row.file_ref for row in album if row.file_ref],
             words=text, read=as_json(said),
@@ -286,10 +296,8 @@ def _as_posts(
         for position, row in enumerate(list(photos.values())[:most_photos]):
             assert row.file_id is not None
             db.add(BroughtPhoto(post_id=post.id, position=position, file_id=row.file_id))
-        if first.channel_id is not None:
-            channels.brings(
-                db, seller.id, first.channel_id, first.channel_title, first.channel_name
-            )
+        if channel is not None:
+            channels.brings(db, seller.id, *channel)
         counted["drafts"] += 1
         counted["need" if said.asks or not photos else "ready"] += 1
     return counted
@@ -308,20 +316,88 @@ def as_json(said: Read) -> dict[str, Any]:
     }  # fmt: skip
 
 
+def _is_a_late_piece(
+    db: Session, seller_id: uuid.UUID, album: list[BroughtMessage], text: str,
+    reads: Callable[[], Read], most_photos: int,
+) -> bool:  # fmt: skip
+    """A photo of an album whose draft is there already: Telegram delivers again what it could not deliver
+    the first time, and that may be minutes later. It joins the draft."""
+    if album[0].album is None:
+        return False
+    post = db.scalar(
+        select(BroughtPost)
+        .where(BroughtPost.seller_id == seller_id, BroughtPost.album == album[0].album)
+        .with_for_update()
+    )
+    if post is None:
+        return False
+    if post.state != PostState.DRAFT:
+        return True
+    if text and not post.words:
+        post.words, post.read = text, as_json(reads())
+    there = db.scalar(select(func.count()).where(BroughtPhoto.post_id == post.id)) or 0
+    for row in album:
+        if (
+            row.file_id
+            and (row.file_ref or row.file_id) not in post.file_refs
+            and there < most_photos
+        ):
+            db.add(BroughtPhoto(post_id=post.id, position=there, file_id=row.file_id))
+            post.file_refs = [*post.file_refs, row.file_ref or row.file_id]
+            there += 1
+    post.message_ids = [
+        *post.message_ids,
+        *(row.channel_message_id for row in album if row.channel_message_id),
+    ]
+    db.flush()
+    return True
+
+
+def _channel_of(
+    db: Session, album: list[BroughtMessage]
+) -> tuple[int, str | None, str | None] | None:
+    """In which channel it stood first. Whoever passes a post on can hide that ("Hide sender's name"), but
+    the photo keeps its number at Telegram: where the same photos came openly before, by whichever shop,
+    it is a post of that channel, and what staff decided about it holds (D-210)."""
+    first = album[0]
+    if first.channel_id is not None:
+        return first.channel_id, first.channel_title, first.channel_name
+    refs = [row.file_ref for row in album if row.file_ref]
+    if not refs:
+        return None
+    found = db.scalar(
+        select(BroughtPost.channel_id)
+        .where(
+            BroughtPost.channel_id.is_not(None),
+            BroughtPost.file_refs.overlap(refs),
+            or_(BroughtPost.file_refs.contains(refs), BroughtPost.file_refs.contained_by(refs)),
+        )
+        .order_by(BroughtPost.created_at)
+        .limit(1)
+    )
+    return (found, None, None) if found is not None else None
+
+
 def _is_there_already(
     db: Session, seller_id: uuid.UUID, album: list[BroughtMessage], text: str
 ) -> bool:
     """The same post a second time: a draft that is still there, or a product that is still there."""
+    channel_id = album[0].channel_id
     ids = [row.channel_message_id for row in album if row.channel_message_id]
     refs = [row.file_ref for row in album if row.file_ref]
-    if album[0].channel_id is not None and ids:
-        same = (BroughtPost.channel_id == album[0].channel_id) & BroughtPost.message_ids.overlap(
-            ids
+    # Two that do not both say their channel are told by their photos, all of them: two goods may share a
+    # picture, such as the shop's table of sizes.
+    hidden = BroughtPost.channel_id.is_(None) if channel_id is not None else true()
+    if refs:
+        alike = BroughtPost.file_refs.overlap(refs) & or_(
+            BroughtPost.file_refs.contains(refs) & BroughtPost.file_refs.contained_by(refs),
+            BroughtPost.words == text if text else false(),
         )
-    elif refs:
-        same = BroughtPost.channel_id.is_(None) & BroughtPost.file_refs.overlap(refs)
     else:
-        same = BroughtPost.channel_id.is_(None) & (BroughtPost.words == text)
+        alike = (BroughtPost.words == text) & (func.cardinality(BroughtPost.file_refs) == 0)
+    same = hidden & alike
+    if channel_id is not None and ids:
+        same |= (BroughtPost.channel_id == channel_id) & BroughtPost.message_ids.overlap(ids)
     alive = or_(
         BroughtPost.product_id.is_(None),
         select(Product.id)

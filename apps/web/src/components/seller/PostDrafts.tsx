@@ -28,6 +28,8 @@ type Refused = { code: string; at: string } | null;
 
 /** How often the page looks while products are being put up, or photos are on their way. */
 const LOOK_MS = 4_000;
+/** So many drafts the API gives at once (`posts/drafts.py`, PAGE). */
+const A_PAGE = 30;
 
 // All drafts that a shop's own posts became (D-210): with photo, title, price and what is missing. What
 // holds for all is said once; one press puts up everything that is complete; and each can be changed or
@@ -42,10 +44,17 @@ export function PostDrafts({ lang, sellerId, start, categories, said, t }: Props
   const [openTerms, setOpenTerms] = useState(start.for_all.pieces == null && start.for_all.made_to_order_days == null);
   const path = { seller_id: sellerId };
 
+  // As many as stand there already, each time: whoever has pressed "Show more" and is changing one further
+  // down keeps it, with all that is typed (each keeps its key).
   const look = async (filter = only, more = false) => {
-    const { data, error } = await browserApi.GET("/api/v1/seller/{seller_id}/posts", { params: { path, query: { ...(filter ? { only: filter } : {}), offset: more ? page.drafts.length : 0 } } });
-    if (!data) return setRefused({ code: errorCode(error), at: "page" });
-    setPage(more ? { ...data, drafts: [...page.drafts, ...data.drafts.filter((one) => !page.drafts.some((before) => before.id === one.id))] } : data);
+    const shown = filter === only ? page.drafts.length : 0;
+    const drafts = new Map<string, Draft>();
+    for (let offset = 0; ; offset += A_PAGE) {
+      const { data, error } = await browserApi.GET("/api/v1/seller/{seller_id}/posts", { params: { path, query: { ...(filter ? { only: filter } : {}), offset } } });
+      if (!data) return setRefused({ code: errorCode(error), at: "page" });
+      for (const one of data.drafts) drafts.set(one.id, one);
+      if (!data.more || drafts.size >= shown + (more ? 1 : 0)) return setPage({ ...data, drafts: [...drafts.values()] });
+    }
   };
 
   const waits = page.counts.wanted > 0 || page.drafts.some((one) => one.photos.some((photo) => photo.state === "waiting"));
@@ -170,7 +179,7 @@ export function PostDrafts({ lang, sellerId, start, categories, said, t }: Props
               void look();
             }}
             onPutUp={() => void putUp([draft.id], draft.id)}
-            onThrow={() => void act(draft.id, () => browserApi.POST("/api/v1/seller/{seller_id}/posts/throw-away", { params: { path }, body: { ids: [draft.id] } }))}
+            onThrow={() => void act(draft.id, () => browserApi.POST("/api/v1/seller/{seller_id}/posts/throw-away", { params: { path }, body: { ids: [draft.id] } })).then((done) => done && setUp((before) => Math.max(before - 1, 0)))}
           >
             {problem(draft.id)}
           </One>
@@ -195,6 +204,8 @@ function One({ draft, lang, sellerId, categories, busy, ready, t, onChanged, onP
   const missing = draft.missing.filter(isMissing);
   const goesUp = draft.state === "wanted";
   const photo = draft.photos.find((one) => one.url);
+  // What it goes on sale as: "New · Phones".
+  const about = [draft.condition ? t.condition[draft.condition] : "", categories.find((one) => one.id === draft.category_id)?.label].filter(Boolean).join(" · ");
   const said = (kind: "size" | "colour", words: string[]) => listed(words.map((word) => wordSaid(kind, word, t.sizes)), lang);
   const ofPhoto = async (run: Promise<{ data?: Draft; error?: unknown }>) => {
     const { data, error } = await run;
@@ -211,6 +222,7 @@ function One({ draft, lang, sellerId, categories, busy, ready, t, onChanged, onP
         <div className="min-w-0 flex-1 space-y-1">
           <h3 className="font-bold wrap-anywhere">{draft.title || "—"}</h3>
           <p className="font-semibold">{draft.price_santim !== null ? formatPrice(draft.price_santim, lang) : "—"}</p>
+          {about ? <p className="text-sm text-slate">{about}</p> : null}
           {draft.sizes.length ? <p className="text-sm wrap-anywhere">{fill(p.sizesSaid, { words: said("size", draft.sizes) })}</p> : null}
           {draft.colours.length ? <p className="text-sm wrap-anywhere">{fill(p.coloursSaid, { words: said("colour", draft.colours) })}</p> : null}
         </div>

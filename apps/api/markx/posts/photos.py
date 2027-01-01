@@ -18,7 +18,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from datetime import datetime, timedelta
 
 from sqlalchemy import select
@@ -162,12 +162,12 @@ def again(photo: BroughtPhoto, now: datetime) -> None:
     photo.state, photo.tries, photo.due_at = PhotoState.WAITING.value, 0, now
 
 
-def forget_files(keys: list[str | None]) -> None:
-    """After the rows are gone for good. A file that stays behind is nobody's and hurts nobody."""
-    store = get_private_storage()
-    for key in keys:
-        if key is not None:
-            try:
-                store.delete(key)
-            except AppError:
-                logger.warning("a photo of a post could not be deleted", extra={"key": key})
+def forget_files(db: Session, keys: Iterable[str | None]) -> None:
+    """Once the rows are gone for good, and never before: a file that was deleted for something that did
+    not happen in the end does not come back. So the worker does it, after the commit."""
+    from markx.leaving.service import TOPIC_FILES  # it deletes posts, too
+    from markx.notifications import service as notifications
+
+    gone = [key for key in keys if key is not None]
+    for start in range(0, len(gone), 100):
+        notifications.enqueue(db, TOPIC_FILES, {"keys": gone[start : start + 100]})

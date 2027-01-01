@@ -17,6 +17,7 @@ TEXTS: dict[str, dict[str, str]] = named(
             "en": "Your posts are here. Drafts of products: {n}.",
             "am": "ፖስቶችዎ ደርሰዋል። የምርት ረቂቆች፦ {n}።",
         },
+        "shop": {"en": "For the shop {shop}.", "am": "ለሱቅ {shop}።"},
         "nothing": {
             "en": "Your posts are here, but no new draft of a product came of them.",
             "am": "ፖስቶችዎ ደርሰዋል፤ ግን አዲስ የምርት ረቂቅ አልወጣባቸውም።",
@@ -60,6 +61,8 @@ def lines(params: Mapping[str, Any], language: str) -> list[str]:
         counts[name] = value
     head = "drafts" if counts["drafts"] else "nothing"
     said = [TEXTS[head][lang].replace("{n}", str(counts["drafts"]))]
+    if shop := str(params.get("shop") or "")[:120]:
+        said.append(TEXTS["shop"][lang].replace("{shop}", shop))
     said += [
         TEXTS[name][lang].replace("{n}", str(counts[name])) for name in COUNTS[1:] if counts[name]
     ]

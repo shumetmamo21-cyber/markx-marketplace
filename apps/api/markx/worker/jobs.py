@@ -135,10 +135,10 @@ JOBS: tuple[Job, ...] = (
     Job("staff.tell_at_once", timedelta(minutes=1), staff_news.tell_at_once),
     # Posts that shops pass on to the bot, once all have arrived; their photos, a few at a time; and the
     # products that a shop wants to put up (D-210).
-    Job("posts.sort_out", timedelta(seconds=4), arriving.sort_out),
+    Job("posts.sort_out", timedelta(seconds=4), arriving.sort_out, in_pieces=True),
     Job("posts.fetch_photos", timedelta(seconds=4), photos.fetch, in_pieces=True),
     Job("posts.put_up", timedelta(seconds=4), drafts.put_up_wanted, in_pieces=True),
-    Job("posts.prune", timedelta(days=1), drafts.prune),
+    Job("posts.prune", timedelta(days=1), drafts.prune, in_pieces=True),
     # Every order, for the super administrator, until the first goal is reached (D-165).
     Job("staff.tell_of_orders", timedelta(minutes=1), staff_news.tell_of_orders),
     Job("staff.what_waits", timedelta(minutes=5), staff_news.tell_what_waits),
