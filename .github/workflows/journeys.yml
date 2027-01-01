@@ -989,6 +989,12 @@ jobs:
         env:
           MARKX_TELEGRAM_WEBHOOK_SECRET: test-only-journey-webhook-secret-0123456789abcdef
         run: node e2e/posts.mjs "$RUNNER_TEMP/shots"
+      # D-211: the page with the link for shop owners, something digital in a cart in the app, and what stays in
+      # a form. The worker of the rehearsal makes the picture.
+      - name: Small things that people met in the first days
+        if: matrix.part == 1
+        working-directory: apps/web
+        run: node e2e/small-things.mjs "$RUNNER_TEMP/shots"
       - name: Email off again
         if: always() && (matrix.part == 1 || matrix.part == 4)
         run: $COMPOSE up -d --wait api

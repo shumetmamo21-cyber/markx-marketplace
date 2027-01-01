@@ -116,7 +116,7 @@ let tried = 0;
 
 /** One page of somebody, every form on it. `skip`: forms that are no forms for somebody to fill in. */
 async function look(page, who, path, { before, name, button: pressed_ } = {}) {
-  if (only && !`${who} ${path}`.includes(only)) return;
+  if (only && !only.split(',').some((one) => `${who} ${path}`.includes(one))) return;
   for (const lang of ['am', 'en']) {
     const go = async () => {
       await page.goto(`${BASE}/${lang}${path}`);
@@ -146,6 +146,7 @@ async function look(page, who, path, { before, name, button: pressed_ } = {}) {
               const first = [...one.options].find((option) => option.value && !option.disabled);
               if (first) { one.value = first.value; one.dispatchEvent(new Event('change', { bubbles: true })); }
             }, `${form.at}-${other.n}`);
+            if (other.type === 'radio' && other.required) await page.evaluate((look_) => { const one = document.querySelector(`[data-look-field="${look_}"]`); if (!document.querySelector(`input[name="${one.name}"]:checked`)) one.click(); }, `${form.at}-${other.n}`);
             if (other.type === 'checkbox' && other.required) await page.evaluate((look_) => { const one = document.querySelector(`[data-look-field="${look_}"]`); if (!one.checked) one.click(); }, `${form.at}-${other.n}`);
           }
           await put(page, form, field, value);
@@ -247,11 +248,43 @@ for (const status of ['placed', 'confirmed', 'ready', 'shipped']) {
   const part = (parts.items ?? parts).find((one) => one.status === status);
   if (part) await look(shop, 'shop', `/seller/${id}/orders/${part.id ?? part.seller_order_id}`);
 }
+// -- an order, from the shop's answer to the review: the rider's page, a problem, a review ---------------------
+const its = await ok(asShop('GET', `/api/v1/seller/${id}/offers?lang=en&limit=50`), 'its offers');
+const line = its.find((one) => one.status === 'active' && one.delivers_by_seller_rider && one.available > 2 && !one.digital_delivery && one.made_to_order_days === null && one.price_santim < 2_500_000);
+expect(line, 'the demo shop has nothing that this journey can order');
+for (const { offer_id } of (await ok(asBuyer('GET', '/api/v1/cart?lang=en'), 'the cart')).groups.flatMap((group) => group.items)) await asBuyer('DELETE', `/api/v1/cart/items/${offer_id}`);
+await ok(asBuyer('PUT', `/api/v1/cart/items/${line.id}`, { quantity: 1 }), 'the cart');
+const area = (await ok(asBuyer('GET', '/api/v1/delivery/zones'), 'the places')).find((one) => one.code === 'bole').areas[0];
+const address = await ok(asBuyer('POST', '/api/v1/me/addresses', { recipient_name: 'Demo Buyer', phone: '0911234567', delivery_area_id: area.id, landmark: 'The green gate' }), 'the address');
+const deliveries = [{ store_slug: 'merkato-mobile', method: 'seller_rider' }];
+const quote = await ok(asBuyer('POST', '/api/v1/checkout/quote?lang=en', { address_id: address.id, deliveries }), 'the quote');
+const order = await ok(asBuyer('POST', '/api/v1/checkout?lang=en', { address_id: address.id, deliveries, payment_method: 'cash', expected_total_santim: quote.grand_total_santim, idempotency_key: `journey-at-the-field-${RUN}` }), 'the order');
+const part = order.seller_orders[0].id;
+const step = (name, body = {}) => ok(asShop('POST', `/api/v1/seller/${id}/orders/${part}/${name}`, body), name);
+const press = (page, words) => async (lang) => {
+  const button = page.getByRole('main').getByRole('button', { name: words(WORDS[lang]), exact: true }).first();
+  await button.waitFor();
+  await button.tap();
+};
+await look(shop, 'shop', `/seller/${id}/orders/${part}`, { before: press(shop, (t) => t.seller.decline) });
+for (const name of ['confirm', 'ready']) await step(name);
+await look(shop, 'shop', `/seller/${id}/orders/${part}`, { name: 'dispatch', before: press(shop, (t) => t.seller.dispatch) });
+await step('dispatch', { rider_name: 'Demo Rider', rider_phone: '0922000000' });
+const rider = await open('the rider');
+const { url } = await ok(asShop('POST', `/api/v1/seller/${id}/orders/${part}/rider-link`, {}), "the rider's link");
+await rider.goto(url.replace(/^https?:\/\/[^/]+/, BASE));
+await rider.locator('[data-rider=open]').waitFor();
+await look(rider, 'rider', '/rider', { name: 'rider' });
+await step('handover', { code: (await ok(asBuyer('GET', `/api/v1/me/orders/${order.id}`), 'the order')).seller_orders[0].handover_code });
+await look(buyer, 'buyer', `/orders/${order.id}`, { name: 'problem', before: press(buyer, (t) => t.orders.problem) });
+await ok(asBuyer('POST', `/api/v1/me/orders/${order.id}/seller-orders/${part}/confirm-received`), 'received');
+await look(buyer, 'buyer', '/reviews', { name: 'review' });
+
 const applicant = await open('somebody who applies');
 await applicant.goto(`${BASE}/en/sign-in`);
 await signIn(applicant, `09${10_000_000 + randomInt(8e7)}`);
 await applicant.waitForURL((url) => !url.pathname.includes('sign-in'));
-await look(applicant, 'applicant', '/selling');
+await look(applicant, 'applicant', '/seller');
 
 await browser.close();
 for (const one of seen) console.log(`  ${one.replace(/[0-9a-f-]{36}/g, '…')}`);

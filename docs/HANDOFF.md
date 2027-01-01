@@ -98,6 +98,14 @@ the checks actually printed.
 
 ---
 
+# Part 211 — What is wrong stands at the field, and other small things (1 January 2027, D-211)
+
+Part 4 of the founder's request of 1 January 2027. Branch `claude/youthful-fermi-d7j5qp-part4`. **Nothing deployed. No migration.** Details: `docs/DECISIONS.md`, D-211.
+
+**For the founder, in plain words:** in the staff area under "Shops" stands "Link for shop owners". Show the code or send the text to somebody who has a shop. As soon as the bot is prepared at @BotFather, the same page gives a link that opens MarkX inside Telegram; a code that was printed before goes on leading to the site.
+
+**For the next engineer:** a form needs nothing of its own for its mistakes: the API names the field, and `lib/at-the-field.ts` finds it by its name, by `data-field`, or by what stands in it. A refusal of a service that is about one field gets its line in `core/at_the_field.py` and in `lib/at-the-field-words.ts`; a test holds the two together. Run `e2e/at-the-field.mjs` after a new form: it finds it by itself. A page of the staff area asks the API through `serverApi()`, which sends strangers away before they are a fault in the log.
+
 # Part 210 — A shop's own posts become its goods (1 January 2027, D-210)
 
 Part 3 of the founder's request of 1 January 2027. Branch `claude/youthful-fermi-d7j5qp-part3`. **Nothing deployed. Migration 0084 only adds.** Details: `docs/DECISIONS.md`, D-210.
