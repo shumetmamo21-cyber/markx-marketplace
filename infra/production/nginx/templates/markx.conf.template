@@ -170,6 +170,8 @@ server {
     }
     # Nobody but this front door asks there.
     location = /api/v1/door { return 404; }
+    # And only the website itself, inside the server, says that one of its processes hung (D-211).
+    location = /api/v1/website/hung { return 404; }
 
     # A page that waits for somebody in Telegram asks every few seconds whether
     # they are back. That is no try at signing in, so it does not use up what

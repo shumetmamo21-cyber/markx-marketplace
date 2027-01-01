@@ -57,6 +57,7 @@ const formsOf = async (page, root) => {
 /** A photo of two by two dots. */
 const PHOTO = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEElEQVR4nGP4z8AARAwQCgAf7gP9i18U1AAAAABJRU5ErkJggg==', 'base64');
 const soon = new Date(Date.now() + 5 * 864e5).toISOString().slice(0, 10);
+const required_ = ({ required }) => required;
 /** What would be right in a field. */
 const right = ({ type, tag, name, words, min, value, required }) => {
   if (!required) return null; // it may stay empty
@@ -166,6 +167,8 @@ async function look(page, who, path, { before, name, button: pressed_ } = {}) {
             await page.waitForTimeout(100);
             now = await at(page, form, field);
           }
+          // What stood there stands there again: only one field is wrong at a time.
+          if (!now.gone && field.tag !== 'SELECT' && !required_(field)) await put(page, form, field, field.value);
           page.off('request', note);
           page.off('response', noted);
           if (now.said && (lang === 'en' || AMHARIC.test(now.said)) && now.invalid && (now.here || !pressed) && (now.inSight || !pressed)) {

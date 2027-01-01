@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import pytest
@@ -11,6 +12,7 @@ from sqlalchemy.orm import Session as DbSession
 from markx.accounts.models import User
 from markx.core import at_the_field
 from markx.notifications import texts
+from markx.ops import checks
 from markx.sellers.models import Seller
 from markx.telegram_bot import keyboards, products
 from tests import telegram_play as telegram
@@ -147,3 +149,24 @@ def test_whose_number_was_confirmed_is_said_when_buyers_get_another(
     db.execute(update(Seller).where(Seller.id == bazaar.a_id).values(contact_phone="+251922000999"))
     db.commit()
     assert (checks()["phone_confirmed"], checks()["owner_phone_confirmed"]) == (False, True)
+
+
+# -- a website that hangs ------------------------------------------------------------------------------
+
+
+def test_a_website_that_hangs_again_and_again_raises_an_alarm(
+    db: DbSession, client: ApiClient
+) -> None:
+    def found() -> list[tuple[str, str]]:
+        return [(one.key, one.severity) for one in checks.website_hangs(db, datetime.now(UTC))]
+
+    assert client.post("/website/hung").status_code == 404  # only the website itself
+    for expected in ([], [], [("website.hangs", "warning")]):
+        assert client.post("/website/hung", headers={"X-MarkX-Website": "1"}).status_code == 204
+        assert found() == expected
+    for _ in range(7):
+        client.post("/website/hung", headers={"X-MarkX-Website": "1"})
+    assert found() == [("website.hangs", "critical")]
+    assert checks.website_hangs in checks.WATCH
+    # A day later nothing of it is left.
+    assert not checks.website_hangs(db, datetime.now(UTC) + timedelta(hours=26))

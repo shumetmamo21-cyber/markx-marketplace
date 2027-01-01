@@ -4,7 +4,7 @@
 import cluster from "node:cluster";
 
 import { webEnvironmentProblems, webEnvironmentWarnings } from "./check-env.mjs";
-import { howManyProcesses, memoryOfEach, patience, sayThatIAmHere, shareTheWork } from "./processes.mjs";
+import { howManyProcesses, memoryOfEach, patience, sayThatIAmHere, shareTheWork, tellTheApi } from "./processes.mjs";
 import { writeMediaOrigin } from "./media-origin.mjs";
 
 // D-199: one of several that share the work. What follows was done by the first one.
@@ -32,5 +32,5 @@ async function begin() {
   // folder; it reads PORT and HOSTNAME.
   // Also where one is enough: the first process is the one that sees when it hangs (D-206).
   const many = howManyProcesses(process.env);
-  shareTheWork(cluster, many, many === 1 ? 0 : memoryOfEach(process.constrainedMemory?.() ?? 0, many), patience(process.env));
+  shareTheWork(cluster, many, many === 1 ? 0 : memoryOfEach(process.constrainedMemory?.() ?? 0, many), { ...patience(process.env), told: tellTheApi((process.env.MARKX_API_ORIGIN ?? "").trim()) });
 }

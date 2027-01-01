@@ -25,7 +25,7 @@ const CAPABILITIES: Record<string, string[]> = {
 // In their groups (D-148), the work first. Each role has exactly the pages it had before.
 const ALL = {
   orders: ["problems", "orders", "dispatch", "without-sale"],
-  shops: ["sellers", "invitations", "shops-to-call"],
+  shops: ["sellers", "for-shops", "invitations", "shops-to-call"],
   products: ["products", "catalog", "listings", "channels", "pictures", "asked-for", "reviews", "questions", "reports", "setup"],
   money: ["bills", "fees", "exports"],
   people: ["accounts", "data-requests", "staff"],
@@ -71,9 +71,9 @@ describe("the staff menu", () => {
       for (const item of bar.slice(1, -1)) expect(item.under).toContain(item.href);
     });
   }
-  it("has 33 pages, each once", () => {
-    expect(new Set(Object.values(ALL).flat()).size).toBe(33);
-    expect(Object.values(ALL).flat()).toHaveLength(33);
+  it("has 34 pages, each once", () => {
+    expect(new Set(Object.values(ALL).flat()).size).toBe(34);
+    expect(Object.values(ALL).flat()).toHaveLength(34);
   });
   it("shows nothing to a role with no capability", () => {
     expect(adminGroups("en", [], en)).toEqual([]);

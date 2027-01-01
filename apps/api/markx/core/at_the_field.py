@@ -40,51 +40,45 @@ _KINDS: Final[dict[str, tuple[str, str | None]]] = {
 }
 
 # A refusal by a service has words of its own; this is the field that it is about, as the request names it.
+# One line for a field: its name, and the refusals that are about it.
+_BY_FIELD: Final = """
+phone: phone_invalid
+email: email_invalid
+name: name_required choices_word_missing store_name_invalid store_name_ours
+password: password_too_short password_too_long password_too_easy account_password_required
+current_password: current_password_required
+code: telegram_code_six_digits
+title: title_required restricted_goods
+description: description_required
+price: price_invalid
+quantity: stock_invalid stock_or_made_to_order
+made_to_order_days: made_to_order_days_invalid
+digital_link: digital_link_invalid
+category_id: category_inactive
+tin: tin_invalid tin_required
+slug: store_slug_invalid
+account_name: payment_name_invalid
+account_number: telebirr_number_invalid account_number_invalid
+amount: bill_payment_amount
+paid_on: bill_payment_day
+reference: payment_reference_invalid
+place_name: place_name_required
+town_id: town_unknown
+question: question_leads_elsewhere
+words: request_words_personal
+courier_phone: courier_phone_invalid
+arrives_on: arrives_on_invalid
+ready_by: ready_by_invalid ready_by_required
+reason: reason_required
+back_on: away_day_out_of_range
+digital_key: digital_key_required
+note: buyer_note_too_long buyer_note_required
+amount_santim: problem_amount
+"""
 FIELD_OF: Final[dict[str, str]] = {
-    "phone_invalid": "phone",
-    "email_invalid": "email",
-    "name_required": "name",
-    "password_too_short": "password",
-    "password_too_long": "password",
-    "password_too_easy": "password",
-    "account_password_required": "password",
-    "current_password_required": "current_password",
-    "telegram_code_six_digits": "code",
-    "title_required": "title",
-    "description_required": "description",
-    "restricted_goods": "title",
-    "price_invalid": "price",
-    "stock_invalid": "quantity",
-    "stock_or_made_to_order": "quantity",
-    "made_to_order_days_invalid": "made_to_order_days",
-    "digital_link_invalid": "digital_link",
-    "choices_word_missing": "name",
-    "category_inactive": "category_id",
-    "tin_invalid": "tin",
-    "tin_required": "tin",
-    "store_name_invalid": "name",
-    "store_name_ours": "name",
-    "store_slug_invalid": "slug",
-    "payment_name_invalid": "account_name",
-    "telebirr_number_invalid": "account_number",
-    "account_number_invalid": "account_number",
-    "bill_payment_amount": "amount",
-    "bill_payment_day": "paid_on",
-    "payment_reference_invalid": "reference",
-    "place_name_required": "place_name",
-    "town_unknown": "town_id",
-    "question_leads_elsewhere": "question",
-    "request_words_personal": "words",
-    "courier_phone_invalid": "courier_phone",
-    "arrives_on_invalid": "arrives_on",
-    "ready_by_invalid": "ready_by",
-    "ready_by_required": "ready_by",
-    "reason_required": "reason",
-    "away_day_out_of_range": "back_on",
-    "digital_key_required": "digital_key",
-    "buyer_note_too_long": "note",
-    "buyer_note_required": "note",
-    "problem_amount": "amount_santim",
+    code: field
+    for field, _, codes in (line.partition(":") for line in _BY_FIELD.split("\n"))
+    for code in codes.split()
 }
 
 

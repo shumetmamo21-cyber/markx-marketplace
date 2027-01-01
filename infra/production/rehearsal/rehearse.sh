@@ -615,6 +615,7 @@ away="$(grep -o '[0-9]* 429' <<<"$codes" | cut -d' ' -f1)"
   && pass "of $away who were turned away at once the API was asked only $passed times" \
   || fail "the API was asked $passed times for ${away:-no} refusals at the front door"
 [[ "$(code "$url/api/v1/door")" == 404 ]] && pass "nobody else asks at the door's own address" || fail "the door's own address answers"
+[[ "$(code -X POST -H "X-MarkX-Website: 1" "$url/api/v1/website/hung")" == 404 ]] && pass "and nobody from outside says that the website hung (D-211)" || fail "somebody from outside can say that the website hung"
 
 # -- 6. health, migrations, backups ------------------------------------------------
 

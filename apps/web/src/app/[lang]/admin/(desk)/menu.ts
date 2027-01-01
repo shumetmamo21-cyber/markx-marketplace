@@ -9,7 +9,7 @@ type GroupKey = "orders" | "shops" | "products" | "money" | "people" | "site";
 /** Every page a staff role may open, in groups with plain names (D-148), the work first.
  * Each item is shown only to a role that holds its capability, or one of them (C.4); the
  * API checks the same capability again on every call. */
-export function adminGroups(lang: string, capabilities: readonly string[], t: Pick<Messages, "admin" | "staffMenu" | "launch" | "places" | "channels">): MenuGroup[] {
+export function adminGroups(lang: string, capabilities: readonly string[], t: Pick<Messages, "admin" | "staffMenu" | "launch" | "places" | "channels" | "forShops">): MenuGroup[] {
   const can = new Set(capabilities);
   const a = t.admin;
   const groups: [GroupKey, [string | string[], string, string, string][]][] = [
@@ -22,7 +22,9 @@ export function adminGroups(lang: string, capabilities: readonly string[], t: Pi
     ]],
     ["shops", [
       ["review_sellers", "sellers", a.navSellers, SHOP],
-      ["review_sellers", "invitations", a.navInvitations, SHARE],
+      // The link, the QR code and the words for shop owners (D-211).
+      ["review_sellers", "for-shops", t.forShops.title, SHARE],
+      ["review_sellers", "invitations", a.navInvitations, PAPER],
       // Shops whose products nobody confirmed the price of (D-139).
       ["handle_cases", "shops-to-call", a.navToCall, CLOCK],
     ]],

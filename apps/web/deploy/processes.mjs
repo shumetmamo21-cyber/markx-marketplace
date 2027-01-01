@@ -38,6 +38,12 @@ export function patience(env) {
   return { silent, every: Math.min(SAYS_EVERY_MS, Math.ceil(silent / 5)) };
 }
 
+/** The API hears of each that hung: when it happens again and again, the watch raises an alarm (D-211). It is told
+ * inside the server alone, and the site goes on whether it hears it or not. */
+export function tellTheApi(origin, { ask = fetch, say = console.error } = {}) {
+  return () => ask(`${origin}/api/v1/website/hung`, { method: "POST", headers: { "X-MarkX-Website": "1" }, signal: AbortSignal.timeout(5_000) }).then((answer) => answer.ok || say(`website: the API did not note it (${answer.status})`), () => say("website: the API could not be told"));
+}
+
 /** In each process that draws pages: it can say so only while it is not stuck. */
 export function sayThatIAmHere(it = process, every = SAYS_EVERY_MS) {
   const say = () => it.connected && it.send?.("here", undefined, undefined, () => undefined);
@@ -46,7 +52,7 @@ export function sayThatIAmHere(it = process, every = SAYS_EVERY_MS) {
 }
 
 /** Starts them, puts a new one where one has died or hangs, and ends all of them together. */
-export function shareTheWork(cluster, many, mib, { on = process, exit = process.exit, now = Date.now, say = console.error, every = SAYS_EVERY_MS, silent = SILENT_FOR_MS } = {}) {
+export function shareTheWork(cluster, many, mib, { on = process, exit = process.exit, now = Date.now, say = console.error, every = SAYS_EVERY_MS, silent = SILENT_FOR_MS, told = () => undefined } = {}) {
   let ending = false;
   let died = [];
   const heard = new Map();
@@ -62,6 +68,7 @@ export function shareTheWork(cluster, many, mib, { on = process, exit = process.
     for (const one of Object.values(cluster.workers ?? {})) {
       if (!one || now() - (heard.get(one.id) ?? now()) <= silent) continue;
       say(`website: a process has not answered for ${Math.round(silent / 1000)} seconds and is ended`);
+      told();
       // Also while all of them end: what hangs hears no kinder word.
       one.process.kill("SIGKILL");
     }

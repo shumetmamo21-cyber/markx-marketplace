@@ -4923,6 +4923,9 @@
     },
     "cart": {
       "problem_not_here": "This is sold on the website alone, and not in the app. Take it out to order the rest, or open your cart in the browser."
+    },
+    "forShops": {
+      "opensSite": "The link opens the form on the website."
     }
   },
   "phone": {
@@ -5238,5 +5241,20 @@
     "email": "This is no email address. Write it like name@example.com.",
     "link": "Write the whole address, beginning with https://",
     "other": "This is not right yet. Look at it once more."
+  },
+  "forShops": {
+    "title": "Link for shop owners",
+    "lead": "Send this to the owner of a shop, or let them scan the code. It opens the form with which they open a shop.",
+    "opensTelegram": "The link opens the form inside Telegram.",
+    "opensSite": "The link opens the form on the website. Once your bot is prepared for it, the same page gives you a link that opens it inside Telegram.",
+    "inAmharic": "In Amharic",
+    "inEnglish": "In English",
+    "qrAlt": "QR code that opens the form for a new shop",
+    "copyLink": "Copy the link",
+    "wordsTitle": "A short text to send",
+    "copyWords": "Copy the text",
+    "copied": "Copied.",
+    "copyFailed": "This browser does not copy by itself. Press and hold the text, and copy it.",
+    "words": "Open your shop on [[brand]]: show your goods to buyers and take their orders on your phone. [[brand]] looks at every shop before it opens. Begin here: {link}"
   }
 }
