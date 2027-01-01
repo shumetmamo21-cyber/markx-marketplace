@@ -150,6 +150,13 @@ ORDER_TEXTS: dict[str, dict[str, str]] = named(
             "en": "[[brand]]: the shop ended order {code}, because it did not receive your payment.",
             "am": "[[brand:am]]፦ ሱቁ ክፍያዎ ስላልደረሰው ትዕዛዝ {code}ን ዘግቷል።",
         },
+        # Nobody said that it was paid, so nobody is asked whether it came (D-206).
+        "order.digital_ended_nobody_paid": {
+            "en": "[[brand]]: order {code} has ended: nobody said that it was paid. Nothing is owed. You can "
+            "order it again at any time.",
+            "am": "[[brand:am]]፦ ትዕዛዝ {code} አብቅቷል፦ እንደተከፈለ ማንም አልተናገረም። ምንም ዕዳ የለብዎትም። በማንኛውም ጊዜ እንደገና "
+            "ማዘዝ ይችላሉ።",
+        },
         "order.digital_released": {
             "en": "[[brand]]: your digital item for order {code} is ready. Open your order page on "
             "[[brand]] to get it.",
@@ -376,6 +383,11 @@ TELEGRAM_TEXTS: dict[str, dict[str, str]] = named(
             "am": "[[brand:am]]፦ የጠቆሙት ምርት በካታሎጉ ውስጥ አልገባም። ተጨማሪ ለማንበብ ከታች ያለውን ቁልፍ ይጫኑ።",
         },
         # To the buyer whose review staff hid (D-200): the reason stands behind the button.
+        # Staff show a review again that they had hidden (D-206).
+        "review.shown_again": {
+            "en": "[[brand]]: your review is there again: buyers read it.",
+            "am": "[[brand:am]]፦ ግምገማዎ እንደገና ይታያል፤ ገዢዎች ያነቡታል።",
+        },
         "review.hidden": {
             # Its shop still reads it, so it is not said that nobody does.
             "en": "[[brand]]: your review is hidden: buyers do not see it. Press the button below to read "
@@ -544,23 +556,23 @@ TELEGRAM_TEXTS: dict[str, dict[str, str]] = named(
         },
         # Staff gave more time for one bill (D-189). The day and the word stand on its page.
         "bill.more_time": {
-            "en": "[[brand]]: you have more time for [[a brand]] fee bill. Open it: it says until when, and what "
-            "[[brand]] writes to you.",
-            "am": "[[brand:am]]፦ ለአንድ የ[[brand:am]] ክፍያ የሂሳብ መጠየቂያ ተጨማሪ ጊዜ ተሰጥቶዎታል። ይክፈቱት፦ እስከ መቼ እንደሚከፍሉና [[brand:am]] "
-            "የጻፈልዎትን ይናገራል።",
+            "en": "[[brand]]: you have more time for [[a brand]] fee bill. Open it: it says until when, how to "
+            "pay, and what [[brand]] writes to you.",
+            "am": "[[brand:am]]፦ ለአንድ የ[[brand:am]] ክፍያ የሂሳብ መጠየቂያ ተጨማሪ ጊዜ ተሰጥቶዎታል። ይክፈቱት፦ እስከ መቼና እንዴት እንደሚከፍሉ፣ "
+            "[[brand:am]] የጻፈልዎትንም ይናገራል።",
         },
         "bill.more_time_open_again": {
             "en": "[[brand]]: you have more time for [[a brand]] fee bill, and your shop takes new orders again. "
-            "Open the bill: it says until when to pay, and what [[brand]] writes to you.",
+            "Open the bill: it says until when and how to pay, and what [[brand]] writes to you.",
             "am": "[[brand:am]]፦ ለአንድ የ[[brand:am]] ክፍያ የሂሳብ መጠየቂያ ተጨማሪ ጊዜ ተሰጥቶዎታል፤ ሱቅዎም እንደገና አዳዲስ ትዕዛዞችን ይቀበላል። "
-            "መጠየቂያውን ይክፈቱ፦ እስከ መቼ እንደሚከፍሉና [[brand:am]] የጻፈልዎትን ይናገራል።",
+            "መጠየቂያውን ይክፈቱ፦ እስከ መቼና እንዴት እንደሚከፍሉ፣ [[brand:am]] የጻፈልዎትንም ይናገራል።",
         },
         "bill.more_time_still_stopped": {
-            "en": "[[brand]]: you have more time for [[a brand]] fee bill. Open it: it says until when, and what "
-            "[[brand]] writes to you. Your shop's new orders stay stopped: another [[brand]] fee bill is "
+            "en": "[[brand]]: you have more time for [[a brand]] fee bill. Open it: it says until when, how to "
+            "pay, and what [[brand]] writes to you. Your shop's new orders stay stopped: another [[brand]] fee bill is "
             "unpaid.",
-            "am": "[[brand:am]]፦ ለአንድ የ[[brand:am]] ክፍያ የሂሳብ መጠየቂያ ተጨማሪ ጊዜ ተሰጥቶዎታል። ይክፈቱት፦ እስከ መቼ እንደሚከፍሉና [[brand:am]] "
-            "የጻፈልዎትን ይናገራል። የሱቅዎ አዳዲስ ትዕዛዞች አሁንም እንደቆሙ ናቸው፦ ያልተከፈለ ሌላ የ[[brand:am]] ክፍያ የሂሳብ መጠየቂያ አለ።",
+            "am": "[[brand:am]]፦ ለአንድ የ[[brand:am]] ክፍያ የሂሳብ መጠየቂያ ተጨማሪ ጊዜ ተሰጥቶዎታል። ይክፈቱት፦ እስከ መቼና እንዴት እንደሚከፍሉ፣ "
+            "[[brand:am]] የጻፈልዎትንም ይናገራል። የሱቅዎ አዳዲስ ትዕዛዞች አሁንም እንደቆሙ ናቸው፦ ያልተከፈለ ሌላ የ[[brand:am]] ክፍያ የሂሳብ መጠየቂያ አለ።",
         },
         "bill.nothing": {
             "en": "[[brand]]: we looked for the payment that you told us of, and no money came. Open the bill: "
@@ -1401,6 +1413,16 @@ def _rider_link(params: Mapping[str, Any]) -> str:
     return f"{words_for_the_rider(store, code)}\n\n{link}"
 
 
+WEEK_WITHOUT_PRICES = named(
+    {
+        "en": "[[brand]] weekly report, week from {week}: {received} orders received, {confirmed} "
+        "accepted, {completed} completed. All your prices are checked.",
+        "am": "የ[[brand:am]] ሳምንታዊ ሪፖርት፣ ከ{week} ጀምሮ ያለው ሳምንት፦ {received} ትዕዛዞች ደርሰዋል፣ {confirmed} ተቀብለዋል፣ "
+        "{completed} ተጠናቀዋል። ዋጋዎችዎ ሁሉ ተረጋግጠዋል።",
+    }
+)
+
+
 def render_telegram(template: str, params: Mapping[str, Any], language: str) -> str:
     """The Telegram text for one notification (D-102): Telegram's own words
     where they exist, else the SMS words, else the generic line. Only the
@@ -1432,6 +1454,8 @@ def render_telegram(template: str, params: Mapping[str, Any], language: str) -> 
             raise UnsafeText(f"text for {template!r} needs {exc}") from None
         return {"en": f"{BRAND}: ", "am": f"{BRAND_AM}፦ "}[lang] + "\n".join(said)
     words = (TELEGRAM_TEXTS.get(template) or ORDER_TEXTS.get(template) or GENERIC_TEXT)[lang]
+    if template == shop_texts.WEEK and params.get("prices_to_confirm") == 0:
+        words = WEEK_WITHOUT_PRICES[lang]  # nothing is asked where nothing is to be checked (D-206)
     for name, days in _days_of_the_rules().items():
         words = words.replace("{" + name + "}", str(days))
     used = placeholders(words)

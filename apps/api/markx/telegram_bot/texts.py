@@ -57,12 +57,6 @@ TEXTS: dict[str, dict[str, str]] = named(
         "btn_my_orders": {"en": "My orders", "am": "ትዕዛዞቼ"},
         "btn_search": {"en": "Find something", "am": "ዕቃ ፈልግ"},
         "btn_help": {"en": "Help", "am": "እርዳታ"},
-        "not_a_seller": {
-            "en": "Your [[brand]] account does not handle a shop's orders, so none stand here. Your own "
-            "orders are behind “My orders”.",
-            "am": "የ[[brand:am]] መለያዎ የሱቅ ትዕዛዞችን አያስተዳድርም፤ ስለዚህ እዚህ የሱቅ ትዕዛዝ የለም። "
-            "የራስዎን ትዕዛዞች «ትዕዛዞቼ» በሚለው ቁልፍ ያገኛሉ።",
-        },
         "failed": {
             "en": "[[brand]] could not do that. Open [[brand]] to see why.",
             "am": "[[brand:am]] ይህን ማድረግ አልቻለም። ምክንያቱን በ[[brand:am]] ይመልከቱ።",
@@ -213,6 +207,21 @@ TEXTS: dict[str, dict[str, str]] = named(
             "en": "…and {more} more. Open [[brand]] to see them all.",
             "am": "…እና ሌሎች {more}። ሁሉንም በ[[brand:am]] ይመልከቱ።",
         },
+        # A buyer's own orders, also with /orders (D-206).
+        "my_orders_title": {"en": "Your orders:", "am": "ትዕዛዞችዎ፦"},
+        "my_orders_line": {"en": "{code}, {shop}: {state}", "am": "{code}፣ {shop}፦ {state}"},
+        "my_orders_none": {
+            "en": "You have no open order. Behind “My orders” are those that have ended.",
+            "am": "ክፍት ትዕዛዝ የለዎትም። ያበቁት «ትዕዛዞቼ» በሚለው ቁልፍ ይገኛሉ።",
+        },
+        "mine_placed": {"en": "waiting for the shop", "am": "ሱቁን በመጠበቅ ላይ"},
+        "mine_confirmed": {"en": "confirmed by the shop", "am": "ሱቁ አረጋግጧል"},
+        "mine_paid": {"en": "paid", "am": "ተከፍሏል"},
+        "mine_ready": {"en": "ready", "am": "ዝግጁ"},
+        "mine_out_for_delivery": {"en": "on the way", "am": "በመንገድ ላይ"},
+        "mine_delivery_failed": {"en": "the delivery failed", "am": "ማድረስ አልተሳካም"},
+        "mine_delivered": {"en": "delivered", "am": "ደርሷል"},
+        "mine_disputed": {"en": "a problem is reported", "am": "ችግር ተገልጿል"},
         "order_line": {
             "en": "{code}: {state}, {items} item(s)",
             "am": "{code}፦ {state}፣ {items} ዕቃ",

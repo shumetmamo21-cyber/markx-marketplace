@@ -1279,8 +1279,12 @@ def tracking_view(db: Session, order: Order, language: str) -> dict[str, Any]:
 
 def staff_order(db: Session, code: str, language: str) -> dict[str, Any]:
     """The whole order by its code, for the orders desk (P11): every part,
-    with the handover code left out. Staff never need it."""
-    return _staff_order_out(db, db.scalar(select(Order).where(Order.code == code)), language)
+    with the handover code left out. Staff never need it. Somebody on the phone often leaves out
+    the two letters before it: then it is the order with today's ones, or else with the ones that
+    were before (D-206)."""
+    meant = order_codes_meant(code)
+    there = {o.code: o for o in db.scalars(select(Order).where(Order.code.in_(meant)))}
+    return _staff_order_out(db, next((there[c] for c in meant if c in there), None), language)
 
 
 def staff_order_by_id(db: Session, order_id: uuid.UUID, language: str) -> dict[str, Any]:

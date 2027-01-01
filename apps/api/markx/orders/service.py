@@ -3428,8 +3428,14 @@ def cancel_overdue_fulfilment(db: Session, *, now: datetime | None = None) -> in
     )
     for seller_order in due:
         order = _parent(db, seller_order)
-        received.ask(db, seller_order, ReceivedCause.NOT_MARKED, now=now)
-        _notify_buyer(db, seller_order, order, "order.cancelled_not_fulfilled")
+        if order.is_digital:
+            # Nobody ever said that it was paid, and a file or a key goes out only with the shop's
+            # word that it was: there is nothing to ask about (D-206). Once the buyer said "I have
+            # paid", this job never comes here.
+            _notify_buyer(db, seller_order, order, "order.digital_ended_nobody_paid")
+        else:
+            received.ask(db, seller_order, ReceivedCause.NOT_MARKED, now=now)
+            _notify_buyer(db, seller_order, order, "order.cancelled_not_fulfilled")
         _notify_seller(db, seller_order, order, "order.cancelled_not_fulfilled_for_seller")
     return len(due)
 

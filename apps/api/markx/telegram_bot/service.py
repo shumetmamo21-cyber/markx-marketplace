@@ -63,7 +63,7 @@ from markx.offers.service import MAX_PRICE_SANTIM, MAX_STOCK
 from markx.orders import paying
 from markx.orders import service as orders
 from markx.orders.models import Order, OrderItem, SellerOrder, SellerOrderStatus
-from markx.sellers.models import Seller, SellerMember, SellerStatus
+from markx.sellers.models import Seller, SellerMember, SellerStatus, Store
 from markx.telegram_bot import away, kept, price_list, products, questions, rider_link
 from markx.telegram_bot import keyboards as kb
 from markx.telegram_bot.texts import DECLINE_REASONS, error_text, say
@@ -484,13 +484,37 @@ def _card(
     return _reply(press, "\n".join(lines), kb.markup(rows))
 
 
+def _my_orders(db: Session, press: Press) -> dict[str, Any]:
+    """What a buyer has open, the newest first, each a press away (D-206). The product stands in no
+    message of Telegram (F-26): the order's page has it."""
+    assert press.user is not None
+    language = press.language
+    rows = db.execute(
+        select(SellerOrder.status, Order.id, Order.code, Store.name)
+        .join(Order, Order.id == SellerOrder.order_id)
+        .join(Store, Store.seller_id == SellerOrder.seller_id)
+        .where(Order.buyer_user_id == press.user.id, SellerOrder.status.not_in(keeping.OVER))
+        .order_by(Order.id.desc(), SellerOrder.id)
+        .limit(INBOX_LIMIT)
+    ).all()
+    buttons = {row.id: kb.own_order(language, row.id, f"{row.code} ›") for row in rows}
+    under = kb.markup([[button] for button in buttons.values()] + kb.buyer_rows(language))
+    if not rows:
+        return _reply(press, say("my_orders_none", language), under)
+    lines = [
+        say("my_orders_line", language, code=row.code, shop=" ".join(row.name.split()),
+            state=say(f"mine_{row.status}", language))
+        for row in rows
+    ]  # fmt: skip
+    return _reply(press, "\n".join([say("my_orders_title", language), *(f"• {x}" for x in lines)]), under)
+
+
 def _inbox(db: Session, press: Press) -> dict[str, Any]:
     assert press.user is not None
     language, now = press.language, _now()
     stores = _stores(db, press.user, SellerCapability.HANDLE_ORDERS)
     if not stores:
-        # A buyer's own orders are one press away (D-200).
-        return _reply(press, say("not_a_seller", language), kb.markup(kb.buyer_rows(language)))
+        return _my_orders(db, press)
     query = select(SellerOrder).where(
         SellerOrder.seller_id.in_([s.id for s in stores]),
         SellerOrder.status.in_(INBOX_STATUSES),
@@ -501,7 +525,7 @@ def _inbox(db: Session, press: Press) -> dict[str, Any]:
         )
     )
     if not waiting:
-        return _reply(press, say("inbox_empty", language))
+        return _reply(press, say("inbox_empty", language), kb.markup([kb.my_orders_row(language)]))
     shown = _views(db, waiting[:INBOX_LIMIT], language)
     lines = [say("inbox_title", language)] + ["• " + _line(v, language, now) for v in shown]
     if len(waiting) > INBOX_LIMIT:
