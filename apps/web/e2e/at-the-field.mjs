@@ -60,7 +60,7 @@ const soon = new Date(Date.now() + 5 * 864e5).toISOString().slice(0, 10);
 const required_ = ({ required }) => required;
 /** What would be right in a field. */
 const right = ({ type, tag, name, words, min, value, required }) => {
-  if (!required) return null; // it may stay empty
+  if (!required && name !== 'tin') return null; // it may stay empty; a business needs its tax number
   if (value && type !== 'password') return null; // it stands there already
   if (tag === 'SELECT' || ['checkbox', 'radio', 'file'].includes(type)) return null;
   if (type === 'tel' || /phone|telebirr|account_number/i.test(name)) return '0911 234 567';
@@ -86,7 +86,8 @@ const wrongs = ({ type, tag, required, least, name, words }) => {
   if (type === 'number') return [...all, ['less than nothing', '-7']];
   if (/price|\bbirr|amount|ብር|ዋጋ/i.test(`${name} ${words}`) && type === 'text') return [...all, ['two meanings', '1.50,0']];
   if (least > 1) all.push(['too short', 'x']);
-  return [...all, ['too long', 'long '.repeat(2400)]];
+  // The name of a shop is asked for while it is typed, in an address.
+  return [...all, ['too long', 'long '.repeat(name === 'trade_name' ? 60 : 2400)]];
 };
 /** As somebody types it, but past the length at which the browser stops. */
 const put = (page, form, field, value) => page.evaluate(([look, text]) => {
@@ -119,6 +120,8 @@ async function look(page, who, path, { before, name, button: pressed_ } = {}) {
   if (only && !only.split(',').some((one) => `${who} ${path}`.includes(one))) return;
   for (const lang of ['am', 'en']) {
     const go = async () => {
+      // What the browser kept of the wrong things before.
+      await page.evaluate(() => { localStorage.clear(); sessionStorage.clear(); }).catch(() => undefined);
       await page.goto(`${BASE}/${lang}${path}`);
       await page.waitForLoadState('networkidle');
       await before?.(lang);
@@ -284,7 +287,7 @@ const applicant = await open('somebody who applies');
 await applicant.goto(`${BASE}/en/sign-in`);
 await signIn(applicant, `09${10_000_000 + randomInt(8e7)}`);
 await applicant.waitForURL((url) => !url.pathname.includes('sign-in'));
-await look(applicant, 'applicant', '/seller');
+await look(applicant, 'applicant', '/seller', { before: async () => { await choosePlace(applicant.getByRole('main'), 'Bahir Dar'); } });
 
 await browser.close();
 for (const one of seen) console.log(`  ${one.replace(/[0-9a-f-]{36}/g, '…')}`);

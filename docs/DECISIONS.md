@@ -19476,7 +19476,9 @@ None checks less than before.
 
 | Test | Why |
 | --- | --- |
-@@TESTS@@
+| `test_telegram_bot.py` (the new order names the products) | The message has one more line, the number of pieces; the test reads both lines |
+| `menu.test.ts` | One more page in the staff area: 34 instead of 33, named in its group |
+| `without-telegram.test.ts` | The page for shop owners says that its link opens inside Telegram: staff read whose bot it is, as on the other pages of the staff area |
 
 None checks less than before.
 

@@ -126,6 +126,7 @@ STAFF_AREA = {
     "/admin/asked-for": "admin.navAsked",
     "/admin/reviews": "admin.navReviews",
     "/admin/channels": "channels.title",
+    "/admin/for-shops": "forShops.title",
     "/admin/reports": "admin.navReports",
     "/admin/setup": "admin.navSetup",
     "/admin/bills": "admin.navBills",

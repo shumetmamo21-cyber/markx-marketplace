@@ -663,7 +663,8 @@ def test_the_new_order_alert_and_the_reminder_name_the_products_in_the_owners_la
     seller_order = _seller_order(db, order)
     _drain()
     (alert,) = _pushed(OWNER_TG, "order.placed_for_seller")
-    assert alert["text"].endswith(f"\nProducts: {PRODUCT_EN}")
+    # And how many pieces it is (D-211).
+    assert alert["text"].endswith(f"\nProducts: {PRODUCT_EN}\nPieces in all: 1")
     # Amharic for the reminder: the owner changed language in between.
     _connect(db, A_PHONE, OWNER_TG, "am")
     with session_scope() as session:
