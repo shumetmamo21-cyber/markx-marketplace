@@ -66,7 +66,9 @@ const picture = async (page, colour) => Buffer.from(await page.evaluate(async (f
   pen.fillStyle = fillStyle; pen.beginPath(); pen.roundRect(150, 40, 200, 320, 30); pen.fill();
   return [...new Uint8Array(await (await new Promise((go) => { canvas.toBlob(go, 'image/png'); })).arrayBuffer())];
 }, colour));
-function work() {
+/** One turn of the worker. Four seconds lie between two turns of the same job (`posts.fetch_photos`). */
+async function work() {
+  await new Promise((go) => { setTimeout(go, 4_500); });
   const worker = spawnSync('uv', ['run', '--no-sync', 'python', '-m', 'markx.worker', '--once'], { cwd: PROJECT, encoding: 'utf8' });
   expect(worker.status === 0, `the worker pass failed: ${`${worker.stdout}${worker.stderr}`.slice(-600)}`);
 }
@@ -129,7 +131,7 @@ await passOn(TELEGRAM, 15, { words: `Nokia 105 ${RUN}\nprice 2,100 birr\nnew` })
 await passOn(TELEGRAM, 16, { words: 'መልካም በዓል ለሁላችሁም! 🎉' });
 await passOn(TELEGRAM, 11, { photo: front, album: 2, words: 'the same post once more' });
 await shop.page.waitForTimeout(9_000);
-work();
+await work();
 const told = (await shop.call('GET', '/api/v1/me/notifications')).body.find((one) => one.template === 'seller.posts_brought');
 expect(told && told.params.drafts === 4 && told.params.no_goods === 1 && told.params.need === 2, `the answer: ${JSON.stringify(told?.params)}`);
 console.log('2 six posts at once, and one answer');
@@ -151,7 +153,7 @@ const all = shop.page.getByRole('button', { name: fill(p.putUpAll, { n: 2 }) });
 await all.waitFor();
 await all.tap();
 await shop.page.getByText(fill(p.goingUp, { n: 2 })).waitFor();
-work();
+await work();
 await shop.page.getByText(fill(p.wentUp, { n: 2 })).waitFor({ timeout: 20_000 });
 const listings = (await shop.call('GET', `/api/v1/seller/${shop.sellerId}/listings?lang=en`)).body;
 const phone = listings.find((one) => one.title === PHONE_TITLE);
@@ -173,7 +175,7 @@ await tecno.getByRole('button', { name: /14,500/ }).tap();
 await tecno.getByRole('button', { name: p.save, exact: true }).tap();
 await tecno.getByRole('button', { name: p.putUp }).tap();
 await tecno.getByText(p.goesUp).waitFor();
-work();
+await work();
 await tecno.waitFor({ state: 'detached', timeout: 20_000 });
 console.log('4 the right price of two with one press');
 
@@ -198,7 +200,7 @@ const other = await signedIn('another shop', 'piassa-electronics');
 const OTHER_TELEGRAM = connect(other.me.id, 7_210_000_001 + RUN);
 await passOn(OTHER_TELEGRAM, 21, { photo: late, words: `Infinix Hot 40 ${RUN}\nprice 13,900 birr\nnew` });
 await shop.page.waitForTimeout(9_000);
-work();
+await work();
 for (const lang of ['am', 'en']) {
   await other.page.goto(`${BASE}/${lang}/seller/${other.sellerId}/posts`);
   await other.page.locator('[data-draft]').first().waitFor();
@@ -216,7 +218,7 @@ console.log('6 two shops with one channel: staff look at both');
 // 7. Many drafts: one further down stays open, with what is typed in it, while the page asks for all anew.
 for (let n = 0; n < 34; n += 1) await passOn(TELEGRAM, 100 + n, { words: `Nokia ${RUN}-${n}\nprice 2,${100 + n} birr\nnew` });
 await shop.page.waitForTimeout(9_000);
-work();
+await work();
 await shop.page.goto(at('en'));
 const drafts = shop.page.locator('[data-draft]');
 await drafts.nth(29).waitFor();

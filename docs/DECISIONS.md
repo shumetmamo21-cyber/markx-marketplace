@@ -19457,7 +19457,7 @@ A helper that had built nothing of it read and ran the whole. Everything it name
 | `test_protection.py` | Six tables more, none of which the role for analysis may read |
 | `test_telegram_linking.py` (one case is a test of its own now) | The bot left a photo without an answer; now somebody without a shop reads how to open one. That a link below a photo connects nothing is checked as before, twice |
 | `test_d146_markx_tells_its_staff.py` (one test) | One list more that waits for staff, for the roles that look at listings |
-| the shop's and the staff's `menu.test.ts`, `admin-queues.mjs` | One page more for each |
+| the shop's and the staff's `menu.test.ts`, `admin-queues.mjs`, `staff-on-a-phone.mjs` | One page more for each |
 | `guide.test.ts` | One line more in the guide |
 
 None checks less than before.
