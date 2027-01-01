@@ -13,7 +13,7 @@ export function sellerMenu(
   lang: string,
   sellerId: string,
   membership: { capabilities: readonly string[]; store_slug: string | null; status?: string },
-  t: Pick<Messages, "seller" | "digitalPay" | "hours" | "questions" | "sending">,
+  t: Pick<Messages, "seller" | "digitalPay" | "hours" | "questions" | "sending" | "posts">,
 ): MenuItem[] {
   const can = new Set(membership.capabilities);
   const s = t.seller;
@@ -26,6 +26,8 @@ export function sellerMenu(
     ["manage_offers", "/offers", s.navOffers, TAG, true],
     // A shop's own listings of anything legal (D-114).
     ["manage_offers", "/listings", s.navListings, BOX, false],
+    // Posts of its own channel on their way to becoming products (D-210).
+    ["manage_offers", "/posts", t.posts.nav, PAPER, false],
     // What buyers asked for and MarkX does not have (D-140).
     ["manage_offers", "/wishes", s.navWishes, SEARCH, false],
     ["reply_to_reviews", "/reviews", s.navReviews, STAR, true],

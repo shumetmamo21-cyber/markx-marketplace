@@ -60,7 +60,7 @@ class NotNow(Exception):
 
 def _ask(url: str, most: int) -> bytes:
     """Only ever Telegram's own host; the address has the bot's token in it and stands in no message."""
-    request = urllib.request.Request(url, headers={"User-Agent": "MarkX-Posts/1"})  # noqa: S310
+    request = urllib.request.Request(url, headers={"User-Agent": "MarkX-Push/1"})  # noqa: S310
     try:
         with urllib.request.urlopen(request, timeout=TIMEOUT) as answer:  # noqa: S310
             data = bytes(answer.read(most + 1))

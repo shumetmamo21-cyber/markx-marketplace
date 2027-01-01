@@ -155,6 +155,8 @@ def test_an_album_with_one_text_becomes_one_product(bazaar: Bazaar, db: DbSessio
     assert "0911" not in draft["description"]
     assert "abol_mobile" not in draft["description"]
     assert len(draft["left_out"]) == 2
+    # The price has its own place; in the words it would be wrong after the next change.
+    assert "12,500" not in draft["description"]
     # Its photo opens for the shop and for nobody else.
     url = draft["photos"][0]["url"].removeprefix("/api/v1")
     shown = bazaar.a.get(url)
@@ -253,8 +255,8 @@ def test_what_is_never_sold_is_refused_here_too(bazaar: Bazaar, db: DbSession) -
     _pass_on("Pistol, ሽጉጥ\nዋጋ 50,000 ብር", photo="one")
     _arrive(db)
     (draft,) = _page(bazaar.a, bazaar.a_id)["drafts"]
-    _category(bazaar, draft)
     _for_all(bazaar)
+    _category(bazaar, draft)
     _put_up(bazaar, db)
     (draft,) = _page(bazaar.a, bazaar.a_id)["drafts"]
     assert draft["problem"]["code"] == "restricted_goods"

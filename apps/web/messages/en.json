@@ -1190,7 +1190,13 @@
     "choice_twice": "One size or colour stands there twice.",
     "choice_count_missing": "Write how many you have of each new size or colour.",
     "choices_not_digital": "A digital item has no sizes or colours.",
-    "problem_size": "Choose a size or colour in which this product is sold now."
+    "problem_size": "Choose a size or colour in which this product is sold now.",
+    "posts_own_first": "Say first that the posts and photos are your shop's own.",
+    "draft_not_found": "That draft is not there any more.",
+    "draft_goes_up": "This one is being put up now.",
+    "draft_not_complete": "Something is still missing in this draft.",
+    "photo_not_found": "That photo is not there any more.",
+    "channel_not_found": "That channel is not there any more."
   },
   "seller": {
     "title": "Seller centre",
@@ -2936,7 +2942,8 @@
     "auth_google_connected": "A Google account was connected to your [[brand]] account. It can sign in to it. If it was not you, take it off under “Sign-in and security”, change your password and sign out on every device.",
     "auth_google_taken_off": "The Google account was taken off your [[brand]] account and cannot sign in to it any more. If it was not you, change your password and contact [[brand]] support at once.",
     "order_digital_ended_nobody_paid": "Order {code} has ended, because nobody said that it was paid. If you did not pay, you owe nothing. If you did pay, contact [[brand]] support.",
-    "review_shown_again": "Your review of {product} is there again: buyers read it."
+    "review_shown_again": "Your review of {product} is there again: buyers read it.",
+    "seller_posts_brought": "Your posts are here. Drafts of products: {drafts}. Complete: {ready}. Need something from you: {need}."
   },
   "catalogue": {
     "nameAm": "Name in Amharic",
@@ -3076,7 +3083,7 @@
     "isDone": "(done)",
     "isOpen": "(still to do)",
     "product": "Your first product, with a photo",
-    "productLead": "A photo from your phone is enough to begin.",
+    "productLead": "A photo from your phone is enough to begin. Posts of your own Telegram channel can become products too.",
     "shop": "Your shop's picture and address",
     "shopLead": "Buyers see them on your shop's page.",
     "hours": "Your opening hours",
@@ -3667,7 +3674,8 @@
     "code4": "The buyer cannot show the code, because the phone is lost? Keep the goods and call [[brand]]. [[brand]]’s staff call the buyer and can confirm the order in place of the code; then hand the goods over.",
     "answerRest": "Before a day of rest for everybody [[brand]] tells you, a week ahead. On that day your shop counts as closed, and one press says that you are open.",
     "packLate": "Send it in the time that the buyer was promised. When that time is over [[brand]] tells you once, and the buyer, who can then cancel it.",
-    "price5": "Do you have a channel in Telegram? Under “Offers”, “Price list for your channel” makes a list of what buyers can order from you now, to copy or to share; /offers in Telegram makes the same list, to forward."
+    "price5": "Do you have a channel in Telegram? Under “Offers”, “Price list for your channel” makes a list of what buyers can order from you now, to copy or to share; /offers in Telegram makes the same list, to forward.",
+    "product6": "Do you sell in a Telegram channel already? Pass your posts on to [[brand]]'s bot, also a hundred at once: they become drafts, and you put them up with one press. From TikTok or Facebook, paste the text of a post into “List an item”."
   },
   "staffMenu": {
     "today": "Today",
@@ -4828,7 +4836,8 @@
       "answerAway": "“We are away” is one press there: until a day that you choose, at most {days} days ahead. First answer the orders that wait. Your goods stay to be seen with that day, and nobody can order them. You come back by yourself on that day, or before with “We are back”.",
       "answer5": "",
       "answer5email": "A new order comes by email too, once you have confirmed your address in your account.",
-      "askWhat": "Buyers can ask you about a product before they order. You hear of it as you hear of an order. You answer on the website under “Questions”."
+      "askWhat": "Buyers can ask you about a product before they order. You hear of it as you hear of an order. You answer on the website under “Questions”.",
+      "product6": "Do you sell on TikTok or Facebook already? Paste the text of a post into “List an item”: [[brand]] fills in what it can read, and you look at it before you publish."
     },
     "guest": {
       "noTelegram": "No account?",
@@ -4893,6 +4902,17 @@
     },
     "errors": {
       "orderGoneLead": "Its link has ended, was written down wrongly, or the order was deleted. With “Find my order” [[brand]] sends you the links of your open orders once more by email. The shop has your number too."
+    },
+    "firstSteps": {
+      "productLead": "A photo from your phone is enough to begin."
+    },
+    "posts": {
+      "lead": "Posts of your own become products here. Nothing goes on sale before you press it.",
+      "how1": "",
+      "pasteLead": "From TikTok or Facebook. [[brand]] fills in what it can read; look at it before you publish."
+    },
+    "channels": {
+      "lead": "Two shops bring posts of the same channel. Whose goods and photos are they? Call both, and look at the channel. Until you decide, nothing more of it goes on sale."
     }
   },
   "phone": {
@@ -5090,5 +5110,106 @@
     "colour_purple": "Purple",
     "colour_gold": "Gold",
     "colour_silver": "Silver"
+  },
+  "posts": {
+    "title": "Your own posts",
+    "lead": "Posts of your Telegram channel become products here. Nothing goes on sale before you press it.",
+    "nav": "My posts",
+    "howTitle": "How to bring them",
+    "how1": "Open your channel in Telegram and hold a finger on a post. Choose more posts, also a hundred at once.",
+    "how2": "Press “Forward” and choose the bot @{bot}.",
+    "how3": "When all have arrived, the bot answers once, and the drafts stand here.",
+    "toBot": "Open the bot",
+    "noBot": "The bot is not prepared yet. Until then: “List an item”, and paste the text of your post there.",
+    "paste": "List an item: paste the text of a post",
+    "none": "No drafts yet",
+    "counts": "Drafts: {all}. Complete: {ready}. Need something: {need}.",
+    "forAll": "What holds for all",
+    "forAllLead": "Said once, for these posts and for later ones. Each product can still say something else.",
+    "pieces": "How many pieces of each product",
+    "piecesHint": "Of each size and colour, where a post names them.",
+    "condition": "New or used, where a post does not say it",
+    "choose": "Choose",
+    "own": "The posts and photos are our shop's own, and I have read what is never sold here.",
+    "save": "Save",
+    "saved": "Saved.",
+    "changeAll": "Change what holds for all",
+    "saidAll": "{pieces} of each · {condition}",
+    "putUpAll": "Put up everything that is complete ({n})",
+    "putUp": "Put up",
+    "goingUp": "Being put up now: {n}. You can leave this page.",
+    "goesUp": "Is being put up",
+    "wentUp": "On sale now: {n}.",
+    "first": "Say first what holds for all.",
+    "showAll": "All",
+    "showNeed": "Need something",
+    "change": "Change",
+    "close": "Close",
+    "throwAway": "Throw away",
+    "throwSure": "Throw this draft away?",
+    "throwYes": "Yes, throw it away",
+    "keep": "Keep",
+    "needs": "Still needed: {what}",
+    "m_title": "a title",
+    "m_price": "a price",
+    "m_prices": "the right price",
+    "m_category": "the category",
+    "m_several": "one product only: several stand in this post",
+    "m_sold": "a look: the post says that it is sold",
+    "m_photo": "a photo",
+    "m_photo_failed": "a photo that did not come",
+    "m_condition": "new or used",
+    "m_pieces": "how many pieces",
+    "m_channel_held": "[[brand]] looks first, because another shop brings posts of this channel too",
+    "m_channel_refused": "nothing: [[brand]] does not take posts of this channel from your shop",
+    "inPost": "In your post:",
+    "titleField": "Title",
+    "description": "Description",
+    "price": "Price in birr",
+    "category": "Category",
+    "chooseCategory": "Choose a category",
+    "sizes": "Sizes, with a comma between them",
+    "colours": "Colours, with a comma between them",
+    "sizesSaid": "Sizes: {words}",
+    "coloursSaid": "Colours: {words}",
+    "leftOut": "Left out of the description ({n})",
+    "leftOutWhy": "The buyer gets your shop's number with the order.",
+    "whole": "The whole post",
+    "photoAgain": "Fetch it again",
+    "photoOut": "Leave this photo out",
+    "photoWaits": "The photo is coming",
+    "photoFailed": "This photo did not come",
+    "photoOf": "Photo {n} of {title}",
+    "noPhoto": "no photo",
+    "goesOn": "Goes by itself on {day} if nobody touches it.",
+    "failed": "It was not put up:",
+    "more": "Show more",
+    "held": "Another shop brings posts of “{channel}” too. [[brand]] looks at both before more of it goes on sale.",
+    "pasteTitle": "Paste the text of your post",
+    "pasteLead": "From Telegram, TikTok or Facebook. [[brand]] fills in what it can read; look at it before you publish.",
+    "pasteRead": "Fill in the form",
+    "pasteDone": "Filled in. Look at it, and add what is missing.",
+    "pasteAsks": "Not found in the text: {what}.",
+    "pasteLeft": "Left out: {what}",
+    "seeThem": "Look at them"
+  },
+  "channels": {
+    "title": "Channels of two shops",
+    "lead": "Two shops bring posts of the same Telegram channel. Whose goods and photos are they? Call both, and look at the channel. Until you decide, nothing more of it goes on sale.",
+    "none": "Nothing waits",
+    "channel": "Channel “{title}”",
+    "open": "Look at the channel",
+    "shopSince": "Shop since {day}",
+    "brought": "Brought on {day}",
+    "drafts": "Drafts: {n}",
+    "listed": "On sale from it: {n}",
+    "note": "How do you know it?",
+    "allow": "It may use this channel",
+    "refuse": "It may not",
+    "state_open": "Open",
+    "state_held": "Waits for you",
+    "state_allowed": "Allowed",
+    "state_refused": "Not allowed",
+    "look": "Look at the shop"
   }
 }

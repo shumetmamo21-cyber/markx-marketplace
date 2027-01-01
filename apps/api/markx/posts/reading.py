@@ -570,9 +570,14 @@ def _has_a_word(line: str) -> bool:
     return len(letters) >= (2 if any(is_ethiopic_char(one) for one in letters) else 3)
 
 
+def _only_a_price(line: str) -> bool:
+    """The price has its own place, and in the words it would be wrong after the next change."""
+    return bool(read_price(line).seen) and not _has_a_word(_as_title(line))
+
+
 def _described(lines: list[str], title: str, own: frozenset[str]) -> str:
     """The words of the shop, without its own name and without a first line that is the title."""
-    kept = [line for line in lines if line.casefold() not in own]
+    kept = [line for line in lines if line.casefold() not in own and not _only_a_price(line)]
     if len(kept) > 1 and kept[0] == title:
         kept = kept[1:]
     return "\n".join(kept)

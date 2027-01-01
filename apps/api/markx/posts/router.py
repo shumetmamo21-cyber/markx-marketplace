@@ -10,6 +10,7 @@ from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Query, Request, Response
 
+from markx.accounts import telegram_link
 from markx.accounts.deps import (
     CurrentPrincipal,
     Principal,
@@ -27,12 +28,12 @@ from markx.posts.schemas import (
     ChannelDecisionIn,
     ChannelOut,
     DraftChangeIn,
-    DraftOut,
-    DraftsOut,
     ForAllIn,
     ForAllOut,
     PastedIn,
     PastedOut,
+    PostDraftOut,
+    PostDraftsOut,
     PutUpIn,
     PutUpOut,
     ThrowAwayIn,
@@ -50,16 +51,16 @@ ListingModerator = Annotated[Principal, Depends(require_staff(StaffCapability.MO
 PASTED_PER_HOUR = 300
 
 
-@router.get("", response_model=DraftsOut)
+@router.get("", response_model=PostDraftsOut)
 def list_drafts(
     context: Brings,
     db: Db,
     only: Annotated[Literal["need", "ready"] | None, Query()] = None,
     offset: Annotated[int, Query(ge=0, le=1000)] = 0,
-) -> DraftsOut:
-    return DraftsOut.model_validate(
-        drafts.page(db, context.seller.id, context.member.user_id, only=only, offset=offset)
-    )
+) -> PostDraftsOut:
+    found = drafts.page(db, context.seller.id, context.member.user_id, only=only, offset=offset)
+    bot = telegram_link.bot_username() if telegram_link.linking_available() else None
+    return PostDraftsOut.model_validate({**found, "bot": bot})
 
 
 @router.put("/for-all", response_model=ForAllOut)
@@ -99,26 +100,30 @@ def read_pasted(body: PastedIn, context: Brings, db: Db) -> PastedOut:
     )
 
 
-@router.patch("/{post_id}", response_model=DraftOut)
-def change_draft(post_id: uuid.UUID, body: DraftChangeIn, context: Brings, db: Db) -> DraftOut:
+@router.patch("/{post_id}", response_model=PostDraftOut)
+def change_draft(post_id: uuid.UUID, body: DraftChangeIn, context: Brings, db: Db) -> PostDraftOut:
     drafts.change(db, context.seller.id, post_id, body.model_dump(exclude_unset=True))
-    return DraftOut.model_validate(
+    return PostDraftOut.model_validate(
         drafts.one_draft(db, context.seller.id, context.member.user_id, post_id)
     )
 
 
-@router.post("/{post_id}/photos/{photo_id}/again", response_model=DraftOut)
-def fetch_photo_again(post_id: uuid.UUID, photo_id: uuid.UUID, context: Brings, db: Db) -> DraftOut:
+@router.post("/{post_id}/photos/{photo_id}/again", response_model=PostDraftOut)
+def fetch_photo_again(
+    post_id: uuid.UUID, photo_id: uuid.UUID, context: Brings, db: Db
+) -> PostDraftOut:
     drafts.photo_again(db, context.seller.id, post_id, photo_id)
-    return DraftOut.model_validate(
+    return PostDraftOut.model_validate(
         drafts.one_draft(db, context.seller.id, context.member.user_id, post_id)
     )
 
 
-@router.delete("/{post_id}/photos/{photo_id}", response_model=DraftOut)
-def leave_out_photo(post_id: uuid.UUID, photo_id: uuid.UUID, context: Brings, db: Db) -> DraftOut:
+@router.delete("/{post_id}/photos/{photo_id}", response_model=PostDraftOut)
+def leave_out_photo(
+    post_id: uuid.UUID, photo_id: uuid.UUID, context: Brings, db: Db
+) -> PostDraftOut:
     drafts.leave_out_photo(db, context.seller.id, post_id, photo_id)
-    return DraftOut.model_validate(
+    return PostDraftOut.model_validate(
         drafts.one_draft(db, context.seller.id, context.member.user_id, post_id)
     )
 

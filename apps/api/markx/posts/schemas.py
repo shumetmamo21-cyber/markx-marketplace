@@ -40,13 +40,13 @@ class ForAllOut(ForAllIn):
     pieces: int | None = None
 
 
-class DraftPhotoOut(ApiModel):
+class PostPhotoOut(ApiModel):
     id: uuid.UUID
     state: Literal["waiting", "ready", "failed"]
     url: str | None
 
 
-class DraftOut(ApiModel):
+class PostDraftOut(ApiModel):
     id: uuid.UUID
     state: Literal["draft", "wanted"]
     title: str
@@ -56,7 +56,7 @@ class DraftOut(ApiModel):
     prices: list[int]
     category_id: uuid.UUID | None
     categories: list[uuid.UUID]
-    condition: str | None
+    condition: ConditionText | None
     pieces: int | None
     sizes: list[str]
     colours: list[str]
@@ -67,25 +67,27 @@ class DraftOut(ApiModel):
     missing: list[str]
     # Why it was not put up: the code of the listing form.
     problem: dict[str, Any] | None
-    photos: list[DraftPhotoOut]
+    photos: list[PostPhotoOut]
     # When it goes by itself if nobody touches it.
     goes_on: datetime
 
 
-class DraftCountsOut(ApiModel):
+class PostCountsOut(ApiModel):
     all: int
     ready: int
     need: int
     wanted: int
 
 
-class DraftsOut(ApiModel):
-    counts: DraftCountsOut
+class PostDraftsOut(ApiModel):
+    counts: PostCountsOut
     for_all: ForAllOut
     # Channels whose posts another shop brings too: staff look first.
     held_channels: list[str]
-    drafts: list[DraftOut]
+    drafts: list[PostDraftOut]
     more: bool
+    # The bot to which posts are passed on; null while it is not prepared.
+    bot: str | None
 
 
 class DraftChangeIn(ApiModel):
@@ -129,7 +131,7 @@ class PastedOut(ApiModel):
     prices: list[int]
     category_id: uuid.UUID | None
     categories: list[uuid.UUID]
-    condition: str | None
+    condition: ConditionText | None
     sizes: list[str]
     colours: list[str]
     left_out: list[str]

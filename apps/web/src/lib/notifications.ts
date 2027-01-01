@@ -16,7 +16,7 @@ export function describeNotification(t: Pick<Messages, "notifications" | "openin
   const words: Record<string, string> = t.notifications;
   const code = typeof n.params.order_code === "string" ? n.params.order_code : "";
   const opens = whenItOpens(n, lang, t) ?? ordersWaited(n, lang);
-  const filled = fill(words[(opens?.template ?? stepOf(n)).replace(/\./g, "_")] ?? t.notifications.unknown, { code, when: opens?.when ?? "", days: answerDays(n.params), count: typeof n.params.count === "number" ? n.params.count : 0, ...priceFigures(n.params, lang), ...askedWords(n.params), ...rulesDay(n.params, lang), ...arrivalDay(n.params, lang), ...restDay(n.params, lang), ...suggested(n.params, lang), ...stepWords(t, n, lang) });
+  const filled = fill(words[(opens?.template ?? stepOf(n)).replace(/\./g, "_")] ?? t.notifications.unknown, { code, when: opens?.when ?? "", days: answerDays(n.params), count: typeof n.params.count === "number" ? n.params.count : 0, ...priceFigures(n.params, lang), ...postsBrought(n.params), ...askedWords(n.params), ...rulesDay(n.params, lang), ...arrivalDay(n.params, lang), ...restDay(n.params, lang), ...suggested(n.params, lang), ...stepWords(t, n, lang) });
   // "A member made …", for an account that has neither a name nor a number to call it by (D-190).
   const said = filled.startsWith(t.notifications.somebody) ? filled.charAt(0).toUpperCase() + filled.slice(1) : filled;
   // One part of an order from several shops (D-181): without the shop it would be said of all of it.
@@ -46,6 +46,8 @@ export function describeNotification(t: Pick<Messages, "notifications" | "openin
   if (n.template === "staff.order" || n.template === "staff.orders_at_night") return { text, href: `/${lang}/admin/orders${code ? `?code=${code}` : ""}` };
   // Away because orders passed, and back (D-171): the page with the press for each.
   if ((n.template === "seller.away_unanswered" || n.template === "seller.back_open") && typeof p.seller_id === "string") return { text, href: `/${lang}/seller/${p.seller_id}/hours` };
+  // The shop's own posts have arrived (D-210).
+  if (n.template === "seller.posts_brought" && typeof p.seller_id === "string") return { text, href: `/${lang}/seller/${p.seller_id}/posts` };
   // An important step of somebody else (D-190): the team, the fees or the setting it was about.
   // To the person themselves: nothing that is closed to them, and never the shop.
   if (n.template === "staff.you_role" || n.template === "staff.you_switched_on") return { text, href: `/${lang}/admin` };
@@ -159,4 +161,9 @@ function arrivalDay(p: Record<string, unknown>, lang: Locale): Record<string, st
 /** A version of MarkX's rules and the day from which it holds (D-155). */
 function rulesDay(p: Record<string, unknown>, lang: Locale): Record<string, string> {
   return typeof p.holds_from === "string" ? { day: formatDate(p.holds_from, lang), version: typeof p.version === "number" ? String(p.version) : "" } : {};
+}
+
+/** How many drafts came of a shop's own posts (D-210). */
+function postsBrought(params: Record<string, unknown>): Record<string, number> {
+  return Object.fromEntries(["drafts", "ready", "need"].map((name) => [name, typeof params[name] === "number" ? (params[name] as number) : 0]));
 }

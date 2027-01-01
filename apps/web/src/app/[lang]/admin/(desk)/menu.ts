@@ -9,7 +9,7 @@ type GroupKey = "orders" | "shops" | "products" | "money" | "people" | "site";
 /** Every page a staff role may open, in groups with plain names (D-148), the work first.
  * Each item is shown only to a role that holds its capability, or one of them (C.4); the
  * API checks the same capability again on every call. */
-export function adminGroups(lang: string, capabilities: readonly string[], t: Pick<Messages, "admin" | "staffMenu" | "launch" | "places">): MenuGroup[] {
+export function adminGroups(lang: string, capabilities: readonly string[], t: Pick<Messages, "admin" | "staffMenu" | "launch" | "places" | "channels">): MenuGroup[] {
   const can = new Set(capabilities);
   const a = t.admin;
   const groups: [GroupKey, [string | string[], string, string, string][]][] = [
@@ -30,6 +30,8 @@ export function adminGroups(lang: string, capabilities: readonly string[], t: Pi
       ["curate_catalogue", "products", a.navProducts, BOX],
       ["curate_catalogue", "catalog", a.navCatalog, CHECK],
       ["moderate_listings", "listings", a.navListings, TAG],
+      // Two shops with posts of one Telegram channel (D-210).
+      ["moderate_listings", "channels", t.channels.title, SHIELD],
       ["moderate_listings", "pictures", a.navPictures, GRID],
       // What a search did not find, and somebody asked for (D-140).
       [["handle_cases", "curate_catalogue"], "asked-for", a.navAsked, HELP],

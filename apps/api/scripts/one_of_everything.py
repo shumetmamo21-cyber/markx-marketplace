@@ -62,6 +62,15 @@ ROWS: dict[str, dict[str, Any]] = {
         "link_id": A_PARENT, "decision": "taken",
         "decided_by_user_id": A_PARENT, "decided_at": LATER, "live_since": LATER,
     },
+    "brought_channels": {
+        "channel_id": -1_001_000_000_001, "title": "የምሳሌ ቻናል", "state": "allowed", "held_at": WHEN,
+        "decided_at": LATER, "decided_by": A_PARENT,
+    },
+    "brought_photos": {
+        "file_id": "example", "state": "ready", "file_key": "brought/example-1",
+        "small_key": "brought/example-1-small", "width": 30, "height": 20,
+    },
+    "brought_posts": {"words": "ስልክ 12,500 ብር", "channel_id": -1_001_000_000_001},
     "carts": {"user_id": A_PARENT},
     "digital_assets": {
         "kind": "file", "storage_key": "digital/example/pdf", "file_name": "ምሳሌ.pdf",
@@ -427,6 +436,9 @@ def files(conn: Connection[Any], private: ObjectStore, public: ObjectStore) -> d
         put("problem_photo", key, webp, _picture("WEBP", 41))
     for key in named("gate_photo", "gate_photos", "file_key"):
         put("gate_photo", key, webp, _picture("WEBP", 42))
+    for column in ("file_key", "small_key"):
+        for key in named("brought_photo", "brought_photos", column):
+            put("brought_photo", key, webp, _picture("WEBP", 46))
     for key in named("picture_source", "product_images", "source_key"):
         put("picture_source", key, "image/png", _picture("PNG", 43))
     for key in named("picture_copy", "product_images", "file_key"):

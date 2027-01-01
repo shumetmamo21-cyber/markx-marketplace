@@ -126,6 +126,16 @@ def file_references(conn: Connection[Any]) -> list[FileReference]:
     if gate_table and gate_table[0]:
         rows = conn.execute("select file_key from gate_photos order by id").fetchall()
         refs += [FileReference("private", row[0], "gate_photo") for row in rows]
+    # ... and migration 0084 (D-210): the photos of a shop's own posts.
+    brought_table = conn.execute(
+        "select to_regclass('public.brought_photos') is not null"
+    ).fetchone()
+    if brought_table and brought_table[0]:
+        rows = conn.execute(
+            "select unnest(array[file_key, small_key]) from brought_photos where file_key is not null"
+            " order by 1"
+        ).fetchall()
+        refs += [FileReference("private", row[0], "brought_photo") for row in rows]
     # ... and migration 0027 (D-115): the files of digital items.
     digital_table = conn.execute(
         "select to_regclass('public.digital_assets') is not null"

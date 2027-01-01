@@ -17,7 +17,7 @@ import { getMessages } from "@/lib/messages";
 import { pageBefore, pageOf, SHOP_PAGE } from "@/lib/orders-view";
 import { shopRefuses } from "@/lib/session";
 import { shopTitled } from "@/lib/title";
-import { BUTTON, CARD, LINK } from "@/lib/ui";
+import { BUTTON, BUTTON_QUIET, CARD, LINK } from "@/lib/ui";
 import { langOf } from "@/lib/words-lang";
 
 export const generateMetadata = ({ params }: PageProps<"/[lang]/seller/[sellerId]/listings">) => shopTitled(params, (t) => t.listings.title);
@@ -45,7 +45,7 @@ export default async function SellerListingsPage({ params, searchParams }: PageP
     <div className="space-y-4">
       <h1 className="text-2xl font-extrabold">{l.title}</h1>
       <p className="max-w-prose text-slate">{l.lead}</p>
-      {trades ? <PageLink href={`/${lang}/seller/${sellerId}/listings/new`} className={BUTTON}>{l.new}</PageLink> : <Note>{rows.length ? t.seller.offersHidden : t.seller.addWhenActive}</Note>}
+      {trades ? <p className="flex flex-wrap gap-2"><PageLink href={`/${lang}/seller/${sellerId}/listings/new`} className={BUTTON}>{l.new}</PageLink><PageLink href={`/${lang}/seller/${sellerId}/posts`} className={BUTTON_QUIET}>{t.posts.title}</PageLink></p> : <Note>{rows.length ? t.seller.offersHidden : t.seller.addWhenActive}</Note>}
       {rows.length === 0 ? <EmptyState title={l.empty} /> : null}
       <ul className="space-y-3">
         {rows.map((row) => {

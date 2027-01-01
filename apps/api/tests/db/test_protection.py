@@ -416,6 +416,13 @@ HIDDEN_FROM_ANALYSIS = frozenset(
         "payment_claims",
         "account_deletions",  # who asked to be deleted (D-204)
         "google_sign_ins",  # whose Google account it is, while somebody signs in (D-205)
+        # A shop's own posts on their way to becoming goods, with Telegram accounts and channels (D-210).
+        "brought_channels",
+        "brought_for",
+        "brought_messages",
+        "brought_photos",
+        "brought_posts",
+        "brought_terms",
         "number_proofs",  # a number that Telegram confirmed for an order (D-208)
         "people_refused",  # who was turned away, as a hash of one day (D-208)
         "phones",  # where a browser is reached, and for whose account (D-203)
