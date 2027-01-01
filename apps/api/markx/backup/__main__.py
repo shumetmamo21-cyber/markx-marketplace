@@ -950,7 +950,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--pieces-there", default=minutes_back.PIECES_THERE,
                    help="where PostgreSQL will see that folder")  # fmt: skip
     p.set_defaults(func=cmd_bring_back)
-    p = sub.add_parser("gone", help="whom MarkX deleted since a backup was made (D-204)")
+    p = sub.add_parser("gone", help="who was deleted since a backup was made (D-204)")
     p.add_argument("--recovery-key", action="append", required=True)
     p.add_argument("--signer", action="append", required=True)
     p.add_argument("--out", required=True, help="for: python -m markx.leaving again")

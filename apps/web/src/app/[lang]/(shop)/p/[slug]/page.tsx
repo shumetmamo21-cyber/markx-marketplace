@@ -7,7 +7,6 @@ import { DigitalBuyerSteps } from "@/components/DigitalSteps";
 import { Gallery } from "@/components/Gallery";
 import { Icon } from "@/components/Icon";
 import { OpeningLine } from "@/components/OpeningLine";
-import { Note } from "@/components/Note";
 import { PageLink } from "@/components/PageLink";
 import { PriceHistoryChart } from "@/components/PriceHistoryChart";
 import { ReportForm } from "@/components/ReportForm";
@@ -316,7 +315,7 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
               ) : null}
             </div>
           ) : (
-            <p className="rounded-card bg-mint p-4 font-semibold">{t.product.noOffers}</p>
+            <p className="rounded-card bg-mint p-4 font-semibold" data-not-here={offers.only_on_the_site ? "" : undefined}>{offers.only_on_the_site ? t.digital.notHere : t.product.noOffers}</p>
           )}
 
           {variants.length > 1 ? (
@@ -339,7 +338,6 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
             </section>
           ) : null}
 
-          {offers.only_on_the_site ? <Note data-not-here="">{t.digital.notHere}</Note> : null}
           {best ? (
             <>
               <div>

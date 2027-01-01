@@ -73,27 +73,26 @@ export async function LeavingPage({ lang, link = null }: { lang: Locale; link?: 
         <p className="text-slate">{fill(link ? l.orderLead : l.lead, { days })}</p>
       </header>
       <NeedsScript words={t.cart.needsScript} />
-      {state ? (
-        <Notices>
-          {going ? (
-            <section aria-labelledby="going" className={`${CARD} space-y-2 p-5`}>
-              <h2 id="going" className={HEADING}>{link ? l.orderGoingTitle : l.goingTitle}</h2>
-              <p>{fill(link ? l.orderGoing : l.going, { date: when })}</p>
-              <Leaving going order={link ?? undefined} words={words} proof={proof} signIn={signIn} t={{ apiErrors: t.apiErrors }} />
-            </section>
-          ) : null}
-          <First state={state} going={going} lang={lang} l={l} link={link} />
-        </Notices>
-      ) : null}
-      {link ? null : (
-        <>
-          <List id="goes" title={l.goesTitle} points={[l.goes1, l.goes2, l.goes3, l.goes4, l.goes5]} />
-          <List id="stays" title={l.staysTitle} points={[l.stays1, l.stays2]} />
-          <List id="after" title={l.afterTitle} points={[l.after1, l.after2, l.after3]} />
-          <p className="text-sm text-slate">{l.backups}</p>
-        </>
-      )}
-      {state && !going && !inTheWay ? <Notices><Leaving going={false} order={link ?? undefined} words={words} proof={proof} signIn={signIn} t={{ apiErrors: t.apiErrors }} /></Notices> : null}
+      {/* One place for what was done, which stays while everything around it changes. */}
+      <Notices>
+        {state && going ? (
+          <section aria-labelledby="going" className={`${CARD} space-y-2 p-5`}>
+            <h2 id="going" className={HEADING}>{link ? l.orderGoingTitle : l.goingTitle}</h2>
+            <p>{fill(link ? l.orderGoing : l.going, { date: when })}</p>
+            <Leaving going order={link ?? undefined} words={words} proof={proof} signIn={signIn} t={{ apiErrors: t.apiErrors }} />
+          </section>
+        ) : null}
+        {state ? <First state={state} going={going} lang={lang} l={l} link={link} /> : null}
+        {link ? null : (
+          <>
+            <List id="goes" title={l.goesTitle} points={[l.goes1, l.goes2, l.goes3, l.goes4, l.goes5]} />
+            <List id="stays" title={l.staysTitle} points={[l.stays1, l.stays2]} />
+            <List id="after" title={l.afterTitle} points={[l.after1, l.after2, l.after3]} />
+            <p className="text-sm text-slate">{l.backups}</p>
+          </>
+        )}
+        {state && !going && !inTheWay ? <Leaving going={false} order={link ?? undefined} words={words} proof={proof} signIn={signIn} t={{ apiErrors: t.apiErrors }} /> : null}
+      </Notices>
       {link ? <PageLink href={`/${lang}/track/${link.id}?expires=${link.expires}&signature=${link.signature}`} className={LINK}>{l.orderBack}</PageLink> : null}
       {link || me ? null : (
         <>

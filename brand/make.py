@@ -306,6 +306,13 @@ def _png(image: Image.Image) -> bytes:
     return out.getvalue()
 
 
+def _every_colour(image: Image.Image) -> bytes:
+    """As Google Play asks for it: 24 or 32 bits for each dot, and no list of colours."""
+    out = io.BytesIO()
+    image.save(out, "PNG", optimize=True)
+    return out.getvalue()
+
+
 def _ico(images: list[Image.Image]) -> bytes:
     """A favicon.ico that holds its sizes as PNG."""
     files = [_png(one) for one in images]
@@ -376,8 +383,15 @@ def _for_android(name: dict[str, Any], sign: list[dict[str, Any]]) -> dict[Path,
         res / "drawable-xxxhdpi" / "icon_front.png": _png(front(sign, 432)),
         res / "drawable-xxxhdpi" / "notice.png": _png(badge(sign, 96)),
         # For the page in the store: Google cuts the corners itself.
-        STORE / "icon-512.png": _png(icon(sign, 512, corners=False, of_it=0.7).convert("RGBA")),
-        STORE / "large-picture.png": _png(card(sign, name["latin"], (1024, 500))),
+        STORE / "icon-512.png": _every_colour(
+            icon(sign, 512, corners=False, of_it=0.7).convert("RGBA")
+        ),
+        STORE / "large-picture.png": _every_colour(card(sign, name["latin"], (1024, 500))),
+        STORE / "store-page.md": (HERE / "store-page.md")
+        .read_text(encoding="utf-8")
+        .replace("[[brand:am]]", name["amharic"])
+        .replace("[[brand]]", name["latin"])
+        .encode(),
     }
 
 

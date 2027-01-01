@@ -529,7 +529,7 @@ grep -qi '^server: nginx$' "$work/page.h" && pass "the Server header has no vers
 # D-141: MarkX's own picture and its icon are in the image; search engines are asked to
 # stay away while `MARKX_SEARCH_ENGINES` is empty, and nothing is closed to a chat.
 grep -qi '^x-robots-tag: noindex, nofollow$' "$work/page.h" && pass "search engines are asked not to list the site" || fail "X-Robots-Tag"
-for file in /card.png /icon-192.png /icon.svg /favicon.ico /apple-touch-icon.png /manifest.webmanifest /robots.txt /sitemap.xml; do
+for file in /card.png /icon-192.png /icon.svg /favicon.ico /apple-touch-icon.png /manifest.webmanifest /robots.txt /sitemap.xml /.well-known/assetlinks.json; do
   [[ "$(code "$url$file")" == 200 ]] && pass "$file is served" || fail "$file is missing in the image"
 done
 https -o "$work/robots.txt" "$url/robots.txt"; https -o "$work/home.html" "$url/en"

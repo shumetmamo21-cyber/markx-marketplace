@@ -99,3 +99,14 @@ def test_what_is_the_same_for_everybody_is_asked_for_with_a_header(
     asked = {"params": {"q": "sunrise entoto", "lang": "en"}}
     assert slug in ApiClient().get("/search", **asked).text
     assert slug not in ApiClient().get("/search", headers={"X-MarkX-Shell": "app"}, **asked).text
+
+
+def test_the_site_says_which_app_is_its_own(bazaar: Bazaar, db: DbSession) -> None:
+    """Public, as Android reads it; changed only by a super administrator, and never to nonsense."""
+    line = f"com.example.app {':'.join(f'{n:02X}' for n in range(32))}"
+    assert ApiClient().get("/app-links").json() == {}
+    wrong = bazaar.staff.put("/admin/settings/app.trusted", json={"value": "an app of mine"})
+    assert (wrong.status_code, error_code(wrong)) == (422, "setting_invalid")
+    done = bazaar.staff.put("/admin/settings/app.trusted", json={"value": line})
+    assert done.status_code == 200, done.text
+    assert ApiClient().get("/app-links").json() == {"com.example.app": [line.split(" ")[1]]}
