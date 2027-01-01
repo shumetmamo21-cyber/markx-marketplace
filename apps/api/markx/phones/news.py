@@ -197,12 +197,13 @@ def handle(db: Session, row: Outbox) -> None:
     outcome = to_each(carrier, phones, message)
     with session_scope() as side:
         service.forget(side, outcome.gone)
+    maybe = bool(outcome.perhaps)
     if twice:
         outcome.again += outcome.perhaps
         outcome.perhaps = []
     took, perhaps = took or bool(outcome.took), perhaps or bool(outcome.perhaps)
     done |= {str(one) for one in (*outcome.took, *outcome.perhaps)}
-    wait = _next_try(notification, user, tries, now, others=took or perhaps)
+    wait = _next_try(notification, user, tries, now, others=took or perhaps or maybe)
     if outcome.again and wait is not None:
         # In the transaction of the next try: never one without the other.
         delivery._write(

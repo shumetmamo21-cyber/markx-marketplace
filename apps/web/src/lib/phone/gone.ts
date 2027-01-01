@@ -8,8 +8,7 @@ export function gone(w: Window & { markxGone?: { why: string; again?: (why: stri
   let away = false;
   let bar: HTMLElement | null = null;
   let timer: ReturnType<typeof setTimeout> | undefined;
-  // Since when something could not be sent, and how often it was sent again without a press.
-  let since = 0;
+  // How often something was sent again without a press, one after the other, and when last.
   let tries = 0;
   let pressedAt = 0;
   const first = d.documentElement.lang === "en" ? (["en", "am"] as const) : (["am", "en"] as const);
@@ -35,6 +34,7 @@ export function gone(w: Window & { markxGone?: { why: string; again?: (why: stri
 
   async function look() {
     clearTimeout(timer);
+    young();
     try {
       const answer = await fetch("/healthz", { cache: "no-store" });
       if (!answer.ok) throw new Error();
@@ -56,12 +56,24 @@ export function gone(w: Window & { markxGone?: { why: string; again?: (why: stri
 
   // What did not arrive is sent once more, by the page's own button for it: only what may go twice and
   // counts once, such as an order with its own key (`itself` in `Resilience.tsx`), only while nothing
-  // was changed since, only for ten minutes, and three times at most, each after a longer while. A
-  // price, a payment or a half-written sentence waits for a press.
+  // was changed since, only for ten minutes, and three times at most, each after a longer while. Then
+  // the button is one like every other, and stays so through whatever comes: nobody gets an order that
+  // they gave up hours ago. A price, a payment or a half-written sentence waits for a press anyway.
+  const stood = new WeakMap<Element, number>();
+  const themselves = () => [...d.querySelectorAll<HTMLButtonElement>('button[data-retry="itself"]')];
+  const waits = (one: Element) => one.setAttribute("data-retry", "");
+  function young() {
+    const now = Date.now();
+    return themselves().filter((one) => {
+      if (!stood.has(one)) stood.set(one, now);
+      if (tries < 3 && now - stood.get(one)! < 600_000) return true;
+      waits(one);
+      return false;
+    });
+  }
   function again() {
-    if (tries > 2 || Date.now() - since > 600_000) return;
-    for (const one of d.querySelectorAll<HTMLButtonElement>('button[data-retry="itself"]:not(:disabled)')) {
-      if (!one.offsetParent) continue;
+    for (const one of young()) {
+      if (one.disabled || !one.offsetParent) continue;
       tries++;
       pressedAt = Date.now();
       one.click();
@@ -70,12 +82,11 @@ export function gone(w: Window & { markxGone?: { why: string; again?: (why: stri
   // Something else broke off: what was pressed last is long through (a call is given up after half a
   // minute), so this is counted anew.
   function anotherOne() {
-    if (away || Date.now() - pressedAt < 40_000) return;
-    tries = 0;
-    since = Date.now();
+    young();
+    if (!away && Date.now() - pressedAt > 40_000) tries = 0;
   }
   function changed(event: Event) {
-    if (event.isTrusted) d.querySelectorAll('button[data-retry="itself"]').forEach((one) => one.setAttribute("data-retry", ""));
+    if (event.isTrusted) themselves().forEach(waits);
   }
 
   function lost() {
