@@ -37,7 +37,7 @@ from markx.delivery.models import (
     TrackingEvent,
 )
 from markx.images import gate_photos
-from markx.images.selectors import first_thumbnails
+from markx.images.selectors import thumbnails_of_choices
 from markx.offers import family
 from markx.orders import digital, last_days, notice, paying, received, service, settling, talk
 from markx.orders.models import (
@@ -110,7 +110,7 @@ def cart_view(
     lines = service.load_lines(db, cart.id) if cart is not None else []
     names = _names(db, {line.product.id for line in lines}, language)
     labels = catalog_selectors.variant_labels(db, (line.product for line in lines), language)
-    thumbs = first_thumbnails(db, sorted({line.product.id for line in lines}))
+    thumbs = thumbnails_of_choices(db, [line.variant.id for line in lines])
     min_level = service._min_level(db)
     shops = {line.seller.id for line in lines}
     there = ways.of_shops(db, place, shops) if place is not None else {}
@@ -149,7 +149,7 @@ def cart_view(
                     "offer_id": line.offer.id,
                     "product_slug": line.product.slug,
                     "product_name": names.get(line.product.id, ""),
-                    "thumb_url": thumbs.get(line.product.id),
+                    "thumb_url": thumbs.get(line.variant.id),
                     "variant_id": line.variant.id,
                     "variant_attributes": line.variant.attribute_values,
                     "variant_label": labels.get(line.variant.id, ""),
@@ -473,8 +473,8 @@ def _problems(
 
 
 def _thumbs(db: Session, items: dict[uuid.UUID, list[OrderItem]]) -> dict[uuid.UUID, str]:
-    """Each ordered product's first photo, as a thumbnail link (D-113)."""
-    return first_thumbnails(db, sorted({i.product_id for group in items.values() for i in group}))
+    """The photo of what was ordered, in its colour, as a thumbnail link (D-113, D-209)."""
+    return thumbnails_of_choices(db, [i.variant_id for group in items.values() for i in group])
 
 
 def _item_out(item: OrderItem, language: str, thumbs: dict[uuid.UUID, str]) -> dict[str, Any]:
@@ -483,7 +483,7 @@ def _item_out(item: OrderItem, language: str, thumbs: dict[uuid.UUID, str]) -> d
         "id": item.id,
         "offer_id": item.offer_id,
         "title": getattr(item, f"title_{language}") or getattr(item, f"title_{other}"),
-        "thumb_url": thumbs.get(item.product_id),
+        "thumb_url": thumbs.get(item.variant_id),
         "variant_label": getattr(item, f"variant_label_{language}")
         or getattr(item, f"variant_label_{other}"),
         "condition": item.condition,

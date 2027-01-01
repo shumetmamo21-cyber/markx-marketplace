@@ -12,7 +12,7 @@ import { ProblemNotice } from "../Resilience";
 import type { SizesWords } from "./SizesField";
 
 type Choice = components["schemas"]["SellerChoiceOut"];
-const STEP = "inline-flex min-h-12 min-w-12 items-center justify-center rounded-card border border-highland bg-white text-xl font-bold text-pine hover:bg-mint disabled:opacity-60";
+const STEP = "inline-flex min-h-12 min-w-[min(3rem,48px)] items-center justify-center rounded-card border border-highland bg-white text-xl font-bold text-pine hover:bg-mint disabled:opacity-60";
 
 // How many of each size are in the shop (D-209): one press for a piece more or less, or the number itself,
 // and one button that keeps them all. What is typed and not kept yet stays when the page is read again; a
@@ -65,9 +65,9 @@ export function SizeCounts({ lang, sellerId, productId, choices, t }: { lang: Lo
                 {one.reserved ? <p className={`text-sm ${kept ? "font-semibold text-clay" : "text-slate"}`}>{fill(s.kept, { count: one.reserved })}</p> : null}
                 {one.on_hand === 0 && number === 0 ? <p className="text-sm font-semibold text-clay">{s.gone}</p> : null}
               </div>
-              <div className="flex items-center gap-1">
+              <div className="flex max-w-full items-center gap-1">
                 <button type="button" disabled={number <= 0} onClick={() => type(one, String(Math.max(0, number - 1)))} className={STEP}><span aria-hidden="true">−</span><span className="sr-only">{fill(s.less, { which: one.label })}</span></button>
-                <input type="number" min={0} max={1_000_000} step={1} required inputMode="numeric" aria-label={fill(s.countOf, { which: one.label })} aria-invalid={kept || undefined} value={now(one)} onChange={(event) => type(one, event.target.value)} className="min-h-12 w-16 rounded-card border border-line bg-white px-2 text-center" />
+                <input type="number" min={0} max={1_000_000} step={1} required inputMode="numeric" aria-label={fill(s.countOf, { which: one.label })} aria-invalid={kept || undefined} value={now(one)} onChange={(event) => type(one, event.target.value)} className="min-h-12 w-[min(4rem,72px)] rounded-card border border-line bg-white px-1 text-center" />
                 <button type="button" onClick={() => type(one, String(number + 1))} className={STEP}><span aria-hidden="true">+</span><span className="sr-only">{fill(s.more, { which: one.label })}</span></button>
               </div>
             </li>

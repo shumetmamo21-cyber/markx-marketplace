@@ -74,7 +74,7 @@ from markx.core.config import get_config
 from markx.core.db import session_scope
 from markx.core.errors import RateLimited
 from markx.core.ids import uuid7
-from markx.images.selectors import first_main_pictures
+from markx.images.selectors import main_picture_of_choice
 from markx.notifications import (
     lines,
     order_email_texts,
@@ -640,15 +640,15 @@ def _order_photo(db: Session, notification: Notification) -> str | None:
         seller_order_id = uuid.UUID(str(params["seller_order_id"]))
     except ValueError:
         return None
-    product_id = db.scalar(
-        select(OrderItem.product_id)
+    variant_id = db.scalar(
+        select(OrderItem.variant_id)
         .where(OrderItem.seller_order_id == seller_order_id)
         .order_by(OrderItem.id)
         .limit(1)
     )
-    if product_id is None:
+    if variant_id is None:
         return None
-    url = first_main_pictures(db, [product_id]).get(product_id)
+    url = main_picture_of_choice(db, variant_id)
     return url if url is not None and url.startswith("https://") else None
 
 

@@ -91,7 +91,8 @@
   signing in with Google is built and waits for the two words from Google (D-205);
   the founder sees on "Today" what MarkX earns, and other small things (D-206);
   a real week was played with all of it together, and what it found is repaired (D-207);
-  nobody is refused because of strangers who share the same network address, and the founder sees who was turned away (D-208).
+  nobody is refused because of strangers who share the same network address, and the founder sees who was turned away (D-208);
+  a shop's own product may come in several sizes and colours, and stays one product (D-209).
 
 **Live:** for testing since 2 December 2026, on one server at a temporary
 address (D-111, D-112), with test data and no real customers. The server runs the
@@ -207,6 +208,10 @@ hardening session (D-099, pull request #7) as `fae2514`; the staff conflict
 and phone digits session (D-098, pull request #6) as `c70b338`; the checks
 and secret-scan session (D-097, pull request #5) as `d01fef7`, and the
 backup trust hardening session (D-096, pull request #4) as `773bbb6`.
+
+## One product in several sizes and colours (1 January 2027, D-209)
+
+Built and tested on `claude/youthful-fermi-d7j5qp-part2`. A shop says once that its product comes in sizes, in colours, in both, or in a word of its own. Each has its own pieces, and it stays one product with one link, one set of reviews and one line in every list. The buyer chooses on its page; the cart, the order and every message say which one. The shop counts all sizes together on the site and in the bot, and a pair that does not fit can be changed for another size. **Not verified:** real shops with real shoes; a filter by size comes later.
 
 ## Many buyers behind one address (1 January 2027, D-208)
 

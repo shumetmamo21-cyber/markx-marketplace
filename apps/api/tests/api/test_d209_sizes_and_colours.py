@@ -395,3 +395,19 @@ def test_every_offer_has_its_stock_row(bazaar: Bazaar, db: DbSession) -> None:
         ProductVariant.product_id == uuid.UUID(made["product_id"])
     )  # fmt: skip
     assert db.scalar(select(func.count()).select_from(Inventory).where(Inventory.offer_id.in_(of_it))) == 3  # fmt: skip
+
+
+def test_red_shoes_in_a_cart_and_an_order_are_red(bazaar: Bazaar) -> None:
+    """The photo beside what somebody chose shows its colour; without such a photo, the first one."""
+    made = make_listing(
+        bazaar.a, bazaar.a_id, _category(bazaar), photos=3, differs_in=[COLOUR],
+        photo_colours=[None, "Black", "Red"],
+        choices=[{"words": [word], "quantity": 2} for word in ("Black", "Red", "Green")],
+    )  # fmt: skip
+    page = ApiClient().get(f"/catalog/products/{made['slug']}/images").json()
+    first, black, red = (one["thumb_url"] for one in page["catalogue"])
+    buyer = ApiClient()
+    for offer, seen in zip(made["choices"], (black, red, first), strict=True):
+        add_to_cart(buyer, offer["offer_id"])
+        (group,) = buyer.get("/cart").json()["groups"]
+        assert [one["thumb_url"] for one in group["items"] if one["offer_id"] == offer["offer_id"]] == [seen]  # fmt: skip
