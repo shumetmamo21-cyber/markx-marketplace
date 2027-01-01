@@ -259,6 +259,34 @@ try {
   expect(cancelledRow?.status === 'cancelled', `the shop's view of the cancelled order: ${JSON.stringify(cancelledRow)}`);
   await second.screenshot({ path: join(SHOTS, 'guest-cancelled-en.png'), fullPage: true });
   console.log(`8 ${secondCode} cancelled from its link before the shop answered; the shop's stock was back at once`);
+
+  // 9. On a slow phone the page is there before its scripts, and its frame is awake before the form (D-205). What
+  // somebody types meanwhile, and the field they stand in, is not lost.
+  for (const late of [40, 400, 900]) {
+    const slow = await (await browser.newContext({ viewport: { width: 360, height: 800 }, serviceWorkers: 'block' })).newPage();
+    let scripts = 0;
+    await slow.route(/_next\/static\/.*\.js/, async (route) => {
+      scripts += 1;
+      await new Promise((go) => setTimeout(go, late + (scripts % 5) * 60));
+      await route.continue().catch(() => {});
+    });
+    await slow.goto(`${BASE}/en`, { waitUntil: 'networkidle' });
+    const added = await caller(slow)('PUT', `/api/v1/cart/items/${offer.id}`, { quantity: 1 });
+    expect(added.status === 200, `the cart of a slow phone: ${added.status}`);
+    const quoted = slow.waitForResponse((answer) => answer.url().includes('/checkout/guest/quote'));
+    await slow.goto(`${BASE}/en/checkout/guest`, { waitUntil: 'commit' });
+    await slow.locator('input[name=recipient]').fill('Slow Phone');
+    await slow.waitForTimeout(late / 4);
+    await slow.locator('input[name=phone]').fill('0911000977');
+    await choosePlace(slow, 'Bole Medhanialem');
+    await slow.locator('input[name=landmark]').fill('Demo building, second floor');
+    await slow.getByRole('button', { name: 'Review', exact: true }).first().click();
+    const answer = await quoted;
+    const { guest: given } = answer.request().postDataJSON();
+    expect(answer.status() === 200 && given.recipient_name === 'Slow Phone' && given.phone === '0911000977' && given.landmark === 'Demo building, second floor', `typed while the scripts came (${late} ms late): ${answer.status()} ${JSON.stringify(given)}`);
+    await slow.context().close();
+  }
+  console.log('9 on a slow phone nothing is lost that was typed while the page woke up');
 } finally {
   await browser.close();
 }
