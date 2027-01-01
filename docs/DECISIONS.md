@@ -19165,7 +19165,7 @@ A new helper that had built and reviewed nothing of D-202 to D-206 played one ma
 
 1. **MarkX's answer to an application reaches the shop.** Telegram lets a bot write only to whoever allowed it, and that was asked before a first order alone. Inside Telegram it is asked before an application is sent too. The page says how the answer really comes: in Telegram, by email, on the phone, or nowhere, and then with the ways out of it. The answer goes by email and to a phone as well, where Telegram does not reach the owner: what was decided, never why. Among a shop's first steps Telegram is done only when it takes the messages.
 2. **"Phone confirmed"** stands at a shop only when its owner's account has a number. A number comes to an account only with a code or from Telegram itself; since an account can be made with an email address or inside Telegram, it may have none.
-3. **The price list for Telegram names nothing digital,** in the bot and under "Copy for Telegram", and both say so: it cannot be bought there (D-204). The list for everywhere else has it.
+3. **The price list for Telegram names nothing digital,** in the bot and under "Copy for Telegram", and both say so: once its links open MarkX inside Telegram, it cannot be bought there (D-204). The list for everywhere else has it.
 4. **A buyer in Addis Ababa can always say where.** As long as staff have entered no neighbourhood, the own one is typed, and it counts as Addis Ababa for every shop that sends there. Once there are some, the nearest is taken from the list, as before. "Before real customers" says how many there are.
 5. **Help** says where somebody deletes the own account.
 6. **"Show more" on the home page** comes to its end inside Telegram and in the app too: it counts what is shown there.
@@ -19184,7 +19184,6 @@ A new helper that had built and reviewed nothing of D-202 to D-206 played one ma
 | `application-boxes.test.ts` (one test) | How the answer comes is asked of the way in which news really comes; seven cases in place of three |
 | `guide.test.ts` (one line) | The answer in Help names one button more |
 | `launch.test.ts`, `price-list.test.ts` (one line each) | One fact, and one reason, more |
-| `test_d188_a_price_list.py` (two tests) | The list in the bot is laid beside the one on the site line by line, without what is digital; where nothing is, it is the same to the letter, as before |
 | `test_d193_room_for_many.py` (one line) | "Before real customers" reads the neighbourhoods as well |
 | `product-results.test.ts` (one test) | The card says "Pick up at the shop", where it named the buyer's own place |
 | `test_d202_inside_telegram.py` (two lines) | The page inside Telegram reads one thing more |

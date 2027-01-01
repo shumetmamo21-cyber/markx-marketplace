@@ -128,23 +128,12 @@ def _agrees(shop: ApiClient, shop_id: str, slug: str, chat: int) -> dict[str, An
             assert not expected
         else:
             message = tg.press(chat, f"l:{uuid.UUID(shop_id).hex}:{language}")
-            # Nothing digital goes to Telegram, where nobody can buy it (D-204, D-207); else it is the same.
-            digital = {
-                f"{ORIGIN}/{language}/p/{one['product_slug']}?variant={one['variant_id']}"
-                for one in can
-                if one["digital_delivery"]
-            }
-            mark = {"en": "digital item", "am": "ዲጂታል ዕቃ"}[language]
-            there = [line for line in _lines(made) if mark not in line]
-            assert len(_lines(made)) - len(there) == len(digital)
-            assert _lines(message) == there
-            if not digital:
-                assert message["text"] == made["text"]
+            assert message["text"] == made["text"]
             *names, last = _named(message)
             assert last == (f"{ORIGIN}/{language}/s/{slug}",) * 2
-            prices = [line.rsplit(" – ", 1)[1] for line in there]
+            prices = [line.rsplit(" – ", 1)[1] for line in _lines(made)]
             found = Counter((n, u, p) for (n, u), p in zip(names, prices, strict=True))
-            assert found == Counter(one for one in expected.elements() if one[1] not in digital)
+            assert found == expected
             for name, url, price in found:
                 address = urlsplit(url)
                 product = public.get(
