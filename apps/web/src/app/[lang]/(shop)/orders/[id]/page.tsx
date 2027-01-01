@@ -165,7 +165,7 @@ export default async function OrderPage({ params }: PageProps<"/[lang]/orders/[i
             {stage === "waiting_shop" ? <p className="text-sm font-semibold">{t.digital.waitingShop}</p> : null}
             {stage === "pay_shop" ? (
               // Where to pay, "I have paid", and what became of it (D-132): on the site alone (D-204).
-              inShell ? <Note data-not-here="">{t.digital.payNotHere}</Note> : <DigitalPayPart orderId={order.id} part={part} method={method} lang={lang} t={t} />
+              <DigitalPayPart orderId={order.id} part={part} method={method} lang={lang} t={t} here={!inShell} />
             ) : null}
             <FarWay part={part} lang={lang} t={t} />
             {part.handover_code ? <HandoverCode code={part.handover_code} t={o} /> : null}

@@ -14,10 +14,11 @@ import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import exists, func, select
 from sqlalchemy.orm import Session
 
 from markx.accounts import email_links
+from markx.accounts.models import AccountDeletion
 from markx.core import settings_store
 from markx.core.config import get_config
 from markx.core.db import session_scope
@@ -80,6 +81,21 @@ def _note(
     return news.attempts
 
 
+def _goes_soon(db: Session, order: Order) -> bool:
+    """Whether its buyer can still call the deletion back (D-204)."""
+    return bool(
+        db.scalar(
+            select(
+                exists().where(
+                    AccountDeletion.order_id == order.id,
+                    AccountDeletion.called_back_at.is_(None),
+                    AccountDeletion.done_at.is_(None),
+                )
+            )
+        )
+    )
+
+
 def _ready(db: Session, row: Outbox) -> tuple[KeptOrderNews, KeptOrder, Order] | None:
     """The message, if it is still to be sent and still true; else it is ended here."""
     news = db.get(KeptOrderNews, uuid.UUID(str(row.payload["news_id"])))
@@ -105,6 +121,8 @@ def _ready(db: Session, row: Outbox) -> tuple[KeptOrderNews, KeptOrder, Order] |
     true = (
         keeping.is_open(db, order, now)
         if news.template == keeping.LINK
+        else _goes_soon(db, order)
+        if news.template == keeping.LEAVING
         else order_email.still_true(
             db, news.template, {"seller_order_id": str(news.seller_order_id)}, now
         )

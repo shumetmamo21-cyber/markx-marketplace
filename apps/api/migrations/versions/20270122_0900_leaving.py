@@ -163,6 +163,33 @@ def upgrade() -> None:
             for each row execute function markx_forget_only()
             """
         )
+    # Every move of an order stays as it was written; only the buyer's own words in one can go.
+    op.execute(
+        """
+        create function markx_forget_words_only() returns trigger
+        language plpgsql as $$
+        begin
+          if tg_op = 'UPDATE' and current_setting('markx.forgetting', true) = old.id::text
+             and to_jsonb(new) - 'reason' = to_jsonb(old) - 'reason'
+             and current_user = (
+               select pg_get_userbyid(relowner) from pg_class where oid = tg_relid
+             ) then
+            return new;
+          end if;
+          raise exception 'table "%" is append-only: % is not allowed', tg_table_name, tg_op
+            using errcode = 'insufficient_privilege';
+        end
+        $$
+        """
+    )
+    op.execute("drop trigger trg_order_status_events_append_only on order_status_events")
+    op.execute(
+        """
+        create trigger trg_order_status_events_append_only
+        before update or delete on order_status_events
+        for each row execute function markx_forget_words_only()
+        """
+    )
     op.execute(
         """
         create function markx_forget(deletion uuid) returns setof text
@@ -206,6 +233,16 @@ def upgrade() -> None:
           update public.phone_confirmations c set reached = '——', phone = ''
           from public.seller_orders s
           where s.id = c.seller_order_id and s.order_id = any(its) and c.phone <> '';
+          for photo in
+            select e.id from public.order_status_events e
+            join public.seller_orders s on s.id = e.seller_order_id
+            where s.order_id = any(its) and e.actor_type = 'buyer' and e.reason is not null
+              and e.reason not in ('cancelled_by_buyer', 'cancelled_late', '—')
+          loop
+            perform set_config('markx.forgetting', photo.id::text, true);
+            update public.order_status_events set reason = '—' where id = photo.id;
+          end loop;
+          perform set_config('markx.forgetting', '', true);
           return;
         end
         $$

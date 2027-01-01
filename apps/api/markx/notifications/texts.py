@@ -965,6 +965,20 @@ TELEGRAM_TEXTS["auth.deletion_called_back"] = named(
         "am": "[[brand:am]]፦ መለያዎ ይቆያል። ሁሉም ነገር እንደነበረ ነው።",
     }
 )
+TELEGRAM_TEXTS["order.deletion_asked"] = named(
+    {
+        "en": (
+            "[[brand]]: Somebody who has the link of order {code} asked us to delete your name, number "
+            "and address from it. It happens in 7 days; after that its link opens nothing any more. "
+            "If it was not you: open the order, press “Delete my name and number from this order” at "
+            "its end, then “Do not delete”."
+        ),
+        "am": (
+            "[[brand:am]]፦ የትዕዛዝ {code} ሊንክ ያለው ሰው ስምዎ፣ ቁጥርዎና አድራሻዎ ከትዕዛዙ እንዲሰረዙ ጠይቋል። ከ7 ቀናት በኋላ ይፈጸማል፤ ከዚያ በኋላ ሊንኩ "
+            "ምንም አይከፍትም። እርስዎ ካልሆኑ፦ ትዕዛዙን ይክፈቱ፣ መጨረሻው ላይ «ስሜንና ቁጥሬን ከዚህ ትዕዛዝ ሰርዝ» የሚለውን፣ ከዚያም «አይሰረዝ» የሚለውን ይጫኑ።"
+        ),
+    }
+)
 TELEGRAM_TEXTS["auth.telegram_removal_asked"] = named(
     {
         "en": "[[brand]]: somebody signed in to your [[brand]] account asked [[brand]] staff to take this Telegram "

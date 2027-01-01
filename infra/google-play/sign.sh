@@ -37,6 +37,7 @@ fi
 
 if [[ ! -f "$folder/upload.p12" ]]; then
   say "Making your key, once. It stays here, in your Google account: $folder" "ቁልፍዎ አንድ ጊዜ ይሠራል። እዚህ በGoogle መለያዎ ውስጥ ይቆያል፦ $folder"
+  rm -rf "$folder.new"  # of a run that was broken off
   mkdir -p "$folder.new"; chmod 700 "$folder.new"
   (umask 077; LC_ALL=C tr -dc 'A-Za-z0-9' < /dev/urandom | head -c 40 > "$folder.new/word" || true)
   [[ "$(wc -c < "$folder.new/word")" -eq 40 ]] || stop "no word for the key could be made" "ለቁልፉ የሚስጥር ቃል ሊሠራ አልቻለም"

@@ -63,7 +63,7 @@ export async function LeavingPage({ lang, link = null }: { lang: Locale; link?: 
   const words = link
     ? { button: l.orderButton, ask: fill(l.orderAsk, { days }), yes: l.yes, no: l.no, keep: l.orderKeep, asked: l.asked, kept: l.orderKept }
     : { button: l.button, ask: fill(l.ask, { days }), yes: l.yes, no: l.no, keep: l.keep, asked: l.asked, kept: l.kept };
-  const again = askWords(t, "all");
+  const again = askWords(t, "close");
   const proof = { ...again, lead: `${l.proof} ${t.askAgain.holds}`, signInLead: `${l.proof} ${t.askAgain.signInLead}` };
   const signIn = `/${lang}/sign-in?next=${encodeURIComponent(`/${lang}/delete-account`)}`;
   return (
