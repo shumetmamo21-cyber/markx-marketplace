@@ -371,6 +371,7 @@ def shop_answers(
             "problem_answers_used",
             "You have changed your answer often enough. The buyer answers the one that stands.",
         )
+    _hold_counts(db, part, sizes)
     if way != Way.ANOTHER_PIECE:
         _free_replacement(db, part, member.user_id, now)
     elif _say_which(db, part, case, sizes) or case.way != Way.ANOTHER_PIECE:
@@ -568,6 +569,7 @@ def _end(
     """What was settled has happened: the part ends as it was settled, and so does the case."""
     way = Way(case.way or Way.NONE)
     decision = DECISION_OF[way]
+    _hold_counts(db, part)
     if way == Way.ALL_BACK:
         _refund(db, part, actor_type=actor_type, user_id=user_id, now=now)
     else:
@@ -636,6 +638,14 @@ def _another_size(
         one.other_offer_id != _in_its_place(bought[item_id], sizes.get(item_id))
         for item_id, one in wrong.items()
     )
+
+
+def _hold_counts(
+    db: Session, part: SellerOrder, sizes: Mapping[uuid.UUID, uuid.UUID] | None = None
+) -> None:
+    """Every count that settling this order can touch, before the first of them changes. One size may be
+    given back after another one was held (D-209)."""
+    service.hold_counts(db, [part.id], (sizes or {}).values())
 
 
 def _hold_replacement(
@@ -860,6 +870,7 @@ def decide(
         # What the shop had answered stays there to read.
         case.shop_way, case.shop_amount_santim = case.way, case.amount_santim
         case.shop_goods_back, case.shop_reason = case.goods_back, case.way_reason
+    _hold_counts(db, part, sizes)
     if decision == CaseDecision.NO_ACTION:
         _free_replacement(db, part, actor.user_id, now)
         service.complete_seller_order(
@@ -988,6 +999,8 @@ def move_on(db: Session, now: datetime) -> int:
         .limit(BATCH)
     ).all()
     moved = 0
+    # What an earlier one locked stays locked until the end: so all of them at once, in the one order.
+    service.hold_counts(db, [part_id for _, part_id in due])
     for case_id, part_id in due:
         try:
             with db.begin_nested():

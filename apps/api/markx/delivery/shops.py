@@ -13,11 +13,11 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import ColumnElement, delete, or_, select
+from sqlalchemy import ColumnElement, delete, exists, or_, select
 from sqlalchemy.orm import Session
 
 from markx.audit.service import Actor, record_by
-from markx.catalog.models import ProductVariant
+from markx.catalog.models import Product, ProductVariant
 from markx.core import settings_store
 from markx.core.brand import BRAND
 from markx.core.errors import Conflict, ValidationFailed
@@ -168,7 +168,16 @@ def _stays(seller_id: uuid.UUID, asked: datetime) -> tuple[ColumnElement[bool], 
         Offer.digital_delivery.is_(None),
         ~Offer.delivers_by_seller_rider,
         ~Offer.delivers_by_partner_courier,
-        Offer.created_at <= asked,
+        # A product of the shop's own that was there then may have got its sizes since (D-209).
+        or_(
+            Offer.created_at <= asked,
+            exists().where(
+                ProductVariant.id == Offer.variant_id,
+                Product.id == ProductVariant.product_id,
+                Product.owner_seller_id == seller_id,
+                Product.created_at <= asked,
+            ),
+        ),
     )
 
 

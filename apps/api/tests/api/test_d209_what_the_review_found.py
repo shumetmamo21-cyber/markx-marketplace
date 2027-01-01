@@ -3,13 +3,17 @@
 from __future__ import annotations
 
 import threading
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import pytest
 from sqlalchemy import text
 from sqlalchemy.orm import Session as DbSession
 
+from markx.core.db import session_scope
+from markx.orders import service, settling
 from tests.api.test_d182_goods_reach_the_buyer import SHOP_PRICE, answers, say_deliveries
 from tests.api.test_d209_another_size_instead import Worn, _sizes
 from tests.api.test_d209_sizes_and_colours import (
@@ -203,3 +207,143 @@ def test_the_shops_list_says_when_some_sizes_cost_more(bazaar: Bazaar) -> None:
     ]
     _put(bazaar, made, differs_in=[SIZE], choices=dear)
     assert listed() == (price, price)
+
+
+# -- the second look ------------------------------------------------------------------------------------
+
+
+def _together(*each: Callable[[], Any]) -> list[int]:
+    """All of these at the same moment: how each was answered."""
+    start = threading.Barrier(len(each))
+
+    def go(one: Callable[[], Any]) -> int:
+        start.wait()
+        return int(one().status_code)
+
+    with ThreadPoolExecutor(len(each)) as many:
+        return [answer.result() for answer in [many.submit(go, one) for one in each]]
+
+
+def _counted(bazaar: Bazaar, product_id: str, its: dict[str, str], pieces: int) -> Any:
+    path = f"/seller/{bazaar.a_id}/listings/{product_id}/counts?lang=en"
+    counts = [{"offer_id": one, "on_hand": pieces} for one in its.values()]
+    return bazaar.a.put(path, json={"counts": counts})
+
+
+def _three(bazaar: Bazaar, title: str) -> tuple[dict[str, Any], dict[str, str]]:
+    sizes = [{"words": [size], "quantity": 9} for size in ("41", "42", "43")]
+    made = shoes(bazaar, title_en=title, choices=sizes)
+    return made, _ids(made)
+
+
+def test_a_problem_is_settled_while_the_shop_counts(bazaar: Bazaar, db: DbSession) -> None:
+    """One size is given back after another was held: every count that is touched is locked first, in the
+    one order (`settling._hold_counts`)."""
+    for turn in range(8):
+        made, its = _three(bazaar, f"Given back {turn}")
+        worn = Worn(bazaar, its["41"])
+        worn.report(wish="another_piece")
+        worn.shop("answer", way="another_piece", sizes={worn.item: its["43"]})
+        answers_ = _together(
+            lambda worn=worn: bazaar.staff.post(  # type: ignore[misc]
+                f"{worn.admin}/resolve-problem",
+                json={"decision": "seller_refunded", "reason": "As both said.", "happened": True},
+            ),
+            lambda made=made, its=its: _counted(bazaar, made["product_id"], its, 20),  # type: ignore[misc]
+        )
+        assert answers_ == [200, 200]
+    made, its = _three(bazaar, "Another one")
+    _counted(bazaar, made["product_id"], its, 20)
+    worn = Worn(bazaar, its["41"])
+    worn.report(wish="another_piece")
+    for turn in range(8):
+        size = its["43" if turn % 2 else "42"]
+        answers_ = _together(
+            lambda size=size: worn.shop("answer", way="another_piece", sizes={worn.item: size}),  # type: ignore[misc]
+            lambda turn=turn: _counted(bazaar, made["product_id"], its, 20 + turn % 3),  # type: ignore[misc]
+        )
+        assert answers_ == [200, 200]
+    assert_stock_is_consistent(db)
+
+
+@pytest.mark.parametrize("through", ["the counts", "the form"])
+def test_a_cart_with_a_size_that_is_gone_is_ordered_while_the_shop_counts(
+    bazaar: Bazaar, through: str
+) -> None:
+    for turn in range(10):
+        made, its = _three(bazaar, f"Ordered {turn}")
+        buyer, address = bazaar.buyer()
+        for one in its.values():
+            add_to_cart(buyer, one)
+        left = [{"words": ["42"], "quantity": 9}, {"words": ["43"], "quantity": 9}]
+        now = _ids(_put(bazaar, made, differs_in=[SIZE], choices=left).json())
+
+        def save(made: dict[str, Any] = made, now: dict[str, str] = now) -> Any:
+            if through == "the counts":
+                return _counted(bazaar, made["product_id"], now, 9)
+            return _put(bazaar, made, differs_in=[SIZE], choices=left)  # noqa: B023
+
+        refused, saved = _together(
+            lambda buyer=buyer, address=address: checkout(
+                buyer, address, {"alpha": "seller_rider"}, expected_total=1
+            ),  # type: ignore[misc]
+            save,
+        )
+        assert (refused, saved) == (409, 200)
+
+
+def test_sizes_that_came_after_the_question_are_in_it(bazaar: Bazaar) -> None:
+    made = make_listing(
+        bazaar.b, bazaar.b_id, _category(bazaar), title_en="Shoes", handmade=False,
+        delivers_by_seller_rider=False, offers_shop_collection=True,
+    )  # fmt: skip
+    assert say_deliveries(bazaar.b, bazaar.b_id, own=SHOP_PRICE)["pick_up_only"] == 2
+    path = f"/seller/{bazaar.b_id}/listings/{made['product_id']}"
+    sizes = [{"words": [size], "quantity": 1} for size in ("40", "41")]
+    saved = bazaar.b.put(f"{path}/choices?lang=en", json={"differs_in": [SIZE], "choices": sizes})
+    assert saved.status_code == 200, saved.text
+    assert bazaar.b.get(f"/seller/{bazaar.b_id}/delivery").json()["pick_up_only"] == 2
+    assert answers(bazaar, "all").json() == {"sent": 2}
+    assert bazaar.b.get(f"{path}?lang=en").json()["delivers_by_seller_rider"] is True
+
+
+@pytest.mark.parametrize("job", ["the window passed", "a problem goes on"])
+def test_the_worker_ends_many_orders_while_the_shop_counts(
+    bazaar: Bazaar, db: DbSession, job: str
+) -> None:
+    """One job ends many orders in one go, and what it locked for the first stays locked until the last:
+    it locks the counts of all of them first."""
+    sizes = [{"words": [size], "quantity": 90} for size in ("40", "41", "42", "43")]
+    made = shoes(bazaar, choices=sizes)
+    its = _ids(made)
+    for turn in range(8):
+        worn = Worn(bazaar, its["40" if turn % 2 else "43"])
+        if job == "a problem goes on":
+            worn.report(wish="another_piece")
+            worn.shop("answer", way="another_piece", sizes={worn.item: its["41"]})
+            worn.yes()
+            worn.shop("done")
+    answered: list[int] = []
+    over = threading.Event()
+
+    def shop() -> None:
+        while not over.is_set() and len(answered) < 300:
+            pieces = 50 + len(answered) % 7
+            answered.append(_counted(bazaar, made["product_id"], its, pieces).status_code)
+
+    counting = threading.Thread(target=shop)
+    counting.start()
+    later = datetime.now(UTC) + timedelta(days=40)
+    try:
+        with session_scope() as worker:
+            if job == "the window passed":
+                ended = service.complete_after_problem_window(worker, now=later)
+            else:
+                settling.move_on(worker, later)
+                worker.commit()
+                ended = settling.move_on(worker, later + timedelta(days=10))
+    finally:
+        over.set()
+        counting.join()
+    assert (ended, set(answered)) == (8, {200})
+    assert_stock_is_consistent(db)

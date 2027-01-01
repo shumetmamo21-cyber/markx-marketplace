@@ -79,7 +79,7 @@ class Differs:
     name: str = ""
 
 
-def _clean(word: str) -> str:
+def cleaned(word: str) -> str:
     """Without what nobody sees: an invisible sign, or one that turns the words round."""
     seen = "".join(" " if unicodedata.category(one) == "Cc" else one for one in word)
     return " ".join("".join(one for one in seen if unicodedata.category(one) != "Cf").split())
@@ -87,7 +87,7 @@ def _clean(word: str) -> str:
 
 def checked_ways(ways: Sequence[Differs]) -> list[Differs]:
     """What the shop said its product differs in, as it is kept."""
-    out = [Differs(one.kind, _clean(one.name) if one.kind == Kind.OWN else "") for one in ways]
+    out = [Differs(one.kind, cleaned(one.name) if one.kind == Kind.OWN else "") for one in ways]
     kinds = [one.kind for one in out]
     if not 1 <= len(out) <= WAYS_MAX or len(set(kinds)) != len(kinds) or set(kinds) - set(Kind):
         raise ValidationFailed(
@@ -102,15 +102,15 @@ def checked_ways(ways: Sequence[Differs]) -> list[Differs]:
 
 def kept(ways: Sequence[Differs], words: Sequence[str]) -> list[str]:
     """One choice as it is kept: a word for each way in which the product differs."""
-    cleaned = [_clean(word) for word in words]
-    if len(cleaned) != len(ways) or not all(1 <= len(word) <= WORD_MAX for word in cleaned):
+    kept_words = [cleaned(word) for word in words]
+    if len(kept_words) != len(ways) or not all(1 <= len(one) <= WORD_MAX for one in kept_words):
         raise ValidationFailed(
             "choice_word_invalid",
             f"Each size, colour or other choice needs a word of at most {WORD_MAX} characters.",
         )
     return [
         _COLOUR_OF.get(word.casefold(), word) if way.kind == Kind.COLOUR else word
-        for way, word in zip(ways, cleaned, strict=True)
+        for way, word in zip(ways, kept_words, strict=True)
     ]
 
 

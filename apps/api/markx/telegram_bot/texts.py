@@ -634,6 +634,12 @@ TEXTS: dict[str, dict[str, str]] = named(
             "en": "One press on ➖ or ➕ is one piece. Or write several at once: /stock {ref} 41=3, 42=0",
             "am": "➖ ወይም ➕ን አንዴ ሲጫኑ አንድ ዕቃ ነው። ወይም ብዙዎቹን በአንዴ ይጻፉ፦ /stock {ref} 41=3, 42=0",
         },
+        "sizes_back": {
+            "en": "Pieces of orders that were called off are in the shop again, and no size counts "
+            "them: {which}. Press ➕ at the right size.",
+            "am": "ከተሰረዙ ትዕዛዞች የተመለሱ ዕቃዎች በሱቁ አሉ፤ በየትኛውም መጠን አልተቆጠሩም፦ {which}። "
+            "በትክክለኛው መጠን ላይ ➕ን ይጫኑ።",
+        },
         "sizes_set": {"en": "✅ Saved.", "am": "✅ ተቀምጧል።"},
         "sizes_unclear": {
             "en": "I could not read that, so nothing was changed. This product comes in these:",

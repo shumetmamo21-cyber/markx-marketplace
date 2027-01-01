@@ -248,6 +248,8 @@ def set_choices(
     none any more, and then `quantity` pieces of its one version."""
     offers.require_trading(seller)
     product = own_listing(db, seller.id, product_id)
+    # Also what was taken out: `put` changes that too, and everything is locked once, in one order.
+    family.hold_all(db, product.id, seller.id)
     offer = listing_offer(db, product)
     if product.status != ProductStatus.APPROVED or offer.status == OfferStatus.REMOVED:
         raise Conflict("listing_not_editable", "This listing was taken down and cannot be changed.")
@@ -277,7 +279,7 @@ def count_choices(
     """How many of each size are in the shop now (D-209): all of these numbers, or none."""
     offers.require_trading(seller)
     product = own_listing(db, seller.id, product_id)
-    sizes.count(db, actor, seller, listing_offer(db, product).id, counts)
+    sizes.count(db, actor, seller, _stands_for_all(db, product), counts)
     return product
 
 
@@ -323,6 +325,10 @@ def own_listing(db: Session, seller_id: uuid.UUID, product_id: uuid.UUID) -> Pro
 
 def listing_offer(db: Session, product: Product) -> Offer:
     """Its offer, held; of a product in several sizes the one that stands for all of them (D-209)."""
+    return family.locked(db, _stands_for_all(db, product))[0]
+
+
+def _stands_for_all(db: Session, product: Product) -> uuid.UUID:
     offer_id = db.scalar(
         select(Offer.id)
         .join(ProductVariant, ProductVariant.id == Offer.variant_id)
@@ -333,9 +339,8 @@ def listing_offer(db: Session, product: Product) -> Offer:
             family.stands_for_all(),
         )
     )
-    offer = family.locked(db, offer_id)[0] if offer_id is not None else None
-    assert offer is not None, "a shop's own listing always has its offer"
-    return offer
+    assert offer_id is not None, "a shop's own listing always has its offer"
+    return offer_id
 
 
 @dataclass(frozen=True, slots=True)
