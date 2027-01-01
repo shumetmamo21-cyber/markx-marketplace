@@ -93,7 +93,8 @@
   a real week was played with all of it together, and what it found is repaired (D-207);
   nobody is refused because of strangers who share the same network address, and the founder sees who was turned away (D-208);
   a shop's own product may come in several sizes and colours, and stays one product (D-209);
-  a shop passes its own Telegram posts on to the bot, and they become its goods once it has looked at them (D-210).
+  a shop passes its own Telegram posts on to the bot, and they become its goods once it has looked at them (D-210);
+  what is wrong in a form stands at its field, and a page has the link for shop owners (D-211).
 
 **Live:** for testing since 2 December 2026, on one server at a temporary
 address (D-111, D-112), with test data and no real customers. The server runs the
@@ -210,9 +211,13 @@ and phone digits session (D-098, pull request #6) as `c70b338`; the checks
 and secret-scan session (D-097, pull request #5) as `d01fef7`, and the
 backup trust hardening session (D-096, pull request #4) as `773bbb6`.
 
+## What is wrong stands at the field (1 January 2027, D-211)
+
+Built and tested on `claude/youthful-fermi-d7j5qp-part4`. On every form for buyers, people without an account, shops and riders the words stand at the field itself, in the language of the page, and the page goes there; a journey sends every form with each field wrong once. Also: a page with the link for shop owners, a button under the bot's first answer, the first steps after an approval, the number of pieces in the message about an order, figures without the money that was given back, and others. The exception for Pillow runs until 15 February 2027. **Not verified:** an iPhone older than iOS 16.4; the real Telegram.
+
 ## A shop's own posts become its goods (1 January 2027, D-210)
 
-Built and tested on `claude/youthful-fermi-d7j5qp-part3`. A shop passes posts of its channel on to the bot, a hundred at once; each becomes a draft with its photos, title, price, category, sizes and words. MarkX asks where it is not sure. One press puts up what is complete. The text of a post can also be pasted into the form. Of 306 posts that somebody else wrote, and of 171 that were written to lead it astray, no price is read wrong. **Not verified:** the real Telegram with real channels; posts of real shops.
+Built and tested on `claude/youthful-fermi-d7j5qp-part3`. A shop passes posts of its channel on to the bot, a hundred at once; each becomes a draft with its photos, title, price, category, sizes and words. MarkX asks where it is not sure. One press puts up what is complete. The text of a post can also be pasted into the form. Of 306 posts that were written for it, and of 265 that were written to lead it astray, no price is read clearly wrong; a few can be argued about, and the card shows every price before it goes up. **Not verified:** the real Telegram with real channels; posts of real shops.
 
 ## One product in several sizes and colours (1 January 2027, D-209)
 

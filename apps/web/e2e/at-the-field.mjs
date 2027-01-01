@@ -171,8 +171,6 @@ async function look(page, who, path, { before, name, at: at_, button: pressed_, 
             await page.waitForTimeout(100);
             now = await at(page, form, field);
           }
-          // What stood there stands there again: only one field is wrong at a time.
-          if (!now.gone && field.tag !== 'SELECT' && !required_(field)) await put(page, form, field, field.value);
           page.off('request', note);
           page.off('response', noted);
           if (now.said && (lang === 'en' || AMHARIC.test(now.said)) && now.invalid && (now.here || !pressed) && (now.inSight || !pressed)) {
@@ -188,6 +186,8 @@ async function look(page, who, path, { before, name, at: at_, button: pressed_, 
               await accessible(page, `${name} (${lang})`);
             }
           } else failures.push(`${title}: ${JSON.stringify({ ...now, pressed, sent })}`);
+          // What stood there stands there again: only one field is wrong at a time.
+          if (!now.gone && field.tag !== 'SELECT' && !required_(field)) await put(page, form, field, field.value);
           // Anew only where the page is another one now: then something was let through.
           if (now.gone || sent.length > 1) {
             await go();

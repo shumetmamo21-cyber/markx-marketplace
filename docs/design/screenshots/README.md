@@ -78,3 +78,4 @@ The names say what a picture shows:
 - [Many buyers behind one address](one-address.md): 6 pages
 - [One product in several sizes and colours](sizes.md): 11 pages
 - [A shop's own posts become its goods](posts.md): 7 pages
+- [What people met in the first days](first-days.md): 12 pages
