@@ -1,5 +1,5 @@
-"""D-204: checkout has no room left, so it carries the words of those refusals alone that it can meet
-(`apps/web/src/lib/checkout-errors.ts`). This follows the calls from its routes through the code: each
+"""D-204: checkout and the account page have no room left, so each carries the words of those refusals
+alone that it can meet (`apps/web/src/lib/checkout-errors.ts`, `account-words.ts`). This follows the calls from their routes through the code: each
 refusal on the way has its words there."""
 
 from __future__ import annotations
@@ -10,8 +10,10 @@ import json
 import re
 from pathlib import Path
 from types import FunctionType, ModuleType
+from typing import Any
 
-from markx.orders import router
+from markx.accounts import router as accounts
+from markx.orders import router as orders
 
 WEB = Path(__file__).resolve().parents[3] / "web"
 
@@ -55,28 +57,54 @@ def _tree(one: FunctionType) -> ast.AST:
     return _trees[file].get(one.__name__, ast.Module(body=[], type_ignores=[]))
 
 
-def test_every_refusal_on_the_way_through_checkout_has_its_words_there() -> None:
-    routes = [
-        route.endpoint  # type: ignore[attr-defined]
-        for route in router.router.routes
-        if str(getattr(route, "path", "")).startswith("/checkout")
-    ]
-    assert len(routes) >= 5
-    reached = _reached(routes)
-    names = {f"{one.__module__}.{one.__name__}" for one in reached}
-    assert {"markx.orders.service.place_order", "markx.orders.service.place_guest_order"} <= names
+def _refused(routes: list[Any]) -> set[str]:
+    """Every refusal with words of its own on the way from these routes, and from what they depend on."""
+
+    def called(dependant: Any) -> list[Any]:
+        return [dependant.call, *(one for each in dependant.dependencies for one in called(each))]
+
     words = json.loads((WEB / "messages/en.json").read_text())["apiErrors"]
-    refused = {
+    start = [one for route in routes for one in called(route.dependant)]
+    return {
         node.args[0].value
-        for one in reached
+        for one in _reached([one for one in start if isinstance(one, FunctionType)])
         # The hours of a shop were looked at when it wrote them; here they are only read.
         if one.__module__ != "markx.sellers.hours"
         for node in ast.walk(_tree(one))
         if isinstance(node, ast.Call) and node.args and isinstance(node.args[0], ast.Constant)
         and node.args[0].value in words
     }  # fmt: skip
+
+
+def _there(file: str, name: str) -> set[str]:
+    found = re.search(rf"{name} = \[(.*?)\]", (WEB / "src/lib" / file).read_text(), re.DOTALL)
+    assert found is not None
+    return set(re.findall(r'"([a-z_]+)"', found[1]))
+
+
+def test_every_refusal_on_the_way_through_checkout_has_its_words_there() -> None:
+    routes = [one for one in orders.router.routes if one.path.startswith("/checkout")]  # type: ignore[attr-defined]
+    assert len(routes) >= 5
+    refused = _refused(routes)
     assert {"price_changed", "out_of_stock", "digital_not_here", "account_going"} <= refused
-    source = (WEB / "src/lib/checkout-errors.ts").read_text()
-    there = re.search(r"CHECKOUT_ERRORS = \[(.*?)\]", source, re.DOTALL)
-    assert there is not None
-    assert refused <= set(re.findall(r'"([a-z_]+)"', there[1])), "checkout has no words for these"
+    assert refused - _there("checkout-errors.ts", "CHECKOUT_ERRORS") == set()
+
+
+def test_every_refusal_of_the_accounts_own_routes_has_its_words_on_the_account_page() -> None:
+    """Without what has a page of its own: an invitation, the staff's keys, a problem with an order."""
+    elsewhere = (
+        "/me/team-invitation",
+        "/me/staff-authenticator",
+        "/me/orders",
+        "/me/deletion",
+        "/me/google",
+    )
+    routes = [
+        one
+        for one in accounts.router.routes
+        if one.path.startswith("/me") and not one.path.startswith(elsewhere)  # type: ignore[attr-defined]
+    ]
+    assert len(routes) >= 20
+    refused = _refused(routes)
+    assert {"current_password_wrong", "email_in_use", "too_many_addresses"} <= refused
+    assert refused - _there("account-words.ts", "ACCOUNT_ERRORS") == set()
