@@ -1106,7 +1106,7 @@ def test_the_email_settings_are_provisional_in_both_languages() -> None:
     for key, most in (("ip_per_hour", 1000), ("network_per_day", 10000)):
         spec = settings_store.SETTINGS[f"auth.email_requests_per_{key}"]
         assert (spec.default, spec.minimum, spec.maximum) == (
-            {"ip_per_hour": 150, "network_per_day": 250}[key], 1, most,
+            {"ip_per_hour": 150, "network_per_day": 60}[key], 1, most,
         )  # fmt: skip
         assert spec.description.startswith("PROVISIONAL (P-208-7)")
         assert DESCRIPTIONS_AM[spec.key].startswith("ጊዜያዊ (P-208-7)")

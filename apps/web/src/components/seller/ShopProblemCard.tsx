@@ -29,7 +29,7 @@ export function ShopProblemCard({ order, sellerId, photos, lang, t }: { order: O
   const forms = { of, words: shopProblemWords(t), t: { apiErrors: t.apiErrors } };
   const items = order.items.map(({ id, title, variant_label, quantity, digital_delivery }) => ({ id, title, variant_label, quantity, digital_delivery }));
   const date = until(problem, lang);
-  const offered = offer && offer.way !== "none" ? offerText(offer, digital, lang, t, problem.goods) : "";
+  const offered = offer && offer.way !== "none" ? offerText(offer, digital, lang, t, problem.instead) : "";
   const wrong = new Set(problem.goods.map((one) => one.order_item_id));
   const piece = offer?.way === "another_piece";
   const keys = piece ? items.filter((item) => item.digital_delivery === "key" && wrong.has(item.id)) : [];

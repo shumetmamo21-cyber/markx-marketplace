@@ -1293,8 +1293,10 @@ def test_one_network_never_takes_everyones_emails(db: DbSession) -> None:
     """Even just before and just after the day changes (midnight UTC): of the
     emails for 24 hours at least a fifth is left to everyone else."""
     strangers = settings_store.get_int(db, "auth.email_requests_per_network_per_day")
-    # Those of everyone are counted over any 24 hours since D-208, those kept beside them by the day.
-    any_day = strangers + 2 * email_links.OURS_PER_NETWORK_PER_DAY
+    # Those of everyone are counted over any 24 hours since D-208, and so are those of new accounts and
+    # of guests, which count apart from them; those kept for people MarkX knows by the day.
+    news = email_links.NEWS_PER_NETWORK_PER_DAY
+    any_day = strangers + news + 2 * email_links.OURS_PER_NETWORK_PER_DAY
     assert any_day <= settings_store.get_int(db, "email.daily_total") * 4 // 5
     late, early = datetime(2027, 1, 9, 23, 58, tzinfo=UTC), datetime(2027, 1, 10, 0, 2, tzinfo=UTC)
     for _ in range(strangers):
@@ -1308,6 +1310,20 @@ def test_one_network_never_takes_everyones_emails(db: DbSession) -> None:
         again = now + timedelta(seconds=seconds)
         assert ratelimit.full_in_any_day("email:net:midnight", strangers, now=again) is None
         assert again - late <= timedelta(hours=25)
+
+
+def test_what_one_network_gets_is_counted_over_all_kinds_of_requests(db: DbSession) -> None:
+    """Counted as they are asked for, and not as they are written down (D-208)."""
+    got = 0
+    for whose in ("email", "email:new", "email:guest"):
+        for number in range(400):
+            try:
+                email_links._count_request(db, f"198.51.100.{number % 250 + 1}", whose)
+            except RateLimited:
+                break
+            got += 1
+    ours = 2 * email_links.OURS_PER_NETWORK_PER_DAY
+    assert got + ours <= settings_store.get_int(db, "email.daily_total") * 4 // 5
 
 
 def test_requests_from_one_place_are_limited_whatever_the_address(

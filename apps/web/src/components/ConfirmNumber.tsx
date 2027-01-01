@@ -71,6 +71,14 @@ export function ConfirmNumber({ confirm: w }: { confirm: Confirm }) {
     setState(!phone ? "failed" : phone === w.phone ? "confirmed" : "another");
   };
   const words = { ready: "", asking: w.asking, waiting: w.waiting, confirmed: w.confirmed, another: w.another, failed: w.failed }[state];
+  // The button goes, or is another one: whoever goes by keyboard or by ear stands on what is said.
+  const said = useRef<HTMLParagraphElement>(null);
+  const began = useRef(state);
+  useEffect(() => {
+    if (began.current === state) return;
+    began.current = state;
+    if (state === "confirmed" || state === "another") said.current?.focus({ preventScroll: true });
+  }, [state]);
   return (
     <div className="space-y-2" data-confirm-number={state}>
       {/* Then the page's own button, right below, sends the order again. */}
@@ -91,8 +99,11 @@ export function ConfirmNumber({ confirm: w }: { confirm: Confirm }) {
         </a>
       ) : state === "failed" ? (
         <button type="button" onClick={() => { setState("ready"); setRound((n) => n + 1); }} className={`${BUTTON} w-full`}>{w.button}</button>
-      ) : null}
-      <p role="status" className={`text-sm font-semibold empty:hidden ${state === "another" || state === "failed" ? "text-clay" : "text-highland"}`}>{words}</p>
+      ) : (
+        // Its link is on the way: the place of the button is there from the start.
+        <button type="button" disabled className={`${BUTTON} w-full`}>{w.button}</button>
+      )}
+      <p ref={said} tabIndex={-1} role="status" className={`text-sm font-semibold empty:hidden ${state === "another" || state === "failed" ? "text-clay" : "text-highland"}`}>{words}</p>
     </div>
   );
 }

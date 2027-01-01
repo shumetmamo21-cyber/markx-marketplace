@@ -1184,8 +1184,7 @@ PRODUCTS_LINE: dict[str, str] = {
     "en": "Products: {products}",
     "am": "ምርቶች፦ {products}",
 }
-# Three names, each with its size and colour (D-209).
-MAX_PRODUCTS_TEXT = 500
+MAX_PRODUCTS_TEXT = 200
 # D-208: nobody has confirmed the phone number on a new order.
 CALL_FIRST_PARAM = "number_unconfirmed"
 CALL_FIRST: dict[str, str] = {

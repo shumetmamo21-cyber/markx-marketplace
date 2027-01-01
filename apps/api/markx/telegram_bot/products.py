@@ -44,8 +44,9 @@ NAMES_SHOWN = 3
 # The longest text this module can make: the names, their separators and
 # "and N more". `notifications.texts` refuses anything longer.
 MAX_TEXT = NAMES_SHOWN * (NAME_LIMIT + 2) + 40
-# A size and a colour behind the name, each with what it is (D-209): `catalog.choices.WORD_MAX`.
-MAX_WITH_CHOICES = MAX_TEXT + NAMES_SHOWN * 110
+# With a size and a colour behind each name (D-209) fewer of them may fit: what a message takes
+# (`notifications.texts.MAX_PRODUCTS_TEXT`).
+MAX_WITH_CHOICES = 200
 
 _CONTROL = re.compile(r"[\x00-\x1f\x7f-\x9f  ]")
 _SPACES = re.compile(r"\s+")
@@ -81,9 +82,12 @@ def describe(names: Iterable[str | tuple[str, str]], language: str | None) -> st
     if not shown:
         return ""
     separator = ", " if lang_of(language) == "en" else "፣ "
-    text = separator.join(shown[:NAMES_SHOWN])
-    if len(shown) > NAMES_SHOWN:
-        text = say("products_more", language, names=text, more=len(shown) - NAMES_SHOWN)
+    for many in range(min(len(shown), NAMES_SHOWN), 0, -1):
+        text = separator.join(shown[:many])
+        if len(shown) > many:
+            text = say("products_more", language, names=text, more=len(shown) - many)
+        if len(text) <= MAX_WITH_CHOICES:
+            break
     return text
 
 

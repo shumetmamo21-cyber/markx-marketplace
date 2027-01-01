@@ -46,7 +46,7 @@ class Worn:
         return dict(self.buyer.get(f"{self.order}?lang=en").json()["seller_orders"][0])
 
     def goods(self) -> dict[str, Any]:
-        return dict(self.part()["problem"]["goods"][0])
+        return dict(self.part()["problem"]["instead"][0])
 
     def report(self, **more: Any) -> Any:
         return self.buyer.post(self.mine, json={**NO_FIT, **more})
@@ -75,8 +75,8 @@ def test_41_goes_back_and_42_comes(bazaar: Bazaar, db: DbSession) -> None:
     assert wished.status_code == 200, wished.text
     assert worn.goods()["other_label"] == "Size 42"
     seen = bazaar.a.get(f"{worn.seller}?lang=en").json()["problem"]
-    assert (seen["goods"][0]["other_label"], seen["piece_left"]) == ("Size 42", True)
-    assert [one["label"] for one in seen["goods"][0]["sizes"]] == ["Size 41", "Size 42", "Size 43"]
+    assert (seen["instead"][0]["other_label"], seen["piece_left"]) == ("Size 42", True)
+    assert [one["label"] for one in seen["instead"][0]["sizes"]] == ["Size 41", "Size 42", "Size 43"]
 
     # The shop offers what was wished for, and holds it.
     assert worn.shop("answer", way="another_piece").status_code == 200

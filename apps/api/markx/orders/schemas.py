@@ -561,8 +561,14 @@ class ProblemGoodsOut(ApiModel):
 
     order_item_id: uuid.UUID
     quantity: int
-    # Another size in its place (D-209): the one that would fit, and once the shop has offered another
-    # piece the one that comes. Empty: the same goods.
+
+
+class InsteadOut(ApiModel):
+    """A line that is wrong, of a product in several sizes (D-209)."""
+
+    order_item_id: uuid.UUID
+    # Another size in its place: the one that would fit, and once the shop has offered another piece the
+    # one that comes. Empty: the same goods.
     other_offer_id: uuid.UUID | None = None
     other_label: str = ""
     # For the shop and for staff: in which sizes the product is sold now.
@@ -591,6 +597,7 @@ class ProblemOut(ApiModel):
     )
     wish: Literal["another_piece", "part_back", "all_back", "unknown"]
     goods: list[ProblemGoodsOut]
+    instead: list[InsteadOut] = Field(default_factory=list)
     answer_due_at: datetime | None
     offer: ProblemOfferOut | None
     shop_answer: ProblemOfferOut | None = Field(

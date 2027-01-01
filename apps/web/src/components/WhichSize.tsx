@@ -9,10 +9,11 @@ export type SizedGoods = { id: string; title: string; bought: string; pieces: nu
 export const sizesChosen = (goods: SizedGoods[], form: FormData) => Object.fromEntries(goods.map((one) => [one.id, String(form.get(`size-${one.id}`) ?? "")]));
 
 /** Those lines of a problem, for the two forms. */
-export const sizedGoods = (problem: Pick<components["schemas"]["ProblemOut"], "goods">, items: { id: string; title: string; offer_id: string }[]): SizedGoods[] =>
-  problem.goods.flatMap((one) => {
+export const sizedGoods = (problem: Pick<components["schemas"]["ProblemOut"], "goods" | "instead">, items: { id: string; title: string; offer_id: string }[]): SizedGoods[] =>
+  (problem.instead ?? []).flatMap((one) => {
     const item = items.find(({ id }) => id === one.order_item_id);
-    return item && one.sizes?.length ? [{ id: item.id, title: item.title, bought: item.offer_id, pieces: one.quantity, sizes: one.sizes, other: one.other_offer_id ?? null }] : [];
+    const pieces = problem.goods.find((each) => each.order_item_id === one.order_item_id)?.quantity ?? 1;
+    return item && one.sizes?.length ? [{ id: item.id, title: item.title, bought: item.offer_id, pieces, sizes: one.sizes, other: one.other_offer_id ?? null }] : [];
   });
 
 /** Which size comes as the other piece: for the shop that offers it, and for staff who decide it. What is

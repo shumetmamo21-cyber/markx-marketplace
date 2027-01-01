@@ -391,6 +391,7 @@ def _problems(
             "stage": case.stage,
             "wish": case.wish,
             "goods": [],
+            "instead": [],
             "answer_due_at": case.answer_due_at,
             "offer": {
                 "number": case.offer_number,
@@ -445,11 +446,17 @@ def _problems(
                 {
                     "order_item_id": one.order_item_id,
                     "quantity": one.quantity,
-                    "other_offer_id": one.other_offer_id,
-                    "other_label": others[one.other_offer_id] if one.other_offer_id else "",
-                    "sizes": sizes.get(offer_id, []),
                 }
             )
+            if one.other_offer_id or sizes.get(offer_id):
+                by_case[one.case_id]["instead"].append(
+                    {
+                        "order_item_id": one.order_item_id,
+                        "other_offer_id": one.other_offer_id,
+                        "other_label": others[one.other_offer_id] if one.other_offer_id else "",
+                        "sizes": sizes.get(offer_id, []),
+                    }
+                )
         for message in db.scalars(
             select(DisputeMessage)
             .where(DisputeMessage.case_id.in_(list(by_case)))

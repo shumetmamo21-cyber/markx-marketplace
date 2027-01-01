@@ -76,7 +76,7 @@ export function ProblemCard({ whose, part, digital, photos, photoPath, lang, t }
   const s = t.settle;
   const { stage, offer } = problem;
   const date = until(problem, lang);
-  const offered = offer && offer.way !== "none" ? offerText(offer, digital, lang, t, problem.goods) : "";
+  const offered = offer && offer.way !== "none" ? offerText(offer, digital, lang, t, problem.instead) : "";
   const steps = { yes: s.yes, no: s.no, noWords: s.noWords, noSend: s.noSend, back: s.back, itIsThere: s.itIsThere, notYet: s.notYet, thereAlready: s.thereAlready, saidYes: s.saidYes, saidNo: s.saidNo, ended: s.ended, saidNotYet: s.saidNotYet, moved: s.moved };
   const act = (kind: "offer" | "doing" | "check" | "late") => <ProblemSteps whose={whose} kind={kind} offer={offer?.number ?? 0} words={steps} t={{ apiErrors: t.apiErrors }} />;
   const now: ReactNode =

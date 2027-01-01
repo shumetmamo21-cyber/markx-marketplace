@@ -30,9 +30,9 @@ from sqlalchemy import delete, exists, func, select, text
 from sqlalchemy.orm import Session
 
 from markx.accounts.models import StaffMember, StaffRole, User, UserStatus
-from markx.core import cookies
+from markx.core import cookies, ratelimit
 from markx.core.db import get_side_engine
-from markx.core.errors import AppError
+from markx.core.errors import AppError, RateLimited
 from markx.core.http import client_ip
 from markx.core.ids import uuid7
 from markx.core.security import keyed_hash
@@ -110,11 +110,18 @@ def _who(request: Request, day: str) -> bytes:
     return keyed_hash("person-refused", day, client_ip(request) or "unknown", agent)
 
 
+_AGAIN = text(
+    "update people_refused set times = times + 1, last_at = :now"
+    " where day = :day and rule = :rule and who = :who"
+)
 _COUNT = text(
     "insert into people_refused (day, rule, who, times, first_at, last_at)"
     " values (:day, :rule, :who, 1, :now, :now) on conflict (day, rule, who)"
     " do update set times = people_refused.times + 1, last_at = :now"
 )
+# PROVISIONAL (P-208-11): so many different people of one network address are told apart for one rule in
+# an hour. A cookie costs nothing to invent: whoever comes after them counts as one more, all together.
+NEW_PEOPLE_PER_ADDRESS_PER_HOUR: Final = 300
 
 
 def note(request: Request, why: AppError) -> None:
@@ -127,12 +134,20 @@ def count(request: Request, rule: str) -> None:
     """In a transaction of its own: that of the request is undone. It never stands in the way."""
     now = datetime.now(UTC)
     day = now.astimezone(ADDIS_ABABA).date()
+    row = {"day": day, "rule": rule, "who": _who(request, day.isoformat()), "now": now}
     try:
         with get_side_engine().begin() as connection:
-            connection.execute(
-                _COUNT,
-                {"day": day, "rule": rule, "who": _who(request, day.isoformat()), "now": now},
+            if connection.execute(_AGAIN, row).rowcount:
+                return
+        ip = client_ip(request) or "unknown"
+        try:
+            ratelimit.hit(
+                f"refused:{rule}:ip:{ip}", NEW_PEOPLE_PER_ADDRESS_PER_HOUR, timedelta(hours=1)
             )
+        except RateLimited:
+            row["who"] = keyed_hash("person-refused", day.isoformat(), "address", ip)
+        with get_side_engine().begin() as connection:
+            connection.execute(_COUNT, row)
     except Exception:
         logger.exception("somebody who was refused could not be counted", extra={"rule": rule})
 

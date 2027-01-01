@@ -81,8 +81,8 @@ STEPS: dict[str, dict[str, str]] = {
         "am": "ቁጥሬን በቴሌግራም አረጋግጥ",
     },
     "waiting": {
-        "en": "In Telegram, press “Start” and then “Share my phone number”. This page goes on by itself.",
-        "am": "በቴሌግራም ውስጥ «Start»ን፣ ከዚያ «ስልክ ቁጥሬን አጋራ»ን ይጫኑ። ይህ ገጽ በራሱ ይቀጥላል።",
+        "en": "In Telegram, press “Start” and then “Share my phone number”. Then come back to this page.",
+        "am": "በቴሌግራም ውስጥ «Start»ን፣ ከዚያ «ስልክ ቁጥሬን አጋራ»ን ይጫኑ። ከዚያ ወደዚህ ገጽ ይመለሱ።",
     },
     "asking": {
         "en": "Telegram asks whether you share your number. Say yes.",
@@ -104,6 +104,11 @@ STEPS: dict[str, dict[str, str]] = {
 }
 
 
+def _steps(phone: str | None, language: Language) -> dict[str, str | None]:
+    """The number that they have just sent themselves, and the words of the way to confirm it."""
+    return {"phone": phone, **{key: both[language] for key, both in STEPS.items()}}
+
+
 def address_full(
     code: str, kind: str, *, limit: int, again_at: datetime, language: Language, phone: str | None
 ) -> Conflict:
@@ -122,14 +127,17 @@ def address_full(
         details={
             "limit_kind": kind, "limit": limit, "order_again_at": again_at.isoformat(),
             "words": words,
-            # The number that they have just sent themselves, and the words of the way to confirm it.
-            "confirm": {"phone": phone, **{key: both[language] for key, both in STEPS.items()}}
-            if here else None,
+            "confirm": _steps(phone, language) if here else None,
         },
     )  # fmt: skip
 
 
-def browser_full(limit: int, *, guest: bool, language: Language) -> Conflict:
+def browser_full(
+    limit: int, *, guest: bool, language: Language, phone: str | None = None
+) -> Conflict:
+    """Strangers may share a browser too, in an internet cafe: the own number, confirmed in Telegram,
+    takes the order through here as well."""
+    here = phone is not None and number.available()
     way = (
         {"link": "/lost-order", "link_words": WORDS["find"][language]}
         if guest
@@ -141,8 +149,11 @@ def browser_full(limit: int, *, guest: bool, language: Language) -> Conflict:
         details={
             "limit": limit,
             "words": [
-                WORDS["browser"][language].format(limit=limit), WORDS["browser_ends"][language],
+                WORDS["browser"][language].format(limit=limit),
+                *([WORDS["confirm"][language]] if here else []),
+                WORDS["browser_ends"][language],
             ],
+            "confirm": _steps(phone, language) if here else None,
             **way,
         },
     )  # fmt: skip

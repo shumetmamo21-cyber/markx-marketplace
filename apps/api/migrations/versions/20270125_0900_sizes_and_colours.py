@@ -47,6 +47,7 @@ def upgrade() -> None:
         ["id"],
         ondelete="RESTRICT",
     )
+    op.execute("grant select (other_offer_id) on dispute_items to markx_readonly")
 
 
 def downgrade() -> None:
