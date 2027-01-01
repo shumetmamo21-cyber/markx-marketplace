@@ -19311,12 +19311,12 @@ The table of versions (D-006) has been there since November: each version has it
 
 ### 2. What changed
 
-- **The data (migration 0083, only added):** `products.choices` says what the choices of a shop's own product differ in: size, colour, or a word of its own, at most two of them. `product_variants.choice` is one of them, with its words. Each has an offer and its own pieces, so that everything that holds, sells and gives back stock is the code that was there. `offers.own_price` marks a choice with a price of its own, `product_images.colour` the colour that a photo shows, `dispute_items.other_offer_id` the other size that shop and buyer settled on.
-- **One product stays one product.** `offers/family.py` says which offers belong together and which of them stands for all. Price, delivery, pause, "on sale again", the press that confirms the prices, and a take-down by staff are for all of them at once. The shop's lists, its figures, the price list, the first goal, the price reminders and the staff's lists count it once. A card, a search result and the shop's page show it once, with "from" where prices differ.
+- **The data (migration 0083, only added):** `products.choices` says what the choices of a shop's own product differ in: size, colour, or a word of its own, at most two of them. `product_variants.choice` is one of them, with its words. Each has an offer and its own pieces, so that everything that holds, sells and gives back stock is the code that was there. `offers.own_price` marks a choice with a price of its own, `product_images.colour` the colour that a photo shows, `dispute_items.other_offer_id` the other size that shop and buyer settled on, `other_choice` what it was called then.
+- **One product stays one product.** `offers/family.py` says which offers belong together and which of them stands for all. Price, delivery, pause, "on sale again", the press that confirms the prices, and a take-down by staff are for all of them at once. The shop's lists, its figures, the price list, the first goal, the price reminders and the staff's lists count it once. A card, a search result and the shop's page show it once, with "from" where some of its sizes cost more (prices of several shops for one product stay off the card, as D-179 has it). No link chooses a size for the buyer.
 - **The form (D-147) asks one question:** does it come in several sizes or colours? After a yes the usual ones are pressed (XS to XXXL, 36 to 46, fourteen colours), others are written. Each choice has its number: 0 is sold out now, empty is one that the shop never has, and one number can be put everywhere. A single choice may have its own price. Each photo may say which colour it shows. What is typed stays on the phone as before.
 - **The buyer** sees the sizes and colours on the product's page; what is gone is crossed out and says so. "Add to cart" before the choice is made leads to what is still to choose. The photo of the chosen colour comes into view. The cart, the order, the messages to the shop, the rider's page, the review, a problem and the price list say which one it is, in the reader's language: a common colour is kept by its code, whichever way the shop wrote it.
 - **The counts** stand together on the product's page and under its line in the list: one press for a piece more or less, and one button that keeps all numbers or none. In the bot a button under /offers opens the same with ➖ and ➕, and `/stock 4F2A9C 41=3, 42=0` writes several at once; what cannot be read changes nothing.
-- **A product that is there gets sizes later** and loses one again. Its link, photos, reviews, questions and open orders stay. A size that is taken out keeps only what orders hold; when such an order is called off, the page says how many pieces are in the shop that no size counts. A line in a cart from before asks for the choice, and choosing one takes its place.
+- **A product that is there gets sizes later** and loses one again. Its link, photos, reviews, questions and open orders stay. A size that is taken out keeps only what orders hold; when such an order is called off, the page says how many pieces are in the shop that no size counts, until the shop has counted again. A line in a cart from before asks for the choice, and choosing one takes its place.
 - **When it does not fit** the buyer says which size would, the shop offers it or another one, and it is held from the offer on. Once both have agreed and it is there, that size has one piece less, and the first one is counted again when the shop says that it is good. Staff can decide the same.
 - **The search** knows the sizes and colours that are there, in both languages: "shoes 41", "ጫማ 41" and "ጫማ ቁጥር 41" show first what is there in 41. One that is sold out counts no more until pieces come.
 - **Digital goods and the shared catalogue are as they were.** A filter by size comes later.
@@ -19345,6 +19345,20 @@ When several buyers want the last pair at the same moment, the row of its count 
 
 None checks less than before.
 
-### 6. New tests
+### 6. What the independent review found
 
-`test_d209_sizes_and_colours.py` (21), `test_d209_another_size_instead.py` (4), `test_d209_sizes_in_the_bot.py` (4), `sizes.test.ts`, the journey `sizes.mjs`, and the played market with sizes (`python -m play --week`). The pages: `docs/design/screenshots/sizes.md`.
+A helper that had built nothing of it read and ran the whole. Everything it named was repaired, each with a test that failed before:
+
+- **A size stood chosen that nobody had chosen:** the card on the shop's page and the page that asks for the place led to the first size. Now no link names one before the buyer does.
+- **Prices of the wrong size:** the total at the door was that of the first size; now it is that of the chosen one, and "from" before. The card on the shop's page and the shop's own lists said one price where sizes differ.
+- **"Pieces came back" was told for good.** It goes when the shop has counted, on the form or on the page of the counts.
+- **Two that waited for each other:** saving the sizes and calling off an order of two of them locked the counts in different orders. Now everybody has the same order, and a test lets them meet twenty times.
+- **"Shall they be sent too?" (D-182)** asked about each size. It asks about the product, and the answer holds for all its sizes.
+- **The shop's same answer sent twice** (D-176) was a new offer when it named the size that was bought.
+- **The size that was agreed on** lost its name when the shop changed its sizes meanwhile. Its words are kept with the problem.
+- **The most that may wait of one product** (D-099, D-208) counts all its sizes together, as the word says.
+- Smaller: a cart asks for another size only while one is sold; a note that was typed stays when the size changes; a price field does not close while it is written; a size that does not go with the chosen colour says so to a screen reader; signs that nobody sees are left out of a word.
+
+### 7. New tests
+
+`test_d209_what_the_review_found.py` (12), `sizes-on-pages.test.ts` (3), `test_d209_sizes_and_colours.py` (21), `test_d209_another_size_instead.py` (4), `test_d209_sizes_in_the_bot.py` (4), `sizes.test.ts`, the journey `sizes.mjs`, and the played market with sizes (`python -m play --week`). The pages: `docs/design/screenshots/sizes.md`.
