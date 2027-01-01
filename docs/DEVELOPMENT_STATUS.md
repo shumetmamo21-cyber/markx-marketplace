@@ -87,7 +87,8 @@
   the name of the marketplace stands in one place, one small change gives it another one, and a check on GitHub walks through all of it with made-up names (D-196);
   MarkX opens inside Telegram, where nobody types anything to sign in (D-202);
   news come to a phone without Telegram, and a page answers without a network (D-203);
-  the app for Android can be tried, everybody can delete the own account, and digital goods are sold on the site alone (D-204).
+  the app for Android can be tried, everybody can delete the own account, and digital goods are sold on the site alone (D-204);
+  signing in with Google is built and waits for the two words from Google (D-205).
 
 **Live:** for testing since 2 December 2026, on one server at a temporary
 address (D-111, D-112), with test data and no real customers. The server runs the
@@ -203,6 +204,11 @@ hardening session (D-099, pull request #7) as `fae2514`; the staff conflict
 and phone digits session (D-098, pull request #6) as `c70b338`; the checks
 and secret-scan session (D-097, pull request #5) as `d01fef7`, and the
 backup trust hardening session (D-096, pull request #4) as `773bbb6`.
+
+## Signing in with Google (1 January 2027, D-205)
+
+Built and tested on `claude/sweet-albattani-u4271i-part4`. A button beside email and Telegram, off until the two words from Google are on the server; never for staff, and not where Google refuses. Google's own number for the person decides which account opens; an address counts as confirmed only where Google itself vouches for it.
+The account page shows it and takes it off while another way stays. **Not verified:** nothing was sent to the real Google.
 
 ## Ready for Google Play (1 January 2027, D-204)
 

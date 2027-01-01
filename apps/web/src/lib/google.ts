@@ -7,7 +7,7 @@ import type { Messages } from "./i18n";
  * Google's own browsers say "Safari/"; an app's own window on an iPhone leaves that word out, and on
  * Android it says "; wv". Some apps write their names besides. */
 export function googleWorksIn(agent: string): boolean {
-  if (/FBAN|FBAV|FB_IAB|Instagram|BytedanceWebview|musical_ly|TikTok|Telegram|Snapchat|Twitter|LinkedInApp|Viber|MicroMessenger|imo|Line\/|; wv\)/i.test(agent)) return false;
+  if (/FBAN|FBAV|FB_IAB|Instagram|BytedanceWebview|musical_ly|TikTok|Telegram|Snapchat|Twitter|LinkedInApp|Viber|MicroMessenger|\bimo|\bLine\/|; wv\)/i.test(agent)) return false;
   if (/iPhone|iPad|iPod/.test(agent)) return /Safari\//.test(agent);
   return true;
 }

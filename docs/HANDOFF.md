@@ -98,6 +98,14 @@ the checks actually printed.
 
 ---
 
+# Part A.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000 — Signing in with Google (1 January 2027, D-205)
+
+Part 4 of the same request. Branch `claude/sweet-albattani-u4271i-part4`. **Nothing deployed, nothing sent to Google. Migration 0081 only adds.** Details: `docs/DECISIONS.md`, D-205.
+
+**For the founder, in plain words:** after the day of the domain do the taps of `docs/runbooks/signing-in-with-google.md`. Until then nobody sees a button.
+
+**For the next engineer:** an account may now have an email address and no password: ask `user.password_hash`, never `user.email`, whether somebody can come in with one. A new way into an account belongs into `google_sign_in.another_way_stays`, into `leaving/service.py`, and into what a recovery takes away (`service.google_ends`).
+
 # Part A.000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000 — Ready for Google Play, and deleting the own account (1 January 2027, D-204)
 
 Part 3 of the same request. Branch `claude/sweet-albattani-u4271i-part3`. **Nothing deployed, nothing sent to Google. Migration 0080 only adds.** Details: `docs/DECISIONS.md`, D-204.
