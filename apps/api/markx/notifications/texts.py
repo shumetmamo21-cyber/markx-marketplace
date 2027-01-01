@@ -1416,9 +1416,9 @@ def _rider_link(params: Mapping[str, Any]) -> str:
 WEEK_WITHOUT_PRICES = named(
     {
         "en": "[[brand]] weekly report, week from {week}: {received} orders received, {confirmed} "
-        "accepted, {completed} completed. All your prices are checked.",
+        "accepted, {completed} completed. No price waits to be checked.",
         "am": "የ[[brand:am]] ሳምንታዊ ሪፖርት፣ ከ{week} ጀምሮ ያለው ሳምንት፦ {received} ትዕዛዞች ደርሰዋል፣ {confirmed} ተቀብለዋል፣ "
-        "{completed} ተጠናቀዋል። ዋጋዎችዎ ሁሉ ተረጋግጠዋል።",
+        "{completed} ተጠናቀዋል። መረጋገጥ ያለበት ዋጋ የለም።",
     }
 )
 

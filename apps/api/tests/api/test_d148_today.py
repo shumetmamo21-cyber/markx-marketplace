@@ -54,7 +54,11 @@ def test_each_role_sees_what_waits_for_it_as_the_daily_message_counts_it(
     bazaar: Bazaar, db: DbSession
 ) -> None:
     nothing = {"waiting": []}
-    assert _today(bazaar.staff) | {"goal": None} == nothing | {"goal": None}
+    first = _today(bazaar.staff)
+    # What MarkX earns stands there too, for the founder alone (D-206): nothing yet.
+    earns = first.pop("earnings")
+    assert [{v for k, v in month.items() if k != "month"} for month in earns] == [{0}, {0}]
+    assert first | {"goal": None} == nothing | {"goal": None}
     client, seller_id = start_application(bazaar.staff, "0911000021", trade_name="New shop")
     submit_application(client, seller_id)
     delivered = Delivered(bazaar)

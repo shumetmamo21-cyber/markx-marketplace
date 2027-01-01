@@ -19109,6 +19109,9 @@ Decided by the founder on 9 December 2026 for the day of the domain. Built now; 
 | --- | --- |
 | `test_d197_the_visit.py` (`test_an_spf_line_joins_the_one_before`) | The line joins the one before, where it took its place |
 | `processes.test.ts` ("is one when nothing is said") | The one process that draws pages is looked after by another one now |
+| `test_d134_did_you_get_it.py` (one test) | A digital order that nobody said was paid asked both sides; now it asks nobody, takes no answer, and costs nothing |
+| `test_d148_today.py` (one test) | "Today" holds what MarkX earns as well |
+| `test_telegram_bot.py` (one test) | The weekly message of a shop without a price to check opens the shop, where it asked about prices |
 | `play/book.py`, `play/news.py` | The played market knows the new end of a digital order |
 
 ### 4. New tests
