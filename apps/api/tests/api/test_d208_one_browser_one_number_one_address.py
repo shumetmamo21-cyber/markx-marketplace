@@ -526,8 +526,8 @@ def test_a_full_counter_of_an_address_is_counted_by_its_rule(
     for _ in range(2):
         page.post("/product-requests", json={"query": "a lamp"})
         page.post("/auth/telegram/sign-in", json={"language": "en"})
-    for _ in range(11):
-        page.get("/search?q=phone")
+    # Ten in one minute: where the clock comes to the next one meanwhile, it begins anew.
+    assert any(page.get("/search?q=phone").status_code == 429 for _ in range(25))
     rules = {one["rule"] for one in _lately(bazaar.staff)["rules"]}
     assert rules == {"wishes_of_an_address", "looking", "sign_ins_of_an_address"}
 
