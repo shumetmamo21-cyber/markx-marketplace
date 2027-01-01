@@ -52,6 +52,7 @@ from markx.core.images import (
     TooManyPixels,
     sanitize_image,
 )
+from markx.core.phone import mask_phone
 from markx.core.security import constant_time_equal, encrypt_text, sign
 from markx.core.slugs import slug_by_sound
 from markx.core.storage import StoredFileMissing, get_private_storage, get_public_storage
@@ -284,7 +285,7 @@ def create_invitation(
         raise Conflict("invitation_exists", "That number already has an open invitation.") from exc
     record_by(
         db, actor, "seller_invitation.create", "seller_invitation", invitation.id,
-        after={"phone": phone, "expires_at": invitation.expires_at.isoformat()},
+        after={"phone": mask_phone(phone), "expires_at": invitation.expires_at.isoformat()},
     )  # fmt: skip
     return invitation
 
@@ -302,7 +303,7 @@ def revoke_invitation(db: Session, actor: Actor, invitation_id: uuid.UUID) -> No
         db.flush()
         record_by(
             db, actor, "seller_invitation.revoke", "seller_invitation", invitation.id,
-            before={"phone": invitation.phone},
+            before={"phone": mask_phone(invitation.phone)},
         )  # fmt: skip
 
 

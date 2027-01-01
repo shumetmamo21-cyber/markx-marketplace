@@ -71,3 +71,4 @@ The names say what a picture shows:
 - [Small things that the last report left open](small-things-d200.md): hours, names, messages, the staff's pages on a phone, and the pages while Telegram is off (D-200)
 - [MarkX inside Telegram](inside-telegram.md): 14 pages
 - [On the phone](on-the-phone.md): news without Telegram, the home screen, and no network (D-203)
+- [Deleting the own account, and the app](leaving.md): what goes and what stays, and a digital product in the app and on the site (D-204)

@@ -98,6 +98,15 @@ the checks actually printed.
 
 ---
 
+# Part A.000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000 — Ready for Google Play, and deleting the own account (1 January 2027, D-204)
+
+Part 3 of the same request. Branch `claude/sweet-albattani-u4271i-part3`. **Nothing deployed, nothing sent to Google. Migration 0080 only adds.** Details: `docs/DECISIONS.md`, D-204.
+
+**For the founder, in plain words:** `docs/runbooks/google-play.md`, part 1, puts a trial of the app on your phone, today and for nothing. The other parts begin with 25 US dollars at Google. Give the lawyer the draft of the privacy notice once more: it asks what must be kept when somebody is deleted.
+
+**For the next engineer:** a new table or column that says who somebody is must be emptied in `leaving/service.py`; `test_d204_deleting_the_own_account.py` reads every table afterwards and finds what was forgotten, if its person has such a row. What the site may never change goes through `markx_forget` in the
+database. A list that buyers see and that can hold a digital product asks `core.shell.only_sold_here`. The app has no pages of its own: what it shows is the site.
+
 # Part A.00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000 — News on every phone, and a page without a network (31 December 2026, D-203)
 
 Part 2 of the same request. Branch `claude/sweet-albattani-u4271i-part2`. **Nothing deployed. Migration 0079 only adds.** Details: `docs/DECISIONS.md`, D-203.

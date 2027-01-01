@@ -86,7 +86,8 @@
   repaired: a shop hears what became of a suggestion, the yearly check of a shop waits on "Today", Telegram says what happened (D-195);
   the name of the marketplace stands in one place, one small change gives it another one, and a check on GitHub walks through all of it with made-up names (D-196);
   MarkX opens inside Telegram, where nobody types anything to sign in (D-202);
-  news come to a phone without Telegram, and a page answers without a network (D-203).
+  news come to a phone without Telegram, and a page answers without a network (D-203);
+  the app for Android can be tried, everybody can delete the own account, and digital goods are sold on the site alone (D-204).
 
 **Live:** for testing since 2 December 2026, on one server at a temporary
 address (D-111, D-112), with test data and no real customers. The server runs the
@@ -202,6 +203,12 @@ hardening session (D-099, pull request #7) as `fae2514`; the staff conflict
 and phone digits session (D-098, pull request #6) as `c70b338`; the checks
 and secret-scan session (D-097, pull request #5) as `d01fef7`, and the
 backup trust hardening session (D-096, pull request #4) as `773bbb6`.
+
+## Ready for Google Play (1 January 2027, D-204)
+
+Built and tested on `claude/sweet-albattani-u4271i-part3`. GitHub builds the site as an app for Android: a trial for the founder's phone, and the file for the store, which only the founder's own key signs. Inside Telegram and in the app no digital product is for sale. Somebody can delete the own account
+or what an order without an account says of them, has seven days to change their mind, and is deleted again when an older backup is brought back. The list of Google's rules, the page for the store, the answers for its forms and the way to the first twelve testers are written. **Not verified:** nothing was
+sent to Google, and no real phone had the app yet. **Waits for the lawyer:** what the law asks MarkX to keep.
 
 ## News on every phone, and a page without a network (31 December 2026, D-203)
 
