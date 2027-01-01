@@ -643,34 +643,9 @@ def _another_size(
 def _hold_counts(
     db: Session, part: SellerOrder, sizes: Mapping[uuid.UUID, uuid.UUID] | None = None
 ) -> None:
-    """Every count that settling this order can touch, before the first of them changes and in the
-    order in which everybody locks them: of what was bought, of what is held in its place, and of what
-    takes its place now. One size may be given back after another one was held (D-209)."""
-    touched = {
-        *db.scalars(select(OrderItem.offer_id).where(OrderItem.seller_order_id == part.id)),
-        *db.scalars(
-            select(InventoryReservation.offer_id)
-            .join(OrderItem, OrderItem.id == InventoryReservation.order_item_id)
-            .where(
-                OrderItem.seller_order_id == part.id,
-                InventoryReservation.status == ReservationStatus.HELD,
-            )
-        ),
-        *db.scalars(
-            select(DisputeItem.other_offer_id)
-            .join(OrderItem, OrderItem.id == DisputeItem.order_item_id)
-            .where(OrderItem.seller_order_id == part.id, DisputeItem.other_offer_id.is_not(None))
-        ),
-        *(sizes or {}).values(),
-    }
-    db.scalars(
-        select(Inventory)
-        .join(Offer, Offer.id == Inventory.offer_id)
-        .where(Inventory.offer_id.in_(touched), Offer.seller_id == part.seller_id)
-        .order_by(Inventory.offer_id)
-        .with_for_update(of=Inventory)
-        .execution_options(populate_existing=True)
-    ).all()
+    """Every count that settling this order can touch, before the first of them changes. One size may be
+    given back after another one was held (D-209)."""
+    service.hold_counts(db, [part.id], (sizes or {}).values())
 
 
 def _hold_replacement(
@@ -1024,6 +999,8 @@ def move_on(db: Session, now: datetime) -> int:
         .limit(BATCH)
     ).all()
     moved = 0
+    # What an earlier one locked stays locked until the end: so all of them at once, in the one order.
+    service.hold_counts(db, [part_id for _, part_id in due])
     for case_id, part_id in due:
         try:
             with db.begin_nested():

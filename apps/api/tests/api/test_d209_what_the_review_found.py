@@ -5,12 +5,15 @@ from __future__ import annotations
 import threading
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import pytest
 from sqlalchemy import text
 from sqlalchemy.orm import Session as DbSession
 
+from markx.core.db import session_scope
+from markx.orders import service, settling
 from tests.api.test_d182_goods_reach_the_buyer import SHOP_PRICE, answers, say_deliveries
 from tests.api.test_d209_another_size_instead import Worn, _sizes
 from tests.api.test_d209_sizes_and_colours import (
@@ -302,3 +305,45 @@ def test_sizes_that_came_after_the_question_are_in_it(bazaar: Bazaar) -> None:
     assert bazaar.b.get(f"/seller/{bazaar.b_id}/delivery").json()["pick_up_only"] == 2
     assert answers(bazaar, "all").json() == {"sent": 2}
     assert bazaar.b.get(f"{path}?lang=en").json()["delivers_by_seller_rider"] is True
+
+
+@pytest.mark.parametrize("job", ["the window passed", "a problem goes on"])
+def test_the_worker_ends_many_orders_while_the_shop_counts(
+    bazaar: Bazaar, db: DbSession, job: str
+) -> None:
+    """One job ends many orders in one go, and what it locked for the first stays locked until the last:
+    it locks the counts of all of them first."""
+    sizes = [{"words": [size], "quantity": 90} for size in ("40", "41", "42", "43")]
+    made = shoes(bazaar, choices=sizes)
+    its = _ids(made)
+    for turn in range(8):
+        worn = Worn(bazaar, its["40" if turn % 2 else "43"])
+        if job == "a problem goes on":
+            worn.report(wish="another_piece")
+            worn.shop("answer", way="another_piece", sizes={worn.item: its["41"]})
+            worn.yes()
+            worn.shop("done")
+    answered: list[int] = []
+    over = threading.Event()
+
+    def shop() -> None:
+        while not over.is_set() and len(answered) < 300:
+            pieces = 50 + len(answered) % 7
+            answered.append(_counted(bazaar, made["product_id"], its, pieces).status_code)
+
+    counting = threading.Thread(target=shop)
+    counting.start()
+    later = datetime.now(UTC) + timedelta(days=40)
+    try:
+        with session_scope() as worker:
+            if job == "the window passed":
+                ended = service.complete_after_problem_window(worker, now=later)
+            else:
+                settling.move_on(worker, later)
+                worker.commit()
+                ended = settling.move_on(worker, later + timedelta(days=10))
+    finally:
+        over.set()
+        counting.join()
+    assert (ended, set(answered)) == (8, {200})
+    assert_stock_is_consistent(db)
