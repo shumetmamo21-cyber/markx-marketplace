@@ -115,6 +115,7 @@ export const SHOP_ERRORS = [
   "member_not_found",
   "network_unavailable",
   "no_offer_for_product",
+  "no_password_yet",
   "not_authenticated",
   "not_awaiting_review",
   "note_required",

@@ -92,7 +92,13 @@ def test_every_refusal_on_the_way_through_checkout_has_its_words_there() -> None
 
 def test_every_refusal_of_the_accounts_own_routes_has_its_words_on_the_account_page() -> None:
     """Without what has a page of its own: an invitation, the staff's keys, a problem with an order."""
-    elsewhere = ("/me/team-invitation", "/me/staff-authenticator", "/me/orders", "/me/deletion")
+    elsewhere = (
+        "/me/team-invitation",
+        "/me/staff-authenticator",
+        "/me/orders",
+        "/me/deletion",
+        "/me/google",
+    )
     routes = [
         one
         for one in accounts.router.routes

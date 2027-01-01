@@ -31,6 +31,7 @@ export const TEAM_ERRORS = [
   "member_not_found",
   "name_required",
   "network_unavailable",
+  "no_password_yet",
   "not_authenticated",
   "own_account",
   "own_invitation",
