@@ -19252,7 +19252,15 @@ Behind other walls of an address nobody stood that evening, but a busier one wou
 
 ### 3. How many people an hour
 
-EVENING_TABLE
+Measured as in D-199, on the production stack, held to what each machine has: people come evenly over the hour, for four minutes at each step; each opens the shop, looks at goods, some search, some fill a cart, and some order. "Seconds" is the time within which 95 of 100 pages were there.
+
+| Machine | People an hour, and seconds | The next step | So it carries |
+| --- | --- | --- | --- |
+| e2-small (today) | 2,000: 0.20; 3,000: 0.23 | 4,500: 5.56, too slow | **3,000 an hour** |
+| e2-medium | 5,000: 0.28; 7,500: 1.38; 10,000: 0.56, with the whole share of processor that the machine has for good | not measured | **7,500 an hour** |
+| e2-standard-2 | 8,000: 0.31; 12,000: 0.49 | 16,000: 3.35, too slow | **12,000 an hour** |
+
+**What counts is how quickly they come:** three hundred within ten minutes is 1,800 an hour, a thousand within ten minutes 6,000. In these minutes one to fifteen orders were placed at each step; an evening with many more orders for each visitor was not measured.
 
 ### 4. PROVISIONAL values, eleven
 

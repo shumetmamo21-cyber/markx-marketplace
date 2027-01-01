@@ -13,6 +13,20 @@ they cost today:
 | e2-standard-2 | 8 GB | 65 | 63.02 |
 | e2-standard-4 | 16 GB | 130 (reckoned) | 126.05 |
 
+## Before the first advertisement: how many people can come within one hour?
+
+On an evening on which a shop shows its goods to its customers (measured on 1 January 2027, D-208):
+
+| Machine | People within one hour | The same as |
+| --- | --- | --- |
+| e2-small (today) | 3,000 | 500 within ten minutes |
+| e2-medium | 7,500 | 1,250 within ten minutes |
+| e2-standard-2 | 12,000 | 2,000 within ten minutes |
+
+With a half more than that, pages took three to six seconds on the first and the last of them, and a page that takes so long loses people. **Most people open a link in the first ten minutes after it is shown.** So look at the last column: a shop with 5,000 followers of whom one in ten opens it at once (500 people) is what today's machine carries. For two such shops at the same hour, or for a paid advertisement, take the next machine the day before, and go back afterwards if you like.
+
+**UNKNOWN:** how many of a shop's followers really come, and how quickly. The first such evening will show it.
+
 ## Before you begin
 
 **The server's number must be yours for good.** Else Google gives it to somebody else in the moment in which the machine is stopped, and the site is at another address. In Cloud Shell do step **6 / 7, the domain** of the visit (`one-visit-to-google-cloud.md`): the first thing that it asks is the number. Say `y`. When it then asks for a name
