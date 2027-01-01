@@ -74,8 +74,6 @@ export function NewAddress({ lang, t, mine, form, next, say, onSaved, onClose }:
           if (error || !data) {
             const code = refusedNumber(errorCode(error), text("phone"));
             setFailed({ code, text: apiErrorText(t, code) });
-            // The way back to the one answer that is to be typed again.
-            if (code === "phone_invalid") element.querySelector<HTMLInputElement>("[name=phone]")?.focus();
             return false;
           }
           // The same address is not saved twice.

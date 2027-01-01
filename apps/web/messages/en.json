@@ -5211,5 +5211,22 @@
     "state_allowed": "Allowed",
     "state_refused": "Not allowed",
     "look": "Look at the shop"
+  },
+  "atField": {
+    "missing": "Fill this in.",
+    "too_short": "This is too short: at least {n} signs.",
+    "too_long": "This is too long: at most {n} signs.",
+    "too_many": "At most {n}.",
+    "at_least": "At least {n}.",
+    "more_than": "More than {n}.",
+    "at_most": "At most {n}.",
+    "number": "Write a whole number here.",
+    "choose": "Choose one here.",
+    "tick": "Tick this first.",
+    "day": "Choose a day here.",
+    "phone": "This is no Ethiopian mobile number. Write it like 0911 234 567.",
+    "email": "This is no email address. Write it like name@example.com.",
+    "link": "Write the whole address, beginning with https://",
+    "other": "This is not right yet. Look at it once more."
   }
 }

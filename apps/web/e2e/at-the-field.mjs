@@ -1,0 +1,222 @@
+// What is wrong stands at the field itself, in both languages, and the page goes there (D-211), on a 360-pixel
+// phone in a real browser against a running API (8000) and web app (3000) with scripts/seed_demo.py (DEMO data):
+//
+//   MARKX_DEMO_TOTP_SECRET=… node e2e/at-the-field.mjs [screenshot-folder] [only-these-pages]
+//
+// It opens the pages of buyers, of people without an account, of shops and of riders, and there every form. Each
+// form is filled in as it should be, and then one field after the other is made wrong, each in every way that it
+// can be (empty, too short, too long, no number, no telephone number), and the form is sent. Each time the words
+// must stand at that very field, in the language of the page, a screen reader must hear them there, and the page
+// must have gone there. What a form lets through although it is wrong is named too.
+import { randomInt } from 'node:crypto';
+import { createRequire } from 'node:module';
+
+import { accessible, BASE, caller, expect, PHONE, SHOPS, signIn, watch } from './phone.mjs';
+
+const { chromium } = createRequire(import.meta.url)('playwright');
+const [, , shots, only] = process.argv;
+const RUN = randomInt(1e5, 1e6);
+const browser = await chromium.launch();
+const open = async (who) => {
+  const page = await (await browser.newContext({ ...PHONE, ...(shots ? { deviceScaleFactor: 2 } : {}) })).newPage();
+  page.setDefaultTimeout(12_000);
+  watch(page, who);
+  return page;
+};
+const ok = async (answer, what) => {
+  const { status, body } = await answer;
+  expect(status >= 200 && status < 300, `${what}: ${status} ${JSON.stringify(body)}`);
+  return body;
+};
+
+/** In the page: every form, its fields, and what each of them can have wrong. Nothing is sent here. */
+const formsOf = (page) => page.evaluate(() => {
+  const seen = (one) => one.getClientRects().length > 0 && getComputedStyle(one).visibility !== 'hidden';
+  for (const fold of document.querySelectorAll('main details')) fold.open = true;
+  return [...document.querySelectorAll('main form')].map((form, at) => {
+    form.dataset.look = `${at}`;
+    const fields = [...form.querySelectorAll('input:not([type=hidden]), textarea, select')].filter((one) => seen(one) && !one.disabled && !one.readOnly);
+    return {
+      at, get: (form.getAttribute('method') ?? '').toLowerCase() === 'get' || form.getAttribute('role') === 'search',
+      sends: [...form.querySelectorAll('button')].some((one) => one.type === 'submit' && seen(one)),
+      fields: fields.map((one, n) => {
+        one.dataset.lookField = `${at}-${n}`;
+        const words = (one.labels?.[0]?.innerText || one.getAttribute('aria-label') || one.name || '').split('\n')[0];
+        return { n, tag: one.tagName, type: one.type, name: one.name, words, required: one.required, min: one.min, max: one.max, least: one.minLength, most: one.maxLength, value: one.value };
+      }),
+    };
+  });
+});
+
+const soon = new Date(Date.now() + 5 * 864e5).toISOString().slice(0, 10);
+/** What would be right in a field. */
+const right = ({ type, tag, name, words, min, value }) => {
+  if (value && type !== 'password') return null; // it stands there already
+  if (tag === 'SELECT' || ['checkbox', 'radio', 'file'].includes(type)) return null;
+  if (type === 'tel' || /phone|telebirr/i.test(name)) return '0911 234 567';
+  if (type === 'email') return `demo-${RUN}@example.com`;
+  if (type === 'date') return soon;
+  if (type === 'number') return String(Math.max(Number(min) || 0, 1));
+  if (type === 'url') return 'https://example.com/file.pdf';
+  if (type === 'password') return 'a long one indeed 7';
+  if (/price|birr|amount|fee|ብር|ዋጋ/i.test(`${name} ${words}`)) return '500';
+  return 'Made up for the demo';
+};
+/** What would be wrong in it, each once. */
+const wrongs = ({ type, tag, required, least, name, words }) => {
+  if (['checkbox', 'radio', 'file'].includes(type)) return [];
+  if (tag === 'SELECT') return required ? [['empty', '']] : [];
+  const all = required ? [['empty', '']] : [];
+  if (type === 'tel' || /^phone|contact_phone/.test(name)) return [...all, ['no number', '12'], ['another number', '0111 23 45 67 8']];
+  if (type === 'email') return [...all, ['no address', 'nobody']];
+  if (type === 'date') return all;
+  if (type === 'number') return [...all, ['less than nothing', '-7']];
+  if (/price|birr|amount|ብር|ዋጋ/i.test(`${name} ${words}`) && type === 'text') return [...all, ['two meanings', '1.50,0']];
+  if (least > 1) all.push(['too short', 'x']);
+  return [...all, ['too long', 'long '.repeat(2400)]];
+};
+/** As somebody types it, but past the length at which the browser stops. */
+const put = (page, form, field, value) => page.evaluate(([look, text]) => {
+  const one = document.querySelector(`[data-look-field="${look}"]`);
+  const kind = one.tagName === 'SELECT' ? HTMLSelectElement : one.tagName === 'TEXTAREA' ? HTMLTextAreaElement : HTMLInputElement;
+  Object.getOwnPropertyDescriptor(kind.prototype, 'value').set.call(one, text);
+  one.dispatchEvent(new Event('input', { bubbles: true }));
+  one.dispatchEvent(new Event('change', { bubbles: true }));
+  one.blur();
+}, [`${form.at}-${field.n}`, value]);
+
+/** What stands at a field now, and where the page is. */
+const at = (page, form, field) => page.evaluate((look) => {
+  const one = document.querySelector(`[data-look-field="${look}"]`);
+  if (!one) return { gone: true };
+  const box = one.getBoundingClientRect();
+  const said = (one.getAttribute('aria-describedby') ?? '').split(' ').map((id) => document.getElementById(id)).filter((p) => p && (p.hasAttribute('data-said-at-the-field') || p.hasAttribute('data-birr-problem'))).map((p) => p.textContent).join(' ');
+  return { said, invalid: one.getAttribute('aria-invalid') === 'true', here: document.activeElement === one, inSight: box.top >= 0 && box.bottom <= innerHeight, others: document.querySelectorAll('[data-said-at-the-field]').length };
+}, `${form.at}-${field.n}`);
+
+const AMHARIC = /[\u1200-\u135a]/;
+const failures = [];
+const passed = [];
+let tried = 0;
+
+/** One page of somebody, every form on it. `skip`: forms that are no forms for somebody to fill in. */
+async function look(page, who, path, { before, name } = {}) {
+  if (only && !`${who} ${path}`.includes(only)) return;
+  for (const lang of ['am', 'en']) {
+    const go = async () => {
+      await page.goto(`${BASE}/${lang}${path}`);
+      await page.waitForLoadState('networkidle');
+      await before?.(lang);
+    };
+    await go();
+    const forms = (await formsOf(page)).filter((form) => !form.get && form.sends && form.fields.some((field) => wrongs(field).length));
+    for (const form of forms) {
+      for (const field of form.fields) {
+        for (const [what, value] of wrongs(field)) {
+          const title = `${who}, ${path} (${lang}), form ${form.at + 1}, "${field.words || field.name}", ${what}`;
+          tried += 1;
+          const sent = [];
+          const note = (request) => { if (!['GET', 'HEAD'].includes(request.method()) && request.url().includes('/api/v1/')) sent.push(`${request.method()} ${new URL(request.url()).pathname}`); };
+          page.on('request', note);
+          for (const other of form.fields) {
+            const good = other.n === field.n ? null : right(other);
+            if (good !== null) await put(page, form, other, good);
+            if (other.tag === 'SELECT' && !other.value && other.n !== field.n) await page.evaluate((look_) => {
+              const one = document.querySelector(`[data-look-field="${look_}"]`);
+              const first = [...one.options].find((option) => option.value && !option.disabled);
+              if (first) { one.value = first.value; one.dispatchEvent(new Event('change', { bubbles: true })); }
+            }, `${form.at}-${other.n}`);
+            if (other.type === 'checkbox' && other.required) await page.evaluate((look_) => { const one = document.querySelector(`[data-look-field="${look_}"]`); if (!one.checked) one.click(); }, `${form.at}-${other.n}`);
+          }
+          await put(page, form, field, value);
+          const button = page.locator(`form[data-look="${form.at}"] button[type=submit], form[data-look="${form.at}"] button:not([type])`).first();
+          const pressed = await button.isEnabled().catch(() => false);
+          if (pressed) await button.click({ timeout: 4_000 }).catch(() => undefined);
+          let now = await at(page, form, field);
+          for (let n = 0; n < 30 && !now.said && !now.gone; n += 1) {
+            await page.waitForTimeout(100);
+            now = await at(page, form, field);
+          }
+          page.off('request', note);
+          if (now.said && (lang === 'en' || AMHARIC.test(now.said)) && now.invalid && (now.here || !pressed) && (now.inSight || !pressed)) {
+            passed.push(title);
+            if (shots && name && passed.length && !page.shot?.[`${name}-${lang}`]) {
+              page.shot = { ...page.shot, [`${name}-${lang}`]: true };
+              for (const [device, size] of [['desktop', { width: 1280, height: 900 }], ['phone', PHONE.viewport]]) {
+                await page.setViewportSize(size);
+                await page.locator(`[data-look-field="${form.at}-${field.n}"]`).evaluate((element) => element.scrollIntoView({ block: 'center' }));
+                await page.waitForTimeout(200);
+                await page.screenshot({ path: `${shots}/at-the-field-${name}-${device}-${lang}.png` });
+              }
+              await accessible(page, `${name} (${lang})`);
+            }
+          } else failures.push(`${title}: ${JSON.stringify({ ...now, pressed, sent })}`);
+          // Anew only where the page is another one now: then something was let through.
+          if (now.gone || sent.length > 1) {
+            await go();
+            await formsOf(page);
+          } else if (form.fields.length > 1 || field.value) await put(page, form, field, right({ ...field, value: '' }) ?? field.value);
+        }
+      }
+    }
+  }
+}
+
+// -- people without an account ------------------------------------------------------------------------
+const guest = await open('a visitor');
+await guest.goto(`${BASE}/en`);
+const asGuest = caller(guest);
+const found = await ok(asGuest('GET', '/api/v1/search?lang=en&limit=20'), 'the goods');
+const product = found.items.find((one) => one.in_stock) ?? found.items[0];
+const offers = await ok(asGuest('GET', `/api/v1/catalog/products/${product.slug ?? product.product_slug}/offers?lang=en`), 'its offers');
+const offer = offers.offers.find((one) => one.available !== 0) ?? offers.offers[0];
+const slug = product.slug ?? product.product_slug;
+await ok(asGuest('PUT', `/api/v1/cart/items/${offer.id ?? offer.offer_id}`, { quantity: 1 }), 'into the cart');
+await look(guest, 'visitor', '/sign-in', { name: 'sign-in' });
+await look(guest, 'visitor', '/register');
+await look(guest, 'visitor', '/forgot-password');
+await look(guest, 'visitor', '/lost-order');
+await look(guest, 'visitor', '/ask');
+await look(guest, 'visitor', '/checkout/guest', { name: 'guest' });
+await look(guest, 'visitor', `/p/${slug}`);
+
+// -- a buyer -----------------------------------------------------------------------------------------------
+const buyer = await open('a buyer');
+await buyer.goto(`${BASE}/en/sign-in`);
+await signIn(buyer, '0911000950');
+await buyer.waitForURL((url) => !url.pathname.includes('sign-in'));
+const asBuyer = caller(buyer);
+await ok(asBuyer('PUT', `/api/v1/cart/items/${offer.id ?? offer.offer_id}`, { quantity: 1 }), 'into the cart');
+await look(buyer, 'buyer', '/account', { name: 'address' });
+await look(buyer, 'buyer', '/checkout');
+await look(buyer, 'buyer', `/p/${slug}`);
+await look(buyer, 'buyer', '/delete-account');
+
+// -- a shop -----------------------------------------------------------------------------------------------------
+const shop = await open('a shop');
+await shop.goto(`${BASE}/en/sign-in`);
+await signIn(shop, SHOPS['merkato-mobile']);
+await shop.waitForURL((url) => !url.pathname.includes('sign-in'));
+const asShop = caller(shop);
+const id = (await ok(asShop('GET', '/api/v1/me'), 'the shop')).sellers.find((one) => one.store_slug === 'merkato-mobile').seller_id;
+const own = (await ok(asShop('GET', `/api/v1/seller/${id}/listings?lang=en`), 'its own products'))[0];
+const parts = await ok(asShop('GET', `/api/v1/seller/${id}/orders?lang=en`), 'its orders');
+await look(shop, 'shop', `/seller/${id}/listings/new`, { name: 'product' });
+if (own) await look(shop, 'shop', `/seller/${id}/listings/${own.product_id}`);
+for (const page of ['offers', 'store', 'hours', 'delivery', 'payout', 'buyers-pay', 'team', 'questions', 'legal', 'documents', 'reviews', 'posts']) await look(shop, 'shop', `/seller/${id}/${page}`);
+for (const status of ['placed', 'confirmed', 'ready', 'shipped']) {
+  const part = (parts.items ?? parts).find((one) => one.status === status);
+  if (part) await look(shop, 'shop', `/seller/${id}/orders/${part.id ?? part.seller_order_id}`);
+}
+const applicant = await open('somebody who applies');
+await applicant.goto(`${BASE}/en/sign-in`);
+await signIn(applicant, `09${10_000_000 + randomInt(8e7)}`);
+await applicant.waitForURL((url) => !url.pathname.includes('sign-in'));
+await look(applicant, 'applicant', '/selling');
+await look(applicant, 'applicant', '/account');
+
+await browser.close();
+console.log(`${passed.length} of ${tried} wrong fields say so where they are`);
+for (const one of failures) console.log(`  MISSING ${one.slice(0, 420)}`);
+expect(!failures.length, `${failures.length} wrong fields without their words`);
+console.log('at the field ok');

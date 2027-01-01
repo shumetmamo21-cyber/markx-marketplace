@@ -22,6 +22,7 @@ from sqlalchemy.orm import Session
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
 
+from markx.core import at_the_field
 from markx.core.brand import BRAND
 from markx.core.config import Config, get_config
 from markx.core.db import get_session_factory
@@ -226,7 +227,8 @@ def install_error_handlers(
     async def _app_error(request: Request, exc: AppError) -> JSONResponse:
         if exc.status_code in (403, 409, 422, 429, 503):
             await _beside(refused, request, exc)
-        response = json_error(exc.status_code, exc.code, exc.message, exc.details)
+        details = at_the_field.of_a_service(exc.code, exc.details)
+        response = json_error(exc.status_code, exc.code, exc.message, details)
         retry_after = exc.details.get("retry_after_seconds")
         if retry_after is not None:
             response.headers["Retry-After"] = str(retry_after)
@@ -234,11 +236,7 @@ def install_error_handlers(
 
     @app.exception_handler(RequestValidationError)
     async def _validation_error(_: Request, exc: RequestValidationError) -> JSONResponse:
-        # Field paths and messages only; submitted values are never echoed back.
-        fields = [
-            {"field": ".".join(str(part) for part in error["loc"][1:]), "problem": error["msg"]}
-            for error in exc.errors()
-        ]
+        fields = at_the_field.of_the_request(exc.errors())
         return json_error(
             422, "validation_failed", "Some fields are not valid.", {"fields": fields}
         )

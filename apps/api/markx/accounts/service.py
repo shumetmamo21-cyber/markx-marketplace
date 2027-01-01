@@ -127,12 +127,14 @@ def _now() -> datetime:
     return datetime.now(UTC)
 
 
-def parse_phone(raw: str) -> str:
+def parse_phone(raw: str, *, field: str = "phone") -> str:
+    """`field`: how the request calls it, so that the page can say it there."""
     try:
         return normalize_phone(raw)
     except InvalidPhoneNumber as exc:
         raise ValidationFailed(
-            "phone_invalid", "Enter an Ethiopian mobile number, such as 0911 234 567."
+            "phone_invalid", "Enter an Ethiopian mobile number, such as 0911 234 567.",
+            details={"field": field},
         ) from exc
 
 
@@ -1274,7 +1276,7 @@ def create_address(
         user_id=user.id,
         recipient_name=" ".join(recipient_name.split()),
         phone=parse_phone(raw_phone),
-        phone2=parse_phone(raw_phone2) if raw_phone2 else None,
+        phone2=parse_phone(raw_phone2, field="phone2") if raw_phone2 else None,
         delivery_area_id=area.id,
         place_name=typed,
         landmark=landmark.strip(),

@@ -133,6 +133,25 @@ function addressOf(route: string, { path = {}, query = {} }: NonNullable<Given["
   return asked.length ? `${place}?${asked.join("&")}` : place;
 }
 
+/** What is wrong stands at the field itself, and the page goes there (D-211): the browser's own words would be
+ * in its own language, and the API names the field. Loaded with the first mistake. */
+const atTheField = () => import("../at-the-field");
+let sentFrom: HTMLFormElement | undefined;
+if (typeof document !== "undefined") {
+  const on = document.addEventListener.bind(document);
+  on("submit", (event) => { sentFrom = event.target as HTMLFormElement; }, true);
+  on("invalid", function say(event) {
+    event.preventDefault();
+    const field = event.target as HTMLInputElement;
+    // Without a network the browser says it by itself.
+    atTheField().then((m) => m.heard(field)).catch(() => {
+      document.removeEventListener("invalid", say, true);
+      field.reportValidity();
+    });
+  }, true);
+}
+const refused = (error: unknown, sent: unknown) => void atTheField().then((m) => m.refused({ error, sent }, sentFrom?.isConnected ? sentFrom : document)).catch(() => undefined);
+
 /** The browser's API client, on the page's own origin: one call never throws. A network
  * failure, a time-out or an unreadable answer becomes `network_unavailable`. It is typed as
  * `openapi-fetch`, which the server side uses, and is a tenth of its size: every page carries it
@@ -154,6 +173,7 @@ export function createBrowserApi(timeoutMs = REQUEST_TIMEOUT_MS, baseUrl = "") {
       } catch {
         // not the API's own words: `errorCode` says "unknown"
       }
+      if (response.status === 422) refused(error, body);
       return { error, response };
     } catch {
       noNetwork();
@@ -173,6 +193,7 @@ export async function sendForm(path: string, form: FormData, timeoutMs = UPLOAD_
     const response = await fetchWithin(path, { method: "POST", body: form, headers: changing(), credentials: "same-origin" }, timeoutMs);
     const answer = (await normalisedFailure(response)) ?? response;
     const body: unknown = await answer.json().catch(() => null);
+    if (answer.status === 422) refused(body, form);
     return { ok: answer.ok, status: answer.status, body };
   } catch {
     return { ok: false, status: 0, body: failureBody(NETWORK_FAILED) };

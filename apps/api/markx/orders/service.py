@@ -760,7 +760,7 @@ def guest_address(
     return GuestAddress(
         recipient_name=" ".join(recipient_name.split()),
         phone=accounts.parse_phone(raw_phone),
-        phone2=accounts.parse_phone(raw_phone2) if raw_phone2 else None,
+        phone2=accounts.parse_phone(raw_phone2, field="phone2") if raw_phone2 else None,
         delivery_area_id=area.id,
         landmark=landmark.strip(),
         latitude=latitude,

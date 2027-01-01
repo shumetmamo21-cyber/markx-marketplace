@@ -424,7 +424,7 @@ def start_application(db: Session, actor: Actor, user: User, data: ApplicationIn
     if data.kind == SellerKind.BUSINESS and tin is None:
         raise ValidationFailed("tin_required", "A business needs its TIN.")
     _check_pin(data.shop_latitude, data.shop_longitude)
-    contact_phone = accounts.parse_phone(data.contact_phone)
+    contact_phone = accounts.parse_phone(data.contact_phone, field="contact_phone")
     town, place_name = places.town_for(db, data.town, data.place_name)
 
     invitation = _open_invitation(db, user.phone, lock=True) if user.phone else None
@@ -557,7 +557,7 @@ def update_legal_details(
     if licence_number is not None:
         seller.licence_number = licence_number
     if contact_phone is not None:
-        seller.contact_phone = accounts.parse_phone(contact_phone)
+        seller.contact_phone = accounts.parse_phone(contact_phone, field="contact_phone")
     if town is not None:
         found, seller.place_name = places.town_for(db, town, place_name)
         seller.town_id = found.id
