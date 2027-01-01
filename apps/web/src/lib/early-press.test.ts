@@ -10,12 +10,12 @@ import { EARLY_PRESS, EARLY_SAID, pressEarly, wake } from "./early-press";
 
 // A page as the script at its top meets it: its listeners, a button, a form, a field.
 type Listener = (event: object) => void;
-function page() {
+function page(...parts: object[]) {
   const listeners = new Map<string, Listener>();
   const window = {} as Window;
   // Where the page says aloud that a press waits (D-137).
   const said = { textContent: "", getAttribute: (name: string) => (name === "data-words" ? "One moment" : null) };
-  const document = { addEventListener: (kind: string, act: Listener) => listeners.set(kind, act), removeEventListener: (kind: string) => listeners.delete(kind), getElementById: (id: string) => (id === EARLY_SAID ? said : null) };
+  const document = { addEventListener: (kind: string, act: Listener) => listeners.set(kind, act), removeEventListener: (kind: string) => listeners.delete(kind), getElementById: (id: string) => (id === EARLY_SAID ? said : null), querySelectorAll: () => parts };
   Object.assign(window, { document });
   runInNewContext(EARLY_PRESS, { window, document });
   return { window, listeners, said, click: (target: object, event: object = {}) => listeners.get("click")?.(Object.assign(event, { target })), submit: (event: object) => listeners.get("submit")?.(event), type: (target: object) => listeners.get("input")?.({ target }) };
@@ -158,6 +158,96 @@ describe("a press before the page answers (D-136)", () => {
     const layout = readFileSync(new URL("../app/[lang]/layout.tsx", import.meta.url), "utf8");
     expect(layout).toMatch(/<p id=\{EARLY_SAID\} aria-live="polite" className="sr-only" data-words=\{t\.nav\.waits\}/);
     expect([en.nav.waits, am.nav.waits].every((words) => words.length > 10)).toBe(true);
+  });
+
+  // A page wakes up part after part (D-205): first its frame, and a form when its own script has come.
+  describe("while a part of the page still sleeps", () => {
+    /** React has taken it over. */
+    const taken = <T extends object>(at: T): T => Object.assign(at, { __reactProps$a1: {} });
+    const passes = (ms: number) => vi.advanceTimersByTime(ms);
+
+    it("keeps what is typed, until the part knows the field, and gives it back where React emptied it", () => {
+      const field = new Field();
+      const { window, type } = page(field);
+      wake(window);
+      pressEarly(window);
+      field.held = "0911000901";
+      type(field); // between the frame and the form: heard by nobody
+      passes(3_000);
+      expect(field.said).toEqual([]);
+      taken(field);
+      field.held = ""; // React shows what it knows: nothing
+      passes(200);
+      expect(field.said).toEqual([["input", "0911000901"], ["change", "0911000901"]]);
+      passes(10_000);
+      expect(field.said.length, "once").toBe(2);
+    });
+
+    it("says nothing old over what the page has heard itself since", () => {
+      const { window, type } = page();
+      const field = new Field();
+      field.held = "09";
+      type(field);
+      wake(window);
+      pressEarly(window);
+      taken(field);
+      field.held = "0911000901";
+      type(field);
+      passes(10_000);
+      expect([field.held, field.said]).toEqual(["0911000901", []]);
+    });
+
+    it("does what was pressed once the part with the button is awake, after what was typed there", () => {
+      const [field, send] = [new Field(), button()];
+      const { window, click, type } = page(field, send);
+      wake(window);
+      pressEarly(window);
+      field.held = "Sara";
+      type(field);
+      click(send);
+      taken(send);
+      passes(2_000);
+      expect(send.click).not.toHaveBeenCalled();
+      taken(field);
+      passes(200);
+      expect([field.said.length, send.click.mock.calls.length, send.marks.size]).toEqual([2, 1, 0]);
+    });
+
+    it("leaves a press alone that the page hears itself, also the one that woke its part", () => {
+      const wakes = button();
+      const { window, click } = page(wakes);
+      const acts = new Map<string, Listener>();
+      Object.assign(window, { addEventListener: (kind: string, act: Listener) => acts.set(kind, act), removeEventListener: (kind: string) => acts.delete(kind) });
+      wake(window);
+      pressEarly(window);
+      const known = taken(button());
+      click(known);
+      const event = {};
+      click(wakes, event);
+      expect(wakes.marks.size).toBe(1);
+      taken(wakes); // React takes it over in the same moment, and hears it
+      Object.assign(window, { event });
+      acts.get("click")?.(event);
+      passes(10_000);
+      expect([known, wakes].map((one) => [one.marks.size, one.click.mock.calls.length])).toEqual([[0, 0], [0, 0]]);
+      expect(acts.size, "nothing is left behind").toBe(0);
+    });
+
+    it("turns to the field once more in which somebody stands: some bring their list only then", () => {
+      vi.stubGlobal("FocusEvent", class { constructor(readonly type: string) {} });
+      const { window, listeners } = page();
+      const [field, left] = [new Field(), new Field()];
+      for (const one of [left, field]) listeners.get("focusin")?.({ target: one });
+      Object.assign(window.document, { activeElement: field });
+      wake(window);
+      pressEarly(window);
+      passes(1_000);
+      expect(field.said).toEqual([]);
+      taken(field);
+      passes(200);
+      expect([field.said.map(([kind]) => kind), left.said]).toEqual([["focusin"], []]);
+      vi.unstubAllGlobals();
+    });
   });
 
   it("stands at the top of every page, small", () => {

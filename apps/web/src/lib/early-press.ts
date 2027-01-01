@@ -9,6 +9,10 @@
 // action: pressed twice it is done once, and a link pressed after it takes it back.
 // That it waits is also said aloud: the words that `EARLY_SAID` carries become its
 // text, which a screen reader reads as soon as something stands there (D-137).
+//
+// A page does not wake up at once: first its frame, and its form when the form's own script has come (D-205).
+// What is typed and pressed in between was heard by nobody. So it listens on, leaves alone what React knows
+// already (`heard`), and remembers what a field held, for React empties a field that it did not see being filled.
 
 import type { Early, Field } from "./early-wake";
 
@@ -22,16 +26,15 @@ function keep(w: Window, d: Document) {
     d.cookie = (secure ? "__Host-" : "markx_") + "in_tg=6.0-; Path=/; SameSite=Lax" + (secure ? "; Secure" : "");
     if (d.cookie.indexOf("in_tg=") >= 0) w.location.reload();
   }
+  // React leaves its mark on everything that it has taken over.
+  const heard = (at: object) => Object.keys(at).some((key) => key.indexOf("__reactProps") === 0);
   const early: Early = {
+    heard,
     button: null,
     fields: [],
     event: null,
-    stop() {
-      d.removeEventListener("click", pressed, true);
-      d.removeEventListener("submit", sent, true);
-      d.removeEventListener("input", typed, true);
-      d.removeEventListener("change", typed, true);
-    },
+    turned: null,
+    stop: () => all.forEach(([kind, act]) => d.removeEventListener(kind, act, true)),
   };
   function mark(button: HTMLButtonElement | null, event: Event) {
     if (early.button) early.button.removeAttribute("data-early");
@@ -46,25 +49,31 @@ function keep(w: Window, d: Document) {
     const on = at && at.closest ? at.closest("button,a[href]") : null;
     if (!on) return;
     const button = on as HTMLButtonElement;
-    if (on.nodeName === "A") mark(null, event);
+    if (on.nodeName === "A" || heard(on)) mark(null, event);
     // Not one that opens a panel by itself: a second press would close it again. One
     // that sends a form: when the browser has looked at what was typed.
     else if (!button.hasAttribute("popovertarget") && !(button.type === "submit" && button.form)) mark(button, event);
   }
   function sent(event: Event) {
     const form = event.target as HTMLFormElement;
-    if (form.hasAttribute("action") || form.method === "dialog") return;
+    if (heard(form) || form.hasAttribute("action") || form.method === "dialog") return;
     event.preventDefault();
     mark(((event as SubmitEvent).submitter as HTMLButtonElement | null) || form.querySelector<HTMLButtonElement>("button[type=submit],button:not([type])"), event);
   }
   function typed(event: Event) {
     const field = event.target as Field;
-    if (early.fields.indexOf(field) < 0) early.fields.push(field);
+    const at = early.fields.indexOf(field);
+    if (heard(field)) return void (at < 0 || early.fields.splice(at, 1));
+    field.early = [field.value, (field as HTMLInputElement).checked];
+    if (at < 0) early.fields.push(field);
   }
-  d.addEventListener("click", pressed, true);
-  d.addEventListener("submit", sent, true);
-  d.addEventListener("input", typed, true);
-  d.addEventListener("change", typed, true);
+  // Some fields bring what they need when somebody turns to them: the list of the towns.
+  function turned(event: Event) {
+    const at = event.target as HTMLElement;
+    early.turned = heard(at) ? null : at;
+  }
+  const all: [string, (event: Event) => void][] = [["click", pressed], ["submit", sent], ["input", typed], ["change", typed], ["focusin", turned]];
+  all.forEach(([kind, act]) => d.addEventListener(kind, act, true));
   w.markxEarly = early;
 }
 
