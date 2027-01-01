@@ -44,6 +44,7 @@ export async function playGoogle(people, port = PORT) {
     const said = { iss: 'https://accounts.google.com', aud: CLIENT_ID, azp: CLIENT_ID, iat: now, exp: now + 3600, nonce: one.q.nonce, sub: createHash('sha256').update(email).digest('hex').slice(0, 21), email, email_verified: true, name, ...(hd ? { hd } : {}) };
     response.end(JSON.stringify({ access_token: 'unused', id_token: `${part({ alg: 'RS256' })}.${part(said)}.unused` }));
   });
-  await new Promise((ready, no) => server.once('error', no).listen(port, '127.0.0.1', ready));
+  // On every address: in the journeys on GitHub the API asks from its container.
+  await new Promise((ready, no) => server.once('error', no).listen(port, '0.0.0.0', ready));
   return { asked, close: () => new Promise((ready) => { server.closeAllConnections(); server.close(ready); }) };
 }

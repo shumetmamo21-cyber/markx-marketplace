@@ -29,5 +29,11 @@ services:
       MARKX_EMAIL_SMTP_SERVER: ${MARKX_EMAIL_SMTP_SERVER:-}
       MARKX_EMAIL_SMTP_PORT: ${MARKX_EMAIL_SMTP_PORT:-}
       MARKX_EMAIL_SMTP_PASSWORD: ${MARKX_EMAIL_SMTP_PASSWORD:-}
+      # D-205: a Google that the journey plays on the runner; only its own step sets these three.
+      MARKX_GOOGLE_CLIENT_ID: ${MARKX_GOOGLE_CLIENT_ID:-}
+      MARKX_GOOGLE_CLIENT_SECRET: ${MARKX_GOOGLE_CLIENT_SECRET:-}
+      MARKX_GOOGLE_PLAYED_AT: ${MARKX_GOOGLE_PLAYED_AT:-}
+    extra_hosts:
+      - "played-google:host-gateway"
     volumes:
       - ${MARKX_HOST_STORAGE:?set MARKX_HOST_STORAGE to a folder on the runner}:/var/lib/markx/storage

@@ -32,7 +32,7 @@ from dataclasses import dataclass, field
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
-from urllib.parse import unquote, urlsplit
+from urllib.parse import parse_qsl, unquote, urlsplit
 
 from markx.core.brand import BRAND
 
@@ -191,6 +191,8 @@ class GoogleAndTheServer:
     api_starts: bool = True
     old_starts: bool = True  # whether it starts again with the secrets it had
     is_running: bool = True
+    google_says: str = "invalid_grant"  # to the right two words with a code that it never gave
+    google_asked: list[dict[str, str]] = field(default_factory=list)
     telegram_silent: int = 0  # so many questions to Telegram get no answer
     webhook_fails: bool = False
     port_22_open: bool = True
@@ -228,7 +230,12 @@ class GoogleAndTheServer:
                 pass
 
             def do_POST(self) -> None:
-                asked = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+                body = self.rfile.read(int(self.headers["Content-Length"]))
+                if self.path == "/google-token":  # what Google says about the two words (D-205)
+                    outer.google_asked.append(dict(parse_qsl(body.decode())))
+                    said = json.dumps({"error": outer.google_says}).encode()
+                    return self._send(400 if outer.google_says else 200, said)
+                asked = json.loads(body)
                 answer = outer.call(asked["program"], asked["argv"], asked["stdin"])
                 self._send(200, json.dumps(answer).encode())
 
@@ -412,6 +419,7 @@ class GoogleAndTheServer:
                 cwd="/", env={
                     "PATH": f"{self.server_bin}:/usr/bin:/bin", "MARKX_VISIT_TEST_ROOT": str(self.server_root),
                     "MARKX_VISIT_TEST_METADATA": self.url, "MARKX_VISIT_TEST_SECRETS": f"{self.url}/secrets",
+                    "MARKX_VISIT_TEST_GOOGLE": f"{self.url}/google-token",
                     "NO_PROXY": "*", "no_proxy": "*",
                 },
             )  # fmt: skip

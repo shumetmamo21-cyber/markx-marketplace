@@ -39,6 +39,7 @@ const shot = async (page, name, lang) => {
   await page.screenshot({ path: `${shots}/google-${name}-desktop-${lang}.png`, fullPage: true });
   await page.setViewportSize(PHONE.viewport);
 };
+const withGoogle = (page) => main(page).getByRole('link', { name: en.google.continue, exact: true });
 const signedOut = async (page) => {
   await page.context().clearCookies();
 };
@@ -65,7 +66,7 @@ try {
   await page.goto(`${BASE}/am/sign-in`, { waitUntil: 'networkidle' });
   await shot(page, 'sign-in', 'am');
   await page.goto(`${BASE}/en/checkout`, { waitUntil: 'networkidle' });
-  await button(page, en.google.continue).tap();
+  await withGoogle(page).tap();
   await choose(page, NEW);
   await main(page).getByRole('heading', { name: en.google.chooseTitle }).waitFor();
   expect(!/code=|state=/.test(page.url()), `the code stays in the address: ${page.url()}`);
@@ -86,7 +87,7 @@ try {
   expect(me.email === NEW && me.email_confirmed && me.google === NEW && me.only_google && !me.has_password, `the account: ${JSON.stringify(me)}`);
   await signedOut(page);
   await page.goto(`${BASE}/en/sign-in`, { waitUntil: 'networkidle' });
-  await button(page, en.google.continue).tap();
+  await withGoogle(page).tap();
   await choose(page, NEW);
   await page.waitForURL((url) => url.pathname === '/en/orders');
   expect((await caller(page)('GET', '/api/v1/me')).body.id === me.id, 'another account');
@@ -108,7 +109,7 @@ try {
   const his = (await caller(other)('GET', '/api/v1/me')).body.id;
   await signedOut(other);
   await other.goto(`${BASE}/en/sign-in`, { waitUntil: 'networkidle' });
-  await button(other, en.google.continue).tap();
+  await withGoogle(other).tap();
   await choose(other, THERE);
   await main(other).getByRole('heading', { name: filled(en.google.oldTitle, { email: THERE }) }).waitFor();
   await shot(other, 'old-way', 'en');
@@ -149,13 +150,13 @@ try {
   // Somebody sends their own code along: it opens nothing in this browser.
   const victim = await phone('victim');
   await victim.goto(`${BASE}/en/sign-in`, { waitUntil: 'networkidle' });
-  await button(victim, en.google.continue).tap();
+  await withGoogle(victim).tap();
   await victim.getByRole('link', { name: 'Cancel' }).tap();
   await main(victim).getByText(en.google.why_stopped).waitFor();
   await shot(victim, 'stopped', 'en');
   await signedOut(page);
   await page.goto(`${BASE}/en/sign-in`, { waitUntil: 'networkidle' });
-  await button(page, en.google.continue).tap();
+  await withGoogle(page).tap();
   const sent = await page.getByRole('link', { name: NEW }).getAttribute('href');
   await victim.goto(sent, { waitUntil: 'networkidle' });
   await main(victim).getByText(en.google.why_expired).waitFor();
@@ -189,8 +190,8 @@ try {
     expect(weight.all <= 210 && weight.script <= 170, `${weightOf(weight)} is too heavy`);
   }
   expect(google.asked.every((q) => q.prompt === 'select_account' && q.redirect_uri === `${BASE}/google`), 'Google was asked in another way');
-  // The wrong password.
-  nothingElseWentWrong([['there', 401]]);
+  // Asked whether somebody is signed in, twice, and the wrong password.
+  nothingElseWentWrong([['buyer', 401], ['there', 401], ['victim', 401]]);
   console.log('google ok');
 } finally {
   await browser.close();

@@ -425,6 +425,23 @@ jobs:
         working-directory: apps/web
         run: node e2e/leaving.mjs "$RUNNER_TEMP/shots"
 
+      # D-205: signing in with a Google that the journey plays, with Telegram beside it as on the real site.
+      - name: Signing in with Google (Google played by the journey)
+        if: matrix.part == 2
+        env:
+          MARKX_GOOGLE_CLIENT_ID: 123456789012-played.apps.googleusercontent.com
+          MARKX_GOOGLE_CLIENT_SECRET: GOCSPX-played-secret
+          MARKX_GOOGLE_PLAYED_AT: http://127.0.0.1:8899 http://played-google:8899
+          MARKX_TELEGRAM_LINKING_ENABLED: "true"
+          MARKX_TELEGRAM_BOT_USERNAME: markx_test_only_bot
+          MARKX_TELEGRAM_WEBHOOK_SECRET: test-only-journey-webhook-secret-0123456789abcdef
+        run: |
+          $COMPOSE up -d --wait api
+          cd apps/web && node e2e/google.mjs "$RUNNER_TEMP/shots"
+      - name: Google and Telegram off again
+        if: always() && matrix.part == 2
+        run: $COMPOSE up -d --wait api
+
       # D-107: search by the total to the door and delivery speed,
       # a shop's share page and cards, a gate photo made smaller on the phone
       # and seen by the delivering shop. Last of the journeys that place

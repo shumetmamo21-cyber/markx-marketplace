@@ -69,9 +69,11 @@ def available() -> bool:
     return get_config().google_on
 
 
-def _at(path: str, real: str) -> str:
-    played = get_config().google_played_at
-    return f"{played}{path}" if played else real
+def _at(path: str, real: str, *, from_here: bool = False) -> str:
+    """A played Google has one address for the browser and may have another one for this server,
+    which then stands behind it: in the journeys the server is in a container."""
+    played = (get_config().google_played_at or "").split()
+    return f"{played[-1 if from_here else 0]}{path}" if played else real
 
 
 def back_at() -> str:
@@ -157,7 +159,7 @@ def ask_who(code: str, *, verifier: str, nonce: str, now: datetime) -> Person:
         "code_verifier": verifier,
     }
     try:
-        status, body = transport(_at("/token", TOKEN_AT), fields, TIMEOUT_SECONDS)
+        status, body = transport(_at("/token", TOKEN_AT, from_here=True), fields, TIMEOUT_SECONDS)
     except (OSError, ValueError) as exc:
         logger.warning("google did not answer", extra={"why": type(exc).__name__})
         raise GoogleAway("no answer") from exc

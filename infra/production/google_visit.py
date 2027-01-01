@@ -10,7 +10,7 @@ else (D-160):
       https://raw.githubusercontent.com/shumetmamo21-cyber/markx-marketplace/main/{infra/production/google_visit{,_server}.py,brand/name.json}; \\
       do echo "አሁንም እየሞከርኩ ነው / still trying"; sleep 2; done && python3 markx-visit/google_visit.py
 
-It then asks before each of seven steps, in Amharic and English:
+It then asks before each of eight steps, in Amharic and English:
 
     1. pictures   everybody may open a picture by its address, nobody may list them
     2. monitor    Google looks at the site every five minutes and sends an email
@@ -128,7 +128,7 @@ ANSWER = "MARKX-ANSWER:"
 # The other file of the visit, as it was when this one was written. They are loaded one after
 # the other: when a new version came in between, the visit does not begin. (A file that breaks
 # off on the way is loaded again by the line itself.) A test holds the two together.
-SERVER_FILE = "4b8e6d2be8ca3f813227a38f4b0227a6260f41885365a3a0f5c0ef860b8237b6"
+SERVER_FILE = "1d838d9b8c448c96120917cd06fa6a5cef0cd057047dc9c9852968b47dd55a6e"
 # Google's own page for choosing an account, which leads back to Cloud Shell.
 CHOOSE_ACCOUNT = (
     "https://accounts.google.com/AccountChooser?continue=https://shell.cloud.google.com"
@@ -2291,6 +2291,53 @@ def step_email(v: Visit) -> None:
         )
 
 
+# -- 8. signing in with Google (D-205) --------------------------------------------------------
+
+CLIENTS_PAGE = f"https://console.cloud.google.com/auth/clients?project={PROJECT}"
+GOOGLE_CLIENT = re.compile(r"[A-Za-z0-9_-]{1,200}\.apps\.googleusercontent\.com")
+GOOGLE_SECRET = re.compile(r"[A-Za-z0-9_-]{10,200}")
+
+
+def step_google(v: Visit) -> None:
+    found = v.facts(again=True)
+    name = str(found.get("domain") or "")
+    if not name or found.get("host") != name:
+        raise Trouble("the_site_has_no_domain_yet")
+    v.say(f"በመመሪያው («በGoogle መግባት») ያሉትን እርምጃዎች በዚህ ገጽ ላይ ይሥሩ፦\n   {CLIENTS_PAGE}\n"
+          "በ«Authorized redirect URIs» ውስጥ በትክክል ይህን ይጻፉ፦",
+          'Do the taps of the runbook ("Signing in with Google") on that page. Under "Authorized redirect '
+          'URIs" write exactly this:')  # fmt: skip
+    v.line(f"   https://{name}/google\n")
+    client = _ask(v, "Google የሰጠዎትን «Client ID» ይለጥፉ። በ.apps.googleusercontent.com ያበቃል።",
+                  'Paste the "Client ID" that Google shows. It ends in .apps.googleusercontent.com.',
+                  GOOGLE_CLIENT.pattern)  # fmt: skip
+    secret = _hidden(
+        v, GOOGLE_SECRET, "አሁን «Client secret»ን ይለጥፉ። አይታይም። ለመተው Enter ብቻ ይጫኑ።",
+        'Now paste the "Client secret". It is not shown. Press only Enter to leave it.',
+        "ይህ እንዲህ ሊሆን አይችልም፤ እንደገና ይለጥፉ።", "It cannot be like that; paste it once more.",
+    )  # fmt: skip
+    if not secret:
+        v.say("ምንም አልተቀየረም።", "Nothing was changed.")
+        return
+    v.say("Googleን እየጠየቅሁ፣ ከዚያ በሰርቨሩ ላይ እያስገባሁ ነው። እስከ 5 ደቂቃ ሊወስድ ይችላል።",
+          "I ask Google, and then put them on the server. It may take up to 5 minutes.")  # fmt: skip
+    answer = v.server("google-words", {"client": client, "secret": secret}, timeout=1800)
+    v.at = "server google-words"
+    v.proven = True
+    if answer.get("known") == "yes":
+        v.say("Google ሁለቱን ቃላት ያውቃቸዋል። ሰዎች አሁን በGoogle መግባት ይችላሉ።",
+              "Google knows the two words. People can sign in with Google now.")  # fmt: skip
+    else:
+        v.say("ሁለቱ ቃላት በሰርቨሩ ላይ ናቸው፤ ግን Google ለጥያቄዬ አልመለሰም። ራስዎ ይሞክሩት፦",
+              "The two words are on the server, but Google did not answer my question. Try it yourself:")  # fmt: skip
+    v.line(f"   https://{name}/am/sign-in\n")
+    if answer.get("secrets_copy") == "failed":
+        raise Trouble(
+            "new_secrets_not_all_taken",
+            "the new secrets work; deploy.sh escrow-secrets failed: run it again",
+        )
+
+
 # -- the whole visit --------------------------------------------------------------------------
 
 STEPS = [
@@ -2345,6 +2392,11 @@ STEPS = [
          "Price: nothing at Google; the mail service has its own.",
          "ኢሜይል ከድረ-ገጹ ከራሱ አድራሻ፣ በማንኛውም የኢሜይል አገልግሎት። መጀመሪያ ከዚህ በፊት ያለውን እርምጃ ያድርጉ፣ በኢሜይል አገልግሎቱም መለያ ይክፈቱ።\n"
          "ዋጋ፦ በጎግል ምንም፤ የኢሜይል አገልግሎቱ የራሱ ዋጋ አለው።", step_email),
+    Step("google",
+         "People sign in with Google. First do step 6, the domain.\n"
+         "Price: nothing.",
+         "ሰዎች በGoogle እንዲገቡ። መጀመሪያ እርምጃ 6ን፣ አድራሻውን፣ ይጨርሱ።\n"
+         "ዋጋ፦ ምንም።", step_google),
 ]  # fmt: skip
 
 
@@ -2415,7 +2467,7 @@ def _failed(v: Visit, trouble: Trouble, number: int) -> None:
 _CLOSED = "closed_by_the_founder"
 _GOES_ON = (
     "server new-secrets", "server take-key-away", "server record-drill", "server move",
-    "server search-engines", "server new-email",
+    "server search-engines", "server new-email", "server google-words",
 )  # fmt: skip
 _PUT_BACK = ("የቀየርኩት ሁሉ ወደነበረበት ተመልሷል።", "Whatever I had changed is put back.")
 _NAME_STAYS = (
@@ -2525,6 +2577,15 @@ _WHAT_STAYED = {
         "ኢሜይል እንደበፊቱ ይላካል። የተጻፉት መስመሮች እንዳሉ ይቆያሉ።",
         "Emails go out as before. The lines that were written stay.",
     ),
+    "server_google_does_not_know_the_client": (
+        "ምንም አልተቀየረም። Google እነዚህን ሁለት ቃላት አያውቃቸውም፦ ሁለቱንም ከዚያው ከአንድ ገጽ እንደገና ይቅዱ።",
+        "Nothing was changed. Google does not know these two words: copy both once more, from the same page.",
+    ),
+    "server_google_does_not_know_the_address": (
+        "ምንም አልተቀየረም። በGoogle ገጽ ላይ በ«Authorized redirect URIs» ውስጥ ያለው አድራሻ ከላይ እንደሚታየው በትክክል አልተጻፈም። ያስተካክሉት፣ ጥቂት ደቂቃዎች ይጠብቁ፣ ይህን እርምጃ እንደገና ያድርጉ።",
+        'Nothing was changed. The address under "Authorized redirect URIs" on Google\'s page is not exactly the one '
+        "shown above. Correct it, wait some minutes, and do this step again.",
+    ),
     "the_drill_failed": (
         "ውጤቱ በሰርቨሩ ተመዝግቧል። በምትኬው ላይ ምንም አልተቀየረም።",
         "The result is entered on the server. Nothing was changed in the backups.",
@@ -2541,8 +2602,8 @@ def _the_two_files_fit() -> bool:
 
 
 def begin(v: Visit) -> None:
-    v.say(f"ሰላም! ይህ የ{BRAND_AM} የጎግል ክላውድ ጉብኝት ነው። ሰባት እርምጃዎች አሉ፤ ከእያንዳንዱ በፊት እጠይቅዎታለሁ።",
-          f"Hello! This is {BRAND}'s visit to Google Cloud. There are seven steps, and I ask before "
+    v.say(f"ሰላም! ይህ የ{BRAND_AM} የጎግል ክላውድ ጉብኝት ነው። ስምንት እርምጃዎች አሉ፤ ከእያንዳንዱ በፊት እጠይቅዎታለሁ።",
+          f"Hello! This is {BRAND}'s visit to Google Cloud. There are eight steps, and I ask before "
           "each one.")  # fmt: skip
     v.at = "look at the two files"
     if not _the_two_files_fit():
@@ -2593,12 +2654,12 @@ def visit(v: Visit) -> None:
     for number in range(1, len(STEPS) + 1):
         do_step(v, number)
     while True:
-        v.say("አንድ እርምጃ እንደገና ለማድረግ ቁጥሩን (1-7) ይጻፉ። ለመጨረስ Enter ብቻ ይጫኑ።",
-              "To do a step again, type its number (1-7). To finish, press only Enter.")  # fmt: skip
+        v.say("አንድ እርምጃ እንደገና ለማድረግ ቁጥሩን (1-8) ይጻፉ። ለመጨረስ Enter ብቻ ይጫኑ።",
+              "To do a step again, type its number (1-8). To finish, press only Enter.")  # fmt: skip
         chosen = v.read()
         if chosen in ("", "x"):
             return
-        if chosen in "1234567" and len(chosen) == 1:
+        if chosen in "12345678" and len(chosen) == 1:
             do_step(v, int(chosen))
 
 

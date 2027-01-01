@@ -53,7 +53,7 @@ OLD, NEW = "roles/storage.objectViewer", "roles/storage.legacyObjectReader"
 EMAIL = "founder.alerts@example.com"
 STEPS = ("pictures", "monitor", "key", "drill", "secrets")
 # With the two of D-197, which tests/deployment/test_d197_the_visit.py walks.
-ALL_STEPS = (*STEPS, "domain", "email")
+ALL_STEPS = (*STEPS, "domain", "email", "google")
 KEYS = crypto.generate_keys()
 KEY = crypto.encode_recovery(KEYS.recovery).strip()
 SIGNER = crypto.encode_signer(KEYS.signing.signer).strip()
@@ -88,7 +88,7 @@ class Phone:
         paper: dict[int, str] = {}
 
         def begin(question: str) -> str:
-            number = int(re.findall(r"=+ (\d) / 7 =+", self.seen)[-1])
+            number = int(re.findall(r"=+ (\d) / 8 =+", self.seen)[-1])
             return "y" if ALL_STEPS[number - 1] in steps else "n"
 
         def write_down(question: str) -> str:
@@ -290,7 +290,7 @@ def test_closing_in_the_middle_puts_back_and_leaves_nothing(
     assert done.code == 1
     assert "closed_by_the_founder" in done.lines[0]
     assert (world.checks, world.policies, world.channels) == ({}, {}, {})
-    assert "3 / 7" not in done.text
+    assert "3 / 8" not in done.text
     _nothing_left_behind(phone)
 
 
@@ -417,7 +417,7 @@ def _one_call_fails(folder: Path, step: str, how: str, index: int) -> None:
         where = f"{step} {how} at {index}: {world.calls[index]}\n{done.text}"
         _no_secret_in(done.text)
         _nothing_left_behind_unless_said(phone, done, where)
-        assert "7 / 7" in done.text, where  # the next steps are offered
+        assert "8 / 8" in done.text, where  # the next steps are offered
         if done.code == 0:
             # Nothing that was asked for depended on this one call.
             assert world.calls[index] in _MAY_FAIL_UNSEEN, where

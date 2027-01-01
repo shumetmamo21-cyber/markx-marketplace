@@ -225,7 +225,7 @@ def test_what_takes_long_says_that_it_goes_on(world: GoogleAndTheServer, phone: 
 
     world.on_call = slowly
     text = phone.visit(environ=SOON).text
-    said = text[text.index("አሁን ጎግልን እጠይቃለሁ") : text.index("1 / 7")]
+    said = text[text.index("አሁን ጎግልን እጠይቃለሁ") : text.index("1 / 8")]
     assert "still working" in said
     assert "አሁንም እየሠራሁ ነው" in said
     # Google's question may be what it waits for.
@@ -236,7 +236,7 @@ def test_many_short_calls_in_a_row_say_it_as_well(world: GoogleAndTheServer, pho
     world.on_call = lambda what: time.sleep(0.15) if what.startswith("gcloud storage") else None
     done = phone.visit("pictures", environ=SOON)
     assert done.code == 0, done.text
-    assert "still working" in done.text[done.text.index("1 / 7") : done.text.index("2 / 7")]
+    assert "still working" in done.text[done.text.index("1 / 8") : done.text.index("2 / 8")]
 
 
 def test_nothing_appears_while_the_founder_is_asked(

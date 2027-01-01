@@ -13,7 +13,7 @@ import { AskAgain, useAskAgain } from "../AskAgain";
 import { AskFirst } from "../AskFirst";
 import { useSay } from "../Notices";
 import { ProblemNotice } from "../Resilience";
-import { GoogleLook } from "./GoogleButton";
+import { GOOGLE_LOOK, GoogleSign } from "./GoogleLook";
 
 /** Connecting Google to the account of whoever is signed in, and taking it off (D-205). Each asks
  * who it is: one is a new way in, the other shuts one. */
@@ -60,7 +60,7 @@ export function GoogleSettings({ lang, email, g, t, proof, signIn }: { lang: Loc
       {ask.needs !== "none" ? (
         <AskAgain ask={ask} words={proof} own back={signIn} busy={busy || leaves} name="google-proof" />
       ) : !email ? (
-        <GoogleLook onClick={() => void connect()} busy={leaves}>{leaves ? g.starting : g.connectButton}</GoogleLook>
+        <button type="button" onClick={() => void connect()} disabled={leaves} className={GOOGLE_LOOK}><GoogleSign />{leaves ? g.starting : g.connectButton}</button>
       ) : asking ? (
         <AskFirst ask={fill(g.takeOffAsk, { email })} yes={g.takeOffYes} no={g.takeOffNo} busy={busy} onYes={() => void takeOff()} onNo={() => setAsking(false)} />
       ) : (

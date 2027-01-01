@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 
 import { EmailSignInForm } from "@/components/EmailForms";
-import { GoogleButton } from "@/components/google/GoogleButton";
+import { GoogleLink } from "@/components/google/GoogleLink";
 import { PageLink } from "@/components/PageLink";
 import { NobodyHere } from "@/components/phone/NobodyHere";
 import { rulesShown } from "@/components/RulesSentence";
@@ -12,12 +12,12 @@ import { TelegramSignIn } from "@/components/TelegramSignIn";
 import { accountHref } from "@/lib/account-parts";
 import { turnstileSiteKey } from "@/lib/bot-check";
 import { shownAs, signInWords } from "@/lib/email-sign-in";
-import { googleWords } from "@/lib/google";
 import { fill, isLocale } from "@/lib/i18n";
 import { getMessages } from "@/lib/messages";
 import { safeNext } from "@/lib/safe-next";
 import { getGuestCheckoutTerms, getMe, getInsideTelegram, getSignInMethods, googleOpens, isInside } from "@/lib/session";
 import { openShop } from "@/lib/shops";
+import { signInErrors } from "@/lib/sign-in-errors";
 import { titled } from "@/lib/title";
 import { BUTTON, BUTTON_QUIET, CARD, HEADING, LINK } from "@/lib/ui";
 
@@ -27,6 +27,7 @@ export default async function SignInPage({ params, searchParams }: PageProps<"/[
   const { lang } = await params;
   if (!isLocale(lang)) notFound();
   const t = await getMessages(lang);
+  const apiErrors = signInErrors(t);
   const rules = await rulesShown(lang, t);
   const next = safeNext((await searchParams).next, `/${lang}/orders`);
   // Sent here to sign in before applying to sell.
@@ -71,7 +72,7 @@ export default async function SignInPage({ params, searchParams }: PageProps<"/[
     <section aria-labelledby="email-sign-in" className={`${CARD} space-y-4 p-5`}>
       <h2 id="email-sign-in" className="sr-only">{e.continue}</h2>
       <p className="text-slate">{google && methods.telegram ? e.leadGoogle : <>{methods.telegram ? e.lead : e.leadEmailOnly}</>}</p>
-      <EmailSignInForm lang={lang} t={{ email: signInWords(e), apiErrors: t.apiErrors }} next={next} />
+      <EmailSignInForm lang={lang} t={{ email: signInWords(e), apiErrors }} next={next} />
     </section>
   ) : null;
   return (
@@ -90,7 +91,7 @@ export default async function SignInPage({ params, searchParams }: PageProps<"/[
         </div>
       ) : inside ? (
         <>
-          <Late name="SignInInside" props={{ lang, t: { telegramApp: t.telegramApp, telegram: t.auth.telegram, apiErrors: t.apiErrors }, known: inside, next, ...rules }}><p role="status" className="font-semibold">{t.telegramApp.opening}</p></Late>
+          <Late name="SignInInside" props={{ lang, t: { telegramApp: t.telegramApp, telegram: t.auth.telegram, apiErrors }, known: inside, next, ...rules }}><p role="status" className="font-semibold">{t.telegramApp.opening}</p></Late>
           {/* A page that does not know its Telegram: the address still opens an account. */}
           {inside.standing === "none" ? byEmail : null}
           {/* Not beside "You are signed in". */}
@@ -102,14 +103,14 @@ export default async function SignInPage({ params, searchParams }: PageProps<"/[
           {methods?.telegram ? (
             <>
               {methods.email ? <p className="text-center font-semibold text-slate">{e.or}</p> : <p className="text-slate">{t.auth.leadTelegram}</p>}
-              <TelegramSignIn lang={lang} t={{ auth: t.auth, apiErrors: t.apiErrors, telegramCode: t.telegramCode }} next={next} label={e.continueTelegram} quiet={methods.email} {...rules} />
+              <TelegramSignIn lang={lang} t={{ auth: t.auth, apiErrors, telegramCode: t.telegramCode }} next={next} label={e.continueTelegram} quiet={methods.email} {...rules} />
               {/* MarkX cannot tell that a Telegram account it has never seen
                   belongs to someone with an email account: a Telegram sign-in
                   then makes a new account. Said before it happens (D-119). */}
               {methods.email ? <p className="text-sm text-slate">{e.telegramEmailNote}</p> : null}
             </>
           ) : null}
-          {google ? <GoogleButton lang={lang} t={{ apiErrors: t.apiErrors, google: googleWords(t) }} next={next} /> : null}
+          {google ? <GoogleLink lang={lang} next={next}>{t.google.continue}</GoogleLink> : null}
           {methods?.email ? (
             <p className="flex flex-wrap items-center gap-x-2">
               <span>{e.newHere}</span>

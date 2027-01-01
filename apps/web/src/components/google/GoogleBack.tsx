@@ -26,13 +26,15 @@ type Props = {
   telegram: boolean;
   /** Where "Sign-in and security" is. */
   security: string;
+  /** Somebody signed in wanted to connect it. */
+  signedIn: boolean;
   rules?: ReactNode;
   rulesSeen?: Record<string, number>;
 };
 
 /** The browser is back from Google (D-205): who it is stands in a code behind the address, which goes
  * to this site's own server at once and out of the address. Then the person is in, or chooses. */
-export function GoogleBack({ lang, g, t, telegram, security, rules, rulesSeen }: Props) {
+export function GoogleBack({ lang, g, t, telegram, security, signedIn, rules, rulesSeen }: Props) {
   const router = useRouter();
   const [stands, setStands] = useState<Stands | null>(null);
   const [problem, setProblem] = useState<Problem>(null);
@@ -130,7 +132,7 @@ export function GoogleBack({ lang, g, t, telegram, security, rules, rulesSeen }:
       <Box of="refused">
         <h1 ref={top} tabIndex={-1} className="text-2xl font-extrabold">{g.title}</h1>
         <p role="alert" className="font-semibold">{whyNot(g, stands.why)}</p>
-        <PageLink href={`/${lang}/sign-in${back}`} className={BUTTON_QUIET}>{g.otherWays}</PageLink>
+        {signedIn ? <PageLink href={`/${lang}/google`} className={BUTTON_QUIET}>{g.goOn}</PageLink> : <PageLink href={`/${lang}/sign-in${back}`} className={BUTTON_QUIET}>{g.otherWays}</PageLink>}
       </Box>
     );
   }

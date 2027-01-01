@@ -26,9 +26,6 @@ export function safeGoogleAddress(address: string, here = window.location.hostna
 
 export type GoogleWords = Messages["google"];
 
-/** The two words of the button, for a page that shows nothing else of it. */
-export const googleWords = (t: Pick<Messages, "google">) => ({ continue: t.google.continue, starting: t.google.starting });
-
 /** Why it did not work, in words. */
 export function whyNot(words: GoogleWords, why: string | null | undefined): string {
   return (why && (words as Record<string, string>)[`why_${why}`]) || words.why_expired;

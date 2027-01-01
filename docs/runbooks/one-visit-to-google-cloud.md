@@ -115,6 +115,7 @@ there: **https://accounts.google.com/AccountChooser?continue=https://shell.cloud
 | 5. Secrets | A new bot token and a new app password | paste both (they are not shown); only Enter = keep the old one | nothing |
 | 6. The domain | A name of the site's own: bought only after you say so, led to the server, and the site moves there ([the day of the domain](the-domain.md)) | the name; twice whether to buy it; what Google asks of an owner | the name each year what Google shows (.com 12 US dollars); 0.20 a month |
 | 7. Email | Emails from that name, with any mail service | the lines that the service shows, its user name and password | nothing at Google |
+| 8. Google | People sign in with Google ([the taps before it](signing-in-with-google.md)) | the two words that Google shows | nothing |
 
 **Step 3:** the key is shown once only: 17 groups of 4 signs (0-9 and A-F). To go back one group,
 type `b`. The line that begins with `MARKX-BACKUP-SIGNER-1` is not secret: send it to your

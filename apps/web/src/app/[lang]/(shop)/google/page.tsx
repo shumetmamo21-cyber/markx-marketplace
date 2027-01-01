@@ -1,6 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 
 import { GoogleBack } from "@/components/google/GoogleBack";
+import { GoogleGo } from "@/components/google/GoogleGo";
 import { GoogleSettings } from "@/components/google/GoogleSettings";
 import { NeedsScript } from "@/components/NeedsScript";
 import { Note } from "@/components/Note";
@@ -12,6 +13,7 @@ import { askWords } from "@/lib/ask-again";
 import { signInWords } from "@/lib/email-sign-in";
 import { fill, isLocale } from "@/lib/i18n";
 import { getMessages } from "@/lib/messages";
+import { safeNext } from "@/lib/safe-next";
 import { getSignedIn, getSignInMethods, googleOpens } from "@/lib/session";
 import { titled } from "@/lib/title";
 import { CARD, LINK } from "@/lib/ui";
@@ -25,16 +27,19 @@ export default async function GooglePage({ params, searchParams }: PageProps<"/[
   if (!isLocale(lang)) notFound();
   const t = await getMessages(lang);
   const g = t.google;
-  const back = (await searchParams).state !== undefined;
+  const said = await searchParams;
+  const back = said.state !== undefined;
   const me = await getSignedIn();
   const [methods, opens] = await Promise.all([getSignInMethods(), googleOpens()]);
   const security = accountHref(lang, "security");
+  const next = safeNext(said.next, `/${lang}/orders`);
+  if (said.go !== undefined && me) redirect(next);
   if (back || !me) {
     if (!methods.google) redirect(`/${lang}/sign-in`);
     return (
       <div className="mx-auto max-w-md space-y-5">
         <NeedsScript words={t.cart.needsScript} />
-        <GoogleBack lang={lang} g={g} t={{ apiErrors: t.apiErrors, email: signInWords(t.email) }} telegram={methods.telegram} security={security} {...(await rulesShown(lang, t))} />
+        {said.go !== undefined && !back ? <GoogleGo lang={lang} g={g} t={{ apiErrors: t.apiErrors }} next={next} /> : <GoogleBack lang={lang} g={g} signedIn={Boolean(me)} t={{ apiErrors: t.apiErrors, email: signInWords(t.email) }} telegram={methods.telegram} security={security} {...(await rulesShown(lang, t))} />}
       </div>
     );
   }
