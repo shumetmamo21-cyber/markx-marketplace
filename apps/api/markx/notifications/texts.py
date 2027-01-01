@@ -29,7 +29,7 @@ from typing import Any
 from markx.core.brand import BRAND, BRAND_AM, named
 from markx.core.codes import is_order_code
 from markx.core.ethiopian import date_in_words, day_in_words, moment_in_words
-from markx.notifications import question_texts, shop_texts, staff_texts, step_texts
+from markx.notifications import post_texts, question_texts, shop_texts, staff_texts, step_texts
 
 # The parameters a text may use. Nothing else is ever filled in.
 ALLOWED_PLACEHOLDERS = frozenset({"code"})
@@ -1464,6 +1464,12 @@ def render_telegram(template: str, params: Mapping[str, Any], language: str) -> 
             said = question_texts.lines(template, params, lang, by_email=False)
         except question_texts.Missing:
             raise UnsafeText(f"text for {template!r} needs its question") from None
+        return {"en": f"{BRAND}: ", "am": f"{BRAND_AM}፦ "}[lang] + "\n".join(said)
+    if template == post_texts.BROUGHT:  # the shop's own posts have arrived (D-210)
+        try:
+            said = tuple(post_texts.lines(params, lang))
+        except post_texts.Missing as exc:
+            raise UnsafeText(f"text for {template!r} needs {exc}") from None
         return {"en": f"{BRAND}: ", "am": f"{BRAND_AM}፦ "}[lang] + "\n".join(said)
     if template in shop_texts.IN_TELEGRAM:  # of the shop's days (D-184)
         try:

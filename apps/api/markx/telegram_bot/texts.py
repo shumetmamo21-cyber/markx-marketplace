@@ -31,6 +31,8 @@ TEXTS: dict[str, dict[str, str]] = named(
             "in sizes /stock 4F2A9C 41=3, 42=0\n"
             "/checkin – all your prices and stock are still right\n"
             "/away – we are away until a day that you choose, or we are back\n"
+            "Pass on posts of your own channel to this chat, also many at once: they become drafts of "
+            "your products\n"
             "/help – this list",
             "am": (
                 "የ[[brand:am]] የሻጭ ቦት። የሚጽፏቸው ቃላት፦\n"
@@ -40,6 +42,7 @@ TEXTS: dict[str, dict[str, str]] = named(
                 "/stock ኮድ ብዛት – አሁን በሱቁ ያለው ብዛት፣ ለምሳሌ /stock 4F2A9C 3፤ በመጠን ለሚመጣ ዕቃ /stock 4F2A9C 41=3, 42=0\n"
                 "/checkin – ዋጋዎችዎና የዕቃ ብዛቶችዎ ሁሉ አሁንም ትክክል ናቸው\n"
                 "/away – እስከመረጡት ቀን ድረስ ለጊዜው ዝግ ነን፣ ወይም ተመልሰናል\n"
+                "የራስዎን ቻናል ፖስቶች ወደዚህ ያስተላልፉ (Forward)፣ ብዙዎችን በአንድ ጊዜም ቢሆን፦ የምርቶችዎ ረቂቆች ይሆናሉ\n"
                 "/help – ይህ ዝርዝር"
             ),
         },
@@ -590,6 +593,33 @@ TEXTS: dict[str, dict[str, str]] = named(
         },
         # A product in several sizes or colours (D-209).
         "btn_sizes": {"en": "🔢 {name}: how many of each", "am": "🔢 {name}፦ ከእያንዳንዱ ስንት"},
+        # A shop's own posts (D-210).
+        "btn_posts": {"en": "📥 My drafts", "am": "📥 ረቂቆቼ"},
+        "posts_which_shop": {
+            "en": "📥 Your posts are arriving. You work in several shops: for which one are they?",
+            "am": "📥 ፖስቶችዎ እየደረሱ ነው። በተለያዩ ሱቆች ውስጥ ይሠራሉ፦ ፖስቶቹ ለየትኛው ሱቅ ናቸው?",
+        },
+        "posts_for": {
+            "en": "📥 These posts are for {shop}. One answer comes when all have arrived.",
+            "am": "📥 እነዚህ ፖስቶች ለ{shop} ናቸው። ሁሉም ሲደርሱ አንድ መልስ ይመጣል።",
+        },
+        "posts_no_shop": {
+            "en": "Posts and photos that you send here become products of a shop on [[brand]]. You have no "
+            "shop yet. Open one with the button; it is free. Then send your posts here again.",
+            "am": "ወደዚህ የሚልኳቸው ፖስቶችና ፎቶዎች በ[[brand:am]] ላይ የሱቅ ምርቶች ይሆናሉ። እርስዎ ገና ሱቅ የለዎትም። በቁልፉ ይክፈቱ፤ "
+            "ነፃ ነው። ከዚያ ፖስቶችዎን እንደገና ወደዚህ ይላኩ።",
+        },
+        "posts_not_allowed": {
+            "en": "Your role in this shop does not put up products, so nothing was made of the posts. Ask "
+            "the shop's owner.",
+            "am": "በዚህ ሱቅ ያለዎት ሚና ምርት ማስገባትን አይጨምርም፤ ስለዚህ ከፖስቶቹ ምንም አልተሠራም። የሱቁን ባለቤት ይጠይቁ።",
+        },
+        "posts_too_many": {
+            "en": "These are too many posts for one hour. What came until now is kept. Send the rest in an "
+            "hour.",
+            "am": "እነዚህ ለአንድ ሰዓት በጣም ብዙ ፖስቶች ናቸው። እስካሁን የደረሱት ተቀምጠዋል። የቀሩትን ከአንድ ሰዓት በኋላ ይላኩ።",
+        },
+        "btn_open_shop": {"en": "Open a shop", "am": "ሱቅ ይክፈቱ"},
         "sizes_title": {
             "en": "{name} ({ref}). In the shop now:",
             "am": "{name} ({ref})። አሁን በሱቁ ያለው፦",
