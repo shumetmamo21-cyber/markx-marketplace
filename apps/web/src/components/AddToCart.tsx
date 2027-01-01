@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 
 import type { AddToCartLabels } from "@/lib/add-to-cart";
 import { browserApi, errorCode } from "@/lib/api/browser";
@@ -33,6 +33,10 @@ export function AddToCart({ offerId, onMissing, cartHref, labels, quantity = 1, 
     setSaid(offerId);
     setState("idle");
   }
+  const now = useRef(offerId);
+  useEffect(() => {
+    now.current = offerId;
+  }, [offerId]);
   const add = async () => {
     if (!offerId) return onMissing?.();
     setState("adding");
@@ -41,6 +45,8 @@ export function AddToCart({ offerId, onMissing, cartHref, labels, quantity = 1, 
       body: { quantity, keep_larger: true, ...(note ? { note: cleanNote(words) } : {}) },
     });
     if (data) tellCartCount(itemsIn(data));
+    // Meanwhile another size was chosen: the answer is not about that one.
+    if (now.current !== offerId) return;
     setCode(errorCode(error));
     setState(error ? "failed" : "added");
   };

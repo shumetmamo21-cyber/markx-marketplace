@@ -28,7 +28,7 @@ from __future__ import annotations
 import logging
 import re
 import uuid
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import UTC, date, datetime, time, timedelta
 from types import EllipsisType
@@ -2391,6 +2391,44 @@ def _move(
     db.flush()
 
 
+def hold_counts(
+    db: Session, seller_order_ids: Collection[uuid.UUID], others: Collection[uuid.UUID] = ()
+) -> None:
+    """Every count that these orders can still change, locked in the order in which everybody locks
+    them: of what was ordered, of what is held for it or in its place, and of the `others` of the same
+    shop. A shop locks all sizes of a product at once (D-209), so the order matters."""
+    if not seller_order_ids:
+        return
+    of_them = OrderItem.seller_order_id.in_(list(seller_order_ids))
+    touched = {
+        *others,
+        *db.scalars(select(OrderItem.offer_id).where(of_them)),
+        *db.scalars(
+            select(InventoryReservation.offer_id)
+            .join(OrderItem, OrderItem.id == InventoryReservation.order_item_id)
+            .where(of_them, InventoryReservation.status == "held")
+        ),
+        *db.scalars(
+            select(DisputeItem.other_offer_id)
+            .join(OrderItem, OrderItem.id == DisputeItem.order_item_id)
+            .where(of_them, DisputeItem.other_offer_id.is_not(None))
+        ),
+    }
+    db.scalars(
+        select(Inventory)
+        .join(Offer, Offer.id == Inventory.offer_id)
+        .where(
+            Inventory.offer_id.in_(touched),
+            Offer.seller_id.in_(
+                select(SellerOrder.seller_id).where(SellerOrder.id.in_(list(seller_order_ids)))
+            ),
+        )
+        .order_by(Inventory.offer_id)
+        .with_for_update(of=Inventory)
+        .execution_options(populate_existing=True)
+    ).all()
+
+
 def _release_everything(
     db: Session,
     seller_order_ids: Sequence[uuid.UUID],
@@ -3479,6 +3517,8 @@ def complete_after_problem_window(db: Session, *, now: datetime | None = None) -
         )
     )
     completed = 0
+    # What an earlier one locked stays locked until the end: so all of them at once, in the one order.
+    hold_counts(db, [one.id for one in due])
     for seller_order in due:
         seller_order_id = seller_order.id
         try:

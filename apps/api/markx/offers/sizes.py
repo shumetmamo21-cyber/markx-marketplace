@@ -290,9 +290,13 @@ def count(
 def count_by_one(db: Session, actor: Actor, seller: Seller, offer_id: uuid.UUID, by: int) -> None:
     """One piece more or less of one size, counted from what is in the shop at this moment."""
     offers.require_trading(seller)
-    offer = offers.get_own_offer(db, seller.id, offer_id, lock=True)
+    its = family.locked(db, offer_id, seller_id=seller.id, taken_out_too=True)
+    if not its:
+        raise NotFound("offer_not_found", "That offer was not found.")
+    offer = its[0]
     if offer.status == OfferStatus.REMOVED:
         raise Conflict("offer_removed", "That offer was removed. Create it again to relist.")
+    _hold_counts(db, its)
     inventory = db.scalar(
         select(Inventory)
         .where(Inventory.offer_id == offer.id)
@@ -305,8 +309,26 @@ def count_by_one(db: Session, actor: Actor, seller: Seller, offer_id: uuid.UUID,
         db, offer, max(inventory.on_hand - away + by, 0),
         reason=MovementReason.SELLER_ADJUST, actor_user_id=actor.user_id,
     )  # fmt: skip
+    if by > 0:
+        _added(db, actor, its)
     offer.stock_confirmed_at = datetime.now(UTC)
     db.flush()
+
+
+def _added(db: Session, actor: Actor, its: Iterable[Offer]) -> None:
+    """One piece more of a size. Where one of a size that is not sold any more had come back, it is that
+    one: the shop was asked to add it to the right size (`came_back`), and is not told of it again."""
+    for one in sorted(its, key=lambda each: each.id):
+        if one.status != OfferStatus.REMOVED or one.unstocked:
+            continue
+        inventory = db.get_one(Inventory, one.id)
+        if inventory.on_hand > inventory.reserved:
+            away = shelf.away(db, [one.id]).get(one.id, shelf.NOTHING).pieces
+            offers.set_in_shop(
+                db, one, inventory.on_hand - away - 1,
+                reason=MovementReason.SELLER_ADJUST, actor_user_id=actor.user_id,
+            )  # fmt: skip
+            return
 
 
 def came_back(db: Session, product: Product, language: str) -> list[dict[str, Any]]:

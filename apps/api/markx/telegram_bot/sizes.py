@@ -15,7 +15,7 @@ import uuid
 from collections.abc import Sequence
 from typing import Any
 
-from markx.catalog.choices import COLOURS, colour_kept
+from markx.catalog.choices import COLOURS, WORD_MAX, cleaned, colour_kept
 from markx.telegram_bot import keyboards as kb
 from markx.telegram_bot.texts import say
 
@@ -56,9 +56,16 @@ def buttons(rows: Sequence[dict[str, Any]], language: str) -> list[list[kb.Butto
 
 
 def page(
-    row: dict[str, Any], language: str, *, ref: str, at: uuid.UUID | None = None, note: str = ""
+    row: dict[str, Any],
+    language: str,
+    *,
+    ref: str,
+    at: uuid.UUID | None = None,
+    note: str = "",
+    back: Sequence[dict[str, Any]] = (),
 ) -> tuple[str, dict[str, Any] | None]:
-    """The message with all sizes of a product; of many the page on which `at` stands."""
+    """The message with all sizes of a product; of many the page on which `at` stands. `back`: pieces
+    that came back and that no size counts."""
     each = row["choices"]
     place = next((n for n, one in enumerate(each) if one["offer_id"] == at), 0)
     first = place // ON_A_PAGE * ON_A_PAGE
@@ -73,6 +80,9 @@ def page(
                 available=max(one["available"], 0),
             )
         )  # fmt: skip
+    if back:
+        which = ", ".join(f"{one['label']} ({one['pieces']})" for one in back)
+        lines.append(say("sizes_back", language, which=which))
     lines.append(say("sizes_how", language, ref=ref))
     rows: list[list[kb.Button]] = [
         [
@@ -113,17 +123,18 @@ def named(row: dict[str, Any], words: str) -> dict[uuid.UUID, int] | None:
 
 def _plain(word: str) -> str:
     """A word as it is compared: a common colour in either language is the same colour."""
-    kept = colour_kept(word) if 0 < len(word) <= 24 else word
+    word = cleaned(word)
+    kept = colour_kept(word) if 0 < len(word) <= WORD_MAX else word
     return kept if kept in COLOURS else word.casefold()
 
 
 def _which(known: dict[frozenset[str], uuid.UUID], words: str) -> uuid.UUID | None:
     """One size among those of the product: "41", or "41 black" in whichever order."""
-    cleaned = " ".join(words.split())
-    whole = known.get(frozenset({_plain(cleaned)}))
+    seen = cleaned(words)
+    whole = known.get(frozenset({_plain(seen)}))
     if whole is not None:
         return whole
-    parts = cleaned.split(" ")
+    parts = seen.split(" ")
     for cut in range(1, len(parts)):
         two = frozenset({_plain(" ".join(parts[:cut])), _plain(" ".join(parts[cut:]))})
         if two in known:

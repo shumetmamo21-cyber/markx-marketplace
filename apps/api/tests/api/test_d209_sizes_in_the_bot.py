@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session as DbSession
 from markx.telegram_bot import keyboards, sizes
 from markx.telegram_bot.service import offer_ref
 from tests import telegram_play as tg
-from tests.api.test_d209_sizes_and_colours import _ids, shoes
+from tests.api.test_d209_sizes_and_colours import SIZE, _ids, _listing, _put, shoes
 from tests.api.test_telegram_bot import _buttons, _callback, _connect, _press, _say
 from tests.bazaar import A_PHONE, B_PHONE, Bazaar, assert_stock_is_consistent, stock
 from tests.factories import add_to_cart, checkout
@@ -114,3 +114,26 @@ def test_a_size_and_a_colour_are_found_in_either_order_and_language() -> None:
     line = sizes.in_a_line(row(*[[f"{n} very long word"] for n in range(40)]))
     assert len(line) <= sizes.LINE_MAX + 2
     assert keyboards.CALLBACK.fullmatch("zm:" + "a" * 32)
+
+
+def test_one_more_is_the_piece_that_came_back(bazaar: Bazaar, db: DbSession) -> None:
+    """The second look of the review: the site told the shop of a piece that it had added in the bot."""
+    made = shoes(bazaar)
+    its = _ids(made)
+    buyer, address = bazaar.buyer()
+    add_to_cart(buyer, its["41"])
+    order = checkout(buyer, address, {"alpha": "seller_rider"}).json()
+    kept = [{"words": ["40"], "quantity": 2}, {"words": ["42"], "quantity": 1}]
+    _put(bazaar, made, differs_in=[SIZE], choices=kept)
+    part = order["seller_orders"][0]["id"]
+    gone = buyer.post(f"/me/orders/{order['id']}/seller-orders/{part}/cancel", json={})
+    assert gone.status_code == 200
+    assert "Size 41 (1)" in _press(OWNER, f"z:{_hex(its['40'])}")["text"]
+    assert "Size 41" not in _press(OWNER, f"zm:{_hex(its['40'])}")["text"]
+    assert _listing(bazaar, made)["came_back"] == []
+    assert (stock(db, its["41"]), stock(db, its["40"])) == ((0, 0), (3, 0))
+    # Another one more is one more, and a sign that nobody sees changes nothing of what was written.
+    _press(OWNER, f"zm:{_hex(its['40'])}")
+    _say(OWNER, f"/stock {offer_ref(uuid.UUID(its['42']))} 42 \u200e=7")
+    assert (stock(db, its["40"]), stock(db, its["42"])) == ((4, 0), (7, 0))
+    assert_stock_is_consistent(db)

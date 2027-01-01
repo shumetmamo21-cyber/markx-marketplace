@@ -50,6 +50,7 @@ from markx.accounts.deps import seller_membership
 from markx.accounts.models import User, UserStatus
 from markx.accounts.permissions import SellerCapability, seller_can
 from markx.audit.service import Actor
+from markx.catalog.models import Product, ProductVariant
 from markx.core import ratelimit
 from markx.core.errors import AppError, Conflict, RateLimited
 from markx.core.money import typed_birr
@@ -935,7 +936,14 @@ def _stock_by_size(
     counts = sizes.named(row, words)
     if counts is None:
         return _reply(
-            press, *sizes.page(row, language, ref=ref, note=say("sizes_unclear", language))
+            press,
+            *sizes.page(
+                row,
+                language,
+                ref=ref,
+                note=say("sizes_unclear", language),
+                back=_came_back(db, offer, language),
+            ),
         )
     note = say("sizes_set", language)
     if not replay:
@@ -950,7 +958,19 @@ def _stock_by_size(
             return _reply(press, error_text(exc.code, language))
         row = _offer_summary(db, press, offer)
     at = next(iter(counts))
-    return _reply(press, *sizes.page(row, language, ref=ref, at=at, note=note))
+    return _reply(
+        press,
+        *sizes.page(row, language, ref=ref, at=at, note=note, back=_came_back(db, offer, language)),
+    )
+
+
+def _came_back(db: Session, offer: Offer, language: str) -> list[dict[str, Any]]:
+    product = db.scalar(
+        select(Product)
+        .join(ProductVariant, ProductVariant.product_id == Product.id)
+        .where(ProductVariant.id == offer.variant_id)
+    )
+    return product_sizes.came_back(db, product, language) if product is not None else []
 
 
 def _one_size(
@@ -977,7 +997,15 @@ def _one_size(
     if not row["choices"]:
         return _reply(press, say("offer_unknown", language))
     return _reply(
-        press, *sizes.page(row, language, ref=offer_ref(offer.id), at=offer.id, note=note)
+        press,
+        *sizes.page(
+            row,
+            language,
+            ref=offer_ref(offer.id),
+            at=offer.id,
+            note=note,
+            back=_came_back(db, offer, language),
+        ),
     )
 
 
