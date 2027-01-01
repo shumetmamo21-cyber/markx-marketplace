@@ -263,7 +263,7 @@ export function Emptied({ tried, children }: { tried: boolean; children: ReactNo
  * above it. */
 export function CartFirst({ cart, said, tried = false, lang, t }: { cart: Cart; said: boolean; tried?: boolean; lang: Locale; t: CheckoutText }) {
   const part = useTaking<HTMLParagraphElement>(tried);
-  const [first] = cart.groups.flatMap((group) => group.items).flatMap((item) => itemNeeds(t, item, lang).map((words) => <><ShopWords page={lang}>{item.product_name}</ShopWords>: {words}</>));
+  const [first] = cart.groups.flatMap((group) => group.items).flatMap((item) => itemNeeds(t, item, lang).map((words) => <><ShopWords page={lang}>{item.product_name}</ShopWords>{item.variant_label ? ` (${item.variant_label})` : ""}: {words}</>));
   const words = first ?? (said ? null : t.cart.answerFirst);
   return (
     <>

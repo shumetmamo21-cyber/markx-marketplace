@@ -181,7 +181,8 @@ def _condition(text: str) -> str | None:
     part = _A_NEW_PART.search(text) is not None
     text = _A_NEW_PART.sub(" ", _AS_NEW.sub(" ", text))
     # "New Maxi Dress" says that the shop has it newly.
-    told = re.sub(r"^\W*new\s+(?=[A-Z])", " ", text, flags=re.MULTILINE | re.IGNORECASE)
+    # A line of its own says it of the goods, whatever the next line begins with (D-212).
+    told = re.sub(r"^[^\w\n]*(?i:new)[^\S\n]+(?=[A-Z])", " ", text, flags=re.MULTILINE)
     new = _NEW.search(told) is not None
     if used and re.search(
         r"\b(?:new\s+(?:and|&|or)\s+used|used\s+(?:and|&|or)\s+new)\b|አዲስ(?:ና|\s+እና)\s+ያገለገ",
@@ -319,10 +320,19 @@ _A_LIST = re.compile(r"[,/|፣፤·+]|(?<!\w)(?:or|ወይም)(?!\w)", re.IGNOREC
 _SAYS_COLOUR = re.compile(r"(?<!\w)(?:colou?rs?|ቀለም\w*|ከለር\w*|kelem)(?!\w)", re.IGNORECASE)
 
 
+_AND = re.compile(r"(?<!\w)(?:and|እና)(?!\w)|&", re.IGNORECASE)
+
+
 def _comes_in(text: str) -> tuple[str, ...]:
-    """Two colours or more in one list: "black, white, red", or behind "colours:"."""
+    """Two colours or more in one list: "black, white, red", or behind "colours:"; and a line that says
+    nothing else: "አረንጓዴ እና ቢጫ" (D-212). "A red and white dress" is one dress."""
     for line in text.split("\n"):
         named = _colours(line)
+        alone = [
+            word for word in re.findall(r"[^\W\d_]+", _AND.sub(" ", line)) if not _colours(word)
+        ]
+        if len(named) >= 2 and not alone:
+            return named
         if len(named) >= 2 and (
             _SAYS_COLOUR.search(line) or len(_A_LIST.findall(line)) >= len(named) - 1
         ):

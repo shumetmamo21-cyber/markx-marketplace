@@ -1368,6 +1368,12 @@ ANSWER_UNTIL: dict[str, str] = named(
     }
 )
 WAITS_FOR_AN_ANSWER = frozenset({"order.problem_offer", "order.problem_offer_again"})
+# A shop hears with an order until when it may answer (D-212): "before the deadline" was no time.
+ANSWER_ORDER_UNTIL: dict[str, str] = {
+    "en": "Answer until {when}.",
+    "am": "እስከ {when} መልስ ይስጡ።",
+}
+ASKS_THE_SHOP = frozenset({"order.placed_for_seller", "order.approaching_response_deadline"})
 
 
 def answer_until(params: Mapping[str, Any], lang: str) -> str:
@@ -1375,7 +1381,8 @@ def answer_until(params: Mapping[str, Any], lang: str) -> str:
         moment = datetime.fromisoformat(str(params["answer_until"]))
     except ValueError:
         raise UnsafeText("until when to answer needs a real moment") from None
-    return ANSWER_UNTIL[lang].replace("{when}", moment_in_words(moment, lang))
+    words = ANSWER_ORDER_UNTIL if params.get("of_an_order") else ANSWER_UNTIL
+    return words[lang].replace("{when}", moment_in_words(moment, lang))
 
 
 # D-186: a reminder to pick goods up, while the shop is closed.
@@ -1522,7 +1529,7 @@ def render_telegram(template: str, params: Mapping[str, Any], language: str) -> 
         words += "\n" + ELSEWHERE[lang]
     if template in SENT_FAR and params.get("arrives_on") is not None:
         words += "\n" + arrives(params, lang)
-    if template in WAITS_FOR_AN_ANSWER and params.get("answer_until") is not None:
+    if params.get("answer_until") is not None and template in WAITS_FOR_AN_ANSWER | ASKS_THE_SHOP:
         words += "\n" + answer_until(params, lang)
     if template in SAYS_WHEN_CLOSED and params.get("closed_until") is not None:
         words += "\n" + closed_until(params, lang)

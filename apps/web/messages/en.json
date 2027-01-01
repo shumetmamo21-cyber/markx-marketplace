@@ -372,6 +372,7 @@
     "sellNext": "Sign in to apply to sell on [[brand]]. No account yet? Make one first. The application is one page, and [[brand]] staff look at it."
   },
   "cart": {
+    "newBuyers": "At first a buyer can order for at most {amount} at a time, and this is more. Whoever is new here cannot order it yet.",
     "title": "Your cart",
     "empty": "Your cart is empty.",
     "browse": "Find products",
@@ -383,6 +384,7 @@
     "priceChanged": "The price changed from {before} to {after}.",
     "acceptChanges": "Accept the new prices",
     "changesNotice": "Some prices changed since you added them.",
+    "problem_none_left": "None is left. Press its name to see what else there is.",
     "problem_out_of_stock": "Not enough in stock any more.",
     "problem_unavailable": "This offer is no longer available.",
     "problem_no_orders": "This shop takes no orders now. Remove this, or come back when it does.",
@@ -3713,6 +3715,8 @@
     "list_removals": "Account recovery",
     "list_data_requests": "Requests about data",
     "list_channels": "Channels of two shops",
+    "quiet": "Nothing has been sent or ended by itself since {time}. Messages and orders wait.",
+    "settled": "Problems that shops and buyers are settling themselves: {count}.",
     "list_reports": "Reports",
     "list_shops_to_call": "Shops to call",
     "list_to_call": "Asked for: to call",
@@ -3732,7 +3736,7 @@
     "earn_paid": "Paid of it until now",
     "earn_note": "A month is billed after it has ended. Sales whose [[brand]] fee was taken back are not counted.",
     "refused": "Turned away since this time yesterday",
-    "refused_people": "{count} people. Of them because of others: {others}",
+    "refused_people": "People turned away: {count}. Of them because of others: {others}",
     "refused_none": "Nobody was turned away.",
     "refused_others": "Because of others: nobody should meet these",
     "refused_own": "Because of what one person may do",
@@ -4917,6 +4921,7 @@
     "posts": {
       "lead": "Posts of your own become products here. Nothing goes on sale before you press it.",
       "how1": "",
+      "many": "",
       "pasteLead": "From TikTok or Facebook. [[brand]] fills in what it can read; look at it before you publish."
     },
     "channels": {
@@ -4926,6 +4931,7 @@
       "problem_not_here": "This is sold on the website alone, and not in the app. Take it out to order the rest, or open your cart in the browser."
     },
     "forShops": {
+      "noTelegram": "On the website",
       "opensSite": "The link opens the form on the website."
     }
   },
@@ -5127,6 +5133,7 @@
     "notTogether": "not together with what you chose"
   },
   "posts": {
+    "many": "You have a Telegram channel with your goods? Bring its posts, many at once:",
     "title": "Your own posts",
     "lead": "Posts of your Telegram channel become products here. Nothing goes on sale before you press it.",
     "nav": "My posts",
@@ -5246,6 +5253,8 @@
     "other": "This is not right yet. Look at it once more."
   },
   "forShops": {
+    "noTelegram": "For an owner without Telegram",
+    "onSite": "The same form on the website:",
     "title": "Link for shop owners",
     "lead": "Send this to the owner of a shop, or let them scan the code. It opens the form with which they open a shop.",
     "opensTelegram": "The link opens the form inside Telegram.",

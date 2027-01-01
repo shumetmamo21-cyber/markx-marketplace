@@ -18274,12 +18274,19 @@ export interface components {
          * @description The staff area's first page (D-148).
          */
         TodayOut: {
+            /**
+             * Being Settled
+             * @default 0
+             */
+            being_settled: number;
             /** Earnings */
             earnings?: components["schemas"]["EarningsOut"][] | null;
             goal: components["schemas"]["FirstGoalOut"] | null;
             refused?: components["schemas"]["RefusedLatelyOut"] | null;
             /** Waiting */
             waiting: components["schemas"]["WaitingOut"][];
+            /** Worker Quiet Since */
+            worker_quiet_since?: string | null;
         };
         /** TownIn */
         TownIn: {

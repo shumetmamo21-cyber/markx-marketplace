@@ -9,6 +9,7 @@ import { DigitalBuyerSteps } from "@/components/DigitalSteps";
 import { Gallery } from "@/components/Gallery";
 import { Icon } from "@/components/Icon";
 import { OpeningLine } from "@/components/OpeningLine";
+import { atMostAtFirst, NewBuyers } from "@/components/NewBuyers";
 import { PageLink } from "@/components/PageLink";
 import { PriceHistoryChart } from "@/components/PriceHistoryChart";
 import { ReportForm } from "@/components/ReportForm";
@@ -229,13 +230,14 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
     ]);
     return { signedIn: signedIn !== null, standing: standing.data ?? [], mine: mine?.data ?? [] };
   };
-  const [{ offers, variant, history }, reviews, pictures, asked] = await Promise.all([
+  const [{ offers, variant, history }, reviews, pictures, asked, most] = await Promise.all([
     offered(),
     api.GET("/api/v1/catalog/products/{slug}/reviews", {
       params: { path: { slug: product.slug }, query: { lang, limit: REVIEWS_PER_PAGE, before: /^[0-9a-f-]{36}$/.test(before) ? before : undefined } },
     }),
     api.GET("/api/v1/catalog/products/{slug}/images", { params: { path: { slug: product.slug } } }),
     questions(),
+    atMostAtFirst(),
   ]);
   // In the page's own addresses only where nothing is remembered.
   const zone = mine ? "" : (offers.zone_code ?? "");
@@ -327,6 +329,7 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
             ) : null}
           </div>
 
+          {prices.length || best ? <NewBuyers most={most} santim={ways.length ? Math.min(...prices) : best!.price_santim} lang={lang} t={t} /> : null}
           {best && ways.length ? (
             <ChooseAndBuy
               ways={ways}

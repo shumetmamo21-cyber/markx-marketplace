@@ -81,6 +81,8 @@ class StaffEventKind(StrEnum):
     ORDER_EXPIRED = "order_expired"
     ORDER_FAILED = "order_failed"  # the delivery did not work
     ORDER_DONE = "order_done"  # delivered and paid
+    # The buyer says that something is wrong; shop and buyer settle it themselves first (D-176, D-212).
+    ORDER_PROBLEM = "order_problem"
 
 
 class StaffEvent(UUIDPrimaryKey, CreatedAt, Base):

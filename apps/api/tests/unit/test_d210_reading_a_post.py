@@ -260,3 +260,23 @@ def test_no_post_holds_up_the_worker(words: str) -> None:
     began = time.process_time()
     read(words[:4_096], WORDS)
     assert time.process_time() - began < 2
+
+
+@pytest.mark.parametrize(
+    "words",
+    [
+        "AirPods Pro 2\nnew\nPrice 9,500 birr", "Oppo A58\nNew\nOppo warranty\n17,500 birr",
+        "Galaxy Watch 6\nnew\nSM-R940\n21,000 birr",
+    ],
+)  # fmt: skip
+def test_new_on_a_line_of_its_own_is_new(words: str) -> None:
+    """The last check (D-212): the next line began with a Latin letter, and "new" was not read."""
+    assert read(words, WORDS).condition == "new"
+    assert read("New Maxi Dress\n2,500 birr", WORDS).condition is None
+
+
+def test_two_colours_on_a_line_of_their_own_are_those_it_comes_in() -> None:
+    """ "አረንጓዴ እና ቢጫ" (D-212); and "a red and white dress" is one dress."""
+    assert read("የሴቶች ቀሚስ\nአረንጓዴ እና ቢጫ\n1,800 ብር", WORDS).comes_in == ("green", "yellow")
+    assert read("Dress\nblack & white\n1,800 birr", WORDS).comes_in == ()
+    assert read("A red and white dress\n1,800 birr", WORDS).comes_in == ()

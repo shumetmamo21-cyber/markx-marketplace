@@ -17,14 +17,16 @@ describe("what an item in the cart needs an answer to", () => {
   });
   it("is its new price, with the old one, and what else is wrong with it", () => {
     expect(itemNeeds(en, item({ price_changed: true, price_santim: 1_200_00 }), "en")).toEqual(["The price changed from ETB 1,000 to ETB 1,200."]);
-    expect(itemNeeds(en, item({ price_changed: true, price_santim: 900_00, problem: "out_of_stock" }), "en")).toEqual(["The price changed from ETB 1,000 to ETB 900.", en.cart.problem_out_of_stock]);
+    expect(itemNeeds(en, item({ price_changed: true, price_santim: 900_00, problem: "out_of_stock" }), "en")).toEqual(["The price changed from ETB 1,000 to ETB 900.", en.cart.problem_none_left]);
   });
   it("is said for every problem the cart names, in both languages", () => {
     for (const t of [en, am]) {
       const says = (problem: string) => itemNeeds(t, item({ problem }), "en");
       expect(says("buyer_note_required")).toEqual([t.cart.problem_note]);
       expect(says("cart_mixes_digital")).toEqual([t.digital.cartMixed]);
-      for (const problem of ["out_of_stock", "not_enough_stock"]) expect(says(problem), problem).toEqual([t.cart.problem_out_of_stock]);
+      // None left, and too few left, are two things (D-212); a checkout has room for one of them.
+      expect(says("out_of_stock")).toEqual([t.cart.problem_none_left]);
+      expect(says("not_enough_stock")).toEqual([t.cart.problem_out_of_stock]);
       for (const problem of ["offer_not_available", "store_not_available", "product_not_available"]) expect(says(problem), problem).toEqual([t.cart.problem_unavailable]);
       expect(says("something_new")).toEqual([t.cart.problemGeneric]);
     }

@@ -26036,6 +26036,11 @@
       "TodayOut": {
         "description": "The staff area's first page (D-148).",
         "properties": {
+          "being_settled": {
+            "default": 0,
+            "title": "Being Settled",
+            "type": "integer"
+          },
           "earnings": {
             "anyOf": [
               {
@@ -26076,6 +26081,18 @@
             },
             "title": "Waiting",
             "type": "array"
+          },
+          "worker_quiet_since": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Worker Quiet Since"
           }
         },
         "required": [

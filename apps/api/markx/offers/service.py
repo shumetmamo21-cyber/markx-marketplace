@@ -321,7 +321,7 @@ def take_back(
 def set_in_shop(
     db: Session,
     offer: Offer,
-    in_shop: int,
+    in_shop: int | None,
     *,
     reason: MovementReason,
     actor_user_id: uuid.UUID | None,
@@ -330,8 +330,9 @@ def set_in_shop(
     away, with a rider or already with their buyer, are added to it. The row lock makes the
     read-then-write safe against a concurrent hold, which waits and then sees the new count; and
     against an order that completes, comes back or ends in the same moment, because each of them
-    changes this row too: where those pieces are is asked after the row is held."""
-    if not 0 <= in_shop <= MAX_STOCK:
+    changes this row too: where those pieces are is asked after the row is held. `None`: only those that
+    orders hold are left (D-212)."""
+    if in_shop is not None and not 0 <= in_shop <= MAX_STOCK:
         raise ValidationFailed("stock_invalid", "Enter a stock count from 0 upward.")
     inventory = db.scalar(
         select(Inventory)
@@ -342,6 +343,8 @@ def set_in_shop(
     assert inventory is not None, "an offer is always created with its inventory row"
     elsewhere = shelf.away(db, [offer.id]).get(offer.id, shelf.NOTHING).pieces
     kept = inventory.reserved - elsewhere
+    if in_shop is None:
+        in_shop = max(kept, 0)
     if in_shop < kept:
         raise Conflict(
             "stock_below_reserved",
@@ -646,11 +649,11 @@ def set_stock(
     seller: Seller,
     offer_id: uuid.UUID,
     *,
-    on_hand: int,
+    on_hand: int | None,
     low_stock_threshold: int | None = None,
 ) -> Inventory:
     """The seller counts the shelf and types the number (`adjust_stock`, G.7): `on_hand` is what is
-    in the shop now (D-185). Stock held for open orders stays held."""
+    in the shop now (D-185). Stock held for open orders stays held. `None`: nothing else is left (D-212)."""
     _require_trading(seller)
     offer = get_own_offer(db, seller.id, offer_id, lock=True)
     if offer.status == OfferStatus.REMOVED:

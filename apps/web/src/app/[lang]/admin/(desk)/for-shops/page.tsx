@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 
 import { CopyOnce } from "@/components/CopyOnce";
-import { linkForShops } from "@/lib/for-shops";
+import { linkForShops, siteForShops } from "@/lib/for-shops";
 import { fill, isLocale, type Locale } from "@/lib/i18n";
 import { getMessages } from "@/lib/messages";
 import { getInsideTelegram, getMe } from "@/lib/session";
@@ -51,6 +51,19 @@ export default async function ForShopsPage({ params }: PageProps<"/[lang]/admin/
                   <p lang={one} className="wrap-anywhere rounded-card bg-mint p-3">{text}</p>
                 </div>
                 <CopyOnce value={text} label={f.copyWords} t={f} />
+                {bot ? (
+                  // An owner without Telegram applies on the site, and the link above is of no help there (D-212).
+                  <details data-on-the-site="">
+                    <summary className={LINK}>{f.noTelegram}</summary>
+                    <div className="space-y-2 pt-2">
+                      <p>{f.onSite}</p>
+                      <input readOnly aria-label={f.onSite} value={siteForShops(origin, one)} className={FIELD} />
+                      <CopyOnce value={siteForShops(origin, one)} label={f.copyLink} t={f} />
+                      {/* eslint-disable-next-line @next/next/no-img-element -- an SVG drawn by this site's server */}
+                      <img src={`/${one}/selling/qr?on=site`} alt={f.onSite} width={200} height={200} className="h-50 w-50 rounded-card border border-line bg-white" />
+                    </div>
+                  </details>
+                ) : null}
                 <p><a href={`https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(fill(words, { link: "" }).trim())}`} target="_blank" rel="noopener noreferrer" className={LINK}>{t.share.telegram}</a></p>
               </div>
             </div>

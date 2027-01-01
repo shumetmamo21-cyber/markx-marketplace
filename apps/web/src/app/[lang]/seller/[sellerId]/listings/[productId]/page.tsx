@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 
 import { Icon } from "@/components/Icon";
 import { Note } from "@/components/Note";
+import { NewBuyers } from "@/components/NewBuyers";
 import { PageLink } from "@/components/PageLink";
 import { ListingEditor } from "@/components/seller/ListingEditor";
 import { NotAllowed } from "@/components/seller/NotAllowed";
@@ -39,6 +40,7 @@ export default async function ListingPage({ params, searchParams }: PageProps<"/
   const api = await serverApi();
   const listing = allowed(await api.GET("/api/v1/seller/{seller_id}/listings/{product_id}", { params: { path: { seller_id: sellerId, product_id: productId }, query: { lang } } }));
   if (!listing) return <NotAllowed lang={lang} sellerId={sellerId} t={t} />;
+  const rules = (await api.GET("/api/v1/help", {})).data;
   const all = `/${lang}/seller/${sellerId}/listings`;
   const trades = !(await shopRefuses(sellerId, "manage_offers", true));
   const state = listingState(listing);
@@ -74,9 +76,10 @@ export default async function ListingPage({ params, searchParams }: PageProps<"/
           listing.handmade ? l.handmade : null,
         ].filter(Boolean).join(" · ")}
       </p>
+      {trades ? <NewBuyers most={rules?.guest_order_at_most_santim ?? null} santim={listing.price_santim} lang={lang} t={t} /> : null}
       <p className={`font-semibold ${state === "live" ? "text-highland" : state === "takenDown" ? "text-clay" : "text-slate"}`}>{preparing ? l.preparing : stateText[state]}</p>
       {state === "live" ? <PageLink href={`/${lang}/p/${listing.slug}`} className={LINK}>{l.view}</PageLink> : null}
-      <ListingEditor lang={lang} sellerId={sellerId} listing={listing} trades={trades} t={{ listings: listingRules(t.listings, (await api.GET("/api/v1/help", {})).data), apiErrors: listingErrors(t), digital: t.digital, sizes: t.sizes }} />
+      <ListingEditor lang={lang} sellerId={sellerId} listing={listing} trades={trades} t={{ listings: listingRules(t.listings, rules), apiErrors: listingErrors(t), digital: t.digital, sizes: t.sizes }} />
     </div>
   );
 }

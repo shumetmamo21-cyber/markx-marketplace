@@ -279,6 +279,8 @@ def report(
     if problem_type in STAFF_DECIDE:
         case.answer_due_at = None
         _to_staff(db, part, case, StaffWhy.KIND, now)
+    else:
+        staff_events.note_order(db, StaffEventKind.ORDER_PROBLEM, part)
     return part
 
 

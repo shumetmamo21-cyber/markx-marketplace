@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 from markx.delivery.models import Shipment
 from markx.notifications import texts
 from markx.orders import last_days, settling
+from markx.orders.models import SellerOrder, SellerOrderStatus
 from markx.trust.models import CaseStage, DisputeCase
 
 
@@ -26,6 +27,14 @@ def as_it_is_now(
         if until is None or until <= now:
             return None
         return {**params, "answer_until": until.isoformat()}
+    if template in texts.ASKS_THE_SHOP:
+        part = db.get(
+            SellerOrder, uuid.UUID(str(params["seller_order_id"])), populate_existing=True
+        )
+        # Answered or over meanwhile: told as before, without a time.
+        if part is None or part.status != SellerOrderStatus.PLACED or part.response_deadline <= now:
+            return dict(params)
+        return {**params, "answer_until": part.response_deadline.isoformat(), "of_an_order": True}
     return last_days.as_it_is_now(db, template, params, now)
 
 

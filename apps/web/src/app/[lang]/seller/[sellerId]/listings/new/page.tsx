@@ -48,6 +48,8 @@ export default async function NewListingPage({ params, searchParams }: PageProps
       <p><PageLink href={`/${lang}/seller/${sellerId}/listings`} className={LINK}><Icon d={BACK} className="h-4 w-4" />{l.title}</PageLink></p>
       <h1 className="text-2xl font-extrabold">{l.new}</h1>
       <p className="text-slate">{listing ? <Naming words={l.likeLead} at="title" page={lang}>{listing.title}</Naming> : l.newLead}</p>
+      {/* The first step says it, and led past it (D-212). */}
+      {listing || !t.posts.many ? null : <p data-to-posts="">{t.posts.many} <PageLink href={`/${lang}/seller/${sellerId}/posts`} className={LINK}>{t.posts.title}</PageLink></p>}
       <ListingForm
         key={listing?.product_id ?? "new"}
         lang={lang}

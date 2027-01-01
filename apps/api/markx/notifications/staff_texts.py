@@ -187,6 +187,11 @@ _ORDERS: dict[str, dict[str, str]] = {
         "en": "The delivery of order {code} from {shop} did not work",
         "am": "የትዕዛዝ {code} ማድረስ አልተሳካም፤ ሱቁ {shop} ነው",
     },
+    "order_problem": {
+        "en": "The buyer of order {code} says that something is wrong. {shop} and the buyer settle it "
+        "themselves first",
+        "am": "የትዕዛዝ {code} ገዢ አንድ ችግር እንዳለ ተናግረዋል። መጀመሪያ {shop} እና ገዢው ራሳቸው ይፈቱታል",
+    },
     "order_done": {
         "en": "Order {code} from {shop} was handed over and paid: {number} of {of}",
         "am": "ከ«{shop}» የታዘዘውን {code} ገዢው ተረክበዋል፣ ተከፍሏልም፦ ከ{of} {number}ኛው",

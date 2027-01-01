@@ -326,6 +326,8 @@ TEXTS: dict[str, dict[str, str]] = named(
         },
         # -- order states, as the seller reads them ----------------------------------------
         "state_placed": {"en": "waiting for your answer", "am": "መልስዎን እየጠበቀ"},
+        # The worker ends it in a moment (D-212).
+        "state_late": {"en": "the time to answer has passed", "am": "የመልስ ጊዜው አልፏል"},
         "state_confirmed": {"en": "accepted, to pack", "am": "ተቀብለዋል፣ መታሸግ አለበት"},
         "state_waits_for_payment": {
             "en": "accepted, waiting for the buyer's payment",
@@ -371,6 +373,8 @@ TEXTS: dict[str, dict[str, str]] = named(
             "en": "{ref} {name}: ETB {price}, {on_hand} in the shop, {available} free to sell{flag}",
             "am": "{ref} {name}፦ {price} ብር፣ በሱቁ {on_hand}፣ ሊሸጥ የሚችል {available}{flag}",
         },
+        # Some sizes of it cost more (D-209, D-212).
+        "offer_price_from": {"en": "from {price}", "am": "ከ{price} ጀምሮ"},
         "offer_line_uncounted": {
             "en": "{ref} {name}: ETB {price}{flag}",
             "am": "{ref} {name}፦ {price} ብር{flag}",
@@ -578,6 +582,23 @@ TEXTS: dict[str, dict[str, str]] = named(
             "en": "✅ Thank you: {count} listing(s) confirmed as still right today.",
             "am": "✅ እናመሰግናለን፦ {count} ዕቃ(ዎች) ዛሬም ትክክል መሆናቸው ተረጋግጧል።",
         },
+        # Some sizes of it have a price of their own, and keep it (D-209, D-212).
+        "price_kept": {
+            "en": "These keep their own price: {which}. Change them in [[brand]].",
+            "am": "እነዚህ የራሳቸውን ዋጋ ይይዛሉ፦ {which}። በ[[brand:am]] ይቀይሯቸው።",
+        },
+        "price_low": {
+            "en": "{ref}: the price is ETB {before} now, and ETB {price} is less than half of it. Nothing has "
+            "changed yet. Is it meant?",
+            "am": "{ref}፦ አሁን ዋጋው {before} ብር ነው፤ {price} ብር ከግማሹ ያነሰ ነው። ገና ምንም አልተለወጠም። እንደዚህ ይሁን?",
+        },
+        "btn_price_low": {"en": "Yes, ETB {price}", "am": "አዎ፣ {price} ብር"},
+        # After "Out of stock" (D-212): the pieces themselves are still for sale.
+        "still_for_sale": {
+            "en": "It is still for sale. Is no more of it left? Press it, and nobody can order it any more.",
+            "am": "አሁንም ለሽያጭ ነው። ሌላ የለዎትም? ይጫኑት፤ ከዚያ ማንም ማዘዝ አይችልም።",
+        },
+        "btn_none_left": {"en": "None left: {name}", "am": "አልቋል፦ {name}"},
         "price_unclear": {
             "en": "I could not read that price, so nothing has changed. Write it like 1500, 1,500 or "
             "1500.50, for example: /price 4F2A9C 1500",
