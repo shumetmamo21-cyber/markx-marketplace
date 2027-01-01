@@ -19385,7 +19385,7 @@ Shops here have sold in Telegram channels for years: a few photos, a few words, 
 - **Somebody of the shop passes posts of its channel on to the bot,** also a hundred at once. While Telegram waits, each message is only written down (`posts/arriving.py`): one row, no reading, no photo.
 - **An album is one product.** Telegram sends it as several messages with the same number, with the words under one of them, and says nowhere that it was the last one. So the worker waits until nobody has sent more for eight seconds (P-210-1), puts each album together, and gives **one answer for all**: how many became drafts, how many need something, how many were there already, and one button that opens them.
 - **Whoever has no shop** reads how to open one; whoever may not put up its goods reads that; each once in ten minutes and not with every post. Whoever works in several shops says with one press for which one.
-- **The same post a second time** makes no second draft and no second product: Telegram says from which channel and which post it is, and that is what is compared.
+- **The same post a second time** makes no second draft and no second product: Telegram says from which channel and which post it is, and that is compared; where that is hidden, the photos are.
 - **Without Telegram:** the form for a new product has the field "Paste the text of your post". It fills in what it can read. That serves shops that sell on TikTok or Facebook.
 
 ### 3. What MarkX reads, and what it asks
@@ -19406,7 +19406,9 @@ Shops here have sold in Telegram channels for years: a few photos, a few words, 
 | The title, where the post has one product (99) | 93 right |
 | The category (99) | 69 right, 20 asked, 10 another one than that person had chosen |
 
-Now, over all 306: of 204 clear prices 172 are read and 32 asked, **none is wrong, and none is taken where there is no clear one**. A test holds that for good.
+**An independent reviewer then wrote 177 posts only to lead the reader astray:** ranges, crossed-out prices, prices for a part, dollars, half written numbers. Of these the first version read 126 as it should, asked for 10, and read 41 otherwise, about 27 of them clearly wrong. So "none wrong" had been true of the 306 and not of everything that people write. The reader follows another rule since: **whatever other number is left over and could be a price as well makes it a question.** Now none of these 27 is read wrong. Six remain of which two people could think differently ("1kg 850 birr" is read as 850 for that bag).
+
+Now, over all 306: of 204 clear prices 167 are read and 37 asked, **none is wrong, and none is taken where there is no clear one**. Two tests hold that for good, one with the 306 posts and one with 171 of the traps. Posts of real shops will have forms that nobody thought of here: what a post says is always shown to the shop before it presses.
 
 ### 4. The drafts
 
@@ -19429,10 +19431,26 @@ Now, over all 306: of 204 clear prices 172 are read and 32 asked, **none is wron
 | P-210-6 | A draft goes 30 days after it was last touched | The founder's number |
 | P-210-7 | 300 pasted texts an hour for one shop | More than anybody pastes |
 
-### 6. Existing tests that were changed
+### 6. What the independent review found
+
+A helper that had built nothing of it read and ran the whole. Everything it named was repaired, each with a test that failed before:
+
+- **Prices read wrong** (above), and two goods at the same price that became one.
+- **"Like new" became new,** and so did a used thing with a new battery. What is said to be as new is used; of a new part the shop is asked. Each draft shows what it goes on sale as: new or used, and its category.
+- **Measures were changed:** "120*190" became "120190".
+- **A name that two posts share was lost,** because it was taken for the shop's own. Only the first and the last line can be the shop's own, and every line that is left out is shown.
+- **One moment without storage stopped the putting up for every shop,** because files were deleted before what they were deleted for was certain. They go after the commit, by the worker; and one draft that cannot be put up goes back to its shop with the reason and stops nobody else's.
+- **One message of 4,096 signs could hold the worker for half a minute.** Nothing looks further than a few words around a number any more, and the worker sorts out one person at a time, each in a transaction of its own; so it never holds two shops, as a checkout does in another order.
+- **The same post with the sender's name hidden** was another post, and passed by what staff had decided about a channel. Its photos keep their number at Telegram, and are compared.
+- **A piece of an album that came late** became a second draft; it joins the first one.
+- **Typed changes were lost** further down the page while photos arrived.
+- Smaller: more than sixty combinations of size and colour are said and not cut off; old drafts go all of them, and not those that staff are looking at; somebody who has not said for which shop stands in nobody's way; whoever works in several shops reads for which one the posts were taken; two goods may share a picture; the next shop with a channel is looked at also where the one before was refused; names of people stay out of the words.
+
+### 7. Existing tests that were changed
 
 | Test | Why |
 | --- | --- |
+| `test_d190_important_steps.py` | The new routes stand in its list: what goes up from a draft is a product as from the form |
 | `test_protection.py` | Six tables more, none of which the role for analysis may read |
 | `test_telegram_linking.py` (one case is a test of its own now) | The bot left a photo without an answer; now somebody without a shop reads how to open one. That a link below a photo connects nothing is checked as before, twice |
 | `test_d146_markx_tells_its_staff.py` (one test) | One list more that waits for staff, for the roles that look at listings |
@@ -19441,6 +19459,6 @@ Now, over all 306: of 204 clear prices 172 are read and 32 asked, **none is wron
 
 None checks less than before.
 
-### 7. New tests
+### 8. New tests
 
-`test_d210_posts_become_goods.py` (16), `test_d210_reading_a_post.py` (33, with the 306 posts), and the journey `posts.mjs`. The pages: `docs/design/screenshots/posts.md`.
+`test_d210_posts_become_goods.py` (16), `test_d210_what_the_review_found.py` (15), `test_d210_reading_a_post.py` (64, with the 306 posts and the 171 traps), and the journey `posts.mjs`. The pages: `docs/design/screenshots/posts.md`.
