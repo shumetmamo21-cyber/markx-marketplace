@@ -58,6 +58,12 @@ def number_of(account: BuyerPaymentAccount) -> str:
     return decrypt_text(account.account_number_encrypted)
 
 
+def is_gone(account: BuyerPaymentAccount) -> bool:
+    """The shop was closed and its owner deleted the account (D-204): whoever once bought there reads
+    everything else of the order, and not where that person was paid."""
+    return not account.account_number_encrypted
+
+
 def _plain(character: str) -> bool:
     if character in " .,&()-'’/፡" or character in "0123456789":
         return True

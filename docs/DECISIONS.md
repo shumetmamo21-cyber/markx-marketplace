@@ -18965,7 +18965,7 @@ Then it looked at the repairs, and found two things that they had brought: whoev
 
 - Google Play wants digital goods in an app to be paid through Google, and Telegram wants them paid in its Stars. MarkX sells them **on the site alone**: inside Telegram and in the app no list shows one, none goes into the cart, and none is ordered or paid for. The server decides it for every query (`core/shell.py`), not the page.
 - A digital product's page says on the site that it is sold there alone. In the app it says that it cannot be bought there, and nothing about where else: Google forbids to lead people away. What was bought can be used everywhere.
-- **Which tab is the app** the tab itself knows (`lib/shell.ts`): the app and the browser of a phone have the same cookies, so the tab that is looked at says each time which of the two it is. The page that the app opens knows it from its own address, and from nothing that could stay behind for another tab.
+- **Which tab is the app** the tab itself knows (`lib/shell.ts`): the app and the browser of a phone have the same cookies, so the tab that is looked at says each time which of the two it is. The first thing that the app gets is a few lines that mark its tab, and then the page itself; so nothing stays behind for another tab, also where the page never came.
 - **Whoever ordered on the site and hears of it in Telegram** is led to the browser where the message asks to pay. Inside Telegram and in the app the order still shows what the shop answered, and the help of MarkX can be asked for; only paying is not there.
 
 ### 3. Deleting the own account
@@ -19010,9 +19010,17 @@ The form "Your data" no longer offers "delete": the page does it. Staff still se
 
 ### 8. New tests
 
-`test_d204_deleting_the_own_account.py` (13), `test_d204_what_goes_and_what_stays.py` (15: each rule by itself), `test_d204_digital_goods_only_on_the_site.py` (6), `test_d204_deleted_again_after_a_backup.py` (3), `test_d204_the_app.py` (14), the journey `leaving.mjs`; the rehearsal deletes somebody, loses the machine and finds them still deleted; the workflow "The app" looks at what it built. The pages: `docs/design/screenshots/leaving.md`. **UNKNOWN:** how the app behaves on a real phone.
+`test_d204_deleting_the_own_account.py` (13), `test_d204_what_goes_and_what_stays.py` (16: each rule by itself), `test_d204_digital_goods_only_on_the_site.py` (6), `test_d204_deleted_again_after_a_backup.py` (4), `test_d204_the_app.py` (14), the journey `leaving.mjs`; the rehearsal deletes somebody, loses the machine and finds them still deleted; the workflow "The app" looks at what it built. The pages: `docs/design/screenshots/leaving.md`. **UNKNOWN:** how the app behaves on a real phone.
 
-@@REVIEW@@
+### 9. The independent review
+
+One helper that had built nothing of it looked three times, the last two at the repairs alone.
+
+- **First:** a closed shop kept where its owner was paid, what the shop had written about itself, and the record of actions kept those words; what a buyer wrote about a payment or as the reason for cancelling stayed; an order that was paid for on the site led to a dead end inside Telegram; the way to restore by hand did not delete again; an ordinary tab could take itself for the app; a blocked account came back as somebody new; a guest was not told; the tests held too few of the rules. All repaired.
+- **Second:** whoever had bought at such a shop could not open the order any more; a store that did not answer counted as an empty list; the app forgot that it is the app when its first page led on to another. All repaired.
+@@REVIEW3@@
+
+**To know:** where the app is installed, a phone may open a link to MarkX in it that the bot meant for the browser. Then the page says that it cannot be paid for there. What a real phone does is UNKNOWN; the trial shows it.
 
 ## D-205 Signing in with Google (the founder's request of the evening of 31 December 2026)
 

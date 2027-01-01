@@ -1,21 +1,29 @@
 // Which tab is the app (D-204). The app opens a page of the site with the word `app` in its address
-// (`apps/android`). `proxy.ts` makes that very page as the app's, and the page takes the word out of its
-// address. It is bound to the page alone: one that never came leaves nothing behind for the browser. A
-// phone's browser and the app have the same cookies, so the tab remembers it for itself, and whichever
+// (`apps/android`), and `proxy.ts` answers with the few lines of `appBegins`. A phone's browser and the app have the same cookies, so the tab remembers it for itself, and whichever
 // tab is looked at says each time which of the two it is: the server then shows nothing digital in the app.
 
 const APP_KEY = "markx_app";
 
+/** What the app gets when it asks for a page with the word `app` in its address: a few lines that mark this
+ * tab, and go on to the page itself. So the tab knows it also where that page leads on to another one, such
+ * as the one for signing in; and where nothing comes, nothing stays behind for the browser beside it. */
+export const appBegins = (secure: boolean) => `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>…</title><script>(${mark.toString()})(window,document,"${APP_KEY}","${secure ? "__Host-" : "markx_"}shell=app; Path=/; SameSite=Lax${secure ? "; Secure" : ""}")</script>`;
+
+function mark(w: Window, d: Document, key: string, cookie: string) {
+  try {
+    w.sessionStorage.setItem(key, "1");
+    d.cookie = cookie;
+  } catch {
+    // a browser that keeps nothing is no app
+  }
+  const to = new URL(w.location.href);
+  to.searchParams.delete("app");
+  w.location.replace(to.href);
+}
+
 function which(w: Window, d: Document, key: string, name: string, more: string) {
   try {
     const said = () => (d.cookie.match(`(?:^|; )${name}=([^;]*)`) || [])[1] || "";
-    const at = new URL(w.location.href);
-    const opened = at.searchParams.has("app");
-    if (opened) {
-      w.sessionStorage.setItem(key, "1");
-      at.searchParams.delete("app");
-      w.history.replaceState(w.history.state, "", at.pathname + at.search + at.hash);
-    }
     const app = w.sessionStorage.getItem(key) ? "app" : "";
     const before = said();
     const say = () => {
@@ -24,7 +32,7 @@ function which(w: Window, d: Document, key: string, name: string, more: string) 
     say();
     d.addEventListener("visibilitychange", say);
     // The server made this page for the other one. Never twice, where a browser takes no cookie.
-    if (before !== app && !opened && said() === app) w.location.reload();
+    if (before !== app && said() === app) w.location.reload();
   } catch {
     // a browser that keeps nothing is no app
   }
