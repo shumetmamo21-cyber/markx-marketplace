@@ -5,3 +5,6 @@ build/
 next-env.d.ts
 *.tsbuildinfo
 .env*.local
+
+# What a journey saves where no folder was given; the pictures that are kept stand in docs/design/screenshots/.
+/*.png
