@@ -56,6 +56,7 @@ The names say what a picture shows:
 - [Words that are true](words-that-are-true.md): 93 pages in Amharic on a phone, and 18 of whoever picks everything up
 - [Important steps ask once more](important-steps.md): 11 pages
 - [Small things that people would notice](small-things.md): 8 pages
+- [What a real week brought to light](a-week-played.md): an application from Telegram, a neighbourhood that is typed, the list for Telegram, the most of a fee (D-207)
 - [Room for many shops and many goods](room-for-many.md): 5 pages
 - [Ways walked to their end](to-the-end.md): 7 pages
 - [A stock that is right](right-stock.md): 5 pages

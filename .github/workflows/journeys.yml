@@ -405,9 +405,16 @@ jobs:
         run: |
           $COMPOSE up -d --wait api
           cd apps/web && node e2e/inside-telegram.mjs "$RUNNER_TEMP/shots"
-          # D-207: what the last check found: the own neighbourhood in Addis Ababa while none is entered,
-          # nothing digital in the list for Telegram, the most of a fee, the end of "Show more" in the app.
-          node e2e/a-week-played.mjs "$RUNNER_TEMP/shots"
+      # D-207: what the last check found: the own neighbourhood in Addis Ababa while none is entered, nothing
+      # digital in the list for Telegram, the most of a fee, the end of "Show more" in the app. It leaves
+      # a cancelled order.
+      - name: What a real week brought to light (Telegram as above)
+        if: matrix.part == 1
+        env:
+          MARKX_TELEGRAM_BOT_USERNAME: markx_test_only_bot
+          MARKX_TELEGRAM_WEBHOOK_SECRET: test-only-journey-webhook-secret-0123456789abcdef
+          MARKX_TELEGRAM_BOT_TOKEN: "7000000001:TEST-ONLY-journey-token-AAbbCCddEEffGG"
+        run: cd apps/web && node e2e/a-week-played.mjs "$RUNNER_TEMP/shots"
       - name: SMS on and Telegram off again
         if: always() && matrix.part == 1
         run: $COMPOSE up -d --wait api

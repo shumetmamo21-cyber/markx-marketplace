@@ -19184,6 +19184,8 @@ A new helper that had built and reviewed nothing of D-202 to D-206 played one ma
 | `application-boxes.test.ts` (one test) | How the answer comes is asked of the way in which news really comes; seven cases in place of three |
 | `guide.test.ts` (one line) | The answer in Help names one button more |
 | `launch.test.ts`, `price-list.test.ts` (one line each) | One fact, and one reason, more |
+| `test_d188_a_price_list.py` (two tests) | The list in the bot is laid beside the one on the site line by line, without what is digital; where nothing is, it is the same to the letter, as before |
+| `test_d202_inside_telegram.py` (two lines) | The page inside Telegram reads one thing more |
 
 ### 5. New tests
 

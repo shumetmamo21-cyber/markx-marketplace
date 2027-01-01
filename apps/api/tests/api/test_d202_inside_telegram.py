@@ -122,7 +122,7 @@ def test_whoever_connected_this_telegram_is_in_at_once_and_their_pages_know_them
     phone = ApiClient()
     assert _open(phone, A_TG) == {
         "standing": "connected", "first_name": None, "fresh": True, "signed_in": True,
-        "ask_to_write": False, "bot": None, "chat": None, "changed": True,
+        "ask_to_write": False, "ask_for_shop": False, "bot": None, "chat": None, "changed": True,
     }  # fmt: skip
     me = phone.get("/me").json()
     assert (me["phone"], me["sign_in_method"]) == (PHONE_E164, "mini_app")
@@ -351,7 +351,7 @@ def test_after_signing_out_one_press_brings_the_owner_back_for_ten_minutes(db: D
     assert phone.post("/auth/sign-out").status_code == 200
     assert _state(phone) == {
         "standing": "connected", "first_name": "Abebe", "fresh": True, "signed_in": False,
-        "ask_to_write": False, "bot": None, "chat": TEST_BOT_USERNAME, "changed": False,
+        "ask_to_write": False, "ask_for_shop": False, "bot": None, "chat": TEST_BOT_USERNAME, "changed": False,
     }  # fmt: skip
     back = phone.post("/telegram-app/enter")
     assert back.status_code == 200, back.text
