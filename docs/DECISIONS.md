@@ -19097,7 +19097,7 @@ The same helper then looked at the repairs alone.
 
 ### 1. What changed
 
-1. **A digital order that nobody said was paid** ends without a question. A file or a key goes out only with the shop's word that it was paid, so there is nothing to ask about. The buyer reads that the order has ended, that nothing is owed, and that it can be ordered again. When the buyer said "I have paid", it never ends by itself, and the question stays as it was; goods that are carried are asked about as before.
+1. **A digital order that nobody said was paid** ends without a question. A file or a key goes out only with the shop's word that it was paid, so there is nothing to ask about. The buyer reads that the order has ended, that nothing is owed where nothing was paid, and whom to ask where it was. When the buyer said "I have paid", it never ends by itself, and the question stays as it was; goods that are carried are asked about as before.
 2. **The bot:** `/orders` shows a buyer the own open orders, each with its shop and how it stands, and one press away. What was bought does not stand there (F-26). A shop sees the orders that wait for it, as before; when none waits, "My orders" stands below. The weekly message asks about prices only when there are some to check.
 3. **Staff:** an order is found as somebody says it on the phone, also without the two letters, the line or in small letters. "Days of rest" is found in the settings. Whoever heard that a review was hidden hears when it is shown again.
 4. **A shop** reads before its first bill when that comes, and that its founding months are free until which day. Its list of orders says "The buyer says: paid" until the shop answers. The message about more time for a bill says how to pay, and its email has the ways to pay in it.
@@ -19127,6 +19127,15 @@ The same helper then looked at the repairs alone.
 
 ### 4. New tests
 
-`test_d206_small_things.py` (12), `test_d206_the_visit.py` (10), one in `processes.test.ts` with a server that really hangs, the journey `noticed.mjs`, and the step in the rehearsal. The pages: `docs/design/screenshots/noticed.md`.
+`test_d206_small_things.py` (13), `test_d206_the_visit.py` (12), one in `processes.test.ts` with a server that really hangs, the journey `noticed.mjs`, and the step in the rehearsal. The pages: `docs/design/screenshots/noticed.md`.
 
-@@REVIEW6@@
+### 5. The independent review
+
+A new helper that built nothing of it read the code and tried it. Repaired, each with a test:
+
+1. A shop whose free months end with the last day of a month read a month too early for its first bill. It is counted from the first day that costs something.
+2. The message at the end of an unpaid digital order asked the buyer to order again, also where the buyer had paid without saying so, or where the shop sells no more. It says now whom to ask.
+3. A new mail service whose SPF line only leads to another rule ("redirect") was left out when a line stood there already. It joins as the others do.
+4. Smaller: the bot says when there are more orders, and what an accepted digital order waits for; the message about more time for a bill says how to pay on the site too; a wrong app password of Gmail gets its own sentence; where the name's lines are not at Google, the visit says how two SPF lines become one.
+
+The same helper then looked at the repairs alone.
