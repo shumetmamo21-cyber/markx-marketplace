@@ -84,12 +84,15 @@ const passOn = async (telegram, post, { words, photo, album } = {}) => {
   expect(answer.status === 200, `the webhook answered ${answer.status}`);
   return answer.json();
 };
-/** The account of a shop is connected to this Telegram, as after the code of the account page. */
-const connect = (userId, telegram) => python(`import sys
+/** The account of a shop is connected to this Telegram, as after the code of the account page; or to the one that
+ * an earlier journey has connected it to, which never changes. */
+const connect = (userId, telegram) => Number(python(`import sys
 from sqlalchemy import text
 from markx.core.db import session_scope
 with session_scope() as db:
-    db.execute(text("update users set telegram_id = :t, bound_telegram_id = :t, telegram_linked_at = now() where id = :u"), {"u": sys.argv[1], "t": int(sys.argv[2])})`, userId, String(telegram));
+    its = db.scalar(text("select bound_telegram_id from users where id = :u"), {"u": sys.argv[1]}) or int(sys.argv[2])
+    db.execute(text("update users set telegram_id = :t, bound_telegram_id = :t, telegram_linked_at = coalesce(telegram_linked_at, now()) where id = :u"), {"u": sys.argv[1], "t": its})
+print(its)`, userId, String(telegram)));
 const signedIn = async (who, slug) => {
   const page = await open(who);
   await page.goto(`${BASE}/en/sign-in`);
@@ -102,8 +105,7 @@ const signedIn = async (who, slug) => {
 
 // 1. Before any post has come.
 const shop = await signedIn('shop', 'merkato-mobile');
-const TELEGRAM = 7_210_000_000 + RUN;
-connect(shop.me.id, TELEGRAM);
+const TELEGRAM = connect(shop.me.id, 7_210_000_000 + RUN);
 const at = (lang) => `${BASE}/${lang}/seller/${shop.sellerId}/posts`;
 for (const lang of ['am', 'en']) {
   await shop.page.goto(at(lang));
@@ -193,8 +195,8 @@ console.log('5 a pasted post fills in the form');
 
 // 6. Another shop with a post of the same channel.
 const other = await signedIn('another shop', 'piassa-electronics');
-connect(other.me.id, TELEGRAM + 1);
-await passOn(TELEGRAM + 1, 21, { photo: late, words: `Infinix Hot 40 ${RUN}\nprice 13,900 birr\nnew` });
+const OTHER_TELEGRAM = connect(other.me.id, 7_210_000_001 + RUN);
+await passOn(OTHER_TELEGRAM, 21, { photo: late, words: `Infinix Hot 40 ${RUN}\nprice 13,900 birr\nnew` });
 await shop.page.waitForTimeout(9_000);
 work();
 for (const lang of ['am', 'en']) {

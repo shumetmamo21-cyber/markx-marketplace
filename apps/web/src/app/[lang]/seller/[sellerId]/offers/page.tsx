@@ -20,6 +20,7 @@ import { priceOfSizes } from "@/lib/sizes";
 import { shopTitled } from "@/lib/title";
 import { BUTTON, BUTTON_QUIET, LINK } from "@/lib/ui";
 import { offerRowWords } from "@/lib/offer-words";
+import { OFFERS_ERRORS, withErrors } from "@/lib/page-errors";
 
 export const generateMetadata = ({ params }: PageProps<"/[lang]/seller/[sellerId]/offers">) => shopTitled(params, (t) => t.seller.offersTitle);
 
@@ -28,7 +29,11 @@ export const generateMetadata = ({ params }: PageProps<"/[lang]/seller/[sellerId
 export default async function SellerOffersPage({ params, searchParams }: PageProps<"/[lang]/seller/[sellerId]/offers">) {
   const { lang, sellerId } = await params;
   if (!isLocale(lang)) notFound();
-  const t = await getMessages(lang);
+  const all = await getMessages(lang);
+  // Only what can be refused here: with all of it the page was too heavy. And what the field for a price says.
+  const less = withErrors(all, OFFERS_ERRORS);
+  const { amount_unclear, amount_least } = all.apiErrors;
+  const t = { ...less, apiErrors: { ...less.apiErrors, amount_unclear, amount_least } };
   const refused = await shopRefuses(sellerId, "manage_offers");
   if (refused) return <NotAllowed lang={lang} sellerId={sellerId} t={t} why={refused} />;
   const trades = !(await shopRefuses(sellerId, "manage_offers", true));
