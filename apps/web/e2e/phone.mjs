@@ -76,10 +76,11 @@ export const connection = {
   drop() { cut = true; },
   back() { cut = false; },
 };
-/** For a journey that holds a request back or breaks it off: in WebKit the requests of a page that the
- * phone's own program (D-203) looks after pass through it, past whatever would hold them. So there the
- * phone has no such program; the main journeys have it in every engine, and `on-the-phone.mjs` is its own. */
-export const NOTHING_BETWEEN = process.env.MARKX_BROWSER === 'webkit' ? { serviceWorkers: 'block' } : {};
+/** For a journey that holds a request back or breaks it off, or that plays another phone: in WebKit and
+ * Firefox the requests of a page that the phone's own program (D-203) looks after pass through it, past
+ * whatever would hold them and without the played phone's name. So there the phone has no such program;
+ * the main journeys have it in every engine, and `on-the-phone.mjs` is its own. */
+export const NOTHING_BETWEEN = ['webkit', 'firefox'].includes(process.env.MARKX_BROWSER) ? { serviceWorkers: 'block' } : {};
 /** WebKit writes this about a question to MarkX's own address that is cut off because
  * the person has gone to the next page: there is no other reason for it there. */
 const cutOff = (text) => process.env.MARKX_BROWSER === 'webkit' && text.includes(new URL(BASE).host)
