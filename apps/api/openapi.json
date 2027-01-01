@@ -4893,6 +4893,131 @@
         "title": "ChangePasswordIn",
         "type": "object"
       },
+      "ChannelDecisionIn": {
+        "additionalProperties": false,
+        "properties": {
+          "allow": {
+            "title": "Allow",
+            "type": "boolean"
+          },
+          "note": {
+            "maxLength": 500,
+            "minLength": 3,
+            "title": "Note",
+            "type": "string"
+          }
+        },
+        "required": [
+          "allow",
+          "note"
+        ],
+        "title": "ChannelDecisionIn",
+        "type": "object"
+      },
+      "ChannelOut": {
+        "additionalProperties": false,
+        "properties": {
+          "channel_id": {
+            "title": "Channel Id",
+            "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "shops": {
+            "items": {
+              "$ref": "#/components/schemas/ChannelShopOut"
+            },
+            "title": "Shops",
+            "type": "array"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "channel_id",
+          "title",
+          "name",
+          "shops"
+        ],
+        "title": "ChannelOut",
+        "type": "object"
+      },
+      "ChannelShopOut": {
+        "additionalProperties": false,
+        "properties": {
+          "brought_at": {
+            "format": "date-time",
+            "title": "Brought At",
+            "type": "string"
+          },
+          "drafts": {
+            "title": "Drafts",
+            "type": "integer"
+          },
+          "listed": {
+            "title": "Listed",
+            "type": "integer"
+          },
+          "seller_id": {
+            "format": "uuid",
+            "title": "Seller Id",
+            "type": "string"
+          },
+          "shop": {
+            "title": "Shop",
+            "type": "string"
+          },
+          "shop_since": {
+            "format": "date-time",
+            "title": "Shop Since",
+            "type": "string"
+          },
+          "slug": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Slug"
+          },
+          "state": {
+            "enum": [
+              "open",
+              "held",
+              "allowed",
+              "refused"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "seller_id",
+          "shop",
+          "slug",
+          "state",
+          "shop_since",
+          "brought_at",
+          "drafts",
+          "listed"
+        ],
+        "title": "ChannelShopOut",
+        "type": "object"
+      },
       "CheckInIn": {
         "additionalProperties": false,
         "properties": {
@@ -6655,6 +6780,127 @@
         "title": "DownloadLinkOut",
         "type": "object"
       },
+      "DraftChangeIn": {
+        "additionalProperties": false,
+        "description": "Only what the shop wrote; the rest stays as it was read.",
+        "properties": {
+          "category_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category Id"
+          },
+          "colours": {
+            "anyOf": [
+              {
+                "items": {
+                  "maxLength": 24,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "maxItems": 20,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Colours"
+          },
+          "condition": {
+            "anyOf": [
+              {
+                "enum": [
+                  "new",
+                  "open_box",
+                  "refurbished",
+                  "used"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Condition"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "maxLength": 5000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "pieces": {
+            "anyOf": [
+              {
+                "maximum": 1000000.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pieces"
+          },
+          "price_santim": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 10000000000.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Santim"
+          },
+          "sizes": {
+            "anyOf": [
+              {
+                "items": {
+                  "maxLength": 24,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "maxItems": 40,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sizes"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "title": "DraftChangeIn",
+        "type": "object"
+      },
       "DraftOut": {
         "additionalProperties": false,
         "properties": {
@@ -7621,6 +7867,155 @@
           "done"
         ],
         "title": "FirstStepOut",
+        "type": "object"
+      },
+      "ForAllIn": {
+        "additionalProperties": false,
+        "description": "What holds for all posts of the shop, said once.",
+        "properties": {
+          "condition": {
+            "anyOf": [
+              {
+                "enum": [
+                  "new",
+                  "open_box",
+                  "refurbished",
+                  "used"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Condition"
+          },
+          "delivers_by_partner_courier": {
+            "default": false,
+            "title": "Delivers By Partner Courier",
+            "type": "boolean"
+          },
+          "delivers_by_seller_rider": {
+            "default": true,
+            "title": "Delivers By Seller Rider",
+            "type": "boolean"
+          },
+          "made_to_order_days": {
+            "anyOf": [
+              {
+                "maximum": 90.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Made To Order Days"
+          },
+          "offers_shop_collection": {
+            "default": true,
+            "title": "Offers Shop Collection",
+            "type": "boolean"
+          },
+          "own": {
+            "default": false,
+            "title": "Own",
+            "type": "boolean"
+          },
+          "own_town_only": {
+            "default": false,
+            "title": "Own Town Only",
+            "type": "boolean"
+          },
+          "pieces": {
+            "anyOf": [
+              {
+                "maximum": 1000000.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pieces"
+          }
+        },
+        "title": "ForAllIn",
+        "type": "object"
+      },
+      "ForAllOut": {
+        "additionalProperties": false,
+        "properties": {
+          "condition": {
+            "anyOf": [
+              {
+                "enum": [
+                  "new",
+                  "open_box",
+                  "refurbished",
+                  "used"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Condition"
+          },
+          "delivers_by_partner_courier": {
+            "default": false,
+            "title": "Delivers By Partner Courier",
+            "type": "boolean"
+          },
+          "delivers_by_seller_rider": {
+            "default": true,
+            "title": "Delivers By Seller Rider",
+            "type": "boolean"
+          },
+          "made_to_order_days": {
+            "anyOf": [
+              {
+                "maximum": 90.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Made To Order Days"
+          },
+          "offers_shop_collection": {
+            "default": true,
+            "title": "Offers Shop Collection",
+            "type": "boolean"
+          },
+          "own": {
+            "default": false,
+            "title": "Own",
+            "type": "boolean"
+          },
+          "own_town_only": {
+            "default": false,
+            "title": "Own Town Only",
+            "type": "boolean"
+          },
+          "pieces": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pieces"
+          }
+        },
+        "title": "ForAllOut",
         "type": "object"
       },
       "FunnelOut": {
@@ -12337,6 +12732,133 @@
         "title": "OwedBillsOut",
         "type": "object"
       },
+      "PastedIn": {
+        "additionalProperties": false,
+        "properties": {
+          "text": {
+            "maxLength": 4096,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "PastedIn",
+        "type": "object"
+      },
+      "PastedOut": {
+        "additionalProperties": false,
+        "properties": {
+          "asks": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Asks",
+            "type": "array"
+          },
+          "categories": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Categories",
+            "type": "array"
+          },
+          "category_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category Id"
+          },
+          "colours": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Colours",
+            "type": "array"
+          },
+          "condition": {
+            "anyOf": [
+              {
+                "enum": [
+                  "new",
+                  "open_box",
+                  "refurbished",
+                  "used"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Condition"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "left_out": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Left Out",
+            "type": "array"
+          },
+          "price_santim": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Santim"
+          },
+          "prices": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Prices",
+            "type": "array"
+          },
+          "sizes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Sizes",
+            "type": "array"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "description",
+          "price_santim",
+          "prices",
+          "category_id",
+          "categories",
+          "condition",
+          "sizes",
+          "colours",
+          "left_out",
+          "asks"
+        ],
+        "title": "PastedOut",
+        "type": "object"
+      },
       "PayToOut": {
         "additionalProperties": false,
         "description": "Where the buyer of a digital product pays the shop (D-132).",
@@ -13357,6 +13879,292 @@
           "places"
         ],
         "title": "PlacesOut",
+        "type": "object"
+      },
+      "PostCountsOut": {
+        "additionalProperties": false,
+        "properties": {
+          "all": {
+            "title": "All",
+            "type": "integer"
+          },
+          "need": {
+            "title": "Need",
+            "type": "integer"
+          },
+          "ready": {
+            "title": "Ready",
+            "type": "integer"
+          },
+          "wanted": {
+            "title": "Wanted",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "all",
+          "ready",
+          "need",
+          "wanted"
+        ],
+        "title": "PostCountsOut",
+        "type": "object"
+      },
+      "PostDraftOut": {
+        "additionalProperties": false,
+        "properties": {
+          "categories": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Categories",
+            "type": "array"
+          },
+          "category_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category Id"
+          },
+          "colours": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Colours",
+            "type": "array"
+          },
+          "condition": {
+            "anyOf": [
+              {
+                "enum": [
+                  "new",
+                  "open_box",
+                  "refurbished",
+                  "used"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Condition"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "goes_on": {
+            "format": "date-time",
+            "title": "Goes On",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "left_out": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Left Out",
+            "type": "array"
+          },
+          "missing": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Missing",
+            "type": "array"
+          },
+          "photos": {
+            "items": {
+              "$ref": "#/components/schemas/PostPhotoOut"
+            },
+            "title": "Photos",
+            "type": "array"
+          },
+          "pieces": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pieces"
+          },
+          "price_santim": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Santim"
+          },
+          "prices": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Prices",
+            "type": "array"
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Problem"
+          },
+          "sizes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Sizes",
+            "type": "array"
+          },
+          "state": {
+            "enum": [
+              "draft",
+              "wanted"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "words": {
+            "title": "Words",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "state",
+          "title",
+          "description",
+          "price_santim",
+          "prices",
+          "category_id",
+          "categories",
+          "condition",
+          "pieces",
+          "sizes",
+          "colours",
+          "left_out",
+          "words",
+          "missing",
+          "problem",
+          "photos",
+          "goes_on"
+        ],
+        "title": "PostDraftOut",
+        "type": "object"
+      },
+      "PostDraftsOut": {
+        "additionalProperties": false,
+        "properties": {
+          "bot": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bot"
+          },
+          "counts": {
+            "$ref": "#/components/schemas/PostCountsOut"
+          },
+          "drafts": {
+            "items": {
+              "$ref": "#/components/schemas/PostDraftOut"
+            },
+            "title": "Drafts",
+            "type": "array"
+          },
+          "for_all": {
+            "$ref": "#/components/schemas/ForAllOut"
+          },
+          "held_channels": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Held Channels",
+            "type": "array"
+          },
+          "more": {
+            "title": "More",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "counts",
+          "for_all",
+          "held_channels",
+          "drafts",
+          "more",
+          "bot"
+        ],
+        "title": "PostDraftsOut",
+        "type": "object"
+      },
+      "PostPhotoOut": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "waiting",
+              "ready",
+              "failed"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          }
+        },
+        "required": [
+          "id",
+          "state",
+          "url"
+        ],
+        "title": "PostPhotoOut",
         "type": "object"
       },
       "PriceChangeOut": {
@@ -15493,6 +16301,49 @@
           "delivery_success_share"
         ],
         "title": "PublicStoreOut",
+        "type": "object"
+      },
+      "PutUpIn": {
+        "additionalProperties": false,
+        "properties": {
+          "ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "maxItems": 500,
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ids"
+          }
+        },
+        "title": "PutUpIn",
+        "type": "object"
+      },
+      "PutUpOut": {
+        "additionalProperties": false,
+        "properties": {
+          "need": {
+            "title": "Need",
+            "type": "integer"
+          },
+          "up": {
+            "title": "Up",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "up",
+          "need"
+        ],
+        "title": "PutUpOut",
         "type": "object"
       },
       "QuestionOut": {
@@ -25156,6 +26007,26 @@
         "title": "TelegramWebSignInStateOut",
         "type": "object"
       },
+      "ThrowAwayIn": {
+        "additionalProperties": false,
+        "properties": {
+          "ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 500,
+            "minItems": 1,
+            "title": "Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "ids"
+        ],
+        "title": "ThrowAwayIn",
+        "type": "object"
+      },
       "TodayOut": {
         "description": "The staff area's first page (D-148).",
         "properties": {
@@ -27487,6 +28358,98 @@
         "summary": "Send Bill",
         "tags": [
           "admin: fees and bills"
+        ]
+      }
+    },
+    "/api/v1/admin/brought-channels": {
+      "get": {
+        "description": "Channels whose posts two shops bring: whose goods and photos are they?",
+        "operationId": "list_channels_api_v1_admin_brought_channels_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ChannelOut"
+                  },
+                  "title": "Response List Channels Api V1 Admin Brought Channels Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Channels",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/brought-channels/{channel_id}/{seller_id}": {
+      "post": {
+        "operationId": "decide_channel_api_v1_admin_brought_channels__channel_id___seller_id__post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "channel_id",
+            "required": true,
+            "schema": {
+              "title": "Channel Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "seller_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Seller Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChannelDecisionIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ChannelOut"
+                  },
+                  "title": "Response Decide Channel Api V1 Admin Brought Channels  Channel Id   Seller Id  Post",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Decide Channel",
+        "tags": [
+          "admin"
         ]
       }
     },
@@ -35164,6 +36127,69 @@
         "summary": "Create Account From Telegram Sign In",
         "tags": [
           "auth"
+        ]
+      }
+    },
+    "/api/v1/brought-photos/{photo_id}": {
+      "get": {
+        "description": "A photo of a draft, small. The link alone is not enough: the same person must be signed in, and\nstill be of the shop.",
+        "operationId": "read_brought_photo_api_v1_brought_photos__photo_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "photo_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Photo Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "expires",
+            "required": true,
+            "schema": {
+              "minimum": 0,
+              "title": "Expires",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "signature",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 20,
+              "title": "Signature",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Brought Photo",
+        "tags": [
+          "seller posts"
         ]
       }
     },
@@ -46898,6 +47924,484 @@
         "summary": "Withdraw Seller Photo",
         "tags": [
           "seller: pictures"
+        ]
+      }
+    },
+    "/api/v1/seller/{seller_id}/posts": {
+      "get": {
+        "operationId": "list_drafts_api_v1_seller__seller_id__posts_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "seller_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Seller Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "only",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "need",
+                    "ready"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Only"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "maximum": 1000,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PostDraftsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Drafts",
+        "tags": [
+          "seller posts"
+        ]
+      }
+    },
+    "/api/v1/seller/{seller_id}/posts/for-all": {
+      "put": {
+        "description": "How many pieces, new or used, how they are brought; and once that the posts are the shop's own.",
+        "operationId": "say_for_all_api_v1_seller__seller_id__posts_for_all_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "seller_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Seller Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ForAllIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ForAllOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Say For All",
+        "tags": [
+          "seller posts"
+        ]
+      }
+    },
+    "/api/v1/seller/{seller_id}/posts/put-up": {
+      "post": {
+        "operationId": "put_up_api_v1_seller__seller_id__posts_put_up_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "seller_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Seller Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PutUpIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PutUpOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Put Up",
+        "tags": [
+          "seller posts"
+        ]
+      }
+    },
+    "/api/v1/seller/{seller_id}/posts/read": {
+      "post": {
+        "description": "What MarkX can read in the text of a post, for the form. Nothing of it is kept.",
+        "operationId": "read_pasted_api_v1_seller__seller_id__posts_read_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "seller_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Seller Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PastedIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PastedOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Pasted",
+        "tags": [
+          "seller posts"
+        ]
+      }
+    },
+    "/api/v1/seller/{seller_id}/posts/throw-away": {
+      "post": {
+        "operationId": "throw_away_api_v1_seller__seller_id__posts_throw_away_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "seller_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Seller Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ThrowAwayIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ok"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Throw Away",
+        "tags": [
+          "seller posts"
+        ]
+      }
+    },
+    "/api/v1/seller/{seller_id}/posts/{post_id}": {
+      "patch": {
+        "operationId": "change_draft_api_v1_seller__seller_id__posts__post_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "post_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Post Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "seller_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Seller Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DraftChangeIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PostDraftOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Change Draft",
+        "tags": [
+          "seller posts"
+        ]
+      }
+    },
+    "/api/v1/seller/{seller_id}/posts/{post_id}/photos/{photo_id}": {
+      "delete": {
+        "operationId": "leave_out_photo_api_v1_seller__seller_id__posts__post_id__photos__photo_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "post_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Post Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "photo_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Photo Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "seller_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Seller Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PostDraftOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Leave Out Photo",
+        "tags": [
+          "seller posts"
+        ]
+      }
+    },
+    "/api/v1/seller/{seller_id}/posts/{post_id}/photos/{photo_id}/again": {
+      "post": {
+        "operationId": "fetch_photo_again_api_v1_seller__seller_id__posts__post_id__photos__photo_id__again_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "post_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Post Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "photo_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Photo Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "seller_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Seller Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PostDraftOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Fetch Photo Again",
+        "tags": [
+          "seller posts"
         ]
       }
     },

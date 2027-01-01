@@ -66,6 +66,7 @@ from markx.orders import paying
 from markx.orders import service as orders
 from markx.orders.models import Order, OrderItem, SellerOrder, SellerOrderStatus
 from markx.orders.selectors import NUMBER_MATTERS
+from markx.posts import arriving
 from markx.sellers.models import Seller, SellerMember, SellerStatus, Store
 from markx.telegram_bot import away, kept, price_list, products, questions, rider_link, sizes
 from markx.telegram_bot import keyboards as kb
@@ -242,6 +243,8 @@ def _message(db: Session, message: dict[str, Any], *, replay: bool) -> dict[str,
     answer = _reply_to_a_question(db, message, replay=replay)
     if answer is not None:
         return answer
+    if arriving.is_post(message):
+        return _posts(db, message, replay=replay)
     text = message.get("text")
     if not isinstance(text, str) or len(text) > 300:
         return None
@@ -300,6 +303,66 @@ def _message(db: Session, message: dict[str, Any], *, replay: bool) -> dict[str,
     )
 
 
+def _posts(db: Session, message: dict[str, Any], *, replay: bool) -> dict[str, Any] | None:
+    """A photo, or a post that is passed on (D-210): written down, and answered once for all of them
+    by the worker. Only who cannot bring posts gets an answer here, and not with each one."""
+    who = _sender_and_chat(message, message.get("from"))
+    if who is None or replay:
+        return None
+    sender_id, chat_id = who
+    user = _person(db, sender_id)
+    press = Press(user=user, sender_id=sender_id, chat_id=chat_id)
+    if user is None:
+        from markx.accounts.telegram_link import REPLIES
+
+        if not arriving.say_once(sender_id, "stranger"):
+            return None
+        language = kept.language_of(message.get("from"))
+        return _reply(
+            press,
+            say("posts_no_shop", language) + "\n\n" + REPLIES["help"],
+            kb.markup([[kb.open_shop_link(language)]]),
+        )
+    shops, any_shop = arriving.may_bring(db, user)
+    if not shops:
+        if not arriving.say_once(sender_id, "no_shop"):
+            return None
+        if any_shop:
+            return _reply(press, say("posts_not_allowed", press.language))
+        return _reply(
+            press, say("posts_no_shop", press.language),
+            kb.markup([[kb.open_shop_link(press.language)]]),
+        )  # fmt: skip
+    if arriving.too_many(sender_id):
+        if arriving.say_once(sender_id, "too_many"):
+            return _reply(press, say("posts_too_many", press.language))
+        return None
+    arriving.write_down(db, message, sender_id)
+    if len(shops) == 1:
+        return None
+    now = _now()
+    seller_id, asked = arriving.chosen(db, user.id, now)
+    if asked or seller_id is not None:
+        return None
+    arriving.choose(db, user.id, None)
+    names = arriving.names_of(db, [shop.id for shop in shops])
+    return _reply(
+        press, say("posts_which_shop", press.language),
+        kb.markup([[{"text": name, "callback_data": f"b:{shop_id.hex}"}] for shop_id, name in names]),
+    )  # fmt: skip
+
+
+def _posts_for(db: Session, press: Press, seller_id: uuid.UUID) -> dict[str, Any] | None:
+    assert press.user is not None
+    try:
+        seller_membership(db, press.user.id, seller_id, SellerCapability.MANAGE_OFFERS)
+    except AppError as exc:
+        return _reply(press, error_text(exc.code, press.language))
+    arriving.choose(db, press.user.id, seller_id)
+    ((_, name),) = arriving.names_of(db, [seller_id])
+    return _reply(press, say("posts_for", press.language, shop=name))
+
+
 def _callback(db: Session, callback: dict[str, Any], *, replay: bool) -> dict[str, Any] | None:
     message = callback.get("message")
     who = _sender_and_chat(message, callback.get("from"))
@@ -327,6 +390,8 @@ def _callback(db: Session, callback: dict[str, Any], *, replay: bool) -> dict[st
     if not replay and _throttled(sender_id, one_piece=match.group("by") is not None):
         return None
     press = Press(user=user, sender_id=sender_id, chat_id=chat_id, message_id=message_id)
+    if match.group("posts_for") is not None:
+        return _posts_for(db, press, uuid.UUID(match.group("posts_for")))
     if match.group("word") == "inbox":
         return _inbox(db, press)
     if match.group("word") == "checkin":

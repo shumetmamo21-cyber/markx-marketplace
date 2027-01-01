@@ -916,18 +916,6 @@ def test_the_same_update_delivered_twice_at_once_is_handled_once(db: Session) ->
             },
             id="ids_as_text",
         ),
-        pytest.param(
-            lambda t: {
-                "update_id": next(_update_ids),
-                "message": {
-                    "from": {"id": TG, "is_bot": False},
-                    "chat": {"id": TG, "type": "private"},
-                    "photo": [{"file_id": t}],
-                    "caption": f"/start {t}",
-                },
-            },
-            id="photo_caption",
-        ),
     ],
 )
 def test_nothing_but_start_in_a_private_chat_from_a_person_changes_anything(
@@ -941,6 +929,33 @@ def test_nothing_but_start_in_a_private_chat_from_a_person_changes_anything(
     assert _user(db).telegram_id is None
     assert _state(client)["state"] == "pending"
     # The link still works afterwards: an ignored update did not use it.
+    assert _connect(client, token)
+
+
+@pytest.mark.usefixtures("telegram_linking")
+def test_a_photo_with_a_link_below_it_connects_nothing(db: Session) -> None:
+    """A photo is for a shop's drafts (D-210): somebody without a shop reads that, and what stands below it
+    is no command."""
+    client = _person()
+    _, token = _start(client)
+    for answered in (True, False):  # once, and not with every photo
+        response = _webhook(
+            {
+                "update_id": next(_update_ids),
+                "message": {
+                    "message_id": 7,
+                    "from": {"id": TG, "is_bot": False},
+                    "chat": {"id": TG, "type": "private"},
+                    "photo": [{"file_id": token}],
+                    "caption": f"/start {token}",
+                },
+            }
+        )
+        assert response.status_code == 200
+        assert (response.json().get("method") == "sendMessage") is answered
+        assert token not in response.text
+    assert _user(db).telegram_id is None
+    assert _state(client)["state"] == "pending"
     assert _connect(client, token)
 
 

@@ -78,6 +78,7 @@ from markx.images.selectors import main_picture_of_choice
 from markx.notifications import (
     lines,
     order_email_texts,
+    post_texts,
     question_texts,
     shop_texts,
     sms,
@@ -133,6 +134,7 @@ SHOP_NEWS: dict[str, SellerCapability] = {
     **dict.fromkeys(order_email_texts.BILLS, SellerCapability.SEE_STATEMENTS),
     **dict.fromkeys(order_email_texts.ABSENCE, SellerCapability.HANDLE_ORDERS),
     question_texts.ASKED: SellerCapability.HANDLE_ORDERS,  # D-172
+    post_texts.BROUGHT: SellerCapability.MANAGE_OFFERS,  # D-210
 }
 
 # Whoever must answer a new order within hours hears of it in every way there is, at once (the

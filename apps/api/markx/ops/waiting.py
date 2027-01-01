@@ -63,6 +63,7 @@ from markx.orders.models import (
     SellerOrder,
     SellerOrderStatus,
 )
+from markx.posts.models import BroughtChannel, ChannelState
 from markx.questions.models import ProductQuestion
 from markx.search.requests import waits_for_a_call
 from markx.sellers import opening
@@ -382,6 +383,17 @@ def _new_staff(db: Session, now: datetime, user_id: uuid.UUID) -> Waits:
 
 # PROVISIONAL (P-146-5): what is urgent. A buyer or a shop who waits for a decision stands
 # before what only grows better with an answer.
+def _channels(db: Session, now: datetime, user_id: uuid.UUID) -> Waits:
+    """Shops whose posts come from a channel that another shop brings posts of too."""
+    return _waits(
+        db,
+        _simple(
+            BroughtChannel.held_at, BroughtChannel.state == ChannelState.HELD,
+            own=_mine(user_id, BroughtChannel.seller_id),
+        ),
+    )  # fmt: skip
+
+
 LISTS: tuple[StaffList, ...] = (
     StaffList("problems", "problems", (Can.HANDLE_CASES,), _problems),
     # PROVISIONAL (P-165-3): right after a problem, before everything that waits for no buyer.
@@ -394,6 +406,8 @@ LISTS: tuple[StaffList, ...] = (
     StaffList("removals", "accounts", (Can.HANDLE_CASES,), _accounts),
     StaffList("data_requests", "data-requests", (Can.HANDLE_CASES,), _data_requests),
     StaffList("reports", "reports", (Can.MODERATE_REVIEWS,), _reports),
+    # Before anything more of these goods goes on sale (D-210).
+    StaffList("channels", "channels", (Can.MODERATE_LISTINGS,), _channels),
     StaffList("shops_to_call", "shops-to-call", (Can.HANDLE_CASES,), _shops_to_call),
     StaffList("to_call", "asked-for?status=to_call", (Can.HANDLE_CASES,), _to_call),
     StaffList("bills", "bills?status=draft", (Can.APPROVE_MONEY,), _bills),

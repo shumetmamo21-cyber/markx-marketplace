@@ -23,7 +23,7 @@ from markx.core.codes import is_order_code
 from markx.core.config import get_config
 from markx.core.ethiopian import day_in_words
 from markx.inside import links
-from markx.notifications import question_texts, shop_texts, staff_texts, step_texts
+from markx.notifications import post_texts, question_texts, shop_texts, staff_texts, step_texts
 from markx.telegram_bot.texts import DECLINE_REASONS, lang_of, say
 
 # o: open one order, a: accept, d: decline (choose a reason), dr: decline with
@@ -44,6 +44,8 @@ CALLBACK = re.compile(
     r"|s:(?P<offers_of>[0-9a-f]{32})|p:(?P<shops_page>[0-9]{1,3})"
     # z: the sizes of a product and how many there are; zl, zm: one less, one more (D-209).
     r"|z(?P<by>[lm])?:(?P<size>[0-9a-f]{32})"
+    # b: for which of several shops somebody brings posts (D-210).
+    r"|b:(?P<posts_for>[0-9a-f]{32})"
     r"|(?P<word>inbox|checkin|away)"
 )
 MAX_CALLBACK_BYTES = 64
@@ -166,6 +168,10 @@ def away_day(seller_id: uuid.UUID, day: date, language: str) -> Button:
 
 def back_button(language: str, seller_id: uuid.UUID) -> Button:
     return _button("btn_we_are_back", language, f"w:{seller_id.hex}:now")
+
+
+def open_shop_link(language: str) -> Button:
+    return _link("btn_open_shop", language, "selling")
 
 
 def hours_link(language: str, seller_id: uuid.UUID) -> Button:
@@ -357,6 +363,8 @@ def for_notification(template: str, params: dict[str, Any], language: str) -> di
     if template == "seller.away_unanswered" and seller_id is not None:
         # D-171: back with one press.
         return markup([[back_button(language, seller_id)], [hours_link(language, seller_id)]])
+    if template == post_texts.BROUGHT and seller_id is not None:
+        return markup([[_link("btn_posts", language, f"seller/{seller_id}/posts")]])
     if template == "seller.back_open" and seller_id is not None:
         return markup(
             [

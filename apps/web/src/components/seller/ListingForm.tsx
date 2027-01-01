@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { type Dispatch, type SetStateAction, useEffect, useRef, useState } from "react";
 
 import { browserApi, errorCode, NETWORK_FAILED, sendForm, sessionMark } from "@/lib/api/browser";
 import type { components } from "@/lib/api/schema";
@@ -11,6 +11,7 @@ import { apiErrorText, fill, type Locale, type Messages } from "@/lib/i18n";
 import type { ListingErrors } from "@/lib/listing-errors";
 import { isAsSent, LISTING_CONDITIONS, listingRequest, MADE_TO_ORDER_MAX_DAYS } from "@/lib/listing";
 import { draftOf, dropArrived, dropDraft, keepDraft, type ListingValues, typedIn } from "@/lib/listing-draft";
+import type { PasteWords } from "@/lib/posts";
 import { NO_SIZES, type Sizes, sizesKept } from "@/lib/sizes";
 import { BUTTON, BUTTON_QUIET, CARD, FIELD, FILE, HEADING, LINK } from "@/lib/ui";
 import type { ListingDigitalWords } from "@/lib/offer-words";
@@ -24,6 +25,7 @@ import { ProblemNotice } from "../Resilience";
 import { Naming } from "../ShopWords";
 import { ListingWords } from "./ListingWords";
 import { OfferDelivery } from "./OfferDelivery";
+import { PasteText } from "./PasteText";
 import { type Photo, PhotoPicker } from "./PhotoPicker";
 import { SizesField, wordSaid } from "./SizesField";
 
@@ -36,7 +38,7 @@ type Props = {
   categories: { id: string; label: string }[];
   /** Where the shop sends (D-180). */
   said: components["schemas"]["ShopDeliveryOut"];
-  t: Pick<Messages, "listings" | "banned" | "condition" | "sizes"> & { apiErrors: ListingErrors; digital: ListingDigitalWords; sending: GoesWords };
+  t: Pick<Messages, "listings" | "banned" | "condition" | "sizes"> & { posts: PasteWords; apiErrors: ListingErrors; digital: ListingDigitalWords; sending: GoesWords };
 };
 
 const BANNED = ["weapons", "drugs", "counterfeit", "stolen", "pirated", "adult", "wildlife", "other"] as const;
@@ -70,6 +72,8 @@ export function ListingForm({ start = {}, ...props }: Props & { start?: ListingV
   const l = t.listings;
   // What the form begins with; a round of its own, so that it is drawn anew.
   const [from, setFrom] = useState<{ round: number; key: string; sent: boolean; values: ListingValues; again: boolean }>(() => ({ round: 0, key: newKey(), sent: false, values: start, again: false }));
+  // Here, and not in the form, which is drawn anew once the text of a post has filled it in (D-210).
+  const [photos, setPhotos] = useState<Photo[]>([]);
   /** It was sent, the page went before the answer came, and it is there. */
   const [arrived, setArrived] = useState<Arrived | null>(null);
   useEffect(() => {
@@ -118,7 +122,13 @@ export function ListingForm({ start = {}, ...props }: Props & { start?: ListingV
           </Note>
         ) : null}
       </div>
-      <Form key={from.round} {...props} start={from.values} first={from.key} wasSent={from.sent} />
+      <PasteText
+        sellerId={sellerId}
+        t={t}
+        typed={() => draftOf(sellerId, like)?.values ?? from.values}
+        onRead={(values) => setFrom((before) => ({ round: before.round + 1, key: before.sent ? newKey() : before.key, sent: false, values, again: false }))}
+      />
+      <Form key={from.round} {...props} photos={photos} setPhotos={setPhotos} start={from.values} first={from.key} wasSent={from.sent} />
     </div>
   );
 }
@@ -133,14 +143,13 @@ async function findSent(sellerId: string, lang: Locale, key: string): Promise<{ 
   return one.data ? { data: one.data } : { data: null, error: one.error };
 }
 
-function Form({ lang, sellerId, like, categories, photosAtMost, said: sends, start, first, wasSent, t }: Props & { start: ListingValues; first: string; wasSent: boolean }) {
+function Form({ lang, sellerId, like, categories, photosAtMost, said: sends, start, first, wasSent, photos, setPhotos, t }: Props & { start: ListingValues; first: string; wasSent: boolean; photos: Photo[]; setPhotos: Dispatch<SetStateAction<Photo[]>> }) {
   const router = useRouter();
   const l = t.listings;
   const d = t.digital;
   const [digital, setDigital] = useState(start.selling === "digital");
   const [kind, setKind] = useState<DigitalKind>(isDigitalKind(start.digital_kind) ? start.digital_kind : "file");
   const [madeToOrder, setMadeToOrder] = useState(start.sold === "made_to_order");
-  const [photos, setPhotos] = useState<Photo[]>([]);
   const [sizes, setSizes] = useState<Sizes>(() => sizesKept(start.choices) ?? NO_SIZES);
   const several = sizes.on && !digital;
   const [reading, setReading] = useState(false);

@@ -137,3 +137,8 @@ def sign_in_new(browser: ApiClient, telegram_id: int, phone_number: str) -> dict
     made = browser.post("/auth/telegram/sign-in/create")
     assert made.json()["state"] == "signed_in", made.text
     return dict(made.json())
+
+
+def send_message(telegram_id: int, message: dict[str, Any]) -> dict[str, Any]:
+    """The person sends anything: a photo, or a post that is passed on."""
+    return webhook(_envelope(telegram_id, **message))

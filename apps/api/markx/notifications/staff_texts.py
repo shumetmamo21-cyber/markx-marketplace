@@ -43,6 +43,7 @@ LISTS: dict[str, dict[str, str]] = {
     "removals": {"en": "Account recovery", "am": "መለያ ማስመለሻ"},
     "data_requests": {"en": "Requests about data", "am": "ስለ መረጃ የቀረቡ ጥያቄዎች"},
     "reports": {"en": "Reports", "am": "ሪፖርቶች"},
+    "channels": {"en": "Channels of two shops", "am": "የሁለት ሱቆች ቻናሎች"},
     "shops_to_call": {"en": "Shops to call", "am": "የሚደወልላቸው ሱቆች"},
     "to_call": {"en": "Asked for: to call", "am": "የተጠየቁ ምርቶች፦ የሚደወልላቸው"},
     "bill_claims": {"en": "Shops that say they paid", "am": "ከፍለናል ያሉ ሱቆች"},

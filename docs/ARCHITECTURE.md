@@ -448,6 +448,14 @@ never one bucket:
   that person, while signed in and still allowed to see it; the API reads
   the object and answers with its bytes. **No bucket address, object key or
   provider link ever reaches a browser for these files.**
+- **A shop's own posts (D-210), `markx/posts/`:** the webhook writes each
+  message into `brought_messages` and answers nothing; the job
+  `posts.sort_out` puts albums together once no more come, reads them
+  (`reading.py`, `prices.py`) and gives one answer; `posts.fetch_photos`
+  fetches the photos, and `posts.put_up` puts the wanted drafts up through
+  `offers/listings.create_listing`, both a few at a time so that messages
+  go out in between. Two shops with one channel wait for staff
+  (`channels.py`).
 - **A shop's own product in several sizes and colours (D-209):** `products.choices`
   says what they differ in, `product_variants.choice` is one of them, and each
   has an offer and a stock row of its own, as every version always had.

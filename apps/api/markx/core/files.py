@@ -39,6 +39,10 @@ KINDS: dict[str, KindOfFile] = {
     # that of a suspended shop, whose row still has it (D-145).
     "store_logo_taken_down": KindOfFile("private", "logos-taken-down/", ("stores.logo_key",)),
     "digital_file": KindOfFile("private", "digital/", ("digital_assets.storage_key",)),
+    # A photo of a shop's own post, until the post is a product (D-210).
+    "brought_photo": KindOfFile(
+        "private", "brought/", ("brought_photos.file_key", "brought_photos.small_key")
+    ),
     # The watch's own small picture, by which it asks whether the store is private.
     "privacy_canary": KindOfFile("private", "ops/"),
 }

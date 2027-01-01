@@ -103,6 +103,10 @@ def test_the_worker_runs_the_jobs_that_were_waiting_for_it(db: Session) -> None:
         "sellers.tell_what_waited": 0,  # no order came while a shop was closed (D-184)
         "sellers.tell_of_rest_days": 0,  # no day of rest is entered (D-184)
         "questions.tell_who_waits": 0,  # nobody asked (D-172)
+        "posts.sort_out": 0,  # no shop has passed a post on (D-210)
+        "posts.fetch_photos": 0,
+        "posts.put_up": 0,
+        "posts.prune": 0,
         "orders.remind_approaching_deadline": 0,  # no order (D-092)
         "orders.complete_after_problem_window": 0,
         "orders.move_problems_on": 0,  # nobody reported one (D-176)
@@ -161,6 +165,10 @@ def test_the_worker_runs_the_jobs_that_were_waiting_for_it(db: Session) -> None:
         "sellers.tell_what_waited": (True, 0),
         "sellers.tell_of_rest_days": (True, 0),
         "questions.tell_who_waits": (True, 0),
+        "posts.sort_out": (True, 0),
+        "posts.fetch_photos": (True, 0),
+        "posts.put_up": (True, 0),
+        "posts.prune": (True, 0),
         "orders.remind_approaching_deadline": (True, 0),
         "orders.complete_after_problem_window": (True, 0),
         "orders.move_problems_on": (True, 0),

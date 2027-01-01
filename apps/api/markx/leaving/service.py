@@ -102,6 +102,14 @@ from markx.orders.models import (
     SellerOrder,
     SellerOrderStatus,
 )
+from markx.posts.models import (
+    BroughtChannel,
+    BroughtFor,
+    BroughtMessage,
+    BroughtPhoto,
+    BroughtPost,
+    BroughtTerms,
+)
 from markx.questions.models import ProductQuestion
 from markx.search.models import SearchQuery
 from markx.sellers import service as sellers
@@ -617,6 +625,27 @@ def _forget_shops(db: DbSession, shops: list[uuid.UUID], *, reached: bool = True
         )
 
 
+def _forget_drafts(db: DbSession, shops: list[uuid.UUID], own: uuid.UUID) -> None:
+    """The posts that were to become goods (D-210): those of a shop that is closed go with their photos.
+    What a shop that goes on has brought is the shop's, and names this person no more."""
+    of_them = BroughtPost.seller_id.in_(shops)
+    photos = select(BroughtPhoto.file_key, BroughtPhoto.small_key).join(
+        BroughtPost, BroughtPost.id == BroughtPhoto.post_id
+    )
+    keys = [key for row in db.execute(photos.where(of_them)) for key in row if key]
+    for start in range(0, len(keys), 100):
+        notifications.enqueue(db, TOPIC_FILES, {"keys": keys[start : start + 100]})
+    _run(
+        db,
+        delete(BroughtPost).where(of_them),
+        delete(BroughtChannel).where(BroughtChannel.seller_id.in_(shops)),
+        delete(BroughtTerms).where(BroughtTerms.seller_id.in_(shops)),
+        delete(BroughtFor).where(BroughtFor.user_id == own),
+        update(BroughtPost).where(BroughtPost.user_id == own).values(user_id=None),
+        update(BroughtTerms).where(BroughtTerms.own_by == own).values(own_by=None),
+    )
+
+
 def _closed_since(db: DbSession) -> list[uuid.UUID]:
     """Shops that staff closed after their only owner was gone: now nobody has to be reached there."""
     owner, person = aliased(SellerMember), aliased(User)
@@ -673,12 +702,14 @@ def _forget_person(db: DbSession, user: User, now: datetime) -> None:
     if user.bound_telegram_id is not None:
         _run(
             db,
+            delete(BroughtMessage).where(BroughtMessage.telegram_id == user.bound_telegram_id),
             delete(TelegramAppVisit).where(TelegramAppVisit.telegram_id == user.bound_telegram_id),
             delete(TelegramSignIn).where(TelegramSignIn.telegram_id == user.bound_telegram_id),
             delete(TelegramLinkToken).where(
                 TelegramLinkToken.telegram_id == user.bound_telegram_id
             ),
         )
+    _forget_drafts(db, closed, own)
     _forget_shops(db, closed)
     # Only after an older backup: one that was stopped because it has open orders there.
     _forget_shops(db, [one for one in alone if one not in closed], reached=False)

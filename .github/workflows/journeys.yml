@@ -981,6 +981,14 @@ jobs:
         if: matrix.part == 1
         working-directory: apps/web
         run: node e2e/sizes.mjs "$RUNNER_TEMP/shots"
+      # D-210: a shop passes the posts of its channel on to the bot, and they become its goods. The same bot;
+      # the journey lays the photos where the worker of a rehearsal looks for them.
+      - name: A shop's own posts become its goods (Telegram played by the journey)
+        if: matrix.part == 1
+        working-directory: apps/web
+        env:
+          MARKX_TELEGRAM_WEBHOOK_SECRET: test-only-journey-webhook-secret-0123456789abcdef
+        run: node e2e/posts.mjs "$RUNNER_TEMP/shots"
       - name: Email off again
         if: always() && (matrix.part == 1 || matrix.part == 4)
         run: $COMPOSE up -d --wait api

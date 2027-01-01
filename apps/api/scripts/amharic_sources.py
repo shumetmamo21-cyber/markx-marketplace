@@ -44,7 +44,7 @@ ARCHITECT = {
 COMPARED = {
     "markx/rules/service.py", "markx/sellers/names.py", "markx/search/words.py",
     "markx/search/matching.py", "markx/core/public_words.py", "markx/core/brand.py",
-    "markx/core/setting_words.py",
+    "markx/core/setting_words.py", "markx/posts/prices.py", "markx/posts/reading.py",
 }  # fmt: skip
 # In the web app: the marks of a gap in a rule (compared), and the forms for one ("1 ቀን"),
 # which follow the texts of the guide and change with them, by hand. And the name alone, which
@@ -66,6 +66,7 @@ MET = {
     "markx/delivery/places_desk.py": "places",
     "markx/kept/texts.py": "email",
     "markx/phones/news.py": "phone",
+    "markx/notifications/post_texts.py": "telegram",
     "markx/notifications/question_texts.py": "telegram",
     "markx/notifications/shop_texts.py": "telegram",
     "markx/notifications/application_texts.py": "email",

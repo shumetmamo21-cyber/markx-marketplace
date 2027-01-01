@@ -354,6 +354,24 @@ export function ResolveReportForm({ reportId, t }: { reportId: string; t: T }) {
   );
 }
 
+/** Whether a shop may use the posts of a channel that another shop brings too (D-210). */
+export function ChannelForm({ channelId, sellerId, words, t }: { channelId: string; sellerId: string; words: Pick<Messages["channels"], "allow" | "refuse" | "note">; t: T }) {
+  return (
+    <StaffForm
+      t={t}
+      label={t.admin.save}
+      onSubmit={(form) => browserApi.POST("/api/v1/admin/brought-channels/{channel_id}/{seller_id}", { params: { path: { channel_id: Number(channelId), seller_id: sellerId } }, body: { allow: form.get("allow") === "yes", note: text(form, "note") } })}
+    >
+      <fieldset className="flex flex-wrap gap-4">
+        <legend className="sr-only">{words.allow}</legend>
+        <label className="flex min-h-12 items-center gap-2"><input type="radio" name="allow" value="yes" required className="h-5 w-5" />{words.allow}</label>
+        <label className="flex min-h-12 items-center gap-2"><input type="radio" name="allow" value="no" className="h-5 w-5" />{words.refuse}</label>
+      </fieldset>
+      <label className="block space-y-1"><span className="text-sm font-semibold">{words.note}</span><input name="note" required minLength={3} maxLength={500} className={field} /></label>
+    </StaffForm>
+  );
+}
+
 // -- settings and staff accounts (AD-06, AD-13; D-065) ------------------------------
 
 type SettingValue = boolean | number | string;

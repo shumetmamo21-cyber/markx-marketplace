@@ -472,6 +472,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/brought-channels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Channels
+         * @description Channels whose posts two shops bring: whose goods and photos are they?
+         */
+        get: operations["list_channels_api_v1_admin_brought_channels_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/brought-channels/{channel_id}/{seller_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Decide Channel */
+        post: operations["decide_channel_api_v1_admin_brought_channels__channel_id___seller_id__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/catalog/attributes": {
         parameters: {
             query?: never;
@@ -3297,6 +3334,27 @@ export interface paths {
          *     browser in, as the check does.
          */
         post: operations["create_account_from_telegram_sign_in_api_v1_auth_telegram_sign_in_create_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/brought-photos/{photo_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Brought Photo
+         * @description A photo of a draft, small. The link alone is not enough: the same person must be signed in, and
+         *     still be of the shop.
+         */
+        get: operations["read_brought_photo_api_v1_brought_photos__photo_id__get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -7208,6 +7266,148 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/seller/{seller_id}/posts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Drafts */
+        get: operations["list_drafts_api_v1_seller__seller_id__posts_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/seller/{seller_id}/posts/for-all": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Say For All
+         * @description How many pieces, new or used, how they are brought; and once that the posts are the shop's own.
+         */
+        put: operations["say_for_all_api_v1_seller__seller_id__posts_for_all_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/seller/{seller_id}/posts/put-up": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Put Up */
+        post: operations["put_up_api_v1_seller__seller_id__posts_put_up_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/seller/{seller_id}/posts/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Read Pasted
+         * @description What MarkX can read in the text of a post, for the form. Nothing of it is kept.
+         */
+        post: operations["read_pasted_api_v1_seller__seller_id__posts_read_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/seller/{seller_id}/posts/throw-away": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Throw Away */
+        post: operations["throw_away_api_v1_seller__seller_id__posts_throw_away_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/seller/{seller_id}/posts/{post_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Change Draft */
+        patch: operations["change_draft_api_v1_seller__seller_id__posts__post_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/seller/{seller_id}/posts/{post_id}/photos/{photo_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Leave Out Photo */
+        delete: operations["leave_out_photo_api_v1_seller__seller_id__posts__post_id__photos__photo_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/seller/{seller_id}/posts/{post_id}/photos/{photo_id}/again": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Fetch Photo Again */
+        post: operations["fetch_photo_again_api_v1_seller__seller_id__posts__post_id__photos__photo_id__again_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/seller/{seller_id}/price-list": {
         parameters: {
             query?: never;
@@ -9920,6 +10120,55 @@ export interface components {
             /** New Password */
             new_password: string;
         };
+        /** ChannelDecisionIn */
+        ChannelDecisionIn: {
+            /** Allow */
+            allow: boolean;
+            /** Note */
+            note: string;
+        };
+        /** ChannelOut */
+        ChannelOut: {
+            /** Channel Id */
+            channel_id: string;
+            /** Name */
+            name: string | null;
+            /** Shops */
+            shops: components["schemas"]["ChannelShopOut"][];
+            /** Title */
+            title: string;
+        };
+        /** ChannelShopOut */
+        ChannelShopOut: {
+            /**
+             * Brought At
+             * Format: date-time
+             */
+            brought_at: string;
+            /** Drafts */
+            drafts: number;
+            /** Listed */
+            listed: number;
+            /**
+             * Seller Id
+             * Format: uuid
+             */
+            seller_id: string;
+            /** Shop */
+            shop: string;
+            /**
+             * Shop Since
+             * Format: date-time
+             */
+            shop_since: string;
+            /** Slug */
+            slug: string | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "open" | "held" | "allowed" | "refused";
+        };
         /** CheckInIn */
         CheckInIn: {
             /** Offer Ids */
@@ -10564,6 +10813,28 @@ export interface components {
             /** Url */
             url: string;
         };
+        /**
+         * DraftChangeIn
+         * @description Only what the shop wrote; the rest stays as it was read.
+         */
+        DraftChangeIn: {
+            /** Category Id */
+            category_id?: string | null;
+            /** Colours */
+            colours?: string[] | null;
+            /** Condition */
+            condition?: ("new" | "open_box" | "refurbished" | "used") | null;
+            /** Description */
+            description?: string | null;
+            /** Pieces */
+            pieces?: number | null;
+            /** Price Santim */
+            price_santim?: number | null;
+            /** Sizes */
+            sizes?: string[] | null;
+            /** Title */
+            title?: string | null;
+        };
         /** DraftOut */
         DraftOut: {
             /**
@@ -11011,6 +11282,77 @@ export interface components {
              * @enum {string}
              */
             key: "product" | "shop" | "hours" | "delivery" | "telegram" | "sign";
+        };
+        /**
+         * ForAllIn
+         * @description What holds for all posts of the shop, said once.
+         */
+        ForAllIn: {
+            /** Condition */
+            condition?: ("new" | "open_box" | "refurbished" | "used") | null;
+            /**
+             * Delivers By Partner Courier
+             * @default false
+             */
+            delivers_by_partner_courier: boolean;
+            /**
+             * Delivers By Seller Rider
+             * @default true
+             */
+            delivers_by_seller_rider: boolean;
+            /** Made To Order Days */
+            made_to_order_days?: number | null;
+            /**
+             * Offers Shop Collection
+             * @default true
+             */
+            offers_shop_collection: boolean;
+            /**
+             * Own
+             * @default false
+             */
+            own: boolean;
+            /**
+             * Own Town Only
+             * @default false
+             */
+            own_town_only: boolean;
+            /** Pieces */
+            pieces?: number | null;
+        };
+        /** ForAllOut */
+        ForAllOut: {
+            /** Condition */
+            condition?: ("new" | "open_box" | "refurbished" | "used") | null;
+            /**
+             * Delivers By Partner Courier
+             * @default false
+             */
+            delivers_by_partner_courier: boolean;
+            /**
+             * Delivers By Seller Rider
+             * @default true
+             */
+            delivers_by_seller_rider: boolean;
+            /** Made To Order Days */
+            made_to_order_days?: number | null;
+            /**
+             * Offers Shop Collection
+             * @default true
+             */
+            offers_shop_collection: boolean;
+            /**
+             * Own
+             * @default false
+             */
+            own: boolean;
+            /**
+             * Own Town Only
+             * @default false
+             */
+            own_town_only: boolean;
+            /** Pieces */
+            pieces?: number | null;
         };
         /** FunnelOut */
         FunnelOut: {
@@ -12890,6 +13232,36 @@ export interface components {
             /** Payment Details */
             payment_details: string | null;
         };
+        /** PastedIn */
+        PastedIn: {
+            /** Text */
+            text: string;
+        };
+        /** PastedOut */
+        PastedOut: {
+            /** Asks */
+            asks: string[];
+            /** Categories */
+            categories: string[];
+            /** Category Id */
+            category_id: string | null;
+            /** Colours */
+            colours: string[];
+            /** Condition */
+            condition: ("new" | "open_box" | "refurbished" | "used") | null;
+            /** Description */
+            description: string;
+            /** Left Out */
+            left_out: string[];
+            /** Price Santim */
+            price_santim: number | null;
+            /** Prices */
+            prices: number[];
+            /** Sizes */
+            sizes: string[];
+            /** Title */
+            title: string;
+        };
         /**
          * PayToOut
          * @description Where the buyer of a digital product pays the shop (D-132).
@@ -13273,6 +13645,95 @@ export interface components {
             places: components["schemas"]["PlaceOut"][];
             /** Regions */
             regions: components["schemas"]["RegionOut"][];
+        };
+        /** PostCountsOut */
+        PostCountsOut: {
+            /** All */
+            all: number;
+            /** Need */
+            need: number;
+            /** Ready */
+            ready: number;
+            /** Wanted */
+            wanted: number;
+        };
+        /** PostDraftOut */
+        PostDraftOut: {
+            /** Categories */
+            categories: string[];
+            /** Category Id */
+            category_id: string | null;
+            /** Colours */
+            colours: string[];
+            /** Condition */
+            condition: ("new" | "open_box" | "refurbished" | "used") | null;
+            /** Description */
+            description: string;
+            /**
+             * Goes On
+             * Format: date-time
+             */
+            goes_on: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Left Out */
+            left_out: string[];
+            /** Missing */
+            missing: string[];
+            /** Photos */
+            photos: components["schemas"]["PostPhotoOut"][];
+            /** Pieces */
+            pieces: number | null;
+            /** Price Santim */
+            price_santim: number | null;
+            /** Prices */
+            prices: number[];
+            /** Problem */
+            problem: {
+                [key: string]: unknown;
+            } | null;
+            /** Sizes */
+            sizes: string[];
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "draft" | "wanted";
+            /** Title */
+            title: string;
+            /** Words */
+            words: string;
+        };
+        /** PostDraftsOut */
+        PostDraftsOut: {
+            /** Bot */
+            bot: string | null;
+            counts: components["schemas"]["PostCountsOut"];
+            /** Drafts */
+            drafts: components["schemas"]["PostDraftOut"][];
+            for_all: components["schemas"]["ForAllOut"];
+            /** Held Channels */
+            held_channels: string[];
+            /** More */
+            more: boolean;
+        };
+        /** PostPhotoOut */
+        PostPhotoOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "waiting" | "ready" | "failed";
+            /** Url */
+            url: string | null;
         };
         /** PriceChangeOut */
         PriceChangeOut: {
@@ -14054,6 +14515,18 @@ export interface components {
             week_hours?: (components["schemas"]["DayHours"] | null)[] | null;
             /** Working Hours */
             working_hours: string;
+        };
+        /** PutUpIn */
+        PutUpIn: {
+            /** Ids */
+            ids?: string[] | null;
+        };
+        /** PutUpOut */
+        PutUpOut: {
+            /** Need */
+            need: number;
+            /** Up */
+            up: number;
         };
         /**
          * QuestionOut
@@ -17785,6 +18258,11 @@ export interface components {
              */
             wrong_code: boolean;
         };
+        /** ThrowAwayIn */
+        ThrowAwayIn: {
+            /** Ids */
+            ids: string[];
+        };
         /**
          * TodayOut
          * @description The staff area's first page (D-148).
@@ -18934,6 +19412,62 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BillDetailOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_channels_api_v1_admin_brought_channels_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChannelOut"][];
+                };
+            };
+        };
+    };
+    decide_channel_api_v1_admin_brought_channels__channel_id___seller_id__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                channel_id: number;
+                seller_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChannelDecisionIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChannelOut"][];
                 };
             };
             /** @description Validation Error */
@@ -23885,6 +24419,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TelegramWebSignInStateOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_brought_photo_api_v1_brought_photos__photo_id__get: {
+        parameters: {
+            query: {
+                expires: number;
+                signature: string;
+            };
+            header?: never;
+            path: {
+                photo_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
             /** @description Validation Error */
@@ -30893,6 +31461,282 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ImageOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_drafts_api_v1_seller__seller_id__posts_get: {
+        parameters: {
+            query?: {
+                only?: ("need" | "ready") | null;
+                offset?: number;
+            };
+            header?: never;
+            path: {
+                seller_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PostDraftsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    say_for_all_api_v1_seller__seller_id__posts_for_all_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                seller_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ForAllIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ForAllOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    put_up_api_v1_seller__seller_id__posts_put_up_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                seller_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PutUpIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PutUpOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_pasted_api_v1_seller__seller_id__posts_read_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                seller_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PastedIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PastedOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    throw_away_api_v1_seller__seller_id__posts_throw_away_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                seller_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ThrowAwayIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ok"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_draft_api_v1_seller__seller_id__posts__post_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                post_id: string;
+                seller_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DraftChangeIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PostDraftOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    leave_out_photo_api_v1_seller__seller_id__posts__post_id__photos__photo_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                post_id: string;
+                photo_id: string;
+                seller_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PostDraftOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    fetch_photo_again_api_v1_seller__seller_id__posts__post_id__photos__photo_id__again_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                post_id: string;
+                photo_id: string;
+                seller_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PostDraftOut"];
                 };
             };
             /** @description Validation Error */

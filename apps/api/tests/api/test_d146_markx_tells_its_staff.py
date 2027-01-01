@@ -890,6 +890,9 @@ def test_each_list_counts_what_waits_there_and_each_role_gets_its_own(
         "verification_level = 0 where id = :beta",
         # Its yearly check is due (D-195).
         "update sellers set recheck_due_on = current_date - 1 where id = :shop",
+        # Another shop brings posts of the same channel (D-210).
+        "insert into brought_channels (id, channel_id, seller_id, state, held_at) values "
+        "(gen_random_uuid(), -100123, :shop, 'held', now())",
     ):
         values = {
             "late": late, "product": bazaar.product["id"], "user": admin, "shop": bazaar.a_id,
@@ -905,9 +908,12 @@ def test_each_list_counts_what_waits_there_and_each_role_gets_its_own(
     cases = {"problems", "removals", "data_requests", "shops_to_call", "to_call", "asked_for"}
     assert set(waits("operations")) == cases | {
         "orders", "alerts", "applications", "dispatch", "reports", "reviews", "yearly_checks",
+        "channels",
     }  # fmt: skip
     assert set(waits("support")) == cases | {"orders", "alerts", "reports", "reviews"}
-    assert set(waits("catalogue")) == {"asked_for", "proposals", "reports", "reviews"}
+    assert set(waits("catalogue")) == {
+        "asked_for", "channels", "proposals", "reports", "reviews",
+    }  # fmt: skip
     assert set(waits("finance")) == {"orders", "alerts", "bills", "bill_claims"}
     assert waits("nobody") == {}
     # The page "Problems" has as many as are counted.
@@ -927,7 +933,15 @@ def test_each_list_counts_what_waits_there_and_each_role_gets_its_own(
     assert own(buyer) == {"problems", "dispatch"}
     db.add(SellerMember(seller_id=uuid.UUID(bazaar.a_id), user_id=colleague, role="manager"))
     db.commit()
-    of_the_shop = {"problems", "dispatch", "reviews", "bills", "bill_claims", "yearly_checks"}
+    of_the_shop = {
+        "problems",
+        "dispatch",
+        "reviews",
+        "bills",
+        "bill_claims",
+        "yearly_checks",
+        "channels",
+    }
     assert own(colleague) == of_the_shop
     for kind, thing in (
         ("offer", bazaar.a256["id"]),
