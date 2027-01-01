@@ -11,7 +11,7 @@ from __future__ import annotations
 import uuid
 from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session, aliased
 
 from markx.audit.service import Actor, record_by
@@ -127,6 +127,12 @@ def decide(
     was = row.state
     row.state = (ChannelState.ALLOWED if allow else ChannelState.REFUSED).value
     row.decided_at, row.decided_by = func.now(), actor.user_id
+    # Its drafts waited for this, and the days that a draft is kept begin now (`drafts.prune`).
+    db.execute(
+        update(BroughtPost)
+        .where(BroughtPost.seller_id == seller_id, BroughtPost.channel_id == channel_id)
+        .values(touched_at=func.now())
+    )
     db.flush()
     record_by(
         db, actor, "brought_channel.decide", "seller", seller_id,

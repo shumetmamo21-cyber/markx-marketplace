@@ -31,7 +31,7 @@ from markx.notifications import service as notifications
 from markx.notifications.post_texts import BROUGHT
 from markx.posts import channels
 from markx.posts.models import BroughtFor, BroughtMessage, BroughtPhoto, BroughtPost, PostState
-from markx.posts.reading import TEXT_MAX, Ask, Read, frame, read
+from markx.posts.reading import TEXT_MAX, Ask, Read, frame, read, words_ref
 from markx.search import vocabulary
 from markx.sellers.models import Seller, SellerMember, SellerStatus, Store
 
@@ -283,11 +283,16 @@ def _as_posts(
             continue
         there += 1
         first = album[0]
-        channel = _channel_of(db, album)
+        channel = _channel_of(db, seller.id, album)
         post = BroughtPost(
             seller_id=seller.id, user_id=user.id, channel_id=channel[0] if channel else None,
             album=first.album,
-            message_ids=[row.channel_message_id for row in album if row.channel_message_id],
+            # Of another channel than the one it is taken for they would say nothing.
+            message_ids=[
+                row.channel_message_id
+                for row in album
+                if row.channel_message_id and channel and row.channel_id == channel[0]
+            ],
             file_refs=[row.file_ref for row in album if row.file_ref],
             words=text, read=as_json(said),
         )  # fmt: skip
@@ -331,8 +336,8 @@ def _is_a_late_piece(
     )
     if post is None:
         return False
-    if post.state != PostState.DRAFT:
-        return True
+    if post.state == PostState.LISTED:
+        return True  # it is on sale; a photo more is added there
     if text and not post.words:
         post.words, post.read = text, as_json(reads())
     there = db.scalar(select(func.count()).where(BroughtPhoto.post_id == post.id)) or 0
@@ -354,28 +359,31 @@ def _is_a_late_piece(
 
 
 def _channel_of(
-    db: Session, album: list[BroughtMessage]
+    db: Session, seller_id: uuid.UUID, album: list[BroughtMessage]
 ) -> tuple[int, str | None, str | None] | None:
-    """In which channel it stood first. Whoever passes a post on can hide that ("Hide sender's name"), but
-    the photo keeps its number at Telegram: where the same photos came openly before, by whichever shop,
-    it is a post of that channel, and what staff decided about it holds (D-210)."""
+    """In which channel it stood first. Whoever passes a post on can hide that ("Hide sender's name"), or
+    pass it through a channel of their own; but the photo keeps its number at Telegram. Where another shop
+    has brought the same photos before, it is a post of that shop's channel, and what staff decided about
+    it holds (D-210)."""
     first = album[0]
-    if first.channel_id is not None:
-        return first.channel_id, first.channel_title, first.channel_name
+    own = first.channel_id
     refs = [row.file_ref for row in album if row.file_ref]
-    if not refs:
-        return None
-    found = db.scalar(
-        select(BroughtPost.channel_id)
-        .where(
-            BroughtPost.channel_id.is_not(None),
-            BroughtPost.file_refs.overlap(refs),
-            or_(BroughtPost.file_refs.contains(refs), BroughtPost.file_refs.contained_by(refs)),
+    if refs:
+        of_another = [] if own is None else [BroughtPost.seller_id != seller_id]
+        found = db.scalar(
+            select(BroughtPost.channel_id)
+            .where(
+                BroughtPost.channel_id.is_not(None),
+                *of_another,
+                BroughtPost.file_refs.overlap(refs),
+                or_(BroughtPost.file_refs.contains(refs), BroughtPost.file_refs.contained_by(refs)),
+            )
+            .order_by(BroughtPost.created_at)
+            .limit(1)
         )
-        .order_by(BroughtPost.created_at)
-        .limit(1)
-    )
-    return (found, None, None) if found is not None else None
+        if found is not None and found != own:
+            return found, None, None
+    return (own, first.channel_title, first.channel_name) if own is not None else None
 
 
 def _is_there_already(
@@ -387,11 +395,21 @@ def _is_there_already(
     refs = [row.file_ref for row in album if row.file_ref]
     # Two that do not both say their channel are told by their photos, all of them: two goods may share a
     # picture, such as the shop's table of sizes.
-    hidden = BroughtPost.channel_id.is_(None) if channel_id is not None else true()
+    hidden = func.cardinality(BroughtPost.message_ids) == 0 if channel_id is not None else true()
+    # Of a product the words are gone, and only their reference is there.
+    gone = BroughtPost.read.has_key("of")
+    same_words = or_(
+        BroughtPost.words == text if text else false(),
+        BroughtPost.read["of"].astext == words_ref(text),
+    )
     if refs:
+        # One photo may show two goods, each with words of its own.
+        all_the_same = BroughtPost.file_refs.contains(refs) & BroughtPost.file_refs.contained_by(
+            refs
+        )
         alike = BroughtPost.file_refs.overlap(refs) & or_(
-            BroughtPost.file_refs.contains(refs) & BroughtPost.file_refs.contained_by(refs),
-            BroughtPost.words == text if text else false(),
+            same_words if text else false(),
+            all_the_same & (true() if not text else (BroughtPost.words == "") & ~gone),
         )
     else:
         alike = (BroughtPost.words == text) & (func.cardinality(BroughtPost.file_refs) == 0)

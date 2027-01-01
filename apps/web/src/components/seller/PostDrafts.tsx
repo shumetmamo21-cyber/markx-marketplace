@@ -53,7 +53,9 @@ export function PostDrafts({ lang, sellerId, start, categories, said, t }: Props
       const { data, error } = await browserApi.GET("/api/v1/seller/{seller_id}/posts", { params: { path, query: { ...(filter ? { only: filter } : {}), offset } } });
       if (!data) return setRefused({ code: errorCode(error), at: "page" });
       for (const one of data.drafts) drafts.set(one.id, one);
-      if (!data.more || drafts.size >= shown + (more ? 1 : 0)) return setPage({ ...data, drafts: [...drafts.values()] });
+      // New ones stand first: they push nothing out.
+      const came = Math.max(data.counts.all - page.counts.all, 0);
+      if (!data.more || drafts.size >= (shown && shown + came) + (more ? 1 : 0)) return setPage({ ...data, drafts: [...drafts.values()] });
     }
   };
 

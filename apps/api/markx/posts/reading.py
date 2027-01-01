@@ -12,6 +12,7 @@ shop sees what was left out.
 
 from __future__ import annotations
 
+import hashlib
 import re
 from collections.abc import Iterable
 from dataclasses import dataclass, field
@@ -86,19 +87,20 @@ def _bare(line: str) -> str:
 
 _PHONE = re.compile(
     r"(?<![\d.,])(?:\+?\s?251|00251|0)?[\s\-./()]{0,2}(?:[79]\d)(?:[\s\-./]{0,2}\d){7}(?![\d])"
-    r"|(?<![\d.,])0[\s\-./]?11(?:[\s\-./]{0,2}\d){7}(?!\d)|\+\d(?:[\s\-./()]{0,2}\d){7,13}"
+    r"|(?<![\d.,])0[\s\-./]?11(?:[\s\-./]{0,2}\d){7}(?!\d)|(?<!\d)\+\d(?:[\s\-./()]{0,2}\d){7,13}"
 )
 _LINK = re.compile(
     r"(?:https?://|www\.)\S+|\b(?:t|telegram|wa|m|fb|instagram|facebook|tiktok)\s?\.\s?(?:me|com)\s?/\s?\S+"
     r"|[\w.+-]+@[\w-]+\.\w{2,}|(?<![\w@])@\s?[A-Za-z]\w{2,}|\b[a-z0-9-]{2,}\.(?:com|net|org|et|shop|store)\b(?:/\S*)?",
     re.IGNORECASE,
 )
-# Somebody by name, and a name in a messenger without its sign.
+# Somebody by name, and a name in a messenger without its sign. "Miss Dior" is a perfume, "Mr Price" a maker
+# of clothes, and "refrigerator" has an "ig" in it: so only what can be nothing else.
 _SOMEBODY = re.compile(
-    r"(?:ወ/ሮ|ወ/ሪት|ወ/ት|አቶ|ባለቤት\w*|ባለቤቷ)\s+[\u1200-\u137f]{2,}|\b(?:mr|mrs|ms|miss|owner)\b\.?\s*:?\s+[A-Z][a-z]+"
-    r"|(?:telegram|tg|ig|insta(?:gram)?|tik\s?tok|facebook|fb|ቴሌግራም|ኢንስታግራም|ቲክቶክ)\s*[:፦፡@\-]?\s*[a-z][a-z0-9_.]{4,}\s*$"
-    r"|(?:ዜሮ|zero)\s+(?:ዘጠኝ|ሰባት|nine|seven)",
-    re.IGNORECASE,
+    r"(?<!\w)(?:ወ/ሮ|ወ/ሪት|ወ/ት|አቶ|ባለቤት(?!\s+(?:ይሁ|ነ|ለመ|መሆ)))\s+[\u1200-\u137f]{2,}|(?<!\w)(?:Mr|Mrs|Ms)\.\s?[A-Z][a-z]+|\b[Oo]wner\s?:\s?[A-Z][a-z]+"
+    r"|(?<!\w)(?i:telegram|tg|ig|insta(?:gram)?|tik\s?tok|facebook|fb|ቴሌግራም|ኢንስታግራም|ቲክቶክ)"
+    r"(?:\s*[:፦፡@]\s*[A-Za-z][\w.]{3,}|\s+(?=[a-z\d.]*[_\d.])[a-z][a-z\d_.]{4,})\s*$"
+    r"|(?<!\w)(?i:ዜሮ|zero)\s+(?i:ዘጠኝ|ሰባት|nine|seven)"
 )
 _MESSENGER = (
     r"(?:telegram|whats\s?app|imo|viber|messenger|instagram|insta|facebook|fb|tik\s?tok|you\s?tube"
@@ -162,7 +164,7 @@ _NEW = re.compile(
 # "Like new" is said of what is not new, and so is how old it is.
 _AS_NEW = re.compile(
     r"\b(?:like|almost|nearly|as\s+good\s+as|looks?(?:\s+like)?|close\s+to|same\s+as|practically)\s+(?:brand\s*)?new\b"
-    r"|(?:ልክ\s+)?እንደ\s*አዲስ\w*|አዲስ\s+(?:የ?ሚመስል|ይመስላል)|\b(?:\d+|a|one|two|three|few)\s+(?:months?|years?|weeks?|yrs?)\s+old\b|\bopen[\s-]?box\b"
+    r"|(?:ልክ\s+)?እንደ\s*አዲስ\w*|አዲስ\s+(?:የ?ሚመስል|ይመስላል)|(?<!for )\b(?:\d+|a|one|two|three|few)\s+(?:months?|years?|weeks?|yrs?)\s+old\b(?!\s+(?:bab|kid|child|boy|girl))|\bopen[\s-]?box\b"
     r"|(?:\d+|አንድ|ሁለት|ሦስት|ሶስት)\s*(?:ወር|ዓመት|አመት)\s+(?:የሰራ|የሠራ|የተጠቀምኩ\w*|የቆየ)",
     re.IGNORECASE,
 )
@@ -377,7 +379,8 @@ def _sorted_out(text: str) -> _Lines:
             r"(?:or|and|እና|ወይም|ላይ|በ|ወደ|via|on|at|by|the|\W)+", bare, re.IGNORECASE
         ):
             continue
-        if public_words.leads_elsewhere(bare):
+        # "8+256 = 21,500" is a telephone with its memory and its price, and no number to call.
+        if public_words.leads_elsewhere(re.sub(r"(?<!\d)\d{1,2}\s?\+\s?\d{2,4}(?!\d)", " ", bare)):
             if not gone:
                 out.left_out.append(" ".join(raw.split()))
             continue
@@ -456,7 +459,7 @@ _LABEL_OF_TITLE = re.compile(
     re.IGNORECASE,
 )
 _PRICE_IN_TITLE = re.compile(
-    r"\s*(?:[\-–—:|,@(]\s*)*(?:(?:price|ዋጋ\w*)\s*(?:is)?\s*[:፦፡=\-]*\s*)?(?:(?:br\.?|etb|birr|ብር)\s*)?(?<![*x×_\d.,])\d[\d,. ]*(?:k|ሺህ?)?\s*(?:/=|/-)?\s*(?:birr|br\.?|etb|ብር)\b.*$"
+    r"\s*(?:[\-–—:|,@(]\s*)*(?:(?:price|ዋጋ\w*)\s*(?:is)?\s*[:፦፡=\-]*\s*)?(?:(?:br\.?|etb|birr|ብር)\s*)?(?<![*x×_\d.,+])\d[\d,. ]*(?:k|ሺህ?)?\s*(?:/=|/-)?\s*(?:birr|br\.?|etb|ብር)\b.*$"
     r"|\s*(?:[\-–—:|,@(]\s*)*(?:price|ዋጋ\w*)\s*(?:is)?\s*[:፦፡=\-].*$",
     re.IGNORECASE,
 )
@@ -517,6 +520,11 @@ def _several_products(words: Words, lines: list[str]) -> bool:
         return True
     numbered = [line for line in lines if re.match(r"\d{1,2}\s*[.)\-]\s*\D", line)]
     return len([line for line in numbered if _is_title(words, line)]) >= 2
+
+
+def words_ref(text: str) -> str:
+    """To tell the same words again once they are gone: nobody can read them in it."""
+    return hashlib.sha256(text.encode()).hexdigest()[:16]
 
 
 def frame(texts: Iterable[str], words: Words | None = None) -> frozenset[str]:

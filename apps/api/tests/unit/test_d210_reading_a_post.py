@@ -161,6 +161,7 @@ def test_no_trap_makes_it_read_a_wrong_price() -> None:
         ("iPhone 11, new battery\n32,000 birr", None),
         ("iPhone 15 brand new, sealed\n92,000 birr", "new"),
         ("አዲስ ፍሪጅ\n32,000 ብር", "new"),
+        ("Toy for 2 years old, new\n900 birr", "new"),
     ],
 )
 def test_like_new_is_not_new(words: str, condition: str | None) -> None:
@@ -209,6 +210,34 @@ def test_a_name_that_several_posts_share_stays_the_name_of_the_goods() -> None:
         assert "ዋስትና 1 ዓመት" in said.description
         assert {"Abol Trading", "እግዚአብሔር ይስጥልን"} <= set(said.left_out)
         assert "Abol" not in said.description
+
+
+@pytest.mark.parametrize(
+    ("words", "title", "birr"),
+    [
+        ("Samsung refrigerator 54,000 birr", "Samsung refrigerator", 54_000),
+        ("Silk nightgown\n1,800 birr", "Silk nightgown", 1_800),
+        ("TV big screen\n78,000 ብር", "TV big screen", 78_000),
+        ("iPhone lightning\n900 birr", "iPhone lightning", 900),
+        ("Miss Dior 4,500 birr", "Miss Dior", 4_500),
+        ("Mr Price shirt 900 birr", "Mr Price shirt", 900),
+        (
+            "Toyota Corolla one owner clean\n1,650,000 birr",
+            "Toyota Corolla one owner clean",
+            1_650_000,
+        ),
+        ("የቤት ካርታ ባለቤትነት ማረጋገጫ ያለው\n5,000,000 ብር", "የቤት ካርታ ባለቤትነት ማረጋገጫ ያለው", 5_000_000),
+        ("Infinix Hot 40i 8+256 = 21,500 Birr", "Infinix Hot 40i 8+256", 21_500),
+    ],
+)
+def test_goods_are_no_names_of_people(words: str, title: str, birr: int) -> None:
+    """ "Refrigerator" has an "ig" in it, and "8+256 = 21,500" the digits of a telephone number."""
+    said = read(words, WORDS)
+    assert (said.title, said.price_santim) == (title, birr * 100)
+
+
+def test_two_telephones_with_two_prices_are_asked_about() -> None:
+    assert read("ThinkPad T480 41k, T490 46k", WORDS).price_santim is None
 
 
 @pytest.mark.parametrize("line", ["Telegram abebe_shop", "ወ/ሮ ሰላም ጋር", "ባለቤት አበበ ከበደ"])

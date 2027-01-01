@@ -19444,6 +19444,7 @@ A helper that had built nothing of it read and ran the whole. Everything it name
 - **The same post with the sender's name hidden** was another post, and passed by what staff had decided about a channel. Its photos keep their number at Telegram, and are compared.
 - **A piece of an album that came late** became a second draft; it joins the first one.
 - **Typed changes were lost** further down the page while photos arrived.
+- **In a second look:** the first repair took "refrigerator" for a name on Instagram and "Miss Dior" for a person; only what can be nothing else is one now. Also repaired: a post that passes through a channel of one's own, one photo for two goods, a photo that comes while its draft goes, and goods that staff allow after more than 30 days.
 - Smaller: more than sixty combinations of size and colour are said and not cut off; old drafts go all of them, and not those that staff are looking at; somebody who has not said for which shop stands in nobody's way; whoever works in several shops reads for which one the posts were taken; two goods may share a picture; the next shop with a channel is looked at also where the one before was refused; names of people stay out of the words.
 
 ### 7. Existing tests that were changed
@@ -19461,4 +19462,4 @@ None checks less than before.
 
 ### 8. New tests
 
-`test_d210_posts_become_goods.py` (16), `test_d210_what_the_review_found.py` (15), `test_d210_reading_a_post.py` (64, with the 306 posts and the 171 traps), and the journey `posts.mjs`. The pages: `docs/design/screenshots/posts.md`.
+`test_d210_posts_become_goods.py` (16), `test_d210_what_the_review_found.py` (21), `test_d210_reading_a_post.py` (75, with the 306 posts and the 171 traps), and the journey `posts.mjs`. The pages: `docs/design/screenshots/posts.md`.

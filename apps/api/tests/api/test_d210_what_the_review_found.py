@@ -9,7 +9,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import pytest
-from sqlalchemy import func, select, text
+from sqlalchemy import func, select, text, update
 from sqlalchemy.orm import Session as DbSession
 
 from markx.accounts.models import User
@@ -18,7 +18,7 @@ from markx.core.db import session_scope
 from markx.core.storage import StorageUnavailable, get_private_storage
 from markx.notifications.texts import render_telegram
 from markx.offers import listings
-from markx.posts import channels, drafts, photos
+from markx.posts import arriving, channels, drafts, photos
 from markx.posts.models import BroughtMessage, BroughtPhoto, BroughtPost, ChannelState
 from markx.sellers.models import SellerMember
 from markx.worker import jobs
@@ -346,3 +346,104 @@ def test_what_is_left_out_of_the_words_is_said(bazaar: Bazaar, db: DbSession) ->
     _arrive(db)
     for one in _page(bazaar.a, bazaar.a_id)["drafts"]:
         assert all(line in one["description"] or line in one["left_out"] for line in lines)
+
+
+# -- the second look ------------------------------------------------------------------------------------
+
+
+def test_hidden_first_and_openly_later_is_one(bazaar: Bazaar, db: DbSession) -> None:
+    _connect(db, bazaar.b, OTHER_TG)
+    _picture("one")
+    _pass_on(PHONE, photo="one", post=1)
+    _arrive(db)
+    _pass_on(PHONE, photo="one", channel=None, tg=OTHER_TG)
+    assert _arrive(db)[0]["drafts"] == 1
+    _pass_on(PHONE, photo="one", post=1, tg=OTHER_TG)
+    assert _arrive(db)[0]["again"] == 1
+
+
+def test_a_channel_of_ones_own_in_between_changes_nothing(bazaar: Bazaar, db: DbSession) -> None:
+    """Passed into another channel with the name hidden, and from there openly: the photo says whose it is."""
+    _connect(db, bazaar.b, OTHER_TG)
+    _picture("one")
+    _pass_on(PHONE, photo="one", post=1)
+    _arrive(db)
+    _pass_on(PHONE, photo="one", post=5, channel=-100777, tg=OTHER_TG)
+    _arrive(db)
+    assert "channel_held" in _page(bazaar.b, bazaar.b_id)["drafts"][0]["missing"]
+    # The shop's own two channels are its own affair.
+    _pass_on("Nokia 105\nዋጋ 1,500 ብር", photo="one", post=6, channel=-100778)
+    assert _arrive(db)[0]["drafts"] == 1
+
+
+def test_one_photo_for_two_goods_makes_two(bazaar: Bazaar, db: DbSession) -> None:
+    _picture("one")
+    both = ("የወንዶች ቦርሳ ትልቅ\nዋጋ 2,300 ብር", "የወንዶች ቦርሳ ትንሽ\nዋጋ 1,900 ብር")
+    _pass_on(both[0], photo="one", channel=None)
+    _arrive(db)
+    _for_all(bazaar)
+    _put_up(bazaar, db)
+    for words, drafts_, again in ((both[1], 1, 0), (both[1], 0, 1), (both[0], 0, 1)):
+        _pass_on(words, photo="one", channel=None)
+        told = _arrive(db)[0]
+        assert (told["drafts"], told["again"]) == (drafts_, again)
+
+
+def test_goods_that_staff_allow_late_are_still_there(bazaar: Bazaar, db: DbSession) -> None:
+    _connect(db, bazaar.b, OTHER_TG)
+    _picture("one")
+    for telegram_id in (OWNER_TG, OTHER_TG):
+        _pass_on(PHONE, photo="one", post=1, tg=telegram_id)
+        _arrive(db)
+    long_ago = datetime.now(UTC) - timedelta(days=35)
+    db.execute(update(BroughtPost).values(touched_at=long_ago))
+    db.commit()
+    assert drafts.prune(db, datetime.now(UTC)) == 0
+    path = f"/admin/brought-channels/{CHANNEL}/{bazaar.a_id}"
+    allowed = bazaar.staff.post(path, json={"allow": True, "note": "Asked by telephone."})
+    assert allowed.status_code == 200
+    assert drafts.prune(db, datetime.now(UTC)) == 0
+
+
+def test_a_photo_that_comes_while_its_draft_goes_leaves_no_file(
+    bazaar: Bazaar, db: DbSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _picture("one")
+    _pass_on(PHONE, photo="one", post=1)
+    arriving.sort_out(db, _later())
+    db.commit()
+    post_id = db.scalars(select(BroughtPost.id)).one()
+    db.rollback()
+    kept: list[str] = []
+    store = type(get_private_storage())
+    real = store.put
+
+    def put(self: Any, key: str, *args: Any, **more: Any) -> Any:
+        kept.append(key)
+        return real(self, key, *args, **more)
+
+    monkeypatch.setattr(store, "put", put)
+    path = f"/seller/{bazaar.a_id}/posts/throw-away"
+    with session_scope() as worker:
+        assert photos.fetch(worker, _later()) == 1
+        beside = threading.Thread(target=lambda: bazaar.a.post(path, json={"ids": [str(post_id)]}))
+        beside.start()
+        time.sleep(1)
+    beside.join()
+    run_once()
+    assert kept
+    for key in kept:
+        with pytest.raises(LookupError):
+            get_private_storage().get(key)
+
+
+def test_a_late_photo_joins_what_is_on_its_way_up(bazaar: Bazaar, db: DbSession) -> None:
+    _picture("one")
+    _picture("two")
+    _pass_on(PHONE, photo="one", album="g", post=1)
+    _arrive(db)
+    _for_all(bazaar)
+    bazaar.a.post(f"/seller/{bazaar.a_id}/posts/put-up", json={})
+    _pass_on(photo="two", album="g", post=2)
+    _arrive(db)
+    assert db.scalar(select(func.count()).select_from(BroughtPhoto)) == 2

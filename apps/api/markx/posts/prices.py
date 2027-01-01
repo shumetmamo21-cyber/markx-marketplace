@@ -290,6 +290,7 @@ def _in_pieces(text: str, at: int, end: int) -> bool:
 
 
 _ANY = re.compile(rf"(?<![\d.,])(?:{_NUMBER})", re.IGNORECASE)
+_SO_MANY = re.compile(rf"\s?({_THOUSAND}|{_MILLION})(?![^\W\d_])", re.IGNORECASE)
 _A_YEAR = re.compile(
     r"(?<=(?:19|20)\d\d)\s?[/\-–](?:\s?(?:19|20))?\d\d(?!\d|,\d)|\s*(?:model|ሞዴል|ዓ\.?ም|made|edition|ስሪት|e\.?c|g\.?c)",
     re.IGNORECASE,
@@ -308,9 +309,13 @@ def _left_over(text: str, found: list[_Found]) -> list[int | None]:
     out: list[int | None] = []
     for match in _ANY.finditer(text):
         at, end = match.span()
-        if (
-            any(one.at < end and at < one.end for one in found)
-            or len(re.sub(r"\D", "", match[0])) < 3
+        times = _SO_MANY.match(text, end)
+        if times and re.match(
+            r"\s*(?:gold|ወርቅ|የወርቅ)", text[times.end() : times.end() + 12], re.IGNORECASE
+        ):
+            continue  # "21k gold"
+        if any(one.at < end and at < one.end for one in found) or (
+            times is None and len(re.sub(r"\D", "", match[0])) < 3
         ):
             continue
         if re.match(r"[^\W\d_በከለየ]", text[at - 1 : at] or " ") or _COUNTS.match(text, end):
@@ -323,14 +328,12 @@ def _left_over(text: str, found: list[_Found]) -> list[int | None]:
             continue  # silver; and "2003-2005"
         if _NAMED.search(before) or _A_YEAR.match(text, end) or re.search(r"[+#]\s*$", before):
             continue
-        if re.match(r"[^\W\d_]", text[end : end + 1]) and not re.match(
-            rf"(?:{_THOUSAND}|{_MILLION})(?![^\W\d_])", text[end : end + 12], re.IGNORECASE
-        ):
+        if times is None and re.match(r"[^\W\d_]", text[end : end + 1]):
             continue  # "600D"
         clause = _clause(text, at, end)
         if _OTHER_MONEY.search(clause) and not _INCLUDED.search(clause):
             continue
-        value, commas = _value(match[0], None), "," in match[0]
+        value, commas = _value(match[0], times[1] if times else None), "," in match[0]
         if value is None and not commas:
             continue
         like = value is None or any(value * 4 >= one and value <= one * 4 for one in values)
