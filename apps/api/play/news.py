@@ -54,6 +54,8 @@ ALSO_BY_EMAIL = frozenset(
 )  # fmt: skip
 COUNTED = ("order.", "dispute.", "kept.", "bill.", "seller.weekly", "seller.prices",
            "seller.away", "seller.back", "seller.orders_waited", "seller.rest_day", "question.")  # fmt: skip
+# The one kind of news that takes every way that a shop has (D-203).
+NEW_ORDER = "order.placed_for_seller"
 # What the founder hears of each order until the first goal is reached, and what goes on after it.
 STAFF_LINES = {
     "came": ("አዲስ ትዕዛዝ፦", "A new order:"),
@@ -84,6 +86,8 @@ class Told:
         self._news = 0
         self.order_emails: list[tuple[datetime, bool]] = []
         self.by_page_only = 0
+        # By which ways each has heard of a new order of the shop, by its code.
+        self.rang: dict[tuple[str, str], set[str]] = defaultdict(set)
         self.excused: dict[str, int] = defaultdict(int)
         self.founder_more = 0
         self.founder_heard: list[tuple[datetime, str, str, int | None]] = []
@@ -149,6 +153,13 @@ class Told:
                 continue  # of a week before the play, which waited for room among the emails
             if heard.kind == "seller.weekly_report":
                 self._weekly(person, heard)
+            if heard.kind == NEW_ORDER:
+                # A shop hears of a new order by every way that it has, and once by each (D-203).
+                ways = self.rang[person.name, code]
+                again, known = heard.by in ways, bool(ways)
+                ways.add(heard.by)
+                if known and not again and not fits:
+                    continue
             if not fits:
                 self._wrong(
                     f"{person.name} was told {heard.kind} of {code} by {heard.by} once too often"

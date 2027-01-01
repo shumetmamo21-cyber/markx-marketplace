@@ -21,7 +21,7 @@ import { spawnSync } from 'node:child_process';
 import { randomInt } from 'node:crypto';
 import { createRequire } from 'node:module';
 
-import { accessible, BASE, caller, connection, expect, fits, letters, main, nothingElseWentWrong, PHONE, SHOPS, signIn, signInStaff, watch, weigh, weightOf } from './phone.mjs';
+import { accessible, BASE, caller, connection, expect, fits, letters, main, NOTHING_BETWEEN, nothingElseWentWrong, PHONE, SHOPS, signIn, signInStaff, watch, weigh, weightOf } from './phone.mjs';
 import { BRAND, BRAND_AM, messages } from './name.mjs';
 
 const { chromium, webkit, firefox } = createRequire(import.meta.url)('playwright');
@@ -40,7 +40,7 @@ const said = (text, values) => Object.entries(values).reduce((all, [name, value]
 const browser = await engine.launch();
 try {
   const open = async (who, options = { ...PHONE, ...(engine === firefox ? { isMobile: undefined } : {}) }) => {
-    const context = await browser.newContext({ ...options, ...(shots ? { deviceScaleFactor: 2 } : {}) });
+    const context = await browser.newContext({ ...NOTHING_BETWEEN, ...options, ...(shots ? { deviceScaleFactor: 2 } : {}) });
     // What the phone offers for sharing: kept here instead of being shown.
     await context.addInitScript(() => { window.shared = []; navigator.share = async (what) => { window.shared.push(what); }; });
     if (SLOW) context.setDefaultTimeout(60_000);

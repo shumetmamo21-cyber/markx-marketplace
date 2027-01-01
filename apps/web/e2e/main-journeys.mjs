@@ -117,13 +117,16 @@ async function beforeItAnswers(page, path, act) {
   const scripts = new Promise((resolve) => { come = resolve; });
   let held = 0;
   const hold = async (route) => { held += 1; await scripts; await route.continue().catch(() => {}); };
+  // The phone's own program (D-203) is put away for this one page: in WebKit the scripts of a page that
+  // it looks after pass through it, where nothing can hold them back. The page brings it again.
+  if (page.url().startsWith(BASE)) await page.evaluate(async () => { for (const one of (await navigator.serviceWorker?.getRegistrations()) ?? []) await one.unregister(); });
   await page.route('**/_next/static/**/*.js*', hold);
   await page.goto(`${BASE}${path}`, { waitUntil: 'commit' });
   await act();
+  expect(held > 0, `no script of ${path} was held back, so nothing had to wait`);
   await page.locator('[data-early]').waitFor();
   // Somebody who listens is told that it waits (D-137).
   await page.locator('#early-said[aria-live=polite]', { hasText: /\S/ }).waitFor({ state: 'attached' });
-  expect(held > 0, `no script of ${path} was held back`);
   come();
   await page.locator('[data-early]').waitFor({ state: 'detached' });
   await page.locator('#early-said:empty').waitFor({ state: 'attached' });
@@ -143,8 +146,10 @@ async function telegramSends(from, message) {
 
 const browser = await engines[ENGINE].launch();
 try {
-  const open = async (who, { slow = SLOW } = {}) => {
-    const page = await (await browser.newContext({ ...DEVICE, locale: 'en-GB' })).newPage();
+  // `program`: whether the phone keeps the site's own program (D-203). Not where an answer is held back:
+  // in WebKit it passes through that program, past what holds it.
+  const open = async (who, { slow = SLOW, program = true } = {}) => {
+    const page = await (await browser.newContext({ ...DEVICE, locale: 'en-GB', serviceWorkers: program ? 'allow' : 'block' })).newPage();
     page.setDefaultTimeout(PATIENCE);
     watch(page, who);
     if (slow) {
@@ -307,7 +312,7 @@ try {
   console.log('4 the shop accepted, packed and sent it, and typed the buyer\'s code; the buyer has the phone');
 
   // 5. Telegram.
-  const person = await open('the person with Telegram');
+  const person = await open('the person with Telegram', { program: false });
   // The page asks whether a sign-in is waiting in this browser. On a slow network
   // that answer ("none") can come after the next one, and must not undo it.
   let begun;

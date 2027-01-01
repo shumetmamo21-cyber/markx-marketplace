@@ -19,7 +19,7 @@
 import { randomInt } from 'node:crypto';
 import { createRequire } from 'node:module';
 
-import { accessible, BASE, caller, expect, findOffers, fits, letters, main, nothingElseWentWrong, PHONE, SHOPS, signIn, signInStaff, watch } from './phone.mjs';
+import { accessible, BASE, caller, expect, findOffers, fits, letters, main, NOTHING_BETWEEN, nothingElseWentWrong, PHONE, SHOPS, signIn, signInStaff, watch } from './phone.mjs';
 import { choosePlace } from './place.mjs';
 import { SHORT, messages } from './name.mjs';
 
@@ -36,7 +36,7 @@ const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebK
 const browser = await engine.launch();
 try {
   const open = async (who, more = {}) => {
-    const context = await browser.newContext({ ...PHONE, ...(engine === firefox ? { isMobile: undefined } : {}), ...(shots ? { deviceScaleFactor: 2 } : {}), ...more });
+    const context = await browser.newContext({ ...NOTHING_BETWEEN, ...PHONE, ...(engine === firefox ? { isMobile: undefined } : {}), ...(shots ? { deviceScaleFactor: 2 } : {}), ...more });
     // How often the phone was asked where it is.
     await context.addInitScript(() => {
       window.asked = 0;
