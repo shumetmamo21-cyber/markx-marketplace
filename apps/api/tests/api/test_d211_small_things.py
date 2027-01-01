@@ -92,6 +92,9 @@ def test_a_word_that_is_never_sold_is_named_where_it_stands(bazaar: Bazaar, db: 
     )
     assert refused(title_en="A pistol") == "title"
     assert refused(description_en="Nearly a pistol.") == "description"
+    # Written in both languages, and wrong in one of them.
+    assert refused(title_am="A pistol") == "title_am"
+    assert refused(description_am="Nearly a pistol.") == "description_am"
     size = {"differs_in": [{"kind": "size"}], "choices": [{"words": ["pistol"], "quantity": 1}]}
     assert refused(**size) == "choices"
 

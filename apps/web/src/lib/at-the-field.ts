@@ -132,14 +132,25 @@ function put(control: Control, text: string, aloud: boolean) {
   control.setAttribute("aria-invalid", "true");
   control.setAttribute("aria-describedby", [control.getAttribute("aria-describedby"), said.id].filter(Boolean).join(" "));
   const radio = (control as HTMLInputElement).type === "radio";
+  const wrong = !control.validity.valid;
+  // What is wrong with a day or with all sizes together is put right in any field of them.
+  const around = control.closest<HTMLElement>("[data-around]");
+  const field = control.dataset.field ?? "";
+  const together = around && (field === around.dataset.around || (/\.\d+$/.test(around.dataset.around ?? "") && field.startsWith(`${around.dataset.around}.`))) ? around : null;
   const mine = new AbortController();
   // Of several to choose from, any of them puts it right.
   const right = ({ target }: Event) => {
-    if (target !== control && !(radio && (target as HTMLInputElement).name === control.name)) return;
+    if (target === control || (radio && (target as HTMLInputElement).name === control.name) || together?.contains(target as Node)) goes();
+  };
+  const goes = () => {
     forget(control, said);
     mine.abort();
   };
   for (const event of ["input", "change"]) document.addEventListener(event, right, { signal: mine.signal });
+  // A button beside it, such as "+" or a price to press, fills it in without a word to anybody.
+  if (wrong) document.addEventListener("click", () => setTimeout(() => {
+    if (!mine.signal.aborted && control.validity.valid) goes();
+  }, 50), { signal: mine.signal });
   goesWithIt();
 }
 
@@ -183,15 +194,20 @@ function kindAt(control: Control, { field, kind, n }: Refused): Said {
 }
 
 let waiting = new Set<Control>();
+let onItsWay = false;
 /** The browser says it of each field by itself, one right after the other: all are heard, and the page goes to
  * the first of them. */
 export async function heard(control: Control): Promise<void> {
   waiting.add(control);
-  if (waiting.size > 1) return;
+  // One that is pressed again while the words are on their way is heard already.
+  if (onItsWay) return;
+  onItsWay = true;
   await Promise.resolve();
   const known = await load().catch((why: unknown) => {
     waiting = new Set();
     throw why;
+  }).finally(() => {
+    onItsWay = false;
   });
   // On a slow phone something was put right, or sent once more, while the words were on their way.
   const all = [...waiting].filter((one) => one.isConnected && !one.validity.valid);

@@ -53,7 +53,11 @@ const inBoth = async (page, name, go, part) => {
     await look(page, name, lang, part?.(lang));
   }
 };
-/** A picture of one colour, drawn by the browser itself. */
+/** The worker makes the pictures of a new product. */
+function work() {
+  const worker = spawnSync('uv', ['run', '--no-sync', 'python', '-m', 'markx.worker', '--once'], { cwd: new URL('../../api/', import.meta.url), encoding: 'utf8' });
+  expect(worker.status === 0, `the worker pass failed: ${`${worker.stdout}${worker.stderr}`.slice(-600)}`);
+}
 const puts = (page, seller, listing) => page.evaluate(async ([id, more]) => {
   const csrf = decodeURIComponent((document.cookie.split('; ').find((c) => c.startsWith('markx_csrf=')) || '=').split('=')[1]);
   const all = (list) => list.flatMap((one) => [one, ...all(one.children ?? [])]);

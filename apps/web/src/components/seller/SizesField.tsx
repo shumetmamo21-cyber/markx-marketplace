@@ -28,7 +28,7 @@ export function SizesField({ value, onChange, madeToOrder, t, price }: { value: 
   const sent = choices.filter((words) => madeToOrder || (value.counts[keyOf(words)] ?? "").trim() !== "").map(keyOf);
   const put = (kind: Kind, words: string[]) => set({ words: { ...value.words, [kind]: inOrder(words, USUAL[kind]) } });
   return (
-    <fieldset className="space-y-3" data-sizes="">
+    <fieldset className="space-y-3" data-sizes="" data-around="choices">
       <legend className="text-sm font-semibold">{t.ask}</legend>
       <div className="grid grid-cols-2 gap-2">
         {([false, true] as const).map((yes) => (

@@ -62,7 +62,7 @@ export function HoursForm({ sellerId, week, usual, names, waits, t }: { sellerId
       <ul className="divide-y divide-line">
         {days.map((day, at) => (
           <li key={names[at]}>
-            <fieldset className="min-w-0 space-y-2 py-3" data-day={at}>
+            <fieldset className="min-w-0 space-y-2 py-3" data-day={at} data-around={`week.${at}`}>
               <legend className="sr-only">{names[at]}</legend>
               <label className="flex min-h-12 flex-wrap items-center gap-x-3">
                 <input type="checkbox" checked={day.open} onChange={(event) => change(at, { open: event.target.checked })} className="h-5 w-5 shrink-0" />

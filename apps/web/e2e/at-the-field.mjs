@@ -377,6 +377,8 @@ await product_({});
 await theSizes('en', []);
 await up();
 await one(shop, 'yes, it comes in sizes, and none is chosen', 'choices', t.apiErrors.choices_missing);
+await shop.locator('[data-sizes]').getByText('M', { exact: true }).tap();
+await none_(shop, 'a size is chosen now');
 await product_({});
 await theSizes('en', ['XS', 'S', 'M', 'L', 'XL', 'XXL', 'XXXL', '36', '37', '38', '39', '40', '41', '42', '43', '44']);
 await shop.locator('[data-sizes]').getByRole('checkbox', { name: t.sizes.colour, exact: true }).check();
@@ -407,6 +409,8 @@ await shop.locator('[data-field="week.2.open"]').fill('18:00');
 await shop.locator('[data-field="week.2.close"]').fill('09:00');
 await send(shop, t.hours.save);
 await one(shop, 'a day that ends before it begins', 'week.2.close', t.apiErrors.hours_end_before_begin);
+await shop.locator('[data-field="week.2.open"]').fill('08:00');
+await none_(shop, 'the day begins earlier now');
 
 // Who stands in the only wrong field hears it: nobody goes there.
 await guest.goto(`${BASE}/en/ask`);
@@ -418,11 +422,13 @@ await asked.press('Enter');
 await guest.locator('[data-said-at-the-field]').waitFor();
 expect(same((await words(guest)).map(({ loud, here }) => [loud, here]), [[true, true]]), `Enter in the wrong field: ${JSON.stringify(await words(guest))}`);
 
-// On a slow phone somebody presses again, and then puts it right, while the words are on their way.
+// On a slow phone somebody presses again while the words are on their way; or puts it right meanwhile.
 await guest.reload();
 await guest.waitForLoadState('networkidle');
 let go_;
-const gate = new Promise((done) => { go_ = done; });
+let gate;
+const shut = () => { gate = new Promise((done) => { go_ = done; }); };
+shut();
 await guest.route('**/field-words/**', async (route) => { await gate; await route.continue(); });
 const query = guest.getByRole('main').locator('input[name=query]');
 await query.fill('');
@@ -432,9 +438,17 @@ await query.fill('A lamp');
 go_();
 await guest.waitForTimeout(600);
 await none_(guest, 'it was put right while the words were on their way');
+await guest.reload();
+await guest.waitForLoadState('networkidle');
+shut();
 await query.fill('');
-for (let n = 0; n < 3; n += 1) await sendIt.tap();
-await one(guest, 'pressed three times', 'query', t.atField.missing);
+for (let n = 0; n < 3; n += 1) {
+  await sendIt.tap();
+  await guest.waitForTimeout(100);
+}
+go_();
+await guest.waitForTimeout(600);
+await one(guest, 'pressed three times, and the words came then', 'query', t.atField.missing);
 
 // What was typed for a product comes back with "back", also where the browser brings a part of it by itself.
 await product_({ quantity: '7' });

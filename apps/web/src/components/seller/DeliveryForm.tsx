@@ -133,7 +133,8 @@ export function DeliveryForm({ sellerId, said, lang, t }: { sellerId: string; sa
     else setSaved(true);
     return !error;
   });
-  const failure = failed === "delivery_fee_too_high" ? fill(w.tooHigh, { price: formatPrice(said.max_fee_santim, lang) }) : failed ? apiErrorText(t, failed) : "";
+  const tooDear = [...(own === "shop" ? [ownTerms.price] : []), ...(other === "all" ? [others.price] : []), ...(other === "none" ? [] : rows.filter((row) => row.sends).map((row) => row.price))].some((price) => santim(price) > said.max_fee_santim);
+  const failure = failed === "delivery_fee_too_high" || (failed === "validation_failed" && tooDear) ? fill(w.tooHigh, { price: formatPrice(said.max_fee_santim, lang) }) : failed ? apiErrorText(t, failed) : "";
   return (
     <form
       method="post"
