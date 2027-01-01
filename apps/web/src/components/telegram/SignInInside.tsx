@@ -10,6 +10,7 @@ import { apiErrorText, type ErrorTexts, fill, type Locale, type Messages } from 
 import { rulesChanged } from "@/lib/rules-changed";
 import { safeNext } from "@/lib/safe-next";
 import { BUTTON, BUTTON_QUIET, CARD, FIELD, LINK } from "@/lib/ui";
+import { goOn } from "@/lib/go-on";
 
 import { PageLink } from "../PageLink";
 import { ProblemNotice } from "../Resilience";
@@ -31,8 +32,7 @@ export function SignInInside({ lang, t, known, next, rules, rulesSeen }: { lang:
   const [late, setLate] = useState(false);
 
   const done = () => {
-    router.replace(safeNext(next, `/${lang}/orders`));
-    router.refresh();
+    goOn(router, safeNext(next, `/${lang}/orders`));
   };
   const failed = (error: unknown) => {
     const code = errorCode(error);

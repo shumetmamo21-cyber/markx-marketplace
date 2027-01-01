@@ -130,6 +130,9 @@ async function beforeItAnswers(page, path, act) {
   come();
   await page.locator('[data-early]').waitFor({ state: 'detached' });
   await page.locator('#early-said:empty').waitFor({ state: 'attached' });
+  // What was pressed leads on to another page. The brake goes when nothing is on its way any more, and not in
+  // the middle of it (D-211): once, on GitHub, the answer of that page never came to the browser.
+  await page.waitForLoadState('networkidle', { timeout: PATIENCE }).catch(() => {});
   await page.unroute('**/_next/static/**/*.js*', hold);
 }
 
