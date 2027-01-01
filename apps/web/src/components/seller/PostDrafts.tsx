@@ -205,7 +205,7 @@ function One({ draft, lang, sellerId, categories, busy, ready, t, onChanged, onP
   const goesUp = draft.state === "wanted";
   const photo = draft.photos.find((one) => one.url);
   // What it goes on sale as: "New · Phones".
-  const about = [draft.condition ? t.condition[draft.condition] : "", categories.find((one) => one.id === draft.category_id)?.label].filter(Boolean).join(" · ");
+  const about = [draft.condition ? t.condition[draft.condition] : "", categories.find((one) => one.id === draft.category_id)?.label.replace(/^[—\s]+/, "")].filter(Boolean).join(" · ");
   const said = (kind: "size" | "colour", words: string[]) => listed(words.map((word) => wordSaid(kind, word, t.sizes)), lang);
   const ofPhoto = async (run: Promise<{ data?: Draft; error?: unknown }>) => {
     const { data, error } = await run;
