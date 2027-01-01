@@ -258,8 +258,9 @@ def _refuse_while_off() -> None:
         )
 
 
-# A count: its name, its limit and how long it runs.
+# A count: its name, its limit and how long it runs; None: in any 24 hours (D-208).
 _Bucket = tuple[str, int, timedelta]
+_AnyBucket = tuple[str, int, timedelta | None]
 
 
 def _requests_paused(details: dict[str, Any] | None = None) -> RateLimited:
@@ -270,8 +271,10 @@ def _requests_paused(details: dict[str, Any] | None = None) -> RateLimited:
     )
 
 
-def _everyones(db: DbSession, ip: str | None, whose: str = "email") -> list[_Bucket]:
-    """The counts of one network address and of its network (P-122-3), of `whose` requests."""
+def _everyones(db: DbSession, ip: str | None, whose: str = "email") -> list[_AnyBucket]:
+    """The counts of one network address and of its network (P-122-3), of `whose` requests. That of
+    the network is of any 24 hours: many buyers share it, so it stands high, and around midnight
+    it must not let twice as many through (D-208)."""
     return [
         (
             f"{whose}:ip:{ip or 'unknown'}",
@@ -281,7 +284,7 @@ def _everyones(db: DbSession, ip: str | None, whose: str = "email") -> list[_Buc
         (
             f"{whose}:net:{service._network_of(ip)}",
             settings.get_int(db, "auth.email_requests_per_network_per_day"),
-            _DAY,
+            None,
         ),
     ]
 
@@ -294,7 +297,10 @@ def _count_request(db: DbSession, ip: str | None, whose: str = "email") -> None:
     """A request that may send an email, from someone MarkX does not know."""
     for bucket, limit, window in _everyones(db, ip, whose):
         try:
-            ratelimit.hit(bucket, limit, window)
+            if window is None:
+                ratelimit.hit_in_any_day(bucket, limit)
+            else:
+                ratelimit.hit(bucket, limit, window)
         except RateLimited as exc:
             raise _requests_paused(exc.details) from exc
 
@@ -318,14 +324,16 @@ def _refuse_from_a_full_network(db: DbSession, ip: str | None) -> None:
     network has no room in either count, the refusal takes nothing of what
     they may still ask for somewhere else. It only looks."""
 
-    def full(bucket: _Bucket) -> bool:
+    def full(bucket: _AnyBucket) -> int | None:
         name, limit, window = bucket
-        return ratelimit.current(name, window) >= limit
+        if window is None:
+            return ratelimit.full_in_any_day(name, limit)
+        return ratelimit.seconds_left(window) if ratelimit.current(name, window) >= limit else None
 
-    if full(_ours(ip)):
+    if full(_ours(ip)) is not None:
         for bucket in _everyones(db, ip):
-            if full(bucket):
-                raise _requests_paused({"retry_after_seconds": ratelimit.seconds_left(bucket[2])})
+            if (seconds := full(bucket)) is not None:
+                raise _requests_paused({"retry_after_seconds": seconds})
 
 
 def _address_paused(details: dict[str, Any] | None = None) -> RateLimited:
