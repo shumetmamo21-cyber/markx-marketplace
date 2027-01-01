@@ -8,6 +8,7 @@ import { fill, type Locale, type Messages } from "@/lib/i18n";
 import { rulesChanged } from "@/lib/rules-changed";
 import { safeNext } from "@/lib/safe-next";
 import { signInProblem } from "@/lib/sign-in-problem";
+import { goOn } from "@/lib/go-on";
 
 import { ProblemNotice } from "./Resilience";
 import { TurnstileWidget } from "./TurnstileWidget";
@@ -97,8 +98,7 @@ export function SignInForm({ lang, t, next, dev, siteKey, rulesSeen, changedText
           return fail(error);
         }
         // Checked again here, so this form is safe whoever renders it (SEC-1).
-        router.replace(safeNext(next, `/${lang}/orders`));
-        router.refresh();
+        goOn(router, safeNext(next, `/${lang}/orders`));
       }}
     >
       <p role="status">{fill(t.codeSent, { phone: step.masked, minutes: step.minutes })}</p>

@@ -11,6 +11,7 @@ import { apiErrorText, fill, type Locale, type Messages } from "@/lib/i18n";
 import { rulesChanged } from "@/lib/rules-changed";
 import { safeNext } from "@/lib/safe-next";
 import { BUTTON_QUIET, CARD, LINK } from "@/lib/ui";
+import { goOn as toTheNext } from "@/lib/go-on";
 
 import { EmailField, Field, input, primary } from "../EmailForms";
 import { PageLink } from "../PageLink";
@@ -47,8 +48,7 @@ export function GoogleBack({ lang, g, t, telegram, security, signedIn, rules, ru
 
   const goOn = useCallback((next?: string | null) => {
     // Checked again here: the server gives it back as it came (SEC-1).
-    router.replace(safeNext(next ?? undefined, `/${lang}/orders`));
-    router.refresh();
+    toTheNext(router, safeNext(next ?? undefined, `/${lang}/orders`));
   }, [lang, router]);
 
   const show = useCallback((now: Stands) => {

@@ -19490,6 +19490,7 @@ None checks less than before.
 - **A guest's code for the door** that the phone keeps for the way without network (D-203) goes when the order has ended: with a network the phone asks twice a day at most whether it goes on, also when its page is never opened again. It also goes seven days after the goods should have been there. Both happen when somebody opens any page of MarkX again on that phone: a phone that never does keeps it in its storage.
 - **On a slow phone** a number that was typed stays when the bank is chosen after it, and an old draft of a product comes back beside what was typed or chosen meanwhile, and not over it.
 - **A website that hangs again and again** raises an alarm: the process that looks after the others (D-206) tells the API of each one that it had to end, inside the server alone. **A stranger who opens a page of the staff** is led to the sign-in, as before, and is no error in the log any more.
+- **A page that never comes:** after signing in or making an account the button could wait for ever, because nothing ends the waiting for the next page when a network swallows its answer. After 20 seconds the browser opens that page by itself (`lib/go-on.ts`). This was seen once in a check on GitHub: the account was there, the server had answered, and "Creating your account…" still stood on the screen. What had swallowed the answer there is UNKNOWN: in about 3,600 tries here it did not happen again. It was the moment in which that test takes its own brake off the network, so the test waits now until nothing is on its way.
 - **"Phone confirmed"** says "Phone of the owner confirmed" when the shop gives its buyers another number than the one that was confirmed.
 - **Pillow:** 13.1.0 was not out on 1 January 2027. The exception runs until 15 February 2027, as the founder decided.
 
@@ -19499,6 +19500,7 @@ None checks less than before.
 | --- | --- | --- |
 | P-211-1 | A guest's code goes 7 days after the goods should have arrived; where nobody said a day, they should arrive within 14 days of the order | A late parcel is still opened with it; nobody else finds it on the phone weeks later |
 | P-211-2 | Three times in 24 hours that the website hung is a warning, ten times are critical | Once is an accident, and a new process is there within a minute |
+| P-211-3 | A page that has not come 20 seconds after signing in is opened anew | Longer than any page takes that still comes |
 
 ### 4. Existing tests that were changed
 
@@ -19507,6 +19509,7 @@ None checks less than before.
 | `test_telegram_bot.py` (the new order names the products) | The message has one more line, the number of pieces; the test reads both lines |
 | `inside-telegram.mjs` | Sara's phone stands for an older iPhone now and has no service worker, so that the question can be seen; three more answers "not signed in" are expected. The other people in it are as before |
 | `test_proxy_upload_routes.py`, `worker.test.ts` | One more address that the front door never passes on; the stand-in for the phone's store can keep something now, and a test waits for what the program goes on with after its answer |
+| `main-journeys.mjs` | It takes its brake off the network only when nothing is on its way; what it looks at is as before |
 | `shop-pays-its-bill.mjs`, `posts.mjs`, `team-invitation.mjs` | What is refused is looked for at its field, and not only somewhere on the page |
 | `test_catalog.py`, `test_d114_made_to_order.py` | A refusal about one field names it; the tests read what is said, and the field too |
 | `test_seller_onboarding.py` | A shop's checks have one more, "Phone of the owner confirmed"; the test reads that all others are done and this one is not needed |
@@ -19531,4 +19534,4 @@ A helper that had built nothing of it read and ran the whole. Everything that it
 
 ### 6. New tests
 
-`test_d211_small_things.py` (13), `at-the-field.test.ts`, `for-shops.test.ts`, more in `worker.test.ts`, `inside.test.ts` and `processes.test.ts`, the journeys `at-the-field.mjs` and `first-days.mjs`, and a twelfth step in `inside-telegram.mjs`. The pages: `docs/design/screenshots/first-days.md`.
+`test_d211_small_things.py` (13), `at-the-field.test.ts`, `for-shops.test.ts`, `go-on.test.ts`, more in `worker.test.ts`, `inside.test.ts` and `processes.test.ts`, the journeys `at-the-field.mjs` and `first-days.mjs`, and a twelfth step in `inside-telegram.mjs`. The pages: `docs/design/screenshots/first-days.md`.

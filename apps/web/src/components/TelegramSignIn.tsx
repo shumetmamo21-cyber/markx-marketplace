@@ -9,6 +9,7 @@ import { apiErrorText, fill, type Locale, type Messages } from "@/lib/i18n";
 import { rulesChanged } from "@/lib/rules-changed";
 import { safeNext } from "@/lib/safe-next";
 import { safeTelegramSignInLink, signInStep, type TelegramSignInState } from "@/lib/telegram-sign-in";
+import { goOn } from "@/lib/go-on";
 
 import { PageLink } from "./PageLink";
 import { ProblemNotice } from "./Resilience";
@@ -64,8 +65,7 @@ export function TelegramSignIn({ lang, t, next, label, quiet = false, rules, rul
   const finish = useCallback(() => {
     done.current = true;
     // Checked again here, so this is safe whoever renders it (SEC-1).
-    router.replace(safeNext(next, `/${lang}/orders`));
-    router.refresh();
+    goOn(router, safeNext(next, `/${lang}/orders`));
   }, [lang, next, router]);
 
   const show = useCallback(

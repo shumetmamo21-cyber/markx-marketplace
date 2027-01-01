@@ -9,6 +9,7 @@ import { emailProblem, hintFor, type RecoverWords, recoveryCodeDigits, type Regi
 import type { ErrorTexts, Locale } from "@/lib/i18n";
 import { rulesChanged } from "@/lib/rules-changed";
 import { safeNext } from "@/lib/safe-next";
+import { goOn } from "@/lib/go-on";
 
 import { PageLink } from "./PageLink";
 import { ProblemNotice } from "./Resilience";
@@ -74,8 +75,7 @@ export function EmailSignInForm({ lang, t, next }: { lang: Locale; t: T<SignInWo
           return setProblem({ code: errorCode(error), text: emailProblem(t, error) });
         }
         // Checked again here, so this form is safe whoever renders it (SEC-1).
-        router.replace(safeNext(next, `/${lang}/orders`));
-        router.refresh();
+        goOn(router, safeNext(next, `/${lang}/orders`));
       }}
     >
       <EmailField label={e.email} />
@@ -133,8 +133,7 @@ export function RegisterForm({ lang, t, next, minLength, siteKey, telegram, emai
           if (rulesChanged(errorCode(error))) router.refresh(); // what was typed stays (D-155)
           return setProblem({ code: errorCode(error), text: emailProblem(t, error) });
         }
-        router.replace(safeNext(next, `/${lang}/account`));
-        router.refresh();
+        goOn(router, safeNext(next, `/${lang}/account`));
       }}
     >
       <Field label={e.name}>
