@@ -19005,13 +19005,13 @@ The backup service writes a list of who was deleted beside the backups (`gone/`)
 | `account-and-seller-pages.test.ts` | The part "Help" of the account leads to the new page too; the stand-in for the session knows whether it is the app |
 | `what-a-browser-keeps.test.ts` | Two names more that the privacy notice speaks of |
 | `every-page-a11y.mjs` | One page more |
-
-The form "Your data" no longer offers "delete": the page does it. Staff still see and answer requests of before.
-| `no-old-name.mjs` (the check with another name) | A whole order number with today's letters is passed over: by chance `AT-PVVKMX-1` held the letters of the old one |
+| `no-old-name.mjs` (the check with another name) | What is made by chance is passed over where the two letters of an old number are looked for: a whole order number of today (`AT-PVVKMX-1`), and a token of 32 signs, where it was 40. The name itself is looked for in them as before |
 | `checkout-errors.test.ts`, `account-words.test.ts` | Checkout and the account page carry only the refusals that they can meet, for they have no room left: those of paying for something digital, the talk, a file, a shop's own listing, and of signing in stand on their own pages. `test_d204_the_words_of_refusals.py` follows the calls of the API itself, which nothing did before |
 | `test_d145_what_the_last_night_left.py` | It also holds the seven days of a deletion, which the messages take from the rule |
 | `on-the-phone.mjs` | It waits until the phone shows the second message, before it presses it |
 | `account-and-seller-centre.mjs` | It takes a product with several versions; which product came first had changed with the sales of earlier journeys |
+
+The form "Your data" no longer offers "delete": the page does it. Staff still see and answer requests of before.
 
 ### 8. New tests
 
@@ -19080,6 +19080,7 @@ Decided by the founder on 9 December 2026 for the day of the domain. Built now; 
 | `test_d152_…`, `test_d160_…`, `test_d197_the_visit.py` | The visit has eight steps where it had seven |
 | `every-page-a11y.mjs`, `test_protection.py` | One page and one table more |
 | `test_d190_signing_in_stays_quick.py`, `test_d130_the_owner_is_told.py`, `test_d162_before_real_customers.py` | Their lists know two routes that take a password, two notices to the owner, and one setting more |
+| `page-errors.test.ts`, `team-words.test.ts`, `account-words.test.ts` | One refusal more where a password is asked for, which an account from Google does not have. A shop's store page has a list of its own without the words about offers, for it has no room left; a town without a name has its words on the account page |
 
 ### 7. New tests
 

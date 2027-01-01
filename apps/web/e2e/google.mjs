@@ -41,6 +41,9 @@ const shot = async (page, name, lang) => {
 };
 const withGoogle = (page) => main(page).getByRole('link', { name: en.google.continue, exact: true });
 const signedOut = async (page) => {
+  // What the page still asks would be asked without the cookies, and be refused.
+  await page.waitForLoadState('networkidle');
+  await page.goto('about:blank');
   await page.context().clearCookies();
 };
 

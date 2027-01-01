@@ -9,7 +9,7 @@ import { allowed } from "@/lib/api/found";
 import { serverApi } from "@/lib/api/server";
 import { isLocale } from "@/lib/i18n";
 import { getMessages } from "@/lib/messages";
-import { SHOP_ERRORS, withErrors } from "@/lib/page-errors";
+import { STORE_ERRORS, withErrors } from "@/lib/page-errors";
 import { getMe, getInsideTelegram, shopRefuses } from "@/lib/session";
 import { publicOrigin, storeLines } from "@/lib/share";
 import { shopTitled } from "@/lib/title";
@@ -23,7 +23,7 @@ export const generateMetadata = ({ params }: PageProps<"/[lang]/seller/[sellerId
 export default async function SellerStorePage({ params }: PageProps<"/[lang]/seller/[sellerId]/store">) {
   const { lang, sellerId } = await params;
   if (!isLocale(lang)) notFound();
-  const t = withErrors(await getMessages(lang), SHOP_ERRORS);
+  const t = withErrors(await getMessages(lang), STORE_ERRORS);
   const refused = await shopRefuses(sellerId, "edit_store");
   if (refused) return <NotAllowed lang={lang} sellerId={sellerId} t={t} why={refused} />;
   const api = await serverApi();

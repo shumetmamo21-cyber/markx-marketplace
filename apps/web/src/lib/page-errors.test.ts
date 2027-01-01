@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 import am from "../../messages/am.json";
 import en from "../../messages/en.json";
 import { apiErrorText } from "./i18n";
-import { DELIVERY_ERRORS, ORDER_ERRORS, SHOP_ERRORS, withErrors } from "./page-errors";
+import { DELIVERY_ERRORS, ORDER_ERRORS, SHOP_ERRORS, STORE_ERRORS, withErrors } from "./page-errors";
 
 const SRC = fileURLToPath(new URL("../", import.meta.url));
 const API = fileURLToPath(new URL("../../../api/markx/", import.meta.url));
@@ -44,8 +44,15 @@ const PAGES = {
   },
   shop: {
     codes: SHOP_ERRORS,
-    pages: ["app/[lang]/seller/[sellerId]/page.tsx", "app/[lang]/seller/[sellerId]/store/page.tsx"],
+    pages: ["app/[lang]/seller/[sellerId]/page.tsx"],
     sources: [...["sellers", "core", "images", "offers"].flatMap(folder), ...["accounts/deps.py", "trust/conflict.py"].map(file), ...PROOF],
+    routes: /^(?:seller\/|me\/prove$)/,
+    elsewhere: null,
+  },
+  "a shop's store page (D-205)": {
+    codes: STORE_ERRORS,
+    pages: ["app/[lang]/seller/[sellerId]/store/page.tsx"],
+    sources: [...["sellers", "core", "images"].flatMap(folder), ...["accounts/deps.py", "trust/conflict.py"].map(file), ...PROOF],
     routes: /^(?:seller\/|me\/prove$)/,
     elsewhere: null,
   },
