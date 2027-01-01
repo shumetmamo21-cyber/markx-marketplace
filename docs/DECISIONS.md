@@ -19007,6 +19007,7 @@ The backup service writes a list of who was deleted beside the backups (`gone/`)
 | `every-page-a11y.mjs` | One page more |
 
 The form "Your data" no longer offers "delete": the page does it. Staff still see and answer requests of before.
+| `no-old-name.mjs` (the check with another name) | A whole order number with today's letters is passed over: by chance `AT-PVVKMX-1` held the letters of the old one |
 
 ### 8. New tests
 
