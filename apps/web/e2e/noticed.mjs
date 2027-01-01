@@ -92,7 +92,8 @@ try {
 
   // 1. Staff.
   const staff = await phone('staff');
-  await signInStaff(staff, process.env.MARKX_DEMO_TOTP_SECRET);
+  // A code that an earlier sign-in used is refused, and the next one is typed.
+  const refusals = await signInStaff(staff, process.env.MARKX_DEMO_TOTP_SECRET);
   await looked(staff, '/admin', 'today', (t) => [t.today.earnings, t.today.earn_fee, t.today.earn_note]);
   expect(await staff.locator('[data-earnings] h3').count() === 2, 'not this month and the last one');
   await staff.goto(`${BASE}/en/admin/orders`, { waitUntil: 'networkidle' });
@@ -123,7 +124,7 @@ try {
   await guest.waitForURL((url) => url.pathname === '/en/lost-order');
   console.log('3 a guest whose order is not there any more is led to the open ones');
 
-  nothingElseWentWrong([['guest', 404], ['guest', 404]]);
+  nothingElseWentWrong([['guest', 404], ['guest', 404], ...Array(refusals).fill(['staff', 401])]);
   console.log('noticed ok');
 } finally {
   await browser.close();
