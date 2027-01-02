@@ -309,7 +309,7 @@ class Play:
             f" on the page only: {dict(self.told.excused)}.",
             f"Hours: {'; '.join(self.come_and_go.said)}.",
             f"Questions: {self.questions.told()}.",
-            f"Bills: {self.bills.told() if self.bills is not None else 'none yet'}.",
+            f"Bills: {self.bills.told(self.plan.until_the_bills) if self.bills is not None else 'none yet'}.",
             "Ways: " + "; ".join(f"{way} {n}" for way, n in sorted(self.book.ways.items())),
         ]
         if self.compare.differs:

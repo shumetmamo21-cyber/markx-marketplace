@@ -19643,7 +19643,14 @@ On `main` at `823070ac` four checks came near the time that GitHub gives them: t
 
 ### 3. The minutes, before and after
 
-MINUTES
+The longest piece of each, on GitHub's machines. Before: `main` at `823070ac`. After: the runs of 2 January 2027 on this branch.
+
+| Check | It may take | Two thirds | Before | After |
+| --- | --- | --- | --- | --- |
+| The rehearsal | 40 | 26.7 | 33.7 | 11.5, 12.2 and 15.1 |
+| The played month | 40 | 26.7 | 29.7 and 32.8 | 15.4, 16.4, 19.5, 19.6, 20.2 and 25.3 |
+| The API tests | 30, their guard warns at 15 | 20 | 10.7 to 16.9 in eight parts | 7.3 to 11.1 in twelve |
+| The browser journeys | 30 | 20 | 18.4 to 25.5 in four parts | 12.1 to 19.6 in six |
 
 ### 4. PROVISIONAL values
 
