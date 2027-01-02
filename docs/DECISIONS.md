@@ -19596,3 +19596,13 @@ None checks less than before.
 ### 6. New tests
 
 `test_d212_the_last_check.py` (10), seven cases more in `test_d210_reading_a_post.py`, and the journey `last-check.mjs`. The pages: `docs/design/screenshots/last-check.md`.
+
+## D-213 Room on the checkout for people without an account (2 January 2027)
+
+**Why.** That page stood at 209.3 to 209.9 KB of the 210 that it may weigh (D-084), and what it sends swings by some tenths from one time to the next. On main, after D-212, the check "Every page" measured 210.3 KB once. Running it again would have hidden that. Branch `claude/youthful-fermi-d7j5qp-room`. **Changes** D-153 for this one page. No migration, no new text, nothing looks different.
+
+**What changed.** The page carried the words of every refusal that any checkout can get, also of those that only somebody signed in, a shop or staff can meet: the handover, a shop's answer to an order, something digital, a listing, a password. It leaves 58 of them out now (`NOT_FOR_A_GUEST` in `checkout-errors.ts`), and one sentence of the cart's page that no checkout shows. It weighs 207.1 KB on the same computer on which it weighed 209.4.
+
+**How it stays right.** A test follows the calls of the API from everything that this page asks for, and none of the refusals on the way may be left out (`test_d204_the_words_of_refusals.py`). Where it is not plain that a refusal stands only elsewhere, its words stayed.
+
+**Still near the limit:** the account page, a shop's form for a new product, and a shop's page of photos, at 208 to 209 KB.

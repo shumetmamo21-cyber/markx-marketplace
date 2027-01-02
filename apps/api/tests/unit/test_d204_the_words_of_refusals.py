@@ -15,6 +15,7 @@ from typing import Any
 from fastapi import APIRouter
 
 from markx.accounts import router as accounts
+from markx.delivery import router as delivery
 from markx.images import router as images
 from markx.orders import problem_router as problems
 from markx.orders import router as orders
@@ -111,6 +112,30 @@ def test_every_refusal_on_the_way_through_checkout_has_its_words_there() -> None
     assert len(routes) >= 5
     refused = _refused(routes)
     assert {"price_changed", "out_of_stock", "digital_not_here", "account_going"} <= refused
+    assert refused - _there("checkout-errors.ts", "CHECKOUT_ERRORS") == set()
+
+
+def test_every_refusal_that_a_guest_can_meet_has_its_words_at_the_checkout_without_an_account() -> (
+    None
+):
+    """D-213: that page leaves out what only somebody signed in, a shop or staff can meet. Followed from
+    everything that it asks: its own routes, the number that is confirmed, the cart, and the places."""
+    forms = ("/checkout/guest", "/checkout/number", "/cart", "/delivery/")
+    routes = [
+        one
+        for module in (orders, delivery)
+        for router in vars(module).values()
+        if isinstance(router, APIRouter)
+        for one in router.routes
+        if one.path.startswith(forms)  # type: ignore[attr-defined]
+    ]
+    assert len(routes) >= 14
+    refused = _refused(routes)
+    assert {"price_changed", "out_of_stock", "phone_invalid", "digital_needs_account"} <= refused
+    left_out = _there("checkout-errors.ts", "NOT_FOR_A_GUEST")
+    assert len(left_out) > 40
+    assert left_out <= _there("checkout-errors.ts", "CHECKOUT_ERRORS")
+    assert refused & left_out == set()
     assert refused - _there("checkout-errors.ts", "CHECKOUT_ERRORS") == set()
 
 

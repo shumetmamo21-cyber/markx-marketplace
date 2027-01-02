@@ -4,7 +4,7 @@ import { EmptyState } from "@/components/EmptyState";
 import { GuestCheckout } from "@/components/GuestCheckout";
 import { NeedsScript } from "@/components/NeedsScript";
 import { PageLink } from "@/components/PageLink";
-import { checkoutErrors } from "@/lib/checkout-errors";
+import { guestErrors } from "@/lib/checkout-errors";
 import { digitalWords } from "@/lib/checkout-steps";
 import { turnstileSiteKey } from "@/lib/bot-check";
 import { formatPrice } from "@/lib/format";
@@ -44,7 +44,7 @@ export default async function GuestCheckoutPage({ params }: PageProps<"/[lang]/c
       <NeedsScript words={t.cart.needsScript} />
       <GuestCheckout
         lang={lang}
-        t={{ guest: guestAtCheckout(t.guest), checkout: t.checkout, cart: cartAtCheckout(t.cart), apiErrors: { ...checkoutErrors(t), ...keepErrors(t) }, digital: digitalWords("guest", t.digital), steps: stepsOfCheckout(t.steps), opening: t.opening, place: t.place, keep: t.keep, time: t.time, town: finderWords(t.town) }}
+        t={{ guest: guestAtCheckout(t.guest), checkout: t.checkout, cart: cartAtCheckout(t.cart), apiErrors: { ...guestErrors(t), ...keepErrors(t) }, digital: digitalWords("guest", t.digital), steps: stepsOfCheckout(t.steps), opening: t.opening, place: t.place, keep: t.keep, time: t.time, town: finderWords(t.town) }}
         mine={mine}
         terms={terms}
         intro={<h1 className="text-2xl font-extrabold">{t.guest.title}</h1>}

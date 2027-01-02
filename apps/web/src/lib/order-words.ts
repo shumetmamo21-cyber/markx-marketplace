@@ -40,7 +40,7 @@ export const sellerOrderWords = (t: Messages): SellerOrderWords => ({
 // for other pages. Every word counts there, and Amharic weighs three times as much (D-084).
 const without = <T extends object, K extends keyof T>(from: T, keys: readonly K[]) => Object.fromEntries(Object.entries(from).filter(([key]) => !keys.includes(key as K))) as Omit<T, K>;
 const IN_THE_CART = [
-  "browse", "remove", "acceptChanges", "changesNotice", "problem_price_changed", "perSeller", "saveNote", "emptyLead", "deliveryLater", "accepted", "needsScript", "comesFree", "fetchOnly", "deliveryOnTop", "problem_not_here", "problem_none_left",
+  "browse", "remove", "acceptChanges", "changesNotice", "problem_price_changed", "perSeller", "saveNote", "emptyLead", "deliveryLater", "accepted", "needsScript", "comesFree", "fetchOnly", "deliveryOnTop", "problem_not_here", "problem_none_left", "newBuyers",
 ] as const satisfies readonly (keyof Messages["cart"])[];
 export type CartAtCheckout = Omit<Messages["cart"], (typeof IN_THE_CART)[number]>;
 export const cartAtCheckout = (cart: Messages["cart"]): CartAtCheckout => without(cart, IN_THE_CART);

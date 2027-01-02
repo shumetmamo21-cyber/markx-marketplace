@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 
 import am from "../../messages/am.json";
 import en from "../../messages/en.json";
-import { AFTER_CHECKOUT_ERRORS, CHECKOUT_ERRORS, checkoutErrors } from "./checkout-errors";
+import { AFTER_CHECKOUT_ERRORS, CHECKOUT_ERRORS, checkoutErrors, guestErrors, NOT_FOR_A_GUEST } from "./checkout-errors";
 import { apiErrorText } from "./i18n";
 
 // D-153: checkout is nearly full, and links to the rules of MarkX stand at its foot once they
@@ -51,6 +51,16 @@ describe("the refusals checkout gets", () => {
     for (const messages of [en, am]) for (const code of CHECKOUT_ERRORS) expect(apiErrorText({ apiErrors: checkoutErrors(messages) }, code), code).toBe(messages.apiErrors[code]);
     const weight = (words: object) => new TextEncoder().encode(JSON.stringify(words)).length;
     expect(weight(checkoutErrors(am))).toBeLessThan(weight(am.apiErrors) * 0.5);
+  });
+
+  it("without an account are these, without what only somebody signed in, a shop or staff can meet (D-213)", () => {
+    for (const messages of [en, am]) {
+      const there = guestErrors(messages);
+      expect(Object.keys(there).sort()).toEqual(CHECKOUT_ERRORS.filter((code) => !(NOT_FOR_A_GUEST as readonly string[]).includes(code)).sort());
+      for (const code of Object.keys(there)) expect(apiErrorText({ apiErrors: there }, code), code).toBe(messages.apiErrors[code as keyof typeof messages.apiErrors]);
+    }
+    // What a guest's page has to say stays, also what the API says in another way than by raising it there.
+    expect(Object.keys(guestErrors(en))).toEqual(expect.arrayContaining([...OWN, "price_changed", "out_of_stock", "phone_invalid", "bot_check_failed", "rate_limited", "validation_failed", "unconfirmed_network_limit", "town_unknown", "permission_denied", "storage_unavailable"]));
   });
 
   it("belong to forms that ask only that part of the API", () => {
