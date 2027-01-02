@@ -25,7 +25,7 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { accessible, BASE, caller, connection, expect, fits, main, NOTHING_BETWEEN, nothingElseWentWrong, signIn, signInStaff, watch, weigh, weightOf } from './phone.mjs';
+import { accessible, BASE, caller, connection, expect, fits, main, NOTHING_BETWEEN, nothingElseWentWrong, signIn, signInStaff, until, watch, weigh, weightOf } from './phone.mjs';
 import { choosePlace } from './place.mjs';
 import { messages } from './name.mjs';
 
@@ -237,7 +237,9 @@ try {
   await owner.goto(`${BASE}/en${path}`, { waitUntil: 'networkidle' });
   expect(await main(owner).locator('[data-box=sent]').count() === 4, 'the four papers are not there again');
   expect(await box(labels.docType.business_licence).locator('input[type=date]').inputValue() === day, 'the day is lost with the page');
-  expect(await account.locator('input[name=provider_name]').inputValue() === 'Example Bank' && await account.locator('input[name=account_number]').inputValue() === '', 'the account after the page went');
+  // The phone puts it back once the page has started, which on a slow one is a moment after it stands there.
+  await until(owner, () => document.querySelector('main input[name=provider_name]')?.value === 'Example Bank', undefined, 'the account is lost with the page');
+  expect(await account.locator('input[name=account_name]').inputValue() === 'Example Trading PLC' && await account.locator('input[name=account_number]').inputValue() === '', 'the account after the page went');
   await box(labels.docType.shop_photo).getByRole('button', { name: a.show }).tap();
   await box(labels.docType.shop_photo).getByRole('img').waitFor();
   await account.locator('input[name=account_number]').fill(NUMBER);
