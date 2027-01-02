@@ -159,6 +159,76 @@ export const AFTER_CHECKOUT_ERRORS = [
   "title_required",
 ] as const satisfies readonly (keyof Messages["apiErrors"])[];
 
+/** What nobody meets who orders without an account (D-213): what a shop does with an order or a listing, what staff
+ * do, the handover, something digital, the address book, and signing in. Their page is the fullest of all.
+ * `tests/unit/test_d204_the_words_of_refusals.py` follows the calls of the API from that page's own forms. */
+export const NOT_FOR_A_GUEST = [
+  "already_paid",
+  "area_exists",
+  "arrives_on_invalid",
+  "category_not_found",
+  "collection_order",
+  "conflict_of_interest",
+  "conflict_own_account",
+  "conflict_own_order",
+  "conflict_own_submission",
+  "courier_phone_invalid",
+  "digital_delivery_invalid",
+  "digital_file_missing",
+  "digital_is_new",
+  "digital_key_not_accepted",
+  "digital_key_required",
+  "digital_listing_only",
+  "digital_not_carried",
+  "digital_not_made_to_order",
+  "digital_released_by_payment",
+  "handover_code_locked",
+  "handover_code_wrong",
+  "made_to_order_days_invalid",
+  "made_to_order_listing_only",
+  "number_does_not_sign_in",
+  "offer_exists",
+  "order_move_not_allowed",
+  "order_not_awaiting_handover",
+  "order_not_awaiting_response",
+  "order_not_digital",
+  "order_not_dispatched",
+  "order_paid_contact_support",
+  "otp_slowed",
+  "paid_order_needs_staff",
+  "password_too_short",
+  "payment_not_recordable",
+  "price_invalid",
+  "problem_already_resolved",
+  "problem_not_found",
+  "ready_by_invalid",
+  "ready_by_not_accepted",
+  "ready_by_required",
+  "reason_required",
+  "response_window_closed",
+  "seller_session_required",
+  "sms_share_spent",
+  "sms_sign_in_off",
+  "staff_credentials_invalid",
+  "staff_locked",
+  "staff_telegram_required",
+  "stock_below_reserved",
+  "stock_invalid",
+  "telegram_data_expired",
+  "telegram_data_used",
+  "telegram_not_linked",
+  "too_many_addresses",
+  "used_goods_need_level_two",
+  "where_to_pay_missing",
+  "zone_code_taken",
+] as const satisfies readonly (typeof CHECKOUT_ERRORS)[number][];
+
+/** The refusals of the checkout for people without an account. */
+export function guestErrors(t: Pick<Messages, "apiErrors">): ErrorTexts["apiErrors"] {
+  const left: readonly string[] = NOT_FOR_A_GUEST;
+  return Object.fromEntries(CHECKOUT_ERRORS.filter((code) => !left.includes(code)).map((code) => [code, t.apiErrors[code]])) as ErrorTexts["apiErrors"];
+}
+
 export function checkoutErrors(t: Pick<Messages, "apiErrors">): ErrorTexts["apiErrors"] {
   return Object.fromEntries(CHECKOUT_ERRORS.map((code) => [code, t.apiErrors[code]])) as ErrorTexts["apiErrors"];
 }

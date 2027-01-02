@@ -212,6 +212,10 @@ and phone digits session (D-098, pull request #6) as `c70b338`; the checks
 and secret-scan session (D-097, pull request #5) as `d01fef7`, and the
 backup trust hardening session (D-096, pull request #4) as `773bbb6`.
 
+## Room on the checkout for people without an account (2 January 2027, D-213)
+
+Built and tested on `claude/youthful-fermi-d7j5qp-room`. The page stood so near its limit that a check failed once; it leaves out the words that nobody meets there and has 2.9 KB of room.
+
 ## The last check: two first visits and an evening, played (1 January 2027, D-212)
 
 Built and tested on `claude/youthful-fermi-d7j5qp-last`. Six stories were walked to their end, and every sum and every number of pieces was right. Repaired: both lists of orders say which size it is; what a new buyer may not order yet says so at once; a new order says until when; "Out of stock" can be said of the goods too; the founder hears of every problem, and "Today" says when nothing is done any more; and others. **Not verified:** real phones, a slow network, the real Telegram, news on a phone; how long a real owner needs.

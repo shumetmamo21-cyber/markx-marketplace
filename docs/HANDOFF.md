@@ -98,6 +98,10 @@ the checks actually printed.
 
 ---
 
+# Part 213 — Room on the checkout for people without an account (2 January 2027, D-213)
+
+Branch `claude/youthful-fermi-d7j5qp-room`. **Nothing deployed. No migration.** That page carries only the refusals that somebody without an account can meet (`guestErrors` in `checkout-errors.ts`). A new refusal on its way makes `test_d204_the_words_of_refusals.py` fail until its words stand there. It weighs 207.1 KB of 210.
+
 # Part 212 — What the last check with all parts together found (1 January 2027, D-212)
 
 The last check of the founder's request of 1 January 2027. Branch `claude/youthful-fermi-d7j5qp-last`. **Nothing deployed. Migration 0085** (one kind of news more).
