@@ -206,6 +206,11 @@ class TodayOut(BaseModel):
     earnings: list[EarningsOut] | None = None
     # For the super administrator alone (D-208).
     refused: RefusedLatelyOut | None = None
+    # Problems that shop and buyer are settling themselves, for who decides about problems (D-212).
+    being_settled: int = 0
+    # Since when the program that sends messages and ends orders has done nothing, when that is longer
+    # than some minutes; for the super administrator alone (D-212).
+    worker_quiet_since: datetime | None = None
 
 
 class BusinessDashboardOut(BaseModel):

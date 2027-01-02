@@ -23,6 +23,7 @@ UNTIL_THE_GOAL = frozenset(
         StaffEventKind.ORDER_DECLINED,
         StaffEventKind.ORDER_EXPIRED,
         StaffEventKind.ORDER_DONE,
+        StaffEventKind.ORDER_PROBLEM,
     }
 )
 _DONE = (SellerOrderStatus.DELIVERED, SellerOrderStatus.COMPLETED)

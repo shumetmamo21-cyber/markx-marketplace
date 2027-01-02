@@ -316,7 +316,9 @@ def _as_posts(
                 hidden=channel.hidden,
             )  # fmt: skip
         counted["drafts"] += 1
-        counted["need" if said.asks or not photos else "ready"] += 1
+        # A question that stops nothing is none of what the page calls missing (`drafts.as_draft`, D-212).
+        needs = [one for one in said.asks if one is not Ask.COLOURS]
+        counted["need" if needs or not photos else "ready"] += 1
     return counted
 
 

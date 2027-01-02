@@ -61,7 +61,7 @@ function GroupDelivery({ group, place, lang, t, time }: { group: Cart["groups"][
 // stay at the bottom of a phone's screen (`.buy-bar`), and beside the cards on
 // a wide one (D-124). `empty`: what the page says while nothing is in it. `place`:
 // where the goods should go, once the buyer has said it (D-180).
-export function CartView({ lang, t, conditions, digital, opening, time, place = null, empty }: { lang: Locale; t: Messages["cart"]; conditions: Messages["condition"]; digital: Messages["digital"]; opening: Messages["opening"]; time: Messages["time"]; place?: MyPlace | null; empty: ReactNode }) {
+export function CartView({ lang, t, conditions, digital, opening, time, place = null, newBuyers, empty }: { lang: Locale; t: Messages["cart"]; conditions: Messages["condition"]; digital: Messages["digital"]; opening: Messages["opening"]; time: Messages["time"]; place?: MyPlace | null; /** The most that somebody new may order for, and the words about it (D-212). */ newBuyers?: { most: number; words: string }; empty: ReactNode }) {
   const [cart, setCart] = useState<Cart | null>(null);
   // The code of a failed read ("" while none): the cart cannot be shown.
   const [failed, setFailed] = useState("");
@@ -297,6 +297,7 @@ export function CartView({ lang, t, conditions, digital, opening, time, place = 
             <span className="price block whitespace-nowrap text-lg">{formatPrice(cart.items_total_santim, lang)}</span>
           </p>
           {onTop ? <p className="text-sm text-slate max-lg:hidden">{onTop}</p> : null}
+          {newBuyers && cart.items_total_santim >= newBuyers.most ? <p className="basis-full text-sm" data-above-new-buyers="">{newBuyers.words}</p> : null}
           {cart.can_check_out ? (
             <PageLink href={`/${lang}/checkout`} onClick={checkOut} className={`${BUTTON} text-center max-lg:px-4 lg:w-full`}>{t.checkout}</PageLink>
           ) : (

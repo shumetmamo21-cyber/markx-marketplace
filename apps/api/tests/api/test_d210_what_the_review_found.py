@@ -491,3 +491,15 @@ def test_a_late_photo_joins_what_is_on_its_way_up(bazaar: Bazaar, db: DbSession)
     _pass_on(photo="two", album="g", post=2)
     _arrive(db)
     assert db.scalar(select(func.count()).select_from(BroughtPhoto)) == 2
+
+
+def test_a_question_that_stops_nothing_is_not_counted_as_missing(
+    bazaar: Bazaar, db: DbSession
+) -> None:
+    """The last check (D-212): the bot said "needs something", and the page that it is complete."""
+    _picture("one")
+    _pass_on("Samsung Galaxy A15\nአረንጓዴ እና ቢጫ\nprice 1,800 birr\nnew", photo="one", post=1)
+    told = _arrive(db)[0]
+    page = _page(bazaar.a, bazaar.a_id)
+    assert (told["ready"], told["need"]) == (1, 0)
+    assert page["drafts"][0]["missing"] == []

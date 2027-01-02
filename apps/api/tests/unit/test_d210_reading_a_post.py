@@ -260,3 +260,33 @@ def test_no_post_holds_up_the_worker(words: str) -> None:
     began = time.process_time()
     read(words[:4_096], WORDS)
     assert time.process_time() - began < 2
+
+
+@pytest.mark.parametrize(
+    "words",
+    [
+        "AirPods Pro 2\nnew\nPrice 9,500 birr", "Oppo A58\nNew\nOppo warranty\n17,500 birr",
+        "Galaxy Watch 6\nnew\nSM-R940\n21,000 birr",
+    ],
+)  # fmt: skip
+def test_new_on_a_line_of_its_own_is_new(words: str) -> None:
+    """The last check (D-212): the next line began with a Latin letter, and "new" was not read."""
+    assert read(words, WORDS).condition == "new"
+    assert read("New Maxi Dress\n2,500 birr", WORDS).condition is None
+
+
+@pytest.mark.parametrize(
+    "words", ["new price 12,000 birr", "New design\n12,000 birr", "new model\n12,000 birr"]
+)
+def test_a_new_price_is_no_new_thing(words: str) -> None:
+    assert read(f"Wooden sofa\n{words}", WORDS).condition is None
+
+
+def test_two_colours_alone_on_a_line_are_asked_about() -> None:
+    """ "አረንጓዴ እና ቢጫ" (D-212): a dress in two colours, or one that has both. "ቀይ በነጭ" is one shirt."""
+    for line in ("አረንጓዴ እና ቢጫ", "green and yellow", "ቀይና ነጭ"):
+        said = read(f"የሴቶች ቀሚስ\n{line}\n1,800 ብር", WORDS)
+        assert (said.comes_in, Ask.COLOURS in said.asks) == ((), True), line
+    for line in ("ቀይ በነጭ", "A red and white dress", "#ጥቁር #ነጭ"):
+        said = read(f"የሴቶች ቀሚስ\n{line}\n1,800 ብር", WORDS)
+        assert (said.comes_in, Ask.COLOURS in said.asks) == ((), False), line

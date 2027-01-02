@@ -70,7 +70,7 @@ export default async function OrdersPage({ params, searchParams }: PageProps<"/[
                       <p className="min-w-0 break-words font-bold">{order.seller_orders.map((part) => part.store_name).join(" · ")}</p>
                       <StatusBadge status={orderStatus(order)} delivery={orderWay(order)} t={t} />
                     </div>
-                    {first ? <p className="text-sm">{first.quantity} × <ShopWords page={lang}>{first.title}</ShopWords>{items.length > 1 ? ` ${fill(o.more, { count: items.length - 1 })}` : ""}</p> : null}
+                    {first ? <p className="text-sm">{first.quantity} × <ShopWords page={lang}>{first.title}</ShopWords>{first.variant_label ? ` (${first.variant_label})` : ""}{items.length > 1 ? ` ${fill(o.more, { count: items.length - 1 })}` : ""}</p> : null}
                     <div className="flex flex-wrap items-baseline justify-between gap-x-3">
                       <p className="text-sm text-slate">{fill(o.code, { code: order.code })} · {formatDay(order.created_at, lang)}</p>
                       <p className="price">{orderTotalText(order, lang, o)}</p>

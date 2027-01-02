@@ -14,7 +14,7 @@ from __future__ import annotations
 import uuid
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from typing import Any
 
 from sqlalchemy import (
@@ -79,6 +79,7 @@ from markx.trust.models import (
     Review,
     ReviewStatus,
 )
+from markx.worker.models import ScheduledJob
 
 
 @dataclass(frozen=True, slots=True)
@@ -445,3 +446,25 @@ def what_waits(db: Session, now: datetime, *, user_id: uuid.UUID, role: str) -> 
             since = waits.since.astimezone(ADDIS_ABABA).date() if waits.since else None
             found.append(Waiting(one.key, one.path, waits.count, since, waits.own))
     return found
+
+
+def being_settled(db: Session) -> int:
+    """Problems that shop and buyer settle themselves (D-176): they need nobody, and staff know of them."""
+    return int(
+        db.scalar(
+            select(func.count())
+            .select_from(DisputeCase)
+            .where(DisputeCase.stage.not_in([CaseStage.STAFF, CaseStage.DONE]))
+        )
+        or 0
+    )
+
+
+# PROVISIONAL (P-212-1): jobs run every few seconds, so this long a silence is none of its pauses.
+WORKER_QUIET = timedelta(minutes=5)
+
+
+def worker_quiet_since(db: Session, now: datetime) -> datetime | None:
+    """The moment of the last job that was done, when that is longer ago; before the first one None."""
+    last = db.scalar(select(func.max(ScheduledJob.last_succeeded_at)))
+    return last if last is not None and now - last > WORKER_QUIET else None

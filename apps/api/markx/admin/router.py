@@ -392,6 +392,12 @@ def today(staff: AnyStaff, db: Db) -> TodayOut:
         if role == StaffRole.SUPER_ADMIN
         else None,
         refused=_refused(db) if role == StaffRole.SUPER_ADMIN else None,
+        being_settled=waiting.being_settled(db)
+        if staff_can(role, StaffCapability.HANDLE_CASES)
+        else 0,
+        worker_quiet_since=waiting.worker_quiet_since(db, datetime.now(UTC))
+        if role == StaffRole.SUPER_ADMIN
+        else None,
     )
 
 

@@ -98,6 +98,16 @@ the checks actually printed.
 
 ---
 
+# Part 212 — What the last check with all parts together found (1 January 2027, D-212)
+
+The last check of the founder's request of 1 January 2027. Branch `claude/youthful-fermi-d7j5qp-last`. **Nothing deployed. Migration 0085** (one kind of news more).
+
+**What a new session should know:** `NewBuyers` says on four pages what is above the limit of a new buyer; the limit comes with `/help` and is kept for some seconds like the rest of it. A message about an order that asks the shop gets its time when it goes out (`orders/when_sent.py`), and not when it is written. `offers.set_stock(on_hand=None)` means: nothing is left but what orders hold. In the bot `n:` says that and `q:` is the yes to a low price.
+
+**For the founder:** the limit of 50,000 birr for a first order keeps every new buyer from three of thirty-two phones in that shop. It is a setting; whether it stays is for the founder to say.
+
+**Open:** what stands in section 3 of D-212.
+
 # Part 211 — What is wrong stands at the field, and other small things (1 January 2027, D-211)
 
 Part 4 of the founder's request of 1 January 2027. Branch `claude/youthful-fermi-d7j5qp-part4`. **Nothing deployed. No migration.** Details: `docs/DECISIONS.md`, D-211.

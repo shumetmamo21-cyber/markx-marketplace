@@ -2,12 +2,13 @@ import { notFound } from "next/navigation";
 
 import { AmountLine } from "@/components/AmountLine";
 import { EmptyState } from "@/components/EmptyState";
+import { Note } from "@/components/Note";
 import { PageLink } from "@/components/PageLink";
 import { Rows } from "@/components/Rows";
 import { found } from "@/lib/api/found";
 import { serverApi } from "@/lib/api/server";
 import { formatMonth } from "@/lib/bills";
-import { formatDate, formatPrice } from "@/lib/format";
+import { formatDate, formatDateTime, formatPrice } from "@/lib/format";
 import { fill, isLocale, type Messages } from "@/lib/i18n";
 import { getMessages } from "@/lib/messages";
 import { getSignedIn } from "@/lib/session";
@@ -26,12 +27,13 @@ export default async function TodayPage({ params }: PageProps<"/[lang]/admin">) 
   if (!isLocale(lang)) notFound();
   const [t, me, answer] = await Promise.all([getMessages(lang), getSignedIn(), serverApi().then((api) => api.GET("/api/v1/admin/today", {}))]);
   const w = t.today;
-  const { waiting, goal, earnings, refused } = found(answer);
+  const { waiting, goal, earnings, refused, being_settled: settled, worker_quiet_since: quiet } = found(answer);
   const groups = refused ? ([[w.refused_others, refused.rules.filter((rule) => rule.of_strangers)], [w.refused_own, refused.rules.filter((rule) => !rule.of_strangers)]] as const) : [];
   const icons = new Map(adminGroups(lang, me?.staff?.capabilities ?? [], t).flatMap((group) => group.items.map((item) => [item.href, item.icon])));
   return (
     <div className="space-y-6">
       <h1 className="text-2xl font-extrabold">{t.staffMenu.today}</h1>
+      {quiet ? <Note tone="problem" role="alert"><p className="font-semibold">{fill(w.quiet, { time: formatDateTime(quiet, lang) })}</p><PageLink href={`/${lang}/admin/ops`} className={LINK}>{t.admin.navOps}</PageLink></Note> : null}
       {waiting.length === 0 ? <EmptyState title={w.nothing} lead={w.nothingLead} /> : (
         <section aria-labelledby="waits" className="space-y-2">
           <h2 id="waits" className={HEADING}>{w.waits}</h2>
@@ -49,6 +51,7 @@ export default async function TodayPage({ params }: PageProps<"/[lang]/admin">) 
           />
         </section>
       )}
+      {settled ? <p data-being-settled={settled}>{fill(w.settled, { count: settled })} <PageLink href={`/${lang}/admin/problems?show=between`} className={LINK}>{t.admin.navProblems}</PageLink></p> : null}
       {refused ? (
         <section aria-labelledby="refused" className="space-y-2" data-refused={refused.because_of_strangers}>
           <h2 id="refused" className={HEADING}>{w.refused}</h2>

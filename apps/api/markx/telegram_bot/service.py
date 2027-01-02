@@ -60,7 +60,7 @@ from markx.kept import service as keeping
 from markx.offers import selectors as offer_selectors
 from markx.offers import service as offers
 from markx.offers import sizes as product_sizes
-from markx.offers.models import Offer
+from markx.offers.models import Inventory, Offer, OfferStatus
 from markx.offers.service import MAX_PRICE_SANTIM, MAX_STOCK
 from markx.orders import paying
 from markx.orders import service as orders
@@ -87,6 +87,8 @@ PIECES_PER_TELEGRAM_ACCOUNT_PER_HOUR = 900
 # the website.
 INBOX_LIMIT = 10
 # PROVISIONAL (P-102-4): listings shown by /offers.
+# So many sizes with a price of their own stand in one line (D-212).
+SIZES_NAMED = 12
 OFFERS_LIMIT = 20
 
 # The seller orders with a next step the bot can take or explain.
@@ -409,6 +411,13 @@ def _callback(db: Session, callback: dict[str, Any], *, replay: bool) -> dict[st
         return _one_size(
             db, press, uuid.UUID(match.group("size")), match.group("by"), replay=replay
         )
+    if match.group("none_left") is not None:
+        return _none_left(db, press, uuid.UUID(match.group("none_left")), replay=replay)
+    if match.group("priced") is not None:
+        return _low_price(
+            db, press, uuid.UUID(match.group("priced")), int(match.group("santim")),
+            before=int(match.group("before")), replay=replay,
+        )  # fmt: skip
     if match.group("shop") is not None:
         text, buttons = away.pressed(
             db, user.id, uuid.UUID(match.group("shop")), match.group("when"), press.language,
@@ -511,6 +520,8 @@ def _state(view: _OrderView, language: str, now: datetime) -> str:
         return say("state_ready_collection", language)
     if status == SellerOrderStatus.CONFIRMED and view.digital:
         return say("state_says_paid" if view.says_paid else "state_waits_for_payment", language)
+    if status == SellerOrderStatus.PLACED and view.seller_order.response_deadline <= now:
+        return say("state_late", language)
     words = say(f"state_{status}", language)
     if status == SellerOrderStatus.PLACED and view.seller_order.response_deadline > now:
         minutes = max(1, int((view.seller_order.response_deadline - now).total_seconds() // 60))
@@ -710,7 +721,71 @@ def _order_action(
             if verb in ("x", "y") and rider_link.queue(db, press.user, member, seller_order.id):
                 headline = say("done_sent_with_link", language, code=code)
     db.refresh(seller_order)
-    return _card(db, press, seller_order, headline)
+    card = _card(db, press, seller_order, headline)
+    if verb == "dr" and reason == 0 and seller_order.status == SellerOrderStatus.DECLINED:
+        _still_for_sale(db, press, member, seller_order, card)
+    return card
+
+
+def _still_for_sale(
+    db: Session, press: Press, member: SellerMember, part: SellerOrder, card: dict[str, Any]
+) -> None:
+    """ "Out of stock" was the answer to one order, and what is counted stayed for sale (D-212): said
+    under it, with a button for each that still has pieces."""
+    if not seller_can(member.role, SellerCapability.MANAGE_OFFERS):
+        return
+    language = press.language
+    rows = db.execute(
+        select(
+            OrderItem.offer_id,
+            OrderItem.title_en,
+            OrderItem.title_am,
+            OrderItem.variant_label_en,
+            OrderItem.variant_label_am,
+        )
+        .join(Inventory, Inventory.offer_id == OrderItem.offer_id)
+        .join(Offer, Offer.id == OrderItem.offer_id)
+        .where(
+            OrderItem.seller_order_id == part.id,
+            Inventory.on_hand > Inventory.reserved,
+            Offer.status.in_([OfferStatus.ACTIVE, OfferStatus.STALE]),
+        )
+        .order_by(OrderItem.id)
+        .limit(away.ORDERS_NAMED)
+    ).all()
+    if not rows:
+        return
+    card["text"] += "\n" + say("still_for_sale", language)
+    english = language == "en"
+    buttons = [
+        [
+            {
+                "text": say(
+                    "btn_none_left",
+                    language,
+                    name=products.shorten(
+                        products.clean(
+                            " ".join(
+                                filter(
+                                    None,
+                                    (
+                                        (row.title_en or row.title_am)
+                                        if english
+                                        else (row.title_am or row.title_en),
+                                        row.variant_label_en if english else row.variant_label_am,
+                                    ),
+                                )
+                            )
+                        ),
+                        40,
+                    ),
+                ),
+                "callback_data": f"n:{row.offer_id.hex}",
+            }
+        ]
+        for row in rows
+    ]
+    card.setdefault("reply_markup", {"inline_keyboard": []})["inline_keyboard"][:0] = buttons
 
 
 # -- listings (S-24, S-08) ----------------------------------------------------------------
@@ -725,6 +800,13 @@ def offer_ref(offer_id: uuid.UUID) -> str:
 def _birr(santim: int) -> str:
     birr, cents = divmod(santim, 100)
     return f"{birr:,}" + (f".{cents:02d}" if cents else "")
+
+
+def _costs(row: dict[str, Any], language: str) -> str:
+    """What it costs; "from" where some sizes cost more, as on the website (D-212)."""
+    each = [one["price_santim"] for one in row["choices"]] or [row["price_santim"]]
+    key = "offer_price" if max(each) == min(each) else "offer_price_from"
+    return say(key, language, price=_birr(min(each)))
 
 
 def _offers(
@@ -778,7 +860,7 @@ def _offers(
                 language,
                 ref=offer_ref(row["id"]),
                 name=name,
-                price=_birr(row["price_santim"]),
+                price=_costs(row, language),
                 on_hand=row["on_hand"],
                 available=row["available"],
                 flag=flag,
@@ -866,25 +948,92 @@ def _price(db: Session, press: Press, args: str, *, replay: bool) -> dict[str, A
     found = _find_offer(db, press, match.group(1))
     if isinstance(found, str):
         return _reply(press, say(found, language))
-    offer, seller, actor = found
+    offer = found[0]
     price = typed_birr(match.group(2), price=True)
     if price is None:
         # Never a guess: "1.500" may be one birr and a half, or fifteen hundred, and
         # "12,50" was meant to be 12,500 (D-189).
         return _reply(press, say("price_unclear", language))
+    if not 0 < price <= MAX_PRICE_SANTIM:
+        return _reply(press, error_text("price_invalid", language))
+    before = _offer_summary(db, press, offer)["price_santim"]
+    if not replay and price * 2 < before:
+        # A hundred times too little is one lost "00" (D-212): asked first, and nothing has changed yet.
+        yes = {
+            "text": say("btn_price_low", language, price=_birr(price)),
+            "callback_data": f"q:{offer.id.hex}:{price}:{before}",
+        }
+        return _reply(
+            press,
+            say("price_low", language, ref=offer_ref(offer.id), before=_birr(before), price=_birr(price)),
+            kb.markup([[yes]]),
+        )  # fmt: skip
+    return _priced(db, press, found, price, replay=replay)
+
+
+def _low_price(
+    db: Session, press: Press, offer_id: uuid.UUID, price: int, *, before: int, replay: bool
+) -> dict[str, Any]:
+    """ "Yes", to a price that is less than half of the one `before` (D-212). An old question does nothing
+    once the price is another one."""
+    found = _find_offer(db, press, offer_ref(offer_id), offer_id)
+    if isinstance(found, str):
+        return _reply(press, say(found, press.language))
+    now = _offer_summary(db, press, found[0])["price_santim"]
+    if not replay and now != before:
+        said = say("price_moved", press.language, ref=offer_ref(offer_id), price=_birr(now))
+        return _reply(press, said)
+    return _priced(db, press, found, price, replay=replay)
+
+
+def _priced(
+    db: Session, press: Press, found: tuple[Offer, Seller, Actor], price: int, *, replay: bool
+) -> dict[str, Any]:
+    """The website's own service, and what it costs now; with the sizes that keep a price of their own."""
+    (offer, seller, actor), language = found, press.language
     if not replay:
-        # The website's own limit on the field (`PriceSantim`), then its service.
-        if not 0 < price <= MAX_PRICE_SANTIM:
-            return _reply(press, error_text("price_invalid", language))
         try:
             with db.begin_nested():
                 offers.update_offer(db, actor, seller, offer.id, price_santim=price)
         except AppError as exc:
             return _reply(press, error_text(exc.code, language))
     row = _offer_summary(db, press, offer)
+    lines = [say("price_set", language, ref=offer_ref(offer.id), price=_birr(row["price_santim"]))]
+    kept = [
+        f"{' '.join(one['words'])} {_birr(one['price_santim'])}"
+        for one in row["choices"]
+        if one["own_price"]
+    ]
+    if kept:
+        shown = kept[:SIZES_NAMED]
+        which = ", ".join([*shown, *(["…"] if len(kept) > len(shown) else [])])
+        lines.append(say("price_kept", language, which=which))
+    return _reply(press, "\n".join(lines))
+
+
+def _none_left(db: Session, press: Press, offer_id: uuid.UUID, *, replay: bool) -> dict[str, Any]:
+    """Pressed after "Out of stock" (D-212): what orders hold stays, and nothing else is for sale."""
+    language = press.language
+    found = _find_offer(db, press, offer_ref(offer_id), offer_id)
+    if isinstance(found, str):
+        return _reply(press, say(found, language))
+    offer, seller, actor = found
+    if not replay:
+        try:
+            with db.begin_nested():
+                offers.set_stock(db, actor, seller, offer.id, on_hand=None)
+        except AppError as exc:
+            return _reply(press, error_text(exc.code, language))
+    row = _offer_summary(db, press, offer)
+    one = next((each for each in row["choices"] if each["offer_id"] == offer.id), row)
+    words = say(
+        "stock_set", language, ref=offer_ref(offer.id), on_hand=one["on_hand"],
+        kept=one["reserved"], available=one["available"],
+    )  # fmt: skip
+    name = " ".join(filter(None, [row["product_name"], one.get("label")]))
+    # A message of its own: the buttons for the other goods of that order stay where they are.
     return _reply(
-        press,
-        say("price_set", language, ref=offer_ref(offer.id), price=_birr(row["price_santim"])),
+        replace(press, message_id=None), f"{products.shorten(products.clean(name))}\n{words}"
     )
 
 

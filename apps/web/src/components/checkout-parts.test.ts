@@ -97,6 +97,6 @@ describe("the parts of checkout", () => {
     expect(made[0]).toContain("about 10 days");
     expect(made[0]).toContain(`${en.cart.note}: Blue ribbon`);
     expect(lines(item("", { price_changed: true, price_santim: 1_200_00 }))[0]).toContain("The price changed from ETB 1,000 to ETB 1,200.");
-    expect(lines(item("", { problem: "out_of_stock" }))[0]).toContain(en.cart.problem_out_of_stock);
+    expect(lines(item("", { problem: "out_of_stock" }))[0]).toContain(en.cart.problem_none_left);
   });
 });

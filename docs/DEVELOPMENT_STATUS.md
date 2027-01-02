@@ -94,7 +94,8 @@
   nobody is refused because of strangers who share the same network address, and the founder sees who was turned away (D-208);
   a shop's own product may come in several sizes and colours, and stays one product (D-209);
   a shop passes its own Telegram posts on to the bot, and they become its goods once it has looked at them (D-210);
-  what is wrong in a form stands at its field, and a page has the link for shop owners (D-211).
+  what is wrong in a form stands at its field, and a page has the link for shop owners (D-211);
+  all of it was played together, from the first visit to a shop to the founder's own evening, and what it found is repaired (D-212).
 
 **Live:** for testing since 2 December 2026, on one server at a temporary
 address (D-111, D-112), with test data and no real customers. The server runs the
@@ -210,6 +211,10 @@ hardening session (D-099, pull request #7) as `fae2514`; the staff conflict
 and phone digits session (D-098, pull request #6) as `c70b338`; the checks
 and secret-scan session (D-097, pull request #5) as `d01fef7`, and the
 backup trust hardening session (D-096, pull request #4) as `773bbb6`.
+
+## The last check: two first visits and an evening, played (1 January 2027, D-212)
+
+Built and tested on `claude/youthful-fermi-d7j5qp-last`. Six stories were walked to their end, and every sum and every number of pieces was right. Repaired: both lists of orders say which size it is; what a new buyer may not order yet says so at once; a new order says until when; "Out of stock" can be said of the goods too; the founder hears of every problem, and "Today" says when nothing is done any more; and others. **Not verified:** real phones, a slow network, the real Telegram, news on a phone; how long a real owner needs.
 
 ## What is wrong stands at the field (1 January 2027, D-211)
 

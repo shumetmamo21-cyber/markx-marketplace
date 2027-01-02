@@ -566,9 +566,9 @@ try {
     await page.waitForTimeout(1200);
     expect(keys.length === asked, 'the second of two quick taps on "Review" has ordered');
   };
-  const { product_name: phone } = versions.find((item) => item.offer_id === offer.id);
-  /** Which phone it is, and both prices, in the place of the button. */
-  const rises = (from, to) => bar.getByRole('alert').filter({ hasText: `${phone}: The price changed from ${birr(from)} to ${birr(to)}.` }).waitFor();
+  const { product_name: phone, variant_label: which } = versions.find((item) => item.offer_id === offer.id);
+  /** Which phone it is, in which version (D-212), and both prices, in the place of the button. */
+  const rises = (from, to) => bar.getByRole('alert').filter({ hasText: `${phone} (${which}): The price changed from ${birr(from)} to ${birr(to)}.` }).waitFor();
   await page.goto(`${BASE}/en/checkout`);
   await rises(offer.price_santim, dearer);
   await cartFirst('with a new price');
@@ -624,7 +624,7 @@ try {
   await setStock(shelf.reserved);
   arrive();
   await soFar.getByRole('button', { name: 'Review' }).tap();
-  await bar.getByRole('alert').filter({ hasText: `${phone}: ` }).waitFor();
+  await bar.getByRole('alert').filter({ hasText: `${phone} (${which}): ` }).waitFor();
   await setStock(shelf.on_hand);
   await page.goto(`${BASE}/en/cart`);
   await toReview();

@@ -106,7 +106,7 @@ export default async function SellerOrdersPage({ params, searchParams }: PagePro
                   {order.items.slice(0, PHOTOS).map((item) => <ProductThumb key={item.id} url={item.thumb_url} size={48} />)}
                 </span>
                 <p className="min-w-0 flex-1 basis-32 text-sm">
-                  {order.items.map((item, index) => <span key={item.id}>{index ? ", " : ""}{item.quantity} × <span lang={langOf(item.title, lang)}>{item.title}</span></span>)}
+                  {order.items.map((item, index) => <span key={item.id}>{index ? ", " : ""}{item.quantity} × <span lang={langOf(item.title, lang)}>{item.title}</span>{item.variant_label ? ` (${item.variant_label})` : ""}</span>)}
                 </p>
               </div>
               <p className="flex flex-wrap gap-x-4 text-sm text-slate">

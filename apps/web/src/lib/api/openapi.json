@@ -10544,6 +10544,12 @@
             "title": "Language",
             "type": "string"
           },
+          "limited_as_new": {
+            "default": false,
+            "description": "The smaller limits of a new buyer hold for this account now (D-108, D-212).",
+            "title": "Limited As New",
+            "type": "boolean"
+          },
           "name": {
             "anyOf": [
               {
@@ -26036,6 +26042,11 @@
       "TodayOut": {
         "description": "The staff area's first page (D-148).",
         "properties": {
+          "being_settled": {
+            "default": 0,
+            "title": "Being Settled",
+            "type": "integer"
+          },
           "earnings": {
             "anyOf": [
               {
@@ -26076,6 +26087,18 @@
             },
             "title": "Waiting",
             "type": "array"
+          },
+          "worker_quiet_since": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Worker Quiet Since"
           }
         },
         "required": [

@@ -3,6 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { Checkout } from "@/components/Checkout";
 import { EmptyState } from "@/components/EmptyState";
 import { NeedsScript } from "@/components/NeedsScript";
+import { atMostAtFirst, NewBuyers, notNew } from "@/components/NewBuyers";
 import { NotForStaff } from "@/components/NotForStaff";
 import { PageLink } from "@/components/PageLink";
 import { checkoutErrors } from "@/lib/checkout-errors";
@@ -28,11 +29,12 @@ export default async function CheckoutPage({ params }: PageProps<"/[lang]/checko
   const t = await getMessages(lang);
   if (me.session_kind === "staff") return <NotForStaff lang={lang} t={t} />;
   const api = await serverApi();
-  const [addresses, mine] = await Promise.all([api.GET("/api/v1/me/addresses", {}), myPlace()]);
+  const [addresses, mine, cart, most] = await Promise.all([api.GET("/api/v1/me/addresses", {}), myPlace(), api.GET("/api/v1/cart", { params: { query: { lang } } }), notNew(me) ? null : atMostAtFirst()]);
   return (
     <div className="mx-auto max-w-5xl space-y-4">
       <h1 className="text-2xl font-extrabold">{t.checkout.title}</h1>
       <NeedsScript words={t.cart.needsScript} />
+      <NewBuyers most={most} santim={cart.data?.items_total_santim ?? 0} lang={lang} t={t} />
       <Checkout
         lang={lang}
         t={{ checkout: t.checkout, cart: cartAtCheckout(t.cart), apiErrors: checkoutErrors(t), digital: digitalWords("buyer", t.digital), steps: stepsOfCheckout(t.steps), opening: t.opening, place: t.place, time: t.time, town: finderWords(t.town) }}
