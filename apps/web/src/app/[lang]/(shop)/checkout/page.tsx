@@ -15,7 +15,7 @@ import { getMessages } from "@/lib/messages";
 import { cartAtCheckout, stepsOfCheckout } from "@/lib/order-words";
 import { getSignedIn } from "@/lib/session";
 import { titled } from "@/lib/title";
-import { BUTTON } from "@/lib/ui";
+import { BUTTON, BUTTON_QUIET } from "@/lib/ui";
 import { linesOf, unitWords } from "@/lib/units";
 import { finderWords } from "@/lib/place-words";
 
@@ -26,10 +26,12 @@ export default async function CheckoutPage({ params }: PageProps<"/[lang]/checko
   if (!isLocale(lang)) notFound();
   const me = await getSignedIn();
   if (!me) redirect(`/${lang}/sign-in?next=/${lang}/checkout`);
-  // The cart says what somebody of the staff has to do. Said here too, its button was in the script of every
-  // buyer's checkout, which has the least to spare (D-215).
-  if (me.session_kind === "staff") redirect(`/${lang}/cart`);
   const t = await getMessages(lang);
+  // As `NotForStaff` says it, but the button stands behind the link: here it was in the script of every buyer's
+  // checkout, which has the least to spare (D-215).
+  if (me.session_kind === "staff") {
+    return <EmptyState as="h1" title={t.orders.staffOnly}><PageLink href={`/${lang}/sign-in`} className={BUTTON_QUIET}>{t.auth.signOut}</PageLink></EmptyState>;
+  }
   const api = await serverApi();
   const [addresses, mine, cart, room] = await Promise.all([api.GET("/api/v1/me/addresses", {}), myPlace(), api.GET("/api/v1/cart", { params: { query: { lang } } }), roomHere(lang)]);
   return (

@@ -202,21 +202,25 @@ for (const lang of LANGS) {
   await main(guest).getByRole('link', { name: t.cart.checkout }).waitFor();
   await look(guest, 'cart', lang, line);
 }
-await guest.goto(`${BASE}/en/checkout/guest`, { waitUntil: 'networkidle' });
 const t = WORDS.en;
 const area = (await done(caller(guest)('GET', '/api/v1/delivery/zones'), 'the areas')).find((zone) => zone.areas.length).areas[0];
 const checkout = main(guest);
-await checkout.getByText(phone.slice(-4)).first().waitFor();
-await checkout.locator('input[name=recipient]').fill(`Demo Guest ${RUN}`);
-await checkout.locator('input[name=phone]').fill(phone);
-await choosePlace(checkout, area.name_en);
-await checkout.locator('input[name=landmark]').fill('The demo gate');
-await checkout.getByRole('button', { name: t.checkout.review, exact: true }).tap();
-const send = checkout.getByRole('button', { name: new RegExp(`^${t.checkout.place}`) });
-await send.waitFor();
-await reads(checkout, `${kilos(12, 'en')} ${TITLE.en}`, 'the review');
-await look(guest, 'review', 'en', send);
-await send.tap();
+// In Amharic up to the last step, and in English it is ordered.
+for (const lang of ['am', 'en']) {
+  const c = WORDS[lang].checkout;
+  await guest.goto(`${BASE}/${lang}/checkout/guest`, { waitUntil: 'networkidle' });
+  await checkout.getByText(phone.slice(-4)).first().waitFor();
+  await checkout.locator('input[name=recipient]').fill(`Demo Guest ${RUN}`);
+  await checkout.locator('input[name=phone]').fill(phone);
+  await choosePlace(checkout, area.name_en);
+  await checkout.locator('input[name=landmark]').fill('The demo gate');
+  await checkout.getByRole('button', { name: c.review, exact: true }).tap();
+  const send = checkout.getByRole('button', { name: new RegExp(`^${c.place}`) });
+  await send.waitFor();
+  await reads(checkout, `${kilos(12, lang)} ${TITLE.en}`, `the review (${lang})`);
+  await look(guest, 'review', lang, checkout.getByText(`${kilos(12, lang)} ${TITLE.en}`).first());
+  if (lang === 'en') await send.tap();
+}
 await checkout.locator('[data-keep-order]').waitFor();
 const code = (await checkout.innerText()).match(/[A-Z]{2}-[A-Z0-9]{6}/)[0];
 console.log('3 the cart takes what is typed, says how many there are and may be, and the order goes through');
@@ -237,12 +241,14 @@ for (const step of ['confirm', 'ready', 'dispatch']) await done(asShop('POST', `
 await guest.reload({ waitUntil: 'networkidle' });
 const handover = (await main(guest).innerText()).match(/\b\d{6}\b/)[0];
 await done(asShop('POST', `/api/v1${seller}/orders/${mine.id}/handover`, { code: handover }), 'the handover');
-await guest.reload({ waitUntil: 'networkidle' });
-await main(guest).getByRole('button', { name: t.orders.problem }).first().tap();
 const report = guest.locator('[data-report-problem]');
-await report.locator('select').first().selectOption({ label: kilos(3, 'en') });
-await report.locator('textarea').fill('Three kilos are damp.');
-await look(guest, 'problem', 'en', report);
+for (const lang of ['am', 'en']) {
+  await guest.goto(guest.url().replace(/\/(en|am)\/track\//, `/${lang}/track/`), { waitUntil: 'networkidle' });
+  await main(guest).getByRole('button', { name: WORDS[lang].orders.problem }).first().tap();
+  await report.locator('select').first().selectOption({ label: kilos(3, lang) });
+  await report.locator('textarea').fill(lang === 'am' ? 'ሦስት ኪሎው እርጥብ ነው።' : 'Three kilos are damp.');
+  await look(guest, 'problem', lang, report);
+}
 await report.getByRole('button', { name: t.orders.problemSend }).tap();
 await main(guest).getByText(`${kilos(3, 'en')} ${TITLE.en}`).first().waitFor();
 await shop.goto(`${BASE}/en${seller}/orders/${mine.id}`, { waitUntil: 'networkidle' });

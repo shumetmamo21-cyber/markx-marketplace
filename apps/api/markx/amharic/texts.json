@@ -631,7 +631,7 @@
 {"part": 1, "am": "ይመልከቱ", "en": "View", "where_am": "በብዙ ገጾች", "where_en": "on many pages"},
 {"part": 1, "am": "ያሳወቁት ችግር ተልኳል። የ[[brand:am]] ሰራተኞች በ48 ሰዓት ውስጥ ይወስናሉ።", "en": "Your report was sent. [[brand]] staff will decide within 48 hours.", "where_am": "በብዙ ገጾች", "where_en": "on many pages"},
 {"part": 1, "am": "የቆዩ ትዕዛዞች", "en": "Older orders", "where_am": "በብዙ ገጾች", "where_en": "on many pages"},
-{"part": 1, "am": "እንደ [[brand:am]] ሰራተኛ ገብተዋል። ለመግዛት ወጥተው በራስዎ መለያ ይግቡ።", "en": "You are signed in as [[brand]] staff. To shop, sign out and sign in to your own account.", "where_am": "ቅርጫትዎ፣ ትዕዛዞችዎ፣ እና ሌሎች ገጾች", "where_en": "Your cart, Your orders, and other pages"},
+{"part": 1, "am": "እንደ [[brand:am]] ሰራተኛ ገብተዋል። ለመግዛት ወጥተው በራስዎ መለያ ይግቡ።", "en": "You are signed in as [[brand]] staff. To shop, sign out and sign in to your own account.", "where_am": "ቅርጫትዎ፣ ማዘዣ፣ እና ሌሎች ገጾች", "where_en": "Your cart, Checkout, and other pages"},
 {"part": 1, "am": "አንድ ቅጂ", "en": "One copy", "where_am": "ቅርጫትዎ", "where_en": "Your cart"},
 {"part": 1, "am": "ዲጂታል ዕቃዎች ለብቻቸው ይታዘዛሉ፤ አድራሻም አያስፈልጋቸውም።", "en": "Digital items are ordered on their own and need no address.", "where_am": "ቅርጫትዎ", "where_en": "Your cart"},
 {"part": 1, "am": "ዲጂታል ዕቃዎች ለብቻቸው ይታዘዛሉ። ይህን ዕቃ ወይም ሌሎቹን ያስወግዱና ለየብቻ ይዘዙ።", "en": "Digital items are ordered on their own. Remove this item or the others, and order them separately.", "where_am": "ቅርጫትዎ፣ ማዘዣ፣ እና ሌሎች ገጾች", "where_en": "Your cart, Checkout, and other pages"},
