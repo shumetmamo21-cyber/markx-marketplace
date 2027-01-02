@@ -110,7 +110,10 @@ ROWS: dict[str, dict[str, Any]] = {
     "payment_claims": {"method": "telebirr"},
     # What somebody has hidden, and a buyer from whom a shop takes no orders (D-216).
     "hidden_shops": {"user_id": A_PARENT, "browser_hash": None},
-    "hidden_writers": {"user_id": A_PARENT, "browser_hash": None, "question_id": None},
+    "hidden_writers": {
+        "user_id": A_PARENT, "browser_hash": None, "writer_user_id": A_PARENT, "question_id": None,
+        "review_id": None,
+    },
     "buyer_refusals": {
         "user_id": A_PARENT, "phone_hash": None, "question_id": None, "seller_order_id": A_PARENT,
         "ended_at": None, "ended_by_user_id": None,
