@@ -36,8 +36,9 @@ export function HowMany({ count, offerId, santim, value, onPick }: { count: Coun
   return (
     <div className="space-y-2">
       <QuantityField value={value} onPick={onPick} unit={unitWord(value, unit, units)} t={t} />
-      {most === null ? null : <p className={`text-sm ${value > most ? "font-semibold text-clay" : "text-slate"}`}>{fill(t.most, { count: howMany(most, unit, units) })}</p>}
-      <RoomNotice room={beyond ? (asked?.of === of || (asked && round > 0) ? asked.room : first) : first} onConfirmed={() => setRound((n) => n + 1)} />
+      {most === null ? null : <p role="status" className={`text-sm ${value > most ? "font-semibold text-clay" : "text-slate"}`}>{fill(t.most, { count: howMany(most, unit, units) })}</p>}
+      {/* Until the next answer is there the last one stays: else the notice, with its button, would go and come. */}
+      <RoomNotice room={beyond && asked?.of.startsWith(`${offerId}:`) ? asked.room : first} onConfirmed={() => setRound((n) => n + 1)} />
     </div>
   );
 }

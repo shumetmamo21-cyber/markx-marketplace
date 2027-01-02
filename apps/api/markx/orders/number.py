@@ -20,12 +20,14 @@ ordering. So no code comes back to the page, as it does for signing in (D-130).
 
 from __future__ import annotations
 
+import base64
 import re
+import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import delete, select
+from sqlalchemy import and_, delete, select, update
 from sqlalchemy.orm import Session
 
 from markx.accounts import service as accounts
@@ -34,10 +36,11 @@ from markx.accounts.models import TelegramSignIn, TelegramSignInStatus
 from markx.core import ratelimit
 from markx.core import settings_store as settings
 from markx.core.brand import named
+from markx.core.db import get_side_engine
 from markx.core.errors import AppError, RateLimited
 from markx.core.ids import uuid7
 from markx.core.phone import InvalidPhoneNumber, mask_phone, normalize_phone
-from markx.core.security import keyed_hash, new_token
+from markx.core.security import keyed_hash
 from markx.orders.models import NumberProof, NumberState
 
 PAYLOAD = re.compile(r"cn-([A-Za-z0-9_-]{43})")
@@ -46,6 +49,13 @@ LINK_LIVES = timedelta(minutes=30)
 # PROVISIONAL (P-208-6): so long a number that was confirmed in a browser is not asked for again there.
 HOLDS = timedelta(days=30)
 STARTS_PER_BROWSER_PER_HOUR = 20
+# A page that is loaded again, or a second one, gets the link that it has: to look at pages uses nothing up,
+# and a link that is open in Telegram stays good (D-215).
+SAME_LINK = timedelta(minutes=15)
+# PROVISIONAL (P-215-7): of a number that was confirmed before it was typed the page learns the end. So many
+# others may be typed there before the right one; then it is confirmed no longer. Whoever sent the link to
+# somebody else would find out that person's number by trying.
+MOST_WRONG = 5
 
 
 def _now() -> datetime:
@@ -78,9 +88,22 @@ class Started:
     expires_at: datetime
 
 
-def start(db: Session, *, browser_token: str, raw_phone: str | None, ip: str | None) -> Started:
+def _link(token: str) -> str:
+    return f"https://t.me/{telegram_link.bot_username()}?start=cn-{token}"
+
+
+def _its_token(proof_id: uuid.UUID, browser_token: str) -> str:
+    """The secret word of a link, which only this browser can be given once more."""
+    word = keyed_hash("number-proof-link", f"{proof_id}:{browser_token}")
+    return base64.urlsafe_b64encode(word).rstrip(b"=").decode()
+
+
+def start(
+    db: Session, *, browser_token: str, raw_phone: str | None, ip: str | None, again: bool = False
+) -> Started:
     """A link to the bot for the number of this order, or for the own number before one is typed (D-215).
-    An earlier one of this browser ends."""
+    The one that this browser has, while it is young; else a new one, and the earlier ends. `again`: that
+    one did not work."""
     if not available():
         raise AppError(
             "number_proof_unavailable", "Numbers cannot be confirmed just now.", status_code=503
@@ -88,6 +111,22 @@ def start(db: Session, *, browser_token: str, raw_phone: str | None, ip: str | N
     phone = accounts.parse_phone(raw_phone) if raw_phone is not None else None
     here = browser_ref(browser_token)
     assert here is not None
+    now = _now()
+    waits = db.scalar(
+        select(NumberProof)
+        .where(
+            NumberProof.browser_hash == here,
+            NumberProof.phone.is_(None) if phone is None else NumberProof.phone == phone,
+            NumberProof.state.in_((NumberState.ASKED.value, NumberState.OPENED.value)),
+            NumberProof.created_at > now - SAME_LINK,
+        )
+        .order_by(NumberProof.created_at.desc())
+        .limit(1)
+    )
+    if waits is not None and not again:
+        token = _its_token(waits.id, browser_token)
+        if waits.token_hash == _token_hash(token):
+            return Started(_link(token), waits.expires_at)
     hour = timedelta(hours=1)
     ratelimit.hit(f"number-proof:browser:{here.hex()[:32]}", STARTS_PER_BROWSER_PER_HOUR, hour)
     ratelimit.hit(
@@ -95,42 +134,62 @@ def start(db: Session, *, browser_token: str, raw_phone: str | None, ip: str | N
         settings.get_int(db, "guest_checkout.attempts_per_ip_per_hour"),
         hour,
     )
-    now = _now()
     db.execute(
         delete(NumberProof).where(
             NumberProof.browser_hash == here, NumberProof.state != NumberState.CONFIRMED.value
         )
     )
-    token = new_token()
+    proof_id = uuid7()
+    token = _its_token(proof_id, browser_token)
     db.add(
         NumberProof(
-            id=uuid7(), browser_hash=here, token_hash=_token_hash(token), phone=phone,
+            id=proof_id, browser_hash=here, token_hash=_token_hash(token), phone=phone,
             state=NumberState.ASKED.value, created_at=now, expires_at=now + LINK_LIVES,
+            typed_at=now if phone is not None else None,
         )
     )  # fmt: skip
     db.flush()
-    return Started(
-        f"https://t.me/{telegram_link.bot_username()}?start=cn-{token}", now + LINK_LIVES
+    return Started(_link(token), now + LINK_LIVES)
+
+
+def _holds(here: bytes, now: datetime) -> Any:
+    """On `NumberProof`: confirmed in this browser, lately enough, and nobody has guessed at it too often."""
+    return and_(
+        NumberProof.browser_hash == here,
+        NumberProof.state == NumberState.CONFIRMED.value,
+        NumberProof.expires_at > now,
+        NumberProof.wrong_numbers < MOST_WRONG,
     )
 
 
 def is_confirmed(db: Session, here: bytes | None, phone: str, now: datetime) -> bool:
-    """Whether this browser confirmed this number, and lately enough."""
+    """Whether this browser confirmed this number, and lately enough. Every answer to a number that was typed
+    goes through here, so here they are counted."""
     if here is None:
         return False
-    return (
-        db.scalar(
-            select(NumberProof.id)
-            .where(
-                NumberProof.browser_hash == here,
-                NumberProof.phone == phone,
-                NumberProof.state == NumberState.CONFIRMED.value,
-                NumberProof.expires_at > now,
-            )
-            .limit(1)
-        )
-        is not None
-    )
+    proof = db.execute(
+        select(NumberProof.id, NumberProof.typed_at)
+        .where(_holds(here, now), NumberProof.phone == phone)
+        .limit(1)
+    ).one_or_none()
+    if proof is not None:
+        if proof.typed_at is None:
+            _write_down(NumberProof.id == proof.id, typed_at=now)
+        return True
+    if db.scalar(select(NumberProof.id).where(_holds(here, now), NumberProof.typed_at.is_(None)).limit(1)):  # fmt: skip
+        this = keyed_hash("number-guess", phone)
+        _write_down(
+            _holds(here, now), NumberProof.typed_at.is_(None),
+            NumberProof.wrong_last.is_distinct_from(this),
+            wrong_numbers=NumberProof.wrong_numbers + 1, wrong_last=this,
+        )  # fmt: skip
+    return False
+
+
+def _write_down(*which: Any, **values: Any) -> None:
+    """At once, and beside the request: one that is refused must not forget it."""
+    with get_side_engine().begin() as connection:
+        connection.execute(update(NumberProof).where(*which).values(**values))
 
 
 def confirmed_here(db: Session, here: bytes | None, now: datetime) -> str | None:
@@ -139,11 +198,7 @@ def confirmed_here(db: Session, here: bytes | None, now: datetime) -> str | None
         return None
     return db.scalar(
         select(NumberProof.phone)
-        .where(
-            NumberProof.browser_hash == here,
-            NumberProof.state == NumberState.CONFIRMED.value,
-            NumberProof.expires_at > now,
-        )
+        .where(_holds(here, now))
         .order_by(NumberProof.confirmed_at.desc())
         .limit(1)
     )
@@ -186,6 +241,8 @@ def standing(db: Session, *, browser_token: str | None, raw_phone: str | None) -
         .where(
             NumberProof.browser_hash == here,
             NumberProof.phone == phone,
+            # One that was guessed at too often is not "waiting" either: that would say which it is.
+            NumberProof.state != NumberState.CONFIRMED.value,
             NumberProof.expires_at > now,
         )
         .order_by(NumberProof.created_at.desc())
@@ -207,7 +264,7 @@ def confirmed_inside(db: Session, browser_token: str, phone: str) -> None:
     db.add(
         NumberProof(
             id=uuid7(), browser_hash=here, phone=phone, state=NumberState.CONFIRMED.value,
-            created_at=now, confirmed_at=now, expires_at=now + HOLDS,
+            created_at=now, confirmed_at=now, expires_at=now + HOLDS, typed_at=now,
         )
     )  # fmt: skip
     db.flush()

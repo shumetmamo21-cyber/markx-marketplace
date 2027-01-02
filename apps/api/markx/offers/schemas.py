@@ -266,6 +266,8 @@ class PriceHistoryOut(ApiModel):
 
     product_slug: str
     variant_id: uuid.UUID | None
+    # What every price in it is for.
+    unit: UnitCode
     days: int
     from_day: date
     to_day: date

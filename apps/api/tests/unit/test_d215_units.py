@@ -52,6 +52,15 @@ def test_a_piece_is_said_as_before_and_a_kilo_with_its_name() -> None:
         ("የቲቪ ማስቀመጫ 1.80 ሜትር ዋጋ 9,800 ብር", 9_800, "piece"),
         ("Dumbbell 5 kg 2,500 birr", 2_500, "piece"),
         ("ቴርሞስ 1 ሊትር\nዋጋ 850 ብር", 850, "piece"),
+        # What a thing weighs, how long it is, and what goes into it (the review of D-215).
+        ("Dumbbell 1 kg 1,200 birr", 1_200, "piece"),
+        ("Coffee grinder\nCapacity 1 kg\n4,500 birr", 4_500, "piece"),
+        ("HDMI cable 1 metre 450 ETB", 450, "piece"),
+        ("USB charger cable 1 meter 300 birr", 300, "piece"),
+        ("Milk frother 1 liter 2,500 birr", 2_500, "piece"),
+        ("Kitchen scale max 1 kg 900 birr", 900, "piece"),
+        # And said in so many words it holds for a cable too.
+        ("Cable 300 birr per metre", 300, "metre"), ("የኤሌክትሪክ ሽቦ በሜትር 450 ብር", 450, "metre"),
     ],
 )  # fmt: skip
 def test_a_post_says_what_the_price_is_for(words: str, birr: int, unit: str) -> None:
@@ -63,7 +72,7 @@ def test_a_post_says_what_the_price_is_for(words: str, birr: int, unit: str) -> 
     "words",
     [
         "25 ኪሎ ጆንያ 400 ብር", "ጠረጴዛ 1 ሜትር 5,000 ብር", "ጥሬ በኪሎ 720 ብር\nየተቆላ በኪሎ 980 ብር",
-        "1 pair 150 birr\n6 pairs 750 birr", "አራት ኪሎ 900 ብር", "1 ሊትር 850 ብር\n1.9 ሊትር 1,250 ብር",
+        "1 pair 150 birr\n6 pairs 750 birr", "የቻርጀር ኬብል 1 ሜትር 250 ብር", "ለኬክ መጋገሪያ 1 ኪሎ 1,500 ብር", "አራት ኪሎ 900 ብር", "1 ሊትር 850 ብር\n1.9 ሊትር 1,250 ብር",
     ],
 )  # fmt: skip
 def test_what_can_mean_two_things_is_asked_about_as_before(words: str) -> None:

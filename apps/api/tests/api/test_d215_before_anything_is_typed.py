@@ -131,7 +131,7 @@ def test_an_open_order_is_said_before_the_next_one_is_begun(bazaar: Bazaar) -> N
     assert _place(guest, bazaar, phone="0911777311").status_code == 201
     said = _room(guest, offer_id=bazaar.b128["id"])
     assert said["words"] == [
-        "An order of yours is still open.",
+        "An order that was placed in this browser is still open.",
         "With a phone number that nobody has confirmed you can have one open order at a time.",
         "Confirm your number in Telegram with one press, and you can have 3 open orders at a time. Your "
         "cart stays as it is.",
@@ -249,3 +249,87 @@ def test_something_digital_takes_the_number_of_this_browser(bazaar: Bazaar, db: 
     (order, *_) = db.scalars(select(Order))
     assert order.number_confirmed is True
     assert order.confirmed_phone_hash is not None
+
+
+# -- what the review of D-215 found -------------------------------------------------------------
+
+
+def _ask(browser: ApiClient, phone: str | None, path: str = "/checkout/number/standing") -> Any:
+    return browser.post(path, json={} if phone is None else {"phone": phone})
+
+
+def test_whoever_sent_the_link_to_somebody_else_does_not_find_out_their_number(
+    bazaar: Bazaar,
+) -> None:
+    """The page learns the last four digits. By trying the others it learned the rest."""
+    curious = ApiClient(ip=HERE)
+    _confirm(curious, "251911777301")
+    assert _stands(curious) == ("confirmed", "7301")
+    for other in range(5):
+        assert _ask(curious, f"09{other + 1}2777301").json()["state"] == "none"
+    # The right one comes too late: nothing is confirmed here any more, on no way.
+    assert _ask(curious, "0911777301").json()["state"] == "none"
+    assert _stands(curious) == ("none", None)
+    add_to_cart(curious, bazaar.a128["id"], 6)
+    refused = _quote(curious, bazaar, phone="0911777301")
+    assert refused.status_code == 200 or error_code(refused) != "internal_error"
+    assert _room(curious)["confirmed"] is None
+
+
+def test_the_quote_counts_the_numbers_that_are_tried_too(bazaar: Bazaar) -> None:
+    curious = ApiClient(ip=HERE)
+    _confirm(curious, "251911777302")
+    add_to_cart(curious, bazaar.a256["id"], 3)  # 63,000 birr: only with a confirmed number
+    for other in range(5):
+        assert _quote(curious, bazaar, phone=f"09{other + 1}2777302").status_code == 409
+    assert _quote(curious, bazaar, phone="0911777302").status_code == 409
+
+
+def test_an_honest_buyer_types_a_wrong_number_first_and_others_afterwards(bazaar: Bazaar) -> None:
+    buyer = ApiClient(ip=HERE)
+    _confirm(buyer, "251911777303")
+    for _ in range(9):  # the same wrong one, however often it is sent
+        assert _ask(buyer, "0911777300").json()["state"] == "none"
+    assert _ask(buyer, "0911777303").json()["state"] == "confirmed"
+    # Once it was typed it is no secret here: orders for other numbers take nothing away.
+    for other in range(9):
+        assert _ask(buyer, f"091177740{other}").json()["state"] == "none"
+    assert _ask(buyer, "0911777303").json()["state"] == "confirmed"
+
+
+def test_to_look_at_pages_uses_no_link_up_and_the_open_one_stays_good(bazaar: Bazaar) -> None:
+    looking = ApiClient(ip=HERE)
+    links = {_ask(looking, None, "/checkout/number").json()["link"] for _ in range(30)}
+    assert len(links) == 1
+    (link,) = links
+    telegram.open_link(link.split("start=")[1], TG)
+    # The page is loaded again while the person is in Telegram.
+    assert _ask(looking, None, "/checkout/number").json()["link"] == link
+    telegram.share_phone(TG, "251911777304")
+    assert _stands(looking) == ("confirmed", "7304")
+    # One that did not work is another one.
+    first = _ask(looking, "0911777305", "/checkout/number").json()["link"]
+    again = looking.post("/checkout/number", json={"phone": "0911777305", "again": True})
+    assert again.json()["link"] != first
+    # Another browser has another link.
+    assert _ask(ApiClient(ip=HERE), None, "/checkout/number").json()["link"] not in {link, first}
+
+
+def test_what_was_ordered_here_without_an_account_is_said_to_the_account_too(
+    bazaar: Bazaar,
+) -> None:
+    from tests.api.test_d119_email_sign_in import _register
+
+    browser = ApiClient(ip=HERE)
+    add_to_cart(browser, bazaar.a128["id"], 2)
+    assert _place(browser, bazaar, phone="0911777306").status_code == 201
+    add_to_cart(browser, bazaar.a128["id"], 4)
+    assert _register(browser, "cups@example.com").status_code == 201
+    assert _room(browser)["words"][0].startswith("With a phone number that nobody has confirmed")
+    assert _room(browser)["confirm"] is not None
+
+
+def test_nothing_is_said_of_an_offer_that_its_page_does_not_show(bazaar: Bazaar) -> None:
+    bazaar.b.post(f"/seller/{bazaar.b_id}/offers/{bazaar.b128['id']}/pause")
+    answer = ApiClient().get("/checkout/room", params={"offer_id": bazaar.b128["id"]})
+    assert (answer.status_code, error_code(answer)) == (404, "offer_not_found")

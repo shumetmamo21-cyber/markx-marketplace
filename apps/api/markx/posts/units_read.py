@@ -1,8 +1,9 @@
 """What a post sells by (D-215): "1 ኪሎ 900 ብር", "በሜትር 450 ብር", "900 birr per kg".
 
 It is taken only where it stands right at the price, one of it, and the post names no other: "5 ኪሎ 4,000 ብር"
-is a sack, "1.80 ሜትር" the length of a shelf, and "አራት ኪሎ" a part of the town. Where a thing may be a metre
-long or hold a litre, the post has to say elsewhere that it is cloth or oil. In every other case MarkX
+is a sack, "1.80 ሜትር" the length of a shelf, and "አራት ኪሎ" a part of the town. Where "1 kilo" may be what a
+thing weighs, how long it is or what goes into it, the post has to name coffee, cloth or oil, and no machine and
+nothing to put it in. In every other case MarkX
 reads the price as it did before, and asks where it asked before.
 """
 
@@ -33,17 +34,40 @@ _BEFORE = re.compile(
     re.IGNORECASE,
 )
 _BEHIND = re.compile(rf"(?P<price>{_NUMBER})\s?(?:{_BIRR})?[\s\-–(]{{0,3}}{_OF_ONE}", re.IGNORECASE)
-# A thing is a metre long and a flask holds a litre: these two need another word.
+# "1 kg" beside a price may also be what a thing weighs, a metre how long it is, and a litre how much goes into
+# it. "Per kilo" and "በኪሎ" say it themselves; "1 kilo" alone counts where the post names goods that are sold so,
+# or says nothing else at all.
+_ALONE = re.compile(r"(?:1|አንድ|አንዱ)", re.IGNORECASE)
 _IS_SOLD_SO = {
-    Unit.METRE: re.compile(
-        r"በሜትር|ጨርቅ|መጋረጃ|ገመድ|ሽቦ|ኬብል|ምንጣፍ|fabric|cloth|curtain|cable|rope|wire|carpet|per\s+met|lace|ዳንቴል",
-        re.IGNORECASE,
+    Unit.KILO: (
+        r"ቡና|ስኳር|ጤፍ|ዱቄት|ቅቤ|ማር|[ስሥ]ጋ|ሽንኩርት|ቲማቲም|ድንች|ካሮት|ጎመን|ሙዝ|ማንጎ|ብርቱካን|አቮካዶ|ፓፓያ|ፖም|ሎሚ|በርበሬ|ሽሮ|ቅመም|ሩዝ|ምስር|"
+        r"ባቄላ|ሽምብራ|አተር|ዝንጅብል|አይብ|[ዓአ][ሣሳ]|ዶሮ|ኦቾሎኒ|ለውዝ|ሰሊጥ|ስንዴ|ገብስ|በቆሎ|ሻይ|ጨው|ተምር|ከሰል|ምስማር|መኖ|ብረት|"
+        r"coffee|buna|sugar|teff|flour|butter|honey|meat|beef|onions?|tomato(?:es)?|potato(?:es)?|carrots?|cabbage|"
+        r"bananas?|mango(?:es)?|oranges?|avocados?|papaya|apples?|lemons?|pepper|berbere|shiro|spices?|rice|lentils?|"
+        r"beans?|chickpeas?|peas|ginger|garlic|cheese|fish|chicken|peanuts?|nuts|almonds?|sesame|wheat|barley|maize|"
+        r"corn|tea|salt|dates|charcoal|nails|feed"
     ),
-    Unit.LITRE: re.compile(
-        r"በሊትር|ዘይት|ወተት|ማር|ቀለም|ነዳጅ|ቤንዚን|ጠጅ|ጠላ|ሳሙና|oil|milk|honey|paint|petrol|benzin|detergent|juice|per\s+lit",
-        re.IGNORECASE,
+    Unit.METRE: r"ጨርቅ|መጋረጃ|ገመድ|ምንጣፍ|ዳንቴል|fabric|cloth|curtain|rope|carpet|lace",
+    Unit.LITRE: (
+        r"ዘይት|ወተት|ማር|ቀለም|ነዳጅ|ቤንዚን|ጠጅ|ጠላ|ሳሙና|እርጎ|oil|milk|yog(?:h)?urt|honey|paint|petrol|benzin|detergent|juice"
     ),
 }
+_SOLD_SO = {
+    unit: re.compile(rf"(?:(?<![a-z])(?:{words})(?![a-z]))", re.IGNORECASE)
+    for unit, words in _IS_SOLD_SO.items()
+}
+# What works, carries or holds something: then the number says how much, whatever goes into it.
+_A_THING = re.compile(
+    r"(?<![a-z])(?:grinders?|mills?|machines?|makers?|mixers?|blenders?|frothers?|kettles?|flasks?|thermos|bottles?|"
+    r"jugs?|cups?|mugs?|jars?|scales?|dumb\W?bells?|kettle\W?bells?|capacity|max(?:imum)?|up\s+to|weigh(?:t|s)?|holds?|"
+    r"containers?|boxes|box|pans?|pots?|ovens?|moulds?|molds?|cookers?|roasters?|dispensers?|tanks?|buckets?|cables?|"
+    r"chargers?|hdmi|usb)(?![a-z])|"
+    r"መፍጫ|መውቀጫ|ማሽን|ማፍያ|ማፍሊያ|ሚዛን|መጋገሪያ|መቁያ|ድስት|ጠርሙስ|ቴርሞስ|ጆግ|ኩባያ|ክብደት|የሚይዝ|የሚችል|አቅም|ዳምቤል|መያዣ|ማስቀመጫ|ማጠራቀሚያ|"
+    r"ምጣድ|መደባለቂያ|መምቻ|እስከ|ኬብል|ቻርጀር|ማብሰያ|ማሞቂያ|ባልዲ|ታንከር",
+    re.IGNORECASE,
+)
+_A_WORD = re.compile(r"[^\W\d_]{2,}")
+_MONEY = re.compile(rf"(?:{_BIRR}|ዋጋ(?:ው)?|price|ብቻ|only)", re.IGNORECASE)
 
 
 def _unit_of(match: re.Match[str]) -> Unit:
@@ -58,13 +82,18 @@ def _at_the_price(text: str, *, sure: bool = False) -> tuple[Unit | None, str]:
     if len(its) != 1:
         return None, text
     (unit,) = its
-    hint = _IS_SOLD_SO.get(unit)
-    if not sure and hint is not None and hint.search(text) is None:
-        return None, text
     bare = text
     for one in found:
         start, end = one.span("of")
         bare = bare[:start] + " " * (end - start) + bare[end:]
+    alone = all(_ALONE.match(one["of"]) for one in found)
+    if not sure and alone and unit not in (Unit.PAIR, Unit.PACK):
+        if _A_THING.search(text):
+            return None, text
+        goods = _SOLD_SO.get(unit)
+        says_more = _A_WORD.search(_MONEY.sub(" ", bare))
+        if goods is not None and says_more and goods.search(text) is None:
+            return None, text
     return unit, bare
 
 

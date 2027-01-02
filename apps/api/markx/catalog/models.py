@@ -274,6 +274,8 @@ class Product(UUIDPrimaryKey, Timestamps, Base):
     choices: Mapped[list[dict[str, Any]] | None] = mapped_column(JSONB(none_as_null=True))
     # By the piece, or by the kilo and so on (D-215, `catalog/units.py`).
     unit: Mapped[str] = mapped_column(Text, nullable=False, server_default="piece")
+    # Since when by this one, where the shop said another before.
+    unit_since: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     review_note: Mapped[str | None] = mapped_column(Text)
     # When staff archived a shop's own listing (D-137); one that its shop ended has none.
     archived_by_staff_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

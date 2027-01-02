@@ -289,7 +289,7 @@ export function CartView({ lang, t, conditions, digital, opening, time, place = 
               <ul>{group.items.map(row)}</ul>
             </section>
           ))}
-          <RoomNotice room={room} onConfirmed={() => setRound((n) => n + 1)} />
+          <RoomNotice id="confirm" room={room} onConfirmed={() => setRound((n) => n + 1)} />
           {cart.is_digital ? <DigitalBuyerSteps t={digital} /> : onTop ? <p className="text-sm text-slate lg:hidden">{onTop}</p> : null}
         </div>
         <div className="buy-bar flex flex-wrap items-center justify-between gap-x-3 gap-y-2 lg:sticky lg:top-24 lg:block lg:space-y-3 lg:rounded-card lg:border lg:border-line lg:bg-white lg:p-4 lg:shadow-card">

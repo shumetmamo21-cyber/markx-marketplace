@@ -19,6 +19,8 @@ export function QuantityField({ value, onPick, busy = false, describedBy, unit, 
   }
   const now = Number(typed ?? value);
   const good = Number.isInteger(now) && now >= 1 && now <= MOST;
+  // "More" and "less" say nothing of themselves: whoever goes by ear hears how many it is now.
+  const [pressed, setPressed] = useState(false);
   const take = (quantity: number) => {
     setTyped(null);
     if (quantity !== value) onPick(quantity);
@@ -27,7 +29,7 @@ export function QuantityField({ value, onPick, busy = false, describedBy, unit, 
   return (
     <span className="flex flex-wrap items-center gap-2 text-sm" data-quantity="">
       <span className="inline-flex items-center rounded-card border border-line bg-white">
-        <button type="button" aria-label={t.fewer} aria-describedby={describedBy} disabled={busy || !good || now <= 1} onClick={() => take(now - 1)} className={STEP}>−</button>
+        <button type="button" aria-label={t.fewer} aria-describedby={describedBy} disabled={busy || !good || now <= 1} onClick={() => { setPressed(true); take(now - 1); }} className={STEP}>−</button>
         <input
           type="text" inputMode="numeric" autoComplete="off" aria-label={unit ? `${t.quantity} (${unit})` : t.quantity} aria-describedby={describedBy} readOnly={busy} value={typed ?? value}
           onChange={(event) => setTyped(event.target.value.replace(/\D/g, "").slice(0, 3))}
@@ -40,9 +42,10 @@ export function QuantityField({ value, onPick, busy = false, describedBy, unit, 
           }}
           className="min-h-12 w-12 text-center text-base font-bold"
         />
-        <button type="button" aria-label={t.more} aria-describedby={describedBy} disabled={busy || !good || now >= MOST} onClick={() => take(now + 1)} className={STEP}>+</button>
+        <button type="button" aria-label={t.more} aria-describedby={describedBy} disabled={busy || !good || now >= MOST} onClick={() => { setPressed(true); take(now + 1); }} className={STEP}>+</button>
       </span>
       {unit ? <span>{unit}</span> : null}
+      <span role="status" className="sr-only">{pressed ? `${value} ${unit}`.trim() : ""}</span>
     </span>
   );
 }

@@ -110,7 +110,7 @@ export default async function OrderPage({ params }: PageProps<"/[lang]/orders/[i
   // Right after the order it stands on top. Later the code for the door and what the shop says come first.
   const justPlaced = order.seller_orders.every((part) => part.status === "placed");
   const onThisPhone = over || !news.data?.phone_offered ? null : <PhoneLate who="buyer" home lang={lang}><PhoneAsk who="buyer" by={news.data.by} t={t} /></PhoneLate>;
-  const again = <ReorderButton orderId={order.id} lang={lang} t={pressed} />;
+  const again = <ReorderButton orderId={order.id} lang={lang} t={pressed} units={t.units} />;
 
   return (
     <div className="mx-auto max-w-3xl space-y-4">

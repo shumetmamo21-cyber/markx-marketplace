@@ -14,6 +14,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session as DbSession
 
 from markx.accounts.models import StaffRole
+from markx.catalog.models import Product
 from markx.core import settings_store
 from markx.orders.deadlines import ADDIS_ABABA
 from markx.orders.models import OrderItem, SellerOrder
@@ -219,3 +220,25 @@ def test_the_limits_of_a_line_are_the_same_everywhere(bazaar: Bazaar, db: DbSess
     (part,) = order["seller_orders"]
     assert part["items"][0]["line_total_santim"] == 999 * 1_333
     assert stock(db, made["offer_id"]) == (999, 999)
+
+
+def test_order_again_and_the_line_of_prices_know_that_it_is_another_unit_now(
+    bazaar: Bazaar, db: DbSession
+) -> None:
+    """Three pieces of then are no three kilos, and a price for a piece is no point on the line of a kilo."""
+    sold = make_listing(
+        bazaar.a, bazaar.a_id, bazaar.catalog["electronics"], title_en="Honey", quantity=20,
+        price_santim=90_000,
+    )  # fmt: skip
+    buyer = bazaar.buyer()
+    add_to_cart(buyer[0], sold["offer_id"], 3)
+    order = checkout(buyer[0], buyer[1], {"alpha": "seller_rider"}).json()
+    product = f"/seller/{bazaar.a_id}/listings/{sold['product_id']}"
+    assert bazaar.a.patch(product, json={"unit": "kilo"}).status_code == 200
+    again = buyer[0].post(f"/me/orders/{order['id']}/reorder").json()
+    (line,) = again["added"]
+    assert (line["unit"], line["paid_unit"]) == ("kilo", "piece")
+    db.rollback()
+    slug = db.scalar(select(Product.slug).where(Product.id == uuid.UUID(sold["product_id"])))
+    history = ApiClient().get(f"/catalog/products/{slug}/price-history").json()
+    assert (history["unit"], history["from_day"]) == ("kilo", history["to_day"])

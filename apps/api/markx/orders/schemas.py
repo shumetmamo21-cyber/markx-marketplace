@@ -394,6 +394,12 @@ class NumberIn(ApiModel):
     phone: PhoneText | None = None
 
 
+class NumberLinkIn(NumberIn):
+    again: bool = Field(
+        default=False, description="The link of before did not work: a new one, and that one ends."
+    )
+
+
 class NumberLinkOut(ApiModel):
     # Opens the bot, which asks for the number with Telegram's own button.
     link: str

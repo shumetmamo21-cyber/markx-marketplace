@@ -30,7 +30,7 @@ export function ConfirmNumber({ confirm: w, onConfirmed }: { confirm: Confirm; o
   useEffect(() => {
     if (inside) return;
     let here = true;
-    void browserApi.POST("/api/v1/checkout/number", { body: { phone: w.phone } }).then(({ data }) => {
+    void browserApi.POST("/api/v1/checkout/number", { body: { phone: w.phone, again: round > 0 } }).then(({ data }) => {
       if (!here) return;
       if (data) setLink(data.link);
       else setState("failed");

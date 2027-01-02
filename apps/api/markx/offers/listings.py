@@ -39,6 +39,7 @@ from __future__ import annotations
 import uuid
 from collections.abc import Sequence
 from dataclasses import dataclass
+from datetime import UTC, datetime
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -418,6 +419,8 @@ def update_listing(
         # The price is for another thing then: a cart asks its buyer, as with a new price (D-215).
         if offer.digital_delivery is not None and changes.unit != Unit.PIECE:
             raise ValidationFailed("digital_by_the_piece", "A digital item is sold by the piece.")
+        if product.unit != Unit(changes.unit).value:
+            product.unit_since = datetime.now(UTC)
         product.unit = Unit(changes.unit).value
     if "made_to_order_days" in fields:
         offers.check_made_to_order_days(changes.made_to_order_days)

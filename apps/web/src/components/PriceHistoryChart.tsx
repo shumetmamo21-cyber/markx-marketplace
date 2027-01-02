@@ -10,10 +10,11 @@ import { fill, type Locale, type Messages } from "@/lib/i18n";
 import { chartGeometry, CHART } from "@/lib/price-chart";
 import { COLOURS } from "@/lib/theme";
 import { CARD, HEADING } from "@/lib/ui";
+import { priced } from "@/lib/units";
 
 import { FoldTitle } from "./Fold";
 
-type Text = Pick<Messages, "product" | "condition">;
+type Text = Pick<Messages, "product" | "condition" | "units">;
 
 function conditionLabel(t: Text, condition: string): string {
   return condition in t.condition ? t.condition[condition as keyof Messages["condition"]] : condition;
@@ -22,6 +23,7 @@ function conditionLabel(t: Text, condition: string): string {
 export function PriceHistoryChart({ history, lang, t }: { history: PriceHistory; lang: Locale; t: Text }) {
   if (history.series.length === 0) return null;
   const p = t.product;
+  const price = (santim: number) => priced(formatPrice(santim, lang), history.unit, t.units);
   return (
     <section aria-labelledby="price-history" className="space-y-3">
       <h2 id="price-history" className={HEADING}>{p.priceHistory}</h2>
@@ -31,9 +33,9 @@ export function PriceHistoryChart({ history, lang, t }: { history: PriceHistory;
           const shape = chartGeometry(series.steps, history.from_day, history.to_day);
           const label = conditionLabel(t, series.condition);
           const summary = fill(p.priceHistorySummary, {
-            current: formatPrice(series.current_santim, lang),
-            lowest: formatPrice(series.lowest_santim, lang),
-            highest: formatPrice(series.highest_santim, lang),
+            current: price(series.current_santim),
+            lowest: price(series.lowest_santim),
+            highest: price(series.highest_santim),
           });
           return (
             <li key={series.condition} className={`space-y-2 p-4 ${CARD}`}>
@@ -43,7 +45,7 @@ export function PriceHistoryChart({ history, lang, t }: { history: PriceHistory;
               {/* The two prices stand above and below the picture, in the
                   page's own type: drawn inside it, they would shrink with it. */}
               <div className="max-w-md text-xs text-slate">
-                <p aria-hidden="true" className="tabular-nums">{formatPrice(series.highest_santim, lang)}</p>
+                <p aria-hidden="true" className="tabular-nums">{price(series.highest_santim)}</p>
                 <svg viewBox={`0 ${shape.view.y} ${CHART.width} ${shape.view.height}`} className="w-full" role="img" aria-label={`${p.priceHistory}, ${label}: ${summary}`}>
                   {shape.gridlines.map((y) => (
                     <line key={y} x1={0} x2={CHART.width} y1={y} y2={y} stroke={COLOURS.line} strokeWidth={1} vectorEffect="non-scaling-stroke" />
@@ -52,11 +54,11 @@ export function PriceHistoryChart({ history, lang, t }: { history: PriceHistory;
                   <circle cx={shape.end.x} cy={shape.end.y} r={4} fill={COLOURS.highland} stroke={COLOURS.paper} strokeWidth={2} />
                   {shape.spans.map((span, index) => (
                     <rect key={index} x={span.x} y={0} width={Math.max(span.width, 1)} height={CHART.height} fill="transparent">
-                      <title>{fill(p.priceHistoryFrom, { date: formatDate(series.steps[index]?.day ?? "", lang), price: formatPrice(series.steps[index]?.price_santim ?? 0, lang) })}</title>
+                      <title>{fill(p.priceHistoryFrom, { date: formatDate(series.steps[index]?.day ?? "", lang), price: price(series.steps[index]?.price_santim ?? 0) })}</title>
                     </rect>
                   ))}
                 </svg>
-                {series.highest_santim !== series.lowest_santim ? <p aria-hidden="true" className="tabular-nums">{formatPrice(series.lowest_santim, lang)}</p> : null}
+                {series.highest_santim !== series.lowest_santim ? <p aria-hidden="true" className="tabular-nums">{price(series.lowest_santim)}</p> : null}
               </div>
               <details className="text-sm">
                 <FoldTitle>{p.priceHistoryTable}</FoldTitle>
@@ -68,7 +70,7 @@ export function PriceHistoryChart({ history, lang, t }: { history: PriceHistory;
                     {series.steps.map((step) => (
                       <tr key={step.day} className="border-t border-line">
                         <td className="py-1 pr-3">{formatDate(step.day, lang)}</td>
-                        <td className="price py-1">{formatPrice(step.price_santim, lang)}</td>
+                        <td className="price py-1">{price(step.price_santim)}</td>
                       </tr>
                     ))}
                   </tbody>

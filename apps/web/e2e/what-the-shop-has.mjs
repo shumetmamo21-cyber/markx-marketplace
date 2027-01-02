@@ -265,17 +265,30 @@ await done(asks('PUT', `/api/v1/cart/items/${listed.offer_id}`, { quantity: 1 })
 const quote = await done(asks('POST', '/api/v1/checkout/guest/quote', { guest: who, deliveries }), 'the quote');
 await done(asks('POST', '/api/v1/checkout/guest', { guest: who, deliveries, payment_method: 'cash', expected_total_santim: quote.grand_total_santim, idempotency_key: `what-the-shop-has-${RUN}` }), 'the order');
 await done(asks('PUT', `/api/v1/cart/items/${listed.offer_id}`, { quantity: 6 }), 'the cart');
+const links = new Set();
+const its = async () => links.add(await other.locator('[data-room] [data-confirm-number]').getByRole('link').getAttribute('href'));
 for (const lang of LANGS) {
   await other.goto(`${BASE}/${lang}${place}`, { waitUntil: 'networkidle' });
   await other.locator('[data-room] [data-confirm-number]').getByRole('link').waitFor();
+  await its();
   await look(other, 'product-open-order', lang, other.locator('[data-room]'));
   await other.goto(`${BASE}/${lang}/cart`, { waitUntil: 'networkidle' });
   await other.locator('[data-room] [data-confirm-number]').getByRole('link').waitFor();
+  await its();
   await look(other, 'cart-limit', lang, other.locator('[data-room]'));
   await other.goto(`${BASE}/${lang}/checkout/guest`, { waitUntil: 'networkidle' });
   await other.locator('[data-room]').getByRole('link').waitFor();
   await look(other, 'checkout-limit', lang, other.locator('[data-room]'));
+  // It leads to the button itself, which comes a moment after the page.
+  await other.locator('[data-room]').getByRole('link').tap();
+  await other.locator('#confirm [data-confirm-number]').getByRole('link').waitFor();
+  await other.waitForFunction(() => { const at = document.querySelector('#confirm')?.getBoundingClientRect(); return at && at.top >= 0 && at.top < window.innerHeight / 2; });
+  // One more of what lies there six times: nothing is taken away, and it says so.
+  await other.goto(`${BASE}/${lang}${place}`, { waitUntil: 'networkidle' });
+  await main(other).getByRole('button', { name: WORDS[lang].product.addToCart }).first().tap();
+  await main(other).getByText(fill(WORDS[lang].product.inCart, { count: 6 })).first().waitFor();
 }
+expect(links.size === 1, `looking at pages made ${links.size} links to the bot`);
 // What these pages weigh now.
 const states = [[await shop.context().storageState(), [`/en${seller}/listings/new`, `/en${seller}/listings/${productId}`, `/en${seller}/offers`]], [await other.context().storageState(), [`/en${place}`, '/en/cart', '/en/checkout/guest']]];
 for (const [state, paths] of states) {

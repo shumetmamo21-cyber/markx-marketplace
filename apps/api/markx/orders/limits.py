@@ -166,6 +166,15 @@ WORDS: dict[str, dict[str, str]] = {
         "en": "An order of yours is still open.",
         "am": "ገና ያልተጠናቀቀ አንድ ትዕዛዝ አለዎት።",
     },
+    # Somebody without an account may share the browser: it is said of the browser, and not of them.
+    "open_here_one": {
+        "en": "An order that was placed in this browser is still open.",
+        "am": "በዚህ አሳሽ የታዘዘ አንድ ትዕዛዝ ገና አልተጠናቀቀም።",
+    },
+    "open_here_many": {
+        "en": "{count} orders that were placed in this browser are still open.",
+        "am": "በዚህ አሳሽ የታዘዙ {count} ትዕዛዞች ገና አልተጠናቀቁም።",
+    },
     "still_open_many": {
         "en": "{count} orders of yours are still open.",
         "am": "ገና ያልተጠናቀቁ {count} ትዕዛዞች አሉዎት።",
@@ -410,14 +419,18 @@ def value_words(*, room: Room, language: Language, here: bool) -> list[str]:
     ]
 
 
-def open_words(*, room: Room, open_orders: int, language: Language, here: bool) -> list[str]:
+def open_words(
+    *, room: Room, open_orders: int, language: Language, here: bool, of_browser: bool = False
+) -> list[str]:
     """One order is open, and so many may be at a time, before the next one is begun."""
 
     def say(key: str, **values: Any) -> str:
         return WORDS[key][language].format(**values)
 
     return [
-        say("still_open_one") if open_orders == 1 else say("still_open_many", count=open_orders),
+        say("open_here_one" if of_browser else "still_open_one")
+        if open_orders == 1
+        else say("open_here_many" if of_browser else "still_open_many", count=open_orders),
         say("open_one") if room.open_orders == 1 else say("open_many", limit=room.open_orders),
         *([say("confirm_orders", orders=room.confirmed_orders)] if here else []),
         say(f"{'without' if here else 'only'}_{'order' if open_orders == 1 else 'orders'}"),

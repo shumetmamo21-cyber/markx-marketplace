@@ -11816,6 +11816,32 @@
         "title": "NumberIn",
         "type": "object"
       },
+      "NumberLinkIn": {
+        "additionalProperties": false,
+        "properties": {
+          "again": {
+            "default": false,
+            "description": "The link of before did not work: a new one, and that one ends.",
+            "title": "Again",
+            "type": "boolean"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "maxLength": 24,
+                "minLength": 9,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          }
+        },
+        "title": "NumberLinkIn",
+        "type": "object"
+      },
       "NumberLinkOut": {
         "additionalProperties": false,
         "properties": {
@@ -14570,6 +14596,19 @@
             "title": "To Day",
             "type": "string"
           },
+          "unit": {
+            "enum": [
+              "piece",
+              "pair",
+              "pack",
+              "kilo",
+              "quintal",
+              "litre",
+              "metre"
+            ],
+            "title": "Unit",
+            "type": "string"
+          },
           "variant_id": {
             "anyOf": [
               {
@@ -14586,6 +14625,7 @@
         "required": [
           "product_slug",
           "variant_id",
+          "unit",
           "days",
           "from_day",
           "to_day",
@@ -38391,7 +38431,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/NumberIn"
+                "$ref": "#/components/schemas/NumberLinkIn"
               }
             }
           },

@@ -80,6 +80,7 @@ from markx.orders.schemas import (
     LostOrderWaysOut,
     NotReceivedIn,
     NumberIn,
+    NumberLinkIn,
     NumberLinkOut,
     NumberStandingOut,
     OpenProblemOut,
@@ -423,7 +424,7 @@ def quote_guest_checkout(
 
 @router.post("/checkout/number", response_model=NumberLinkOut, tags=["checkout"])
 def confirm_the_number(
-    body: NumberIn, request: Request, response: Response, principal: OptionalPrincipal, db: Db
+    body: NumberLinkIn, request: Request, response: Response, principal: OptionalPrincipal, db: Db
 ) -> NumberLinkOut:
     """A link to the bot, where the person confirms the phone number of this order with Telegram's own
     button (D-208). Without a number: the own one, before anything is typed (D-215). No account is made,
@@ -431,7 +432,7 @@ def confirm_the_number(
     _refuse_staff(principal)
     made = number.start(
         db, browser_token=_browser(request, response, db), raw_phone=body.phone,
-        ip=client_ip(request),
+        ip=client_ip(request), again=body.again,
     )  # fmt: skip
     return NumberLinkOut(link=made.link, expires_at=made.expires_at)
 

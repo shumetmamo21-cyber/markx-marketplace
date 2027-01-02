@@ -765,10 +765,14 @@ def price_history(
     now = now or datetime.now(UTC)
     today = now.astimezone(_ADDIS).date()
     first_day = today - timedelta(days=PRICE_HISTORY_DAYS - 1)
+    if product.unit_since is not None:
+        # A price for a piece and one for a kilo are no two points of one line (D-215).
+        first_day = max(first_day, product.unit_since.astimezone(_ADDIS).date())
     out: dict[str, Any] = {
         "product_slug": product.slug,
         "variant_id": chosen.id if chosen else None,
         "days": PRICE_HISTORY_DAYS,
+        "unit": product.unit,
         "from_day": first_day,
         "to_day": today,
         "series": [],

@@ -20,18 +20,16 @@ from sqlalchemy import and_, false, or_
 from sqlalchemy.orm import Session
 
 from markx.accounts.models import User
+from markx.core import settings_store
 from markx.core.errors import NotFound
 from markx.core.money import Money
-from markx.orders import limits, number, service
+from markx.orders import crowd, limits, number, service
 from markx.orders.limits import Language
 from markx.orders.models import Cart, CartItem, Order
 
 
-def _whose(user: User | None, here: bytes | None, cart: Cart | None) -> Any:
-    """Whose orders count beside this one: those of the account; of somebody without one, those that were
-    placed in this browser with a number that nobody has confirmed (D-208)."""
-    if user is not None:
-        return Order.buyer_user_id == user.id
+def _of_browser(here: bytes | None, cart: Cart | None) -> Any:
+    """What was placed in this browser with a number that nobody has confirmed (D-208)."""
     mine = [
         *([Order.browser_hash == here] if here is not None else []),
         *(
@@ -50,7 +48,9 @@ def _lines(
     if offer_id is None:
         return service.load_lines(db, cart.id) if cart is not None else []
     line = service.line_of(db, CartItem(offer_id=offer_id, quantity=quantity))
-    if line is None:
+    # Only what its page offers: nothing is told of one that is paused or gone.
+    gone = ("offer_not_available", "seller_not_available", "product_not_available")
+    if line is None or service.line_problem(line, service._min_level(db)) in gone:
         raise NotFound("offer_not_found", "That offer was not found.")
     return [line]
 
@@ -71,10 +71,14 @@ def room_of(
     words: list[str] = []
     here_too = number.available()
     total = sum((line.total for line in lines), Money.zero()).amount
-    whose = _whose(user, here, cart)
+    of_browser = _of_browser(here, cart)
+    # Of an account without a confirmed number both count: its own orders, and those of this browser.
+    whose = Order.buyer_user_id == user.id if user is not None else of_browser
     # In the order in which somebody would meet them; each with its own way out.
     if room.confirmed_at_most is not None:
         above = service.above_the_pieces(db, whose, room, lines)
+        if above is None and user is not None:
+            above = service.above_the_pieces(db, of_browser, room, lines)
         if above is not None:
             words = limits.pieces_words(
                 of_shop=above.of_shop, limit=above.limit, room=room, language=language,
@@ -85,7 +89,14 @@ def room_of(
                 room=room, language=language, here=here_too and total <= room.confirmed_at_most
             )
         elif (open_orders := service.open_orders_of(db, whose, now=now)) >= room.open_orders:
-            words = limits.open_words(room=room, open_orders=open_orders, language=language, here=here_too)  # fmt: skip
+            words = limits.open_words(
+                room=room, open_orders=open_orders, language=language, here=here_too,
+                of_browser=user is None,
+            )  # fmt: skip
+        elif user is not None and service.open_orders_of(db, of_browser, now=now) >= (
+            most := settings_store.get_int(db, "guest_checkout.max_open_orders_per_browser")
+        ):
+            words = crowd.browser_full(most, guest=False, language=language).details["words"]
     elif lines and total >= room.at_most:
         words = limits.at_most_words(room.at_most, language)
     return {

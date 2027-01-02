@@ -12895,6 +12895,17 @@ export interface components {
             /** Phone */
             phone?: string | null;
         };
+        /** NumberLinkIn */
+        NumberLinkIn: {
+            /**
+             * Again
+             * @description The link of before did not work: a new one, and that one ends.
+             * @default false
+             */
+            again: boolean;
+            /** Phone */
+            phone?: string | null;
+        };
         /** NumberLinkOut */
         NumberLinkOut: {
             /**
@@ -13903,6 +13914,11 @@ export interface components {
              * Format: date
              */
             to_day: string;
+            /**
+             * Unit
+             * @enum {string}
+             */
+            unit: "piece" | "pair" | "pack" | "kilo" | "quintal" | "litre" | "metre";
             /** Variant Id */
             variant_id: string | null;
         };
@@ -25569,7 +25585,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["NumberIn"];
+                "application/json": components["schemas"]["NumberLinkIn"];
             };
         };
         responses: {

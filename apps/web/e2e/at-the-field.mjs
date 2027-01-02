@@ -163,11 +163,12 @@ async function look(page, who, path, { before, name, at: at_, button: pressed_, 
           await put(page, form, field, value);
           // How many (D-215): what is no number goes back to what stood there as soon as the field is left, so
           // nothing wrong is ever sent, and there is nothing to say.
-          const stands = await page.evaluate((look_) => {
-            const one = document.querySelector(`[data-look-field="${look_}"]`);
-            return one?.closest('[data-quantity]') ? one.value : null;
-          }, `${form.at}-${field.n}`);
-          if (stands !== null) {
+          const many = page.locator(`[data-quantity] [data-look-field="${form.at}-${field.n}"]`);
+          if (await many.count()) {
+            await many.focus();
+            await many.blur();
+            await page.waitForTimeout(100);
+            const stands = await many.inputValue();
             page.off('request', note);
             page.off('response', noted);
             if (stands === field.value && /^[1-9]\d{0,2}$/.test(stands) && !sent.length) passed.push(title);

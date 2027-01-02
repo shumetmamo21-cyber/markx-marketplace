@@ -66,7 +66,7 @@ export default async function ListingsPage({ params, searchParams }: PageProps<"
           {(offers?.data?.offers ?? []).map((offer) => (
             <li key={offer.id} className={`${CARD} space-y-2 p-4`}>
               <p className="font-semibold">{offer.store_name} · {condition(offer.condition)}</p>
-              <p className="text-sm text-slate">{fill(a.price, { price: formatPrice(offer.price_santim, lang) })}</p>
+              <p className="text-sm text-slate">{fill(a.price, { price: priced(formatPrice(offer.price_santim, lang), offer.unit, t.units) })}</p>
               <TakeDownForm offerId={offer.id} t={text} />
             </li>
           ))}
@@ -80,7 +80,7 @@ export default async function ListingsPage({ params, searchParams }: PageProps<"
             <li key={offer.id} className={`${CARD} space-y-2 p-4`}>
               <p className="font-bold wrap-anywhere"><ShopWords page={lang}>{offer.product_name}</ShopWords> <span className="font-normal text-slate">· {offer.variant_label}</span></p>
               <p className="text-sm text-slate">
-                {offer.store_name} · {condition(offer.condition)} · {fill(a.price, { price: formatPrice(offer.price_santim, lang) })}
+                {offer.store_name} · {condition(offer.condition)} · {fill(a.price, { price: priced(formatPrice(offer.price_santim, lang), offer.unit, t.units) })}
               </p>
               <p className="text-sm">{fill(a.takenDown, { time: formatDateTime(offer.removed_by_staff_at, lang) })}{offer.reason ? ` · ${fill(a.heldReason, { reason: offer.reason })}` : ""}</p>
               <LiftHoldForm offerId={offer.id} t={text} />

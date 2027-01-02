@@ -930,6 +930,11 @@ class NumberProof(UUIDPrimaryKey, Base):
     token_hash: Mapped[bytes | None] = mapped_column(LargeBinary, unique=True)
     # Empty while a page waits for it that was asked before anything was typed (D-215).
     phone: Mapped[str | None] = mapped_column(Text)
+    # Since when this browser has typed it too. Until then others that are typed there are counted: whoever
+    # sent the link to somebody else must not find out that person's number (`number.MOST_WRONG`).
+    typed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    wrong_numbers: Mapped[int] = mapped_column(SmallInteger, nullable=False, server_default="0")
+    wrong_last: Mapped[bytes | None] = mapped_column(LargeBinary)
     state: Mapped[str] = mapped_column(Text, nullable=False)
     telegram_id: Mapped[int | None] = mapped_column(BigInteger)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)

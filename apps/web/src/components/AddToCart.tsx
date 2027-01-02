@@ -27,6 +27,8 @@ export function AddToCart({ offerId, onMissing, cartHref, labels, quantity = 1, 
   const [state, setState] = useState<"idle" | "adding" | "added" | "failed">("idle");
   const [code, setCode] = useState("unknown");
   const [words, setWords] = useState("");
+  // It never lowers what is there (see above); then it says how many that are.
+  const [held, setHeld] = useState(0);
   const noteId = useId();
   // Another size is chosen (D-209): what was said of the one before is not said of it. The note stays.
   const [said, setSaid] = useState(offerId);
@@ -46,6 +48,7 @@ export function AddToCart({ offerId, onMissing, cartHref, labels, quantity = 1, 
       body: { quantity, keep_larger: true, ...(note ? { note: cleanNote(words) } : {}) },
     });
     if (data) tellCartCount(itemsIn(data));
+    setHeld(data?.groups.flatMap((group) => group.items).find((item) => item.offer_id === offerId)?.quantity ?? 0);
     // Meanwhile another size was chosen: the answer is not about that one.
     if (now.current !== offerId) return;
     setCode(errorCode(error));
@@ -56,7 +59,7 @@ export function AddToCart({ offerId, onMissing, cartHref, labels, quantity = 1, 
     return (
       <div className={bar}>
         <p role="status" className="flex items-center justify-between gap-3 font-semibold text-highland">
-          <span className="flex items-center gap-2"><Icon d={CHECK} /><span>{labels.added}</span></span>
+          <span className="flex items-center gap-2"><Icon d={CHECK} /><span>{held > quantity ? `${labels.added} ${labels.inCart.replace("{count}", String(held))}` : labels.added}</span></span>
           <PageLink href={cartHref} className={BUTTON_QUIET}>{labels.cart}</PageLink>
         </p>
       </div>
