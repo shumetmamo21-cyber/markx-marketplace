@@ -1389,7 +1389,11 @@ def next_best_offers(db: Session, seller_order: SellerOrder, order: Order) -> li
         select(OrderItem).where(OrderItem.seller_order_id == seller_order.id).order_by(OrderItem.id)
     ):
         offer = offer_selectors.next_best_offer(
-            db, item.variant_id, zone_code=zone_code, exclude={seller_order.seller_id, *no}
+            db,
+            item.variant_id,
+            zone_code=zone_code,
+            exclude_seller_id=seller_order.seller_id,
+            refusing=no,
         )
         if offer is not None:
             found.append({"order_item_id": item.id, "quantity": item.quantity, "offer": offer})

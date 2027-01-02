@@ -535,17 +535,25 @@ def product_offers(
 
 
 def next_best_offer(
-    db: Session, variant_id: uuid.UUID, *, zone_code: str | None, exclude: Collection[uuid.UUID]
+    db: Session,
+    variant_id: uuid.UUID,
+    *,
+    zone_code: str | None,
+    exclude_seller_id: uuid.UUID,
+    refusing: Collection[uuid.UUID] = (),
 ) -> dict[str, Any] | None:
     """The best offer in stock for the same variant from another seller, by
     the product page's own ranking (blueprint C-26), or None when there is
-    none that can be had at the buyer's place (D-180). Used when a seller declines an order or lets it expire."""
+    none that can be had at the buyer's place (D-180). Used when a seller declines an order or lets it expire.
+    `refusing`: shops that take nothing from this buyer (D-216)."""
     row = db.execute(
         select(Product.slug)
         .join(ProductVariant, ProductVariant.product_id == Product.id)
         .where(ProductVariant.id == variant_id)
     ).first()
-    excluded = set(db.scalars(select(Store.slug).where(Store.seller_id.in_(exclude))))
+    excluded = set(
+        db.scalars(select(Store.slug).where(Store.seller_id.in_({exclude_seller_id, *refusing})))
+    )
     if row is None:
         return None
     try:
