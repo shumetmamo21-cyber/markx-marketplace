@@ -8,6 +8,7 @@ function page({ app, cookie, made, keeps = true }: { app: boolean; cookie: strin
   const state = { cookie, reloads: 0 };
   const w = {
     sessionStorage: { getItem: (key: string) => store.get(key) ?? null, setItem: (key: string, value: string) => void store.set(key, value) },
+    name: "",
     location: { reload: () => { state.reloads += 1; } },
   };
   const load = (now: "" | "1" | undefined) => {
@@ -23,7 +24,7 @@ function page({ app, cookie, made, keeps = true }: { app: boolean; cookie: strin
     for (const run of ready) run();
   };
   load(made);
-  return { state, load, kept: () => store.get("markx_app") };
+  return { state, load, tab: () => w.name };
 }
 
 describe("the app beside the browser", () => {
@@ -37,7 +38,7 @@ describe("the app beside the browser", () => {
     const app = page({ app: true, cookie: "markx_shell=app", made: "" });
     expect(app.state.reloads).toBe(1);
     app.load("1");
-    expect([app.state.reloads, app.kept()]).toEqual([1, "1"]);
+    expect([app.state.reloads, app.tab()]).toEqual([1, ""]);
     expect(page({ app: false, cookie: "", made: "1" }).state.reloads).toBe(1);
   });
   it("never goes round and round", () => {

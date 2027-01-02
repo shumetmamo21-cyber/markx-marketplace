@@ -108,9 +108,11 @@ export default async function AccountPage({ params, searchParams }: PageProps<"/
   ]);
   const a = t.account;
   const e = t.email;
-  const apiErrors = accountErrors(t);
-  const text = { account: accountWords(t.account), apiErrors };
   const noTelegram = telegram.data?.available === false && telegram.data.state !== "connected";
+  // Whoever has none reads nothing of taking it off, and the page does not carry its words.
+  const takesOff = Boolean(removal.data && (removal.data.open || (!noTelegram && removal.data.has_telegram)));
+  const apiErrors = accountErrors(t, takesOff);
+  const text = { account: accountWords(t.account), apiErrors };
   // What connecting Telegram, or adding an email address, needs now (D-130).
   const proof = me.proof_needed ?? "none";
   const signInAgain = accountSignIn(lang, view);
@@ -313,8 +315,7 @@ export default async function AccountPage({ params, searchParams }: PageProps<"/
               <NotLoaded t={t} />
             </section>
           )}
-          {/* Whoever has none reads nothing of taking it off, and the page does not carry its words. */}
-          {removal.data && (removal.data.open || (!noTelegram && removal.data.has_telegram)) ? <TelegramOff key={removal.data.open?.status ?? "none"} initial={removal.data} lang={lang} t={{ telegramOff: telegramOffWords(t.telegramOff), apiErrors: text.apiErrors }} /> : null}
+          {removal.data && takesOff ? <TelegramOff key={removal.data.open?.status ?? "none"} initial={removal.data} lang={lang} t={{ telegramOff: telegramOffWords(t.telegramOff), apiErrors: text.apiErrors }} /> : null}
 
           <section aria-labelledby="security" className={box}>
             <h2 id="security" className={HEADING}>{a.securityTitle}</h2>
