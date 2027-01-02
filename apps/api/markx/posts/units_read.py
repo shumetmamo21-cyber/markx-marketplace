@@ -35,10 +35,12 @@ _BEFORE = re.compile(
 )
 _BEHIND = re.compile(rf"(?P<price>{_NUMBER})\s?(?:{_BIRR})?[\s\-–(]{{0,3}}{_OF_ONE}", re.IGNORECASE)
 # "1 kg" beside a price may also be what a thing weighs, a metre how long it is, and a litre how much goes into
-# it. "Per kilo" and "በኪሎ" say it themselves. "1 kilo" alone counts only where the post names nothing else, or
-# where its first words end with goods that are sold so: "የተቆላ ቡና" and "olive oil" are what they end with, and
-# so are "የቻርጅ ገመድ", "ሻይ ማንቆርቆሪያ" and "curtain rod", which are not. Everything else is asked about.
-_ALONE = re.compile(r"(?:1|አንድ|አንዱ)", re.IGNORECASE)
+# it, and so may "ለ1 ኪሎ" and "one litre". Only these say themselves that it is sold so; and "900 birr a kilo".
+_SAYS_SO = re.compile(r"በ|per\b|/", re.IGNORECASE)
+_A = re.compile(r"a\s", re.IGNORECASE)
+# Everything else counts only where the post names nothing but that, or where its first words end with goods that
+# are sold so: "የተቆላ ቡና" and "olive oil" are what they end with, and so are "የቻርጅ ገመድ", "ሻይ ማንቆርቆሪያ" and "curtain
+# rod", which are not. The rest is asked about.
 _IS_SOLD_SO = {
     Unit.KILO: (
         r"ቡና|ስኳር|ጤፍ|ዱቄት|ቅቤ|ማር|[ስሥ]ጋ|ሽንኩርት|ቲማቲም|ድንች|ካሮት|ጎመን|ሙዝ|ማንጎ|ብርቱካን|አቮካዶ|ፓፓያ|ፖም|ሎሚ|በርበሬ|ሽሮ|ቅመም|ሩዝ|ምስር|"
@@ -47,6 +49,11 @@ _IS_SOLD_SO = {
         r"bananas?|mango(?:es)?|oranges?|avocados?|papaya|apples?|lemons?|pepper|berbere|shiro|spices?|rice|lentils?|"
         r"beans?|chickpeas?|peas|ginger|garlic|cheese|fish|chicken|peanuts?|nuts|almonds?|sesame|wheat|barley|maize|"
         r"corn|tea|salt|dates|charcoal|nails|feed"
+    ),
+    Unit.QUINTAL: (
+        r"ጤፍ|ስንዴ|ገብስ|በቆሎ|ማሽላ|ዱቄት|ስኳር|ሩዝ|ሽንኩርት|ድንች|ባቄላ|ሽምብራ|ምስር|ቡና|በርበሬ|ሲሚንቶ|ማዳበሪያ|ከሰል|መኖ|"
+        r"teff|wheat|barley|maize|corn|sorghum|flour|sugar|rice|onions?|potato(?:es)?|beans?|chickpeas?|lentils?|coffee|"
+        r"pepper|cement|fertili[sz]er|charcoal|feed"
     ),
     Unit.METRE: r"ጨርቅ|ዳንቴል|fabric|cloth|lace",
     Unit.LITRE: (
@@ -64,12 +71,32 @@ _A_THING = re.compile(
     r"ምጣድ|መደባለቂያ|መምቻ|እስከ(?!\s*\d{1,2}:)|ኬብል|ቻርጀር|ማብሰያ|ማሞቂያ|ባልዲ|ታንከር",
     re.IGNORECASE,
 )
+# "Bag for rice", "table cloth": something else again.
+_FOR = {"for", "with", "table"}
 _A_WORD = re.compile(r"[^\W\d_]{2,}")
 _MONEY = re.compile(rf"(?:{_BIRR}|ዋጋ(?:ው)?|price|ብቻ|only)", re.IGNORECASE)
 
 
 def _unit_of(match: re.Match[str]) -> Unit:
     return next(unit for unit in _WORDS if match[unit.value])
+
+
+def _ends_with_goods(text: str, unit: Unit, at: int) -> bool:
+    """Whether the first words of a post end with goods that are sold by this, or it has no words. `at`: where the
+    unit stood; on its own line only what is before it is the name."""
+    start = 0
+    for line in text.split("\n"):
+        name = line[: at - start] if start <= at <= start + len(line) else ""
+        words: list[str] = next(
+            (found for part in (name, line) if (found := _A_WORD.findall(_MONEY.sub(" ", part)))),
+            [],
+        )
+        if words:
+            return _SOLD_SO[unit].fullmatch(words[-1]) is not None and not _FOR.intersection(
+                word.casefold() for word in words
+            )
+        start += len(line) + 1
+    return True
 
 
 def _at_the_price(text: str, *, sure: bool = False) -> tuple[Unit | None, str]:
@@ -84,15 +111,15 @@ def _at_the_price(text: str, *, sure: bool = False) -> tuple[Unit | None, str]:
     for one in found:
         start, end = one.span("of")
         bare = bare[:start] + " " * (end - start) + bare[end:]
-    alone = all(_ALONE.match(one["of"]) for one in found)
-    if not sure and alone and unit not in (Unit.PAIR, Unit.PACK):
-        if _A_THING.search(text):
-            return None, text
-        goods = _SOLD_SO.get(unit)
-        lines = (_A_WORD.findall(_MONEY.sub(" ", line)) for line in bare.split("\n"))
-        name = next((words for words in lines if words), None)
-        if goods is not None and name is not None and goods.fullmatch(name[-1]) is None:
-            return None, text
+    says_so = any(_SAYS_SO.match(one["of"]) for one in found) or any(
+        _A.match(one["of"]) for one in _BEHIND.finditer(text)
+    )
+    if sure or says_so or unit not in _SOLD_SO:
+        return unit, bare
+    if _A_THING.search(text) or not _ends_with_goods(
+        bare, unit, min(one.start("of") for one in found)
+    ):
+        return None, text
     return unit, bare
 
 

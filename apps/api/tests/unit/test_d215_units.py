@@ -64,6 +64,17 @@ def test_a_piece_is_said_as_before_and_a_kilo_with_its_name() -> None:
         ("Milk pitcher 1 litre 950 birr", 950, "piece"),
         ("ምርጥ የይርጋጨፌ ቡና\n1 ኪሎ 900 ብር\nከ2:00 እስከ 12:00 ሰዓት", 900, "kilo"),
         ("Pure olive oil 1 litre 1,400 birr", 1_400, "litre"),
+        # "For one kilo", "one litre": what goes into it (the third look).
+        ("ሻይ ማንቆርቆሪያ ለ1 ሊትር 900 ብር", 900, "piece"),
+        ("Kettle one litre 1,500 birr", 1_500, "piece"),
+        ("Kettlebell one kilo 900 birr", 900, "piece"),
+        ("Type C cord one metre 300 birr", 300, "piece"),
+        ("Water bottle holds a litre 900 birr", 900, "piece"),
+        ("Bag for rice 1 kg 50 birr", 50, "piece"),
+        ("ነጭ ጤፍ ለ1 ኪሎ 140 ብር", 140, "kilo"),
+        ("ቡና 1 ኪሎ 900 ብር በነፃ እናደርሳለን", 900, "kilo"),
+        ("Honey 850 birr a kilo", 850, "kilo"),
+        ("ነጭ ጤፍ 1 ኩንታል 13,500 ብር", 13_500, "quintal"),
         # And said in so many words it holds for a cable too.
         ("Cable 300 birr per metre", 300, "metre"), ("የኤሌክትሪክ ሽቦ በሜትር 450 ብር", 450, "metre"),
     ],
@@ -77,7 +88,9 @@ def test_a_post_says_what_the_price_is_for(words: str, birr: int, unit: str) -> 
     "words",
     [
         "25 ኪሎ ጆንያ 400 ብር", "ጠረጴዛ 1 ሜትር 5,000 ብር", "ጥሬ በኪሎ 720 ብር\nየተቆላ በኪሎ 980 ብር",
-        "1 pair 150 birr\n6 pairs 750 birr", "የቻርጀር ኬብል 1 ሜትር 250 ብር", "የቻርጅ ገመድ\n1 ሜትር 250 ብር", "ታይፕ ሲ ገመድ 1 ሜትር 300 ብር",
+        "1 pair 150 birr\n6 pairs 750 birr", "የሩዝ ማብሰያ ለ1 ኪሎ 3,500 ብር", "የኬክ ፎርም ለ1 ኪሎ 1,500 ብር", "የቻርጅ ገመድ የ1 ሜትር 250 ብር",
+        "ጋሪ 1 ኩንታል 6,000 ብር", "Hand trolley 1 quintal 6,000 birr",
+        "የቻርጀር ኬብል 1 ሜትር 250 ብር", "የቻርጅ ገመድ\n1 ሜትር 250 ብር", "ታይፕ ሲ ገመድ 1 ሜትር 300 ብር",
         "ሻይ ማንቆርቆሪያ 1 ኪሎ 900 ብር", "የብረት ዱምቤል 1 ኪሎ 800 ብር", "የጨርቅ ማድረቂያ 1 ሜትር 2,500 ብር", "ለኬክ መጋገሪያ 1 ኪሎ 1,500 ብር", "አራት ኪሎ 900 ብር", "1 ሊትር 850 ብር\n1.9 ሊትር 1,250 ብር",
     ],
 )  # fmt: skip
