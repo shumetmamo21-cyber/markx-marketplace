@@ -6,6 +6,7 @@ import type { components } from "@/lib/api/schema";
 import { fill, type Messages } from "@/lib/i18n";
 import type { Item } from "@/lib/settling";
 import { AREA, BUTTON_FINAL, BUTTON_QUIET, FIELD } from "@/lib/ui";
+import { howMany, type UnitWords } from "@/lib/units";
 
 export type Report = components["schemas"]["ProblemIn"];
 type Type = Report["problem_type"];
@@ -21,6 +22,7 @@ export type ReportWords = {
   description: string;
   send: string;
   types: Messages["problemType"];
+  units: UnitWords;
 };
 
 /** The words of a digital item: a file does not have a key, and a key is no file. */
@@ -70,11 +72,11 @@ export function ReportProblem({ items, digital, hours, busy, onSend, onBack, wor
                 <span className="min-w-0 wrap-anywhere">{item.title}{item.variant_label ? ` (${item.variant_label})` : ""}</span>
               </label>
               {item.quantity > 1 && item.id in marked ? (
-                <label className="flex items-center gap-2 text-sm">
+                <label className="flex flex-wrap items-center gap-x-2 text-sm">
                   {s.howMany}
-                  <span className="w-20">
+                  <span className={item.unit === "piece" ? "w-20" : "w-32"}>
                     <select value={marked[item.id]} autoFocus={single} onChange={(event) => setMarked({ ...marked, [item.id]: Number(event.target.value) })} className={FIELD}>
-                      {Array.from({ length: item.quantity }, (_, one) => <option key={one} value={one + 1}>{one + 1}</option>)}
+                      {Array.from({ length: item.quantity }, (_, one) => <option key={one} value={one + 1}>{howMany(one + 1, item.unit, w.units)}</option>)}
                     </select>
                   </span>
                 </label>

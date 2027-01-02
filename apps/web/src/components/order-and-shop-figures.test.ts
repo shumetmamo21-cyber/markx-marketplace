@@ -136,7 +136,7 @@ describe("a bill in a shop's list", () => {
 
 const PART = {
   id: "p", store_name: "Hana Phones", status: "ready", delivery_method: "seller_rider", closed_reason: null, events: [], payment_method: "cash", paid_at: null, ready_by: null,
-  items: [{ id: "i", title: "Galaxy", quantity: 2, line_total_santim: 90_00, variant_label: "" }, { id: "j", title: "Case", quantity: 1, line_total_santim: 10_00, variant_label: "" }],
+  items: [{ id: "i", title: "Galaxy", unit: "piece", quantity: 2, line_total_santim: 90_00, variant_label: "" }, { id: "j", title: "Case", unit: "piece", quantity: 1, line_total_santim: 10_00, variant_label: "" }],
   items_total_santim: 100_00, delivery_fee_santim: 20_00, total_santim: 120_00,
   shipment: { promised_hours: 4, rider_name: null, rider_phone: "+251911222333" }, seller_contact: null,
 } as unknown as Schemas["BuyerSellerOrderOut"];
@@ -221,7 +221,7 @@ describe("checkout", () => {
 
   it("names at the review where the order goes, how it is paid, and what comes from each shop and how", () => {
     const group = (name: string, delivery_method: string, ...items: object[]) => ({ store_slug: name, store_name: `Shop ${name}`, seller_legal_name: "", shop_address: "", return_policy: "", items: items.map((item, at) => ({ offer_id: `${name}${at}`, variant_label: "", made_to_order_days: null, note: null, ...item })), items_total_santim: 1, delivery_fee_santim: 0, total_santim: 1, delivery_method });
-    const quote = { is_digital: false, groups: [group("a", "seller_rider", { product_name: "Galaxy A16", variant_label: "Black", quantity: 1 }), group("b", "shop_collection", { product_name: "Case", quantity: 3 })], grand_total_santim: 2 };
+    const quote = { is_digital: false, groups: [group("a", "seller_rider", { product_name: "Galaxy A16", variant_label: "Black", unit: "piece", quantity: 1 }), group("b", "shop_collection", { product_name: "Case", unit: "piece", quantity: 3 })], grand_total_santim: 2 };
     const shown = words(reviewed(quote, { to: "Hana · Bole Atlas · Blue gate", payment: "Cash at the door" }));
     expect(shown).toContain(`|${en.steps.address}: |Hana · Bole Atlas · Blue gate|${en.steps.payment}: |Cash at the door|`);
     const [, first, second] = shown.split("|Shop ");
@@ -230,7 +230,7 @@ describe("checkout", () => {
     expect(second).toMatch(new RegExp(`^b\\|3 × Case\\|.*[^·]\\|${en.checkout.method_shop_collection}\\|`));
     expect(second).not.toContain(`${en.checkout.delivery} · `);
     // What is asked of the shop that makes an item is a part of the order.
-    const wallet = group("c", "seller_rider", { product_name: "Wallet", quantity: 1, made_to_order_days: 7, note: "S.B. on the front" });
+    const wallet = group("c", "seller_rider", { product_name: "Wallet", unit: "piece", quantity: 1, made_to_order_days: 7, note: "S.B. on the front" });
     expect(words(reviewed({ ...quote, groups: [wallet] }))).toContain(`1 × Wallet|${en.cart.madeToOrder.replace("{days}", "7")}|${en.cart.note}: S.B. on the front|`);
     // Nothing is carried for a digital item: no address is named.
     expect(words(reviewed({ ...quote, is_digital: true }, { to: null }))).not.toContain(`${en.steps.address}: `);

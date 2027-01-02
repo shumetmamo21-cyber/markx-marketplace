@@ -40,11 +40,11 @@
 {"text": "ላፕቶፕ ቦርሳ 15.6 ኢንች 1,100", "price_birr": null}
 {"text": "Price 4,500 — 2 for 8,000", "price_birr": null}
 {"text": "Watch\nPrice 1950 birr\n6 months guarantee 500 birr deposit", "price_birr": 1950}
-{"text": "ማር 1 ኪሎ 900 ብር", "price_birr": null}
-{"text": "ማር ዋጋ 900 ብር 1 ኪሎ", "price_birr": null}
+{"text": "ማር 1 ኪሎ 900 ብር", "price_birr": 900, "unit": "kilo"}
+{"text": "ማር ዋጋ 900 ብር 1 ኪሎ", "price_birr": 900, "unit": "kilo"}
 {"text": "ጤፍ ኩንታል 14,500 ብር", "price_birr": null}
-{"text": "Cement per quintal 1,400 birr", "price_birr": null}
-{"text": "ሲሚንቶ በኩንታል 1,400 ብር", "price_birr": null}
+{"text": "Cement per quintal 1,400 birr", "price_birr": 1400, "unit": "quintal"}
+{"text": "ሲሚንቶ በኩንታል 1,400 ብር", "price_birr": 1400, "unit": "quintal"}
 {"text": "Ticket VIP 2000 regular 1000 birr", "price_birr": null}
 {"text": "ልብስ መስፊያ ማሽን (Singer)\n18,500\n0911 556677", "price_birr": null}
 {"text": "Dress\n2500 birr\n2200 birr for members", "price_birr": null}
@@ -128,8 +128,8 @@
 {"text": "Price 5000/month laptop installment total 60000", "price_birr": null}
 {"text": "በየወሩ 2000 ብር የሚከፈል ፍሪጅ", "price_birr": null}
 {"text": "Price 4,200 birr for 1 meter curtain", "price_birr": null}
-{"text": "መጋረጃ በሜትር 450 ብር", "price_birr": null}
-{"text": "መጋረጃ 1 ሜትር 450 ብር", "price_birr": null}
+{"text": "መጋረጃ በሜትር 450 ብር", "price_birr": 450, "unit": "metre"}
+{"text": "መጋረጃ 1 ሜትር 450 ብር", "price_birr": 450, "unit": "metre"}
 {"text": "መጋረጃ በካሬ 950 ብር", "price_birr": null}
 {"text": "Tiles 950 birr/m2", "price_birr": null}
 {"text": "ceramic tile 950 birr per square", "price_birr": null}

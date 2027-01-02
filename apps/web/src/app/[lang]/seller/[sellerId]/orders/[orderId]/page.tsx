@@ -26,6 +26,7 @@ import { sellerOrderWords } from "@/lib/order-words";
 import { mapHref, placeOf } from "@/lib/place";
 import { passOnWords } from "@/lib/rider-words";
 import { BUTTON_QUIET, CARD, HEADING, LINK } from "@/lib/ui";
+import { times } from "@/lib/units";
 import { MadeToOrderLine } from "@/components/MadeToOrder";
 import { BuyerSaidPaid, EndedByStaff } from "@/components/DigitalPaySaid";
 import { Note } from "@/components/Note";
@@ -209,7 +210,7 @@ export default async function SellerOrderPage({ params }: PageProps<"/[lang]/sel
               <li key={item.id} className="flex flex-wrap items-center gap-3">
                 <ProductThumb url={item.thumb_url} size={48} />
                 <WithAmount amount={formatPrice(item.line_total_santim, lang)}>
-                  {item.quantity} × <span lang={langOf(item.title, lang)}>{item.title}</span>{item.variant_label ? ` (${item.variant_label})` : ""}
+                  {times(item.quantity, item.unit, t.units)} <span lang={langOf(item.title, lang)}>{item.title}</span>{item.variant_label ? ` (${item.variant_label})` : ""}
                   <MadeToOrderLine days={item.made_to_order_days} note={item.buyer_note} words={{ madeToOrder: t.orders.madeToOrder, note: s.buyerNote }} />
                   {item.digital_delivery ? <span className="block font-semibold text-pine">{t.digital[`badge_${item.digital_delivery}`]}</span> : null}
                 </WithAmount>

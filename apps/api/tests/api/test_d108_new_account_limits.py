@@ -71,12 +71,12 @@ def test_no_signed_in_account_is_brand_new_until_the_founder_sets_the_days(
         assert checkout(buyer, address, COLLECT).status_code == 201
 
 
-def test_with_the_days_set_a_new_account_pays_at_the_door_only_within_its_limits(
+def test_with_the_days_set_a_new_account_without_a_confirmed_number_has_its_limits(
     bazaar: Bazaar, db: DbSession
 ) -> None:
     settings_store.set_setting(db, "risk.new_account_days", 30)
     db.commit()
-    buyer, address = bazaar.buyer()
+    buyer, address = bazaar.unproved_buyer(db)
     assert service.is_brand_new(db, _user(db, buyer), now=datetime.now(UTC)) is True
     add_to_cart(buyer, bazaar.a128["id"], 3)  # 3 × 18,500 + 150 = ETB 55,650
     refused = checkout(buyer, address, RIDER)
@@ -86,7 +86,7 @@ def test_with_the_days_set_a_new_account_pays_at_the_door_only_within_its_limits
     details = refused.json()["error"]["details"]
     assert details == {"limit_santim": 5_000_000, "words": details["words"]}
     assert "50,000" in details["words"][0]
-    assert len(details["words"]) == 2
+    assert len(details["words"]) == 3
     assert stock(db, bazaar.a128["id"]) == (5, 0)
     add_to_cart(buyer, bazaar.a128["id"], 2)  # ETB 37,150
     assert checkout(buyer, address, RIDER).status_code == 201
@@ -103,10 +103,42 @@ def test_with_the_days_set_a_new_account_pays_at_the_door_only_within_its_limits
     assert checkout(buyer, address, COLLECT).status_code == 201
 
 
+def test_a_new_account_with_a_confirmed_number_orders_for_200_000_and_three_at_a_time(
+    db: DbSession,
+) -> None:
+    """The founder's decisions of 2 January 2027 (D-215)."""
+    bazaar = Bazaar(db, stock=30)
+    settings_store.set_setting(db, "risk.new_account_days", 30)
+    db.commit()
+    buyer, address = bazaar.buyer()
+    assert service.is_brand_new(db, _user(db, buyer), now=datetime.now(UTC)) is True
+    add_to_cart(buyer, bazaar.a128["id"], 11)  # 11 × 18,500 + 150 = ETB 203,650
+    refused = checkout(buyer, address, RIDER)
+    assert (refused.status_code, error_code(refused)) == (409, "new_buyer_order_too_large")
+    details = refused.json()["error"]["details"]
+    # Nothing is left to confirm: the sum, and from which day it is higher.
+    assert details == {"limit_santim": 20_000_000, "words": details["words"]}
+    assert "200,000" in details["words"][0]
+    assert len(details["words"]) == 2
+    assert stock(db, bazaar.a128["id"]) == (30, 0)
+    add_to_cart(buyer, bazaar.a128["id"], 10)  # ETB 185,150
+    assert checkout(buyer, address, RIDER).status_code == 201
+    for _ in range(2):
+        add_to_cart(buyer, bazaar.b128["id"], 1)
+        assert checkout(buyer, address, COLLECT).status_code == 201
+    add_to_cart(buyer, bazaar.b128["id"], 1)
+    fourth = checkout(buyer, address, COLLECT)
+    assert error_code(fourth) == "too_many_open_orders"
+    assert fourth.json()["error"]["details"]["limit"] == 3
+
+
 def test_an_account_older_than_the_days_has_the_ordinary_limits(
     bazaar: Bazaar, db: DbSession
 ) -> None:
     settings_store.set_setting(db, "risk.new_account_days", 30)
+    db.commit()
+    # New, and with a confirmed number: for at most 200,000 birr (D-215); here a little less, for the stock.
+    settings_store.set_setting(db, "risk.confirmed_max_order_value_santim", 5_000_000)
     db.commit()
     young, young_address = bazaar.buyer()
     _age(db, young, 29)
@@ -127,14 +159,17 @@ def test_an_account_older_than_the_days_has_the_ordinary_limits(
 
 
 def test_the_new_buyer_limits_are_provisional_settings(db: DbSession) -> None:
+    # Values of the founder's since 2 January 2027 (D-215), and for people whose number nobody has confirmed.
     for key, number in (
         ("risk.new_account_max_order_value_santim", "P-108-2"),
         ("risk.new_account_max_open_orders", "P-108-3"),
     ):
         spec = settings_store.SETTINGS[key]
-        assert spec.description.startswith(f"PROVISIONAL ({number})"), key
-        assert "before going live" in spec.description, key
-        assert DESCRIPTIONS_AM[key].startswith(f"ጊዜያዊ ({number})"), key
+        assert number in spec.description, key
+        assert "founder's decision of 2 January 2027" in spec.description, key
+        assert "nobody has confirmed" in spec.description, key
+        assert number in DESCRIPTIONS_AM[key], key
+        assert "መሥራቹ" in DESCRIPTIONS_AM[key], key
     # What a whole network address may do has new values, and new numbers, since D-208.
     for key, number, default in (
         ("guest_checkout.max_open_orders_per_browser", "P-208-1", 3),
@@ -163,6 +198,8 @@ def test_the_new_buyer_limits_are_provisional_settings(db: DbSession) -> None:
     assert settings_store.SETTINGS["risk.new_account_days"].default == 30
     assert settings_store.SETTINGS["risk.new_account_max_order_value_santim"].default == 5_000_000
     assert settings_store.SETTINGS["risk.new_account_max_open_orders"].default == 1
+    assert settings_store.SETTINGS["risk.confirmed_max_order_value_santim"].default == 20_000_000
+    assert settings_store.SETTINGS["orders.max_open_direct_orders"].default == 3
 
 
 def test_the_rules_are_marked_provisional_where_they_live() -> None:

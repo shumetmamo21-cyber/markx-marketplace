@@ -35,13 +35,13 @@ export default async function PostsPage({ params }: PageProps<"/[lang]/seller/[s
   if (!start) return <NotAllowed lang={lang} sellerId={sellerId} t={t} />;
   const p = t.posts;
   // Thirty go up at once, and nobody would read it on the page of one of them (D-212).
-  const dear = most === null ? [] : start.drafts.filter((one) => (one.price_santim ?? 0) >= most);
+  const dear = most === null ? [] : start.drafts.filter((one) => (one.price_santim ?? 0) >= most.most);
   return (
     <div className="max-w-2xl space-y-4">
       <h1 className="text-2xl font-extrabold">{p.title}</h1>
       <p className="text-slate">{p.lead}</p>
-      {most !== null && dear.length ? <Note data-above-new-buyers=""><p>{fill(p.dear, { amount: formatPrice(most, lang), titles: dear.map((one) => one.title).join(" · ") })}</p></Note> : null}
-      {start.counts.all ? <PostDrafts lang={lang} sellerId={sellerId} start={start} categories={flattenCategories(found(tree)).map((c) => ({ id: c.id, label: c.label }))} said={found(sends)} t={{ posts: p, condition: t.condition, sizes: t.sizes, apiErrors: listingErrors(t), sending: goesWords(t.sending) }} /> : null}
+      {most !== null && dear.length ? <Note data-above-new-buyers=""><p>{fill(p.dear, { amount: formatPrice(most.most, lang), titles: dear.map((one) => one.title).join(" · ") })}</p></Note> : null}
+      {start.counts.all ? <PostDrafts lang={lang} sellerId={sellerId} start={start} categories={flattenCategories(found(tree)).map((c) => ({ id: c.id, label: c.label }))} said={found(sends)} t={{ posts: p, condition: t.condition, sizes: t.sizes, apiErrors: listingErrors(t), sending: goesWords(t.sending), units: t.units, soldBy: t.listings.soldBy }} /> : null}
       <section aria-labelledby="how" className={`${CARD} space-y-3 p-4`}>
         <h2 id="how" className={HEADING}>{p.howTitle}</h2>
         {start.bot ? (

@@ -37,6 +37,7 @@ from sqlalchemy.orm import Session as DbSession
 
 from markx.audit.models import AuditLog
 from markx.catalog.models import Product, ProductImage
+from markx.core import settings_store
 from markx.core.ethiopic import normalize_text
 from markx.worker.runner import run_once
 from tests.bazaar import Bazaar, stock
@@ -243,13 +244,15 @@ def test_a_listing_is_cancelled_received_reviewed_and_limited_like_any_offer(
     shown = ApiClient().get(f"/catalog/products/{slug}/reviews").json()["reviews"]
     assert [(r["body"], r["store_slug"]) for r in shown] == [("Warm and well made.", "alpha")]
 
-    # 5 units of one offer may wait for the shop's answer, as MarkX ships it
-    # (PROVISIONAL P-099-3): for an item made to order as for one in stock.
+    # 5 units of one offer may wait for the shop's answer where nobody has confirmed the
+    # buyer's number (P-099-3, D-215): for an item made to order as for one in stock.
     wallet = make_listing(
         bazaar.a, bazaar.a_id, bazaar.catalog["electronics"], title_en="Custom leather wallet",
         quantity=0, made_to_order_days=7,
     )  # fmt: skip
-    other, other_address = bazaar.buyer()
+    settings_store.set_setting(db, "risk.new_account_max_open_orders", 2)
+    db.commit()
+    other, other_address = bazaar.unproved_buyer(db)
     made = other.put(f"/cart/items/{wallet['offer_id']}", json={"quantity": 5, "note": "Black"})
     assert made.status_code == 200, made.text
     first = checkout(other, other_address, {"alpha": "shop_collection"})

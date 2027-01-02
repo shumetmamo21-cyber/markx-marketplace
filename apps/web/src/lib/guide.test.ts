@@ -18,7 +18,7 @@ const RULES: Rules = {
   business_open_hour: 7, business_close_hour: 21, fulfilment_days: 104, handover_attempts: 105, received_answer_days: 106,
   digital_silence_hours: 107, cancellations_before_pause: 108, cancellation_pause_hours: 109, price_sinks_after_days: 110,
   price_hidden_after_days: 111, price_warning_days: [13, 12], photos_at_most: 112, individuals_may_sell: false, sellers_by_invitation: false,
-  level_to_be_seen: 2, guests_may_order: true, guests_may_collect: false, guest_order_at_most_santim: 11_300, guest_open_orders: 114, fee_rate_bps: 250, fee_cap_santim: 11_500,
+  level_to_be_seen: 2, guests_may_order: true, guests_may_collect: false, guest_order_at_most_santim: 11_300, guest_open_orders: 114, guest_pieces_of_product: 117, guest_pieces_of_shop: 118, confirmed_order_at_most_santim: 11_900, confirmed_open_orders: 120, fee_rate_bps: 250, fee_cap_santim: 11_500,
   bill_due_days: 116, bill_pause_after_days: 117, bill_rest_days: 139, free_months: 118, free_months_last_day: "2027-03-31", telegram_sign_in_minutes: 119, telegram_removal_days: 120,
   telegram_removal_wait_days: 121, emails_are_sent: true, digital_answer_days: 122, digital_look_again_days: 123, made_to_order_days_at_most: 124,
   document_link_minutes: 125, export_days_at_most: 126, longest_wait_days: 129, away_days_at_most: 130, delivery_at_most_santim: 13_500, markx_delivery_prices: "none", away_after_unanswered: 131, questions_a_day: 132, question_asker_days: 133, question_waits_hours: 134, telegram_proof_minutes: 127, wrong_checks_days: 128,
@@ -112,7 +112,8 @@ describe("Help", () => {
     const text = help();
     for (const sentence of [
       "The shop sends the order, and you pay when it is there.",
-      "At most ETB 113 for one order, and at most 114 orders open at a time.",
+      "At most ETB 113 for one order, 117 of one product, 118 of one shop, and at most 114 orders open at a time.",
+      "for up to ETB 119, and have at most 120 orders open at a time.",
       "A shop has 103 minutes to answer. When you order while it is closed, or shortly before it closes, it can answer until it has been open for 191 minutes again.", "No order waits longer than 129 days for a shop to open",
       `You can ask 132 questions a day. After 133 days ${BRAND} no longer knows who asked.`,
       "Whoever cancels 108 orders within 109 hours",

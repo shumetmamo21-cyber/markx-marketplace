@@ -1,0 +1,73 @@
+"""D-215: what a shop sells by, in the same words everywhere."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import pytest
+
+from markx.catalog import units
+from markx.posts.prices import Why
+from markx.posts.units_read import read_price_and_unit
+
+WEB = Path(__file__).resolve().parents[4] / "apps" / "web"
+
+
+@pytest.mark.parametrize("language", ["en", "am"])
+def test_the_website_says_them_as_the_messages_do(language: str) -> None:
+    said = json.loads((WEB / f"messages/{language}.json").read_text(encoding="utf-8"))["units"]
+    expected = {}
+    for unit in units.Unit:
+        one, several, price = units.WORDS[unit][language]
+        expected |= {f"{unit}_one": one, f"{unit}_many": several}
+        if unit is not units.Unit.PIECE:
+            expected[f"{unit}_price"] = price
+    assert said == expected
+
+
+def test_a_piece_is_said_as_before_and_a_kilo_with_its_name() -> None:
+    assert units.priced("ETB 900", "piece", "en") == "ETB 900"
+    assert units.priced("ETB 900", "kilo", "en") == "ETB 900 a kilo"
+    assert units.priced("900 ብር", "kilo", "am") == "በኪሎ 900 ብር"
+    assert [units.times(n, "kilo", "en") for n in (1, 3)] == ["1 kilo", "3 kilos"]
+    assert units.times(3, "piece", "en") == "3 ×"
+    # Kilos and pieces are never added up.
+    each = [(2, "piece"), (12, "kilo"), (3, "piece")]
+    assert units.in_all(each, "en") == "5 pieces, 12 kilos"
+    assert units.in_all(each, "am") == "5 ፍሬ፣ 12 ኪሎ"
+    assert units.things(each) == 6
+
+
+@pytest.mark.parametrize(
+    ("words", "birr", "unit"),
+    [
+        ("1 ኪሎ 900 ብር", 900, "kilo"), ("ቡና በኪሎ 720 ብር", 720, "kilo"),
+        ("Coffee 900 birr per kg", 900, "kilo"), ("Coffee 900 birr/kg", 900, "kilo"),
+        ("900 ብር በኪሎ", 900, "kilo"), ("በኪሎ ዋጋ፦ 1,100 ብር", 1_100, "kilo"),
+        ("ጨርቅ 1 ሜትር ➖ 650 ብር", 650, "metre"), ("450 birr a metre, curtain", 450, "metre"),
+        ("ዘይት 1 ሊትር 420 ብር", 420, "litre"), ("Teff 1 quintal 12,000 birr", 12_000, "quintal"),
+        ("ሲሚንቶ 1 ኩንታል ዋጋ 1,450 ብር", 1_450, "quintal"), ("አንዱ ጥንድ 2500 ብር ብቻ", 2_500, "pair"),
+        # As before: a part of the town, a length, a weight that it lifts.
+        ("የቲቪ ማስቀመጫ 1.80 ሜትር ዋጋ 9,800 ብር", 9_800, "piece"),
+        ("Dumbbell 5 kg 2,500 birr", 2_500, "piece"),
+        ("ቴርሞስ 1 ሊትር\nዋጋ 850 ብር", 850, "piece"),
+    ],
+)  # fmt: skip
+def test_a_post_says_what_the_price_is_for(words: str, birr: int, unit: str) -> None:
+    price, its = read_price_and_unit(words)
+    assert (price.santim, its) == (birr * 100, unit)
+
+
+@pytest.mark.parametrize(
+    "words",
+    [
+        "25 ኪሎ ጆንያ 400 ብር", "ጠረጴዛ 1 ሜትር 5,000 ብር", "ጥሬ በኪሎ 720 ብር\nየተቆላ በኪሎ 980 ብር",
+        "1 pair 150 birr\n6 pairs 750 birr", "አራት ኪሎ 900 ብር", "1 ሊትር 850 ብር\n1.9 ሊትር 1,250 ብር",
+    ],
+)  # fmt: skip
+def test_what_can_mean_two_things_is_asked_about_as_before(words: str) -> None:
+    price, unit = read_price_and_unit(words)
+    assert price.santim is None
+    assert price.why in (Why.SEVERAL, Why.UNCLEAR)
+    assert unit == "piece"

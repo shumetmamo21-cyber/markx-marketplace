@@ -11,6 +11,7 @@ import { isLost, orderSteps } from "@/lib/order-progress";
 import { reasonText } from "@/lib/order-reason";
 import { orderTotals } from "@/lib/order-total";
 import { CARD, HEADING, LINK } from "@/lib/ui";
+import { times } from "@/lib/units";
 
 import { AmountLine, WithAmount } from "./AmountLine";
 import { PayNumber } from "./DigitalPay";
@@ -190,7 +191,7 @@ export function OrderItems({ part, digital, lang, t }: { part: Part; digital: bo
           <li key={item.id} className="flex flex-wrap items-start gap-3">
             <ProductThumb url={item.thumb_url} />
             <WithAmount amount={formatPrice(item.line_total_santim, lang)}>
-              {item.quantity} × <ShopWords page={lang}>{item.title}</ShopWords>{item.variant_label ? ` (${item.variant_label})` : ""}
+              {times(item.quantity, item.unit, t.units)} <ShopWords page={lang}>{item.title}</ShopWords>{item.variant_label ? ` (${item.variant_label})` : ""}
               <MadeToOrderLine days={item.made_to_order_days} note={item.buyer_note} words={{ madeToOrder: o.madeToOrder, note: o.buyerNote }} />
               {item.digital_delivery ? <span className="block font-semibold text-pine">{t.digital[`badge_${item.digital_delivery}`]}</span> : null}
             </WithAmount>

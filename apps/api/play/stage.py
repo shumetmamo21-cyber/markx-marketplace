@@ -28,6 +28,8 @@ from play.ways import Way
 BRINGS = ("seller_rider", "partner_courier", "transport")
 # A new account, and one without a number that is confirmed, orders for so much at most (D-108).
 AT_MOST = 5_000_000
+# Once the own number is confirmed (D-215): a little less, for the delivery.
+CONFIRMED = 19_000_000
 NEW_FOR = timedelta(days=30)
 
 
@@ -229,7 +231,7 @@ class Stage:
     def buyer(self, value: int, homes: Collection[Home], *, signed_in: bool = True) -> Person:  # fmt: skip
         """Somebody without an open order, so that none of MarkX's limits for new buyers is
         reached; those have tests of their own. `homes`: one who lives there."""
-        assert value <= AT_MOST, value
+        assert value <= CONFIRMED, value
         free = [one for one in self._free() if self.market.homes[one.name] in homes]
         assert free, "nobody is free to order"
         one = self.chance.choice(free)
@@ -400,6 +402,10 @@ class Stage:
     def _pieces(self, good: Good) -> int:
         if not good.counted:
             return 1
+        # Some buy six chairs, twelve glasses or forty kilos at once (D-215).
+        plenty = min(good.free, 40, CONFIRMED // good.price)
+        if plenty >= 6 and not self.world.telegram.away and self.sometimes(3):
+            return self.chance.randint(6, plenty)
         most = min(good.free, 3, max(1, (AT_MOST - 100_000) // good.price))
         return self.chance.randint(1, max(1, most))
 

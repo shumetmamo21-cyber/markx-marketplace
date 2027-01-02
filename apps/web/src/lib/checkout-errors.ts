@@ -54,6 +54,8 @@ export const CHECKOUT_ERRORS = [
   "listing_not_found",
   "made_to_order_days_invalid",
   "made_to_order_listing_only",
+  "most_per_order",
+  "most_per_order_invalid",
   "network_unavailable",
   "new_buyer_order_too_large",
   "new_buyer_too_many_open_orders",
@@ -130,6 +132,7 @@ export const CHECKOUT_ERRORS = [
  * came, a file (D-204). The pages of an order carry these too (`page-errors.ts`), and checkout does not. */
 export const AFTER_CHECKOUT_ERRORS = [
   "description_required",
+  "digital_by_the_piece",
   "digital_file_empty",
   "digital_file_not_accepted",
   "digital_file_too_large",
@@ -186,6 +189,7 @@ export const NOT_FOR_A_GUEST = [
   "handover_code_wrong",
   "made_to_order_days_invalid",
   "made_to_order_listing_only",
+  "most_per_order_invalid",
   "number_does_not_sign_in",
   "offer_exists",
   "order_move_not_allowed",

@@ -11,6 +11,9 @@ cancelled 3 orders within 24 hours may not place another until the oldest of
 those is 24 hours old. Ordinary buying is untouched: other buyers are not
 limited by one buyer's orders, a confirmed order no longer counts, and a
 shop's decline or an expiry is never held against the buyer.
+
+Since D-215 (the founder's decision of 2 January 2027) the five and the ten hold only for people whose
+phone number nobody has confirmed: whoever confirmed it orders as many as the shop has.
 """
 
 from __future__ import annotations
@@ -27,7 +30,7 @@ from markx.accounts.models import User
 from markx.core import settings_store
 from markx.core.db import session_scope
 from markx.core.errors import Conflict
-from markx.orders import service
+from markx.orders import limits, service
 from markx.orders.models import OrderStatusEvent
 from tests.bazaar import Bazaar, assert_stock_is_consistent, stock
 from tests.conftest import ApiClient, error_code
@@ -36,6 +39,10 @@ from tests.factories import add_to_cart, checkout, new_idempotency_key
 
 @pytest.fixture
 def bazaar(db: Session) -> Bazaar:
+    # These limits count pieces, and not birr: an order without a confirmed number is for at most 50,000.
+    settings_store.set_setting(db, "risk.new_account_max_order_value_santim", 100_000_000)
+    settings_store.set_setting(db, "risk.new_account_max_open_orders", 10)
+    db.commit()
     return Bazaar(db, stock=20)
 
 
@@ -71,12 +78,14 @@ def _cancel(buyer: ApiClient, order: dict[str, Any], slug: str) -> None:
 def test_one_buyer_may_hold_at_most_five_units_of_an_offer_before_the_shop_answers(
     bazaar: Bazaar, db: Session
 ) -> None:
-    buyer, address = bazaar.buyer()
+    buyer, address = bazaar.unproved_buyer(db)
 
     refused = _order(buyer, address, (bazaar.a128["id"], 6))
     assert refused.status_code == 409
     assert error_code(refused) == "unconfirmed_offer_limit"
-    assert refused.json()["error"]["details"] == {"offer_id": bazaar.a128["id"], "limit": 5}
+    details = refused.json()["error"]["details"]
+    assert details == {"offer_id": bazaar.a128["id"], "limit": 5, "words": details["words"]}
+    assert details["words"][0] == limits.WORDS["pieces_product"]["am"].format(limit=5)
     assert stock(db, bazaar.a128["id"]) == (20, 0)  # nothing was held
 
     _ok(_order(buyer, address, (bazaar.a128["id"], 5)))
@@ -86,6 +95,21 @@ def test_one_buyer_may_hold_at_most_five_units_of_an_offer_before_the_shop_answe
     assert_stock_is_consistent(db)
     # The default (PROVISIONAL, D-099).
     assert settings_store.get_int(db, "orders.max_unconfirmed_units_per_offer") == 5
+
+
+def test_whoever_has_confirmed_the_number_orders_as_many_as_the_shop_has(
+    bazaar: Bazaar, db: Session
+) -> None:
+    buyer, address = bazaar.buyer()
+    _ok(_order(buyer, address, (bazaar.b128["id"], 12)))
+    assert stock(db, bazaar.b128["id"]) == (20, 12)
+    # Not one more than there are, and nothing is held for it.
+    refused = _order(buyer, address, (bazaar.b128["id"], 9))
+    assert (refused.status_code, error_code(refused)) == (409, "out_of_stock")
+    assert stock(db, bazaar.b128["id"]) == (20, 12)
+    _ok(_order(buyer, address, (bazaar.b128["id"], 8)))
+    assert stock(db, bazaar.b128["id"]) == (20, 20)
+    assert_stock_is_consistent(db)
 
 
 def test_once_the_shop_confirms_or_declines_the_buyer_may_order_again(
@@ -112,7 +136,7 @@ def test_once_the_shop_confirms_or_declines_the_buyer_may_order_again(
 def test_one_buyer_may_hold_at_most_ten_units_of_one_shop_before_it_answers(
     bazaar: Bazaar, db: Session
 ) -> None:
-    buyer, address = bazaar.buyer()
+    buyer, address = bazaar.unproved_buyer(db)
     _ok(_order(buyer, address, (bazaar.a128["id"], 5), (bazaar.a256["id"], 4)))
     # Alpha's two offers together: 9 waiting, one more is the limit.
     refused = _order(buyer, address, (bazaar.a256["id"], 1), (bazaar.a128["id"], 1))
@@ -121,12 +145,14 @@ def test_one_buyer_may_hold_at_most_ten_units_of_one_shop_before_it_answers(
     # The shop's limit is a setting, and another shop is not affected by it.
     settings_store.set_setting(db, "orders.max_unconfirmed_units_per_seller", 6)
     db.commit()
-    other, other_address = bazaar.buyer()
+    other, other_address = bazaar.unproved_buyer(db)
     _ok(_order(other, other_address, (bazaar.a128["id"], 4)))
     refused = _order(other, other_address, (bazaar.a256["id"], 3))
     assert refused.status_code == 409
     assert error_code(refused) == "unconfirmed_store_limit"
-    assert refused.json()["error"]["details"] == {"store_slug": "alpha", "limit": 6}
+    details = refused.json()["error"]["details"]
+    assert details == {"store_slug": "alpha", "limit": 6, "words": details["words"]}
+    assert details["words"][0] == limits.WORDS["pieces_shop"]["am"].format(limit=6)
     _ok(_order(other, other_address, (bazaar.b128["id"], 3)))
     assert_stock_is_consistent(db)
     # The default (PROVISIONAL, D-099).
@@ -235,10 +261,17 @@ def test_the_new_limits_are_provisional_settings(db: Session) -> None:
     for key in (
         "orders.out_for_delivery_limit_hours",
         "orders.delivery_failed_limit_hours",
-        "orders.max_unconfirmed_units_per_offer",
-        "orders.max_unconfirmed_units_per_seller",
         "orders.cancellations_before_cooldown",
         "orders.cancellation_cooldown_hours",
     ):
         spec = settings_store.SETTINGS[key]
         assert spec.description.startswith("PROVISIONAL (P-099-"), key
+    # The founder's since 2 January 2027 (D-215).
+    for key in (
+        "orders.max_unconfirmed_units_per_offer",
+        "orders.max_unconfirmed_units_per_seller",
+    ):
+        description = settings_store.SETTINGS[key].description
+        assert "P-099-" in description
+        assert "D-215" in description
+        assert not description.startswith("PROVISIONAL")

@@ -8,6 +8,10 @@ way to that order. The page that shows it has no room for so many sentences (pag
 they stand here in both languages, as the notice before an order does (D-110), and come with the
 refusal alone.
 
+Most of these limits hold only for people whose phone number nobody has confirmed (D-215): `Room` says
+which, and each refusal has the way to confirm it, with one press in Telegram, and the way without.
+The same words stand on the page of a product and in the cart before anything is typed (`before.py`).
+
 A guest is told the order's code, and whatever depends on how it stands or how many there are, only in
 the browser that placed it: anybody can type a number.
 """
@@ -27,6 +31,7 @@ from markx.accounts.models import User
 from markx.core import ethiopian, settings_store
 from markx.core.errors import Conflict
 from markx.core.money import Money
+from markx.orders import number
 from markx.orders.deadlines import ADDIS_ABABA
 from markx.orders.models import Order, SellerOrder, SellerOrderStatus
 
@@ -94,33 +99,111 @@ WORDS: dict[str, dict[str, str]] = {
         "en": "From {day} on these limits are higher for you.",
         "am": "ከ{day} ጀምሮ እነዚህ ገደቦች ለእርስዎ ከፍ ይላሉ።",
     },
-    # Connecting Telegram on the account page confirms no number yet: signing in with it does (D-186).
+    # What an account reads whose number nobody has confirmed, beside the way to confirm it (D-183, D-215).
     "from_day_known": {
         "en": "From {day} on these limits are higher for you, once an order has been handed over to "
-        "you, or you have connected Telegram and signed in with it once, which confirms your phone "
-        "number.",
-        "am": "አንድ ትዕዛዝ ከተረከቡ፣ ወይም ቴሌግራም አገናኝተው አንድ ጊዜ በቴሌግራም ከገቡ (ይህ ስልክ ቁጥርዎን ያረጋግጣል)፣ ከ{day} ጀምሮ እነዚህ ገደቦች "
-        "ለእርስዎ ከፍ ይላሉ።",
+        "you.",
+        "am": "አንድ ትዕዛዝ ከተረከቡ፣ ከ{day} ጀምሮ እነዚህ ገደቦች ለእርስዎ ከፍ ይላሉ።",
     },
     "once_known": {
-        "en": "These limits are higher for you once an order has been handed over to you, or once you "
-        "have connected Telegram and signed in with it once, which confirms your phone number.",
-        "am": "አንድ ትዕዛዝ ሲረከቡ፣ ወይም ቴሌግራም አገናኝተው አንድ ጊዜ በቴሌግራም ሲገቡ (ይህ ስልክ ቁጥርዎን ያረጋግጣል)፣ እነዚህ ገደቦች ለእርስዎ ከፍ ይላሉ።",
+        "en": "These limits are higher for you once an order has been handed over to you.",
+        "am": "አንድ ትዕዛዝ ሲረከቡ እነዚህ ገደቦች ለእርስዎ ከፍ ይላሉ።",
     },
     # The same for somebody whose only order that was handed over has a problem that is still open.
     "from_day_settled": {
         "en": "From {day} on these limits are higher for you, once an order has been handed over to "
-        "you and no problem with it is open any more, or you have connected Telegram and signed in "
-        "with it once, which confirms your phone number.",
-        "am": "አንድ ትዕዛዝ ከተረከቡና በእሱ ላይ ያለ ችግር ሁሉ ከተዘጋ፣ ወይም ቴሌግራም አገናኝተው አንድ ጊዜ በቴሌግራም ከገቡ (ይህ ስልክ ቁጥርዎን ያረጋግጣል)፣ "
-        "ከ{day} ጀምሮ እነዚህ ገደቦች ለእርስዎ ከፍ ይላሉ።",
+        "you and no problem with it is open any more.",
+        "am": "አንድ ትዕዛዝ ከተረከቡና በእሱ ላይ ያለ ችግር ሁሉ ከተዘጋ፣ ከ{day} ጀምሮ እነዚህ ገደቦች ለእርስዎ ከፍ ይላሉ።",
     },
     "once_settled": {
         "en": "These limits are higher for you once an order has been handed over to you and no "
-        "problem with it is open any more, or once you have connected Telegram and signed in with it "
-        "once, which confirms your phone number.",
-        "am": "አንድ ትዕዛዝ ተረክበው በእሱ ላይ ያለ ችግር ሁሉ ሲዘጋ፣ ወይም ቴሌግራም አገናኝተው አንድ ጊዜ በቴሌግራም ሲገቡ (ይህ ስልክ ቁጥርዎን ያረጋግጣል)፣ "
-        "እነዚህ ገደቦች ለእርስዎ ከፍ ይላሉ።",
+        "problem with it is open any more.",
+        "am": "አንድ ትዕዛዝ ተረክበው በእሱ ላይ ያለ ችግር ሁሉ ሲዘጋ እነዚህ ገደቦች ለእርስዎ ከፍ ይላሉ።",
+    },
+    # Who has not confirmed the number (D-215): how many, for how much, and what to do.
+    "pieces_product": {
+        "en": "With a phone number that nobody has confirmed you can order at most {limit} of one "
+        "product before the shop has answered.",
+        "am": "ማንም ባላረጋገጠው ስልክ ቁጥር፣ ሱቁ መልስ ከመስጠቱ በፊት ከአንድ ምርት ቢበዛ {limit} ማዘዝ ይችላሉ።",
+    },
+    "pieces_shop": {
+        "en": "With a phone number that nobody has confirmed you can order at most {limit} of all the "
+        "goods of one shop together before it has answered.",
+        "am": "ማንም ባላረጋገጠው ስልክ ቁጥር፣ ሱቁ መልስ ከመስጠቱ በፊት ከአንድ ሱቅ ዕቃዎች ሁሉ በአንድ ላይ ቢበዛ {limit} ማዘዝ ይችላሉ።",
+    },
+    "value": {
+        "en": "With a phone number that nobody has confirmed you can order for at most {amount} at a "
+        "time. The delivery counts too.",
+        "am": "ማንም ባላረጋገጠው ስልክ ቁጥር በአንድ ጊዜ ቢበዛ እስከ {amount} ድረስ ማዘዝ ይችላሉ። የማድረሻው ዋጋም ይቆጠራል።",
+    },
+    "confirm_pieces": {
+        "en": "Confirm your number in Telegram with one press, and you can order as many as the shop "
+        "has, for up to {more}. Your cart stays as it is.",
+        "am": "ቁጥርዎን በቴሌግራም በአንድ ቁልፍ ያረጋግጡ፤ ከዚያ ሱቁ ያለውን ያህል፣ እስከ {more} ድረስ፣ ማዘዝ ይችላሉ። ቅርጫትዎ እንዳለ ይቆያል።",
+    },
+    "confirm_value": {
+        "en": "Confirm your number in Telegram with one press, and you can order for up to {more}. "
+        "Your cart stays as it is.",
+        "am": "ቁጥርዎን በቴሌግራም በአንድ ቁልፍ ያረጋግጡ፤ ከዚያ እስከ {more} ድረስ ማዘዝ ይችላሉ። ቅርጫትዎ እንዳለ ይቆያል።",
+    },
+    "confirm_orders": {
+        "en": "Confirm your number in Telegram with one press, and you can have {orders} open orders "
+        "at a time. Your cart stays as it is.",
+        "am": "ቁጥርዎን በቴሌግራም በአንድ ቁልፍ ያረጋግጡ፤ ከዚያ በአንድ ጊዜ {orders} ገና ያልተጠናቀቁ ትዕዛዞች ሊኖሩዎት ይችላሉ። ቅርጫትዎ እንዳለ ይቆያል።",
+    },
+    "without_pieces": {
+        "en": "Without Telegram: order up to {limit} now, and the rest as soon as the shop has "
+        "accepted your order.",
+        "am": "ያለ ቴሌግራም፦ አሁን እስከ {limit} ይዘዙ፤ ቀሪውን ሱቁ ትዕዛዝዎን እንደተቀበለ ያዝዛሉ።",
+    },
+    "without_value": {
+        "en": "Without Telegram: order for up to {amount} now, and the rest as soon as that order has "
+        "been handed over to you.",
+        "am": "ያለ ቴሌግራም፦ አሁን እስከ {amount} ድረስ ይዘዙ፤ ቀሪውን ያንን ትዕዛዝ እንደተረከቡ ያዝዛሉ።",
+    },
+    # One is open, and another is begun (D-215).
+    "still_open_one": {
+        "en": "An order of yours is still open.",
+        "am": "ገና ያልተጠናቀቀ አንድ ትዕዛዝ አለዎት።",
+    },
+    "still_open_many": {
+        "en": "{count} orders of yours are still open.",
+        "am": "ገና ያልተጠናቀቁ {count} ትዕዛዞች አሉዎት።",
+    },
+    "open_one": {
+        "en": "With a phone number that nobody has confirmed you can have one open order at a time.",
+        "am": "ማንም ባላረጋገጠው ስልክ ቁጥር በአንድ ጊዜ ሊኖርዎት የሚችለው ገና ያልተጠናቀቀ ትዕዛዝ አንድ ነው።",
+    },
+    "open_many": {
+        "en": "With a phone number that nobody has confirmed you can have at most {limit} open orders "
+        "at a time.",
+        "am": "ማንም ባላረጋገጠው ስልክ ቁጥር በአንድ ጊዜ ቢበዛ {limit} ገና ያልተጠናቀቁ ትዕዛዞች ሊኖሩዎት ይችላሉ።",
+    },
+    "without_order": {
+        "en": "Without Telegram: as soon as it is handed over to you, you can order again.",
+        "am": "ያለ ቴሌግራም፦ እሱን እንደተረከቡ እንደገና ማዘዝ ይችላሉ።",
+    },
+    "only_order": {
+        "en": "As soon as it is handed over to you, you can order again.",
+        "am": "እሱን እንደተረከቡ እንደገና ማዘዝ ይችላሉ።",
+    },
+    "without_orders": {
+        "en": "Without Telegram: as soon as one of them is handed over to you, you can order again.",
+        "am": "ያለ ቴሌግራም፦ ከእነሱ አንዱን እንደተረከቡ እንደገና ማዘዝ ይችላሉ።",
+    },
+    "only_orders": {
+        "en": "As soon as one of them is handed over to you, you can order again.",
+        "am": "ከእነሱ አንዱን እንደተረከቡ እንደገና ማዘዝ ይችላሉ።",
+    },
+    # The same where no Telegram is there to confirm with.
+    "only_pieces": {
+        "en": "Order up to {limit} now, and the rest as soon as the shop has accepted your order.",
+        "am": "አሁን እስከ {limit} ይዘዙ፤ ቀሪውን ሱቁ ትዕዛዝዎን እንደተቀበለ ያዝዛሉ።",
+    },
+    "only_value": {
+        "en": "Order for up to {amount} now, and the rest as soon as that order has been handed over "
+        "to you.",
+        "am": "አሁን እስከ {amount} ድረስ ይዘዙ፤ ቀሪውን ያንን ትዕዛዝ እንደተረከቡ ያዝዛሉ።",
     },
     "guest_limits": {
         "en": "These are the limits for an order without an account.",
@@ -158,6 +241,50 @@ class Who:
     known: bool = True
     # One was handed over, and what holds the limits down is a problem with it that is still open.
     problem_open: bool = False
+    # Telegram gave the number: to the account, or for this order (D-215).
+    confirmed: bool = False
+
+
+@dataclass(frozen=True, slots=True)
+class Room:
+    """What somebody may order (D-215). The founder's decisions of 2 January 2027: whoever has confirmed the
+    own number orders as many pieces as the shop has, and while they are new for more than somebody whose
+    number nobody has confirmed; and has as many open orders at a time as everybody else."""
+
+    # Pieces of one product, and of one shop, before the shop has answered; None: as many as it has.
+    of_product: int | None
+    of_shop: int | None
+    at_most: int
+    open_orders: int
+    # What holds for everybody: a refusal speaks of somebody new only below it.
+    everybody_at_most: int
+    # What confirming the number would give, for the words; None once it is confirmed or not needed.
+    confirmed_at_most: int | None = None
+    confirmed_orders: int | None = None
+
+
+def room(db: Session, *, new: bool, known: bool, confirmed: bool) -> Room:
+    """`known`: an account with a confirmed number, or one that MarkX knows by time and an order that was
+    handed over (D-183). `new`: its first 30 days are not over; a guest always is. `confirmed`: Telegram
+    gave the number, to the account or for this order."""
+
+    def number_of(key: str) -> int:
+        return settings_store.get_int(db, key)
+
+    everybody = number_of("orders.max_order_value_santim")
+    orders = number_of("orders.max_open_direct_orders")
+    with_number = min(everybody, number_of("risk.confirmed_max_order_value_santim"))
+    if confirmed or known:
+        return Room(None, None, everybody if known and not new else with_number, orders, everybody)
+    return Room(
+        number_of("orders.max_unconfirmed_units_per_offer"),
+        number_of("orders.max_unconfirmed_units_per_seller"),
+        min(everybody, number_of("risk.new_account_max_order_value_santim")),
+        min(orders, number_of("risk.new_account_max_open_orders")),
+        everybody,
+        confirmed_at_most=with_number,
+        confirmed_orders=orders,
+    )
 
 
 def open_ones(
@@ -210,10 +337,113 @@ def _ends(who: Who, language: Language) -> str | None:
     return WORDS["once_settled" if who.problem_open else "once_known"][language]
 
 
+def birr(santim: int, language: Language) -> str:
+    amount = f"{santim // 100:,}"
+    return f"{amount} ብር" if language == "am" else f"ETB {amount}"
+
+
+# What stands on the page while the number is confirmed (`ConfirmNumber.tsx`).
+STEPS: dict[str, dict[str, str]] = {
+    "button": {
+        "en": "Confirm my number in Telegram",
+        "am": "ቁጥሬን በቴሌግራም አረጋግጥ",
+    },
+    "waiting": {
+        "en": "In Telegram, press “Start” and then “Share my phone number”. Then come back to this page.",
+        "am": "በቴሌግራም ውስጥ «Start»ን፣ ከዚያ «ስልክ ቁጥሬን አጋራ»ን ይጫኑ። ከዚያ ወደዚህ ገጽ ይመለሱ።",
+    },
+    "asking": {
+        "en": "Telegram asks whether you share your number. Say yes.",
+        "am": "ቴሌግራም ቁጥርዎን ያጋሩ እንደሆነ ይጠይቅዎታል። አዎ ይበሉ።",
+    },
+    "confirmed": {
+        "en": "Your number is confirmed. Now press “Place order”.",
+        "am": "ቁጥርዎ ተረጋግጧል። አሁን «ትዕዛዝ አስገባ»ን ይጫኑ።",
+    },
+    # The same before anything is typed (D-215): {ending} is the end of the number.
+    "confirmed_before": {
+        "en": "Your number that ends in {ending} is confirmed. Write it in your order.",
+        "am": "በ{ending} የሚያበቃው ቁጥርዎ ተረጋግጧል። በትዕዛዝዎ ላይ ይህንኑ ቁጥር ይጻፉ።",
+    },
+    "another": {
+        "en": "Your Telegram has another number than your order. Write that number in the order, and "
+        "try again.",
+        "am": "የቴሌግራምዎ ቁጥር በትዕዛዝዎ ላይ ካለው ይለያል። ያንን ቁጥር በትዕዛዙ ላይ ይጻፉና እንደገና ይሞክሩ።",
+    },
+    "failed": {
+        "en": "That did not work. Please try again.",
+        "am": "ይህ አልተሳካም። እባክዎ እንደገና ይሞክሩ።",
+    },
+}
+
+
+def steps(phone: str | None, language: Language) -> dict[str, str | None]:
+    """The words of the way to confirm a number, and the one that they have just sent themselves; None
+    where none was typed yet, or none stands on the order."""
+    return {"phone": phone, **{key: both[language] for key, both in STEPS.items()}}
+
+
+def pieces_words(*, of_shop: bool, limit: int, room: Room, language: Language, here: bool) -> list[str]:  # fmt: skip
+    """More pieces than somebody may order whose number nobody has confirmed. `here`: Telegram is there to
+    confirm it with."""
+
+    def say(key: str) -> str:
+        more = birr(room.confirmed_at_most or room.at_most, language)
+        return WORDS[key][language].format(limit=limit, more=more)
+
+    return [
+        say("pieces_shop" if of_shop else "pieces_product"),
+        *([say("confirm_pieces"), say("without_pieces")] if here else [say("only_pieces")]),
+    ]
+
+
+def value_words(*, room: Room, language: Language, here: bool) -> list[str]:
+    """Dearer than somebody may order whose number nobody has confirmed."""
+
+    def say(key: str) -> str:
+        more = birr(room.confirmed_at_most or room.at_most, language)
+        return WORDS[key][language].format(amount=birr(room.at_most, language), more=more)
+
+    return [
+        say("value"),
+        *([say("confirm_value"), say("without_value")] if here else [say("only_value")]),
+    ]
+
+
+def open_words(*, room: Room, open_orders: int, language: Language, here: bool) -> list[str]:
+    """One order is open, and so many may be at a time, before the next one is begun."""
+
+    def say(key: str, **values: Any) -> str:
+        return WORDS[key][language].format(**values)
+
+    return [
+        say("still_open_one") if open_orders == 1 else say("still_open_many", count=open_orders),
+        say("open_one") if room.open_orders == 1 else say("open_many", limit=room.open_orders),
+        *([say("confirm_orders", orders=room.confirmed_orders)] if here else []),
+        say(f"{'without' if here else 'only'}_{'order' if open_orders == 1 else 'orders'}"),
+    ]
+
+
+def at_most_words(santim: int, language: Language) -> list[str]:
+    return [WORDS["too_large"][language].format(amount=birr(santim, language))]
+
+
+def too_many_pieces(
+    code: str, message: str, *, of_shop: bool, limit: int, room: Room, language: Language,
+    phone: str | None, details: dict[str, Any],
+) -> Conflict:  # fmt: skip
+    here = number.available()
+    words = pieces_words(of_shop=of_shop, limit=limit, room=room, language=language, here=here)
+    confirm = {"confirm": steps(phone, language)} if here else {}
+    return Conflict(code, message, details={**details, "limit": limit, "words": words, **confirm})
+
+
 def too_many(
-    code: str, message: str, *, limit: int, who: Who, orders: Sequence[OpenOrder], language: Language
+    code: str, message: str, *, limit: int, who: Who, orders: Sequence[OpenOrder], language: Language,
+    room: Room | None = None, phone: str | None = None,
 ) -> Conflict:  # fmt: skip
     """The refusal of one more order, in words that are true for this person."""
+    here = room is not None and (room.confirmed_orders or 0) > limit and number.available()
 
     def say(key: str, **values: Any) -> str:
         return WORDS[key][language].format(**values)
@@ -241,7 +471,11 @@ def too_many(
         words.append(say("ends_digital" if any(one.digital for one in orders) else "ends_goods"))
     if len(orders) == len(named) == 1 and orders[0].can_cancel:
         words.append(say("or_cancel"))
-    if (ends := _ends(who, language)) is not None:
+    if here:
+        assert room is not None
+        words.append(say("confirm_orders", orders=room.confirmed_orders))
+    # Three at a time hold for everybody, for good: no day makes more of them (D-215).
+    if room is not None and (ends := _ends(who, language)) is not None:
         words.append(ends)
     way: dict[str, Any] = {}
     if who.guest:
@@ -252,20 +486,30 @@ def too_many(
             "link": f"/orders/{named[0].id}",
             "order_code": named[0].code,
         }
-    return Conflict(code, message, details={"limit": limit, "words": words, **way})
+    confirm = {"confirm": steps(phone, language)} if here else {}
+    return Conflict(code, message, details={"limit": limit, "words": words, **confirm, **way})
 
 
-def too_large(limit: Money, *, who: Who, language: Language) -> Conflict:
-    amount = f"{limit.amount // 100:,}"
-    words = [
-        WORDS["too_large"][language].format(
-            amount=f"{amount} ብር" if language == "am" else f"ETB {amount}"
-        )
-    ]
-    if (ends := _ends(who, language)) is not None:
-        words.append(ends)
+def too_large(
+    limit: Money, *, who: Who, language: Language, room: Room | None = None, phone: str | None = None,
+    total: int = 0,
+) -> Conflict:  # fmt: skip
+    confirm: dict[str, Any] = {}
+    if room is None or room.confirmed_at_most is None:
+        words = [WORDS["too_large"][language].format(amount=birr(limit.amount, language))]
+        ends = _ends(who, language)
+    else:
+        # Nobody has confirmed the number: it is the nearest way, for an order that fits then.
+        here = number.available() and total <= room.confirmed_at_most
+        words = value_words(room=room, language=language, here=here)
+        confirm = {"confirm": steps(phone, language)} if here else {}
+        ends = None if who.guest else _ends(who, language)
     return Conflict(
         "new_buyer_order_too_large",
         "As a new buyer you can pay at the door for orders up to a smaller total for now.",
-        details={"limit_santim": limit.amount, "words": words},
+        details={
+            "limit_santim": limit.amount,
+            "words": [*words, *([ends] if ends else [])],
+            **confirm,
+        },
     )

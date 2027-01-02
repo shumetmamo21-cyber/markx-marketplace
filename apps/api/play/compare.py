@@ -22,6 +22,7 @@ from play.clock import ADDIS, at, day_of
 from play.people import Browser, refused
 from play.stage import Stage
 from play.towns import CAPITAL, ELSEWHERE, QUIET, Home, Way
+from play.units import how_much
 
 if TYPE_CHECKING:
     from play.questions import Questions
@@ -132,10 +133,17 @@ class Compare:
         price, and nothing else; whatever is not in it is named beside it."""
         made = shop.owner.browser.get(f"/seller/{shop.id}/price-list", list_lang="en")
         lines = [one for one in (made["text"] or "").split("\n") if one.startswith("• ")]
-        found = sorted(one.rsplit("ETB\u00a0", 1)[1].replace(",", "") for one in lines)
+        found = sorted(
+            one.rsplit("ETB\u00a0", 1)[1].replace(",", "").replace("\u00a0", " ") for one in lines
+        )
         # Of several sizes one line, at the lowest price of what is there (D-209).
         there = self._lines([good for good in shop.goods if self.book.can_be_ordered(good)])
-        prices = sorted(_birr(good.price).removesuffix(".00") for good in there)
+        # "900 a kilo" (D-215).
+        prices = sorted(
+            _birr(good.price).removesuffix(".00")
+            + ("" if good.unit == "piece" else f" a {good.unit}")
+            for good in there
+        )
         self._same(f"price list: how many of {shop.name}", made["shown"] + made["more"], len(there))
         if not made["more"]:
             self._same(f"price list: the prices of {shop.name}", found, prices)
@@ -715,13 +723,15 @@ class Compare:
             "exports: seller-orders",
             [
                 (r["order_code"], r["store"], r["status"], r["items_total_etb"], r["delivery_fee_etb"],
-                 r["total_etb"], r["fee_etb"], r["paid_method"], r["fee_owed_etb"], r["given_back_etb"])
+                 r["total_etb"], r["fee_etb"], r["paid_method"], r["fee_owed_etb"], r["given_back_etb"],
+                 r["ordered"])
                 for r in rows
             ],
             [
                 (p.code, p.shop.slug, p.status, _birr(p.items), _birr(p.delivery), _birr(p.total),
                  "" if p.fee is None else _birr(p.fee), p.paid_method or "",
-                 "" if p.fee is None else _birr(0 if p.fee_back_at else p.fee), _birr(p.back))
+                 "" if p.fee is None else _birr(0 if p.fee_back_at else p.fee), _birr(p.back),
+                 how_much([(line.pieces, line.good.unit) for line in p.lines], "en"))
                 for p in parts if inside(p.placed_at)
             ],
         )  # fmt: skip

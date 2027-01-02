@@ -30,6 +30,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from markx.catalog import units as sold_by_units
 from markx.catalog import visibility
 from markx.catalog.models import Product, ProductStatus, ProductVariant
 from markx.catalog.selectors import category_tree
@@ -387,7 +388,9 @@ def make(
 
 def _price(row: dict[str, Any], language: str) -> str:
     price = Money(row["price_santim"], row["currency"]).format("en" if language == "en" else "am")
-    return say("list_from", language, price=price) if row["prices_differ"] else price
+    if row["prices_differ"]:
+        price = say("list_from", language, price=price)
+    return sold_by_units.priced(price, row["unit"], language)
 
 
 def _left_out(

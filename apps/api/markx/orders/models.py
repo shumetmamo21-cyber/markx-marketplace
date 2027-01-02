@@ -25,12 +25,13 @@ from sqlalchemy.dialects.postgresql import ARRAY, JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from markx.accounts.models import LANGUAGES, PHONE_PATTERN
+from markx.catalog.units import Unit
 from markx.core.codes import ORDER_CODE_PATTERN
 from markx.core.db import Base, CreatedAt, Timestamps, UUIDPrimaryKey, in_check
 from markx.delivery.models import COURIER_PHONE
-from markx.offers.models import Condition, DigitalDelivery
+from markx.offers.models import MOST_OF_A_LINE, Condition, DigitalDelivery
 
-MAX_QUANTITY_PER_LINE = 20
+MAX_QUANTITY_PER_LINE = MOST_OF_A_LINE
 # The buyer's note for an item made to order (D-114), in characters.
 NOTE_MAX_CHARS = 300  # PROVISIONAL P-114-7
 # The length of a keyed hash (HMAC-SHA256) or a token hash (SHA-256).
@@ -96,6 +97,7 @@ class CartItem(UUIDPrimaryKey, CreatedAt, Base):
     __table_args__ = (
         CheckConstraint(f"quantity between 1 and {MAX_QUANTITY_PER_LINE}", name="quantity_range"),
         CheckConstraint("price_seen_santim > 0", name="price_seen_positive"),
+        in_check("unit_seen", Unit),
         CheckConstraint(
             f"note is null or char_length(note) between 1 and {NOTE_MAX_CHARS}", name="note_length"
         ),
@@ -111,6 +113,8 @@ class CartItem(UUIDPrimaryKey, CreatedAt, Base):
     quantity: Mapped[int] = mapped_column(Integer, nullable=False)
     # What the buyer last saw, so the cart can say when a price changed (C-06).
     price_seen_santim: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    # And what one of it was then (D-215): 900 birr for a kilo is another price than 900 for a piece.
+    unit_seen: Mapped[str] = mapped_column(Text, nullable=False, server_default="piece")
     # What the buyer wants made (size, colour, text), for an item made to
     # order (D-114).
     note: Mapped[str | None] = mapped_column(Text)
@@ -377,6 +381,7 @@ class OrderItem(UUIDPrimaryKey, Base):
         in_check("condition", Condition),
         CheckConstraint(f"quantity between 1 and {MAX_QUANTITY_PER_LINE}", name="quantity_range"),
         CheckConstraint("unit_price_santim > 0", name="unit_price_positive"),
+        in_check("unit", Unit),
         CheckConstraint(
             "line_total_santim = unit_price_santim * quantity", name="line_total_adds_up"
         ),
@@ -444,6 +449,8 @@ class OrderItem(UUIDPrimaryKey, Base):
     warranty_months: Mapped[int] = mapped_column(SmallInteger, nullable=False)
     unit_price_santim: Mapped[int] = mapped_column(BigInteger, nullable=False)
     quantity: Mapped[int] = mapped_column(Integer, nullable=False)
+    # Pieces, or kilos and so on, as it was sold then (D-215).
+    unit: Mapped[str] = mapped_column(Text, nullable=False, server_default="piece")
     line_total_santim: Mapped[int] = mapped_column(BigInteger, nullable=False)
     # The fee rate in force when the order was placed; never recalculated (D.19).
     commission_bps: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
@@ -908,6 +915,9 @@ class NumberProof(UUIDPrimaryKey, Base):
         CheckConstraint(
             "(state = 'confirmed') = (confirmed_at is not null)", name="confirmed_has_its_time"
         ),
+        CheckConstraint(
+            "state <> 'confirmed' or phone is not null", name="confirmed_has_its_number"
+        ),
         Index("ix_number_proofs_browser_hash", "browser_hash"),
         Index(
             "ix_number_proofs_telegram_id",
@@ -918,7 +928,8 @@ class NumberProof(UUIDPrimaryKey, Base):
 
     browser_hash: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
     token_hash: Mapped[bytes | None] = mapped_column(LargeBinary, unique=True)
-    phone: Mapped[str] = mapped_column(Text, nullable=False)
+    # Empty while a page waits for it that was asked before anything was typed (D-215).
+    phone: Mapped[str | None] = mapped_column(Text)
     state: Mapped[str] = mapped_column(Text, nullable=False)
     telegram_id: Mapped[int | None] = mapped_column(BigInteger)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)

@@ -982,6 +982,14 @@ jobs:
         env:
           MARKX_TELEGRAM_WEBHOOK_SECRET: test-only-journey-webhook-secret-0123456789abcdef
         run: node e2e/one-address.mjs "$RUNNER_TEMP/shots"
+      # D-215: twelve kilos of coffee, from the shop's form to a problem with three of them; the number that is
+      # confirmed before anything is typed, with the same bot.
+      - name: A buyer may order what the shop has (Telegram played by the journey)
+        if: matrix.part == 5
+        working-directory: apps/web
+        env:
+          MARKX_TELEGRAM_WEBHOOK_SECRET: test-only-journey-webhook-secret-0123456789abcdef
+        run: node e2e/what-the-shop-has.mjs "$RUNNER_TEMP/shots"
       # D-209: one product in several sizes and colours, from the shop's form to a size that does not fit.
       - name: One product in several sizes and colours
         if: matrix.part == 5

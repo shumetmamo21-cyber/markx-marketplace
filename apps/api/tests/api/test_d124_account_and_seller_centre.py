@@ -356,7 +356,15 @@ def test_the_review_names_the_goods_its_total_is_for(
     )
     assert answer.status_code == 200, answer.text
     cart = buyer.get("/cart", params={"lang": language}).json()
-    named = ("offer_id", "product_name", "variant_label", "quantity", "made_to_order_days", "note")
+    named = (
+        "offer_id",
+        "product_name",
+        "variant_label",
+        "quantity",
+        "unit",
+        "made_to_order_days",
+        "note",
+    )
     expected = {
         group["store_slug"]: [{key: line[key] for key in named} for line in group["items"]]
         for group in cart["groups"]

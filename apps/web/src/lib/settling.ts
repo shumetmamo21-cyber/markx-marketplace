@@ -1,12 +1,13 @@
 import type { components } from "./api/schema";
 import { formatDateTime, formatPrice } from "./format";
 import { fill, listed, type Locale, type Messages } from "./i18n";
+import { times, type Unit, type UnitWords } from "./units";
 
 // How a problem is settled between shop and buyer (D-176), in words. Who has to act, and until when, is
 // the API's own.
 
 export type Problem = components["schemas"]["ProblemOut"];
-export type Item = { id: string; title: string; variant_label?: string | null; quantity: number; digital_delivery?: string | null; sizes?: components["schemas"]["SizeThereOut"][] };
+export type Item = { id: string; title: string; variant_label?: string | null; quantity: number; unit: Unit; digital_delivery?: string | null; sizes?: components["schemas"]["SizeThereOut"][] };
 type Instead = Problem["instead"];
 /** Another size in the place of the one that was bought (D-209): "Size 42". */
 const otherSizes = (instead: Instead | undefined, lang: Locale) => listed([...new Set((instead ?? []).flatMap((one) => one.other_label || []))], lang);
@@ -30,9 +31,10 @@ export function offerText(offer: NonNullable<Problem["offer"]>, digital: boolean
 }
 
 /** The goods that are wrong: "2 × Phone, 1 × Case". */
-export function wrongGoods(problem: Problem, items: Item[], lang: Locale): string {
+export function wrongGoods(problem: Problem, items: Item[], lang: Locale, units: UnitWords): string {
+  const unit = new Map(items.map((item) => [item.id, item.unit]));
   const names = new Map(items.map((item) => [item.id, `${item.title}${item.variant_label ? ` (${item.variant_label})` : ""}`]));
-  return listed(problem.goods.map((one) => `${one.quantity} × ${names.get(one.order_item_id) ?? ""}`), lang);
+  return listed(problem.goods.map((one) => `${times(one.quantity, unit.get(one.order_item_id) ?? "piece", units)} ${names.get(one.order_item_id) ?? ""}`), lang);
 }
 
 export function wishText(wish: Problem["wish"], digital: boolean, t: T): string {

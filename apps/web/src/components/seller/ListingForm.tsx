@@ -16,6 +16,7 @@ import { NO_SIZES, type Sizes, sizesKept } from "@/lib/sizes";
 import { BUTTON, BUTTON_QUIET, CARD, FIELD, FILE, HEADING, LINK } from "@/lib/ui";
 import type { ListingDigitalWords } from "@/lib/offer-words";
 import type { GoesWords } from "@/lib/place-words";
+import type { UnitWords } from "@/lib/units";
 
 import { BirrField } from "../BirrField";
 import { DigitalSteps } from "../DigitalSteps";
@@ -28,6 +29,7 @@ import { OfferDelivery } from "./OfferDelivery";
 import { PasteText } from "./PasteText";
 import { type Photo, PhotoPicker } from "./PhotoPicker";
 import { SizesField, wordSaid } from "./SizesField";
+import { SoldBy } from "./SoldBy";
 
 type Props = {
   lang: Locale;
@@ -38,7 +40,7 @@ type Props = {
   categories: { id: string; label: string }[];
   /** Where the shop sends (D-180). */
   said: components["schemas"]["ShopDeliveryOut"];
-  t: Pick<Messages, "listings" | "banned" | "condition" | "sizes"> & { posts: PasteWords; apiErrors: ListingErrors; digital: ListingDigitalWords; sending: GoesWords };
+  t: Pick<Messages, "listings" | "banned" | "condition" | "sizes"> & { posts: PasteWords; apiErrors: ListingErrors; digital: ListingDigitalWords; sending: GoesWords; units: UnitWords };
 };
 
 const BANNED = ["weapons", "drugs", "counterfeit", "stolen", "pirated", "adult", "wildlife", "other"] as const;
@@ -321,6 +323,7 @@ function Form({ lang, sellerId, like, categories, photosAtMost, said: sends, sta
       <fieldset className={`${CARD} space-y-3 p-4`}>
         <legend className={HEADING}>{digital ? d.stepPrice : l.stepPrice}</legend>
         <label className="block space-y-1"><span className="text-sm font-semibold">{l.price}</span><BirrField name="price" words={t.apiErrors} required defaultValue={start.price} className={FIELD} /></label>
+        {digital ? null : <SoldBy unit={start.unit} label={l.soldBy} hint={l.soldByHint} units={t.units} />}
         {digital ? null : (
           <>
             <fieldset className="space-y-1">

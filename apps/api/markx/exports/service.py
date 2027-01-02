@@ -36,11 +36,12 @@ from sqlalchemy.orm import Session
 
 from markx.audit.service import Actor, record_by
 from markx.billing.models import BillPayment, SellerBill
+from markx.catalog import units
 from markx.core.brand import FILE
 from markx.core.db import read_as_of_now
 from markx.core.errors import ValidationFailed
 from markx.orders.deadlines import ADDIS_ABABA
-from markx.orders.models import Order, SellerOrder
+from markx.orders.models import Order, OrderItem, SellerOrder
 from markx.payments.models import FeeCharge, LedgerAccount, LedgerEntry, LedgerTransaction
 from markx.sellers.models import Seller, Store
 from markx.trust.models import DisputeCase
@@ -195,11 +196,32 @@ def _seller_orders(p: Period) -> Table:
         "closed_reason", "fee_owed_etb",
         # What the shop gave the buyer back, and how a problem ended (D-176).
         "given_back_etb", "problem", "problem_ended",
+        # How much of everything: pieces, kilos and so on, each by themselves (D-215).
+        "ordered",
     )  # fmt: skip
+    # "12 kilo", "3 piece": what was ordered of each kind, in one cell.
+    each = (
+        select(
+            OrderItem.seller_order_id, OrderItem.unit, func.sum(OrderItem.quantity).label("many")
+        )
+        .join(SellerOrder, SellerOrder.id == OrderItem.seller_order_id)
+        .where(SellerOrder.created_at >= p.start, SellerOrder.created_at < p.end)
+        .group_by(OrderItem.seller_order_id, OrderItem.unit)
+        .subquery()
+    )
+    ordered = (
+        select(
+            each.c.seller_order_id,
+            func.json_object_agg(each.c.unit, each.c.many).label("much"),
+        )
+        .group_by(each.c.seller_order_id)
+        .subquery()
+    )
     query = (
-        select(SellerOrder, Order.code, Store.slug, FeeCharge, DisputeCase)
+        select(SellerOrder, Order.code, Store.slug, FeeCharge, DisputeCase, ordered.c.much)
         .join(Order, Order.id == SellerOrder.order_id)
         .join(Store, Store.seller_id == SellerOrder.seller_id)
+        .outerjoin(ordered, ordered.c.seller_order_id == SellerOrder.id)
         .outerjoin(FeeCharge, FeeCharge.seller_order_id == SellerOrder.id)
         .outerjoin(DisputeCase, DisputeCase.seller_order_id == SellerOrder.id)
         .where(SellerOrder.created_at >= p.start, SellerOrder.created_at < p.end)
@@ -207,7 +229,7 @@ def _seller_orders(p: Period) -> Table:
     )
 
     def line(row: Row[*tuple[Any, ...]]) -> tuple[Any, ...]:
-        so, code, store, fee, problem = row
+        so, code, store, fee, problem, much = row
         return (
             local(so.created_at),
             code,
@@ -224,6 +246,7 @@ def _seller_orders(p: Period) -> Table:
             birr(so.given_back_santim),
             problem.problem_type if problem is not None else "",
             (problem.decision or "open") if problem is not None else "",
+            units.in_all([(int(many), unit) for unit, many in (much or {}).items()], "en"),
         )
 
     return Table(header, query, line)

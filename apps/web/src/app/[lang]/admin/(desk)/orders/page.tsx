@@ -34,6 +34,7 @@ import { getMe } from "@/lib/session";
 import { staffTitled } from "@/lib/title";
 import { BACK } from "@/lib/icons";
 import { BUTTON, CARD, FIELD, HEADING, LINK } from "@/lib/ui";
+import { times } from "@/lib/units";
 
 const PART = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 // As somebody says it on the phone: also without the two letters or the line between (D-206).
@@ -109,7 +110,7 @@ export default async function OrdersDeskPage({ params, searchParams }: PageProps
                   <li key={item.id} className="flex flex-wrap items-center gap-3">
                     <ProductThumb url={item.thumb_url} size={48} />
                     <WithAmount amount={formatPrice(item.line_total_santim, lang)}>
-                      {item.quantity} × <ShopWords page={lang}>{item.title}</ShopWords>{item.variant_label ? ` (${item.variant_label})` : ""}
+                      {times(item.quantity, item.unit, t.units)} <ShopWords page={lang}>{item.title}</ShopWords>{item.variant_label ? ` (${item.variant_label})` : ""}
                       <MadeToOrderLine days={item.made_to_order_days} note={item.buyer_note} words={{ madeToOrder: t.orders.madeToOrder, note: t.orders.buyerNote }} />
                     </WithAmount>
                   </li>

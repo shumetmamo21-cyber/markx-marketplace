@@ -59,6 +59,8 @@ class Terms:
     own_town_only: bool
     made_to_order_days: int | None
     status: str = OfferStatus.ACTIVE.value
+    # All sizes together (D-215).
+    most_per_order: int | None = None
 
 
 def in_choices(
@@ -191,6 +193,7 @@ def _sells(
                 delivers_by_partner_courier=terms.delivers_by_partner_courier,
                 offers_shop_collection=terms.offers_shop_collection,
                 own_town_only=terms.own_town_only, made_to_order_days=terms.made_to_order_days,
+                most_per_order=terms.most_per_order,
             ),
             own_listing=True,
         )  # fmt: skip
@@ -260,6 +263,7 @@ def terms_of(offer: Offer, price_santim: int) -> Terms:
         delivers_by_partner_courier=offer.delivers_by_partner_courier,
         offers_shop_collection=offer.offers_shop_collection, own_town_only=offer.own_town_only,
         made_to_order_days=offer.made_to_order_days, status=offer.status,
+        most_per_order=offer.most_per_order,
     )  # fmt: skip
 
 

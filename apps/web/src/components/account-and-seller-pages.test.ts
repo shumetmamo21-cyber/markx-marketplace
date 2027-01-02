@@ -407,8 +407,8 @@ describe("the pages of the account and of a shop", () => {
     expect(await sentTo(SellerOrdersPage, { tab: "confirmed", before: id(1) })).toBe(`NEXT_REDIRECT replace ${tab}`);
     expect(await sentTo(SellerOrdersPage, { tab: "ready" })).toBeNull();
     // Its offers and its listings: the newest first, as many to a page, on to the oldest.
-    const offers = down(51, 1).map((n) => ({ id: id(n), product_id: id(n), product_name: `Offer ${n}`, variant_label: "", condition: "new", status: "active", price_santim: 100, on_hand: 1, reserved: 0, available: 1, on_the_way: 0, is_low_stock: false, needs_confirmation: false, price_confirmed_at: "2026-12-20T09:00:00Z", is_own_listing: false, digital_delivery: null, made_to_order_days: null, thumb_url: null }));
-    const things = down(51, 1).map((n) => ({ product_id: id(n), title: `Offer ${n}`, slug: "s", category_name: "Home", price_santim: 100, available: 1, made_to_order_days: null, digital_delivery: null, handmade: false, thumb_url: null, status: "published", offer_status: "active", shown_to_buyers: true, removed_by_staff: false, created_at: "2026-12-01T09:00:00Z" }));
+    const offers = down(51, 1).map((n) => ({ id: id(n), product_id: id(n), product_name: `Offer ${n}`, unit: "piece", most_per_order: null, variant_label: "", condition: "new", status: "active", price_santim: 100, on_hand: 1, reserved: 0, available: 1, on_the_way: 0, is_low_stock: false, needs_confirmation: false, price_confirmed_at: "2026-12-20T09:00:00Z", is_own_listing: false, digital_delivery: null, made_to_order_days: null, thumb_url: null }));
+    const things = down(51, 1).map((n) => ({ product_id: id(n), title: `Offer ${n}`, unit: "piece", slug: "s", category_name: "Home", price_santim: 100, available: 1, made_to_order_days: null, digital_delivery: null, handmade: false, thumb_url: null, status: "published", offer_status: "active", shown_to_buyers: true, removed_by_staff: false, created_at: "2026-12-01T09:00:00Z" }));
     answers[`${SHOP}/offers`] = (query: { newest_first?: boolean; limit: number }) => (query.newest_first ? listed(offers as never)(query) : offers.toReversed().slice(0, query.limit));
     answers[`${SHOP}/listings`] = listed(things.map((thing) => ({ ...thing, id: thing.product_id })) as never);
     for (const [page, path, more] of [[OffersPage, "offers", s.olderOffers], [ListingsPage, "listings", l.older]] as const) {
@@ -445,7 +445,7 @@ describe("the pages of the account and of a shop", () => {
   });
 
   it("name the first thing of an order in the list, and say how many others there are", async () => {
-    const order = (...titles: string[]) => ({ id: ID, code: "MX-ABC234", status: "in_progress", created_at: "2026-12-01T09:00:00Z", grand_total_santim: 100, seller_orders: titles.map((title) => ({ store_name: "A", status: "ready", items: [{ title, quantity: 2, thumb_url: null }] })) });
+    const order = (...titles: string[]) => ({ id: ID, code: "MX-ABC234", status: "in_progress", created_at: "2026-12-01T09:00:00Z", grand_total_santim: 100, seller_orders: titles.map((title) => ({ store_name: "A", status: "ready", items: [{ title, unit: "piece", quantity: 2, thumb_url: null }] })) });
     for (const [titles, says] of [[["Phone"], "2 × Phone|"], [["Phone", "Case", "Cable"], "2 × Phone and 2 more|"]] as const) {
       answers["/api/v1/me/orders"] = [order(...titles)];
       expect(words(await draw(OrdersPage))).toContain(says);
@@ -946,9 +946,9 @@ describe("a shop's screens, by who asks and how the shop stands", () => {
 describe("a shop's screens while it may not trade, and what waits for it", () => {
   const button = (html: string, name: string) => html.includes(`>${name}</button>`);
   const fields = (html: string) => [...html.matchAll(/<(?:input|textarea|select) [^>]*name="([^"]*)"/g)].map(([, name]) => name);
-  const offer = (over: object = {}) => ({ id: "o", product_id: ID, product_name: "Galaxy A16", variant_label: "", condition: "new", status: "active", price_santim: 9_000_00, on_hand: 4, reserved: 1, available: 3, on_the_way: 0, is_low_stock: false, needs_confirmation: true, price_confirmed_at: "2026-12-20T09:00:00Z", is_own_listing: false, digital_delivery: null, made_to_order_days: null, thumb_url: "/galaxy.webp", ...over });
+  const offer = (over: object = {}) => ({ id: "o", product_id: ID, product_name: "Galaxy A16", unit: "piece", most_per_order: null, variant_label: "", condition: "new", status: "active", price_santim: 9_000_00, on_hand: 4, reserved: 1, available: 3, on_the_way: 0, is_low_stock: false, needs_confirmation: true, price_confirmed_at: "2026-12-20T09:00:00Z", is_own_listing: false, digital_delivery: null, made_to_order_days: null, thumb_url: "/galaxy.webp", ...over });
   const photo = (status: string) => ({ id: status, status, position: 0, thumb_url: status === "ready" ? "/p.webp" : null, main_url: null, created_at: "2026-12-20T09:00:00Z", removed_reason: null, failure_reason: null });
-  const listing = (over: object = {}) => ({ product_id: ID, title: "Blue vase", title_en: "Blue vase", title_am: "Blue vase", description_en: "", description_am: "", slug: "blue-vase", category_name: "Home", price_santim: 500_00, available: 3, made_to_order_days: null, digital_delivery: null, handmade: false, thumb_url: null, status: "approved", offer_status: "active", removed_by_staff: false, shown_to_buyers: true, photos: [photo("ready")], ...over });
+  const listing = (over: object = {}) => ({ product_id: ID, title: "Blue vase", unit: "piece", most_per_order: null, title_en: "Blue vase", title_am: "Blue vase", description_en: "", description_am: "", slug: "blue-vase", category_name: "Home", price_santim: 500_00, available: 3, made_to_order_days: null, digital_delivery: null, handmade: false, thumb_url: null, status: "approved", offer_status: "active", removed_by_staff: false, shown_to_buyers: true, photos: [photo("ready")], ...over });
   const order = (over: object = {}) => ({ id: ID, order_code: "MX-A", status: "placed", placed_at: "2026-12-01T09:00:00Z", response_deadline: "2026-12-01T09:30:00Z", delivery_method: "seller_rider", delivery_area: { area_name_en: "Bole Atlas" }, total_santim: 100, items_total_santim: 100, delivery_fee_santim: 0, estimated_fee_santim: 0, items: [], events: [], buyer: null, problem: null, closed_reason: null, has_gate_photo: false, handover_attempts_left: 5, shipment: {}, ...over });
   const problem = (over: object = {}) => ({ stage: "shop", wish: "unknown", goods: [], offer: null, piece_left: true, answer_due_at: "2026-12-04T09:00:00Z", decision_due_at: "2026-12-06T09:00:00Z", settled_by: null, do_by: null, said_done_at: null, done_by: null, staff_why: null, problem_type: "damaged", description: "A scratch on the screen", status: "open", decision: null, messages: [], created_at: "2026-12-02T09:00:00Z", ...over });
   const suspended = () => { me.sellers = [shop({ status: "suspended" })]; answers[SHOP] = { ...(answers[SHOP] as object), status: "suspended" }; };
@@ -1077,7 +1077,7 @@ describe("a shop's screens while it may not trade, and what waits for it", () =>
   });
 
   it("say what the buyer asked for with an item before the order is accepted, not only among the items further down", async () => {
-    const item = { id: "i", quantity: 1, title: "Leather wallet", variant_label: "", line_total_santim: 100, thumb_url: null, made_to_order_days: 5, digital_delivery: null, buyer_note: "Brown, the letters S.B." };
+    const item = { id: "i", unit: "piece", quantity: 1, title: "Leather wallet", variant_label: "", line_total_santim: 100, thumb_url: null, made_to_order_days: 5, digital_delivery: null, buyer_note: "Brown, the letters S.B." };
     const note = fill(s.buyerNote, { note: item.buyer_note });
     const says = async (status: string) => {
       answers[`${SHOP}/orders/{seller_order_id}`] = order({ status, items: [{ ...item, id: "j", title: "Belt", buyer_note: null }, item] });

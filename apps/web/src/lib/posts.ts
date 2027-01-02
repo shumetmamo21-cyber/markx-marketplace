@@ -29,7 +29,7 @@ export function fromPasted(read: Pasted, typed: ListingValues): ListingValues {
     ...(words ? (amharic ? { description_am: words, description_en: "" } : { description_en: words, description_am: "" }) : {}),
     ...(read.category_id ? { category_id: read.category_id } : {}),
     ...(read.condition ? { condition: read.condition } : {}),
-    ...(read.price_santim !== null ? { price: santimAsTyped(read.price_santim) } : {}),
+    ...(read.price_santim !== null ? { price: santimAsTyped(read.price_santim), unit: read.unit } : {}),
     ...(sizes ? { choices: JSON.stringify(sizes) } : {}),
   };
 }

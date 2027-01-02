@@ -18,6 +18,7 @@ import { looksLikeMobile, refusedNumber } from "@/lib/phone";
 import type { FinderWords } from "@/lib/place-words";
 import { formatPrice } from "@/lib/price";
 import { BUTTON, HEADING, LINK } from "@/lib/ui";
+import type { UnitWords } from "@/lib/units";
 
 import { CartFirst, CheckoutFrame, CheckoutItems, CheckoutLoading, CheckoutProblem, CheckoutStep, DeliveryChoices, Emptied, Field, GoOn, HowItComes, isMade, NextNeeded, PaymentChoices, ReviewLate, SoFar } from "./CheckoutParts";
 import { Note } from "./Note";
@@ -111,7 +112,7 @@ function PlacedBefore({ lang, empty, t, children }: { lang: Locale; empty: React
 // goods should go (D-180).
 export function GuestCheckout({ lang, t, mine, terms, intro, more, empty, siteKey }: {
   lang: Locale;
-  t: PlacedWords & Pick<Messages, "opening" | "place" | "time"> & { cart: CartAtCheckout; steps: StepsOfCheckout; town: FinderWords; digital: DigitalWords<"guest"> };
+  t: PlacedWords & Pick<Messages, "opening" | "place" | "time"> & { cart: CartAtCheckout; steps: StepsOfCheckout; town: FinderWords; digital: DigitalWords<"guest">; units: UnitWords };
   mine: MyPlace | null;
   terms: Terms;
   intro: ReactNode;

@@ -518,12 +518,18 @@ def card_facts(
             .ext(distinct_on(version.product_id))
         ).all()
     )
-    # Of a product in several sizes the buyer says which (D-209): its link names none.
-    to_choose = set(
-        db.scalars(
-            select(Product.id).where(Product.id.in_(product_ids), Product.choices.is_not(None))
+    # Of a product in several sizes the buyer says which (D-209): its link names none. And what each is
+    # sold by (D-215).
+    to_choose: set[uuid.UUID] = set()
+    unit_of: dict[uuid.UUID, str] = {}
+    for product_id, unit, in_sizes in db.execute(
+        select(Product.id, Product.unit, Product.choices.is_not(None)).where(
+            Product.id.in_(product_ids)
         )
-    )
+    ):
+        unit_of[product_id] = unit
+        if in_sizes:
+            to_choose.add(product_id)
     to_the_door: dict[uuid.UUID, Any] = {}
     if place is not None:
         way = ways.ways(db, place)
@@ -549,6 +555,7 @@ def card_facts(
             {
                 "product_id": product_id,
                 "price_santim": offer.price if offer else None,
+                "unit": unit_of.get(product_id, "piece"),
                 "prices_differ": bool(
                     offer
                     and sold

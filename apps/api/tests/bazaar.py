@@ -10,7 +10,7 @@ from __future__ import annotations
 import uuid
 from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
 
 from markx.accounts.models import StaffRole
@@ -55,6 +55,19 @@ class Bazaar:
     def buyer(self, phone: str | None = None, **address: Any) -> tuple[ApiClient, str]:
         self._buyers += 1
         return make_buyer(phone or f"09115550{self._buyers:02d}", self.area_id, **address)
+
+    def unproved_buyer(self, db: Session) -> tuple[ApiClient, str]:
+        """An account with an email address whose phone number nobody has confirmed (D-119, D-215)."""
+        client, address = self.buyer()
+        db.rollback()
+        db.execute(
+            text(
+                "update users set phone = null, email = :email, email_confirmed_at = now() where id = :id"
+            ),
+            {"email": f"buyer{self._buyers}@example.com", "id": client.get("/me").json()["id"]},
+        )
+        db.commit()
+        return client, address
 
 
 def stock(db: Session, offer_id: str | uuid.UUID) -> tuple[int, int]:

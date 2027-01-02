@@ -329,6 +329,7 @@ def _text_of(album: list[BroughtMessage]) -> str:
 def as_json(said: Read) -> dict[str, Any]:
     return {
         "title": said.title, "description": said.description, "price_santim": said.price_santim,
+        "unit": said.unit,
         "prices": list(said.prices), "category": said.category, "categories": list(said.categories),
         "condition": said.condition, "sizes": list(said.sizes), "colours": list(said.comes_in),
         "left_out": list(said.left_out), "asks": [one.value for one in said.asks],

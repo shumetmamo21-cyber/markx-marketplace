@@ -7,6 +7,7 @@ import type { components } from "@/lib/api/schema";
 import { forgetLink } from "@/lib/email-link";
 import { formatPrice } from "@/lib/format";
 import { apiErrorText, fill, type Locale } from "@/lib/i18n";
+import { times } from "@/lib/units";
 import { mapHref, placeOf } from "@/lib/place";
 import { payWords, RIDER_REASONS, type RiderWords } from "@/lib/rider-words";
 import { sendOnce } from "@/lib/send-once";
@@ -109,7 +110,7 @@ export function RiderPage({ lang, t, contact = null, payment }: { lang: Locale; 
         <h2 id="take" className={TITLE}>{r.take}</h2>
         <ul className="space-y-1 text-lg">
           {delivery.items.map((item, index) => (
-            <li key={index} className="wrap-anywhere"><strong>{item.quantity} ×</strong> {item.title}{item.variant_label ? ` · ${item.variant_label}` : ""}</li>
+            <li key={index} className="wrap-anywhere"><strong>{times(item.quantity, item.unit, t.units)}</strong> {item.title}{item.variant_label ? ` · ${item.variant_label}` : ""}</li>
           ))}
         </ul>
         <p className="text-lg wrap-anywhere">{fill(r.from, { shop: shop.name })}</p>

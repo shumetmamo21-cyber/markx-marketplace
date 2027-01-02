@@ -5,6 +5,7 @@ import { formatPrice } from "@/lib/format";
 import { fill, type Locale, type Messages } from "@/lib/i18n";
 import { endText, offerText, shopProblemWords, until } from "@/lib/settling";
 import { HEADING, LINK } from "@/lib/ui";
+import { unitWords } from "@/lib/units";
 import { sizedGoods } from "@/lib/which-size";
 
 import { Note } from "../Note";
@@ -25,7 +26,7 @@ export function ShopProblemCard({ order, sellerId, photos, lang, t }: { order: O
   const digital = order.delivery_method === "digital";
   const of = { sellerId, partId: order.id };
   const forms = { of, words: shopProblemWords(t), t: { apiErrors: t.apiErrors } };
-  const items = order.items.map(({ id, title, variant_label, quantity, digital_delivery }) => ({ id, title, variant_label, quantity, digital_delivery }));
+  const items = order.items.map(({ id, title, variant_label, quantity, unit, digital_delivery }) => ({ id, title, variant_label, quantity, unit, digital_delivery }));
   const date = until(problem, lang);
   const offered = offer && offer.way !== "none" ? offerText(offer, digital, lang, t, problem.instead) : "";
   const wrong = new Set(problem.goods.map((one) => one.order_item_id));
@@ -75,7 +76,7 @@ export function ShopProblemCard({ order, sellerId, photos, lang, t }: { order: O
                 {/* Another piece was sent: of what was wrong the first one may be back (D-185). */}
                 <h3 className="text-base font-bold">{piece ? s.firstTitle : s.goodsTitle}</h3>
                 <p>{piece ? s.firstLead : s.goodsLead}</p>
-                <GoodsBack {...forms} items={piece ? items.flatMap((item) => problem.goods.filter((one) => one.order_item_id === item.id).map((one) => ({ ...item, quantity: one.quantity }))) : items} />
+                <GoodsBack {...forms} units={unitWords(t, items)} items={piece ? items.flatMap((item) => problem.goods.filter((one) => one.order_item_id === item.id).map((one) => ({ ...item, quantity: one.quantity }))) : items} />
               </div>
             ) : null}
           </>

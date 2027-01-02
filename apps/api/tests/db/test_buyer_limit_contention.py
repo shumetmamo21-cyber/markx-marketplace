@@ -75,6 +75,17 @@ def _buyer(db: Session, bazaar: Bazaar) -> tuple[ApiClient, uuid.UUID, uuid.UUID
     return client, user_id, uuid.UUID(address)
 
 
+def _unproved(db: Session, bazaar: Bazaar) -> tuple[ApiClient, uuid.UUID, uuid.UUID]:
+    """Nobody has confirmed the number: only then pieces are counted (D-215). For as much as with one, and as
+    many orders, so that nothing but the pieces is in the way."""
+    settings_store.set_setting(db, "risk.new_account_max_order_value_santim", 30_000_000)
+    settings_store.set_setting(db, "risk.new_account_max_open_orders", 3)
+    db.commit()
+    client, address = bazaar.unproved_buyer(db)
+    user_id = uuid.UUID(client.get("/me").json()["id"])
+    return client, user_id, uuid.UUID(address)
+
+
 def _fill(user_id: uuid.UUID, lines: list[tuple[str, int]]) -> None:
     with session_scope() as session:
         cart = service.user_cart(session, user_id, create=True)
@@ -192,7 +203,7 @@ def test_two_simultaneous_orders_cannot_pass_the_per_offer_limit_together(
     """4 units waiting already, of the 5 allowed. One browser orders the 1
     unit in the cart while another raises it to 2: whichever comes first,
     never more than 5 units are held."""
-    _, user_id, address = _buyer(db, bazaar)
+    _, user_id, address = _unproved(db, bazaar)
     _fill(user_id, [(bazaar.a128["id"], 4)])
     _place(user_id, address, ALPHA)
     _fill(user_id, [(bazaar.a128["id"], 1)])
@@ -215,7 +226,7 @@ def test_two_simultaneous_orders_cannot_pass_the_per_shop_limit_together(
     units of the other each fit alone; together they would hold 8."""
     settings_store.set_setting(db, "orders.max_unconfirmed_units_per_seller", 6)
     db.commit()
-    _, user_id, address = _buyer(db, bazaar)
+    _, user_id, address = _unproved(db, bazaar)
     _fill(user_id, [(bazaar.a128["id"], 4)])
     results = _race(
         2,
@@ -368,7 +379,7 @@ def _expire_everything_unanswered(db: Session) -> int:
 def test_expired_orders_do_not_hold_the_per_offer_or_per_shop_limit(
     bazaar: Bazaar, db: Session
 ) -> None:
-    _, user_id, address = _buyer(db, bazaar)
+    _, user_id, address = _unproved(db, bazaar)
     _fill(user_id, [(bazaar.a128["id"], 5), (bazaar.a256["id"], 5)])
     _place(user_id, address, ALPHA)
     assert _expire_everything_unanswered(db) == 1

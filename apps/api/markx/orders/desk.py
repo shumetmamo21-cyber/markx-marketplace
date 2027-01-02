@@ -30,8 +30,9 @@ from sqlalchemy.orm import Session
 
 from markx.core import settings_store
 from markx.delivery.models import DeliveryMode, Shipment
+from markx.orders.amounts import how_much
 from markx.orders.deadlines import ADDIS_ABABA
-from markx.orders.models import NOT_DONE, Order, OrderItem, SellerOrder, SellerOrderStatus
+from markx.orders.models import NOT_DONE, Order, SellerOrder, SellerOrderStatus
 from markx.orders.received import waiting_for_staff
 from markx.orders.stalled import entered_current_status, stalled_on_the_road
 from markx.sellers import opening
@@ -131,15 +132,10 @@ def orders(
     conditions = _conditions(db, now)
     reason = _reason(conditions)
     waits_since = _waits_since(reason)
-    pieces = (
-        select(func.sum(OrderItem.quantity))
-        .where(OrderItem.seller_order_id == SellerOrder.id)
-        .scalar_subquery()
-    )
     query = (
         select(
             SellerOrder, Order.code, Store.name, Seller.contact_phone, Shipment.mode,
-            pieces.label("pieces"), entered_current_status().label("since"),
+            entered_current_status().label("since"),
             reason.label("reason"), waits_since.label("waits_since"),
             waiting_for_staff().label("buyer_got_it"),
         )
@@ -168,6 +164,7 @@ def orders(
         if before is not None:
             query = query.where(SellerOrder.id < before)
     rows = db.execute(query.limit(limit + 1)).all()
+    much = how_much(db, [row.SellerOrder.id for row in rows])
     need, _ = how_many_need_somebody(db, now)
     return {
         "need_somebody": need,
@@ -179,7 +176,11 @@ def orders(
                 "placed_at": row.SellerOrder.created_at,
                 "store_name": row.name,
                 "shop_phone": row.contact_phone,
-                "pieces": int(row.pieces or 0),
+                "pieces": sum(many for many, _ in much.get(row.SellerOrder.id, [])),
+                "amounts": [
+                    {"quantity": many, "unit": unit}
+                    for many, unit in much.get(row.SellerOrder.id, [])
+                ],
                 "total_santim": row.SellerOrder.total_santim,
                 "delivery_fee_santim": row.SellerOrder.delivery_fee_santim,
                 "status": row.SellerOrder.status,

@@ -7,13 +7,6 @@ import { browserApi } from "./api/browser";
 
 const CHANGED = "markx:cart";
 
-type Lines = { groups: readonly { items: readonly { quantity: number }[] }[] };
-
-/** Items, not lines: two of one phone and three of another are five. */
-export function itemsIn(cart: Lines): number {
-  return cart.groups.reduce((all, group) => group.items.reduce((sum, item) => sum + item.quantity, all), 0);
-}
-
 /** The number as it is drawn: a round badge has room for two digits. */
 export function countLabel(items: number): string {
   return items > 99 ? "99+" : String(items);

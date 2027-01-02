@@ -51,6 +51,10 @@ def test_no_price_is_read_wrong(reads: list[tuple[dict[str, Any], Read]]) -> Non
         if said.price_santim is not None and said.price_santim != _birr(post["price_birr"])
     ]
     assert wrong == []
+    for post, said in reads:  # what the price is for (D-215)
+        assert said.unit == (post.get("unit", "piece") if said.price_santim else "piece"), post[
+            "id"
+        ]
     clear = [(post, said) for post, said in reads if post["price_birr"] is not None]
     # MarkX asks more often since the review: whatever other number could be a price makes it a question.
     assert sum(said.price_santim is not None for _, said in clear) >= 0.81 * len(clear)
@@ -145,6 +149,10 @@ def test_no_trap_makes_it_read_a_wrong_price() -> None:
         if (said := read(post["text"], WORDS)).price_santim not in (None, _birr(post["price_birr"]))
     ]
     assert wrong == []
+    # And what the price is for (D-215): nothing is sold by the kilo that is not.
+    for post in TRAPS:
+        said = read(post["text"], WORDS)
+        assert said.unit == (post.get("unit", "piece") if said.price_santim else "piece"), post
     clear = [post for post in TRAPS if post["price_birr"] is not None]
     read_ = [post for post in clear if read(post["text"], WORDS).price_santim is not None]
     assert len(read_) >= 0.8 * len(clear)

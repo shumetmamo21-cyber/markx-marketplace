@@ -89,7 +89,7 @@ _NAMED = re.compile(
 _OTHER_MONEY = re.compile(
     r"deliver|shipping|transport|ማድረሻ|ማድረስ|መላኪያ|ዴሊቨሪ|ደሊቨሪ|ዲሊቨሪ|ትራንስፖርት|ማጓጓዣ"
     r"|extra|additional|ተጨማሪ|ለብቻ|ማተም|ለማተም|ማስገጠሚያ|month(?:ly)?\b|በ?የ?ወሩ|በወር|ወርሃዊ|installment|በክፍያ"
-    r"|deposit|advance|down\s?payment|pre\s?pay|ቅድሚያ|ቅድመ|ቀብድ|መያዣ|fee\b|install|ገጠማ|መግጠሚያ",
+    r"|deposit|advance|down\s?payment|pre\s?pay|ቅድሚያ|ቅድመ|ቀብድ|መያዣ|\bfee\b|install|ገጠማ|መግጠሚያ",
     re.IGNORECASE,
 )
 _INCLUDED = re.compile(r"ጨምሮ|ጋር|includ", re.IGNORECASE)

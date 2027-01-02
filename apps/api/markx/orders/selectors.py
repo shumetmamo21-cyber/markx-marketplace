@@ -126,6 +126,7 @@ def cart_view(
     for group in service.group_by_seller(lines):
         group_total, items = Money.zero(), []
         stops = service.stops_delivery(group, there.get(group[0].seller.id, []))
+        beyond = service.beyond_the_most(group)
         for line in group:
             problem = service.line_problem(line, min_level)
             # Made to order (D-114): no stock is kept, and the shop needs the
@@ -143,7 +144,9 @@ def cart_view(
                 problem = "out_of_stock"
             elif problem is None and line.available < line.item.quantity:
                 problem = "not_enough_stock"
-            price_changed = line.item.price_seen_santim != line.offer.price_santim
+            if problem is None and line.offer.id in beyond:
+                problem = "most_per_order"
+            price_changed = line.costs_otherwise
             has_changes = has_changes or price_changed
             orderable = orderable and problem is None
             group_total += line.total
@@ -159,13 +162,20 @@ def cart_view(
                     "condition": line.offer.condition,
                     "warranty_months": line.offer.warranty_months,
                     "quantity": line.item.quantity,
+                    "unit": line.product.unit,
                     "price_santim": line.offer.price_santim,
                     "price_seen_santim": line.item.price_seen_santim,
+                    "unit_seen": line.item.unit_seen,
                     "price_changed": price_changed,
                     "line_total_santim": line.total.amount,
+                    # How many there are is said only to whoever wants more (D-215): they order what
+                    # the shop has.
                     "available": PUBLIC_STOCK_CAP
                     if line.offer.unstocked
+                    else line.available
+                    if problem == "not_enough_stock"
                     else min(line.available, PUBLIC_STOCK_CAP),
+                    "most_per_order": line.offer.most_per_order,
                     "made_to_order_days": line.offer.made_to_order_days,
                     "note": line.item.note,
                     "digital_delivery": line.offer.digital_delivery,
@@ -255,6 +265,7 @@ def quote_out(db: Session, quote: service.Quote, language: str, *, guest: bool) 
                         "product_name": names.get(line.product.id, ""),
                         "variant_label": labels.get(line.variant.id, ""),
                         "quantity": line.item.quantity,
+                        "unit": line.product.unit,
                         "made_to_order_days": line.offer.made_to_order_days,
                         "note": line.item.note,
                     }
@@ -490,6 +501,7 @@ def _item_out(item: OrderItem, language: str, thumbs: dict[uuid.UUID, str]) -> d
         "warranty_months": item.warranty_months,
         "unit_price_santim": item.unit_price_santim,
         "quantity": item.quantity,
+        "unit": item.unit,
         "line_total_santim": item.line_total_santim,
         # Made to order (D-114): the buyer's words and the days the shop gave.
         "made_to_order_days": item.made_to_order_days,

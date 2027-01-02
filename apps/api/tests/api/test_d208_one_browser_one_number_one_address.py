@@ -570,9 +570,15 @@ def test_whoever_confirmed_the_number_is_not_held_up_by_a_stranger_who_typed_it(
     assert _details(answer, "new_buyer_too_many_open_orders")
     _confirm(mine, "0911777500", "251911777500")
     _fine(_place(mine, bazaar, phone="0911777500"))
-    # One open order at a time holds for them as for every new buyer.
+    # Three open orders at a time hold for them as for everybody (D-215); the stranger's counts for nobody's
+    # confirmed number.
+    for _ in range(2):
+        add_to_cart(mine, bazaar.a256["id"])
+        _fine(_place(mine, bazaar, phone="0911777500"))
     add_to_cart(mine, bazaar.a256["id"])
-    assert _details(_place(mine, bazaar, phone="0911777500"), "new_buyer_too_many_open_orders")
+    fourth = _place(mine, bazaar, phone="0911777500")
+    assert fourth.status_code == 409
+    assert fourth.json()["error"]["details"]["limit"] == 3
 
 
 def test_in_a_shared_browser_the_own_number_is_a_way_too(bazaar: Bazaar) -> None:

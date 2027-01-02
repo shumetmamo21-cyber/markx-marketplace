@@ -27,6 +27,7 @@ from markx.audit.service import Actor, record_by
 from markx.catalog import service as catalog
 from markx.catalog.choices import CHOICES_MAX, Differs, Kind
 from markx.catalog.models import Category, ProductVariant
+from markx.catalog.units import Unit
 from markx.core.errors import AppError, Conflict, NotFound, PermissionDenied
 from markx.core.ethiopic import detect_script
 from markx.core.security import constant_time_equal, sign
@@ -107,6 +108,8 @@ class Draft:
     title: str
     description: str
     price_santim: int | None
+    # What the price is for, and what is counted (D-215).
+    unit: str
     category_id: uuid.UUID | None
     condition: str | None
     pieces: int | None
@@ -169,7 +172,7 @@ def as_draft(
         missing.append("channel_held" if channel.state == ChannelState.HELD else "channel_refused")
     return Draft(
         title=title, description=str(_said(post, "description") or ""), price_santim=price,
-        category_id=category, condition=condition, pieces=pieces,
+        unit=str(_said(post, "unit") or Unit.PIECE), category_id=category, condition=condition, pieces=pieces,
         sizes=of_sizes, colours=of_colours, missing=missing,
     )  # fmt: skip
 
@@ -288,6 +291,7 @@ def _out(
     return {
         "id": post.id, "state": post.state, "title": one.title, "description": one.description,
         "price_santim": one.price_santim, "prices": post.read.get("prices", []),
+        "unit": one.unit,
         "category_id": one.category_id,
         "categories": [
             categories[slug] for slug in post.read.get("categories", []) if slug in categories
@@ -561,7 +565,7 @@ def _as_listing(draft: Draft, for_all: ForAll, key: str) -> listings.ListingInpu
         delivers_by_seller_rider=for_all.delivers_by_seller_rider,
         delivers_by_partner_courier=for_all.delivers_by_partner_courier,
         offers_shop_collection=for_all.offers_shop_collection, own_town_only=for_all.own_town_only,
-        key=key, differs_in=ways,
+        unit=draft.unit, key=key, differs_in=ways,
         choices=[sizes.Size(words=words, quantity=None if to_order is not None else pieces) for words in rows],
     )  # fmt: skip
 

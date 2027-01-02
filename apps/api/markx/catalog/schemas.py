@@ -6,6 +6,7 @@ from typing import Annotated, Any, Literal
 
 from pydantic import Field, StringConstraints
 
+from markx.catalog.units import UnitCode
 from markx.core.schemas import ApiModel
 
 Slug = Annotated[
@@ -203,6 +204,8 @@ class ProductOut(ApiModel):
     # A shop's own listing (D-114): the one shop that sells it, in its own
     # words and photos. Null for a shared catalogue product.
     sold_by: ListingShopOut | None = None
+    # What one of it is: a piece, a kilo and so on (D-215).
+    unit: UnitCode = "piece"
     handmade: bool = False
     differs_in: list[str] = Field(
         default_factory=list,

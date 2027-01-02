@@ -93,7 +93,9 @@ await buyer.locator('input[name=password]').fill('a made-up journey password');
 await buyer.getByRole('main').getByRole('button', { name: 'Create account', exact: true }).tap();
 await buyer.waitForURL((url) => url.pathname === '/en/account');
 const asBuyer = caller(buyer);
-const above = (page) => page.getByRole('main').locator('[data-above-new-buyers]');
+// Before anything is typed, and with the way to more where Telegram is there (D-215).
+const above = (page) => page.getByRole('main').locator('[data-room]');
+const forTheShop = (page) => page.getByRole('main').locator('[data-above-new-buyers]');
 await inBoth(buyer, 'product', async (lang) => {
   await buyer.goto(`${BASE}/${lang}/p/${dear.slug}`);
   await above(buyer).waitFor();
@@ -112,12 +114,11 @@ await inBoth(buyer, 'checkout', async (lang) => {
 });
 await inBoth(shop, 'shop-product', async (lang) => {
   await shop.goto(`${BASE}/${lang}/seller/${sellerId}/listings/${dear.product_id}`);
-  await above(shop).waitFor();
+  await forTheShop(shop).waitFor();
 });
-const holds = (await done(asShop('GET', '/api/v1/me'), 'the shop')).limited_as_new;
 await shop.goto(`${BASE}/en/p/${dear.slug}`);
 await shop.getByRole('heading', { name: DEAR }).waitFor();
-expect(Boolean(await above(shop).count()) === holds, `the limit holds for this account: ${holds}, and its page says otherwise`);
+expect(!(await above(shop).count()), 'an account with a confirmed number reads the limit of one without');
 console.log('1 what is too dear for a first order says so before anybody fills in an address');
 
 // 2. From the form for one product to the posts of a channel.

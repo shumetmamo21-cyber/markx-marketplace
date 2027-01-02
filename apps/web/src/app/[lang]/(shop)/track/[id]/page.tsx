@@ -122,8 +122,8 @@ export default async function TrackPage({ params, searchParams }: PageProps<"/[l
             ) : null}
             {part.can_report_problem ? (
               <GuestProblem
-                link={{ orderId: order.id, partId: part.id, expires, signature }} items={part.items.map(({ id: item, title, variant_label, quantity, sizes }) => ({ id: item, title, variant_label, quantity, sizes }))}
-                hours={ANSWER_HOURS} open={o.problem} said={fill(o.actionDone, { status: t.status.disputed })} moved={o.movedOn} words={reportWords(t)} t={{ apiErrors: t.apiErrors }}
+                link={{ orderId: order.id, partId: part.id, expires, signature }} items={part.items.map(({ id: item, title, variant_label, quantity, unit, sizes }) => ({ id: item, title, variant_label, quantity, unit, sizes }))}
+                hours={ANSWER_HOURS} open={o.problem} said={fill(o.actionDone, { status: t.status.disputed })} moved={o.movedOn} words={reportWords(t, part.items)} t={{ apiErrors: t.apiErrors }}
               />
             ) : null}
             <ProblemCard

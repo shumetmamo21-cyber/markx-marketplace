@@ -1,3 +1,4 @@
+import { type Unit, unitWords } from "./units";
 import type { Messages } from "./i18n";
 import type { PayWords } from "./labels";
 
@@ -13,7 +14,8 @@ export const buyerOrderWords = (orders: Messages["orders"]): BuyerOrderWords => 
 
 const REPORT = ["goods", "howMany", "wish", "wish_another_piece", "wish_another_digital", "wish_part_back", "wish_all_back", "wish_unknown", "reportNext", "reportStaff", "markOne", "back", "whichFits", "whichFitsAny"] as const satisfies readonly (keyof Messages["settle"])[];
 /** The words of "Report a problem" (D-176), on the buyer's page and a guest's. */
-export const reportWords = (t: Pick<Messages, "orders" | "settle" | "problemType">) => ({
+export const reportWords = (t: Pick<Messages, "orders" | "settle" | "problemType" | "units">, items: readonly { unit: Unit }[]) => ({
+  units: unitWords(t, items),
   settle: pick(t.settle, REPORT), kind: t.orders.problemType, description: t.orders.problemDescription, send: t.orders.problemSend, types: t.problemType,
 });
 
@@ -44,6 +46,7 @@ export const sellerOrderWords = (t: Messages): SellerOrderWords => ({
 // for other pages. Every word counts there, and Amharic weighs three times as much (D-084).
 const without = <T extends object, K extends keyof T>(from: T, keys: readonly K[]) => Object.fromEntries(Object.entries(from).filter(([key]) => !keys.includes(key as K))) as Omit<T, K>;
 const IN_THE_CART = [
+  "fewer", "more", "problem_only", "problem_most", "newBuyersNever",
   "browse", "remove", "acceptChanges", "changesNotice", "problem_price_changed", "perSeller", "saveNote", "emptyLead", "deliveryLater", "accepted", "needsScript", "comesFree", "fetchOnly", "deliveryOnTop", "problem_not_here", "problem_none_left", "newBuyers",
 ] as const satisfies readonly (keyof Messages["cart"])[];
 export type CartAtCheckout = Omit<Messages["cart"], (typeof IN_THE_CART)[number]>;

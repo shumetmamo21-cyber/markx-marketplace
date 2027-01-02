@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session as DbSession
 
 from markx.accounts.models import StaffMember, StaffRole, User
 from markx.audit.models import AuditLog
-from markx.core import ethiopian
+from markx.core import ethiopian, settings_store
 from markx.kept.texts import TEMPLATES as KEPT
 from markx.notifications.models import Notification
 from markx.notifications.order_email_texts import SUBJECTS
@@ -280,8 +280,10 @@ def test_from_the_first_order_with_an_email_address_to_the_fourth(
         "You can have one open order at a time.",
         "As soon as it is handed over to you, you can order again.",
         "You can also cancel it on its page.",
-        f"From {day} on these limits are higher for you, once an order has been handed over to you, "
-        "or you have connected Telegram and signed in with it once, which confirms your phone number.",
+        f"From {day} on these limits are higher for you, once an order has been handed over to "
+        # Telegram is not prepared here, so nothing is said of it; where it is, the way to confirm the number
+        # comes with its button (D-215, `test_d215_before_anything_is_typed.py`).
+        "you.",
     ]
     assert (said["link"], said["link_words"]) == (f"/orders/{first.json()['id']}", f"Open order {code}")  # fmt: skip
     amharic = orders(bazaar, who, "am").json()["error"]["details"]["words"]
@@ -348,9 +350,17 @@ def test_somebody_with_a_confirmed_number_reads_only_what_ends_their_own_limit(
     who = bazaar.buyer()
     first = orders(bazaar, who)
     assert first.status_code == 201, first.text
-    words = orders(bazaar, who).json()["error"]["details"]["words"]
-    assert words[-1].startswith("From ")
-    assert "Telegram" not in " ".join(words)
+    # As many at a time as everybody else since D-215, and nothing that promises more.
+    assert [orders(bazaar, who).status_code for _ in range(2)] == [201, 201]
+    refused = orders(bazaar, who)
+    assert error_code(refused) == "too_many_open_orders"
+    words = refused.json()["error"]["details"]["words"]
+    assert words[1:] == [
+        "You can have at most 3 open orders at a time.",
+        "As soon as one of them is handed over to you, you can order again.",
+    ]
+    settings_store.set_setting(db, "risk.confirmed_max_order_value_santim", 5_000_000)
+    db.commit()
     # A total that is too high for now says the sum and the same end.
     dear = bazaar.a.patch(
         f"/seller/{bazaar.a_id}/offers/{bazaar.a256['id']}", json={"price_santim": 6_000_000}
@@ -361,6 +371,9 @@ def test_somebody_with_a_confirmed_number_reads_only_what_ends_their_own_limit(
     add_to_cart(who[0], bazaar.a256["id"])
     refused = place_it(who[0], who[1], {"alpha": "seller_rider"})
     assert error_code(refused) == "new_buyer_order_too_large"
+    words = refused.json()["error"]["details"]["words"]
+    assert words[-1].endswith(limits.WORDS["from_day"]["am"].partition("{day}")[2])
+    assert "ቴሌግራም" not in " ".join(words)
 
 
 def test_a_guest_reads_the_code_only_where_the_order_was_placed(

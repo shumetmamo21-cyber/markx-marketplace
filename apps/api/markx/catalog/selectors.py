@@ -316,6 +316,7 @@ def product_out(
         "redirected_from": None,
         "handmade": product.handmade,
         "sold_by": None,
+        "unit": product.unit,
     }
     if product.owner_seller_id is not None:
         store = db.scalar(select(Store).where(Store.seller_id == product.owner_seller_id))

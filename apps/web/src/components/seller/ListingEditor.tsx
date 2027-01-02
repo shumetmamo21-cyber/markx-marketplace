@@ -12,6 +12,7 @@ import { MADE_TO_ORDER_MAX_DAYS } from "@/lib/listing";
 import { withShrunkPhoto } from "@/lib/shrink-photo";
 import { corrected, given } from "@/lib/words-lang";
 import { BUTTON, BUTTON_DANGER, CARD, FIELD, FILE, HEADING, LINK } from "@/lib/ui";
+import type { Unit } from "@/lib/units";
 
 import { AskFirst } from "../AskFirst";
 import { DigitalSteps } from "../DigitalSteps";
@@ -20,9 +21,10 @@ import { PageLink } from "../PageLink";
 import { ProblemNotice } from "../Resilience";
 import { ListingWords } from "./ListingWords";
 import { SizesEditor } from "./SizesEditor";
+import { SoldBy } from "./SoldBy";
 
 type Listing = components["schemas"]["SellerListingDetailOut"];
-type T = Pick<Messages, "listings" | "digital" | "sizes"> & { apiErrors: ListingErrors };
+type T = Pick<Messages, "listings" | "digital" | "sizes" | "units"> & { apiErrors: ListingErrors };
 type Result = { ok: boolean; body?: unknown };
 
 // Green for every positive step, red only for what takes something away (D-113).
@@ -271,6 +273,7 @@ export function ListingEditor({ lang, sellerId, listing, trades, t }: { lang: "a
                   ...(sent.words.am === undefined ? {} : { description_am: sent.words.am }),
                   handmade: form.get("handmade") === "on",
                   made_to_order_days: madeToOrder ? Number(text("days")) : null,
+                  ...(digital ? {} : { unit: text("unit") as Unit }),
                 },
               });
               return { ok: !error, body: error };
@@ -279,6 +282,7 @@ export function ListingEditor({ lang, sellerId, listing, trades, t }: { lang: "a
             {/* Drawn anew after "Save": where the two languages differ, both stand in sight. */}
             <ListingWords key={[listing.title_en, listing.title_am, listing.description_en, listing.description_am].join("\n")} lang={lang} start={{ title_en: title.en, title_am: title.am, description_en: words.en, description_am: words.am }} t={t} />
             <label className="flex min-h-12 items-center gap-3"><input type="checkbox" name="handmade" defaultChecked={listing.handmade} className="h-5 w-5" />{l.handmade}</label>
+            {digital ? null : <SoldBy key={listing.unit} unit={listing.unit} label={l.soldBy} hint={l.soldByHint} units={t.units} />}
             {digital ? null : (
               // A digital item is never made to order (D-115).
               <fieldset className="space-y-1">

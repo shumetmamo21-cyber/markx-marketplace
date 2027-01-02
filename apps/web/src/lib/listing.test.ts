@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { cleanNote, listingRequest, listingState, readyByBounds } from "./listing";
+import * as daysAhead from "./days-ahead";
+import { cleanNote, listingRequest, listingState, MADE_TO_ORDER_MAX_DAYS } from "./listing";
 
 function form(values: Record<string, string>) {
   return { get: (name: string) => (name in values ? (values[name] ?? null) : null) };
@@ -64,7 +65,11 @@ describe("listingRequest for a digital item (D-115)", () => {
   });
 });
 
+const { readyByBounds } = daysAhead;
 describe("readyByBounds", () => {
+  it("counts as many days as the form for a new product allows", () => {
+    expect(MADE_TO_ORDER_MAX_DAYS).toBe(daysAhead.MADE_TO_ORDER_MAX_DAYS);
+  });
   it("runs from today in Addis Ababa to 90 days ahead", () => {
     // 22:30 UTC is already the next day in Addis Ababa (UTC+3).
     expect(readyByBounds(new Date("2026-12-03T22:30:00Z"))).toEqual({ min: "2026-12-04", max: "2027-03-04" });

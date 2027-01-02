@@ -243,8 +243,12 @@ TEXTS: dict[str, dict[str, str]] = named(
         "mine_delivered": {"en": "delivered", "am": "ደርሷል"},
         "mine_disputed": {"en": "a problem is reported", "am": "ችግር ተገልጿል"},
         "order_line": {
-            "en": "{code}: {state}, {items} item(s)",
-            "am": "{code}፦ {state}፣ {items} ዕቃ",
+            "en": "{code}: {state}, {items}",
+            "am": "{code}፦ {state}፣ {items}",
+        },
+        "order_items": {
+            "en": "{items} item(s)",
+            "am": "{items} ዕቃ",
         },
         # The products ordered (F-26, D-104), on the line under the order.
         "order_products": {
@@ -567,8 +571,8 @@ TEXTS: dict[str, dict[str, str]] = named(
             "am": "ገዢዎች አሁን ከዚህ ምድብ ምንም ማዘዝ አይችሉም። ሌላ ምድብ ወይም ሁሉንም ምርቶች ይምረጡ።",
         },
         "price_set": {
-            "en": "✅ {ref}: the price is now ETB {price}.",
-            "am": "✅ {ref}፦ ዋጋው አሁን {price} ብር ነው።",
+            "en": "✅ {ref}: the price is now {price}.",
+            "am": "✅ {ref}፦ ዋጋው አሁን {price} ነው።",
         },
         "stock_set": {
             "en": "✅ {ref}: {on_hand} in the shop, {kept} of them kept for orders, {available} free to sell.",
@@ -589,16 +593,16 @@ TEXTS: dict[str, dict[str, str]] = named(
             "am": "እነዚህ የራሳቸውን ዋጋ ይይዛሉ፦ {which}። በ[[brand:am]] ይቀይሯቸው።",
         },
         "price_low": {
-            "en": "{ref}: the price is ETB {before} now, and ETB {price} is less than half of it. Nothing has "
+            "en": "{ref}: the price is {before} now, and {price} is less than half of it. Nothing has "
             "changed yet. Is it meant?",
-            "am": "{ref}፦ አሁን ዋጋው {before} ብር ነው፤ {price} ብር ከግማሹ ያነሰ ነው። ገና ምንም አልተለወጠም። እንደዚህ ይሁን?",
+            "am": "{ref}፦ አሁን ዋጋው {before} ነው፤ {price} ከግማሹ ያነሰ ነው። ገና ምንም አልተለወጠም። እንደዚህ ይሁን?",
         },
         # Pressed later, when the price is another one already.
         "price_moved": {
-            "en": "{ref}: the price is ETB {price} by now, so nothing has changed.",
-            "am": "{ref}፦ ዋጋው አሁን {price} ብር ሆኗል፤ ስለዚህ ምንም አልተለወጠም።",
+            "en": "{ref}: the price is {price} by now, so nothing has changed.",
+            "am": "{ref}፦ ዋጋው አሁን {price} ሆኗል፤ ስለዚህ ምንም አልተለወጠም።",
         },
-        "btn_price_low": {"en": "Yes, ETB {price}", "am": "አዎ፣ {price} ብር"},
+        "btn_price_low": {"en": "Yes, {price}", "am": "አዎ፣ {price}"},
         # After "Out of stock" (D-212): the pieces themselves are still for sale.
         "still_for_sale": {
             "en": "It is still for sale. Is no more of it left? Press it, and nobody can order it any more.",

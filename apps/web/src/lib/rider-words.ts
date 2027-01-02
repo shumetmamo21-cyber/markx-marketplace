@@ -1,3 +1,4 @@
+import type { UnitWords } from "./units";
 import type { ErrorTexts, Messages } from "./i18n";
 import { fill } from "./i18n";
 
@@ -8,13 +9,14 @@ export const RIDER_ERRORS = [
   "rider_link_ended", "server_unavailable", "unknown", "validation_failed",
 ] as const satisfies readonly (keyof Messages["apiErrors"])[];
 
-export type RiderWords = { rider: Messages["rider"]; apiErrors: ErrorTexts["apiErrors"]; waits: string };
+export type RiderWords = { rider: Messages["rider"]; apiErrors: ErrorTexts["apiErrors"]; waits: string; units: UnitWords };
 
 export function riderWords(t: Messages): RiderWords {
   return {
     rider: t.rider,
     apiErrors: Object.fromEntries(RIDER_ERRORS.map((code) => [code, t.apiErrors[code]])) as ErrorTexts["apiErrors"],
     waits: t.email.askingLink,
+    units: t.units,
   };
 }
 

@@ -78,13 +78,14 @@ class Started:
     expires_at: datetime
 
 
-def start(db: Session, *, browser_token: str, raw_phone: str, ip: str | None) -> Started:
-    """A link to the bot for the number of this order. An earlier one of this browser ends."""
+def start(db: Session, *, browser_token: str, raw_phone: str | None, ip: str | None) -> Started:
+    """A link to the bot for the number of this order, or for the own number before one is typed (D-215).
+    An earlier one of this browser ends."""
     if not available():
         raise AppError(
             "number_proof_unavailable", "Numbers cannot be confirmed just now.", status_code=503
         )
-    phone = accounts.parse_phone(raw_phone)
+    phone = accounts.parse_phone(raw_phone) if raw_phone is not None else None
     here = browser_ref(browser_token)
     assert here is not None
     hour = timedelta(hours=1)
@@ -132,9 +133,48 @@ def is_confirmed(db: Session, here: bytes | None, phone: str, now: datetime) -> 
     )
 
 
-def standing(db: Session, *, browser_token: str | None, raw_phone: str) -> str:
-    """For the page that waits: `none`, `waiting`, `confirmed`, or `another_number`."""
+def confirmed_here(db: Session, here: bytes | None, now: datetime) -> str | None:
+    """The number that was confirmed last in this browser, and lately enough (D-215)."""
+    if here is None:
+        return None
+    return db.scalar(
+        select(NumberProof.phone)
+        .where(
+            NumberProof.browser_hash == here,
+            NumberProof.state == NumberState.CONFIRMED.value,
+            NumberProof.expires_at > now,
+        )
+        .order_by(NumberProof.confirmed_at.desc())
+        .limit(1)
+    )
+
+
+def ending(phone: str) -> str:
+    """All that a page is told of a number that was not typed there: whoever sent somebody else the link
+    would learn it otherwise."""
+    return phone[-4:]
+
+
+def standing(db: Session, *, browser_token: str | None, raw_phone: str | None) -> str:
+    """For the page that waits: `none`, `waiting`, `confirmed`, or `another_number`. Without a number: of
+    any that Telegram gives (D-215)."""
     here, now = browser_ref(browser_token), _now()
+    if raw_phone is None:
+        waits = db.scalar(
+            select(NumberProof.state)
+            .where(
+                NumberProof.browser_hash == here,
+                NumberProof.phone.is_(None),
+                NumberProof.expires_at > now,
+            )
+            .limit(1)
+        )
+        if waits == NumberState.ANOTHER:
+            return "another_number"
+        # One that waits is newer than one that was confirmed before.
+        if waits is not None:
+            return "waiting"
+        return "confirmed" if confirmed_here(db, here, now) is not None else "none"
     try:
         phone = accounts.parse_phone(raw_phone)
     except AppError:
@@ -188,6 +228,18 @@ REPLIES: dict[str, str] = named(
             am="✅ ስልክ ቁጥርዎ ተረጋግጧል። አሁን ወደ [[brand:am]] ገጹ ይመለሱና ትዕዛዝዎን ያስገቡ። ቅርጫትዎ እንዳለ ነው።",
             en="✅ Your number is confirmed. Go back to the [[brand]] page now and place your order. "
             "Your cart is still there.",
+        ),
+        # Before anything was typed (D-215).
+        "confirmed_before": telegram_codes.both(
+            am="✅ ስልክ ቁጥርዎ ({here}) ተረጋግጧል። አሁን ወደ [[brand:am]] ገጹ ይመለሱና ይቀጥሉ፤ በትዕዛዝዎ ላይ ይህንኑ ቁጥር ይጻፉ። ቅርጫትዎ "
+            "እንዳለ ነው።",
+            en="✅ Your number ({here}) is confirmed. Go back to the [[brand]] page now and go on; write "
+            "this same number in your order. Your cart is still there.",
+        ),
+        "not_ethiopian": telegram_codes.both(
+            am="የዚህ የቴሌግራም መለያ ቁጥር ({here}) የኢትዮጵያ ሞባይል ቁጥር ስላልሆነ በ[[brand:am]] ላይ ለማዘዝ ሊያገለግል አይችልም።",
+            en="The number of this Telegram account ({here}) is no Ethiopian mobile number, so it cannot "
+            "be used for an order on [[brand]].",
         ),
         "another": telegram_codes.both(
             am="በትዕዛዙ ላይ የተጻፈው ቁጥር ({typed}) የዚህ የቴሌግራም መለያ ቁጥር ({here}) አይደለም። በ[[brand:am]] ገጹ ላይ የዚህን ቴሌግራም ቁጥር ይጻፉና "
@@ -291,6 +343,22 @@ def contact_from_telegram(
         phone = ""
     proof.telegram_id = None
     gone = telegram_sign_in._REMOVE_KEYBOARD
+    if proof.phone is None and phone:
+        # The page asked before anything was typed: Telegram says which number it is (D-215). Of a number
+        # that this browser had confirmed before, the new proof takes the place.
+        db.execute(
+            delete(NumberProof).where(
+                NumberProof.browser_hash == proof.browser_hash, NumberProof.phone == phone
+            )
+        )
+        proof.phone, proof.state, proof.token_hash = phone, NumberState.CONFIRMED.value, None
+        proof.confirmed_at, proof.expires_at = now, now + HOLDS
+        db.flush()
+        return _reply(telegram_id, "confirmed_before", gone, here=mask_phone(shown))
+    if proof.phone is None:
+        proof.state = NumberState.ANOTHER.value
+        db.flush()
+        return _reply(telegram_id, "not_ethiopian", gone, here=mask_phone(shown))
     if phone != proof.phone:
         proof.state = NumberState.ANOTHER.value
         db.flush()

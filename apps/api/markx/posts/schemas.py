@@ -8,6 +8,7 @@ from typing import Annotated, Any, Literal
 
 from pydantic import Field
 
+from markx.catalog.units import UnitCode
 from markx.core.schemas import ApiModel
 from markx.offers.schemas import (
     ChoiceWord,
@@ -52,6 +53,8 @@ class PostDraftOut(ApiModel):
     title: str
     description: str
     price_santim: int | None
+    # What the price is for, and what is counted (D-215).
+    unit: UnitCode
     # Where several stand in the post: the shop presses the right one.
     prices: list[int]
     category_id: uuid.UUID | None
@@ -96,6 +99,7 @@ class DraftChangeIn(ApiModel):
     title: ListingTitle | None = None
     description: ListingDescription | None = None
     price_santim: PriceSantim | None = None
+    unit: UnitCode | None = None
     category_id: uuid.UUID | None = None
     condition: ConditionText | None = None
     pieces: Annotated[Quantity, Field(ge=1)] | None = None
@@ -128,6 +132,7 @@ class PastedOut(ApiModel):
     title: str
     description: str
     price_santim: int | None
+    unit: UnitCode
     prices: list[int]
     category_id: uuid.UUID | None
     categories: list[uuid.UUID]

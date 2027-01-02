@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import am from "../../messages/am.json";
 import en from "../../messages/en.json";
-import { itemNeeds } from "./cart-words";
+import { needsInTheCart as itemNeeds } from "./cart-says";
+import { itemNeeds as atCheckout } from "./cart-words";
 import { refusalWords } from "./checkout-steps";
 import { deliveryLabel, paymentLabel, paymentLabels, statusLabel } from "./labels";
 import { BRAND, BRAND_AM } from "@/lib/brand";
@@ -11,7 +12,7 @@ import { BRAND, BRAND_AM } from "@/lib/brand";
 // this item, this shop and this way of getting the goods.
 
 describe("what an item in the cart needs an answer to", () => {
-  const item = (over: object) => ({ price_changed: false, price_seen_santim: 1_000_00, price_santim: 1_000_00, problem: null, ...over });
+  const item = (over: object) => ({ unit: "piece" as const, unit_seen: "piece" as const, available: 0, most_per_order: null, price_changed: false, price_seen_santim: 1_000_00, price_santim: 1_000_00, problem: null, ...over });
   it("is nothing for an item that can be ordered as it is", () => {
     expect(itemNeeds(en, item({}), "en")).toEqual([]);
   });
@@ -28,6 +29,12 @@ describe("what an item in the cart needs an answer to", () => {
       expect(says("out_of_stock")).toEqual([t.cart.problem_none_left]);
       expect(says("not_enough_stock")).toEqual([t.cart.problem_out_of_stock]);
       for (const problem of ["offer_not_available", "store_not_available", "product_not_available"]) expect(says(problem), problem).toEqual([t.cart.problem_unavailable]);
+      // How many there are, where a buyer wants more, and how many a shop gives (D-215).
+      expect(itemNeeds(t, item({ problem: "not_enough_stock", available: 10, unit: "kilo" }), "en")).toEqual([t.cart.problem_only.replace("{count}", `10 ${t.units.kilo_many}`)]);
+      expect(itemNeeds(t, item({ problem: "most_per_order", most_per_order: 2 }), "en")).toEqual([t.cart.problem_most.replace("{count}", "2")]);
+      // A checkout has room for one word of them, and leads back to the cart.
+      for (const problem of ["out_of_stock", "not_enough_stock"]) expect(atCheckout(t, item({ problem }), "en")).toEqual([t.cart.problem_out_of_stock]);
+      for (const problem of ["digital_not_here", "most_per_order"]) expect(atCheckout(t, item({ problem }), "en")).toEqual([t.cart.problemGeneric]);
       expect(says("something_new")).toEqual([t.cart.problemGeneric]);
     }
   });

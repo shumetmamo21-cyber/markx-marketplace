@@ -172,7 +172,7 @@ def test_the_message_about_a_new_order_says_how_many_pieces(bazaar: Bazaar, db: 
     from markx.orders.models import SellerOrder
 
     part = db.scalars(select(SellerOrder)).one()
-    assert products.pieces_of(db, part.id) == 2
+    assert products.in_all(db, part.id, "en") == 2
     params = {
         "order_code": placed.json()["order_code"], "seller_id": str(part.seller_id),
         "seller_order_id": str(part.id), "product_names": "Galaxy", "pieces": 2,
@@ -181,6 +181,13 @@ def test_the_message_about_a_new_order_says_how_many_pieces(bazaar: Bazaar, db: 
         said = texts.render_telegram("order.placed_for_seller", params, language)
         assert said.splitlines()[-1] == words
         assert words not in texts.render_telegram("order.confirmed", params, language)
+    # Where not all of it is sold by the piece (D-215), and nothing but that.
+    for language, words in (("en", "In all: 2 pieces, 12 kilos"), ("am", "በጠቅላላ፦ 2 ፍሬ፣ 12 ኪሎ")):
+        params["pieces"] = words.split(": ")[-1].split("፦ ")[-1]
+        said = texts.render_telegram("order.placed_for_seller", params, language)
+        assert said.splitlines()[-1] == words
+    with pytest.raises(texts.UnsafeText):
+        texts.render_telegram("order.placed_for_seller", {**params, "pieces": "<b>12</b>"}, "en")
 
 
 # -- a shop's figures, and its telephone number ---------------------------------------------------------

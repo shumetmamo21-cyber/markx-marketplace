@@ -1191,6 +1191,9 @@ PIECES_LINE: dict[str, str] = {
     "en": "Pieces in all: {pieces}",
     "am": "በጠቅላላ፦ {pieces} ፍሬ",
 }
+# The same where not all of it is sold by the piece (D-215): "12 kilos, 3 pieces".
+IN_ALL_LINE: dict[str, str] = {"en": "In all: {pieces}", "am": "በጠቅላላ፦ {pieces}"}
+_IN_ALL = re.compile(r"[\w፣, ]{1,120}")
 # D-208: nobody has confirmed the phone number on a new order.
 CALL_FIRST_PARAM = "number_unconfirmed"
 CALL_FIRST: dict[str, str] = {
@@ -1566,6 +1569,10 @@ def render_telegram(template: str, params: Mapping[str, Any], language: str) -> 
         and 0 < pieces <= MAX_COUNT
     ):
         words += "\n" + PIECES_LINE[lang].replace("{pieces}", str(pieces))
+    elif template == "order.placed_for_seller" and isinstance(pieces, str) and pieces:
+        if _IN_ALL.fullmatch(pieces) is None:
+            raise UnsafeText(f"text for {template!r} needs how much was ordered, and nothing else")
+        words += "\n" + IN_ALL_LINE[lang].replace("{pieces}", pieces)
     keys = params.get(DIGITAL_KEY_PARAM)
     if keys is not None:
         if (

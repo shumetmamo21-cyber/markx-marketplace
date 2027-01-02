@@ -1,6 +1,7 @@
 // Share links, QR codes and share cards for a shop and its products (S-10,
 // blueprint D.4, B, E.2; D-107). Pure, so it is tested without a server.
 
+import { priced, type Unit } from "./units";
 import { formatPrice } from "./format";
 import { fill, type Locale, type Messages } from "./i18n";
 import { insideLink } from "./inside";
@@ -99,8 +100,8 @@ export function storeLines(t: Messages, level: number): string[] {
 }
 
 /** A product card's lines: the lowest price in stock and how many shops. */
-export function productLines(t: Messages, lang: Locale, lowest: number | null, shops: number): string[] {
-  const lines = [lowest !== null ? fill(t.card.from, { price: formatPrice(lowest, lang) }) : t.card.outOfStock];
+export function productLines(t: Messages, lang: Locale, lowest: number | null, shops: number, unit: Unit = "piece"): string[] {
+  const lines = [lowest !== null ? priced(fill(t.card.from, { price: formatPrice(lowest, lang) }), unit, t.units) : t.card.outOfStock];
   if (shops) lines.push(shops === 1 ? t.card.sellerOne : fill(t.card.sellerCount, { count: shops }));
   return lines;
 }

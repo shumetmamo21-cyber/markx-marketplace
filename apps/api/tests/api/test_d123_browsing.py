@@ -170,6 +170,7 @@ def test_every_result_says_whose_price_it_is_and_how_it_is_rated(shelf: Shelf) -
     ]
     assert shelf.on_card("samsung") == {
         "product_id": str(shelf.id("samsung")),
+        "unit": "piece",
         # Beta's 17,900 is the lowest price in stock (`min_price_santim`).
         "price_santim": 1_790_000,
         # Alpha's costs 18,500, and its 256 GB 21,000: "from".

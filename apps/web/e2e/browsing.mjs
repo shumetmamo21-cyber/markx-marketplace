@@ -193,7 +193,7 @@ function checkCards(cards, products, facts, where) {
     expect(id && known, `${where}: the API says nothing about ${card.slug}`);
     expect(card.photo, `${where}: ${card.name} has no photo`);
     expect(card.name && card.lines >= 1 && card.lines <= 2, `${where}: "${card.name}" takes ${card.lines} lines`);
-    const words = known.price_santim === null ? '' : `ETB ${(known.price_santim / 100).toLocaleString('en')}`;
+    const words = known.price_santim === null ? '' : `ETB ${(known.price_santim / 100).toLocaleString('en')}${known.unit === 'piece' ? '' : ` a ${known.unit}`}`;
     expect(card.price === words && card.text.includes('Out of stock') === !words, `${where}: ${card.name} says "${card.price}" instead of "${words || 'Out of stock'}": ${card.text}`);
     expect(card.version === known.variant_id, `${where}: ${card.name} opens version ${card.version} instead of ${known.variant_id}`);
     const shop = known.store_name ?? 'No shop right now';
@@ -554,7 +554,8 @@ try {
   await page.goto(`${BASE}/en`);
   await cartSays(page, '1', 'on the next page');
   await page.goto(`${BASE}/en/cart`);
-  await main.locator('section select').first().selectOption('3');
+  await main.locator('[data-quantity] input').first().fill('3');
+  await main.locator('[data-quantity] input').first().press('Enter');
   await cartSays(page, '3', 'after changing how many');
   await page.goto(`${BASE}/en/p/${slug}`);
   await bar.getByRole('button', { name: 'Add to cart' }).tap();
@@ -675,7 +676,8 @@ try {
   await signInOnThePage(tab, buyerPhone);
   await cartSays(tab, '1', 'after signing in, with the item brought along');
   await tab.goto(`${BASE}/en/cart`);
-  await tab.locator('main section select').first().selectOption('2');
+  await tab.locator('main [data-quantity] input').first().fill('2');
+  await tab.locator('main [data-quantity] input').first().press('Enter');
   await cartSays(tab, '2', 'the signed-in buyer takes two');
   await cartSays(other, '2', 'the second tab, after that');
   await tab.locator('header button[aria-controls=side-menu]').tap();

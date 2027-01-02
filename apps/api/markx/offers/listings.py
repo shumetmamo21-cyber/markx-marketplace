@@ -47,6 +47,7 @@ from markx.audit.service import Actor, record_by
 from markx.catalog import service as catalog
 from markx.catalog.choices import Differs, colour_kept
 from markx.catalog.models import Product, ProductStatus, ProductTranslation, ProductVariant
+from markx.catalog.units import Unit
 from markx.core.errors import Conflict, NotFound, ValidationFailed
 from markx.core.ethiopic import detect_script, written_in
 from markx.images import service as images
@@ -84,6 +85,9 @@ class ListingInput:
     # Then `quantity` counts for nothing.
     differs_in: Sequence[Differs] = ()
     choices: Sequence[sizes.Size] = ()
+    # What it is sold by (D-215), and how many one order may take at most.
+    unit: str = Unit.PIECE.value
+    most_per_order: int | None = None
     # The colour that each photo shows, in the order of the photos.
     photo_colours: Sequence[str | None] = ()
 
@@ -129,6 +133,7 @@ def create_listing(
     # as for any offer (PROVISIONAL F-04).
     offers.check_condition(seller, data.condition)
     offers.check_made_to_order_days(data.made_to_order_days)
+    offers.check_most_per_order(data.most_per_order)
     kind = data.digital_delivery
     digital.check_kind(kind)
     link = None
@@ -138,6 +143,8 @@ def create_listing(
         # stock. The delivery choices of a carried item do not apply.
         if data.condition != Condition.NEW:
             raise ValidationFailed("digital_is_new", "A digital item is always new.")
+        if data.unit != Unit.PIECE:
+            raise ValidationFailed("digital_by_the_piece", "A digital item is sold by the piece.")
         if data.made_to_order_days is not None:
             raise ValidationFailed(
                 "digital_not_made_to_order", "A digital item is not made to order."
@@ -176,6 +183,7 @@ def create_listing(
         status=ProductStatus.DRAFT, owner_seller_id=seller.id, handmade=data.handmade,
         listing_key=data.key,
     )  # fmt: skip
+    product.unit = Unit(data.unit).value
     shown = images.add_proposal_photos(db, actor, product, photos)
     for photo, colour in zip(shown, data.photo_colours, strict=False):
         photo.colour = colour_kept(colour) if colour and ways else None
@@ -195,6 +203,7 @@ def create_listing(
                 delivers_by_partner_courier=data.delivers_by_partner_courier,
                 offers_shop_collection=data.offers_shop_collection,
                 own_town_only=data.own_town_only, made_to_order_days=data.made_to_order_days,
+                most_per_order=data.most_per_order,
             ),
         )[0]  # fmt: skip
         _note_created(db, actor, seller, product, offer, data, len(photos))
@@ -212,7 +221,7 @@ def create_listing(
             offers_shop_collection=kind is None and data.offers_shop_collection,
             own_town_only=kind is None and data.own_town_only,
             made_to_order_days=data.made_to_order_days,
-            digital_delivery=kind,
+            digital_delivery=kind, most_per_order=data.most_per_order,
         ),
         own_listing=True,
     )  # fmt: skip
@@ -235,6 +244,7 @@ def _note_created(
         after={"seller_id": str(seller.id), "offer_id": str(offer.id), "slug": product.slug,
                "made_to_order_days": data.made_to_order_days, "handmade": data.handmade,
                "photos": photos, "digital_delivery": data.digital_delivery,
+               "unit": product.unit,
                **({"choices": len(data.choices)} if product.choices else {})},
     )  # fmt: skip
 
@@ -355,6 +365,7 @@ class ListingChanges:
     description_am: str | None = None
     handmade: bool | None = None
     made_to_order_days: int | None = None
+    unit: str | None = None
 
 
 def update_listing(
@@ -393,9 +404,21 @@ def update_listing(
             db, actor, product.id, name_am=title_am, name_en=title_en,
             description_am=description_am, description_en=description_en,
         )  # fmt: skip
-    before = {"handmade": product.handmade, "made_to_order_days": offer.made_to_order_days}
+
+    def now() -> dict[str, object]:
+        return {
+            "handmade": product.handmade, "made_to_order_days": offer.made_to_order_days,
+            "unit": product.unit,
+        }  # fmt: skip
+
+    before = now()
     if "handmade" in fields and changes.handmade is not None:
         product.handmade = changes.handmade
+    if "unit" in fields and changes.unit is not None:
+        # The price is for another thing then: a cart asks its buyer, as with a new price (D-215).
+        if offer.digital_delivery is not None and changes.unit != Unit.PIECE:
+            raise ValidationFailed("digital_by_the_piece", "A digital item is sold by the piece.")
+        product.unit = Unit(changes.unit).value
     if "made_to_order_days" in fields:
         offers.check_made_to_order_days(changes.made_to_order_days)
         if offer.digital_delivery is not None and changes.made_to_order_days is not None:
@@ -405,7 +428,7 @@ def update_listing(
         for one in family.locked(db, offer.id):
             one.made_to_order_days = changes.made_to_order_days
     db.flush()
-    after = {"handmade": product.handmade, "made_to_order_days": offer.made_to_order_days}
+    after = now()
     if after != before:
         record_by(db, actor, "listing.update", "product", product.id, before=before, after=after)
     return product

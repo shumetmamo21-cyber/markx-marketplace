@@ -104,6 +104,7 @@ RISK_LIMITS = frozenset(
         # Limits for new accounts and guests (AD-13, C-07; D-108).
         "risk.new_account_days",
         "risk.new_account_max_order_value_santim",
+        "risk.confirmed_max_order_value_santim",
         "risk.new_account_max_open_orders",
         "guest_checkout.enabled",
         "guest_checkout.shop_collection",

@@ -50,6 +50,7 @@ from markx.accounts.deps import seller_membership
 from markx.accounts.models import User, UserStatus
 from markx.accounts.permissions import SellerCapability, seller_can
 from markx.audit.service import Actor
+from markx.catalog import units
 from markx.catalog.models import Product, ProductVariant
 from markx.core import ratelimit
 from markx.core.errors import AppError, Conflict, RateLimited
@@ -64,13 +65,14 @@ from markx.offers.models import Inventory, Offer, OfferStatus
 from markx.offers.service import MAX_PRICE_SANTIM, MAX_STOCK
 from markx.orders import paying
 from markx.orders import service as orders
+from markx.orders.amounts import how_much
 from markx.orders.models import Order, OrderItem, SellerOrder, SellerOrderStatus
 from markx.orders.selectors import NUMBER_MATTERS
 from markx.posts import arriving
 from markx.sellers.models import Seller, SellerMember, SellerStatus, Store
 from markx.telegram_bot import away, kept, price_list, products, questions, rider_link, sizes
 from markx.telegram_bot import keyboards as kb
-from markx.telegram_bot.texts import DECLINE_REASONS, error_text, say
+from markx.telegram_bot.texts import DECLINE_REASONS, error_text, lang_of, say
 
 logger = logging.getLogger("markx.telegram_bot")
 
@@ -461,7 +463,8 @@ def _callback(db: Session, callback: dict[str, Any], *, replay: bool) -> dict[st
 class _OrderView:
     seller_order: SellerOrder
     code: str
-    items: int
+    # How much of it: pieces, kilos and so on, each by themselves (D-215).
+    items: list[tuple[int, str]]
     collection: bool
     products: str  # the product names (F-26, D-104); "" if none
     rider_known: bool  # whether somebody is named for the last time it went out
@@ -484,13 +487,7 @@ def _views(db: Session, seller_orders: list[SellerOrder], language: str | None) 
         codes[part] = code
         if confirmed is False:
             unconfirmed.add(part)
-    items = dict(
-        db.execute(
-            select(OrderItem.seller_order_id, func.sum(OrderItem.quantity))
-            .where(OrderItem.seller_order_id.in_(ids))
-            .group_by(OrderItem.seller_order_id)
-        ).all()
-    )
+    items = how_much(db, ids)
     parcels = {
         parcel.seller_order_id: parcel
         for parcel in db.scalars(select(Shipment).where(Shipment.seller_order_id.in_(ids)))
@@ -501,7 +498,7 @@ def _views(db: Session, seller_orders: list[SellerOrder], language: str | None) 
         _OrderView(
             seller_order=s,
             code=codes[s.id],
-            items=int(items.get(s.id) or 0),
+            items=items.get(s.id, []),
             collection=parcels[s.id].mode == DeliveryMode.SHOP_COLLECTION,
             products=names.get(s.id, ""),
             rider_known=bool(parcels[s.id].rider_name or parcels[s.id].rider_phone),
@@ -512,6 +509,12 @@ def _views(db: Session, seller_orders: list[SellerOrder], language: str | None) 
         )
         for s in seller_orders
     ]
+
+
+def _how_much(each: list[tuple[int, str]], language: str) -> str:
+    if all(unit == units.Unit.PIECE for _, unit in each):
+        return say("order_items", language, items=sum(many for many, _ in each))
+    return units.in_all(each, lang_of(language))
 
 
 def _state(view: _OrderView, language: str, now: datetime) -> str:
@@ -533,7 +536,11 @@ def _state(view: _OrderView, language: str, now: datetime) -> str:
 
 def _line(view: _OrderView, language: str, now: datetime) -> str:
     line = say(
-        "order_line", language, code=view.code, state=_state(view, language, now), items=view.items
+        "order_line",
+        language,
+        code=view.code,
+        state=_state(view, language, now),
+        items=_how_much(view.items, language),
     )
     if view.products:
         line += "\n" + say("order_products", language, products=view.products)
@@ -802,11 +809,21 @@ def _birr(santim: int) -> str:
     return f"{birr:,}" + (f".{cents:02d}" if cents else "")
 
 
+def _birr_for(santim: int, unit: str, language: str) -> str:
+    """ "ETB 900", and "ETB 900 a kilo" of what is not sold by the piece (D-215)."""
+    return units.priced(say("offer_price", language, price=_birr(santim)), unit, language)
+
+
+def _counted(number: int, unit: str, language: str) -> str:
+    """The number alone of pieces, as before; "12 kilos" of anything else."""
+    return str(number) if unit == units.Unit.PIECE else units.how_many(number, unit, language)
+
+
 def _costs(row: dict[str, Any], language: str) -> str:
     """What it costs; "from" where some sizes cost more, as on the website (D-212)."""
     each = [one["price_santim"] for one in row["choices"]] or [row["price_santim"]]
     key = "offer_price" if max(each) == min(each) else "offer_price_from"
-    return say(key, language, price=_birr(min(each)))
+    return units.priced(say(key, language, price=_birr(min(each))), row["unit"], language)
 
 
 def _offers(
@@ -861,7 +878,7 @@ def _offers(
                 ref=offer_ref(row["id"]),
                 name=name,
                 price=_costs(row, language),
-                on_hand=row["on_hand"],
+                on_hand=_counted(row["on_hand"], row["unit"], language),
                 available=row["available"],
                 flag=flag,
             )
@@ -956,16 +973,20 @@ def _price(db: Session, press: Press, args: str, *, replay: bool) -> dict[str, A
         return _reply(press, say("price_unclear", language))
     if not 0 < price <= MAX_PRICE_SANTIM:
         return _reply(press, error_text("price_invalid", language))
-    before = _offer_summary(db, press, offer)["price_santim"]
+    row = _offer_summary(db, press, offer)
+    before, unit = row["price_santim"], row["unit"]
     if not replay and price * 2 < before:
         # A hundred times too little is one lost "00" (D-212): asked first, and nothing has changed yet.
         yes = {
-            "text": say("btn_price_low", language, price=_birr(price)),
+            "text": say("btn_price_low", language, price=_birr_for(price, unit, language)),
             "callback_data": f"q:{offer.id.hex}:{price}:{before}",
         }
         return _reply(
             press,
-            say("price_low", language, ref=offer_ref(offer.id), before=_birr(before), price=_birr(price)),
+            say(
+                "price_low", language, ref=offer_ref(offer.id),
+                before=_birr_for(before, unit, language), price=_birr_for(price, unit, language),
+            ),
             kb.markup([[yes]]),
         )  # fmt: skip
     return _priced(db, press, found, price, replay=replay)
@@ -979,9 +1000,13 @@ def _low_price(
     found = _find_offer(db, press, offer_ref(offer_id), offer_id)
     if isinstance(found, str):
         return _reply(press, say(found, press.language))
-    now = _offer_summary(db, press, found[0])["price_santim"]
+    row = _offer_summary(db, press, found[0])
+    now = row["price_santim"]
     if not replay and now != before:
-        said = say("price_moved", press.language, ref=offer_ref(offer_id), price=_birr(now))
+        said = say(
+            "price_moved", press.language, ref=offer_ref(offer_id),
+            price=_birr_for(now, row["unit"], press.language),
+        )  # fmt: skip
         return _reply(press, said)
     return _priced(db, press, found, price, replay=replay)
 
@@ -998,7 +1023,8 @@ def _priced(
         except AppError as exc:
             return _reply(press, error_text(exc.code, language))
     row = _offer_summary(db, press, offer)
-    lines = [say("price_set", language, ref=offer_ref(offer.id), price=_birr(row["price_santim"]))]
+    price_now = _birr_for(row["price_santim"], row["unit"], language)
+    lines = [say("price_set", language, ref=offer_ref(offer.id), price=price_now)]
     kept = [
         f"{' '.join(one['words'])} {_birr(one['price_santim'])}"
         for one in row["choices"]
@@ -1027,7 +1053,8 @@ def _none_left(db: Session, press: Press, offer_id: uuid.UUID, *, replay: bool) 
     row = _offer_summary(db, press, offer)
     one = next((each for each in row["choices"] if each["offer_id"] == offer.id), row)
     words = say(
-        "stock_set", language, ref=offer_ref(offer.id), on_hand=one["on_hand"],
+        "stock_set", language, ref=offer_ref(offer.id),
+        on_hand=_counted(one["on_hand"], row["unit"], language),
         kept=one["reserved"], available=one["available"],
     )  # fmt: skip
     name = " ".join(filter(None, [row["product_name"], one.get("label")]))
@@ -1071,7 +1098,7 @@ def _stock(db: Session, press: Press, args: str, *, replay: bool) -> dict[str, A
             "stock_set",
             language,
             ref=offer_ref(offer.id),
-            on_hand=row["on_hand"],
+            on_hand=_counted(row["on_hand"], row["unit"], language),
             kept=row["reserved"],
             available=row["available"],
         ),

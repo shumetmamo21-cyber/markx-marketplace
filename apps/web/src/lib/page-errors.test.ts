@@ -31,7 +31,8 @@ const PAGES = {
     pages: ["app/[lang]/(shop)/orders/[id]/page.tsx", "app/[lang]/(shop)/track/[id]/page.tsx"],
     sources: [...["orders", "core", "delivery", "offers", "payments", "images"].flatMap(folder), ...["accounts/deps.py", "accounts/service.py", "catalog/selectors.py", "catalog/visibility.py", "trust/conflict.py"].map(file)],
     // Its reviews have a list of their own (`review-words.ts`).
-    routes: /^(?:me\/orders\/|cart\/|track\/|me\/reviews\/)/,
+    // How many may be ordered is asked there as well (D-215): `checkout/room` refuses nothing of its own.
+    routes: /^(?:me\/orders\/|cart\/|checkout\/room$|track\/|me\/reviews\/)/,
     // The same form, on the shop's side.
     elsewhere: /^seller\//,
   },

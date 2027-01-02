@@ -16,7 +16,7 @@ import { ProductResults } from "./ProductResults";
 
 const t = en as unknown as Messages;
 const card: Card = { product_id: "p1", slug: "tecno", name: "Tecno", brand: null, category_path: "/phones/", thumb_url: "/t.webp", min_price_santim: 980000, price_is_fresh: true, in_stock: true, offer_count: 3, seller_count: 3, best_seller_level: 2 };
-const facts: CardFacts = { product_id: "p1", price_santim: 980000, prices_differ: true, price_from: false, price_is_fresh: true, takes_orders: true, store_slug: "a", store_name: "Shop A", store_level: 2, other_shops: 2, variant_id: "v2", is_digital: false, door_fee_santim: 205000, door_hours: 48, fetch_there: false, not_sent_there: false, rating_average: 4.5, rating_count: 4 };
+const facts: CardFacts = { product_id: "p1", price_santim: 980000, unit: "piece", prices_differ: true, price_from: false, price_is_fresh: true, takes_orders: true, store_slug: "a", store_name: "Shop A", store_level: 2, other_shops: 2, variant_id: "v2", is_digital: false, door_fee_santim: 205000, door_hours: 48, fetch_there: false, not_sent_there: false, rating_average: 4.5, rating_count: 4 };
 const categories = [{ id: "c1", slug: "phones", name: "Phones", is_active: true, children: [] }] as unknown as ComponentProps<typeof ProductResults>["categories"];
 
 const plain = (html: string) => html.replace(/<[^>]+>/g, "|").replace(/(\|\s*)+/g, "|").replaceAll("&#x27;", "'").replaceAll("&amp;", "&");
@@ -31,6 +31,9 @@ describe("a product card", () => {
   });
   it("says “from” where other sizes of the very same product cost more (D-209)", () => {
     expect(plain(draw({ price_from: true }))).toBe(plain(draw()).replace("ETB 9,800", "from ETB 9,800"));
+  });
+  it("says what the price is for, where it is not for a piece (D-215)", () => {
+    expect(plain(draw({ unit: "kilo" }))).toBe(plain(draw()).replace("ETB 9,800", "ETB 9,800 a kilo"));
   });
   it("has a photo with round corners, and no frame around the words", () => {
     const html = draw();

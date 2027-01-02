@@ -22,6 +22,7 @@ from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from markx.accounts.models import LANGUAGES, PHONE_PATTERN
+from markx.catalog.units import Unit
 from markx.core.db import Base, CreatedAt, Timestamps, UUIDPrimaryKey, in_check
 from markx.sellers.models import SLUG_PATTERN
 
@@ -227,6 +228,11 @@ class Product(UUIDPrimaryKey, Timestamps, Base):
         CheckConstraint(
             "choices is null or owner_seller_id is not null", name="choices_of_a_shops_own"
         ),
+        # What it is sold by (D-215): likewise.
+        in_check("unit", Unit),
+        CheckConstraint(
+            "unit = 'piece' or owner_seller_id is not null", name="unit_of_a_shops_own"
+        ),
         Index(
             "ix_products_owner_seller_id",
             "owner_seller_id",
@@ -266,6 +272,8 @@ class Product(UUIDPrimaryKey, Timestamps, Base):
     # What the choices of a shop's own product differ in (D-209): [{"kind": "size"}]; null: it has one
     # version. The choices themselves are its variants with a `choice`.
     choices: Mapped[list[dict[str, Any]] | None] = mapped_column(JSONB(none_as_null=True))
+    # By the piece, or by the kilo and so on (D-215, `catalog/units.py`).
+    unit: Mapped[str] = mapped_column(Text, nullable=False, server_default="piece")
     review_note: Mapped[str | None] = mapped_column(Text)
     # When staff archived a shop's own listing (D-137); one that its shop ended has none.
     archived_by_staff_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

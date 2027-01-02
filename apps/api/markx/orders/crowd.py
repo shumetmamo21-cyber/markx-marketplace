@@ -30,7 +30,10 @@ from markx.core.errors import Conflict
 from markx.offers import family
 from markx.offers.models import Offer
 from markx.orders import number
-from markx.orders.limits import Language
+from markx.orders.limits import (
+    STEPS as STEPS,
+)  # the words of the way, also for whoever reads them here
+from markx.orders.limits import Language, steps
 from markx.orders.models import Order, OrderItem, OrderStatusEvent, SellerOrder, SellerOrderStatus
 
 # PROVISIONAL (P-208-2): so far back an address's orders and pieces count.
@@ -77,47 +80,14 @@ DOOR: dict[str, str] = {
     "en": "Very many people are opening pages right now. This page opens by itself in a few seconds.",
     "am": "በአሁኑ ጊዜ በጣም ብዙ ሰዎች ገጾችን እየከፈቱ ነው። ይህ ገጽ ከጥቂት ሰከንዶች በኋላ በራሱ ይከፈታል።",
 }
-# What stands on the page while the number is confirmed (`ConfirmNumber.tsx`).
-STEPS: dict[str, dict[str, str]] = {
-    "button": {
-        "en": "Confirm my number in Telegram",
-        "am": "ቁጥሬን በቴሌግራም አረጋግጥ",
-    },
-    "waiting": {
-        "en": "In Telegram, press “Start” and then “Share my phone number”. Then come back to this page.",
-        "am": "በቴሌግራም ውስጥ «Start»ን፣ ከዚያ «ስልክ ቁጥሬን አጋራ»ን ይጫኑ። ከዚያ ወደዚህ ገጽ ይመለሱ።",
-    },
-    "asking": {
-        "en": "Telegram asks whether you share your number. Say yes.",
-        "am": "ቴሌግራም ቁጥርዎን ያጋሩ እንደሆነ ይጠይቅዎታል። አዎ ይበሉ።",
-    },
-    "confirmed": {
-        "en": "Your number is confirmed. Now press “Place order”.",
-        "am": "ቁጥርዎ ተረጋግጧል። አሁን «ትዕዛዝ አስገባ»ን ይጫኑ።",
-    },
-    "another": {
-        "en": "Your Telegram has another number than your order. Write that number in the order, and "
-        "try again.",
-        "am": "የቴሌግራምዎ ቁጥር በትዕዛዝዎ ላይ ካለው ይለያል። ያንን ቁጥር በትዕዛዙ ላይ ይጻፉና እንደገና ይሞክሩ።",
-    },
-    "failed": {
-        "en": "That did not work. Please try again.",
-        "am": "ይህ አልተሳካም። እባክዎ እንደገና ይሞክሩ።",
-    },
-}
-
-
-def _steps(phone: str | None, language: Language) -> dict[str, str | None]:
-    """The number that they have just sent themselves, and the words of the way to confirm it."""
-    return {"phone": phone, **{key: both[language] for key, both in STEPS.items()}}
 
 
 def address_full(
     code: str, kind: str, *, limit: int, again_at: datetime, language: Language, phone: str | None
 ) -> Conflict:
     """The limit of a whole address. It says nothing about whose orders they are, and how this person
-    goes on. `phone`: a number stands on the order, which a digital one may not have."""
-    here = phone is not None and number.available()
+    goes on. `phone`: the number of the order; a digital one has none, and any of their own will do."""
+    here = number.available()
     moment = ethiopian.moment_in_words(again_at, language)
     words = [WORDS["address"][language]]
     if here:
@@ -130,7 +100,7 @@ def address_full(
         details={
             "limit_kind": kind, "limit": limit, "order_again_at": again_at.isoformat(),
             "words": words,
-            "confirm": _steps(phone, language) if here else None,
+            "confirm": steps(phone, language) if here else None,
         },
     )  # fmt: skip
 
@@ -140,7 +110,7 @@ def browser_full(
 ) -> Conflict:
     """Strangers may share a browser too, in an internet cafe: the own number, confirmed in Telegram,
     takes the order through here as well."""
-    here = phone is not None and number.available()
+    here = number.available()
     way = (
         {"link": "/lost-order", "link_words": WORDS["find"][language]}
         if guest
@@ -156,7 +126,7 @@ def browser_full(
                 *([WORDS["confirm"][language]] if here else []),
                 WORDS["browser_ends"][language],
             ],
-            "confirm": _steps(phone, language) if here else None,
+            "confirm": steps(phone, language) if here else None,
             **way,
         },
     )  # fmt: skip

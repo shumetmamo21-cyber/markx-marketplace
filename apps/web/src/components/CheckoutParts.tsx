@@ -22,6 +22,7 @@ import { PageLink } from "./PageLink";
 import { ProductThumb } from "./ProductThumb";
 import { ProblemNotice } from "./Resilience";
 import type { ReviewStep } from "./ReviewStep";
+import { howMany } from "@/lib/units";
 import { ShopWords } from "./ShopWords";
 import { Steps } from "./Steps";
 import { useLater } from "./useLater";
@@ -80,6 +81,16 @@ export function Field({ label, hint, ...input }: { label: string; hint?: string 
   );
 }
 
+/** One of several, in words. */
+export function Choice({ name, chosen, onChoose, children }: { name: string; chosen: boolean; onChoose: () => void; children: ReactNode }) {
+  return (
+    <label className={CHOICE}>
+      <input type="radio" name={name} className="h-5 w-5 shrink-0" checked={chosen} onChange={onChoose} />
+      <span className="min-w-0">{children}</span>
+    </label>
+  );
+}
+
 /** Where everything can be picked up: brought, or picked up at the shop (D-187). Where it cannot any
  * more although the buyer had chosen it (`gone`), it says so, and the reader is taken there. */
 export function HowItComes({ how: { all, pickUp, gone, choose }, t }: { how: ReturnType<typeof useOrdering>["how"]; t: CheckoutText }) {
@@ -89,10 +100,7 @@ export function HowItComes({ how: { all, pickUp, gone, choose }, t }: { how: Ret
     <fieldset className="space-y-2">
       <legend className="font-semibold wrap-anywhere">{c.how}</legend>
       {[false, true].map((one) => (
-        <label key={+one} className={CHOICE}>
-          <input type="radio" name="how" className="h-5 w-5 shrink-0" checked={pickUp === one} onChange={() => choose(one)} />
-          <span>{one ? c.pickUp : c.bring}</span>
-        </label>
+        <Choice key={+one} name="how" chosen={pickUp === one} onChoose={() => choose(one)}>{one ? c.pickUp : c.bring}</Choice>
       ))}
     </fieldset>
   );
@@ -129,7 +137,7 @@ export function CheckoutItems({ items, lang, t }: { items: Group["items"]; lang:
           <span className="min-w-0 flex-1 basis-32 text-sm">
             <span className="font-semibold"><ShopWords page={lang}>{item.product_name}</ShopWords></span>
             {item.variant_label ? <span className="text-slate"> · {item.variant_label}</span> : null}
-            <span className="text-slate"> × {item.quantity}</span>
+            <span className="text-slate">{item.unit === "piece" ? ` × ${item.quantity}` : ` · ${howMany(item.quantity, item.unit, t.units)}`}</span>
             <MadeNote item={item} t={t} />
             {itemNeeds(t, item, lang).map((words) => <span key={words} className="block font-semibold text-clay">{words}</span>)}
           </span>
@@ -171,10 +179,7 @@ export function PaymentChoices<Method extends string>({ methods, names, chosen, 
       {/* Two and two where their names fit beside each other. */}
       <div className="grid gap-2 @min-[18rem]:grid-cols-2">
         {methods.map((value) => (
-          <label key={value} className={CHOICE}>
-            <input type="radio" name="payment" className="h-5 w-5 shrink-0" checked={chosen === value} onChange={() => onChoose(value)} />
-            <span className="min-w-0">{names(value)}</span>
-          </label>
+          <Choice key={value} name="payment" chosen={chosen === value} onChoose={() => onChoose(value)}>{names(value)}</Choice>
         ))}
       </div>
     </div>
@@ -214,10 +219,7 @@ export function SoFar({ groups, chosen, digital, collected, lang, t, notice, chi
 export function CheckoutProblem({ problem, stuck, retry, busy, lang, t }: { problem: Problem; stuck: boolean; retry: () => void; busy: boolean; lang: Locale; t: CheckoutText }) {
   // While the cart is stuck, the way there stands in the button's place.
   const way = stuck && wayOut(problem.code) === "cart" ? null : wayOut(problem.code);
-  const box = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!document.activeElement || document.activeElement === document.body) box.current?.focus({ preventScroll: true });
-  }, [problem]);
+  const box = useTaking<HTMLDivElement>(problem);
   return (
     <div ref={box} tabIndex={-1} className="space-y-2" data-checkout-problem="">
       <ProblemNotice code={problem.code} text={problem.text} retry={retry} itself busy={busy} />
@@ -241,8 +243,8 @@ export function SignInAgain({ lang, t }: { lang: Locale; t: CheckoutText }) {
 }
 
 /** Takes the place of the keyboard and of a screen reader when the button they
- * were on has gone (`tried`: it was used) and nothing else has taken it. */
-function useTaking<Part extends HTMLElement>(tried: boolean) {
+ * were on has gone (`tried`: it was used, or what came of it) and nothing else has taken it. */
+function useTaking<Part extends HTMLElement>(tried: unknown) {
   const part = useRef<Part>(null);
   useEffect(() => {
     if (tried && (!document.activeElement || document.activeElement === document.body)) part.current?.focus({ preventScroll: true });

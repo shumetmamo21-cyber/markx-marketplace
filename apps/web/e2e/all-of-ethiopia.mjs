@@ -165,6 +165,10 @@ try {
   watch(staff, 'staff');
   await signInStaff(staff, TOTP);
   const asStaff = caller(staff);
+  // Somebody of the staff buys nothing with this account: the checkout leads to the cart, which says so (D-215).
+  await staff.goto(`${BASE}/en/checkout`);
+  await staff.waitForURL(`${BASE}/en/cart`);
+  await main(staff).getByRole('heading', { name: en.orders.staffOnly }).waitFor();
   for (const one of (await done(asStaff('GET', `/api/v1/admin/sellers/${id}`), 'the application')).documents) await done(asStaff('POST', `/api/v1/admin/sellers/${id}/documents/${one.id}/review`, { decision: 'accepted' }), 'a paper');
   await inBoth(staff, `/admin/sellers/${id}`, 'staff-application', (t, lang) => [lang === 'am' ? 'ባሕር ዳር' : 'Bahir Dar', t.admin.seenHow, t.admin.seenCall]);
   await staff.getByLabel(en.admin.seenCall).first().check();

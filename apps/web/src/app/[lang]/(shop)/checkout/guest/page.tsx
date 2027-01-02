@@ -3,7 +3,9 @@ import { notFound, redirect } from "next/navigation";
 import { EmptyState } from "@/components/EmptyState";
 import { GuestCheckout } from "@/components/GuestCheckout";
 import { NeedsScript } from "@/components/NeedsScript";
+import { roomHere, RoomWords } from "@/components/NewBuyers";
 import { PageLink } from "@/components/PageLink";
+import { serverApi } from "@/lib/api/server";
 import { guestErrors } from "@/lib/checkout-errors";
 import { digitalWords } from "@/lib/checkout-steps";
 import { turnstileSiteKey } from "@/lib/bot-check";
@@ -17,6 +19,7 @@ import { keepErrors } from "@/lib/page-errors";
 import { titled } from "@/lib/title";
 import { BUTTON, LINK } from "@/lib/ui";
 import { finderWords } from "@/lib/place-words";
+import { linesOf, unitWords } from "@/lib/units";
 
 export const generateMetadata = ({ params }: PageProps<"/[lang]/checkout/guest">) => titled(params, (t) => t.guest.title);
 
@@ -38,19 +41,23 @@ export default async function GuestCheckoutPage({ params }: PageProps<"/[lang]/c
       </div>
     );
   }
-  const mine = await myPlace();
+  const api = await serverApi();
+  const [mine, cart, room] = await Promise.all([myPlace(), api.GET("/api/v1/cart", { params: { query: { lang } } }), roomHere(lang)]);
+  // Higher once the own number is confirmed here (D-215).
+  const most = { ...terms, max_order_value_santim: room?.at_most_santim ?? terms.max_order_value_santim };
   return (
     <div className="mx-auto max-w-5xl space-y-4">
       <NeedsScript words={t.cart.needsScript} />
+      <RoomWords room={room} lang={lang} />
       <GuestCheckout
         lang={lang}
-        t={{ guest: guestAtCheckout(t.guest), checkout: t.checkout, cart: cartAtCheckout(t.cart), apiErrors: { ...guestErrors(t), ...keepErrors(t) }, digital: digitalWords("guest", t.digital), steps: stepsOfCheckout(t.steps), opening: t.opening, place: t.place, keep: t.keep, time: t.time, town: finderWords(t.town) }}
+        t={{ guest: guestAtCheckout(t.guest), checkout: t.checkout, cart: cartAtCheckout(t.cart), apiErrors: { ...guestErrors(t), ...keepErrors(t) }, digital: digitalWords("guest", t.digital), steps: stepsOfCheckout(t.steps), opening: t.opening, place: t.place, keep: t.keep, time: t.time, town: finderWords(t.town), units: unitWords(t, linesOf(cart.data)) }}
         mine={mine}
-        terms={terms}
+        terms={most}
         intro={<h1 className="text-2xl font-extrabold">{t.guest.title}</h1>}
         more={
           <>
-            <p className="text-sm text-slate">{fill(t.guest.limit, { amount: formatPrice(terms.max_order_value_santim, lang) })}</p>
+            <p className="text-sm text-slate">{fill(t.guest.limit, { amount: formatPrice(most.max_order_value_santim, lang) })}</p>
             <PageLink href={signIn} className={LINK}>{t.guest.signInInstead}</PageLink>
           </>
         }

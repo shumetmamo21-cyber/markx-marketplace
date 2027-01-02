@@ -47,7 +47,9 @@ describe("how a problem is settled, in words (D-176)", () => {
   });
 
   it("names the goods that are wrong, and sends a shop's forms their own words only", () => {
-    expect(wrongGoods(problem(), [{ id: "a", title: "Phone", variant_label: "Black", quantity: 2 }], "en")).toBe("1 × Phone (Black)");
+    expect(wrongGoods(problem(), [{ id: "a", title: "Phone", variant_label: "Black", quantity: 2, unit: "piece" }], "en", {})).toBe("1 × Phone (Black)");
+    // Three kilos are not three pieces (D-215).
+    expect(wrongGoods(problem(), [{ id: "a", title: "Coffee", quantity: 2, unit: "kilo" }], "en", en.units)).toBe("1 kilo Coffee");
     for (const [, t] of both) {
       const words = shopProblemWords(t);
       expect(Object.values(words).every((one) => one.trim())).toBe(true);

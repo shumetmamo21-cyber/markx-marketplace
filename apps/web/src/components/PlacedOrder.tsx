@@ -2,7 +2,7 @@
 
 import { type ReactNode, useEffect, useState } from "react";
 
-import { orderLink } from "@/lib/guest-checkout";
+import { orderLink } from "@/lib/order-link";
 import { forgetKey, KEPT_MINUTES } from "@/lib/guest-order";
 import { type ErrorTexts, fill, type Locale, type Messages } from "@/lib/i18n";
 import { CHECK } from "@/lib/icons";

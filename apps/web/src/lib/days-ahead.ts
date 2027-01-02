@@ -3,7 +3,7 @@ import { addisDay } from "./format";
 // The days that a shop may name on an order. In a file of their own: the page of an order has no room for the rest
 // of what a new product needs (`listing.ts`, D-214).
 
-/** How far ahead goods made to order may be ready (D-114). */
+/** As `listing.ts` has it; `listing.test.ts` holds the two together. */
 export const MADE_TO_ORDER_MAX_DAYS = 90;
 
 /** The days a shop may give as "ready by" when it confirms an order made to

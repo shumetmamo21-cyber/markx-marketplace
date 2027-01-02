@@ -17,6 +17,7 @@ import { getMessages } from "@/lib/messages";
 import { listingRules } from "@/lib/rules";
 import { shopRefuses } from "@/lib/session";
 import { shopTitled } from "@/lib/title";
+import { howMany, priced } from "@/lib/units";
 import { BUTTON, BUTTON_QUIET, LINK } from "@/lib/ui";
 import { langOf } from "@/lib/words-lang";
 
@@ -68,18 +69,19 @@ export default async function ListingPage({ params, searchParams }: PageProps<"/
       <p className="text-slate">
         {[
           listing.category_name,
-          formatPrice(listing.price_santim, lang),
+          priced(formatPrice(listing.price_santim, lang), listing.unit, t.units),
           listing.digital_delivery
             ? t.digital[`badge_${listing.digital_delivery}`]
-            : listing.made_to_order_days !== null ? fill(l.madeToOrderBadge, { days: listing.made_to_order_days }) : fill(l.inStock, { count: listing.available }),
+            : listing.made_to_order_days !== null ? fill(l.madeToOrderBadge, { days: listing.made_to_order_days }) : fill(l.inStock, { count: howMany(listing.available, listing.unit, t.units) }),
+          listing.most_per_order !== null ? fill(t.seller.mostNow, { count: howMany(listing.most_per_order, listing.unit, t.units) }) : null,
           listing.choices?.length ? fill(t.sizes.several, { count: listing.choices.length }) : null,
           listing.handmade ? l.handmade : null,
         ].filter(Boolean).join(" · ")}
       </p>
-      {trades ? <NewBuyers most={rules?.guest_order_at_most_santim ?? null} santim={Math.max(listing.price_santim, ...(listing.choices ?? []).map((one) => one.price_santim))} lang={lang} t={t} /> : null}
+      {trades ? <NewBuyers limits={rules ? { most: rules.guest_order_at_most_santim, more: rules.confirmed_order_at_most_santim } : null} santim={Math.max(listing.price_santim, ...(listing.choices ?? []).map((one) => one.price_santim))} lang={lang} t={t} /> : null}
       <p className={`font-semibold ${state === "live" ? "text-highland" : state === "takenDown" ? "text-clay" : "text-slate"}`}>{preparing ? l.preparing : stateText[state]}</p>
       {state === "live" ? <PageLink href={`/${lang}/p/${listing.slug}`} className={LINK}>{l.view}</PageLink> : null}
-      <ListingEditor lang={lang} sellerId={sellerId} listing={listing} trades={trades} t={{ listings: listingRules(t.listings, rules), apiErrors: listingErrors(t), digital: t.digital, sizes: t.sizes }} />
+      <ListingEditor lang={lang} sellerId={sellerId} listing={listing} trades={trades} t={{ listings: listingRules(t.listings, rules), apiErrors: listingErrors(t), digital: t.digital, sizes: t.sizes, units: t.units }} />
     </div>
   );
 }
