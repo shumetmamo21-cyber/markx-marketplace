@@ -1,7 +1,6 @@
 import { priceToSantim } from "./amounts";
 import type { components } from "./api/schema";
 import { type DigitalKind, isDigitalKind } from "./digital";
-import { addisDay } from "./format";
 import { goesOf } from "./goes";
 import type { Locale } from "./i18n";
 import type { ListingValues } from "./listing-draft";
@@ -80,7 +79,7 @@ export function startLike(listing: Pick<components["schemas"]["SellerListingDeta
 }
 
 /** As the API keeps them (apps/api/markx/offers/service.py, orders/models.py). */
-export const MADE_TO_ORDER_MAX_DAYS = 90;
+export { MADE_TO_ORDER_MAX_DAYS } from "./days-ahead";
 export { cleanNote, NOTE_MAX_CHARS } from "./note";
 export const LISTING_CONDITIONS: readonly Condition[] = ["new", "used", "refurbished", "open_box"];
 
@@ -142,18 +141,7 @@ function carriedListing(form: Fields, text: (name: string) => string): ListingIn
   };
 }
 
-/** The days a shop may give as "ready by" when it confirms an order made to
- * order: from today in Addis Ababa to MADE_TO_ORDER_MAX_DAYS ahead, as the
- * date field's own limits. The API checks the same range. */
-export function readyByBounds(now: Date = new Date()): { min: string; max: string } {
-  return { min: addisDay(now), max: addisDay(new Date(now.getTime() + MADE_TO_ORDER_MAX_DAYS * 86_400_000)) };
-}
-
-/** The days on which goods for another town may arrive (D-180): from today to 30 days ahead. The API
- * checks the same. */
-export function arrivalBounds(now: Date = new Date()): { min: string; max: string } {
-  return { min: addisDay(now), max: addisDay(new Date(now.getTime() + 30 * 86_400_000)) };
-}
+export { arrivalBounds, readyByBounds } from "./days-ahead";
 
 export type ListingState = "live" | "hidden" | "ended" | "takenDown";
 

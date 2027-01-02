@@ -5,12 +5,12 @@ import { type ComponentProps, lazy, Suspense } from "react";
 // What only some orders need on the shop's page of an order: the answers to a problem (D-176, D-209), and the
 // link for the rider while it is on its way (D-161). That page has no room left (D-205), so each comes only with
 // an order that has it.
-const Answer = lazy(() => import("./ShopProblem").then(({ ShopAnswer }) => ({ default: ShopAnswer })));
-const Done = lazy(() => import("./ShopProblem").then(({ ShopDone }) => ({ default: ShopDone })));
-const Back = lazy(() => import("./ShopProblem").then(({ GoodsBack }) => ({ default: GoodsBack })));
-
-const Message = lazy(() => import("../ProblemMessageForm").then(({ ProblemMessageForm }) => ({ default: ProblemMessageForm })));
-const Photos = lazy(() => import("../PhotoUpload").then(({ PhotoUpload }) => ({ default: PhotoUpload })));
+const forms = () => import("./ProblemForms");
+const Answer = lazy(() => forms().then(({ ShopAnswer }) => ({ default: ShopAnswer })));
+const Done = lazy(() => forms().then(({ ShopDone }) => ({ default: ShopDone })));
+const Back = lazy(() => forms().then(({ GoodsBack }) => ({ default: GoodsBack })));
+const Message = lazy(() => forms().then(({ ProblemMessageForm }) => ({ default: ProblemMessageForm })));
+const Photos = lazy(() => forms().then(({ PhotoUpload }) => ({ default: PhotoUpload })));
 
 const Rider = lazy(() => import("./RiderLink").then(({ RiderLink }) => ({ default: RiderLink })));
 

@@ -15,13 +15,16 @@ export function deliveryLabel(t: Pick<Messages, "checkout">, method: string): st
 
 /** How a part of an order is paid, in words. Cash for goods the buyer
  * collects is paid at the shop, not at a door. */
-export function paymentLabel(t: Pick<Messages, "checkout">, method: string, delivery: string): string {
+/** What a way to pay is called: only these words of the checkout (D-214). */
+export type PayWords = { checkout: Pick<Messages["checkout"], Extract<keyof Messages["checkout"], `pay_${string}`>> };
+
+export function paymentLabel(t: PayWords, method: string, delivery: string): string {
   const words: Record<string, string> = t.checkout;
   return (method === "cash" && delivery === "shop_collection" ? words.pay_cash_shop : words[`pay_${method}`]) ?? method;
 }
 
 /** The same for several shops, each with its own way to bring its items. */
-export function paymentLabels(t: Pick<Messages, "checkout">, method: string, deliveries: readonly string[]): string {
+export function paymentLabels(t: PayWords, method: string, deliveries: readonly string[]): string {
   return [...new Set(deliveries.map((delivery) => paymentLabel(t, method, delivery)))].join(" · ");
 }
 

@@ -1,4 +1,5 @@
 import type { Messages } from "./i18n";
+import type { PayWords } from "./labels";
 
 const pick = <T extends object, K extends keyof T>(from: T, keys: readonly K[]) => Object.fromEntries(keys.map((key) => [key, from[key]])) as Pick<T, K>;
 
@@ -26,14 +27,17 @@ const SELLER = [
 const DIGITAL = ["keyFor", "keyHint", "release", "releaseLead"] as const satisfies readonly (keyof Messages["digital"])[];
 const DIGITAL_PAY = ["sayNotReceived", "sayNotReceivedLead", "endOrder", "endOrderLead"] as const satisfies readonly (keyof Messages["digitalPay"])[];
 
-export type SellerOrderWords = Pick<Messages, "checkout" | "apiErrors"> & {
+// Of the checkout only what each way to pay is called: all its words were on every order of a shop (D-214).
+const PAY = ["pay_cash", "pay_cash_shop", "pay_telebirr", "pay_bank_transfer", "pay_ethqr"] as const satisfies readonly (keyof PayWords["checkout"])[];
+
+export type SellerOrderWords = Pick<Messages, "apiErrors"> & PayWords & {
   seller: Pick<Messages["seller"], (typeof SELLER)[number]>;
   digital: Pick<Messages["digital"], (typeof DIGITAL)[number]>;
   digitalPay: Pick<Messages["digitalPay"], (typeof DIGITAL_PAY)[number]>;
 };
 
 export const sellerOrderWords = (t: Messages): SellerOrderWords => ({
-  seller: pick(t.seller, SELLER), digital: pick(t.digital, DIGITAL), digitalPay: pick(t.digitalPay, DIGITAL_PAY), checkout: t.checkout, apiErrors: t.apiErrors,
+  seller: pick(t.seller, SELLER), digital: pick(t.digital, DIGITAL), digitalPay: pick(t.digitalPay, DIGITAL_PAY), checkout: pick(t.checkout, PAY), apiErrors: t.apiErrors,
 });
 
 // What both checkouts leave at home of the words of the cart and of ordering as a guest (D-187): those

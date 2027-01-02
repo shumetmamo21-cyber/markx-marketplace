@@ -4,12 +4,12 @@ The whole month is April 2027, the first month after the founding period, so all
 in it: whose free months are over, whose end while it runs, whose go on, and who never had any. The
 week is the last one of the same month, with the same ends.
 
-On GitHub the month is played in two pieces at the same time (D-196): most of the time goes to the
-days themselves, however few orders they have, so the stories are shared out and not the days. Each
+On GitHub the month is played in four pieces at the same time (D-196, D-214): much of the time goes to
+the days themselves, however few orders they have, so the stories are shared out and not the days. Each
 piece is a whole market for the whole month, with every shop, all goods and the same three troubles,
-and half of the orders; together they play each way at least four times. Orders, money, news and
-everything that staff see are laid beside the book every day in both; each product of each shop on
-every second day, in one piece on the odd days and in the other on the even ones.
+and a quarter of the orders; together they play each way at least four times. Orders, money, news and
+everything that staff see are laid beside the book every day in each; each product of each shop on
+every second day, in two pieces on the odd days and in the other two on the even ones.
 """
 
 from __future__ import annotations
@@ -51,11 +51,11 @@ class Plan:
 MONTH = Plan(
     date(2027, 4, 1), date(2027, 4, 30), each_way=3, a_day=16, buyers=200, products=500, seed=170
 )
-HALVES = {
-    f"{number}/2": replace(
-        MONTH, each_way=2, a_day=9, seed=MONTH.seed + number - 1, goods_on=number % 2
+PIECES = {
+    f"{number}/4": replace(
+        MONTH, each_way=1, a_day=5, seed=MONTH.seed + number - 1, goods_on=number % 2
     )
-    for number in (1, 2)
+    for number in (1, 2, 3, 4)
 }
 WEEK = Plan(
     date(2027, 4, 24), date(2027, 4, 30), each_way=1, a_day=14, buyers=80, products=160, seed=170

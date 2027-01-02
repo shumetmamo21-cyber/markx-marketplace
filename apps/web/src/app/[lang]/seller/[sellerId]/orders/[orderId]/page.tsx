@@ -31,7 +31,7 @@ import { BuyerSaidPaid, EndedByStaff } from "@/components/DigitalPaySaid";
 import { Note } from "@/components/Note";
 import { PageLink } from "@/components/PageLink";
 import { ProductThumb } from "@/components/ProductThumb";
-import { ShopReceived } from "@/components/ReceivedPart";
+import { ShopReceived } from "@/components/ShopReceived";
 import { NotAllowed } from "@/components/seller/NotAllowed";
 import { RiderLink } from "@/components/seller/OrderLate";
 import { ShopProblemCard } from "@/components/seller/ShopProblemCard";

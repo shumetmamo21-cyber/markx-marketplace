@@ -9,7 +9,7 @@ import { sizedGoods } from "@/lib/which-size";
 
 import { Note } from "../Note";
 import { PageLink } from "../PageLink";
-import { OfferLines, ProblemFacts, ProblemTalk } from "../ProblemCard";
+import { OfferLines, ProblemFacts, ProblemTalk } from "../ProblemParts";
 import { GoodsBack, PhotoUpload, ProblemMessageForm, ShopAnswer, ShopDone } from "./OrderLate";
 
 type Order = components["schemas"]["SellerOrderOut"];
