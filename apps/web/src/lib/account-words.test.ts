@@ -108,4 +108,15 @@ describe("the words the account's forms get", () => {
     const weight = (words: object) => new TextEncoder().encode(JSON.stringify(words)).length;
     expect(weight(accountErrors(am))).toBeLessThan(weight(am.apiErrors) * 0.4);
   });
+
+  it("carries what taking a Telegram account off can answer only beside that form", () => {
+    const gone = Object.keys(accountErrors(en)).filter((code) => !(code in accountErrors(en, false)));
+    // Each is said by the API's file of taking it off, and by no other file.
+    expect(gone.length).toBeGreaterThan(5);
+    const others = readdirSync(join(API, "accounts")).filter((file) => file.endsWith(".py") && file !== "telegram_removal.py").map((file) => readFileSync(join(API, "accounts", file), "utf8")).join("\n");
+    for (const code of gone) expect(others, code).not.toContain(`"${code}"`);
+    for (const code of gone) expect(readFileSync(join(API, "accounts", "telegram_removal.py"), "utf8"), code).toContain(`"${code}"`);
+    // No other form of the page asks for the routes that answer so.
+    for (const file of ["AccountForms", "EmailSettings", "NewAddress", "TelegramConnection"]) expect(readFileSync(join(COMPONENTS, `${file}.tsx`), "utf8"), file).not.toContain("/telegram/removal");
+  });
 });

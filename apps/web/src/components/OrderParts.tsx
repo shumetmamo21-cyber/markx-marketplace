@@ -14,7 +14,7 @@ import { CARD, HEADING, LINK } from "@/lib/ui";
 import { times } from "@/lib/units";
 
 import { AmountLine, WithAmount } from "./AmountLine";
-import { PayNumber } from "./DigitalPay";
+import { PayNumber } from "./PayNumber";
 import { FoldTitle } from "./Fold";
 import { Icon } from "./Icon";
 import { MadeToOrderLine } from "./MadeToOrder";

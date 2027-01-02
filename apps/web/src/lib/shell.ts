@@ -33,7 +33,16 @@ function which(w: Window, d: Document, key: string, name: string, more: string) 
     say();
     d.addEventListener("visibilitychange", say);
     // The server made this page for the other one. Never twice, where a browser takes no cookie.
-    if (before !== app && said() === app) w.location.reload();
+    if (before !== app && said() === app) return w.location.reload();
+    // Nor is the word always with the request that follows it: a browser writes its cookies a moment later. So the
+    // page says for whom it was made (`data-app`). Three times at most, in a row: the tab's name counts them.
+    d.addEventListener("DOMContentLoaded", () => {
+      const made = d.getElementById("main")?.dataset.app;
+      if (made != null && !made === app && said() === app && w.name.length < 3) {
+        w.name += ".";
+        w.location.reload();
+      } else w.name = "";
+    });
   } catch {}
 }
 

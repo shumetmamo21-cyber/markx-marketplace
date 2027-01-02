@@ -265,7 +265,21 @@ with session_scope() as db:
   await app.waitForURL((url) => !url.searchParams.has('app'));
   await app.waitForLoadState('networkidle');
   expect(!new URL(app.url()).searchParams.has('app'), 'the word stays in the address');
+  // The page says for whom it was made; one that was made for the browser the tab asks for again by itself.
+  await until(app, () => document.querySelector('main')?.dataset.app === '1', undefined, 'the page in the app was made for the browser');
   expect(!(await there(app)), 'the app shows a digital product');
+  // Now and then the browser writes the word a moment after the page was asked for, and the page is made for the
+  // browser: played here. The tab sees it, and asks again.
+  let late = true;
+  await app.route((url) => url.pathname === '/en/search', async (route) => {
+    const headers = await route.request().allHeaders();
+    if (late) headers.cookie = (headers.cookie ?? '').replace(/(?:^|; )(?:markx_|__Host-)shell=app/, '');
+    late = false;
+    await route.continue({ headers });
+  });
+  await app.goto(`${BASE}${search}`);
+  await until(app, (words) => !document.querySelector('main').innerText.includes(words) && document.querySelector('main').dataset.app === '1', title, 'the app keeps a page that was made for the browser');
+  await app.unroute((url) => url.pathname === '/en/search');
   // A page that leads on, as to signing in: the tab is the app's all the same.
   const second = await context.newPage();
   watch(second, 'app');

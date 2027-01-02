@@ -79,9 +79,14 @@ export const ACCOUNT_ERRORS = [
 
 export type AccountErrors = Pick<Messages["apiErrors"], (typeof ACCOUNT_ERRORS)[number]>;
 
-/** The same table for every form of one page, so that the page carries it once. */
-export function accountErrors(t: Pick<Messages, "apiErrors">): AccountErrors {
-  return Object.fromEntries(ACCOUNT_ERRORS.map((code) => [code, t.apiErrors[code]])) as AccountErrors;
+/** Only the form that takes a Telegram account off for good can come back with these. Not
+ * `telegram_removal_waits`: connecting another one meets it. */
+const OF_TAKING_OFF = /^telegram_(?:none_to_remove|removal_(?!waits))/;
+
+/** The same table for every form of one page, so that the page carries it once. `takesOff`: whether the
+ * form that takes a Telegram account off is on it. */
+export function accountErrors(t: Pick<Messages, "apiErrors">, takesOff = true): AccountErrors {
+  return Object.fromEntries(ACCOUNT_ERRORS.filter((code) => takesOff || !OF_TAKING_OFF.test(code)).map((code) => [code, t.apiErrors[code]])) as AccountErrors;
 }
 
 const FORMS = [
