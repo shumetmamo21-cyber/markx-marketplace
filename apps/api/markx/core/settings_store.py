@@ -451,7 +451,7 @@ _WRITTEN: tuple[SettingSpec, ...] = (
         3,
         "int",
         'A buyer from whom so many shops take no orders stands on the staff\'s page "Shut out" (the '
-        "founder's words of 2 January 2027, D-216). By that alone nobody is shut out of MarkX.",
+        "founder's words of 2 January 2027, D-216). By that alone nobody is shut out of [[brand]].",
         2,
         50,
     ),

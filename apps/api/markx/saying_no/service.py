@@ -15,6 +15,7 @@ from markx.accounts.models import User
 from markx.audit.service import Actor, record_by
 from markx.catalog.models import ProductTranslation
 from markx.core import settings_store
+from markx.core.brand import BRAND
 from markx.core.errors import Conflict, NotFound, PermissionDenied
 from markx.core.phone import mask_phone
 from markx.offers.models import Offer
@@ -331,7 +332,7 @@ def _who_ordered(db: Session, seller_id: uuid.UUID, seller_order_id: uuid.UUID) 
     own = phone if user_id is not None else guest_phone
     number_hash = number.number_ref(own) if own else confirmed
     if user_id is None and number_hash is None:
-        raise NotFound("buyer_forgotten", "MarkX does not know any more who ordered this.")
+        raise NotFound("buyer_forgotten", f"{BRAND} does not know any more who ordered this.")
     return user_id, number_hash
 
 
@@ -364,7 +365,7 @@ def refuse(
             raise NotFound("question_not_found", "That question was not found.")
         user_id = asked.asker_user_id
         if user_id is None:
-            raise NotFound("buyer_forgotten", "MarkX does not know any more who asked this.")
+            raise NotFound("buyer_forgotten", f"{BRAND} does not know any more who asked this.")
         # The account alone: the shop could type the numbers that it knows, one after the other, and would see
         # with which of them nothing can be ordered any more; so it would learn who asked (D-172).
         phone_hash = None
@@ -504,7 +505,7 @@ def say_from_when(db: Session, actor: Actor, seller: Seller, santim: int | None)
     """From which sum on only orders with a confirmed number come; 0: every order; None: none."""
     if santim is not None and not number.available():
         raise Conflict(
-            "numbers_not_confirmed_now", "MarkX cannot confirm phone numbers at the moment."
+            "numbers_not_confirmed_now", f"{BRAND} cannot confirm phone numbers at the moment."
         )
     before = seller.confirmed_number_from_santim
     if before == santim:
