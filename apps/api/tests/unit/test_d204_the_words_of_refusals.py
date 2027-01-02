@@ -213,3 +213,20 @@ def test_every_refusal_on_the_page_of_an_order_has_its_words_there() -> None:
     beside = {"account_password_required", "recent_sign_in_required", "staff_password_required",
               "order_on_another_phone", "phone_cannot", "phone_off"}  # fmt: skip
     assert refused - there - beside == set()
+
+
+def test_every_refusal_of_a_shops_page_of_photos_has_its_words_there() -> None:
+    """D-216: this page carried the refusals of everything. Its forms: another photo, and taking one down."""
+    forms = ("/seller/{seller_id}/products/{product_id}/photos", "/seller/{seller_id}/photos/")
+    routes = [
+        one
+        for router in vars(images).values()
+        if isinstance(router, APIRouter)
+        for one in router.routes
+        if one.path.startswith(forms)  # type: ignore[attr-defined]
+    ]
+    assert len(routes) >= 3, routes
+    refused = _refused(routes)
+    assert {"image_not_a_photo", "too_many_images"} <= refused
+    refused -= {"staff_password_required"}
+    assert refused - _there("page-errors.ts", "STORE_ERRORS") == set()

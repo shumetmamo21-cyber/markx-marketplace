@@ -4,7 +4,7 @@ import { useState } from "react";
 
 import { useActing } from "@/lib/acting";
 import { browserApi, errorCode } from "@/lib/api/browser";
-import { apiErrorText, type Messages } from "@/lib/i18n";
+import { apiErrorText, type ErrorTexts, type Messages } from "@/lib/i18n";
 import { BUTTON_DANGER } from "@/lib/ui";
 
 import { AskFirst } from "./AskFirst";
@@ -15,7 +15,7 @@ import { ProblemNotice } from "./Resilience";
 // that the photo is the shop's and still up. The button goes with it, so what
 // was done is said above the photos (`Notices`, D-124). `asks`: where the shop
 // may add no other photo now, one tap does not take this one down for good.
-export function WithdrawPhotoButton({ sellerId, imageId, asks, t }: { sellerId: string; imageId: string; asks: boolean; t: Pick<Messages, "seller" | "apiErrors"> }) {
+export function WithdrawPhotoButton({ sellerId, imageId, asks, t }: { sellerId: string; imageId: string; asks: boolean; t: ErrorTexts & { seller: Pick<Messages["seller"], "photoWithdraw" | "photoWithdrawAsk" | "photoWithdrawYes" | "photoWithdrawNo" | "photoWithdrawn"> } }) {
   const { busy, act } = useActing();
   // Null until it is asked for the first time.
   const [asking, setAsking] = useState<boolean | null>(null);
