@@ -19776,6 +19776,7 @@ Google Play asks it of every app in which people write for others: "Apps that pr
 | Test | Why |
 | --- | --- |
 | `tests/db/test_protection.py` | Three tables more that the role for analysis does not read |
+| `tests/api/test_d190_important_steps.py` | The list of what owner and staff may do has the four new ways of a shop |
 | `menu.test.ts` (shop and staff), `account-and-seller-pages.test.ts`, `guide.test.ts`, `what-a-browser-keeps.test.ts` | One page more for a shop and one for staff, one way more in the account, one answer more in Help, one cookie more that the draft about privacy names |
 | `browsing-pages.test.ts`, `sizes-on-pages.test.ts`, `last-check.test.ts` | The home page asks whether somebody has hidden something |
 | The journeys `at-the-field`, `every-page-a11y` | The new pages |
