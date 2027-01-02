@@ -13,7 +13,7 @@ export function sellerMenu(
   lang: string,
   sellerId: string,
   membership: { capabilities: readonly string[]; store_slug: string | null; status?: string },
-  t: Pick<Messages, "seller" | "digitalPay" | "hours" | "questions" | "sending" | "posts">,
+  t: Pick<Messages, "seller" | "digitalPay" | "hours" | "questions" | "sending" | "posts" | "refusing">,
 ): MenuItem[] {
   const can = new Set(membership.capabilities);
   const s = t.seller;
@@ -40,6 +40,8 @@ export function sellerMenu(
     ["edit_store", "/hours", t.hours.menu, CLOCK, false],
     // Where it sends, who carries it, the price and the days (D-180).
     ["edit_store", "/delivery", t.sending.title, TRUCK, false],
+    // From whom it takes no orders, and only orders with a confirmed number (D-216).
+    ["edit_store", "/refused", t.refusing.nav, SHIELD, false],
     ["manage_staff", "/team", s.navTeam, PERSON, false],
     ["change_legal_details", "/documents", s.navDocuments, PAPER, false],
     ["change_legal_details", "/legal", s.navLegal, SHIELD, false],

@@ -6244,6 +6244,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/seller/{seller_id}/buyers-refused/whom": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Whom Is It
+         * @description Whoever placed this order or asked this question, before the shop says no to them.
+         */
+        get: operations["whom_is_it_api_v1_seller__seller_id__buyers_refused_whom_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/seller/{seller_id}/buyers-refused/{refusal_id}": {
         parameters: {
             query?: never;
@@ -15584,7 +15604,7 @@ export interface components {
             id: string;
             /**
              * Name
-             * @description As it stands on that order; empty for a question.
+             * @description While the shop may see it (blueprint C.5).
              */
             name: string | null;
             /** Order Code */
@@ -19139,6 +19159,31 @@ export interface components {
             town_name_am: string;
             /** Town Name En */
             town_name_en: string;
+        };
+        /**
+         * WhomOut
+         * @description Whoever placed an order, or asked a question, as the shop knows them.
+         */
+        WhomOut: {
+            /**
+             * Known
+             * @description MarkX still knows who it is.
+             */
+            known: boolean;
+            /**
+             * Name
+             * @description While the shop may see it: after it accepted the order.
+             */
+            name: string | null;
+            /** Order Code */
+            order_code: string | null;
+            /** Question */
+            question: string | null;
+            /**
+             * Refused
+             * @description The shop takes no orders from them already.
+             */
+            refused: boolean;
         };
         /** WishOut */
         WishOut: {
@@ -29788,9 +29833,7 @@ export interface operations {
     };
     buyers_refused_api_v1_seller__seller_id__buyers_refused_get: {
         parameters: {
-            query?: {
-                lang?: string;
-            };
+            query?: never;
             header?: never;
             path: {
                 seller_id: string;
@@ -29821,9 +29864,7 @@ export interface operations {
     };
     refuse_a_buyer_api_v1_seller__seller_id__buyers_refused_post: {
         parameters: {
-            query?: {
-                lang?: string;
-            };
+            query?: never;
             header?: never;
             path: {
                 seller_id: string;
@@ -29858,9 +29899,7 @@ export interface operations {
     };
     only_confirmed_numbers_api_v1_seller__seller_id__buyers_refused_confirmed_numbers_put: {
         parameters: {
-            query?: {
-                lang?: string;
-            };
+            query?: never;
             header?: never;
             path: {
                 seller_id: string;
@@ -29893,11 +29932,43 @@ export interface operations {
             };
         };
     };
-    take_a_buyer_again_api_v1_seller__seller_id__buyers_refused__refusal_id__delete: {
+    whom_is_it_api_v1_seller__seller_id__buyers_refused_whom_get: {
         parameters: {
             query?: {
-                lang?: string;
+                seller_order_id?: string | null;
+                question_id?: string | null;
             };
+            header?: never;
+            path: {
+                seller_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WhomOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    take_a_buyer_again_api_v1_seller__seller_id__buyers_refused__refusal_id__delete: {
+        parameters: {
+            query?: never;
             header?: never;
             path: {
                 refusal_id: string;

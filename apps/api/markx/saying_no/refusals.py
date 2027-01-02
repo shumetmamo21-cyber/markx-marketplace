@@ -67,6 +67,9 @@ class Buyer:
         return self.user_id is not None or bool(self.numbers)
 
 
+NOBODY = Buyer()
+
+
 def buyer(
     db: Session, user: User | None, *, here: bytes | None, now: datetime,
     phones: Iterable[str | None] = (),

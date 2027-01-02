@@ -66,9 +66,19 @@ class RefusedBuyerOut(BaseModel):
     id: uuid.UUID
     seller_order_id: uuid.UUID | None
     order_code: str | None
-    name: str | None = Field(description="As it stands on that order; empty for a question.")
+    name: str | None = Field(description="While the shop may see it (blueprint C.5).")
     question: str | None
     refused_at: datetime
+
+
+class WhomOut(BaseModel):
+    """Whoever placed an order, or asked a question, as the shop knows them."""
+
+    order_code: str | None
+    name: str | None = Field(description="While the shop may see it: after it accepted the order.")
+    question: str | None
+    known: bool = Field(description="MarkX still knows who it is.")
+    refused: bool = Field(description="The shop takes no orders from them already.")
 
 
 class SayingNoOut(BaseModel):

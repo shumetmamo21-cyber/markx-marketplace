@@ -420,7 +420,8 @@
     "stops": "Not delivered to {place}: {goods}. Without that, the rest is delivered.",
     "stopsCollect": "You can also pick up everything at the shop in {town}.",
     "problem_choice": "This product comes in several sizes or colours now. Choose yours.",
-    "problem_not_here": "This is sold on the website alone, and not in the app or inside Telegram. Take it out to order the rest, or open your cart in the browser."
+    "problem_not_here": "This is sold on the website alone, and not in the app or inside Telegram. Take it out to order the rest, or open your cart in the browser.",
+    "problem_refused": "This shop takes no orders from you. Remove this to order the rest."
   },
   "checkout": {
     "title": "Checkout",
@@ -1211,7 +1212,19 @@
     "draft_goes_up": "This one is being put up now.",
     "draft_not_complete": "Something is still missing in this draft.",
     "photo_not_found": "That photo is not there any more.",
-    "channel_not_found": "That channel is not there any more."
+    "channel_not_found": "That channel is not there any more.",
+    "hidden_full": "You have hidden very many. Bring some of them back first.",
+    "own_store_hidden": "You work for this shop: you cannot hide it.",
+    "own_words_hidden": "You wrote this yourself.",
+    "words_not_found": "This is not there any more.",
+    "hidden_not_found": "This is not there any more. Perhaps you have brought it back already.",
+    "store_hidden": "You have hidden this shop.",
+    "buyer_forgotten": "[[brand]] does not know any more who this was.",
+    "refusal_not_found": "This is not there any more.",
+    "numbers_not_confirmed_now": "[[brand]] cannot confirm phone numbers at the moment.",
+    "shop_takes_no_questions_from_you": "This shop takes no questions from you.",
+    "shop_takes_none_from_you": "This shop takes no orders from you.",
+    "shop_wants_confirmed_number": "This shop takes such an order only with a confirmed phone number."
   },
   "seller": {
     "title": "Seller centre",
@@ -2502,7 +2515,10 @@
       "offer": "A listing",
       "store": "A shop",
       "review": "A review",
-      "question": "A question"
+      "question": "A question",
+      "buyer": "A buyer",
+      "review_writer": "Who wrote a review",
+      "question_writer": "Who asked a question"
     },
     "reportReason": {
       "counterfeit": "Counterfeit",
@@ -2628,7 +2644,11 @@
     "note": "Anything else [[brand]] should know (optional)",
     "send": "Send report",
     "thanks": "Thank you. [[brand]] will look at it.",
-    "question": "Report this question"
+    "question": "Report this question",
+    "what": "What do you report?",
+    "whatWords": "What is written here",
+    "whatPerson": "The person who wrote it",
+    "buyer": "Report this buyer to [[brand]]"
   },
   "pictures": {
     "title": "Pictures",
@@ -5313,5 +5333,61 @@
     "metre_one": "metre",
     "metre_many": "metres",
     "metre_price": "{price} a metre"
+  },
+  "hidden": {
+    "title": "What you have hidden",
+    "menuNote": "Shops and people you do not want to see",
+    "lead": "Only you know this. Nobody is told that you have hidden them.",
+    "inThisBrowser": "It is kept in this browser. Once you sign in, your account keeps it.",
+    "none": "You have hidden nothing.",
+    "noneHow": "A shop you hide on its page; a person below a review or a question.",
+    "shops": "Shops",
+    "people": "People",
+    "somebody": "Somebody who wrote about {product}",
+    "since": "Hidden on {date}",
+    "back": "Show again",
+    "isBack": "It is there again.",
+    "shop": "Hide this shop",
+    "shopLead": "You do not see its goods, its offers and its page any more, also not in the search. What lies in your cart from there goes out of it. The shop is not told. An order that is open goes on.",
+    "shopYes": "Yes, hide it",
+    "shopDone": "You do not see {shop} any more.",
+    "shopGone": "You have hidden {shop}.",
+    "person": "Show me nothing more from this person",
+    "personDone": "Done. You see nothing more from this person.",
+    "toList": "What you have hidden"
+  },
+  "refusing": {
+    "nav": "Orders you do not take",
+    "lead": "Here you say from whom your shop takes no orders, and whether you want a confirmed phone number.",
+    "toThisOrder": "Take no more orders from this buyer, or report them",
+    "toThisQuestion": "Take no more questions from this person, or report them",
+    "whoOrdered": "{name}, order {code}",
+    "whoAsked": "Whoever asked you: “{question}”",
+    "what": "Your shop takes no more orders and no more questions from them. What is open goes on. They are not told; they read it when they want to order from you again, and not why. Other shops are not concerned.",
+    "press": "Take no more orders from them",
+    "done": "Your shop takes no more orders from them.",
+    "listTitle": "From whom you take no orders",
+    "none": "Your shop takes orders from everybody.",
+    "noneHow": "You find the way to it at the bottom of an order, and below a question.",
+    "since": "Since {date}",
+    "again": "Take orders again",
+    "againDone": "Your shop takes orders from them again.",
+    "numberTitle": "Only with a confirmed phone number",
+    "numberLead": "Buyers confirm their number in Telegram with one press. It is their own then, and somebody answers it. Buyers read it on the page of your products. Some have no Telegram: they cannot order from you then.",
+    "numberOff": "I take every order",
+    "numberAll": "Only orders with a confirmed number",
+    "numberFrom": "Only from a sum on",
+    "numberSum": "From how many birr on",
+    "numberSave": "Save",
+    "numberSaved": "Saved.",
+    "numberNotNow": "[[brand]] cannot confirm phone numbers at the moment, so every order comes as before.",
+    "staffTitle": "Shut out by shops",
+    "staffLead": "Nothing follows from this by itself: nobody is shut out of [[brand]] because of it. Look at the orders, and talk to both sides.",
+    "staffBuyers": "Buyers from whom at least {count} shops take no orders",
+    "staffShops": "Shops that took no more orders from at least {count} buyers in 30 days",
+    "staffNone": "None.",
+    "staffUnknown": "A number that is not known any more",
+    "staffCount": "{count} buyers",
+    "staffLast": "last on {date}"
   }
 }

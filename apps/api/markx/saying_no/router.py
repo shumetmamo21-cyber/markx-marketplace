@@ -24,7 +24,7 @@ from markx.accounts.deps import (
 from markx.accounts.models import SessionKind
 from markx.accounts.permissions import SellerCapability, StaffCapability
 from markx.core import cookies, ratelimit
-from markx.core.errors import PermissionDenied
+from markx.core.errors import PermissionDenied, ValidationFailed
 from markx.core.http import Db, client_ip
 from markx.core.schemas import Ok
 from markx.orders import number
@@ -41,6 +41,7 @@ from markx.saying_no.schemas import (
     SayingNoOut,
     ShopHiddenOut,
     ToLookAtOut,
+    WhomOut,
 )
 
 router = APIRouter(prefix="/hidden", tags=["hidden"])
@@ -144,10 +145,10 @@ def bring_back(
     return Ok()
 
 
-def _of_shop(db: Db, context: SellerContext, lang: str) -> SayingNoOut:
+def _of_shop(db: Db, context: SellerContext) -> SayingNoOut:
     return SayingNoOut.model_validate(
         {
-            "buyers": service.of_shop(db, context.seller.id, lang),
+            "buyers": service.of_shop(db, context.seller.id),
             "confirmed_number_from_santim": context.seller.confirmed_number_from_santim,
             "can_confirm_numbers": number.available(),
         }
@@ -155,41 +156,56 @@ def _of_shop(db: Db, context: SellerContext, lang: str) -> SayingNoOut:
 
 
 @seller_router.get("", response_model=SayingNoOut)
-def buyers_refused(context: Runs, db: Db, lang: Lang = "am") -> SayingNoOut:
+def buyers_refused(context: Runs, db: Db) -> SayingNoOut:
     """From whom this shop takes no orders, and when it wants a confirmed phone number."""
-    return _of_shop(db, context, lang)
+    return _of_shop(db, context)
+
+
+@seller_router.get("/whom", response_model=WhomOut)
+def whom_is_it(
+    context: Runs,
+    db: Db,
+    seller_order_id: uuid.UUID | None = None,
+    question_id: uuid.UUID | None = None,
+) -> WhomOut:
+    """Whoever placed this order or asked this question, before the shop says no to them."""
+    if (seller_order_id is None) == (question_id is None):
+        raise ValidationFailed("validation_failed", "Name one order or one question.")
+    return WhomOut.model_validate(
+        service.whom(
+            db, context.seller.id, seller_order_id=seller_order_id, question_id=question_id
+        )
+    )
 
 
 @seller_router.post("", response_model=SayingNoOut)
-def refuse_a_buyer(
-    body: RefuseBuyerIn, context: Runs, request: Request, db: Db, lang: Lang = "am"
-) -> SayingNoOut:
+def refuse_a_buyer(body: RefuseBuyerIn, context: Runs, request: Request, db: Db) -> SayingNoOut:
     """Take no more orders and questions from whoever placed this order, or asked this. What is open goes
     on; the buyer is not told, and reads it when they order here again."""
     service.refuse(
         db, context.principal.actor(request), context.seller, seller_order_id=body.seller_order_id,
         question_id=body.question_id,
     )  # fmt: skip
-    return _of_shop(db, context, lang)
+    return _of_shop(db, context)
 
 
 @seller_router.delete("/{refusal_id}", response_model=SayingNoOut)
 def take_a_buyer_again(
-    refusal_id: uuid.UUID, context: Runs, request: Request, db: Db, lang: Lang = "am"
+    refusal_id: uuid.UUID, context: Runs, request: Request, db: Db
 ) -> SayingNoOut:
     service.take_back(db, context.principal.actor(request), context.seller, refusal_id)
     db.flush()
-    return _of_shop(db, context, lang)
+    return _of_shop(db, context)
 
 
 @seller_router.put("/confirmed-numbers", response_model=SayingNoOut)
 def only_confirmed_numbers(
-    body: ConfirmedNumbersIn, context: Runs, request: Request, db: Db, lang: Lang = "am"
+    body: ConfirmedNumbersIn, context: Runs, request: Request, db: Db
 ) -> SayingNoOut:
     """From which sum on this shop takes only orders with a phone number that Telegram confirmed."""
     service.say_from_when(db, context.principal.actor(request), context.seller, body.from_santim)
     db.flush()
-    return _of_shop(db, context, lang)
+    return _of_shop(db, context)
 
 
 @admin_router.get("", response_model=ToLookAtOut)

@@ -67,12 +67,18 @@ def test_from_now_on_this_shop_takes_nothing_from_them_and_the_others_do(
     said = _refuse(bazaar, order)
     assert said.status_code == 200, said.text
     (listed,) = said.json()["buyers"]
-    assert (listed["order_code"], listed["name"]) == (order["code"], "Sara Bekele")
+    # The name only once the shop has accepted, as everywhere (blueprint C.5).
+    assert (listed["order_code"], listed["name"]) == (order["code"], None)
     assert _refuse(bazaar, order).json()["buyers"] == [listed]  # twice is once
 
     # What is open goes on.
     part = order["seller_orders"][0]["id"]
     assert bazaar.a.post(f"/seller/{bazaar.a_id}/orders/{part}/confirm").status_code == 200
+    whom = bazaar.a.get(f"{_path(bazaar)}/whom", params={"seller_order_id": part}).json()
+    assert whom == {
+        "order_code": order["code"], "name": "Sara Bekele", "question": None, "known": True,
+        "refused": True,
+    }  # fmt: skip
 
     # The page of the product and the cart say it before anything is typed, and never why.
     room = _room(who[0], offer_id=bazaar.a128["id"])

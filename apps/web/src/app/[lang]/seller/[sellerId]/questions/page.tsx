@@ -14,6 +14,7 @@ import { isLocale } from "@/lib/i18n";
 import { getMessages } from "@/lib/messages";
 import { askedMore } from "@/lib/more";
 import { reportTexts } from "@/lib/report";
+import { shopRefuses } from "@/lib/session";
 import { shopTitled } from "@/lib/title";
 import { CARD, HEADING, LINK } from "@/lib/ui";
 import { langOf } from "@/lib/words-lang";
@@ -41,13 +42,15 @@ export default async function SellerQuestionsPage({ params, searchParams }: Page
   if (!found) return <NotAllowed lang={lang} sellerId={sellerId} t={t} />;
   const words = { questions: { answer: q.answer, answerHint: q.answerHint, answerSend: q.answerSend, answerChange: q.answerChange, answerSaved: q.answerSaved }, apiErrors: t.apiErrors };
   const report = reportTexts(t);
+  // Owner and managers say no to somebody, and report the person there (D-216).
+  const runs = (await shopRefuses(sellerId, "edit_store")) === null;
   const one = (question: components["schemas"]["ShopQuestionOut"]) => (
     <li key={question.id} className={`${CARD} space-y-2 p-4`} data-question={question.id}>
       <p><PageLink href={`/${lang}/p/${question.product_slug}`} className={LINK}><span lang={langOf(question.product_name, lang)} className="wrap-anywhere">{question.product_name}</span></PageLink></p>
       <p lang={langOf(question.question, lang)} className="text-lg font-semibold whitespace-pre-line wrap-anywhere">{question.question}</p>
       <p className="text-sm text-slate">{formatDateTime(question.asked_at, lang)} · {question.only_for_me ? q.shopPrivate : q.shopPublic}</p>
       <AnswerForm sellerId={sellerId} questionId={question.id} current={question.answer} t={words} />
-      <ReportForm target={{ type: "question", id: question.id }} t={report} />
+      {runs ? <p><PageLink href={`/${lang}/seller/${sellerId}/refused?question=${question.id}`} className={LINK}>{t.refusing.toThisQuestion}</PageLink></p> : <ReportForm target={{ type: "question", id: question.id }} t={report} />}
     </li>
   );
   return (

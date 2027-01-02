@@ -11,6 +11,7 @@ import { ShowMore } from "@/components/ShowMore";
 import { serverApi } from "@/lib/api/server";
 import { MOST_OTHERS, moreAsked, OTHERS_STEP } from "@/lib/browse";
 import { myPlace } from "@/lib/here";
+import { hidesSomething } from "@/lib/session";
 import { isLocale } from "@/lib/i18n";
 import { NEXT, SHIELD, TAG, TRUCK } from "@/lib/icons";
 import { getMessages } from "@/lib/messages";
@@ -43,7 +44,7 @@ function Group({ id, title, all, allWords, children }: { id: string; title: stri
 export default async function HomePage({ params, searchParams }: PageProps<"/[lang]">) {
   const { lang } = await params;
   if (!isLocale(lang)) notFound();
-  const [t, raw, api, mine] = await Promise.all([getMessages(lang), searchParams, serverApi(), myPlace()]);
+  const [t, raw, api, mine] = await Promise.all([getMessages(lang), searchParams, hidesSomething().then((own) => serverApi({ own })), myPlace()]);
   const others = moreAsked(raw.more);
   const { data: page } = await asked(mine?.zone, (zone) => api.GET("/api/v1/search/home", { params: { query: { lang, others, zone } } }));
   const h = t.home;

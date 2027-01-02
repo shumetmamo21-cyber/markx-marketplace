@@ -18454,7 +18454,7 @@
                 "type": "null"
               }
             ],
-            "description": "As it stands on that order; empty for a question.",
+            "description": "While the shop may see it (blueprint C.5).",
             "title": "Name"
           },
           "order_code": {
@@ -27880,6 +27880,64 @@
           "region_name_en"
         ],
         "title": "WhereOut",
+        "type": "object"
+      },
+      "WhomOut": {
+        "description": "Whoever placed an order, or asked a question, as the shop knows them.",
+        "properties": {
+          "known": {
+            "description": "MarkX still knows who it is.",
+            "title": "Known",
+            "type": "boolean"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "While the shop may see it: after it accepted the order.",
+            "title": "Name"
+          },
+          "order_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Order Code"
+          },
+          "question": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Question"
+          },
+          "refused": {
+            "description": "The shop takes no orders from them already.",
+            "title": "Refused",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "order_code",
+          "name",
+          "question",
+          "known",
+          "refused"
+        ],
+        "title": "WhomOut",
         "type": "object"
       },
       "WishOut": {
@@ -44774,17 +44832,6 @@
               "title": "Seller Id",
               "type": "string"
             }
-          },
-          {
-            "in": "query",
-            "name": "lang",
-            "required": false,
-            "schema": {
-              "default": "am",
-              "pattern": "^(am|en)$",
-              "title": "Lang",
-              "type": "string"
-            }
           }
         ],
         "responses": {
@@ -44825,17 +44872,6 @@
             "schema": {
               "format": "uuid",
               "title": "Seller Id",
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "lang",
-            "required": false,
-            "schema": {
-              "default": "am",
-              "pattern": "^(am|en)$",
-              "title": "Lang",
               "type": "string"
             }
           }
@@ -44892,17 +44928,6 @@
               "title": "Seller Id",
               "type": "string"
             }
-          },
-          {
-            "in": "query",
-            "name": "lang",
-            "required": false,
-            "schema": {
-              "default": "am",
-              "pattern": "^(am|en)$",
-              "title": "Lang",
-              "type": "string"
-            }
           }
         ],
         "requestBody": {
@@ -44943,6 +44968,84 @@
         ]
       }
     },
+    "/api/v1/seller/{seller_id}/buyers-refused/whom": {
+      "get": {
+        "description": "Whoever placed this order or asked this question, before the shop says no to them.",
+        "operationId": "whom_is_it_api_v1_seller__seller_id__buyers_refused_whom_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "seller_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Seller Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "seller_order_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Seller Order Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "question_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Question Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WhomOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Whom Is It",
+        "tags": [
+          "seller: buyers refused"
+        ]
+      }
+    },
     "/api/v1/seller/{seller_id}/buyers-refused/{refusal_id}": {
       "delete": {
         "operationId": "take_a_buyer_again_api_v1_seller__seller_id__buyers_refused__refusal_id__delete",
@@ -44964,17 +45067,6 @@
             "schema": {
               "format": "uuid",
               "title": "Seller Id",
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "lang",
-            "required": false,
-            "schema": {
-              "default": "am",
-              "pattern": "^(am|en)$",
-              "title": "Lang",
               "type": "string"
             }
           }

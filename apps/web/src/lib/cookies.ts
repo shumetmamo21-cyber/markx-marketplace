@@ -2,7 +2,7 @@
 // address (F-33, D-197): over HTTPS their names begin with `__Host-`, which a browser takes from
 // the address itself alone and gives to no other. A laptop has no HTTPS, and there they have
 // their plain names. The API has the same names: `apps/api/markx/core/cookies.py`.
-export type CookieBase = "session" | "csrf" | "cart" | "lang" | "place" | "in_tg" | "shell";
+export type CookieBase = "session" | "csrf" | "cart" | "lang" | "place" | "in_tg" | "shell" | "hides";
 
 export const cookieName = (cookie: CookieBase, secure: boolean) => (secure ? `__Host-${cookie}` : `markx_${cookie}`);
 

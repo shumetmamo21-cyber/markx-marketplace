@@ -93,7 +93,7 @@ def test_its_goods_offers_and_page_are_gone_for_this_person_alone(
     (card,) = [one for one in found["on_cards"] if one["product_id"] == bazaar.product["id"]]
     assert card["store_name"] == "Beta"
     assert card["price_santim"] == 1_790_000
-    assert who.get("/search", params={"q": "lamp", "shop": "alpha"}).status_code == 404
+    assert who.get("/search", params={"q": "lamp", "store": "alpha"}).status_code == 404
 
     assert _found(stranger, "lamp") == [own]
     assert _offers(stranger, shared) == {"alpha", "beta"}

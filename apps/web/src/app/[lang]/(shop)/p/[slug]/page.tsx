@@ -8,7 +8,9 @@ import { ChooseAndBuy, OfTheChosen } from "@/components/ChooseAndBuy";
 import { DeliverTo, deliverToHref } from "@/components/DeliverTo";
 import { DigitalBuyerSteps } from "@/components/DigitalSteps";
 import { Gallery } from "@/components/Gallery";
+import { HidePerson, HideShop } from "@/components/HideThis";
 import { Icon } from "@/components/Icon";
+import { hiddenShop, ShopHidden } from "@/components/ShopHidden";
 import { OpeningLine } from "@/components/OpeningLine";
 import type { Count } from "@/components/HowMany";
 import { roomHere } from "@/components/NewBuyers";
@@ -31,7 +33,7 @@ import { publicPage } from "@/lib/link-card";
 import { getMessages } from "@/lib/messages";
 import { placeName } from "@/lib/my-place";
 import { asScript, productFacts } from "@/lib/product-facts";
-import { reportTexts } from "@/lib/report";
+import { hideTexts, reportTexts } from "@/lib/report";
 import { getSignedIn } from "@/lib/session";
 import { publicOrigin } from "@/lib/share";
 import { asked as askedThere } from "@/lib/there";
@@ -43,15 +45,12 @@ import { versionShown } from "@/lib/versions";
 
 const REVIEWS_PER_PAGE = 10;
 
-async function load(lang: Locale, slug: string) {
-  const api = await serverApi();
-  return found(await api.GET("/api/v1/catalog/products/{slug}", { params: { path: { slug }, query: { lang } } }));
-}
+const load = async (lang: Locale, slug: string) => (await serverApi()).GET("/api/v1/catalog/products/{slug}", { params: { path: { slug }, query: { lang } } });
 
 export async function generateMetadata({ params }: PageProps<"/[lang]/p/[slug]">): Promise<Metadata> {
   const { lang, slug } = await params;
   if (!isLocale(lang)) return {};
-  const product = await ifAnswered(() => load(lang, slug));
+  const product = await ifAnswered(async () => found(await load(lang, slug)));
   if (!product) return {};
   const t = await getMessages(lang);
   // A photo, when buyers see one and somebody sells it (D-141, D-144): the API says so.
@@ -205,7 +204,10 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
   if (!isLocale(lang)) notFound();
   const raw = await searchParams;
   const t = await getMessages(lang);
-  const product = await load(lang, slug);
+  const answer = await load(lang, slug);
+  const gone = hiddenShop(answer.error);
+  if (gone) return <ShopHidden shop={gone} lang={lang} t={await getMessages(lang)} />;
+  const product = found(answer);
   if (product.slug !== slug) redirect(`/${lang}/p/${product.slug}`); // a merged product's old link
 
   const variants = product.variants.filter((variant) => variant.is_active);
@@ -423,6 +425,7 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
                   {area && offer.in_stock && !offer.digital_delivery ? <div className="text-sm"><DeliveryFacts offer={offer} area={area} lang={lang} t={t} /></div> : null}
                   {offer === best ? <p className="text-sm text-slate">{t.product.bestHere}</p> : <div className="max-w-xs"><Buy offer={offer} lang={lang} t={t} count={count(offer)} /></div>}
                   <ReportForm target={{ type: "offer", id: offer.id }} t={report} />
+                  <HideShop slug={offer.store_slug} name={offer.store_name} list={`/${lang}/hidden`} t={hideTexts(t)} />
                 </li>
               ))}
             </ul>
@@ -494,7 +497,7 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
                 t={t}
                 shopName={shopName(review.store_slug)}
                 shop={shops.get(review.store_slug)?.has_page ? "link" : "name"}
-                report={<ReportForm target={{ type: "review", id: review.id }} t={report} />}
+                report={<><HidePerson of={{ review_id: review.id }} list={`/${lang}/hidden`} t={hideTexts(t)} /><ReportForm target={{ type: "review", id: review.id }} writer="review_writer" t={report} /></>}
               />
             ))}
           </ul>
@@ -511,6 +514,7 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
         {origin ? <a href={`${path}/share`} className={LINK}><Icon d={SHARE} />{t.share.title}</a> : null}
         <ReportForm target={{ type: "product", id: product.id }} t={reportTexts(t, Boolean(product.sold_by))} />
         {best && ranked.length === 1 && !product.sold_by ? <ReportForm key={best.id} target={{ type: "offer", id: best.id }} t={report} /> : null}
+        {best && ranked.length === 1 ? <HideShop slug={best.store_slug} name={best.store_name} list={`/${lang}/hidden`} t={hideTexts(t)} /> : null}
       </div>
     </div>
   );

@@ -29,6 +29,12 @@ export async function getMe(): Promise<Me | null> {
   return response.status === 401 || !data ? null : data;
 }
 
+/** Whether this person has hidden a shop or somebody's words (D-216): then what is the same for everybody is
+ * not the same for them. A visitor's browser says it itself (`saying_no/router.py`). */
+export async function hidesSomething(): Promise<boolean> {
+  return (await hasCookie("hides")) || Boolean((await getMe())?.hides);
+}
+
 /** The same for a page that is only for someone signed in: null when the API
  * says that nobody is. An API that could not answer is a fault, with its own
  * page and "Try again" (D-100), and never sends a signed-in person away to

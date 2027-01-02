@@ -42,7 +42,7 @@ export function checkoutStage({ ready, failed, cartRead, digital, addressId, zon
  * is read again, and the order reviewed again. */
 const CHANGED = ["address_required", "buyer_note_required", "cart_empty", "cart_item_unavailable", "cart_mixes_digital", "cash_not_by_transport", "delivery_changed", "delivery_choice_missing", "delivery_choice_unknown", "delivery_method_unavailable", "digital_needs_account", "digital_payment_method", "out_of_stock", "price_changed", "total_changed"];
 /** Those that only the cart puts right. */
-const IN_THE_CART = ["buyer_note_required", "cart_item_unavailable", "cart_mixes_digital", "new_buyer_order_too_large", "order_too_large", "out_of_stock", "own_store", "price_changed"];
+const IN_THE_CART = ["buyer_note_required", "cart_item_unavailable", "cart_mixes_digital", "new_buyer_order_too_large", "order_too_large", "out_of_stock", "own_store", "price_changed", "shop_takes_none_from_you"];
 
 export function cartChanged(code: string): boolean {
   return CHANGED.includes(code);

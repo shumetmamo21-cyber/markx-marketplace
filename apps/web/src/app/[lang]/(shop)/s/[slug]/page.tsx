@@ -3,12 +3,14 @@ import { notFound } from "next/navigation";
 
 import { DeliverTo } from "@/components/DeliverTo";
 import { EmptyState } from "@/components/EmptyState";
+import { HidePerson, HideShop } from "@/components/HideThis";
 import { Icon } from "@/components/Icon";
 import { OpeningLine } from "@/components/OpeningLine";
 import { PageLink } from "@/components/PageLink";
 import { ProductCard } from "@/components/ProductCard";
 import { ReportForm } from "@/components/ReportForm";
 import { ShopDelivery, whereItStands } from "@/components/ShopDelivery";
+import { hiddenShop, ShopHidden } from "@/components/ShopHidden";
 import { ShopSearch } from "@/components/ShopSearch";
 import { ShowMore } from "@/components/ShowMore";
 import { RatingSummary, ReviewItem } from "@/components/Reviews";
@@ -23,7 +25,7 @@ import { CHECK, PIN, SHARE, SHIELD, SHOP, STAR } from "@/lib/icons";
 import { publicPage } from "@/lib/link-card";
 import { getMessages } from "@/lib/messages";
 import { placeName } from "@/lib/my-place";
-import { reportTexts } from "@/lib/report";
+import { hideTexts, reportTexts } from "@/lib/report";
 import { publicOrigin } from "@/lib/share";
 import { asked } from "@/lib/there";
 import { ifAnswered } from "@/lib/title";
@@ -60,6 +62,8 @@ export default async function StorePage({ params, searchParams }: PageProps<"/[l
       params: { path: { slug }, query: { lang, limit: REVIEWS_PER_PAGE, before: /^[0-9a-f-]{36}$/.test(before) ? before : undefined } },
     }),
   ]);
+  const gone = hiddenShop(store.error);
+  if (gone) return <ShopHidden shop={gone} lang={lang} t={t} />;
   const s = found(store);
   const priced = found(prices);
   const offers = priced.slice(0, many);
@@ -225,7 +229,7 @@ export default async function StorePage({ params, searchParams }: PageProps<"/[l
                 lang={lang}
                 t={t}
                 shopName={s.name}
-                report={<ReportForm target={{ type: "review", id: review.id }} t={reportText} />}
+                report={<><HidePerson of={{ review_id: review.id }} list={`/${lang}/hidden`} t={hideTexts(t)} /><ReportForm target={{ type: "review", id: review.id }} writer="review_writer" t={reportText} /></>}
               />
             ))}
           </ul>
@@ -241,6 +245,7 @@ export default async function StorePage({ params, searchParams }: PageProps<"/[l
       <div className="flex flex-wrap items-start gap-x-6 border-t border-line pt-2">
         {origin ? <PageLink href={`/${lang}/s/${s.slug}/share`} className={LINK}><Icon d={SHARE} />{t.share.title}</PageLink> : null}
         <ReportForm target={{ type: "store", slug: s.slug }} t={reportText} />
+        <HideShop slug={s.slug} name={s.name} list={`/${lang}/hidden`} t={hideTexts(t)} />
       </div>
     </div>
   );

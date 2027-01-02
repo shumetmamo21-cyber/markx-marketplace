@@ -27,8 +27,8 @@ async function onlyForStaff(place: string): Promise<void> {
   if (me?.session_kind !== "staff" || !me.staff) redirect(staffSignIn(staffNext(place, lang), lang));
 }
 
-/** `ofMe`: only who is signed in is asked for. */
-export async function serverApi({ ofMe = false }: { ofMe?: boolean } = {}) {
+/** `ofMe`: only who is signed in is asked for. `own`: nothing that is kept for everybody (D-216). */
+export async function serverApi({ ofMe = false, own = false }: { ofMe?: boolean; own?: boolean } = {}) {
   const jar = await cookies();
   const incoming = await headers();
   const place = incoming.get(STAFF_PLACE_HEADER);
@@ -39,6 +39,6 @@ export async function serverApi({ ofMe = false }: { ofMe?: boolean } = {}) {
     fetch: remembering,
     // The visitor's address and the request id, as the proxy gave them (D-091).
     // Also where the page is open (D-204), for what is asked without cookies.
-    headers: { ...forwardedHeaders(incoming), cookie: jar.toString(), ...((["in_tg", "shell"] as const).some((name) => jar.has(cookieName(name, isSecure()))) ? { "x-markx-shell": "app" } : {}) },
+    headers: { ...forwardedHeaders(incoming), cookie: jar.toString(), ...(own ? { "x-markx-own": "1" } : {}), ...((["in_tg", "shell"] as const).some((name) => jar.has(cookieName(name, isSecure()))) ? { "x-markx-shell": "app" } : {}) },
   });
 }

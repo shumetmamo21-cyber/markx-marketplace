@@ -1,0 +1,57 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
+
+import { browserApi, errorCode } from "@/lib/api/browser";
+import { apiErrorText } from "@/lib/i18n";
+import { justDone, tellNextPage } from "@/lib/next-page";
+import type { HideTexts } from "@/lib/report";
+import { BUTTON, BUTTON_QUIET } from "@/lib/ui";
+
+import { ProblemNotice } from "./Resilience";
+
+/** "Show again" (D-216): one entry of the list, or a shop on its own page. */
+export function BringBack({ of, about, main = false, t }: { of: { id: string } | { slug: string }; /** What it is the button of. */ about: string; /** The one thing to do on this page. */ main?: boolean; t: HideTexts }) {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState("");
+  const back = async () => {
+    setBusy(true);
+    setFailed("");
+    const { error } = "id" in of
+      ? await browserApi.DELETE("/api/v1/hidden/{hidden_id}", { params: { path: { hidden_id: of.id } } })
+      : await browserApi.DELETE("/api/v1/hidden/shops/{slug}", { params: { path: { slug: of.slug } } });
+    setBusy(false);
+    // Brought back already, in another tab: the page says how it stands.
+    if (error && errorCode(error) !== "hidden_not_found") return setFailed(errorCode(error));
+    tellNextPage("brought-back");
+    window.dispatchEvent(new Event("markx:brought-back"));
+    router.refresh();
+  };
+  return (
+    <>
+      <button type="button" disabled={busy} aria-describedby={about} onClick={() => void back()} className={main ? BUTTON : BUTTON_QUIET}>{t.hidden.back}</button>
+      {failed ? <ProblemNotice code={failed} text={apiErrorText(t, failed)} retry={() => void back()} busy={busy} className="basis-full" /> : null}
+    </>
+  );
+}
+
+/** What was just done, above the list: a shop was hidden on its own page, or something came back. */
+export function HiddenNews({ shopDone, isBack }: { /** With {shop} in it. */ shopDone: string; isBack: string }) {
+  const line = useRef<HTMLParagraphElement>(null);
+  const [words, setWords] = useState("");
+  useEffect(() => {
+    const shop = justDone("shop-hidden");
+    const say = (text: string) => {
+      setWords(text);
+      tellNextPage(null);
+      requestAnimationFrame(() => line.current?.focus());
+    };
+    if (shop !== null) say(shopDone.replace("{shop}", shop));
+    const heard = () => say(isBack);
+    window.addEventListener("markx:brought-back", heard);
+    return () => window.removeEventListener("markx:brought-back", heard);
+  }, [shopDone, isBack]);
+  return words ? <p ref={line} tabIndex={-1} role="status" className="font-semibold text-highland wrap-anywhere">{words}</p> : null;
+}

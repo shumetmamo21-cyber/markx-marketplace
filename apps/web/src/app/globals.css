@@ -231,6 +231,12 @@ dialog.side-menu::backdrop {
 .opening {
   display: none;
 }
+/* What somebody wrote whom this person has just hidden (D-216): only the line that says so stays. */
+li[data-gone] > :not(:has([data-hide-person])):not([data-hide-person]),
+li[data-gone] > * > :not(:has([data-hide-person])):not([data-hide-person]) {
+  display: none;
+}
+
 :root[data-opening] .opening {
   display: block;
   animation: appear 0.15s 0.15s both;

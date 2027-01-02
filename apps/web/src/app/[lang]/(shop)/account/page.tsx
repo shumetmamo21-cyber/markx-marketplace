@@ -378,7 +378,7 @@ export default async function AccountPage({ params, searchParams }: PageProps<"/
         <>
           <section aria-labelledby="account-help" className="space-y-3">
             <PartTitle menu={menu} id="account-help">{a.helpTitle}</PartTitle>
-            <Rows places={[{ href: `/${lang}/help`, icon: HELP, title: a.helpAnswers }, { href: `/${lang}/help#help-contact`, icon: PEOPLE, title: a.helpContact }]} />
+            <Rows places={[{ href: `/${lang}/help`, icon: HELP, title: a.helpAnswers }, { href: `/${lang}/help#help-contact`, icon: PEOPLE, title: a.helpContact }, { href: `/${lang}/hidden`, icon: SHIELD, title: t.hidden.title, note: t.hidden.menuNote }]} />
           </section>
           <section aria-labelledby="privacy" className={box}>
             <h2 id="privacy" className={HEADING}>{a.privacyTitle}</h2>

@@ -19,8 +19,9 @@ from markx.core.phone import mask_phone
 from markx.offers.models import Offer
 from markx.orders import number
 from markx.orders.models import Cart, CartItem, Order, SellerOrder
+from markx.orders.status import contact_visible
 from markx.questions.models import ProductQuestion
-from markx.saying_no import hidden
+from markx.saying_no import hidden, refusals
 from markx.saying_no.hidden import Owner
 from markx.saying_no.models import BuyerRefusal, HiddenShop, HiddenWriter
 from markx.sellers.models import Seller, SellerMember, SellerStatus, Store
@@ -348,31 +349,58 @@ def take_back(db: Session, actor: Actor, seller: Seller, refusal_id: uuid.UUID) 
     )
 
 
-def standing_for(
-    db: Session, seller_id: uuid.UUID, *, seller_order_id: uuid.UUID
-) -> uuid.UUID | None:
-    """The refusal that holds for whoever placed this order; None while the shop takes orders from them."""
-    try:
-        user_id, phone_hash = _who_ordered(db, seller_id, seller_order_id)
-    except NotFound:
+def _name_on(order: Order | None, part: SellerOrder | None) -> str | None:
+    """The name on an order, while the shop may see it: after it accepted, and not once the order ended
+    undelivered (blueprint C.5). Else the order's code says enough."""
+    if order is None or part is None:
         return None
-    return db.scalar(
-        select(BuyerRefusal.id)
-        .where(
-            BuyerRefusal.seller_id == seller_id, BuyerRefusal.ended_at.is_(None),
-            or_(
-                *([BuyerRefusal.user_id == user_id] if user_id is not None else []),
-                *([BuyerRefusal.phone_hash == phone_hash] if phone_hash is not None else []),
-            ),
+    if not contact_visible(part.status, part.confirmed_at is not None):
+        return None
+    name = (order.address_snapshot or {}).get("recipient_name")
+    return str(name) if name else None
+
+
+def whom(
+    db: Session,
+    seller_id: uuid.UUID,
+    *,
+    seller_order_id: uuid.UUID | None,
+    question_id: uuid.UUID | None,
+) -> dict[str, Any]:
+    """Whoever placed this order, or asked this question, as the shop knows them; and whether it takes
+    nothing from them already."""
+    order = part = question = None
+    who = refusals.NOBODY
+    if seller_order_id is not None:
+        user_id, phone_hash = _who_ordered(db, seller_id, seller_order_id)
+        part = db.get_one(SellerOrder, seller_order_id)
+        order = db.get_one(Order, part.order_id)
+        who = refusals.Buyer(user_id, frozenset([phone_hash] if phone_hash else []))
+    else:
+        question = db.scalar(
+            select(ProductQuestion).where(
+                ProductQuestion.id == question_id, ProductQuestion.seller_id == seller_id
+            )
         )
-        .limit(1)
-    )  # fmt: skip
+        if question is None:
+            raise NotFound("question_not_found", "That question was not found.")
+        asker = db.get(User, question.asker_user_id) if question.asker_user_id else None
+        if asker is not None:
+            own = [number.number_ref(asker.phone)] if asker.phone else []
+            who = refusals.Buyer(asker.id, frozenset(own))
+    return {
+        "order_code": order.code if order is not None else None,
+        "name": _name_on(order, part),
+        "question": question.body if question is not None else None,
+        "known": bool(who),
+        "refused": bool(refusals.who_refuse(db, who, [seller_id])),
+    }
 
 
-def of_shop(db: Session, seller_id: uuid.UUID, language: str) -> list[dict[str, Any]]:
-    """From whom the shop takes nothing now: by what it knows them, an order with its name, or a question."""
+def of_shop(db: Session, seller_id: uuid.UUID) -> list[dict[str, Any]]:
+    """From whom the shop takes nothing now: by what it knows them, an order or a question."""
     rows = db.execute(
-        select(BuyerRefusal, Order.code, Order.address_snapshot, ProductQuestion.body)
+        select(BuyerRefusal, Order, SellerOrder, ProductQuestion.body)
         .outerjoin(SellerOrder, SellerOrder.id == BuyerRefusal.seller_order_id)
         .outerjoin(Order, Order.id == SellerOrder.order_id)
         .outerjoin(ProductQuestion, ProductQuestion.id == BuyerRefusal.question_id)
@@ -384,12 +412,12 @@ def of_shop(db: Session, seller_id: uuid.UUID, language: str) -> list[dict[str, 
         {
             "id": row.id,
             "seller_order_id": row.seller_order_id,
-            "order_code": code,
-            "name": (address or {}).get("recipient_name"),
+            "order_code": order.code if order is not None else None,
+            "name": _name_on(order, part),
             "question": asked,
             "refused_at": row.created_at,
         }
-        for row, code, address, asked in rows
+        for row, order, part, asked in rows
     ]
 
 
