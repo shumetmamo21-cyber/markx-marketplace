@@ -59,6 +59,7 @@ TEXTS: dict[str, dict[str, str]] = named(
             ),
         },
         "btn_my_orders": {"en": "My orders", "am": "ትዕዛዞቼ"},
+        "btn_start": {"en": "Open [[brand]]", "am": "[[brand:am]]ን ክፈት"},
         "btn_search": {"en": "Find something", "am": "ዕቃ ፈልግ"},
         "btn_help": {"en": "Help", "am": "እርዳታ"},
         "not_a_seller": {

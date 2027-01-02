@@ -93,6 +93,7 @@ from markx.orders.models import (
 from markx.orders.status import AWAITING_HANDOVER
 from markx.sellers.hours import ADDIS_ABABA, next_morning
 from markx.sellers.models import RestDay, ReviewState, Seller, SellerStatus, ShopRestDay
+from markx.telegram_bot import products
 from markx.trust.models import CaseStage, DisputeCase
 
 logger = logging.getLogger("markx.notifications.order_email")
@@ -496,6 +497,9 @@ def what_it_says(
     names = delivery._product_names(db, notification, user)
     if names:
         params[texts.PRODUCTS_PARAM] = names  # as in Telegram (F-26)
+        params[texts.PIECES_PARAM] = products.pieces_of(
+            db, uuid.UUID(str(params["seller_order_id"]))
+        )
     shop = whose_part.shop_of(db, notification.template, params)
     if shop:
         params[texts.PART_PARAM] = shop

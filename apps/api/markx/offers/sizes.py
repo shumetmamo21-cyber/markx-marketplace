@@ -103,7 +103,7 @@ def checked(
         raise ValidationFailed(
             "restricted_goods",
             "This item is on the restricted-goods list and cannot be listed.",
-            details={"term": refused.term},
+            details={"term": refused.term, "field": "choices"},
         )
     return ways, kept
 

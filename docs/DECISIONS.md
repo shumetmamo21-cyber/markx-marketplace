@@ -18014,7 +18014,7 @@ or the guarding of a sign-in, and no existing test weaker. Repaired is what it f
 
 **Where:** `apps/api/markx/core/sounds.py` (new), `core/slugs.py`, `accounts/passwords.py`, `sellers/service.py`, `orders/last_days.py`, `orders/when_sent.py` (new), `offers/price_list.py`,
 `telegram_bot/`, `rules/drafts/`; `apps/web`: `seller/ShopForms.tsx`, `ApplicationForms.tsx`, `admin/FindSetting.tsx` (new), `lib/setting-groups.ts` (new). Pictures:
-`docs/design/screenshots/small-things.md`.
+`docs/design/screenshots/first-days.md`.
 
 ## D-193 Room for many shops and many goods (the founder's request for the night of 30 December 2026, part 2)
 
@@ -19465,3 +19465,73 @@ None checks less than before.
 ### 8. New tests
 
 `test_d210_posts_become_goods.py` (16), `test_d210_what_the_review_found.py` (24), `test_d210_reading_a_post.py` (76, with the 306 posts and the 171 traps), and the journey `posts.mjs`. The pages: `docs/design/screenshots/posts.md`.
+
+## D-211 What is wrong stands at the field, and other small things (the founder's request of 1 January 2027, part 4)
+
+**Asked for by the founder on 1 January 2027,** as part 4, and as its first point after the first person had used MarkX inside Telegram on a real phone. Branch `claude/youthful-fermi-d7j5qp-part4`. **No migration.** **Extends** D-100, D-130, D-168, D-176, D-202, D-203, D-204, D-206 and D-207.
+
+### 1. What is wrong stands at the field
+
+**What had happened:** something too short stood in the second phone number, which nobody needs. The page said "Check the fields and try again", three times, and not which field. The person gave up the delivery.
+
+- **The API names the field and what is wrong with it** in every refusal of what was typed: nothing in it, too short, too long, no number, no telephone number, and so on (`core/at_the_field.py`). A refusal of a service that is about one field, such as a number that is none, names that field too; the second telephone number is the second field, a word that is never sold is named where it stands, and of several rows (sizes, places, days of the week) it is the right one. What was typed is never sent back.
+- **Every form of the site uses it, without a line of its own.** `lib/api/browser.ts` knows which form was sent. At the first refusal it loads `lib/at-the-field.ts`, which puts the words at the field in the language of the page, tells a screen reader (also one that stands in the field already), opens what was folded, and goes there. What the browser itself finds wrong before anything is sent says the same words in the same place, and not in the browser's own language. Whoever makes no mistake loads nothing of it: the pages with no room left stayed as heavy as they were.
+- **Where a field was not found** the words stand where they stood before, so nothing is lost.
+- **A test sends every form with each field wrong once** (`e2e/at-the-field.mjs`): buyers, people without an account, shops, somebody who applies, and the rider, in both languages. Its list of pages and of buttons that open a form is written by hand: a new one has to be added there. A page on which it finds nothing to fill in makes it fail, unless the list says why. Three forms are looked at in their own journeys: a draft of a post, a bill, an invitation.
+- **What the page itself refuses** before it sends anything stands at the field in the same way (`lib/wrong-at.ts`).
+
+### 2. The other things
+
+- **A page for shop owners** (staff area, "Link for shop owners"): one link, its QR code and a short text, in both languages. The link opens the application inside Telegram; as long as the bot is not prepared for it (D-202), on the site. The page says which.
+- **The bot's first answer** has a button that opens MarkX, and so has its help. **After the approval** "Become a seller" leads to the shop's overview with its first steps, as long as one of them is left and no order came. **The message about a new order** says how many pieces it is, in Telegram and by email.
+- **A shop's figures** count the money that it gave back: all of it, or a part that both agreed on or staff decided, once the order has ended that way; also where nobody had noted the payment at the door, as with the sales beside it.
+- **Digital goods** stay in a cart that is opened in the app or inside Telegram. It says there that they are sold on the site alone, and "Remove" takes one out. (Their own page on the site says it since D-207.)
+- **An iPhone older than iOS 16.4** does not say which site led to a page. There the first page inside Telegram asks "Go on as …?" before it signs anybody in, and so does a page that a button of the bot opens by itself. So does every other browser that does not say it; those in use today do.
+- **A guest's code for the door** that the phone keeps for the way without network (D-203) goes when the order has ended: with a network the phone asks twice a day at most whether it goes on, also when its page is never opened again. It also goes seven days after the goods should have been there. Both happen when somebody opens any page of MarkX again on that phone: a phone that never does keeps it in its storage.
+- **On a slow phone** a number that was typed stays when the bank is chosen after it, and an old draft of a product comes back beside what was typed or chosen meanwhile, and not over it.
+- **A website that hangs again and again** raises an alarm: the process that looks after the others (D-206) tells the API of each one that it had to end, inside the server alone. **A stranger who opens a page of the staff** is led to the sign-in, as before, and is no error in the log any more.
+- **A page that never comes:** after signing in or making an account the button could wait for ever, because nothing ends the waiting for the next page when a network swallows its answer. After 20 seconds the browser opens that page by itself (`lib/go-on.ts`). This was seen once in a check on GitHub: the account was there, the server had answered, and "Creating your account…" still stood on the screen. What had swallowed the answer there is UNKNOWN: in about 3,600 tries here it did not happen again. It was the moment in which that test takes its own brake off the network, so the test waits now until nothing is on its way.
+- **"Phone confirmed"** says "Phone of the owner confirmed" when the shop gives its buyers another number than the one that was confirmed.
+- **Pillow:** 13.1.0 was not out on 1 January 2027. The exception runs until 15 February 2027, as the founder decided.
+
+### 3. PROVISIONAL values
+
+| | Value | Why |
+| --- | --- | --- |
+| P-211-1 | A guest's code goes 7 days after the goods should have arrived; where nobody said a day, they should arrive within 14 days of the order | A late parcel is still opened with it; nobody else finds it on the phone weeks later |
+| P-211-2 | Three times in 24 hours that the website hung is a warning, ten times are critical | Once is an accident, and a new process is there within a minute |
+| P-211-3 | A page that has not come 20 seconds after signing in is opened anew | Longer than any page takes that still comes |
+
+### 4. Existing tests that were changed
+
+| Test | Why |
+| --- | --- |
+| `test_telegram_bot.py` (the new order names the products) | The message has one more line, the number of pieces; the test reads both lines |
+| `inside-telegram.mjs` | Sara's phone stands for an older iPhone now and has no service worker, so that the question can be seen; three more answers "not signed in" are expected. The other people in it are as before |
+| `test_proxy_upload_routes.py`, `worker.test.ts` | One more address that the front door never passes on; the stand-in for the phone's store can keep something now, and a test waits for what the program goes on with after its answer |
+| `main-journeys.mjs` | It takes its brake off the network only when nothing is on its way; what it looks at is as before |
+| `shop-pays-its-bill.mjs`, `posts.mjs`, `team-invitation.mjs` | What is refused is looked for at its field, and not only somewhere on the page |
+| `test_catalog.py`, `test_d114_made_to_order.py` | A refusal about one field names it; the tests read what is said, and the field too |
+| `test_seller_onboarding.py` | A shop's checks have one more, "Phone of the owner confirmed"; the test reads that all others are done and this one is not needed |
+| `test_python_audit_gate.py` | An exception holds 31 days at most; for the one of Pillow alone the founder decided 15 February 2027, and the test names it |
+| `menu.test.ts`, `admin-queues.mjs` | One more page in the staff area: 34 instead of 33, named in its group |
+| `without-telegram.test.ts` | The page for shop owners says that its link opens inside Telegram: staff read whose bot it is, as on the other pages of the staff area |
+
+None checks less than before.
+
+### 5. What the independent review found
+
+A helper that had built nothing of it read and ran the whole. Everything that it named as wrong was repaired, each with a test:
+
+- **The alarm for a website that hangs never came:** the API refused the message of the process that looks after the others, and the test had added what was missing. The test sends now exactly what that process sends.
+- **"Check the fields and try again" without a field** was still there for more than sixty sizes and colours, for the price of the second place in a list, for a day that ends before it begins, and for what the page refuses by itself.
+- **A forbidden word in the description or in a size** was said at the title.
+- **Words that stayed** at the first of several to choose from when another was chosen, or when the field itself was gone; three presses on a slow phone said the same three times.
+- **The draft of a product was lost after "back",** because the browser puts a part of the words there by itself. This came from this part itself. The draft comes back now, with what was typed meanwhile.
+- **A screen reader heard nothing** when somebody stood in the wrong field already.
+- **The journey promised more than it did:** on ten pages it had found no form and passed. It fails there now, and eleven more forms are in it. The wider journey found more at once: in the price of a delivery stood "undefined" where the price could not be read, and three forms (a question, its answer, the counts of sizes) only switched their button off where something was missing. They say it now.
+- Smaller: "Phone of the owner confirmed: not done" stood at every shop whose own number was confirmed; a code of a second shop could be written over on a guest's phone; and some sentences here said more than was true. The page of a shop's settings was 0.1 KB too heavy when MarkX has a longer name: it carries only its own words now. And the question for the password before an important step (D-190) was taken for a mistake in that field: on a slow start the page jumped there while somebody was typing.
+
+### 6. New tests
+
+`test_d211_small_things.py` (13), `at-the-field.test.ts`, `for-shops.test.ts`, `go-on.test.ts`, more in `worker.test.ts`, `inside.test.ts` and `processes.test.ts`, the journeys `at-the-field.mjs` and `first-days.mjs`, and a twelfth step in `inside-telegram.mjs`. The pages: `docs/design/screenshots/first-days.md`.

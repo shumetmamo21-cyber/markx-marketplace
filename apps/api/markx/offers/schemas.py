@@ -395,7 +395,9 @@ class ChoiceIn(ApiModel):
 
 
 DiffersInList = Annotated[list[DiffersIn], Field(max_length=2)]
-ChoiceList = Annotated[list[ChoiceIn], Field(max_length=60)]
+# Sixty are the most (P-209-1), and the service says it in words of its own (`choices_too_many`); this is only
+# so that nobody sends a million.
+ChoiceList = Annotated[list[ChoiceIn], Field(max_length=1_000)]
 
 
 class ChoicesIn(ApiModel):

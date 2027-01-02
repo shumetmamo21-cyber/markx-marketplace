@@ -569,6 +569,28 @@ def sms_budget(db: Session, now: datetime) -> list[Finding]:
     ]
 
 
+WEBSITE_HUNG = "website:hung"
+# PROVISIONAL (P-211-2): once is an accident, and a new process takes its place by itself (D-206).
+WEBSITE_HUNG_AGAIN, WEBSITE_HUNG_OFTEN = 3, 10
+
+
+def website_hangs(db: Session, now: datetime) -> list[Finding]:
+    """A process of the website stopped answering, again and again (D-211): each time some pages did
+    not open for up to a minute. The website tells it itself (`POST /website/hung`)."""
+    times = ratelimit.in_any_day(WEBSITE_HUNG, now=now)
+    if times < WEBSITE_HUNG_AGAIN:
+        return []
+    return [
+        Finding(
+            key="website.hangs",
+            severity="critical" if times >= WEBSITE_HUNG_OFTEN else "warning",
+            summary=f"The website stopped answering {times} times in the last 24 hours and was started "
+            "anew each time. A page may run without an end, or the server may be too small.",
+            details={"times": times},
+        )
+    ]
+
+
 def staff_sign_in_failures(db: Session, now: datetime) -> list[Finding]:
     """Many failed sign-ins on one staff account within an hour, from any
     addresses together (D-101, audit M3). Since a lock holds only for the
@@ -1625,6 +1647,7 @@ WATCH: tuple[Check, ...] = (
     backup_minutes,
     backup_seen_by_strangers,
     tls_certificate,
+    website_hangs,
 )
 
 

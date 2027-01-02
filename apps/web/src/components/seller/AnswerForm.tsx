@@ -24,6 +24,12 @@ export function AnswerForm({ sellerId, questionId, current, t }: { sellerId: str
       className="space-y-2"
       onSubmit={(event) => {
         event.preventDefault();
+        // Spaces alone are no answer: said at the field, as an empty one is.
+        if (!words.trim()) {
+          const form = event.currentTarget;
+          setWords("");
+          return void setTimeout(() => form.reportValidity());
+        }
         void act(async () => {
           setMessage(null);
           const { error } = await browserApi.POST("/api/v1/seller/{seller_id}/questions/{question_id}/answer", {
@@ -38,7 +44,7 @@ export function AnswerForm({ sellerId, questionId, current, t }: { sellerId: str
       <label htmlFor={`${id}-answer`} className="block text-sm font-semibold">{q.answer}</label>
       <textarea id={`${id}-answer`} name="answer" required maxLength={600} rows={3} value={words} aria-describedby={`${id}-hint`} onChange={(event) => setWords(event.target.value)} className={AREA} />
       <p id={`${id}-hint`} className="text-sm text-slate">{q.answerHint}</p>
-      <button type="submit" disabled={busy || !words.trim() || !changed} className={changed ? BUTTON : BUTTON_QUIET}>{current ? q.answerChange : q.answerSend}</button>
+      <button type="submit" disabled={busy || (!changed && Boolean(current))} className={changed ? BUTTON : BUTTON_QUIET}>{current ? q.answerChange : q.answerSend}</button>
       {message === "saved" ? <DoneLine words={q.answerSaved} /> : null}
       {message && message !== "saved" ? <ProblemNotice code={message.code} text={apiErrorText(t, message.code)} retry="submit" busy={busy} /> : null}
     </form>

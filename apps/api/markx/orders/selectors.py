@@ -24,7 +24,7 @@ from sqlalchemy.orm import Session
 from markx.billing import founding
 from markx.catalog import selectors as catalog_selectors
 from markx.catalog.models import ProductTranslation
-from markx.core import settings_store
+from markx.core import settings_store, shell
 from markx.core.codes import order_codes_meant
 from markx.core.errors import NotFound
 from markx.core.money import Money
@@ -132,7 +132,10 @@ def cart_view(
             # buyer's words.
             made_to_order = line.offer.made_to_order_days is not None
             digital = line.offer.digital_delivery is not None
-            if problem is None and digital:
+            if digital and not shell.sells_digital():
+                # In the app and inside Telegram (D-204): it stays in the cart for the site, and says so.
+                problem = "digital_not_here"
+            elif problem is None and digital:
                 problem = "cart_mixes_digital" if mixed else None
             elif problem is None and made_to_order:
                 problem = "buyer_note_required" if service.missing_note(line) else None

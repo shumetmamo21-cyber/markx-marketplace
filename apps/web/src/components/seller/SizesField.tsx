@@ -24,9 +24,11 @@ export function SizesField({ value, onChange, madeToOrder, t, price }: { value: 
   const [all, setAll] = useState("");
   const set = (change: Partial<Sizes>) => onChange({ ...value, ...change });
   const choices = choicesOf(value);
+  // The place of a choice in what is sent: one without a number is not in it.
+  const sent = choices.filter((words) => madeToOrder || (value.counts[keyOf(words)] ?? "").trim() !== "").map(keyOf);
   const put = (kind: Kind, words: string[]) => set({ words: { ...value.words, [kind]: inOrder(words, USUAL[kind]) } });
   return (
-    <fieldset className="space-y-3" data-sizes="">
+    <fieldset className="space-y-3" data-sizes="" data-around="choices">
       <legend className="text-sm font-semibold">{t.ask}</legend>
       <div className="grid grid-cols-2 gap-2">
         {([false, true] as const).map((yes) => (
@@ -56,12 +58,12 @@ export function SizesField({ value, onChange, madeToOrder, t, price }: { value: 
               );
             })}
           </fieldset>
-          {value.kinds.map((kind) => (
-            <Words key={kind} kind={kind} words={value.words[kind]} onChange={(words) => put(kind, words)} t={t}>
+          {value.kinds.map((kind, at) => (
+            <Words key={kind} last={at === value.kinds.length - 1} kind={kind} words={value.words[kind]} onChange={(words) => put(kind, words)} t={t}>
               {kind === "own" ? (
                 <label className="block space-y-1">
                   <span className="text-sm font-semibold">{t.ownName}</span>
-                  <input value={value.name} required maxLength={WORD_MAX} onChange={(event) => set({ name: event.target.value })} className={FIELD} />
+                  <input data-field="differs_in" value={value.name} required maxLength={WORD_MAX} onChange={(event) => set({ name: event.target.value })} className={FIELD} />
                 </label>
               ) : null}
             </Words>
@@ -92,12 +94,12 @@ export function SizesField({ value, onChange, madeToOrder, t, price }: { value: 
                       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                         <span className="min-w-0 flex-1 basis-24 font-semibold wrap-anywhere">{said}</span>
                         {madeToOrder ? null : (
-                          <input type="number" min={0} max={1_000_000} step={1} inputMode="numeric" aria-label={fill(t.countOf, { which: said })} value={value.counts[key] ?? ""} onChange={(event) => set({ counts: { ...value.counts, [key]: event.target.value } })} className="min-h-12 w-24 rounded-card border border-line bg-white px-3" />
+                          <input type="number" min={0} max={1_000_000} step={1} inputMode="numeric" aria-label={fill(t.countOf, { which: said })} data-field={`choices.${sent.indexOf(key)}.quantity`} value={value.counts[key] ?? ""} onChange={(event) => set({ counts: { ...value.counts, [key]: event.target.value } })} className="min-h-12 w-24 rounded-card border border-line bg-white px-3" />
                         )}
                       </div>
                       <details ref={value.prices[key] ? opened : undefined}>
                         <summary className="inline-flex min-h-12 cursor-pointer items-center text-sm font-semibold text-highland underline">{t.ownPrice}<span className="sr-only"> ({said})</span></summary>
-                        <BirrField words={price} aria-label={fill(t.priceOf, { which: said })} value={value.prices[key] ?? ""} onChange={(event) => set({ prices: { ...value.prices, [key]: event.target.value } })} className={FIELD} />
+                        <BirrField words={price} aria-label={fill(t.priceOf, { which: said })} data-field={`choices.${sent.indexOf(key)}.price_santim`} value={value.prices[key] ?? ""} onChange={(event) => set({ prices: { ...value.prices, [key]: event.target.value } })} className={FIELD} />
                       </details>
                     </li>
                   );
@@ -117,7 +119,7 @@ const opened = (fold: HTMLDetailsElement | null) => {
 };
 
 /** The words of one way in which the product differs: the usual ones to press, and others to write. */
-function Words({ kind, words, onChange, t, children }: { kind: Kind; words: string[]; onChange: (words: string[]) => void; t: SizesWords; children: React.ReactNode }) {
+function Words({ kind, last, words, onChange, t, children }: { kind: Kind; /** What is wrong with the sizes and colours as a whole stands at the last of them. */ last: boolean; words: string[]; onChange: (words: string[]) => void; t: SizesWords; children: React.ReactNode }) {
   const [typed, setTyped] = useState("");
   const usual = USUAL[kind];
   const rows = kind === "size" ? [LETTERS, NUMBERS] : usual.length ? [usual] : [];
@@ -143,6 +145,7 @@ function Words({ kind, words, onChange, t, children }: { kind: Kind; words: stri
         <label className="min-w-0 flex-1 basis-40 space-y-1">
           <span className="block text-sm">{t[`another_${kind}`]}</span>
           <input
+            data-field={last ? "choices" : undefined}
             value={typed}
             onChange={(event) => setTyped(event.target.value)}
             onKeyDown={(event) => {

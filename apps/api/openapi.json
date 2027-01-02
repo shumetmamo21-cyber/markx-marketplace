@@ -5190,7 +5190,7 @@
             "items": {
               "$ref": "#/components/schemas/ChoiceIn"
             },
-            "maxItems": 60,
+            "maxItems": 1000,
             "title": "Choices",
             "type": "array"
           },
@@ -13194,6 +13194,12 @@
             "format": "date-time",
             "title": "From Time",
             "type": "string"
+          },
+          "given_back_santim": {
+            "default": 0,
+            "description": "The money that the shop gave back to buyers, all or a part (D-211).",
+            "title": "Given Back Santim",
+            "type": "integer"
           },
           "low_stock_offers": {
             "title": "Low Stock Offers",

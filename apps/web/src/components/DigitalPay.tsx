@@ -9,6 +9,7 @@ import { DIGITAL_PAYMENTS } from "@/lib/digital";
 import { cleanReference, copiedNumber, lastSaid, type PayTo, shownNumber } from "@/lib/digital-pay";
 import { apiErrorText, type Messages } from "@/lib/i18n";
 import { AREA, BUTTON, BUTTON_DANGER, BUTTON_FINAL, BUTTON_QUIET, FIELD } from "@/lib/ui";
+import { wrongAt } from "@/lib/wrong-at";
 
 import { DoneLine } from "./DoneLine";
 import { ProblemNotice } from "./Resilience";
@@ -103,8 +104,7 @@ export function DigitalPay({ orderId, partId, payment, usual, ways, t }: Props) 
             const form = new FormData(event.currentTarget);
             const reference = cleanReference(String(form.get("reference") ?? ""));
             if (!reference) {
-              setProblem({ code: "payment_reference_invalid", text: apiErrorText(t, "payment_reference_invalid") });
-              return;
+              return wrongAt(event.currentTarget, "reference", apiErrorText(t, "payment_reference_invalid"));
             }
             void send(w.sent, () => browserApi.POST("/api/v1/me/orders/{order_id}/seller-orders/{seller_order_id}/paid", { ...path, body: { method: String(form.get("method")) as Method, reference } }));
           }}

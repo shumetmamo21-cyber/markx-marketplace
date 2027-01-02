@@ -17,7 +17,7 @@ from sqlalchemy import func, select
 
 from markx.accounts.deps import Principal, require_staff
 from markx.accounts.permissions import StaffCapability
-from markx.core import settings_store
+from markx.core import ratelimit, settings_store
 from markx.core.brand import BRAND
 from markx.core.config import get_config
 from markx.core.errors import NotFound, error_body
@@ -25,7 +25,7 @@ from markx.core.http import Db, current_request_id
 from markx.core.paging import more
 from markx.notifications import order_email
 from markx.notifications.models import Outbox
-from markx.ops import refused, service
+from markx.ops import checks, refused, service
 from markx.ops.schemas import AlertOut, JobOut, NewsByEmailOut, OpsStatusOut, OutboxCountOut
 from markx.orders import crowd
 from markx.worker.models import ScheduledJob
@@ -75,6 +75,15 @@ def at_the_front_door(request: Request) -> Response:
         ),
         status_code=429, headers=headers,
     )  # fmt: skip
+
+
+@public_router.post("/website/hung", include_in_schema=False, status_code=204)
+def website_hung(request: Request) -> None:
+    """One process of the website hung and was ended (`apps/web/deploy/processes.mjs`, D-211). The front
+    door lets nobody from outside ask here; the watch makes an alarm of it when it happens again."""
+    if request.headers.get("x-markx-website") != "1":
+        raise NotFound("not_found", "Not Found")
+    ratelimit.hit(checks.WEBSITE_HUNG, 1_000_000, timedelta(hours=1))
 
 
 @public_router.get("/healthz/worker")

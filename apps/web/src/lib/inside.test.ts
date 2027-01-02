@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { goesOnTo, insideLink, insidePage, readLaunch, whereItLeads } from "./inside";
+import { firstName, goesOnTo, insideLink, insidePage, readLaunch, whereItLeads } from "./inside";
 import { shareLinks } from "./share";
 import { knows, onAPhone, openOutside, post } from "./telegram-bridge";
 
@@ -124,5 +124,14 @@ describe("the pages that another site may show in a frame", () => {
     // Everything else is as strict there as anywhere.
     const others = (rule: { headers: { key: string; value: string }[] }) => rule.headers.filter(({ key }) => key !== "X-Frame-Options" && key !== "Content-Security-Policy");
     expect(others(entry!)).toEqual(others(of("/am")[0]!));
+  });
+});
+
+describe("the first name in the start-up data", () => {
+  it("is only what is said, short, and nothing where there is none", () => {
+    const data = (user: unknown) => new URLSearchParams({ user: typeof user === "string" ? user : JSON.stringify(user) }).toString();
+    expect(firstName(data({ id: 1, first_name: " ሃና " }))).toBe("ሃና");
+    expect(firstName(data({ id: 1, first_name: "x".repeat(500) }))).toHaveLength(40);
+    for (const other of [data({ id: 1 }), data({ first_name: 7 }), data("{"), ""]) expect(firstName(other)).toBe("");
   });
 });

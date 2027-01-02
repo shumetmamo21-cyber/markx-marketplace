@@ -5,8 +5,8 @@
       "id": "CVE-2026-137940",
       "package": "pillow",
       "version": "13.0.0",
-      "reviewed": "2026-12-22",
-      "expires": "2027-01-15",
+      "reviewed": "2027-01-01",
+      "expires": "2027-02-15",
       "reason": "Integer division and modulo in Pillow's ImageMath can crash a program (GHSA-rr9w-vmjp-9cg9). MarkX never uses ImageMath (kept so by tests/unit/test_python_audit_gate.py) and opens only JPEG, PNG and WebP. No repaired version exists yet; Pillow plans it for 13.1.0."
     }
   ]

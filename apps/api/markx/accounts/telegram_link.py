@@ -766,7 +766,7 @@ def handle_update(db: DbSession, body: bytes) -> dict[str, Any]:
     from markx.accounts import invitations, telegram_sign_in
     from markx.inside import service as inside
     from markx.orders import number
-    from markx.telegram_bot import kept
+    from markx.telegram_bot import kept, keyboards
 
     if contact:
         # An invitation link this Telegram account opened (F-36, D-121)
@@ -801,7 +801,12 @@ def handle_update(db: DbSession, body: bytes) -> dict[str, Any]:
     if payload is None:
         return WebhookReply.message(
             chat_id, REPLIES["help"],
-            reply_markup={"inline_keyboard": [[kept.show_button(kept.language_of(sender))]]},
+            reply_markup={
+                "inline_keyboard": [
+                    keyboards.start_row(kept.language_of(sender)),
+                    [kept.show_button(kept.language_of(sender))],
+                ]
+            },
         )  # fmt: skip
     if kept.is_mine(payload):
         # An order without an account is kept in this Telegram (D-167).

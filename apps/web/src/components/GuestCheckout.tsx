@@ -127,7 +127,6 @@ export function GuestCheckout({ lang, t, mine, terms, intro, more, empty, siteKe
   // The bot check's one-time token. Read from the ref when sending, so a
   // "try again" never sends a token an earlier attempt used up.
   const token = useRef<string | null>(null);
-  const phone = useRef<HTMLInputElement>(null);
   const [asking, setAsking] = useState(false);
   // Each change of the area while the phone was looking: its answer is nothing for the new one.
   const [round, setRound] = useState(0);
@@ -165,8 +164,6 @@ export function GuestCheckout({ lang, t, mine, terms, intro, more, empty, siteKe
     },
     says: (answer, _, gone) => {
       const code = refusedNumber(answer, form.phone);
-      // The one answer the API can only read, not guess: the way back to it.
-      if (code === "phone_invalid") phone.current?.focus();
       return { code, text: refusalWords(t, code, gone, guestErrorText(t, code)) };
     },
     done: (order, older) => {
@@ -292,7 +289,7 @@ export function GuestCheckout({ lang, t, mine, terms, intro, more, empty, siteKe
         <CheckoutStep id="guest-step1" title={pickUp ? c.pickUpStep1 : g.step1}>
           <HowItComes how={how} t={t} />
           <Field name="recipient" label={g.name} autoComplete="name" required value={form.recipient} onChange={edit("recipient")} />
-          <Field ref={phone} name="phone" label={pickUp ? c.pickUpPhone : g.phone} hint={g.phoneHint} type="tel" inputMode="tel" autoComplete="tel" required value={form.phone} onChange={edit("phone")} />
+          <Field name="phone" label={pickUp ? c.pickUpPhone : g.phone} hint={g.phoneHint} type="tel" inputMode="tel" autoComplete="tel" required value={form.phone} onChange={edit("phone")} />
           {/* What was typed of a place stays while it is not needed. */}
           <div hidden={pickUp} className="space-y-3">
           <Field name="phone2" label={c.phone2} hint={c.phone2Hint} type="tel" inputMode="tel" autoComplete="off" value={form.phone2 ?? ""} onChange={edit("phone2")} />

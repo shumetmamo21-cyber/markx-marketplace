@@ -42,10 +42,12 @@ export function HoursForm({ sellerId, week, usual, names, waits, t }: { sellerId
     setSaid(error ? { code: errorCode(error), day: typeof wrong === "number" ? names[wrong] : undefined } : "saved");
     return !error;
   });
+  // What the API calls each of them.
+  const FIELDS = { from: "open", to: "close", pauseFrom: "break_from", pauseTo: "break_to" };
   const time = (at: number, name: "from" | "to" | "pauseFrom" | "pauseTo", label: string) => (
     <label className="min-w-0 flex-1 basis-32 space-y-1">
       <span className="block text-sm">{label}</span>
-      <input type="time" required value={days[at]![name]} onChange={(event) => change(at, { [name]: event.target.value })} className={FIELD} />
+      <input type="time" required data-field={`week.${at}.${FIELDS[name]}`} value={days[at]![name]} onChange={(event) => change(at, { [name]: event.target.value })} className={FIELD} />
     </label>
   );
   return (
@@ -60,7 +62,7 @@ export function HoursForm({ sellerId, week, usual, names, waits, t }: { sellerId
       <ul className="divide-y divide-line">
         {days.map((day, at) => (
           <li key={names[at]}>
-            <fieldset className="min-w-0 space-y-2 py-3" data-day={at}>
+            <fieldset className="min-w-0 space-y-2 py-3" data-day={at} data-around={`week.${at}`}>
               <legend className="sr-only">{names[at]}</legend>
               <label className="flex min-h-12 flex-wrap items-center gap-x-3">
                 <input type="checkbox" checked={day.open} onChange={(event) => change(at, { open: event.target.checked })} className="h-5 w-5 shrink-0" />

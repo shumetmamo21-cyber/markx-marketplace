@@ -34,9 +34,9 @@ _CLOCK = re.compile(r"([01]\d|2[0-3]):([0-5]\d)|24:00")
 class NotHours(ValueError):
     """These are no hours of a day. `code` says why."""
 
-    def __init__(self, code: str, day: int) -> None:
+    def __init__(self, code: str, day: int, field: str = "close") -> None:
         super().__init__(code)
-        self.code, self.day = code, day
+        self.code, self.day, self.field = code, day, field
 
 
 def _minutes(clock: Any, day: int) -> int:
@@ -63,10 +63,12 @@ def read_week(week: Sequence[Mapping[str, Any] | None]) -> tuple[Spans, ...]:
             days.append(((opens, closes),))
             continue
         if begins is None or ends is None:
-            raise NotHours("hours_break_half", number)
+            raise NotHours("hours_break_half", number, "break_to" if ends is None else "break_from")
         first, second = _minutes(begins, number), _minutes(ends, number)
         if not opens < first < second < closes:
-            raise NotHours("hours_break_outside", number)
+            raise NotHours(
+                "hours_break_outside", number, "break_from" if first <= opens else "break_to"
+            )
         days.append(((opens, first), (second, closes)))
     return tuple(days)
 

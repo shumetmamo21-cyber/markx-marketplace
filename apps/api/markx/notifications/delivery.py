@@ -772,6 +772,9 @@ def _telegram(
         # now, for the person it goes to (checked above), in their language;
         # never stored with the notification and never in an SMS.
         params[texts.PRODUCTS_PARAM] = names
+        params[texts.PIECES_PARAM] = products.pieces_of(
+            db, uuid.UUID(str(params["seller_order_id"]))
+        )
     shop = whose_part.shop_of(db, template, params)
     if shop:
         params[texts.PART_PARAM] = shop  # of an order from several shops (D-181)

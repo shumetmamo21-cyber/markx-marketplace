@@ -1185,6 +1185,12 @@ PRODUCTS_LINE: dict[str, str] = {
     "am": "ምርቶች፦ {products}",
 }
 MAX_PRODUCTS_TEXT = 200
+# How many pieces a new order is of (D-211): what is packed, before anything is opened.
+PIECES_PARAM = "pieces"
+PIECES_LINE: dict[str, str] = {
+    "en": "Pieces in all: {pieces}",
+    "am": "በጠቅላላ፦ {pieces} ፍሬ",
+}
 # D-208: nobody has confirmed the phone number on a new order.
 CALL_FIRST_PARAM = "number_unconfirmed"
 CALL_FIRST: dict[str, str] = {
@@ -1546,6 +1552,13 @@ def render_telegram(template: str, params: Mapping[str, Any], language: str) -> 
             raise UnsafeText(f"text for {template!r} needs one short line of product names")
         # Filled last and alone, so nothing in a name is read as a placeholder.
         words += "\n" + PRODUCTS_LINE[lang].replace("{products}", names)
+    pieces = params.get(PIECES_PARAM)
+    if (
+        template == "order.placed_for_seller"
+        and isinstance(pieces, int)
+        and 0 < pieces <= MAX_COUNT
+    ):
+        words += "\n" + PIECES_LINE[lang].replace("{pieces}", str(pieces))
     keys = params.get(DIGITAL_KEY_PARAM)
     if keys is not None:
         if (

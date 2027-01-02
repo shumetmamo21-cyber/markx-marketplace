@@ -19,6 +19,7 @@ function box() {
     match: async (request: { url: string } | string) => (kept.has(typeof request === "string" ? request : request.url) ? new Response(kept.get(typeof request === "string" ? request : request.url)) : undefined),
     keys: async () => [...kept.keys()].map((url) => ({ url })),
     delete: async (request: { url: string }) => kept.delete(request.url),
+    put: async (request: { url: string }, answer: Response) => void kept.set(request.url, await answer.text()),
   };
 }
 function phone(program: { toString: () => string }, ...more: unknown[]) {
@@ -42,7 +43,9 @@ function phone(program: { toString: () => string }, ...more: unknown[]) {
     let answer: Promise<Response> | Response | undefined;
     heard[event]!({ waitUntil: (done: Promise<unknown>) => waits.push(done), respondWith: (it: Promise<Response>) => (answer = it), ...more_ } as never);
     await Promise.all(waits);
-    return answer ? await answer : undefined;
+    const said = answer ? await answer : undefined;
+    await Promise.all(waits); // and what it began with the answer
+    return said;
   };
   const asks = (path: string, { method = "GET", mode = "navigate" } = {}) => on("fetch", { request: { url: path.startsWith("http") ? path : HOUSE + path, method, mode }, preloadResponse: Promise.resolve(undefined) });
   return { scope, boxes, on, asks, unsubscribe, still };
@@ -94,6 +97,48 @@ describe("a page", () => {
     boxes[KEPT_KEY]!.kept.set(`${HOUSE}/am/track/2`, JSON.stringify(order({ at: Date.now() - (KEPT_CODES_DAYS + 1) * 86_400_000 })));
     expect(await (await asks("/am/track/2"))!.text()).not.toContain("418203");
     expect(boxes[KEPT_KEY]!.kept.size).toBe(0);
+  });
+
+  it("forgets a guest's code some days after the goods should have arrived", async () => {
+    const { asks, scope, boxes } = phone(worker, given);
+    scope.fetch.mockRejectedValue(new TypeError());
+    boxes[KEPT_KEY]!.kept.set(`${HOUSE}/am/track/2`, JSON.stringify(order({ until: Date.now() - 1 })));
+    boxes[KEPT_KEY]!.kept.set(`${HOUSE}/am/track/3`, JSON.stringify(order({ until: Date.now() + 86_400_000 })));
+    expect(await (await asks("/am/track/2"))!.text()).not.toContain("418203");
+    expect([...boxes[KEPT_KEY]!.kept.keys()]).toEqual([`${HOUSE}/am/track/3`]);
+  });
+
+  it("forgets a guest's code once the order has ended, also when its page is never opened again", async () => {
+    const { asks, scope, boxes } = phone(worker, given);
+    const old = { at: Date.now() - 86_400_000 };
+    for (const [id, more] of [["1", old], ["2", old], ["3", old], ["4", {}]] as const) boxes[KEPT_KEY]!.kept.set(`${HOUSE}/am/track/${id}?signature=s`, JSON.stringify(order(more)));
+    const asked: string[] = [];
+    scope.fetch.mockImplementation((async (to: string | { url: string }) => {
+      if (typeof to !== "string") return new Response("from the server");
+      asked.push(to);
+      if (to.includes("/3")) return new Response("{}", { status: 403 });
+      return new Response(JSON.stringify({ seller_orders: [{ handover_code: to.includes("/2") ? "418203" : null }] }));
+    }) as never);
+    await asks("/am");
+    await asks("/am");
+    // Ended, still on its way, a link that has ended, and one that was read a moment ago. Each asked once.
+    expect(asked).toEqual(["1", "2", "3"].map((id) => `/api/v1/track/${id}?signature=s`));
+    expect([...boxes[KEPT_KEY]!.kept.keys()]).toEqual(["2", "4"].map((id) => `${HOUSE}/am/track/${id}?signature=s`));
+  });
+
+  it("writes nothing old over a code that the page has kept while it was asking", async () => {
+    const { asks, scope, boxes } = phone(worker, given);
+    const at = `${HOUSE}/am/track/1?signature=s`;
+    const { kept } = boxes[KEPT_KEY]!;
+    kept.set(at, JSON.stringify(order({ at: Date.now() - 86_400_000 })));
+    const two = order({ parts: [...order().parts, { shop: "Hawi", status: "On the way", code: "222222" }] });
+    scope.fetch.mockImplementation((async (to: string | { url: string }) => {
+      if (typeof to !== "string") return new Response("from the server");
+      kept.set(at, JSON.stringify(two)); // a second shop has sent its goods, and the page shows both codes
+      return new Response(JSON.stringify({ seller_orders: [{ handover_code: "418203" }, { handover_code: "222222" }] }));
+    }) as never);
+    await asks("/am");
+    expect(JSON.parse(kept.get(at)!)).toMatchObject({ parts: two.parts, looked: expect.any(Number) as number });
   });
 
   it("keeps no code of an account when somebody signs in or out, and those of guests stay", async () => {

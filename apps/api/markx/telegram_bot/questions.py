@@ -66,7 +66,7 @@ def answered(
                 return error_text("question_not_found", language), page
             question = found[0]
             if question.answer is None:
-                service.checked(db, words)  # refused before, and for the same reason now
+                service.checked(db, words, "answer")  # refused before, and for the same reason now
                 return error_text("question_not_found", language), page
     except AppError as refused:
         if refused.code in ("seller_not_found", "permission_denied"):

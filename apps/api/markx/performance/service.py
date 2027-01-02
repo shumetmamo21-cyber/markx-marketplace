@@ -24,7 +24,7 @@ import uuid
 from datetime import date, datetime, time, timedelta
 from typing import Any
 
-from sqlalchemy import and_, func, or_, select, text, true
+from sqlalchemy import and_, exists, func, or_, select, text, true
 from sqlalchemy.orm import Session
 
 from markx.accounts.permissions import SELLER_PERMISSIONS, SellerCapability, seller_can
@@ -135,6 +135,23 @@ def figures(db: Session, seller_id: uuid.UUID, start: datetime, end: datetime) -
             SellerOrder.completed_at < end,
         )
     )
+    # What the shop gave back: all of it, or a part of what was completed, whether the two agreed or staff
+    # decided (D-211). The value of completed orders is without that part already.
+    given_back = db.scalar(
+        select(func.coalesce(func.sum(SellerOrder.given_back_santim), 0)).where(
+            SellerOrder.seller_id == seller_id,
+            SellerOrder.given_back_santim > 0,
+            exists().where(
+                OrderStatusEvent.seller_order_id == SellerOrder.id,
+                OrderStatusEvent.to_status == SellerOrder.status,
+                OrderStatusEvent.to_status.in_(
+                    [SellerOrderStatus.REFUNDED, SellerOrderStatus.COMPLETED]
+                ),
+                OrderStatusEvent.occurred_at >= start,
+                OrderStatusEvent.occurred_at < end,
+            ),
+        )
+    )
     settled = db.scalar(
         # Without MarkX's staff: shop and buyer agreed, and it happened (D-176).
         select(func.count())
@@ -178,6 +195,7 @@ def figures(db: Session, seller_id: uuid.UUID, start: datetime, end: datetime) -
         "completed_value_santim": int(completed_value or 0),
         "problems_reported": int(moves.get(SellerOrderStatus.DISPUTED, 0)),
         "refunded": int(moves.get(SellerOrderStatus.REFUNDED, 0)),
+        "given_back_santim": int(given_back or 0),
         "problems_settled": int(settled or 0),
         "new_reviews": int(new_reviews[0] or 0),
         "new_reviews_average": round(float(new_reviews[1]), 2) if new_reviews[1] else None,

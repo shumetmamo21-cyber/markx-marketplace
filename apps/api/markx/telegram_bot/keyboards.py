@@ -131,6 +131,11 @@ def own_order(language: str, order_id: uuid.UUID, text: str) -> Button:
     return {**_link("btn_open", language, f"orders/{order_id}"), "text": text}
 
 
+def start_row(language: str) -> list[Button]:
+    """MarkX itself, the first thing under the bot's first answer (D-211)."""
+    return [_link("btn_start", language, "")]
+
+
 def my_orders_row(language: str) -> list[Button]:
     return [_link("btn_my_orders", language, "orders")]
 

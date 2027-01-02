@@ -61,6 +61,7 @@ export default async function SellerPerformancePage({ params, searchParams }: Pa
     [s.perfProblems, f.problems_reported],
     [s.perfSettled, f.problems_settled],
     [s.perfRefunded, f.refunded],
+    [s.perfGivenBack, formatPrice(f.given_back_santim ?? 0, lang)],
     [s.perfNewReviews, f.new_reviews],
     [s.perfRating, f.rating_average === null || f.rating_average === undefined ? s.perfNone : `${formatRating(f.rating_average)} (${f.rating_count})`],
     [s.perfOffers, f.active_offers],

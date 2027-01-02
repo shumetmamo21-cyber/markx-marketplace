@@ -185,6 +185,7 @@ def test_whoever_is_turned_away_at_the_door_is_counted_and_a_flood_is_not() -> N
     assert "rewrite ^ /api/v1/door break;" in inner
     assert "limit_req_zone $http_x_forwarded_for zone=markx_door:" in NGINX_CONF.read_text()
     assert "location = /api/v1/door { return 404; }" in text
+    assert "location = /api/v1/website/hung { return 404; }" in text
     assert text.count("X-MarkX-Door") == 1
     assert ApiClient().get("/door", headers={"X-MarkX-Door": "1"}).status_code == 429
 

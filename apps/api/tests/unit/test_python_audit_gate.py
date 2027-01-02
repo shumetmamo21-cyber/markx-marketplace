@@ -118,10 +118,15 @@ def test_only_an_answer_that_can_be_read_can_pass(
     assert (main() == 0) is passes
 
 
+# On 1 January 2027, for this one and no other: MarkX does not use the part with the fault.
+THE_FOUNDER_DECIDED = {"CVE-2026-137940": date(2027, 2, 15)}
+
+
 def test_the_list_itself_names_everything_and_allows_nothing_for_long() -> None:
     for entry in read_allowlist(ALLOWLIST.read_text(encoding="utf-8")):
         reviewed, expires = (date.fromisoformat(entry[k]) for k in ("reviewed", "expires"))
-        assert reviewed <= expires <= reviewed + timedelta(days=31), entry["id"]
+        latest = THE_FOUNDER_DECIDED.get(entry["id"], reviewed + timedelta(days=31))
+        assert reviewed <= expires <= latest, entry["id"]
 
 
 def test_ci_asks_this_gate() -> None:

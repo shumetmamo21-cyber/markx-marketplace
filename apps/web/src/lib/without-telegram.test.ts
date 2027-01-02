@@ -17,7 +17,7 @@ const TELEGRAM = /telegram|ቴሌግራም|t\.me|\/(?:stock|offers|away)\b/i;
 const ONLY_WITH_TELEGRAM = [
   /^withoutTelegram\./, /^telegram/, /^auth\./, /^account\.telegram/, /^account\.recoveryWarning/, /^keep\./, /^reach\./, /^staffKeys\./, /^invitation\./, /^invited\./,
   // Staff see who is reached how, and whose bot it is.
-  /^admin\.(?!toCall(?:Lead|Away))/,
+  /^admin\.(?!toCall(?:Lead|Away))/, /^forShops\.opensTelegram$/,
   /^notifications\.auth_/, /^apiErrors\.(?:telegram|staff_|recovery_through|kept_(?!email))/, /^email\.(?:continue|way|with|change|telegram|register|staffNeed)/, /^help\.(?:telegram|lost)/, /^launch\./, /^reading\./,
   /^lostOrder\.telegram/, /^firstSteps\.telegram$/, /^applying\.nextConnect$/, /^riderLink\.byTelegram$/, /^orders\.anyPhone$/, /^seller\.(?:telegram|priceListBot)/,
   // Said to whoever hears of the news in Telegram (D-203).

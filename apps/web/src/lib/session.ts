@@ -13,7 +13,7 @@ import { whyNot } from "./shops";
 export type Me = components["schemas"]["MeOut"];
 
 /** Asked once for a page: its frame, its title and its screen all want to know. */
-const askMe = cache(async () => (await serverApi()).GET("/api/v1/me", {}));
+const askMe = cache(async () => (await serverApi({ ofMe: true })).GET("/api/v1/me", {}));
 
 // The cookies that make a visitor somebody (`accounts/deps.py`, `orders/router.py`). Without them
 // nobody is signed in and no cart is there, and the API need not be asked for that (D-170).

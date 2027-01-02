@@ -261,8 +261,9 @@ def _checked(week: Week) -> list[dict[str, str] | None]:
         days = read_week(week)
     except NotHours as problem:
         raise ValidationFailed(
-            problem.code, "These opening hours cannot be right.", details={"day": problem.day}
-        ) from problem
+            problem.code, "These opening hours cannot be right.",
+            details={"day": problem.day, "field": f"week.{problem.day}.{problem.field}"},
+        ) from problem  # fmt: skip
     if not any(days):
         raise ValidationFailed(
             "hours_closed_all_week",

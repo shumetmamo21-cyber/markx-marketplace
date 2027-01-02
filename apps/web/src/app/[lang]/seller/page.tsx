@@ -40,6 +40,16 @@ export default async function SellerEntry({ params, searchParams }: PageProps<"/
   // application stands, and what MarkX asks for.
   if (first?.status === "applied") redirect(`/${lang}/seller/${first.seller_id}`);
   if (first && sell && first.capabilities.includes("manage_offers")) redirect(`/${lang}/seller/${first.seller_id}/listings/new?${sell}`);
+  // Just approved: its first steps, and not a list of orders with nothing in it (D-211).
+  if (first?.capabilities.includes("edit_store") && first.capabilities.includes("handle_orders")) {
+    const shop = await serverApi();
+    const path = { seller_id: first.seller_id };
+    const [steps, orders] = await Promise.all([
+      shop.GET("/api/v1/seller/{seller_id}/first-steps", { params: { path } }),
+      shop.GET("/api/v1/seller/{seller_id}/orders", { params: { path, query: { limit: 1 } } }),
+    ]);
+    if (steps.data?.some((step) => !step.done) && orders.data && !(orders.data as unknown[]).length) redirect(`/${lang}/seller/${first.seller_id}#first-steps`);
+  }
   if (first) redirect(sellerLanding(sellerMenu(lang, first.seller_id, first, t), first.seller_id) ?? `/${lang}`);
   const api = await serverApi();
   const eligibility = found(await api.GET("/api/v1/seller/eligibility", {}));

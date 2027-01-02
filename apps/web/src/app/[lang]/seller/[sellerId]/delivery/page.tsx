@@ -23,7 +23,10 @@ export const generateMetadata = ({ params }: PageProps<"/[lang]/seller/[sellerId
 export default async function SellerDeliveryPage({ params }: PageProps<"/[lang]/seller/[sellerId]/delivery">) {
   const { lang, sellerId } = await params;
   if (!isLocale(lang)) notFound();
-  const t = withErrors(await getMessages(lang), DELIVERY_ERRORS);
+  const all = await getMessages(lang);
+  const t = withErrors(all, DELIVERY_ERRORS);
+  // And what the field for a price says by itself (`BirrField`).
+  const { amount_unclear, amount_least } = all.apiErrors;
   const refused = await shopRefuses(sellerId, "edit_store");
   if (refused) return <NotAllowed lang={lang} sellerId={sellerId} t={t} why={refused} />;
   const said = allowed(await (await serverApi()).GET("/api/v1/seller/{seller_id}/delivery", { params: { path: { seller_id: sellerId } } }));
@@ -45,7 +48,7 @@ export default async function SellerDeliveryPage({ params }: PageProps<"/[lang]/
       </Note>
       {writesWhereToPay ? <WhereToPay said={said} base={`/${lang}/seller/${sellerId}`} t={t} /> : null}
       {/* Without a key of what was said: after "Save" the page is read again, and "Saved" has to stay. */}
-      <DeliveryForm sellerId={sellerId} said={said} lang={lang} t={{ sending: w, town: finderWords(t.town), apiErrors: t.apiErrors }} />
+      <DeliveryForm sellerId={sellerId} said={said} lang={lang} t={{ sending: w, town: finderWords(t.town), apiErrors: { ...t.apiErrors, amount_unclear, amount_least } }} />
       {/* Right below "Save": it is asked when the shop has just said where it sends (D-182). */}
       <SendThemToo sellerId={sellerId} count={said.pick_up_only ?? 0} lang={lang} t={{ sending: sendTooWords(w), apiErrors: t.apiErrors }} />
     </div>

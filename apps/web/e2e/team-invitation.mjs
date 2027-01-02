@@ -37,7 +37,7 @@
 import { randomInt } from 'node:crypto';
 import { createRequire } from 'node:module';
 
-import { accessible, BASE, caller, connection, expect, fits, letters, main, menu, nameTheInviter, nothingElseWentWrong, PHONE, readOut, SHOPS, signIn, tapTwice, teamToken, totp, until, watch } from './phone.mjs';
+import { accessible, atField, BASE, caller, connection, expect, fits, letters, main, menu, nameTheInviter, nothingElseWentWrong, PHONE, readOut, SHOPS, signIn, tapTwice, teamToken, totp, until, watch } from './phone.mjs';
 import { unusedCode } from './staff-code.mjs';
 import { BRAND } from './name.mjs';
 
@@ -149,6 +149,7 @@ try {
   await button(invited, 'Accept').tap(); // a name is asked for first
   expect(await invited.count() === 1, 'accepted without a name');
   const naming = invited.getByLabel('Your name, so that they know it is you');
+  await atField(naming, 'Fill this in.');
   await naming.fill('   '); // spaces are no name
   await button(invited, 'Accept').tap();
   await invited.getByRole('alert').filter({ hasText: 'Enter your name.' }).waitFor();

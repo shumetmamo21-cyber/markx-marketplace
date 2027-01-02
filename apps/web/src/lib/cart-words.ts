@@ -11,6 +11,8 @@ export type CartWords = { cart: CartAtCheckout } & { digital: Pick<Messages["dig
 
 function problemText(t: CartWords, problem: string): string {
   if (problem === "buyer_note_required") return t.cart.problem_note;
+  // The cart has the words; both checkouts, which have no room for them, lead back there (D-211).
+  if (problem === "digital_not_here") return ("problem_not_here" in t.cart ? String(t.cart.problem_not_here) : "") || t.cart.problemGeneric;
   if (problem === "cart_mixes_digital") return t.digital.cartMixed;
   if (problem === "out_of_stock" || problem === "not_enough_stock") return t.cart.problem_out_of_stock;
   if (problem === "shop_takes_no_orders") return t.cart.problem_no_orders;

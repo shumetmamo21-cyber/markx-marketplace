@@ -10,6 +10,7 @@ import { apiErrorText, type ErrorTexts, fill } from "@/lib/i18n";
 import type { Item, ShopProblemWords } from "@/lib/settling";
 import { AREA, BUTTON, BUTTON_QUIET, FIELD } from "@/lib/ui";
 import { type SizedGoods, sizesChosen } from "@/lib/which-size";
+import { wrongAt } from "@/lib/wrong-at";
 
 import { useSay } from "../Notices";
 import { WhichSize } from "../WhichSize";
@@ -38,13 +39,13 @@ function useSend(w: ShopProblemWords) {
     say?.(code ? w.moved : said, Boolean(code));
     return true;
   });
-  return { busy, failed, setFailed, send };
+  return { busy, failed, send };
 }
 
 // The shop's answer to a problem (S-16, D-176): four ways, and what belongs to the one that is chosen. It
 // can be changed until the buyer has answered: then the form is behind a button (`before`).
 export function ShopAnswer({ of, goods = [], before, pieceLeft, digital, all, below, words: w, t }: Props & { goods?: SizedGoods[]; before: { way: Way; amount_santim?: number | null; goods_back: boolean; reason?: string | null } | null; pieceLeft: boolean; digital: boolean; all: string; below: number }) {
-  const { busy, failed, setFailed, send } = useSend(w);
+  const { busy, failed, send } = useSend(w);
   const [open, setOpen] = useState(!before);
   const [way, setWay] = useState<Way | null>(before?.way ?? null);
   if (!open) return <button type="button" disabled={busy} onClick={() => setOpen(true)} className={BUTTON_QUIET}>{w.shopChange}</button>;
@@ -63,7 +64,7 @@ export function ShopAnswer({ of, goods = [], before, pieceLeft, digital, all, be
         if (!way) return;
         const form = new FormData(event.currentTarget);
         const amount = way === "part_back" ? amountToSantim(String(form.get("amount") ?? "")) : null;
-        if (way === "part_back" && (!amount || amount >= below)) return setFailed("problem_amount");
+        if (way === "part_back" && (!amount || amount >= below)) return wrongAt(event.currentTarget, "amount", w.badPart);
         void send(async () => {
           const answer = await browserApi.POST("/api/v1/seller/{seller_id}/orders/{seller_order_id}/problem/answer", {
             params: { path: { seller_id: of.sellerId, seller_order_id: of.partId } },

@@ -13403,6 +13403,12 @@ export interface components {
              * Format: date-time
              */
             from_time: string;
+            /**
+             * Given Back Santim
+             * @description The money that the shop gave back to buyers, all or a part (D-211).
+             * @default 0
+             */
+            given_back_santim: number;
             /** Low Stock Offers */
             low_stock_offers: number;
             /** Median Minutes To Confirm */

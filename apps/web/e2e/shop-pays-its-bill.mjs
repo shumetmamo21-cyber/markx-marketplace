@@ -18,7 +18,7 @@ import { spawnSync } from 'node:child_process';
 import { randomInt } from 'node:crypto';
 import { createRequire } from 'node:module';
 
-import { accessible, BASE, caller, expect, fits, main, nothingElseWentWrong, PHONE, signIn, watch } from './phone.mjs';
+import { accessible, atField, BASE, caller, expect, fits, main, nothingElseWentWrong, PHONE, signIn, watch } from './phone.mjs';
 import { unusedCode } from './staff-code.mjs';
 import { BRAND, messages } from './name.mjs';
 
@@ -143,7 +143,7 @@ try {
     await form.getByRole('button', { name: p.send }).tap();
   };
   await say('twelve', 'BFG7H2K1LM');
-  await main(owner).getByText(p.badAmount).waitFor();
+  await atField(main(owner).getByLabel(p.amount), p.badAmount);
   await say('1,200', 'bfg7h2k1lx');
   await main(owner).locator('[data-bill-said=looking]').waitFor();
   // It was the bank, not telebirr's number: corrected before anybody has looked.

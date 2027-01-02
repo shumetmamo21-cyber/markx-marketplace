@@ -20,7 +20,7 @@ import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 
 import { messages } from './name.mjs';
-import { accessible, BASE, caller, expect, fits, letters, main, nothingElseWentWrong, PHONE, SHOPS, signIn, signInStaff, watch } from './phone.mjs';
+import { accessible, atField, BASE, caller, expect, fits, letters, main, nothingElseWentWrong, PHONE, SHOPS, signIn, signInStaff, watch } from './phone.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const shots = process.argv[2];
@@ -229,6 +229,9 @@ const farId = await far.getAttribute('data-draft');
 await far.getByRole('button', { name: p.change }).tap();
 await far.locator('input[name=title]').fill('Typed and not saved yet');
 await near.getByRole('button', { name: p.change }).tap();
+await near.locator('input[name=title]').fill('');
+await near.getByRole('button', { name: p.save, exact: true }).tap();
+await atField(near.locator('input[name=title]'), WORDS.en.atField.missing);
 await near.locator('input[name=title]').fill(`Nokia of the journey ${RUN}`);
 await near.locator('select[name=category_id]').selectOption({ label: '— Phones' });
 await near.getByRole('button', { name: p.save, exact: true }).tap();

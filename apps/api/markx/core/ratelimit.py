@@ -138,6 +138,12 @@ def _room_again(hours: list[tuple[datetime, int]], limit: int, now: datetime) ->
     return int(_ANY_DAY.total_seconds())
 
 
+def in_any_day(bucket: str, *, now: datetime | None = None) -> int:
+    """How often it was counted by the hour (`hit` with a window of one) in the last 24 hours."""
+    with get_side_engine().connect() as connection:
+        return sum(n for _, n in _of_any_day(connection, bucket, now or datetime.now(UTC)))
+
+
 def hit_in_any_day(bucket: str, limit: int, *, now: datetime | None = None) -> None:
     """Count one event of at most `limit` in any 24 hours, not in those of one date: a limit that
     begins anew at midnight lets twice as many through around it (D-208). A refused one is not

@@ -3,6 +3,7 @@ import { type ChildProcess, spawn } from "node:child_process";
 import type { Cluster } from "node:cluster";
 import { EventEmitter } from "node:events";
 import { cpSync, mkdtempSync, writeFileSync } from "node:fs";
+import { createServer as createApi } from "node:http";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -86,12 +87,19 @@ describe("the processes of the website", () => {
   }, 20_000);
 
   it("is started anew by itself when it hangs, and one that only takes long is left alone", async () => {
+    // The API hears of it, and of nothing else (D-211).
+    const told: string[] = [];
+    const api = createApi((q, a) => {
+      told.push([q.method, q.url, q.headers["x-markx-website"]].join(" "));
+      a.writeHead(204).end();
+    }).listen(0, "127.0.0.1");
+    await new Promise((done) => api.on("listening", done));
     const site = await begin("", `require("node:http").createServer((q, a) => {
       if (q.url === "/hangs") for (;;);
       if (q.url === "/long") { const end = Date.now() + 700; while (Date.now() < end); }
       a.setHeader("connection", "close"); a.end(JSON.stringify([process.pid, process.execArgv]));
     }).listen(process.env.PORT, "127.0.0.1");
-    process.on("SIGTERM", () => process.exit(0));`, { MARKX_WEB_SILENT_MS: "2500" });
+    process.on("SIGTERM", () => process.exit(0));`, { MARKX_WEB_SILENT_MS: "2500", MARKX_API_ORIGIN: `http://127.0.0.1:${(api.address() as { port: number }).port}` });
     await until(async () => (await site.who(2)).size === 1);
     const [before] = await site.who(1);
     await site.ask("/long");
@@ -99,6 +107,8 @@ describe("the processes of the website", () => {
     await expect(site.ask("/hangs")).rejects.toThrow();
     await until(async () => ![...(await site.who(1))].includes(before!));
     expect((await site.who(4)).size).toBe(1);
+    expect(told).toEqual(["POST /api/v1/website/hung 1"]);
+    api.close();
     site.child.kill("SIGTERM");
     expect(await site.ended).toBe(0);
   }, 30_000);

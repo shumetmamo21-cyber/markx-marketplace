@@ -26,6 +26,8 @@
 // 11. A shop owner who has only Telegram, and never pressed Start, applies. The page does not promise an
 //    answer there that cannot come. Telegram's question comes when the application is sent, and then
 //    what was decided is in the chat (D-207).
+// 12. An iPhone older than iOS 16.4 does not say which site led to a page. There the first page asks
+//    "Go on as …?", and nobody is signed in or out before somebody has answered (D-211).
 import { randomInt } from 'node:crypto';
 import { createRequire } from 'node:module';
 
@@ -46,12 +48,13 @@ const DAWIT = { id: id(), name: 'Dawit', language: 'en' };
 const SARA = { id: id(), name: 'Sara', language: 'en' };
 const ABEL = { id: id(), name: 'Abel', language: 'am' };
 const RUTH = { id: id(), name: 'Ruth', language: 'am' };
+const OLDER = { id: id(), name: 'Yonas', language: 'am' };
 const OWNER = { id: id(), name: 'Kebede', language: 'en' };
 const EMAIL = `sara-${randomInt(1e9)}@journey.example`;
 // Hers alone: a number that another account has stays with that one.
 const NUMBER = `9${randomInt(1e7, 9.9e7)}`;
 const PASSWORD = 'journey-only-password-1';
-const refusals = [['Hanna', 401], ['Dawit', 401], ['Abel', 401], ['Ruth', 401]]; // asked who they are, before anybody was signed in
+const refusals = [['Yonas', 401], ['Yonas', 401], ['Sara', 401], ['Hanna', 401], ['Dawit', 401], ['Abel', 401], ['Ruth', 401]]; // asked who they are, before anybody was signed in
 const question = (page) => page.locator('[data-sign-in-inside=new]');
 const button = (page, name) => main(page).getByRole('button', { name, exact: true });
 
@@ -238,7 +241,7 @@ try {
   await atHome.locator('input[name=password]').first().fill(PASSWORD);
   await atHome.getByRole('button', { name: en.email.create, exact: true }).click();
   await atHome.waitForURL(/\/en\/account/);
-  const sara = await telegramApp(browser, SARA, { platform: 'ios' });
+  const sara = await telegramApp(browser, SARA, { platform: 'ios', serviceWorkers: 'block' }); // what is played here goes past a worker
   page = await sara.press(`https://t.me/${BOT}?startapp=en_x_${Buffer.from('register').toString('base64url')}`);
   await page.locator('[data-sign-in-inside=new]').waitFor();
   await button(page, en.telegramApp.withEmail).tap();
@@ -440,6 +443,46 @@ def superuser_scope():
   expect((await who(page)).email === EMAIL, 'the page of another bot signed somebody else in');
   // The same data inside the address that the entry goes on to; in a link of the bot itself; and in the
   // one where signing in leads back to.
+  const older = async (app, address, how) => {
+    await app.context.route(/\/tg(?:\?|$)/, async (route) => {
+      const headers = Object.fromEntries(Object.entries(route.request().headers()).filter(([name]) => !name.startsWith('sec-fetch-')));
+      await route.fulfill({ response: await route.fetch({ headers }) });
+    });
+    const opened = await app.open(address, how);
+    await opened.locator('[data-entry=ask]').waitFor();
+    return opened;
+  };
+  for (const [whose, lang] of [[OLDER, 'am'], [SARA, 'en']]) {
+    const old = await telegramApp(browser, whose, { platform: 'ios', serviceWorkers: 'block' }); // what is played here goes past a worker
+    const say = WORDS[lang].telegramApp;
+    page = await older(old, `/${lang}/tg?to=/${lang}/help`);
+    await main(page).getByRole('heading', { name: say.askTitle.replace('{name}', whose.name) }).waitFor();
+    expect((await old.context.cookies()).every(({ name }) => !/session|in_tg_visit/.test(name)), 'somebody was signed in before they said so');
+    await looked(page, `an older iPhone asks (${lang})`);
+    await shot(page, 'older-iphone', lang);
+    await button(page, say.goOn).tap();
+    await page.waitForURL(`${BASE}/${lang}/help`);
+    expect(!(await who(page)).id, 'who went on without signing in is signed in');
+    page = await old.open(`/${lang}/tg?to=/${lang}/help`);
+    await button(page, say.askYes).tap();
+    await page.waitForURL(`${BASE}/${lang}/help`);
+    expect(whose !== SARA || (await who(page)).email === EMAIL, 'yes did not sign its person in');
+    // And a page that a button of the bot opens by itself.
+    await old.context.unrouteAll();
+    await old.context.route(/\/(am|en)\/help$/, async (route) => {
+      const headers = Object.fromEntries(Object.entries(await route.request().allHeaders()).filter(([name]) => !name.startsWith('sec-fetch-') && !name.startsWith(':')));
+      await route.fulfill({ response: await route.fetch({ headers }) });
+    });
+    page = await old.open(`/${lang}/help`);
+    await page.locator('dialog[data-who-first]').waitFor();
+    await looked(page, `an older iPhone asks on any page (${lang})`);
+    await page.getByRole('dialog').getByRole('button', { name: say.askYes, exact: true }).tap();
+    await page.locator('dialog[data-who-first]').waitFor({ state: 'detached' });
+    await page.waitForTimeout(700);
+    expect(whose !== SARA || (await who(page)).email === EMAIL, 'yes did not keep its person signed in');
+    await old.context.close();
+  }
+  console.log('12 on an older iPhone nobody is signed in before they said that they go on');
   const hidden = () => `/en/help#${new URLSearchParams({ tgWebAppData: startUp(DAWIT) })}`;
   page = await sara.open(`/en/tg?to=${encodeURIComponent(hidden())}`);
   await page.waitForURL(`${BASE}/en/help`);

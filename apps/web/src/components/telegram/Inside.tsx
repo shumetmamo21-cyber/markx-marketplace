@@ -7,7 +7,7 @@ import { createPortal } from "react-dom";
 import { browserApi, errorCode, isConnectionProblem, sendForm } from "@/lib/api/browser";
 import { readCookie } from "@/lib/cookies";
 import { apiErrorText, type ErrorTexts, fill, type Locale, type Messages } from "@/lib/i18n";
-import { insidePage, readLaunch } from "@/lib/inside";
+import { firstName, insidePage, readLaunch } from "@/lib/inside";
 import { ask, forgetInside, inTelegram, knows, listen, nobodyStays, on, openedByTelegram, openOutside, post, rememberInside } from "@/lib/telegram-bridge";
 import { COLOURS } from "@/lib/theme";
 import { BUTTON, BUTTON_QUIET } from "@/lib/ui";
@@ -47,11 +47,14 @@ declare global {
 
 const TEL = 'input[type="tel"][autocomplete="tel"]';
 
-export function Inside({ lang, t, bot, chat }: { lang: Locale; t: Words; bot: string | null; chat: string | null }) {
+/** `old`: the browser does not say whether another site led here, as on an iPhone older than iOS 16.4. Then a
+ * person says first that they go on as the one whose Telegram this is (D-211). */
+export function Inside({ lang, t, bot, chat, old }: { lang: Locale; t: Words; bot: string | null; chat: string | null; old: boolean }) {
   const a = t.telegramApp;
   const router = useRouter();
   const [sheet, setSheet] = useState<Sheet | null>(null);
   const [said, setSaid] = useState<Said>(null);
+  const [first, setFirst] = useState<{ name: string; yes: () => void } | null>(null);
   const [fields, setFields] = useState<{ input: HTMLInputElement; place: HTMLElement }[]>([]);
   const say = useCallback((text: string, bad = false) => setSaid({ text, bad }), []);
 
@@ -76,7 +79,8 @@ export function Inside({ lang, t, bot, chat }: { lang: Locale; t: Words; bot: st
         // The page was made for whoever was signed in here before.
         if (left || data?.changed) location.reload();
       };
-      void open();
+      if (old) setTimeout(() => setFirst({ name: firstName(launch.data), yes: () => void open() }), 0);
+      else void open();
     }
     post("web_app_ready");
     post("web_app_expand");
@@ -99,7 +103,7 @@ export function Inside({ lang, t, bot, chat }: { lang: Locale; t: Words; bot: st
         if (!went) post("web_app_close");
       }, 700);
     });
-  }, [router]);
+  }, [router, old]);
 
   useEffect(() => {
     if (!inTelegram()) return;
@@ -195,12 +199,39 @@ export function Inside({ lang, t, bot, chat }: { lang: Locale; t: Words; bot: st
   return (
     <>
       {fields.map(({ input, place }, at) => createPortal(<PhoneFromTelegram input={input} a={a} />, place, String(at)))}
+      {first ? <WhoFirst name={first.name} a={a} yes={first.yes} close={() => setFirst(null)} /> : null}
       {sheet ? <OtherWays key={sheet.at} sheet={sheet} lang={lang} t={t} close={() => setSheet((now) => (now === sheet ? null : now))} /> : null}
       <p role="status" aria-live="polite" className={said ? "fixed inset-x-4 bottom-24 z-40 mx-auto max-w-md rounded-card border border-highland bg-white p-3 text-center font-semibold shadow-raised" : "sr-only"} data-telegram-says="">
         {said?.text}
         {said ? <button type="button" onClick={() => setSaid(null)} className="ml-3 min-h-12 min-w-12 underline">{a.close}</button> : null}
       </p>
     </>
+  );
+}
+
+/** "Go on as …?" before anybody is signed in. Whoever closes it goes on as nobody. */
+function WhoFirst({ name, a, yes, close }: { name: string; a: Messages["telegramApp"]; yes: () => void; close: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const said = useRef(false);
+  useEffect(() => {
+    dialog.current?.showModal();
+  }, []);
+  const closed = async () => {
+    close();
+    if (said.current) return yes();
+    if (readCookie("csrf") === undefined) return;
+    await nobodyStays();
+    location.reload();
+  };
+  return (
+    <dialog ref={dialog} onClose={() => void closed()} aria-labelledby="who-first" className="m-auto w-[min(26rem,calc(100vw-2rem))] rounded-card border border-line bg-white p-5 text-ink" data-who-first="">
+      <div className="space-y-3">
+        <h2 id="who-first" className="text-lg font-bold">{name ? fill(a.askTitle, { name }) : a.askTitleNoName}</h2>
+        <p>{a.askLead}</p>
+        <button type="button" onClick={() => { said.current = true; dialog.current?.close(); }} className={`${BUTTON} w-full`}>{a.askYes}</button>
+        <button type="button" onClick={() => dialog.current?.close()} className={`${BUTTON_QUIET} w-full`}>{a.goOn}</button>
+      </div>
+    </dialog>
   );
 }
 
