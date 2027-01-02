@@ -19638,6 +19638,7 @@ On `main` at `823070ac` four checks came near the time that GitHub gives them: t
 - **A shop's page of an order with an open problem weighs 207.3 KB** before pictures, 168.8 KB of it script; it weighed 211.8 and 172.0. It carried the forms with which a buyer answers, every word of the buyer's checkout for the names of five ways to pay, and what a new product needs, for the sake of two dates. Nothing on the page looks or works differently, and every other order of a shop is lighter too. It is weighed with the others now, at the moment at which the shop has to answer, when it is at its heaviest.
 - **One thing was counted wrong:** the rehearsal ended with "170 passed" where 254 checks had passed, because one of its checks used the same word for a number of its own. No check was lost by it.
 - **A photo of a draft that has just become a product is "not there", and no longer "refused".** The page with a shop's drafts (D-210) fetches its photos while the worker puts the drafts up; whoever had the right link was answered 403 in that moment. Found because one journey failed on it once; it was not run again until it was understood.
+- **The order is named for which another size lies packed in the shop** (D-209). A shop that counted that size too low read that pieces of it are kept for open orders, and of none which one it was: the list looked for orders that had bought this size. Found by the played month, which draws other orders in its new pieces.
 
 ### 3. The minutes, before and after
 
@@ -19664,4 +19665,4 @@ None checks less than before.
 
 ### 6. New tests
 
-`tests/api/test_d214_a_photo_that_went.py` (1): the right link after the draft became a product, another person's link, and a changed one. `tests/unit/test_d214_the_rehearsal_in_pieces.py` (13): the guard with a piece that is missing, a check that nobody came to, one that failed, one that was stopped; the real script, that nothing in it checks outside of a piece; and the workflow.
+`tests/api/test_d214_a_photo_that_went.py` (1): the right link after the draft became a product, another person's link, and a changed one. `tests/api/test_d214_another_size_kept_in_the_shop.py` (1). `tests/unit/test_d214_the_rehearsal_in_pieces.py` (13): the guard with a piece that is missing, a check that nobody came to, one that failed, one that was stopped; the real script, that nothing in it checks outside of a piece; and the workflow.
